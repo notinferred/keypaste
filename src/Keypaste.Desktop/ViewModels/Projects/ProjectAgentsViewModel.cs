@@ -1,3 +1,4 @@
+using Keypaste.Core.Agents;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -7,13 +8,13 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <summary>What agents can read of a project in each environment, and which .env files they can read whatever that says.</summary>
 internal sealed partial class ProjectAgentsViewModel : ObservableObject
 {
-    private readonly IProjectAgents _agents;
+    private readonly AppVaultSession _session;
     private readonly ProjectTableViewModel _table;
     private readonly ProjectFilesViewModel _files;
 
-    internal ProjectAgentsViewModel(IProjectAgents agents, ProjectTableViewModel table, ProjectFilesViewModel files)
+    internal ProjectAgentsViewModel(AppVaultSession session, ProjectTableViewModel table, ProjectFilesViewModel files)
     {
-        _agents = agents;
+        _session = session;
         _table = table;
         _files = files;
     }
@@ -34,7 +35,9 @@ internal sealed partial class ProjectAgentsViewModel : ObservableObject
     internal void Read()
     {
         Environments = [.. _table.Environments.Select(ProjectFilesViewModel.Shown)];
-        Rows = [.. _agents.Read(_table.Project, _table.Environments).Select(reading =>
+        using var read = _session.Read();
+        var readings = read.Vault is { } vault && _session.ReadAccess(vault) is { } access ? AgentReading.Of(access, _table.Project, _table.Environments, _session.Clock.GetUtcNow()) : [];
+        Rows = [.. readings.Select(reading =>
         {
             var name = reading.Agent is { } agent ? ProjectFilesViewModel.Shown(agent) : Strings.AllAgents;
             return new ProjectAgentRow(name, reading.Agent is null ? "users" : "bot", [.. reading.Answers.Select((answer, at) => new ProjectAgentColumn(

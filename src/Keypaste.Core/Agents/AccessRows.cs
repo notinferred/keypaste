@@ -351,8 +351,8 @@ internal sealed class AccessRows
         AccessRule UseOf(AccessProbe probe) => LinkedAccess.Strictest(_uses.Select(use => Request(row.IsWide ? _seeing : _access, probe.Spot, use, probe.Kind).Decide(_now))).Answer;
     }
 
-    // One for the whole vault or for all projects asks each time, and one for what is seen asks once per project.
-    private static bool AsksEachTime(AccessSentence sentence) =>
+    /// <summary>Whether an Ask given asks each time: one for the whole vault or for all projects does, and one for what is seen asks once per project.</summary>
+    internal static bool AsksEachTime(AccessSentence sentence) =>
         sentence.Place.Stages == StageKind.Any || (sentence is { Kind: null, Place: { InSight: false, Stages: null } } && IsWide(sentence.Place));
 
     private AccessSentence? ByOf(AccessRow row, AccessProbe probe) => DecidedOf(row, probe).By is { } id ? _access.Sentences.Access.FirstOrDefault(sentence => string.Equals(sentence.Id, id, StringComparison.Ordinal)) : null;

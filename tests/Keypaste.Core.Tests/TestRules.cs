@@ -1,5 +1,7 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
+using Keypaste.Core.Projects;
+using Xunit;
 
 namespace Keypaste.Core.Tests;
 
@@ -57,6 +59,28 @@ internal static class TestRules
     {
         var linked = LinkedAccess.Read(vault, VaultIdentity.Of(Path.GetDirectoryName(vault.Path)!, vault.Path), rules.Sentences);
         return rules with { Sentences = linked.With(new AccessSentence(AccessStatement.NewId(), Who.Asking(agent), actions, place with { Vault = linked.Vault }, null, answer)) };
+    }
+
+    /// <summary>Keeps a change to a vault's rules in the home the vault is in, sealed as the app seals them.</summary>
+    internal static void Keep(Vault vault, Func<AgentRules, AgentRules> change)
+    {
+        var home = Path.GetDirectoryName(vault.Path)!;
+        SealedAgentRules rules = new(AgentRulesFile.For(home, VaultIdentity.Of(home, vault.Path)), () => vault, edit =>
+        {
+            edit(vault);
+            vault.Save();
+            return AgentSave.Saved;
+        });
+        Assert.True(rules.TryChange(change, out var problem), problem);
+    }
+
+    /// <summary>A project's environment in a vault, given its IDs, as a sentence there names it.</summary>
+    internal static AccessPlace Environment(Vault vault, string project, string environment)
+    {
+        ProjectRecords.EnsurePlace(vault, project, environment);
+        var memberships = ProjectMemberships.Read(vault);
+        var id = memberships.IdsOf(project).Single();
+        return new AccessPlace { Project = id, Stage = memberships.StageIdsOf(id, environment).Single() };
     }
 
     /// <summary>The rules with reading one type's values answered so, everywhere; a never refuses using them too, and null takes the answer back.</summary>

@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -328,11 +329,7 @@ public sealed class ProjectScreensExport
             on.Files.Edits = _ => Edits();
             Drawn.Wait(on.Project.Files.HoldAsync(on.Project.Files.Folders[0], "staging"));
         }, folders: [Folder("shopfront", stop: EnvFileStop.ChangedByHand)]);
-        Draw("PR7-on-this-computer-agents", on =>
-        {
-            ((ProjectAgentsStandIn)on.App.Shell.ProjectAgents).Blocked["Cursor"] = ["prod"];
-            on.Project.ShowPage(ProjectPage.Agents);
-        });
+        Draw("PR7-on-this-computer-agents", on => on.Project.ShowPage(ProjectPage.Agents), also: vault => TestRules.Keep(vault, rules => rules.SayingIn(vault, AccessActions.Read, AccessRule.Block, TestRules.Environment(vault, ProjectTableSample.Shopfront, "prod"), "Cursor")));
     }
 
     private static ProjectFolder Folder(string name, string environment = "dev", EnvFileStop stop = EnvFileStop.None, bool keeps = true) =>
@@ -359,11 +356,15 @@ public sealed class ProjectScreensExport
         table.EndEdit();
     }
 
-    private void Draw(string name, Action<Drawn> arrange, string project = ProjectTableSample.Shopfront, int width = 1280)
+    private void Draw(string name, Action<Drawn> arrange, string project = ProjectTableSample.Shopfront, int width = 1280, Action<Vault>? also = null)
     {
         try
         {
-            using var app = new RenderedShell(seed: ProjectTableSample.FillWithFolders);
+            using var app = new RenderedShell(seed: vault =>
+            {
+                ProjectTableSample.FillWithFolders(vault);
+                also?.Invoke(vault);
+            });
             app.Window.Width = width;
             app.Window.Height = 800;
             app.Window.SetRenderScaling(2);

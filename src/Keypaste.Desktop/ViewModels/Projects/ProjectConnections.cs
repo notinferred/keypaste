@@ -23,7 +23,4 @@ internal sealed record ProjectConnections
 
     /// <summary>The .env files kept on this computer.</summary>
     internal IProjectFiles Files { get; init; } = new KeptProjectFiles(null);
-
-    /// <summary>What agents can read of a project.</summary>
-    internal IProjectAgents Agents { get; init; } = new ProjectAgentsStandIn();
 }

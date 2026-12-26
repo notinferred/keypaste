@@ -201,9 +201,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>The .env files kept in projects' folders on this computer, in place of the open vault's own; null shows those.</summary>
     internal IProjectFiles? ProjectFiles { get; init; }
 
-    /// <summary>What agents can read of each project.</summary>
-    internal IProjectAgents ProjectAgents { get; init; } = new ProjectAgentsStandIn();
-
     /// <summary>
     /// What the restore that opened this vault did, what a merge of another program's save carried and named, or where a save left
     /// another program's data, until it is dismissed or the vault locks; a later notice follows one naming a conflict or that data
@@ -1174,7 +1171,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     GeneratorPreferences = Preferences,
                     ChangedElsewhere = ShowChangeInView,
                     Files = ProjectFiles ?? new KeptProjectFiles(OpenOf(itemsVault)?.EnvFiles),
-                    Agents = ProjectAgents,
                     Say = (said, details, undo) => ShowToast(said, ToastTone.Success, undo, details),
                     Withdraw = Toasts.Withdraw,
                     Warn = (said, details, settles) => ShowToast(said, ToastTone.Warning, settles, details),

@@ -1,7 +1,7 @@
-namespace Keypaste.Desktop.Session;
+namespace Keypaste.Core.Agents;
 
 /// <summary>What an agent gets when it asks for a project's values in one environment.</summary>
-internal enum AgentAnswer
+public enum AgentAnswer
 {
     /// <summary>What all agents get.</summary>
     Same = 0,
