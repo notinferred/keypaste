@@ -131,6 +131,7 @@ internal sealed partial class EnvProjectViewModel
             return;
         }
 
+        Table.Leave(removal.Stage);
         ReloadWithProjects();
         _announce(UseText.RemovedStage(EntryNameSanitizer.Sanitize(removal.Stage).Text), ToastTone.Success);
     }
@@ -141,7 +142,7 @@ internal sealed partial class EnvProjectViewModel
     private async Task<bool> RemovedAsync(Removes apply, IReadOnlyList<ProjectTagged> leaving, IReadOnlyList<EntryName> looser, string again)
     {
         string? stopped = null;
-        var write = await _session.WriteAsync(vault => IsAsShown(vault) && apply(vault, out stopped), changed => changed, DroppedEdit.Of(_session.Identity, DisplayName)).ConfigureAwait(true);
+        var write = await _session.WriteForAsync(Table.Unlock, vault => IsAsShown(vault) && apply(vault, out stopped), changed => changed, DroppedEdit.Of(_session.Identity, DisplayName)).ConfigureAwait(true);
 
         if (stopped is not { Length: > 0 } && write.Outcome == WriteOutcome.Saved)
         {

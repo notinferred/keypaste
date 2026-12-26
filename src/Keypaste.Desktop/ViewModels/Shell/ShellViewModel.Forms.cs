@@ -1,5 +1,6 @@
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 
@@ -12,8 +13,8 @@ internal sealed partial class ShellViewModel
     /// <summary>What <see cref="HandOver"/> passes to the shell built after this one: the open form, whether every vault's items were listed beside it and in which place, and the forms left while they were being saved.</summary>
     internal sealed record HandedOver(IItemForm? Form, ItemPlace Place, bool AllVaults, IReadOnlyList<IItemForm> OffScreen)
     {
-        /// <summary>What wasn't saved in the open project, or null.</summary>
-        internal HandedTable? Table { get; init; }
+        /// <summary>The open project's table while something in it isn't saved, or null.</summary>
+        internal ProjectTableViewModel? Table { get; init; }
 
         /// <summary>Whether the next shell opens on something typed.</summary>
         internal bool IsShown => Form is not null || Table is not null;
@@ -70,7 +71,7 @@ internal sealed partial class ShellViewModel
 
         if (handed.Table is { } table)
         {
-            Forget(TakeOverAsync(table));
+            TakeOver(table);
         }
 
         if (handed.Form is not { } form)

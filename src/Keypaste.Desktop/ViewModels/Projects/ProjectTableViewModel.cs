@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
@@ -18,8 +19,9 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposable
 {
     private readonly AppVaultSession _session;
-    private readonly ClipboardCountdown _clipboard;
-    private readonly ProjectTableActions _actions;
+    private readonly SessionLifetime? _unlock;
+    private ClipboardCountdown _clipboard;
+    private ProjectTableActions _actions;
     private readonly ValueMarks _marks = new();
     private readonly RevealTime _changesShown;
     private readonly HashSet<string> _hidden = new(StringComparer.Ordinal);
@@ -44,6 +46,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         ArgumentNullException.ThrowIfNull(actions);
 
         _session = session;
+        _unlock = session.Lifetime;
         _clipboard = clipboard;
         _actions = actions;
         _changesShown = new RevealTime(session.Clock, HideChanges);
@@ -73,6 +76,33 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
 
         OnPropertyChanged(string.Empty);
     }
+
+    /// <summary>Goes on, with all that is unsaved in it, on the screen that replaces its own.</summary>
+    /// <param name="clipboard">That screen's clipboard.</param>
+    /// <param name="actions">What it asks of that screen.</param>
+    /// <param name="environmentMenu">What that screen adds to an environment's menu.</param>
+    internal void MoveTo(ClipboardCountdown clipboard, ProjectTableActions actions, Func<string, IReadOnlyList<TableMenuChoice>> environmentMenu)
+    {
+        _clipboard = clipboard;
+        _actions = actions;
+        EnvironmentMenu = environmentMenu;
+
+        foreach (var typed in _keys.SelectMany(key => key.Cells).Select(cell => cell.Draft?.Value).OfType<SecretField>().Concat(NewKey?.Values.Values ?? []))
+        {
+            typed.MoveTo(clipboard);
+        }
+    }
+
+    /// <summary>The vault it is in.</summary>
+    internal AppVaultSession Session => _session;
+
+    /// <summary>The unlock it was opened under, whose vault alone it reads and writes.</summary>
+    internal SessionLifetime? Unlock => _unlock;
+
+    /// <summary>Whether that unlock has ended, though the vault, or another, may be open again since.</summary>
+    internal bool IsLockedOut => _unlock is null || _session.UnlockedFor(_unlock) is null;
+
+    private T Read<T>(Func<Vault, T> read, T locked) => _session.ReadFor(_unlock, read, locked);
 
     internal string Project { get; }
 
@@ -242,29 +272,45 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     /// <summary>Reads the table again. What is typed and not saved stays where its key and environment still are.</summary>
     internal void Reload()
     {
-        if (!_disposed)
-        {
-            Load();
-        }
-    }
-
-    private void Load()
-    {
-        using var read = _session.Read();
-
-        if (read.Vault is not { } vault)
+        if (_disposed)
         {
             return;
         }
 
+        // What a save has put in the open vault is taken out again if it fails, so what is typed is not matched with it until the save has ended.
+        if (IsSaving)
+        {
+            _readsAfterSaving = true;
+            return;
+        }
+
+        Load();
+    }
+
+    private bool _readsAfterSaving;
+
+    /// <summary>Reads the table again, bringing back rows let go of before with what is unsaved in them.</summary>
+    private void Load(IReadOnlyList<TableKeyRow>? broughtBack = null)
+    {
+        if (Read<ProjectTable?>(vault => ProjectTable.Read(vault, Project, _marks, TimeProvider.System), null) is not { } table)
+        {
+            return;
+        }
+
+        _readsAfterSaving = false;
         _leaving = [];
         Loosening = null;
-        var table = ProjectTable.Read(vault, Project, _marks, TimeProvider.System);
         var placed = _placed ?? [.. _keys.Select(key => key.Name)];
         _placed = null;
-        var before = _keys;
+        List<TableKeyRow> before = [.. _keys, .. broughtBack ?? []];
         _isUnmade = table.Environments.Count == 0;
-        Environments = [.. (_isUnmade ? _starting : table.Environments).Concat(_added.Where(added => !(_isUnmade ? _starting : table.Environments).Contains(added, StringComparer.Ordinal)))];
+        var held = _isUnmade ? _starting : table.Environments;
+
+        // An environment taken out since stays while something typed for it isn't saved.
+        List<string> typedIn = [.. before.Where(row => !row.IsRemoved).SelectMany(row => row.Cells).Where(cell => cell.Draft is { Value: not null }).Select(EnvironmentNow).Except(held, StringComparer.Ordinal).Except(_added, StringComparer.Ordinal)];
+        _added.AddRange(typedIn);
+        Environments = [.. held.Concat(_added.Except(held, StringComparer.Ordinal))];
+        NewKey?.Follow(Environments, _renamed);
         List<TableKeyRow> loaded = [.. table.Keys.Select(key => Row(key, isNew: false))];
 
         foreach (var old in before)
@@ -273,7 +319,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
             {
                 Carry(old, row);
             }
-            else if (old.IsNew)
+            else if (old.IsNew || (!old.IsRemoved && old.Cells.Any(cell => cell.Draft is { Value: not null })))
             {
                 var kept = Row(new ProjectTableKey(old.Name, false, []), isNew: true);
                 Carry(old, kept);
@@ -287,6 +333,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
 
         // A key keeps its place while the table is open, and one that arrives goes first, where it is seen.
         _keys = placed.Count == 0 ? loaded : [.. loaded.OrderBy(row => placed.IndexOf(row.Name))];
+        FollowEdit();
         _keys.ForEach(row => row.Say());
         Arrange();
     }
@@ -298,6 +345,15 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
 
     /// <summary>Whether the vault has the environment, rather than only an unsaved change that adds it.</summary>
     internal bool IsSaved(string environment) => !_isUnmade && !_added.Contains(environment);
+
+    /// <summary>Lets go of what is typed in an environment the person took out here.</summary>
+    internal void Leave(string environment)
+    {
+        foreach (var cell in _keys.SelectMany(key => key.Cells).Where(cell => cell.Environment == environment))
+        {
+            cell.Put(null);
+        }
+    }
 
     /// <summary>Follows an environment's new name once it is saved: what is typed in it, and whether its column shows.</summary>
     internal void Renamed(string from, string to)
@@ -318,7 +374,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     {
         foreach (var cell in old.Cells.Where(cell => cell.Draft is not null))
         {
-            if (row.Cells.FirstOrDefault(other => other.Environment == (_renamed is { } renamed && renamed.From == cell.Environment ? renamed.To : cell.Environment)) is { } same)
+            if (In(row, cell) is { } same)
             {
                 same.Put(cell.Release());
             }
@@ -331,6 +387,14 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
             row.Remove(true);
         }
     }
+
+    // The cell of a row read again that is where another was.
+    private TableCell? In(TableKeyRow? row, TableCell cell) => row?.Cells.FirstOrDefault(other => other.Environment == EnvironmentNow(cell));
+
+    private string EnvironmentNow(TableCell cell) => _renamed is { } renamed && renamed.From == cell.Environment ? renamed.To : cell.Environment;
+
+    /// <summary>The cell where one held since is now, as reading the table again makes each anew; null when it is gone.</summary>
+    private TableCell? Now(TableCell cell) => In(Find(cell.Row.Name), cell);
 
     private static void Drop(TableKeyRow row)
     {
@@ -390,7 +454,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         return mark;
     }
 
-    internal string? ReadSaved(TableCell cell) => _session.Read(vault => ProjectTable.ReadValue(vault, Project, cell.Row.Name, cell.Environment), null);
+    internal string? ReadSaved(TableCell cell) => Read(vault => ProjectTable.ReadValue(vault, Project, cell.Row.Name, cell.Environment), null);
 
     internal Task CopyCountedAsync(TableCell cell, Func<Task> copy) =>
         (cell.Login?.Item ?? cell.Saved.Source?.HeldBy) is { } item ? _actions.CopyCounted(item, copy) : copy();
@@ -410,7 +474,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     {
         // A reference no one can follow has no value, and what is stored says why.
         var read = cell.Read();
-        var value = read ?? (cell is { Draft: null, Saved.Source: { } stored } ? _session.Read(vault => vault.ReadField(stored.HeldBy, stored.Field), null) : null);
+        var value = read ?? (cell is { Draft: null, Saved.Source: { } stored } ? Read(vault => vault.ReadField(stored.HeldBy, stored.Field), null) : null);
 
         // What is typed here and in no item yet has no item's fields to fill it in from.
         if (value is null || (cell.Login?.Item ?? (cell.Draft is null ? cell.Saved.Source?.HeldBy : null)) is not { } item)
@@ -422,8 +486,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
 
         try
         {
-            using var open = _session.Read();
-            fill = open.Vault?.FillPlaceholders(item, value);
+            fill = Read(vault => vault.FillPlaceholders(item, value), null);
         }
         catch (VaultException e)
         {

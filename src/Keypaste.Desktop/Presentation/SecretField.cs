@@ -445,6 +445,9 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         Changed();
     }
 
+    /// <summary>Pastes from the clipboard of the screen it is shown on next.</summary>
+    internal void MoveTo(ClipboardCountdown next) => clipboard = next;
+
     /// <summary>What to tell the person about a paste, or empty when it added what was on the clipboard.</summary>
     /// <remarks>Shared with the master-password fields, which paste through their own forms.</remarks>
     internal static string NoteFor(PasteOutcome outcome) => outcome switch

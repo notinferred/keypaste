@@ -71,6 +71,9 @@ internal sealed class TableNewKey : Panel
         Say();
     }
 
+    /// <summary>Whether an environment has come into view that it has no value for.</summary>
+    internal bool Lacks(IReadOnlyList<string> shown) => shown.Except(_values.Select(value => value.Environment), StringComparer.Ordinal).Any();
+
     private Border Foot()
     {
         var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto,Auto"), Classes = { "table-new-foot-line" }, Children = { _said } };

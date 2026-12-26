@@ -5,6 +5,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
@@ -276,26 +277,48 @@ public sealed class ProjectTableViewModelTests : IDisposable
 
     /// <summary>The window builds its screens again when its own vault locks, and a project of another vault goes on as it was.</summary>
     [Fact]
-    public async Task What_is_unsaved_moves_whole_to_the_projects_next_table()
+    public async Task What_is_unsaved_goes_on_in_the_projects_next_screen()
     {
-        using ClipboardCountdown clipboard = new(_on.Clipboard, new ManualClock(AppClock.Start));
-        using ProjectTableViewModel next = new(_on.Session, clipboard, Table.Project, new ProjectTableActions());
+        FakeClipboard windows = new();
+        using ClipboardCountdown clipboard = new(windows, new ManualClock(AppClock.Start));
         Assert.Null(Table.AddEnvironment("preview"));
         Table.Type("SESSION_SECRET", "preview", "made-up-preview");
-        var draft = _on.Cell("SESSION_SECRET", "preview").Draft!.Value!;
         Table.AddKey("NEW_KEY");
-        Table.NewKey!.Values["preview"].Load("made-up-new-key");
-        var typing = Table.NewKey.Values["preview"];
+        var typing = Table.NewKey!.Values["preview"];
+        typing.Load("made-up-new-key");
         var changes = Table.ChangeCount;
+        List<string> said = [];
 
-        next.TakeBack(Table.HandOver()!);
+        var table = _on.Project.HandOverTable();
+        Assert.Equal(WriteOutcome.Saved, _on.Session.Write(
+            vault =>
+            {
+                ProjectTableEdit.Apply(vault, ProjectTableSample.Shopfront, [new ProjectTableChange(ProjectTableChangeKind.SetValue, "NODE_ENV", "dev", "made-up-meanwhile")]);
+                return true;
+            },
+            changed => changed).Outcome);
 
-        Assert.False(Table.HoldsWork);
-        Assert.Equal(changes, next.ChangeCount);
-        Assert.True(draft.IsZeroed && typing.IsZeroed);
-        Assert.True(await next.SaveAllAsync());
-        Assert.Equal("made-up-preview", _on.Saved("SESSION_SECRET", "preview"));
-        Assert.Equal("made-up-new-key", _on.Saved("NEW_KEY", "preview"));
+        using EnvProjectViewModel next = new(_on.Session, clipboard, Table.Project, _ => { }, connections: new ProjectConnections { Files = _on.Files, Say = (words, _, _) => said.Add(words) }, table: table);
+        _on.Project.Dispose();
+
+        Assert.Same(Table, next.Table);
+        Assert.Equal("made-up-meanwhile", _on.Cell("NODE_ENV", "dev").Read());
+        Assert.Equal(changes, next.Table.ChangeCount);
+        Assert.False(typing.IsZeroed);
+        windows.Plant("made-up-pasted");
+        await typing.PasteAt(0);
+        var draft = _on.Cell("SESSION_SECRET", "preview").Draft!.Value!;
+        await draft.PasteAt(0);
+        Assert.Equal((0, 2), (_on.Clipboard.ReadCount, windows.ReadCount));
+        Assert.True(await next.Table.SaveAllAsync());
+        Assert.NotNull(_on.Saved("SESSION_SECRET", "preview"));
+        Assert.NotNull(_on.Saved("NEW_KEY", "preview"));
+        Assert.Equal((0, 1), (_on.Said.Count, said.Count));
+
+        next.Table.Type("SESSION_SECRET", "dev", "made-up-later");
+        var later = _on.Cell("SESSION_SECRET", "dev").Draft!.Value!;
+        next.Dispose();
+        Assert.True(later.IsZeroed);
     }
 
     private static HeldChange PutBack(ClipboardCountdown clipboard) =>

@@ -90,7 +90,7 @@ internal sealed partial class EnvProjectViewModel
         }
 
         string? stopped = null;
-        var write = await _session.WriteAsync(vault => rename.TryApply(vault, out stopped), changed => changed, DroppedEdit.Of(_session.Identity, DisplayName)).ConfigureAwait(true);
+        var write = await _session.WriteForAsync(Table.Unlock, vault => rename.TryApply(vault, out stopped), changed => changed, DroppedEdit.Of(_session.Identity, DisplayName)).ConfigureAwait(true);
 
         if (stopped is { Length: > 0 } || write.Outcome != WriteOutcome.Saved)
         {

@@ -707,18 +707,49 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
+    private VaultRead ReadUnder(SessionLifetime? lifetime)
+    {
+        lock (_gate)
+        {
+            return lifetime is not null && ReferenceEquals(lifetime, _lifetime) ? Read() : VaultRead.Locked;
+        }
+    }
+
     /// <summary>Reads the open vault once, borrowing it as <see cref="Read()"/> does.</summary>
     /// <typeparam name="T">What the read answers.</typeparam>
     /// <param name="read">The read, whose answer must not keep the vault or read it later.</param>
-    /// <param name="locked">The answer while locked.</param>
+    /// <param name="locked">The answer while locked, and where a lock closed the copy before the read was done with it.</param>
     /// <returns>What <paramref name="read"/> answered, or <paramref name="locked"/>.</returns>
-    internal T Read<T>(Func<Vault, T> read, T locked)
+    internal T Read<T>(Func<Vault, T> read, T locked) => Answer(Read(), read, locked);
+
+    /// <summary>Reads as <see cref="Read{T}"/> does, but only the vault <paramref name="lifetime"/> unlocked, never one opened since.</summary>
+    /// <typeparam name="T">What the read answers.</typeparam>
+    /// <param name="lifetime">The unlock the read belongs to.</param>
+    /// <param name="read">The read, whose answer must not keep the vault or read it later.</param>
+    /// <param name="locked">The answer once that unlock has ended.</param>
+    /// <returns>What <paramref name="read"/> answered, or <paramref name="locked"/>.</returns>
+    internal T ReadFor<T>(SessionLifetime? lifetime, Func<Vault, T> read, T locked) => Answer(ReadUnder(lifetime), read, locked);
+
+    private static T Answer<T>(VaultRead borrowed, Func<Vault, T> read, T locked)
     {
         ArgumentNullException.ThrowIfNull(read);
 
-        using var borrowed = Read();
+        using (borrowed)
+        {
+            if (borrowed.Vault is not { } vault)
+            {
+                return locked;
+            }
 
-        return borrowed.Vault is { } vault ? read(vault) : locked;
+            try
+            {
+                return read(vault);
+            }
+            catch (Exception e) when (e is ObjectDisposedException or VaultException && vault.IsClosed)
+            {
+                return locked;
+            }
+        }
     }
 
     /// <summary>The file the open vault came from, or <see langword="null"/> when locked.</summary>
@@ -2175,11 +2206,28 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// to the unlock it was asked in: one still waiting when the vault locks is refused, never run on a later unlock's vault. One asked while
     /// the vault is locked is answered at once, so the window knows as it asks that the change is still its own to report.
     /// </remarks>
-    internal Task<WriteResult<T>> WriteAsync<T>(Func<Vault, T> edit, Func<T, bool> changed, DroppedEdit? about = null)
+    internal Task<WriteResult<T>> WriteAsync<T>(Func<Vault, T> edit, Func<T, bool> changed, DroppedEdit? about = null) =>
+        WriteForAsync(LifetimeNow(), edit, changed, about);
+
+    /// <summary>Writes as <see cref="WriteAsync{T}"/> does, but only to the vault <paramref name="lifetime"/> unlocked, never to one opened since.</summary>
+    /// <typeparam name="T">What the edit returns.</typeparam>
+    /// <param name="lifetime">The unlock the change was made under.</param>
+    /// <param name="edit">The edit, given the open vault.</param>
+    /// <param name="changed">Whether what <paramref name="edit"/> returned is a change to save.</param>
+    /// <param name="about">What the notice after a lock names when the lock loses this change; the vault when null.</param>
+    /// <returns>What happened.</returns>
+    internal async Task<WriteResult<T>> WriteForAsync<T>(SessionLifetime? lifetime, Func<Vault, T> edit, Func<T, bool> changed, DroppedEdit? about = null)
     {
-        return LifetimeNow() is { } lifetime
-            ? WritingAsync(() => WriteUnder(lifetime, edit, changed, about))
-            : Task.FromResult(new WriteResult<T>(WriteOutcome.Locked));
+        if (lifetime is null || UnlockedFor(lifetime) is null)
+        {
+            return new WriteResult<T>(WriteOutcome.Locked);
+        }
+
+        var written = await WritingAsync(() => WriteAndLook(lifetime, edit, changed, lockApart: false)).ConfigureAwait(true);
+
+        // Asked as the window learns of it, since a lock between the save's end and now found the window still waiting for the save to say.
+        SayIfNotSaved(written.Outcome, lifetime, about);
+        return written;
     }
 
     /// <summary>
@@ -2286,15 +2334,29 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     {
         ArgumentNullException.ThrowIfNull(lifetime);
 
-        var written = WriteMerging(lifetime, edit, changed, lockApart);
-        LookAfter(written.Outcome);
+        var written = WriteAndLook(lifetime, edit, changed, lockApart);
 
-        if (!lockApart && written.Outcome is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
+        if (!lockApart)
         {
-            SayNotSaved(lifetime, about);
+            SayIfNotSaved(written.Outcome, lifetime, about);
         }
 
         return written;
+    }
+
+    private WriteResult<T> WriteAndLook<T>(SessionLifetime lifetime, Func<Vault, T> edit, Func<T, bool> changed, bool lockApart)
+    {
+        var written = WriteMerging(lifetime, edit, changed, lockApart);
+        LookAfter(written.Outcome);
+        return written;
+    }
+
+    private void SayIfNotSaved(WriteOutcome written, SessionLifetime lifetime, DroppedEdit? about)
+    {
+        if (written is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
+        {
+            SayNotSaved(lifetime, about);
+        }
     }
 
     // A save that failed, or landed while the screens say it can't, knows more than the last look at the file.
@@ -2311,7 +2373,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <param name="about">What the notice names; the vault when null.</param>
     internal void SayNotSaved(SessionLifetime? lifetime, DroppedEdit? about)
     {
-        if (lifetime is { IsLive: false } && !ReferenceEquals(about, DroppedEdit.Nothing) && (about ?? _lockedVault) is { } lost)
+        // By the vault, which a lock detaches before it ends the lifetime: a write is refused from then on.
+        if (lifetime is not null && UnlockedFor(lifetime) is null && !ReferenceEquals(about, DroppedEdit.Nothing) && (about ?? _lockedVault) is { } lost)
         {
             NotSavedAtLock?.Invoke(this, lost);
         }

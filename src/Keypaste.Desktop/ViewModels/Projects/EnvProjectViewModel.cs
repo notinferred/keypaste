@@ -20,6 +20,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     private readonly ProjectConnections _connections;
     private IReadOnlyList<string> _copyRecords = [];
 
+    // Whether another screen has the table now, which then ends it.
+    private bool _tableMoved;
+
     // Whether this project was left, so nothing of the vault is read back into it.
     private bool _left;
 
@@ -31,6 +34,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <param name="picker">Where a file or folder is chosen, or null where there is none.</param>
     /// <param name="projectsChanged">Told when a write may have made this project or emptied it.</param>
     /// <param name="connections">What the window connects it to.</param>
+    /// <param name="table">Its table from the screen before this one, which goes on here, or null to read one.</param>
     internal EnvProjectViewModel(
         AppVaultSession session,
         ClipboardCountdown clipboard,
@@ -39,7 +43,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Action<string?, ToastTone>? announce = null,
         IVaultFilePicker? picker = null,
         Action? projectsChanged = null,
-        ProjectConnections? connections = null)
+        ProjectConnections? connections = null,
+        ProjectTableViewModel? table = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(clipboard);
@@ -63,7 +68,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Changes.Changed += OnCanChange;
 
         var actions = Actions();
-        Table = new ProjectTableViewModel(session, clipboard, name, actions) { EnvironmentMenu = EnvironmentMenu };
+        Table = table ?? new ProjectTableViewModel(session, clipboard, name, actions);
+        Table.MoveTo(clipboard, actions, EnvironmentMenu);
         Files = new ProjectFilesViewModel(_connections.Files, Table, picker, actions) { CheckFile = CheckFileAsync };
         Agents = new ProjectAgentsViewModel(session, Table, Files);
         Copy = new EnvCopyMenu(session, clipboard, name, report, _announce, Table.HoldsUnsavedIn);
@@ -139,7 +145,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     });
 
     /// <summary>Whether its vault locked under it.</summary>
-    internal bool IsLockedOut => !_session.IsUnlocked;
+    internal bool IsLockedOut => Table.IsLockedOut;
 
     /// <summary>What leaving would lose, or null.</summary>
     internal string? UnsavedDraft => Table.HoldsWork ? Table.LeaveQuestion : RenameDraft ?? EnvironmentRenameDraft;
@@ -179,9 +185,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
 
         Table.Reload();
-        using var read = _session.Read();
 
-        if (read.Vault is not { } vault)
+        if (_session.Read<(string? Record, string? Copy)?>(vault => (Unmatched(vault), CopyChanges(vault)), null) is not { } notices)
         {
             CloseImport();
             CloseGenerator();
@@ -193,8 +198,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        RecordNotice = Unmatched(vault);
-        CopyNotice = CopyChanges(vault);
+        (RecordNotice, CopyNotice) = notices;
     }
 
     /// <summary>The keys another copy changed that were not dismissed here, whose records a dismissal keeps; null when there are none.</summary>
@@ -231,7 +235,16 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         _projectsChanged();
     }
 
-    /// <summary>Nothing read out of the vault outlives this.</summary>
+    /// <summary>Lets go of the table, with all that is unsaved in it, for the screen that replaces this one.</summary>
+    internal ProjectTableViewModel HandOverTable()
+    {
+        Table.EndEdit();
+        Table.ShowsChanges = false;
+        _tableMoved = true;
+        return Table;
+    }
+
+    /// <summary>Nothing read out of the vault outlives this, but for a table handed over.</summary>
     public void Dispose()
     {
         _left = true;
@@ -240,6 +253,10 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         LeaveFolders(null);
         CloseGenerator();
         Files.Dispose();
-        Table.Dispose();
+
+        if (!_tableMoved)
+        {
+            Table.Dispose();
+        }
     }
 }

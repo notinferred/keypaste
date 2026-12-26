@@ -28,6 +28,9 @@ public enum ProjectTableChangeKind
 
     /// <summary>Takes that mark off, which hides them.</summary>
     MakeSecret = 7,
+
+    /// <summary>Takes out an environment that holds nothing; one with anything in it stays.</summary>
+    RemoveEnvironment = 8,
 }
 
 /// <summary>One change to a project's table.</summary>
@@ -64,6 +67,7 @@ public static class ProjectTableEdit
         HashSet<string> environments = [.. EnvironmentsOf(vault.ReadEnvSnapshot(), project)];
         HashSet<string> removed = new(StringComparer.Ordinal);
         HashSet<string> named = new(StringComparer.Ordinal);
+        HashSet<string> emptied = new(StringComparer.Ordinal);
 
         foreach (var change in changes)
         {
@@ -112,11 +116,16 @@ public static class ProjectTableEdit
                 case ProjectTableChangeKind.KeepName:
                     named.Add(change.Key);
                     break;
+
+                case ProjectTableChangeKind.RemoveEnvironment:
+                    environments.Remove(change.Environment!);
+                    emptied.Add(change.Environment!);
+                    break;
             }
         }
 
         KeepNames(vault, project, named, environments);
-        KeepEnvironments(vault, project, removed, environments);
+        KeepEnvironments(vault, project, removed, environments, emptied);
     }
 
     /// <summary>The items that changes would take out of an environment, where what agents may do with them can differ.</summary>
@@ -311,8 +320,8 @@ public static class ProjectTableEdit
         }
     }
 
-    /// <summary>Leaves each environment with an item, the empty one that holds it open when it has no other, and takes away what a removed key left.</summary>
-    private static void KeepEnvironments(Vault vault, string project, HashSet<string> removed, HashSet<string> environments)
+    /// <summary>Leaves each environment with an item, the empty one that holds it open when it has no other, and takes away what a removed key or environment left.</summary>
+    private static void KeepEnvironments(Vault vault, string project, HashSet<string> removed, HashSet<string> environments, HashSet<string> emptied)
     {
         foreach (var entry in vault.ReadEnvSnapshot().Entries.Where(entry => entry.IsTaggedInto(project)
             && ProjectTable.KeptName(entry, project) is { } name && removed.Contains(name)).ToList())
@@ -322,12 +331,19 @@ public static class ProjectTableEdit
 
         var snapshot = vault.ReadEnvSnapshot();
 
-        foreach (var environment in environments)
+        foreach (var environment in environments.Concat(emptied))
         {
             var inside = snapshot.Entries.Where(entry => entry.IsTaggedInto(project, environment)).ToList();
             var holders = inside.Where(entry => ProjectTable.IsEmptyOwn(entry, project) && EnvConvention.IsEnvironmentHolder(entry.Name.Title)).ToList();
 
-            if (inside.Count == 0)
+            if (emptied.Contains(environment))
+            {
+                if (inside.Count == holders.Count)
+                {
+                    holders.ForEach(holder => vault.DeleteForGood(holder.Name with { Uuid = holder.Uuid }));
+                }
+            }
+            else if (inside.Count == 0)
             {
                 vault.CreateVariableItem(new EntryName(EnvConvention.GroupPath(project), Free(snapshot, project, environment)), TagOf(project, environment));
             }

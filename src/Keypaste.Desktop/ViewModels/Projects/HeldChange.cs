@@ -35,14 +35,56 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
     /// <inheritdoc/>
     public override string ToString() => Shape.ToString();
 
-    /// <summary>What takes changes back, read from the vault before they are written.</summary>
+    internal static void Dispose(IEnumerable<HeldChange> changes)
+    {
+        foreach (var change in changes)
+        {
+            change.Dispose();
+        }
+    }
+
+    /// <summary>What takes changes back, read from the vault before they are written; none where a value they replace can't be read, since part of a save is never taken back.</summary>
     internal static IReadOnlyList<HeldChange> Reversing(Vault vault, string project, IReadOnlyList<HeldChange> changes, ClipboardCountdown clipboard)
+    {
+        List<HeldChange> undo = [];
+        var isWhole = false;
+
+        try
+        {
+            isWhole = TryReverse(vault, project, [.. changes.Select(change => change.Shape)], clipboard, undo);
+            return isWhole ? undo : [];
+        }
+        finally
+        {
+            if (!isWhole)
+            {
+                Dispose(undo);
+            }
+        }
+    }
+
+    private static bool TryReverse(Vault vault, string project, IReadOnlyList<ProjectTableChange> changes, ClipboardCountdown clipboard, List<HeldChange> undo)
     {
         using var marks = new ValueMarks();
         var table = ProjectTable.Read(vault, project, marks, TimeProvider.System);
-        List<HeldChange> undo = [];
 
-        foreach (var name in changes.Where(change => change.Shape.Key.Length > 0).Select(change => change.Shape.Key).Distinct(StringComparer.Ordinal))
+        // A login's value is the login's, whatever becomes of the key it was typed for.
+        foreach (var change in changes)
+        {
+            if (change is not { Kind: ProjectTableChangeKind.SetValue, Login: { } written })
+            {
+                continue;
+            }
+
+            if (ProjectTableViewModel.ReadField(vault, written) is not { } value)
+            {
+                return false;
+            }
+
+            undo.Add(Writing(change, value, clipboard));
+        }
+
+        foreach (var name in changes.Where(change => change.Key.Length > 0).Select(change => change.Key).Distinct(StringComparer.Ordinal))
         {
             if (table.Keys.FirstOrDefault(key => string.Equals(key.Name, name, StringComparison.Ordinal)) is not { } key)
             {
@@ -50,33 +92,39 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
                 continue;
             }
 
-            var mine = changes.Where(change => string.Equals(change.Shape.Key, name, StringComparison.Ordinal)).ToList();
+            var mine = changes.Where(change => string.Equals(change.Key, name, StringComparison.Ordinal)).ToList();
 
-            if (!key.IsNotSecret && mine.Exists(change => change.Shape.Kind == ProjectTableChangeKind.MarkNotSecret))
+            if (!key.IsNotSecret && mine.Exists(change => change.Kind == ProjectTableChangeKind.MarkNotSecret))
             {
                 undo.Add(new(new ProjectTableChange(ProjectTableChangeKind.MakeSecret, name)));
             }
 
-            foreach (var cell in key.Cells.Where(cell => mine.Exists(change => change.Shape.Kind == ProjectTableChangeKind.RemoveKey || change.Shape.Environment == cell.Environment)))
-            {
-                var writesLogin = mine.Exists(change => change.Shape is { Kind: ProjectTableChangeKind.SetValue, Login: not null } shape && shape.Environment == cell.Environment);
+            var changed = mine.Exists(change => change.Kind == ProjectTableChangeKind.RemoveKey) ? key.Cells
+                : mine.Where(change => change is { Environment: not null } and not { Kind: ProjectTableChangeKind.SetValue, Login: not null })
+                    .Select(change => key.Cells.FirstOrDefault(cell => cell.Environment == change.Environment) ?? new ProjectTableCell(change.Environment!));
 
+            foreach (var cell in changed)
+            {
                 if (!cell.HasValue)
                 {
                     undo.Add(new(new ProjectTableChange(ProjectTableChangeKind.RemoveValue, name, cell.Environment)));
                 }
-                else if (cell.Login is { } login && !writesLogin)
+                else if (cell.Login is { } login)
                 {
                     undo.Add(new(new ProjectTableChange(ProjectTableChangeKind.UseLogin, name, cell.Environment, Login: login)));
                 }
                 else if (ProjectTable.ReadValue(vault, project, name, cell.Environment) is { } value)
                 {
-                    undo.Add(Writing(new(ProjectTableChangeKind.SetValue, name, cell.Environment, Login: cell.Login), value, clipboard));
+                    undo.Add(Writing(new(ProjectTableChangeKind.SetValue, name, cell.Environment), value, clipboard));
+                }
+                else
+                {
+                    return false;
                 }
             }
 
             // After the values are back, so it shows them.
-            if (key.IsNotSecret && mine.Exists(change => change.Shape.Kind is ProjectTableChangeKind.RemoveKey or ProjectTableChangeKind.MakeSecret))
+            if (key.IsNotSecret && mine.Exists(change => change.Kind is ProjectTableChangeKind.RemoveKey or ProjectTableChangeKind.MakeSecret))
             {
                 undo.Add(new(new ProjectTableChange(ProjectTableChangeKind.MarkNotSecret, name)));
             }
@@ -87,6 +135,13 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
             }
         }
 
-        return undo;
+        // An environment goes with what was put in it; one added empty has nothing to take back, and a project's first ones stay with it.
+        if (undo.Count > 0 && table.Environments.Count > 0)
+        {
+            undo.AddRange(changes.Where(change => change.Kind == ProjectTableChangeKind.AddEnvironment && !table.Environments.Contains(change.Environment, StringComparer.Ordinal))
+                .Select(change => new HeldChange(change with { Kind = ProjectTableChangeKind.RemoveEnvironment })));
+        }
+
+        return true;
     }
 }

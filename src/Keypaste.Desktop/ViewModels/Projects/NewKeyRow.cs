@@ -6,12 +6,25 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <summary>The table's row for a key being added: its name and a value for each environment, or one for them all.</summary>
 internal sealed partial class NewKeyRow : ObservableObject, IDisposable
 {
+    private readonly Dictionary<string, SecretField> _values = new(StringComparer.Ordinal);
+    private readonly ClipboardCountdown _clipboard;
+
     internal NewKeyRow(ClipboardCountdown clipboard, IReadOnlyList<string> environments, IReadOnlyList<string> shown, string name)
     {
-        Values = environments.ToDictionary(environment => environment, _ => new SecretField(clipboard) { TakesLines = true }, StringComparer.Ordinal);
+        _clipboard = clipboard;
+        Follow(environments, null);
         First = shown is [var first, ..] ? first : environments is [var any, ..] ? any : null;
-        OffersSame = environments.Count > 1;
         Name = name;
+    }
+
+    /// <summary>Takes a value for each environment the table has, keeping what is typed for one under its new name.</summary>
+    internal void Follow(IReadOnlyList<string> environments, (string From, string To)? renamed)
+    {
+        foreach (var environment in environments)
+        {
+            // Under both names, as the row drawn until now still asks for the old one.
+            _values.TryAdd(environment, renamed is { } name && name.To == environment && _values.TryGetValue(name.From, out var typed) ? typed : new SecretField(_clipboard) { TakesLines = true });
+        }
     }
 
     [ObservableProperty]
@@ -23,7 +36,7 @@ internal sealed partial class NewKeyRow : ObservableObject, IDisposable
     [ObservableProperty]
     internal partial bool IsSame { get; set; }
 
-    internal bool OffersSame { get; }
+    internal bool OffersSame => _values.Count > 1;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasProblem))]
@@ -34,7 +47,7 @@ internal sealed partial class NewKeyRow : ObservableObject, IDisposable
     /// <summary>The first environment in view, whose value the others take when they are the same.</summary>
     internal string? First { get; }
 
-    internal IReadOnlyDictionary<string, SecretField> Values { get; }
+    internal IReadOnlyDictionary<string, SecretField> Values => _values;
 
     /// <summary>The value an environment would get.</summary>
     internal SecretField ValueFor(string environment) => IsSame && First is { } first ? Values[first] : Values[environment];
