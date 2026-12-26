@@ -75,6 +75,7 @@ public sealed class SaveRequestRulesTests : IDisposable
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (denied.Decision, denied.Method));
         Assert.Equal(AuditMethod.Cooldown, again.Method);
+        Assert.Matches("^the same request was refused a moment ago and can be asked again in (1 minute|[1-9][0-9]? seconds?)$", again.Reason);
         Assert.Single(_owner.Channel.Questions);
         Assert.Null(_owner.Reopened(vault => vault.Find(new EntryName("work", "stripe"))));
     }

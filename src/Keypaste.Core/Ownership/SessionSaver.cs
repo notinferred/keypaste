@@ -165,7 +165,8 @@ public sealed partial class SessionSaver
 
         if (isAsked && !isAllowed)
         {
-            var said = await _gate.AskAsync([cooldownKey ?? $"save\0{where}\0{request.Named}"], question, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
+            string[] cooldownKeys = [cooldownKey ?? $"save\0{where}\0{request.Named}"];
+            var said = await _gate.AskAsync(cooldownKeys, question, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
 
             if (!lifetime.IsLive || waiting.IsCancellationRequested)
             {
@@ -182,7 +183,7 @@ public sealed partial class SessionSaver
             var why = said.Answer switch
             {
                 ApprovalAnswer.Denied => request.Supplied ? "a person did not save the value the agent supplied" : "a person did not save a value there",
-                ApprovalAnswer.Cooldown => "the same request was refused a moment ago",
+                ApprovalAnswer.Cooldown => _gate.RefusedLately(cooldownKeys),
                 ApprovalAnswer.TimedOut => "nobody answered inside the window",
                 ApprovalAnswer.Busy => "another prompt was already waiting for an answer",
                 ApprovalAnswer.Cancelled => ApprovalAnswers.StoppedWaiting,

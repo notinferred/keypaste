@@ -58,7 +58,12 @@ internal static class ToolText
 
     // The answers to a lookup.
 
-    internal const string NoMatch = "No visible match. Try other words, or call find with no arguments for an overview. If it isn't there, ask the person here what it's called in keypaste.";
+    // Said whether or not an item out of its view matches, so it tells nothing of one.
+    private const string _outOfView = "If the person keeps it in keypaste, they can put it in a project, or let this agent see more there, under Agents › Can see.";
+
+    internal const string NoMatch = $"No visible match. Try other words, or call find with no arguments for an overview. If it isn't there, ask the person here what it's called. {_outOfView}";
+
+    internal const string SameKey = "Several items hold this key. If their values differ, the person picks which one on keypaste's card.";
 
     internal const string NothingExposed = "This agent can see nothing in this vault yet. The person chooses what it sees in keypaste, under Agents.";
 
@@ -83,7 +88,7 @@ internal static class ToolText
 
     internal const string DeniedByHuman = "The person denied this request by clicking Deny in keypaste. Nothing was given, and this isn't an error. Don't ask again or look for another way unless they tell you to. Go on without it, or ask them here.";
 
-    internal const string Cooldown = "This was refused a moment ago, so the person wasn't asked again. Go on without it, or ask them here.";
+    internal const string Cooldown = "Go on without it, or ask the person here. Ask again after that time only if they tell you to.";
 
     internal const string Blocked = "This is set to Never for agents. Only the person can change that, in keypaste, under Agents.";
 
@@ -91,7 +96,7 @@ internal static class ToolText
 
     internal const string RunOff = "This tool has no name of its own in keypaste, so it can't run commands and nothing was started. Ask the person to connect it in keypaste, under Agents.";
 
-    internal const string OutOfScope = "No visible match, so nobody was asked. Call find to see what this agent can see, or ask the person here which item to use.";
+    internal const string OutOfScope = $"No visible match, so nobody was asked. Call find to see what this agent can see, or ask the person here which item to use. {_outOfView}";
 
     internal const string NotConnected = "This agent isn't connected in this vault, so nothing was given. Ask the person to connect it there, in keypaste under Agents.";
 
@@ -187,7 +192,6 @@ internal static class ToolText
         AuditMethod.NotConnected => NotConnected,
         AuditMethod.TimedOut => TimedOut,
         AuditMethod.Busy => Busy,
-        AuditMethod.Cooldown => Cooldown,
         AuditMethod.Prompt => DeniedByHuman,
         AuditMethod.Cancelled => Cancelled,
         AuditMethod.Undeliverable => Undeliverable,
@@ -199,13 +203,18 @@ internal static class ToolText
         _ => ApproverFailed,
     };
 
-    /// <summary>The denial, with the owner's reason where the request itself was wrong; its names are the vault's, so it travels as a JSON string.</summary>
+    /// <summary>The denial, with the owner's reason where the request itself was wrong or came too soon after a refusal; its names are the vault's, so it travels as a JSON string.</summary>
     internal static string Refusal(AuditMethod method, string reason) =>
-        method != AuditMethod.InvalidRequest ? Refusal(method)
+        method is not (AuditMethod.InvalidRequest or AuditMethod.Cooldown) ? Refusal(method)
         : ToolResults.Json(writer =>
         {
             writer.WriteString("status", "not asked");
             writer.WriteString("why", DisplayTextSanitizer.Sanitize(reason, CredentialRequestRules.MaximumReasonLength).Text);
+
+            if (method == AuditMethod.Cooldown)
+            {
+                writer.WriteString("next", Cooldown);
+            }
         });
 
     internal static string Invalid(string argument, string rule) =>

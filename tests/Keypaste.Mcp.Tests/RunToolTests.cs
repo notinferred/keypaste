@@ -327,6 +327,21 @@ public sealed class RunToolTests : IDisposable
         AssertNoValue(harness.Transcript);
     }
 
+    [Theory]
+    [InlineData("bank")]
+    [InlineData("nothing")]
+    public async Task ASearchOutsideTheAgentsView_SaysHowThePersonCanLetItSeeMore(string text)
+    {
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
+        await using var harness = new McpHarness(owner.PipeName, VaultPath);
+        var client = await harness.StartAsync("--expose", "env/**");
+
+        var result = await client.CallToolAsync(ToolText.FindToolName, new Dictionary<string, object?> { ["text"] = text }, cancellationToken: Token);
+
+        Assert.Equal(ToolText.NoMatch, TextOf(result));
+        Assert.EndsWith("or let this agent see more there, under Agents › Can see.", TextOf(result), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task AReferenceOutsideTheAgentsView_IsRefusedUnasked()
     {
@@ -338,9 +353,13 @@ public sealed class RunToolTests : IDisposable
         run["env"] = new Dictionary<string, string> { ["BANK"] = "kp:///personal/bank" };
 
         var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
+        run["env"] = new Dictionary<string, string> { ["BANK"] = "kp:///personal/nothing" };
+        var missing = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
 
         Assert.True(result.IsError);
         Assert.Equal(ToolText.OutOfScope, TextOf(result));
+        Assert.Equal(ToolText.OutOfScope, TextOf(missing));
+        Assert.Contains("under Agents › Can see", TextOf(missing), StringComparison.Ordinal);
         Assert.Equal(0, owner.Asked);
     }
 

@@ -125,6 +125,26 @@ public sealed class FindToolTests
         Assert.Equal("""{"items":[{"id":"kp://acme/dev/RESEND_KEY","has_value":false,"why":"exact name"}]}""", TextOf(empty));
     }
 
+    /// <summary>One key on two items has one id, so each line says its item, and the answer who settles which is used.</summary>
+    [Theory]
+    [InlineData("first shop", "second shop")]
+    [InlineData("shop", "shop")]
+    public async Task A_key_two_items_hold_is_shown_with_each_items_folder(string one, string other)
+    {
+        await using var harness = new McpHarness();
+        harness.Approver.Found = Unlocked(
+            Item(new EntryName(one, "Stripe") with { Uuid = new string('A', 32) }, ["env:acme:dev"], fields: ["STRIPE_KEY"]),
+            Item(new EntryName(other, "Stripe") with { Uuid = new string('B', 32) }, ["env:acme:dev"], fields: ["STRIPE_KEY"]));
+        harness.Approver.Start();
+        var client = await harness.StartAsync();
+
+        var found = await FindAsync(client, new() { ["text"] = "STRIPE_KEY" });
+
+        Assert.Equal(
+            $$"""{"items":[{"id":"kp://acme/dev/STRIPE_KEY","name":"{{one}}/Stripe","why":"exact name"},{"id":"kp://acme/dev/STRIPE_KEY","name":"{{other}}/Stripe","why":"exact name"}],"note":"Several items hold this key. If their values differ, the person picks which one on keypaste's card."}""",
+            TextOf(found));
+    }
+
     [Fact]
     public async Task An_items_id_and_field_are_what_ask_takes()
     {

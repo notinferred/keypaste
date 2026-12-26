@@ -120,7 +120,7 @@ public sealed partial class SessionAuthority
 
             if (said is not { Allows: true, Picked: { } picked } || clash.Holders.FirstOrDefault(holder => holder.Source.Item == picked.Item && RequestSubject.Parse(holder.Source.Field) == picked.Field) is not { } chosen)
             {
-                var why = NotPicked(said.Answer);
+                var why = said.Answer == ApprovalAnswer.Cooldown ? environments.Gate.RefusedLately([cooldownKey]) : NotPicked(said.Answer);
                 Record(AuditDecision.Denied, said.Answer.ToAuditMethod(), why, null);
                 environments.Narrate?.Invoke($"no pick for {clash.Key} in {clash.Project} · {clash.Stage}: {why}");
                 return (said.Answer.ToAuditMethod(), $"{clash.Key} {EnvResolution.OnSeveralItems} with different values, and {why}");
@@ -144,7 +144,6 @@ public sealed partial class SessionAuthority
     private static string NotPicked(ApprovalAnswer answer) => answer switch
     {
         ApprovalAnswer.Denied => "a person did not pick which item answers for it",
-        ApprovalAnswer.Cooldown => "the same request was refused a moment ago",
         ApprovalAnswer.TimedOut => "nobody answered inside the window",
         ApprovalAnswer.Busy => "another prompt was already waiting for an answer",
         ApprovalAnswer.Cancelled => ApprovalAnswers.StoppedWaiting,

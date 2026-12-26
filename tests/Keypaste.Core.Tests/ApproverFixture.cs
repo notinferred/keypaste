@@ -25,6 +25,9 @@ internal sealed class ApproverFixture : IDisposable
 
     internal FakeChannel Channel { get; } = new();
 
+    /// <summary>What an agent is told that asks again 20 seconds after a refusal.</summary>
+    internal const string RefusedLately = "the same request was refused a moment ago and can be asked again in 40 seconds";
+
     internal ManualClock Clock { get; } = new();
 
     internal ApprovalGate Gate { get; }

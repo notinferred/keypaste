@@ -132,16 +132,18 @@ public sealed partial class ApproverHandler
 
         if (cooldownKeys.Any(_gate.IsInCooldown))
         {
-            _narrate?.Invoke($"refused a set: {Explain(ApprovalAnswer.Cooldown)}");
-            return SetRefused(AuditMethod.Cooldown, Explain(ApprovalAnswer.Cooldown), shown);
+            var why = _gate.RefusedLately(cooldownKeys);
+            _narrate?.Invoke($"refused a set: {why}");
+            return SetRefused(AuditMethod.Cooldown, why, shown);
         }
 
         var answer = await _gate.AskAsync(cooldownKeys, question, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
 
         if (!answer.Allows)
         {
-            _narrate?.Invoke($"refused a set of {asked.Count} fields for {client}: {Explain(answer.Answer)}");
-            return SetRefused(answer.Answer.ToAuditMethod(), Explain(answer.Answer), shown);
+            var why = Explain(answer.Answer, cooldownKeys);
+            _narrate?.Invoke($"refused a set of {asked.Count} fields for {client}: {why}");
+            return SetRefused(answer.Answer.ToAuditMethod(), why, shown);
         }
 
         // From the start again, by the rules and the vault as they are now.

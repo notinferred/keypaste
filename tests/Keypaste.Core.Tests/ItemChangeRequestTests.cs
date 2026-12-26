@@ -117,6 +117,7 @@ public sealed class ItemChangeRequestTests : IDisposable
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (denied.Decision, denied.Method));
         Assert.Equal(AuditMethod.Cooldown, again.Method);
+        Assert.Matches("^a change to the same item was refused a moment ago and can be asked again in (1 minute|[1-9][0-9]? seconds?)$", again.Reason);
         Assert.Equal(AuditDecision.Granted, tagged.Decision);
         Assert.Equal(1, _channel.Asked);
         Assert.NotNull(Reopened(vault => vault.Find(_github)));

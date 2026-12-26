@@ -766,8 +766,9 @@ public sealed partial class ApproverHandler
         // specific and more recent than the rule that held then; only changing that rule ends the refusal.
         if (_gate.IsInCooldown(cooldownKey))
         {
-            _narrate?.Invoke($"refused {display}: {Explain(ApprovalAnswer.Cooldown)}");
-            return Refused(AuditMethod.Cooldown, Explain(ApprovalAnswer.Cooldown), display) with { Item = itemId, Typed = decided.Named };
+            var why = _gate.RefusedLately([cooldownKey]);
+            _narrate?.Invoke($"refused {display}: {why}");
+            return Refused(AuditMethod.Cooldown, why, display) with { Item = itemId, Typed = decided.Named };
         }
 
         if (decided.Rule == AccessRule.Allow)
@@ -868,16 +869,18 @@ public sealed partial class ApproverHandler
 
         if (cooldownKeys.Any(_gate.IsInCooldown))
         {
-            _narrate?.Invoke($"refused {display}: {Explain(ApprovalAnswer.Cooldown)}");
-            return Refused(AuditMethod.Cooldown, Explain(ApprovalAnswer.Cooldown), display);
+            var why = _gate.RefusedLately(cooldownKeys);
+            _narrate?.Invoke($"refused {display}: {why}");
+            return Refused(AuditMethod.Cooldown, why, display);
         }
 
         var answer = await _gate.AskAsync(cooldownKeys, question, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
 
         if (!answer.Allows)
         {
-            _narrate?.Invoke($"refused {display} for {question.Ask.Agent}: {Explain(answer.Answer)}");
-            return Refused(answer.Answer.ToAuditMethod(), Explain(answer.Answer), display);
+            var why = Explain(answer.Answer, cooldownKeys);
+            _narrate?.Invoke($"refused {display} for {question.Ask.Agent}: {why}");
+            return Refused(answer.Answer.ToAuditMethod(), why, display);
         }
 
         return new Judged(null, new PersonsYes(question, answer));
@@ -899,7 +902,7 @@ public sealed partial class ApproverHandler
     {
         if (!answer.Releases())
         {
-            var refused = Explain(answer);
+            var refused = Explain(answer, [cooldownKey]);
             _narrate?.Invoke($"refused {display} for {client}: {refused}");
             return Refused(answer.ToAuditMethod(), refused, display) with { Item = itemId, Typed = decided.Named };
         }
@@ -1159,14 +1162,14 @@ public sealed partial class ApproverHandler
         Entry = entry,
     };
 
-    private static string Explain(ApprovalAnswer answer) => answer switch
+    private string Explain(ApprovalAnswer answer, IEnumerable<string> cooldownKeys) => answer switch
     {
         ApprovalAnswer.Denied => "a person refused this request",
         ApprovalAnswer.TimedOut => "nobody answered inside the window",
         ApprovalAnswer.AskedOnly => Ownership.SessionAuthority.NotAnsweredYet,
         ApprovalAnswer.Cancelled => ApprovalAnswers.StoppedWaiting,
         ApprovalAnswer.Busy => "another prompt was already waiting for an answer",
-        ApprovalAnswer.Cooldown => "the same request was refused a moment ago",
+        ApprovalAnswer.Cooldown => _gate.RefusedLately(cooldownKeys),
         ApprovalAnswer.NoChannel => "there was nowhere to ask a person",
         _ => "asking a person went wrong",
     };

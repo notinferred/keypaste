@@ -128,13 +128,15 @@ public sealed class AskToolTests
         var client = await harness.StartAsync();
 
         var denied = await AskAsync(client, _key);
-        harness.Approver.ValueAnswer = new ValueReply(AuditDecision.Denied, AuditMethod.Cooldown, "a request from the same requester was refused a moment ago");
+        harness.Approver.ValueAnswer = new ValueReply(AuditDecision.Denied, AuditMethod.Cooldown, "the same request was refused a moment ago and can be asked again in 40 seconds");
         var unasked = await AskAsync(client, _key);
 
         Assert.NotEqual(true, denied.IsError);
         Assert.Equal(ToolText.DeniedByHuman, TextOf(denied));
         Assert.True(unasked.IsError);
-        Assert.Equal(ToolText.Cooldown, TextOf(unasked));
+        Assert.Equal(
+            """{"status":"not asked","why":"the same request was refused a moment ago and can be asked again in 40 seconds","next":"Go on without it, or ask the person here. Ask again after that time only if they tell you to."}""",
+            TextOf(unasked));
     }
 
     [Fact]
