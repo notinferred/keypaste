@@ -187,8 +187,12 @@ internal sealed partial class ShellViewModel
                         return;
                     }
 
-                    Current = Destinations.Of(DestinationKind.AgentActivity);
-                    (Content as AgentsViewModel)?.OpenConnect(tool.Id);
+                    // For this vault by name, as it can lock on the way there too.
+                    Leave(() =>
+                    {
+                        MoveTo(Destinations.Of(DestinationKind.AgentActivity), session);
+                        (Content as AgentsViewModel)?.OpenConnect(tool.Id);
+                    });
                 }))
             : null;
 

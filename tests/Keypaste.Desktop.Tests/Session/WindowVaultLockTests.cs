@@ -133,7 +133,7 @@ public sealed class WindowVaultLockTests
         window.LockFirst();
 
         held.Release();
-        Assert.True(await saving);
+        await saving;
         WindowInput.Drain();
 
         Assert.Equal("TYPED_SINCE", window.Shown.NewKey?.Name);

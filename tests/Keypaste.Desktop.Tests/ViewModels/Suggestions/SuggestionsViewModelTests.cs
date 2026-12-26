@@ -251,8 +251,10 @@ public sealed class SuggestionsViewModelTests
     }
 
     /// <summary>A lock can come before the list is made again, and a line shown until then is still about its own vault.</summary>
-    [Fact]
-    public async Task The_tools_line_of_a_vault_that_locked_opens_no_other_vaults_agents()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_tools_line_of_a_vault_that_locked_opens_no_other_vaults_agents(bool onTheWay)
     {
         using var fixture = new SuggestionsFixture();
         using var another = new TempVault();
@@ -265,10 +267,26 @@ public sealed class SuggestionsViewModelTests
         fixture.Shell.ShowVaultOf(second.Session);
         var line = fixture.Row(SetUpKind.AITool);
 
-        vaults.LockAlone(second);
+        if (onTheWay)
+        {
+            fixture.Shell.PropertyChanged += (_, change) =>
+            {
+                if (change.PropertyName == nameof(fixture.Shell.Current) && second.Session.IsUnlocked)
+                {
+                    second.Session.Lock(VaultLockReason.Manual);
+                }
+            };
+        }
+        else
+        {
+            vaults.LockAlone(second);
+        }
+
         await line.ActCommand.ExecuteAsync(null);
 
+        Assert.False(second.Session.IsUnlocked);
         Assert.IsNotType<AgentsViewModel>(fixture.Shell.Content);
+        fixture.Shell.CountWhenAVaultChanged();
         Assert.DoesNotContain(SetUpKind.AITool, fixture.Kinds);
     }
 

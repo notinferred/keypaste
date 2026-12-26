@@ -230,10 +230,82 @@ public sealed class TableOrderTests : IDisposable
         Assert.True(on.Table.HoldsUnwritten);
 
         held.Release();
-        Assert.True(await saving);
+        await saving;
+        Assert.Equal("made-up-session-new", on.Saved("SESSION_SECRET", "prod"));
         Assert.Equal("TYPED_SINCE", on.Table.NewKey!.Name);
         Assert.Null(on.Saved("TYPED_SINCE", "prod"));
     });
+
+    /// <summary>The Add key button and Enter put the row in the table at any time.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_key_added_during_a_save_stays_unsaved(bool succeeds) => HeadlessSession.On(async () =>
+    {
+        using var on = new TableFixture();
+        on.Table.Type("SESSION_SECRET", "prod", "made-up-session-new");
+        on.Table.AddKey(string.Empty);
+        using var held = LockDuringASaveTests.Held.At(on.Session.Unlocked!, "writing", succeeds ? null : new VaultException("There is not enough space on the disk."));
+        var saving = on.Table.SaveAllAsync();
+        held.WaitUntilReached();
+        on.Table.NewKey!.Name = "ADDED_SINCE";
+        on.Table.NewKey.Values["prod"].Load("made-up-added-since");
+        Assert.True(on.Table.FinishNewKey());
+        Assert.True(on.Table.HoldsUnwritten);
+
+        held.Release();
+        await saving;
+
+        Assert.Equal("made-up-added-since", on.Table.Find("ADDED_SINCE")?["prod"].Read());
+        Assert.Equal(succeeds ? 1 : 2, on.Table.ChangeCount);
+        Assert.Null(on.Saved("ADDED_SINCE", "prod"));
+    });
+
+    /// <summary>Undo takes back what its own save wrote and nothing written since.</summary>
+    [Theory]
+    [InlineData("SESSION_SECRET", "prod", "made-up-session-shared")]
+    [InlineData("ALGOLIA_APP_ID", "dev", null)]
+    public async Task Undo_leaves_a_value_changed_since(string key, string environment, string? before)
+    {
+        Assert.Equal(before, _on.Saved(key, environment));
+        Table.Type(key, environment, "made-up-by-the-save");
+        Table.Type("NODE_ENV", "dev", "made-up-beside-it");
+        var nodeBefore = _on.Saved("NODE_ENV", "dev");
+        Assert.True(await Table.SaveAllAsync());
+        Elsewhere(new ProjectTableChange(ProjectTableChangeKind.SetValue, key, environment, "made-up-since"));
+
+        await _on.UndoAsync(() => _on.Cell("NODE_ENV", "dev").Read() == nodeBefore);
+
+        Assert.Equal("made-up-since", _on.Saved(key, environment));
+        Assert.Equal(nodeBefore, _on.Saved("NODE_ENV", "dev"));
+        Assert.Null(_on.Problem);
+    }
+
+    [Fact]
+    public async Task Undo_leaves_a_logins_value_changed_since()
+    {
+        Table.Type("STRIPE_SECRET_KEY", "dev", "made-up-stripe-new");
+        Table.Type("NODE_ENV", "dev", "made-up-beside-it");
+        Assert.True(await Table.SaveAllAsync());
+        var login = _on.Cell("STRIPE_SECRET_KEY", "dev").Saved.Login!;
+        Elsewhere(new ProjectTableChange(ProjectTableChangeKind.SetValue, "STRIPE_SECRET_KEY", "dev", "made-up-stripe-since", login));
+
+        await _on.UndoAsync(() => _on.Cell("NODE_ENV", "dev").Read() != "made-up-beside-it");
+
+        Assert.Equal("made-up-stripe-since", _on.Saved("STRIPE_SECRET_KEY", "dev"));
+    }
+
+    [Fact]
+    public async Task Undo_leaves_a_key_it_added_that_got_another_value_since()
+    {
+        Table.Type("ADDED_KEY", "dev", "made-up-by-the-save");
+        Assert.True(await Table.SaveAllAsync());
+        Elsewhere(new ProjectTableChange(ProjectTableChangeKind.SetValue, "ADDED_KEY", "prod", "made-up-since"));
+
+        await _on.UndoAsync(() => Table.Find("ADDED_KEY") is { } key && !key["dev"].HasValue);
+
+        Assert.Equal((null, "made-up-since"), (_on.Saved("ADDED_KEY", "dev"), _on.Saved("ADDED_KEY", "prod")));
+    }
 
     // Written to the same vault by another screen or program, with the table not told.
     private void Elsewhere(ProjectTableChange change) =>

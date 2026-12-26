@@ -301,6 +301,7 @@ internal sealed partial class ProjectTableViewModel
         IsSaving = true;
         var count = ChangeCount;
         var changes = Pending();
+        var taken = _taken = new Taken([.. _added], [.. _keys.Where(key => key.IsNew || key.IsRemoved).Select(key => key.Name)], Drafts().ToHashSet());
         HashSet<string> reached = [.. _keys.Where(key => key.IsChanged).SelectMany(key => key.IsRemoved ? Environments : key.Cells.Where(cell => cell.Draft is not null).Select(cell => cell.Environment))];
 
         try
@@ -315,18 +316,19 @@ internal sealed partial class ProjectTableViewModel
             // The vault may have locked on the way, with everything here cleared.
             if (!_disposed)
             {
-                Forget();
+                Forget(taken);
                 Load();
             }
 
             var offer = Undoing(undo);
             SayWritten(UseText.SavedChanges(count), await _actions.Saved(reached).ConfigureAwait(true), offer);
             _actions.ProjectsChanged();
-            return true;
+            return !HoldsWork;
         }
         finally
         {
             changes.ForEach(change => change.Dispose());
+            _taken = null;
             EndSaving();
         }
     }
@@ -344,14 +346,22 @@ internal sealed partial class ProjectTableViewModel
                 _unlock,
                 vault =>
                 {
-                    undo = HeldChange.Reversing(vault, project, changes, clipboard);
-                    ProjectTableEdit.Apply(vault, project, [.. changes.Select(change => change.Compose())]);
+                    var standing = HeldChange.Standing(vault, project, changes);
+
+                    if (standing.Count == 0)
+                    {
+                        return false;
+                    }
+
+                    undo = HeldChange.Reversing(vault, project, standing, clipboard);
+                    ProjectTableEdit.Apply(vault, project, [.. standing.Select(change => change.Compose())]);
+                    HeldChange.Note(vault, project, undo);
                     return true;
                 },
                 changed => changed,
                 DroppedEdit).ConfigureAwait(true);
 
-            if (write.Outcome != WriteOutcome.Saved)
+            if (write.Outcome is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
             {
                 _actions.Report(EntryNameSanitizer.SanitizeProse(write.Problem(redo) ?? Strings.NotSaved, 1024).Text);
                 return null;
@@ -571,18 +581,31 @@ internal sealed partial class ProjectTableViewModel
         }
     }
 
+    // What a save took with it as it began; what is typed since is in no save.
+    private sealed record Taken(HashSet<string> Added, HashSet<string> Keys, HashSet<TableDraft> Drafts);
+
+    private Taken? _taken;
+
+    private IEnumerable<TableDraft> Drafts() => _keys.SelectMany(key => key.Cells).Select(cell => cell.Draft).OfType<TableDraft>();
+
+    private bool HoldsMoreThan(Taken taken) =>
+        _added.Exists(added => !taken.Added.Contains(added)) || _keys.Exists(key => (key.IsNew || key.IsRemoved) && !taken.Keys.Contains(key.Name)) || Drafts().Any(draft => !taken.Drafts.Contains(draft));
+
     // A saved draft is the vault's now, so reading the table again carries none of it over.
-    private void Forget()
+    private void Forget(Taken taken)
     {
-        _added.Clear();
-        _staying.Clear();
+        _added.RemoveAll(taken.Added.Contains);
+        _staying.RemoveWhere(taken.Keys.Contains);
         List<TableKeyRow> gone = [];
 
         foreach (var key in _keys)
         {
-            Drop(key);
+            foreach (var cell in key.Cells.Where(cell => cell.Draft is { } draft && taken.Drafts.Contains(draft)))
+            {
+                cell.Put(null);
+            }
 
-            if (key.IsRemoved || key.IsNew)
+            if ((key.IsRemoved || key.IsNew) && taken.Keys.Contains(key.Name) && !key.Cells.Any(cell => cell.Draft is not null))
             {
                 gone.Add(key);
             }
@@ -617,16 +640,28 @@ internal sealed partial class ProjectTableViewModel
         _staying.Clear();
         Load();
         ToastAction? offer = null;
-        offer = ToastAction.Undo(PutBack) with { Gone = Clear };
+        offer = ToastAction.Undo(() => _ = PutBackAsync()) with { Gone = Clear };
         _session.Locked += OnLocked;
         _leaveDiscarded = End;
         _actions.Say(UseText.DiscardedChanges(count), null, offer);
 
-        void PutBack()
+        async Task PutBackAsync()
         {
             // Taken by one of Undo and the lock, which runs on a thread of its own.
             if (Interlocked.Exchange(ref discarded, null) is { } held)
             {
+                // The open vault holds what a save under way wrote, which is taken out again if it fails.
+                if (_saving is { IsCompleted: false } saving)
+                {
+                    await saving.ConfigureAwait(true);
+                }
+
+                if (_disposed)
+                {
+                    held.ForEach(Drop);
+                    return;
+                }
+
                 EndEdit();
                 _added.AddRange(added.Except(_added, StringComparer.Ordinal));
                 Load(held);
@@ -660,7 +695,7 @@ internal sealed partial class ProjectTableViewModel
         NewKey?.Dispose();
         NewKey = null;
         ShowsChanges = false;
-        Forget();
+        Forget(new Taken([.. _added], [.. _keys.Select(key => key.Name)], Drafts().ToHashSet()));
         Load();
     }
 
@@ -668,7 +703,7 @@ internal sealed partial class ProjectTableViewModel
     internal bool HoldsWork => HasChanges || NewKey is { IsBlank: false };
 
     /// <summary>What a lock loses here. A save under way says itself what became of its changes, which the lock lets it finish; a key typed since it began is in no save.</summary>
-    internal bool HoldsUnwritten => NewKey is { IsBlank: false } || (HasChanges && _saving is not { IsCompleted: false });
+    internal bool HoldsUnwritten => NewKey is { IsBlank: false } || (_taken is { } taken ? HoldsMoreThan(taken) : HasChanges);
 
     /// <summary>What the notice after a lock names, had the lock lost the changes here.</summary>
     internal DroppedEdit? DroppedEdit { get; }

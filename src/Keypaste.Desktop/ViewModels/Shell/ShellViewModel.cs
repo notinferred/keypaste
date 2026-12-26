@@ -802,7 +802,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void MoveTo(Destination destination)
+    private void MoveTo(Destination destination, AppVaultSession? agentsOf = null)
     {
         if (SetProperty(ref _current, destination, nameof(Current)))
         {
@@ -825,7 +825,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 ForgetEmptyFavorites();
             }
 
-            Show(destination);
+            Show(destination, agentsOf);
             OnPropertyChanged(nameof(SelectedSidebarRow));
         }
     }
@@ -1145,7 +1145,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Builds the current destination's content; nothing once disposed, which a save that ends after the lock still gets to.</summary>
-    private void Show(Destination destination)
+    private void Show(Destination destination, AppVaultSession? agentsOf = null)
     {
         if (_disposed)
         {
@@ -1175,7 +1175,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             // The audit log is machine state, which is why `keypaste log` reads it without a vault.
             DestinationKind.Log => new LogViewModel(Home, _clock, Clipboard, ConnectAnAITool, CheckpointKey, () => _session.AuditAnchorAtUnlock, Authority is { } owner ? owner.AcknowledgeAuditAnchor : null, _post, CleanupWaitsOn, lines => Authority?.NamesNow(lines) ?? Core.Audit.AuditNames.None),
             DestinationKind.Settings => Settings(),
-            DestinationKind.AgentActivity => AgentsScreen(),
+            DestinationKind.AgentActivity => AgentsScreen(agentsOf ?? VaultForScreens.Session),
             DestinationKind.Entries => ItemsScreen(),
             DestinationKind.EnvSets => new EnvSetsViewModel(
                 itemsVault,
@@ -1474,11 +1474,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         (Content as AgentsViewModel)?.OpenAgent(agent);
     });
 
-    /// <summary>Agents, on the vault in view, since each vault keeps its own agents' rules; nothing where it locked meanwhile, which builds the window again.</summary>
-    private AgentsViewModel? AgentsScreen()
+    /// <summary>One vault's Agents, since each vault keeps its own agents' rules; nothing where it locked meanwhile, which builds the screen again.</summary>
+    private AgentsViewModel? AgentsScreen(AppVaultSession session)
     {
-        var session = VaultForScreens.Session;
-
         if (AgentsOf is { } source)
         {
             var (from, by) = source(session);

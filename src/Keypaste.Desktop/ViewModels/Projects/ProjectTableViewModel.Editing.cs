@@ -445,7 +445,7 @@ internal sealed partial class ProjectTableViewModel
     [RelayCommand]
     internal void KeepKey(TableKeyRow? row)
     {
-        if (row is not null)
+        if (row is not null && !IsSaving)
         {
             row.Remove(false);
             Arrange();

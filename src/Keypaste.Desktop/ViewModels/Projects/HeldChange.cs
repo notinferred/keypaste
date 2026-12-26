@@ -30,7 +30,78 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
 
     internal ProjectTableChange Compose() => Value is { } value ? Shape with { Value = value.ComposeForWrite() } : Shape;
 
-    public void Dispose() => Value?.Dispose();
+    public void Dispose()
+    {
+        Value?.Dispose();
+        _marks?.Dispose();
+    }
+
+    // How the vault had what this takes back once the save had written it, with each value as a mark alone. Null for a change that takes nothing back.
+    private string? _left;
+
+    // On the first of those one save answers, for all of them.
+    private ValueMarks? _marks;
+
+    /// <summary>Notes how a save left what these take back, so that only what still stands so is taken back.</summary>
+    internal static void Note(Vault vault, string project, IReadOnlyList<HeldChange> undo)
+    {
+        if (undo.Count == 0)
+        {
+            return;
+        }
+
+        var marks = undo[0]._marks = new ValueMarks();
+        var table = ProjectTable.Read(vault, project, marks, TimeProvider.System);
+
+        foreach (var change in undo)
+        {
+            change._left = change.Look(vault, table, marks);
+        }
+    }
+
+    /// <summary>The changes whose place in the vault is as their save left it: what the person, an agent or another copy changed since stays.</summary>
+    internal static IReadOnlyList<HeldChange> Standing(Vault vault, string project, IReadOnlyList<HeldChange> changes)
+    {
+        List<HeldChange> all = [.. changes];
+
+        if (all.Find(change => change._marks is not null)?._marks is not { } marks)
+        {
+            return all;
+        }
+
+        var table = ProjectTable.Read(vault, project, marks, TimeProvider.System);
+        List<HeldChange> standing = [.. all.Where(change => change._left is null || change._left == change.Look(vault, table, marks))];
+        standing.RemoveAll(change => change.Shape.Kind == ProjectTableChangeKind.RemoveKey && !TakesAllOf(change.Shape.Key));
+        return standing;
+
+        // A key the save added goes only with all its values, one given to it since stays.
+        bool TakesAllOf(string key) =>
+            table.Keys.Where(held => held.Name == key).SelectMany(held => held.Cells).Where(cell => cell.HasValue)
+                .All(cell => standing.Exists(change => change.Shape is { Kind: ProjectTableChangeKind.RemoveValue } shape && shape.Key == key && shape.Environment == cell.Environment));
+    }
+
+    private string Look(Vault vault, ProjectTable table, ValueMarks marks)
+    {
+        if (Shape is { Kind: ProjectTableChangeKind.SetValue, Login: { } login })
+        {
+            return ProjectTableViewModel.ReadField(vault, login) is { } value ? marks.Of(value) : string.Empty;
+        }
+
+        if (Shape.Kind == ProjectTableChangeKind.RemoveEnvironment)
+        {
+            return string.Empty;
+        }
+
+        var key = table.Keys.FirstOrDefault(key => string.Equals(key.Name, Shape.Key, StringComparison.Ordinal));
+
+        if (Shape.Environment is not { } environment)
+        {
+            return $"{key is not null} {key?.IsNotSecret}";
+        }
+
+        var cell = key?.Cells.FirstOrDefault(cell => string.Equals(cell.Environment, environment, StringComparison.Ordinal));
+        return $"{table.Environments.Contains(environment, StringComparer.Ordinal)} {cell?.HasValue ?? false} {(cell?.Login is { } from ? $"{from.Item.Uuid} {from.Field}" : cell?.Mark)}";
+    }
 
     /// <inheritdoc/>
     public override string ToString() => Shape.ToString();
@@ -88,6 +159,8 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
         {
             if (table.Keys.FirstOrDefault(key => string.Equals(key.Name, name, StringComparison.Ordinal)) is not { } key)
             {
+                undo.AddRange(changes.Where(change => string.Equals(change.Key, name, StringComparison.Ordinal) && change.Environment is not null).Select(change => change.Environment).Distinct(StringComparer.Ordinal)
+                    .Select(environment => new HeldChange(new ProjectTableChange(ProjectTableChangeKind.RemoveValue, name, environment))));
                 undo.Add(new(new ProjectTableChange(ProjectTableChangeKind.RemoveKey, name)));
                 continue;
             }
