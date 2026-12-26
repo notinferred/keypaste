@@ -292,6 +292,38 @@ public sealed class AgentCardTests
         Assert.Equal(typed, card.Composed());
     });
 
+    /// <summary>Generate only fills the field: the card stays open, and the value goes nowhere before the person's own press.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Generate_fills_the_field_and_answers_nothing(bool isOver) => Shown(on => on.AddCron() with { KeyHasValue = isOver }, (_, card, window, clock) =>
+    {
+        clock.Advance(PromptWindow.FrontDelay);
+        Assert.False(Named<Button>(window, "AllowOnce").IsEffectivelyEnabled);
+        WindowInput.Tap(window, Named<Button>(window, "Generate"));
+        Assert.False(card.IsAnswered);
+        Assert.True(card.Value!.MaskedLength > 0);
+        Assert.True(Named<Button>(window, "AllowOnce").IsEffectivelyEnabled);
+
+        WindowInput.Tap(window, Named<Button>(window, "Deny"));
+        Assert.Equal(ApprovalAnswer.Denied, Answered(card));
+    });
+
+    /// <summary>A vault that can't be saved keeps no answer, so its card gives this time's yes alone.</summary>
+    [Fact]
+    public Task Where_nothing_can_be_kept_the_card_offers_no_Always_allow() => HeadlessSession.On(() =>
+    {
+        using AgentCardSample on = new();
+        AgentCardViewModel card = new(on.Migrate(), on.Access, on.Clock, canKeep: false);
+        Shown(card, (window, clock) =>
+        {
+            clock.Advance(PromptWindow.FrontDelay);
+            Assert.False(Named<Button>(window, "Always").IsEffectivelyVisible);
+            WindowInput.Tap(window, Named<Button>(window, "AllowOnce"));
+            Assert.Equal(ApprovalAnswer.ApprovedOnce, Answered(card));
+        });
+    });
+
     [Theory]
     [InlineData(5, "DATABASE_URL expires in 5 days, 29 December", false)]
     [InlineData(-3, "DATABASE_URL expired 3 days ago, 21 December", true)]

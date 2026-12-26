@@ -23,6 +23,7 @@ using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -346,6 +347,44 @@ public sealed class DesktopApprovalTests
 
             Assert.Equal(ApprovalAnswer.Denied, (await asking.WaitAsync(_wait, Token)).Answer);
             Assert.Equal(0, drawn);
+        });
+
+    /// <summary>
+    /// The value typed on a card reaches whoever asked only with the person's Save, and a notice that this system can't hide the window
+    /// from captures neither answers the card nor takes the keyboard from its field.
+    /// </summary>
+    [Theory]
+    [InlineData("AllowOnce", true)]
+    [InlineData("Deny", false)]
+    public Task A_typed_value_is_handed_over_only_by_Save_and_the_capture_notice_answers_nothing(string answer, bool isGiven) =>
+        HeadlessSession.On(async () =>
+        {
+            const string typed = "typed-for-the-card-only";
+            var clock = new ManualClock();
+            var warning = new CaptureWarning();
+            var channel = new WindowApprovalChannel(clock, ApprovalLimits.Default.Window, screen: new SharedPromptScreen(clock) { CaptureWarning = warning });
+            List<Window> shown = [];
+            channel.Shown += (_, window) => shown.Add(window);
+            using AgentCardSample on = new();
+            var question = on.Question(on.AddCron());
+            var asked = channel.AskAsync(question, Token).AsTask();
+            await PromptedApp.UntilAsync(() => shown.Count == 1 && shown[0].IsVisible);
+
+            var card = Assert.IsType<AgentCardViewModel>(shown[0].DataContext);
+            WindowInput.Tap(shown[0], shown[0].GetVisualDescendants().OfType<Control>().Single(control => control.Name == "ValueInput"));
+            WindowInput.Type(shown[0], typed[..5]);
+            warning.Report(true);
+            WindowInput.Drain();
+            Assert.True(Assert.Single(shown[0].GetVisualDescendants().OfType<CaptureWarningView>()).IsEffectivelyVisible);
+            Assert.False(card.IsAnswered);
+            WindowInput.Type(shown[0], typed[5..]);
+            Assert.Equal(typed.Length, card.Value!.MaskedLength);
+
+            clock.Advance(PromptWindow.FrontDelay);
+            Click(shown[0], answer);
+            var given = await asked.WaitAsync(_wait, Token);
+            Assert.Equal(isGiven, given.Allows);
+            Assert.Equal(isGiven ? typed : null, given.TakeValue());
         });
 
     /// <summary>

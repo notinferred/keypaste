@@ -270,6 +270,36 @@ public sealed class AgentYesTests : IDisposable
         AccessRule Making(string environment) => (Ask(AskedFor.Make) with { In = _vault.Place("shopfront", environment) }).Decide(_vault.Current, _now).Answer;
     }
 
+    /// <summary>
+    /// Environments another app made have no IDs yet, so a yes offers no size that would name one by its ID, and what it keeps reaches the
+    /// key alone, never another environment without one.
+    /// </summary>
+    [Fact]
+    public void WithoutIds_AYesNamesNoEnvironment()
+    {
+        using AccessVault vault = new();
+        AskedKey In(string environment)
+        {
+            EntryName item = new("apps", $"MAIL_KEY {environment}");
+            vault.Vault.AddEntry(new VaultEntry { GroupPath = item.GroupPath, Title = item.Title, Password = "made up" });
+            Assert.True(vault.Vault.AddTag(item, $"env:mail:{environment}"));
+            return new AskedKey("password", item.Title, vault.Vault.EntryUuid(item), RequestSubject.OfField("password"), new RuledType(FieldType.Secret)) { Where = item.GroupPath, IsOnlySecret = true };
+        }
+
+        var (dev, staging) = (In("dev"), In("staging"));
+        vault.Keep(vault.Current.Sentences);
+        var ask = Ask(AskedFor.Command) with { In = new AskedPlace("mail", "dev", string.Empty, string.Empty), Keys = [dev] };
+
+        var sizes = AgentYes.Sizes(ask, vault, _now);
+        Assert.Contains(YesSize.Key, sizes);
+        Assert.DoesNotContain(YesSize.Environment, sizes);
+        Assert.DoesNotContain(YesSize.Project, sizes);
+
+        vault.Keep(YesTerms.Of(AgentYes.First(ask, vault, _now)!, vault, _now));
+        Assert.Equal(AccessRule.Allow, ask.Decide(vault.Current, _now).Answer);
+        Assert.Equal(AccessRule.Ask, (ask with { In = new AskedPlace("mail", "staging", string.Empty, string.Empty), Keys = [staging] }).Decide(vault.Current, _now).Answer);
+    }
+
     /// <summary>A yes for keys from two environments covers both and no third, and its card says both.</summary>
     [Theory]
     [InlineData("blog", "dev", "shopfront dev and blog dev keys")]

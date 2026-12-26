@@ -21,6 +21,15 @@ public sealed class ApprovalGateTests
     private static async Task<ApprovalAnswer> AskAsync(ApprovalGate gate, string cooldownKey, CancellationToken token, AgentQuestion? question = null) =>
         (await gate.AskAsync([cooldownKey], question ?? Asked(), token)).Answer;
 
+    /// <summary>Tools give a call 60 seconds unless told otherwise, so one is always answered before that.</summary>
+    [Fact]
+    public void TheWindow_EndsBeforeAToolGivesUpByItself()
+    {
+        Assert.True(ApprovalLimits.DefaultWindowSeconds < 60);
+        Assert.True(ApprovalLimits.MaximumWindowSeconds < 60);
+        Assert.True(ApprovalLimits.MinimumWindowSeconds <= ApprovalLimits.DefaultWindowSeconds);
+    }
+
     private static (ApprovalGate Gate, ManualClock Clock) Build(IApprovalChannel channel, ApprovalLimits? limits = null)
     {
         var clock = new ManualClock();
