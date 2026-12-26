@@ -1,5 +1,5 @@
-using Keypaste.Core;
 using Keypaste.Core.Activity;
+using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 
@@ -33,6 +33,7 @@ internal sealed class EntryActivitySource : IDisposable
     private readonly List<AuditEntry> _read = [];
     private AuditPosition _position = AuditPosition.Start;
     private AuditReleases? _released;
+    private AuditNames _names = AuditNames.None;
     private bool _disposed;
 
     /// <param name="authority">What answers agents for this vault.</param>
@@ -106,13 +107,18 @@ internal sealed class EntryActivitySource : IDisposable
 
             changed |= _read.RemoveAll(entry => entry.At is not { } at || now - at > Horizon) > 0;
 
+            // A rename moves an item's past with it, and a name used again brings none along.
+            var names = _authority.NamesNow(_read);
+            changed |= !names.IsSameAs(_names);
+            _names = names;
+
             // Cleared before folding again, so a fold that throws is retried next tick instead of a stale one standing in.
             if (changed)
             {
                 _released = null;
             }
 
-            _released ??= EntryActivity.Fold(_read, _vaultKey);
+            _released ??= EntryActivity.Fold([.. _read.Where(line => !_names.IsGone(line)).Select(_names.Now)], _vaultKey);
 
             picture = EntryActivity.Build(_released, _authority.Activity, _authority.Released, now, Reach());
             Current = picture;
@@ -176,21 +182,30 @@ internal sealed class EntryActivitySource : IDisposable
         && !string.Equals(entry.Tool, AuditTools.KindChange, StringComparison.Ordinal);
 
     /// <summary>
-    /// What agents can name here: for each attached bridge, named as a screen names its client, its announced exposure.
+    /// What agents can name here: for each attached bridge, named as a screen names its client, what the person set for it in this vault.
     /// </summary>
     private List<AgentReach> Reach()
     {
-        var reach = new List<AgentReach>();
+        var clients = _authority.Clients;
 
-        foreach (var client in _authority.Clients)
+        if (clients.Count == 0)
         {
-            if (client.Exposure.Count > 0 && EntryExposure.TryCreate(client.Exposure, out var exposure, out _))
-            {
-                reach.Add(new AgentReach(ConnectedClient.Named(client.Label, client.Name), exposure.Reach));
-            }
+            return [];
         }
 
-        return reach;
+        var session = _authority.Session;
+        using var read = session.Read();
+
+        if (read.Vault is not { } vault || session.ReadAccess(vault) is not { } linked)
+        {
+            return [];
+        }
+
+        var rules = session.ReadAgentRules(vault);
+        return [.. clients.Select(client => (Client: client, Access: new AgentAccess(linked, rules, client.Label, client.Exposure, _clock.GetUtcNow())))
+            .Select(agent => new AgentReach(
+                ConnectedClient.Named(agent.Client.Label, agent.Client.Name),
+                (entry, tags, to) => to is null ? agent.Access.Reach(entry, tags) : agent.Access.ReachOnce(entry, tags, to)))];
     }
 
     public void Dispose()

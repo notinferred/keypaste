@@ -70,7 +70,7 @@ public sealed class SecretsScreenTests : IDisposable
 
         Assert.Equal(EntryKind.None, detail.Kind);
         Assert.Equal("env › acme-api", detail.Location);
-        Assert.Equal("kp:///env/acme-api/DATABASE_URL", detail.Reference);
+        Assert.Matches("^kp:///env/acme-api/DATABASE_URL[?]id=[0-9A-F]{32}$", detail.Reference);
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public sealed class SecretsScreenTests : IDisposable
         context.Entries.Selected = context.Entries.Rows.Single(row => row.GroupPath == "env/acme-api");
         await context.Entries.Detail!.CopyReferenceCommand.PressAsync();
 
-        Assert.Equal("kp:///env/acme-api/DATABASE_URL", context.Clipboard.Content);
+        Assert.Matches("^kp:///env/acme-api/DATABASE_URL[?]id=[0-9A-F]{32}$", context.Clipboard.Content);
         Assert.False(context.Clipboard.ContentWasSetAsASecret);
     }
 }

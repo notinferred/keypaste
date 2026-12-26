@@ -1,79 +1,63 @@
-using Keypaste.Core.Approval;
-using Keypaste.Core.Ownership;
+using Keypaste.Core.Agents;
 using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Shell;
 
 /// <summary>
-/// The access strip at the window's foot, over the core's own store of answers held until the vault locks: it shows only while an agent
-/// holds one, follows each answer and the lock, and End ends that agent's answers alone while its saved rules stay to be counted.
+/// The access strip at the window's foot, over the rules: it shows only while an agent is allowed something until the vault locks, and End
+/// ends that for the agent alone while what it is allowed for longer stays to be counted.
 /// </summary>
 [Trait("Level", "Unit")]
-public sealed class AccessStripViewModelTests : IDisposable
+public sealed class AccessStripViewModelTests
 {
     private const string _claude = "claude-code";
     private const string _cursor = "cursor";
 
-    private readonly UntilLockedAnswers _answers = new();
-    private readonly SessionLifetime _lifetime = new("session-strip");
-    private readonly Dictionary<string, int> _saved = new(StringComparer.Ordinal);
     private readonly List<string?> _reviewed = [];
     private readonly AccessStripViewModel _strip;
+    private AgentRules _rules = AgentRules.Defaults.Connecting(_claude).Connecting(_cursor);
 
-    public AccessStripViewModelTests()
-    {
-        _answers.Serve(_lifetime);
-        _strip = new AccessStripViewModel(_answers.All, agent => _saved.GetValueOrDefault(agent), _answers.EndByPerson, _reviewed.Add);
-
-        // As the shell does: each change the store tells refreshes the strip.
-        _answers.Changed += (_, _) => _strip.Refresh();
-    }
-
-    public void Dispose() => _lifetime.Dispose();
+    public AccessStripViewModelTests() => _strip = new AccessStripViewModel(
+        () => AccessUntilLock.Holders(_rules),
+        agent => AccessUntilLock.KeptBeyond(_rules, agent, DateTimeOffset.UtcNow),
+        agent => _rules = AccessUntilLock.Ended(_rules, agent),
+        _reviewed.Add);
 
     [Fact]
     public void Nothing_shows_while_no_agent_holds_access()
     {
+        Allow(Who.Agent(_claude), end: null);
+        Allow(Who.Agent(_claude), AccessEnd.AtLock, AccessRule.Block);
+
         Assert.False(_strip.IsShown);
         Assert.Equal(string.Empty, _strip.Sentence);
     }
 
     [Fact]
-    public void An_answer_shows_the_agent_and_the_lock_hides_it_again()
+    public void End_ends_what_the_agent_has_until_lock_and_leaves_the_rest_counted_beside_Review()
     {
-        Keep(_claude, 1);
+        Allow(Who.Agent(_claude), AccessEnd.AtLock);
+        Allow(Who.Agent(_claude), AccessEnd.AtLock);
+        Allow(Who.Agent(_claude), end: null);
+        Allow(Who.Agent(_claude), AccessEnd.At(DateTimeOffset.UtcNow.AddDays(30)));
+        Allow(Who.Agent(_claude), AccessEnd.At(DateTimeOffset.UtcNow.AddDays(-1)));
 
-        Assert.True(_strip.IsShown);
         Assert.Equal("Claude Code has access until lock", _strip.Sentence);
-        Assert.True(_strip.OffersEnd);
-
-        _lifetime.End();
-
-        Assert.False(_strip.IsShown);
-    }
-
-    [Fact]
-    public void End_ends_the_agents_answers_until_locked_and_leaves_its_saved_rules_counted_beside_Review()
-    {
-        _saved[_claude] = 2;
-        Keep(_claude, 1);
-        Keep(_claude, 2);
-
         Assert.Equal("+ 2 saved rules ·", _strip.SavedRules);
+        Assert.True(_strip.OffersEnd);
 
         _strip.EndCommand.Execute(null);
 
-        Assert.Empty(_answers.All());
         Assert.False(_strip.IsShown);
-        Assert.Equal(2, _saved[_claude]);
+        Assert.Equal(2, AccessUntilLock.KeptBeyond(_rules, _claude, DateTimeOffset.UtcNow));
     }
 
+    /// <summary>A yes for all agents is one each of them holds, and no End is offered that would end another's.</summary>
     [Fact]
-    public void Several_agents_are_counted_with_Review_alone_which_opens_the_list()
+    public void A_yes_for_all_agents_counts_each_one_connected()
     {
-        Keep(_claude, 1);
-        Keep(_cursor, 1);
+        Allow(Who.AllAgents, AccessEnd.AtLock);
 
         Assert.Equal("2 agents have access until lock", _strip.Sentence);
         Assert.False(_strip.OffersEnd);
@@ -82,20 +66,24 @@ public sealed class AccessStripViewModelTests : IDisposable
         _strip.EndCommand.Execute(null);
         _strip.ReviewCommand.Execute(null);
 
-        Assert.Equal(2, _answers.All().Count);
+        Assert.Equal([_claude, _cursor], AccessUntilLock.Holders(_rules));
         Assert.Equal([null], _reviewed);
     }
 
     [Fact]
     public void Review_opens_the_one_agent_holding_access()
     {
-        Keep(_claude, 1);
+        Allow(Who.Agent(_claude), AccessEnd.AtLock);
 
         _strip.ReviewCommand.Execute(null);
 
         Assert.Equal([_claude], _reviewed);
     }
 
-    private void Keep(string agent, int item) =>
-        Assert.True(_answers.Keep(new UntilLockedAnswer(agent, $"{item:x32}", "password"), "rules", "work/github"));
+    private void Allow(Who who, AccessEnd? end, AccessRule answer = AccessRule.Allow)
+    {
+        AccessSentence sentence = new(AccessStatement.NewId(), who, AccessActions.Read, AccessPlace.Everywhere, null, answer) { End = end };
+        _rules = _rules with { Sentences = _rules.Sentences with { Access = [.. _rules.Sentences.Access, sentence] } };
+        _strip.Refresh();
+    }
 }

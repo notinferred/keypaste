@@ -102,6 +102,6 @@ internal sealed class UnlockedScreens : IDisposable
     /// <summary>Refuses every agent's request, for an authority no agent asks.</summary>
     internal sealed class NobodyAnswers : IApprovalChannel
     {
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => ValueTask.FromResult(ApprovalAnswer.Denied);
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) => ValueTask.FromResult<CardAnswer>(new(ApprovalAnswer.Denied));
     }
 }

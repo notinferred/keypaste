@@ -1,4 +1,3 @@
-using System.Text;
 using KeePassLib;
 using KeePassLib.Security;
 using Keypaste.Core.Projects;
@@ -41,7 +40,6 @@ public sealed class VariableIdRepairTests
             var document = Document($"STRIPE=kp://{_project}/dev/STRIPE_KEY?id={stripe.Id}\n");
             var resolved = EnvReferenceResolution.Resolve(vault, document, new ManualClock());
             Assert.Equal("stripe-value", Assert.Single(resolved.Variables).Value);
-            Assert.Equal($"kp://{_project}/dev/STRIPE_SECRET?id={stripe.Id}", Assert.Single(resolved.Warnings).Rewrite);
         }
 
         // Matched in memory: the unlock wrote nothing, and the next save carries it.
@@ -70,7 +68,7 @@ public sealed class VariableIdRepairTests
             Assert.Contains("may now be", finding.Text, StringComparison.Ordinal);
         });
 
-        // A reference by the ID is refused with the finding, and one by the name is told it.
+        // A reference is refused by the ID with the finding, and by the name.
         var id = before.Variables.Single(variable => variable.Field == "STRIPE_KEY").Id;
         var refused = EnvReferenceResolution.Resolve(vault, Document($"STRIPE=kp://{_project}/dev/STRIPE_KEY?id={id}\n"), new ManualClock());
         Assert.Equal(EnvOutcome.Unusable, refused.Outcome);
@@ -79,7 +77,6 @@ public sealed class VariableIdRepairTests
 
         var byName = EnvReferenceResolution.Resolve(vault, Document($"STRIPE=kp://{_project}/dev/STRIPE_KEY\n"), new ManualClock());
         Assert.Equal(EnvOutcome.Unusable, byName.Outcome);
-        Assert.Contains("may now be", Assert.Single(byName.Warnings).Reason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -145,9 +142,5 @@ public sealed class VariableIdRepairTests
         item.Strings.Set(to, new ProtectedString(value.IsProtected, value.ReadString()));
     }
 
-    private static EnvReferenceDocument Document(string text)
-    {
-        Assert.True(EnvReferenceFile.TryParse(Encoding.UTF8.GetBytes(text), out var document));
-        return document;
-    }
+    private static EnvReferenceDocument Document(string text) => ReferenceDocuments.Of(text);
 }

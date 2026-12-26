@@ -27,13 +27,28 @@ internal sealed partial class KeePassInterop
         {
             PwEntry revision = found.Entry.History.GetAt(order[index]);
             revisions[index] = new EntryRevision(
-                index, revision.LastModificationTime, Read(revision, PathOf(found.Group)!), TagsOf(revision), FieldsOf(revision))
+                index, revision.LastModificationTime, Read(revision, PathOf(found.Group)!), TagsOf(revision), ShownFieldsOf(revision, found.Entry))
             {
                 Notes = NotesFieldOf(revision),
             };
         }
 
         return revisions;
+    }
+
+    /// <summary>What a custom field held in a revision, by <see cref="ReadHistory"/>'s order, or null.</summary>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal string? ReadRevisionField(EntryName name, int index, string field)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (PwDefs.IsStandardField(field) || Locate(name) is not { } found)
+        {
+            return null;
+        }
+
+        uint[] order = HistoryNewestFirst(found.Entry);
+        return index >= 0 && index < order.Length ? found.Entry.History.GetAt(order[index]).Strings.Get(field)?.ReadString() : null;
     }
 
     /// <summary>When the one entry with this name was created and last modified, and when it expires, or null when there is none.</summary>
@@ -91,17 +106,27 @@ internal sealed partial class KeePassInterop
         ulong used = pwEntry.UsageCount;
 
         HiddenNotes hidden = HiddenNotesOf(pwEntry);
+        FormerNames former = FormerNamesOf(pwEntry);
         pwEntry.RestoreFromBackup(order[index], null);
         TrimHistory(pwEntry);
 
         // A version KeePassXC kept holds no custom data, so a note hidden now stays hidden whatever the version says.
         WriteHiddenNotes(pwEntry, hidden.With(HiddenNotesOf(pwEntry)));
 
+        // The version may hold a field under another name than what was said of it since.
+        WriteFormerNames(pwEntry, former.With(FormerNamesOf(pwEntry)));
+
         SetField(pwEntry, PwDefs.TitleField, title);
 
         // Nor its old use: the person's copies stay counted.
         pwEntry.LastAccessTime = accessed;
         pwEntry.UsageCount = used;
+
+        // Written down now, since the version whose links are newer leaves the history in time.
+        if (ReadMemberships().Settled(Identify(pwEntry)) is { } settled)
+        {
+            WriteIdentity(pwEntry, settled);
+        }
 
         // The restore assigned the revision's old times back.
         MarkEdited(pwEntry);

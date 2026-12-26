@@ -2,7 +2,6 @@ using System.Text;
 using KeePassLib;
 using KeePassLib.Keys;
 using KeePassLib.Serialization;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Online;
 using Keypaste.Core.Requests;
@@ -484,7 +483,7 @@ public sealed class HiddenNoteTests : IDisposable
             using var vault = Open();
             SetBoth(vault, hidden);
 
-            foreach (var rules in new[] { AgentRules.Defaults, AgentRules.Defaults.Allowing(FieldType.Note), AgentRules.Defaults.Allowing(FieldType.Text) })
+            foreach (var rules in new[] { TestRules.Open, TestRules.Open.Letting(FieldType.Note), TestRules.Open.Letting(FieldType.Text) })
             {
                 foreach (var field in new[] { _custom, "notes" })
                 {

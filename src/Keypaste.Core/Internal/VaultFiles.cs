@@ -17,8 +17,14 @@ internal static class VaultFiles
     private const int _fullFsync = 51;
     private const uint _renameExclusive = 0x4;
     private const uint _renameNoReplace = 0x1;
+    private const uint _renameSwap = 0x2;
+    private const uint _renameExchange = 0x2;
     private const int _atCurrentDirectory = -100;
     private const int _invalidArgument = 22;
+    private const int _windowsShortPath = 260;
+    private const int _windowsLongestName = 255;
+    private const int _windowsInvalidName = 123;
+    private const int _windowsInvalidParameter = 87;
 
     /// <summary>Opens a vault file to read, beside any writer, including a save whose rename still holds the vault's name.</summary>
     /// <remarks>
@@ -46,7 +52,7 @@ internal static class VaultFiles
     {
         // Shares as File.Copy did, so a vault another program holds open can still be backed up.
         using var from = OpenRead(source);
-        using var to = new FileStream(destination, NewOwnerOnlyFile());
+        using var to = Naming(destination, path => new FileStream(path, NewOwnerOnlyFile()));
         from.CopyTo(to);
         Flush(to);
     }
@@ -62,7 +68,7 @@ internal static class VaultFiles
 
         try
         {
-            using var stream = new FileStream(destination, NewOwnerOnlyFile());
+            using var stream = Naming(destination, path => new FileStream(path, NewOwnerOnlyFile()));
             created = true;
             stream.Write(bytes);
             beforeFlush?.Invoke(destination);
@@ -134,7 +140,7 @@ internal static class VaultFiles
     /// <exception cref="IOException">It could not be created.</exception>
     internal static void CreateDirectory(string directory, bool ownerOnly)
     {
-        Directory.CreateDirectory(directory);
+        Naming(directory, Directory.CreateDirectory);
 
         if (ownerOnly && !OperatingSystem.IsWindows())
         {
@@ -158,11 +164,34 @@ internal static class VaultFiles
     {
         try
         {
-            return File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path;
+            return Naming(path, named => File.ResolveLinkTarget(named, returnFinalTarget: true))?.FullName ?? path;
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
             return path;
+        }
+    }
+
+    /// <summary>A path as a direct Windows call takes it: with <c>\\?\</c>, or <c>\\?\UNC\</c> for a network folder, once it or a longer name beside it passes the 260 characters such a call reads without.</summary>
+    /// <param name="full">A full path. .NET's own file calls add the form themselves.</param>
+    /// <param name="room">How many characters longer the longest name the call makes from it is.</param>
+    /// <returns><paramref name="full"/> itself when it is short or has the form already.</returns>
+    internal static string ForWindows(string full, int room = 0) =>
+        full.Length + room < _windowsShortPath || full is ['\\', _, '?' or '.', '\\', ..] ? full
+        : full.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + full[2..]
+        : @"\\?\" + full;
+
+    /// <summary>Makes or looks up a file or folder at <paramref name="path"/>, and says a name Windows refuses for its length is too long, which it answers as an invalid name or parameter.</summary>
+    /// <exception cref="PathTooLongException">The name is longer than Windows takes.</exception>
+    internal static T Naming<T>(string path, Func<string, T> make)
+    {
+        try
+        {
+            return make(path);
+        }
+        catch (IOException refused) when (OperatingSystem.IsWindows() && (refused.HResult & 0xFFFF) is _windowsInvalidName or _windowsInvalidParameter && Path.GetFileName(path).Length > _windowsLongestName)
+        {
+            throw new PathTooLongException(refused.Message, refused);
         }
     }
 
@@ -267,7 +296,16 @@ internal static class VaultFiles
     /// <returns>False when this system or file system has no such rename, so the caller moves as .NET does.</returns>
     /// <exception cref="IOException">The rename was refused, an existing destination among other reasons.</exception>
     [UnsupportedOSPlatform("windows")]
-    private static bool RenamedWithoutReplacing(string source, string destination)
+    private static bool RenamedWithoutReplacing(string source, string destination) => Renamed(source, destination, _renameExclusive, _renameNoReplace);
+
+    /// <summary>Has two files take each other's names in one step, so that nothing saved at either name in between is lost.</summary>
+    /// <returns>False when this system or file system has no such rename.</returns>
+    /// <exception cref="IOException">The exchange was refused, a missing file among other reasons.</exception>
+    [UnsupportedOSPlatform("windows")]
+    internal static bool Exchanged(string one, string other) => Renamed(one, other, _renameSwap, _renameExchange);
+
+    [UnsupportedOSPlatform("windows")]
+    private static bool Renamed(string source, string destination, uint onMac, uint onLinux)
     {
         var from = System.Text.Encoding.UTF8.GetBytes(source + '\0');
         var to = System.Text.Encoding.UTF8.GetBytes(destination + '\0');
@@ -275,7 +313,7 @@ internal static class VaultFiles
 
         try
         {
-            result = OperatingSystem.IsMacOS() ? RenameExclusive(from, to, _renameExclusive) : RenameAt2(_atCurrentDirectory, from, _atCurrentDirectory, to, _renameNoReplace);
+            result = OperatingSystem.IsMacOS() ? RenameX(from, to, onMac) : RenameAt2(_atCurrentDirectory, from, _atCurrentDirectory, to, onLinux);
         }
         catch (EntryPointNotFoundException)
         {
@@ -308,7 +346,7 @@ internal static class VaultFiles
     [SupportedOSPlatform("windows")]
     private static void MoveWritingThrough(string source, string destination, bool overwrite)
     {
-        if (MoveFileEx(source, destination, _moveWriteThrough | (overwrite ? _moveReplaceExisting : 0)))
+        if (MoveFileEx(ForWindows(Path.GetFullPath(source)), ForWindows(Path.GetFullPath(destination)), _moveWriteThrough | (overwrite ? _moveReplaceExisting : 0)))
         {
             return;
         }
@@ -321,6 +359,7 @@ internal static class VaultFiles
             2 => new FileNotFoundException(message, source),
             3 => new DirectoryNotFoundException(message),
             5 => new UnauthorizedAccessException(message),
+            _windowsInvalidName when Path.GetFileName(destination).Length > _windowsLongestName => new PathTooLongException(message),
             206 => new PathTooLongException(message),
             _ => new IOException(message, unchecked((int)0x80070000) | error),
         };
@@ -341,7 +380,7 @@ internal static class VaultFiles
     private static extern int Fcntl(int descriptor, int command);
 
     [DllImport("libc", EntryPoint = "renamex_np", ExactSpelling = true, SetLastError = true)]
-    private static extern int RenameExclusive(byte[] nulTerminatedFrom, byte[] nulTerminatedTo, uint flags);
+    private static extern int RenameX(byte[] nulTerminatedFrom, byte[] nulTerminatedTo, uint flags);
 
     [DllImport("libc", EntryPoint = "renameat2", ExactSpelling = true, SetLastError = true)]
     private static extern int RenameAt2(int fromDirectory, byte[] nulTerminatedFrom, int toDirectory, byte[] nulTerminatedTo, uint flags);

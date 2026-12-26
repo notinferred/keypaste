@@ -5,7 +5,7 @@ Connects this computer's AI tools to your vault, or takes keypaste out of them.
 ## Synopsis
 
 ```sh
-keypaste setup [--vault <path>] [--tool <a,b>] [--dry-run] [--remove] [--yes] [--link]
+keypaste setup [--vault <path>] [--tool <a,b>] [--dry-run] [--remove] [--ask-once] [--yes] [--link]
 ```
 
 ## Options
@@ -16,10 +16,11 @@ keypaste setup [--vault <path>] [--tool <a,b>] [--dry-run] [--remove] [--yes] [-
 | `--tool <a,b>` | Only these tools: `claude-code`, `codex`, `gemini-cli`, `devin`, `vscode`, `cursor`, `claude-desktop`. `--client`, its name before 1.0.1, keeps working until keypaste 2.0. |
 | `--dry-run` | Prints every step and changes nothing. |
 | `--remove` | Takes keypaste out of each tool, leaving its other servers alone. |
+| `--ask-once` | Also stops the AI tool's own question before it finds or asks through keypaste ([below](#ask-once)). |
 | `--yes` | Answers the question; needed without a terminal. |
 | `--link` | Prints links that have Cursor and VS Code add keypaste. |
 
-Each tool's bridge gets `--client-label` with the tool's id, the agent's name its rules and the audit log follow, `--expose '**'` and `--allow-run` ([the bridge's flags](../mcp.md#flags)). What each agent gets is then set in the app's Agents or with [`keypaste agents`](agents.md). `--label` and `--expose` were removed in 1.0.1: each exits 1 saying so; block a field type in Agents instead. No master password or key file goes into a tool's configuration. Running it again is safe and updates a moved vault path. Where a tool's registration still holds a narrower `--expose` an earlier `setup` wrote, the plan says before the question that it becomes `**`, and the app's Connect says the same beside its button.
+Each tool's bridge gets `--client-label` with the tool's id, the agent's name its settings and the audit log follow ([the bridge's flags](../mcp.md#flags)). It gets nothing until it is connected in a vault, which one press in the app's Agents does, and what it gets is then [set there](../policy.md). `--label` and `--expose` were removed in 1.0.1: each exits 1 saying so; choose what it can see in Agents instead. No master password or key file goes into a tool's configuration. Running it again is safe and updates a moved vault path. Where a tool's registration still holds an `--expose` of an earlier `setup` that names less than every item, the plan says before the question that it goes.
 
 ## Exit codes
 
@@ -48,6 +49,25 @@ Each tool's bridge gets `--client-label` with the tool's id, the agent's name it
 | Claude Desktop | its config file, on macOS and Windows |
 
 On Windows, a tool installed with pnpm or yarn is refused.
+
+<a id="ask-once"></a>
+
+## One question instead of two
+
+Many AI tools ask you before they use keypaste, and then keypaste asks you too. After connecting, `setup` offers to stop the AI tool's own question for `find` and `ask`, and shows what it would write; `--ask-once` chooses it without the question. `run`, `save` and `change` keep the AI tool's own question. `setup --remove` takes out what was written and nothing else.
+
+The app offers the same on the tool's page in Agents: its last row, such as Claude Code’s own question, says whether the tool's file holds these lines, and opens a sheet that adds them or takes them out. It looks only for the lines below: a tool you allowed to use keypaste in another way, such as by one rule for all of its tools, still shows as asking.
+
+keypaste still asks you. If you set an agent's reading in Agents to Without asking, though, no question is left: that agent then gets values without you being asked at all.
+
+| Tool | What is written |
+|---|---|
+| Claude Code | `mcp__keypaste__find` and `mcp__keypaste__ask` in `permissions.allow` of `~/.claude/settings.json` |
+| Codex | `[mcp_servers.keypaste.tools.find]` and `[mcp_servers.keypaste.tools.ask]` with `approval_mode = "approve"` in `~/.codex/config.toml` |
+| Gemini CLI | a policy file of its own, `~/.gemini/policies/keypaste.toml` |
+| Devin | the same two rules as Claude Code, in `~/.config/devin/config.json`, or `%APPDATA%\devin\config.json` on Windows |
+
+Cursor, VS Code and Claude Desktop aren't offered it: keypaste found no documented setting there that stops the question for these two tools alone.
 
 <a id="by-hand"></a>
 

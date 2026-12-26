@@ -99,6 +99,20 @@ public sealed record McpConfigLocation(
         return candidates.Count == 0 ? null : candidates.FirstOrDefault(File.Exists) ?? candidates[^1];
     }
 
+    /// <summary>Claude Code's user settings, which hold its permission rules (code.claude.com/docs/en/permissions).</summary>
+    internal static string? ClaudeCodeSettings(McpClientMachine machine) =>
+        Beside(Under(machine, machine.Home, ".claude", "settings.json"), string.Empty, string.Empty);
+
+    /// <summary>Devin's user settings, beside its servers (docs.devin.ai/cli/reference/permissions).</summary>
+    internal static string? DevinSettings(McpClientMachine machine) => Beside(DevinFile(machine), "mcp_config.json", "config.json");
+
+    /// <summary>A policy file of keypaste's own, in the folder Gemini CLI reads every policy from (geminicli.com/docs/reference/policy-engine).</summary>
+    internal static string? GeminiPolicy(McpClientMachine machine) =>
+        Beside(GeminiFile(machine), "settings.json", machine.Platform == McpClientPlatform.Windows ? @"policies\keypaste.toml" : "policies/keypaste.toml");
+
+    private static string? Beside(IReadOnlyList<string> files, string name, string other) =>
+        files is [var file, ..] ? file[..^name.Length] + other : null;
+
     private static IReadOnlyList<string> CodexFile(McpClientMachine machine) =>
         machine.Variable("CODEX_HOME") is { Length: > 0 } codexHome
             ? UnderSet(machine, codexHome, "config.toml")

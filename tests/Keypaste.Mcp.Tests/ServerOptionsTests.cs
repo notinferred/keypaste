@@ -12,17 +12,6 @@ public sealed class ServerOptionsTests
     private static bool Parse(out ServerOptions? options, out string error, params string[] argv) =>
         ServerOptions.TryParse(argv, null, null, null, null, out options, out error);
 
-    [Fact]
-    public void Run_IsOffUnlessAllowed()
-    {
-        Assert.True(Parse(out var plain, out _, "--vault", "v.kdbx"));
-        Assert.True(Parse(out var allowed, out _, "--vault", "v.kdbx", "--allow-run"));
-
-        Assert.False(plain!.AllowRun);
-        Assert.True(allowed!.AllowRun);
-        Assert.NotNull(Assert.Single(allowed.Vaults).Key);
-    }
-
     /// <summary>a bridge nobody widened reaches the variables of tagged entries, and nothing by place.</summary>
     [Fact]
     public void WithNoExpose_TheExposureIsEveryProjectsVariables()
@@ -47,12 +36,12 @@ public sealed class ServerOptionsTests
             "--expose", "env/**", "--expose", "deploy/**"), error);
 
         Assert.Equal(["env/**", "deploy/**"], options!.Exposure.Globs);
-        Assert.Equal(("claude-code", true), (options.ClientLabel, options.AllowRun));
+        Assert.Equal("claude-code", options.ClientLabel);
     }
 
-    /// <summary>The line this keypaste's setup writes starts the bridge too, reaching every item for the rules to decide.</summary>
+    /// <summary>The line this keypaste's setup writes starts the bridge too, naming nothing of what its agent sees, which the vault decides.</summary>
     [Fact]
-    public void TheLineSetupWritesNow_StartsTheBridge_ReachingEveryItem()
+    public void TheLineSetupWritesNow_StartsTheBridge_AndNamesNothingItSees()
     {
         Assert.True(Keypaste.Core.Clients.McpServerRegistration.TryCreate(
             new Keypaste.Core.Clients.McpServerCommand("/opt/keypaste/keypaste", ["mcp"]),
@@ -64,8 +53,8 @@ public sealed class ServerOptionsTests
 
         Assert.True(Parse(out var options, out var error, [.. registration.CommandLine().Skip(2)]), error);
 
-        Assert.Equal([Keypaste.Core.Clients.McpServerRegistration.WideExposure], options!.Exposure.Globs);
-        Assert.Equal(("claude-code", true), (options.ClientLabel, options.AllowRun));
+        Assert.Equal([EntryExposure.DefaultGlob], options!.Exposure.Globs);
+        Assert.Equal("claude-code", options.ClientLabel);
     }
 
     [Fact]
@@ -302,7 +291,7 @@ public sealed class ServerOptionsTests
     [Fact]
     public void TheUsage_KeepsTheOptionNamesTheDemoChecks_AndNamesTheVerbsThatReplacedItsOwn()
     {
-        foreach (var name in new[] { "--vault", "--client-label", "--expose", "--allow-run", "`keypaste setup`", "`keypaste agents`" })
+        foreach (var name in new[] { "--vault", "--client-label", "--expose", "--allow-run", "`keypaste setup`" })
         {
             Assert.Contains(name, ServerOptions.Usage, StringComparison.Ordinal);
         }

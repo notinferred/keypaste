@@ -98,6 +98,10 @@ public sealed class SearchFromAnyAppTests
             await using var client = await ConnectAsync(app.Authority!, vault);
             var reply = Request(client, app, vault);
             var prompt = await PromptAsync(lifetime);
+            Assert.False(prompt.IsActive, "the request took the keyboard with nobody asking for it");
+            system.Press();
+            WindowInput.Drain();
+            Assert.True(prompt.IsActive, "the shortcut did not give the request the keyboard");
             await Until(() => IsArmed(prompt));
             prompt.FindControl<Button>("AllowOnce")!.Focus();
 

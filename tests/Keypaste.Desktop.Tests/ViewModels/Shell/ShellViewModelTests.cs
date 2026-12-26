@@ -1,12 +1,13 @@
 using Keypaste.Core;
-using Keypaste.Core.Linking;
 using Keypaste.Core.Online;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels.Projects;
+using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
@@ -27,6 +28,7 @@ public sealed class ShellViewModelTests : IDisposable
     private readonly TempVault _fixture = new();
     private readonly ManualClock _clock = new(AppClock.Start);
     private readonly AppVaultSession _session;
+    private readonly AgentsSample _agents = new();
 
     public ShellViewModelTests()
     {
@@ -54,6 +56,7 @@ public sealed class ShellViewModelTests : IDisposable
     public void Dispose()
     {
         _session.Dispose();
+        _agents.Dispose();
         _fixture.Dispose();
     }
 
@@ -307,11 +310,11 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.IsType<SettingsViewModel>(shell.Content);
 
         Assert.True(shell.GoTo(2));
-        Assert.IsType<AgentActivityViewModel>(shell.Content);
+        Assert.IsType<AgentsViewModel>(shell.Content);
         Assert.Equal("Agents", shell.SelectedFootPlace?.Title);
 
         Assert.False(shell.GoTo(5));
-        Assert.IsType<AgentActivityViewModel>(shell.Content);
+        Assert.IsType<AgentsViewModel>(shell.Content);
     }
 
     [Fact]
@@ -368,7 +371,7 @@ public sealed class ShellViewModelTests : IDisposable
         using var shell = Shell();
         shell.GoTo(2);
 
-        Assert.IsType<AgentActivityViewModel>(shell.Content).OpenActivityCommand.Press();
+        Assert.IsType<AgentsViewModel>(shell.Content).ShowLog();
 
         Assert.IsType<LogViewModel>(shell.Content);
         Assert.Equal("Security", shell.SelectedFootPlace?.Title);
@@ -380,7 +383,7 @@ public sealed class ShellViewModelTests : IDisposable
         using var shell = Shell();
 
         Assert.Equal("2", ((PlaceRow)shell.Place(ItemPlace.All)).Count);
-        Assert.Equal([new ProjectRow("billing", 2)], shell.Projects);
+        Assert.Equal([new ProjectRow("billing")], shell.Projects);
     }
 
     /// <summary>
@@ -416,15 +419,15 @@ public sealed class ShellViewModelTests : IDisposable
 
         using var shell = new ShellViewModel(session, fixture.Home, authority: null, clock: _clock);
 
-        Assert.Equal([new ProjectRow("acme", 1), new ProjectRow("shop", 1)], shell.Projects);
+        Assert.Equal([new ProjectRow("acme"), new ProjectRow("shop")], shell.Projects);
 
         shell.SelectedSidebarRow = shell.ProjectRowNamed("acme");
         var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
 
         Assert.Equal(["acme", "shop"], env.Projects);
         Assert.Equal("acme", env.OpenProject?.Name);
-        Assert.Equal(["STRIPE_KEY"], env.OpenProject!.Variables.Select(row => row.Key));
-        Assert.DoesNotContain(env.OpenProject.Rows, row => row.Key == "OLD_KEY");
+        Assert.Equal(["STRIPE_KEY"], env.OpenProject!.Table.Keys.Select(key => key.Name));
+        Assert.DoesNotContain(env.OpenProject.Table.Keys, key => key.Name == "OLD_KEY");
     }
 
     /// <summary>The sidebar lists every project of the vault, choosing one opens it, and the open one is the row chosen.</summary>
@@ -444,7 +447,7 @@ public sealed class ShellViewModelTests : IDisposable
         shell.SelectedSidebarRow = shell.ProjectRowNamed("shop");
         Assert.Equal("shop", env.OpenProject?.Name);
         Assert.Equal(shell.ProjectRowNamed("shop"), shell.SelectedSidebarRow);
-        Assert.Equal(["SHOP_KEY"], env.OpenProject!.Variables.Select(row => row.Key));
+        Assert.Equal(["SHOP_KEY"], env.OpenProject!.Table.Keys.Select(key => key.Name));
 
         shell.SelectedSidebarRow = shell.ProjectRowNamed("billing");
         Assert.Equal("billing", env.OpenProject?.Name);
@@ -461,7 +464,7 @@ public sealed class ShellViewModelTests : IDisposable
         var file = Path.Combine(folder, ".env");
         File.WriteAllText(file, "SECOND_KEY=second\n");
         var picker = new FakeVaultFilePicker { DotEnvFolder = folder };
-        using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clock: _clock, picker: picker);
+        using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clock: _clock, picker: picker) { ProjectFiles = new MadeUpProjectFiles() };
         shell.SelectedSidebarRow = shell.Place(ItemPlace.Environments);
         var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
         Assert.Single(env.Projects);
@@ -472,12 +475,11 @@ public sealed class ShellViewModelTests : IDisposable
         env.NewProject = "second";
         env.StartFolderCommand.Execute(null);
 
-        Eventually.Holds(() => env.OpenProject?.Folder.IsReviewingMove == true, TimeSpan.FromSeconds(5), () => env.Error ?? "no review");
+        Eventually.Holds(() => env.OpenProject?.Import is not null, TimeSpan.FromSeconds(5), () => env.Error ?? "no import check");
         var second = env.OpenProject!;
         Assert.Equal("second", second.Name);
-        Assert.Equal("Import .env", second.Folder.ReviewTitle);
-        Assert.Equal("dev", second.Folder.ReviewStage);
-        second.Folder.ImportKeepCommand.Press();
+        Assert.Equal(["dev"], second.Import!.Environments);
+        second.Import.ImportCommand.Press();
 
         Assert.Null(env.Error);
         Assert.Equal(["billing", "second"], env.Projects);
@@ -514,7 +516,7 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Equal(["billing", "second"], shell.SidebarRows.OfType<ProjectRow>().Select(row => row.Name));
         Assert.Equal("second", Assert.IsType<ProjectRow>(shell.SelectedSidebarRow).Name);
 
-        await EnvPasting.SaveAsync(env.OpenProject!, "NEW_KEY=v1");
+        Assert.True(await env.OpenProject!.SaveAsync("dev", "NEW_KEY", "v1"));
 
         Assert.Null(env.Error);
         Assert.Same(env, shell.Content);
@@ -625,61 +627,6 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Empty(shell.Toasts.Shown);
     }
 
-    /// <summary>
-    /// Copying a run command offers Settings' Link the keypaste command only while a terminal can't find one: nothing is at
-    /// the link's path and no other copy is on PATH. Windows has no link to offer, since its installer puts keypaste on PATH.
-    /// </summary>
-    [Theory]
-    [InlineData(CliLinkState.Absent, null, true)]
-    [InlineData(CliLinkState.ThisCopy, null, false)]
-    [InlineData(CliLinkState.OtherCopy, null, false)]
-    [InlineData(CliLinkState.Foreign, null, false)]
-    [InlineData(CliLinkState.Absent, "/opt/homebrew/bin/keypaste", false)]
-    public async Task Copying_a_run_command_offers_to_link_keypaste_only_where_a_terminal_cannot_find_it(CliLinkState state, string? earlierCopy, bool offered)
-    {
-        var link = FakeCliLink.At(state, earlierCopy: earlierCopy);
-        using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clipboard: new Clipboard.FakeClipboard(), clock: _clock) { CliLink = link };
-        shell.Current = Destinations.Of(DestinationKind.EnvSets);
-        await CopyNewProjectsExampleAsync(shell);
-
-        if (!offered)
-        {
-            Assert.DoesNotContain(shell.Toasts.Shown, toast => toast.HasOffer);
-            return;
-        }
-
-        var shown = Assert.Single(shell.Toasts.Shown);
-        Assert.Equal("Link the keypaste command…", shown.OfferLabel);
-
-        shown.ActCommand.Execute(null);
-
-        var settings = Assert.IsType<SettingsViewModel>(shell.Content);
-        await (settings.LinkCliCommand.ExecutionTask ?? Task.CompletedTask);
-        Assert.Equal(1, link.Links);
-        Assert.Equal($"{FakeCliLink.Location} now runs this app's keypaste.", Assert.Single(shell.Toasts.Shown).Message);
-    }
-
-    private static async Task CopyNewProjectsExampleAsync(ShellViewModel shell)
-    {
-        var projects = Assert.IsType<EnvSetsViewModel>(shell.Content);
-        projects.BeginAddCommand.Execute(null);
-        projects.NewProject = "billing-api";
-        projects.StartBlankCommand.Execute(null);
-        Assert.True(projects.OpenProject!.Setup.IsVisible);
-        await projects.OpenProject!.Setup.CopyCommand.ExecuteAsync(null);
-    }
-
-    [Fact]
-    public async Task Copying_a_run_command_offers_no_link_where_the_platform_needs_none()
-    {
-        using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clipboard: new Clipboard.FakeClipboard(), clock: _clock);
-        shell.Current = Destinations.Of(DestinationKind.EnvSets);
-
-        await CopyNewProjectsExampleAsync(shell);
-
-        Assert.Empty(shell.Toasts.Shown);
-    }
-
     [Fact]
     public void Without_an_authority_the_agents_row_has_a_dot_that_is_not_live()
     {
@@ -770,5 +717,5 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Null(shell.Content);
     }
 
-    private ShellViewModel Shell() => new(_session, _fixture.Home, authority: null, clock: _clock);
+    private ShellViewModel Shell() => new(_session, _fixture.Home, authority: null, clock: _clock) { AgentsOf = _ => (_agents, _agents) };
 }

@@ -10,8 +10,8 @@ Keep one vault in step on each of your computers, through a file-sync service yo
 ## Set it up
 
 1. On the computer that has your vault, quit keypaste and move the vault file into your sync folder.
-2. Open keypaste, click **Open a vault…** and choose the file in its new place. Unlock it.
-3. On each other computer, wait for the file to arrive, then open keypaste, click **Open a vault…** and choose it. Unlock it with the same master password.
+2. Open keypaste, click **Open another vault…** at the foot of the unlock screen and choose your vault, which it lists as missing. Click **Locate…** and choose the file in its new place. Unlock it.
+3. On each other computer, wait for the file to arrive, then open keypaste, click **Open a file…** at the foot of the window and choose it. If you've opened a vault on that computer before, click **Open another vault…** there, then **Open a vault…**. Unlock it with the same master password.
 4. If the vault needs a key file, copy the key file to each computer yourself, and keep it out of the sync folder.
 
 Changes saved on one computer appear on the others within about a minute of the file syncing. If two computers changed the same field, the newer change wins and the other stays in the item's history.

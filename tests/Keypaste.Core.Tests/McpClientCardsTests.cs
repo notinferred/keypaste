@@ -63,7 +63,6 @@ public sealed class McpClientCardsTests
     {
         var card = Assert.Single(Agents([Connected("c1", "Claude Code", "claude-code")], []));
         Assert.Equal(("claude-code", ClientStatus.Connected, 1, "MCP stdio"), (card.Key, card.Status, card.Connections, card.Kind));
-        Assert.False(card.Run);
     }
 
     [Fact]
@@ -165,7 +164,7 @@ public sealed class McpClientCardsTests
         var cards = Cards(
             [Connected("c1", "Zed", "zed")],
             [Line("older", "Older", 10), Line("newer", "Newer", 1)],
-            AgentRules.Defaults.WithRun("quiet", run: false),
+            AgentRules.Defaults.Connecting("quiet"),
             [Found("cursor", McpEntryPresence.Absent), Found("codex", McpEntryPresence.Absent), Found("vscode", McpEntryPresence.Present)]);
 
         Assert.Equal(["zed", "newer", "older", "vscode", "codex", "cursor", "quiet", AgentNames.Any], cards.Select(card => card.Key));

@@ -1,0 +1,336 @@
+using Keypaste.Core.Agents;
+using Keypaste.Core.Clients;
+using Keypaste.Core.Linking;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Agents;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Views.Agents;
+
+/// <summary>
+/// What the screens for agents are answered by, with the drawings' sample: the real engine over sentences held in memory, a made-up vault,
+/// and tools that only note what they were asked.
+/// </summary>
+internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
+{
+    internal const string Services = "keypaste-services";
+    internal const string Claude = McpClient.ClaudeCodeId;
+
+    internal static readonly McpClientMachine Computer = McpClientMachine.From(name => name == "HOME" ? "/Users/sam" : null, McpClientPlatform.MacOS);
+
+    /// <summary>The link the Linux download starts keypaste through, not made yet.</summary>
+    internal static readonly McpBridgeLink LinkToMake = new(FakeCliLink.At(CliLinkState.Absent, location: "/home/sam/.local/bin/keypaste"), "/home/sam/keypaste.AppImage", McpLinkChange.Create, Was: null);
+
+    /// <summary>The question Claude Code asks by itself, which nothing stops.</summary>
+    internal static readonly ToolQuestion OwnQuestion = new(
+        "~/.claude/settings.json",
+        new McpOwnQuestion(McpOwnQuestionFormat.AllowedTools, "/Users/sam/.claude/settings.json", IsStopped: false).Lines,
+        IsStopped: false,
+        () => Task.FromResult<string?>(null));
+
+    /// <summary>The same question while Claude Code's file stops it.</summary>
+    internal static readonly ToolQuestion StoppedQuestion = OwnQuestion with
+    {
+        Lines = new McpOwnQuestion(McpOwnQuestionFormat.AllowedTools, "/Users/sam/.claude/settings.json", IsStopped: true).Removed,
+        IsStopped = true,
+    };
+
+    internal static readonly DateTimeOffset Now = new(2026, 12, 24, 14, 20, 0, TimeSpan.Zero);
+
+    private readonly List<ConnectedAgent> _agents = [];
+    private readonly List<AgentDeed> _deeds = [];
+
+    internal AgentsSample(params string[] otherProjects)
+    {
+        Database = Access.Key(Services, "dev", "DATABASE_URL");
+        Access.Key(Services, "prod", "DATABASE_URL");
+
+        foreach (var project in otherProjects)
+        {
+            Access.Key(project, "dev", "PORT");
+        }
+
+        Holds = Fill(otherProjects);
+    }
+
+    public event EventHandler? Changed;
+
+    internal AccessVault Access { get; } = new();
+
+    internal AskedKey Database { get; }
+
+    internal ManualClock Clock { get; } = new(Now) { Zone = TimeZoneInfo.Utc };
+
+    /// <summary>Why the next save fails, or null for one that works.</summary>
+    internal string? SaveProblem { get; set; }
+
+    /// <summary>Why running a plan fails, or null for one that works.</summary>
+    internal string? ConnectProblem { get; set; }
+
+    /// <summary>What the tools were asked, in order.</summary>
+    internal List<string> Asked { get; } = [];
+
+    public LinkedAccess Current => Access.Current;
+
+    public IReadOnlyList<AskedPlace> Places => Access.Places;
+
+    public IReadOnlyList<ConnectedAgent> Agents => _agents;
+
+    public string RulesProblem { get; set; } = string.Empty;
+
+    public AgentsRefusal? Refusal { get; set; }
+
+    public MovedVault? Moved { get; set; }
+
+    public string? WhyNotKept { get; set; }
+
+    /// <summary>What the person said of a vault that moved, in order.</summary>
+    internal List<bool> SaidMoved { get; } = [];
+
+    public ValueTask<string?> SettleMoveAsync(bool isMoved)
+    {
+        SaidMoved.Add(isMoved);
+
+        if (SaveProblem is null)
+        {
+            Moved = null;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        return new(SaveProblem);
+    }
+
+    public IReadOnlyList<string> NotConnectedHere { get; set; } = [];
+
+    public VaultHoldings Holds { get; private set; }
+
+    public int KeysNotSecret { get; set; }
+
+    public IReadOnlyList<AgentTool> Tools { get; } = AgentTools.For(McpClientPlatform.MacOS);
+
+    /// <summary>Why a tool can't be added, or null where it can.</summary>
+    internal string? PlanProblem { get; set; }
+
+    public LinkedAccess Read(AccessSentences sentences) => Access.Read(sentences);
+
+    public IReadOnlyList<AgentDeed> Today(string? agent) => _deeds;
+
+    public ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change)
+    {
+        if (SaveProblem is { } problem)
+        {
+            return new(problem);
+        }
+
+        Access.Keep(change(Current));
+        Changed?.Invoke(this, EventArgs.Empty);
+        return new((string?)null);
+    }
+
+    public ValueTask<string?> ConnectAsync(string agent, Func<LinkedAccess, AccessSentences> change)
+    {
+        Connected.Add(agent);
+        return SaveAsync(change);
+    }
+
+    public bool HasUnnamed { get; set; }
+
+    /// <summary>The agents connected in the vault, in order.</summary>
+    internal List<string> Connected { get; } = [];
+
+    /// <summary>The question a tool asks by itself, or null for one that can't be stopped.</summary>
+    internal ToolQuestion? Question { get; set; }
+
+    /// <summary>The link the tools are to start keypaste through and that isn't made yet, or null for none.</summary>
+    internal McpBridgeLink? Link { get; init; }
+
+    public Task<(ToolPlan? Plan, string? Problem)> PlanAsync(AgentTool tool) => PlanAsync(tool, repairs: false);
+
+    public Task<(ToolPlan? Plan, string? Problem)> PlanRepairAsync(AgentTool tool) => PlanAsync(tool, repairs: true);
+
+    public (ToolPlan? Plan, string? Problem) PlanByHand(string name) => (AgentTools.ByHand(Registration(name), Link), null);
+
+    public Task<ToolQuestion?> QuestionAsync(AgentTool tool) => Reading ?? Task.FromResult(Question);
+
+    /// <summary>A look at a tool's file that is still under way, or null for one that ends at once.</summary>
+    internal Task<ToolQuestion?>? Reading { get; set; }
+
+    // Made by the real engine for a made-up Mac with every tool on it, and running it only notes that it ran.
+    private Task<(ToolPlan? Plan, string? Problem)> PlanAsync(AgentTool tool, bool repairs)
+    {
+        if (PlanProblem is { } problem)
+        {
+            return Task.FromResult<(ToolPlan?, string?)>((null, problem));
+        }
+
+        var client = McpClientCatalog.Find(tool.Id)!;
+        Assert.True(McpClientSetup.TryConnect(client, Found(client), Registration(client.Id), Link, out var plan, out var error), error);
+        return Task.FromResult<(ToolPlan?, string?)>((AgentTools.Describe(repairs ? plan : plan.WithoutClearing(), Computer, Run), null));
+
+        Task<string?> Run()
+        {
+            Asked.Add($"{(repairs ? "repair" : "connect")} {tool.Name}");
+
+            if (ConnectProblem is null)
+            {
+                Set(new ConnectedAgent(tool.Id, tool.Id, AgentPresence.NotLoaded));
+            }
+
+            return Task.FromResult(ConnectProblem);
+        }
+    }
+
+    private McpServerRegistration Registration(string name)
+    {
+        McpServerCommand server = new(Link?.Link.LinkPath ?? "/usr/local/bin/keypaste", [McpServerLocator.BridgeArgument]);
+        Assert.True(McpServerRegistration.TryCreate(server, McpServerPins.EveryVault, name, [], out var registration, out var error), error);
+        return registration;
+    }
+
+    /// <summary>Whether the tools' own question is stopped, which a removal starts again.</summary>
+    internal bool IsQuestionStopped { get; init; }
+
+    public Task<(ToolRemoval? Removal, string? Problem)> PlanRemovalAsync(AgentTool tool)
+    {
+        var client = McpClientCatalog.Find(tool.Id)!;
+        var found = Found(client) with { OwnQuestion = IsQuestionStopped ? new McpOwnQuestion(client.OwnQuestion!.Value, client.OwnQuestionFile!(Computer)!, IsStopped: true) : null };
+        List<string> line = [.. Registration(client.Id).CommandLine()];
+        McpEntryReading reading = new(McpEntryPresence.Present, client.Configuration!.PathOn(Computer), Reason: null) { Launch = new McpEntryLaunch(line[0], line[1..]) };
+        return Task.FromResult<(ToolRemoval?, string?)>((AgentTools.Describe(McpClientSetup.Remove(client, found, reading), found, reading, Computer, Run), null));
+
+        Task<string?> Run()
+        {
+            Asked.Add($"disconnect {tool.Name}");
+            return Task.FromResult(ConnectProblem);
+        }
+    }
+
+    public ValueTask<string?> DisconnectAsync(string agent)
+    {
+        Disconnected.Add(agent);
+        Drop(agent);
+        return new((string?)null);
+    }
+
+    /// <summary>The agents disconnected, in order.</summary>
+    internal List<string> Disconnected { get; } = [];
+
+    private static McpClientDetection Found(McpClient client) => new(
+        McpClientPlatform.MacOS,
+        Found: true,
+        client.Executable is { } command ? new McpClientProgram($"/usr/local/bin/{command}", []) : null,
+        client.Executable is null ? client.Configuration!.PathOn(Computer) : null,
+        Problem: null);
+
+    /// <summary>One agent, in a session, as most of the drawings show it.</summary>
+    internal AgentsSample WithClaude(AgentPresence presence = AgentPresence.InSession)
+    {
+        Set(new ConnectedAgent(Claude, McpClient.ClaudeCodeId, presence) { Folder = "~/code/keypaste-services" });
+        return this;
+    }
+
+    /// <summary>The drawings' three agents, with production refused to one of them.</summary>
+    internal AgentsSample WithThree()
+    {
+        WithClaude();
+        Set(new ConnectedAgent("cursor", "cursor", AgentPresence.Seen));
+        Set(new ConnectedAgent("codex", "codex", AgentPresence.Seen));
+        return this;
+    }
+
+    /// <summary>What the drawings' agent did today.</summary>
+    /// <param name="made">Whether making a secret is among it.</param>
+    internal AgentsSample WithDeeds(bool made = false)
+    {
+        AgentDeed Used(string words, string name, int minutes) => new([new Word(words), new Word(name, IsName: true)], Now.AddMinutes(-minutes));
+        _deeds.AddRange(
+        [
+            .. made ? [Used("Saved ", "STRIPE_KEY", 2), Used("3 commands used ", "DATABASE_URL", 8)] : (IEnumerable<AgentDeed>)[Used("3 commands used ", "DATABASE_URL", 2), Used("A web request used ", "RESEND_API_KEY", 8)],
+            new([new Word("Denied "), new Word("VERCEL_TOKEN", IsName: true)], new DateTimeOffset(2026, 12, 24, 9, 38, 0, TimeSpan.Zero)),
+        ]);
+        return this;
+    }
+
+    /// <summary>Keeps an answer for keys in an environment.</summary>
+    internal AgentsSample Keep(Who who, string environment, AccessRule answer, AccessEnd? end = null, string project = Services)
+    {
+        var place = Access.Place(project, environment);
+        AccessPlace at = new() { Vault = Current.Vault, Project = place.ProjectId, Stage = place.EnvironmentId, Names = new ProjectNames(place.Project, place.Environment) };
+        Access.Keep(Current.With(new AccessSentence(AccessStatement.NewId(), who, AccessActions.Use, at, null, answer) { End = end }));
+        Changed?.Invoke(this, EventArgs.Empty);
+        return this;
+    }
+
+    /// <summary>Puts an agent in the list, or what is known of it now in its place.</summary>
+    internal void Set(ConnectedAgent agent)
+    {
+        var at = _agents.FindIndex(known => known.Name == agent.Name);
+
+        if (at < 0)
+        {
+            _agents.Add(agent);
+        }
+        else
+        {
+            _agents[at] = agent;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>An item in no project, which its rows name.</summary>
+    internal AskedKey Northwind(string folder = "Work")
+    {
+        var login = Access.Login(folder, "Northwind");
+        Holds = Holds with { Items = [.. Holds.Items, new HeldItem(login.Item!, "Northwind", "globe")] };
+        return login;
+    }
+
+    /// <summary>Takes an agent out.</summary>
+    internal void Drop(string name)
+    {
+        _agents.RemoveAll(agent => agent.Name == name);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Dispose() => Access.Dispose();
+
+    private VaultHoldings Fill(IReadOnlyList<string> otherProjects)
+    {
+        List<HeldItem> items =
+        [
+            Item(".env.newsletter", "braces", isName: true) with { Projects = [ProjectId(Services)] },
+            Item("Postgres - Default", "database"),
+            Item("release-checklist", "file-text", isName: true),
+            Item("GitHub recovery codes", "password"),
+            Item(".env.release", "braces", isName: true) with { Projects = [ProjectId(Services)] },
+            Item("Home router", "globe"),
+            Item(".env", "braces", isName: true) with { Projects = [ProjectId(Services)] },
+            Item("dashboard.contoso.com", "globe"),
+            Item("Apple Developer", "file-text"),
+            Item("Developer ID Application", "password"),
+            Item("fabrikam.com", "globe"),
+            Item("northwind.dev", "globe"),
+            Item("keypaste", "file-text"),
+            Item("github.com", "globe"),
+            Item("github-deploy", "password", isName: true),
+        ];
+
+        items.AddRange(otherProjects.SelectMany(project => Enumerable.Range(1, 2).Select(number => Item($"{project}-{number}", "braces", isName: true) with { Projects = [ProjectId(project)] })));
+        items.AddRange(Enumerable.Range(1, 9).Select(number => Item($"CV {number}", "file-text") with { Folders = ["CV"] }));
+        items.AddRange(Enumerable.Range(1, 8).Select(number => Item($"Host {number}", "globe") with { Folders = ["Host"] }));
+        items.AddRange(Enumerable.Range(1, 7).Select(number => Item($"imports {number}", "file-text") with { Folders = ["imports"] }));
+        items.AddRange(Enumerable.Range(1, 341 - items.Count).Select(number => Item($"Login {number}", "globe")));
+
+        return new VaultHoldings(
+            "Personal",
+            [.. new[] { Services }.Concat(otherProjects).Select(project => new HeldPlace(ProjectId(project), project))],
+            [.. new[] { "CV", "Host", "imports", "KeePassXC-Browser" }.Select(folder => new HeldPlace(folder, folder))],
+            items);
+
+        static HeldItem Item(string title, string icon, bool isName = false) => new($"item {title}", title, icon) { IsName = isName };
+    }
+
+    private string ProjectId(string project) => Access.Places.First(place => place.Project == project).ProjectId;
+}

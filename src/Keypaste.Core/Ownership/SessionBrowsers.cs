@@ -2301,7 +2301,7 @@ public sealed class SessionBrowsers : IBrowserRequests
     /// <summary>Refuses a username or password that <see cref="KeePassPlaceholders.StandsForAnotherValue"/> refuses, in the log's words and in the sentence the browser is given for its cause; null when none is.</summary>
     private BrowserSaveReply? RefusedText(BrowserPage page, BrowserAct act, params string[] texts) =>
         !texts.All(Internal.KeePassInterop.CanHold)
-            ? RefuseWrite(page, act, AuditMethod.InvalidRequest, "the username or password holds a character keypaste can't store", null) with { Reason = BrowserSaveReply.NotStorable }
+            ? RefuseWrite(page, act, AuditMethod.InvalidRequest, $"the username or password {SaveRequestRules.Unstorable}", null) with { Reason = BrowserSaveReply.NotStorable }
         : texts.Any(KeePassPlaceholders.StandsForAnotherValue)
             ? RefuseWrite(page, act, AuditMethod.InvalidRequest, "the username or password could be read as a link to another value or as a command", null) with { Reason = BrowserSaveReply.NotPlainText }
         : null;

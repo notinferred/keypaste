@@ -1,6 +1,5 @@
-using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
-using Keypaste.Desktop.Tests.Views.Agents;
+using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels.Security;
 using Xunit;
 
@@ -41,12 +40,11 @@ public sealed class LogRowActorTests : IDisposable
     [Fact]
     public Task A_rule_changed_in_the_app_reads_as_yours_and_names_the_agent_it_changed() => HeadlessSession.On(async () =>
     {
-        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync();
-        var scope = new TypeRule(null, "claude-code", ThisVault: false, "keypaste-services", AccessRule.Block);
+        await using var app = await PromptedApp.StartAsync();
 
-        Assert.True(agents.Authority.ChangeRules("claude-code", rules => rules.Setting(scope, AccessRule.Block, confirmed: false)).Changed);
+        Assert.True(app.Authority.ChangeRules("claude-code", rules => rules.Connecting("claude-code")).Changed);
 
-        Assert.True(AuditReader.TryRead(Path.Combine(agents.Fixture.Home, "audit.jsonl"), out var entries, out _, out var error), error);
+        Assert.True(AuditReader.TryRead(Path.Combine(app.Home, "audit.jsonl"), out var entries, out _, out var error), error);
         var row = LogRow.From(Assert.Single(entries, entry => entry.Tool == "access_change"), verified: true, TimeProvider.System);
         Assert.Equal((LogRow.You, true, false), (row.Actor, row.UnderYou, row.ByAgent));
         Assert.StartsWith("Changed settings for Claude Code", row.Sentence, StringComparison.Ordinal);

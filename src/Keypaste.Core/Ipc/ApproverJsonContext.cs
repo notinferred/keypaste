@@ -19,17 +19,17 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(NamesReplyFrame))]
 [JsonSerializable(typeof(FindRequestFrame))]
 [JsonSerializable(typeof(FindReplyFrame))]
+[JsonSerializable(typeof(ShownRequestFrame))]
+[JsonSerializable(typeof(ShownReplyFrame))]
 [JsonSerializable(typeof(AttachRequestFrame))]
 [JsonSerializable(typeof(AttachReplyFrame))]
 [JsonSerializable(typeof(CredentialRequestFrame))]
 [JsonSerializable(typeof(CredentialReplyFrame))]
 [JsonSerializable(typeof(SetRequestFrame))]
 [JsonSerializable(typeof(SetReplyFrame))]
-[JsonSerializable(typeof(EnvRequestFrame))]
-[JsonSerializable(typeof(EnvReplyFrame))]
 [JsonSerializable(typeof(AttachedFrame))]
 [JsonSerializable(typeof(LockReplyFrame))]
-[JsonSerializable(typeof(RulesChangeRequestFrame))]
+[JsonSerializable(typeof(StartOverRequestFrame))]
 [JsonSerializable(typeof(RulesChangeReplyFrame))]
 [JsonSerializable(typeof(SaveRequestFrame))]
 [JsonSerializable(typeof(SaveReplyFrame))]
@@ -63,8 +63,6 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(BrowserHasCodeReplyFrame))]
 [JsonSerializable(typeof(BrowserNeverSitesRequestFrame))]
 [JsonSerializable(typeof(BrowserNeverSitesReplyFrame))]
-[JsonSerializable(typeof(ShellRequestFrame))]
-[JsonSerializable(typeof(ShellAliveReplyFrame))]
 [JsonSerializable(typeof(AttachmentPartRequestFrame))]
 [JsonSerializable(typeof(AttachmentPartReplyFrame))]
 [JsonSerializable(typeof(ShareReceivedRequestFrame))]
@@ -82,6 +80,7 @@ internal sealed class NamesRequestFrame(NamesRequest request)
     public IReadOnlyList<string> Exposure => request.Exposure;
     public string? ClientLabel => request.ClientLabel;
     public bool? Waits => request.Waits ? null : false;
+    public bool? Locates => request.Locates ? true : null;
 }
 
 internal sealed class NamesReplyFrame(NamesReply reply)
@@ -101,7 +100,10 @@ internal sealed class NameRow(ListedEntry entry)
 {
     public string Group => entry.Name.GroupPath;
     public string Title => entry.Name.Title;
+    public string Handle => EntryHandle.For(entry.Name);
     public IEnumerable<ListedFieldRow> Fields => ListedFieldRow.Of(entry);
+    public IReadOnlyList<string>? WithoutValue => entry.WithoutValue.Count == 0 ? null : entry.WithoutValue;
+    public long? Expires => entry.Expires?.ToUnixTimeSeconds();
     public IReadOnlyList<string> Tags => entry.Tags;
 
     public static IEnumerable<NameRow> Of(IEnumerable<ListedEntry> entries) => entries.Select(entry => new NameRow(entry));
@@ -130,7 +132,11 @@ internal sealed class FindRequestFrame(FindRequest request)
     public int? ItemKind => (int?)request.Kind;
     public string? RelatedTo => request.RelatedTo;
     public string? Project => request.Project;
+    public int? Skip => request.Skip == 0 ? null : request.Skip;
+    public string? After => request.After;
+    public int? Limit => request.Limit == AccessIndex.MaximumResults ? null : request.Limit;
     public bool? Waits => request.Waits ? null : false;
+    public bool? Confirms => request.Confirms ? true : null;
 }
 
 internal sealed class FindReplyFrame(FindReply reply)
@@ -142,7 +148,10 @@ internal sealed class FindReplyFrame(FindReply reply)
     public bool Complete => reply.Complete;
     public string? Session => reply.Session;
     public int? Method => (int?)reply.Refusal;
+    public string? Request => reply.Request;
     public bool Recorded => reply.Recorded;
+    public int Matched => reply.Matched;
+    public int Passed => reply.Passed;
     public IEnumerable<FoundRow> Found => FoundRow.Of(reply.Found);
     public IEnumerable<FoundProjectRow> Projects => reply.Projects.Select(project => new FoundProjectRow(project));
 }
@@ -154,16 +163,26 @@ internal sealed class FoundProjectRow(AccessProject project)
     public int Items => project.Items;
 }
 
+/// <summary>One item a search found; one too large for a message is its handle and that alone.</summary>
 internal sealed class FoundRow(FoundAccess found)
 {
-    public string Group => found.Entry.Listing.Name.GroupPath;
-    public string Title => found.Entry.Listing.Name.Title;
-    public int Kind => (int)found.Entry.Kind;
-    public string? Origin => found.Entry.Origin?.ToString();
-    public string? Username => found.Entry.Username;
-    public IEnumerable<ListedFieldRow> Fields => ListedFieldRow.Of(found.Entry.Listing);
-    public IReadOnlyList<string> Tags => found.Entry.Listing.Tags;
-    public IEnumerable<LinkRow> Links => found.Links.Select(link => new LinkRow(link));
+    private readonly FoundAccess _sent = found.IsTooLarge
+        ? new FoundAccess(new IndexedEntry(new ListedEntry(new EntryName(string.Empty, string.Empty) { Handle = EntryHandle.For(found.Entry.Listing.Name) }, [], []), ItemKind.None, null, null), []) { IsTooLarge = true }
+        : found;
+
+    public string Group => _sent.Entry.Listing.Name.GroupPath;
+    public string Title => _sent.Entry.Listing.Name.Title;
+    public string Handle => EntryHandle.For(_sent.Entry.Listing.Name);
+    public bool? TooLarge => _sent.IsTooLarge ? true : null;
+    public int Kind => (int)_sent.Entry.Kind;
+    public string? Origin => _sent.Entry.Origin?.ToString();
+    public string? Username => _sent.Entry.Username;
+    public IEnumerable<ListedFieldRow> Fields => ListedFieldRow.Of(_sent.Entry.Listing);
+    public IReadOnlyList<string>? WithoutValue => _sent.Entry.Listing.WithoutValue is { Count: > 0 } empty ? empty : null;
+    public long? Expires => _sent.Entry.Listing.Expires?.ToUnixTimeSeconds();
+    public IReadOnlyList<string> Tags => _sent.Entry.Listing.Tags;
+    public IReadOnlyList<string>? SharedKeys => _sent.SharedKeys is { Count: > 0 } shared ? shared : null;
+    public IEnumerable<LinkRow> Links => _sent.Links.Select(link => new LinkRow(link));
 
     public static IEnumerable<FoundRow> Of(IEnumerable<FoundAccess> found) => found.Select(item => new FoundRow(item));
 }
@@ -172,6 +191,7 @@ internal sealed class LinkRow(AccessLink link)
 {
     public string Group => link.Name.GroupPath;
     public string Title => link.Name.Title;
+    public string Handle => EntryHandle.For(link.Name);
     public string? Site => link.Site;
     public IReadOnlyList<string> Projects => link.Projects;
     public bool SameAccount => link.SameAccount;
@@ -189,7 +209,9 @@ internal sealed class AttachRequestFrame(AttachRequest request)
     public string? ClientLabel => request.Client?.Label;
     public string? ClientFolder => request.Client?.Folder;
     public IReadOnlyList<string>? Exposure => request.Exposure;
+    public string? Bridge => request.Bridge;
     public string? Browser => request.Browser;
+    public int? WaitedSeconds => request.Waited > TimeSpan.Zero ? (int)Math.Ceiling(request.Waited.TotalSeconds) : null;
 
     // Every peer of this version reads the owner's word on a request's place before its reply; an older peer says nothing and is told nothing.
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822", Justification = "The serializer writes instance members only.")]
@@ -223,6 +245,7 @@ internal sealed class CredentialRequestFrame(CredentialRequest request)
     public string? Client => request.ClientName;
     public string? ClientVersion => request.ClientVersion;
     public string? ClientLabel => request.ClientLabel;
+    public bool? Wait => request.Waits ? null : false;
 }
 
 internal sealed class CredentialReplyFrame(CredentialReply reply)
@@ -251,6 +274,7 @@ internal sealed class SetRequestFrame(SetRequest request)
     public string? Client => request.ClientName;
     public string? ClientVersion => request.ClientVersion;
     public string? ClientLabel => request.ClientLabel;
+    public bool? Wait => request.Waits ? null : false;
 }
 
 internal sealed class SetItemRow(SetItem item)
@@ -277,48 +301,6 @@ internal sealed class SetFieldRow(SetField released)
     public string Field => released.Field;
     public string Value => released.Value;
     public int CodeSeconds => released.CodeSeconds;
-}
-
-internal sealed class EnvRequestFrame(EnvRequest request)
-{
-    public int V { get; } = ApproverWire.Version;
-    public string Kind { get; } = ApproverWire.EnvProfileKind;
-    public string Vault => request.Vault;
-    public string Session => request.Session;
-    public string Project => request.Project;
-    public IReadOnlyList<string> Command => request.Command;
-    public string Directory => request.Directory;
-    public string Profile => request.Profile;
-    public IReadOnlyList<string>? Keys => request.Keys;
-
-    // An empty string stands for a key without an ID, since a strings array carries no null.
-    public IEnumerable<string>? Ids => request.Ids?.Select(id => id ?? string.Empty);
-    public IReadOnlyList<string>? FileLines => request.FileLines;
-    public string? Launch => request.Launch;
-    public string? Folder => request.Folder;
-    public string? SealedFile => request.SealedFile is { } bytes ? Convert.ToBase64String(bytes) : null;
-}
-
-internal sealed class EnvReplyFrame(EnvReply reply)
-{
-    public int V { get; } = ApproverWire.Version;
-    public string Kind { get; } = ApproverWire.EnvKind;
-    public string Project => reply.Set.Project;
-    public string Profile => reply.Set.Profile;
-    public int Outcome => (int)reply.Set.Outcome;
-    public string Reason => reply.Reason;
-    public int? Method => (int?)reply.Refusal;
-    public IEnumerable<ProblemRow> Problems => ProblemRow.Of(reply.Set);
-    public IEnumerable<VariableRow>? Variables => VariableRow.Of(reply.Set);
-    public IEnumerable<WarningRow>? Warnings => reply.Set.Warnings.Count > 0 ? reply.Set.Warnings.Select(warning => new WarningRow(warning)) : null;
-}
-
-internal sealed class WarningRow(EnvReferenceWarning warning)
-{
-    public string Name => warning.Name;
-    public string Reference => warning.Reference;
-    public string Reason => warning.Reason;
-    public string? Rewrite => warning.Rewrite;
 }
 
 internal sealed class ProblemRow(EnvProblem problem)
@@ -354,32 +336,6 @@ internal sealed class AttachedFrame(string kind, string vault, string session)
     public string Session => session;
 }
 
-internal sealed class ShellRequestFrame(string kind, ShellLoadRequest request)
-{
-    public int V { get; } = ApproverWire.Version;
-    public string Kind => kind;
-    public string Vault => request.Vault;
-    public string Session => request.Session;
-    public string Project => request.Project;
-    public string Stage => request.Stage;
-    public string Directory => request.Directory;
-    public string Shell => request.Shell.Wire();
-    public int ShellPid => request.ShellPid;
-    public long? ShellStart => request.ShellStart;
-    public IReadOnlyList<string>? FileLines => request.FileLines;
-    public string? Folder => request.Folder;
-    public string? SealedFile => request.SealedFile is { } bytes ? Convert.ToBase64String(bytes) : null;
-}
-
-internal sealed class ShellAliveReplyFrame(ShellAliveReply reply)
-{
-    public int V { get; } = ApproverWire.Version;
-    public string Kind { get; } = ApproverWire.ShellAliveKind;
-    public bool Alive => reply.Alive;
-    public string Reason => reply.Reason;
-    public bool? Held => reply.Held ? true : null;
-}
-
 internal sealed class WithdrawFrame
 {
     public int V { get; } = ApproverWire.Version;
@@ -393,15 +349,15 @@ internal sealed class WaitingFrame(int place)
     public int Place => place;
 }
 
-internal sealed class RulesChangeRequestFrame(RulesChangeRequest request)
+internal sealed class StartOverRequestFrame(StartOverRequest request)
 {
     public int V { get; } = ApproverWire.Version;
     public string Kind { get; } = ApproverWire.RulesKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
-    public string Agent => request.Agent;
-    public string Change => ApproverWire.ChangeWord(request.Change);
-    public string Target => request.Target;
+    public string Agent { get; } = string.Empty;
+    public string Change { get; } = ApproverWire.StartOver;
+    public string Target { get; } = string.Empty;
 }
 
 internal sealed class RulesChangeReplyFrame(RulesChangeReply reply)
@@ -440,6 +396,7 @@ internal sealed class RunRequestFrame(RunRequest request)
     public string? ClientName => request.ClientName;
     public string? ClientVersion => request.ClientVersion;
     public string? ClientLabel => request.ClientLabel;
+    public bool? Wait => request.Waits ? null : false;
 }
 
 internal sealed class ReferenceRow(RunReference reference)
@@ -458,6 +415,8 @@ internal sealed class RunReplyFrame(RunReply reply)
     public string Reason => reply.Reason;
     public int Method => (int)reply.Method;
     public IReadOnlyList<string> Entries => reply.Entries;
+    public IReadOnlyList<string>? LeftOut => reply.LeftOut.Count > 0 ? reply.LeftOut : null;
+    public IReadOnlyList<string>? Expired => reply.Expired.Count > 0 ? reply.Expired : null;
     public string? Session => reply.Session;
     public bool Recorded => reply.Recorded;
     public IEnumerable<ProblemRow> Problems => ProblemRow.Of(reply.Set);
@@ -473,8 +432,6 @@ internal sealed class EditRequestFrame(EditRequest request)
     public string Kind { get; } = ApproverWire.EditKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
-    public string? Folder => request.Folder;
-    public string? SealedFile => request.SealedFile is { } bytes ? Convert.ToBase64String(bytes) : null;
     public string Action => ApproverWire.ActionWord(_edit.Action);
     public string? Group => NameOf(_edit)?.GroupPath;
     public string? Title => NameOf(_edit)?.Title;
@@ -953,6 +910,7 @@ internal sealed class SaveRequestFrame(SaveRequest request)
     public string? Client => request.ClientName;
     public string? ClientVersion => request.ClientVersion;
     public string? ClientLabel => request.ClientLabel;
+    public bool? Wait => request.Waits ? null : false;
     public string? Value => request.Value;
 }
 
@@ -986,7 +944,7 @@ internal sealed class ValueRequestFrame(ValueRequest request)
     public string? Client => request.ClientName;
     public string? ClientVersion => request.ClientVersion;
     public string? ClientLabel => request.ClientLabel;
-    public bool AllowRun => request.AllowRun;
+    public bool? Wait => request.Waits ? null : false;
 }
 
 internal sealed class ValueReplyFrame(ValueReply reply)
@@ -1018,6 +976,7 @@ internal sealed class ItemChangeRequestFrame(ItemChangeRequest request)
     public string? Client => request.ClientName;
     public string? ClientVersion => request.ClientVersion;
     public string? ClientLabel => request.ClientLabel;
+    public bool? Wait => request.Waits ? null : false;
 }
 
 internal sealed class ItemChangeReplyFrame(ItemChangeReply reply)

@@ -127,7 +127,11 @@ public sealed class ProjectVariablesTests : IDisposable
     [Fact]
     public void A_variable_found_by_its_value_says_its_name_once()
     {
-        Write(_personal, vault => new EnvStore(vault).Set("billing", "dev", "HOST_NAME", "north-7", type: FieldType.Text).Refusal is null);
+        Write(_personal, vault =>
+        {
+            NotSecretKeys.Mark(vault, "billing", "HOST_NAME");
+            return new EnvStore(vault).Set("billing", "dev", "HOST_NAME", "north-7", type: FieldType.Text).Refusal is null;
+        });
         using var shell = Shell();
         shell.SearchBar.IsFocused = true;
         shell.SearchBar.Text = "north-7";
@@ -351,7 +355,7 @@ public sealed class ProjectVariablesTests : IDisposable
         stage.OpenCommand!.Execute(null);
 
         var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
-        Assert.Equal(("billing", "prod"), (project.Name, project.SelectedProfile));
+        Assert.Equal(("billing", "prod"), (project.Name, project.Table.Only));
     }
 
     /// <summary>A project or stage renamed in Projects is what the item's page and its Details then say.</summary>
@@ -370,10 +374,9 @@ public sealed class ProjectVariablesTests : IDisposable
         project.RenameTo = "payments";
         await project.ConfirmRenameCommand.ExecuteAsync(null);
         project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
-        project.Columns.Single(column => column.Name == "prod").Rename!.Execute(null);
-        project.StageRenameTo = "live";
-        await project.ConfirmRenameStageCommand.ExecuteAsync(null);
-        await project.ConfirmRenameStageCommand.ExecuteAsync(null);
+        project.BeginRenameEnvironment("prod");
+        project.EnvironmentRenameTo = "live";
+        await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
 
         shell.OpenEntry(item, _personal);
         var page = Items(shell).Detail!;
@@ -410,7 +413,15 @@ public sealed class ProjectVariablesTests : IDisposable
         Items(shell).Detail!.Environments[0].OpenCommand!.Execute(null);
         var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
 
-        (wholeProject ? project.BeginDeleteCommand : project.Columns.Single(column => column.Name == "prod").Remove!).Execute(null);
+        if (wholeProject)
+        {
+            project.BeginDeleteCommand.Execute(null);
+        }
+        else
+        {
+            project.BeginRemoveEnvironment("prod");
+        }
+
         await project.ConfirmRemovalCommand.ExecuteAsync(null);
 
         Assert.Equal(wholeProject, Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject is null);
@@ -449,7 +460,15 @@ public sealed class ProjectVariablesTests : IDisposable
         Items(shell).Detail!.Environments[0].OpenCommand!.Execute(null);
         var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
 
-        (wholeProject ? project.BeginDeleteCommand : project.Columns.Single(column => column.Name == "prod").Remove!).Execute(null);
+        if (wholeProject)
+        {
+            project.BeginDeleteCommand.Execute(null);
+        }
+        else
+        {
+            project.BeginRemoveEnvironment("prod");
+        }
+
         await project.ConfirmRemovalCommand.ExecuteAsync(null);
 
         Assert.Equal(["API_TOKEN (2)", "example", "github"], Titles(All(shell)));
@@ -562,7 +581,7 @@ public sealed class ProjectVariablesTests : IDisposable
 
         Assert.Equal("acme", shell.VaultHeading.Title);
         var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
-        Assert.Equal(("shop", "staging"), (project.Name, project.SelectedProfile));
+        Assert.Equal(("shop", "staging"), (project.Name, project.Table.Only));
     }
 
     [Fact]
@@ -693,7 +712,7 @@ public sealed class ProjectVariablesTests : IDisposable
         items.Selected = Assert.Single(items.Rows);
         items.Detail!.Environments.Single().OpenCommand!.Execute(null);
         var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
-        Assert.Equal(["API_TOKEN (2)"], project.Environments.Single(stage => stage.Name == "prod").Members.Select(item => item.Entry.Title));
+        Assert.Contains("prod", project.Table.Environments);
 
         _ = All(shell);
         var kept = new EntryName("env/billing", "API_TOKEN (2)");

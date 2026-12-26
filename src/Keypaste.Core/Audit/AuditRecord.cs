@@ -186,7 +186,7 @@ public enum AuditMethod
     Picked = 40,
 
     /// <summary>A project's run started because the person pressed Run, or Run again, in keypaste's own window or menu, which no other program can press.</summary>
-    /// <remarks>Nobody was shown a card about this run, so it is never written as <see cref="Prompt"/>; a protected stage's run is always asked.</remarks>
+    /// <remarks>Nobody was shown a card about this run, so it is never written as <see cref="Prompt"/>.</remarks>
     Pressed = 41,
 
     /// <summary>A project's stage loaded into an interactive shell again, unasked, under the person's Allow in this terminal for that shell earlier in the same unlock.</summary>
@@ -225,8 +225,15 @@ public enum AuditMethod
     /// <remarks>The continuation is the extension's word, as the pick was, so it is never written as <see cref="Prompt"/>.</remarks>
     Continued = 50,
 
+    /// <summary>A project folder's <c>.env</c> written, removed, turned on or off, or taken into the vault, under the choice the person made in the app for that folder.</summary>
+    /// <remarks>keypaste writes the file again by itself after each change, with nobody shown it, so it is never written as <see cref="Prompt"/>.</remarks>
+    EnvFile = 51,
+
+    /// <summary>A request from an agent that the vault can't say was connected in it, since the vault's agent rules aren't used.</summary>
+    NotConnected = 52,
+
     /// <summary>A new login saved from a browser with no answer of the person's, once the page showed that it worked.</summary>
-    /// <remarks>That the person sent it is the extension's word (THREATS.md T-68). 51 and 52 are left free, as another unreleased change names them.</remarks>
+    /// <remarks>That the person sent it is the extension's word (THREATS.md T-68).</remarks>
     SavedUnasked = 53,
 }
 
@@ -234,7 +241,8 @@ public enum AuditMethod
 /// <param name="Tool">The tool, <see cref="AuditTools.List"/> or <see cref="AuditTools.Find"/>, or <see cref="AuditTools.Browser"/> for a page's lookup.</param>
 /// <param name="Decision">Whether they named anything.</param>
 /// <param name="Count">How many lines.</param>
-public sealed record AuditFoldCount(string Tool, AuditDecision Decision, int Count);
+/// <param name="Shown">How many items those lines showed, an item counted each time it was shown; null when none of them says.</param>
+public sealed record AuditFoldCount(string Tool, AuditDecision Decision, int Count, int? Shown = null);
 
 /// <summary>One agent's or one browser pairing's lookups on one UTC day, folded into one line.</summary>
 /// <param name="Day">The UTC day, <c>yyyy-MM-dd</c>.</param>
@@ -386,6 +394,9 @@ public sealed record AuditArgs
     /// <summary>What a search asked for, each part sanitized and capped, or null for any other request.</summary>
     public AuditQuery? Query { get; init; }
 
+    /// <summary>The project the request was about, and its stage, which <see cref="Entry"/> names as they were called; null for any other request.</summary>
+    public AuditPlace? Place { get; init; }
+
     /// <summary>Which linked set the line belongs to, and the field's place in it, or null for any other request.</summary>
     public AuditSet? Set { get; init; }
 
@@ -406,6 +417,7 @@ public sealed record AuditArgs
                 query.Kind is { } kind ? JsonNamingPolicy.SnakeCaseLower.ConvertName(kind.ToString()) : null,
                 string.IsNullOrWhiteSpace(query.RelatedTo) ? null : EntryNameSanitizer.Sanitize(query.RelatedTo, EntryLength).Text,
                 string.IsNullOrWhiteSpace(query.Project) ? null : EntryNameSanitizer.Sanitize(query.Project, EntryLength).Text),
+            Place = string.IsNullOrWhiteSpace(query.Project) ? null : new AuditPlace(query.Project.Trim(), null),
         };
     }
 
@@ -458,6 +470,41 @@ public sealed record AuditArgs
     }
 }
 
+/// <summary>A project and stage a request names. The line keeps their IDs alone, beside the names it already has as text.</summary>
+/// <param name="Project">The project's name.</param>
+/// <param name="Stage">The stage's name, or null for the whole project.</param>
+public sealed record AuditPlace(string Project, string? Stage)
+{
+    /// <summary>The project's ID, or null while no one project of the open vault has the name.</summary>
+    public string? ProjectId { get; init; }
+
+    /// <summary>The stage's ID, or null.</summary>
+    public string? StageId { get; init; }
+
+    /// <summary>The place with the IDs a vault's project and stage of these names have now.</summary>
+    internal AuditPlace IdentifiedIn(Vault vault)
+    {
+        var memberships = vault.ReadMemberships();
+        return memberships.IdsOf(Project) is [var project]
+            ? this with { ProjectId = project, StageId = Stage is not null && memberships.StageIdsOf(project, Stage) is [var stage] ? stage : null }
+            : this;
+    }
+
+    /// <summary>The same place by the names it has now, or null when it is gone from the vault.</summary>
+    internal AuditPlace? NamedIn(Vault vault)
+    {
+        var places = vault.ReadMemberships().Places;
+
+        if (ProjectId is null || places.Find(places.KeyOf(ProjectId)) is not { IsLive: true } project)
+        {
+            return null;
+        }
+
+        var stage = StageId is null ? null : project.Stages.FirstOrDefault(held => string.Equals(held.Key, places.KeyOf(StageId), StringComparison.Ordinal));
+        return StageId is not null && stage is not { IsLive: true } ? null : this with { Project = project.Names[0], Stage = stage?.Names[0] };
+    }
+}
+
 /// <summary>A line's place in a linked set: one line per field released, or one for a set refused.</summary>
 /// <param name="Id">The set's random identifier, which every line of one set shares, or null where the owner gave it none.</param>
 /// <param name="Position">The field's place, from 1, or null on the one line of a set refused.</param>
@@ -477,6 +524,7 @@ public sealed record AuditQuery(string? Text, string? Host, string? Kind, string
 /// <b>Never present, at any schema version:</b> a password, user name, URL, notes, the master
 /// password, or any entry title read out of the vault. The only entry text recorded is the argument
 /// the agent itself supplied.
+/// A listing or a search names what it showed by each item's UUID alone, in <see cref="Shown"/>.
 /// </remarks>
 public sealed record AuditRecord
 {
@@ -526,7 +574,7 @@ public sealed record AuditRecord
     /// <summary>
     /// On a released run, the vault that released it when that is not <see cref="Vault"/>, as <c>VaultIdentity.Key</c>; otherwise null.
     /// </summary>
-    /// <remarks>A folder's <c>.env.keypaste</c> finds its project's vault by ID among those unlocked in the app, which may be another than the one asked.</remarks>
+    /// <remarks>Through keypaste 1.0 a folder's <c>.env.keypaste</c> found its project's vault by ID among those unlocked in the app, which could be another than the one asked.</remarks>
     public string? ReleasedFrom { get; init; }
 
     /// <summary>Where a value a line saved or used came from, such as <c>typed by the person</c>; null on every other line.</summary>
@@ -542,6 +590,24 @@ public sealed record AuditRecord
 
     /// <summary>Each entry a release named or a run asked about, as <c>EntryName.Shown</c> writes it, or null.</summary>
     public IReadOnlyList<string>? Entries { get; init; }
+
+    /// <summary>The ID every line about one request carries, or null on a line no request caused.</summary>
+    public string? Request { get; init; }
+
+    /// <summary>What settled the request, or null where <see cref="Method"/> alone says it or nothing did.</summary>
+    public AuditDecider? Decided { get; init; }
+
+    /// <summary>The UUID, as hex, of each item a line about several names, each once; null on any other line, whose one item is in <see cref="AuditArgs.Item"/>.</summary>
+    public IReadOnlyList<string>? Items { get; init; }
+
+    /// <summary>On a listing or a search that was answered, the items its reply showed; otherwise null.</summary>
+    public AuditShown? Shown { get; init; }
+
+    /// <summary>On a listing the bridge asked for only to find which vault holds an item, the items it was sent; the agent was shown none of them. Otherwise null.</summary>
+    public AuditShown? Located { get; init; }
+
+    /// <summary>On the second line of a search of several vaults, those of its first line's <see cref="Shown"/> the bridge says the agent's answer names; otherwise null.</summary>
+    public AuditShown? Answered { get; init; }
 
     /// <summary>The command a run started or asked to, one line, at most <see cref="CommandLength"/> characters, or null.</summary>
     /// <remarks>Its full argv is <see cref="CommandSha256"/>, so a tail past the cut is still committed to.</remarks>

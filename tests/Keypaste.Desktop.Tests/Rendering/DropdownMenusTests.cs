@@ -48,7 +48,7 @@ public sealed class DropdownMenusTests
         Assert.True(problems.Count == 0, string.Join('\n', problems));
 
         // One from each area that has a choice, so a walk that stopped reaching them fails rather than passes on fewer.
-        Assert.Subset(seen, new HashSet<string>(StringComparer.Ordinal) { "TextSize", "AgentVault", "ReviewStage", "BackupList" });
+        Assert.Subset(seen, new HashSet<string>(StringComparer.Ordinal) { "TextSize", "AgentVault", "BackupList" });
     });
 
     /// <summary>A row of the list is chosen by a press on it, and by the arrows and Return, under the row's own theme.</summary>

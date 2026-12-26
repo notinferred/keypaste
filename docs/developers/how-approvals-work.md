@@ -14,26 +14,25 @@ An AI agent never holds your vault. It asks for one value at a time, and you, or
 
 - **The bridge.** Your AI tool starts `keypaste mcp`. It lists the item names it may see and passes each request on. It never opens the vault and never asks for the master password.
 - **The approver.** The keypaste app, while the vault is unlocked; a vault is open in one app at a time. With the vault open in no app, an agent's request starts keypaste and waits on its unlock screen, where only you can unlock it, and no request can make a password prompt appear. It is refused, and the agent told to ask you to open keypaste, when only the command is installed or keypaste can't start.
-- **Your settings.** Each field type is Ask, Allow or Block for every agent, and an agent's page can set it differently ([agents' rules](../policy.md)). Ask, the default for a secret, puts the request to you.
+- **Your settings.** Each place answers Asks, Without asking or Never, for all agents or for one ([agents' settings](../policy.md)). Asks, which holds until you set something else, puts the request to you.
 
 ## The prompt
 
-The prompt names the agent by its name, the item and field, the vault, and the reason the agent gave. The reason is the agent's own words, shown as a claim.
+The card names the agent, says what it asks for as a question, and shows the reason the agent gave, in the agent's own words.
 
 | Answer | What it does |
 |---|---|
 | Deny | Sends nothing. The same field is then refused for a minute without asking. |
 | Allow once | Sends this one value and keeps nothing. |
-| Always allow | Keeps sending that field to that agent without asking. A line under the answers says how long. By default it lasts until the vault locks, keypaste quits or a rule for that agent changes, and you can remove it sooner on the agent's page in Agents. Where Agents › Every agent makes it last until removed, remove it on that page or with `keypaste agents forget`. |
+| Always allow | Opens a second step that shows what the yes covers and until when: until keypaste locks, unless you choose another end. You can remove it on the agent's page in Agents. |
 
-No answer within 45 seconds is a Deny, but the agent may ask again.
+With no answer within 45 seconds the agent gets nothing, and the request waits for an hour in Agents, under Waiting for you.
 
-Some requests are asked every time, with no Always allow, even when a setting would allow them:
+Some cards offer no Always allow:
 
-- running a command with a project's variables, and the first load of a stage into each terminal
-- a value from a protected stage such as `prod`
-- a linked set of fields from several items
-- moving, expiring or deleting an item
+- replacing a value, and expiring, trashing or deleting an item
+- a value you type for a key keypaste doesn't hold
+- two to four values at once
 
 ## The record
 

@@ -51,7 +51,7 @@ public sealed class FieldScreensExport
         DrawFieldRows(root!);
     });
 
-    /// <summary>An item holding one field of each type, at rest, with Type and rules open, and while edited.</summary>
+    /// <summary>An item holding one field of each type, at rest, with Type open, and while edited.</summary>
     internal static void DrawFieldRows(string output)
     {
         using var demo = new ScreenDrawing.DemoVault();
@@ -89,9 +89,9 @@ public sealed class FieldScreensExport
         }
 
         WindowInput.Leave(window);
-        detail.Fields.Single(row => row.Name == "Runbook").TypeAndRulesCommand.Execute(null);
-        ScreenDrawing.Save(window, output, "fields-note-type-and-rules", sheet: true);
-        detail.TypeAndRules!.CloseCommand.Execute(null);
+        detail.Fields.Single(row => row.Name == "Runbook").TypePopoverCommand.Execute(null);
+        ScreenDrawing.Save(window, output, "fields-note-type", sheet: true);
+        detail.TypePopover!.CloseCommand.Execute(null);
         Keypaste.Desktop.Controls.RevealedValue.HideShown();
 
         // A field this computer holds as a Secret, typed Text since outside this app, waits in its row for the person's confirmation.
@@ -99,13 +99,13 @@ public sealed class FieldScreensExport
         detail.ReadAgain();
         ScreenDrawing.Save(window, output, "fields-type-held-until-confirmed", sheet: true);
 
-        detail.Fields.Single(row => row.Name == "API token").TypeAndRulesCommand.Execute(null);
-        ScreenDrawing.Save(window, output, "fields-type-and-rules", sheet: true);
-        detail.TypeAndRules?.CloseCommand.Execute(null);
+        detail.Fields.Single(row => row.Name == "API token").TypePopoverCommand.Execute(null);
+        ScreenDrawing.Save(window, output, "fields-type", sheet: true);
+        detail.TypePopover?.CloseCommand.Execute(null);
 
         // A Private key made Text waits on the rules' sheet, naming what agents then get.
-        detail.Fields.Single(row => row.Name == "SSH key").TypeAndRulesCommand.Execute(null);
-        var asText = detail.TypeAndRules!.Menu.Options.Single(option => option.Type == FieldType.Text);
+        detail.Fields.Single(row => row.Name == "SSH key").TypePopoverCommand.Execute(null);
+        var asText = detail.TypePopover!.Menu.Options.Single(option => option.Type == FieldType.Text);
         asText.Command.Execute(asText);
         ScreenDrawing.Save(window, output, "fields-retype-looser-sheet", sheet: true);
         detail.Loosening!.Cancel.Execute(null);

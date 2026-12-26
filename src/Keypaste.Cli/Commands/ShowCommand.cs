@@ -2,7 +2,6 @@ using System.CommandLine;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
-using Keypaste.Core.Home;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -53,7 +52,7 @@ internal static class ShowCommand
 
             var name = EntryName.Of(entry);
             var tags = vault.Tags(name) ?? [];
-            var fields = Fields(vault, entry, reveal, path, context);
+            var fields = Fields(vault, entry, reveal, context);
             var attachments = vault.Attachments(name) ?? [];
 
             if (json)
@@ -74,7 +73,7 @@ internal static class ShowCommand
     /// A custom field's value is read only when it will be printed. One KeePassXC made under a standard
     /// name in another case, such as <c>password</c>, has no value core reads, so it stays masked.
     /// </remarks>
-    private static List<ShownField> Fields(Vault vault, VaultEntry entry, bool reveal, string vaultPath, CliContext context)
+    private static List<ShownField> Fields(Vault vault, VaultEntry entry, bool reveal, CliContext context)
     {
         (string Name, string Label, string Value)[] standard =
         [
@@ -85,13 +84,12 @@ internal static class ShowCommand
         ];
 
         var name = EntryName.Of(entry);
-        var home = context.Environment.Get(KeypasteHome.EnvironmentVariable);
 
-        ReleaseForm Release(FieldType type) => FieldRelease.ForTerminal(vault, home, vaultPath, type);
+        static ReleaseForm Release(FieldType type) => FieldTypes.Of(type).Release;
 
         ShownField Standard(string field, string label, string? value)
         {
-            // totp names the item's current code, whatever a rule loosens for the field it is read from.
+            // totp names the item's current code.
             var type = FieldTypes.OfRequest(field, entry.Kind, stored: null, isProtected: false);
             return new ShownField(field, label, null, type, field == CredentialFields.Totp ? ReleaseForm.CurrentCode : Release(type), value);
         }
@@ -105,7 +103,7 @@ internal static class ShowCommand
             }
 
             var release = followed.Refusal is null ? Release(followed.Type) : ReleaseForm.Never;
-            var value = reveal ? FieldRelease.ForTerminal(vault, home, vaultPath, followed, context.Clock.GetUtcNow(), out _) : null;
+            var value = reveal ? FieldRelease.ForTerminal(followed, context.Clock.GetUtcNow(), out _) : null;
             return new ShownField(field, label, custom, FieldType.Reference, value is null && reveal ? ReleaseForm.Never : release, value);
         }
 

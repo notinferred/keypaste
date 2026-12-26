@@ -26,6 +26,7 @@ public sealed partial class SessionLifecycleTests
 
         app.Send("unlock");
         var first = Serving(app, 1);
+        ConnectHere(app);
         AssertListedBy(workspace, first.Session);
 
         app.Send("lock");
@@ -38,12 +39,12 @@ public sealed partial class SessionLifecycleTests
         Assert.NotEqual(first.Session, second.Session);
         using (var bridge = McpBridge.Start(workspace))
         {
-            var waiting = bridge.Send("request_credential", Request());
+            var waiting = bridge.Send("ask", Request());
             app.WaitForOutput("^asking");
             app.CloseInput();
             app.WaitForOutput("^shut down");
             Assert.True(McpBridge.IsError(bridge.Reply(waiting)));
-            var line = Workspace.Lines(workspace.OwnerLog)[^1];
+            var line = Workspace.Lines(workspace.OwnerLog).Last(each => each.GetProperty("tool").GetString() == "request_credential");
             Assert.Equal(("vault-locked", second.Session), (line.GetProperty("method").GetString(), line.GetProperty("session").GetString()));
         }
 
@@ -59,8 +60,9 @@ public sealed partial class SessionLifecycleTests
         using (var app = Hold(workspace, "--held-prompt"))
         {
             killed = Serving(app, 1);
+            ConnectHere(app);
             using var bridge = McpBridge.Start(workspace);
-            var waiting = bridge.Send("request_credential", Request());
+            var waiting = bridge.Send("ask", Request());
             app.WaitForOutput("^asking");
             app.Kill();
             var reply = bridge.Reply(waiting);
@@ -137,13 +139,14 @@ public sealed partial class SessionLifecycleTests
     [Fact]
     public void An_agents_listing_waits_on_the_locked_apps_unlock_card_with_the_window_hidden_and_goes_on_after_the_unlock_T7()
     {
-        const string before = "the keypaste app does not have this vault open";
+        const string before = "keypaste isn't open with this vault";
         using var workspace = Seeded();
         File.WriteAllText(Path.Combine(workspace.Home, "app.toml"), "[[settings]]\nstay_in_tray = 1\nsend_crash_reports = 0\n");
         var other = Path.Combine(Path.GetDirectoryName(workspace.Vault)!, "other.kdbx");
         var chosen = Path.Combine(Path.GetDirectoryName(workspace.Vault)!, "chosen.kdbx");
         workspace.Keypaste("init", Workspace.Master, Workspace.Master, other);
         workspace.Keypaste("init", Workspace.Master, Workspace.Master, chosen);
+        workspace.ConnectHere(chosen);
         Assert.Equal(0, Open(workspace));
         using (var use = RunningProcess.Start(Built.Keypaste, workspace.Environment, "use", chosen))
         {
@@ -161,7 +164,7 @@ public sealed partial class SessionLifecycleTests
 
         using (var bridge = McpBridge.Start(workspace, vault: chosen))
         {
-            var listing = bridge.Send("list_entry_names");
+            var listing = bridge.Send("find");
             app.WaitForOutput("^waiting row requester=ci-probe asked=item names");
             app.WaitForOutput("^card shown");
             Assert.DoesNotContain(app.Output, line => line == "window shown");
@@ -259,6 +262,12 @@ public sealed partial class SessionLifecycleTests
         Assert.All(lines, line => Assert.False(line.TryGetProperty("session", out _)));
     }
 
+    private static void ConnectHere(RunningProcess app)
+    {
+        app.Send("connect-here ci-probe");
+        app.WaitForOutput("^connected here ci-probe$");
+    }
+
     private static void AssertRefusedSaying(Workspace workspace, string vault, string text)
     {
         AssertRefusedByNobody(workspace, vault, text);
@@ -268,7 +277,7 @@ public sealed partial class SessionLifecycleTests
     private static void AssertListedBy(Workspace workspace, string session)
     {
         using var bridge = McpBridge.Start(workspace);
-        var listing = bridge.Call("list_entry_names");
+        var listing = bridge.Call("find");
         Assert.False(McpBridge.IsError(listing));
         Assert.Contains("DEPLOY_KEY", listing.ToString(), StringComparison.Ordinal);
         Assert.Equal(0, bridge.Close());
@@ -281,7 +290,7 @@ public sealed partial class SessionLifecycleTests
     private static List<JsonElement> Ask(Workspace workspace, string vault)
     {
         using var bridge = McpBridge.Start(workspace, vault: vault);
-        List<JsonElement> replies = [bridge.Call("list_entry_names"), bridge.Call("request_credential", Request())];
+        List<JsonElement> replies = [bridge.Call("find"), bridge.Call("ask", Request())];
         Assert.Equal(0, bridge.Close());
         return replies;
     }
@@ -289,7 +298,7 @@ public sealed partial class SessionLifecycleTests
     private static string Text(JsonElement reply) =>
         string.Join(' ', reply.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!.Split('\n'));
 
-    private static JsonObject Request() => new() { ["entry"] = _entry, ["field"] = "password", ["reason"] = "ci lifecycle probe" };
+    private static JsonObject Request() => new() { ["ids"] = new JsonArray(_entry + "#password"), ["reason"] = "ci lifecycle probe" };
 
     [GeneratedRegex("^status serving ([0-9a-f]+) as process [0-9]+ on (.*)$")]
     private static partial Regex ServingRegex();

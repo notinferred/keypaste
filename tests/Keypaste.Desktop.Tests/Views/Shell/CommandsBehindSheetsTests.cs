@@ -7,7 +7,6 @@ using Keypaste.Core;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
-using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Xunit;
 
@@ -46,44 +45,15 @@ public sealed class CommandsBehindSheetsTests
 
     [Theory]
     [MemberData(nameof(Keys))]
-    public Task Guessed_type_question_keeps_the_keys_from_the_page_behind(PhysicalKey key) => HeadlessSession.On(async () =>
-    {
-        // With a second vault the session has a home, where the type an agent goes by is kept.
-        using var shell = new RenderedShell("keypaste-security-keys-", vault =>
-        {
-            vault.AddEntry(new VaultEntry { GroupPath = _database.GroupPath, Title = _database.Title, Password = RenderedShell.Current });
-            vault.SetFields(_database, [new FieldWrite("DB_HOST", "db.internal", Protect: false, Type: FieldType.Text, TypeGuessed: true)]);
-        }, secondVault: "other");
-        // An agent gets the field without asking, so Security lists it though a Secret is held for it.
-        shell.LetHaveSecrets("claude-code");
-        Assert.Null(shell.Session.ConfirmTypes(_database, [("DB_HOST", FieldType.Secret)]));
-        var security = shell.Show<RecommendationsViewModel>(DestinationKind.Recommendations);
-        await security.Checking;
-        shell.Settle();
-        security.ChosenSection = security.Sections.Single(section => section.Finding?.Page is GuessedFieldRow { Field: "DB_HOST" });
-        shell.Settle();
-        shell.Tap(shell.Named<Button>("ConfirmGuessedType"));
-        Assert.True(security.ShowsLoosening);
-
-        AssertNothingHappens(shell, key, "CancelLoosening");
-        Assert.True(security.ShowsLoosening);
-
-        security.Loosening!.Cancel.Execute(null);
-        shell.Settle();
-        AssertActsAgain(shell, key, onItem: false);
-    });
-
-    [Theory]
-    [MemberData(nameof(Keys))]
     public Task Item_type_question_keeps_the_keys_from_the_item_behind(PhysicalKey key) => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-type-keys-");
+        using var shell = new RenderedShell("keypaste-type-keys-", RenderedShell.AddPrivateKey);
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         items.Selected = items.Rows.Single(row => row.Title == "github");
         shell.Settle();
         var detail = items.Detail!;
-        detail.Fields.Single(row => row.Name == "API_TOKEN").TypeAndRulesCommand!.Execute(null);
-        var asText = detail.TypeAndRules!.Menu.Options.Single(option => option.Type == FieldType.Text);
+        detail.Fields.Single(row => row.Name == RenderedShell.PrivateKeyField).TypePopoverCommand!.Execute(null);
+        var asText = detail.TypePopover!.Menu.Options.Single(option => option.Type == FieldType.Text);
         asText.Command.Execute(asText);
         shell.Settle();
         Assert.True(detail.ShowsLoosening);

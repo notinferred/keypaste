@@ -84,15 +84,15 @@ public sealed class FieldMenuTests
     }
 
     // Holds Return a little, as a person does, so its repeats reach the card.
-    private static void OpenRulesWithKeys(RenderedShell shell, FieldRow row)
+    private static void OpenTypeWithKeys(RenderedShell shell, FieldRow row)
     {
         Assert.True(row.Focus(NavigationMethod.Tab));
         Press(shell, PhysicalKey.F10, RawInputModifiers.Shift);
         var menu = Opened(row);
-        var item = menu.Items.OfType<MenuItem>().Single(item => item.Header as string == Strings.TypeAndRulesMenu);
+        var item = menu.Items.OfType<MenuItem>().Single(item => item.Header as string == Strings.TypeMenuItem);
         for (var step = 0; !item.IsSelected; step++)
         {
-            Assert.True(step < menu.Items.Count, "the arrows never reach Type and rules");
+            Assert.True(step < menu.Items.Count, "the arrows never reach Type");
             Press(shell, PhysicalKey.ArrowDown);
         }
 
@@ -113,14 +113,14 @@ public sealed class FieldMenuTests
 
     /// <summary>Only what a row can do is listed, so no menu holds a row that is off, and a field with nothing more ends without a line.</summary>
     [Theory]
-    [InlineData("RESEND_API_KEY", "Copy", "Reveal", "Edit", "Copy name", "-", "Generate value…", "Type and rules…", "Delete field")]
-    [InlineData("Region", "Copy", "Edit", "Copy name", "-", "Type and rules…", "Delete field")]
-    [InlineData("Active", "Edit", "Copy name", "-", "Type and rules…", "Delete field")]
+    [InlineData("RESEND_API_KEY", "Copy", "Reveal", "Edit", "Copy name", "-", "Generate value…", "Type…", "Delete field")]
+    [InlineData("Region", "Copy", "Edit", "Copy name", "-", "Type…", "Delete field")]
+    [InlineData("Active", "Edit", "Copy name", "-", "Type…", "Delete field")]
     [InlineData("Username", "Copy", "Edit", "Copy name", "-", "Delete field")]
     [InlineData("Password", "Copy", "Reveal", "Edit", "Copy name")]
     [InlineData("Website", "Copy", "Edit", "Copy name", "-", "Delete field")]
     [InlineData("One-time code", "Copy", "Edit", "Copy name")]
-    [InlineData("Notes", "Copy", "Edit", "Copy name", "-", "Type and rules…", "Delete field")]
+    [InlineData("Notes", "Copy", "Edit", "Copy name", "-", "Type…", "Delete field")]
     public Task A_right_click_on_a_field_opens_that_fields_menu_under_its_name(string field, params string[] offered) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-field-menu-", Seed);
@@ -151,7 +151,7 @@ public sealed class FieldMenuTests
         Open(shell);
 
         var menu = RightClick(shell, Row(shell, "Private key"));
-        Assert.Equal(["Private key", "Edit", "Copy name", "-", "Paste a private key", "Import a file…", "-", "Type and rules…", "Delete field"], Headers(menu));
+        Assert.Equal(["Private key", "Edit", "Copy name", "-", "Paste a private key", "Import a file…", "-", "Type…", "Delete field"], Headers(menu));
         Assert.Equal(new KeyGesture(Key.V, _shown), menu.Items.OfType<MenuItem>().Single(row => row.Header as string == "Paste a private key").InputGesture);
         menu.Hide();
 
@@ -178,7 +178,7 @@ public sealed class FieldMenuTests
         shell.Settle();
         Assert.True(detail.IsReadOnlyVault);
 
-        Assert.Equal(["Private key", "Copy name", "-", "Type and rules…"], Headers(RightClick(shell, Row(shell, "Private key"))));
+        Assert.Equal(["Private key", "Copy name", "-", "Type…"], Headers(RightClick(shell, Row(shell, "Private key"))));
     });
 
     /// <summary>Each system's own keys are shown: ⌘ on a Mac, Ctrl elsewhere.</summary>
@@ -355,69 +355,69 @@ public sealed class FieldMenuTests
     });
 
     /// <summary>
-    /// Type and rules lies over the rows, so the keyboard goes to it and Tab stays in it, never on a control it covers. The Return that chose it
+    /// Type lies over the rows, so the keyboard goes to it and Tab stays in it, never on a control it covers. The Return that chose it
     /// presses nothing in it, and Escape gives the field the keyboard back. Its ring shows whether the menu is gone by then or still fades.
     /// </summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task Type_and_rules_holds_the_keyboard_until_Escape_gives_it_back_to_the_field(bool menuGoneFirst) => HeadlessSession.On(() =>
+    public Task Type_holds_the_keyboard_until_Escape_gives_it_back_to_the_field(bool menuGoneFirst) => HeadlessSession.On(() =>
     {
         using var motion = menuGoneFirst ? DrivenMenuMotion.OverAtOnce() : null;
         using var shell = new RenderedShell("keypaste-field-menu-rules-", Seed);
         var detail = Open(shell).Detail!;
         var row = Row(shell, "RESEND_API_KEY");
-        OpenRulesWithKeys(shell, row);
+        OpenTypeWithKeys(shell, row);
 
-        var card = shell.Named<Border>("TypeAndRules");
-        var type = shell.Named<Button>("TypeAndRulesType");
+        var card = shell.Named<Border>("TypePopover");
+        var type = shell.Named<Button>("TypePopoverType");
         Assert.True(type.IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
         Assert.Contains(":focus-visible", type.Classes);
-        Assert.False(type.Flyout!.IsOpen, "the Return that chose Type and rules opened its types too");
+        Assert.False(type.Flyout!.IsOpen, "the Return that chose Type opened its types too");
 
         var stops = 0;
         do
         {
             Press(shell, PhysicalKey.Tab);
-            Assert.True(card.IsKeyboardFocusWithin, $"Tab left for {shell.Window.FocusManager!.GetFocusedElement()}, which Type and rules covers");
+            Assert.True(card.IsKeyboardFocusWithin, $"Tab left for {shell.Window.FocusManager!.GetFocusedElement()}, which Type covers");
             Assert.True(++stops < 10, "Tab never came back round");
         }
         while (!type.IsFocused);
 
         Press(shell, PhysicalKey.Escape);
         shell.Settle();
-        Assert.Null(detail.TypeAndRules);
+        Assert.Null(detail.TypePopover);
         Assert.True(row.IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
         Assert.Contains(":focus-visible", row.Classes);
     });
 
-    /// <summary>However a key closes Type and rules, its field has the keyboard with its ring; a click outside leaves it without one.</summary>
+    /// <summary>However a key closes Type, its field has the keyboard with its ring; a click outside leaves it without one.</summary>
     [Theory]
     [InlineData("a type", "Region")]
-    [InlineData("a type, then Cancel", "RESEND_API_KEY")]
+    [InlineData("a type, then Cancel", "Deploy key")]
     [InlineData("Starts hidden", "Runbook")]
     [InlineData("a click outside", "RESEND_API_KEY")]
-    public Task Type_and_rules_opened_with_keys_leaves_the_ring_on_its_field(string closing, string label) => HeadlessSession.On(() =>
+    public Task Type_opened_with_keys_leaves_the_ring_on_its_field(string closing, string label) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-field-menu-rules-close-", vault =>
         {
             Seed(vault);
-            vault.SetFields(new EntryName(string.Empty, "box"), [new FieldWrite("Runbook", "Restart it.", Protect: false, Type: FieldType.Note)]);
+            vault.SetFields(new EntryName(string.Empty, "box"), [new FieldWrite("Runbook", "Restart it.", Protect: false, Type: FieldType.Note), new FieldWrite("Deploy key", RenderedShell.FieldValue, Type: FieldType.PrivateKey)]);
         });
         var detail = Open(shell).Detail!;
-        OpenRulesWithKeys(shell, Row(shell, label));
+        OpenTypeWithKeys(shell, Row(shell, label));
 
         switch (closing)
         {
             case "Starts hidden":
-                PressOn(shell.Named<ToggleSwitch>("TypeAndRulesHidden"), PhysicalKey.Space);
+                PressOn(shell.Named<ToggleSwitch>("TypePopoverHidden"), PhysicalKey.Space);
                 break;
             case "a click outside":
                 shell.Window.MouseDown(new Point(shell.Window.Width / 2, 4), MouseButton.Left);
                 shell.Window.MouseUp(new Point(shell.Window.Width / 2, 4), MouseButton.Left);
                 break;
             default:
-                var type = shell.Named<Button>("TypeAndRulesType");
+                var type = shell.Named<Button>("TypePopoverType");
                 PressOn(type, PhysicalKey.Enter);
                 var menu = ((FieldTypeMenuView)((Flyout)type.Flyout!).Content!).GetVisualDescendants().OfType<Button>();
                 var wanted = closing == "a type" ? FieldType.Secret : FieldType.Text;
@@ -437,7 +437,7 @@ public sealed class FieldMenuTests
         }
 
         Eventually.Holds(() => { shell.Settle(); return !detail.IsSaving; }, TimeSpan.FromSeconds(10), "the field was not saved");
-        Assert.Null(detail.TypeAndRules);
+        Assert.Null(detail.TypePopover);
         Assert.False(detail.ShowsLoosening);
         var row = Row(shell, label);
         var focused = Assert.IsAssignableFrom<Control>(shell.Window.FocusManager!.GetFocusedElement());

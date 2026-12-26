@@ -242,13 +242,13 @@ public sealed class LockBoundaryTests
 
         internal Task Waiting => _waiting.Task;
 
-        public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
             Asked++;
 
             if (!Hold)
             {
-                return Answer;
+                return new CardAnswer(Answer);
             }
 
             _waiting.TrySetResult();
@@ -263,7 +263,7 @@ public sealed class LockBoundaryTests
             }
 
             await Task.Delay(ComesDownAfter, Token).ConfigureAwait(false);
-            return ApprovalAnswer.Denied;
+            return new CardAnswer(ApprovalAnswer.Denied);
         }
     }
 }

@@ -95,6 +95,9 @@ internal sealed class SecretEditor : Control
     internal static readonly StyledProperty<double> PlaceholderFontSizeProperty =
         AvaloniaProperty.Register<SecretEditor, double>(nameof(PlaceholderFontSize), double.NaN);
 
+    internal static readonly StyledProperty<FontFamily> PlaceholderFontFamilyProperty =
+        AvaloniaProperty.Register<SecretEditor, FontFamily>(nameof(PlaceholderFontFamily), FontFamily.Default);
+
     internal static readonly StyledProperty<string?> PlaceholderTextProperty =
         AvaloniaProperty.Register<SecretEditor, string?>(nameof(PlaceholderText));
 
@@ -169,7 +172,7 @@ internal sealed class SecretEditor : Control
         FocusableProperty.OverrideDefaultValue<SecretEditor>(true);
         AffectsRender<SecretEditor>(
             IsEffectivelyEnabledProperty, MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, CaretBrushProperty, SelectionBrushProperty,
-            PlaceholderTextProperty, PlaceholderFontSizeProperty, CaretHeightProperty, AlwaysMaskedProperty, MaskSpacingProperty,
+            PlaceholderTextProperty, PlaceholderFontFamilyProperty, PlaceholderFontSizeProperty, CaretHeightProperty, AlwaysMaskedProperty, MaskSpacingProperty,
             ShowsWhileInFrontProperty, MaskedProperty, ReadsAtRestProperty, AcceptsReturnProperty, DrawsLinesProperty);
         AffectsMeasure<SecretEditor>(
             FontFamilyProperty, FontSizeProperty, LineHeightProperty, AcceptsReturnProperty, DrawsLinesProperty, BarRoomProperty, AlwaysMaskedProperty, ShowsWhileInFrontProperty, MaskedProperty, ReadsAtRestProperty, IsEffectivelyEnabledProperty);
@@ -306,7 +309,13 @@ internal sealed class SecretEditor : Control
         set => SetValue(CaretHeightProperty, value);
     }
 
-    /// <summary>The placeholder's size, which is words in the sans, where it differs from the dots'; unset, the editor's own.</summary>
+    internal FontFamily PlaceholderFontFamily
+    {
+        get => GetValue(PlaceholderFontFamilyProperty);
+        set => SetValue(PlaceholderFontFamilyProperty, value);
+    }
+
+    /// <summary>The placeholder's size, where it differs from the dots'; unset, the editor's own.</summary>
     internal double PlaceholderFontSize
     {
         get => GetValue(PlaceholderFontSizeProperty);
@@ -416,6 +425,17 @@ internal sealed class SecretEditor : Control
         if (CanCopy)
         {
             CopyValueCommand!.Execute(Sink);
+        }
+    }
+
+    /// <summary>Types a line break in place of what is selected, for an owner whose Enter keeps the value.</summary>
+    internal void TypeLineBreak()
+    {
+        if (Sink is { } lines)
+        {
+            var at = SelectionStart;
+            lines.Insert(at, '\n', SelectionLength);
+            MoveCaret(at + 1);
         }
     }
 
@@ -913,10 +933,8 @@ internal sealed class SecretEditor : Control
                 e.Handled = true;
                 break;
 
-            case Key.Enter when AcceptsReturn && e.KeyModifiers == KeyModifiers.None && Sink is { } lines:
-                var line = SelectionStart;
-                lines.Insert(line, '\n', SelectionLength);
-                MoveCaret(line + 1);
+            case Key.Enter when AcceptsReturn && e.KeyModifiers == KeyModifiers.None && Sink is not null:
+                TypeLineBreak();
                 e.Handled = true;
                 break;
 
@@ -1183,7 +1201,7 @@ internal sealed class SecretEditor : Control
 
         if (length == 0 && PlaceholderText is { Length: > 0 } placeholder)
         {
-            var words = Layout(placeholder, PlaceholderBrush ?? Foreground, sans: true);
+            var words = Layout(placeholder, PlaceholderBrush ?? Foreground, isPlaceholder: true);
             context.DrawText(words, new Point(0, (bounds.Height - words.Height) / 2));
         }
 
@@ -1293,13 +1311,13 @@ internal sealed class SecretEditor : Control
 
     private double LineWidth(double width) => Math.Max(1, width - Math.Max(CaretWidth, BarRoom));
 
-    private FormattedText Layout(string drawn, IBrush? brush = null, bool sans = false) =>
+    private FormattedText Layout(string drawn, IBrush? brush = null, bool isPlaceholder = false) =>
         new(
             drawn,
             CultureInfo.CurrentCulture,
             FlowDirection.LeftToRight,
-            sans ? new Typeface(FontFamily.Default) : new Typeface(FontFamily),
-            sans && !double.IsNaN(PlaceholderFontSize) ? PlaceholderFontSize : FontSize,
+            new Typeface(isPlaceholder ? PlaceholderFontFamily : FontFamily),
+            isPlaceholder && !double.IsNaN(PlaceholderFontSize) ? PlaceholderFontSize : FontSize,
             brush ?? Foreground);
 
     /// <summary>A peer with a name and no value pattern: nothing on the accessibility bus returns what is typed here.</summary>

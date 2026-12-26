@@ -60,6 +60,9 @@
       <BoxShadows x:Key="KpLineUnder">inset 0 -1 0 0 #12FFFFFF</BoxShadows>
       <!-- A disabled button keeps its measured size with the line inside its edges. -->
       <BoxShadows x:Key="KpDisabledButtonRing">inset 0 0 0 1 #12FFFFFF</BoxShadows>
+      <!-- A tile to choose: line inside its edge, and the accent at 1.5 once it is the one taken. -->
+      <BoxShadows x:Key="KpChoiceTileRing">inset 0 0 0 1 #12FFFFFF</BoxShadows>
+      <BoxShadows x:Key="KpChoiceTileTakenRing">inset 0 0 0 1.5 #4B93FF</BoxShadows>
       <!-- A row, or an action waiting to take presses, keeps its own face. -->
       <BoxShadows x:Key="KpNoButtonRing">none</BoxShadows>
       <BoxShadows x:Key="KpEditLine">inset 0 -1.5 0 0 #4B93FF</BoxShadows>
@@ -76,9 +79,26 @@
       <!-- A prompt window's card: a sheet's shadow while it has focus, a smaller one while another window has it. -->
       <BoxShadows x:Key="KpShadowPromptInactive">0 8 24 0 #59000000, 0 0 0 1 #12FFFFFF</BoxShadows>
       <BoxShadows x:Key="KpShadowClaim">0 22 60 0 #73000000</BoxShadows>
+      <!-- An agent's card is cut at its edge, so its ring sits inside it and takes no room from its words. -->
+      <BoxShadows x:Key="KpShadowAgentCard">inset 0 0 0 1 #38B2A4FE, 0 24 60 0 #99000000</BoxShadows>
       <BoxShadows x:Key="KpShadowClaimInactive">0 8 24 0 #40000000</BoxShadows>
 
       <!-- The parts' own colours. -->
+      <!-- A project's table draws its own grounds, opaque, since its values scroll under its names and its headings. -->
+      <SolidColorBrush x:Key="KpTableGround" Color="{StaticResource KpNight55}" />
+      <SolidColorBrush x:Key="KpTableHeadGround" Color="{StaticResource KpNight73}" />
+      <SolidColorBrush x:Key="KpTableNameHover" Color="{StaticResource KpNight96}" />
+      <SolidColorBrush x:Key="KpTableEditorGround" Color="{StaticResource KpNight92}" />
+      <SolidColorBrush x:Key="KpTableActionsGround" Color="{StaticResource KpNight108}" />
+      <SolidColorBrush x:Key="KpTableActionsChanged" Color="{StaticResource KpNight145}" />
+      <SolidColorBrush x:Key="KpChangesBarGround" Color="{StaticResource KpNight82}" />
+      <!-- A value that is missing: hairlines at 135 degrees, seven apart, so an empty cell never reads as an empty value. -->
+      <LinearGradientBrush x:Key="KpTableHatch" StartPoint="0,0" EndPoint="4.95,4.95" SpreadMethod="Repeat">
+        <GradientStop Offset="0" Color="{StaticResource KpWhiteA5}" />
+        <GradientStop Offset="0.143" Color="{StaticResource KpWhiteA5}" />
+        <GradientStop Offset="0.143" Color="Transparent" />
+        <GradientStop Offset="1" Color="Transparent" />
+      </LinearGradientBrush>
       <SolidColorBrush x:Key="KpSwitchOff" Color="{StaticResource KpWhiteA12}" />
       <SolidColorBrush x:Key="KpTimerAgent" Color="{StaticResource KpViolet82A60}" />
       <SolidColorBrush x:Key="KpTimerPlain" Color="{StaticResource KpSlate60A50}" />
@@ -89,7 +109,6 @@
       <SolidColorBrush x:Key="KpCheckboxRing" Color="{StaticResource KpWhiteA25}" />
       <SolidColorBrush x:Key="KpSuccessTint" Color="{StaticResource KpGreen74A12}" />
       <!-- Projects. -->
-      <SolidColorBrush x:Key="KpCommandChip" Color="{StaticResource KpBlackA35}" />
       <!-- A file dragged over a vault screen: the window's wash, fainter than a target's selection tint (A01). -->
       <SolidColorBrush x:Key="KpDropWindowFill" Color="{StaticResource KpBlue65A6}" />
 
@@ -97,7 +116,6 @@
       <SolidColorBrush x:Key="KpBgPanel" Color="{StaticResource KpWhiteA2}" />
       <SolidColorBrush x:Key="KpBgActiveHover" Color="{StaticResource KpBlue65A20}" />
       <SolidColorBrush x:Key="KpBgRaised" Color="{StaticResource KpWhiteA12}" />
-      <SolidColorBrush x:Key="KpBorderStrong" Color="{StaticResource KpWhiteA14}" />
       <SolidColorBrush x:Key="KpBorderControl" Color="{StaticResource KpWhiteA25}" />
       <SolidColorBrush x:Key="KpMatch" Color="Transparent" />
       <SolidColorBrush x:Key="KpOnMatch" Color="{StaticResource KpBlue78}" />
@@ -139,6 +157,8 @@
   <!-- The design sets text 1.4 times its size high; these are a meta line's and a label's, a label's to the whole pixel, since layout rounds a height up and 16.1 would take 17. -->
   <x:Double x:Key="KpLineHeightMeta">17.5</x:Double>
   <x:Double x:Key="KpLineHeightLabel">16</x:Double>
+  <!-- A note's lines on an agent's page, 1.5 times the meta size. -->
+  <x:Double x:Key="KpLineHeightNote">18.75</x:Double>
   <x:Double x:Key="KpLineHeightSmall">16.8</x:Double>
   <!-- Letter spacing is in pixels: the design's em values at the size they go with. -->
   <x:Double x:Key="KpLetterSpacingMono">-0.125</x:Double>
@@ -202,13 +222,7 @@
   <Thickness x:Key="KpButtonLinkPadding">0,2</Thickness>
   <Thickness x:Key="KpButtonDisclosurePadding">6,0</Thickness>
   <x:Double x:Key="KpButtonIconSpacing">7</x:Double>
-  <!-- A plain button's word and the icon beside it. -->
-  <x:Double x:Key="KpButtonIconGap">6</x:Double>
   <x:Double x:Key="KpButtonQuietGap">4</x:Double>
-  <!-- An inline icon follows its text without making a wrapped line taller. -->
-  <x:Double x:Key="KpButtonInlineHeight">16</x:Double>
-  <Thickness x:Key="KpButtonInlinePadding">2,0</Thickness>
-  <Thickness x:Key="KpButtonInlineMargin">6,0,0,0</Thickness>
   <x:Double x:Key="KpStripHeight">34</x:Double>
   <x:Double x:Key="KpMenuHeight">28</x:Double>
   <x:Double x:Key="KpMenuHeadingHeight">24</x:Double>
@@ -276,32 +290,16 @@
   <Thickness x:Key="KpCardHeadlineMargin">0,10,0,2</Thickness>
   <Thickness x:Key="KpCardPartMargin">0,12,0,0</Thickness>
   <Thickness x:Key="KpCardAnswersMargin">0,14,0,0</Thickness>
-  <Thickness x:Key="KpCardAlwaysMargin">0,10,0,0</Thickness>
   <x:Double x:Key="KpCardAnswerGap">6</x:Double>
   <x:Double x:Key="KpCardNaturalAnswerGap">8</x:Double>
-  <Thickness x:Key="KpCardReasonPad">12,9</Thickness>
-  <Thickness x:Key="KpCardReasonLabelMargin">0,0,0,2</Thickness>
   <x:Double x:Key="KpCardFactGap">8</x:Double>
   <x:Double x:Key="KpCardFactRowGap">5</x:Double>
   <x:Double x:Key="KpCardFactLabelWidth">72</x:Double>
-  <!-- A box of facts is as tall as its rows as drawn, each fact one line; a longer command, folder or file line wraps and scrolls
-       inside it: a run's four facts, a shell's three. -->
-  <x:Double x:Key="KpCardFactLineHeight">18</x:Double>
-  <x:Double x:Key="KpCardRunFactsHeight">87</x:Double>
-  <x:Double x:Key="KpCardShellFactsHeight">64</x:Double>
   <!-- An edit's changes: two lines at the diff's 1.6 line height inside its padding and line. -->
   <x:Double x:Key="KpCardChangeLineHeight">20</x:Double>
   <Thickness x:Key="KpCardChangesPad">10,8</Thickness>
   <x:Double x:Key="KpCardChangesHeight">58</x:Double>
-  <!-- A table of names, such as a linked set's at most four fields: four rows of 26 inside its padding and line. -->
-  <x:Double x:Key="KpCardTableRowHeight">26</x:Double>
-  <Thickness x:Key="KpCardTablePad">10,6</Thickness>
-  <x:Double x:Key="KpCardTableHeight">118</x:Double>
-  <x:Double x:Key="KpCardTableNameMaxWidth">200</x:Double>
   <x:Double x:Key="KpCardIconGap">6</x:Double>
-  <x:Double x:Key="KpCardCommandHeight">54</x:Double>
-  <x:Double x:Key="KpCardTargetsMaxHeight">168</x:Double>
-  <Thickness x:Key="KpCardTargetsPad">0,4</Thickness>
   <x:Double x:Key="KpCardOptionsMaxHeight">170</x:Double>
   <Thickness x:Key="KpCardOptionPad">10,0</Thickness>
   <Thickness x:Key="KpCardOptionIconMargin">0,0,10,0</Thickness>
@@ -311,8 +309,6 @@
   <!-- A pick's username and site share the row's end, leaving the folder and title the rest. -->
   <x:Double x:Key="KpCardOptionUserMaxWidth">80</x:Double>
   <x:Double x:Key="KpCardOptionSiteMaxWidth">100</x:Double>
-  <!-- A choice of two lines, a clash's item and when it changed. -->
-  <x:Double x:Key="KpCardOptionTwoLineHeight">44</x:Double>
   <x:Double x:Key="KpIconSizeCard">14</x:Double>
   <x:Double x:Key="KpIconSizeCardStep">12</x:Double>
   <!-- A card's parts apart, where the card is not one of the design's that space each part, and its head's columns; the arrows between waiting cards, 20 square and 2 apart. -->
@@ -320,36 +316,97 @@
   <x:Double x:Key="KpCardHeadGap">8</x:Double>
   <x:Double x:Key="KpCardStepSize">20</x:Double>
   <x:Double x:Key="KpCardStepGap">2</x:Double>
-  <!-- A headline and the line under it, one row whatever it says; the facts on a value's card may run past the card's width. -->
+  <!-- A headline and the line under it. -->
   <x:Double x:Key="KpCardTitleGap">4</x:Double>
-  <x:Double x:Key="KpCardTitleLineHeight">20</x:Double>
-  <x:Double x:Key="KpCardTitleFactsMaxWidth">420</x:Double>
   <!-- A mark set 2 down, level with its first line's middle. -->
   <Thickness x:Key="KpCardMarkMargin">0,2,0,0</Thickness>
-  <!-- In a card's form: a label over what it names and the line under that; an input and the button beside it; that line's fixed height, so a problem said there moves nothing. -->
+  <!-- In a card's form: a label over what it names, and the line under that at a fixed height, so a problem said there moves nothing. -->
   <x:Double x:Key="KpCardFieldGap">6</x:Double>
-  <x:Double x:Key="KpCardInputGap">8</x:Double>
   <x:Double x:Key="KpCardNoteHeight">18</x:Double>
-  <Thickness x:Key="KpCardInlineLinkMargin">0,0,4,0</Thickness>
-  <!-- How long an always-allow lasts, under the line that says it. -->
-  <!-- The agent's words: two lines of 19 and nothing more. -->
-  <x:Double x:Key="KpCardReasonLineHeight">19</x:Double>
-  <x:Double x:Key="KpCardQuoteHeight">38</x:Double>
   <!-- A block on the grouped ground. -->
   <Thickness x:Key="KpCardBlockPad">12</Thickness>
   <CornerRadius x:Key="KpCardBlockRadius">8</CornerRadius>
-  <x:Double x:Key="KpCardBlockGap">8</x:Double>
-  <x:Double x:Key="KpCardChipGap">6</x:Double>
-  <!-- A project run's block, its folder's width and the two lines kept for what an answer does, each fixed so no command moves the answers. -->
-  <x:Double x:Key="KpCardRunBlockHeight">128</x:Double>
-  <x:Double x:Key="KpCardFolderMaxWidth">240</x:Double>
-  <x:Double x:Key="KpCardTwoLinesHeight">36</x:Double>
-  <!-- A folder's file against the copy last verified: the box, a line in it, its sign's column, and the count of lines left out, which starts where the words do. -->
-  <x:Double x:Key="KpCardDiffHeight">156</x:Double>
-  <Thickness x:Key="KpCardDiffPad">0,8</Thickness>
-  <Thickness x:Key="KpDiffLinePad">12,2</Thickness>
-  <GridLength x:Key="KpDiffSignColumn">16</GridLength>
-  <Thickness x:Key="KpDiffMoreMargin">24,2,12,2</Thickness>
+  <!-- An agent's card (AA4): the question, the lines under it at 1.5, and the agent's words, two lines whatever they say. -->
+  <x:Double x:Key="KpAgentCardHeadHeight">19</x:Double>
+  <Thickness x:Key="KpAgentCardQuestionMargin">0,14,0,5</Thickness>
+  <x:Double x:Key="KpAgentCardQuestionLine">20.8</x:Double>
+  <x:Double x:Key="KpAgentCardQuestionMostHeight">41.6</x:Double>
+  <x:Double x:Key="KpAgentCardLine">18.75</x:Double>
+  <x:Double x:Key="KpAgentCardHintHeight">21.75</x:Double>
+  <x:Double x:Key="KpAgentCardHintIconSize">14</x:Double>
+  <x:Double x:Key="KpAgentCardSaidMostHeight">38</x:Double>
+  <Thickness x:Key="KpAgentCardSaidMargin">0,10,0,0</Thickness>
+  <Thickness x:Key="KpAgentCardSaidFirstMargin">0,5,0,0</Thickness>
+  <Thickness x:Key="KpAgentCardTableFirstMargin">0,9,0,0</Thickness>
+  <Thickness x:Key="KpAgentCardAnswersMargin">0,16,0,0</Thickness>
+  <Thickness x:Key="KpAgentCardLastAnswersMargin">0,16,0,12</Thickness>
+  <x:Double x:Key="KpAgentCardFootHeight">16</x:Double>
+  <Thickness x:Key="KpAgentCardTableMargin">0,14,0,0</Thickness>
+  <Thickness x:Key="KpAgentCardOptionsMargin">0,8,0,0</Thickness>
+  <x:Double x:Key="KpAgentCardOptionHeight">34</x:Double>
+  <x:Double x:Key="KpAgentCardOptionSmallMostWidth">180</x:Double>
+  <x:Double x:Key="KpAgentCardEntryHeight">34</x:Double>
+  <x:Double x:Key="KpAgentCardDetailsMostHeight">218</x:Double>
+  <Thickness x:Key="KpAgentCardDetailsNameMargin">0,0,12,0</Thickness>
+  <Thickness x:Key="KpAgentCardNoteMargin">0,6,0,0</Thickness>
+  <x:Double x:Key="KpAgentCardMenuWidth">270</x:Double>
+  <x:Double x:Key="KpAgentCardMenuTextMostWidth">290</x:Double>
+  <!-- A table of what an agent may do: rows of 48, a heading and its answer, the chevron in a column of 14 (AA2, AA4). -->
+  <x:Double x:Key="KpAccessRowHeight">48</x:Double>
+  <Thickness x:Key="KpAccessRowPad">14,0,14,0</Thickness>
+  <Thickness x:Key="KpAccessFactPad">14,0,40,0</Thickness>
+  <x:Double x:Key="KpAccessRowGap">14</x:Double>
+  <Thickness x:Key="KpAccessWrapPad">0,7,0,7</Thickness>
+  <x:Double x:Key="KpAccessValueGap">10</x:Double>
+  <!-- The part rows of Add and change items (AA7), the signs before an answer, and an agent's tiles and lists to tick (AA1, AA2). -->
+  <x:Double x:Key="KpAccessPartHeight">32</x:Double>
+  <Thickness x:Key="KpAccessPartInset">20,0,0,0</Thickness>
+  <x:Double x:Key="KpAccessSignSize">8</x:Double>
+  <CornerRadius x:Key="KpAccessSignRadius">4</CornerRadius>
+  <Thickness x:Key="KpAccessSignRing">2</Thickness>
+  <x:Double x:Key="KpAccessNeverHeight">2</x:Double>
+  <x:Double x:Key="KpAccessSignGap">4</x:Double>
+  <x:Double x:Key="KpAccessAnswerGap">7</x:Double>
+  <x:Double x:Key="KpAccessMenuWidth">220</x:Double>
+  <x:Double x:Key="KpAccessAnswersMenuWidth">230</x:Double>
+  <x:Double x:Key="KpAccessMenuGap">2</x:Double>
+  <x:Double x:Key="KpAccessAnswersMenuGap">14</x:Double>
+  <x:Double x:Key="KpAgentDeedHeight">18</x:Double>
+  <x:Double x:Key="KpAgentActionsGap">6</x:Double>
+  <x:Double x:Key="KpSheetSubtitleGap">4</x:Double>
+  <x:Double x:Key="KpAgentToolMarkSize">20</x:Double>
+  <x:Double x:Key="KpAgentMarksGap">9</x:Double>
+  <Thickness x:Key="KpAgentMarksMargin">0,0,0,4</Thickness>
+  <Thickness x:Key="KpAllAgentsMargin">0,0,0,10</Thickness>
+  <Thickness x:Key="KpAgentRestMargin">0,6,0,0</Thickness>
+  <x:Double x:Key="KpSheetTileSize">32</x:Double>
+  <x:Double x:Key="KpSheetTitleGap">12</x:Double>
+  <x:Double x:Key="KpChoiceTilesGap">10</x:Double>
+  <x:Double x:Key="KpChoiceTileHeight">78</x:Double>
+  <x:Double x:Key="KpToolTileHeight">104</x:Double>
+  <x:Double x:Key="KpChoiceTileIconSize">20</x:Double>
+  <x:Double x:Key="KpToolTileIconSize">26</x:Double>
+  <Thickness x:Key="KpChoiceTileWordsMargin">0,7,0,0</Thickness>
+  <Thickness x:Key="KpChoiceTileSmallMargin">0,1,0,0</Thickness>
+  <Thickness x:Key="KpToolTileWordsMargin">0,9,0,0</Thickness>
+  <Thickness x:Key="KpToolTilesMargin">0,16,0,0</Thickness>
+  <Thickness x:Key="KpSeenLabelMargin">0,18,0,6</Thickness>
+  <Thickness x:Key="KpSeenListMargin">0,10,0,0</Thickness>
+  <Thickness x:Key="KpSeenRowsPad">0,6</Thickness>
+  <x:Double x:Key="KpSeenRowsMostHeight">318</x:Double>
+  <Thickness x:Key="KpSeenInsideMargin">24,0,0,0</Thickness>
+  <x:Double x:Key="KpSeenFindHeight">36</x:Double>
+  <x:Double x:Key="KpSeenFindInnerHeight">35</x:Double>
+  <Thickness x:Key="KpSeenFindPad">10,0</Thickness>
+  <x:Double x:Key="KpSeenColumnsHeight">318</x:Double>
+  <x:Double x:Key="KpSeenPlacesWidth">216</x:Double>
+  <Thickness x:Key="KpSeenPlacesPad">6,8,6,0</Thickness>
+  <Thickness x:Key="KpSeenPlacePad">8,0</Thickness>
+  <Thickness x:Key="KpSeenHeadingPad">8,10,8,4</Thickness>
+  <Thickness x:Key="KpSeenFirstHeadingPad">8,0,8,4</Thickness>
+  <x:Double x:Key="KpSeenPlaceGap">8</x:Double>
+  <x:Double x:Key="KpTickStroke">2.7</x:Double>
+  <Thickness x:Key="KpHairlineRight">0,0,1,0</Thickness>
   <!-- A sign-in frame's facts, wider apart than other cards'. -->
   <x:Double x:Key="KpCardFrameFactGap">12</x:Double>
   <x:Double x:Key="KpCardFrameFactRowGap">6</x:Double>
@@ -359,11 +416,6 @@
   <x:Double x:Key="KpPairingCodeLineHeight">32</x:Double>
   <x:Double x:Key="KpLetterSpacingPairingCode">4</x:Double>
   <!-- Values the vault already holds, a row each: its name over its note, its button at the end. -->
-  <Thickness x:Key="KpCardSuggestionsPad">12,4</Thickness>
-  <Thickness x:Key="KpCardSuggestionMargin">0,4</Thickness>
-  <x:Double x:Key="KpCardSuggestionGap">10</x:Double>
-  <x:Double x:Key="KpCardSuggestionLinesGap">2</x:Double>
-  <x:Double x:Key="KpCardSuggestionNoteGap">4</x:Double>
   <x:Double x:Key="KpBarPad">16</x:Double>
   <!-- The room macOS's traffic lights take at the bar's left. A Windows caption button's width, and its sign's size and stroke, in the icons' grid units. Linux's caption circles: their size, their signs' and the room between two; Avalonia's row keeps 2 of that room and the margin the rest. -->
   <x:Double x:Key="KpTrafficLightsRoom">80</x:Double>
@@ -548,9 +600,9 @@
   <Thickness x:Key="KpDeleteAskPad">14,12</Thickness>
   <x:Double x:Key="KpDeleteAskSpacing">4</x:Double>
   <Thickness x:Key="KpDeleteAskButtonsMargin">0,8,0,0</Thickness>
-  <x:Double x:Key="KpTypeAndRulesWidth">460</x:Double>
-  <Thickness x:Key="KpTypeAndRulesPad">16,14</Thickness>
-  <x:Double x:Key="KpTypeAndRulesSpacing">10</x:Double>
+  <x:Double x:Key="KpTypePopoverWidth">460</x:Double>
+  <Thickness x:Key="KpTypePopoverPad">16,14</Thickness>
+  <x:Double x:Key="KpTypePopoverSpacing">10</x:Double>
 
   <!-- Radius. -->
   <CornerRadius x:Key="KpRadiusSmall">6</CornerRadius>
@@ -664,14 +716,12 @@
   <Thickness x:Key="KpReportFootMargin">0,16,0,0</Thickness>
   <!-- Uninstalling's table: what becomes of a row leaves the row's name at least half of it. -->
   <x:Double x:Key="KpRemovalValueMaxWidth">220</x:Double>
-  <!-- A request card's window: the card's 380 and its 24 px shadow band each side. -->
+  <!-- A request card's window: the card's 380 and its 24 px shadow band each side; over the card, where no window starts above a menu bar or a top bar, the band is only the gap between the two. -->
   <x:Double x:Key="KpCardWindowWidth">428</x:Double>
-  <Thickness x:Key="KpCardShadowRoom">24</Thickness>
-  <!-- Under a menu bar or a top bar no window starts above it, so the band over the card is only the gap between the two. -->
-  <Thickness x:Key="KpCardShadowRoomAtTop">24,8,24,24</Thickness>
-  <!-- Between a card's edge and the bar and side it opens at (114, 502, 504): macOS and Linux at the top right, Windows at the bottom right. -->
+  <Thickness x:Key="KpCardShadowRoom">24,8,24,24</Thickness>
+  <!-- Between a card's edge and the top and side it opens at (114, 502, 504), at the top right on every system. -->
   <Thickness x:Key="KpCardGapMac">0,8,14,0</Thickness>
-  <Thickness x:Key="KpCardGapWindows">0,0,12,12</Thickness>
+  <Thickness x:Key="KpCardGapWindows">0,12,12,0</Thickness>
   <Thickness x:Key="KpCardGapLinux">0,8,8,0</Thickness>
   <!-- The unlock card: its requests 10 under its 20 px head row, where 114 sets them 18 under a 13.5 px line; its ways in 8 apart. -->
   <Thickness x:Key="KpUnlockAsksMargin">0,10,0,0</Thickness>
@@ -689,7 +739,6 @@
   <Thickness x:Key="KpSheetDrop">0,60,0,0</Thickness>
   <Thickness x:Key="KpBackdropPad">24</Thickness>
   <Thickness x:Key="KpSheetFootMargin">0,4,0,0</Thickness>
-  <Thickness x:Key="KpSheetPinnedFootMargin">0,16,0,0</Thickness>
   <x:Double x:Key="KpSheetFooterGap">8</x:Double>
   <x:Double x:Key="KpGeneratorWidth">340</x:Double>
   <!-- The type menu groups the choices in two columns, with a legend below the special types. -->
@@ -784,16 +833,6 @@
   <x:Double x:Key="KpInlineGap">6</x:Double>
   <x:Double x:Key="KpPlaceAddSize">20</x:Double>
   <Thickness x:Key="KpPlaceAddMargin">0,0,-4,-2</Thickness>
-  <x:Double x:Key="KpSetupTableGap">2</x:Double>
-  <x:Double x:Key="KpStepRowHeight">44</x:Double>
-  <x:Double x:Key="KpStepDotSize">20</x:Double>
-  <x:Double x:Key="KpStepNumberFontSize">11</x:Double>
-  <x:Double x:Key="KpCommandChipHeight">28</x:Double>
-  <Thickness x:Key="KpCommandChipPadding">10,0,4,0</Thickness>
-  <x:Double x:Key="KpCommandChipGap">10</x:Double>
-  <x:Double x:Key="KpCommandCopyHeight">22</x:Double>
-  <x:Double x:Key="KpCommandCopyGap">5</x:Double>
-  <x:Double x:Key="KpCommandCopyIcon">13</x:Double>
 
   <!-- Today's parts. -->
   <Thickness x:Key="KpFieldPadding">12,0</Thickness>
@@ -939,8 +978,6 @@
   <x:Double x:Key="KpKindsMenuSpacing2">4</x:Double>
   <x:Double x:Key="KpKindsMenuHeight">36</x:Double>
   <Thickness x:Key="KpTitleMenuPadding">8,0</Thickness>
-  <Thickness x:Key="KpTitleMenuMargin">10,0,16,0</Thickness>
-  <Thickness x:Key="KpPaneTitleMenuMargin">28,0,16,0</Thickness>
   <x:Double x:Key="KpItemRowColumnSpacing">10</x:Double>
   <!-- A row on two lines (A11's same-named items): 6 over and under its words, its icon 1 down. The kit's 1 px between the lines is the
        pixel layout adds rounding each line up, so none is set. -->
@@ -969,6 +1006,24 @@
   <Thickness x:Key="KpPlaceCountMargin">8,0,0,0</Thickness>
   <Thickness x:Key="KpPlaceMarkMargin">0,0,8,0</Thickness>
   <Thickness x:Key="KpRailMarkMargin">0,6,6,0</Thickness>
+  <!-- Requests waiting for the person: the number on Agents' row, and the list over the agents, a two-line row each. -->
+  <x:Double x:Key="KpWaitingBadgeSize">18</x:Double>
+  <Thickness x:Key="KpWaitingBadgePadding">5,0</Thickness>
+  <CornerRadius x:Key="KpWaitingBadgeRadius">9</CornerRadius>
+  <Thickness x:Key="KpWaitingListMargin">0,0,0,10</Thickness>
+  <Thickness x:Key="KpWaitingListHeadMargin">18,16,18,6</Thickness>
+  <x:Double x:Key="KpWaitingHeadGap">8</x:Double>
+  <Thickness x:Key="KpWaitingRowPadding">12,9</Thickness>
+  <Thickness x:Key="KpWaitingRowIconMargin">0,2,0,0</Thickness>
+  <!-- How a save ended: its icon beside its words. -->
+  <x:Double x:Key="KpSaveEndGap">12</x:Double>
+  <Thickness x:Key="KpSaveEndMargin">0,14,0,0</Thickness>
+  <Thickness x:Key="KpSaveEndIconMargin">0,2,0,0</Thickness>
+  <Thickness x:Key="KpSaveEndAnswersMargin">0,16,0,0</Thickness>
+  <x:Double x:Key="KpSaveEndTitleLineHeight">21.6</x:Double>
+  <x:Double x:Key="KpSaveEndLineHeight">18.75</x:Double>
+  <!-- A command to copy, 1.6 lines of the mono size. -->
+  <x:Double x:Key="KpCommandLineHeight">20</x:Double>
   <x:Double x:Key="KpSegmentedFontSize">12</x:Double>
   <CornerRadius x:Key="KpSegmentedCornerRadius">12</CornerRadius>
   <!-- A segment drawn as its own button: its words, and the edge that keeps the focus ring's room. -->
@@ -1057,21 +1112,9 @@
   <x:Double x:Key="KpHairlineWidth">1</x:Double>
   <Thickness x:Key="KpListEmptyMargin">0,0,0,60</Thickness>
   <Thickness x:Key="KpListRuleMargin">12,14,12,8</Thickness>
-  <!-- An entry to paste in a terminal box: its lines 16 in and 12 down, its Copy 8 in from the box's corner; lines removed 14 in, 10 down. -->
-  <Thickness x:Key="KpTerminalTextPad">16,12</Thickness>
-  <Thickness x:Key="KpTerminalCopyMargin">8</Thickness>
-  <Thickness x:Key="KpTerminalCopyUnderMargin">0,8,0,0</Thickness>
-  <Thickness x:Key="KpTerminalLinesPad">14,10</Thickness>
-  <Thickness x:Key="KpChoiceIndent">24,0,0,0</Thickness>
-  <!-- An agent's Access right now: 14 in and 12 down, each item 8 under the one before; Recent use's rows 9 apart, their parts 10. -->
-  <Thickness x:Key="KpAccessNowPad">14,12</Thickness>
-  <Thickness x:Key="KpAccessRowMargin">0,8,0,0</Thickness>
+  <!-- What an agent did lately: its rows 9 apart, their parts 10. -->
   <x:Double x:Key="KpRecentRowsGap">9</x:Double>
   <x:Double x:Key="KpRecentRowGap">10</x:Double>
-  <!-- Every agent's more specific rules, each 40 high and 14 in; an answer kept for an agent, 16 in and 8 down. -->
-  <Thickness x:Key="KpRuleRowMargin">14,0</Thickness>
-  <x:Double x:Key="KpRuleRowHeight">40</x:Double>
-  <Thickness x:Key="KpRememberedPad">16,8</Thickness>
   <!-- Findings: an item's monogram 30 square; a finding's keys 32 in;
        a stage's menu at least 200 wide, the vault's at least 140. -->
   <x:Double x:Key="KpFindingTileSize">30</x:Double>
@@ -1119,66 +1162,25 @@
   <Thickness x:Key="KpPlaceFixedPagePad">24,0,0,0</Thickness>
   <Thickness x:Key="KpPlaceNoticesPad">36,20,36,0</Thickness>
   <x:Double x:Key="KpPlaceNoticesGap">8</x:Double>
+  <Thickness x:Key="KpAnsweredNotePad">14</Thickness>
+  <x:Double x:Key="KpAnsweredNoteGap">10</x:Double>
+  <x:Double x:Key="KpNoteAnswersGap">8</x:Double>
 
   <!-- Projects (Theme/Patterns/Projects.axaml): the stage's rows, notes and add row, its forms, a paste's review and the items in each stage. -->
-  <x:Double x:Key="KpValueSourceSpacing">12</x:Double>
-  <x:Double x:Key="KpNotSetSpacing">12</x:Double>
-  <x:Double x:Key="KpBrokenValueSpacing">7</x:Double>
-  <x:Double x:Key="KpRefusedLineSpacing">4</x:Double>
-  <x:Double x:Key="KpEditInRowSpacing">4</x:Double>
-  <Thickness x:Key="KpNameTitleMargin">0,8</Thickness>
   <Thickness x:Key="KpNameProblemMargin">28,5,12,2</Thickness>
   <Thickness x:Key="KpProjectNameProblemPadding">8,0,0,0</Thickness>
-  <Thickness x:Key="KpStageNameProblemPadding">10,0,0,0</Thickness>
   <Thickness x:Key="KpTitleNameProblemMargin">8,5,0,2</Thickness>
-  <x:Double x:Key="KpFolderListSpacing">4</x:Double>
-  <x:Double x:Key="KpFolderPathMaxWidth">420</x:Double>
-  <x:Double x:Key="KpPasteReviewWidth">740</x:Double>
-  <x:Double x:Key="KpEnvReviewWidth">640</x:Double>
-  <GridLength x:Key="KpReviewTickColumn">22</GridLength>
-  <x:Double x:Key="KpReviewNameColumn">200</x:Double>
   <!-- What a long name leaves a review's line beside its type: the tick, what saving does in two short lines, 92, and the gaps between them. -->
-  <x:Double x:Key="KpReviewNameReserve">138</x:Double>
-  <x:Double x:Key="KpReviewLineHeight">37</x:Double>
   <Thickness x:Key="KpReviewNamePad">0,5,0,5</Thickness>
-  <Thickness x:Key="KpPageEndLineMargin">0,0,0,8</Thickness>
-  <Thickness x:Key="KpReviewReadingMargin">0,0,0,8</Thickness>
-  <Thickness x:Key="KpReviewRowsMargin">0,14,0,0</Thickness>
-  <Thickness x:Key="KpReviewRowsFromTableMargin">0</Thickness>
-  <Thickness x:Key="KpReviewRowsUnderTableMargin">0,10,0,0</Thickness>
-  <Thickness x:Key="KpReviewLinkMargin">0,2,0,4</Thickness>
-  <Thickness x:Key="KpReviewNoteMargin">0,12,0,0</Thickness>
-  <x:Double x:Key="KpEmptyStageHeight">420</x:Double>
-  <x:Double x:Key="KpEmptyLinksGap">4</x:Double>
-  <Thickness x:Key="KpEmptyLinksMargin">0,4,0,0</Thickness>
-  <x:Double x:Key="KpProjectHeadSpacing">12</x:Double>
   <!-- A stage's items table: its head and the hairline between its rows start where a table's lines do. -->
-  <StaticResource x:Key="KpStageItemsHeadMargin" ResourceKey="KpTableInset" />
-  <StaticResource x:Key="KpMemberRuleMargin" ResourceKey="KpTableInset" />
-  <x:Double x:Key="KpMemberCellsSpacing">12</x:Double>
-  <Thickness x:Key="KpMemberCellsMargin">14,8</Thickness>
-  <x:Double x:Key="KpMemberCellsMinHeight">24</x:Double>
-  <x:Double x:Key="KpMemberLinesSpacing">2</x:Double>
-  <Thickness x:Key="KpMemberEmptyMargin">14,10</Thickness>
-  <x:Double x:Key="KpAddItemBoxWidth">330</x:Double>
-  <x:Double x:Key="KpEntryCandidatesMaxHeight">240</x:Double>
   <Thickness x:Key="KpRowStateMargin">8,0,0,0</Thickness>
-  <Thickness x:Key="KpRowNamedMargin">6,0,0,0</Thickness>
   <Thickness x:Key="KpRowMarkMargin">10,0,0,0</Thickness>
   <x:Double x:Key="KpNoteRowGap">9</x:Double>
   <x:Double x:Key="KpStatusDotGap">7</x:Double>
-  <x:Double x:Key="KpCellNoteGap">6</x:Double>
   <x:Double x:Key="KpSectionHeadGap">12</x:Double>
   <!-- The Connect sheet (216, A51): a lines box's words 10 in and 8 down, at 1.6 lines, 6 under its label; a found tool's row 40 high, its tick 10 in; a table's names 110 wide. -->
   <Thickness x:Key="KpDiffPad">10,8</Thickness>
   <x:Double x:Key="KpDiffLineHeight">19.2</x:Double>
-  <Thickness x:Key="KpLinesLabelMargin">0,0,0,6</Thickness>
-  <x:Double x:Key="KpFoundRowHeight">40</x:Double>
-  <Thickness x:Key="KpFoundRowMargin">5,0,10,0</Thickness>
-  <x:Double x:Key="KpFoundRowSpacing">10</x:Double>
-  <Thickness x:Key="KpFoundCheckPad">5,0,0,0</Thickness>
-  <Thickness x:Key="KpFoundHeadingMargin">0,0,0,4</Thickness>
-  <Thickness x:Key="KpInRowMargin">14,0,12,10</Thickness>
   <Thickness x:Key="KpInSheetDisclosurePad">0</Thickness>
   <Thickness x:Key="KpHeadingDisclosureMargin">0,-6</Thickness>
   <Thickness x:Key="KpHeadingDisclosureRingMargin">0,4</Thickness>
@@ -1240,6 +1242,10 @@
     <x:Double>4</x:Double>
     <x:Double>3</x:Double>
   </collections:AvaloniaList>
+  <collections:AvaloniaList x:Key="KpDropEnvDashes" x:TypeArguments="x:Double">
+    <x:Double>2</x:Double>
+    <x:Double>1.5</x:Double>
+  </collections:AvaloniaList>
   <x:Double x:Key="KpSheetsCountsGap">20</x:Double>
   <x:Double x:Key="KpSheetsRowsMaxHeight">200</x:Double>
   <x:Double x:Key="KpSheetsLossGap">2</x:Double>
@@ -1255,4 +1261,120 @@
   <Thickness x:Key="KpSheetsScrollOutset">-12,-4,-12,-4</Thickness>
   <Thickness x:Key="KpSheetsScrollInset">12,4,12,4</Thickness>
   <Thickness x:Key="KpSheetsScrollRingMargin">0,4,-8,0</Thickness>
+
+  <!-- A project's table (Theme/Patterns/ProjectTable.axaml): its columns and rows, the value being typed, the bar that saves and what its popovers hold. -->
+  <Thickness x:Key="KpProjectHeadPad">28,22,28,14</Thickness>
+  <Thickness x:Key="KpTableToolsPad">28,0,28,14</Thickness>
+  <Thickness x:Key="KpTableAreaPad">28,0,28,28</Thickness>
+  <x:Double x:Key="KpProjectHeadGap">16</x:Double>
+  <x:Double x:Key="KpProjectTabGap">6</x:Double>
+  <x:Double x:Key="KpTableToolsGap">8</x:Double>
+  <x:Double x:Key="KpTableFindWidth">190</x:Double>
+  <x:Double x:Key="KpTableFindNarrowWidth">160</x:Double>
+  <x:Double x:Key="KpTableRowHeight">41</x:Double>
+  <x:Double x:Key="KpTableHeadHeight">36</x:Double>
+  <x:Double x:Key="KpTableNewRowHeight">45</x:Double>
+  <x:Double x:Key="KpTableNameCharacter">7.6</x:Double>
+  <x:Double x:Key="KpTableNameRoom">52</x:Double>
+  <x:Double x:Key="KpTableNameWidth">265</x:Double>
+  <x:Double x:Key="KpTableActionsHeight">32</x:Double>
+  <x:Double x:Key="KpTableSmallButton">26</x:Double>
+  <x:Double x:Key="KpMissingCountGap">4</x:Double>
+  <x:Double x:Key="KpTableColumnLeast">136</x:Double>
+  <x:Double x:Key="KpTableEditorHeight">40</x:Double>
+  <x:Double x:Key="KpTableEditorLeast">300</x:Double>
+  <x:Double x:Key="KpTableEditorMost">200</x:Double>
+  <x:Double x:Key="KpTableTabHeight">26</x:Double>
+  <x:Double x:Key="KpTableTabsGap">2</x:Double>
+  <x:Double x:Key="KpTableValueGap">8</x:Double>
+  <x:Double x:Key="KpTableSignsGap">6</x:Double>
+  <x:Double x:Key="KpTableNameGap">10</x:Double>
+  <x:Double x:Key="KpTableFillOpacity">0.45</x:Double>
+  <x:Double x:Key="KpTableLineHeight">20</x:Double>
+  <x:Double x:Key="KpTableUnderMost">300</x:Double>
+  <x:Double x:Key="KpTableNothingGap">12</x:Double>
+  <x:Double x:Key="KpChangesBarHeight">52</x:Double>
+  <x:Double x:Key="KpChangesDotSize">8</x:Double>
+  <x:Double x:Key="KpChangesListWidth">560</x:Double>
+  <x:Double x:Key="KpChangesListHeight">340</x:Double>
+  <x:Double x:Key="KpChangeLineHeight">24</x:Double>
+  <x:Double x:Key="KpChangeLineGap">10</x:Double>
+  <GridLength x:Key="KpChangeEnvironmentColumn">76</GridLength>
+  <x:Double x:Key="KpLoginPickerWidth">288</x:Double>
+  <x:Double x:Key="KpLoginPickerHeight">320</x:Double>
+  <x:Double x:Key="KpEarlierValuesWidth">308</x:Double>
+  <x:Double x:Key="KpEnvironmentsMenuWidth">198</x:Double>
+  <x:Double x:Key="KpDropEnvHeight">340</x:Double>
+  <x:Double x:Key="KpDropEnvTitleSize">16</x:Double>
+  <Thickness x:Key="KpTableCellPad">12,0</Thickness>
+  <Thickness x:Key="KpTableColumnLine">1,0,0,0</Thickness>
+  <Thickness x:Key="KpTableRowLine">0,1,0,0</Thickness>
+  <Thickness x:Key="KpTableHeadLine">0,0,0,1</Thickness>
+  <Thickness x:Key="KpTableNameLine">0,1,1,0</Thickness>
+  <Thickness x:Key="KpTableCellLine">1,1,0,0</Thickness>
+  <Thickness x:Key="KpTableNameHeadLine">0,0,1,0</Thickness>
+  <Thickness x:Key="KpTableEnvironmentPad">8,0</Thickness>
+  <Thickness x:Key="KpTableNewValuePad">12</Thickness>
+  <x:Double x:Key="KpTablePopoverGap">4</x:Double>
+  <x:Double x:Key="KpChangesListRise">-18</x:Double>
+  <Thickness x:Key="KpNewKeySameMargin">0,0,6,0</Thickness>
+  <Thickness x:Key="KpTableNamePad">14,0,10,0</Thickness>
+  <Thickness x:Key="KpTableHeadingPad">4,0,6,0</Thickness>
+  <Thickness x:Key="KpTableTabPad">10,0</Thickness>
+  <Thickness x:Key="KpTableHeadTabPad">9,0</Thickness>
+  <Thickness x:Key="KpTableFilterInset">2</Thickness>
+  <Thickness x:Key="KpTableActionsMargin">0,0,6,0</Thickness>
+  <Thickness x:Key="KpTableChipPad">6,1</Thickness>
+  <Thickness x:Key="KpTableInputPad">10,9</Thickness>
+  <Thickness x:Key="KpTableInputBorderThickness">1.5</Thickness>
+  <Thickness x:Key="KpTableUnderPad">12,9</Thickness>
+  <Thickness x:Key="KpTableUnderOfferPad">4</Thickness>
+  <Thickness x:Key="KpTableUnderMargin">0,6,0,0</Thickness>
+  <Thickness x:Key="KpTableAboveMargin">0,0,0,6</Thickness>
+  <Thickness x:Key="KpTableNewFootPad">14,8,10,8</Thickness>
+  <Thickness x:Key="KpTableNothingMargin">0,84,0,0</Thickness>
+  <Thickness x:Key="KpChangesBarPad">28,0</Thickness>
+  <Thickness x:Key="KpChangesNoteMargin">28,0,28,12</Thickness>
+  <Thickness x:Key="KpChangeGroupPad">8,8,8,10</Thickness>
+  <Thickness x:Key="KpLoginFieldsMargin">22,0,0,4</Thickness>
+  <Thickness x:Key="KpEarlierRowPad">10,5,6,5</Thickness>
+  <Thickness x:Key="KpEnvironmentNamePad">10,6</Thickness>
+  <Thickness x:Key="KpDropEnvMargin">28,20,28,0</Thickness>
+  <Thickness x:Key="KpDropEnvTileMargin">0,0,0,16</Thickness>
+  <Thickness x:Key="KpDropEnvLineMargin">0,6,0,20</Thickness>
+  <x:Double x:Key="KpDropEnvStroke">1.5</x:Double>
+  <x:Double x:Key="KpFileTile">32</x:Double>
+  <x:Double x:Key="KpFileTileLarge">46</x:Double>
+  <x:Double x:Key="KpFileTileIcon">20</x:Double>
+  <x:Double x:Key="KpDropEnvRadius">14</x:Double>
+  <BoxShadows x:Key="KpTableChangedLine">inset 2 0 0 0 #4B93FF</BoxShadows>
+  <BoxShadows x:Key="KpTableFocusRing">inset 0 0 0 1.5 #4B93FF</BoxShadows>
+  <x:Double x:Key="KpNeedsDotSize">7</x:Double>
+  <x:Double x:Key="KpFolderRowHeight">52</x:Double>
+  <x:Double x:Key="KpImportCheckWidth">620</x:Double>
+  <x:Double x:Key="KpImportLinesHeight">300</x:Double>
+  <x:Double x:Key="KpImportLineHeight">36</x:Double>
+  <Thickness x:Key="KpTableTabMargin">1,0</Thickness>
+  <Thickness x:Key="KpFolderRowPad">14,0</Thickness>
+  <Thickness x:Key="KpFolderWordsMargin">0,8</Thickness>
+  <Thickness x:Key="KpProjectHolePad">0,84,0,0</Thickness>
+  <x:Double x:Key="KpImportLineSpacing">19.5</x:Double>
+  <x:Double x:Key="KpImportFromLine">18.5</x:Double>
+  <Thickness x:Key="KpImportCheckDrop">0,44,0,0</Thickness>
+  <Thickness x:Key="KpImportRowPad">14,0</Thickness>
+  <Thickness x:Key="KpFileChoiceLine">0,0,0,6</Thickness>
+  <Thickness x:Key="KpFileChoiceFirst">0,8,0,0</Thickness>
+  <Thickness x:Key="KpHandTitleMargin">0,0,0,5</Thickness>
+  <x:Double x:Key="KpHandTitleGap">7</x:Double>
+  <Thickness x:Key="KpImportFromMargin">0,8,0,0</Thickness>
+  <Thickness x:Key="KpEnvironmentsLine">0,5</Thickness>
+  <Thickness x:Key="KpImportTargetMargin">0,0,0,8</Thickness>
+  <Thickness x:Key="KpImportLinePad">14,9,14,10</Thickness>
+  <Thickness x:Key="KpImportSameMargin">24,0,0,0</Thickness>
+  <Thickness x:Key="KpHandHeadPad">14,8</Thickness>
+  <x:Double x:Key="KpAgentsHeadHeight">38</x:Double>
+  <x:Double x:Key="KpAgentsRowHeight">46</x:Double>
+  <x:Double x:Key="KpAgentsDash">2</x:Double>
+  <Thickness x:Key="KpAgentsRing">2</Thickness>
+  <Thickness x:Key="KpAgentsCellPad">14,0</Thickness>
 </ResourceDictionary>

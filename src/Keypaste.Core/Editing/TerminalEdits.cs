@@ -505,7 +505,7 @@ public static partial class TerminalEdits
             };
         }
 
-        if ((written.Type ?? written.HeldType) is { } keeps && CutsLines(keeps, value))
+        if ((set.Type ?? written.Type ?? written.HeldType) is { } keeps && CutsLines(keeps, value))
         {
             return Refused(EditRefusalKind.Invalid, $"{Name(set.Key)} is typed {FieldTypes.Word(keeps)}, which keeps one line, and this value has several; --type note or --type secret keeps them; nothing was written");
         }

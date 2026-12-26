@@ -115,7 +115,6 @@ public sealed class ProjectEditsTests : IDisposable
     {
         var rename = StageRename.Preview(_vault, "acme", "prod", "qa");
         Assert.Null(rename.Refusal);
-        Assert.False(rename.BecomesProtected);
         Assert.Equal(2, rename.Retagged.Count);
 
         Assert.True(rename.TryApply(_vault, out var problem), problem);
@@ -129,7 +128,6 @@ public sealed class ProjectEditsTests : IDisposable
         Assert.Equal(EnvOutcome.NoProfile, EnvResolution.List(_vault, "acme", "prod").Outcome);
 
         var back = StageRename.Preview(_vault, "acme", "qa", "production");
-        Assert.True(back.BecomesProtected);
     }
 
     [Theory]
@@ -173,17 +171,38 @@ public sealed class ProjectEditsTests : IDisposable
         Assert.Equal(["API_KEY", "STRIPE_KEY"], EnvResolution.List(_vault, "acme", "dev").Variables.Select(variable => variable.Key));
     }
 
+    /// <summary>A yes for the removed stage ended with it, so the stage comes back as another, and a reference to the old ID still finds it.</summary>
     [Fact]
-    public void Restoring_a_removed_stages_item_brings_the_stage_back_under_its_id()
+    public void Restoring_a_removed_stages_item_brings_the_stage_back_under_a_new_id()
     {
         ProjectRecords.Ensure(_vault, "acme");
-        var before = ProjectRecords.Find(_vault, "acme")!.Stages.Single(stage => stage.Name == "prod").Id;
+        var before = ProdId();
         Assert.True(StageRemoval.Preview(_vault, "acme", "prod").TryApply(_vault, out _));
 
         Assert.Equal(RestoreOutcome.Restored, _vault.RestoreRecycled(Assert.Single(_vault.ReadRecycled()).Id));
 
         Assert.Equal("prod-key", EnvResolution.List(_vault, "acme", "prod").Variables.Single().Value);
-        Assert.Equal(before, ProjectRecords.Find(_vault, "acme")!.Stages.Single(stage => stage.Name == "prod").Id);
+        Assert.NotEqual(before, ProdId());
+        Assert.Contains(new ProjectAlias(before, ProdId()), ProjectRecords.Find(_vault, "acme")!.Earlier);
+    }
+
+    [Fact]
+    public void A_pick_in_a_stage_removed_and_made_again_is_kept_for_the_new_one()
+    {
+        ProjectRecords.Ensure(_vault, "acme");
+        var before = ProdId();
+        Assert.True(StageRemoval.Preview(_vault, "acme", "prod").TryApply(_vault, out _));
+        ProjectVariables.Set(_vault, "acme", "prod", "API_KEY", "again");
+
+        Assert.True(ProjectRecords.Pick(_vault, "acme", "prod", ProjectVariables.Home("acme", "prod"), "API_KEY"));
+        Assert.NotEqual(before, ProdId());
+        Assert.Equal(ProdId(), Assert.Single(ProjectRecords.Find(_vault, "acme")!.Picks).Stage);
+    }
+
+    private string ProdId()
+    {
+        var memberships = ProjectMemberships.Read(_vault);
+        return memberships.StageIdsOf(memberships.IdsOf("acme").Single(), "prod").Single();
     }
 
     [Fact]
@@ -281,21 +300,6 @@ public sealed class ProjectEditsTests : IDisposable
         Assert.Equal("new", EnvResolution.List(_vault, "acme", "dev").Variables.Single().Value);
     }
 
-    /// <summary>An item leaves protection when the edit takes its last protecting tag, and only then.</summary>
-    [Fact]
-    public void Items_left_in_no_protected_stage_are_named()
-    {
-        Assert.Equal([_stripe], StageRemoval.Preview(_vault, "acme", "prod").Loosened);
-        Assert.Equal([_stripe], ProjectDeletion.Preview(_vault, "acme").Loosened);
-
-        var shown = StageRemoval.Preview(_vault, "acme", "prod");
-        Assert.True(_vault.AddTag(_stripe, "env:other:prod"));
-
-        Assert.Empty(StageRemoval.Preview(_vault, "acme", "prod").Loosened);
-        Assert.Empty(ProjectDeletion.Preview(_vault, "acme").Loosened);
-        Assert.False(shown.TryApply(_vault, out _));
-    }
-
     /// <summary>Two own items of one name, only one of them referenced: that one stays untagged and the other goes.</summary>
     [Fact]
     public void Of_two_own_items_of_one_name_only_the_referenced_one_stays()
@@ -304,7 +308,7 @@ public sealed class ProjectEditsTests : IDisposable
         var kept = _vault.ReadTags().Select(tagged => tagged.Name).Single(entry => entry == home);
         _vault.AddEntry(new VaultEntry { GroupPath = home.GroupPath, Title = home.Title });
         _vault.Save();
-        Assert.Equal(SavedRead.Current, _vault.ReadSavedIndex(showsUsername: false, showsLinkedHosts: false, out var index));
+        Assert.Equal(SavedRead.Current, _vault.ReadSavedIndex((_, _) => false, out var index));
         var twin = index!.Select(item => item.Listing.Name).Single(entry => entry == home && entry.Uuid != kept.Uuid);
         Assert.True(_vault.AddTag(twin, "env:acme:prod"));
         Refer(FieldReferences.To(kept, "API_KEY"));
@@ -352,66 +356,5 @@ public sealed class ProjectEditsTests : IDisposable
         Assert.False(removal.TryApply(_vault, out var problem));
         Assert.Contains("changed since this was shown", problem, StringComparison.Ordinal);
         Assert.NotNull(_vault.Find(ProjectVariables.Home("acme", "prod")));
-    }
-
-    [Fact]
-    public void A_folders_references_and_its_mapping_follow_a_rename_when_asked()
-    {
-        var file = Path.Combine(_directory, EnvReferenceFile.FileName);
-        File.WriteAllText(file, "# kept\nAPI_KEY=kp://acme/dev/API_KEY\nOTHER=kp://acmeish/dev/OTHER\nQUOTED=\"kp://acme/prod/API_KEY\"\nPLAIN=value\n");
-
-        Assert.Equal(2, ProjectReferenceRename.Plan(_vault, file, "acme", "billing", out var text, out _));
-        Assert.True(ProjectReferenceRename.TryWrite(file, text, out var error), error);
-        Assert.Equal("# kept\nAPI_KEY=kp://billing/dev/API_KEY\nOTHER=kp://acmeish/dev/OTHER\nQUOTED=\"kp://billing/prod/API_KEY\"\nPLAIN=value\n", File.ReadAllText(file));
-
-        File.WriteAllText(file, "API_KEY=kp://billing/prod/API_KEY\nOTHER=kp://billing/dev/OTHER\n");
-        Assert.Equal(1, ProjectReferenceRename.PlanStage(_vault, file, "billing", "prod", "qa", out var staged, out _));
-        Assert.Equal("API_KEY=kp://billing/qa/API_KEY\nOTHER=kp://billing/dev/OTHER\n", staged);
-
-    }
-
-    [Fact]
-    public void A_file_that_cant_be_read_says_why_and_a_missing_one_is_nothing_to_rename()
-    {
-        var file = Path.Combine(_directory, EnvReferenceFile.FileName);
-
-        Assert.Equal(0, ProjectReferenceRename.Plan(_vault, file, "acme", "billing", out _, out var problem));
-        Assert.Empty(problem);
-
-        File.WriteAllBytes(file, [0x41, 0x3D, 0xC3, 0x28]);
-        Assert.Equal(0, ProjectReferenceRename.Plan(_vault, file, "acme", "billing", out var text, out problem));
-        Assert.Empty(text);
-        Assert.NotEmpty(problem);
-    }
-
-    [Fact]
-    public void A_sealed_files_project_line_follows_a_rename_and_the_file_is_sealed_again()
-    {
-        var file = Path.Combine(_directory, EnvReferenceFile.FileName);
-        var made = FolderSeal.New(_vault, "acme");
-        _vault.Save();
-        File.WriteAllText(file, SealedEnvFile.Write(ProjectSealKey.Current(_vault, made.Record!)!.Key, ProjectSealKey.Current(_vault, made.Record!)!.Id, "acme", made.Record!.Id, ["KEY=kp://acme/API_KEY"]));
-
-        Assert.True(ProjectRename.Preview(_vault, "acme", "billing").TryApply(_vault, out var problem), problem);
-        Assert.Equal(2, ProjectReferenceRename.Plan(_vault, file, "acme", "billing", out var text, out _));
-        Assert.True(ProjectReferenceRename.TryWrite(file, text, out var error), error);
-
-        Assert.StartsWith($"[billing id={made.Record.Id}]\nKEY=kp://billing/API_KEY\n# keypaste-seal: 1 ", File.ReadAllText(file), StringComparison.Ordinal);
-        Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(File.ReadAllBytes(file), out var sealedFile, out _));
-        Assert.Equal(EnvSealCheck.Verified, sealedFile!.TryVerify(_vault, out _, out _));
-    }
-
-    [Fact]
-    public void A_rename_never_seals_a_file_whose_seal_did_not_hold()
-    {
-        var file = Path.Combine(_directory, EnvReferenceFile.FileName);
-        var made = FolderSeal.New(_vault, "acme");
-        _vault.Save();
-        File.WriteAllText(file, made.Text!.Replace("\n#", "\nEXTRA=kp://acme/API_KEY\n#", StringComparison.Ordinal));
-
-        Assert.Equal(1, ProjectReferenceRename.Plan(_vault, file, "acme", "billing", out var text, out _));
-
-        Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(System.Text.Encoding.UTF8.GetBytes(text), out var sealedFile, out _));
-        Assert.Equal(EnvSealCheck.Broken, sealedFile!.TryVerify(_vault, out _, out _));
     }
 }

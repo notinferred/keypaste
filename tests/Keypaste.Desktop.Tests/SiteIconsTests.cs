@@ -232,9 +232,12 @@ public sealed class SiteIconsTests
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         shell.Frame();
         var tiles = OnScreen(shell.Named<ListBox>("Rows"));
+        // The others wait for their answers, so the refusal always comes while they still lack their icons.
+        library.Hold(except: "site0.com");
         Settle(shell, library, () => Refused(library));
         Assert.True(tiles.Count(tile => tile.SiteIcon is null) > 1);
 
+        library.Release();
         library.Clock.Advance(SiteIcons.AfterFailure);
         Until(() => tiles.Count(tile => tile.SiteIcon is null) == 1 && library.Asked.Count(site => site == "site0.com") == 2);
         // The last few are asked for at once, in no order.

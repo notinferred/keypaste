@@ -12,6 +12,8 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Shell;
@@ -105,6 +107,34 @@ public sealed class RailVaultTests
         var heading = shell.Named<Button>(_heading);
         var chrome = Chrome(menu);
         Assert.Equal(heading.PointToScreen(new Point(0, heading.Bounds.Height)).Y - 11, chrome.PointToScreen(default).Y);
+    });
+
+    /// <summary>A project's unsaved changes are asked about before the tile's menu leaves their vault.</summary>
+    [Theory]
+    [InlineData("KeepEditing", "v")]
+    [InlineData("LeaveWithout", "a")]
+    public Task Switching_vaults_from_the_tile_asks_about_a_projects_changes(string answer, string initial) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-rail-vault-", ProjectTableSample.Fill, secondVault: "acme");
+        Fold(shell);
+        var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
+        projects.OpenCommand.Execute(ProjectTableSample.Shopfront);
+        shell.Settle();
+        var table = projects.OpenProject!.Table;
+        table.Type("SESSION_SECRET", "dev", "made-up-new");
+
+        var (menu, _) = shell.OpenMenu(_tile);
+        Menus.Choose(menu, menu.Items.OfType<MenuItem>().Where(item => item.Name == "VaultChoice").ElementAt(1));
+        shell.Settle();
+        Assert.True(shell.Shell.HasDiscardPrompt);
+        Assert.Equal("v", shell.Named<TextBlock>("VaultInitial").Text);
+
+        WindowInput.Tap(shell.Window, shell.Named<Button>(answer));
+        shell.Settle();
+        Assert.False(shell.Shell.HasDiscardPrompt);
+        Assert.Equal(initial, shell.Named<TextBlock>("VaultInitial").Text);
+        Assert.Equal(answer == "KeepEditing", table.HasChanges);
+        Assert.True(shell.Window.FocusManager?.GetFocusedElement() is Control { IsEffectivelyVisible: true }, "the keyboard is on nothing");
     });
 
     [Theory]
@@ -268,30 +298,41 @@ public sealed class RailVaultTests
         }
     });
 
-    /// <summary>An item opened from another vault than the one in view brings that vault's name, menu, lock and New with it.</summary>
+    /// <summary>An item and a project opened from another vault than the one in view bring that vault's name, menu, lock and New with them.</summary>
     [Theory]
     [InlineData(_heading, 1280, "VaultTitle", "acme")]
     [InlineData(_tile, 860, "VaultInitial", "a")]
-    public Task Opening_another_vaults_item_shows_that_vault_everywhere(string name, double width, string drawn, string text) => HeadlessSession.On(() =>
+    public Task Opening_another_vaults_item_and_its_project_shows_that_vault_everywhere(string name, double width, string drawn, string text) => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-rail-vault-", secondVault: "acme");
+        using var shell = new RenderedShell("keypaste-rail-vault-", secondVault: "acme", seedSecond: ProjectTableSample.Fill);
         shell.Window.Width = width;
         shell.Settle();
         var other = shell.Shell.Account.Vaults[1];
-        var item = new EntryName(string.Empty, "example");
+        var stripe = ProjectTableSample.Stripe;
 
-        shell.Shell.OpenEntry(item with { Uuid = other.Session.Unlocked!.EntryUuid(item) }, other.Session);
+        shell.Shell.OpenEntry(stripe with { Uuid = other.Session.Unlocked!.EntryUuid(stripe) }, other.Session);
         shell.Settle();
-        Assert.Same(other, shell.Shell.VaultInView);
-        Assert.Equal(text, shell.Named<TextBlock>(drawn).Text);
-        Assert.Equal("New in acme", ToolTip.GetTip(shell.Named<Button>("NewButton")));
-        Assert.Equal([false, true], ((MenuFlyout)shell.Named<Button>(name).Flyout!).Items.OfType<MenuItem>().Where(row => row.Name == "VaultChoice").Select(row => row.IsChecked));
+        CheckNamed();
+        var entries = shell.Shell.EntriesInView!;
+        entries.OpenStage!(new ProjectMembership(ProjectTableSample.Shopfront, "dev"), other.Session);
+        shell.Settle();
+        CheckNamed();
 
-        var locked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        other.Session.Locked += (_, _) => locked.TrySetResult();
+        var table = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!.Table;
+        table.Type("SESSION_SECRET", "dev", "made-up-new");
         shell.Commands.ContextMenu(shell.Named<Button>(name).DataContext!)!.OfType<AppCommand>().Single(command => command.Header == Strings.LockThisVault).Run();
-        Assert.True(RenderedShell.RunUntil(locked.Task, TimeSpan.FromSeconds(30)));
-        Assert.False(shell.Shell.Account.Vaults[0].IsLocked);
+        shell.Settle();
+        Assert.True(shell.Shell.HasDiscardPrompt);
+        Assert.All(shell.Shell.Account.Vaults, vault => Assert.False(vault.IsLocked));
+        Assert.True(table.HasChanges);
+
+        void CheckNamed()
+        {
+            Assert.Same(other, shell.Shell.VaultInView);
+            Assert.Equal(text, shell.Named<TextBlock>(drawn).Text);
+            Assert.Equal("New in acme", ToolTip.GetTip(shell.Named<Button>("NewButton")));
+            Assert.Equal([false, true], ((MenuFlyout)shell.Named<Button>(name).Flyout!).Items.OfType<MenuItem>().Where(item => item.Name == "VaultChoice").Select(item => item.IsChecked));
+        }
     });
 
     /// <summary>The heading's own menu acts on the vault as it is now, once a lock elsewhere closed it.</summary>

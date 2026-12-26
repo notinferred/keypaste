@@ -43,6 +43,17 @@ public sealed record EntryName(string GroupPath, string Title)
     /// </remarks>
     public string? Uuid { get; init; }
 
+    /// <summary>The item's own <see cref="EntryHandle"/> where whoever reads the name is never given its UUID: an agent's listing and what a bridge is sent; null elsewhere.</summary>
+    public string? Handle { get; init; }
+
+    /// <summary>Whether the two name one item: they read alike and, where both carry an item's identity, it is the same item's.</summary>
+    /// <param name="other">The other name.</param>
+    /// <returns><see langword="false"/> for two items sharing a folder and a title, once both names say which item they mean.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="other"/> is null.</exception>
+    public bool IsSameItem(EntryName other) =>
+        Equals(other)
+        && (EntryHandle.OfItem(this) is not { } own || EntryHandle.OfItem(other) is not { } its || string.Equals(own, its, StringComparison.Ordinal));
+
     /// <summary>Whether the two read alike, in one group under one title.</summary>
     /// <param name="other">The other name.</param>
     /// <returns>Whether their groups and titles are the same.</returns>

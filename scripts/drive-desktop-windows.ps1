@@ -579,6 +579,23 @@ switch ($Action) {
     if (-not $element) { Missing "nothing named '$First' to read" }
     if ($element.Current.IsEnabled) { Write-Output 'enabled' } else { Write-Output 'not enabled' }
   }
+  'invoke-new' {
+    if (Named $First $Any) { Fail "'$First' was there already" }
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    $unseen = 0
+    $element = $null
+    while ($clock.Elapsed.TotalSeconds -lt [int]$Second) {
+      $looked = $clock.ElapsedMilliseconds
+      try { $element = Named $First $Invokable } catch { $element = $null }
+      if ($element) { break }
+      $unseen = $looked
+      Start-Sleep -Milliseconds 50
+    }
+    if (-not $element) { Missing "nothing named '$First' appeared within $Second s" }
+    RequireHiddenSetup
+    $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Write-Output "invoked '$First' within $($clock.ElapsedMilliseconds - $unseen) ms of the last look without it"
+  }
   'invoke' {
     $element = Until 30 { Named $First $Invokable }
     if (-not $element) { Missing "no button '$First'" }

@@ -242,7 +242,6 @@ public sealed class StatusTests : IDisposable
         Assert.Equal(before, Snapshot(_harness.Directory));
         Assert.Empty(_harness.Prompt.PromptsSeen);
         Assert.Empty(_harness.ProcessRunner.Calls);
-        Assert.Empty(_harness.ProcessLauncher.Started);
         Assert.Empty(owner.Authority.Clients);
         Assert.False(File.Exists(KeypasteHome.AuditPath(Home)));
         Assert.False(Directory.Exists(Path.Combine(Home, VaultClaim.DirectoryName)));

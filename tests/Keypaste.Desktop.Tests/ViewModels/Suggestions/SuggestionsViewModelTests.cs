@@ -1,3 +1,4 @@
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
@@ -149,19 +150,145 @@ public sealed class SuggestionsViewModelTests
 
         await fixture.Row(SetUpKind.AITool).ActCommand.ExecuteAsync(null);
 
-        var agents = Assert.IsType<AgentActivityViewModel>(fixture.Shell.Content);
-        await agents.Looking;
+        var agents = Assert.IsType<AgentsViewModel>(fixture.Shell.Content);
+        await fixture.Shell.LookingForTools;
         WindowInput.Drain();
-        Assert.Equal("claude-code", agents.Connection?.Client.Id);
+        Assert.Equal("Connect Claude Code", agents.Connect?.Title);
 
         fixture.Computer.ClaudeCode(connected: true);
         fixture.Shell.Current = Destinations.Of(DestinationKind.Entries);
         fixture.Shell.Current = Destinations.Of(DestinationKind.AgentActivity);
-        await Assert.IsType<AgentActivityViewModel>(fixture.Shell.Content).Looking;
+        await fixture.Shell.LookingForTools;
         WindowInput.Drain();
 
         Assert.DoesNotContain(SetUpKind.AITool, fixture.Kinds);
     });
+
+    /// <summary>A vault can have a tool connected whose own settings, as this app reads them, don't start keypaste. Agents was never opened here.</summary>
+    [Fact]
+    public async Task A_tool_the_vault_has_connected_is_not_suggested_whatever_its_settings_say()
+    {
+        using var fixture = new SuggestionsFixture();
+        fixture.ConnectInVault("claude-code");
+
+        await fixture.LookAsync();
+
+        Assert.Equal(_all.Except([SetUpKind.AITool]), fixture.Kinds);
+    }
+
+    [Fact]
+    public async Task The_tools_line_goes_as_the_vault_gets_the_tool_and_returns_after_Disconnect()
+    {
+        using var fixture = new SuggestionsFixture();
+        await fixture.LookAsync();
+        fixture.Shell.Current = Destinations.Of(DestinationKind.Suggestions);
+        await fixture.Shell.LookingForSuggestions;
+        Assert.Contains(SetUpKind.AITool, fixture.Kinds);
+
+        fixture.ConnectInVault("claude-code");
+        Assert.DoesNotContain(SetUpKind.AITool, fixture.Kinds);
+
+        fixture.ConnectInVault("claude-code", connected: false);
+        Assert.Equal("Let Claude Code ask for secrets", fixture.Row(SetUpKind.AITool).Suggestion.Title);
+    }
+
+    [Fact]
+    public async Task The_next_tool_that_is_connected_nowhere_is_suggested()
+    {
+        using var fixture = new SuggestionsFixture();
+        fixture.Computer.Cursor(connected: false);
+        fixture.ConnectInVault("claude-code");
+
+        await fixture.LookAsync();
+
+        Assert.Equal("Let Cursor ask for secrets", fixture.Row(SetUpKind.AITool).Suggestion.Title);
+    }
+
+    /// <summary>Each vault has its own agents, so the line is for the one in view.</summary>
+    [Fact]
+    public async Task The_tools_line_follows_the_vault_in_view()
+    {
+        using var fixture = new SuggestionsFixture();
+        using var another = new TempVault();
+        using var vaults = new OpenVaults(fixture.Session, () => new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home), (_, session) => ReferenceEquals(session, fixture.Session) ? fixture.Authority : new AppAuthority(session, null, () => new NobodyToAsk()));
+        var second = vaults.Add();
+        using var master = TempVault.Secret(TempVault.Password);
+        Assert.Equal(UnlockOutcome.Opened, second.Session.TryUnlock(another.Path_, master.Value));
+        fixture.Compose(vaults: vaults);
+        fixture.ConnectInVault("claude-code");
+        await fixture.LookAsync();
+        Assert.DoesNotContain(SetUpKind.AITool, fixture.Kinds);
+
+        fixture.Shell.ShowVaultOf(second.Session);
+        Assert.Contains(SetUpKind.AITool, fixture.Kinds);
+
+        Assert.True(second.Authority.ChangeRules("claude-code", rules => rules.Connecting("claude-code")).Changed);
+        Assert.DoesNotContain(SetUpKind.AITool, fixture.Kinds);
+    }
+
+    /// <summary>The line is about the vault the sidebar names, so while that one is locked none is given for another.</summary>
+    [Fact]
+    public async Task The_tools_line_waits_while_the_vault_in_view_is_locked()
+    {
+        using var fixture = new SuggestionsFixture();
+        using var another = new TempVault();
+        using var vaults = new OpenVaults(fixture.Session, () => new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home), (_, session) => ReferenceEquals(session, fixture.Session) ? fixture.Authority : new AppAuthority(session, null, () => new NobodyToAsk()));
+        var second = vaults.Add();
+        using var master = TempVault.Secret(TempVault.Password);
+        Assert.Equal(UnlockOutcome.Opened, second.Session.TryUnlock(another.Path_, master.Value));
+        fixture.Compose(vaults: vaults);
+        await fixture.LookAsync();
+        fixture.Shell.ShowVaultOf(second.Session);
+        Assert.Contains(SetUpKind.AITool, fixture.Kinds);
+
+        vaults.LockAlone(second);
+        Assert.True(fixture.Session.IsUnlocked);
+        fixture.Shell.CountWhenAVaultChanged();
+        Assert.DoesNotContain(SetUpKind.AITool, fixture.Kinds);
+
+        fixture.Shell.ShowVaultOf(fixture.Session);
+        Assert.Contains(SetUpKind.AITool, fixture.Kinds);
+    }
+
+    /// <summary>A lock can come before the list is made again, and a line shown until then is still about its own vault.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_tools_line_of_a_vault_that_locked_opens_no_other_vaults_agents(bool onTheWay)
+    {
+        using var fixture = new SuggestionsFixture();
+        using var another = new TempVault();
+        using var vaults = new OpenVaults(fixture.Session, () => new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home), (_, session) => ReferenceEquals(session, fixture.Session) ? fixture.Authority : new AppAuthority(session, null, () => new NobodyToAsk()));
+        var second = vaults.Add();
+        using var master = TempVault.Secret(TempVault.Password);
+        Assert.Equal(UnlockOutcome.Opened, second.Session.TryUnlock(another.Path_, master.Value));
+        fixture.Compose(vaults: vaults);
+        await fixture.LookAsync();
+        fixture.Shell.ShowVaultOf(second.Session);
+        var line = fixture.Row(SetUpKind.AITool);
+
+        if (onTheWay)
+        {
+            fixture.Shell.PropertyChanged += (_, change) =>
+            {
+                if (change.PropertyName == nameof(fixture.Shell.Current) && second.Session.IsUnlocked)
+                {
+                    second.Session.Lock(VaultLockReason.Manual);
+                }
+            };
+        }
+        else
+        {
+            vaults.LockAlone(second);
+        }
+
+        await line.ActCommand.ExecuteAsync(null);
+
+        Assert.False(second.Session.IsUnlocked);
+        Assert.IsNotType<AgentsViewModel>(fixture.Shell.Content);
+        fixture.Shell.CountWhenAVaultChanged();
+        Assert.DoesNotContain(SetUpKind.AITool, fixture.Kinds);
+    }
 
     /// <summary>Agents opened after a look began reads the tools later than it, though that look may be told last.</summary>
     [Fact]
@@ -194,7 +321,7 @@ public sealed class SuggestionsViewModelTests
         fixture.Computer.ClaudeCode(connected: true);
         holds = false;
         fixture.Shell.Current = Destinations.Of(DestinationKind.AgentActivity);
-        await Assert.IsType<AgentActivityViewModel>(fixture.Shell.Content).Looking;
+        await fixture.Shell.LookingForTools;
         WindowInput.Drain();
         Assert.DoesNotContain(SetUpKind.AITool, fixture.Kinds);
 

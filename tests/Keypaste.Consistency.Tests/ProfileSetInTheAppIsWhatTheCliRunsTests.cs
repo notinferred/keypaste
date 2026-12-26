@@ -9,7 +9,7 @@ using Xunit;
 namespace Keypaste.Consistency.Tests;
 
 /// <summary>
-/// A variable added to a stage in Projects is what <c>keypaste run --stage</c> injects, and
+/// A variable added to a stage in Projects is what <c>keypaste project export --stage</c> gives, and
 /// a stage the CLI writes is the one the screen shows.
 /// </summary>
 /// <remarks>
@@ -35,25 +35,24 @@ public sealed class ProfileSetInTheAppIsWhatTheCliRunsTests
         screen.OpenCommand.Execute("billing");
         var project = screen.OpenProject!;
 
-        Assert.Equal(["dev", "prod"], project.Profiles.Select(profile => profile.Name));
-        project.Columns.Single(stage => stage.Name == "prod").Select.Execute(null);
-        Assert.Equal(["DATABASE_URL"], project.Variables.Select(row => row.Key));
+        Assert.Equal(["dev", "prod"], project.Table.Environments);
+        Assert.Equal(["DATABASE_URL"], project.Table.Keys.Select(key => key.Name));
 
-        project.SelectedProfile = "staging";
-        await EnvPasting.SaveAsync(project, "STRIPE_KEY=" + _staging);
+        Assert.Null(project.Table.AddEnvironment("staging"));
+        Assert.True(await project.SaveAsync("staging", "STRIPE_KEY", _staging), screen.Error);
         Assert.Null(screen.Error);
-        Assert.Equal(["dev", "staging", "prod"], project.Columns.Select(stage => stage.Name));
-        Assert.Equal("Missing in dev and prod", project.Rows.Single(row => row.Key == "STRIPE_KEY").MissingNote);
+        Assert.Equal(["dev", "staging", "prod"], project.Table.Environments);
+        Assert.Equal(["staging"], project.Table.Find("STRIPE_KEY")!.Cells.Where(cell => cell.HasValue).Select(cell => cell.Environment));
 
         Assert.Equal(ExitCode.Success, fixture.Run("project", "show", "billing", "--stage", "staging"));
         Assert.Equal(["staging", "env/billing/STRIPE_KEY", "STRIPE_KEY"], fixture.Cli.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
-        Assert.Equal(ExitCode.Success, fixture.Run("run", "--stage", "staging", "billing", "--", "deploy"));
-        Assert.Equal(_staging, fixture.Cli.ProcessLauncher.Environment["STRIPE_KEY"]);
-        Assert.False(fixture.Cli.ProcessLauncher.Environment.ContainsKey("DATABASE_URL"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "export", "billing", "--stage", "staging", "--reveal", "--stdout"));
+        Assert.Equal(_staging, fixture.Cli.Exported()["STRIPE_KEY"]);
+        Assert.False(fixture.Cli.Exported().ContainsKey("DATABASE_URL"));
 
-        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
-        Assert.Equal("dev-db", fixture.Cli.ProcessLauncher.Environment["DATABASE_URL"]);
-        Assert.False(fixture.Cli.ProcessLauncher.Environment.ContainsKey("STRIPE_KEY"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "export", "billing", "--reveal", "--stdout"));
+        Assert.Equal("dev-db", fixture.Cli.Exported()["DATABASE_URL"]);
+        Assert.False(fixture.Cli.Exported().ContainsKey("STRIPE_KEY"));
     }
 }

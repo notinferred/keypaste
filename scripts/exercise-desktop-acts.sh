@@ -18,12 +18,14 @@
 #                  crash reports wait
 #   field          a key kept as a custom field from the item's pane                                  first-run
 #   notes-flag     a KEY=value line in notes flagged in Security's recommendations and moved to a field first-run
-#   project-run    the item tagged into a project in the app, its folder sealed and allowed with      field
-#                  `keypaste project use` while the app is locked; `keypaste run` there asks the app,
-#                  and the child it starts receives the field
-#   edit-rerun     the value replaced in place in the item's pane, and the next run's child receives it project-run
 #   connect        Agents' Connect registers Claude Code with All vaults; that command answers        first-run
-#   approve-deny   Allow off the card's front releasing nothing, its request allowed once in front, one denied connect, field
+#   project-run    the item tagged into a project in the app; the connected agent asks to run a child, connect, field
+#                  refused at the app's card and started by nothing, then allowed there, which
+#                  receives the field
+#   edit-rerun     the value replaced in place in the item's pane, and the next run's child receives it project-run
+#   approve-deny   Allow as the card appears releasing nothing, then allowed once it stood still; with Keep   connect, field
+#                  typing where I am off, Allow off the card's front releasing nothing, then allowed in front;
+#                  one denied
 #   restore        a revision, an item from Trash and a backup restored                               edit-rerun
 #   change-access  the master password changed in Settings: the old one refused, the new one unlocks  first-run
 #   lock-refused   Lock, and a request after it waits on the unlock screen and is refused             connect
@@ -48,7 +50,7 @@ export KEYPASTE_CRASH_URL=none
 readonly SELF="${BASH_SOURCE[0]}"
 ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
 readonly ROOT
-readonly ACTS=(first-run field notes-flag project-run edit-rerun connect approve-deny restore change-access lock-refused timing)
+readonly ACTS=(first-run field notes-flag connect project-run edit-rerun approve-deny restore change-access lock-refused timing)
 readonly MASTER='ActsMaster1a7'
 readonly NEW_MASTER='ActsChanged1a7'
 readonly VAULT_NAME='acts.kdbx'
@@ -60,8 +62,7 @@ readonly ENTRY_SCRATCH='acts-scratch'
 readonly PROJECT='acts'
 readonly TOOL='Claude Code'
 # A card's title names only its kind of request, never the vault, since other programs read window titles.
-readonly PROMPT="keypaste: an agent is asking for a credential"
-readonly RUN_PROMPT="keypaste: a run is asking for a project's values"
+readonly PROMPT="keypaste: an agent is asking"
 readonly CR=$'\r'
 readonly TAB=$'\t'
 
@@ -80,11 +81,10 @@ usage() {
 needs() {
   case "$1" in
     field | notes-flag | connect | change-access | timing) echo first-run ;;
-    project-run) echo field ;;
+    project-run | approve-deny) echo connect field ;;
     edit-rerun) echo project-run ;;
     # The revision it restores is the one edit-rerun's save made, which holds the value edit-rerun replaced.
     restore) echo edit-rerun ;;
-    approve-deny) echo connect field ;;
     lock-refused) echo connect ;;
   esac
 }
@@ -178,24 +178,16 @@ evidence_notes_flag() {
 }
 
 evidence_project_run() {
-  local tagged got want header seal allowed folder platform
+  local tagged got want
   tagged="$(fact_of "$1" project-run tagged_ms)"
   got="$(fact_of "$1" project-run child_field_sha256)"
   want="$(fact_of "$1" setup value1_sha256)"
-  header="$(fact_of "$1" project-run sealed_header)"
-  seal="$(fact_of "$1" project-run seal_line)"
-  allowed="$(fact_of "$1" project-run allowed_directory)"
-  folder="$(fact_of "$1" setup run_dir)"
-  platform="$(fact_of "$1" run platform)"
   if ! measured "$tagged"; then contradict 'adding the project tag completed and the vault file did not change'
-  elif [ "${header#"[$PROJECT id="}" = "$header" ] || [ "${seal#'# keypaste-seal: 1 '}" = "$seal" ]; then
-    contradict "keypaste project use completed and the run folder holds no sealed .env.keypaste for $PROJECT: '$header' … '$seal'"
-  elif [ -z "$allowed" ]; then contradict "keypaste project use completed and this computer allows no folder for $PROJECT"
-  elif [ "$(path_key "$allowed" "$platform")" != "$(path_key "$folder" "$platform")" ]; then
-    contradict "this computer allows $PROJECT in $allowed, not the run folder $folder"
-  elif [ -z "$got" ] || [ "$got" = unset ]; then contradict "the child keypaste run started in the project's folder ran without $FIELD: $(fact_of "$1" project-run child)"
+  elif [ "$(fact_of "$1" project-run refused_status)" != denied ]; then contradict 'the run a person refused was not answered as denied'
+  elif [ "$(fact_of "$1" project-run refused_child)" != none ]; then contradict 'the run a person refused started its child'
+  elif [ -z "$got" ] || [ "$got" = unset ]; then contradict "the child of the allowed run ran without $FIELD: $(fact_of "$1" project-run child)"
   elif [ "$got" != "$want" ]; then contradict "the child received a $FIELD whose SHA-256 is $got, not the field's $want"
-  else pass "keypaste project use sealed and allowed the run folder for $PROJECT, and keypaste run there, allowed in the app, started a child that received $FIELD with the field's value"
+  else pass "an agent's run in $PROJECT started nothing once refused in the app, and once allowed there started a child that received $FIELD with the field's value"
   fi
 }
 
@@ -210,7 +202,7 @@ evidence_edit_rerun() {
   elif [ "$stored" != "$new" ]; then contradict "after the edit was kept the CLI reads a $FIELD whose SHA-256 is ${stored:-nothing}, not the new value's"
   elif [ "$got" = "$old" ]; then contradict 'the next run'\''s child still received the old value'
   elif [ "$got" != "$new" ]; then contradict "the next run's child received a $FIELD whose SHA-256 is ${got:-nothing}, not the new value's"
-  else pass "after the value was replaced in place in the item's pane, the next keypaste run's child received the new one"
+  else pass "after the value was replaced in place in the item's pane, the next run's child received the new one"
   fi
 }
 
@@ -224,28 +216,35 @@ evidence_connect() {
   # A new connection reaches All vaults, the local account's, which the bridge reads at its start, so it names no vault.
   elif [ "$reach" != all ] || [ -n "$vaulted" ]; then
     contradict "Claude Code was registered with ${reach:-no} --all-vaults and --vault '${vaulted:-none}', not All vaults alone: $registration"
-  elif [[ " $tools " != *' request_credential '* ]]; then contradict "the registered command answered without request_credential among its tools: ${tools:-none}"
+  elif [[ " $tools " != *' ask '* ]]; then contradict "the registered command answered without ask among its tools: ${tools:-none}"
   else pass "Agents' Connect registered '$(fact_of "$1" connect command)' for Claude Code with --all-vaults, and that command answered as $(fact_of "$1" connect server)"
   fi
 }
 
 evidence_approve_deny() {
-  local d="$1" expected allowed
+  local d="$1" expected allowed early
   expected="$(fact_of "$d" approve-deny expected_sha256)"
   allowed="$(fact_of "$d" approve-deny allow_sha256)"
-  if [ "$(fact_of "$d" approve-deny unfocused_invoke)" != 'open none' ]; then
-    contradict "an invoke on Allow once while the card was not in front answered it: the card and the audit log read '$(fact_of "$d" approve-deny unfocused_invoke)', not 'open none'"
-  elif [ "$(fact_of "$d" approve-deny front_click)" != 'open none' ]; then
-    contradict "the click on Allow once that was to bring the card forward answered it: the card and the audit log read '$(fact_of "$d" approve-deny front_click)', not 'open none'"
+  early="$(fact_of "$d" approve-deny early_ms)"
+  if [ "$(fact_of "$d" approve-deny early_invoke)" != 'open none' ] && ! { measured "$early" && [ "$early" -lt 1000 ]; }; then
+    result=unreached; why="the press meant for the card's first second came up to ${early:-an unknown number of} ms after it appeared, and answered it"
+  elif [ "$(fact_of "$d" approve-deny early_invoke)" != 'open none' ]; then
+    contradict "an invoke on Allow once within $early ms of the card appearing answered it: the card and the audit log read '$(fact_of "$d" approve-deny early_invoke)', not 'open none'"
   elif [ "$(fact_of "$d" approve-deny allow_error)" != false ]; then contradict 'the request allowed once came back as an error'
   elif [ "$allowed" != "$expected" ]; then contradict "the client received a value whose SHA-256 is ${allowed:-none}, not the field's $expected"
   elif [ "$(fact_of "$d" approve-deny allow_audit)" != granted/prompt ]; then
     contradict "the audit log records the allowed request as $(fact_of "$d" approve-deny allow_audit), not granted/prompt"
-  elif [ "$(fact_of "$d" approve-deny deny_error)" != true ]; then contradict 'the denied request was not answered as an error'
+  elif [ "$(fact_of "$d" approve-deny unfocused_invoke)" != 'open none' ]; then
+    contradict "with Keep typing where I am off, an invoke on Allow once while the card was not in front answered it: the card and the audit log read '$(fact_of "$d" approve-deny unfocused_invoke)', not 'open none'"
+  elif [ "$(fact_of "$d" approve-deny front_click)" != 'open none' ]; then
+    contradict "with it off, the click on Allow once that was to bring the card forward answered it: the card and the audit log read '$(fact_of "$d" approve-deny front_click)', not 'open none'"
+  elif [ "$(fact_of "$d" approve-deny front_audit)" != granted/prompt ]; then
+    contradict "the audit log records the request allowed in front as $(fact_of "$d" approve-deny front_audit), not granted/prompt"
+  elif [ "$(fact_of "$d" approve-deny deny_status)" != denied ]; then contradict 'the denied request was not answered as denied'
   elif [ "$(fact_of "$d" approve-deny deny_value)" != none ]; then contradict 'the denied request carried a value'
   elif [ "$(fact_of "$d" approve-deny deny_audit)" != denied/prompt ]; then
     contradict "the audit log records the denied request as $(fact_of "$d" approve-deny deny_audit), not denied/prompt"
-  else pass "an invoke and a click on Allow once while the card was not in front each only brought it forward and released nothing, then Allow once in front released the field's value to the client, and Deny released nothing, each read back from the client's reply and the audit log"
+  else pass "an invoke on Allow once within $early ms of the card appearing released nothing, and one after the card stood still released the field's value to the client, the card not in front; with Keep typing where I am off, an invoke and a click while the card was not in front each only brought it forward, then Allow once in front answered; Deny released nothing; each read back from the client's reply or the audit log"
   fi
 }
 
@@ -285,7 +284,7 @@ evidence_lock_refused() {
   elif [ "$(fact_of "$1" lock-refused error)" != true ]; then contradict 'a request after the lock was not refused'
   elif [ "${answer%%/*}" != denied ]; then contradict "the audit log records the request after the lock as ${answer:-nothing}, not a denial"
   elif [ "${answer#*/}" != timed-out ]; then contradict "the audit log records the request after the lock as denied by ${answer#*/}, not timed-out"
-  elif [[ $refusal != *'this vault is locked in it'* ]]; then contradict "the agent was not told the app holds the vault locked: ${refusal:-nothing}"
+  elif [[ $refusal != *'unlock the vault'* ]]; then contradict "the agent was not told the app holds the vault locked: ${refusal:-nothing}"
   else pass "after Lock a request waited on the unlock screen until its time ran out, the audit log records its wait as timed-out and the agent was told the vault is locked in the app; the app's windows: $(fact_of "$1" lock-refused windows)"
   fi
 }
@@ -375,7 +374,7 @@ perform() {
   done
   lines="$(lines_in "$AUDIT")"
   if "act_$(printf '%s' "$act" | tr - _)"; then fact performed true; else fact performed false; fi
-  [ "$act" != approve-deny ] || dismiss_left_prompt
+  [ "$act" != approve-deny ] || deny_left_card
   screenshot "$act"
   out_of_edit
   fact audit "$(lines_after "$AUDIT" "$lines" 2> /dev/null | tr -d "$CR" || true)"
@@ -489,7 +488,7 @@ make_values() {
   echo "values made; the vault is $VAULT_NATIVE"
 }
 
-# The child `keypaste run` starts in the project's folder: it writes the SHA-256 of each variable it is named, or unset, and its process id.
+# The child an agent's run starts: it writes the SHA-256 of each variable it is named, or unset, and its process id.
 child_scripts() {
   # shellcheck disable=SC2016 # the child expands these, not this script.
   printf '%s\n' \
@@ -520,7 +519,7 @@ child_scripts() {
     'Move-Item -Force -LiteralPath "$out.partial" -Destination $out' > "$RUN_DIR/child.ps1"
 }
 
-# The command `keypaste run` starts, one word per element; it names a variable outside the project too.
+# The command an agent's run starts, one word per element; it names a variable outside the project too.
 child_command() {
   if [ "$PLATFORM" = windows ]; then
     CHILD=(powershell -NoProfile -ExecutionPolicy Bypass -File "$(native "$RUN_DIR/child.ps1")" "$(native "$RUN_DIR/report.txt")" "$FIELD" "$NOTE_KEY")
@@ -562,9 +561,9 @@ click_main() {
   if drive wait id:Nav 0 > /dev/null 2>&1; then drive click id:Nav; else drive click id:RailNav; fi
 }
 
-# An expired prompt stays until it is dismissed and sits over the main window, so an act that left one dismisses it.
-dismiss_left_prompt() {
-  if drive --window "$PROMPT" window 0 > /dev/null 2>&1; then drive --window "$PROMPT" invoke id:Dismiss > /dev/null 2>&1 || true; fi
+# A card left up sits over the main window, so an act that left one denies it.
+deny_left_card() {
+  if drive --window "$PROMPT" window 0 > /dev/null 2>&1; then drive --window "$PROMPT" invoke id:Deny > /dev/null 2>&1 || true; fi
 }
 
 # --- the vault through the CLI --------------------------------------------------------------------
@@ -951,73 +950,71 @@ wait_for_file() {
   return 1
 }
 
-# The folder this computer allowed for a project, from the vault's allows file; the act's vault has one project.
-allowed_directory() {
-  cat "$HOME_DIR"/folders/*.json 2> /dev/null | jq -r '[.folders[]?.folder] | first // empty' 2> /dev/null | tr -d "$CR"
-}
-
-# The run folder's .env.keypaste written by `keypaste project use`, which opens the vault itself, so the app is locked meanwhile.
-# After Lock the app keeps the vault's claim while it saves what the lock left to save, so the terminal is refused until it lets go.
-seal_run_folder() {
-  local said end=$((SECONDS + 30))
-  while :; do
-    said="$( (cd "$RUN_DIR" && printf '%s\n' "$PASSWORD" | "$KP" project use "$PROJECT" --yes --vault "$VAULT_NATIVE") 2>&1 | tr -d "$CR")"
-    case "$said" in *'already unlocked in the keypaste desktop app'*) [ "$SECONDS" -lt "$end" ] && { sleep 0.5; continue; } ;; esac
-    break
-  done
-  printf '%s\n' "$said"
-  [ -s "$RUN_DIR/.env.keypaste" ]
-}
-
-# `keypaste run` in the project's folder, naming no project, so the folder's sealed file alone names it; it asks the app.
-# With no terminal attached a run assumes no stage, so it names dev.
-start_run() {
-  child_command
-  (cd "$RUN_DIR" && exec "$KP" run --session --stage dev -- "${CHILD[@]}") < /dev/null > "$RUN_DIR/run.log" 2>&1 &
-  RUN_PID=$!
-  echo "keypaste run --session --stage dev -- ${CHILD[*]} started as $RUN_PID in $RUN_DIR"
-}
-
-# The run prompt's Allow once, pressed once it is enabled: it waits for the prompt to be in front.
-allow_run() {
+# press <title> <button>: the card's button pressed once it is enabled: it waits for the card to be in front.
+press() {
   local reading end=$((SECONDS + 15))
   while :; do
-    reading="$(drive --window "$RUN_PROMPT" enabled id:AllowOnce 2>&1 | tail -n 1 | tr -d "$CR")"
+    reading="$(drive --window "$1" enabled "id:$2" 2>&1 | tail -n 1 | tr -d "$CR")"
     [ "$reading" != enabled ] || break
-    [ "$SECONDS" -lt "$end" ] || { echo "Allow once is $reading after 15 s"; return 1; }
+    [ "$SECONDS" -lt "$end" ] || { echo "$2 is $reading after 15 s"; return 1; }
     sleep 0.2
   done
-  drive --window "$RUN_PROMPT" invoke id:AllowOnce
+  drive --window "$1" invoke "id:$2"
   # An invoke on a card that has not been in front 0.3 s only brings it forward, as a screen reader's first press does; the next answers.
   sleep 1
-  if drive --window "$RUN_PROMPT" window 0 > /dev/null 2>&1; then drive --window "$RUN_PROMPT" invoke id:AllowOnce; fi
+  if drive --window "$1" window 0 > /dev/null 2>&1; then drive --window "$1" invoke "id:$2"; fi
 }
 
-wait_run() {
-  local code=0
-  wait "$RUN_PID" || code=$?
-  RUN_PID=''
-  echo "keypaste run exited $code: $(tail -n 5 "$RUN_DIR/run.log" | tr -d "$CR")"
-  [ "$code" = 0 ]
-}
-
-# run_child: keypaste run in the project's folder, allowed in the app's prompt, then what the child reported.
-run_child() {
+# ask_run <id>: the acts' agent asks to run the child with the project's variables, and the app shows its card.
+ask_run() {
   rm -f "$RUN_DIR/report.txt"
-  attempt run start_run || return 1
-  attempt prompt drive --window "$RUN_PROMPT" window 60 || { stop_run; return 1; }
-  screenshot run-prompt "$RUN_PROMPT"
-  attempt allow allow_run || { stop_run; return 1; }
-  attempt child wait_for_file "$RUN_DIR/report.txt" 60 || { stop_run; return 1; }
-  attempt run-exit wait_run || return 1
+  child_command
+  mcp_say "$(jq -cn --argjson id "$1" --arg dir "$(native "$RUN_DIR")" --arg project "$PROJECT" \
+    '{jsonrpc: "2.0", id: $id, method: "tools/call", params: {name: "run", arguments: {command: $ARGS.positional, directory: $dir, project: $project, reason: "R.1a: the project'\''s child"}}}' \
+    --args -- "${CHILD[@]}")"
+  drive --window "$PROMPT" window 60
+}
+
+run_client() {
+  read_registration || return 1
+  mcp_start "$1"
+}
+
+run_exited() {
+  replied 60 "$1" || return 1
+  echo "the run answered: $(reply_of "$1" '.result.content[0].text // .result')"
+  [ "$(reply_of "$1" '.result.content[0].text | split("\n")[0] | fromjson? | .exit')" = 0 ]
+}
+
+# refuse_run: a run refused in the app's card, and whether its child started all the same.
+refuse_run() {
+  attempt refused-client run_client "$CURRENT-refused" || return 1
+  attempt refused-prompt ask_run 3 || { mcp_finish; return 1; }
+  attempt refuse press "$PROMPT" Deny || { mcp_finish; return 1; }
+  attempt refused replied 60 3 || { mcp_finish; return 1; }
+  fact refused_status "$(reply_of 3 '.result._meta["keypaste/status"] // empty')"
+  if [ -e "$RUN_DIR/report.txt" ]; then fact refused_child ran; else fact refused_child none; fi
+  mcp_finish
+  REFUSED_AT="$SECONDS"
+}
+
+# A refused request for a field is answered for a minute without asking, so the next one waits that out.
+refusal_over() {
+  while [ "$SECONDS" -lt $((REFUSED_AT + 62)) ]; do sleep 1; done
+  echo 'a minute passed since the refusal'
+}
+
+# run_child: a run allowed in the app's card, then what the child reported.
+run_child() {
+  attempt client run_client "$CURRENT" || return 1
+  attempt prompt ask_run 4 || { mcp_finish; return 1; }
+  screenshot run-prompt "$PROMPT"
+  attempt allow press "$PROMPT" AllowOnce || { mcp_finish; return 1; }
+  attempt child wait_for_file "$RUN_DIR/report.txt" 60 || { mcp_finish; return 1; }
+  attempt run-exit run_exited 4 || { mcp_finish; return 1; }
+  mcp_finish
   fact child "$(tr '\n' ' ' < "$RUN_DIR/report.txt" | tr -d "$CR")"
   fact child_field_sha256 "$(awk -F '\t' -v k="$FIELD" '$1 == k { print $2 }' "$RUN_DIR/report.txt" | tr -d "$CR")"
-}
-
-# A run still waiting on its prompt, ended with the act that started it.
-stop_run() {
-  [ -z "${RUN_PID:-}" ] || kill "$RUN_PID" 2> /dev/null || true
-  RUN_PID=''
 }
 
 # --- the MCP client -------------------------------------------------------------------------------
@@ -1051,7 +1048,7 @@ read_registration() {
   echo "the registration starts ${REG_CMD[*]}"
 }
 
-# mcp_start <name>: starts the registered command as Claude Code would, its input on descriptor 8, and initializes.
+# mcp_start <name> [<client>]: starts the registered command as Claude Code, or as the client named, would, its input on descriptor 8, and initializes.
 # Its replies stay outside the records until mcp_finish copies them there with any released value taken out.
 mcp_start() {
   MCP_NAME="$1"
@@ -1059,7 +1056,7 @@ mcp_start() {
   MCP_ERR="$OUT/mcp-$1-stderr.txt"
   : > "$MCP_OUT"
   exec 8> >(exec env ${REG_ENV[@]+"${REG_ENV[@]}"} "${REG_CMD[@]}" > "$MCP_OUT" 2> "$MCP_ERR")
-  mcp_say "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"claude-code\",\"version\":\"${CLAUDE_VERSION:-unknown}\"}}}"
+  mcp_say "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"${2:-claude-code}\",\"version\":\"${CLAUDE_VERSION:-unknown}\"}}}"
   replied 30 1 || { echo "the registered command did not answer initialize: $(cat "$MCP_ERR")"; return 1; }
   mcp_say '{"jsonrpc":"2.0","method":"notifications/initialized"}'
   echo "the registered command answered: $(jq -c 'select(.id == 1) | .result.serverInfo' "$MCP_OUT" | tr -d "$CR")"
@@ -1068,7 +1065,7 @@ mcp_start() {
 mcp_say() { printf '%s\n' "$1" >&8; }
 
 mcp_request() {
-  mcp_say "{\"jsonrpc\":\"2.0\",\"id\":$1,\"method\":\"tools/call\",\"params\":{\"name\":\"request_credential\",\"arguments\":{\"entry\":\"$ENTRY_FIELD\",\"field\":\"$FIELD\",\"reason\":\"$2\"}}}"
+  mcp_say "{\"jsonrpc\":\"2.0\",\"id\":$1,\"method\":\"tools/call\",\"params\":{\"name\":\"ask\",\"arguments\":{\"ids\":[\"$ENTRY_FIELD#$FIELD\"],\"reason\":\"$2\"}}}"
 }
 
 replied() {
@@ -1081,7 +1078,7 @@ reply_of() { jq -rc --argjson id "$1" "select(.id == \$id) | $2" "$MCP_OUT" 2> /
 # The SHA-256 of the value a reply released, or none.
 reply_value() {
   local value
-  value="$(reply_of "$1" '.result.structuredContent.value // empty')"
+  value="$(reply_of "$1" '.result.content[0].text | fromjson? | .values // {} | to_entries[0].value // empty')"
   if [ -n "$value" ]; then sha256_text "$value"; else echo none; fi
 }
 
@@ -1089,7 +1086,7 @@ reply_value() {
 mcp_finish() {
   exec 8>&-
   [ -s "${MCP_OUT:-}" ] || return 0
-  jq -c 'if (.result.structuredContent.value? | type) == "string" then .result.structuredContent.value = "<released, recorded as its SHA-256>" | .result.content = [] else . end' \
+  jq -c 'if .result._meta["keypaste/status"]? == "allowed" then .result.content = ["<released, recorded as its SHA-256>"] else . end' \
     "$MCP_OUT" > "$OUT/mcp-$MCP_NAME.jsonl" 2> /dev/null || echo "the replies to $MCP_NAME were not JSON" > "$OUT/mcp-$MCP_NAME.jsonl"
 }
 
@@ -1177,17 +1174,8 @@ act_project_run() {
   saved tagged_ms confirm-tag drive invoke id:SaveEdit || return 1
   attempt project open_project "$PROJECT" || return 1
   attempt key-row drive find "$FIELD" || return 1
-  # Export .env.keypaste… opens a save dialog no driver reaches, so the folder is linked from the terminal, with the app locked.
-  attempt lock drive invoke id:LockButton || return 1
-  # The terminal refuses while the app still holds the vault, so the seal waits for the unlock screen.
-  attempt locked drive find id:Unlock || return 1
-  attempt seal seal_run_folder || return 1
-  fact sealed_header "$(head -n 1 "$RUN_DIR/.env.keypaste" | tr -d "$CR")"
-  fact seal_line "$(grep -v '^[[:space:]]*$' "$RUN_DIR/.env.keypaste" | tail -n 1 | tr -d "$CR")"
-  fact allowed_directory "$(allowed_directory)"
-  attempt unlock unlock_with "$PASSWORD" || return 1
-  attempt project-again open_project "$PROJECT" || return 1
-  attempt allowed-list drive find id:AllowedFolders || return 1
+  refuse_run || return 1
+  attempt refusal-over refusal_over || return 1
   run_child
 }
 
@@ -1210,13 +1198,15 @@ act_connect() {
   CLAUDE_VERSION="$(claude --version 2> /dev/null | head -n 1 | tr -d "$CR" || true)"
   fact claude "${CLAUDE_VERSION:-not on PATH}"
   attempt agents go RailAgentActivity || return 1
+  attempt open-sheet drive invoke id:ConnectFromEmpty || return 1
   attempt offered drive wait "$TOOL" 90 || return 1
-  attempt choose drive select "$TOOL" || return 1
-  attempt connect drive invoke id:ConnectTool || return 1
-  attempt plan drive read id:ConnectLines || return 1
-  attempt run-it drive invoke id:RunConnection || return 1
+  attempt choose drive invoke "$TOOL" || return 1
+  attempt next drive invoke id:Continue || return 1
+  attempt plan-ready drive wait id:PlanLines 60 || return 1
+  attempt plan drive read id:PlanLines || return 1
+  attempt connect drive invoke id:Connect || return 1
   attempt registered wait_registration 60 || return 1
-  attempt close-sheet drive invoke id:CloseSheet || return 1
+  attempt closed-sheet drive wait-gone id:Connect 60 || return 1
   fact registration "$(registration_json)"
   attempt registration read_registration || return 1
   attempt client mcp_start connect || return 1
@@ -1235,45 +1225,65 @@ prompt_answer() {
 }
 
 act_approve_deny() {
-  local mark front_click
+  local mark front_click asking
   fact expected_sha256 "$(field_hash "$ENTRY_FIELD" "$FIELD")"
   attempt client mcp_start approve || return 1
   mark="$(lines_in "$AUDIT")"
-  mcp_request 3 'R.1a: a request a person allows once'
-  attempt prompt drive --window "$PROMPT" window 60 || { mcp_finish; return 1; }
+  # Keep typing where I am is on from the start: a card leaves the keyboard where it is, and its allow answers once it has stood still for a second.
+  # The driver looks for the card before the request goes, so its press comes as the card appears.
+  { sleep 5; mcp_request 3 'R.1a: a request a person allows once'; } &
+  asking=$!
+  attempt early drive --window "$PROMPT" invoke-new id:AllowOnce 60 || { wait "$asking"; mcp_finish; return 1; }
+  fact early_ms "$(sed -n 's/.* within \([0-9]*\) ms of the last look.*/\1/p' "$OUT/step.log" | tr -d "$CR")"
+  wait "$asking"
+  sleep 2
+  fact early_invoke "$(prompt_answer "$mark")"
+  # A press that answered the card is the evidence's to judge, not a step that could not be done.
+  if [ "$(fact_of "$OUT" approve-deny early_invoke)" != 'open none' ]; then mcp_finish; return 0; fi
   screenshot approve-prompt "$PROMPT"
-  # For 2 s after a card shows, keypaste's own window taking the focus is read as the system handing it back, and the card takes it again.
-  sleep 3
   # A real click on the app's main window takes focus with no second app, so the card is not in front.
   attempt main-front click_main || { mcp_finish; return 1; }
-  # A screen reader's invoke on a card not in front only brings it forward: nothing is released and the request still waits.
+  sleep 2
+  attempt allow drive --window "$PROMPT" invoke id:AllowOnce || { mcp_finish; return 1; }
+  attempt allowed replied 60 3 || { mcp_finish; return 1; }
+  fact allow_error "$(reply_of 3 '.result.isError // false')"
+  fact allow_sha256 "$(reply_value 3)"
+  fact allow_audit "$(audit_answer "$mark")"
+  # With it off, a card takes the keyboard, and a press on one that is not in front only brings it forward.
+  attempt settings go RailSettings || { mcp_finish; return 1; }
+  attempt keyboard-taken drive check id:KeepTyping off || { mcp_finish; return 1; }
+  mark="$(lines_in "$AUDIT")"
+  mcp_request 4 'R.1a: a request a person allows on a card in front'
+  attempt prompt-taking drive --window "$PROMPT" window 60 || { mcp_finish; return 1; }
+  # For 2 s after a card shows, keypaste's own window taking the focus is read as the system handing it back, and the card takes it again.
+  sleep 3
+  attempt main-again click_main || { mcp_finish; return 1; }
   drive --window "$PROMPT" invoke id:AllowOnce > /dev/null 2>&1 || true
   sleep 2
   fact unfocused_invoke "$(prompt_answer "$mark")"
-  # An invoke that answered the card is the evidence's contradiction, not a step that could not be done.
   if [ "$(fact_of "$OUT" approve-deny unfocused_invoke)" != 'open none' ]; then mcp_finish; return 0; fi
-  attempt main-again click_main || { mcp_finish; return 1; }
-  # A person's click on the allow of a card not in front only brings it forward; macOS's accessibility focus moves no key window between one app's windows.
+  attempt main-once-more click_main || { mcp_finish; return 1; }
+  # A person's click does the same; macOS's accessibility focus moves no key window between one app's windows.
   # Linux's and Windows' click bring the window forward before clicking, which a person's click never does.
   front_click=click
   case "$PLATFORM" in linux|windows) front_click=raw-click ;; esac
   attempt prompt-front drive --window "$PROMPT" "$front_click" id:AllowOnce || { mcp_finish; return 1; }
   sleep 2
   fact front_click "$(prompt_answer "$mark")"
-  # A click or an invoke on a card that has been in front 300 ms counts.
   if [ "$(fact_of "$OUT" approve-deny front_click)" != 'open none' ]; then mcp_finish; return 0; fi
-  attempt allow drive --window "$PROMPT" invoke id:AllowOnce || { mcp_finish; return 1; }
-  attempt allowed replied 60 3 || { mcp_finish; return 1; }
-  fact allow_error "$(reply_of 3 '.result.isError // false')"
-  fact allow_sha256 "$(reply_value 3)"
-  fact allow_audit "$(audit_answer "$mark")"
+  # A click or an invoke on a card that has been in front 300 ms counts.
+  attempt allow-in-front drive --window "$PROMPT" invoke id:AllowOnce || { mcp_finish; return 1; }
+  attempt allowed-in-front replied 60 4 || { mcp_finish; return 1; }
+  fact front_audit "$(audit_answer "$mark")"
+  attempt settings-again go RailSettings || { mcp_finish; return 1; }
+  attempt keyboard-left drive check id:KeepTyping on || { mcp_finish; return 1; }
   mark="$(lines_in "$AUDIT")"
-  mcp_request 4 'R.1a: a request a person denies'
+  mcp_request 5 'R.1a: a request a person denies'
   attempt prompt-again drive --window "$PROMPT" window 60 || { mcp_finish; return 1; }
   attempt deny drive --window "$PROMPT" invoke id:Deny || { mcp_finish; return 1; }
-  attempt denied replied 60 4 || { mcp_finish; return 1; }
-  fact deny_error "$(reply_of 4 '.result.isError // false')"
-  fact deny_value "$(reply_value 4)"
+  attempt denied replied 60 5 || { mcp_finish; return 1; }
+  fact deny_status "$(reply_of 5 '.result._meta["keypaste/status"] // empty')"
+  fact deny_value "$(reply_value 5)"
   fact deny_audit "$(audit_answer "$mark")"
   mcp_finish
 }
@@ -1430,7 +1440,6 @@ run_all() {
   fi
   CURRENT=run
   exec 8>&- 2> /dev/null || true
-  stop_run
   app_stop
   rm -rf "$MCP_DIR" 2> /dev/null || true
   if [ -f "$AUDIT" ]; then cp "$AUDIT" "$OUT/audit.jsonl"; fi
@@ -1481,9 +1490,8 @@ selftest() {
         '{"act":"notes-flag","fact":"field_sha256","value":"c3"}' \
         '{"act":"notes-flag","fact":"notes_hold_line","value":"false"}' \
         '{"act":"project-run","fact":"tagged_ms","value":"280"}' \
-        '{"act":"project-run","fact":"sealed_header","value":"[acts id=p4qz9kab]"}' \
-        '{"act":"project-run","fact":"seal_line","value":"# keypaste-seal: 1 k7f3amnb AAAA"}' \
-        '{"act":"project-run","fact":"allowed_directory","value":"/home/runner/work/acts/run"}' \
+        '{"act":"project-run","fact":"refused_status","value":"denied"}' \
+        '{"act":"project-run","fact":"refused_child","value":"none"}' \
         '{"act":"project-run","fact":"child_field_sha256","value":"a1"}' \
         '{"act":"edit-rerun","fact":"replaced_ms","value":"310"}' \
         '{"act":"edit-rerun","fact":"field_sha256","value":"b2"}' \
@@ -1493,14 +1501,17 @@ selftest() {
         '{"act":"connect","fact":"vault_arg","value":""}' \
         '{"act":"connect","fact":"reach","value":"all"}' \
         '{"act":"connect","fact":"server","value":"{\"name\":\"keypaste\"}"}' \
-        '{"act":"connect","fact":"tools","value":"list_entries request_credential"}' \
+        '{"act":"connect","fact":"tools","value":"find run ask save change"}' \
         '{"act":"approve-deny","fact":"expected_sha256","value":"b2"}' \
+        '{"act":"approve-deny","fact":"early_ms","value":"240"}' \
+        '{"act":"approve-deny","fact":"early_invoke","value":"open none"}' \
+        '{"act":"approve-deny","fact":"front_audit","value":"granted/prompt"}' \
         '{"act":"approve-deny","fact":"unfocused_invoke","value":"open none"}' \
         '{"act":"approve-deny","fact":"front_click","value":"open none"}' \
         '{"act":"approve-deny","fact":"allow_error","value":"false"}' \
         '{"act":"approve-deny","fact":"allow_sha256","value":"b2"}' \
         '{"act":"approve-deny","fact":"allow_audit","value":"granted/prompt"}' \
-        '{"act":"approve-deny","fact":"deny_error","value":"true"}' \
+        '{"act":"approve-deny","fact":"deny_status","value":"denied"}' \
         '{"act":"approve-deny","fact":"deny_value","value":"none"}' \
         '{"act":"approve-deny","fact":"deny_audit","value":"denied/prompt"}' \
         '{"act":"restore","fact":"revision_sha256","value":"a1"}' \
@@ -1514,7 +1525,7 @@ selftest() {
         '{"act":"lock-refused","fact":"error","value":"true"}' \
         '{"act":"lock-refused","fact":"value","value":"none"}' \
         '{"act":"lock-refused","fact":"audit_answer","value":"denied/timed-out"}' \
-        '{"act":"lock-refused","fact":"refusal","value":"keypaste: DENIED. Nobody can approve this right now: the keypaste app is open on this computer,\nbut this vault is locked in it. This call waited on keypaste'"'"'s unlock screen and nobody\nunlocked the vault in time, so keypaste released nothing, whatever this agent'"'"'s settings say."}' \
+        '{"act":"lock-refused","fact":"refusal","value":"Locked. The person was asked to unlock the vault and didn'"'"'t in time. Nothing was given. Ask again once it'"'"'s open."}' \
         '{"act":"timing","fact":"argon2","value":"the package carries: libargon2.dylib"}' \
         '{"act":"run","fact":"finished","value":"true"}'
     } > "$dir/facts.jsonl"
@@ -1577,12 +1588,10 @@ selftest() {
   set_fact notes-unread notes-flag notes_hold_line 'unread: no such entry'
   passing child-unset
   set_fact child-unset project-run child_field_sha256 unset
-  passing folder-unmapped
-  drop_fact folder-unmapped project-run allowed_directory
-  passing folder-elsewhere
-  set_fact folder-elsewhere project-run allowed_directory /home/runner/work/other
-  passing folder-unsealed
-  set_fact folder-unsealed project-run seal_line 'ACTS_TOKEN=kp://acts/ACTS_TOKEN'
+  passing refusal-ignored
+  set_fact refusal-ignored project-run refused_child ran
+  passing refusal-unsaid
+  set_fact refusal-unsaid project-run refused_status allowed
   passing rerun-old
   set_fact rerun-old edit-rerun child_field_sha256 a1
   passing vault-path
@@ -1590,9 +1599,16 @@ selftest() {
   passing pinned-vault
   set_fact pinned-vault connect vault_arg '/home/runner/vaults/acts.kdbx'
   passing no-tool
-  set_fact no-tool connect tools 'list_entries'
+  set_fact no-tool connect tools 'find save'
   passing automatic
   set_fact automatic approve-deny allow_audit granted/automatic
+  passing early-invoke-granted
+  set_fact early-invoke-granted approve-deny early_invoke 'closed granted/prompt'
+  passing early-invoke-late
+  set_fact early-invoke-late approve-deny early_invoke 'closed granted/prompt'
+  set_fact early-invoke-late approve-deny early_ms 1400
+  passing front-refused
+  set_fact front-refused approve-deny front_audit denied/timed-out
   passing unfocused-invoke-granted
   set_fact unfocused-invoke-granted approve-deny unfocused_invoke 'closed granted/prompt'
   passing front-closed
@@ -1616,7 +1632,7 @@ selftest() {
   passing no-wait
   set_fact no-wait lock-refused audit_answer ''
   passing not-told
-  set_fact not-told lock-refused refusal 'keypaste: DENIED. Nobody can approve this right now.'
+  set_fact not-told lock-refused refusal 'Nobody answered in time.'
   passing lock-leaks
   set_fact lock-leaks lock-refused value ab
   passing person
@@ -1654,17 +1670,19 @@ selftest() {
   expect notes-unread notes-flag unreached 'could not read'
   expect child-unset project-run contradiction 'without ACTS_TOKEN'
   expect child-unset edit-rerun unreached
-  expect folder-unmapped project-run contradiction 'allows no folder'
-  expect folder-unsealed project-run contradiction 'no sealed .env.keypaste'
-  expect folder-elsewhere project-run contradiction 'not the run folder'
+  expect refusal-ignored project-run contradiction 'refused started its child'
+  expect refusal-unsaid project-run contradiction 'not answered as denied'
   expect rerun-old edit-rerun contradiction 'old value'
   expect rerun-old restore unreached 'edit-rerun did not pass'
   expect vault-path connect contradiction 'not All vaults alone'
   expect pinned-vault connect contradiction 'not All vaults alone'
   expect vault-path approve-deny unreached 'connect did not pass'
   expect vault-path lock-refused unreached 'connect did not pass'
-  expect no-tool connect contradiction 'request_credential'
+  expect no-tool connect contradiction 'without ask'
   expect automatic approve-deny contradiction 'granted/automatic'
+  expect early-invoke-granted approve-deny contradiction 'within 240 ms of the card appearing answered it'
+  expect early-invoke-late approve-deny unreached 'up to 1400 ms after it appeared'
+  expect front-refused approve-deny contradiction 'denied/timed-out, not granted/prompt'
   expect unfocused-invoke-granted approve-deny contradiction "read 'closed granted/prompt'"
   expect front-closed approve-deny contradiction "read 'closed none'"
   expect front-granted approve-deny contradiction "read 'open granted/prompt'"

@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.LoginPickerView"
+             x:DataType="vm:LoginPickerViewModel"
+             AutomationProperties.Name="{x:Static res:Strings.UseOneFromALogin}">
+
+  <DockPanel Classes="table-popover logins">
+    <ctl:SearchField x:Name="FindLogin" DockPanel.Dock="Top" Text="{Binding Query}" PlaceholderText="{x:Static res:Strings.FindALogin}" AutomationProperties.Name="{x:Static res:Strings.FindALogin}" />
+    <TextBlock DockPanel.Dock="Top" Classes="caption" Text="{x:Static res:Strings.NoLoginMatches}" IsVisible="{Binding HasNone}" />
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl ItemsSource="{Binding Logins}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:LoginRow">
+            <StackPanel>
+              <Button Classes="menu-row" Command="{Binding $parent[ItemsControl].((vm:LoginPickerViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Title}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <ctl:KpIcon Icon="key" />
+                  <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                  <ctl:KpIcon Grid.Column="2" Classes="detail" Icon="{Binding Chevron}" />
+                </Grid>
+              </Button>
+              <ItemsControl Classes="login-fields" ItemsSource="{Binding Fields}" IsVisible="{Binding IsOpen}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:LoginFieldRow">
+                    <RadioButton Classes="login-field" GroupName="LoginField" IsChecked="{Binding IsChosen, Mode=OneWay}" Command="{Binding Use}" AutomationProperties.Name="{Binding Name}">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Border Classes="tick">
+                          <ctl:KpIcon Icon="check" />
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2" Classes="mask" Text="{Binding Dots}" AutomationProperties.AccessibilityView="Raw" />
+                      </Grid>
+                    </RadioButton>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

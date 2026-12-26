@@ -7,7 +7,8 @@ namespace Keypaste.Core;
 /// <remarks>
 /// Such an item is reached through its project, so a list of the vault's items may leave it out. An item that only takes part in a project,
 /// or whose tag no longer puts it in its folder's project, is none. One left holding nothing at all, as <see cref="EnvStore.Remove"/> leaves a
-/// stage's last item, is still its project's, and is none once anything is put in it.
+/// stage's last item, is still its project's, and is none once anything is put in it. So is the empty item that holds open an environment with no
+/// value yet (<see cref="EnvConvention.EnvironmentHolder"/>).
 /// </remarks>
 public sealed record VariableItem(EntryName Name, string Variable, IReadOnlyList<ProjectMembership> Stages)
 {
@@ -36,7 +37,7 @@ public sealed record VariableItem(EntryName Name, string Variable, IReadOnlyList
         List<ProjectTag> members = [.. tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member)];
 
         if (members.Find(tag => EnvConvention.IsHomeGroup(groupNames, tag.Project!))?.Project is not { } home
-            || EnvConvention.TitledVariable(name.Title) is not { } variable
+            || (isEmpty && EnvConvention.IsEnvironmentHolder(name.Title) ? name.Title : EnvConvention.TitledVariable(name.Title)) is not { } variable
             || !(isEmpty || variables.Contains(variable, StringComparer.Ordinal)))
         {
             return null;

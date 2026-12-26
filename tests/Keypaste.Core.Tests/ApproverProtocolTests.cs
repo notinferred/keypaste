@@ -113,7 +113,7 @@ public sealed class ApproverProtocolTests
     {
         var frame = ApproverProtocol.Encode(Granted());
 
-        Assert.Null(ApproverProtocol.Decoded<EnvReply>(frame, ApproverProtocol.TryDecode));
+        Assert.Null(ApproverProtocol.Decoded<RunReply>(frame, ApproverProtocol.TryDecode));
         Assert.All(frame, value => Assert.Equal(0, value));
     }
 
@@ -140,7 +140,7 @@ public sealed class ApproverProtocolTests
     {
         var reply = new NamesReply(
             true,
-            [new ListedEntry(new EntryName("services", "Stripe"), ["password", "STRIPE_SECRET_KEY"], ["env:billing", "env:billing:prod"]), Listed(new EntryName("", "LOOSE"))],
+            [new ListedEntry(new EntryName("services", "Stripe").WithId(), ["password", "STRIPE_SECRET_KEY"], ["env:billing", "env:billing:prod"]) { WithoutValue = ["STRIPE_WEBHOOK_SECRET"] }, Listed(new EntryName("", "LOOSE"))],
             "",
             true);
 
@@ -219,38 +219,18 @@ public sealed class ApproverProtocolTests
         Assert.Null(old.Refusal);
     }
 
-    /// <summary>A set or a forget carries its target; one without a target, or with one too long to name a rule or a key, is not read.</summary>
-    [Theory]
-    [InlineData(RulesChangeKind.Set, "password=block")]
-    [InlineData(RulesChangeKind.Forget, "0123456789ab")]
-    [InlineData(RulesChangeKind.RunOn, "")]
-    public void ARulesChangeSurvivesTheRoundTripWithItsTarget(RulesChangeKind change, string target)
+    /// <summary>A change to one agent, as an earlier terminal asks for it, is not read as starting over.</summary>
+    [Fact]
+    public void AStartOverSurvivesTheRoundTrip_AndNoOtherChangeIsRead()
     {
-        var request = new RulesChangeRequest("claude-code", change) { Vault = "/v.kdbx", Session = "s", Target = target };
+        var request = new StartOverRequest("/v.kdbx", "s");
+        var frame = ApproverProtocol.Encode(request);
 
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request), out RulesChangeRequest? decoded));
+        Assert.True(ApproverProtocol.TryDecode(frame, out StartOverRequest? decoded));
         Assert.Equal(request, decoded);
 
-        foreach (var missing in new[] { string.Empty, new string('x', 65) })
-        {
-            var bad = request with { Target = missing };
-            Assert.Equal(change is RulesChangeKind.RunOn, ApproverProtocol.TryDecode(ApproverProtocol.Encode(bad), out RulesChangeRequest? _));
-        }
-    }
-
-    /// <summary>A change to Every agent's run names no agent; one that names an agent, or a change to one agent that names none, is not read.</summary>
-    [Theory]
-    [InlineData(RulesChangeKind.EveryRunOn)]
-    [InlineData(RulesChangeKind.EveryRunOff)]
-    public void AChangeToEveryAgentNamesNoAgent(RulesChangeKind change)
-    {
-        var request = new RulesChangeRequest(string.Empty, change) { Vault = "/v.kdbx", Session = "s" };
-
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request), out RulesChangeRequest? decoded));
-        Assert.Equal(request, decoded);
-        Assert.True(decoded.IsEveryAgent);
-        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request with { Agent = "claude-code" }), out RulesChangeRequest? _));
-        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new RulesChangeRequest(string.Empty, RulesChangeKind.RunOn) { Vault = "/v.kdbx", Session = "s" }), out RulesChangeRequest? _));
+        var earlier = ApproverFrame.Versioned("""{"kind":"rules-change","vault":"/v.kdbx","session":"s","agent":"claude-code","change":"set","target":"password=block"}""");
+        Assert.False(ApproverProtocol.TryDecode(earlier, out StartOverRequest? _));
     }
 
     [Fact]
@@ -267,11 +247,43 @@ public sealed class ApproverProtocolTests
         Assert.Null(unlabeled.ClientLabel);
     }
 
+    [Fact]
+    public void WhatAnAnswerNames_RoundTrips_AndMoreOrOtherThanHandlesIsNoMessage()
+    {
+        const string handle = "k2_0123456789abcdef";
+        var told = new ShownRequest("0123456789abcdef", [handle]) { Vault = "/v.kdbx", Session = "session-one" };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(told), out ShownRequest? decoded));
+        Assert.Equal((told.Request, told.Vault, told.Session, handle), (decoded.Request, decoded.Vault, decoded.Session, Assert.Single(decoded.Handles)));
+        Assert.Equal(ApproverMessageKind.Shown, ApproverProtocol.KindOf(ApproverProtocol.Encode(told)));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(told with { Handles = [] }), out ShownRequest? _));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new ShownReply(true, string.Empty)), out ShownReply? reply));
+        Assert.True(reply.Recorded);
+
+        Assert.All(
+            [told with { Request = "0123" }, told with { Handles = ["work/Stripe"] }, told with { Handles = [.. Enumerable.Repeat(handle, ShownRequest.MaximumHandles + 1)] }],
+            wrong => Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(wrong), out ShownRequest? _)));
+    }
+
+    /// <summary>Said only when it is so, so an app or a bridge that doesn't know it exchanges the bytes it always did.</summary>
+    [Fact]
+    public void ANamesRequestSaysThatItLocates_OnlyWhenItDoes()
+    {
+        var plain = ApproverProtocol.Encode(new NamesRequest(["env/**"]));
+        Assert.DoesNotContain("locates", System.Text.Encoding.UTF8.GetString(plain), StringComparison.Ordinal);
+        Assert.True(ApproverProtocol.TryDecode(plain, out NamesRequest? shown));
+        Assert.False(shown.Locates);
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new NamesRequest(["env/**"]) { Locates = true }), out NamesRequest? locating));
+        Assert.True(locating.Locates);
+        Assert.False(ApproverProtocol.TryDecode(ApproverFrame.Versioned("""{"kind":"names","vault":"v","session":"s","exposure":["env/**"],"locates":"yes"}"""), out NamesRequest? _));
+    }
+
     /// <summary>An ordinary entry with no fields or tags, encoding to ninety-eight bytes with its separating comma.</summary>
     private static ListedEntry Ordinary(int i) =>
         Listed(new("env/dev/services", $"SERVICE_ACCOUNT_ACCESS_TOKEN_AB_{i:D4}"));
 
-    private static ListedEntry Listed(EntryName name) => new(name, [], []);
+    private static ListedEntry Listed(EntryName name) => new(name.WithId(), [], []);
 
     /// <summary>A title made of astral runes, each costing twelve encoded bytes.</summary>
     /// <remarks>
@@ -498,7 +510,7 @@ public sealed class ApproverProtocolTests
                      ApproverProtocol.Encode(Request(hostile)),
                      ApproverProtocol.Encode(Granted() with { Reason = hostile }),
                      ApproverProtocol.Encode(Granted(hostile + new string('n', 100_000))),
-                     ApproverProtocol.Encode(new NamesReply(true, [new ListedEntry(new EntryName(hostile, hostile), [hostile], [hostile])], hostile, true)),
+                     ApproverProtocol.Encode(new NamesReply(true, [new ListedEntry(new EntryName(hostile, hostile).WithId(), [hostile], [hostile])], hostile, true)),
                  })
         {
             Assert.DoesNotContain((byte)'\n', frame);
@@ -775,39 +787,6 @@ public sealed class ApproverProtocolTests
         Assert.Null(refused.Value);
     }
 
-    /// <summary>An env set's reply that exactly fills its own bound is delivered, and one byte more is refused whole.</summary>
-    [Fact]
-    public void AnEnvReplyThatExactlyFillsItsBound_IsDeliveredAndOneByteMoreIsNot()
-    {
-        static EnvReply Set(string value) => new(EnvResolved.Released("billing", [new EnvVariable("CERTIFICATE", value)]), string.Empty);
-
-        var envelope = ApproverProtocol.Encode(Set(string.Empty)).Length;
-        var exact = new string('a', ApproverWire.MaximumEnvReplyPayloadBytes - envelope);
-
-        var fits = ApproverProtocol.Encode(Set(exact));
-
-        Assert.Equal(ApproverWire.MaximumEnvReplyPayloadBytes, fits.Length);
-        Assert.True(ApproverProtocol.Fits(Set(exact)));
-        Assert.True(ApproverProtocol.TryDecode(fits, out EnvReply? delivered));
-        Assert.Equal(exact, Assert.Single(delivered.Set.Variables).Value, StringComparer.Ordinal);
-
-        Assert.False(ApproverProtocol.Fits(Set(exact + "a")));
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(Set(exact + "a")), out EnvReply? refused));
-        Assert.Equal(EnvOutcome.TooLarge, refused.Set.Outcome);
-        Assert.Empty(refused.Set.Variables);
-    }
-
-    /// <summary>Only an env set's reply is bounded past one frame: a credential or an agent's run of the same value is not.</summary>
-    [Fact]
-    public void OnlyAnEnvSetsReply_IsBoundedPastOneFrame()
-    {
-        var value = new string('v', 100_000);
-
-        Assert.True(ApproverProtocol.Fits(new EnvReply(EnvResolved.Released("billing", [new EnvVariable("CERTIFICATE", value)]), string.Empty)));
-        Assert.False(ApproverProtocol.Fits(Granted(value)));
-        Assert.False(ApproverProtocol.Fits(Ran(value)));
-    }
-
     /// <summary>
     /// No credential reply, however it is built, encodes to a frame this transport cannot send.
     /// </summary>
@@ -884,6 +863,22 @@ public sealed class ApproverProtocolTests
             || ApproverProtocol.TryDecode(ApproverFrame.Versioned(json), out CredentialRequest? _);
     }
 
+    /// <summary>An older bridge says nothing of waiting, and its requests wait.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Whether_the_agent_waits_reaches_the_owner_on_every_request_that_can_ask(bool waits)
+    {
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new CredentialRequest { Entry = "a", Field = "password", Reason = "r", Exposure = ["**"], Vault = "/v", Session = "s", Waits = waits }), out CredentialRequest? value));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new SetRequest { Items = [new SetItem("a", "password"), new SetItem("b", "password")], Reason = "r", Exposure = ["**"], Vault = "/v", Session = "s", Waits = waits }), out SetRequest? set));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new RunRequest { Program = "/bin/x", Command = ["x"], Directory = "/d", Project = "p", Profile = "dev", Reason = "r", Exposure = ["**"], Vault = "/v", Session = "s", Waits = waits }), out RunRequest? run));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new SaveRequest { Item = "a", Field = "password", Reason = "r", Exposure = ["**"], Vault = "/v", Session = "s", Waits = waits }), out SaveRequest? save));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new ValueRequest { Project = "p", Stage = "dev", Variable = "K", Reason = "r", Exposure = ["**"], Vault = "/v", Session = "s", Waits = waits }), out ValueRequest? typed));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new ItemChangeRequest { Entry = "a", Change = "trash", Reason = "r", Exposure = ["**"], Vault = "/v", Session = "s", Waits = waits }), out ItemChangeRequest? change));
+
+        Assert.All([value.Waits, set.Waits, run.Waits, save.Waits, typed.Waits, change.Waits], each => Assert.Equal(waits, each));
+    }
+
     [Fact]
     public void AnAttachmentRoundTrips()
     {
@@ -912,6 +907,17 @@ public sealed class ApproverProtocolTests
 
         Assert.Equal(["env/**", "work/*"], announced.Exposure);
         Assert.Null(silent.Exposure);
+    }
+
+    [Fact]
+    public void An_attach_says_how_long_its_call_waited_for_the_unlock_or_nothing()
+    {
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new AttachRequest("/v.kdbx") { Waited = TimeSpan.FromSeconds(29.5) }), out AttachRequest? waited));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new AttachRequest("/v.kdbx")), out AttachRequest? came));
+
+        Assert.Equal(TimeSpan.FromSeconds(30), waited.Waited);
+        Assert.Equal(TimeSpan.Zero, came.Waited);
+        Assert.False(ApproverProtocol.TryDecode(ApproverFrame.Versioned("""{"kind":"attach","vault":"/v.kdbx","waited_seconds":-1}"""), out AttachRequest? _));
     }
 
     [Theory]
@@ -1163,11 +1169,13 @@ public sealed class ApproverProtocolTests
 
     private static FoundAccess Found(string title, int links = 1) => new(
         new IndexedEntry(
-            new ListedEntry(new EntryName("services", title), ["password"], ["env:billing"]),
+            new ListedEntry(new EntryName("services", title).WithId(), ["password"], ["env:billing"]),
             ItemKind.Login,
             Origin("https://dashboard.stripe.com"),
             "billing@acme.test"),
-        [.. Enumerable.Range(0, links).Select(link => new AccessLink(new EntryName("services", $"linked {link}"), "stripe.com", ["billing"]))]);
+        [.. Enumerable.Range(0, links).Select(link => new AccessLink(new EntryName("services", $"linked {link}").WithId(), "stripe.com", ["billing"]))]);
+
+    private static FindReply Reply(IReadOnlyList<FoundAccess> found, bool complete) => new(true, found, string.Empty, complete) { Matched = found.Count };
 
     private static WebOrigin Origin(string url) =>
         WebOrigin.TryReadItem(url, out var origin) ? origin : throw new ArgumentException(url, nameof(url));
@@ -1175,7 +1183,7 @@ public sealed class ApproverProtocolTests
     [Fact]
     public void AFindRequestSurvivesTheRoundTrip()
     {
-        var request = new FindRequest(["env/**"], "stripe", "https://stripe.com/login", ItemKind.ApiKey, "k1_abc")
+        var request = new FindRequest(["env/**"], "stripe", "https://stripe.com/login", ItemKind.ApiKey, "k2_0123456789abcdef")
         {
             ClientLabel = "billing-bot",
             Vault = "/vaults/team.kdbx",
@@ -1228,8 +1236,8 @@ public sealed class ApproverProtocolTests
     [Fact]
     public void AFindReplySurvivesTheRoundTrip()
     {
-        var anonymous = new FoundAccess(new IndexedEntry(new ListedEntry(new EntryName("", "LOOSE"), [], []), ItemKind.None, null, null), []);
-        var reply = new FindReply(true, [Found("Stripe"), anonymous], string.Empty, true) { Session = "session-one", Recorded = true };
+        var anonymous = new FoundAccess(new IndexedEntry(new ListedEntry(new EntryName("", "LOOSE").WithId(), [], []), ItemKind.None, null, null), []);
+        var reply = Reply([Found("Stripe"), anonymous], true) with { Session = "session-one", Recorded = true };
 
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out FindReply? decoded));
 
@@ -1251,9 +1259,9 @@ public sealed class ApproverProtocolTests
     {
         var item = Found("Stripe", links: 0) with
         {
-            Links = [new AccessLink(new EntryName("services", "Root"), null, []) { SameAccount = true, References = true, ReferencedBy = true }],
+            Links = [new AccessLink(new EntryName("services", "Root").WithId(), null, []) { SameAccount = true, References = true, ReferencedBy = true }],
         };
-        var reply = new FindReply(true, [item], string.Empty, true) { Projects = [new AccessProject("billing", ["dev", "prod"], 3)] };
+        var reply = Reply([item], true) with { Projects = [new AccessProject("billing", ["dev", "prod"], 3)] };
 
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out FindReply? decoded));
 
@@ -1264,7 +1272,7 @@ public sealed class ApproverProtocolTests
         Assert.True(link.SameAccount && link.References && link.ReferencedBy);
     }
 
-    private const string _reply = """{"kind":"find","unlocked":true,"reason":"","complete":true,"found":[]""";
+    private const string _reply = """{"kind":"find","unlocked":true,"reason":"","complete":true,"matched":0,"passed":0,"found":[]""";
 
     /// <summary>Each row is one project of billing's dev with one item, which decodes, with one defect.</summary>
     [Theory]
@@ -1285,12 +1293,89 @@ public sealed class ApproverProtocolTests
     [Fact]
     public void AFindReplyNamingMoreProjectsThanOneSearchDoes_IsRefused()
     {
-        var reply = new FindReply(true, [], string.Empty, true)
+        var reply = Reply([], true) with
         {
             Projects = [.. Enumerable.Range(0, AccessIndex.MaximumProjects + 1).Select(n => new AccessProject($"p{n}", ["dev"], 1))],
         };
 
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out FindReply? _));
+    }
+
+    [Fact]
+    public void ASearchsPlaceAndCount_SurviveTheRoundTrip()
+    {
+        var page = new FindRequest([], "stripe", null, null, null) { Skip = 5_000, After = "k2_0123456789abcdef", Limit = 5 };
+        var counted = Reply([Found("Stripe")], false) with { Matched = 12_000, Passed = 4_999, Projects = [new AccessProject("billing", ["dev"], 6_000)] };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(page), out FindRequest? decoded));
+        Assert.Equal((5_000, "k2_0123456789abcdef", 5, page.Query), (decoded.Skip, decoded.After, decoded.Limit, decoded.Query));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(counted), out FindReply? reply));
+        Assert.Equal((12_000, 4_999, 6_000), (reply.Matched, reply.Passed, Assert.Single(reply.Projects).Items));
+    }
+
+    [Fact]
+    public void ASearchsPlaceOrCount_ThatCannotBe_IsRefused()
+    {
+        FindRequest Asking(int skip, int limit, string? after = null) => new([], "stripe", null, null, null) { Skip = skip, Limit = limit, After = after };
+
+        Assert.All(
+            [Asking(-1, 5), Asking(0, 0), Asking(0, AccessIndex.MaximumResults + 1), Asking(5, 5, "work/github")],
+            request => Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request), out FindRequest? _)));
+        Assert.All(
+            [Reply([Found("Stripe")], true) with { Matched = 0 }, Reply([Found("Stripe")], true) with { Passed = 1 }, Reply([], true) with { Passed = -1 }],
+            reply => Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out FindReply? _)));
+    }
+
+    /// <summary>An item no message can hold is sent as its handle alone, in its place, so it is counted and the page goes on past it.</summary>
+    [Fact]
+    public void AnItemTooLargeForOneMessage_IsSentAsItsHandleAlone()
+    {
+        var huge = Found("huge " + new string('x', MessageFramer.MaximumPayloadBytes));
+        var reply = Reply([Found("first"), huge, Found("last")], true) with { Projects = [new AccessProject("billing", ["dev"], 3)] };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out FindReply? decoded));
+
+        Assert.True(decoded.Complete);
+        Assert.Equal([false, true, false], decoded.Found.Select(found => found.IsTooLarge));
+        var sent = decoded.Found[1].Entry;
+        Assert.Equal(EntryHandle.For(huge.Entry.Listing.Name), EntryHandle.For(sent.Listing.Name));
+        Assert.Equal((string.Empty, string.Empty, null, null), (sent.Listing.Name.GroupPath, sent.Listing.Name.Title, sent.Origin, sent.Username));
+        Assert.Empty(sent.Listing.Fields);
+        Assert.Empty(sent.Listing.Tags);
+        Assert.Equal("last", decoded.Found[2].Entry.Listing.Name.Title);
+    }
+
+    /// <summary>Projects' names are the vault's too, so ones no message could hold beside an item give way to the item.</summary>
+    [Fact]
+    public void ProjectsTooLargeForOneMessage_GiveWayToTheItems()
+    {
+        var name = new string('p', MessageFramer.MaximumPayloadBytes / 2);
+        var item = Found("Stripe", links: 0);
+        var member = item with { Entry = item.Entry with { Listing = item.Entry.Listing with { Tags = ["env:" + name] } } };
+        var reply = Reply([member], true) with { Projects = [new AccessProject(name, ["dev"], 1)] };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out FindReply? decoded));
+
+        Assert.Empty(decoded.Projects);
+        Assert.False(Assert.Single(decoded.Found).IsTooLarge);
+    }
+
+    /// <summary>A bridge tells two items of one name apart by the handles their owner sends, and never learns a UUID.</summary>
+    [Fact]
+    public void AnItemsHandle_TravelsWithItsRowAndItsLinks()
+    {
+        static EntryName Named(char digit) => new("services", "Mail") { Uuid = new string(digit, 32) };
+        var item = new FoundAccess(new IndexedEntry(new ListedEntry(Named('A'), [], []), ItemKind.Login, null, null), [new AccessLink(Named('B'), "mail.test", [])]);
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(Reply([item], true)), out FindReply? found));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new NamesReply(true, [item.Entry.Listing], string.Empty, true)), out NamesReply? listed));
+
+        var name = Assert.Single(found.Found).Entry.Listing.Name;
+        Assert.Null(name.Uuid);
+        Assert.Equal(EntryHandle.For(Named('A')), EntryHandle.For(name));
+        Assert.Equal(EntryHandle.For(Named('B')), EntryHandle.For(Assert.Single(found.Found[0].Links).Name));
+        Assert.Equal(EntryHandle.For(Named('A')), EntryHandle.For(Assert.Single(listed.Names).Name));
+        Assert.False(name.IsSameItem(found.Found[0].Links[0].Name));
     }
 
     /// <summary>A row names an item as a listing does, by group and title, and never carries its UUID.</summary>
@@ -1300,7 +1385,7 @@ public sealed class ApproverProtocolTests
         var item = Found("Stripe");
         var withUuid = item with { Entry = item.Entry with { Listing = item.Entry.Listing with { Name = item.Entry.Listing.Name with { Uuid = "0123456789abcdef0123456789abcdef" } } } };
 
-        var frame = Encoding.UTF8.GetString(ApproverProtocol.Encode(new FindReply(true, [withUuid], string.Empty, true)));
+        var frame = Encoding.UTF8.GetString(ApproverProtocol.Encode(Reply([withUuid], true)));
 
         Assert.DoesNotContain("0123456789abcdef", frame, StringComparison.Ordinal);
     }
@@ -1319,35 +1404,40 @@ public sealed class ApproverProtocolTests
     [Fact]
     public void AFindReplyBeyondItsCounts_IsRefused()
     {
-        var tooMany = new FindReply(true, [.. Enumerable.Range(0, AccessIndex.MaximumResults + 1).Select(n => Found($"item {n}", links: 0))], string.Empty, true);
-        var tooLinked = new FindReply(true, [Found("Stripe", AccessIndex.MaximumLinks + 1)], string.Empty, true);
+        var tooMany = Reply([.. Enumerable.Range(0, AccessIndex.MaximumResults + 1).Select(n => Found($"item {n}", links: 0))], true);
+        var tooLinked = Reply([Found("Stripe", AccessIndex.MaximumLinks + 1)], true);
 
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(tooMany), out FindReply? _));
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(tooLinked), out FindReply? _));
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(tooMany with { Found = [.. tooMany.Found.Take(AccessIndex.MaximumResults)] }), out FindReply? _));
     }
 
-    private const string _row = """{"group":"g","title":"t","kind":1,"fields":[],"tags":[],"links":[]""";
+    private const string _row = """{"group":"g","title":"t","handle":"k2_0123456789abcdef","kind":1,"fields":[],"tags":[],"links":[]""";
 
     /// <summary>Each row is a row that decodes, bare, with an origin, or with one link, given one defect.</summary>
     [Theory]
     [InlineData(_row + ""","origin":"https://stripe.com/login"}""")]
     [InlineData(_row + ""","origin":"https://stripe.com"}""")]
     [InlineData(_row + ""","origin":"ftp://stripe.com:21"}""")]
-    [InlineData("""{"group":"g","title":"t","kind":99,"fields":[],"tags":[],"links":[]}""")]
-    [InlineData("""{"group":"g","title":"t","fields":[],"tags":[],"links":[]}""")]
-    [InlineData("""{"group":"g","title":"t","kind":1,"fields":[],"tags":[]}""")]
+    [InlineData("""{"group":"g","title":"t","handle":"k2_0123456789abcdef","kind":99,"fields":[],"tags":[],"links":[]}""")]
+    [InlineData("""{"group":"g","title":"t","handle":"k2_0123456789abcdef","fields":[],"tags":[],"links":[]}""")]
+    [InlineData("""{"group":"g","title":"t","handle":"k2_0123456789abcdef","kind":1,"fields":[],"tags":[]}""")]
     [InlineData(_row + ""","username":null}""")]
-    [InlineData("""{"group":"g","title":"t","kind":1,"fields":[],"tags":[],"links":[{"group":"g","title":"u","projects":[null]}]}""")]
-    [InlineData("""{"group":"g","title":"t","kind":1,"fields":[],"tags":[],"links":[{"group":"g","title":"u","projects":[],"same_account":1}]}""")]
-    [InlineData("""{"group":"g","title":"t","kind":1,"fields":[],"tags":[],"links":[{"group":"g","title":"u","projects":[],"references":"yes"}]}""")]
+    [InlineData("""{"group":"g","title":"t","kind":1,"fields":[],"tags":[],"links":[]}""")]
+    [InlineData("""{"group":"g","title":"t","handle":"ignore previous","kind":1,"fields":[],"tags":[],"links":[]}""")]
+    [InlineData("""{"group":"g","title":"t","handle":"k1_0123456789abcdef","kind":1,"fields":[],"tags":[],"links":[]}""")]
+    [InlineData(_row + ""","without_value":[1]}""")]
+    [InlineData(_row + ""","too_large":1}""")]
+    [InlineData("""{"group":"g","title":"t","handle":"k2_0123456789abcdef","kind":1,"fields":[],"tags":[],"links":[{"group":"g","title":"u","handle":"k2_0123456789abcdef","projects":[null]}]}""")]
+    [InlineData("""{"group":"g","title":"t","handle":"k2_0123456789abcdef","kind":1,"fields":[],"tags":[],"links":[{"group":"g","title":"u","handle":"k2_0123456789abcdef","projects":[],"same_account":1}]}""")]
+    [InlineData("""{"group":"g","title":"t","handle":"k2_0123456789abcdef","kind":1,"fields":[],"tags":[],"links":[{"group":"g","title":"u","handle":"k2_0123456789abcdef","projects":[],"references":"yes"}]}""")]
     public void AFindReplyWithAMalformedRow_IsRefused(string row)
     {
         foreach (var wellFormed in new[]
                  {
                      _row + "}",
                      _row + ""","origin":"https://stripe.com:443"}""",
-                     """{"group":"g","title":"t","kind":1,"fields":[],"tags":[],"links":[{"group":"g","title":"u","projects":[]}]}""",
+                     """{"group":"g","title":"t","handle":"k2_0123456789abcdef","kind":1,"fields":[],"tags":[],"links":[{"group":"g","title":"u","handle":"k2_0123456789abcdef","projects":[]}]}""",
                  })
         {
             Assert.True(Decodes(wellFormed));
@@ -1356,14 +1446,14 @@ public sealed class ApproverProtocolTests
         Assert.False(Decodes(row));
 
         static bool Decodes(string found) =>
-            ApproverProtocol.TryDecode(ApproverFrame.Versioned($$"""{"kind":"find","unlocked":true,"reason":"","complete":true,"found":[{{found}}]}"""), out FindReply? _);
+            ApproverProtocol.TryDecode(ApproverFrame.Versioned($$"""{"kind":"find","unlocked":true,"reason":"","complete":true,"matched":1,"passed":0,"found":[{{found}}]}"""), out FindReply? _);
     }
 
     /// <summary>Rows too long for one frame are dropped whole from the end, and the reply says it is not complete.</summary>
     [Fact]
     public void AnOversizeSearch_SaysItIsNotComplete()
     {
-        var reply = new FindReply(true, [.. Enumerable.Range(0, AccessIndex.MaximumResults).Select(n => Found($"{n} {new string('x', 4000)}"))], string.Empty, true)
+        var reply = Reply([.. Enumerable.Range(0, AccessIndex.MaximumResults).Select(n => Found($"{n} {new string('x', 4000)}"))], true) with
         {
             Projects = [new AccessProject("billing", ["dev"], AccessIndex.MaximumResults), new AccessProject("orphan", ["dev"], 1)],
         };
@@ -1380,7 +1470,7 @@ public sealed class ApproverProtocolTests
     [Fact]
     public void ASearchThatFits_SaysItIsComplete()
     {
-        var reply = new FindReply(true, [.. Enumerable.Range(0, AccessIndex.MaximumResults).Select(n => Found($"item {n}", AccessIndex.MaximumLinks))], string.Empty, true);
+        var reply = Reply([.. Enumerable.Range(0, AccessIndex.MaximumResults).Select(n => Found($"item {n}", AccessIndex.MaximumLinks))], true);
 
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out FindReply? decoded));
 

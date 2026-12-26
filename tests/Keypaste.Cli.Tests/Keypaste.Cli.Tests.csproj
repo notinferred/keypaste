@@ -18,7 +18,6 @@
   <!-- Compiled in rather than copied, so one statement of who publishes this project is checked in every front end's own suite. -->
   <ItemGroup>
     <Compile Include="../Keypaste.Core.Tests/PublisherMetadata.cs" Link="PublisherMetadata.cs" />
-    <Compile Include="../Keypaste.Core.Tests/TypeRuleTesting.cs" Link="TypeRuleTesting.cs" />
     <!-- Every vault these tests create takes a token Argon2 cost. -->
     <Compile Include="../Keypaste.Core.Tests/CheapKeyDerivation.cs" Link="CheapKeyDerivation.cs" />
     <!-- A project's variables written as env set writes them, for fixtures. -->
@@ -28,6 +27,7 @@
     <Compile Include="../Keypaste.Core.Tests/TestAccount.cs" Link="TestAccount.cs" />
     <!-- Agents' settings in memory, for the owners these tests start. -->
     <Compile Include="../Keypaste.Core.Tests/FakeAgentRules.cs" Link="FakeAgentRules.cs" />
+    <Compile Include="../Keypaste.Core.Tests/TestRules.cs" Link="TestRules.cs" />
     <!-- The core's owner on a real pipe, for the owners these tests start. -->
     <Compile Include="../Keypaste.Core.Tests/ServedOwner.cs" Link="ServedOwner.cs" />
     <!-- A pipe this process may not connect to, for what a command says when the app turns it away. -->

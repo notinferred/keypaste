@@ -74,7 +74,7 @@ public sealed class MergeTests
         file.AssertKdbx4();
     }
 
-    // Which version is newer is read from the stamp KeePassXC wrote, since not every KeePassXC moves it on a CLI edit; a tie keeps the open copy's.
+    // Which version is newer is read from the stamp KeePassXC wrote, since not every KeePassXC moves it on a CLI edit; in a tie the versions' content decides.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -93,9 +93,11 @@ public sealed class MergeTests
             EditPassword(file, "work/stripe", "kpxc-value");
         }
 
-        var appIsNewer = Stamp(file, "stripe") <= WholeSecond(open.ReadTimes(_stripe)!.Modified.UtcDateTime);
+        var later = WholeSecond(open.ReadTimes(_stripe)!.Modified.UtcDateTime).CompareTo(Stamp(file, "stripe"));
 
         var merged = Merge(open);
+
+        var appIsNewer = later == 0 ? merged.Report!.Conflicts.Single(conflict => conflict.Item == _stripe).OpenCopyCurrent : later > 0;
 
         Assert.Contains(merged.Report!.Conflicts, conflict => conflict.Item == _stripe && conflict.OpenCopyCurrent == appIsNewer);
         AssertReads(file, "work/stripe", "Password", appIsNewer ? "app-value" : "kpxc-value");
@@ -137,7 +139,7 @@ public sealed class MergeTests
             KeePassXcCli.Run("rm", file.Path_, $"Recycle Bin/{title}");
         }
 
-        // KeePassXC recycles first, so the app's edit after it is stamped no earlier, and a tie keeps the open copy's.
+        // KeePassXC recycles first, so the app's edit after it is stamped no earlier, and in a tie an edit wins over a stamp alone.
         KeePassXcCli.Run("rm", file.Path_, "work/recycled");
         Update(open, new EntryName("work", "recycled"), "recycled-by-app");
 
@@ -246,7 +248,7 @@ public sealed class MergeTests
 
         Assert.Equal(VaultMergeSaveOutcome.Saved, merged.Outcome);
         Assert.True(app.Rules.TryRead(out var rules, out var problem), problem);
-        Assert.Equal(AccessRule.Block, rules.RuleFor(new RuledType(FieldType.Secret), ApproverFixture.Agent));
+        Assert.Equal(AccessRule.Block, rules.Answers(FieldType.Secret, ApproverFixture.Agent));
         var blocked = await app.RequestAsync(_stripe);
         Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (blocked!.Decision, blocked.Method));
 
@@ -254,8 +256,8 @@ public sealed class MergeTests
         var count = KeePassXcCli.Export(file.Path_).Descendants("Entry")
             .Single(entry => KeePassXcVault.StringValue(entry, "Title")?.StartsWith(SealedAgentRules.KeyTitle + "-", StringComparison.Ordinal) == true
                 && entry.Parent?.Name.LocalName == "Group");
-        Assert.Equal("2", KeePassXcVault.StringValue(count, SealedAgentRules.CountField));
-        Assert.Contains("1", count.Element("History")!.Elements("Entry").Select(version => KeePassXcVault.StringValue(version, SealedAgentRules.CountField)));
+        Assert.Equal("3", KeePassXcVault.StringValue(count, SealedAgentRules.CountField));
+        Assert.Contains("2", count.Element("History")!.Elements("Entry").Select(version => KeePassXcVault.StringValue(version, SealedAgentRules.CountField)));
         Assert.Equal(["kpxc-user"], KeePassXcCli.Show(file.Path_, "work/github", "UserName"));
     }
 
@@ -402,6 +404,7 @@ public sealed class MergeTests
                 Rules = Rules,
                 Audit = () => _log.Log,
             });
+            Assert.True(Rules.TryChange(TestRules.Connected, out var problem), problem);
         }
 
         internal SealedAgentRules Rules { get; }
@@ -410,9 +413,9 @@ public sealed class MergeTests
 
         internal static HeldByTheApp Start(KeePassXcVault file) => new(file);
 
-        /// <summary>Narrows the agent's rule for a type, as <c>keypaste agents set</c> asks the app to.</summary>
+        /// <summary>Sets what the agent gets of a type.</summary>
         internal bool Narrow(FieldType type, AccessRule rule, out string said) =>
-            _owner.Authority.ChangeRules(ApproverFixture.Agent, rules => rules.Narrowing(new TypeRule(new RuledType(type), ApproverFixture.Agent, ThisVault: false, Project: null, AccessRule.Ask), rule), RequestRecords.RulesClient, out said).Changed;
+            _owner.Authority.ChangeRules(ApproverFixture.Agent, rules => rules.Saying(type, rule, ApproverFixture.Agent), RequestRecords.RulesClient, out said).Changed;
 
         /// <summary>Merges the file another program saved, as the app's watch does once it sees the file changed.</summary>
         internal VaultMergeSave Merge()

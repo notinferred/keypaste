@@ -19,18 +19,18 @@ internal sealed partial class KeePassInterop
     /// <summary>The record of <paramref name="id"/>'s deletion, which a merge and KeePassXC honour, dated <paramref name="at"/> or now.</summary>
     private PwDeletedObject Tombstone(PwUuid id, DateTime? at = null) => new(id, at ?? Now);
 
-    /// <summary>Takes <paramref name="entry"/> out of <paramref name="group"/> for good, leaving the record of its deletion, dated <paramref name="at"/> or now.</summary>
+    /// <summary>Takes <paramref name="entry"/> out of <paramref name="group"/> for good, leaving the record of its deletion, dated <paramref name="at"/> or now, and never before its own last change, which a clock ahead dates later.</summary>
     private void Forget(PwGroup group, PwEntry entry, DateTime? at = null)
     {
         group.Entries.Remove(entry);
-        _database.DeletedObjects.Add(Tombstone(entry.Uuid, at));
+        _database.DeletedObjects.Add(Tombstone(entry.Uuid, entry.History.Append(entry).Select(version => version.LastModificationTime).Append(entry.LocationChanged).Append(at ?? Now).Max()));
     }
 
-    /// <summary>Takes <paramref name="group"/> out of <paramref name="parent"/> for good, leaving the record of its deletion, dated <paramref name="at"/> or now.</summary>
+    /// <summary>Takes <paramref name="group"/> out of <paramref name="parent"/> for good, leaving the record of its deletion, dated as an entry's is.</summary>
     private void Forget(PwGroup parent, PwGroup group, DateTime? at = null)
     {
         parent.Groups.Remove(group);
-        _database.DeletedObjects.Add(Tombstone(group.Uuid, at));
+        _database.DeletedObjects.Add(Tombstone(group.Uuid, new[] { group.LastModificationTime, group.LocationChanged, at ?? Now }.Max()));
     }
 
     /// <summary>Dates every time a new database starts with now, over the system's time KeePassLib gave them.</summary>

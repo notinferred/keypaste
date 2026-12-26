@@ -46,6 +46,39 @@ public sealed class WaitingLineTests
         Assert.Equal(2, turns.Requests);
     }
 
+    /// <summary>A lock leaves nothing on the line, whether a request's time ran out just before it or just after.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_lock_empties_the_line_in_either_order(bool lockFirst)
+    {
+        using var owner = new CancellationTokenSource();
+        Withdrawals.AddOwner(owner.Token);
+        var turns = new PromptTurns();
+        var shown = turns.Join("agent\0claude-code")!;
+
+        if (lockFirst)
+        {
+            Lock();
+            turns.Hold(shown);
+        }
+        else
+        {
+            turns.Hold(shown);
+            Lock();
+        }
+
+        turns.Finish(shown);
+        Assert.Null(turns.Current);
+        Assert.Equal((0, 0), turns.PlaceOf(shown));
+
+        void Lock()
+        {
+            owner.Cancel();
+            turns.DismissHeld();
+        }
+    }
+
     [Fact]
     public void A_request_that_never_waits_takes_an_empty_line_and_is_busy_while_any_card_is_up()
     {
@@ -68,18 +101,16 @@ public sealed class WaitingLineTests
     }
 
     [Fact]
-    public void Terminal_edits_and_runs_wait_in_the_line_under_their_own_bounds()
+    public void Terminal_edits_wait_in_the_line_under_their_own_bound()
     {
         var turns = new PromptTurns();
         turns.Join("agent\0claude-code");
 
         var edits = Enumerable.Range(0, WaitingRequests.MaximumPerAsker).Select(_ => turns.Join(ApprovalGate.TerminalEdits)).ToList();
-        var runs = Enumerable.Range(0, WaitingRequests.MaximumPerAsker).Select(_ => turns.Join(ApprovalGate.TerminalRuns)).ToList();
 
         Assert.All(edits, Assert.NotNull);
-        Assert.All(runs, Assert.NotNull);
         Assert.Null(turns.Join(ApprovalGate.TerminalEdits));
-        Assert.Equal(WaitingRequests.MaximumPerAsker * 2, turns.Waiting);
+        Assert.Equal(WaitingRequests.MaximumPerAsker, turns.Waiting);
     }
 
     [Fact]

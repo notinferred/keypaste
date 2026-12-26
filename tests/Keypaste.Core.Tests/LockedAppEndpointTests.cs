@@ -40,7 +40,7 @@ public sealed class LockedAppEndpointTests : IDisposable
         Assert.NotEqual(LockedAppEndpoint.NameFor(other), _name);
         Assert.NotEqual(ApproverEndpoint.Resolve(null, null, _vault), _name);
         Assert.NotEqual(AppClaim.EndpointFor(_home), _name);
-        Assert.True(_name.Length <= LaunchEndpoint.NewName().Length, "the name is longer than the launch endpoint's, which keeps its socket path inside macOS's limit");
+        Assert.True(_name.Length <= 32, "the name is too long to keep its socket path inside macOS's limit");
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public sealed class LockedAppEndpointTests : IDisposable
         Assert.Equal(receipts, samePipe);
         Assert.Null(noPipe);
         Assert.False(ApproverEndpoint.IsValidName(receipts, out _));
-        Assert.True(receipts.Length <= LaunchEndpoint.NewName().Length);
+        Assert.True(receipts.Length <= 32);
         Assert.False(AgentWaitReceipts.IsName(_name));
         Assert.False(AgentWaitReceipts.IsName(receipts[..^1] + "/"));
         Assert.NotNull(token);

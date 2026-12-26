@@ -61,6 +61,25 @@ public sealed class EntryActivityTests
         Assert.Equal(filled, both.Use(github));
     }
 
+    /// <summary>Even a lookup's line that names an item, by name and by UUID, is no use of it and no access to it.</summary>
+    [Theory]
+    [InlineData(AuditTools.List)]
+    [InlineData(AuditTools.Find)]
+    public void An_item_a_lookup_showed_is_not_used(string tool)
+    {
+        const string item = "00112233445566778899AABBCCDDEEFF";
+        var github = _github with { Uuid = item };
+        var shown = Line("personal/github", 5, tool: tool) with { Item = item, Items = [item], Shown = new AuditShown(1) { Items = [item] } };
+
+        var activity = Build([shown]);
+
+        Assert.Equal((null, null), (activity.Use(github).LastUsed, activity.Use(github, byItem: true).LastUsed));
+        Assert.Empty(activity.Access(github).Clients);
+        Assert.Empty(activity.Access(github, byItem: true).Clients);
+        Assert.False(activity.AgentsCanSee(github, []));
+        Assert.NotNull(Build([shown with { Tool = AuditTools.Credential }]).Use(github, byItem: true).LastUsed);
+    }
+
     /// <summary>A value an agent received moves both the item's last use and its Agents card, whichever came last.</summary>
     [Fact]
     public void An_agents_release_after_a_browser_fill_moves_both()
@@ -76,26 +95,16 @@ public sealed class EntryActivityTests
     }
 
     [Fact]
-    public void Each_item_of_a_waiting_linked_set_and_the_item_a_waiting_save_names_are_in_use()
+    public void Each_item_a_waiting_request_is_about_is_in_use_and_no_other_of_its_name()
     {
-        var set = new WaitingSet(SetPrompt.For("claude", null, [(_github, "username"), (_stripe, "password")], "why"), TimeSpan.FromSeconds(30));
-        var save = new WaitingSave(SavePrompt.For("claude", null, "personal/github", "API_TOKEN", "why"), TimeSpan.FromSeconds(30));
-        var variable = new WaitingSave(SavePrompt.For("claude", null, "env/acme-api/STRIPE_KEY", "STRIPE_KEY", "why") with { ForProject = true }, TimeSpan.FromSeconds(30));
+        var github = _github with { Uuid = "aa" };
+        var question = CardAnswers.Question(github);
+        var ask = question.Ask with { Keys = [question.Ask.Keys[0] with { Item = "aa" }, question.Ask.Keys[0] with { Item = "bb", Field = "username" }] };
 
-        var setting = Build(live: ApproverActivity.None with { WaitingSets = [set] });
-        Assert.Equal((EntryUseState.InUse, EntryUseState.InUse), (setting.Use(_github).State, setting.Use(_stripe).State));
-        Assert.Equal(EntryUseState.InUse, Build(live: ApproverActivity.None with { WaitingSaves = [save] }).Use(_github).State);
-        Assert.NotEqual(EntryUseState.InUse, Build(live: ApproverActivity.None with { WaitingSaves = [variable] }).Use(_stripe).State);
-    }
+        var asked = Build(live: new ApproverActivity([new WaitingRequest(ask, TimeSpan.FromSeconds(30))]));
 
-    [Fact]
-    public void AWaitingCredentialEnvOrRun_IsInUse()
-    {
-        var credential = new WaitingRequest(ApprovalPrompt.For("claude", _github, "password", "why"), TimeSpan.FromSeconds(30));
-        var env = new WaitingEnv(EnvReleasePrompt.For(new EnvPreview("acme-api", ["STRIPE_KEY"]) { Sources = [new EnvSource("STRIPE_KEY", _stripe, "STRIPE_KEY")] }, ["npm", "test"], "/work"), TimeSpan.FromSeconds(30));
-
-        Assert.Equal(EntryUseState.InUse, Build(live: new ApproverActivity([credential])).Use(_github).State);
-        Assert.Equal(EntryUseState.InUse, Build(live: ApproverActivity.None with { WaitingEnvs = [env] }).Use(_stripe).State);
+        Assert.Equal((EntryUseState.InUse, EntryUseState.InUse), (asked.Use(github, byItem: true).State, asked.Use(_stripe with { Uuid = "bb" }, byItem: true).State));
+        Assert.NotEqual(EntryUseState.InUse, asked.Use(github with { Uuid = "cc" }, byItem: true).State);
     }
 
     [Fact]
@@ -226,13 +235,15 @@ public sealed class EntryActivityTests
         Assert.False(access.Waiting);
     }
 
+    private static AgentReach By(string agent, EntryExposure patterns) => new(agent, (entry, tags, to) => patterns.Reach(to?.Name ?? entry, tags));
+
     [Fact]
     public void AgentsCanSee_WhatAnAgentsReachCovers_OrWhatLeftTheVault()
     {
         Assert.True(EntryExposure.TryCreate(["env/**"], out var bridge, out _));
 
         var nothing = Build();
-        var reached = EntryActivity.Build([], _vault, ApproverActivity.None, [], _now, [new AgentReach("claude-code", bridge.Reach)]);
+        var reached = EntryActivity.Build([], _vault, ApproverActivity.None, [], _now, [By("claude-code", bridge)]);
         var released = Build(audit: [Line("personal/github", 300)]);
 
         Assert.False(nothing.AgentsCanSee(_stripe, []));
@@ -245,7 +256,7 @@ public sealed class EntryActivityTests
     [Fact]
     public void AgentsCanSee_AnEntryTheDefaultReachesByItsProjectTag()
     {
-        var reached = EntryActivity.Build([], _vault, ApproverActivity.None, [], _now, [new AgentReach("claude-code", EntryExposure.Default.Reach)]);
+        var reached = EntryActivity.Build([], _vault, ApproverActivity.None, [], _now, [By("claude-code", EntryExposure.Default)]);
 
         Assert.True(reached.AgentsCanSee(_github, ["env:acme-api"]));
         Assert.False(reached.AgentsCanSee(_github, ["personal"]));
@@ -263,7 +274,7 @@ public sealed class EntryActivityTests
             ApproverActivity.None,
             [],
             _now,
-            [new AgentReach("cursor", bridge.Reach), new AgentReach("claude-code", EntryExposure.Default.Reach), new AgentReach("cursor", EntryExposure.Default.Reach)]);
+            [By("cursor", bridge), By("claude-code", EntryExposure.Default), By("cursor", EntryExposure.Default)]);
 
         Assert.Equal(["claude-code", "cursor"], reached.Seeing(_stripe, ["env:acme-api"]));
         Assert.Equal(["cursor"], reached.Seeing(_stripe, []));
@@ -276,7 +287,7 @@ public sealed class EntryActivityTests
     /// nothing, and each change is named, narrowing as well as widening.
     /// </summary>
     [Fact]
-    public void SeeingAfterMove_NamesEachAgentWhoseReachOfTheItemWidensOrNarrows()
+    public void SeeingOnce_NamesEachAgentWhoseReachOfTheItemWidensOrNarrows()
     {
         Assert.True(EntryExposure.TryCreate(["Work/**"], out var work, out _));
         Assert.True(EntryExposure.TryCreate(["Work/**", EntryExposure.DefaultGlob], out var workAndProjects, out _));
@@ -287,17 +298,17 @@ public sealed class EntryActivityTests
             ApproverActivity.None,
             [],
             _now,
-            [new AgentReach("cursor", work.Reach), new AgentReach("claude-code", workAndProjects.Reach)]);
+            [By("cursor", work), By("claude-code", workAndProjects)]);
         var home = new EntryName("Personal", "github");
         var office = new EntryName("Work", "github");
 
         Assert.Equal(
             [new AgentSightChange("claude-code", ExposureReach.ProjectFields, ExposureReach.Entry), new AgentSightChange("cursor", ExposureReach.None, ExposureReach.Entry)],
-            reached.SeeingAfterMove(home, office, ["env:acme-api"]).Agents);
+            reached.SeeingOnce(home, new NewPlace(office, IsMove: true), ["env:acme-api"]).Agents);
         Assert.Equal(
             [new AgentSightChange("claude-code", ExposureReach.Entry, ExposureReach.ProjectFields), new AgentSightChange("cursor", ExposureReach.Entry, ExposureReach.None)],
-            reached.SeeingAfterMove(office, home, ["env:acme-api"]).Agents);
-        Assert.True(reached.SeeingAfterMove(home, new EntryName("Archive", "github"), ["env:acme-api"]).IsNone);
+            reached.SeeingOnce(office, new NewPlace(home, IsMove: true), ["env:acme-api"]).Agents);
+        Assert.True(reached.SeeingOnce(home, new NewPlace(new EntryName("Archive", "github"), IsMove: true), ["env:acme-api"]).IsNone);
     }
 
     [Fact]

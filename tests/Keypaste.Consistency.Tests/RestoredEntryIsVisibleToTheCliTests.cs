@@ -19,7 +19,7 @@ namespace Keypaste.Consistency.Tests;
 /// that — but that a person can delete something by mistake in the app and get it back, and that
 /// what they get back is the credential every other keypaste surface then uses. Only a test holding
 /// both front ends can ask that: the deletion and the restore are GUI actions, and
-/// <c>keypaste get --reveal</c> and <c>keypaste run</c> are the readers.
+/// <c>keypaste get --reveal</c> and <c>keypaste project export</c> are the readers.
 /// </para>
 /// <para>
 /// <b>The mutations that must make this file fail:</b> a restore that never saves; one that
@@ -102,10 +102,10 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
 
     /// <summary>
     /// An entry tagged into a project, deleted in the app and restored from the trash, is injected
-    /// again by the shipped runner, in the project its tag names.
+    /// again by <c>keypaste project export</c>, in the project its tag names.
     /// </summary>
     [Fact]
-    public async Task A_tagged_entry_restored_from_the_trash_is_injected_by_the_cli_runner()
+    public async Task A_tagged_entry_restored_from_the_trash_is_exported_by_the_cli()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"), ("services/Stripe", "stripe-login"));
 
@@ -117,15 +117,15 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
             await DeleteAsync(screen, "Stripe");
         }
 
-        Assert.Equal(ExitCode.NotFound, fixture.Run("run", "billing", "--", "deploy"));
+        Assert.Equal(ExitCode.NotFound, fixture.Run("project", "export", "billing", "--reveal", "--stdout"));
 
         using var trash = Trash(fixture);
         trash.Model.Selected = Assert.Single(trash.Model.Rows);
         await trash.Model.RestoreCommand.ExecuteAsync(null);
 
         Assert.Null(trash.Model.Error);
-        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
-        Assert.Equal("sk-live", fixture.Cli.ProcessLauncher.Environment["STRIPE_KEY"], StringComparer.Ordinal);
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "export", "billing", "--reveal", "--stdout"));
+        Assert.Equal("sk-live", fixture.Cli.Exported()["STRIPE_KEY"], StringComparer.Ordinal);
     }
 
     /// <summary>

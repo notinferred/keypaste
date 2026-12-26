@@ -1,8 +1,5 @@
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
-using Keypaste.Core.Home;
-using Keypaste.Core.Ownership;
-using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -41,13 +38,6 @@ public sealed class ProjectExportTests
 
     private static CliHarness SeededWithTwo() =>
         Seeded(("API_KEY", "sk_live_secret"), ("PORT", "8080"));
-
-    /// <summary>Each variable ID the project's record keeps, by field.</summary>
-    private static Dictionary<string, string> Ids(CliHarness harness, string project)
-    {
-        using var vault = ClaimedVault.Open(harness.VaultPath, Master);
-        return ProjectRecords.Find(vault, project)?.Variables.ToDictionary(variable => variable.Field, variable => variable.Id, StringComparer.Ordinal) ?? [];
-    }
 
     private static string Target(CliHarness harness, string name = "out.env") =>
         Path.Combine(harness.Directory, name);
@@ -423,64 +413,21 @@ public sealed class ProjectExportTests
         Assert.Equal(File.ReadAllBytes(harness.VaultPath), File.ReadAllBytes(target));
     }
 
-    [Fact]
-    public void References_ByDefault_ToStdout()
+    /// <summary>The values leave only when the command says so: without <c>--reveal</c> nothing is asked, printed or written.</summary>
+    [Theory]
+    [InlineData]
+    [InlineData("--stdout")]
+    [InlineData("out.env")]
+    public void Without_reveal_nothing_is_exported(params string[] args)
     {
         using var harness = SeededWithTwo();
 
-        harness.Prompt.Enqueue(Master);
-        var exit = harness.Run("project", "export", "billing", "--vault", harness.VaultPath);
+        harness.AssertExit(ExitCode.UsageError, harness.Run(["project", "export", "billing", .. args, "--yes", "--vault", harness.VaultPath]));
 
-        harness.AssertExit(ExitCode.Success, exit);
-        Assert.Matches(@"^\[billing id=[a-z2-9]{8}\]\n# keypaste-seal: 1 [a-z2-9]{8} [A-Za-z0-9_-]{43}\n$", harness.Out);
-        Assert.Equal("  ✓ sealed .env.keypaste for billing · loads the stage chosen at run time, 2 variables in dev now · safe to commit", harness.Err.TrimEnd());
-        Assert.Empty(harness.ConsoleStyle.Alarms);
-        Assert.DoesNotContain("sk_live_secret", harness.Out + harness.Err, StringComparison.Ordinal);
-        Assert.DoesNotContain("8080", harness.Out + harness.Err, StringComparison.Ordinal);
-    }
-
-    /// <summary>Another keypaste holding the vault keeps the project's seal key, so an export here cannot make one and says where to export instead.</summary>
-    [Fact]
-    public void A_first_export_while_another_keypaste_has_the_vault_open_is_refused_and_says_where_to_seal()
-    {
-        using var harness = SeededWithTwo();
-        var home = KeypasteHome.Resolve(harness.Environment[KeypasteHome.EnvironmentVariable]);
-        Assert.True(VaultClaim.TryAcquire(home, harness.VaultPath, OwnerKind.DesktopApp, out var claim, out var refusal), refusal);
-
-        using (claim)
-        {
-            harness.Prompt.Enqueue(Master);
-            harness.AssertExit(ExitCode.InternalError, harness.Run("project", "export", "billing", "--vault", harness.VaultPath));
-        }
-
-        Assert.Empty(harness.Out);
-        Assert.Contains("has no seal key yet", harness.Err, StringComparison.Ordinal);
-        Assert.Empty(Ids(harness, "billing"));
-    }
-
-    [Fact]
-    public void References_ToAFile_RefusesOverwriteWithoutYesWhenPiped()
-    {
-        using var harness = SeededWithTwo();
-        var target = Target(harness, EnvReferenceFile.FileName);
-        File.WriteAllText(target, "keep me\n");
-
-        var refused = harness.Run("project", "export", "billing", target, "--vault", harness.VaultPath);
-
-        harness.AssertExit(ExitCode.UsageError, refused);
-        Assert.Contains("pass --yes", harness.Err, StringComparison.Ordinal);
+        Assert.Contains("expected --reveal", harness.Err, StringComparison.Ordinal);
         Assert.Empty(harness.Prompt.PromptsSeen);
-        Assert.Equal("keep me\n", File.ReadAllText(target));
-
-        harness.Prompt.Enqueue(Master);
-        harness.AssertExit(ExitCode.Success, harness.Run("project", "export", "billing", target, "--yes", "--vault", harness.VaultPath));
-
-        var written = File.ReadAllText(target);
-        Assert.StartsWith("[billing id=", written, StringComparison.Ordinal);
-        Assert.DoesNotContain("sk_live_secret", written, StringComparison.Ordinal);
         Assert.Empty(harness.Out);
-
-        Assert.Equal(ExitCode.UsageError, harness.Run("project", "export", "billing", harness.VaultPath, "--yes", "--vault", harness.VaultPath));
+        Assert.False(File.Exists("out.env"));
     }
 
     [Fact]
@@ -589,14 +536,8 @@ public sealed class ProjectExportTests
         Assert.DoesNotContain("sk_live_secret", harness.Out, StringComparison.Ordinal);
         Assert.Contains("billing · staging has 1 value", harness.Err, StringComparison.Ordinal);
 
-        harness.Stdout.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(ExitCode.Success, harness.Run("project", "export", "billing", "--stage", "staging", "--vault", harness.VaultPath));
-        Assert.Matches(@"^\[billing id=[a-z2-9]{8}\]\n# keypaste-seal: ", harness.Out);
-        Assert.DoesNotContain("staging", harness.Out, StringComparison.Ordinal);
-
-        harness.Prompt.Enqueue(Master);
-        harness.AssertExit(ExitCode.NotFound, harness.Run("project", "export", "billing", "--stage", "qa", "--vault", harness.VaultPath));
+        harness.AssertExit(ExitCode.NotFound, harness.Run("project", "export", "billing", "--stage", "qa", "--reveal", "--yes", "--vault", harness.VaultPath));
         Assert.Contains("'billing' has no 'qa' stage", harness.Err, StringComparison.Ordinal);
     }
 }

@@ -18,11 +18,11 @@ namespace Keypaste.Desktop.ViewModels.Cards;
 /// click on an allow in front answers at once. A key reaches an allow only once the prompt is armed as well, which is
 /// <see cref="ArmingDelay"/> after it is shown, brought forward from Agents or given focus back: a keystroke typed for
 /// another window lands on the prompt as it appears, and that keystroke is not an approval. A wait begun before the
-/// latest of those arms nothing. Denying needs no focus and no delay.
+/// latest of those arms nothing. Denying needs no focus and no
+/// delay, but for a second on a card that takes the place of one that closed by itself, since that press was meant for the other.
 /// </para>
 /// <para>
-/// Where a prompt offers it, the lasting answer answers at once, as Allow once does, and keypaste keeps it for as long as
-/// Agents › Every agent says, which the line under the answers names; the button is always Always allow.
+/// Where a prompt offers a lasting answer, it is pressed under the same protections as one for this one time.
 /// </para>
 /// <para>
 /// A claim card answers Return with its primary, Allow once, only once the prompt is armed, and Escape with Deny. A
@@ -36,6 +36,7 @@ internal abstract partial class PromptViewModel : ObservableObject
 
     private readonly TaskCompletionSource<ApprovalAnswer> _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _arming;
+    private Func<bool>? _canDeny;
 
     protected PromptViewModel()
         : this(null)
@@ -48,7 +49,7 @@ internal abstract partial class PromptViewModel : ObservableObject
     {
         Requester = requester;
         AllowOnceCommand = new RelayCommand(() => Allow(ApprovalAnswer.ApprovedOnce), () => CanAllow && !IsAnswered);
-        DenyCommand = new RelayCommand(() => Decide(ApprovalAnswer.Denied), () => !IsAnswered);
+        DenyCommand = new RelayCommand(Deny, () => !IsAnswered);
         AlwaysAllowCommand = new RelayCommand(() => Allow(ApprovalAnswer.AlwaysAllowed), () => CanAllow && OffersAlways && !IsAnswered);
         PreviousCommand = new RelayCommand(() => StepLine?.Invoke(-1), () => HasPlace);
         NextCommand = new RelayCommand(() => StepLine?.Invoke(1), () => HasPlace);
@@ -95,7 +96,7 @@ internal abstract partial class PromptViewModel : ObservableObject
     }
 
     /// <summary>Escape: Deny, or Dismiss on an expired card. Called on the UI thread.</summary>
-    internal void Escape()
+    internal virtual void Escape()
     {
         if (IsExpired)
         {
@@ -110,9 +111,6 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>Whether <paramref name="command"/> allows, so that a key reaches it only once the prompt is armed.</summary>
     internal virtual bool IsAllow(ICommand? command) => command is not null && (command == AllowOnceCommand || command == AlwaysAllowCommand);
 
-    /// <summary>An item as a card names it: its title, and the vault it is in when one is named.</summary>
-    protected string InVault(string title) => Vault is { } vault ? $"{title} \u00b7 {vault}" : title;
-
     /// <summary>Allows this request and keeps nothing.</summary>
     internal RelayCommand AllowOnceCommand { get; }
 
@@ -123,9 +121,6 @@ internal abstract partial class PromptViewModel : ObservableObject
 
     /// <summary>Whether the prompt offers Always allow.</summary>
     internal virtual bool OffersAlways => false;
-
-    /// <summary>The lasting answer's button, always Always allow.</summary>
-    internal virtual string AlwaysLabel => "Always allow";
 
     /// <summary>How long until the prompt denies by itself, in words, which the time bar is named by.</summary>
     [ObservableProperty]
@@ -209,6 +204,9 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>Shows the card after this one in the line.</summary>
     internal RelayCommand NextCommand { get; }
 
+    /// <summary>Whether the card stays up once its request ended, saying so until the person dismisses it, rather than closing.</summary>
+    internal virtual bool StaysOnceEnded => true;
+
     /// <summary>What an expired card says: the request ended and nothing was released.</summary>
     internal const string ExpiredText = "Expired, nothing was given.";
 
@@ -260,13 +258,14 @@ internal abstract partial class PromptViewModel : ObservableObject
         if (Opening.Length == 0)
         {
             var limit = TimeLimit(seconds);
-            Opening = (Asks.EndsWith('?', StringComparison.Ordinal), Vault) switch
+            var question = (Asks.EndsWith('?', StringComparison.Ordinal), Vault) switch
             {
-                (true, { } vault) => $"{Asks} In {vault}. {limit} to answer.",
-                (true, null) => $"{Asks} {limit} to answer.",
-                (false, { } vault) => $"{Asks}, in {vault}. {limit} to answer.",
-                _ => $"{Asks}. {limit} to answer.",
+                (true, { } vault) => $"{Asks} In {vault}. {TimeSaid(limit)}",
+                (true, null) => $"{Asks} {TimeSaid(limit)}",
+                (false, { } vault) => $"{Asks}, in {vault}. {TimeSaid(limit)}",
+                _ => $"{Asks}. {TimeSaid(limit)}",
             };
+            Opening = question + NobodyWaitsSpoken + (AnswerKeys is { } keys ? $" Press {keys} to answer from the keyboard." : string.Empty);
         }
 
         if (_answerSeconds == 0)
@@ -275,8 +274,14 @@ internal abstract partial class PromptViewModel : ObservableObject
         }
 
         TimeLeft = Math.Clamp(remaining.TotalSeconds / _answerSeconds, 0, 1);
-        DeniesIn = string.Create(CultureInfo.InvariantCulture, $"Denies in {seconds / 60}:{seconds % 60:00}");
+        DeniesIn = $"{AtTheEnd} in {string.Create(CultureInfo.InvariantCulture, $"{seconds / 60}:{seconds % 60:00}")}";
     }
+
+    /// <summary>What a screen reader is told of the time there is, as the card opens.</summary>
+    protected virtual string TimeSaid(string limit) => $"{limit} to answer.";
+
+    /// <summary>What the card does by itself when its time runs out, which the time bar says before how long is left.</summary>
+    protected virtual string AtTheEnd => "Denies";
 
     /// <summary>The window closed with no answer, which is a no. Called on the UI thread.</summary>
     internal void Closed() => Decide(ApprovalAnswer.Denied);
@@ -284,11 +289,35 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>Nobody is waiting for the answer any more. Safe from any thread.</summary>
     internal void Withdraw() => _answer.TrySetResult(ApprovalAnswer.Denied);
 
+    /// <summary>Whether the prompt ends without the person, so its card closes under a press meant for it. Set before the card comes down.</summary>
+    internal bool WasWithdrawn { get; set; }
+
+    /// <summary>Lets no press deny for <see cref="ArmingDelay"/>, for a card shown where another closed by itself. Called on the UI thread.</summary>
+    internal void TakePlaceOfAnother(TimeProvider clock)
+    {
+        var shown = clock.GetTimestamp();
+        _canDeny = () => clock.GetElapsedTime(shown) >= ArmingDelay;
+    }
+
+    private void Deny()
+    {
+        if (_canDeny?.Invoke() != false)
+        {
+            Decide(ApprovalAnswer.Denied);
+        }
+    }
+
     /// <summary>The prompt could not be put in front of anybody. Safe from any thread.</summary>
     internal void Fail() => _answer.TrySetResult(ApprovalAnswer.Failed);
 
     /// <summary>Whether the card has been the window in front long enough for an allow to answer, asked by every allow at that moment; set by its window.</summary>
     internal Func<bool>? IsFrontNow { get; set; }
+
+    /// <summary>Whether the card leaves the keyboard elsewhere, set by its window, so one never given it arms for no key and a click answers by <see cref="IsFrontNow"/> alone.</summary>
+    internal Func<bool>? LeavesKeyboard { get; set; }
+
+    /// <summary>The keys that bring the card forward from another app, said once with it, or null while it takes the keyboard itself or there are none.</summary>
+    internal string? AnswerKeys { get; set; }
 
     /// <summary>Brings the card in front, set by its window, for an allow pressed while it is not.</summary>
     internal Action? BringToFront { get; set; }

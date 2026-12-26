@@ -1,3 +1,5 @@
+using Keypaste.Core.Settings;
+
 namespace Keypaste.Core.Clients;
 
 /// <summary>Which vaults a tool's registration of the bridge reaches, as its arguments say.</summary>
@@ -16,6 +18,10 @@ public sealed record McpVaultReach(bool AllVaults, IReadOnlyList<string> VaultPa
 
     /// <summary>Every vault of the local account.</summary>
     public static McpVaultReach Everything { get; } = new(AllVaults: true, VaultPaths: []);
+
+    /// <summary>Whether it reaches a vault.</summary>
+    /// <param name="vault">The vault's path.</param>
+    public bool Includes(string? vault) => AllVaults || VaultPaths.Any(path => ChosenVault.Same(path, vault));
 
     /// <summary>Reads the reach from a registration's arguments.</summary>
     /// <param name="arguments">The arguments the tool starts <c>keypaste</c> with, <c>mcp</c> first.</param>

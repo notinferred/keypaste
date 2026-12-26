@@ -26,10 +26,9 @@ namespace Keypaste.Cli.Commands;
 /// no keypaste entry is not connected and is left alone.
 /// </para>
 /// <para>
-/// Nothing here touches a vault or a secret. <c>setup</c> writes a path into a configuration file, with run offered
-/// and every item in reach, each agent named after its tool, because what that path can release is decided by the rules
-/// Every agent follows and each agent's exceptions, which the app with the vault open applies, and a
-/// person's answer. A kind of value an agent should never see is Blocked there, which is why <c>--expose</c> is no longer offered.
+/// Nothing here touches a vault or a secret. <c>setup</c> writes a path into a configuration file, each agent named after its tool. What
+/// that path can release is decided in the app: an agent gets nothing from a vault until it is connected there, and then what is set for
+/// it and for all agents, which is why <c>--expose</c> is no longer offered.
 /// </para>
 /// </remarks>
 internal static class SetupCommand
@@ -40,6 +39,8 @@ internal static class SetupCommand
         Syntax.Value("--tool", "a,b", "only these, from: " + KnownClientIds(McpClientMachine.CurrentPlatform)), "--client");
     private static readonly Option<bool> _dryRun = Syntax.Flag("--dry-run", "print every step and change nothing");
     private static readonly Option<bool> _remove = Syntax.Flag("--remove", "take keypaste out again, leaving everything else alone");
+    private static readonly Option<bool> _askOnce = Syntax.Flag(
+        "--ask-once", "also stop the AI tool's own question before it finds or asks through keypaste, where it can be limited to those two");
     private static readonly Option<bool> _link = Syntax.Flag("--link", "print links that have Cursor and VS Code add keypaste");
 
     internal static CliVerb Command { get; } = new(
@@ -51,7 +52,7 @@ internal static class SetupCommand
             + "file and keeps the first original beside it.",
         Execute)
     {
-        CliOptions.Vault, _tool.Now, _tool.Old, _dryRun, _remove, CliOptions.Yes, _link,
+        CliOptions.Vault, _tool.Now, _tool.Old, _dryRun, _remove, _askOnce, CliOptions.Yes, _link,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -74,6 +75,14 @@ internal static class SetupCommand
 
         var removing = line.GetValue(_remove);
         var dryRun = line.GetValue(_dryRun);
+        var askOnce = line.GetValue(_askOnce);
+
+        if (askOnce && removing)
+        {
+            context.Refuse("keypaste: --ask-once goes with connecting; --remove takes back what it wrote");
+            return ExitCode.UsageError;
+        }
+
         var assumeYes = line.GetValue(CliOptions.Yes);
 
         // A change to other programs' configuration is not something to have answered by whatever the next line of stdin is.
@@ -92,7 +101,7 @@ internal static class SetupCommand
             return ExitCode.UsageError;
         }
 
-        var tools = clients.Select(client => Compose(client, machine, context, removing ? null : registrations[client.Id])).ToList();
+        var tools = clients.Select(client => Compose(client, machine, context, removing ? null : registrations[client.Id], askOnce)).ToList();
 
         if (!tools.Any(tool => tool.Installed))
         {
@@ -130,6 +139,11 @@ internal static class SetupCommand
         {
             context.Refuse($"keypaste: could not {link.Verb} {link.Link.LinkPath}: {failed.Said}. Nothing else was changed.");
             return ExitCode.InternalError;
+        }
+
+        if (!removing && !askOnce && !assumeYes)
+        {
+            acting = OfferAskOnce(context, acting);
         }
 
         var succeeded = tools.Count(tool => tool.Plan is { IsNotConnected: true });
@@ -207,7 +221,7 @@ internal static class SetupCommand
         return true;
     }
 
-    private static Tool Compose(McpClient client, McpClientMachine machine, CliContext context, McpServerRegistration? registration)
+    private static Tool Compose(McpClient client, McpClientMachine machine, CliContext context, McpServerRegistration? registration, bool askOnce)
     {
         var detection = McpClientSetup.Detect(client, machine, context.ProcessRunner);
 
@@ -231,7 +245,7 @@ internal static class SetupCommand
         }
 
         return McpClientSetup.TryConnect(client, detection, registration, link: null, out var plan, out var refusal)
-            ? new Tool(client, Installed: true, plan, Skipped: null, offered) { Narrower = McpClientSetup.NarrowerExposure(McpClientConfig.Read(client, machine).Launch) }
+            ? new Tool(client, Installed: true, askOnce && detection.OwnQuestion is { IsStopped: false } question ? plan.Stopping(question) : plan, Skipped: null, offered) { OwnQuestion = detection.OwnQuestion, HasExtension = detection.HasExtension, Narrower = McpClientSetup.NarrowerExposure(McpClientConfig.Read(client, machine).Launch) }
             : new Tool(client, Installed: true, Plan: null, refusal, offered);
     }
 
@@ -336,6 +350,11 @@ internal static class SetupCommand
 
             context.Stdout.WriteLine(string.Join('\n', tool.Plan!.Display.Split('\n').Select(step => Formatted(tool.Client.Id, step))));
 
+            if (tool.HasExtension)
+            {
+                Line(context, tool.Client.Id, McpExtension.Twice);
+            }
+
             if (tool.Narrower is { } narrower)
             {
                 Line(context, tool.Client.Id, McpClientSetup.ExposureReplaced(narrower));
@@ -349,6 +368,29 @@ internal static class SetupCommand
                 }
             }
         }
+    }
+
+    /// <summary>Offers to stop each tool's own question before finding and asking, showing what it writes, and adds that to the plans when the person agrees.</summary>
+    private static List<Tool> OfferAskOnce(CliContext context, List<Tool> acting)
+    {
+        var offered = acting.Where(tool => tool.OwnQuestion is { IsStopped: false }).ToList();
+
+        if (offered.Count == 0)
+        {
+            return acting;
+        }
+
+        context.Stdout.WriteLine();
+        context.Stdout.WriteLine(McpOwnQuestion.Offer([.. offered.Select(tool => tool.Client.DisplayName)]));
+
+        foreach (var tool in offered)
+        {
+            Line(context, tool.Client.Id, tool.OwnQuestion!.Edit(stops: true).Display);
+        }
+
+        return Confirmed(context, "Write this? [y/N] ")
+            ? [.. acting.Select(tool => tool.OwnQuestion is { IsStopped: false } question ? tool with { Plan = tool.Plan!.Stopping(question) } : tool)]
+            : acting;
     }
 
     private static string Question(bool removing, McpBridgeLink? link, int count)
@@ -369,6 +411,12 @@ internal static class SetupCommand
         {
             case McpSetupStatus.Done:
                 Line(context, client.Id, (removing ? "removed" : "configured") + Notes(client, result, removing));
+
+                if (result.OwnQuestionProblem is { } problem)
+                {
+                    context.Stderr.WriteLine($"keypaste: {client.DisplayName}'s own question was left as it was: {problem}");
+                }
+
                 return;
 
             case McpSetupStatus.NotConnected:
@@ -406,9 +454,9 @@ internal static class SetupCommand
             notes += $"; {client.DisplayName} starts keypaste only in folders you have trusted";
         }
 
-        if (client.ReadsAtLaunch)
+        if (client.LoadStep is { } step)
         {
-            notes += $"; restart {client.DisplayName} to load it";
+            notes += $"; {step} to {(removing ? "finish" : "load it")}";
         }
 
         return notes;
@@ -471,8 +519,8 @@ internal static class SetupCommand
             context.Stdout.WriteLine($"approver       {approver}");
         }
 
-        context.Stdout.WriteLine("can see        what Every agent's rules and its own page allow, in the keypaste app's Agents or `keypaste agents`");
-        context.Stdout.WriteLine("run            offered; no agent runs anything until you turn run on for every agent or on its page");
+        context.Stdout.WriteLine("can see        what you allow it to, in the keypaste app, under Agents");
+        context.Stdout.WriteLine("run            offered; each command is asked about unless you allow it, under Agents");
 
         if (note is not null)
         {
@@ -515,5 +563,11 @@ internal static class SetupCommand
     {
         /// <summary>The narrower <c>--expose</c> its registration holds now, which the plan replaces, or null.</summary>
         public string? Narrower { get; init; }
+
+        /// <summary>Whether the tool also has keypaste's extension, which brings the same tools.</summary>
+        public bool HasExtension { get; init; }
+
+        /// <summary>Where the tool's own question before finding and asking can be stopped, or null.</summary>
+        public McpOwnQuestion? OwnQuestion { get; init; }
     }
 }

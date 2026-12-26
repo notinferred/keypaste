@@ -2,11 +2,10 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
-using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.Views.Cards;
 using Xunit;
 
@@ -19,18 +18,16 @@ namespace Keypaste.Desktop.Tests.Session;
 [Trait("Level", "UI")]
 public sealed class CardForegroundTests
 {
-    private static ApprovalPrompt Secret() =>
-        ApprovalPrompt.For("claude-code", new EntryName("acts", "acts-field"), "ACTS_TOKEN", "R.1a: a request a person allows once", "claude-code");
-
     private static void Invoke(Button button) =>
         ControlAutomationPeer.CreatePeerForElement(button).GetProvider<IInvokeProvider>()!.Invoke();
 
     [Fact]
     public Task An_invoke_that_activates_the_card_as_it_runs_releases_nothing_and_one_after_its_time_in_front_answers() => HeadlessSession.On(() =>
     {
-        var prompt = new ApprovalViewModel(Secret());
+        using AgentCardSample on = new();
+        var prompt = on.Card(on.Migrate());
         var clock = new ManualClock(AppClock.Start);
-        var card = new ApprovalWindow(prompt) { Clock = clock };
+        var card = new AgentCardWindow(prompt) { Clock = clock };
         card.Show();
         WindowInput.Drain();
         clock.Advance(TimeSpan.FromSeconds(5));

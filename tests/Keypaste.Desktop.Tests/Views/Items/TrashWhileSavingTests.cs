@@ -6,13 +6,10 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
-using Keypaste.Core.Tests;
-using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.Tests.Session;
-using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Cards;
@@ -362,8 +359,9 @@ public sealed class TrashWhileSavingTests
         var trash = Ask(shell, empties: false);
         var confirm = shell.Named<Button>("ConfirmTrashConfirmation");
         var file = new FileInfo(shell.Session.VaultPath!) { IsReadOnly = true };
-        using var prompt = new ValuePromptViewModel(ValuePromptTests.AgentPrompt(), NoClipboard.Instance, new ManualClock(AppClock.Start));
-        var card = new ValuePromptWindow(prompt);
+        using var on = new AgentCardSample();
+        var prompt = on.Card(on.AddWebhook());
+        var card = new AgentCardWindow(prompt);
         using var held = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
         var holding = shell.Session.WritingAsync(() =>

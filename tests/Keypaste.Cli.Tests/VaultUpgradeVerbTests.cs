@@ -1,4 +1,7 @@
+using KeePassLib;
+using KeePassLib.Security;
 using Keypaste.Core;
+using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Upgrades;
 using Xunit;
@@ -12,6 +15,8 @@ namespace Keypaste.Cli.Tests;
 [Trait("Level", "Integration")]
 public sealed class VaultUpgradeVerbTests : IDisposable
 {
+    private static readonly string _told = "keypaste: another copy of this vault changed 1 key here: DATABASE_URL in shop. keypaste keeps its own values. Update keypaste on your other computers." + Environment.NewLine;
+
     private readonly CliHarness _harness = new();
     private readonly string _path;
 
@@ -53,6 +58,66 @@ public sealed class VaultUpgradeVerbTests : IDisposable
         using var vault = Vault.OpenReadOnly(_path, UpgradeFixture.Password);
         Assert.Null(vault.Find(UpgradeFixture.Home));
         Assert.Equal("new-value", vault.ReadField(new EntryName("env/shop", "NEW_KEY"), "NEW_KEY"));
+    }
+
+    /// <summary>An older keypaste on another device changed the old .env item since: each command names the key in one line, never a value, uses keypaste's own, and says nothing once that was dismissed here.</summary>
+    [Fact]
+    public void A_change_of_the_old_env_item_after_the_upgrade_is_said_and_not_used()
+    {
+        _harness.Prompt.Enqueue(UpgradeFixture.Password);
+        _harness.AssertExit(ExitCode.Success, _harness.Run("project", "set", "shop", "NEW_KEY=new-value", "--vault", _path));
+        ForeignEdit.InFile(_path, UpgradeFixture.Password, database =>
+        {
+            var home = database.RootGroup.GetEntries(true).First(entry => entry.Strings.ReadSafe(PwDefs.TitleField).StartsWith(".env", StringComparison.Ordinal) && entry.Strings.Exists("DATABASE_URL"));
+            home.CreateBackup(null);
+            home.Strings.Set("DATABASE_URL", new ProtectedString(true, "postgres://changed-since"));
+            home.LastModificationTime = new DateTime(2027, 3, 4, 5, 6, 0, DateTimeKind.Utc);
+        });
+        _harness.ResetOutput();
+        _harness.Prompt.Enqueue(UpgradeFixture.Password);
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run("project", "set", "shop", "NEW_KEY=newer-value", "--vault", _path));
+
+        Assert.Contains(_told, _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("changed-since", _harness.Err + _harness.Out, StringComparison.Ordinal);
+
+        _harness.ResetOutput();
+        _harness.Prompt.Enqueue(UpgradeFixture.Password);
+        _harness.AssertExit(ExitCode.Success, _harness.Run("project", "show", "shop", "--vault", _path));
+        Assert.Contains(_told, _harness.Err, StringComparison.Ordinal);
+
+        using (var vault = Vault.OpenReadOnly(_path, UpgradeFixture.Password))
+        {
+            Assert.True(DismissedEnvChanges.Dismiss(Assert.Single(vault.EnvDifferences()).Records, _harness.Environment[KeypasteHome.EnvironmentVariable]));
+        }
+
+        _harness.ResetOutput();
+        _harness.Prompt.Enqueue(UpgradeFixture.Password);
+        _harness.AssertExit(ExitCode.Success, _harness.Run("project", "show", "shop", "--vault", _path));
+        Assert.DoesNotContain("another copy of this vault", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>The same before any keypaste opened the vault to write: the command checks it in memory, says so and leaves the file.</summary>
+    [Fact]
+    public void A_command_that_only_reads_says_what_changed_in_the_old_env_item_and_writes_nothing()
+    {
+        _harness.Prompt.Enqueue(UpgradeFixture.Password);
+        _harness.AssertExit(ExitCode.Success, _harness.Run("project", "set", "shop", "NEW_KEY=new-value", "--vault", _path));
+        ForeignEdit.InFile(_path, UpgradeFixture.Password, database =>
+        {
+            var home = database.RootGroup.GetEntries(true).First(entry => entry.Strings.ReadSafe(PwDefs.TitleField).StartsWith(".env", StringComparison.Ordinal) && entry.Strings.Exists("DATABASE_URL"));
+            home.CreateBackup(null);
+            home.Strings.Set("DATABASE_URL", new ProtectedString(true, "postgres://changed-since"));
+            home.LastModificationTime = new DateTime(2027, 3, 4, 5, 6, 0, DateTimeKind.Utc);
+        });
+        var before = File.ReadAllBytes(_path);
+        _harness.ResetOutput();
+        _harness.Prompt.Enqueue(UpgradeFixture.Password);
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run("project", "show", "shop", "--vault", _path));
+
+        Assert.Contains(_told, _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(_path));
     }
 
     [Theory]

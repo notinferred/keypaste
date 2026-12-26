@@ -37,6 +37,7 @@ public sealed class ItemChangeRequestTests : IDisposable
     private readonly SessionLifetime _lifetime = new("session-one");
     private readonly SessionAuthority _authority;
     private bool _logOpens = true;
+    private readonly FakeAgentRules _rules = new() { Rules = TestRules.Open };
     private Action? _beforeApply;
     private bool _saveFails;
 
@@ -46,16 +47,17 @@ public sealed class ItemChangeRequestTests : IDisposable
         _vault.AddEntry(new VaultEntry { GroupPath = _github.GroupPath, Title = _github.Title, Password = "github-password" });
         _vault.AddEntry(new VaultEntry { GroupPath = "env/acme", Title = "dev", Password = "acme-password" });
         Assert.True(_vault.AddTag(new EntryName("env/acme", "dev"), "env:acme:dev"));
+        Assert.True(_vault.SetFields(new EntryName("env/acme", "dev"), [new FieldWrite("ACME_TOKEN", "acme-token")]));
         Assert.True(_vault.WriteRecord(new EntryName(ReservedGroups.Shares, "link"), _ => Guid.NewGuid(), "note", "kept"));
         _vault.Save();
         _log = new OwnerLog(_directory);
         _gate = new ApprovalGate(_channel, _clock, ApprovalLimits.Default);
-        _channel.SaveValue = "SENTINEL-NEW-TOKEN";
+        _channel.Type = _ => "SENTINEL-NEW-TOKEN";
         Func<SessionLifetime, Vault?> unlockedFor = lifetime => ReferenceEquals(lifetime, _lifetime) && lifetime.IsLive ? _vault : null;
         _authority = new SessionAuthority(
             VaultIdentity.Of(_directory, VaultPath),
             () => _lifetime,
-            new ApproverHandler(new VaultCredentialSource(() => _lifetime.IsLive ? _vault : null, _clock), new VaultEntryNameLister(() => _vault), _gate, IAgentRules.Defaults),
+            new ApproverHandler(new VaultCredentialSource(() => _lifetime.IsLive ? _vault : null, _clock), new VaultEntryNameLister(() => _vault), _gate, _rules),
             () => _logOpens ? _log.Log : null,
             clock: _clock,
             saver: new SessionSaver(_gate, unlockedFor, Write, _clock, narrate: null),
@@ -84,7 +86,7 @@ public sealed class ItemChangeRequestTests : IDisposable
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, "work/github"), (reply.Decision, reply.Method, reply.Item));
         Assert.True(reply.Recorded);
-        Assert.Equal("Move work/github to Trash", _channel.LastChangePrompt!.Says);
+        Assert.Equal((AskedFor.Trash, "github", "work"), (_channel.LastAsk!.For, Assert.Single(_channel.LastAsk.Keys).Title, _channel.LastAsk.Keys[0].Where));
         Assert.Null(Reopened(vault => vault.Find(_github)));
         Assert.Single(Reopened(vault => vault.ReadRecycled()), row => row.Title == "github");
         var line = Assert.Single(_log.Lines());
@@ -115,6 +117,7 @@ public sealed class ItemChangeRequestTests : IDisposable
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (denied.Decision, denied.Method));
         Assert.Equal(AuditMethod.Cooldown, again.Method);
+        Assert.Matches("^a change to the same item was refused a moment ago and can be asked again in (1 minute|[1-9][0-9]? seconds?)$", again.Reason);
         Assert.Equal(AuditDecision.Granted, tagged.Decision);
         Assert.Equal(1, _channel.Asked);
         Assert.NotNull(Reopened(vault => vault.Find(_github)));
@@ -127,14 +130,14 @@ public sealed class ItemChangeRequestTests : IDisposable
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
         var now = await ChangeAsync(Change("work/github", ItemChangeRules.MarkExpired));
-        Assert.Equal("Mark work/github as expired now", _channel.LastChangePrompt!.Says);
+        Assert.Equal((AskedFor.Expire, null), (_channel.LastAsk!.For, _channel.LastAsk.Expires));
         var nowExpires = Reopened(vault => vault.ReadTimes(_github)!.Expires);
         _clock.Advance(TimeSpan.FromMinutes(2));
         var later = await ChangeAsync(Change("work/github", ItemChangeRules.MarkExpired) with { Expires = "2026-12-01" });
 
         Assert.Equal((AuditDecision.Granted, AuditDecision.Granted), (now.Decision, later.Decision));
         Assert.Equal(_clock.GetUtcNow().AddMinutes(-2).ToUnixTimeSeconds(), nowExpires!.Value.ToUnixTimeSeconds());
-        Assert.Equal("Mark work/github as expired on 2026-12-01", _channel.LastChangePrompt!.Says);
+        Assert.Equal((AskedFor.Expire, new DateOnly(2026, 12, 1)), (_channel.LastAsk!.For, _channel.LastAsk.Expires));
         var expires = Reopened(vault => vault.ReadTimes(_github)!.Expires)!.Value;
         Assert.Equal(new DateTime(2026, 12, 1), TimeZoneInfo.ConvertTime(expires, _clock.LocalTimeZone).DateTime);
         Assert.Equal(2, Reopened(vault => vault.ReadHistory(_github)!.Count));
@@ -209,10 +212,12 @@ public sealed class ItemChangeRequestTests : IDisposable
     [Theory]
     [InlineData("other/**", "work/github")]
     [InlineData("**", ".keypaste/shares/link")]
-    [InlineData("tag:env:acme:*", "env/acme/dev")]
+    [InlineData("tag:env:acm*:*", "env/acme/dev")]
     public async Task A_tag_on_an_item_the_agent_does_not_see_whole_is_refused(string exposure, string entry)
     {
-        var reply = await ChangeAsync(Change(entry, ItemChangeRules.MarkNeedsUpdate) with { Exposure = [exposure] });
+        _rules.Rules = TestRules.Open.Viewing(exposure);
+
+        var reply = await ChangeAsync(Change(entry, ItemChangeRules.MarkNeedsUpdate));
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope), (reply.Decision, reply.Method));
         Assert.Equal("denied", Assert.Single(_log.Lines()).GetProperty("decision").GetString());
@@ -286,12 +291,13 @@ public sealed class ItemChangeRequestTests : IDisposable
     [Theory]
     [InlineData("other/**", "work/github")]
     [InlineData("**", ".keypaste/shares/link")]
-    [InlineData("tag:env:acme:*", "env/acme/dev")]
+    [InlineData("tag:env:acm*:*", "env/acme/dev")]
     public async Task An_item_the_agent_does_not_see_whole_is_refused_unasked(string exposure, string entry)
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _rules.Rules = TestRules.Open.Viewing(exposure);
 
-        var reply = await ChangeAsync(Change(entry, ItemChangeRules.MoveToRecycleBin) with { Exposure = [exposure] });
+        var reply = await ChangeAsync(Change(entry, ItemChangeRules.MoveToRecycleBin));
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope), (reply.Decision, reply.Method));
         Assert.Equal(0, _channel.Asked);
@@ -301,9 +307,11 @@ public sealed class ItemChangeRequestTests : IDisposable
     [Fact]
     public async Task A_project_tag_reach_is_told_it_changes_nothing()
     {
-        var reply = await ChangeAsync(Change("env/acme/dev", ItemChangeRules.MarkNeedsUpdate) with { Exposure = ["tag:env:acme:*"] });
+        _rules.Rules = TestRules.Open.Viewing("tag:env:acm*:*");
 
-        Assert.Contains("environment tag", reply.Reason, StringComparison.Ordinal);
+        var reply = await ChangeAsync(Change("env/acme/dev", ItemChangeRules.MarkNeedsUpdate));
+
+        Assert.Contains("sees only some of the item's fields", reply.Reason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -311,11 +319,103 @@ public sealed class ItemChangeRequestTests : IDisposable
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
-        var outside = await ChangeAsync(Change(EntryHandle.For(_github), ItemChangeRules.MarkExpired) with { Exposure = ["other/**"] });
-        var inside = await ChangeAsync(Change(EntryHandle.For(_github), ItemChangeRules.MarkExpired));
+        _rules.Rules = TestRules.Open.Viewing("other/**");
+        var outside = await ChangeAsync(Change(TestItems.HandleIn(_vault, _github), ItemChangeRules.MarkExpired));
+        _rules.Rules = TestRules.Open;
+        var inside = await ChangeAsync(Change(TestItems.HandleIn(_vault, _github), ItemChangeRules.MarkExpired));
 
         Assert.Equal(AuditMethod.OutOfScope, outside.Method);
         Assert.Equal(("work/github", 1), (inside.Item, _channel.Asked));
+    }
+
+    /// <summary>Two items share the path: an agent that sees one changes that one, and one that sees neither hears what it hears of any item out of its sight.</summary>
+    [Fact]
+    public async Task A_path_two_items_share_never_tells_of_one_the_agent_does_not_see()
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        var first = _vault.EntryUuid(_github)!;
+        _vault.AddEntry(new VaultEntry { GroupPath = _github.GroupPath, Title = _github.Title, Username = "second", Password = "second-password" });
+        var second = _vault.ReadEntries().Single(entry => entry.Username == "second").Uuid!;
+        _vault.AddTag(_github with { Uuid = second }, "env:mail");
+        Assert.True(_vault.SetFields(_github with { Uuid = second }, [new FieldWrite("MAIL_TOKEN", "second-token")]));
+        _vault.Save();
+
+        var both = await Seeing("**");
+        var one = await Seeing("tag:env:mai*");
+        var neither = await Seeing("other/**");
+        var alone = await Seeing("other/**", EntryHandle.For(_github with { Uuid = first }));
+
+        Assert.Equal(AuditMethod.InvalidRequest, both.Method);
+        Assert.Contains("sees only some of the item's fields", one.Reason, StringComparison.Ordinal);
+        Assert.Equal((AuditMethod.OutOfScope, alone.Reason), (neither.Method, neither.Reason));
+
+        async Task<ItemChangeReply> Seeing(string pattern, string entry = "work/github")
+        {
+            _rules.Rules = TestRules.Open.Viewing(pattern);
+            return await ChangeAsync(Change(entry, ItemChangeRules.MarkNeedsUpdate));
+        }
+    }
+
+    /// <summary>A never for one kind of change refuses it unasked for the agent it names, and for no other agent, and a never in another vault refuses nothing here.</summary>
+    [Theory]
+    [InlineData(ItemChangeRules.MoveToRecycleBin, AccessActions.Edit)]
+    [InlineData(ItemChangeRules.MarkExpired, AccessActions.Edit)]
+    [InlineData(ItemChangeRules.MarkNeedsUpdate, AccessActions.Edit)]
+    [InlineData(ItemChangeRules.Delete, AccessActions.DeleteForever)]
+    public async Task A_never_refuses_a_change_unasked_for_its_agent_in_its_vault(string change, AccessActions refused)
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await SaveAsync(new SaveRequest { Item = "work/scratch-token", Field = "API_TOKEN", Reason = "a scratch token", Exposure = ["**"] });
+        var asked = _channel.Asked;
+
+        _rules.Rules = TestRules.Open.SayingIn(_vault, refused, AccessRule.Block, new AccessPlace(), agent: _label);
+        var never = await ChangeAsync(Change("work/scratch-token", change));
+        _rules.Rules = TestRules.Open with { Agents = [] };
+        var elsewhere = await ChangeAsync(Change("work/scratch-token", change));
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (never.Decision, never.Method));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.NotConnected), (elsewhere.Decision, elsewhere.Method));
+        Assert.Equal(asked, _channel.Asked);
+
+        _rules.Rules = TestRules.Open.Saying(refused, AccessRule.Block, agent: "other").Saying(refused, AccessRule.Block, new AccessPlace { Vault = "0123456789abcdef" }, agent: _label);
+        _rules.Rules = _rules.Rules with { Sentences = _rules.Rules.Sentences with { Vaults = [new KnownVault("0123456789abcdef", "elsewhere", "another root", "/elsewhere.kdbx")] } };
+        var allowed = await ChangeAsync(Change("work/scratch-token", change));
+
+        Assert.Equal(AuditDecision.Granted, allowed.Decision);
+    }
+
+    /// <summary>A yes for changing items covers a private key or a setup key only where it names that kind.</summary>
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData(FieldType.Secret, 0)]
+    [InlineData(FieldType.PrivateKey, 1)]
+    [InlineData(FieldType.OneTimeCode, 1)]
+    public async Task A_yes_for_changing_items_covers_what_must_be_named_only_when_named(FieldType? holds, int asked)
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        if (holds is { } type)
+        {
+            Assert.True(_vault.SetFields(_github, [new FieldWrite("DEPLOY_KEY", "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", Protect: true, type)]));
+            _vault.Save();
+        }
+
+        _rules.Rules = TestRules.Open.Saying(AccessActions.Edit, AccessRule.Allow);
+        var reply = await ChangeAsync(Change("work/github", ItemChangeRules.MoveToRecycleBin));
+
+        Assert.Equal((AuditDecision.Granted, asked), (reply.Decision, _channel.Asked));
+    }
+
+    [Fact]
+    public async Task An_agent_without_a_name_is_asked_about_a_move_to_Trash_all_agents_make_without_asking()
+    {
+        _rules.Rules = TestRules.Open.Saying(AccessActions.Edit, AccessRule.Allow);
+        _channel.Answer = ApprovalAnswer.Denied;
+
+        var reply = await ChangeAsync(Change("work/github", ItemChangeRules.MoveToRecycleBin), label: null);
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, 1), (reply.Decision, reply.Method, _channel.Asked));
+        Assert.NotNull(Reopened(vault => vault.Find(_github)));
     }
 
     [Fact]
@@ -349,8 +449,7 @@ public sealed class ItemChangeRequestTests : IDisposable
 
         Assert.Equal(AuditMethod.InvalidRequest, other.Method);
         Assert.Equal(AuditDecision.Granted, deleted.Decision);
-        Assert.True(_channel.LastChangePrompt!.DeletesForGood);
-        Assert.StartsWith("Delete work/scratch-token for good. An agent created it on ", _channel.LastChangePrompt.Says, StringComparison.Ordinal);
+        Assert.Equal((AskedFor.DeleteForever, "scratch-token"), (_channel.LastAsk!.For, Assert.Single(_channel.LastAsk.Keys).Title));
         Assert.Null(Reopened(vault => vault.Find(scratch)));
         Assert.Empty(Reopened(vault => vault.ReadRecycled()));
     }
@@ -579,14 +678,14 @@ public sealed class ItemChangeRequestTests : IDisposable
         return read(reopened);
     }
 
-    private async Task<string> AttachAsync(string connection, string label)
+    private async Task<string> AttachAsync(string connection, string? label)
     {
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", label) }, connection, Token);
         Assert.True(attached.Attached, attached.Reason);
         return attached.Session!;
     }
 
-    private async Task<ItemChangeReply> ChangeAsync(ItemChangeRequest request, string label = _label)
+    private async Task<ItemChangeReply> ChangeAsync(ItemChangeRequest request, string? label = _label)
     {
         var connection = $"conn-{Guid.NewGuid():N}";
         var session = await AttachAsync(connection, label);

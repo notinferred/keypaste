@@ -68,6 +68,24 @@ public static class GitIgnore
         return new GitFileState(repository, tracked, ignored);
     }
 
+    /// <summary>Whether any commit Git can reach from a branch or tag here holds the file, which adding it to .gitignore doesn't undo.</summary>
+    /// <param name="path">The file, which need not exist.</param>
+    /// <param name="git">What runs Git.</param>
+    /// <returns>Null when Git couldn't say.</returns>
+    public static bool? InHistory(string path, IProcessRunner git)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(git);
+
+        if (GitRepository.Find(path) is null)
+        {
+            return false;
+        }
+
+        var result = Run(git, path, "--literal-pathspecs", "log", "--all", "-1", "--format=%H");
+        return result.Succeeded ? result.StandardOutput.Trim().Length > 0 : null;
+    }
+
     /// <summary>Makes git ignore a file in a folder, adding <c>/&lt;name&gt;</c> to the folder's <c>.gitignore</c> unless something already ignores it.</summary>
     /// <param name="folder">The folder, as a full path.</param>
     /// <param name="name">The file's name in it, such as <c>.env</c>.</param>
@@ -144,15 +162,7 @@ public static class GitIgnore
     /// <summary>Runs one git query about a file from its own folder: true for exit 0, false for 1, null for anything else.</summary>
     private static bool? Ask(IProcessRunner git, string path, params ReadOnlySpan<string> query)
     {
-        var directory = Path.GetDirectoryName(path)!;
-        var result = git.Run(
-            "git",
-            ["-c", "core.fsmonitor=false", "-C", directory, .. query, "--", Path.GetFileName(path)],
-            stdin: null,
-            new UTF8Encoding(false),
-            _timeout);
-
-        return result switch
+        return Run(git, path, query) switch
         {
             { ToolFound: false } => null,
             { ExitCode: 0 } => true,
@@ -160,6 +170,14 @@ public static class GitIgnore
             _ => null,
         };
     }
+
+    private static ProcessResult Run(IProcessRunner git, string path, params ReadOnlySpan<string> query) =>
+        git.Run(
+            "git",
+            ["-c", "core.fsmonitor=false", "-C", Path.GetDirectoryName(path)!, .. query, "--", Path.GetFileName(path)],
+            stdin: null,
+            new UTF8Encoding(false),
+            _timeout);
 
     private static byte[] ReadBounded(string file)
     {

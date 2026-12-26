@@ -71,7 +71,7 @@ public sealed class FourPlacesJourneyTests
             {
                 created.AddEntry(new VaultEntry { GroupPath = "Work", Title = "github", Username = "me", Password = "gh-journey" });
                 ProjectVariables.Set(created, "billing", "STRIPE_KEY", "sk-journey");
-                TempVault.Sees(created, _label);
+                TempVault.SeesInTheApp(created, _label);
                 created.Save();
             }
 
@@ -134,9 +134,9 @@ public sealed class FourPlacesJourneyTests
             // A project's variables, from Projects; the vault's All items returns to the items.
             PressRow(main, "Nav", row => row is ProjectRow { Name: "billing" });
             var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
-            Assert.Equal(["STRIPE_KEY"], env.OpenProject!.Variables.Select(row => row.Key));
-            Assert.True(Named<Button>(main, "CopyAsDotEnv").IsEffectivelyEnabled);
-            AccentElements.AssertOne(main, null, "a project's variables, which have no primary action while nothing is open");
+            Assert.Equal(["STRIPE_KEY"], env.OpenProject!.Table.Keys.Select(key => key.Name));
+            Assert.True(Named<Button>(main, "ImportEnv").IsEffectivelyEnabled);
+            AccentElements.AssertOne(main, Named<Button>(main, "NewKey"), "a project's table, whose primary action is New key while nothing waits to be saved");
             Assert.False(shell.HasBack);
             PressRow(main, "Nav", row => row is PlaceRow { Place: ItemPlace.All, IsTop: false });
             Assert.IsType<EntriesViewModel>(shell.Content);
@@ -196,8 +196,8 @@ public sealed class FourPlacesJourneyTests
             var session = app.Authority.Session.SessionId!;
             await using var client = await ConnectAsync(app.Authority, vault);
             var reply = client.RequestAsync(Request(vault, session), Token).AsTask();
-            await Until(() => lifetime.Windows.Any(window => window is ApprovalWindow { IsVisible: true }));
-            var prompt = lifetime.Windows.OfType<ApprovalWindow>().Single(window => window.IsVisible);
+            await Until(() => lifetime.Windows.Any(window => window is AgentCardWindow { IsVisible: true }));
+            var prompt = lifetime.Windows.OfType<AgentCardWindow>().Single(window => window.IsVisible);
             await Until(() => prompt.FindControl<Button>("AllowOnce")!.IsEffectivelyEnabled && prompt.HasBeenInFront);
             DesktopApprovalTests.Click(prompt, "AllowOnce");
             var answered = await reply.WaitAsync(Wait, Token);

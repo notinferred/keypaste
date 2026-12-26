@@ -64,7 +64,7 @@ public readonly record struct PasswordRecipe
     /// <remarks>
     /// Lookalikes are kept by default because dropping them costs entropy to solve a problem —
     /// reading a password off one screen and typing it into another — that this product's copy
-    /// button and <c>keypaste run</c> exist to remove. It is a flag for the times that fails.
+    /// button exists to remove. It is a flag for the times that fails.
     /// </remarks>
     public static PasswordRecipe Default { get; } = new()
     {

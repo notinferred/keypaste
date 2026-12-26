@@ -58,7 +58,7 @@ public sealed class McpClientSetupTests : IDisposable
         var client = McpClientCatalog.Find(id)!;
         var registration = Registration(id, server: new McpServerCommand("/k/keypaste", [McpServerLocator.BridgeArgument]), vault: null);
 
-        Assert.Equal([.. add, "--client-label", id, "--allow-run", "--expose", "**"], client.AddArguments(registration));
+        Assert.Equal([.. add, "--client-label", id], client.AddArguments(registration));
         Assert.Equal(remove, client.RemoveArguments());
     }
 
@@ -83,7 +83,7 @@ public sealed class McpClientSetupTests : IDisposable
         Assert.Equal(McpSetupStatus.Done, McpClientSetup.Apply(plan, runner).Status);
 
         Assert.All(runner.Calls, call => Assert.Equal(claude, call.FileName));
-        Assert.Equal(plan.Display, string.Join('\n', runner.Calls.Select(call => "claude " + string.Join(' ', call.Arguments.Select(Quoted)))));
+        Assert.Equal(plan.Display, string.Join('\n', runner.Calls.Select(call => TypedCommand.TryWrite(["claude", .. call.Arguments], detection.Platform, out var line) ? line : "not pasteable")));
         Assert.Equal(plan.Steps.OfType<McpClientCommand>().Select(command => command.Started), runner.Calls.Select(call => (IReadOnlyList<string>)[call.FileName, .. call.Arguments]));
     }
 
@@ -450,22 +450,20 @@ public sealed class McpClientSetupTests : IDisposable
 
         Assert.Equal(
             [server.Path, "mcp", "--vault", Path.Combine(_directory, "v.kdbx"), "--audit-log", Path.Combine(_directory, "a.jsonl"),
-             "--approver", "keypaste-vault-0123", "--client-label", "claude-code", "--allow-run", "--expose", "env/**"],
+             "--approver", "keypaste-vault-0123", "--client-label", "claude-code", "--expose", "env/**"],
             registration.CommandLine());
     }
 
     /// <summary>
-    /// The owner holds each agent to its settings, so with no globs given a bridge reaches every item and offers run,
-    /// and the globs a person gives take the place of every item rather than adding to it.
+    /// The vault asked holds each agent to its settings, so a registration names no globs of its own, and one made before keeps those it holds.
     /// </summary>
     [Fact]
-    public void A_registration_reaches_every_item_unless_the_person_narrowed_it()
+    public void A_registration_names_what_its_agent_sees_only_where_it_did_before()
     {
-        Assert.Equal([McpServerRegistration.WideExposure], Registration().Expose);
+        Assert.Empty(Registration().Expose);
+        Assert.DoesNotContain("--expose", Registration().CommandLine());
         Assert.Equal(["tag:env:billing", "api/**"], Registration(expose: ["tag:env:billing", "api/**"]).Expose);
-        Assert.Equal(["--allow-run", "--expose", "tag:env:billing", "--expose", "api/**"], Registration(expose: ["tag:env:billing", "api/**"]).CommandLine().TakeLast(5));
-        Assert.True(EntryExposure.TryCreate(Registration().Expose, out var wide, out var error), error);
-        Assert.True(wide.Covers(EntryExposure.Default));
+        Assert.Equal(["--expose", "tag:env:billing", "--expose", "api/**"], Registration(expose: ["tag:env:billing", "api/**"]).CommandLine().TakeLast(4));
     }
 
     /// <summary>A tool allowed several vaults starts one bridge naming each, in the order chosen.</summary>
@@ -480,7 +478,7 @@ public sealed class McpClientSetupTests : IDisposable
 
         Assert.Equal([personal, acme], registration.VaultPaths);
         Assert.Equal(
-            [server.Path, "mcp", "--vault", personal, "--vault", acme, "--client-label", "claude-code", "--allow-run", "--expose", "**"],
+            [server.Path, "mcp", "--vault", personal, "--vault", acme, "--client-label", "claude-code"],
             registration.CommandLine());
         Assert.Equal(["--vault", personal, "--vault", acme], registration.FileEntry(typed: false)["args"]!.AsArray().Select(node => (string?)node).Skip(1).Take(4));
     }
@@ -500,23 +498,21 @@ public sealed class McpClientSetupTests : IDisposable
         var registration = Registration(vault: null);
 
         Assert.Empty(registration.VaultPaths);
-        Assert.Equal([registration.Server.Path, "mcp", "--client-label", "claude-code", "--allow-run", "--expose", "**"], registration.CommandLine());
+        Assert.Equal([registration.Server.Path, "mcp", "--client-label", "claude-code"], registration.CommandLine());
         Assert.DoesNotContain("--vault", McpConfigFile.OneLine(registration.FileEntry(typed: false)), StringComparison.Ordinal);
     }
 
     [Fact]
     public void A_displayed_argument_with_a_space_is_quoted()
     {
-        var command = new McpClientCommand(new McpClientProgram("/usr/bin/node", ["/opt/claude/cli.js"]), "claude", ["mcp", "add", "C:\\Program Files\\keypaste\\keypaste.exe"], MayFail: false);
+        var command = new McpClientCommand(new McpClientProgram("/usr/bin/node", ["/opt/claude/cli.js"]), "claude", ["mcp", "add", "C:\\Program Files\\keypaste\\keypaste.exe"], MayFail: false) { Platform = McpClientPlatform.Windows };
 
+        Assert.True(command.CanBePasted);
         Assert.Equal("claude mcp add \"C:\\Program Files\\keypaste\\keypaste.exe\"", command.Display);
         Assert.Equal(["/usr/bin/node", "/opt/claude/cli.js", "mcp", "add", "C:\\Program Files\\keypaste\\keypaste.exe"], command.Started);
     }
 
     private static McpServerPins Pins(string? vault) => new(vault is null ? [] : [vault], AuditLogPath: null, ApproverName: null);
-
-    private static string Quoted(string value) =>
-        value.Length > 0 && !value.Any(c => char.IsWhiteSpace(c) || c is '"' or '\'') ? value : "\"" + value.Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
 
     private static string Exe(string name) => OperatingSystem.IsWindows() ? name + ".exe" : name;
 
@@ -597,6 +593,20 @@ public sealed class McpClientSetupTests : IDisposable
         }
 
         return McpClientMachine.From(name => variables.GetValueOrDefault(name), McpClientMachine.CurrentPlatform);
+    }
+
+    [Theory]
+    [InlineData("keypaste", true)]
+    [InlineData("another", false)]
+    public void Claude_Desktops_extension_is_seen_beside_the_entry_that_would_bring_the_same_tools_twice(string name, bool seen)
+    {
+        var client = McpClientCatalog.Find("claude-desktop")!;
+        var machine = OperatingSystem.IsWindows() ? Machine() : McpClientMachine.From(variable => variable == "HOME" ? Home : null, McpClientPlatform.MacOS);
+        var extension = Path.Combine(Path.GetDirectoryName(client.Configuration!.PathOn(machine))!, "Claude Extensions", "local.mcpb.keypaste.keypaste");
+        Directory.CreateDirectory(extension);
+        File.WriteAllText(Path.Combine(extension, "manifest.json"), $$"""{ "name": "{{name}}" }""");
+
+        Assert.Equal(seen, McpClientSetup.Locate(client, machine).HasExtension);
     }
 
     private sealed class RecordingRunner : IProcessRunner

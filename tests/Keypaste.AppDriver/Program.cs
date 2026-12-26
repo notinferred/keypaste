@@ -1,7 +1,7 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
@@ -38,7 +38,7 @@ namespace Keypaste.AppDriver;
 /// driver could not arrange the act.
 /// </para>
 /// <para>
-/// <c>hold</c> is the one act that does not exit: it composes the app's <see cref="AppAuthority"/> as
+/// <c>hold</c> does not exit: it composes the app's <see cref="AppAuthority"/> as
 /// launch does, unlocks, prints the session it holds, and then locks or unlocks again on each line
 /// read from standard input until it closes, which it answers as the app answers quitting. Each of
 /// those prints a <c>status</c> line as the authority reports it.
@@ -47,22 +47,24 @@ namespace Keypaste.AppDriver;
 /// <c>SessionLifecycleTests</c> can relaunch after a crash. With <c>--held-prompt</c> a request
 /// that needs a person is put in front of one who never answers, printing <c>asking</c> and then
 /// <c>withdrawn</c>, so <c>LockBoundaryTests</c> can lock the app with a real request
-/// waiting at its session. With <c>--approving-prompt</c> a person approves every request, a shell hook's load and Allow this
-/// folder included, printing <c>asking</c> and <c>approved</c>, and declines Seal again, printing <c>seal-asking</c> and
-/// <c>denied</c>, since sealing a changed file is the one answer a person gives only after reading it; and the lines <c>edit</c> and <c>delete</c>
+/// waiting at its session. With <c>--approving-prompt</c> a person approves every request,
+/// printing <c>asking</c> and <c>approved</c>; and the lines <c>edit</c> and <c>delete</c>
 /// act on the held vault through the entries screen, so
 /// <c>CurrentStateTests</c> can change it between two real requests. With
 /// neither, a request is put to the person in the app's own prompt window, as launch does, drawn on
-/// a headless display: <c>prompt</c> prints what the window shows, <c>prompt expired</c> when its asker gives up or its time
-/// runs out and it stays up saying so, and <c>prompt withdrawn</c> when it comes down, and the lines <c>once</c>, <c>always</c>, <c>allow</c>, <c>deny</c> and <c>close</c> click its buttons through
+/// a headless display: <c>agent-card</c>, or <c>edit-prompt</c> for a terminal's change, prints what the window shows, <c>expired</c> after that name when a
+/// terminal's or a browser's stays up saying its time ran out, and <c>withdrawn</c> when it comes down, and the lines <c>once</c>, <c>always</c>, <c>allow</c>, <c>deny</c> and <c>close</c> click its buttons through
 /// the display's hit-testing or close it, so <c>DesktopApprovalTests</c> can answer a
-/// real request as a person would. <c>type</c> types <c>KEYPASTE_DRIVER_NEW_PASSWORD</c> into a value prompt and
+/// real request as a person would. <c>type</c> types <c>KEYPASTE_DRIVER_NEW_PASSWORD</c> into a card that takes a value and
 /// <c>frame</c> saves the prompt on screen as a PNG, which scripts/demo/capture-demo.py records the demo with.
 /// </para>
 /// <para>
 /// A hold prints a <c>merged</c> line for each merge of another program's save the session makes, the notice's own words
 /// included. <c>merge</c> has the app's shell compare the file and merge as its folder watch does, then prints
 /// <c>merge end</c>; <c>restore</c> presses Restore on Trash.
+/// </para>
+/// <para>
+/// <c>desk</c> does not exit either: it shows the app's Agents screen and its cards on a clock the test moves, as <see cref="AgentDesk"/> says.
 /// </para>
 /// <para>
 /// <c>launch</c> starts the app itself through <c>keypaste-app</c>'s own start, as <see cref="AppLaunch"/> says.
@@ -89,9 +91,6 @@ internal static class Program
         "       env-set <vault> <project> <environment> <KEY> [--decline]\n" +
         "       env-rm <vault> <project> <environment> <KEY>\n" +
         "       env-import <vault> <project> <environment> <file>\n" +
-        "       env-export <vault> <project> <environment> <file>\n" +
-        "       env-entry-add <vault> <project> <environment> <entry-path>\n" +
-        "       env-entry-rm <vault> <project> <environment> <entry-path>\n" +
         "       projects <vault>\n" +
         "       delete <vault> <entry-path>\n" +
         "       export <vault> <destination>\n" +
@@ -104,14 +103,17 @@ internal static class Program
         "            (then per line of standard input: lock, unlock, status, edit <entry-path> [password], delete <entry-path>,\n" +
         "             restore <title>, notice, reload, merge,\n" +
         "             and with the app's own\n" +
-        "             prompt: once, always, allow, deny, close, show-prompt, type (KEYPASTE_DRIVER_NEW_PASSWORD into a value prompt),\n" +
+        "             prompt: once, always, allow, deny, close, show-prompt, type (KEYPASTE_DRIVER_NEW_PASSWORD into a card that takes a value),\n" +
         "             frame <png> (the prompt as drawn); activity;\n" +
-        "             tools, connect <tool>, connect-remove <tool>, confirm; settings <label>,\n" +
-        "             setting <label> mode|values|run <word>, setting <label> see <selector,...>,\n" +
-        "             setting <label> row <scope>, setting <label> row-mode <scope> <word>, setting <label> use-vault;\n" +
+        "             tools, connect <tool>, connect-remove <agent>, confirm, connect-here <agent>;\n" +
+        "             answers <agent>, answer <agent> <row>[=<answer>];\n" +
         "             pairings, unpair <name>, which list Settings › Browser's pairings and press Remove;\n" +
         "             browser-status, browser-on <browser>, browser-off <browser>, which list Settings › Browser's browsers\n" +
         "             and press Turn on or Turn off, set up under the KEYPASTE_DRIVER_BROWSER_ folders)\n" +
+        "       desk <vault>\n" +
+        "            (the app's Agents screen, cards, waiting list and saved notices on a clock that moves only when told; per line of standard input:\n" +
+        "             clock <seconds>, card, saved, agents, waiting, open <text of a row>, type <value>, pick <the option's number>,\n" +
+        "             once, always, keep, deny, connect <tool>, disconnect <agent>, lock, unlock; each answered by one JSON string)\n" +
         "       launch [--background | --online]\n" +
         "            (runs the app as keypaste-app does, on a headless display, until standard input closes;\n" +
         "             per line of standard input: press unlock, which presses the asleep unlock screen's Unlock;\n" +
@@ -165,9 +167,6 @@ internal static class Program
                 ["env-set", var vault, var project, var environment, var key, "--decline"] => await driver.ReplaceEnvKeyAsync(vault, project, environment, key, decline: true).ConfigureAwait(true),
                 ["env-rm", var vault, var project, var environment, var key] => await driver.RemoveEnvKeyAsync(vault, project, environment, key).ConfigureAwait(true),
                 ["env-import", var vault, var project, var environment, var file] => await driver.ImportEnvAsync(vault, project, environment, file).ConfigureAwait(true),
-                ["env-export", var vault, var project, var environment, var file] => await driver.ExportEnvAsync(vault, project, environment, file).ConfigureAwait(true),
-                ["env-entry-add", var vault, var project, var environment, var entry] => await driver.AddEnvEntryAsync(vault, project, environment, entry).ConfigureAwait(true),
-                ["env-entry-rm", var vault, var project, var environment, var entry] => await driver.RemoveEnvEntryAsync(vault, project, environment, entry).ConfigureAwait(true),
                 ["projects", var vault] => await driver.ListProjectsAsync(vault).ConfigureAwait(true),
                 ["delete", var vault, var entry] => await driver.DeleteAsync(vault, entry).ConfigureAwait(true),
                 ["export", var vault, var destination] => await driver.ExportAsync(vault, destination).ConfigureAwait(true),
@@ -179,6 +178,7 @@ internal static class Program
                 ["raw-add", var vault, var group, var title] => RawAdd(vault, group, title),
                 ["totp", var vault, var group, var title] => SetTotp(vault, group, title),
                 ["hold", var vault, .. var options] => await HoldAsync(driver, vault, options).ConfigureAwait(true),
+                ["desk", var vault] => await AgentDesk.RunAsync(home, vault).ConfigureAwait(true),
                 ["launch"] => AppLaunch.Run(KeypasteHome.Resolve(home), []),
                 ["launch", "--background"] => AppLaunch.Run(KeypasteHome.Resolve(home), ["--background"]),
                 ["launch", "--online"] => AppLaunch.Run(KeypasteHome.Resolve(home), [], online: true),
@@ -502,84 +502,40 @@ internal sealed class Driver(string home)
     internal Task<int> AddEnvKeyAsync(string vault, string project, string environment, string key) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
-            // The add row: the name in Name, the value typed into Value, then Save, as a person's keystrokes reach it.
-            open.Paste.BeginSet(key);
+            // New key: its name, the value typed into its environment, then Save.
+            open.Table.AddKey(key);
+            Type(open.Table.NewKey!.ValueFor(environment));
 
-            foreach (var c in _newPassword)
+            if (!open.Table.FinishNewKey())
             {
-                open.Paste.NewValue.Type(c);
+                return Refused(open.Table.NewKey?.Problem);
             }
 
-            Press(open.Paste.SaveNewCommand, "Save");
-
-            if (open.Paste.NewProblem is { } problem)
-            {
-                open.Paste.CloseAddRowCommand.Execute(null);
-                return Refused(problem);
-            }
-
-            // A value the stage holds already, or one other stages read, is shown before it is saved.
-            if (open.Paste.IsPreviewing)
-            {
-                foreach (var row in open.Paste.Rows)
-                {
-                    Console.Out.WriteLine($"paste: {row.Key} {row.Status}");
-                }
-
-                if (!open.Paste.CanSave)
-                {
-                    open.Paste.CancelCommand.Execute(null);
-                    return Refused(screen.Error ?? string.Join("; ", open.Paste.Rows.Select(row => $"{row.Key} {row.Change}")));
-                }
-
-                Press(open.Paste.ConfirmCommand, open.Paste.SaveLabel);
-            }
-
+            Press(open.Table.SaveCommand, "Save");
             return screen.Error is not null ? Refused(screen.Error) : Did($"added {key} to {project}/{environment}");
         });
 
     internal Task<int> ReplaceEnvKeyAsync(string vault, string project, string environment, string key, bool decline) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
-            Press(Variable(open, key).ReplaceCommand, "Replace");
-            Console.Out.WriteLine($"asked: {open.ReplacePrompt}");
+            open.Table.BeginEdit(Cell(open, environment, key));
+
+            if (open.Table.AlsoChanges is { } places)
+            {
+                Console.Out.WriteLine($"changes: {places}");
+            }
+
+            open.Table.EditText!.Clear();
+            Type(open.Table.EditText);
 
             if (decline)
             {
-                Press(open.CancelReplaceCommand, "Cancel");
+                open.Table.CancelEdit();
                 return Did("declined");
             }
 
-            Type(open.ReplacementValue);
-            Press(open.ConfirmReplaceCommand, "Replace");
-            return open.IsReplacing || screen.Error is not null ? Refused(screen.Error) : Did($"replaced {key} in {project}/{environment}");
-        });
-
-    internal Task<int> ExportEnvAsync(string vault, string project, string environment, string file) =>
-        WithProjectAsync(vault, project, environment, (screen, open) =>
-        {
-            var said = open.Copy.ExportReferencesToAsync(Path.GetFullPath(file), replace: true).GetAwaiter().GetResult();
-            return said.StartsWith("Wrote", StringComparison.Ordinal) ? Did(said) : Refused(said);
-        });
-
-    internal Task<int> AddEnvEntryAsync(string vault, string project, string environment, string entry) =>
-        WithProjectAsync(vault, project, environment, (screen, open) =>
-        {
-            Press(Listed(open, environment).AddEntry, "Add item");
-            open.EntryFilter = entry;
-            var chosen = open.EntryCandidates.SingleOrDefault(candidate => candidate.Display == entry)
-                ?? throw new DriverException($"'{entry}' is not offered to add to {project}/{environment}");
-            open.AddItemCommand.ExecuteAsync(chosen).GetAwaiter().GetResult();
-            return screen.Error is not null ? Refused(screen.Error) : Did($"added {entry} to {project}/{environment}");
-        });
-
-    internal Task<int> RemoveEnvEntryAsync(string vault, string project, string environment, string entry) =>
-        WithProjectAsync(vault, project, environment, (screen, open) =>
-        {
-            var member = Listed(open, environment).Members.SingleOrDefault(row => row.Display == entry)
-                ?? throw new DriverException($"'{entry}' is not listed in {project}/{environment}");
-            Press(member.Remove, "Remove");
-            return screen.Error is not null ? Refused(screen.Error) : Did($"removed {entry} from {project}/{environment}");
+            Press(open.Table.SaveCommand, "Save");
+            return screen.Error is not null ? Refused(screen.Error) : Did($"replaced {key} in {project}/{environment}");
         });
 
     /// <summary>Prints what the Projects screen lists for every project: environments, entries, where each value lives, and the tags it ignores.</summary>
@@ -595,65 +551,58 @@ internal sealed class Driver(string home)
             {
                 screen.OpenCommand.Execute(project);
                 var open = screen.OpenProject ?? throw new DriverException($"'{project}' did not open: {screen.Error}");
-                Console.Out.WriteLine($"project {open.DisplayName}{(open.Folder.Folder is { } folder ? $" lives in {folder}" : string.Empty)}");
+                Console.Out.WriteLine($"project {open.DisplayName}: {string.Join(", ", open.Table.Environments)}");
 
-                foreach (var environment in open.Environments)
+                foreach (var cell in open.Table.Keys.SelectMany(key => key.Cells).Where(cell => cell.HasValue))
                 {
-                    foreach (var member in environment.Members)
-                    {
-                        Console.Out.WriteLine($"entry {open.DisplayName}/{environment.DisplayName}: {member.Display} holds {member.KeysText}{(member.HasAlso ? $", {member.AlsoText}" : string.Empty)}");
-                    }
-                }
-
-                foreach (var row in open.Rows)
-                {
-                    foreach (var cell in row.Cells.Where(cell => cell.Sources.Count > 0))
-                    {
-                        Console.Out.WriteLine($"value {open.DisplayName}/{cell.Profile} {row.DisplayKey}: {cell.FullSourceNote}");
-                    }
+                    Console.Out.WriteLine($"value {open.DisplayName}/{cell.Environment} {cell.Row.ShownName}{(cell.LoginName is { } login ? $": {login}" : string.Empty)}");
                 }
             }
 
             return 0;
         });
 
-    private static EnvEnvironmentEntries Listed(EnvProjectViewModel open, string environment) =>
-        open.Environments.SingleOrDefault(listed => listed.Name == environment)
-            ?? throw new DriverException($"{open.Name} lists no environment '{environment}'");
-
     internal Task<int> RemoveEnvKeyAsync(string vault, string project, string environment, string key) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
-            Press(Variable(open, key).RemoveCommand, "Remove");
-            Press(open.ConfirmRemoveCommand, "Remove");
-            return open.IsRemoving || screen.Error is not null ? Refused(screen.Error) : Did($"removed {key} from {project}/{environment}");
+            open.Table.Clear(Cell(open, environment, key));
+            Press(open.Table.SaveCommand, "Save");
+            return screen.Error is not null ? Refused(screen.Error) : Did($"removed {key} from {project}/{environment}");
         });
 
     internal Task<int> ImportEnvAsync(string vault, string project, string environment, string file) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
-            open.Folder.ReviewFile(Path.GetFullPath(file));
+            open.CheckFileAsync(Path.GetFullPath(file)).GetAwaiter().GetResult();
 
-            if (!open.Folder.IsReviewingMove || open.Folder.HasMoveRefusal)
+            if (open.Import is not { } check)
             {
-                var refusal = screen.Error ?? open.Folder.MoveRefusal;
-                open.Folder.CancelMoveCommand.Execute(null);
-                return Refused(refusal);
+                return Refused(screen.Error);
             }
 
-            foreach (var row in open.Folder.MoveRows)
+            foreach (var line in check.Lines)
             {
-                Console.Out.WriteLine($"previewed: {row.Key}  {row.Change}");
+                Console.Out.WriteLine($"previewed: {line.Name}  {line.Replaces ?? "new"}");
             }
 
-            // Import and keep the file: the driver's file stays where the script left it.
-            Press(open.Folder.ImportKeepCommand, "Import and keep the file");
+            foreach (var target in check.Targets)
+            {
+                if (target.Environment == environment)
+                {
+                    target.GetsValues = true;
+                }
+                else
+                {
+                    target.GetsNames = true;
+                }
+            }
+
+            Press(check.ImportCommand, "Import");
             return screen.Error is not null ? Refused(screen.Error) : Did($"imported {file} into {project}/{environment}");
         });
 
-    private static EnvVariableRow Variable(EnvProjectViewModel open, string key) =>
-        open.Variables.SingleOrDefault(row => row.Key == key)
-            ?? throw new DriverException($"no single '{key}' in {open.Name}/{open.SelectedProfile}");
+    private static TableCell Cell(EnvProjectViewModel open, string environment, string key) =>
+        open.Table.Find(key)?[environment] ?? throw new DriverException($"no '{key}' in {open.Name}/{environment}");
 
     /// <summary>Unlocks the vault and opens one environment of a project on the Projects screen.</summary>
     private Task<int> WithProjectAsync(string vault, string project, string environment, Func<EnvSetsViewModel, EnvProjectViewModel, int> act) =>
@@ -662,7 +611,12 @@ internal sealed class Driver(string home)
             screen.OpenCommand.Execute(project);
 
             var open = screen.OpenProject ?? throw new DriverException($"'{project}' did not open: {screen.Error}");
-            open.SelectedProfile = environment;
+
+            if (!open.Table.Environments.Contains(environment) && open.Table.AddEnvironment(environment) is { } problem)
+            {
+                return Refused(problem);
+            }
+
             return act(screen, open);
         });
 
@@ -678,7 +632,8 @@ internal sealed class Driver(string home)
         }
 
         using var countdown = new ClipboardCountdown(NoClipboard.Instance, TimeProvider.System);
-        using var screen = new EnvSetsViewModel(session, countdown, _picker);
+        using var keeper = new EnvFileKeeper(session);
+        using var screen = new EnvSetsViewModel(session, countdown, _picker, connections: new ProjectConnections { Files = new KeptProjectFiles(keeper) });
         return act(screen);
     }
 
@@ -1019,7 +974,7 @@ internal sealed class Driver(string home)
             PromptScreen.Unexpected,
             screen: screen?.Shared);
 #pragma warning restore CA2000
-        using var agents = new AgentsScreen(this, authority);
+        using var agents = new AgentsScreen(authority, home);
         session.Merged += (_, merged) => Console.Out.WriteLine(Merged(session, merged));
 
         if (startLocked)
@@ -1126,27 +1081,31 @@ internal sealed class Driver(string home)
                     break;
 
                 case ["tools"]:
-                    await agents.ToolsAsync().ConfigureAwait(true);
+                    agents.Do(() => agents.ToolsAsync());
                     break;
 
                 case ["connect", var tool]:
-                    await agents.ConnectAsync(tool).ConfigureAwait(true);
+                    agents.Do(() => agents.ConnectAsync(tool));
                     break;
 
                 case ["connect-remove", var tool]:
-                    await agents.DisconnectAsync(tool).ConfigureAwait(true);
+                    agents.Do(() => agents.DisconnectAsync(tool));
                     break;
 
                 case ["confirm"]:
-                    await agents.ConfirmAsync().ConfigureAwait(true);
+                    agents.Do(() => agents.ConfirmAsync());
                     break;
 
-                case ["settings", var label]:
-                    await agents.ShowSettingsAsync(label).ConfigureAwait(true);
+                case ["connect-here", var agent]:
+                    agents.Do(() => agents.ConnectHereAsync(agent));
                     break;
 
-                case ["setting", var label, .. var change]:
-                    await agents.ChangeAsync(label, change).ConfigureAwait(true);
+                case ["answers", var agent]:
+                    agents.Do(() => agents.AnswersAsync(agent));
+                    break;
+
+                case ["answer", var agent, ..]:
+                    agents.Do(() => agents.AnswerAsync(agent, command[$"answer {agent} ".Length..]));
                     break;
 
                 case ["type"]:
@@ -1297,22 +1256,21 @@ internal sealed class Driver(string home)
 
     private static string Word(bool value) => value ? "true" : "false";
 
-    /// <summary>Prints what Agents shows, read by its own view model from the authority and the audit file.</summary>
+    /// <summary>Prints what waits for the person, what Security › Activity log shows, and why agents can't reach the vault where they can't.</summary>
     private void Activity(AppAuthority authority)
     {
-        using var model = OpenActivity(authority);
-
-        if (model.IsUnavailable)
+        if (authority.Status is not AuthorityStatus.Serving)
         {
-            Console.Out.WriteLine($"unavailable {model.Unavailable}");
+            Console.Out.WriteLine($"unavailable {authority.Status.GetType().Name}");
         }
 
-        foreach (var row in model.Waiting)
+        foreach (var (index, waiting) in authority.Activity.Waiting.Index())
         {
-            Console.Out.WriteLine($"waiting n={row.Number} {Describe(row)}");
+            var keys = waiting.Ask.Keys.Select(key => $"{key.Title} {key.Field.Name}");
+            Console.Out.WriteLine($"waiting n={index + 1} client={waiting.Ask.Agent} keys={string.Join(", ", keys)}");
         }
 
-        // What Security › Activity log draws, read by that screen's own view model, which shows the whole file.
+        // Read by that screen's own view model, which shows the whole file.
         var history = new LogViewModel(home);
 
         if (history.HasMessage)
@@ -1328,169 +1286,162 @@ internal sealed class Driver(string home)
         Console.Out.WriteLine("activity end");
     }
 
-    /// <summary>Presses Show the prompt on Agents, on the prompt's display thread, as the person's click does.</summary>
-    private void ShowPrompt(AppAuthority authority)
+    /// <summary>Brings the prompt forward on its display thread, as Show the prompt does.</summary>
+    private static void ShowPrompt(AppAuthority authority)
     {
-        using var model = OpenActivity(authority);
-        Press(model.ShowPromptCommand, "Show the prompt");
+        if (!authority.ShowPrompt())
+        {
+            throw new DriverException("no prompt waits to be shown");
+        }
     }
 
-    // Its ticks are posted nowhere and it looks for no tools: each command reads once, and a timer thread
-    // must not rewrite the lists while they are printed.
-    private AgentActivityViewModel OpenActivity(AppAuthority authority) => new(authority, home, TimeProvider.System, _ => { });
-
-    // The screen a person keeps open: its ticks and what a look finds are posted to a queue this driver
-    // applies before each command, as the window's loop would, and it looks for the tools on this machine.
-    private AgentActivityViewModel OpenAgents(AppAuthority authority, Action<Action> post) =>
-        new(authority, home, TimeProvider.System, post, ClientConnector.ForThisProcess(), toast: _said.Tell);
-
     /// <summary>
-    /// The Agents screen, kept open across lines as the screen stays open and closed by a lock as the shell
-    /// closes it: the AI tools it finds on this machine, a tool's Connect pane and an agent's settings.
+    /// The Agents page, kept open across lines as the page stays open and closed by a lock as the shell closes it: the agents connected
+    /// in the vault, the AI tools found on this machine, and the sheets that connect and disconnect one.
     /// </summary>
     /// <remarks>
-    /// Connecting uses the programs the app would: each tool's own command on PATH, and the
-    /// <c>keypaste mcp</c> the app finds. What the pane says is printed as it changes, so the check can be
-    /// started on one line and its prompt answered on the next. A change to an agent's settings is made the
-    /// same way, so the confirmation it opens can be answered on the next line.
+    /// Connecting uses the programs the app would: each tool's own command on PATH, and the <c>keypaste mcp</c> the app finds. Each
+    /// command runs in a loop of its own, one thing after another as in the window's, and first does what was posted since the last.
     /// </remarks>
-    private sealed class AgentsScreen(Driver driver, AppAuthority authority) : IDisposable
+    private sealed class AgentsScreen(AppAuthority authority, string home) : IDisposable
     {
-        private readonly ConcurrentQueue<Action> _posted = new();
-        private AgentActivityViewModel? _screen;
-        private ConnectClientViewModel? _watched;
+        private readonly CommandLoop _loop = new();
+        private VaultAgents? _access;
+        private AgentTools? _tools;
+        private AgentsViewModel? _screen;
 
-        /// <summary>Waits for the look in progress and applies what the screen posted, as its window's loop would.</summary>
-        private async Task<AgentActivityViewModel> SettledAsync()
+        /// <summary>Runs one command to its end.</summary>
+        internal void Do(Func<Task> command) => _loop.Run(command);
+
+        /// <summary>Looks for the tools again, as opening the page does, after what was posted since.</summary>
+        private async Task<AgentsViewModel> SettledAsync()
         {
-            var screen = _screen ??= driver.OpenAgents(authority, _posted.Enqueue);
-            await screen.Looking.ConfigureAwait(true);
-
-            while (_posted.TryDequeue(out var posted))
-            {
-                posted();
-            }
-
-            return screen;
+            await Task.Yield();
+            var connector = ClientConnector.ForThisProcess();
+            _access ??= new VaultAgents(authority, KeypasteHome.AuditPath(home), TimeProvider.System, _loop.Post);
+            _tools ??= new AgentTools(authority.Session, connector, () => { });
+            _access.Tools = await McpToolSurvey.LookAsync(connector.Machine, CancellationToken.None).ConfigureAwait(true);
+            _screen ??= new AgentsViewModel(_access, _tools, null, TimeProvider.System, () => { });
+            await PageLookedAsync().ConfigureAwait(true);
+            return _screen;
         }
 
-        /// <summary>Prints each row once the look has finished: a found tool by its id and state, any other by its key.</summary>
+        private Task PageLookedAsync() => _screen?.Page?.Looking ?? Task.CompletedTask;
+
+        /// <summary>Prints each agent connected in the vault, and each tool found with whether it is set up and connected.</summary>
         internal async Task ToolsAsync()
         {
             var screen = await SettledAsync().ConfigureAwait(true);
 
-            foreach (var row in screen.Rows)
+            foreach (var row in screen.Agents)
             {
-                Console.Out.WriteLine(row is { Tool: not null, Presence: { } presence }
-                    ? $"tool id={row.Key} state={State(presence.State)}"
-                    : $"agent key={row.Key}");
+                Console.Out.WriteLine($"agent name={row.Agent.Name}");
+            }
+
+            foreach (var found in _access!.Tools)
+            {
+                Console.Out.WriteLine($"tool id={found.Tool.Id} state={(_access.NotConnectedHere.Contains(found.Tool.Id) ? "connect-here" : State(found.Presence.State))}");
             }
 
             Console.Out.WriteLine("tools end");
         }
 
-        /// <summary>Presses a tool's Connect, or Repair where its entry differs from what Connect writes, and prints the plan.</summary>
+        /// <summary>Connects an agent in the vault under the name its bridge gives, as the sheet does for a tool set up already, and shows it every item, as the person can on its page.</summary>
+        internal async Task ConnectHereAsync(string agent)
+        {
+            await SettledAsync().ConfigureAwait(true);
+            Console.Out.WriteLine(await _access!.ConnectAsync(agent, new AgentAccessPage(_access, Who.Agent(agent), isAlone: false, DateTimeOffset.UtcNow, _ => null).See(SeenChoice.Everything)).ConfigureAwait(true) is { } problem ? $"not connected here: {problem}" : $"connected here {agent}");
+        }
+
+        /// <summary>Opens the sheet that connects a tool, and prints what connecting runs or adds.</summary>
         internal async Task ConnectAsync(string tool)
         {
             var screen = await SettledAsync().ConfigureAwait(true);
-            var row = Row(screen, tool);
+            screen.OpenConnect(tool);
+            var sheet = screen.Connect!;
 
-            if (screen.ConnectCommand.CanExecute(row))
+            if (sheet.SetsUpNext)
             {
-                screen.ConnectCommand.Execute(row);
+                sheet.ContinueCommand.Execute(null);
             }
-            else if (screen.RepairCommand.CanExecute(row))
+
+            await sheet.Looking.ConfigureAwait(true);
+            Preview([sheet.Plan?.Lines ?? string.Empty], sheet.Problem);
+        }
+
+        /// <summary>Opens the sheet that disconnects an agent, and prints what leaves its tool's settings.</summary>
+        internal async Task DisconnectAsync(string agent)
+        {
+            var screen = await SettledAsync().ConfigureAwait(true);
+            var row = screen.Agents.FirstOrDefault(each => each.Agent.Name == agent) ?? throw new DriverException($"Agents lists no {agent}");
+            screen.Disconnect(row.Agent);
+            var sheet = screen.Disconnecting!;
+            await sheet.Looking.ConfigureAwait(true);
+            Preview([sheet.Command, .. sheet.Files.Select(file => file.Lines)], sheet.Problem);
+        }
+
+        /// <summary>Presses the open sheet's action, and prints what it says then: a problem, or that the sheet closed.</summary>
+        internal async Task ConfirmAsync()
+        {
+            var screen = await SettledAsync().ConfigureAwait(true);
+            var sheet = screen.Sheet ?? throw new DriverException("no sheet is open");
+            await PressAsync(sheet is DisconnectSheetViewModel leaving ? leaving.RemoveCommand : ((ConnectAgentViewModel)sheet).ConnectCommand, sheet.Title).ConfigureAwait(true);
+            Console.Out.WriteLine($"message {(screen.Sheet is null ? "closed" : sheet.Problem)}");
+        }
+
+        /// <summary>Prints each row of an agent's page as a screen reader says it.</summary>
+        internal async Task AnswersAsync(string agent)
+        {
+            foreach (var row in await RowsAsync(agent).ConfigureAwait(true))
             {
-                screen.RepairCommand.Execute(row);
+                Console.Out.WriteLine($"answer {row.Spoken}");
+            }
+
+            Console.Out.WriteLine("answers end");
+        }
+
+        /// <summary>Chooses an answer on a row of an agent's page, each named as the page names it, such as <c>Development=Never</c>; a row named alone is pressed, which opens its parts.</summary>
+        internal async Task AnswerAsync(string agent, string change)
+        {
+            var (name, answer) = change.Split('=') is [var named, var chosen] ? (named, chosen) : (change, null);
+            var row = (await RowsAsync(agent).ConfigureAwait(true)).FirstOrDefault(each => each.Spoken.StartsWith(name + ":", StringComparison.Ordinal))
+                ?? throw new DriverException($"{agent}'s page has no {name}");
+
+            if (answer is null)
+            {
+                row.PressCommand.Execute(null);
             }
             else
             {
-                throw new DriverException($"{tool}'s row offers no Connect");
+                (row.Choices.FirstOrDefault(each => each.Label == answer) ?? throw new DriverException($"{name} offers no {answer}")).Command!.Execute(null);
             }
 
-            await ShownAsync(screen).ConfigureAwait(true);
+            Console.Out.WriteLine($"answered {_screen!.Problem}");
         }
 
-        /// <summary>Opens a tool's Settings, presses Disconnect, and prints the plan.</summary>
-        internal async Task DisconnectAsync(string tool)
+        private async Task<IReadOnlyList<AgentSettingRow>> RowsAsync(string agent)
         {
             var screen = await SettledAsync().ConfigureAwait(true);
-            var row = Row(screen, tool);
-            row.IsOpen = true;
+            screen.OpenAgent(agent);
+            await PageLookedAsync().ConfigureAwait(true);
 
-            if (!screen.DisconnectCommand.CanExecute(row))
+            return screen.Page is { Agent.Name: var shown } page && shown == agent ? [.. page.Uses, .. page.Others] : throw new DriverException($"Agents lists no {agent}");
+        }
+
+        private static void Preview(IEnumerable<string> lines, string problem)
+        {
+            foreach (var line in lines.SelectMany(shown => shown.Split('\n', StringSplitOptions.RemoveEmptyEntries)))
             {
-                throw new DriverException($"{tool}'s Settings offer no Disconnect");
+                Console.Out.WriteLine($"preview {line}");
             }
 
-            screen.DisconnectCommand.Execute(row);
-            await ShownAsync(screen).ConfigureAwait(true);
-        }
-
-        /// <summary>Presses the action, prints what it did, and once connected the check's one line.</summary>
-        internal async Task ConfirmAsync()
-        {
-            var model = await PaneAsync().ConfigureAwait(true);
-            await PressAsync(model.ConfirmCommand, model.Title).ConfigureAwait(true);
-            Console.Out.WriteLine($"message {model.Message}");
-            await model.Checking.ConfigureAwait(true);
-            Console.Out.WriteLine("check end");
-        }
-
-        /// <summary>Opens a row's Settings, as pressing its disclosure does, and prints what they hold.</summary>
-        internal async Task ShowSettingsAsync(string label)
-        {
-            var settings = await SettingsAsync(label).ConfigureAwait(true);
-            settings.Refresh();
-
-            Console.Out.WriteLine(
-                $"settings agent={settings.Agent} run={settings.RunChoices.FirstOrDefault(choice => choice.IsChosen)?.Word ?? "none"}" +
-                (settings.HasProblem ? $" problem={settings.Problem}" : string.Empty));
-        }
-
-        /// <summary>Starts one change on a row's settings and returns; <c>setting-done</c> and what the panel then says follow once it has its answer.</summary>
-        internal async Task ChangeAsync(string label, string[] change)
-        {
-            var settings = await SettingsAsync(label).ConfigureAwait(true);
-
-            if (change is not ["run", var word])
+            if (problem.Length > 0)
             {
-                throw new DriverException($"setting does not understand '{string.Join(' ', change)}'");
+                Console.Out.WriteLine($"message {problem}");
             }
 
-            driver._said.Clear();
-            settings.ChooseCommand.Execute(settings.RunChoices.FirstOrDefault(choice => string.Equals(choice.Word, word, StringComparison.Ordinal))
-                ?? throw new DriverException($"the settings offer no run {word}"));
-            Console.Out.WriteLine($"setting-done {driver._said.Last}");
+            Console.Out.WriteLine("preview end");
         }
-
-        /// <summary>The settings open on a row, opened from its disclosure if they are not.</summary>
-        private async Task<AgentSettingsViewModel> SettingsAsync(string label)
-        {
-            var screen = await SettledAsync().ConfigureAwait(true);
-
-            if (screen.Rows.FirstOrDefault(row => string.Equals(row.Label, label, StringComparison.Ordinal)) is { Settings: { } open })
-            {
-                return open;
-            }
-
-            // Read again, as the screen does each second, so an agent that asked since it opened has its row.
-            screen.Refresh();
-            var row = screen.Rows.FirstOrDefault(row => string.Equals(row.Label, label, StringComparison.Ordinal))
-                ?? throw new DriverException($"Agents shows no row for {label}");
-
-            if (!row.HasSettings)
-            {
-                throw new DriverException($"{label}'s row has no settings");
-            }
-
-            row.IsOpen = true;
-            return row.Settings ?? throw new DriverException($"{label}'s settings did not open");
-        }
-
-        private static AgentRow Row(AgentActivityViewModel screen, string key) =>
-            screen.Rows.FirstOrDefault(row => string.Equals(row.Key, key, StringComparison.Ordinal))
-                ?? throw new DriverException($"Agents shows no row for {key}");
 
         private static string State(McpToolState state) => state switch
         {
@@ -1500,72 +1451,80 @@ internal sealed class Driver(string home)
             _ => "problem",
         };
 
-        /// <summary>The pane open on the screen, watched so what it says is printed as it changes.</summary>
-        private async Task<ConnectClientViewModel> PaneAsync()
-        {
-            var screen = await SettledAsync().ConfigureAwait(true);
-            var pane = screen.Connection ?? throw new DriverException("no Connect pane is open");
-
-            if (!ReferenceEquals(pane, _watched))
-            {
-                _watched = pane;
-                pane.PropertyChanged += (_, changed) => Print(pane, changed.PropertyName);
-            }
-
-            return pane;
-        }
-
-        /// <summary>Waits for the pane just opened to compose its plan, then prints it.</summary>
-        private async Task ShownAsync(AgentActivityViewModel screen)
-        {
-            await screen.Opening.ConfigureAwait(true);
-            var model = await PaneAsync().ConfigureAwait(true);
-
-            foreach (var line in model.Preview.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-            {
-                Console.Out.WriteLine($"preview {line}");
-            }
-
-            if (model.HasMessage)
-            {
-                Console.Out.WriteLine($"message {model.Message}");
-            }
-
-            Console.Out.WriteLine("preview end");
-        }
-
-        /// <summary>Closes the screen, as a lock or quitting does.</summary>
+        /// <summary>Closes the page, as a lock or quitting does.</summary>
         internal void Close()
         {
             _screen?.Dispose();
-            _screen = null;
-            _watched = null;
+            _tools?.Dispose();
+            _access?.Dispose();
+            (_screen, _tools, _access) = (null, null, null);
         }
 
         public void Dispose() => Close();
+    }
 
-        private static void Print(ConnectClientViewModel model, string? property)
+    /// <summary>What the window's loop is to the app's pages: what a command leads to runs on one thread, in order.</summary>
+    private sealed class CommandLoop : SynchronizationContext
+    {
+        private readonly Queue<Action> _posted = new();
+
+        internal void Post(Action action)
         {
-            switch (property)
+            lock (_posted)
             {
-                case nameof(ConnectClientViewModel.CheckMessage) when model.HasCheckMessage:
-                    Console.Out.WriteLine($"check {model.CheckMessage}");
-                    break;
+                _posted.Enqueue(action);
+                Monitor.Pulse(_posted);
+            }
+        }
+
+        public override void Post(SendOrPostCallback d, object? state) => Post(() => d(state));
+
+        /// <summary>Runs what is posted until the command is over; the rest waits for the next.</summary>
+        internal void Run(Func<Task> command)
+        {
+            var before = Current;
+            SetSynchronizationContext(this);
+
+            try
+            {
+                var running = command();
+                _ = running.ContinueWith(_ => Post(() => { }), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+
+                while (!running.IsCompleted)
+                {
+                    Next()();
+                }
+
+                running.GetAwaiter().GetResult();
+            }
+            finally
+            {
+                SetSynchronizationContext(before);
+            }
+        }
+
+        private Action Next()
+        {
+            lock (_posted)
+            {
+                while (_posted.Count == 0)
+                {
+                    Monitor.Wait(_posted);
+                }
+
+                return _posted.Dequeue();
             }
         }
     }
 
-    private static string Describe(ActivityRow row) =>
-        $"client={row.Client} label={row.Label} entry={row.Entry} field={row.Field} left={row.Left}";
-
     /// <summary>A person in front of the prompt who approves whatever is asked.</summary>
     internal sealed class ApprovingPrompt : IApprovalChannel
     {
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
-            Console.Out.WriteLine($"asking {prompt.Entry}");
+            Console.Out.WriteLine($"asking {string.Join(", ", question.Ask.Keys.Select(key => key.Title))}");
             Console.Out.WriteLine("approved");
-            return ValueTask.FromResult(ApprovalAnswer.ApprovedOnce);
+            return ValueTask.FromResult(new CardAnswer(ApprovalAnswer.ApprovedOnce));
         }
 
         public ValueTask<ApprovalAnswer> AskAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken)
@@ -1574,34 +1533,13 @@ internal sealed class Driver(string home)
             Console.Out.WriteLine("approved");
             return ValueTask.FromResult(ApprovalAnswer.ApprovedOnce);
         }
-
-        public ValueTask<ApprovalAnswer> AskAsync(ShellLoadPrompt prompt, CancellationToken cancellationToken)
-        {
-            Console.Out.WriteLine($"shell-asking project={prompt.Project} stage={prompt.Stage} shell={prompt.Shell}");
-            Console.Out.WriteLine("approved");
-            return ValueTask.FromResult(ApprovalAnswer.ApprovedOnce);
-        }
-
-        public ValueTask<ApprovalAnswer> AskAsync(FolderAllowPrompt prompt, CancellationToken cancellationToken)
-        {
-            Console.Out.WriteLine($"folder-asking project={prompt.Project} folder={prompt.Folder}");
-            Console.Out.WriteLine("approved");
-            return ValueTask.FromResult(ApprovalAnswer.ApprovedOnce);
-        }
-
-        public ValueTask<ApprovalAnswer> AskAsync(FileSealPrompt prompt, CancellationToken cancellationToken)
-        {
-            Console.Out.WriteLine($"seal-asking project={prompt.Project} folder={prompt.Folder}");
-            Console.Out.WriteLine("denied");
-            return ValueTask.FromResult(ApprovalAnswer.Denied);
-        }
     }
 
     /// <summary>A person in front of the prompt who never answers.</summary>
     internal sealed class HeldPrompt : IApprovalChannel
     {
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) =>
-            HoldAsync($"asking {prompt.Entry}", cancellationToken);
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) =>
+            new(await HoldAsync($"asking {string.Join(", ", question.Ask.Keys.Select(key => key.Title))}", cancellationToken).ConfigureAwait(false));
 
         public ValueTask<ApprovalAnswer> AskAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken) =>
             HoldAsync($"edit-asking command={prompt.Command} item={prompt.Item}", cancellationToken);

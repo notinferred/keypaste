@@ -14,6 +14,15 @@ public sealed record ListedEntry(EntryName Name, IReadOnlyList<string> Fields, I
     /// <summary>The type that decides each custom field of <see cref="Fields"/> by name; <see cref="TypeOf"/> reads it.</summary>
     public IReadOnlyDictionary<string, FieldType> Types { get; init; } = _untyped;
 
+    /// <summary>Its custom fields that hold nothing, ordinally, which a listing names as such and never offers to ask for.</summary>
+    public IReadOnlyList<string> WithoutValue { get; init; } = [];
+
+    /// <summary>When it expires or expired, or null when it never does.</summary>
+    public DateTimeOffset? Expires { get; init; }
+
+    /// <summary>The item's UUID as hex, for the owner's audit log alone: no message carries it, and it is off <see cref="Name"/> so nothing addresses the item by it. Null where the entry came from a message.</summary>
+    internal string? Item { get; init; }
+
     /// <summary>Its own project tags as written, each one <see cref="ProjectTag"/> reads as a member.</summary>
     public IReadOnlyList<string> Tags
     {
@@ -37,7 +46,11 @@ public sealed record ListedEntry(EntryName Name, IReadOnlyList<string> Fields, I
     /// <param name="reach">How much of the entry an exposure reaches.</param>
     /// <returns>The entry with only those fields.</returns>
     public ListedEntry Within(ExposureReach reach) =>
-        this with { Fields = [.. Fields.Where(field => EntryExposure.Permits(reach, field))] };
+        this with
+        {
+            Fields = [.. Fields.Where(field => EntryExposure.Permits(reach, field))],
+            WithoutValue = [.. WithoutValue.Where(field => EntryExposure.Permits(reach, field))],
+        };
 
     /// <summary>The type that decides one of <see cref="Fields"/>.</summary>
     /// <param name="field">The field as a request names it.</param>
@@ -53,6 +66,8 @@ public sealed record ListedEntry(EntryName Name, IReadOnlyList<string> Fields, I
         && Name == other.Name
         && Fields.SequenceEqual(other.Fields, StringComparer.Ordinal)
         && Fields.All(field => TypeOf(field) == other.TypeOf(field))
+        && WithoutValue.SequenceEqual(other.WithoutValue, StringComparer.Ordinal)
+        && Expires == other.Expires
         && Tags.SequenceEqual(other.Tags, StringComparer.Ordinal);
 
     /// <inheritdoc/>

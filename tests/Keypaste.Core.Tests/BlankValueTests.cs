@@ -87,7 +87,6 @@ public sealed class BlankValueTests : IDisposable
         owner.Vault.SetFields(item, [new FieldWrite("Separator", ",", Protect: false, Type: FieldType.Text)]);
         owner.Vault.Save();
         owner.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        owner.Channel.AnswerSupplied = _ => (0, true);
 
         var reply = await owner.SaveAsync(new SaveRequest { Item = "work/github", Field = "Separator", Reason = "a tab", Exposure = ["**"], Value = "\t" });
 

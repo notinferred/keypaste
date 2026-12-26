@@ -1,4 +1,3 @@
-using System.Text;
 using Keypaste.Core.Projects;
 using Xunit;
 
@@ -59,11 +58,13 @@ public sealed class ProjectRecordTests : IDisposable
     [Fact]
     public void No_record_is_made_at_unlock_and_an_unlock_saves_nothing()
     {
+        ForeignEdit.InFile(VaultPath, EnvStoreTests.MasterPassword, database =>
+            database.RootGroup.GetEntries(true).First(entry => entry.HasTag("env:acme-api")).AddTag("env:tagged-elsewhere"));
         var before = File.ReadAllBytes(VaultPath);
 
         using (var vault = Open())
         {
-            Assert.Empty(ProjectRecords.Read(vault));
+            Assert.DoesNotContain(ProjectRecords.Read(vault), record => record.Name == "tagged-elsewhere");
             Assert.Equal(SavedRead.Current, vault.ReadSaved(out _));
         }
 
@@ -102,7 +103,7 @@ public sealed class ProjectRecordTests : IDisposable
         using var vault = Open();
 
         Assert.Equal(new ProjectRecordUpdate(null, false), ProjectRecords.Ensure(vault, "nothing-here"));
-        Assert.Empty(ProjectRecords.Read(vault));
+        Assert.DoesNotContain(ProjectRecords.Read(vault), record => record.Name == "nothing-here");
     }
 
     [Fact]
@@ -157,6 +158,42 @@ public sealed class ProjectRecordTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_removed_field_put_back_keeps_its_variables_id_and_references(bool savedBetween)
+    {
+        var staging = ProjectVariables.Home("acme-api", "staging");
+        ProjectRecord before;
+
+        using (var vault = Open())
+        {
+            before = ProjectRecords.Ensure(vault, "acme-api").Record!;
+            var found = vault.ReadFieldState(staging, "STRIPE_KEY")!;
+            Assert.True(vault.RemoveField(staging, "STRIPE_KEY"));
+            var left = vault.ReadFieldState(staging, "STRIPE_KEY")!;
+
+            if (savedBetween)
+            {
+                vault.Save();
+            }
+
+            Assert.True(vault.PutBackField(staging, found, left));
+            vault.Save();
+        }
+
+        using var reopened = Open();
+        var after = ProjectRecords.Find(reopened, "acme-api")!;
+        var stripe = before.Variables.Single(variable => variable.Field == "STRIPE_KEY");
+        Assert.Contains(stripe, after.Variables);
+        Assert.Empty(after.Removed);
+        Assert.False(ProjectRecords.Ensure(reopened, "acme-api").Changed);
+
+        var resolved = EnvReferenceResolution.Resolve(reopened, Document($"STRIPE=kp://acme-api/staging/STRIPE_KEY?id={stripe.Id}\n"), TimeProvider.System);
+        Assert.Empty(resolved.Problems);
+        Assert.Equal("STRIPE", Assert.Single(resolved.Variables).Key);
+    }
+
     [Fact]
     public void Hand_edited_record_fields_never_crash_and_an_id_claimed_twice_links_nothing()
     {
@@ -185,7 +222,9 @@ public sealed class ProjectRecordTests : IDisposable
         using var reopened = Open();
         var records = ProjectRecords.Read(reopened);
         Assert.Equal(2, records.Count);
-        Assert.All(records, record => Assert.Empty(record.Stages));
+
+        // Stages nobody can read come back from the record's earlier versions and the items' links.
+        Assert.Equal(["dev", "staging"], records.SelectMany(record => record.Stages).Select(stage => stage.Name).Distinct().Order(StringComparer.Ordinal));
         Assert.All(records, record => Assert.Empty(record.Removed));
         Assert.All(records, record => Assert.Empty(record.Formerly));
         Assert.Equal([0, 2], records.Select(record => record.Variables.Count).Order());
@@ -247,7 +286,6 @@ public sealed class ProjectRecordTests : IDisposable
         {
             var resolved = EnvReferenceResolution.Resolve(reopened, Document($"STRIPE=kp://acme-api/staging/STRIPE_KEY?id={id}\n"), TimeProvider.System);
             Assert.Equal("stripe-sentinel", Assert.Single(resolved.Variables).Value);
-            Assert.Equal($"kp://acme-api/staging/STRIPE_SECRET?id={id}", Assert.Single(resolved.Warnings).Rewrite);
         }
     }
 
@@ -287,11 +325,13 @@ public sealed class ProjectRecordTests : IDisposable
     }
 
     [Fact]
-    public void A_record_deleted_in_another_app_is_not_listed_in_trash()
+    public void A_record_deleted_in_another_app_is_not_listed_in_trash_and_comes_back_under_its_id()
     {
+        string id;
+
         using (var vault = Open())
         {
-            ProjectRecords.Ensure(vault, "acme-api");
+            id = ProjectRecords.Ensure(vault, "acme-api").Record!.Id;
             vault.Save();
         }
 
@@ -310,12 +350,12 @@ public sealed class ProjectRecordTests : IDisposable
         });
 
         using var reopened = Open();
-        Assert.Empty(ProjectRecords.Read(reopened));
+        Assert.Equal(id, Assert.Single(ProjectRecords.Read(reopened)).Id);
         Assert.Equal([ProjectVariables.Home("acme-api", "staging").Title], reopened.ReadRecycled().Select(recycled => recycled.Title));
     }
 
     [Fact]
-    public void Each_record_is_marked_as_keypastes_hidden_from_browser_fill_and_left_out_of_password_reports()
+    public void Each_record_is_marked_as_keypastes_hidden_from_browser_fill_with_nothing_for_password_reports()
     {
         using (var vault = Open())
         {
@@ -325,18 +365,24 @@ public sealed class ProjectRecordTests : IDisposable
 
         string? notes = null;
         string? hidden = null;
-        bool checkedQuality = true;
+        string? password = null;
+        bool checkedQuality = false;
         ForeignEdit.InFile(VaultPath, EnvStoreTests.MasterPassword, database =>
         {
             var record = database.RootGroup.GetEntries(true).Single(entry => entry.Strings.Exists("keypaste.project"));
             notes = record.Strings.ReadSafe(KeePassLib.PwDefs.NotesField);
             hidden = record.CustomData.Get("BrowserHideEntry");
             checkedQuality = record.QualityCheck;
+            password = record.Strings.ReadSafe(KeePassLib.PwDefs.PasswordField);
         });
 
         Assert.Contains("keypaste reads and writes it", notes, StringComparison.Ordinal);
         Assert.Equal("true", hidden);
-        Assert.False(checkedQuality);
+
+        // It has no password for a report to read, and the mark would need KDBX 4.1.
+        Assert.Equal(string.Empty, password);
+        Assert.True(checkedQuality);
+        Assert.Equal(0, File.ReadAllBytes(VaultPath)[8]);
     }
 
     /// <summary>Taking an item out of its project renames nothing, so it is no finding; its variables' IDs are refused for that reason and answer again once it is back.</summary>
@@ -384,33 +430,6 @@ public sealed class ProjectRecordTests : IDisposable
         Assert.Equal(record.Variables.Single(variable => variable.Item == twin.Uuid).Id, ids["TWIN_KEY"]);
     }
 
-    [Fact]
-    public void An_export_writes_the_projects_sealed_header_and_no_stage_named_reference()
-    {
-        using var vault = Open();
-        var made = ProjectSealKey.Ensure(vault, "acme-api");
-        vault.Save();
-
-        var export = EnvReferenceExport.Run(vault, "acme-api", "staging", targetPath: null, replace: false);
-
-        Assert.Equal(EnvReferenceExportOutcome.Written, export.Outcome);
-        Assert.StartsWith($"[acme-api id={made.Record!.Id}]\n# keypaste-seal: 1 {made.Key!.Id} ", export.Text, StringComparison.Ordinal);
-        Assert.DoesNotContain("kp://", export.Text, StringComparison.Ordinal);
-        Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(Encoding.UTF8.GetBytes(export.Text), out var file, out _));
-        Assert.Equal(EnvSealCheck.Verified, file!.TryVerify(vault, out _, out _));
-    }
-
-    [Fact]
-    public void An_export_is_refused_while_the_project_has_no_seal_key()
-    {
-        using var vault = Open();
-
-        var export = EnvReferenceExport.Run(vault, "acme-api", "staging", targetPath: null, replace: false);
-
-        Assert.Equal(EnvReferenceExportOutcome.Refused, export.Outcome);
-        Assert.Contains("no seal key", export.Problem, StringComparison.Ordinal);
-    }
-
     private Vault Open() => ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
 
     private static KeePassLib.PwEntry RecordEntry(KeePassLib.PwDatabase database) =>
@@ -428,9 +447,5 @@ public sealed class ProjectRecordTests : IDisposable
         record.ParentGroup.AddEntry(twin, true);
     }
 
-    private static EnvReferenceDocument Document(string text)
-    {
-        Assert.True(EnvReferenceFile.TryParse(Encoding.UTF8.GetBytes(text), out var document));
-        return document;
-    }
+    private static EnvReferenceDocument Document(string text) => ReferenceDocuments.Of(text);
 }

@@ -24,12 +24,12 @@ public sealed class HomeContentsTests : IDisposable
     {
         string[] settings =
         [
-            "policy.toml", "agents.toml", "agents.id", "app.toml", "recent.toml", "recommendations.json", "browser-hosts.toml",
-            "browsers.json", "never-save.json", "projects.json", "projects.json.1.0.0", $"agents/{_vault}.toml", $"folders/{_vault}.json", $"save-counts/{_vault}",
+            "policy.toml", "agents.toml", "agents.id", "app.toml", "recent.toml", "recommendations.json", "dismissed-env-changes.txt", "browser-hosts.toml",
+            "browsers.json", "never-save.json", "projects.json", "projects.json.1.0.0", $"agents/{_vault}.toml", $"agents/{_vault}.toml.lock", $"agents/{_vault}.toml.next", $"agents/old/{_vault}-20261225T093000123.toml", $"folders/{_vault}.json", $"save-counts/{_vault}",
         ];
         string[] passing =
         [
-            "account.json", "account-pending.json", "audit.jsonl.lock", "browser-hosts.toml.lock", "never-save.json.lock", "sessions/app.lock", $"sessions/{_vault}.lock",
+            "account.json", "account-pending.json", "audit.jsonl.lock", "agents.id.lock", "browser-hosts.toml.lock", "never-save.json.lock", "sessions/app.lock", $"sessions/{_vault}.lock",
             $"sessions/{_vault}.owner", $"sessions/app-start-{_vault}", "crash-reports/running", $"crash-reports/{new string('a', 64)}.json",
             $"site-icons/{_vault}", $"site-icons/.{_vault}.{_vault}.tmp",
             "updates/1.2.3/keypaste-app-1.2.3-osx-arm64.dmg", $".app.toml.{_vault}.tmp", $"agents/.{_vault}.toml.{_vault}.tmp",
@@ -46,7 +46,7 @@ public sealed class HomeContentsTests : IDisposable
         Assert.Equal(["audit.jsonl"], Paths(contents, HomeEntryKind.Log));
         Assert.Subset(Paths(contents, HomeEntryKind.Settings), new HashSet<string>(settings));
         Assert.Subset(Paths(contents, HomeEntryKind.Delete), new HashSet<string>(passing));
-        Assert.Equal(["agents", "crash-reports", "folders", "save-counts", "sessions", "site-icons", "updates", "updates/1.2.3", "updates/1.2.3/work"], Paths(contents, HomeEntryKind.Folder).Order(StringComparer.Ordinal));
+        Assert.Equal(["agents", "agents/old", "crash-reports", "folders", "save-counts", "sessions", "site-icons", "updates", "updates/1.2.3", "updates/1.2.3/work"], Paths(contents, HomeEntryKind.Folder).Order(StringComparer.Ordinal));
 
         var folders = contents.Entries.Where(entry => entry.Kind == HomeEntryKind.Folder).Select(entry => entry.Path).ToList();
         Assert.True(folders.IndexOf("updates/1.2.3/work") < folders.IndexOf("updates/1.2.3") && folders.IndexOf("updates/1.2.3") < folders.IndexOf("updates"), "a folder is removed before what it holds");
@@ -57,7 +57,7 @@ public sealed class HomeContentsTests : IDisposable
     {
         string[] theirs =
         [
-            "Personal.kdbx", "Personal.kdbx.backups/2026-01-01.kdbx", "Personal.keyx", "notes.txt", "agents/Work.kdbx", "agents/note.toml", "sessions/keep.lock",
+            "Personal.kdbx", "Personal.kdbx.backups/2026-01-01.kdbx", "Personal.keyx", "notes.txt", "agents/Work.kdbx", "agents/note.toml", "agents/old/note.toml", "sessions/keep.lock",
             "updates/letter.txt", "updates/1.2.3/photo.png", "updates/1.2.3/work/thesis.docx", "updates/1.2.3/keypaste-app-notes.docx", "updates/holiday/keypaste-app-1.2.3-osx-arm64.dmg", "audit.jsonl.old", "app.toml.bak", $"agents/{_vault}.toml.copy", ".notes.txt.0123456789abcdef.tmp",
         ];
         Write(Home, [.. theirs, "app.toml"]);
@@ -66,7 +66,7 @@ public sealed class HomeContentsTests : IDisposable
 
         Assert.Equal(
             [
-                ".notes.txt.0123456789abcdef.tmp", "Personal.kdbx", "Personal.kdbx.backups", "Personal.keyx", $"agents/{_vault}.toml.copy", "agents/Work.kdbx", "agents/note.toml",
+                ".notes.txt.0123456789abcdef.tmp", "Personal.kdbx", "Personal.kdbx.backups", "Personal.keyx", $"agents/{_vault}.toml.copy", "agents/Work.kdbx", "agents/note.toml", "agents/old/note.toml",
                 "app.toml.bak", "audit.jsonl.old", "notes.txt", "sessions/keep.lock", "updates/1.2.3/keypaste-app-notes.docx", "updates/1.2.3/photo.png",
                 "updates/1.2.3/work/thesis.docx", "updates/holiday", "updates/letter.txt",
             ],

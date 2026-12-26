@@ -16,8 +16,8 @@ internal static class TestSession
 
     private static readonly SessionLifetime _lifetime = new(Id);
 
-    /// <summary>What the harness's agent may do: every value asked, and run on.</summary>
-    internal static AgentRules Sees { get; } = AgentRules.Defaults.WithRun(McpHarness.ClientLabel, run: true);
+    /// <summary>What the harness's agent may do: see what is in <c>env</c>, and ask for each value and command.</summary>
+    internal static AgentRules Sees { get; } = TestRules.Open.Viewing("env/**");
 
     /// <summary>Rules under which the harness's agent gets <see cref="Sees"/>.</summary>
     /// <returns>The rules, for one owner.</returns>

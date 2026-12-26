@@ -84,13 +84,13 @@ public sealed class CliAppTests
         using var harness = new CliHarness();
 
         Assert.Equal(ExitCode.Success, harness.Run("agents", "--help"));
-        Assert.StartsWith("list the rules agents follow, and change them", harness.Out, StringComparison.Ordinal);
+        Assert.StartsWith("disconnect an agent, or start a vault's agent rules over", harness.Out, StringComparison.Ordinal);
         Assert.Empty(harness.Err);
     }
 
     /// <summary>
     /// What each removed spelling points to. A command's name is a permanent ID, so a spelling stays here for good:
-    /// a new reserved name adds its row, and none is ever taken out.
+    /// a new reserved name adds its row, and none is ever taken out but for <c>run</c>'s two flags, which left with <c>run</c>.
     /// </summary>
     private static readonly Dictionary<string, string> _redirectTargets = new(StringComparer.Ordinal)
     {
@@ -98,10 +98,13 @@ public sealed class CliAppTests
         ["agent"] = "was removed; the keypaste app answers agents; open it",
         ["mcp serve"] = "was removed; the keypaste app answers agents; open it",
         ["mcp setup"] = "keypaste setup",
-        ["mcp policy"] = "keypaste agents",
+        ["mcp policy"] = "was removed; set what agents get in the keypaste app's Agents",
         ["clients"] = "keypaste agents",
+        ["agents ls"] = "was removed; set what agents get in the keypaste app's Agents",
+        ["agents set"] = "was removed; set what agents get in the keypaste app's Agents",
+        ["agents forget"] = "was removed; set what agents get in the keypaste app's Agents",
         ["setup --label"] = "was removed in 1.0.1; setup names each agent after its AI tool",
-        ["setup --expose"] = "was removed in 1.0.1; block a kind of value in the keypaste app's Agents instead",
+        ["setup --expose"] = "was removed in 1.0.1; set what agents get in the keypaste app's Agents instead",
         ["get --show"] = "--reveal",
         ["add"] = "keypaste set",
         ["search"] = "keypaste ls",
@@ -127,8 +130,6 @@ public sealed class CliAppTests
         ["env untag"] = "keypaste project untag",
         ["env"] = "keypaste project",
         ["token"] = "removed in 1.0.1; to run in CI, see Run in CI in keypaste's docs",
-        ["run --token"] = "was removed in 1.0.1; to run in CI, see Run in CI in keypaste's docs",
-        ["run --bundle"] = "was removed in 1.0.1; to run in CI, see Run in CI in keypaste's docs",
         ["account delete"] = "was removed; to delete your account, email contact@keypaste.com from its address",
     };
 
@@ -175,21 +176,17 @@ public sealed class CliAppTests
         Assert.Equal(asked, harness.Prompt.PromptsSeen.Count);
         Assert.Equal(0, harness.Clipboard.SetCount);
         Assert.Empty(harness.ProcessRunner.Calls);
-        Assert.Empty(harness.ProcessLauncher.Started);
         Assert.False(Directory.Exists(KeypasteHome.AgentsDirectory(harness.Environment[KeypasteHome.EnvironmentVariable])));
     }
 
     /// <summary>
-    /// Scoped tokens and bundles were removed in 1.0.1: every <c>token</c> subcommand, and <c>run</c> given a token or a bundle
-    /// in any spelling, answers that it was removed and starts nothing, never echoing the token it was given.
+    /// Scoped tokens and bundles were removed in 1.0.1: every <c>token</c> subcommand
+    /// answers that it was removed and runs nothing.
     /// </summary>
     [Theory]
     [InlineData("keypaste token: removed in 1.0.1", "token", "create", "ci", "--scope", "read:acme/dev/*")]
     [InlineData("keypaste token: removed in 1.0.1", "token", "ls", "--json")]
     [InlineData("keypaste token: removed in 1.0.1", "token", "bundle", "ci", "-o", "ci.kpb")]
-    [InlineData("keypaste run: --token was removed in 1.0.1", "run", "--token=kpt_abcd_SECRETISH", "acme", "--", "deploy")]
-    [InlineData("keypaste run: --token was removed in 1.0.1", "run", "acme", "--token", "env", "--", "deploy")]
-    [InlineData("keypaste run: --bundle was removed in 1.0.1", "run", "--bundle=ci.kpb", "--", "deploy")]
     public void ScopedTokensAndBundles_AnswerThatTheyWereRemoved_AndRunNothing(string said, params string[] args)
     {
         using var harness = new CliHarness();
@@ -199,17 +196,30 @@ public sealed class CliAppTests
         harness.AssertExit(ExitCode.UsageError, harness.Run([.. args, "--vault", harness.VaultPath]));
 
         Assert.Contains(said, Assert.Single(harness.Err.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)), StringComparison.Ordinal);
-        Assert.DoesNotContain("SECRETISH", harness.Out + harness.Err, StringComparison.Ordinal);
         Assert.Equal(asked, harness.Prompt.PromptsSeen.Count);
-        Assert.Empty(harness.ProcessLauncher.Started);
     }
 
-    /// <summary>A command the child runs may take <c>--token</c> itself: after the <c>--</c>, it is the child's, and <c>run</c> starts it.</summary>
-    [Fact]
-    public void ATokenFlagAfterTheDoubleDash_IsTheCommandsOwn()
+    /// <summary>A command keypaste no longer has is an unknown one, whatever follows it, and touches nothing.</summary>
+    [Theory]
+    [InlineData("keypaste: unknown command 'run'", "run", "acme", "--", "npm", "run", "dev")]
+    [InlineData("keypaste: unknown command 'run'", "run", "--token=kpt_abcd_SECRETISH", "acme", "--", "deploy")]
+    [InlineData("keypaste: unknown command 'hook'", "hook", "zsh")]
+    [InlineData("keypaste init: unexpected argument 'hook'", "hook", "init", "zsh")]
+    [InlineData("keypaste: unknown command 'stage'", "stage", "prod")]
+    [InlineData("keypaste project: unknown subcommand 'use'", "project", "use", "acme")]
+    public void AnUnknownCommand_IsRefused_AndRunsNothing(string said, params string[] args)
     {
-        Assert.Null(ReservedNames.Of(["run", "acme", "--", "gh", "auth", "--token", "x"]));
-        Assert.Null(ReservedNames.Of(["run", "acme", "--", "deploy", "--bundle=b"]));
+        using var harness = new CliHarness();
+        harness.SeedVault("unknown-master", ("solo", "solo-secret"));
+        var asked = harness.Prompt.PromptsSeen.Count;
+
+        harness.AssertExit(ExitCode.UsageError, harness.Run(args));
+
+        Assert.StartsWith(said, harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("SECRETISH", harness.Out + harness.Err, StringComparison.Ordinal);
+        Assert.Empty(harness.Out);
+        Assert.Equal(asked, harness.Prompt.PromptsSeen.Count);
+        Assert.Empty(harness.ProcessRunner.Calls);
     }
 
     /// <summary>
@@ -263,8 +273,7 @@ public sealed class CliAppTests
         Assert.Empty(harness.Out);
         Assert.Contains("only totp may follow", harness.Err, StringComparison.Ordinal);
 
-        var bundled = CliApp.Parse(["run", "-sdev", "--", "true"]);
-        Assert.Equal(["-sdev"], Commands.RunCommand.Projects(bundled));
+        var bundled = CliApp.Parse(["project", "ls", "-sdev"]);
         Assert.Null(bundled.GetValue(CliOptions.Stage));
     }
 
@@ -283,7 +292,7 @@ public sealed class CliAppTests
             .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0])
             .ToList();
 
-        Assert.Equal(22, verbs.Count);
+        Assert.Equal(19, verbs.Count);
         Assert.DoesNotContain("mcp", verbs);
         Assert.True(Program.StartsBridge(["mcp"]));
         Assert.True(Program.StartsBridge(["mcp", "--help"]));
@@ -319,14 +328,11 @@ public sealed class CliAppTests
             "  share     share an item or one of its fields by an encrypted, expiring link",
             "",
             "PROJECTS",
-            "  run       run a command with a project's values in its environment",
             "  project   list, show, set, import, export and compare a project's variables",
-            "  hook      load a folder's project values into your terminal",
-            "  stage     switch the stage loaded in this terminal",
             "",
             "AGENTS",
             "  setup     connect AI tools by registering the bridge, `keypaste mcp`, for them",
-            "  agents    list the rules agents follow, and change them",
+            "  agents    disconnect an agent, or start a vault's agent rules over",
             "  doctor    check the vault, the AI tools and the app, and say what to fix",
             "  log       show the audit log",
             "",
@@ -353,8 +359,7 @@ public sealed class CliAppTests
             "  6 every AI tool refused (setup)  7 something to fix (doctor)",
             "  8 refused: you or a rule you set said no",
             "  9 only AI tools it names still hold keypaste (uninstall)",
-            "  126 run's command cannot run  127 run's command was not found  130 Ctrl+C",
-            "  once a `run` command starts, its exit code is keypaste's own.",
+            "  130 Ctrl+C",
             "",
             "passwords are never echoed. Press Escape at a prompt to cancel.",
             "",

@@ -100,8 +100,20 @@ public sealed record McpClient(
     /// <summary>Whether the client starts MCP servers only in folders the person has trusted.</summary>
     public bool StartsOnlyInTrustedFolders { get; init; }
 
-    /// <summary>Whether the client reads its configuration only when it starts.</summary>
-    public bool ReadsAtLaunch { get; init; }
+    /// <summary>How the client can be told not to ask its own question before <c>find</c> and <c>ask</c>; null when it can't be limited to those two.</summary>
+    public McpOwnQuestionFormat? OwnQuestion { get; init; }
+
+    /// <summary>The file <see cref="OwnQuestion"/> is kept in on a machine, or null when the machine doesn't say where.</summary>
+    public Func<McpClientMachine, string?>? OwnQuestionFile { get; init; }
+
+    /// <summary>What makes a client that is already open notice that keypaste was added or removed; null where its documentation names nothing.</summary>
+    public string? LoadStep { get; init; }
+
+    /// <summary>What a person types in the client so it loads keypaste while it is open, or null where it has to be started again.</summary>
+    public string? LoadCommand { get; init; }
+
+    /// <summary>Whether its agent can run a command or edit a file on this computer once the person allows it, so it can set keypaste up when asked.</summary>
+    public bool CanSetItselfUp { get; init; } = true;
 
     /// <summary>The link the client opens to add keypaste itself, which <see cref="McpInstallLink"/> composes.</summary>
     public McpInstallLinkFormat InstallLink { get; init; }
@@ -141,7 +153,10 @@ public sealed record McpClient(
     /// <summary>The arguments that remove keypaste from this client, leaving the rest alone.</summary>
     public IReadOnlyList<string> RemoveArguments() => ["mcp", "remove", .. Scope, McpClientCatalog.ServerName];
 
-    internal const string ClaudeCodeId = "claude-code";
+    /// <summary>Claude Code's ID.</summary>
+    public const string ClaudeCodeId = "claude-code";
+
+    internal const string ClaudeDesktopId = "claude-desktop";
 
     private static McpClientPlatforms Flag(McpClientPlatform platform) => platform switch
     {
@@ -190,16 +205,15 @@ public sealed record McpServerPins(IReadOnlyList<string> VaultPaths, string? Aud
 /// What keypaste asks a client to launch: the bridge, and the flags that bound it.
 /// </summary>
 /// <remarks>
-/// The bridge is registered with <c>--allow-run</c> and, unless the person narrowed it, <see cref="WideExposure"/>,
-/// because what an agent receives and runs is decided by this computer's rules, which the owner applies to every
-/// request: by default each value is asked about and nothing runs.
+/// The bridge is registered with no <c>--expose</c>, because what an agent with a name sees, gets and runs
+/// is decided by the vault it asks, for every request.
 /// </remarks>
 /// <param name="Server">How to start <c>keypaste mcp</c>.</param>
 /// <param name="VaultPaths">The absolute vaults the bridge is pinned to, each with a <c>--vault</c> of its own; none for none.</param>
 /// <param name="AuditLogPath">The absolute log the bridge is pinned to with <c>--audit-log</c>, or null for none.</param>
 /// <param name="ApproverName">The pipe the bridge is pinned to with <c>--approver</c>, or null for none.</param>
 /// <param name="ClientLabel">What this client is called in the audit log.</param>
-/// <param name="Expose">The globs the bridge may name through: <see cref="WideExposure"/>, or the narrower ones the person gave.</param>
+/// <param name="Expose">The globs a registration made before holds, or none.</param>
 public sealed record McpServerRegistration(
     McpServerCommand Server,
     IReadOnlyList<string> VaultPaths,
@@ -210,9 +224,6 @@ public sealed record McpServerRegistration(
 {
     /// <summary>The longest label the audit log keeps as written.</summary>
     public const int MaximumLabelLength = 64;
-
-    /// <summary>What a bridge may name when the person gives no globs: every item outside keypaste's own groups.</summary>
-    public const string WideExposure = "**";
 
     /// <summary>Whether the bridge is started with <c>--all-vaults</c>, reaching every vault of the local account it reads at each start.</summary>
     public bool AllVaults { get; init; }
@@ -285,7 +296,7 @@ public sealed record McpServerRegistration(
             Absolute(pins.AuditLogPath),
             pins.ApproverName,
             clientLabel,
-            expose.Count == 0 ? [WideExposure] : [.. expose])
+            [.. expose])
         {
             AllVaults = pins.AllVaults,
         };
@@ -323,7 +334,6 @@ public sealed record McpServerRegistration(
 
         line.Add("--client-label");
         line.Add(ClientLabel);
-        line.Add("--allow-run");
 
         foreach (var glob in Expose)
         {
@@ -375,6 +385,9 @@ public static class McpClientCatalog
             // The native installer, then the Homebrew cask (code.claude.com/docs/en/setup).
             InstallFolders = ["~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"],
             Configuration = McpConfigLocation.ClaudeCode,
+            LoadStep = "start a new Claude Code session",
+            OwnQuestion = McpOwnQuestionFormat.AllowedTools,
+            OwnQuestionFile = McpConfigLocation.ClaudeCodeSettings,
             Scope = ["--scope", "user"],
             AddOptions = ["--transport", "stdio"],
             Expands = ["${"],
@@ -384,12 +397,19 @@ public static class McpClientCatalog
             // The standalone installer, then the Homebrew cask and npm under Homebrew's or nodejs.org's Node (github.com/openai/codex).
             InstallFolders = ["~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"],
             Configuration = McpConfigLocation.Codex,
+            LoadStep = "start a new Codex session",
+            OwnQuestion = McpOwnQuestionFormat.ToolTables,
+            OwnQuestionFile = McpConfigLocation.Codex.PathOn,
         },
         new("gemini-cli", "Gemini CLI", McpWiring.OwnCli, "gemini")
         {
             // npm under Homebrew's or nodejs.org's Node and Homebrew, then MacPorts (github.com/google-gemini/gemini-cli).
             InstallFolders = ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"],
             Configuration = McpConfigLocation.GeminiCli,
+            LoadStep = "enter /mcp reload in Gemini CLI",
+            LoadCommand = "/mcp reload",
+            OwnQuestion = McpOwnQuestionFormat.PolicyFile,
+            OwnQuestionFile = McpConfigLocation.GeminiPolicy,
             Scope = ["--scope", "user"],
             ProgramBeforeSeparator = true,
             Expands = ["$"],
@@ -401,6 +421,9 @@ public static class McpClientCatalog
             // Its install script, then the Homebrew cask devin-cli (docs.devin.ai).
             InstallFolders = ["~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"],
             Configuration = McpConfigLocation.Devin,
+            LoadStep = "start a new Devin session",
+            OwnQuestion = McpOwnQuestionFormat.AllowedTools,
+            OwnQuestionFile = McpConfigLocation.DevinSettings,
             Scope = ["-s", "user"],
             Expands = ["${"],
         },
@@ -416,18 +439,19 @@ public static class McpClientCatalog
         new("cursor", "Cursor", McpWiring.ConfigFile, Executable: null)
         {
             Configuration = McpConfigLocation.Cursor,
+            LoadStep = "restart Cursor",
             Launcher = "cursor",
             MacApp = "Cursor.app",
             Expands = ["${"],
-            ReadsAtLaunch = true,
             InstallLink = McpInstallLinkFormat.Cursor,
         },
-        new("claude-desktop", "Claude Desktop", McpWiring.ConfigFile, Executable: null)
+        new(McpClient.ClaudeDesktopId, "Claude Desktop", McpWiring.ConfigFile, Executable: null)
         {
             Platforms = McpClientPlatforms.Windows | McpClientPlatforms.MacOS,
             Configuration = McpConfigLocation.ClaudeDesktop,
+            LoadStep = "restart Claude Desktop",
+            CanSetItselfUp = false,
             MacApp = "Claude.app",
-            ReadsAtLaunch = true,
         },
     ];
 

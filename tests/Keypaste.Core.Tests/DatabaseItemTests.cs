@@ -180,6 +180,26 @@ public sealed class DatabaseItemTests : IDisposable
         Assert.Equal($"holds the KeePass placeholder {shown}, which names a field keypaste never releases", fill.Refusal);
     }
 
+    /// <summary>
+    /// A field that is itself a project's variable, by the name its item is titled with, is hidden and protected by keypaste; the address
+    /// built from it still fills it in everywhere, and a run's output is scrubbed of it.
+    /// </summary>
+    [Fact]
+    public void A_projects_hidden_value_still_fills_the_address_built_in_its_own_item()
+    {
+        var name = new EntryName(string.Empty, DatabaseEngines.DatabaseField);
+        Assert.Equal(ItemEditOutcome.Edited, _vault.EditItem(_billing, new ItemEdit { Title = name.Title }).Outcome);
+        _vault.Save();
+        Assert.True(_vault.Fields(name)!.Single(field => field.Name == DatabaseEngines.DatabaseField).IsProtected);
+        const string filled = "postgresql://app_rw:" + _password + "@db.acme.internal:5432/billing?sslmode=verify-full";
+
+        var resolved = EnvResolution.Resolve(_vault, "billing", "prod", new ManualClock());
+        Assert.Contains(new EnvVariable(DatabaseEngines.UrlField, filled), resolved.Variables);
+        Assert.Contains("billing", resolved.Fills.Select(fill => fill.Value));
+        Assert.Equal(filled, _vault.FillPlaceholders(name, _template)!.Value);
+        Assert.Null(_vault.PlaceholdersHeld(name)!.Single(pair => pair.Key == DatabaseEngines.UrlField).Value.Refused);
+    }
+
     [Fact]
     public void Its_items_group_by_engine_host_and_port_one_user_each()
     {

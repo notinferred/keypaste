@@ -70,6 +70,31 @@ public sealed class SessionAuthorityClientsTests : IDisposable
     }
 
     [Fact]
+    public async Task AToolThatOnlyLoadedKeypaste_HasNotAsked_AndSayingItIsStillThereIsNoRequest()
+    {
+        var authority = Authority();
+        var loaded = _fixture.Clock.GetUtcNow();
+        await Attach(authority, "conn-1", new AttachClient("claude-code", null, "cc"));
+        Assert.False(Assert.Single(authority.Clients).HasAsked);
+
+        _fixture.Clock.Advance(TimeSpan.FromMinutes(1));
+        await Attach(authority, "conn-1", new AttachClient("claude-code", null, "cc"));
+        Assert.Equal((false, loaded, loaded), Seen());
+
+        await authority.ListAsync(new NamesRequest(["env/**"]) { Vault = VaultPath, Session = "session-one" }, "conn-1", Token);
+        var asked = _fixture.Clock.GetUtcNow();
+        _fixture.Clock.Advance(TimeSpan.FromMinutes(1));
+        await Attach(authority, "conn-1", new AttachClient("claude-code", null, "cc"));
+        Assert.Equal((true, loaded, asked), Seen());
+
+        (bool HasAsked, DateTimeOffset AttachedAt, DateTimeOffset LastRequestAt) Seen()
+        {
+            var client = Assert.Single(authority.Clients);
+            return (client.HasAsked, client.AttachedAt, client.LastRequestAt);
+        }
+    }
+
+    [Fact]
     public async Task ADisconnect_RemovesIt()
     {
         var authority = Authority();

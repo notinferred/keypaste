@@ -23,6 +23,8 @@ def release_component($name; $version):
           error("\($name) \($version) needs attestation and package kinds for exactly its published RIDs")
         else . end
       | $component
+      # A version published before the Claude Desktop extension has none.
+      | .desktop_extension = ($release.desktop_extension == true)
       | .targets = [
           $release.rids[] as $rid
           | [$component.targets[] | select(.rid == $rid)]

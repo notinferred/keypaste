@@ -1,5 +1,6 @@
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
+using Keypaste.Mcp.Tools;
 using Xunit;
 
 namespace Keypaste.Mcp.Tests;
@@ -58,7 +59,7 @@ public sealed class ConnectionCheckTests
         var answer = await check.RequestAsync(Assert.Single((await check.ListAsync(Token)).Entries), Token);
 
         Assert.Equal(McpCheckOutcome.Denied, answer.Outcome);
-        Assert.StartsWith("keypaste: DENIED.", answer.Said, StringComparison.Ordinal);
+        Assert.Equal(ToolText.DeniedByHuman, answer.Said);
     }
 
     [Fact]

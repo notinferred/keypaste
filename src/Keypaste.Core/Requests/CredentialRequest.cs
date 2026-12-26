@@ -54,6 +54,9 @@ public sealed record CredentialRequest
     /// </remarks>
     public string? ClientLabel { get; init; }
 
+    /// <summary>Whether the agent's call waits for the person. One that doesn't is told at once that they were asked, and collects the answer by asking again.</summary>
+    public bool Waits { get; init; } = true;
+
     /// <summary>The vault this connection attached to.</summary>
     public string Vault { get; init; } = string.Empty;
 
@@ -111,6 +114,9 @@ public sealed record CredentialReply
 
     /// <summary>The field's type and what a release of it gives, such as <c>one-time code: current code only</c>, for the audit line; never sent.</summary>
     internal string? Typed { get; init; }
+
+    /// <summary>What settled the request where <see cref="Method"/> doesn't say which rule or default did, for the audit line; never sent.</summary>
+    internal AuditDecider? Decided { get; init; }
 
     /// <summary>A description with the credential left out.</summary>
     /// <returns>The decision and method, and never the value.</returns>

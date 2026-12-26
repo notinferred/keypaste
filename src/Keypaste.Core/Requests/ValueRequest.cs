@@ -41,8 +41,8 @@ public sealed record ValueRequest
     /// <summary>The bridge's <c>--client-label</c>, or null.</summary>
     public string? ClientLabel { get; init; }
 
-    /// <summary>Whether this bridge was started with <c>--allow-run</c>, so it offers the run tool that Use once needs.</summary>
-    public bool AllowRun { get; init; }
+    /// <summary>Whether the agent's call waits for the person. One that doesn't is told at once that they were asked, and collects the answer by asking again.</summary>
+    public bool Waits { get; init; } = true;
 
     /// <summary>The vault this connection attached to.</summary>
     public string Vault { get; init; } = string.Empty;
@@ -72,18 +72,12 @@ public enum ValueOutcome
     /// <summary>The person typed a value and saved it as a field.</summary>
     Saved = 2,
 
-    /// <summary>The person put an item that holds it in the project's stage.</summary>
-    Linked = 3,
-
-    /// <summary>The person typed a value for one run, which waits for the agent's next run of the project's stage.</summary>
-    UseOnce = 4,
-
     /// <summary>The person chose another stage's value for this stage, which was saved as this stage's.</summary>
     Reused = 5,
 }
 
 /// <summary>The answer to a request for a value.</summary>
-/// <param name="Decision">Granted when something was released, saved, linked or held for a run.</param>
+/// <param name="Decision">Granted when something was released or saved.</param>
 /// <param name="Method">How it was decided.</param>
 /// <param name="Reason">keypaste's own words.</param>
 public sealed record ValueReply(AuditDecision Decision, AuditMethod Method, string Reason)
@@ -97,11 +91,17 @@ public sealed record ValueReply(AuditDecision Decision, AuditMethod Method, stri
     /// <summary>The session that answered.</summary>
     public string? Session { get; init; }
 
-    /// <summary>Where it now lives, as a <c>kp://</c> reference with the variable's ID, once saved, linked or reused; otherwise null.</summary>
+    /// <summary>Where it now lives, as a <c>kp://</c> reference with the variable's ID, once saved or reused; otherwise null.</summary>
     public string? Reference { get; init; }
 
-    /// <summary>The item that holds it, by path, once saved, linked or released; otherwise null.</summary>
+    /// <summary>The item that holds it, by path, once saved or released; otherwise null.</summary>
     public string? Where { get; init; }
+
+    /// <summary>The UUID as hex of the item that holds it, for the audit line; never sent.</summary>
+    internal string? Item { get; init; }
+
+    /// <summary>What refused it where <see cref="Method"/> doesn't say which rule or default did, for the audit line; never sent.</summary>
+    internal AuditDecider? Decided { get; init; }
 
     /// <summary>The stored value, only for <see cref="ValueOutcome.Released"/>; never a value the person typed.</summary>
     public string? Value { get; init; }

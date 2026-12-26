@@ -52,7 +52,7 @@ public sealed class ItemPaneJourneyTests
                 created.AddEntry(new VaultEntry { GroupPath = "Work", Title = "bookmarklet", Password = "bm-pane", Url = "javascript:alert(document.cookie)" });
                 created.AddEntry(new VaultEntry { GroupPath = "Work", Title = "calculator", Password = "calc-pane", Url = "file:///C:/Windows/System32/calc.exe" });
                 created.AddEntry(new VaultEntry { GroupPath = "Personal", Title = "pane-bank", Password = "bank-pane", Url = "bank.example" });
-                TempVault.Sees(created, "n5");
+                TempVault.SeesInTheApp(created, "n5");
                 created.Save();
             }
 
@@ -127,8 +127,8 @@ public sealed class ItemPaneJourneyTests
             await using (var quiet = await ConnectAsync(app.Authority, vault, exposure: null))
             {
                 var reply = quiet.RequestAsync(Request(vault, session), Token).AsTask();
-                await Until(() => lifetime.Windows.Any(window => window is ApprovalWindow { IsVisible: true }));
-                var prompt = lifetime.Windows.OfType<ApprovalWindow>().Single(window => window.IsVisible);
+                await Until(() => lifetime.Windows.Any(window => window is AgentCardWindow { IsVisible: true }));
+                var prompt = lifetime.Windows.OfType<AgentCardWindow>().Single(window => window.IsVisible);
                 await Until(() => prompt.FindControl<Button>("AllowOnce")!.IsEffectivelyEnabled && prompt.HasBeenInFront);
                 DesktopApprovalTests.Click(prompt, "AllowOnce");
                 Assert.Equal(AuditDecision.Granted, (await reply.WaitAsync(_wait, Token))!.Decision);

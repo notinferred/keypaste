@@ -143,9 +143,10 @@ internal sealed partial class KeePassInterop
 
         if (email is not null)
         {
-            ApplyWrites(pwEntry, [EmailField(email)]);
+            ApplyWrites(pwEntry, [EmailField(email)], ownRevision: false);
         }
 
+        RefuseUnstorable(pwEntry);
         destination.AddEntry(pwEntry, true);
         return (title, pwEntry.Uuid.ToHexString());
     }
@@ -162,7 +163,7 @@ internal sealed partial class KeePassInterop
             return false;
         }
 
-        ApplyWrites(found.Entry, [EmailField(email)]);
+        ApplyWrites(found.Entry, [EmailField(email)], ownRevision: false);
         MarkEdited(found.Entry);
         return true;
     }

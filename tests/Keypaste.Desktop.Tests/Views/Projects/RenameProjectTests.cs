@@ -3,7 +3,6 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
-using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
@@ -14,16 +13,15 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Projects;
 
-/// <summary>Rename project… edits the name where it reads, its sidebar row or the title over the rail, with no form, and the folder's references follow it unasked.</summary>
+/// <summary>Rename project… edits the name where it reads, its sidebar row or the title over the rail, with no form.</summary>
 [Collection(nameof(ScreenDrawing))]
 [Trait("Level", "UI")]
 public sealed class RenameProjectTests
 {
     [Fact]
-    public Task The_name_is_typed_in_its_sidebar_row_and_the_folders_references_follow() => HeadlessSession.On(() =>
+    public Task The_name_is_typed_in_its_sidebar_row() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-rename-row-");
-        var file = Linked(shell);
         var box = Begin(shell);
 
         Assert.True(box.IsFocused);
@@ -38,12 +36,11 @@ public sealed class RenameProjectTests
         shell.Settle();
 
         Assert.Equal("payments", OpenIn(shell)?.Name);
-        Assert.Equal("STRIPE_KEY=kp://payments/dev/STRIPE_KEY\n", File.ReadAllText(file));
         var renamed = shell.Named<ListBox>("Nav").ContainerFromItem(shell.Shell.ProjectRowNamed("payments")!)!;
         Assert.True(renamed.IsFocused, "saving the name left the keyboard on nothing");
     });
 
-    /// <summary>The row keeps its height, its icon and its count, and the name its place, size and weight; what it is goes to a screen reader alone.</summary>
+    /// <summary>The row keeps its height and its icon, and the name its place, size and weight; what it is goes to a screen reader alone.</summary>
     [Fact]
     public Task Its_row_stays_as_it_was_but_for_the_line_under_it() => HeadlessSession.On(() =>
     {
@@ -54,7 +51,6 @@ public sealed class RenameProjectTests
         var nav = shell.Named<ListBox>("Nav");
         var row = nav.ContainerFromItem(shell.Shell.ProjectRowNamed("billing")!)!;
         var (height, name) = (row.Bounds.Height, DrawnName.Of(shell, row, "billing"));
-        var count = shell.Shell.ProjectRowNamed("billing")!.CountText;
         var next = Top(shell, "website");
 
         var box = Begin(shell);
@@ -64,7 +60,7 @@ public sealed class RenameProjectTests
         Assert.Equal(next, Top(shell, "website"));
         name.AssertIs(DrawnName.Of(shell, box));
         var said = row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text).ToList();
-        Assert.Equal([count], said);
+        Assert.Empty(said);
         Assert.Equal("Project name", AutomationProperties.GetName(box));
         var line = row.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("name-line"));
         Assert.Equal(row.Bounds.Width, line.Bounds.Width);
@@ -148,12 +144,11 @@ public sealed class RenameProjectTests
         Assert.Equal("payments", OpenIn(shell)!.RenameTo);
     });
 
-    /// <summary>A save the file refuses leaves the vault, the folder's file and the name being typed as they were.</summary>
+    /// <summary>A save the file refuses leaves the vault and the name being typed as they were.</summary>
     [Fact]
     public Task A_failed_save_changes_nothing() => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell("keypaste-rename-fails-");
-        var file = Linked(shell);
         Retype(shell, Begin(shell), "payments");
         var project = OpenIn(shell)!;
         File.WriteAllText(shell.Session.VaultPath!, "not a vault");
@@ -164,47 +159,6 @@ public sealed class RenameProjectTests
         Assert.True(project.IsRenaming);
         Assert.NotNull(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).Error);
         Assert.Equal(["billing"], shell.Session.Read(vault => ProjectCatalog.Read(vault).Names, []));
-        Assert.Equal("STRIPE_KEY=kp://billing/dev/STRIPE_KEY\n", File.ReadAllText(file));
-    });
-
-    /// <summary>Every folder linked to the project follows its new name, and one whose file can't be written is named while the rest follow.</summary>
-    [Fact]
-    public Task Every_linked_folder_follows_and_one_that_cant_is_named() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-rename-folders-");
-        var first = Linked(shell, "one");
-        var second = Linked(shell, "two");
-        var third = Linked(shell, "three");
-        using var held = new ReadOnlyFile(second);
-        Retype(shell, Begin(shell), "payments");
-
-        WindowInput.Enter(shell.Window);
-        shell.Settle();
-
-        Assert.Equal("payments", OpenIn(shell)?.Name);
-        Assert.Equal("STRIPE_KEY=kp://payments/dev/STRIPE_KEY\n", File.ReadAllText(first));
-        Assert.Equal("STRIPE_KEY=kp://payments/dev/STRIPE_KEY\n", File.ReadAllText(third));
-        var error = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).Error;
-        Assert.Contains(Path.Combine("two", EnvReferenceFile.FileName), error, StringComparison.Ordinal);
-        Assert.DoesNotContain(Path.Combine("one", EnvReferenceFile.FileName), error, StringComparison.Ordinal);
-    });
-
-    /// <summary>A stage's new name reaches every linked folder too.</summary>
-    [Fact]
-    public Task Every_linked_folder_follows_a_renamed_stage() => HeadlessSession.On(async () =>
-    {
-        using var shell = new RenderedShell("keypaste-rename-stage-folders-", vault => ProjectVariables.Set(vault, "billing", "staging", "STRIPE_KEY", "value"));
-        var files = new[] { Linked(shell, "one", "staging"), Linked(shell, "two", "staging"), Linked(shell, "three", "staging") };
-        using var held = new ReadOnlyFile(files[2]);
-        var project = shell.OpenProject();
-        project.Columns.Single(column => column.Name == "staging").Rename!.Execute(null);
-        project.StageRenameTo = "qa";
-
-        await project.ConfirmRenameStageCommand.ExecuteAsync(null);
-        shell.Settle();
-
-        Assert.All(files[..2], file => Assert.Equal("STRIPE_KEY=kp://billing/qa/STRIPE_KEY\n", File.ReadAllText(file)));
-        Assert.Contains(Path.Combine("three", EnvReferenceFile.FileName), Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).Error, StringComparison.Ordinal);
     });
 
     [Fact]
@@ -237,31 +191,5 @@ public sealed class RenameProjectTests
     {
         box.SelectAll();
         WindowInput.Type(shell.Window, name);
-    }
-
-    // A folder this computer allowed for the project, whose file names it.
-    private static string Linked(RenderedShell shell, string name = "work", string stage = "dev")
-    {
-        var folder = Directory.CreateDirectory(Path.Combine(shell.Home, name)).FullName;
-        shell.Session.Write(vault => ProjectSealKey.Ensure(vault, "billing").Changed, changed => changed);
-        using var read = shell.Session.Read();
-        Assert.True(shell.Session.FoldersOf(read.Vault!)!.TryAllow(folder, ProjectRecords.Find(read.Vault!, "billing")!.Id, string.Empty, DateTimeOffset.UnixEpoch, out var problem), problem);
-        var file = Path.Combine(folder, EnvReferenceFile.FileName);
-        File.WriteAllText(file, $"STRIPE_KEY=kp://billing/{stage}/STRIPE_KEY\n");
-        return file;
-    }
-
-    /// <summary>A file that can't be written until this is disposed, so the fixture can clear its folder.</summary>
-    private sealed class ReadOnlyFile : IDisposable
-    {
-        private readonly string _file;
-
-        internal ReadOnlyFile(string file)
-        {
-            _file = file;
-            File.SetAttributes(file, FileAttributes.ReadOnly);
-        }
-
-        public void Dispose() => File.SetAttributes(_file, FileAttributes.Normal);
     }
 }

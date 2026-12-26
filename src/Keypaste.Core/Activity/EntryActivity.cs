@@ -38,8 +38,8 @@ public sealed record EntryAgentAccess(EntryUse Use, IReadOnlyList<ClientAccess> 
 
 /// <summary>What one attached agent can name without having asked yet.</summary>
 /// <param name="Agent">How a screen names it: its label, else its name.</param>
-/// <param name="Reach">Whether it can name an entry, given the entry's own tags: the least of its bridge's announced exposure and its settings.</param>
-public sealed record AgentReach(string Agent, Func<EntryName, IReadOnlyList<string>, ExposureReach> Reach);
+/// <param name="Reach">How much of an entry it can name, given the entry's own tags, where the entry is or, when one is given, at a new place.</param>
+public sealed record AgentReach(string Agent, Func<EntryName, IReadOnlyList<string>, NewPlace?, ExposureReach> Reach);
 
 /// <summary>How much of an entry one attached agent sees before and after a move or rename.</summary>
 /// <param name="Agent">How a screen names the agent.</param>
@@ -90,11 +90,22 @@ public sealed class AuditReleases
 
     internal Dictionary<string, DateTimeOffset> FilledByItem { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>When a line about several items, such as a run's, last released each, by its UUID.</summary>
+    internal Dictionary<string, DateTimeOffset> SharedByItem { get; } = new(StringComparer.Ordinal);
+
     /// <summary>When an agent was last released each field of an entry it asked for one field of, by the entry's name.</summary>
     internal Dictionary<string, Dictionary<string, DateTimeOffset>> FieldsByName { get; } = new(StringComparer.Ordinal);
 
     /// <summary>The last change to each entry the log records, by the entry's name.</summary>
     internal Dictionary<string, EntryChange> ChangesByName { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>When an item, by its UUID as hex, was last released or filled in, or null for never.</summary>
+    internal DateTimeOffset? LastUseOf(string item) => new[]
+    {
+        ByItem.TryGetValue(item, out var clients) ? clients.Values.Max(access => (DateTimeOffset?)access.LastAt) : null,
+        FilledByItem.TryGetValue(item, out var filled) ? filled : null,
+        SharedByItem.TryGetValue(item, out var shared) ? shared : null,
+    }.Max();
 }
 
 /// <summary>
@@ -119,7 +130,6 @@ public sealed class EntryActivity
     private readonly DateTimeOffset _now;
     private readonly Dictionary<string, Dictionary<string, ClientAccess>> _released = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Dictionary<string, ClientAccess>> _releasedItems = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _waiting = new(StringComparer.Ordinal);
     private readonly HashSet<string> _waitingItems = new(StringComparer.Ordinal);
     private readonly AuditReleases _folded;
     private readonly ApproverActivity _live;
@@ -165,9 +175,11 @@ public sealed class EntryActivity
         {
             FoldChange(folded, entry, vaultKey);
 
-            // A terminal's edit or lookup, an agent's item change, a merge, a kind change and a rule's change or end name items but release nothing, so none is a use.
+            // A listing, a search, a terminal's edit or lookup, an agent's item change, a merge, a kind change and a rule's change or end name items but release nothing, so none is a use.
             if (!entry.Granted
                 || entry.At is not { } at
+                || string.Equals(entry.Tool, AuditTools.List, StringComparison.Ordinal)
+                || string.Equals(entry.Tool, AuditTools.Find, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.Edit, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.ItemExists, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.ItemChange, StringComparison.Ordinal)
@@ -223,6 +235,11 @@ public sealed class EntryActivity
             {
                 Released(folded.ByItem, entry.Item, client, how, at, counted: true);
             }
+
+            foreach (var each in entry.Items)
+            {
+                Filled(folded.SharedByItem, each, at);
+            }
         }
 
         return folded;
@@ -265,33 +282,7 @@ public sealed class EntryActivity
 
         foreach (var waiting in live.Waiting)
         {
-            activity._waiting.Add(Key(waiting.Prompt.Entry));
-            activity._waitingItems.UnionWith(waiting.Prompt.AskedItems);
-        }
-
-        foreach (var run in live.WaitingRuns)
-        {
-            activity._waiting.UnionWith(run.Prompt.NamedEntries.Select(Key));
-        }
-
-        foreach (var env in live.WaitingEnvs)
-        {
-            activity._waiting.UnionWith(env.Prompt.NamedEntries.Select(Key));
-        }
-
-        foreach (var set in live.WaitingSets)
-        {
-            activity._waiting.UnionWith(set.Prompt.NamedEntries.Select(Key));
-        }
-
-        foreach (var save in live.WaitingSaves.Where(save => !save.Prompt.ForProject))
-        {
-            activity._waiting.Add(Key(save.Prompt.Where));
-        }
-
-        foreach (var change in live.WaitingChanges)
-        {
-            activity._waiting.Add(Key(change.Prompt.Item));
+            activity._waitingItems.UnionWith(waiting.Ask.Keys.Select(key => key.Item).OfType<string>());
         }
 
         return activity;
@@ -336,7 +327,7 @@ public sealed class EntryActivity
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(tags);
 
-        if (_reach.Any(agent => agent.Reach(entry, tags) != ExposureReach.None))
+        if (_reach.Any(agent => agent.Reach(entry, tags, null) != ExposureReach.None))
         {
             return true;
         }
@@ -355,34 +346,29 @@ public sealed class EntryActivity
         ArgumentNullException.ThrowIfNull(tags);
 
         return [.. _reach
-            .Where(agent => agent.Reach(entry, tags) != ExposureReach.None)
+            .Where(agent => agent.Reach(entry, tags, null) != ExposureReach.None)
             .Select(agent => agent.Agent)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)];
     }
 
-    /// <summary>The attached agents that can name an entry by its group and title alone, so a rename can take it out of their view.</summary>
-    /// <param name="entry">The entry.</param>
-    /// <returns>Each such agent's name once, in ordinal order; empty when none can.</returns>
-    public IReadOnlyList<string> SeeingByName(EntryName entry) => Seeing(entry, []);
-
     /// <summary>
-    /// How much of an entry each attached agent would see if it had another name, as moving it to another folder or renaming its folder gives it:
-    /// an agent's globs match group paths (<see cref="EntryExposure"/>), so a move can widen or narrow what it sees, from the whole entry to only its
-    /// project values or nothing, and back.
+    /// How much of an entry each attached agent would see at another place: what is set for a folder holds for what is in it, and a pattern kept
+    /// from an earlier keypaste matches names, so a move can widen or narrow what an agent sees, from the whole entry to only its project values
+    /// or nothing, and back; a rename can through a pattern alone.
     /// </summary>
     /// <param name="from">Its name now.</param>
-    /// <param name="to">The name it would have.</param>
-    /// <param name="tags">Its own tags, which a <c>tag:</c> pattern reads and a move keeps.</param>
+    /// <param name="to">Where it would be.</param>
+    /// <param name="tags">Its own tags, which it keeps.</param>
     /// <returns>Each agent whose reach would change, with its reach before and after, in ordinal order.</returns>
-    public SightChange SeeingAfterMove(EntryName from, EntryName to, IReadOnlyList<string> tags)
+    public SightChange SeeingOnce(EntryName from, NewPlace to, IReadOnlyList<string> tags)
     {
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(to);
         ArgumentNullException.ThrowIfNull(tags);
 
-        var before = ReachByAgent(from, tags);
-        var after = ReachByAgent(to, tags);
+        var before = ReachByAgent(from, tags, null);
+        var after = ReachByAgent(from, tags, to);
 
         return new SightChange(
         [
@@ -394,13 +380,13 @@ public sealed class EntryActivity
     }
 
     /// <summary>The most of an entry each attached agent reaches, by any of its exposures, leaving out those that reach nothing.</summary>
-    private Dictionary<string, ExposureReach> ReachByAgent(EntryName entry, IReadOnlyList<string> tags)
+    private Dictionary<string, ExposureReach> ReachByAgent(EntryName entry, IReadOnlyList<string> tags, NewPlace? to)
     {
         Dictionary<string, ExposureReach> reach = new(StringComparer.Ordinal);
 
         foreach (var agent in _reach)
         {
-            var level = agent.Reach(entry, tags);
+            var level = agent.Reach(entry, tags, to);
 
             if (level > reach.GetValueOrDefault(agent.Agent))
             {
@@ -492,7 +478,7 @@ public sealed class EntryActivity
         return new EntryUse(state, last);
     }
 
-    /// <summary>What is recorded of an entry, by its name or by its UUID, and whether a waiting request names it.</summary>
+    /// <summary>What is recorded of an entry, by its name or by its UUID, and whether a waiting request is about it, which its UUID alone tells.</summary>
     private (Dictionary<string, ClientAccess>? Released, bool Waiting) Recorded(EntryName entry, bool byItem)
     {
         if (byItem)
@@ -502,8 +488,7 @@ public sealed class EntryActivity
                 : (null, false);
         }
 
-        var key = KeyOf(entry);
-        return (_released.GetValueOrDefault(key), _waiting.Contains(key));
+        return (_released.GetValueOrDefault(KeyOf(entry)), false);
     }
 
     /// <summary>When the person's browser last filled an entry, by its name or by its UUID, or null.</summary>

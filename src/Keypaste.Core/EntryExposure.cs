@@ -53,7 +53,7 @@ public enum ExposureReach
 /// inherited rather than re-argued.
 /// </para>
 /// </remarks>
-public sealed class EntryExposure
+public sealed class EntryExposure : Approval.IAgentSight
 {
     /// <summary>The most globs one server may be given.</summary>
     public const int MaximumGlobs = 16;
@@ -250,6 +250,31 @@ public sealed class EntryExposure
         };
     }
 
+    /// <summary>Reads a pattern that names one project by its tag, so it can be kept by the project rather than by its name.</summary>
+    /// <param name="glob">A pattern <see cref="TryCreate"/> accepts.</param>
+    /// <param name="project">The project it names.</param>
+    /// <param name="stage">The one stage it names, or null.</param>
+    /// <param name="rest">What it reaches of that project: the same pattern for every project, with its stage where that holds a wildcard.</param>
+    /// <returns>Whether it names one project.</returns>
+    internal static bool TryReadProject(string glob, [NotNullWhen(true)] out string? project, out string? stage, out string rest)
+    {
+        (project, stage, rest) = (null, null, DefaultGlob);
+
+        if (!Selector.TryParse(glob, out var selector) || selector.Project.Contains(Wildcard, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        project = selector.Project;
+
+        if (selector.Environment is { } environment)
+        {
+            (stage, rest) = environment.Contains(Wildcard, StringComparison.Ordinal) ? (null, $"{DefaultGlob}:{environment}") : (environment, DefaultGlob);
+        }
+
+        return true;
+    }
+
     /// <summary>Whether a bridge, which cannot read tags, may forward a request for this field of this entry.</summary>
     /// <param name="name">The name as the agent wrote it.</param>
     /// <param name="field">The field asked for.</param>
@@ -275,6 +300,19 @@ public sealed class EntryExposure
         return Reach(name, []) == ExposureReach.Entry
             || (!ReservedGroups.IsReserved(name.GroupPath)
                 && projects.Any(project => _selectors.Any(selector => selector.Environment is null && MatchOne(selector.Project, project))));
+    }
+
+    /// <summary>What a setup line's patterns limit an agent to, or null where they limit nothing: none, the default or every item.</summary>
+    /// <param name="patterns">The patterns.</param>
+    /// <returns>The limit; one that reaches nothing where a pattern can't be read.</returns>
+    internal static EntryExposure? LimitOf(IReadOnlyList<string> patterns)
+    {
+        if (patterns.Count == 0 || patterns.SequenceEqual(_defaultGlobs, StringComparer.Ordinal))
+        {
+            return null;
+        }
+
+        return !TryCreate(patterns, out var limit, out _) ? Nothing : limit.Covers(Create([DoubleStar])) ? null : limit;
     }
 
     /// <summary>Whether this exposure provably reaches at least as far as another, entry by entry.</summary>

@@ -75,13 +75,13 @@ public sealed class EachFactOnceTests
         Assert.Equal("protected", ToolTip.GetTip(row));
 
         var menu = PressMenu(FieldMenu(shell, "API_TOKEN"));
-        Assert.Equal(["API_TOKEN", "Copy", "Reveal", "Edit", "Copy name", "-", "Generate value…", "Type and rules…", "Delete field"], Headers(menu));
+        Assert.Equal(["API_TOKEN", "Copy", "Reveal", "Edit", "Copy name", "-", "Generate value…", "Type…", "Delete field"], Headers(menu));
         Assert.All(menu.Items.OfType<MenuItem>(), item => Assert.True(item.IsEffectivelyEnabled, $"{item.Header} is off"));
         menu.Hide();
         RenderedShell.Drain();
 
         menu = PressMenu(FieldMenu(shell, "Region"));
-        Assert.Equal(["Region", "Copy", "Reveal", "Edit", "Copy name", "-", "Type and rules…", "Delete field"], Headers(menu));
+        Assert.Equal(["Region", "Copy", "Reveal", "Edit", "Copy name", "-", "Type…", "Delete field"], Headers(menu));
         menu.Hide();
     });
 
@@ -98,10 +98,10 @@ public sealed class EachFactOnceTests
         detail.CancelCommand.Press();
         RenderedShell.Drain();
 
-        Choose(PressMenu(FieldMenu(shell, "Region")), "Type and rules…");
+        Choose(PressMenu(FieldMenu(shell, "Region")), "Type…");
         shell.Settle();
-        Assert.Equal("Region", entries.Detail!.TypeAndRules?.Field);
-        entries.Detail.TypeAndRules!.CloseCommand.Execute(null);
+        Assert.Equal("Region", entries.Detail!.TypePopover?.Field);
+        entries.Detail.TypePopover!.CloseCommand.Execute(null);
         shell.Settle();
 
         Choose(PressMenu(FieldMenu(shell, "API_TOKEN")), "Delete field");
@@ -125,7 +125,7 @@ public sealed class EachFactOnceTests
 
         Assert.True(Command("Copy value").CanRun());
         Assert.False(Command("Generate value…").CanRun());
-        Assert.True(Command("Type and rules…").CanRun());
+        Assert.True(Command("Type…").CanRun());
 
         Command("Delete field").Run();
         RenderedShell.Drain();
@@ -380,7 +380,7 @@ public sealed class EachFactOnceTests
         Assert.Same(detail.EditorOf("API_TOKEN").Value, detail.GeneratorPopover?.Target);
     });
 
-    /// <summary>A type chosen in Type and rules rebuilds the rows, and the keyboard stays on the field it acted on.</summary>
+    /// <summary>A type chosen in Type rebuilds the rows, and the keyboard stays on the field it acted on.</summary>
     [Fact]
     public Task Retyping_a_field_keeps_the_keyboard_on_its_row() => HeadlessSession.On(() =>
     {
@@ -388,8 +388,8 @@ public sealed class EachFactOnceTests
         var entries = OpenGithub(shell);
         var field = shell.Commands.Menus.Single(menu => menu.Header == "Item").Entries.OfType<AppSubmenu>().Single(submenu => submenu.Header == "Field");
 
-        Choose(PressMenu(FieldMenu(shell, "Region")), "Type and rules…");
-        var secret = entries.Detail!.TypeAndRules!.Menu.Options.Single(option => option.Type == FieldType.Secret);
+        Choose(PressMenu(FieldMenu(shell, "Region")), "Type…");
+        var secret = entries.Detail!.TypePopover!.Menu.Options.Single(option => option.Type == FieldType.Secret);
         secret.Command.Execute(secret);
         Eventually.Holds(() => { shell.Settle(); return entries.Detail!.Fields.Single(field => field.Name == "Region").IsProtected; }, TimeSpan.FromSeconds(10), "the type was not saved");
 

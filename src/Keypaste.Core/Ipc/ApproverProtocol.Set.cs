@@ -81,6 +81,7 @@ public static partial class ApproverProtocol
                     ClientName = Optional(root, "client"),
                     ClientVersion = Optional(root, "client_version"),
                     ClientLabel = Optional(root, "client_label"),
+                    Waits = Waits(root),
                     Vault = vault,
                     Session = session,
                 }

@@ -11,6 +11,7 @@ using Keypaste.Core;
 using Keypaste.Core.Activity;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
@@ -303,6 +304,59 @@ public sealed class ItemListDrawnTests
         Assert.Equal(0, asked);
     });
 
+    /// <summary>A field's row follows its type, and its note being hidden, as either changes while the row shows: what agents get is said for the type it has now, and its value is masked or in the clear.</summary>
+    [Fact]
+    public Task A_fields_row_follows_its_type_as_it_changes() => HeadlessSession.On(() =>
+    {
+        var item = new EntryName(string.Empty, "server");
+        using var shell = new RenderedShell("keypaste-pane-types-", vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = item.Title, Username = "me", Password = "s-secret" });
+            vault.SetFields(item, [new FieldWrite("Config", "plain words", Protect: false, Type: FieldType.Text)]);
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == item.Title);
+        shell.Settle();
+        Holds(says: null, masked: false);
+
+        Retype(FieldType.PrivateKey);
+        Holds(says: Resources.Strings.AgentsDontGetItsValueUnlessYouAllowItInKeypaste, masked: null);
+
+        Retype(FieldType.Note);
+        Holds(says: null, masked: false);
+
+        Field().TypePopoverCommand.Execute(null);
+        entries.Detail!.TypePopover!.HideCommand!.Execute(null);
+        Holds(says: null, masked: true);
+
+        Field().TypePopoverCommand.Execute(null);
+        entries.Detail!.TypePopover!.HideCommand!.Execute(null);
+        Holds(says: null, masked: false);
+
+        EntryFieldRow Field() => entries.Detail!.Fields.Single(row => row.Name == "Config");
+
+        void Retype(FieldType type)
+        {
+            Field().TypePopoverCommand.Execute(null);
+            shell.Settle();
+            var chosen = entries.Detail!.TypePopover!.Menu.Options.Single(option => option.Type == type);
+            chosen.Command.Execute(chosen);
+            shell.Settle();
+            entries.Detail!.Loosening?.Confirm.Execute(null);
+            Eventually.Holds(() => { shell.Settle(); return Field().Type == type; }, TimeSpan.FromSeconds(10), $"the field did not become {type}");
+        }
+
+        void Holds(string? says, bool? masked) => Eventually.Holds(
+            () =>
+            {
+                shell.Settle();
+                var row = shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(drawn => drawn is { IsEffectivelyVisible: true, DataContext: EntryFieldRow { Name: "Config" } });
+                var lines = row.GetVisualDescendants().OfType<Control>().Where(part => part is { Name: "AgentsGetLine", IsEffectivelyVisible: true }).SelectMany(line => line.GetVisualDescendants().OfType<TextBlock>()).Where(text => !string.IsNullOrEmpty(text.Text)).Select(text => text.Text).ToList();
+                return (says is null ? lines.Count == 0 : lines.Contains(says)) && (masked is null || row.GetVisualDescendants().OfType<CopyableValue>().First(value => value.IsEffectivelyVisible).Masked == masked);
+            },
+            TimeSpan.FromSeconds(10), $"the row does not say '{says}' with its value masked: {masked}");
+    });
+
     /// <summary>The open item's editors, problems and history are made when they first show, whole and said aloud as they come, and stay out of sight again after.</summary>
     [Fact]
     public Task An_open_item_makes_its_seldom_shown_parts_only_when_they_show() => HeadlessSession.On(() =>
@@ -537,7 +591,7 @@ public sealed class ItemListDrawnTests
     private static EntryActivity Released(string title) => EntryActivity.Build(
         [], string.Empty, ApproverActivity.None,
         [new ReleaseSeen(title, "claude-code", "always allowed", AppClock.Start.AddMinutes(-4))],
-        AppClock.Start, [new AgentReach("claude-code", (_, _) => ExposureReach.Entry)]);
+        AppClock.Start, [new AgentReach("claude-code", (_, _, _) => ExposureReach.Entry)]);
 
     private static ListBoxItem RowOf(RenderedShell shell, string title) =>
         shell.Named<ListBox>("Rows").GetVisualDescendants().OfType<ListBoxItem>().Single(row => row.DataContext is EntryRow { } item && item.Title == title);

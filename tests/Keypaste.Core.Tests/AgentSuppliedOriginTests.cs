@@ -1,6 +1,7 @@
 using System.Text;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Xunit;
@@ -37,6 +38,26 @@ public sealed class AgentSuppliedOriginTests : IDisposable
         Assert.EndsWith("; rotate it", origin.Shown, StringComparison.Ordinal);
     }
 
+    /// <summary>Two items of the stage sharing a folder and title stopped every new value an agent saved there.</summary>
+    [Fact]
+    public async Task Two_items_sharing_a_name_never_stop_a_save_to_their_stage()
+    {
+        foreach (var user in new[] { "alice", "bob" })
+        {
+            _owner.Vault.AddEntry(new VaultEntry { GroupPath = "env/acme", Title = "Mail", Username = user });
+            var item = _owner.Vault.ReadEntries().Single(entry => entry.Username == user);
+            _owner.Vault.AddTag(EntryName.Of(item) with { Uuid = item.Uuid }, "env:acme:dev");
+        }
+
+        _owner.Vault.Save();
+
+        var reply = await _owner.SaveAsync(new SaveRequest { Project = "acme", Environment = "dev", Key = "STRIPE_KEY", Reason = "new key", Exposure = ["**"], Value = _supplied });
+
+        Assert.Equal(AuditDecision.Granted, reply.Decision);
+        Assert.DoesNotContain("Mail", reply.Where, StringComparison.Ordinal);
+        Assert.Equal(_supplied, _owner.Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "STRIPE_KEY"), "STRIPE_KEY")));
+    }
+
     [Fact]
     public async Task The_origin_stops_counting_once_the_value_changes_here_or_in_another_app()
     {
@@ -60,17 +81,15 @@ public sealed class AgentSuppliedOriginTests : IDisposable
     }
 
     [Fact]
-    public async Task Replacing_a_value_an_agent_supplied_names_who_supplied_it_and_when()
+    public async Task Replacing_a_value_an_agent_supplied_is_asked_and_logged_as_a_replacement()
     {
         await _owner.SaveAsync(new SaveRequest { Item = "work/stripe", Field = "STRIPE_KEY", Reason = "new key", Exposure = ["**"], Value = _supplied });
-        _owner.Channel.AnswerSupplied = _ => (0, false);
         _owner.Clock.Advance(TimeSpan.FromMinutes(2));
 
         await _owner.SaveAsync(new SaveRequest { Item = "work/stripe", Field = "STRIPE_KEY", Reason = "another key", Exposure = ["**"], Value = "rk_test_SECOND" });
 
-        var target = _owner.Channel.SuppliedPrompts[^1].Targets[0];
-        Assert.True(target.Replaces);
-        Assert.Equal($"supplied by claude-code on {DateOnly.FromDateTime(_owner.Clock.GetLocalNow().DateTime).ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}", target.Changed);
+        Assert.Equal([false, true], _owner.Channel.Questions.Select(question => question.Ask.KeyHasValue));
+        Assert.Equal([false, true], _owner.Log.Lines().Select(line => line.GetProperty("reason").GetString()!.EndsWith(RequestRecords.InPlaceOfAnother, StringComparison.Ordinal)));
     }
 
     [Fact]

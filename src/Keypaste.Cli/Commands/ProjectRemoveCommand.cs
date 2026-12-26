@@ -7,12 +7,12 @@ using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
 
-/// <summary>Removes one variable: <c>keypaste project rm [project] &lt;KEY&gt; [--stage &lt;stage&gt;] [--entry &lt;entry&gt;]</c>.</summary>
+/// <summary>Removes one variable: <c>keypaste project rm &lt;project&gt; &lt;KEY&gt; [--stage &lt;stage&gt;] [--entry &lt;entry&gt;]</c>.</summary>
 /// <remarks>The field leaves the entry tagged into the stage, whose history keeps the value; no entry is deleted.</remarks>
 internal static class ProjectRemoveCommand
 {
-    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one this folder's sealed .env.keypaste names");
-    private static readonly Argument<string?> _key = Syntax.Optional("KEY", "the variable");
+    private static readonly Argument<string> _project = Syntax.Operand("project", "the project");
+    private static readonly Argument<string> _key = Syntax.Operand("KEY", "the variable");
 
     internal static CliVerb Command { get; } = new("rm", "remove a variable", Execute)
     {
@@ -21,22 +21,14 @@ internal static class ProjectRemoveCommand
 
     private static int Execute(ParseResult line, CliContext context)
     {
-        if (!ProjectCommand.TryStage(line, out var named, out var stageError))
+        if (!ProjectCommand.TryStage(line, out var profile, out var stageError))
         {
             context.Refuse($"keypaste project rm: {stageError}");
             return ExitCode.UsageError;
         }
 
-        // The project is the first operand only when both are given.
-        var (namedProject, key) = line.GetValue(_key) is { } second
-            ? (line.GetValue(_project), second)
-            : (null, line.GetValue(_project));
-
-        if (key is null)
-        {
-            context.Refuse("keypaste project rm: expected KEY");
-            return ExitCode.UsageError;
-        }
+        var project = line.GetValue(_project)!;
+        var key = line.GetValue(_key)!;
         var assumeYes = line.GetValue(CliOptions.Yes);
         var json = line.GetValue(CliOptions.Json);
 
@@ -54,31 +46,11 @@ internal static class ProjectRemoveCommand
             return ExitCode.UsageError;
         }
 
-        if (!ProjectCommand.TryProject(context, namedProject, out var project, out var folderFile, out var projectError))
-        {
-            context.Refuse($"keypaste project rm: {projectError}");
-            return ExitCode.UsageError;
-        }
-
-        var profile = named;
-
         var edit = new EnvRemoveKey(project, profile, key, line.GetValue(CliOptions.Entry));
-        var folder = string.Empty;
-        var route = new OwnerRoute("project rm", _ => edit, (done, asked) => EditJson.Write(asked, json, done, Done(done, ProjectCommand.FolderDetail(asked, folderFile, done.Project ?? project, profile), asked), done.Project ?? project, profile))
-        {
-            Folder = folderFile,
-        };
+        var route = new OwnerRoute("project rm", _ => edit, (done, asked) => EditJson.Write(asked, json, done, Done(done, asked), project, profile));
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
         {
-            if (!ProjectCommand.TryVerified(context, path, vault, folderFile, project, out project, out var unverified))
-            {
-                context.Refuse($"keypaste project rm: {unverified}");
-                return ExitCode.UsageError;
-            }
-
-            edit = edit with { Project = project };
-            folder = ProjectCommand.FolderDetail(context, folderFile, project, profile);
             var check = TerminalEdits.Check(vault, edit, EditLines.Scene(context));
             if (check.Refusal is { } refused)
             {
@@ -102,14 +74,14 @@ internal static class ProjectRemoveCommand
             }
 
             vault.Save();
-            return EditJson.Write(context, json, result.Done!, Done(result.Done!, folder, context), project, profile);
+            return EditJson.Write(context, json, result.Done!, Done(result.Done!, context), project, profile);
         });
     }
 
     /// <summary>Says which item the variable left, and that its value stays in that item's history.</summary>
-    internal static int Done(EditDone done, string folder, CliContext context)
+    internal static int Done(EditDone done, CliContext context)
     {
-        context.Stderr.WriteLine($"Removed {done.Names[0]} from {EntryName.Shown(done.Entry!)} (its value stays in the item's history, or in Trash with an item left holding nothing else){folder}");
+        context.Stderr.WriteLine($"Removed {done.Names[0]} from {EntryName.Shown(done.Entry!)} (its value stays in the item's history, or in Trash with an item left holding nothing else)");
         return ExitCode.Success;
     }
 }

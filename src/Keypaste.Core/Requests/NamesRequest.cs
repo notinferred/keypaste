@@ -24,6 +24,9 @@ public sealed record NamesRequest(IReadOnlyList<string> Exposure)
 
     /// <summary>Whether it waits while another program's save to the vault waits to be reloaded; a bridge serving several vaults asks each without waiting first.</summary>
     public bool Waits { get; init; } = true;
+
+    /// <summary>Whether the bridge asks only to find which of its vaults holds an item, and shows the agent none of the names; an app that doesn't know it records a listing.</summary>
+    public bool Locates { get; init; }
 }
 
 /// <summary>The entries the approver is willing to have shown, or why there are none.</summary>

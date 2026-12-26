@@ -311,7 +311,7 @@ public sealed class EntryExposureTests
             var reply = await handler.RequestAsync(
                 new CredentialRequest
                 {
-                    Entry = EntryHandle.For(Name(ReservedGroups.Tokens, "7d2e91c0")),
+                    Entry = TestItems.HandleIn(vault, Name(ReservedGroups.Tokens, "7d2e91c0")),
                     Field = "password",
                     Reason = "read the verifier",
                     Exposure = ["**"],

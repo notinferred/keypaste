@@ -1331,7 +1331,7 @@ public sealed partial class SessionBrowsersTests
 
         await link.ReleaseAsync(Release("https://shop.example/", shop), Token);
 
-        Assert.Contains("type the value itself in keypaste", _log.Lines()[^1].GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.Contains("type its value in keypaste", _log.Lines()[^1].GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]

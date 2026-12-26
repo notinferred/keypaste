@@ -17,16 +17,6 @@ public sealed class ServedFiles : IDisposable
 
     private ServedFiles(List<(string Key, IServedFile File)> served) => _served = served;
 
-    /// <summary>Whether a set holds a File variable, whose value is its content as base64 until it is served.</summary>
-    /// <param name="variables">The set.</param>
-    /// <returns><see langword="true"/> when one of them <see cref="EnvVariable.IsFile"/>.</returns>
-    public static bool AnyIn(IReadOnlyList<EnvVariable> variables)
-    {
-        ArgumentNullException.ThrowIfNull(variables);
-
-        return variables.Any(variable => variable.IsFile);
-    }
-
     /// <summary>Starts serving each File variable of a set; nothing is served when one cannot be (law 7).</summary>
     /// <param name="variables">The set; each File variable's value is its content as base64.</param>
     /// <param name="served">What serves them, to be disposed when the run ends.</param>

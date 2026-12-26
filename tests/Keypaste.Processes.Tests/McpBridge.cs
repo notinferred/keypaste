@@ -16,14 +16,21 @@ internal sealed class McpBridge : IDisposable
     internal RunningProcess Process => _bridge;
 
     /// <summary>Starts the bridge for <paramref name="vault"/>, else <paramref name="workspace"/>'s vault, exposing <paramref name="exposure"/>, and initializes it.</summary>
-    /// <remarks>A null <paramref name="exposure"/> passes none, leaving what the agent sees to the owner's rules.</remarks>
-    internal static McpBridge Start(Workspace workspace, string? exposure = "env/**", string label = "ci-probe", string? vault = null, params string[] options)
+    /// <remarks>A null <paramref name="exposure"/> passes none, leaving what the agent sees to the owner's rules; a null <paramref name="label"/> starts a bridge without a name.</remarks>
+    internal static McpBridge Start(Workspace workspace, string? exposure = "env/**", string? label = "ci-probe", string? vault = null, params string[] options)
     {
         string[] expose = exposure is null ? [] : ["--expose", exposure];
-        var bridge = new McpBridge(RunningProcess.Start(
+        string[] name = label is null ? [] : ["--client-label", label];
+        return Initialized(RunningProcess.Start(
             Built.Keypaste,
             workspace.Environment,
-            ["mcp", "--vault", vault ?? workspace.Vault, .. expose, "--audit-log", workspace.BridgeLog, "--client-label", label, .. options]));
+            ["mcp", "--vault", vault ?? workspace.Vault, .. expose, "--audit-log", workspace.BridgeLog, .. name, .. options]));
+    }
+
+    /// <summary>Initializes a bridge started some other way than <see cref="Start"/> does.</summary>
+    internal static McpBridge Initialized(RunningProcess started)
+    {
+        var bridge = new McpBridge(started);
         bridge.Ask("initialize", new JsonObject
         {
             ["protocolVersion"] = "2025-11-25",
@@ -85,6 +92,9 @@ internal sealed class McpBridge : IDisposable
         }.ToJsonString());
 
     /// <summary>Whether a tool call's reply is an error, which no released value is part of.</summary>
+    /// <summary>The words an answer gives the agent, which are its only content.</summary>
+    internal static string Text(JsonElement reply) => reply.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!;
+
     internal static bool IsError(JsonElement reply) => reply.GetProperty("result").GetProperty("isError").GetBoolean();
 
     /// <summary>Closes the client's side and waits for the bridge to exit.</summary>

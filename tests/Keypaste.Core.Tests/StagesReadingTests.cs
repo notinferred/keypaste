@@ -55,7 +55,7 @@ public sealed class StagesReadingTests : IDisposable
     public void A_stage_whose_link_leads_nowhere_yet_is_named()
     {
         Linked("First", "FIRST_KEY", _source, "API_KEY", "env:shop:prod");
-        Assert.True(_vault.SetFields(_source, [new FieldWrite("API_KEY", "kp:///services/Gone#KEY")]));
+        Assert.True(_vault.SetFields(_source, [new FieldWrite("API_KEY", "kp:///services/Gone?id=00000000000000000000000000000000#KEY")]));
 
         Assert.Equal(["billing/dev", "shop/prod"], Reading());
     }

@@ -193,14 +193,14 @@ public static class KpReferences
             : path.Append('#').Append(CredentialFields.IsReleasable(field) ? field : Encode(field)).ToString();
     }
 
-    /// <summary>How a screen names an entry: its entry reference.</summary>
-    /// <param name="entry">The entry.</param>
+    /// <summary>How a screen names an entry: its entry reference, with the item's UUID, which a field needs to follow it.</summary>
+    /// <param name="entry">The entry, with its UUID where the vault gave it one.</param>
     /// <returns>The reference, or null for an entry no reference resolves: untitled, or in a reserved group.</returns>
     public static string? ForEntry(EntryName entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
 
-        return entry.Title.Length == 0 || ReservedGroups.IsReserved(entry.GroupPath) ? null : For(entry);
+        return entry.Title.Length == 0 || ReservedGroups.IsReserved(entry.GroupPath) ? null : For(entry, item: entry.Uuid);
     }
 
     private static bool TryParseEnv(string rest, [NotNullWhen(true)] out KpReference? reference, out string error)

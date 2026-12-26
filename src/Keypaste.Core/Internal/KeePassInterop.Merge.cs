@@ -3,6 +3,8 @@ extern alias KeePass;
 using KeePass::KeePassLib;
 using KeePass::KeePassLib.Interfaces;
 using KeePass::KeePassLib.Security;
+using Keypaste.Core.Projects;
+using Keypaste.Core.Upgrades;
 
 namespace Keypaste.Core.Internal;
 
@@ -148,6 +150,7 @@ internal sealed partial class KeePassInterop
         private readonly PwDatabase _result;
         private readonly MergeBase _base;
         private readonly ContentDigests _digests;
+        private readonly ContentDigests _ties;
         private readonly Dictionary<PwUuid, PwGroup> _myGroups;
         private readonly Dictionary<PwUuid, PwEntry> _myEntries;
         private readonly HashSet<PwUuid> _theirGroups;
@@ -180,6 +183,9 @@ internal sealed partial class KeePassInterop
         // The file's smart groups before its root group can take the open copy's custom data whole.
         private readonly string? _theirSmartGroups;
 
+        // Each old .env item either copy's upgrade split into items of its variables' own.
+        private readonly HashSet<Guid> _splitHomes;
+
         // A history version keeps its content through a merge but for Hold's mark, which digests leave out, so its digests are taken once.
         private readonly Dictionary<PwEntry, byte[]> _versionDigests = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<PwEntry, byte[]> _versionHistoryCopyDigests = new(ReferenceEqualityComparer.Instance);
@@ -195,6 +201,7 @@ internal sealed partial class KeePassInterop
             _result = file._database;
             _base = lineage;
             _digests = new ContentDigests(lineage.Key);
+            _ties = new ContentDigests([.. "keypaste tie 1"u8]);
             _myGroups = GroupsOf(_mine).ToDictionary(group => group.Uuid);
             _myEntries = _mine.RootGroup.GetEntries(true).ToDictionary(entry => entry.Uuid);
             _groups = GroupsOf(_result).ToDictionary(group => group.Uuid);
@@ -207,9 +214,14 @@ internal sealed partial class KeePassInterop
             _theirBin = file.Bin();
             _theirSmartGroups = _result.RootGroup.CustomData.Get(SmartGroups.CustomDataKey);
             _sharedUntil = forked ? SharedUntil() : null;
+            _splitHomes = forked ? [.. open.ReadEnvReadings().Keys, .. file.ReadEnvReadings().Keys] : [];
         }
 
-        public void Dispose() => _digests.Dispose();
+        public void Dispose()
+        {
+            _digests.Dispose();
+            _ties.Dispose();
+        }
 
         /// <summary>Builds the result and says what it did.</summary>
         internal VaultMergeReport Run()
@@ -247,7 +259,7 @@ internal sealed partial class KeePassInterop
 
             return new VaultMergeReport(!Same(before, StateOf(_result, currentDigests: null)), conflicts, [.. _kept], renamed)
             {
-                Combined = [.. _combined.Select(entry => NameIn(_file, entry))],
+                Combined = [.. _combined.Select(entry => NameIn(_file, entry)).Where(name => !ReservedGroups.IsReserved(name.GroupPath))],
                 Taken = [.. _taken.Select(entry => NameIn(_file, entry)).Where(name => !ReservedGroups.IsReserved(name.GroupPath))],
                 Removed = [.. _removed],
                 Places = [.. PlacesReported()],
@@ -262,8 +274,8 @@ internal sealed partial class KeePassInterop
         /// </summary>
         private void MergeSmartGroups()
         {
-            var mine = SmartGroups.Read(_mine.RootGroup.CustomData.Get(SmartGroups.CustomDataKey));
-            var theirs = SmartGroups.Read(_theirSmartGroups);
+            var mine = ReadSmartGroups(_mine.RootGroup.CustomData.Get(SmartGroups.CustomDataKey));
+            var theirs = ReadSmartGroups(_theirSmartGroups);
             var merged = _sharedUntil is { } shared
                 ? SmartGroups.MergeForked(
                     mine,
@@ -272,7 +284,7 @@ internal sealed partial class KeePassInterop
                     new DateTime(_file.Now.Ticks, DateTimeKind.Utc),
                     _replacedSmartGroups,
                     _smartGroupOutcomes)
-                : SmartGroups.Merge(SmartGroups.Read(_base.SmartGroups), mine, theirs, _replacedSmartGroups);
+                : SmartGroups.Merge(ReadSmartGroups(_base.SmartGroups), mine, theirs, _replacedSmartGroups);
 
             if (merged.Count == 0)
             {
@@ -348,7 +360,8 @@ internal sealed partial class KeePassInterop
 
             // KDBX keeps no group history, so the file cannot show it descends: time decides, and a changed version that loses is named.
             bool myChange = _sharedUntil is not null || known is null || !Same(myDigest, known.Digest);
-            bool mineWins = Second(mine.LastModificationTime) > Second(theirs.LastModificationTime);
+            int later = Second(mine.LastModificationTime).CompareTo(Second(theirs.LastModificationTime));
+            bool mineWins = later > 0 || (later == 0 && myChange && _ties.Of(mine).AsSpan().SequenceCompareTo(_ties.Of(theirs)) > 0);
             string lost = mineWins ? theirs.Name : mine.Name;
             bool differs = _sharedUntil is not null && !Same(_digests.OfDetails(mine), _digests.OfDetails(theirs));
 
@@ -372,12 +385,20 @@ internal sealed partial class KeePassInterop
             }
         }
 
-        /// <summary>Whether the open copy's place wins: the copy that moved the object since the base, the later <c>LocationChanged</c> when both did, the file's on a tie.</summary>
-        private static bool MyPlaceWins(IStructureItem mine, IStructureItem theirs, BaseRecord? known)
+        /// <summary>
+        /// Whether the open copy's place wins: the only copy that moved the object since the base, else the later <c>LocationChanged</c>, and
+        /// in one second the group that sorts last, so every merge of two moves picks the same. A file whose move is older than the base's was
+        /// put there by another copy, so it is no move since.
+        /// </summary>
+        private static bool MyPlaceWins(PwGroup? myParent, PwGroup? theirParent, IStructureItem mine, IStructureItem theirs, BaseRecord? known)
         {
             bool iMoved = known is null || Moved(mine, known);
             bool theyMoved = known is null || Moved(theirs, known);
-            return iMoved && (!theyMoved || Second(mine.LocationChanged) > Second(theirs.LocationChanged));
+            int later = Second(mine.LocationChanged).CompareTo(Second(theirs.LocationChanged));
+
+            return iMoved != theyMoved
+                ? iMoved || later > 0
+                : later > 0 || (later == 0 && myParent is not null && theirParent is not null && myParent.Uuid.CompareTo(theirParent.Uuid) > 0);
         }
 
         private static bool Moved(IStructureItem item, BaseRecord known) =>
@@ -387,7 +408,7 @@ internal sealed partial class KeePassInterop
         {
             _base.Groups.TryGetValue(theirs.Uuid, out BaseGroup? known);
 
-            if (!MyPlaceWins(mine, theirs, known))
+            if (!MyPlaceWins(mine.ParentGroup, theirs.ParentGroup, mine, theirs, known))
             {
                 return;
             }
@@ -412,7 +433,7 @@ internal sealed partial class KeePassInterop
 
         private void Place(PwEntry mine, PwEntry theirs, BaseRecord? known)
         {
-            if (!MyPlaceWins(mine, theirs, known))
+            if (!MyPlaceWins(mine.ParentGroup, theirs.ParentGroup, mine, theirs, known))
             {
                 return;
             }
@@ -429,31 +450,48 @@ internal sealed partial class KeePassInterop
             theirs.PreviousParentGroup = mine.PreviousParentGroup;
         }
 
+        /// <summary>A copy an earlier keypaste wrote names a kind as that one did, which would read as no group at all.</summary>
+        private static IReadOnlyList<SmartGroup> ReadSmartGroups(string? stored) => SmartGroups.Read(KindNameUpgrade.RewriteSmartGroups(stored) ?? stored);
+
         /// <summary>
         /// Settles where an item or a folder a forked copy has elsewhere goes, and names it. The later place wins, but a move never buries it
-        /// in a folder the file recycled, and the copy's recycling is followed only when the copy had seen it as the file has it.
+        /// in a folder the file recycled, and the copy's recycling is followed only when the copy had seen it as the file has it. Of two places
+        /// taken in one second the one outside the recycle bin wins, else the group that sorts last, so every merge of the two picks the same.
         /// </summary>
         /// <param name="mine">It as the copy has it.</param>
         /// <param name="theirs">It in the result.</param>
         /// <param name="recycled">Whether the copy has it in its recycle bin.</param>
         /// <param name="seen">Whether the copy had seen its content, and for a folder everything in it, as the file has them.</param>
-        private void PlaceForked(IStructureItem mine, IStructureItem theirs, bool recycled, bool seen)
+        /// <param name="changedSince">Whether the file changed an item after the copy placed it.</param>
+        private void PlaceForked(IStructureItem mine, IStructureItem theirs, bool recycled, bool seen, bool changedSince = false)
         {
             PwGroup target = _groups[mine.ParentGroup.Uuid];
             bool binned = IsRecycled(theirs, _theirBin);
 
-            if (ReferenceEquals(theirs.ParentGroup, target) || (recycled && binned) || IsBin(theirs.Uuid) || IsReservedPlace(mine, theirs))
+            if (IsBin(theirs.Uuid) || IsReservedPlace(mine, theirs))
             {
                 return;
             }
 
+            if (ReferenceEquals(theirs.ParentGroup, target) || (recycled && binned))
+            {
+                // The later move there stays known, as one of an old .env item to the bin is listed for the person by its date.
+                if (Second(mine.LocationChanged) > Second(theirs.LocationChanged))
+                {
+                    MovedWhen(theirs, mine);
+                }
+
+                return;
+            }
+
             EntryName before = NameInFile(theirs);
-            bool later = Second(mine.LocationChanged) > Second(theirs.LocationChanged);
+            int order = Second(mine.LocationChanged).CompareTo(Second(theirs.LocationChanged));
+            bool later = order > 0 || (order == 0 && !recycled && (binned || target.Uuid.CompareTo(theirs.ParentGroup.Uuid) > 0));
 
             // Where the copy recycled it from is where the file has it, or the file's last move of it is older than what both share.
             bool follows = later && (recycled
-                ? seen && _result.RecycleBinEnabled
-                    && (mine.PreviousParentGroup.Equals(theirs.ParentGroup.Uuid) || Second(theirs.LocationChanged) < _sharedUntil)
+                ? _result.RecycleBinEnabled
+                    && (IsSplitHome(theirs) || (seen && (mine.PreviousParentGroup.Equals(theirs.ParentGroup.Uuid) || Second(theirs.LocationChanged) < _sharedUntil)))
                 : !ReferenceEquals(target, _theirBin) && !IsRecycled(target, _theirBin));
 
             // A move that would put a group inside itself keeps the file's place.
@@ -468,19 +506,43 @@ internal sealed partial class KeePassInterop
             {
                 group.ParentGroup.Groups.Remove(group);
                 target.AddGroup(group, true, false);
-                group.LocationChanged = mine.LocationChanged;
-                group.PreviousParentGroup = mine.PreviousParentGroup;
             }
             else if (theirs is PwEntry entry)
             {
                 entry.ParentGroup.Entries.Remove(entry);
                 target.AddEntry(entry, true, false);
-                entry.LocationChanged = mine.LocationChanged;
-                entry.PreviousParentGroup = mine.PreviousParentGroup;
+            }
+
+            MovedWhen(theirs, mine);
+
+            if (recycled && changedSince)
+            {
+                Report(before, deletedInFile: false, recycled: true);
+                return;
             }
 
             NotePlace(theirs, before, recycled ? MergePlaceOutcome.Recycled : MergePlaceOutcome.Moved);
         }
+
+        private static void MovedWhen(IStructureItem item, IStructureItem moved)
+        {
+            if (item is PwGroup group)
+            {
+                group.LocationChanged = moved.LocationChanged;
+                group.PreviousParentGroup = moved.PreviousParentGroup;
+            }
+            else if (item is PwEntry entry)
+            {
+                entry.LocationChanged = moved.LocationChanged;
+                entry.PreviousParentGroup = moved.PreviousParentGroup;
+            }
+        }
+
+        /// <summary>
+        /// Whether it is an old .env item an upgrade split, whose variables have items of their own that stay. Recycling it in a copy is then
+        /// listed for the person as each variable's removal, which leaving it in place would hide.
+        /// </summary>
+        private bool IsSplitHome(IStructureItem item) => item is PwEntry entry && _splitHomes.Contains(IdOf(entry));
 
         /// <summary>Recycles each folder a forked copy recycled, once its items are merged, unless the file holds in it something the copy may not have seen.</summary>
         private void RecycleForkedGroups()
@@ -611,6 +673,7 @@ internal sealed partial class KeePassInterop
             string? theirKind = theirs.CustomData.Get(ItemKinds.CustomDataKey);
             DateTime theirAccess = theirs.LastAccessTime;
             ulong theirUses = theirs.UsageCount;
+            bool changedSince = Second(theirs.LastModificationTime) > Second(mine.LocationChanged);
 
             // A record two copies hold differing only in the marks a save writes again is one record, whichever copy marked it.
             bool equal = Same(myDigest, theirDigest) || (IsReservedEntry(mine, theirs) && OnlyMarksDiffer(mine, theirs));
@@ -618,17 +681,27 @@ internal sealed partial class KeePassInterop
 
             // The file descends from the base when the base's version is in its history: its change is taken whatever the stamps say.
             // So is a later file whose version differs only in place and stamps, as KeePassXC stamps an entry it recycles and keeps no version.
+            bool followsMine = known is not null && (HeldIn(history, known.Digest) || KeptByKeePassXc(theirs, known));
             bool onlyTheirs = !equal && !onlyMine && known is not null && Same(myDigest, known.Digest)
-                && (HeldIn(history, known.Digest) || KeptByKeePassXc(theirs, known) || (Second(theirs.LastModificationTime) > Second(mine.LastModificationTime) && SameContent(mine, theirs)));
+                && (followsMine || (Second(theirs.LastModificationTime) > Second(mine.LastModificationTime) && SameContent(mine, theirs)));
             bool byTime = !equal && !onlyMine && !onlyTheirs;
             bool seen = _sharedUntil is null || equal || onlyMine || SameContent(mine, theirs);
             bool tie = byTime && Second(mine.LastModificationTime) == Second(theirs.LastModificationTime);
-            bool mineCurrent = onlyMine || (byTime && Second(mine.LastModificationTime) >= Second(theirs.LastModificationTime));
+            bool sameItem = byTime && SameButForANumber(mine, theirs);
+            bool mineCurrent = onlyMine || (byTime && (tie ? WinsTie(mine, theirs, sameItem) : Second(mine.LastModificationTime) > Second(theirs.LastModificationTime)));
             PwEntry? displaced = onlyMine || byTime ? VersionOf(mineCurrent ? theirs : mine) : null;
             PwEntry? newer = byTime ? VersionOf(mineCurrent ? mine : theirs) : null;
-            FieldsToKeep? combination = byTime && !IsReservedEntry(mine, theirs) ? FieldsOnlyTheOlderChanged(mine, theirs, displaced!, newer!) : null;
+            FieldsToKeep? combination = !byTime ? null
+                : IsReservedEntry(mine, theirs) ? UnreadFieldsOnlyTheOlderChanged(mine, theirs, displaced!, newer!)
+                : FieldsOnlyTheOlderChanged(mine, theirs, displaced!, newer!, (mineCurrent ? mine : theirs).History);
 
-            HiddenNotes? hiddenNotes = equal || byTime ? MergedHiddenNotes(mine, theirs) : null;
+            IdentifiedItem myLinks = _open.Identify(mine);
+            IdentifiedItem theirLinks = _file.Identify(theirs);
+            long sharedNumber = byTime && LatestSharedVersion(mine, theirs) is { } sharedVersion ? ReadIdentity(sharedVersion)?.Number ?? -1 : -1;
+
+            // A later file that never held this copy's version, as a conflicted copy's vault doesn't, may differ in the marks alone.
+            HiddenNotes? hiddenNotes = equal || byTime || (onlyTheirs && !followsMine) ? MergedHiddenNotes(mine, theirs) : null;
+            FormerNames? formerNames = byTime ? FormerNamesOf(mine).With(FormerNamesOf(theirs)) : null;
 
             // Each of this copy's versions the file lacks goes after the last version both hold that came before it, so one the file trimmed stays earliest.
             int at = 0;
@@ -640,6 +713,7 @@ internal sealed partial class KeePassInterop
                 if (shared >= 0)
                 {
                     at = shared + 1;
+                    KeepLaterLinks(history[shared].Entry, version);
                 }
                 else if (Hold(history, version, copy: true, kept: false, at))
                 {
@@ -660,10 +734,11 @@ internal sealed partial class KeePassInterop
             }
 
             combination?.ApplyTo(theirs);
+            bool settled = byTime && SettleWhatShows(theirs, displaced!, newer!, shareAVersion: LatestSharedVersion(mine, theirs) is not null);
 
             if (tie || combination is not null)
             {
-                // Two changes in one second: the open copy's is current, a second after every version and deletion it competes with.
+                // Two changes in one second: the one WinsTie picks is current, a second after every version and deletion it competes with.
                 theirs.LastModificationTime = After(history.Select(version => version.Entry.LastModificationTime)
                     .Append(mine.LastModificationTime)
                     .Concat(DeletionsOf(theirs.Uuid)));
@@ -674,11 +749,23 @@ internal sealed partial class KeePassInterop
                 SetHistory(theirs, history);
             }
 
+            bool myTags = combination is { Tags: true } ? !mineCurrent : mineCurrent;
+
+            if (ItemIdentity.Merged(myTags ? myLinks : theirLinks, myTags ? theirLinks : myLinks, TagsOf(theirs), byTime, sharedNumber) is { } links)
+            {
+                WriteIdentity(theirs, links);
+            }
+
             KeepMergedKind(mine.CustomData.Get(ItemKinds.CustomDataKey), theirKind, theirs, equal);
 
             if (hiddenNotes is { } hidden)
             {
                 WriteHiddenNotes(theirs, hidden);
+            }
+
+            if (formerNames is { } former)
+            {
+                WriteFormerNames(theirs, former);
             }
 
             if (_sharedUntil is null)
@@ -692,14 +779,14 @@ internal sealed partial class KeePassInterop
                     _unseen.Add(theirs.Uuid);
                 }
 
-                PlaceForked(mine, theirs, IsRecycled(mine, _myBin), seen);
+                PlaceForked(mine, theirs, IsRecycled(mine, _myBin), seen, changedSince);
             }
 
             // Use is not content, so it changes no item: the later access and the larger count are kept whichever version won.
             theirs.LastAccessTime = mine.LastAccessTime > theirAccess ? mine.LastAccessTime : theirAccess;
             theirs.UsageCount = Math.Max(mine.UsageCount, theirUses);
 
-            if (mineCurrent || combination is not null)
+            if (mineCurrent || combination is not null || settled)
             {
                 _taken.Add(theirs);
             }
@@ -714,7 +801,7 @@ internal sealed partial class KeePassInterop
             {
                 _combined.Add(theirs);
             }
-            else if (byTime && displacedHeld)
+            else if (byTime && displacedHeld && !sameItem)
             {
                 _conflicts.Add((theirs, mineCurrent));
             }
@@ -780,17 +867,19 @@ internal sealed partial class KeePassInterop
         /// What only the older of two changed versions changed since the latest version both keep in history, to join the newer; null
         /// with no such version or nothing to join. A field both changed stays the newer's, the other value being in history.
         /// </summary>
-        private FieldsToKeep? FieldsOnlyTheOlderChanged(PwEntry mine, PwEntry theirs, PwEntry older, PwEntry newer)
+        private FieldsToKeep? FieldsOnlyTheOlderChanged(PwEntry mine, PwEntry theirs, PwEntry older, PwEntry newer, IEnumerable<PwEntry> newerHistory)
         {
             if (LatestSharedVersion(mine, theirs) is not { } shared)
             {
                 return null;
             }
 
+            // A field changed and put back to the shared value is one the newer changed, so its value stays.
+            List<PwEntry> since = [.. newerHistory.Where(version => Second(version.LastModificationTime) > Second(shared.LastModificationTime))];
             List<string> strings =
             [
                 .. older.Strings.Select(field => field.Key).Union(shared.Strings.Select(field => field.Key), StringComparer.Ordinal)
-                    .Where(name => !SameString(older, shared, name) && SameString(newer, shared, name)),
+                    .Where(name => !SameString(older, shared, name) && SameString(newer, shared, name) && since.TrueForAll(version => SameString(version, shared, name))),
             ];
             List<string> attachments =
             [
@@ -810,9 +899,111 @@ internal sealed partial class KeePassInterop
             bool browserHide = sharedKeepsCustomData && !SameBrowserHide(older, shared) && SameBrowserHide(newer, shared);
             bool hiddenNotes = sharedKeepsCustomData && !HiddenNotesOf(older).SameAs(HiddenNotesOf(shared)) && HiddenNotesOf(newer).SameAs(HiddenNotesOf(shared));
 
-            return strings.Count == 0 && attachments.Count == 0 && !tags && kind is null && !icon && !qualityCheck && !browserHide && !hiddenNotes
+            List<StoredField> types = TypesOnlyTheOlderChanged(older, newer, shared, strings);
+
+            List<string> hidden = [.. newer.Strings.Select(field => field.Key).Where(name => !PwDefs.IsStandardField(name) && (Protected(older, shared, name) || Protected(newer, shared, name)))];
+            bool hides = hidden.Exists(name => !newer.Strings.Get(name)!.IsProtected);
+
+            // A project's value one copy's mark let show keeps that beside the other's new value; where the joined marks don't hold, the save protects it.
+            bool ofProject = ProjectsOf(newer).Count > 0;
+            List<string> shown = !ofProject ? [] : [.. shared.Strings.Where(field => !PwDefs.IsStandardField(field.Key) && field.Value.IsProtected).Select(field => field.Key).Where(name => Unprotected(older, name) || Unprotected(newer, name))];
+            bool shows = shown.Exists(name => newer.Strings.Get(name)?.IsProtected == true);
+
+            return strings.Count == 0 && attachments.Count == 0 && !tags && kind is null && !icon && !qualityCheck && !browserHide && !hiddenNotes && types.Count == 0 && !hides && !shows
                 ? null
-                : new FieldsToKeep(older, strings, attachments, tags, kind, icon) { QualityCheck = qualityCheck, BrowserHide = browserHide };
+                : new FieldsToKeep(older, strings, attachments, tags, kind, icon) { QualityCheck = qualityCheck, BrowserHide = browserHide, Types = types, Hidden = hidden, Shown = shown };
+
+            static bool Protected(PwEntry copy, PwEntry shared, string name) =>
+                copy.Strings.Get(name) is { IsProtected: true } && shared.Strings.Get(name) is { IsProtected: false };
+
+            static bool Unprotected(PwEntry copy, string name) => copy.Strings.Get(name) is { IsProtected: false };
+        }
+
+        /// <summary>
+        /// The older version's field types that join the newer: one it alone changed, one of a value it alone changed, and a hidden one it gave a
+        /// field the newer shows, since hiding wins where both changed it.
+        /// </summary>
+        private static List<StoredField> TypesOnlyTheOlderChanged(PwEntry older, PwEntry newer, PwEntry shared, List<string> strings)
+        {
+            List<StoredField> held = ReadStored(older) ?? [];
+            List<StoredField> other = ReadStored(newer) ?? [];
+            List<StoredField>? before = ReadStored(shared);
+
+            return held.FindAll(field =>
+            {
+                if (field.Type is null)
+                {
+                    return false;
+                }
+
+                StoredField? theirs = Of(other, field.Name);
+                StoredField? was = Of(before, field.Name);
+
+                if (SameType(field, theirs))
+                {
+                    return strings.Contains(field.Name, StringComparer.Ordinal);
+                }
+
+                return before is null ? strings.Contains(field.Name, StringComparer.Ordinal) || Hides(field, theirs)
+                    : !SameType(field, was) && (SameType(theirs, was) || Hides(field, theirs));
+            });
+
+            static StoredField? Of(List<StoredField>? fields, string name) =>
+                fields?.FindIndex(field => string.Equals(field.Name, name, StringComparison.Ordinal)) is { } at and >= 0 ? fields[at] : null;
+
+            static bool SameType(StoredField? one, StoredField? two) =>
+                string.Equals(one?.Type, two?.Type, StringComparison.Ordinal) && one?.Guessed == true == (two?.Guessed == true);
+
+            static bool Hides(StoredField field, StoredField? theirs) => !IsShown(field) && theirs is { Type: not null } shown && IsShown(shown);
+        }
+
+        /// <summary>
+        /// What only the older of two changed versions of a project's record changed in fields a later keypaste wrote, which this one can't
+        /// join by their meaning as it does its own (<see cref="ProjectRecords.Repair"/>); null with nothing to join.
+        /// </summary>
+        private FieldsToKeep? UnreadFieldsOnlyTheOlderChanged(PwEntry mine, PwEntry theirs, PwEntry older, PwEntry newer)
+        {
+            if (!older.Strings.Exists(ProjectRecords.IdField) || LatestSharedVersion(mine, theirs) is not { } shared)
+            {
+                return null;
+            }
+
+            List<string> strings =
+            [
+                .. older.Strings.Select(field => field.Key).Union(shared.Strings.Select(field => field.Key), StringComparer.Ordinal)
+                    .Where(name => ProjectRecords.IsUnread(name) && !SameString(older, shared, name) && SameString(newer, shared, name)),
+            ];
+
+            return strings.Count == 0 ? null : new FieldsToKeep(older, strings, [], Tags: false, Kind: null, Icon: false);
+        }
+
+        /// <summary>
+        /// Joins two changed versions' marks of a project's keys, here rather than as the vault next opens, since the save protects by them. When the
+        /// versions share no earlier one, nothing tells which copy changed what, so a value either protects and a key only one marks are hidden.
+        /// </summary>
+        /// <returns>Whether it changed the entry.</returns>
+        private static bool SettleWhatShows(PwEntry merged, PwEntry older, PwEntry newer, bool shareAVersion)
+        {
+            bool changed = false;
+
+            foreach (string name in shareAVersion || ProjectsOf(merged).Count == 0 ? [] : merged.Strings.Where(field => !PwDefs.IsStandardField(field.Key) && !field.Value.IsProtected).Select(field => field.Key).ToList())
+            {
+                if (older.Strings.Get(name) is { IsProtected: true } || newer.Strings.Get(name) is { IsProtected: true })
+                {
+                    merged.Strings.Set(name, merged.Strings.Get(name)!.WithProtection(true));
+                    changed = true;
+                }
+            }
+
+            if (merged.Strings.Exists(ProjectRecords.IdField)
+                && ProjectRecords.JoinedMarks(older.Strings.Get(ProjectRecords.NotSecretField)?.ReadString(), newer.Strings.Get(ProjectRecords.NotSecretField)?.ReadString(), shareAVersion) is { } marks
+                && !string.Equals(marks, merged.Strings.Get(ProjectRecords.NotSecretField)?.ReadString(), StringComparison.Ordinal))
+            {
+                merged.Strings.Set(ProjectRecords.NotSecretField, new ProtectedString(false, marks));
+                changed = true;
+            }
+
+            return changed;
         }
 
         private static bool SameBrowserHide(PwEntry one, PwEntry other) =>
@@ -856,6 +1047,15 @@ internal sealed partial class KeePassInterop
             /// <summary>Whether the older version's own <c>BrowserHideEntry</c>, or its absence, joins.</summary>
             internal bool BrowserHide { get; init; }
 
+            /// <summary>The field types of the older version's that join, as it stores them.</summary>
+            internal List<StoredField> Types { get; init; } = [];
+
+            /// <summary>The fields either copy protected since the version both share, which stay protected whatever type joins.</summary>
+            internal IReadOnlyList<string> Hidden { get; init; } = [];
+
+            /// <summary>The project's values either copy stopped protecting since the version both share.</summary>
+            internal IReadOnlyList<string> Shown { get; init; } = [];
+
             internal void ApplyTo(PwEntry entry)
             {
                 if (QualityCheck)
@@ -896,6 +1096,38 @@ internal sealed partial class KeePassInterop
                     else
                     {
                         entry.Binaries.Remove(name);
+                    }
+                }
+
+                if (Types.Count > 0)
+                {
+                    List<StoredField> stored = ReadStored(entry) ?? [];
+                    WriteStored(entry, [.. stored.Select(field => Types.FirstOrDefault(type => type.Name == field.Name, field)), .. Types.Where(type => !stored.Exists(field => field.Name == type.Name))]);
+                    PruneLayout(entry);
+
+                    foreach (StoredField field in Types)
+                    {
+                        if (entry.Strings.Get(field.Name) is { } value && Older.Strings.Get(field.Name) is { } typed)
+                        {
+                            // A value the newer version changed keeps its own protection at least, since the type was given to another.
+                            entry.Strings.Set(field.Name, value.WithProtection(typed.IsProtected || (value.IsProtected && !SameString(entry, Older, field.Name))));
+                        }
+                    }
+                }
+
+                foreach (string name in Shown)
+                {
+                    if (entry.Strings.Get(name) is { IsProtected: true } value)
+                    {
+                        entry.Strings.Set(name, value.WithProtection(false));
+                    }
+                }
+
+                foreach (string name in Hidden)
+                {
+                    if (entry.Strings.Get(name) is { IsProtected: false } value)
+                    {
+                        entry.Strings.Set(name, value.WithProtection(true));
                     }
                 }
 
@@ -1010,17 +1242,20 @@ internal sealed partial class KeePassInterop
 
                 if (mine.ParentGroup.Uuid.Equals(theirs.ParentGroup.Uuid) && Second(mine.LocationChanged) == Second(theirs.LocationChanged))
                 {
-                    shared = Math.Max(shared, Second(mine.LocationChanged));
+                    // The upgrade dates its move of a .env item to the recycle bin a second after the item's last move.
+                    shared = Math.Max(shared, Second(mine.LocationChanged) - (IsRecycled(mine, _myBin) ? 1 : 0));
                 }
 
                 // Matched without custom data, which KeePassXC leaves out of the versions it keeps.
                 List<byte[]> held = [.. theirs.History.Append(theirs).Select(_digests.OfHistoryCopy)];
 
-                foreach (PwEntry version in mine.History.Append(mine))
+                List<PwEntry> versions = [.. mine.History, mine];
+
+                for (int at = 0; at < versions.Count; at++)
                 {
-                    if (Second(version.LastModificationTime) > shared && _digests.OfHistoryCopy(version) is var digest && held.Exists(other => Same(other, digest)))
+                    if (MadeBy(versions, at) is var made && made > shared && _digests.OfHistoryCopy(versions[at]) is var digest && held.Exists(other => Same(other, digest)))
                     {
-                        shared = Second(version.LastModificationTime);
+                        shared = made;
                     }
                 }
             }
@@ -1033,8 +1268,8 @@ internal sealed partial class KeePassInterop
                 }
             }
 
-            var theirSmartGroups = SmartGroups.Read(_theirSmartGroups);
-            foreach (SmartGroup group in SmartGroups.Read(_mine.RootGroup.CustomData.Get(SmartGroups.CustomDataKey)))
+            var theirSmartGroups = ReadSmartGroups(_theirSmartGroups);
+            foreach (SmartGroup group in ReadSmartGroups(_mine.RootGroup.CustomData.Get(SmartGroups.CustomDataKey)))
             {
                 if (group.Changed is { } changed && theirSmartGroups.Any(other => other.Equals(group) && other.Changed == changed))
                 {
@@ -1043,6 +1278,22 @@ internal sealed partial class KeePassInterop
             }
 
             return shared;
+        }
+
+        /// <summary>
+        /// The second a version shows a person at work, or -1 when it can't tell. The upgrade dates each change it makes a second after the
+        /// version before, in every copy alike, so a run of those counts as the version it started from, and one that history no longer
+        /// starts tells nothing.
+        /// </summary>
+        private static long MadeBy(List<PwEntry> versions, int at)
+        {
+            while (at > 0 && Second(versions[at].LastModificationTime) == Second(versions[at - 1].LastModificationTime) + 1)
+            {
+                at--;
+            }
+
+            long second = Second(versions[at].LastModificationTime);
+            return at > 0 || second == Second(versions[at].CreationTime) ? second : -1;
         }
 
         /// <summary>Names an item a forked copy's merge leaves out, so none goes silently.</summary>
@@ -1062,6 +1313,43 @@ internal sealed partial class KeePassInterop
                 PwCompareOptions.IgnoreParentGroup | PwCompareOptions.IgnoreTimes | PwCompareOptions.IgnoreHistory | PwCompareOptions.NullEmptyEquivStd,
                 MemProtCmpMode.Full);
 
+        /// <summary>
+        /// Whether two versions differ in nothing the person set: only in their dates, as when both copies got the same edit, or in the
+        /// <c> (2)</c> keypaste put after a variable's name because one copy held another item of that name.
+        /// </summary>
+        private static bool SameButForANumber(PwEntry mine, PwEntry theirs)
+        {
+            string title = mine.Strings.ReadSafe(PwDefs.TitleField);
+
+            if (EnvConvention.TitledVariable(title) is not { } variable
+                || !string.Equals(variable, EnvConvention.TitledVariable(theirs.Strings.ReadSafe(PwDefs.TitleField)), StringComparison.Ordinal))
+            {
+                return SameContent(mine, theirs);
+            }
+
+            PwEntry renamed = theirs.CloneDeep();
+            renamed.Strings.Set(PwDefs.TitleField, mine.Strings.GetSafe(PwDefs.TitleField));
+            return SameContent(mine, renamed);
+        }
+
+        /// <summary>
+        /// Which of two versions changed in one second is current: decided by their content alone, so every copy that merges them picks the
+        /// same one. One the other's history holds under another date is no change, as when an app only stamps an item it recycles, and of
+        /// one item under two titles the numbered one wins, whose plain title another item holds.
+        /// </summary>
+        private bool WinsTie(PwEntry mine, PwEntry theirs, bool sameItem)
+        {
+            bool theirsIsOlder = mine.History.Any(version => SameContent(version, theirs));
+
+            if (theirsIsOlder != theirs.History.Any(version => SameContent(version, mine)))
+            {
+                return theirsIsOlder;
+            }
+
+            int longer = sameItem ? mine.Strings.ReadSafe(PwDefs.TitleField).Length - theirs.Strings.ReadSafe(PwDefs.TitleField).Length : 0;
+            return longer != 0 ? longer > 0 : _ties.Of(mine).AsSpan().SequenceCompareTo(_ties.Of(theirs)) > 0;
+        }
+
         private bool KeptByKeePassXc(PwEntry theirs, BaseEntry known) =>
             theirs.History.Any(version => Same(HistoryCopyDigestOfVersion(version), known.HistoryCopyDigest));
 
@@ -1071,6 +1359,7 @@ internal sealed partial class KeePassInterop
             copy.CustomData.Remove(_keePassXcStamp);
             copy.CustomData.Remove(ItemKinds.CustomDataKey);
             copy.CustomData.Remove(_hiddenNotes);
+            copy.CustomData.Remove(ItemIdentity.CustomDataKey);
             return copy;
         }
 
@@ -1146,8 +1435,9 @@ internal sealed partial class KeePassInterop
         {
             byte[] digest = DigestOfVersion(version);
 
-            if (HeldIn(history, digest))
+            if (history.Find(held => Same(held.Digest, digest)) is { } same)
             {
+                KeepLaterLinks(same.Entry, version);
                 return false;
             }
 
@@ -1162,6 +1452,15 @@ internal sealed partial class KeePassInterop
 
             history.Insert(at ?? history.Count, new HistoryVersion(held, digest, held.IsKeptVersion));
             return true;
+        }
+
+        /// <summary>Gives a version both copies keep the later of the links either kept with it, since KeePassXC 2.7 keeps none and they tell a later reader what the item was in.</summary>
+        private static void KeepLaterLinks(PwEntry held, PwEntry version)
+        {
+            if (ReadIdentity(version) is { } links && links.Number > (ReadIdentity(held)?.Number ?? -1))
+            {
+                WriteIdentity(held, links);
+            }
         }
 
         private HistoryVersion Held(PwEntry version) => new(version, DigestOfVersion(version), version.IsKeptVersion);
@@ -1372,10 +1671,15 @@ internal sealed partial class KeePassInterop
                 currentDigests?.Add(entry, digest);
                 AppendPlace(state, entry);
                 state.AppendData(digest);
+
+                // A digest leaves the marks out, so a merge that took only one of this copy's would read as having taken nothing and not be saved.
+                state.AppendData(Encoding.UTF8.GetBytes(entry.CustomData.Get(_hiddenNotes) ?? string.Empty));
+                AppendLinks(state, entry);
                 AppendNumber(state, entry.History.UCount);
 
                 foreach (PwEntry version in entry.History)
                 {
+                    AppendLinks(state, version);
                     state.AppendData(DigestOfVersion(version));
                 }
             }
@@ -1402,6 +1706,13 @@ internal sealed partial class KeePassInterop
             state.AppendData((item.ParentGroup?.Uuid ?? PwUuid.Zero).UuidBytes);
             AppendNumber(state, Second(item.LocationChanged));
             state.AppendData(item.PreviousParentGroup.UuidBytes);
+        }
+
+        private static void AppendLinks(IncrementalHash state, PwEntry entry)
+        {
+            byte[] links = Encoding.UTF8.GetBytes(entry.CustomData.Get(ItemIdentity.CustomDataKey) ?? string.Empty);
+            AppendNumber(state, links.Length);
+            state.AppendData(links);
         }
 
         private static void AppendNumber(IncrementalHash state, long value)

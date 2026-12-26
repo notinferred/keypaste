@@ -17,8 +17,14 @@ internal sealed record VaultShapeChanges(bool FormatUpgraded, int TokensRenamed,
     /// <summary>Each variable moved.</summary>
     public IReadOnlyList<SplitVariable> Moved { get; init; } = [];
 
+    /// <summary>Records written or removed of what a home item holds since its split (<see cref="EnvDifference"/>).</summary>
+    public int EnvRecorded { get; init; }
+
+    /// <summary>Whether another copy's Trash became this one's.</summary>
+    public bool TrashAdopted { get; init; }
+
     /// <summary>Whether anything changed, the version included.</summary>
-    public bool Changed => FormatUpgraded || TokensRenamed > 0 || KindsRenamed > 0 || FieldsTyped > 0 || VariablesSplit > 0 || HomeItemsRetired > 0 || ReferencesFollowed > 0;
+    public bool Changed => FormatUpgraded || TrashAdopted || EnvRecorded > 0 || TokensRenamed > 0 || KindsRenamed > 0 || FieldsTyped > 0 || VariablesSplit > 0 || HomeItemsRetired > 0 || ReferencesFollowed > 0;
 
     /// <summary>Whether a shape only an earlier format wrote was converted, which the person is told about.</summary>
     public bool ConvertedEarlierShapes => TokensRenamed > 0 || KindsRenamed > 0 || VariablesSplit > 0;
@@ -40,8 +46,8 @@ public sealed record VaultUpgradeReport(int FieldsTyped, int VariablesSplit, Vau
 /// shape back: whatever it finds is converted and saved, and only the save that first writes the format version keeps a copy apart.
 /// </para>
 /// <para>
-/// A command that may not write the vault reads one whose format is current as it is, an earlier shape another program brought back
-/// read safely (an unknown token counts as Secret). One whose format is earlier and that holds a shape only an earlier keypaste wrote
+/// A command that may not write the vault checks what another program brought back in memory (<see cref="CheckInMemory"/>), so it reads what an
+/// unlock would leave. One whose format is earlier and that holds a shape only an earlier keypaste wrote
 /// must be converted first (<see cref="MustConvert"/>), in memory where the file is read-only, and is refused where another keypaste holds it.
 /// </para>
 /// </remarks>
@@ -98,6 +104,19 @@ public static class VaultUpgrade
         return changes.FormatUpgraded || changes.ConvertedEarlierShapes
             ? new VaultUpgradeReport(changes.FieldsTyped + changes.TokensRenamed, changes.VariablesSplit, changes.FormatUpgraded ? vault.LastKept : null)
             : null;
+    }
+
+    /// <summary>
+    /// Makes the check of every unlock on a vault upgraded before and opened to read, without a save. One never upgraded is read as it is, or
+    /// needs the upgrade first (<see cref="MustConvert"/>).
+    /// </summary>
+    /// <param name="vault">A vault just opened, before anything else reads it.</param>
+    internal static void CheckInMemory(Vault vault)
+    {
+        if (vault.WasUpgraded() && !MustConvert(vault) && vault.ConvertToCurrentFormat().Changed)
+        {
+            vault.KeepConversionInMemory(asksFirst: false);
+        }
     }
 
     /// <summary>
@@ -158,6 +177,22 @@ public static class UpgradeNotice
 
         return string.Join('\n', lines);
     }
+
+    /// <summary>What a terminal says, in one line, when another copy of the vault changed old <c>.env</c> items: each key by its project, never a value.</summary>
+    /// <param name="differences">The changes to tell of (<see cref="DismissedEnvChanges.Without"/>), at least one.</param>
+    /// <returns>The line.</returns>
+    public static string Waiting(IReadOnlyList<EnvDifference> differences)
+    {
+        ArgumentNullException.ThrowIfNull(differences);
+
+        var projects = differences.GroupBy(difference => difference.Project, difference => Named(difference.Key), StringComparer.Ordinal)
+            .Select(project => (Name: Named(project.Key), Keys: project.Distinct(StringComparer.Ordinal).ToList())).ToList();
+        return $"another copy of this vault changed {Count(projects.Sum(project => project.Keys.Count), "key")} here: "
+            + string.Join("; ", projects.Select(project => $"{string.Join(", ", project.Keys)} in {project.Name}"))
+            + ". keypaste keeps its own values. Update keypaste on your other computers.";
+    }
+
+    private static string Named(string name) => EntryNameSanitizer.Sanitize(name).Text;
 
     private static string Count(int count, string noun) => string.Create(CultureInfo.InvariantCulture, $"{count} {noun}{(count == 1 ? string.Empty : "s")}");
 }

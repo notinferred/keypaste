@@ -5,6 +5,7 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.Tests.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -984,7 +985,7 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         }
 
         Assert.Equal(WriteOutcome.Saved, _personal.Session.Write(vault => vault.ReadEntries().All(entry => vault.AddTag(EntryName.Of(entry), Favorites.Tag)), added => added).Outcome);
-        var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clipboard: clipboard, clock: _clock) { Vaults = _vaults };
+        var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clipboard: clipboard, clock: _clock) { Vaults = _vaults, Tools = () => new FakeTools(Path.Combine(_fixture.Home, "computer")).Connector() };
         shell.SelectedSidebarRow = shell.Place(favorites ? ItemPlace.Favorites : ItemPlace.All);
         shell.SearchBar.ScopeChoices.Single(choice => choice.Scope == SearchScope.AllVaults).Command.Execute(SearchScope.AllVaults);
         return shell;

@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.TableValueView"
+             x:DataType="vm:TableValue">
+
+  <DockPanel Classes="listed-value" HorizontalAlignment="Left">
+    <Border DockPanel.Dock="Right" Classes="more-lines" IsVisible="{Binding HasMore}">
+      <TextBlock Text="{Binding More}" />
+    </Border>
+    <TextBlock Classes="mono" Classes.mask="{Binding IsMasked}" Classes.missing="{Binding IsMissing}" Text="{Binding Told}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsShownSecret}" />
+    <ctl:RevealedValue Source="{Binding}" StaysShown="True" IsVisible="{Binding IsShownSecret}" />
+  </DockPanel>
+</UserControl>

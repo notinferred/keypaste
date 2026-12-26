@@ -193,7 +193,7 @@ public static class McpVaultMove
         {
             if (location.Format == McpConfigFormat.Toml)
             {
-                return CodexConfigScan.Scan(text, location.ServersKey, out _, out var launch, out var holdsMore) == McpEntryPresence.Present
+                return CodexConfigScan.Scan(CodexToolTables.Without(text), location.ServersKey, out _, out var launch, out var holdsMore) == McpEntryPresence.Present
                     && !holdsMore
                     && launch is not null
                     && launch.Equals(new McpEntryLaunch(written.Server.Path, [.. written.CommandLine().Skip(1)]))

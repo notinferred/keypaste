@@ -5,7 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Keypaste.Desktop.Prompts;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -23,7 +23,8 @@ namespace Keypaste.Desktop.Views.Cards;
 /// button, and Return in the value field presses Allow once (<see cref="PromptViewModel.ReturnInField"/>), so with nothing
 /// focused they answer nothing, and no key presses a focused allow until the prompt is armed. A click or a screen reader's invoke
 /// presses an allow only once the window has had focus for <see cref="FrontDelay"/> (<see cref="HasBeenInFront"/>); one sooner
-/// only brings it forward.
+/// only brings it forward. A card that leaves the keyboard in the app in use (<see cref="LeavesKeyboard"/>) opens without it, a click
+/// counts once the card has stood still for <see cref="StillDelay"/>, and no key but Escape does until the person gave it the keyboard (<see cref="TakesKeys"/>).
 /// </summary>
 internal abstract class PromptWindow : Window
 {
@@ -41,15 +42,39 @@ internal abstract class PromptWindow : Window
     /// </summary>
     internal static readonly TimeSpan FrontDelay = TimeSpan.FromMilliseconds(300);
 
+    /// <summary>
+    /// How long a card that leaves the keyboard where it is stands still, drawn, for the same request, before a click can press an allow:
+    /// a click already on its way to the app under it answers nothing, and neither does someone clicking on as it appears.
+    /// </summary>
+    internal static readonly TimeSpan StillDelay = TimeSpan.FromSeconds(1);
+
+    // When the card was last drawn anew, moved or resized, or null until it is drawn.
+    private long? _stillSince;
+    private int _stills;
+    private bool _isPressed;
+
+    // Whether the press under way came before the card had stood still, and whether the person gave the card the keyboard.
+    private bool _isTooSoon;
+    private bool _isGiven;
+
+    // Ends the wait for the system to hand over the keyboard, and whether it ended with nobody able to say if it did.
+    private ITimer? _handOver;
+    private bool _isLate;
+
     // When the window last got focus, on the system clock, or null while it has none.
     private long? _frontSince;
+
+    // Longer after StartOver, since a slow double click's second press lands on what the first one brought, and where another card closed by itself, whose press lands on this one.
+    private TimeSpan _frontNeeded = FrontDelay;
+
+    // Arms the card again after StartOver or once it is given the keyboard.
+    private ITimer? _rearming;
 
     protected PromptWindow()
     {
         OpensOn = ScreenItOpensOn;
         StartMove = BeginMoveDrag;
         Classes.Add(Class);
-        Classes.Set("at-top", !CardPlacement.AtBottom);
 
         // A security prompt keeps its layout under every culture, as ReadingDirection also holds for its text; its copy stays in English.
         FlowDirection = FlowDirection.LeftToRight;
@@ -69,7 +94,13 @@ internal abstract class PromptWindow : Window
             Classes.Set(_inactive, !IsActive);
 
             // A request's prompt starts with nothing focused, so a keystroke meant for another window answers nothing and no focus ring shows.
-            StartFocus();
+            // Not while the keyboard stays elsewhere: keypaste's windows share one focus, and its own may be the one in use.
+            if (IsActive || !LeavesKeyboard)
+            {
+                StartFocus();
+            }
+
+            StandStill();
 
             if (IsActive)
             {
@@ -82,24 +113,53 @@ internal abstract class PromptWindow : Window
         Activated += (_, _) =>
         {
             Classes.Set(_inactive, false);
-            Dispatcher.UIThread.Post(StartFocus, DispatcherPriority.Send);
+            _isGiven &= !_isLate;
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    // The click that gave a card the keyboard goes on to press its button, which losing the focus would undo.
+                    if (!(LeavesKeyboard && _isPressed))
+                    {
+                        StartFocus();
+                    }
+                },
+                DispatcherPriority.Send);
             ComeInFront();
         };
         Deactivated += (_, _) =>
         {
             Classes.Set(_inactive, true);
             _frontSince = null;
+            _isGiven = false;
             SetInFront(false);
         };
 
         // Before any focused control sees the key, so a focused allow never sees Return or Space before the prompt is armed.
         AddHandler(KeyDownEvent, OnClaimKey, RoutingStrategies.Tunnel);
-        AddHandler(KeyUpEvent, (_, e) => e.Handled |= PressesUnarmedAllow(e), RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) => e.Handled |= IgnoresKey(e) || PressesUnarmedAllow(e), RoutingStrategies.Tunnel);
+        AddHandler(TextInputEvent, (_, e) => e.Handled |= !IsAnswerable, RoutingStrategies.Tunnel);
 
         // Before the button sees the press, so a press on an allow too soon after the window got focus never presses it, and
         // one on a card without focus only brings it forward.
         AddHandler(PointerPressedEvent, (_, e) =>
         {
+            _isTooSoon = LeavesKeyboard && !HasStoodStill;
+
+            if (_isTooSoon)
+            {
+                // Denying is safe a second after the card came, however often it was tried before.
+                if (!IsOnDeny(e.Source))
+                {
+                    StandStill();
+                }
+
+                e.Handled = true;
+                return;
+            }
+
+            _isPressed = true;
+            GiveKeyboard();
+
             if (!HasBeenInFront && IsOnAllow(e.Source))
             {
                 e.Handled = true;
@@ -110,11 +170,81 @@ internal abstract class PromptWindow : Window
                 }
             }
         }, RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, (_, _) => _isPressed = false, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+        PositionChanged += (_, _) => StandStill();
+        Resized += (_, _) => StandStill();
+    }
+
+    /// <summary>Whether the card appears without the keyboard, which it gets once it is clicked or asked for; set before it shows.</summary>
+    internal bool LeavesKeyboard { get; set; }
+
+    /// <summary>How the card asks for the keyboard, or null for the window's own way.</summary>
+    internal Action? AsksForKeyboard { get; set; }
+
+    /// <summary>Whether what is typed lands in the card, or null where the system may never say.</summary>
+    internal Func<bool?>? HasKeyboard { get; set; }
+
+    /// <summary>Whether a key may do more than deny: the card has the keyboard, and one that leaves it elsewhere got it from the person.</summary>
+    internal bool TakesKeys => IsActive && IsAnswerable;
+
+    private bool IsAnswerable => !LeavesKeyboard || _isGiven;
+
+    /// <summary>
+    /// The person clicked the card or asked for it: from a second on, its keys answer, until it loses the keyboard or another takes its place.
+    /// A keyboard the system hands over later than <see cref="KeyboardHold.Settled"/> isn't the person's doing, and its keys wait for them again.
+    /// </summary>
+    internal void GiveKeyboard()
+    {
+        if (!LeavesKeyboard)
+        {
+            return;
+        }
+
+        var wasGiven = _isGiven;
+        (_isGiven, _isLate) = (true, false);
+        _handOver?.Dispose();
+        _handOver = Clock.CreateTimer(_ => UiThread.Post(EndHandOver), null, KeyboardHold.Settled, Timeout.InfiniteTimeSpan);
+
+        // One the system had put in front already isn't activated again, which would arm it.
+        if (!wasGiven && IsActive && DataContext is PromptViewModel prompt)
+        {
+            ArmAgain(prompt);
+        }
+    }
+
+    private void EndHandOver()
+    {
+        var has = HasKeyboard is { } asks ? asks() : IsActive;
+        _isLate = has is null;
+        _isGiven &= has != false;
+    }
+
+    /// <summary>Another card takes its place: its keys wait for the person again.</summary>
+    internal void LeaveKeyboard() => _isGiven = false;
+
+    private bool HasStoodStill => _stillSince is { } since && Clock.GetElapsedTime(since) >= StillDelay;
+
+    // Counted from the card's next frame, since a stall can hold it back while clicks still go to what is under it.
+    private void StandStill()
+    {
+        _stillSince = null;
+        var still = ++_stills;
+
+        if (LeavesKeyboard && IsVisible)
+        {
+            RequestAnimationFrame(_ =>
+            {
+                if (still == _stills)
+                {
+                    _stillSince = Clock.GetTimestamp();
+                }
+            });
+        }
     }
 
     private void OnClaimKey(object? sender, KeyEventArgs e)
     {
-        if (PressesUnarmedAllow(e))
+        if (IgnoresKey(e) || PressesUnarmedAllow(e))
         {
             e.Handled = true;
             return;
@@ -145,13 +275,17 @@ internal abstract class PromptWindow : Window
     }
 
     /// <summary>
-    /// Whether the window has had focus for <see cref="FrontDelay"/>, so an allow, clicked or invoked, answers. A screen reader's
+    /// Whether the window has had focus for <see cref="FrontDelay"/>, or for as long as arming takes after a change of step or on a card that took another's place, so an allow, clicked or invoked, answers. A screen reader's
     /// invoke on Windows moves the focus to the button, which activates the card just before the invoke runs, so the time counts from that activation.
     /// </summary>
-    internal bool HasBeenInFront => IsActive && _frontSince is { } since && Clock.GetElapsedTime(since) >= FrontDelay;
+    /// <remarks>A card that leaves the keyboard where it is counts from <see cref="StandStill"/> instead, so one click answers it, focused or not.</remarks>
+    internal bool HasBeenInFront => LeavesKeyboard ? HasStoodStill : IsActive && _frontSince is { } since && Clock.GetElapsedTime(since) >= _frontNeeded;
 
     /// <summary>The clock the time in front is counted by; a test gives one it moves itself.</summary>
     internal TimeProvider Clock { get; set; } = TimeProvider.System;
+
+    /// <summary>Has an allow wait for as long as arming takes, for a card shown where another closed by itself.</summary>
+    internal void TakePlaceOfAnother() => _frontNeeded = PromptViewModel.ArmingDelay;
 
     private void ComeInFront()
     {
@@ -173,10 +307,20 @@ internal abstract class PromptWindow : Window
 
         if (DataContext is PromptViewModel prompt)
         {
-            prompt.BringToFront = BringForward;
+            prompt.BringToFront = () =>
+            {
+                // Too soon on a card that leaves the keyboard does nothing, by a screen reader as by a click.
+                if (!LeavesKeyboard)
+                {
+                    BringForward();
+                }
+            };
             prompt.IsFrontNow = () => HasBeenInFront;
+            prompt.LeavesKeyboard = () => LeavesKeyboard;
         }
     }
+
+    private bool IgnoresKey(KeyEventArgs e) => !IsAnswerable && e.Key != Key.Escape;
 
     /// <summary>Whether a key would press the focused allow, Return or Space on it, before the prompt is armed.</summary>
     private bool PressesUnarmedAllow(KeyEventArgs e) =>
@@ -185,6 +329,10 @@ internal abstract class PromptWindow : Window
     /// <summary>Whether <paramref name="source"/> is the card's value field or inside it.</summary>
     private bool IsInValueField(object? source) =>
         source is Visual visual && this.FindControl<Control>("ValueInput") is { } field && visual.GetSelfAndVisualAncestors().Contains(field);
+
+    /// <summary>Whether <paramref name="source"/> is the Deny button or inside it.</summary>
+    private bool IsOnDeny(object? source) =>
+        source is Visual visual && this.FindControl<Button>("Deny") is { } deny && visual.GetSelfAndVisualAncestors().Contains(deny);
 
     /// <summary>Whether <paramref name="source"/> is an allow button or inside one.</summary>
     private bool IsOnAllow(object? source) =>
@@ -223,7 +371,7 @@ internal abstract class PromptWindow : Window
             frame.AddNotice(new CaptureWarningView
             {
                 DataContext = warning,
-                // A card at the bottom edge can place its shadow band outside the working area.
+                // A card dragged to the bottom edge can have its shadow band outside the working area.
                 Margin = new Thickness(0, 0, 0, ShadowRoom.Bottom),
             });
         }
@@ -240,16 +388,62 @@ internal abstract class PromptWindow : Window
             WindowState = WindowState.Normal;
         }
 
+        GiveKeyboard();
         TakeKeyboard();
         StartFocus();
     }
 
     /// <summary>Brings the window in front with the keyboard, as its platform gives it.</summary>
-    protected virtual void TakeKeyboard() => Activate();
+    protected virtual void TakeKeyboard()
+    {
+        if (AsksForKeyboard is { } ask)
+        {
+            ask();
+        }
+        else
+        {
+            Activate();
+        }
+    }
 
     private bool AnswersRequest => DataContext is PromptViewModel;
 
     private bool HasFocusedControl => FocusManager?.GetFocusedElement() is Visual focused && focused != this && this.IsVisualAncestorOf(focused);
+
+    /// <summary>
+    /// Starts the card's protections over, for a step that asks something else in the same window: nothing is focused, no press counts
+    /// until the card arms again, <see cref="PromptViewModel.ArmingDelay"/> from now.
+    /// </summary>
+    protected void StartOver()
+    {
+        if (DataContext is not PromptViewModel prompt)
+        {
+            return;
+        }
+
+        _frontSince = IsActive ? Clock.GetTimestamp() : null;
+        _frontNeeded = PromptViewModel.ArmingDelay;
+        StandStill();
+        ArmAgain(prompt);
+    }
+
+    private void ArmAgain(PromptViewModel prompt)
+    {
+        prompt.Disarm();
+        var arming = prompt.Arming;
+        _rearming?.Dispose();
+        _rearming = Clock.CreateTimer(
+            _ => UiThread.Post(() =>
+            {
+                if (TakesKeys)
+                {
+                    prompt.Arm(arming);
+                }
+            }),
+            null,
+            PromptViewModel.ArmingDelay,
+            Timeout.InfiniteTimeSpan);
+    }
 
     private void StartFocus()
     {
@@ -264,12 +458,17 @@ internal abstract class PromptWindow : Window
     }
 
     /// <summary>Where Tab goes from nothing focused: the value field when it shows, else Deny.</summary>
-    private Control? FirstStop() =>
+    protected virtual Control? FirstStop() =>
         this.FindControl<Control>("ValueInput") is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } field ? field : this.FindControl<Button>("Deny");
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+
+        if (_isTooSoon)
+        {
+            return;
+        }
 
         // A press on a prompt behind another window brings it forward and answers nothing, wherever it lands.
         if (!IsActive)
@@ -300,6 +499,8 @@ internal abstract class PromptWindow : Window
             }
         }
 
+        _rearming?.Dispose();
+        _handOver?.Dispose();
         base.OnClosed(e);
     }
 }

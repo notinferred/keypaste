@@ -5,15 +5,14 @@
 # The app carries no automation hook. It is driven through the platform accessibility tree and real
 # keystrokes: UI Automation on Windows (drive-desktop-windows.ps1), AT-SPI and xdotool on Linux
 # (drive-desktop-linux.py), the accessibility API and System Events on macOS (drive-desktop-macos.js). The vault
-# is made by the CLI. The approval is the installed app's own answer: launched again and unlocked, it releases
-# to a bridge the username agents see unasked. A new terminal must then run the keypaste
-# the install carries: on Windows the MSI puts its folder on the user PATH, and on Linux and macOS the person
+# is made by the CLI. The approval is the installed app's own answer: launched again and unlocked, it connects an
+# agent by its name in Agents and releases to that agent's bridge the username allowed once on the card. A new
+# terminal must then run the keypaste the install carries: on Windows the MSI puts its folder on the user PATH, and on Linux and macOS the person
 # links it from Settings, which the first session does.
 #
 # On macOS the DMG is quarantined as a browser download and its keypaste.app copied to /Applications, where
 # Gatekeeper must refuse the unsigned copy (gatekeeper); docs/desktop.md's override then clears the quarantine
-# and the session runs on that copy. Whether Terminal runs the copy's launcher, quarantined and cleared, is
-# recorded and not judged.
+# and the session runs on that copy.
 #
 # Checks, in order: candidate, install, gatekeeper (macOS), first-window, unlock, entry-list, edit, env-run,
 # approval, terminal. A check passes only on its evidence, is unreached when its action could not be done or an
@@ -41,6 +40,7 @@ readonly MASTER='InstallCheckMaster4b7'
 readonly ENTRY_GROUP='web'
 readonly ENTRY_TITLE='install-check'
 readonly PROJECT='install'
+readonly PROMPT='keypaste: an agent is asking'
 readonly VARIABLE='APP_ADDED'
 readonly CR=$'\r'
 readonly TAB=$'\t'
@@ -154,22 +154,22 @@ classify() {
   blocked="$after_unlock"
   if judge add-variable; then
     ran="$(fact_of "$dir" run_output)"; got="$(fact_of "$dir" get_output)"; typed="$(fact_of "$dir" variable_value)"
-    if [ "$(fact_of "$dir" vault_changed_by_variable)" != true ]; then result=contradiction; why='Return kept the edit and the vault file did not change'
-    elif [ -z "$ran" ] || [ -z "$got" ]; then result=contradiction; why="keypaste run or get printed nothing for $VARIABLE"
-    elif [ "$ran" != "$got" ]; then result=contradiction; why='keypaste run injected a value other than the one keypaste get reads'
-    elif [ "$ran" != "$typed" ]; then result=contradiction; why="keypaste run injected a $VARIABLE other than the one typed in the app"
-    else result=pass; why="keypaste run injected the $VARIABLE value typed into the project's last row"
+    if [ "$(fact_of "$dir" vault_changed_by_variable)" != true ]; then result=contradiction; why='Save kept the new key and the vault file did not change'
+    elif [ -z "$ran" ] || [ -z "$got" ]; then result=contradiction; why="keypaste project export or get printed nothing for $VARIABLE"
+    elif [ "$ran" != "$got" ]; then result=contradiction; why='keypaste project export gave a value other than the one keypaste get reads'
+    elif [ "$ran" != "$typed" ]; then result=contradiction; why="keypaste project export gave a $VARIABLE other than the one typed in the app"
+    else result=pass; why="keypaste project export gave the $VARIABLE value typed into the project's new row"
     fi
   fi
   emit env-run
 
   blocked=''
   [ "$installed" = pass ] || blocked=install
-  if judge second-unlocked && judge request; then
+  if judge second-unlocked && judge agent-connected && judge allowed && judge request; then
     if [ "$(fact_of "$dir" mcp_error)" != false ]; then result=contradiction; why='keypaste mcp reported the approved request as an error'
     elif [ "$(fact_of "$dir" audit_decision)" != granted ]; then result=contradiction; why="the audit records $(fact_of "$dir" audit_decision), not granted"
-    elif [ "$(fact_of "$dir" audit_method)" != allowed ]; then result=contradiction; why="the audit records method $(fact_of "$dir" audit_method), not a username agents see unasked"
-    else result=pass; why="the installed app, unlocked again, released the username agents see unasked"
+    elif [ "$(fact_of "$dir" audit_method)" != prompt ]; then result=contradiction; why="the audit records method $(fact_of "$dir" audit_method), not the person's answer on the card"
+    else result=pass; why="the installed app, unlocked again, connected the agent and released the username once Allow once was pressed on the card"
     fi
   fi
   emit approval
@@ -266,6 +266,9 @@ fixture() {
     --generate --vault "$VAULT_NATIVE" >/dev/null || { echo 'keypaste set failed'; return 1; }
   printf '%s\n%s\n' "$MASTER" seeded-value | "$KP" project set "$PROJECT" SEEDED --vault "$VAULT_NATIVE" >/dev/null \
     || { echo 'keypaste project set failed'; return 1; }
+  # A newly connected agent sees what is in a project, so the item it asks for is put in one.
+  printf '%s\n' "$MASTER" | "$KP" project tag "$PROJECT" "$ENTRY_GROUP/$ENTRY_TITLE" --yes --vault "$VAULT_NATIVE" >/dev/null \
+    || { echo 'keypaste project tag failed'; return 1; }
 
   printf '[[vault]]\npath = "%s"\nopened_at = "%s"\n' "$VAULT_NATIVE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$HOME_DIR/recent.toml"
   printf '[[settings]]\nidle_timeout_seconds = 28800\n' > "$HOME_DIR/app.toml"
@@ -367,33 +370,32 @@ first_session() {
     || return 0
   if wait_for_change "$before"; then fact vault_changed_by_edit true; else fact vault_changed_by_edit false; return 0; fi
 
-  # Add variable under its stage's variables opens a row that takes a Name and a masked Value, each typed into its own
-  # field; a new name on the stage's home item saves at once.
+  # New key opens a row in the project's table that takes a name and, after Tab, the first environment's value; Return
+  # puts the key in the table and Save writes it.
   VARIABLE_VALUE="app-added-$RANDOM$RANDOM"
   fact variable_value "$VARIABLE_VALUE"
   before="$(sha256_of "$VAULT")"
   act open-project open_project "$PROJECT" \
-    && act begin-variable drive invoke id:AddVariable \
-    && act name-focus drive focus id:NewVariableName \
+    && act begin-variable drive invoke id:NewKey \
+    && act name-focus drive focus id:NewKeyName \
     && act variable-name drive type "$VARIABLE" \
-    && act value-focus drive focus id:NewVariableValue \
+    && act value-focus drive key Tab \
     && act variable-value drive type "$VARIABLE_VALUE" \
-    && act add-variable drive key Return \
+    && act variable-row drive key Return \
+    && act add-variable drive invoke id:SaveChanges \
     || return 0
   if wait_for_change "$before"; then fact vault_changed_by_variable true; else fact vault_changed_by_variable false; fi
 }
 
 env_run() {
-  local child="${BASH:-/bin/bash}"
   fact env_list "$(cli project show "$PROJECT" 2>&1 || true)"
   # The app adds a new key as an item of its own, env/<project>/<KEY>.
   fact get_output "$(cli get "env/$PROJECT/$VARIABLE" --field "$VARIABLE" --reveal 2>/dev/null || true)"
-  fact run_output "$(printf '%s\n' "$MASTER" | "$KP" run "$PROJECT" --vault "$VAULT_NATIVE" -- "$child" -c "printf %s \"\$$VARIABLE\"" 2>/dev/null | tr -d '\r' || true)"
+  fact run_output "$(cli project export "$PROJECT" --reveal --stdout 2>/dev/null | sed -n "s/^$VARIABLE=//p" || true)"
 }
 
 approval() {
-  local pipe="keypaste-install-check-$$-$RANDOM" response audit="$HOME_DIR/audit.jsonl"
-  # Agents see an item's username unasked, so the request reads back the app's edit with nobody asked.
+  local pipe="keypaste-install-check-$$-$RANDOM" response asking audit="$HOME_DIR/audit.jsonl"
   KEYPASTE_APPROVER="$pipe" app_start "$APP" "$OUT/app-second" || true
   if ! { act second-window drive window 120 && act second-unlock drive type "$MASTER" && act second-unlock-enter drive key Return \
     && act second-unlocked drive find id:LockButton; }; then
@@ -401,18 +403,44 @@ approval() {
     return 0
   fi
 
+  # An agent gets nothing until it is connected in the vault; copying another tool's prompt connects it by its name.
+  if ! { act agents go RailAgentActivity && act connect-sheet drive invoke id:ConnectFromEmpty && act another-tool drive invoke Another \
+    && act connect-next drive invoke id:Continue && act agent-name drive set-named id:AgentName install-check \
+    && act copy-prompt drive invoke id:CopyPrompt && act agent-connected drive wait-gone id:CopyPrompt 60; }; then
+    app_stop
+    return 0
+  fi
+
   response="$OUT/mcp-response.jsonl"
+  : > "$response"
   {
     printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"install-check","version":"1.0.0"}}}'
     printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-    printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"request_credential\",\"arguments\":{\"entry\":\"$ENTRY_GROUP/$ENTRY_TITLE\",\"field\":\"username\",\"reason\":\"4.7b reads back the username the installed app saved\"}}}"
-    sleep 10
+    printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"ask\",\"arguments\":{\"ids\":[\"$ENTRY_GROUP/$ENTRY_TITLE#username\"],\"reason\":\"4.7b reads back the username the installed app saved\"}}}"
+    # The bridge ends with its input, so that stays open until the request is answered.
+    for _ in $(seq 1 180); do
+      [ ! -e "$OUT/mcp-over" ] || break
+      sleep 1
+    done
   } | "$KP" mcp --vault "$VAULT_NATIVE" --expose "$ENTRY_GROUP/**" --approver "$pipe" \
-      --client-label install-check > "$response" 2> "$OUT/mcp-stderr.txt" || true
+      --client-label install-check > "$response" 2> "$OUT/mcp-stderr.txt" &
+  asking=$!
+  # A card answers a press once it has stood still for a second.
+  if act card drive --window "$PROMPT" window 60; then
+    sleep 2
+    if act allowed drive --window "$PROMPT" invoke id:AllowOnce; then
+      for _ in $(seq 1 30); do
+        ! jq -e 'select(.id == 2)' "$response" > /dev/null 2>&1 || break
+        sleep 1
+      done
+    fi
+  fi
+  : > "$OUT/mcp-over"
+  wait "$asking" || true
   act request jq -e 'select(.id == 2) | .result' "$response" || true
 
   fact mcp_error "$(jq -r 'select(.id == 2) | .result.isError' "$response" 2>/dev/null | tr -d '\r')"
-  fact username_readback "$(jq -r 'select(.id == 2) | .result.structuredContent.value // empty' "$response" 2>/dev/null | tr -d '\r')"
+  fact username_readback "$(jq -r 'select(.id == 2) | .result.content[0].text | fromjson? | .values.username // empty' "$response" 2>/dev/null | tr -d '\r')"
   fact audit_decision "$(jq -rs '[.[] | select(.decision != null)] | last | .decision // empty' "$audit" 2>/dev/null | tr -d '\r')"
   fact audit_method "$(jq -rs '[.[] | select(.decision != null)] | last | .method // empty' "$audit" 2>/dev/null | tr -d '\r')"
 
@@ -467,12 +495,10 @@ run_all() {
     if [ "$(platform)" = windows ]; then act terminal-shell terminal_shell || true; fi
     if [ "$(platform)" = macos ]; then
       act gatekeeper mac_gatekeeper "$APP" || true
-      fact launcher_quarantined "$(mac_launcher "$APP")"
       act override xattr -dr com.apple.quarantine "$APP" || cleared=false
       fact quarantined_files_after_override "$(mac_quarantined "$APP")"
       # A copy still quarantined would only show Gatekeeper's dialog again, so the session is not attempted.
       [ "$(mac_quarantined "$APP")" = 0 ] || cleared=false
-      fact launcher_cleared "$(mac_launcher "$APP")"
     fi
     if [ "$cleared" = true ]; then first_session || true; fi
     app_stop
@@ -516,8 +542,10 @@ selftest() {
       '{"action":"unlocked","status":"ok","detail":"found id:LockButton"}' \
       '{"action":"entry-listed","status":"ok","detail":"found install-check"}' \
       '{"action":"save-entry","status":"ok","detail":"invoked id:SaveEdit"}' \
-      '{"action":"add-variable","status":"ok","detail":"invoked Add"}' \
+      '{"action":"add-variable","status":"ok","detail":"invoked id:SaveChanges"}' \
       '{"action":"second-unlocked","status":"ok","detail":"found id:LockButton"}' \
+      '{"action":"agent-connected","status":"ok","detail":"gone id:CopyPrompt"}' \
+      '{"action":"allowed","status":"ok","detail":"invoked id:AllowOnce"}' \
       '{"action":"request","status":"ok","detail":"{}"}' \
       '{"action":"terminal-shell","status":"ok","detail":"C:\\Users\\runner\\AppData\\Local\\Programs\\keypaste\\keypaste.exe"}' > "$dir/driver.jsonl"
     printf '%s\n' \
@@ -534,7 +562,7 @@ selftest() {
       '{"fact":"mcp_error","value":"false"}' \
       '{"fact":"username_readback","value":"edited-in-app-1"}' \
       '{"fact":"audit_decision","value":"granted"}' \
-      '{"fact":"audit_method","value":"allowed"}' \
+      '{"fact":"audit_method","value":"prompt"}' \
       '{"fact":"terminal_expected","value":"C:\\Users\\runner\\AppData\\Local\\Programs\\keypaste\\keypaste.exe"}' \
       '{"fact":"path_entries","value":"1"}' \
       '{"fact":"terminal","value":"C:\\Users\\runner\\AppData\\Local\\Programs\\keypaste\\keypaste.exe\t0.5.0-rc.1\tthe MCP server your AI tools start"}' \
@@ -628,6 +656,10 @@ selftest() {
   set_fact denied mcp_error true
   passing no-agent-screen
   refuse_action no-agent-screen second-unlocked "nothing named 'Lock now' appeared"
+  passing not-connected
+  refuse_action not-connected agent-connected 'id:CopyPrompt was still there after 60 s'
+  passing no-card
+  refuse_action no-card allowed "no button 'id:AllowOnce'"
   passing unfinished
   jq -c 'select(.fact != "finished")' "$work/unfinished/facts.jsonl" > "$work/t" && mv "$work/t" "$work/unfinished/facts.jsonl"
   passing terminal-other-version
@@ -710,6 +742,8 @@ selftest() {
   expect automatic-release approval contradiction
   expect denied approval contradiction
   expect no-agent-screen approval unreached
+  expect not-connected approval unreached
+  expect no-card approval unreached
   expect unfinished candidate harness-failure
   expect unfinished approval harness-failure
   expect unfinished terminal harness-failure

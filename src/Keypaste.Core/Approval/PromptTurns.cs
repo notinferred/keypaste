@@ -14,8 +14,7 @@ namespace Keypaste.Core.Approval;
 /// longer than one window. After an answer the line shows its front again.
 /// </para>
 /// <para>
-/// A request with no asker never waits: it takes the turn when the line is empty and is refused as busy otherwise, as the
-/// shell hook is, since it asks again at the next prompt. A browser's request goes to the front of the requests that have
+/// A request with no asker never waits: it takes the turn when the line is empty and is refused as busy otherwise. A browser's request goes to the front of the requests that have
 /// not had their turn, behind the browser requests already there, since a page is waiting on it.
 /// </para>
 /// <para>
@@ -86,6 +85,48 @@ public sealed class PromptTurns
         }
     }
 
+    /// <summary>Whether a request of <paramref name="asker"/>'s would join the line, rather than be refused as busy.</summary>
+    /// <param name="asker">Who asks.</param>
+    internal bool TakesMore(string asker)
+    {
+        lock (_lock)
+        {
+            return HasRoom(asker);
+        }
+    }
+
+    /// <summary>Completes once <paramref name="card"/> may step aside: the person hasn't begun to answer it, and it counts time or another request waits.</summary>
+    internal async Task MayStepAsideAsync(Entry entry, CardOutlook card, CancellationToken cancellationToken)
+    {
+        while (card.IsBegun || (card.CountsNoTime && IsAlone(entry)))
+        {
+            var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Changed += OnChanged;
+
+            try
+            {
+                if (card.IsBegun || IsAlone(entry))
+                {
+                    await changed.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                Changed -= OnChanged;
+            }
+
+            void OnChanged(object? sender, EventArgs e) => changed.TrySetResult();
+        }
+    }
+
+    private bool IsAlone(Entry entry)
+    {
+        lock (_lock)
+        {
+            return _line.TrueForAll(other => other == entry || other.IsHeld);
+        }
+    }
+
     /// <summary>The card shown now, or null while the line is empty.</summary>
     public Entry? Current
     {
@@ -115,13 +156,11 @@ public sealed class PromptTurns
     /// <returns>Its place in the line, or null when refused as busy.</returns>
     internal Entry? Join(string? asker, bool front = false)
     {
-        var entry = new Entry(asker, front, LinePlaces.Told);
+        var entry = new Entry(asker, front, LinePlaces.Told, Withdrawals.Owners);
 
         lock (_lock)
         {
-            var asking = _line.Where(waiting => !waiting.IsHeld).ToList();
-
-            if (asker is null ? _line.Count > 0 : asking.Count >= _inLine || asking.Count(waiting => string.Equals(waiting.Asker, asker, StringComparison.Ordinal)) >= _perAsker)
+            if (asker is null ? _line.Count > 0 : !HasRoom(asker))
             {
                 return null;
             }
@@ -141,6 +180,12 @@ public sealed class PromptTurns
 
         Tell();
         return entry;
+    }
+
+    private bool HasRoom(string asker)
+    {
+        var asking = _line.Where(waiting => !waiting.IsHeld).ToList();
+        return asking.Count < _inLine && asking.Count(waiting => string.Equals(waiting.Asker, asker, StringComparison.Ordinal)) < _perAsker;
     }
 
     /// <summary>Waits for <paramref name="entry"/>'s turn: the first time its card is the one shown.</summary>
@@ -182,8 +227,6 @@ public sealed class PromptTurns
     {
         lock (_lock)
         {
-            entry.IsFinished = true;
-
             if (entry.IsHeld && _line.Contains(entry))
             {
                 return;
@@ -195,19 +238,23 @@ public sealed class PromptTurns
 
     /// <summary>Keeps <paramref name="entry"/>'s card on the line once its request has ended unanswered, until it is dismissed.</summary>
     /// <param name="entry">A request in the line.</param>
-    public void Hold(Entry entry)
+    /// <returns>Whether it is kept; not once its owner withdrew it, since the lock that did may have emptied the line already.</returns>
+    public bool Hold(Entry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
 
         lock (_lock)
         {
-            if (_line.Contains(entry))
+            if (!_line.Contains(entry) || entry.IsWithdrawnByOwner)
             {
-                entry.IsHeld = true;
+                return false;
             }
+
+            entry.IsHeld = true;
         }
 
         Tell();
+        return true;
     }
 
     /// <summary>Takes a held card off the line.</summary>
@@ -218,12 +265,12 @@ public sealed class PromptTurns
         Leave(entry);
     }
 
-    /// <summary>Takes every held card off the line, as a lock does.</summary>
+    /// <summary>Takes every held card off the line, as a lock does, one whose request is still ending included.</summary>
     public void DismissHeld()
     {
         lock (_lock)
         {
-            foreach (var held in _line.Where(entry => entry.IsHeld && entry.IsFinished).ToList())
+            foreach (var held in _line.Where(entry => entry.IsHeld).ToList())
             {
                 _line.Remove(held);
             }
@@ -261,6 +308,23 @@ public sealed class PromptTurns
 
         Tell();
         return true;
+    }
+
+    /// <summary>Shows <paramref name="entry"/>'s card now, starting its turn, as the person asked for that one; the card shown before keeps its place.</summary>
+    /// <param name="entry">A request in the line.</param>
+    internal void ShowNow(Entry entry)
+    {
+        lock (_lock)
+        {
+            if (!_line.Contains(entry))
+            {
+                return;
+            }
+
+            _current = Show(entry);
+        }
+
+        Tell();
     }
 
     private void Leave(Entry entry)
@@ -313,13 +377,15 @@ public sealed class PromptTurns
     public sealed class Entry
     {
         private readonly Action<int>? _placed;
+        private readonly IReadOnlyList<CancellationToken> _owners;
         private int _told = -1;
 
-        internal Entry(string? asker, bool front, Action<int>? placed)
+        internal Entry(string? asker, bool front, Action<int>? placed, IReadOnlyList<CancellationToken> owners)
         {
             Asker = asker;
             Front = front;
             _placed = placed;
+            _owners = owners;
         }
 
         internal string? Asker { get; }
@@ -334,7 +400,7 @@ public sealed class PromptTurns
         /// <summary>Whether its card stays on the line after its request ended unanswered.</summary>
         public bool IsHeld { get; internal set; }
 
-        internal bool IsFinished { get; set; }
+        internal bool IsWithdrawnByOwner => _owners.Any(token => token.IsCancellationRequested);
 
         internal void Tell(int place)
         {
