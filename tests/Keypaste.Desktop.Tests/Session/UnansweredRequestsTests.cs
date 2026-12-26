@@ -232,7 +232,7 @@ public sealed class UnansweredRequestsTests
         channel.Shown += (_, window) => shown.Add(window);
         using var gate = new ApprovalGate(channel, clock, ApprovalLimits.Default) { KeepsUnanswered = true };
 
-        LateAsk.Current = new LateAsk("one", finishes: false, "KEY", "deploy") { AgentWaits = waits };
+        LateAsk.Current = new LateAsk("one", finishes: false, "KEY", "deploy") { AgentWaits = waits, Call = Deadline.Starting(clock, ApprovalLimits.Default.Window) };
         using AgentCardSample on = new();
         var asked = gate.AskAsync(["KEY|password"], on.Question(on.Migrate()), Token, "agent\0claude-code").AsTask();
         LateAsk.Current = null;

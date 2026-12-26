@@ -156,7 +156,7 @@ public sealed class LateAnswerTests : IDisposable
 
         async Task<ApprovalAnswer> SetAsync(string asked, string uuid)
         {
-            LateAsk.Current = new LateAsk(_connection, finishes: false, asked, string.Empty);
+            LateAsk.Current = new LateAsk(_connection, finishes: false, asked, string.Empty) { Call = Deadline.Starting(_clock, ApprovalLimits.Default.Window) };
             var question = CardAnswers.Question(_github);
             var key = question.Ask.Keys[0] with { Item = uuid };
             question = question with { Ask = question.Ask with { Keys = [key, key with { Name = "username", Field = "username" }] } };

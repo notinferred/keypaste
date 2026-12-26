@@ -270,13 +270,17 @@ public sealed partial class ApprovalGate : IDisposable
         var same = late is null ? null : late.Request + "\0" + question!.Same;
         OpenQuestion? earlier = null;
         var hasWaited = late?.HasWaited ?? false;
-        var call = late?.Call(_clock, Limits.Window) ?? default;
+
+        if (late is not null)
+        {
+            late.HasWaited = true;
+        }
 
         if (late is { Finishes: false })
         {
             try
             {
-                if (await AwaitsItsCardAsync(late, same!, call, cancellationToken).ConfigureAwait(false))
+                if (await AwaitsItsCardAsync(late, same!, cancellationToken).ConfigureAwait(false))
                 {
                     return new(late.AgentWaits ? ApprovalAnswer.TimedOut : ApprovalAnswer.AskedOnly);
                 }
@@ -323,7 +327,7 @@ public sealed partial class ApprovalGate : IDisposable
         // Its card could outlast the agent's call, so the question is kept from the start and the call answered in time.
         if (late is { AgentWaits: true, Question: null } && (hasWaited || _turns.WouldWait(asker!)) && KeepOpen(question!, late, asker!, same, cooldownKeys, ask, earlier, isAskedForAgent: true) is { } queued)
         {
-            return await AskedInTimeAsync(queued, late, call, cancellationToken).ConfigureAwait(false);
+            return await AskedInTimeAsync(queued, late, cancellationToken).ConfigureAwait(false);
         }
 
         // Every request but one that never waits joins the one line, up to its bounds; one that never waits takes the turn now or is busy.

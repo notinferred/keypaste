@@ -168,11 +168,7 @@ public sealed partial class SessionAuthority
                 return Refused(AuditMethod.VaultChanged, "it was given a value meanwhile; ask for it again");
             }
 
-            LateAsk.Current = new LateAsk(AskedBy(connectionId), finishes: false, Hashed(ApproverProtocol.Encode(held with { Session = string.Empty, Reason = string.Empty })), request.Reason)
-            {
-                AgentWaits = request.Waits,
-                Waited = WaitedBy(connectionId),
-            };
+            LateAsk.Current = Late(connectionId, finishes: false, Hashed(ApproverProtocol.Encode(held with { Session = string.Empty, Reason = string.Empty })), request.Reason, request.Waits);
             var released = await RequestThroughAsync(
                 held,
                 connectionId,

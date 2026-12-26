@@ -588,7 +588,7 @@ public sealed class RunToolTests : IDisposable
         var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
 
         Assert.False(result.IsError, TextOf(result));
-        Assert.Contains(owner.LastAsk!.Keys, key => (key.Name, key.Title) == ("SMTP_PASSWORD", "Mail"));
+        Assert.Contains(owner.LastAsk!.Keys, key => (key.Name, key.Title) == ("password", "Mail"));
         Assert.Equal(smtp, owner.LastRun!.Set.Variables.Single(variable => variable.Key == "SMTP_PASSWORD").Value);
         AssertNoValue(TextOf(result));
     }

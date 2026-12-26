@@ -14,7 +14,6 @@ internal sealed class LateAsk(string connectionId, bool finishes, string request
 {
     private static readonly AsyncLocal<LateAsk?> _current = new();
 
-    private Deadline? _call;
     private TaskCompletionSource<OpenQuestion> _left = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>The calling flow's request, or null for one whose question ends with its call.</summary>
@@ -36,21 +35,17 @@ internal sealed class LateAsk(string connectionId, bool finishes, string request
     /// <summary>Whether the agent's own call waits for the answer. One that doesn't is answered only when the agent asks again.</summary>
     internal bool AgentWaits { get; init; } = true;
 
-    /// <summary>How long the agent's call had waited for the vault to be unlocked before the request came.</summary>
-    internal TimeSpan Waited { get; init; }
+    /// <summary>When the agent's call is answered at the latest, whatever it waits for.</summary>
+    internal required Deadline Call { get; init; }
 
     /// <summary>Whether the call has already spent some of its time, on an unlock or on an earlier question.</summary>
-    internal bool HasWaited => _call is not null || Waited > TimeSpan.Zero;
+    internal bool HasWaited { get; set; }
 
     /// <summary>The question a request that <see cref="Finishes"/> was last left with, or null while its call still waits. It can ask a second one.</summary>
     internal OpenQuestion? Question { get; private set; }
 
     /// <summary>Completes the next time the agent's call can end while a question stays open.</summary>
     internal Task<OpenQuestion> NextLeft => Volatile.Read(ref _left).Task;
-
-    /// <summary>When the agent's call is answered at the latest: <paramref name="window"/> after it was made, whatever it waited for since.</summary>
-    internal Deadline Call(TimeProvider clock, TimeSpan window) =>
-        _call ??= Deadline.Starting(clock, window > Waited ? window - Waited : TimeSpan.Zero);
 
     internal void Leave(OpenQuestion question)
     {

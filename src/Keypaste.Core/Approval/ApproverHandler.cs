@@ -426,6 +426,9 @@ public sealed partial class ApproverHandler
         }
     }
 
+    /// <summary>How long the person has to answer a request.</summary>
+    internal TimeSpan Window => _gate.Limits.Window;
+
     /// <summary>Which entry names may be shown to an agent: those its bridge's exposure reaches.</summary>
     /// <param name="request">The exposure the bridge is configured with, and its label.</param>
     /// <param name="connectionId">Who is asking.</param>

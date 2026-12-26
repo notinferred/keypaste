@@ -26,7 +26,7 @@ public sealed partial class SessionAuthority
     /// <returns>The reply, and the reason the person saw, which its line records.</returns>
     private async ValueTask<(T Reply, string Seen)> AnsweredLaterAsync<T>(string connectionId, byte[] request, string reason, bool waits, Func<ValueTask<T>> decide, Func<AuditMethod, string, T> refused)
     {
-        var late = new LateAsk(AskedBy(connectionId), finishes: false, Hashed(request), reason) { AgentWaits = waits, Waited = WaitedBy(connectionId) };
+        var late = Late(connectionId, finishes: false, Hashed(request), reason, waits);
 
         if (IsAskedInAnotherCall(late))
         {
@@ -66,7 +66,7 @@ public sealed partial class SessionAuthority
         var asker = AskedBy(connectionId);
         var hash = Hashed(request);
         var key = asker + "\0" + hash;
-        var late = new LateAsk(asker, finishes: true, hash, reason) { AgentWaits = waits, Waited = WaitedBy(connectionId) };
+        var late = Late(connectionId, finishes: true, hash, reason, waits);
 
         if (IsAskedInAnotherCall(late))
         {
@@ -124,8 +124,18 @@ public sealed partial class SessionAuthority
     private string AskedBy(string connectionId) =>
         _attached.TryGetValue(connectionId, out var attached) && attached.Bridge is { } bridge ? OfBridge(bridge) : connectionId;
 
-    private TimeSpan WaitedBy(string connectionId) =>
-        _attached.TryGetValue(connectionId, out var attached) ? attached.Waited : TimeSpan.Zero;
+    // The unlock an agent's call waited for is part of the time its tool gives it.
+    private LateAsk Late(string connectionId, bool finishes, string request, string reason, bool waits)
+    {
+        var waited = _attached.TryGetValue(connectionId, out var attached) ? attached.Waited : TimeSpan.Zero;
+
+        return new LateAsk(AskedBy(connectionId), finishes, request, reason)
+        {
+            AgentWaits = waits,
+            Call = Deadline.Starting(_clock, waited < _inner.Window ? _inner.Window - waited : TimeSpan.Zero),
+            HasWaited = waited > TimeSpan.Zero,
+        };
+    }
 
     private static string OfBridge(string bridge) => "bridge\0" + bridge;
 

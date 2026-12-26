@@ -1411,9 +1411,10 @@ public sealed class ShellStatusTests
             return clock.GetUtcNow();
         }
 
-        // Read from the gate's asking, after a request's turn has come: its async method's state machine is on the stack.
+        // Read by the gate's asking itself, which it does only once a request's turn has come: its state machine is the first that isn't the clock's or a deadline's.
         private static bool FromTheGatesAsking() =>
-            new System.Diagnostics.StackTrace().GetFrames().Any(frame => frame.GetMethod()?.DeclaringType?.Name.Contains("AskThroughAsync", StringComparison.Ordinal) == true);
+            new System.Diagnostics.StackTrace().GetFrames().Select(frame => frame.GetMethod()?.DeclaringType)
+                .FirstOrDefault(type => type is not null && type != typeof(HoldsTheTurnsStart) && type != typeof(Deadline))?.Name.Contains("AskThroughAsync", StringComparison.Ordinal) == true;
     }
 
     private sealed class NeverAnswers : IApprovalChannel

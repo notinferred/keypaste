@@ -96,7 +96,7 @@ public sealed partial class ApprovalGate
     }
 
     // Its card has its own window once it is up, though the call may have been answered by then.
-    private async ValueTask<CardAnswer> AskedInTimeAsync(OpenQuestion question, LateAsk late, Deadline call, CancellationToken cancellationToken)
+    private async ValueTask<CardAnswer> AskedInTimeAsync(OpenQuestion question, LateAsk late, CancellationToken cancellationToken)
     {
         Called(late);
         question.IsCallWaiting = true;
@@ -110,7 +110,7 @@ public sealed partial class ApprovalGate
             {
                 _ = AskedForAgentAsync(question, LinePlaces.Told, CancellationToken.None);
 
-                if (await InTheCallAsync(question.Answered.Task, call, ended.Token).ConfigureAwait(false))
+                if (await InTheCallAsync(question.Answered.Task, late.Call, ended.Token).ConfigureAwait(false))
                 {
                     Drop(question);
                     return await question.Answered.Task.ConfigureAwait(false);
@@ -311,7 +311,7 @@ public sealed partial class ApprovalGate
     }
 
     // A request whose question is still up waits for that card, or is told it is still open when its agent doesn't wait.
-    private async ValueTask<bool> AwaitsItsCardAsync(LateAsk late, string same, Deadline call, CancellationToken cancellationToken)
+    private async ValueTask<bool> AwaitsItsCardAsync(LateAsk late, string same, CancellationToken cancellationToken)
     {
         OpenQuestion? open;
 
@@ -332,7 +332,7 @@ public sealed partial class ApprovalGate
                 return false;
             }
 
-            await InTheCallAsync(showing, call, cancellationToken).ConfigureAwait(false);
+            await InTheCallAsync(showing, late.Call, cancellationToken).ConfigureAwait(false);
         }
 
         if (!IsOpen(open))
