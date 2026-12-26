@@ -844,8 +844,8 @@ audit_report() {
 session_markers() { # session_markers <before> <after> <app pid>, reading only the appended bytes
   jq -Rse --argjson before "$1" --argjson after "$2" --arg pid "$3" '
     def marker:
-      keys == ["args","client","decision","exposure","hash","method","pid","prev","reason","seq","session","sig","tool","ts","v","vault"]
-      and .v == 2 and (.pid | tostring) == $pid and .client == {"transport":"stdio"} and .args == {} and .exposure == []
+      keys == ["actor","args","client","decision","exposure","hash","method","pid","prev","reason","seq","session","sig","tool","ts","v","vault"]
+      and .v == 2 and .actor == "keypaste" and (.pid | tostring) == $pid and .client == {"transport":"stdio"} and .args == {} and .exposure == []
       and .method == "checkpoint" and .decision == "granted" and (.session | test("^[a-f0-9]{32}$"))
       and (.vault | test("^[a-f0-9]{16}$")) and (. as $line | .sig | startswith($line.vault + "."));
     split("\n") | select(length == 3 and last == "") | .[:2] | map(fromjson)
@@ -1753,7 +1753,7 @@ VERIFY
     if new_audit >/dev/null; then return 1; fi
     REPORT="$(jq -c '.records=3 | .signed_records=2 | .latest_sequence=3 | .latest_hash="c"' <<< "$REPORT")"
     pair="$(jq -nc '
-      {args:{},client:{transport:"stdio"},decision:"granted",exposure:[],method:"checkpoint",pid:12,
+      {actor:"keypaste",args:{},client:{transport:"stdio"},decision:"granted",exposure:[],method:"checkpoint",pid:12,
        session:("a"*32),sig:(("b"*16)+".signature"),ts:"now",v:2,vault:("b"*16)}
       + ({seq:2,prev:"a",hash:"b",tool:"audit_unlocked",reason:"the vault was unlocked: its owner signs each line about it until it locks"},
          {seq:3,prev:"b",hash:"c",tool:"audit_locked",reason:"the vault was locked: a line about it written from here on is unsigned"})')"
@@ -1764,14 +1764,14 @@ VERIFY
     printf 'bad\n%s\n' "$pair" > "$log"
     if new_audit >/dev/null; then return 1; fi
     local change
-    for change in 'reverse' '.[1].vault=("c"*16)' '.[1].session=("e"*32)' '.[1].decision="denied"' '.[0].pid=35' '.[:1]' '.+.[1:]'; do
+    for change in 'reverse' '.[1].vault=("c"*16)' '.[1].session=("e"*32)' '.[1].decision="denied"' '.[0].pid=35' '.[0].actor="agent"' '.[:1]' '.+.[1:]'; do
       { echo old; jq -sc "$change | .[]" <<< "$pair"; } > "$log"
       if new_audit >/dev/null; then echo "accepted $change"; return 1; fi
     done
     return 0
   )
   check_session || die 'macOS audit at unlock and lock'
-  cases=$((cases + 13))
+  cases=$((cases + 14))
 
   passing_macos macos
   passing_macos macos-failed-audit
