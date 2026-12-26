@@ -118,7 +118,7 @@ public sealed class ItemMoreMenuTests
         Assert.All([RowOf(shell, "first"), RowOf(shell, "second")], row => Assert.Contains(":selected", row.Classes));
     });
 
-    /// <summary>With several rows highlighted, Move to Trash and Duplicate have no action for them all, so their keys do nothing rather than act on one.</summary>
+    /// <summary>With several rows highlighted the keys for Move to Trash and Duplicate do nothing; the row's menu acts on them all.</summary>
     [Fact]
     public Task The_keys_do_nothing_while_several_items_are_highlighted() => HeadlessSession.On(() =>
     {

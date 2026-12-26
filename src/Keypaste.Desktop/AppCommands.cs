@@ -821,7 +821,7 @@ internal sealed class AppCommands : IShellMenus
         switch (row)
         {
             case EntryRow entry when Items() is { } items:
-                // A row among several chosen keeps them chosen, so Move to folder moves them all.
+                // A row among several chosen keeps them chosen, so Move to folder, Duplicate and Move to Trash act on them all.
                 if (!items.Chosen.Contains(entry))
                 {
                     items.Selected = entry;
@@ -1045,7 +1045,7 @@ internal sealed class AppCommands : IShellMenus
         }
     }
 
-    // Delete and Duplicate act on one item, so with several highlighted their keys would change one and leave the rest.
+    // The keys act on one item alone; several go through a row's menu or the item's ⋯.
     private EntriesViewModel? OneItemInView() => ItemsInView() is { Chosen.Count: 1 } items ? items : null;
 
     // Delete acts on what has the keyboard: a field's row asks to remove that field, or does nothing where that field stays, and while the item is edited only text is deleted, never the item.

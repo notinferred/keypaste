@@ -28,7 +28,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 | Asset | Threats |
 |---|---|
-| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-31, T-35, T-38, T-56, T-64, T-65, T-66, T-71, T-73 to T-79, T-82, T-83, T-86 to T-88 |
+| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-31, T-35, T-38, T-56, T-64, T-65, T-66, T-71, T-73 to T-79, T-82, T-83, T-86 to T-88, T-91 |
 | The master password and the vault's other factors: key file, YubiKey, the copy quick unlock keeps | T-7, T-20, T-22, T-27, T-28, T-37, T-44 |
 | Item titles, sites and how items connect | T-1, T-4, T-24, T-55, T-72 |
 | The person's decision at a prompt | T-2, T-11, T-41, T-56, T-81, T-85 |
@@ -50,7 +50,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 | A same-user process | Everything in assumption 1 | T-14, T-15, T-30, T-34, T-42, T-48, T-50, T-62, T-63, T-68, T-69, T-81, T-82 |
 | Another local user | Bind or pre-create the approver's pipe | T-10, T-29 |
 | Someone holding a copy of the vault | Guess its password offline | T-20, T-27, T-37 |
-| Someone at or watching the screen | Walk up, look, record, read notifications | T-23, T-25, T-51 |
+| Someone at or watching the screen | Walk up, look, record, read notifications, scroll back in a terminal | T-23, T-25, T-51, T-91 |
 | A web page | Pose as an item's site, trick a click, propose a save, draw a lookalike bar or unlock, frame another site's sign-in | T-58, T-59, T-68, T-69, T-80 |
 | The supply chain | A compromised dependency, Actions runner, extension, store account, share host, download origin, bundled site library or a closed program installed beside keypaste | T-9, T-21, T-33, T-60, T-67, T-68, T-70, T-84 |
 | No attacker | Edits, syncs, merges, cultures and duplicate titles | T-28, T-52, T-53, T-64 |
@@ -536,6 +536,16 @@ A variable two items in a stage hold with different values is not refused outrig
 **Status.** `v0.3.0` for `keypaste get`; desktop clearing and markers 1.0.0; choosing the desktop's time, and asking the system instead of reading back in the desktop and the terminal, unreleased; the title bar's search in place of quick search 1.0.1.
 
 **Protected by.** [Locks and clears on its own](docs/security-features.md#locks-and-clears-on-its-own).
+
+### T-91 — A value printed in a terminal stays in its scrollback
+
+**Threat.** Someone who scrolls back in the terminal later, or a program that reads its text, its saved session, a `tmux` buffer or a recording of it, reads a value that `keypaste get --reveal` or `keypaste show --reveal` printed.
+
+**Mitigation.** A stored value prints only when the command asks for it. `keypaste get` copies the value to the clipboard, which clears itself (T-19), and prints it only with `--reveal`; when it can't reach the clipboard it says so and prints nothing. `keypaste show` prints `********` for every field's value unless `--reveal` is given, and `--json` leaves the values out by the same rule. `keypaste share open` and `keypaste project export` also need `--reveal` before they print a value.
+
+**Limit.** keypaste can't take back what it printed: the value stays in the scrollback until the terminal clears it, and in whatever saved the terminal's text. No lock, quit or clipboard clear reaches it, and the command doesn't warn about it. `show --reveal` prints all of an item's values that may leave the vault at once. Output sent to a file or another program stays there in the clear. `keypaste generate` always prints the password it makes, which no vault holds yet.
+
+**Status.** 1.0.0; `v0.3.0` has it for `keypaste get`, as `--show`.
 
 ### T-29 — Which app has a vault open
 

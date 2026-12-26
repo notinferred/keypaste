@@ -12,8 +12,8 @@ internal sealed partial class EntriesViewModel
     private IReadOnlyList<EntryRow> _chosen = [];
 
     /// <summary>
-    /// Every row chosen in the list, the selected one among them: the list sets it as Command- or Shift-clicks add rows, and Move to folder and a
-    /// drag act on them all.
+    /// Every row chosen in the list, the selected one among them: the list sets it as Command- or Shift-clicks add rows, and Move to folder, a
+    /// drag, Duplicate and Move to Trash act on them all.
     /// </summary>
     internal IReadOnlyList<EntryRow> Chosen
     {
@@ -213,7 +213,6 @@ internal sealed partial class EntriesViewModel
 
         CloseOtherForms();
         var note = SightNote(moving, groupPath, moved: true);
-        var about = moving.Count == 1 ? DroppedEdit.Of(session.Identity, moving[0].Name) : DroppedEdit.Of(session.Identity, UseText.Items(moving.Count));
         var write = await session.WriteAsync(
             vault =>
             {
@@ -243,7 +242,7 @@ internal sealed partial class EntriesViewModel
                 return new FolderMove(moved, null, default);
             },
             result => result.Moved.Count > 0,
-            about).ConfigureAwait(true);
+            About(session, moving)).ConfigureAwait(true);
 
         if (write.Problem("move them again") is { } problem)
         {

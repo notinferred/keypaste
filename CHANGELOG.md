@@ -340,6 +340,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Fixed
 
+- **Right-click with several items highlighted:** Duplicate and Move to Trash act on every highlighted item, as Move to folder does, and one Undo takes it all back. Before, they changed one item and left the rest. Items of two vaults are refused, and with the vault's Trash off keypaste asks once, naming how many it would delete.
 - **Room around quiet buttons:** All kinds, the vault menus over Agents' and Security's lists, Use a key, a hardware key's name and × and an import's Not imported have the same room on both sides when you point at them, open them or reach them from the keyboard. Their fill and outline began right at the words.
 - **Undo beside an open form:** After a delete, a duplicate, a move or a folder's deletion, Undo no longer closes an item you're editing or a new one you're filling in, which lost what you had typed. It undoes the change, says so, and leaves the form as it was.
 - **Fields keep the order you add them in:** Fields pasted from a `.env` or added in Edit to an item that had none came back in alphabetical order once saved. They stay where they stood.
