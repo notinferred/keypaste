@@ -94,6 +94,24 @@ public sealed class AgentCardTests
         AssertNothingFocused(window, "the step opened by a click");
     });
 
+    [Theory]
+    [InlineData(AskedFor.Read)]
+    [InlineData(AskedFor.Save)]
+    [InlineData(AskedFor.Trash)]
+    public Task An_agent_without_a_name_gets_Deny_and_Allow_once_alone(AskedFor what) => Shown(on => Asking(on, what) with { Who = Who.AllAgents }, (_, _, window, _) =>
+    {
+        Assert.True(Named<Button>(window, "Deny").IsEffectivelyVisible);
+        Assert.True(Named<Button>(window, "AllowOnce").IsEffectivelyVisible);
+        Assert.False(Named<Button>(window, "Always").IsEffectivelyVisible);
+    });
+
+    private static AgentAsk Asking(AgentCardSample on, AskedFor what) => what switch
+    {
+        AskedFor.Read => on.ReadSite(),
+        AskedFor.Save => on.Save(),
+        _ => on.Trash(),
+    };
+
     [Fact]
     public Task The_second_press_of_a_double_click_gives_nothing_and_neither_does_a_program_before_the_step_arms() => Shown(on => on.Migrate(), (_, card, window, clock) =>
     {

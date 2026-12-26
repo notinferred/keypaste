@@ -61,6 +61,19 @@ public sealed class SavedUnaskedTests : IDisposable
     }
 
     [Fact]
+    public async Task An_agent_without_a_name_is_asked_about_a_key_all_agents_save_without_asking()
+    {
+        _owner.Rules.Rules = TestRules.Open.Saying(AccessActions.Save, AccessRule.Allow);
+        _owner.Channel.Answer = ApprovalAnswer.Denied;
+
+        var reply = await _owner.SaveAsync(Sent(), label: null);
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (reply.Decision, reply.Method));
+        Assert.Single(_owner.Channel.Questions);
+        Assert.Null(Kept());
+    }
+
+    [Fact]
     public async Task A_key_the_person_never_lets_it_save_is_refused_unasked()
     {
         _owner.Rules.Rules = TestRules.Open.Saying(AccessActions.Save, AccessRule.Block);

@@ -143,6 +143,22 @@ public sealed class RememberedAnswerRequestTests : IDisposable
         Assert.Equal(before, _rules.Rules.Sentences);
     }
 
+    [Fact]
+    public async Task An_always_allow_for_all_agents_gives_nothing_to_one_without_a_name()
+    {
+        _channel.Keep = yes => yes with { ForAllAgents = true };
+        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
+        await RequestAsync("work/github", "password");
+        _channel.Answer = ApprovalAnswer.Denied;
+
+        var other = await RequestAsync("work/github", "password", _other);
+        var unnamed = await RequestAsync("work/github", "password", label: null);
+
+        Assert.Equal((AuditMethod.Allowed, _password), (other.Method, other.Value));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (unnamed.Decision, unnamed.Method, unnamed.Value));
+        Assert.Equal(2, _channel.Asked);
+    }
+
     [Theory]
     [InlineData(false, ApproverHandler.KeptForLater)]
     [InlineData(true, ApproverHandler.KeptUntilLocked)]

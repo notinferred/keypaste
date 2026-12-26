@@ -128,7 +128,7 @@ The search field is 480 pixels wide and centred on the window. In a narrower tit
 - `Return` copies the chosen item's password, which clears when any [copy](#copy-and-reveal) does, and keypaste then steps back so the app you were in is in front: on a Mac it hides, as Hide keypaste does; elsewhere a window that was hidden is hidden again and one that was open is sent behind the app you were in. `Ctrl/Cmd Shift C` copies the username and `Ctrl/Cmd T` the one-time code the same way.
 - `Escape` steps back without copying; clicking elsewhere and any lock end it without stepping back.
 - With every vault locked it shows the unlock screen, which asks Windows Hello or Touch ID at once where they can reopen a vault. The search follows only that unlock, if it opens within two minutes and nothing locks meanwhile; a cancel, or a later unlock, opens keypaste without it.
-- With an agent's request waiting, it brings that request's prompt forward instead, with Deny holding the keyboard and the allows waiting a second, as always.
+- With an agent's request waiting, it brings that request's card forward instead, with the keyboard but nothing focused, and Return and Space on an allow wait a second.
 - Settings › General › Search from any app chooses other keys, or Off. If another app already uses the keys, the row says so and they do nothing in keypaste until you choose others.
 - It needs no permission, not even Accessibility on a Mac: the system hands keypaste only that one chord, never another key. On Linux it needs an X11 session; Wayland lets no app take a key from the others, so the row says there is none.
 
@@ -281,7 +281,7 @@ When an agent asks, a card says who is asking, puts the request as a question wi
 
 | Answer | What it does |
 |---|---|
-| Deny | Refuses; works at once, as does `Escape`, except for a second on a card that takes the place of one that closed by itself |
+| Deny | Refuses. `Escape` works at once, except for a second on a card that takes the place of one that closed by itself; a click works once the card has been still for a second |
 | Allow once | Releases this one value. Other cards name their own answer, such as Save, Move it or Pair |
 | Always allow | For an agent with a name: opens a second step that shows what the yes covers and until when, and keeps nothing before you confirm there |
 
@@ -289,7 +289,7 @@ What you allowed is on the agent's page in Agents, where you can change or remov
 
 While an agent holds an Always allow that lasts until the vault locks, a strip at the window's foot says so, such as "Claude Code has access until lock", with Review, which opens the agent in Agents, and End, which ends those answers at once. End leaves the agent's saved rules, which last until you remove them; when it has some, the strip counts them, such as "+ 2 saved rules", beside Review. With several agents the strip says how many and Review opens Agents.
 
-A request's card appears without taking the keyboard, so what you type stays in the app you're in. Click the card to use it: a click on Allow answers once the card has been still for a second, and before that a click does nothing. The Search from any app keys bring it forward with the keyboard. Until you've done one of the two, no key but Escape does anything on it. After your answer the keyboard goes back to where it was. The unlock card still takes the keyboard. Settings › General › Window › Keep typing where I am turns this off, and each card then takes the keyboard as it appears. On Linux the desktop has the last word on which window gets the focus.
+A request's card appears without taking the keyboard, so what you type stays in the app you're in. Click the card to use it: a click on Allow, or a screen reader's press, answers once the card has been still for a second, and before that it does nothing. The Search from any app keys bring it forward with the keyboard. Until you've done one of the two, no key but Escape does anything on it. After your answer the keyboard goes back to where it was. The unlock card still takes the keyboard. Settings › General › Window › Keep typing where I am turns this off, and each card then takes the keyboard as it appears; a click on Deny then works as `Escape` does, and an allow once the card has had focus for a moment. On Linux the desktop has the last word on which window gets the focus.
 
 Several waiting requests show one card at a time, saying which it is, such as "2 of 3", with arrows to step through them; each request's 45 seconds start when its card first shows. An agent's card that runs out of time steps aside into Waiting for you, unless you have begun to answer it, or it has a value to type and nothing else waits.
 
@@ -297,7 +297,7 @@ Waiting for you, at the top of Agents, lists the requests you haven't answered, 
 
 After you allow an agent's save, a notice where the card was says it is saved, and goes after four seconds. One that couldn't be saved says why and stays until you choose Dismiss or Open keypaste. A notice never takes the keyboard and stands clear of a card on screen.
 
-A click on an allow works once the prompt has focus; Return and Space wait a second. The [search shortcut](#search-from-any-app) brings a waiting prompt forward the same way, with nothing focused. [Approvals](approvals.md) owns the prompt, what each answer keeps and the log.
+Return and Space on an allow wait a second after you click the card or bring it forward. The [search shortcut](#search-from-any-app) brings a waiting card forward with nothing focused. [Approvals](approvals.md) owns the prompt, what each answer keeps and the log.
 
 ## Set up agents
 
