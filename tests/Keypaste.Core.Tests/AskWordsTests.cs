@@ -434,7 +434,8 @@ public sealed class AskWordsTests
     [MemberData(nameof(Hostile))]
     public void AName_StaysInsideKeypastesWords(string name)
     {
-        foreach (var asked in Enum.GetValues<AskedFor>())
+        // A mark for an update is never put to a person.
+        foreach (var asked in Enum.GetValues<AskedFor>().Where(each => each != AskedFor.MarkForUpdate))
         {
             var ask = new AgentAsk(Who.AllAgents, name, asked, [new AskedKey(name, name, "0a", "password", new RuledType(FieldType.Secret)) { Where = name }])
             {

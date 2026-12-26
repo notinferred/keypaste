@@ -264,7 +264,13 @@ public sealed class PromptQueueTests
             if (isLate)
             {
                 line.Clock.Advance(ApprovalLimits.Default.Window);
-                await asked.WaitAsync(_wait, Token);
+
+                // The begun card still asks past its time; the terminal's has ended and stays up to say so.
+                if (kind == "terminal")
+                {
+                    await asked.WaitAsync(_wait, Token);
+                }
+
                 WindowInput.Drain();
                 Assert.True(window.IsVisible);
             }
@@ -321,6 +327,9 @@ public sealed class PromptQueueTests
         internal Task AskHolding(string kind, CancellationToken vault)
         {
             Withdrawals.AddOwner(vault);
+
+            // As the app's gate does, which is what lets a begun card outlast its time.
+            _gate.KeepsUnanswered = kind == "typed";
             return kind == "typed" ? Kept(_gate.AskAsync([kind], _on.Question(_on.AddWebhook()), vault).AsTask()) : AskEdit(vault);
         }
 

@@ -586,8 +586,9 @@ public sealed class AgentAccessPageTests : IDisposable
             .. Hidden().Except(hidden).Concat(hidden.Except(Hidden())).Select(one => $"{change.Name} changed what is said of {one.Item2}, which no row shows"),
         ];
 
+        // Making goes with using in the same sentence, whose row says both, so only what is said of making alone could change unseen.
         IEnumerable<(string, AccessActions)> Hidden() => _vault.Current.Sentences.Access
-            .Select(sentence => (sentence.Id, sentence.Actions & (AccessActions.Make | AccessActions.Replace))).Where(one => one.Item2 != AccessActions.None);
+            .Select(sentence => (sentence.Id, sentence.Actions & ((sentence.Actions & AccessActions.Use) != 0 ? AccessActions.Replace : AccessActions.Make | AccessActions.Replace))).Where(one => one.Item2 != AccessActions.None);
     }
 
     private AccessPlace In(string environment, bool isWhole = false)

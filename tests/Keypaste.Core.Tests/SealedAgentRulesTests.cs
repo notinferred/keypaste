@@ -530,7 +530,8 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.True(_rules.TryChange(rules => rules.Connecting(_agent).Connecting("cursor").Saying(FieldType.Secret, AccessRule.Block), out var problem), problem);
         Assert.True(_rules.TryChange(rules => rules.Disconnecting("cursor"), out problem), problem);
 
-        Assert.Equal(2, tried);
+        // The rules' own key, the change and the Disconnect are each a save.
+        Assert.Equal(3, tried);
         using var file = Vault.OpenReadOnly(VaultPath, EnvStoreTests.MasterPassword);
         Assert.Null(SiteIconKey.Of(file));
         Assert.Equal(Connected(), Connected(file));
