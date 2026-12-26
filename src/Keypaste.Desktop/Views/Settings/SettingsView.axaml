@@ -5,6 +5,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shellvm="using:Keypaste.Desktop.ViewModels.Shell"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:plat="using:Keypaste.Desktop.Platform"
              xmlns:shell="using:Keypaste.Desktop.Views.Shell"
              x:Class="Keypaste.Desktop.Views.Settings.SettingsView"
              x:DataType="settingsvm:SettingsViewModel">
@@ -70,7 +71,7 @@
                 <ctl:BoxedTable>
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.SearchFromAnyApp}">
-                      <TextBlock Name="SearchShortcutShown" Classes="cell mono" Classes.warn="{Binding HasSearchShortcutNote}" Text="{Binding SearchShortcutShown}" />
+                      <TextBlock Name="SearchShortcutShown" Classes="cell" Classes.mac-keys="{x:Static plat:DrawnSystem.IsMac}" Classes.warn="{Binding HasSearchShortcutNote}" Text="{Binding SearchShortcutShown}" />
                       <ctl:FieldRow.Actions>
                         <!-- Change lists the offered keys and Off; choosing one registers it at once. -->
                         <Button Name="SearchShortcut" Classes="ghost" Content="{x:Static res:Strings.Change}"

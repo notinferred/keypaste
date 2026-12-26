@@ -8,5 +8,5 @@ internal static class DrawnSystem
         OperatingSystem.IsMacOS() ? DesktopSystem.MacOS : OperatingSystem.IsWindows() ? DesktopSystem.Windows : DesktopSystem.Linux;
 
     /// <summary>Whether it is macOS, whose shortcuts use ⌘ where Windows and Linux use Ctrl.</summary>
-    internal static bool IsMac => Current == DesktopSystem.MacOS;
+    public static bool IsMac => Current == DesktopSystem.MacOS;
 }

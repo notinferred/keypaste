@@ -168,6 +168,10 @@
     <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMonoTitle}" />
     <Setter Property="LineHeight" Value="{StaticResource KpTitleLineHeightMono}" />
   </Style>
+  <!-- Keys a Mac writes with more than one sign, such as ⌃⌘K: the signs fill their width, so they stand a little apart. -->
+  <Style Selector=":is(TextBlock).mac-keys">
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMacKeys}" />
+  </Style>
   <!-- A key beside a hover button's word, such as ⌘R, dim and small. -->
   <Style Selector=":is(TextBlock).key-hint">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
