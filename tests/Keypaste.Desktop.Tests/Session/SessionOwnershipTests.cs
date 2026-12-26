@@ -465,6 +465,7 @@ public sealed class SessionOwnershipTests
 
         session.Unlocked!.AddEntry(new VaultEntry { GroupPath = "env/dev", Title = "STRIPE_KEY", Password = "entry-secret" });
         session.Unlocked.Save();
+        TempVault.Sees(session.Unlocked, home.Path, [TempVault.Agent]);
 
         using var host = new SessionHost(session, approverOverride: null, () => new NobodyToAsk());
         Assert.NotNull(host.Endpoint);

@@ -373,7 +373,7 @@ public sealed class ItemChangeRequestTests : IDisposable
         var elsewhere = await ChangeAsync(Change("work/scratch-token", change));
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (never.Decision, never.Method));
-        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope), (elsewhere.Decision, elsewhere.Method));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.NotConnected), (elsewhere.Decision, elsewhere.Method));
         Assert.Equal(asked, _channel.Asked);
 
         _rules.Rules = TestRules.Open.Saying(refused, AccessRule.Block, agent: "other").Saying(refused, AccessRule.Block, new AccessPlace { Vault = "0123456789abcdef" }, agent: _label);
