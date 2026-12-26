@@ -274,6 +274,30 @@ public sealed class ProjectTableViewModelTests : IDisposable
         Assert.Equal("made-up-preview", _on.Saved("SESSION_SECRET", "preview"));
     }
 
+    /// <summary>The window builds its screens again when its own vault locks, and a project of another vault goes on as it was.</summary>
+    [Fact]
+    public async Task What_is_unsaved_moves_whole_to_the_projects_next_table()
+    {
+        using ClipboardCountdown clipboard = new(_on.Clipboard, new ManualClock(AppClock.Start));
+        using ProjectTableViewModel next = new(_on.Session, clipboard, Table.Project, new ProjectTableActions());
+        Assert.Null(Table.AddEnvironment("preview"));
+        Table.Type("SESSION_SECRET", "preview", "made-up-preview");
+        var draft = _on.Cell("SESSION_SECRET", "preview").Draft!.Value!;
+        Table.AddKey("NEW_KEY");
+        Table.NewKey!.Values["preview"].Load("made-up-new-key");
+        var typing = Table.NewKey.Values["preview"];
+        var changes = Table.ChangeCount;
+
+        next.TakeBack(Table.HandOver()!);
+
+        Assert.False(Table.HoldsWork);
+        Assert.Equal(changes, next.ChangeCount);
+        Assert.True(draft.IsZeroed && typing.IsZeroed);
+        Assert.True(await next.SaveAllAsync());
+        Assert.Equal("made-up-preview", _on.Saved("SESSION_SECRET", "preview"));
+        Assert.Equal("made-up-new-key", _on.Saved("NEW_KEY", "preview"));
+    }
+
     private static HeldChange PutBack(ClipboardCountdown clipboard) =>
         HeldChange.Writing(new ProjectTableChange(ProjectTableChangeKind.SetValue, "SESSION_SECRET", "prod"), "made-up-put-back", clipboard);
 

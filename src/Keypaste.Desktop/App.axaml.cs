@@ -1688,7 +1688,7 @@ internal sealed partial class App : Application, IDisposable
 
                     _shell?.TakeOver(handed);
 
-                    if (handed.Form is null)
+                    if (!handed.IsShown)
                     {
                         _shell?.ShowVaultOf(shell.Anchor);
                     }

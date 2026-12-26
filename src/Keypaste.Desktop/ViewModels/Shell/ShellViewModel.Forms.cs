@@ -10,7 +10,14 @@ internal sealed partial class ShellViewModel
     private readonly List<IItemForm> _offScreen = [];
 
     /// <summary>What <see cref="HandOver"/> passes to the shell built after this one: the open form, whether every vault's items were listed beside it and in which place, and the forms left while they were being saved.</summary>
-    internal sealed record HandedOver(IItemForm? Form, ItemPlace Place, bool AllVaults, IReadOnlyList<IItemForm> OffScreen);
+    internal sealed record HandedOver(IItemForm? Form, ItemPlace Place, bool AllVaults, IReadOnlyList<IItemForm> OffScreen)
+    {
+        /// <summary>What wasn't saved in the open project, or null.</summary>
+        internal HandedTable? Table { get; init; }
+
+        /// <summary>Whether the next shell opens on something typed.</summary>
+        internal bool IsShown => Form is not null || Table is not null;
+    }
 
     /// <summary>What the open form loses to the lock of its own vault, or null.</summary>
     internal DroppedEdit? EditDroppedByLock => EntriesInView?.OpenForm is { IsLockedOut: true } form ? form.DraftIfClosed : null;
@@ -48,7 +55,7 @@ internal sealed partial class ShellViewModel
     {
         IReadOnlyList<IItemForm> offScreen = [.. _offScreen.Where(form => !form.IsLockedOut)];
         _offScreen.RemoveAll(offScreen.Contains);
-        return new HandedOver(EntriesInView?.HandOver(), _allAccounts ? _place : ItemPlace.All, _allAccounts, offScreen);
+        return new HandedOver(EntriesInView?.HandOver(), _allAccounts ? _place : ItemPlace.All, _allAccounts, offScreen) { Table = HandOverTable() };
     }
 
     /// <summary>Takes the forms the shell before this one handed over, showing the open one beside its own vault's items or the place that listed every vault's.</summary>
@@ -59,6 +66,11 @@ internal sealed partial class ShellViewModel
         foreach (var left in handed.OffScreen)
         {
             KeepUntilSaved(left);
+        }
+
+        if (handed.Table is { } table)
+        {
+            Forget(TakeOverAsync(table));
         }
 
         if (handed.Form is not { } form)

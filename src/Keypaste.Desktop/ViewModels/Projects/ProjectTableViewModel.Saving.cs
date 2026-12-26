@@ -598,14 +598,7 @@ internal sealed partial class ProjectTableViewModel
         }
 
         var count = ChangeCount;
-        List<(string Key, string Environment, TableDraft Draft)>? drafts = [.. _keys.SelectMany(key => key.Cells).Where(cell => cell.Draft is not null).Select(cell => (cell.Row.Name, cell.Environment, cell.Release()!))];
-        List<string> made = [.. _keys.Where(key => key.IsNew).Select(key => key.Name)];
-        List<string> removed = [.. _keys.Where(key => key.IsRemoved).Select(key => key.Name)];
-        List<string> added = [.. _added];
-
-        ShowsChanges = false;
-        Forget();
-        Load();
+        TableChanges? discarded = Release();
         ToastAction? offer = null;
         offer = ToastAction.Undo(PutBack) with { Gone = Clear };
         _session.Locked += OnLocked;
@@ -615,31 +608,10 @@ internal sealed partial class ProjectTableViewModel
         void PutBack()
         {
             // Taken by one of Undo and the lock, which runs on a thread of its own.
-            if (Interlocked.Exchange(ref drafts, null) is not { } held)
+            if (Interlocked.Exchange(ref discarded, null) is { } held)
             {
-                return;
+                TakeBack(held);
             }
-
-            _added.AddRange(added.Except(_added, StringComparer.Ordinal));
-            _keys.InsertRange(0, made.Where(name => !_keys.Exists(key => key.Name == name)).Select(name => Row(new ProjectTableKey(name, false, []), isNew: true)));
-
-            // Gives every row a cell for each environment that is back, before what was typed in them.
-            Load();
-
-            foreach (var (name, environment, draft) in held)
-            {
-                if (_keys.Find(key => key.Name == name)?.Cells.FirstOrDefault(cell => cell.Environment == environment) is { } cell)
-                {
-                    cell.Put(draft);
-                }
-                else
-                {
-                    draft.Dispose();
-                }
-            }
-
-            removed.ForEach(name => _keys.Find(key => key.Name == name)?.Remove(true));
-            Told(_keys);
         }
 
         void OnLocked(object? sender, VaultLockReason reason) => End();
@@ -657,8 +629,72 @@ internal sealed partial class ProjectTableViewModel
         void Clear()
         {
             _session.Locked -= OnLocked;
-            Interlocked.Exchange(ref drafts, null)?.ForEach(draft => draft.Draft.Dispose());
+            Interlocked.Exchange(ref discarded, null)?.Clear();
         }
+    }
+
+    // The table then shows what the vault holds, a key still being added aside.
+    private TableChanges Release()
+    {
+        TableChanges changes = new(
+            Project,
+            [.. _keys.SelectMany(key => key.Cells).Where(cell => cell.Draft is not null).Select(cell => (cell.Row.Name, cell.Environment, cell.Release()!))],
+            [.. _keys.Where(key => key.IsNew).Select(key => key.Name)],
+            [.. _keys.Where(key => key.IsRemoved).Select(key => key.Name)],
+            [.. _added]);
+
+        ShowsChanges = false;
+        Forget();
+        Load();
+        return changes;
+    }
+
+    /// <summary>Lets go of everything unsaved here, for this project's table on the screen that replaces this one; null where there is nothing.</summary>
+    internal TableChanges? HandOver()
+    {
+        EndEdit();
+
+        if (!HoldsWork)
+        {
+            return null;
+        }
+
+        var changes = Release() with { Adding = NewKey };
+        NewKey = null;
+        return changes;
+    }
+
+    /// <summary>Shows what this project's table let go of as unsaved here again, and clears what was handed over.</summary>
+    internal void TakeBack(TableChanges changes)
+    {
+        _added.AddRange(changes.Added.Except(_added, StringComparer.Ordinal));
+        _keys.InsertRange(0, changes.Made.Where(name => !_keys.Exists(key => key.Name == name)).Select(name => Row(new ProjectTableKey(name, false, []), isNew: true)));
+
+        // Gives every row a cell for each environment that is back, before what was typed in them.
+        Load();
+
+        foreach (var (name, environment, draft) in changes.Drafts)
+        {
+            _keys.Find(key => key.Name == name)?.Cells.FirstOrDefault(cell => cell.Environment == environment)?.Hold(draft.Value, draft.Login, draft.ChangesLogin);
+        }
+
+        foreach (var name in changes.Removed)
+        {
+            _keys.Find(key => key.Name == name)?.Remove(true);
+        }
+
+        if (changes.Adding is { } adding)
+        {
+            NewKey = new NewKeyRow(_clipboard, Environments, Shown, adding.Name);
+
+            foreach (var (environment, value) in NewKey.Values.Where(value => adding.Values.ContainsKey(value.Key)))
+            {
+                value.TakeFrom(adding.ValueFor(environment));
+            }
+        }
+
+        changes.Clear();
+        Told(_keys);
     }
 
     /// <summary>Clears every change and what is being typed, with nothing said: the person chose to leave without them.</summary>
@@ -676,7 +712,10 @@ internal sealed partial class ProjectTableViewModel
     internal bool HoldsWork => HasChanges || NewKey is { IsBlank: false };
 
     /// <summary>What a lock loses here. A save under way says itself what became of its changes, which the lock lets it finish.</summary>
-    internal bool HoldsUnwritten => HoldsWork && _saving is not { IsCompleted: false };
+    internal bool HoldsUnwritten => HoldsWork && SaveUnderWay is null;
+
+    /// <summary>The save being written, which answers whether it landed, or null.</summary>
+    internal Task<bool>? SaveUnderWay => _saving is { IsCompleted: false } saving ? saving : null;
 
     /// <summary>What the notice after a lock names, had the lock lost the changes here.</summary>
     internal DroppedEdit? DroppedEdit { get; }
