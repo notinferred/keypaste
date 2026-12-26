@@ -138,7 +138,7 @@ public sealed class AgentRulesFileTests : IDisposable
         Assert.True(File.TryReadFile(out var read, out var problem), problem);
 
         Assert.Equal(written, read.Covered);
-        Assert.Equal(5, read.Earlier!.Reset);
+        Assert.Equal(4, read.Earlier!.Reset);
         Assert.Equal([new EarlierRun("claude-code", false)], read.Earlier.Agents);
         Assert.Equal(new EarlierAnswer("claude-code", blocked, RequestSubject.OfAttachment("notes.txt"), AccessRule.Block), read.Earlier.Answers[1]);
         Assert.Equal(AgentRules.Defaults.Connecting("claude-code"), read.Rules);

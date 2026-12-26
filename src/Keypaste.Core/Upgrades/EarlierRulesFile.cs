@@ -159,7 +159,7 @@ internal static class EarlierRulesFile
             [.. written.Agents.Select(agent => new EarlierRun(agent.Name, agent.Run))],
             written.Answers)
         {
-            Reset = written.Rules.Concat(written.Agents.SelectMany(agent => agent.Rules)).Count(rule => rule.Text is "allow" or "shown")
+            Reset = written.Rules.Concat(written.Agents.SelectMany(agent => agent.Rules)).Count(rule => rule.Text == "allow")
                 + written.Answers.Count(answer => answer.Rule == AccessRule.Allow) + written.Picks.Count,
         };
         covered = Render(new TomlWriter(limits), written);

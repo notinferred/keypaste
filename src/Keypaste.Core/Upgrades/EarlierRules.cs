@@ -54,6 +54,6 @@ internal sealed record EarlierRun(string Agent, bool? Run);
 /// <param name="Answers">Its Always allow and Always block answers.</param>
 internal sealed record EarlierRules(IReadOnlyList<EarlierRule> Rules, IReadOnlyList<EarlierRun> Agents, IReadOnlyList<EarlierAnswer> Answers)
 {
-    /// <summary>How many of its settings gave something without asking, which nothing does from now on until the person says so again.</summary>
+    /// <summary>How many of its Allows, Always allows and picks gave something without asking, which nothing does from now on until the person says so again. Not a Block, which stays, nor the username, which 1.0.2 wrote as shown with nothing set.</summary>
     internal int Reset { get; init; }
 }
