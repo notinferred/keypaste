@@ -96,7 +96,6 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             AskedFor.Expire => new($"Mark {ShownName.Of(key.Title)} as expired{(ask.Expires is { } day ? $" on {day.ToString(day.Year == ask.At.Year ? "d MMMM" : "d MMMM yyyy", CultureInfo.InvariantCulture)}" : string.Empty)}?", [[new Word("in "), .. changed.Words]], changed.LeavesOut),
             AskedFor.MoveIn => MoveIn(ask, key, agent),
             AskedFor.Replace => new($"Switch to the new {named}?", [[new Word("in "), .. changed.Words]], changed.LeavesOut || !ask.NameOf(key).SaysItem),
-            AskedFor.Setting => new("Change a setting?", []),
             AskedFor.PickToRead => new($"Which one should {agent} see?", [[new Word("Its "), FieldOf(key), new Word(" goes into the conversation.")]], ReadAlike(rows)),
             _ => new("Which one should it use?", [], ReadAlike(rows)),
         };

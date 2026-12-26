@@ -126,9 +126,6 @@
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="TextAlignment" Value="Right" />
   </Style>
-  <Style Selector="TextBlock.may-value.was">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
   <Style Selector="TextBlock.may-small">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />

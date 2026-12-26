@@ -36,7 +36,7 @@
         <Grid Classes="claim-head-row" ColumnDefinitions="*,Auto">
           <DockPanel Name="Requester" Background="Transparent" ToolTip.Tip="{Binding RequesterExplained}" AutomationProperties.HelpText="{Binding RequesterExplained}">
             <ctl:KpIcon Classes="agent-card-tool" Icon="bot" Mark="{Binding Mark}" />
-            <TextBlock Name="HeadText" Classes="claim-head" Text="{Binding Head}" />
+            <TextBlock Name="HeadText" Classes="claim-head" Text="{Binding RequesterAgent}" />
           </DockPanel>
           <StackPanel IsVisible="{Binding HasPlace}">
             <TextBlock Name="Place" Classes="claim-place count" Text="{Binding Place}" />
@@ -121,7 +121,7 @@
         </StackPanel>
 
         <StackPanel Name="AlwaysStep" IsVisible="{Binding IsChoosing}">
-          <ctl:BoxedTable Classes="may-table agent-card-table" Classes.first="{Binding !HasSaid}">
+          <ctl:BoxedTable Classes="may-table agent-card-table first">
             <ItemsControl Name="Rows" ItemsSource="{Binding Rows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:AgentCardRow">
@@ -140,15 +140,9 @@
                           <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" Gap="{StaticResource KpAccessMenuGap}" FlyoutPresenterClasses="covers" ItemsSource="{Binding Choices}" ItemContainerTheme="{StaticResource WordsChoiceItem}" />
                         </Button.Flyout>
                       </Button>
-                      <Grid Classes="may-fact" Classes.alone="{Binding !HasSigns}" ColumnDefinitions="Auto,*" AutomationProperties.Name="{Binding Spoken}" IsVisible="{Binding IsFact}">
+                      <Grid Classes="may-fact alone" ColumnDefinitions="Auto,*" AutomationProperties.Name="{Binding Spoken}" IsVisible="{Binding IsFact}">
                         <TextBlock Classes="may-name" Text="{Binding Label}" />
-                        <StackPanel Grid.Column="1" Classes="may-answer may-values" IsVisible="{Binding HasSigns}">
-                          <TextBlock Classes="may-value was" Text="{Binding Was}" IsVisible="{Binding HasWas}" />
-                          <TextBlock Classes="may-value was" Text="→" IsVisible="{Binding HasWas}" />
-                          <ContentControl Classes="answer-signs" Content="{Binding Signs}" ContentTemplate="{StaticResource AnswerSigns}" />
-                          <ctl:WordsText Classes="may-value" Words="{Binding Value}" />
-                        </StackPanel>
-                        <WrapPanel Grid.Column="1" Classes="may-values" IsVisible="{Binding !HasSigns}">
+                        <WrapPanel Grid.Column="1" Classes="may-values">
                           <ctl:WordsText Classes="may-value" SetsNamesApart="{Binding SetsNamesApart}" Words="{Binding Value}" />
                         </WrapPanel>
                       </Grid>
@@ -200,9 +194,9 @@
           <Button Name="AllowOnce" Classes="answer primary" Content="{Binding OnceLabel}" Command="{Binding AllowOnceCommand}" />
           <Button Name="Always" Classes="answer" Content="Always allow" Command="{Binding ChooseCommand}" IsVisible="{Binding OffersChoosing}" />
         </UniformGrid>
-        <UniformGrid Classes="claim-answers agent-card-answers" Classes.last="{Binding !HasDetails}" IsVisible="{Binding IsChoosing}">
-          <Button Name="Back" Classes="answer" Classes.danger="{Binding IsSuggestion}" Classes.secondary="{Binding IsSuggestion}" Content="{Binding BackLabel}" Command="{Binding LeaveCommand}" />
-          <Button Name="Keep" Classes="answer primary" Content="{Binding KeepLabel}" Command="{Binding KeepCommand}" />
+        <UniformGrid Classes="claim-answers agent-card-answers last" IsVisible="{Binding IsChoosing}">
+          <Button Name="Back" Classes="answer" Content="Back" Command="{Binding BackCommand}" />
+          <Button Name="Keep" Classes="answer primary" Content="Always allow" Command="{Binding KeepCommand}" />
         </UniformGrid>
 
         <ProgressBar Name="TimeBar" Classes="claim-time agent agent-card-time" Value="{Binding TimeLeft}"

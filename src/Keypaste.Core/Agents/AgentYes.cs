@@ -17,12 +17,6 @@ public enum YesSize
 
     /// <summary>Everything in the vault the agent can see.</summary>
     Sight = 4,
-
-    /// <summary>Every project's production, which only a suggested setting names.</summary>
-    Production = 5,
-
-    /// <summary>Every project's other environments, which only a suggested setting names.</summary>
-    Development = 6,
 }
 
 /// <summary>What Always allow keeps, as the person set it on the card's second step.</summary>
@@ -38,9 +32,6 @@ public sealed record AgentYes(AgentAsk Ask, YesSize Size)
 
     /// <summary>When it ends, or null for when the person removes it.</summary>
     public AccessEnd? Until { get; init; } = AccessEnd.AtLock;
-
-    /// <summary>The answer it keeps: without asking, or never where a suggested setting is a stricter one.</summary>
-    public AccessRule Answer { get; init; } = AccessRule.Allow;
 
     /// <summary>The yes a card starts with, or null where Always allow has nothing to keep that would cover the request.</summary>
     /// <param name="ask">The request.</param>
@@ -101,13 +92,10 @@ public sealed record AgentYes(AgentAsk Ask, YesSize Size)
 /// <param name="Still">The environments inside its size that a more exact setting keeps asking or refusing in.</param>
 public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Sentences, IReadOnlyList<AskedPlace> Still)
 {
-    /// <summary>For a suggested setting, the answer in force until now, or null where it isn't one and the same all over its size.</summary>
-    public AccessRule? Was { get; init; }
-
     private static readonly RuledType[] _privateKeys = [new(FieldType.PrivateKey), new(FieldType.Passkey)];
 
     /// <summary>Whether it can cover private keys and passkeys, a switch of its own.</summary>
-    public bool OffersPrivateKeys => Yes is { Size: YesSize.Sight, Answer: AccessRule.Allow } && Yes.Ask.Lasting == AccessActions.Use;
+    public bool OffersPrivateKeys => Yes.Size == YesSize.Sight && Yes.Ask.Lasting == AccessActions.Use;
 
     /// <summary>Works out what a yes comes to.</summary>
     /// <param name="yes">The yes.</param>
@@ -120,14 +108,14 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
         ArgumentNullException.ThrowIfNull(reader);
 
         var ask = yes.Ask;
-        List<AskedPlace> inside = yes.Size == YesSize.Key ? [] : [.. reader.Places.Where(place => IsInside(yes, place, reader.Current))];
+        List<AskedPlace> inside = yes.Size == YesSize.Key ? [] : [.. reader.Places.Where(place => IsInside(yes, place))];
         var places = PlacesOf(yes, reader.Current.Vault);
-        List<AccessSentence> sentences = [.. places.Select(place => Say(ask.Lasting, place.Place, place.Kind, yes.Answer))];
+        List<AccessSentence> sentences = [.. places.Select(place => Say(ask.Lasting, place.Place, place.Kind))];
         YesTerms terms = new(yes, sentences, []);
 
         if (terms.OffersPrivateKeys && yes.WithPrivateKeys)
         {
-            sentences.AddRange(_privateKeys.SelectMany(kind => places.Select(place => Say(ask.Lasting, place.Place, kind, yes.Answer))));
+            sentences.AddRange(_privateKeys.SelectMany(kind => places.Select(place => Say(ask.Lasting, place.Place, kind))));
         }
 
         var after = terms.Read(reader);
@@ -136,12 +124,11 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
         {
             Still = yes.Size is YesSize.Key or YesSize.Environment
                 ? []
-                : [.. inside.Where(place => AnswerAt(after, place, ask.Lasting) != yes.Answer)],
-            Was = ask.For == AskedFor.Setting && inside.Select(place => AnswerAt(reader.Current, place, ask.Lasting)).Distinct().ToList() is [var was] ? was : null,
+                : [.. inside.Where(place => AnswerAt(after, place, ask.Lasting) != AccessRule.Allow)],
         };
 
-        AccessSentence Say(AccessActions actions, AccessPlace place, RuledType? kind, AccessRule answer) =>
-            new(AccessStatement.NewId(), yes.ForAllAgents ? Who.AllAgents : ask.Who, actions, place, kind, answer) { End = yes.Until };
+        AccessSentence Say(AccessActions actions, AccessPlace place, RuledType? kind) =>
+            new(AccessStatement.NewId(), yes.ForAllAgents ? Who.AllAgents : ask.Who, actions, place, kind, AccessRule.Allow) { End = yes.Until };
 
         AccessRule AnswerAt(LinkedAccess access, AskedPlace place, AccessActions action) =>
             access.RequestForNewItem(ask.Who, action == AccessActions.Use ? AccessActions.Commands : action, RequestSubject.OfField("password"), new RuledType(FieldType.Secret), place.Tags, []).Decide(now).Answer;
@@ -165,8 +152,6 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
             YesSize.Environment => [.. places.Select(at => (new AccessPlace { Vault = vault, Project = at.ProjectId, Stage = at.EnvironmentId, Names = new ProjectNames(at.Project, at.Environment) }, (RuledType?)null))],
             YesSize.Project => [(new AccessPlace { Vault = vault, Project = places[0].ProjectId, Names = new ProjectNames(places[0].Project, null) }, null)],
             YesSize.Projects => [(new AccessPlace { Vault = vault, Stages = StageKind.Any }, null)],
-            YesSize.Production => [(new AccessPlace { Vault = vault, Stages = StageKind.Production }, null)],
-            YesSize.Development => [(new AccessPlace { Vault = vault, Stages = StageKind.Development }, null)],
             _ => [(new AccessPlace { Vault = vault, InSight = true }, null)],
         };
     }
@@ -174,12 +159,10 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
     // An item's current code and a field of its own called totp are asked for by one name.
     private static bool NamesKind(AskedKey key) => key.Kind.NamedOnly || key.Field is { IsAttachment: false, Name: CredentialFields.Totp };
 
-    private static bool IsInside(AgentYes yes, AskedPlace place, LinkedAccess access) => yes.Size switch
+    private static bool IsInside(AgentYes yes, AskedPlace place) => yes.Size switch
     {
         YesSize.Environment => yes.Ask.Places.Any(at => string.Equals(place.EnvironmentId, at.EnvironmentId, StringComparison.Ordinal)),
         YesSize.Project => string.Equals(place.ProjectId, yes.Ask.Places[0].ProjectId, StringComparison.Ordinal),
-        YesSize.Production => access.IsProduction(place.EnvironmentId),
-        YesSize.Development => !access.IsProduction(place.EnvironmentId),
         _ => true,
     };
 }

@@ -69,7 +69,7 @@ internal sealed partial class AgentCardViewModel
     /// <inheritdoc/>
     internal override void Escape()
     {
-        if (IsChoosing && !IsSuggestion)
+        if (IsChoosing)
         {
             BackCommand.Execute(null);
         }
@@ -78,15 +78,6 @@ internal sealed partial class AgentCardViewModel
             base.Escape();
         }
     }
-
-    /// <summary>What leaves the second step as it is: back to the request, or Deny for a suggested setting.</summary>
-    internal string BackLabel => IsSuggestion ? "Deny" : "Back";
-
-    /// <summary>The same as a command.</summary>
-    internal RelayCommand LeaveCommand => IsSuggestion ? DenyCommand : BackCommand;
-
-    /// <summary>What gives what the rows say.</summary>
-    internal string KeepLabel => IsSuggestion ? "Change" : "Always allow";
 
     private string RowsSaid => string.Join(". ", Rows.Select(SaidOf));
 
@@ -97,8 +88,8 @@ internal sealed partial class AgentCardViewModel
     {
         var now = _clock.GetLocalNow();
         _asked = ask;
-        _yes = ask is null || !CanKeep ? null : Suggestion?.Yes ?? AgentYes.First(ask, _access, now);
-        _sizes = ask is null || _yes is null ? [] : Suggestion?.Sizes ?? AgentYes.Sizes(ask, _access, now);
+        _yes = ask is null || !CanKeep ? null : AgentYes.First(ask, _access, now);
+        _sizes = ask is null || _yes is null ? [] : AgentYes.Sizes(ask, _access, now);
         Terms = _yes is null ? null : YesTerms.Of(_yes, _access, now);
         ShowRows();
         OnPropertyChanged(nameof(OffersChoosing));
@@ -146,7 +137,6 @@ internal sealed partial class AgentCardViewModel
         List<string> before = [.. Rows.Select(SaidOf)];
         ShowRows();
         _stepSaid = string.Join(". ", Rows.Select(SaidOf).Where(said => !before.Contains(said)));
-        OnPropertyChanged(nameof(Question));
         OnPropertyChanged(nameof(Announced));
         AskedAnew?.Invoke();
     }
@@ -187,7 +177,6 @@ internal sealed partial class AgentCardViewModel
             .. YesWords.Rows(terms, now).Select(row => row.Part switch
             {
                 YesPart.Covers => new AgentCardRow(row, [.. _sizes.Select(size => yes with { Size = size }).Where(sized => !yes.ForAllAgents || sized.Answers(_access, now)).Select(sized => Sized(sized, sized.Size == yes.Size))], null),
-                YesPart.Answer => new AgentCardRow(row, [], null),
                 YesPart.PrivateKeys => new AgentCardRow(row, [], isOn => Change(yes with { WithPrivateKeys = isOn })),
                 YesPart.For => new AgentCardRow(
                     row,

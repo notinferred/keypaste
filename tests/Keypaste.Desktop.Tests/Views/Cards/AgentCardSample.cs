@@ -217,10 +217,6 @@ internal sealed class AgentCardSample : IDisposable
     /// <summary>A request as the gate asks it.</summary>
     internal AgentQuestion Question(AgentAsk ask) => new(ask, Access);
 
-    /// <summary>A card for a setting the agent suggests, with its time started.</summary>
-    internal AgentCardViewModel Suggest(string reason, AccessRule answer, YesSize size, AskedPlace? place) =>
-        Started(new(AgentSuggestion.Of(Ask(AskedFor.Setting, reason, place, string.Empty), answer, size), Access, Clock));
-
     /// <summary>A card for a request, with its time started.</summary>
     internal AgentCardViewModel Card(AgentAsk ask, Func<string?>? other = null) => Started(new(ask, Access, Clock, otherValue: other));
 

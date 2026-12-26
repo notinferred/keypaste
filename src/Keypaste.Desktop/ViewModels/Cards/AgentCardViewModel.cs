@@ -28,24 +28,9 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <param name="otherValue">Reads the other environment's value (<see cref="AgentAsk.AlsoIn"/>) once the person asks for it.</param>
     /// <param name="canKeep">Whether a yes for later can be kept.</param>
     internal AgentCardViewModel(AgentAsk ask, IAccessReader access, TimeProvider clock, IAppClipboard? clipboard = null, Func<string?>? otherValue = null, bool canKeep = true)
-        : this(ask, null, access, clock, clipboard, otherValue, canKeep)
-    {
-    }
-
-    /// <summary>A card for a setting an agent suggests, which is the second step alone, filled in.</summary>
-    /// <param name="suggestion">What it suggests.</param>
-    /// <param name="access">What decides.</param>
-    /// <param name="clock">The clock.</param>
-    internal AgentCardViewModel(AgentSuggestion suggestion, IAccessReader access, TimeProvider clock)
-        : this(suggestion.Yes.Ask, suggestion, access, clock, null, null, canKeep: true)
-    {
-    }
-
-    private AgentCardViewModel(AgentAsk ask, AgentSuggestion? suggestion, IAccessReader access, TimeProvider clock, IAppClipboard? clipboard, Func<string?>? otherValue, bool canKeep)
         : base(new RequesterIdentity(AskWords.AgentName(ask), null))
     {
-        (Ask, Suggestion, _access, _clock, _otherValue, CanKeep) = (ask, suggestion, access, clock, otherValue, canKeep);
-        IsChoosing = suggestion is not null;
+        (Ask, _access, _clock, _otherValue, CanKeep) = (ask, access, clock, otherValue, canKeep);
         Words = AskWords.Of(ask);
         DetailsOpen = Words.IsCut;
         Options = [.. Words.Rows.Select(row => new AgentCardOption(row, IsOneKey(ask) ? LastUsed(row.Key) : string.Empty))];
@@ -55,7 +40,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 
         Expiry = Options.Count > 0 ? null : KeyExpiry.Of(ask, clock.GetLocalNow());
         ChooseCommand = new RelayCommand(Choose, () => CanAllow && OffersChoosing && !IsAnswered && !IsChoosing);
-        BackCommand = new RelayCommand(GoBack, () => IsChoosing && !IsSuggestion && !IsAnswered);
+        BackCommand = new RelayCommand(GoBack, () => IsChoosing && !IsAnswered);
         KeepCommand = new RelayCommand(Keep, () => IsChoosing && AlwaysAllowCommand.CanExecute(null));
         GenerateCommand = new RelayCommand(Generate, () => !IsAnswered);
         UseOtherCommand = new RelayCommand(UseOther, () => !IsAnswered);
@@ -77,15 +62,6 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>The request.</summary>
     internal AgentAsk Ask { get; }
 
-    /// <summary>The setting it suggests, or null for a request.</summary>
-    internal AgentSuggestion? Suggestion { get; }
-
-    /// <summary>Whether it suggests a setting.</summary>
-    internal bool IsSuggestion => Suggestion is not null;
-
-    /// <summary>Who asks, at the head of the card.</summary>
-    internal string Head => IsSuggestion ? $"{RequesterAgent} suggests a setting" : RequesterAgent;
-
     /// <summary>What the card says of it.</summary>
     internal AskWords Words { get; }
 
@@ -93,7 +69,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     internal string? Mark => Marks.OfTool(Ask.Tool);
 
     /// <summary>What it asks, or the second step's heading.</summary>
-    internal string Question => Suggestion is not null && Terms is not null ? AgentSuggestion.Question(Terms) : IsChoosing ? "Always allow" : Words.Question;
+    internal string Question => IsChoosing ? "Always allow" : Words.Question;
 
     /// <summary>What it is for: a command, an address or a place, and the keys.</summary>
     internal IReadOnlyList<Word> FirstLine => Words.Lines.Count > 0 ? Words.Lines[0] : [];
@@ -108,7 +84,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     internal bool HasSecondLine => SecondLine.Count > 0;
 
     /// <summary>Whether anything stands between the question and the agent's words.</summary>
-    internal bool HasLines => !IsSuggestion && (HasFirstLine || HasHint);
+    internal bool HasLines => HasFirstLine || HasHint;
 
     /// <summary>The icon before the line saying who sees the value.</summary>
     internal string HintIcon => Words.Hint == AskHint.SentByAgent ? "eye" : "eye-off";
@@ -126,7 +102,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     internal string Said => $"Says, not verified: “{Words.Reason}”";
 
     /// <summary>Whether the agent said why.</summary>
-    internal bool HasSaid => Words.Reason.Length > 0 && (IsAsking || IsSuggestion);
+    internal bool HasSaid => Words.Reason.Length > 0 && IsAsking;
 
     /// <summary>The keys the person picks from.</summary>
     internal IReadOnlyList<AgentCardOption> Options { get; }
@@ -239,9 +215,8 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     internal string Announced => IsChoosing && _stepSaid.Length > 0 ? _stepSaid : Opening;
 
     /// <inheritdoc/>
-    protected override string Asks => IsSuggestion
-        ? $"{Head}: {Question} {ReasonSaid} {RowsSaid}"
-        : string.Join(' ', ((string[])[$"{Agent}:", Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid, HasWarning ? $"{Word.Join(Words.Warning)}." : string.Empty, HasExpiry ? $"{Word.Join(ExpiryWords)}." : string.Empty]).Where(part => part.Length > 0));
+    protected override string Asks =>
+        string.Join(' ', ((string[])[$"{Agent}:", Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid, HasWarning ? $"{Word.Join(Words.Warning)}." : string.Empty, HasExpiry ? $"{Word.Join(ExpiryWords)}." : string.Empty]).Where(part => part.Length > 0));
 
     private string ReasonSaid => Words.Reason.Length == 0 ? string.Empty : $"Says, not verified: “{ShownName.Cut(Words.Reason, 200)}”";
 
@@ -249,7 +224,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     internal override string Wants => string.Empty;
 
     /// <inheritdoc/>
-    internal override bool HasDetails => (IsAsking || IsSuggestion) && Words.Facts.Count > 0;
+    internal override bool HasDetails => IsAsking && Words.Facts.Count > 0;
 
     /// <summary>Whether the line about an expiry stands under Details or under the warning, and so needs room above it.</summary>
     internal bool HasNoteAbove => ShowsDetails || HasWarning;

@@ -42,9 +42,6 @@ public enum AskedFor
     /// <summary>Use something it described and can't see, which the person picks.</summary>
     Pick = 12,
 
-    /// <summary>Change a setting, which only the person does (<see cref="AgentSuggestion"/>).</summary>
-    Setting = 13,
-
     /// <summary>Mark an item as expired, which takes nothing away and says that its value is no longer good.</summary>
     Expire = 14,
 
@@ -154,7 +151,7 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>What Always allow would answer from then on; nothing where a yes is only ever for this one time.</summary>
     public AccessActions Lasting => For switch
     {
-        AskedFor.Command or AskedFor.WebCall or AskedFor.Pick or AskedFor.Setting => AccessActions.Use,
+        AskedFor.Command or AskedFor.WebCall or AskedFor.Pick => AccessActions.Use,
         AskedFor.Read when Keys.Count == 1 => AccessActions.Read,
         AskedFor.PickToRead => AccessActions.Read,
         AskedFor.Save when !IsOverAKey => AccessActions.Save,
@@ -164,7 +161,7 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>The one thing it asks to do, as the sentences are asked about it.</summary>
     public AccessActions Doing => For switch
     {
-        AskedFor.Command or AskedFor.Pick or AskedFor.Setting => AccessActions.Commands,
+        AskedFor.Command or AskedFor.Pick => AccessActions.Commands,
         AskedFor.WebCall => AccessActions.WebRequests,
         AskedFor.Add when IsOverAKey => AccessActions.Replace,
         AskedFor.Make or AskedFor.Add => AccessActions.Make,

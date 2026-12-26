@@ -11,14 +11,11 @@ public enum YesPart
     /// <summary>Whether it covers private keys and passkeys, a switch.</summary>
     PrivateKeys = 1,
 
-    /// <summary>The answer it changes, for a suggested setting.</summary>
-    Answer = 2,
-
     /// <summary>Who it is for.</summary>
-    For = 3,
+    For = 2,
 
     /// <summary>When it ends.</summary>
-    Until = 4,
+    Until = 3,
 }
 
 /// <summary>One row of a card's second step.</summary>
@@ -28,12 +25,6 @@ public enum YesPart
 /// <param name="IsOn">Whether the switch is on, or null for a row that isn't one.</param>
 public sealed record YesRow(YesPart Part, string Label, IReadOnlyList<Word> Value, bool? IsOn = null)
 {
-    /// <summary>The answer it is about, for the row that is one, or null.</summary>
-    public AccessRule? Answer { get; init; }
-
-    /// <summary>What it said until now, for the answer a suggested setting changes, or nothing.</summary>
-    public string Was { get; init; } = string.Empty;
-
     /// <summary>What isn't covered inside it, or nothing.</summary>
     public string Except { get; init; } = string.Empty;
 }
@@ -51,11 +42,6 @@ public static class YesWords
 
         var (first, ask) = (terms.Sentences[0], terms.Yes.Ask);
         List<YesRow> rows = [new YesRow(YesPart.Covers, SettingWords.Action(first.Actions), Covers(terms)) { Except = Except(terms.Still) }];
-
-        if (ask.For == AskedFor.Setting)
-        {
-            rows.Add(new YesRow(YesPart.Answer, "Answer", [new Word(SettingWords.Answer(first.Answer))]) { Answer = first.Answer, Was = terms.Was is { } was && was != first.Answer ? SettingWords.Answer(was) : string.Empty });
-        }
 
         if (terms.OffersPrivateKeys)
         {
@@ -76,7 +62,7 @@ public static class YesWords
         ArgumentNullException.ThrowIfNull(terms);
 
         var rows = Rows(terms, now);
-        List<Word> line = [.. rows.Single(row => row.Part == YesPart.For).Value, new Word(terms.Sentences[0].Answer switch { AccessRule.Block => " can never: ", AccessRule.Ask => " asks to: ", _ => " can without asking: " })];
+        List<Word> line = [.. rows.Single(row => row.Part == YesPart.For).Value, new Word(" can without asking: ")];
         var covers = rows[0];
         line.Add(new Word($"{Lower(covers.Label)} "));
         line.AddRange(covers.Value.Select((word, index) => index == 0 && !word.IsName ? new Word(Lower(word.Text)) : word));

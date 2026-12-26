@@ -441,19 +441,14 @@ public sealed class AgentCardTests
     });
 
     /// <summary>A long name wraps before the chevron and is whole, whatever the yes covers, so two that start alike are told apart.</summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task Long_names_are_whole_before_the_chevron(bool isSuggestion) => HeadlessSession.On(() =>
+    [Fact]
+    public Task Long_names_are_whole_before_the_chevron() => HeadlessSession.On(() =>
     {
         using AgentCardSample on = new();
-        var card = isSuggestion ? on.Suggest("You told me to stop asking.", AccessRule.Allow, YesSize.Environment, on.LongNames().In) : on.Card(on.LongNames());
+        var card = on.Card(on.LongNames());
         Shown(card, (window, clock) =>
         {
-            if (!isSuggestion)
-            {
-                OpenStep(window, clock);
-            }
+            OpenStep(window, clock);
 
             foreach (var size in Enumerable.Range(0, card.Rows[0].Choices.Count))
             {
@@ -624,75 +619,6 @@ public sealed class AgentCardTests
             var problems = ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Concat(RepeatedViews.Problems(window)).ToList();
             Assert.True(problems.Count == 0, $"{name}: {string.Join("; ", problems)}");
         }
-    });
-
-    [Fact]
-    public Task A_suggested_setting_says_the_change_and_only_the_persons_press_makes_it() => HeadlessSession.On(() =>
-    {
-        using AgentCardSample on = new();
-        var before = on.Access.Current.Sentences;
-        var card = on.Suggest("You told me to stop asking.", AccessRule.Allow, YesSize.Environment, on.Shop);
-        Assert.Equal(("Claude Code suggests a setting", "Stop asking for shopfront dev?"), (card.Head, card.Question));
-        Assert.Equal(["Use: shopfront dev keys", "Answer: Without asking, was Asks", "For: Claude Code", "Until: keypaste locks"], card.Rows.Select(row => row.Spoken));
-        Shown(card, (window, clock) =>
-        {
-            var change = Named<Button>(window, "Keep");
-            Assert.Equal("Change", change.Content);
-            Assert.False(Named<Button>(window, "AllowOnce").IsEffectivelyVisible);
-            Invoke(change);
-            Assert.False(card.IsAnswered);
-            clock.Advance(PromptWindow.FrontDelay);
-            Invoke(change);
-            Assert.False(card.IsAnswered);
-            card.Arm();
-            Invoke(change);
-            Assert.Equal(ApprovalAnswer.AlwaysAllowed, Answered(card));
-            Assert.Same(before, on.Access.Current.Sentences);
-        });
-        on.Access.Keep(card.Terms!);
-        Assert.Equal(AccessRule.Allow, (on.Migrate() with { In = on.Shop, Keys = [on.Database with { Item = null }] }).Decide(on.Access.Current, on.Clock.GetLocalNow()).Answer);
-    });
-
-    [Fact]
-    public Task Tab_reaches_Deny_first_on_a_suggestion_and_Escape_denies_it() => HeadlessSession.On(() =>
-    {
-        using AgentCardSample on = new();
-        var card = on.Suggest("You told me never to touch production.", AccessRule.Block, YesSize.Environment, on.ShopProduction);
-        Assert.Equal("Never use shopfront production?", card.Question);
-        Assert.Equal(["Use: shopfront production keys", "Answer: Never, was Asks", "For: Claude Code", "Until: I remove it"], card.Rows.Select(row => row.Spoken));
-        Shown(card, (window, _) =>
-        {
-            Assert.Null(window.FocusManager?.GetFocusedElement());
-            window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
-            WindowInput.Drain();
-            Assert.Equal("Deny", ((Button)Focused(window)).Content);
-            WindowInput.Escape(window);
-            Assert.Equal(ApprovalAnswer.Denied, Answered(card));
-        });
-    });
-
-    [Fact]
-    public Task What_a_suggestion_covers_can_be_changed_first_and_its_question_follows() => HeadlessSession.On(() =>
-    {
-        using AgentCardSample on = new();
-        var card = on.Suggest("You told me to release without asking.", AccessRule.Allow, YesSize.Production, null);
-        Assert.Equal("Stop asking for production?", card.Question);
-        Assert.Equal("Use: Production keys, all projects", card.Rows[0].Spoken);
-        card.Rows[0].Choices[0].Command.Execute(null);
-        Assert.Equal("Stop asking for development?", card.Question);
-        Assert.Equal(StageKind.Development, card.Terms!.Sentences[0].Place.Stages);
-    });
-
-    [Fact]
-    public Task A_suggestion_from_an_agent_without_a_name_is_for_all_agents_as_it_writes() => HeadlessSession.On(() =>
-    {
-        using AgentCardSample on = new();
-        var ask = on.Ask(AskedFor.Setting, "You told me to stop asking.", on.Shop, string.Empty) with { Who = Who.AllAgents, Agent = string.Empty };
-        using AgentCardViewModel card = new(AgentSuggestion.Of(ask, AccessRule.Allow, YesSize.Environment), on.Access, on.Clock);
-        var row = card.Rows.Single(one => one.Label == "For");
-        Assert.Equal("All agents", Word.Join(row.Value));
-        Assert.Empty(row.Choices);
-        Assert.All(card.Terms!.Sentences, sentence => Assert.Equal(Who.AllAgents, sentence.Who));
     });
 
     [Theory]

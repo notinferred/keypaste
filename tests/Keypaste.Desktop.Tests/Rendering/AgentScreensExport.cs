@@ -67,14 +67,6 @@ public sealed class AgentScreensExport
     });
 
     [Fact]
-    public Task Suggested_settings_are_drawn_to_files() => Draws(() => Cards("AA8-suggest-a-setting-cards", on =>
-    [
-        ("Looser", on.Suggest("You told me to stop asking.", AccessRule.Allow, YesSize.Environment, on.Shop)),
-        ("Stricter", on.Suggest("You told me never to touch production.", AccessRule.Block, YesSize.Environment, on.ShopProduction)),
-        ("Wide", on.Suggest("You told me to release without asking.", AccessRule.Allow, YesSize.Production, null)),
-    ]));
-
-    [Fact]
     public Task Connecting_a_tool_is_drawn_to_files() => Draws(() =>
     {
         Screen("AA1-connect-tools", new AgentsSample(), on => on.Connect());

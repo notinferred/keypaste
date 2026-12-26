@@ -290,11 +290,6 @@ public sealed class AskWordsTests
         {
             var asked = Enum.GetValues<AskedFor>()[round % Enum.GetValues<AskedFor>().Length];
 
-            if (asked == AskedFor.Setting)
-            {
-                continue;
-            }
-
             var isMany = asked is AskedFor.Command or AskedFor.WebCall or AskedFor.Read or AskedFor.Pick;
             var shared = places[random.Next(places.Length)];
             var count = asked == AskedFor.Pick ? random.Next(2, 4) : isMany ? random.Next(1, 5) : 1;
