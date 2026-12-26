@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -23,7 +22,7 @@ namespace Keypaste.Desktop.Tests.Views.Projects;
 
 /// <summary>A project's table as a person uses it: the pointer, the keyboard and a screen reader, in the drawn window.</summary>
 [Trait("Level", "UI")]
-public sealed class ProjectTableTests(ITestOutputHelper output)
+public sealed class ProjectTableTests
 {
     [Fact]
     public Task A_click_opens_a_cell_and_Tab_Enter_and_Escape_do_what_a_table_does() => HeadlessSession.On(() =>
@@ -553,102 +552,6 @@ public sealed class ProjectTableTests(ITestOutputHelper output)
         Assert.InRange(shell.Window.GetVisualDescendants().OfType<TableRowView>().Count(), 5, 40);
         Assert.Equal(["SETTING_499"], Cells(shell).Where(cell => cell.IsFocused).Select(cell => cell.Cell!.Row.Name));
     });
-
-    /// <summary>The time a person waits, best of three so a busy machine's pause isn't counted as the app's.</summary>
-    [Fact]
-    public Task Five_hundred_keys_in_five_environments_open_in_under_half_a_second() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-table-speed-", vault =>
-        {
-            ProjectTableSample.Fill(vault);
-            ProjectTableSample.FillLarge(vault, "large", 500);
-        });
-        var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
-        List<double> taken = [];
-
-        for (var time = 0; time < 3; time++)
-        {
-            projects.OpenCommand.Execute(ProjectTableSample.Billing);
-            Draw(shell);
-            var started = Stopwatch.GetTimestamp();
-            projects.OpenCommand.Execute("large");
-            Draw(shell);
-            taken.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
-            Assert.Equal(500, projects.OpenProject!.Table.Rows.Count);
-        }
-
-        output.WriteLine($"500 keys in 5 environments opened in {string.Join(", ", taken.Select(ms => $"{ms:0} ms"))}");
-        Assert.True(taken.Min() < 500, $"it took {string.Join(", ", taken.Select(ms => $"{ms:0} ms"))}");
-    });
-
-    /// <summary>
-    /// How long a cell takes to open doesn't grow with the number of keys. Both tables are timed in turns on one machine, so its speed counts for
-    /// both alike, and by their middle opening of 25: thirteen slow ones would have to fall on one table to move it.
-    /// </summary>
-    [Fact]
-    public Task A_cell_opens_as_fast_with_five_hundred_keys_as_with_forty() => HeadlessSession.On(() =>
-    {
-        const int rounds = 5;
-        const double mostGrowth = 1.3;
-        const double longest = 200;
-
-        using var shell = new RenderedShell("keypaste-cell-speed-", vault =>
-        {
-            ProjectTableSample.FillLarge(vault, "small", 40);
-            ProjectTableSample.FillLarge(vault, "large", 500);
-        });
-        var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
-        List<double> small = [];
-        List<double> large = [];
-
-        for (var round = 0; round < rounds; round++)
-        {
-            Time("small", small);
-            Time("large", large);
-        }
-
-        Assert.Equal((25, 25), (small.Count, large.Count));
-        var growth = Middle(large) / Middle(small);
-        var said = $"a cell opened in {Middle(large):0} ms with 500 keys and {Middle(small):0} ms with 40, {growth:0.00} times as long; every opening: {Each(large)} / {Each(small)}";
-        output.WriteLine(said);
-        Assert.True(growth <= mostGrowth, said);
-        Assert.True(Middle(large) <= longest, said);
-
-        void Time(string project, List<double> taken)
-        {
-            projects.OpenCommand.Execute(project);
-            Draw(shell);
-            var table = projects.OpenProject!.Table;
-
-            foreach (var environment in table.Shown)
-            {
-                var cell = Cell(shell, table.Rows[3].Name, environment).Cell!;
-
-                // Memory left from the openings before is cleared here, or its clearing falls on whichever opening comes next.
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                var started = Stopwatch.GetTimestamp();
-                table.BeginEdit(cell);
-                Draw(shell);
-                taken.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
-                Assert.Same(cell, table.Editing);
-                table.EndEdit();
-                Draw(shell);
-            }
-        }
-
-        static double Middle(List<double> taken) => taken.Order().ElementAt(taken.Count / 2);
-
-        static string Each(List<double> taken) => string.Join(" ", taken.Select(ms => $"{ms:0}"));
-    });
-
-    private static void Draw(RenderedShell shell)
-    {
-        RenderedShell.Drain();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        using var frame = shell.Window.CaptureRenderedFrame();
-        Assert.NotNull(frame);
-    }
 
     private static RenderedShell Open(out ProjectTableViewModel table, string project = ProjectTableSample.Shopfront, Action<Vault>? seed = null)
     {

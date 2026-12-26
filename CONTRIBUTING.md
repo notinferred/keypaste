@@ -86,7 +86,7 @@ A class gets a `[Trait("Needs", …)]` only where a script must treat it differe
 
 | Needs | Effect |
 |---|---|
-| `Alone` | In Core.Tests only, runs in a process of its own, as `SaveTimingTests` does for holding the process's one save gate |
+| `Alone` | In Core.Tests and Desktop.Tests only, runs in a process of its own: `SaveTimingTests` for holding the process's one save gate, and `ProjectTableSpeedTests`, with nothing beside it, since other tests' memory slows what it times |
 | `CultureFree` | Reads no culture, so the culture runs skip it |
 | `LinuxOnly` | Only Linux's desktop jobs run it ([CI](#ci)) |
 | `Stress` | Scales its repetitions with `KEYPASTE_TEST_SCALE`; the scaled runs select it |

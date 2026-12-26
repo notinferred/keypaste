@@ -7,7 +7,7 @@ namespace Keypaste.Core.Tests;
 /// Every test class carries exactly one known <c>Level</c> trait and only known <c>Needs</c> traits, because
 /// scripts/verify.sh chooses tests by them, so a class labelled wrongly would silently drop out of a run. A class that
 /// scales its repetitions with <see cref="TestScale"/> is labelled <c>Needs=Stress</c>, which the scaled runs select, and
-/// only Core.Tests holds <c>Needs=Alone</c>, the one project verify.sh runs it apart for.
+/// only Core.Tests and Desktop.Tests hold <c>Needs=Alone</c>, the projects verify.sh runs it apart for.
 /// </summary>
 /// <remarks>
 /// A class inherits the traits of its base classes, as xunit gives a derived class its base's class traits, but a nested
@@ -42,9 +42,9 @@ public sealed partial class TestLabelRulesTests
                 problems.Add($"{where}: calls TestScale.Of without Needs=Stress, so no scaled run selects it");
             }
 
-            if (testClass.Project != "Keypaste.Core.Tests" && testClass.Traits.Contains(new Label("Needs", "Alone")))
+            if (testClass.Project is not ("Keypaste.Core.Tests" or "Keypaste.Desktop.Tests") && testClass.Traits.Contains(new Label("Needs", "Alone")))
             {
-                problems.Add($"{where}: Needs=Alone outside Keypaste.Core.Tests, where no run would take it apart");
+                problems.Add($"{where}: Needs=Alone outside Keypaste.Core.Tests and Keypaste.Desktop.Tests, where no run would take it apart");
             }
         }
 
