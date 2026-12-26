@@ -91,8 +91,8 @@ readonly CR=$'\r'
 readonly TAB=$'\t'
 # Who made the data: current, or policy-file for a release whose agents' rules were a hand-written policy.toml.
 MAKER=current
-# The verb that lists and changes agents' rules: agents from 1.0.1, clients before it.
-AGENTS=agents
+# Whether the release's own CLI made the agent rule: only 1.0.0 to 1.0.2 set rules from a terminal.
+HOLDS_RULE=false
 # The item with all three revisions can differ from the live item after the vault's first unlock.
 ENV_TITLE="$VARIABLE"
 LIVE_TITLE="$VARIABLE"
@@ -200,7 +200,7 @@ classify() {
       && judge link-cli && judge linked && judge open-at-login && judge login-item && terminal_runs fixture "$LOWER"; }; then :
     elif [ "$platform" = macos ] && [ "$login" != enabled ] && [ "$login" != 'awaiting approval' ]; then
       result=contradiction; why="Open at login did not register the lower app (${login:-no status})"
-    elif [ "$platform" = macos ] && [ "$maker" != policy-file ] && ! { judge seal-rule && judge lower-lock && judge lower-locked && judge lower-rule; }; then :
+    elif [ "$platform" = macos ] && [ "$maker" != policy-file ] && ! { judge lower-lock && judge lower-locked; }; then :
     elif [ "$(fact_of "$dir" baseline)" != complete ]; then result=contradiction; why="the fixture left no complete baseline: $(fact_of "$dir" baseline)"
     elif [ "$platform" != windows ] && [ "$maker" = current ] && [ "$(fact_of "$dir" projects_after_unlock)" != untouched ]; then
       result=contradiction; why="the lower app's first unlock changed 1.0.0's project list or folders: $(fact_of "$dir" projects_after_unlock)"
@@ -242,7 +242,6 @@ classify() {
     elif [ "$(fact_of "$dir" log_verify_after_upgrade)" != pass ]; then result=contradiction; why="keypaste log verify says $(fact_of "$dir" log_verify_after_upgrade)"
     elif [ "$(fact_of "$dir" keepassxc_after_upgrade)" != "$HISTORY_TITLES" ]; then result=contradiction; why="KeePassXC reads $(fact_of "$dir" keepassxc_after_upgrade) revisions for $VARIABLE, not $HISTORY_TITLES"
     elif [ "$platform" = macos ] && ! { judge upgraded-unlocked && judge upgraded-settings && judge upgraded-login-item && judge upgraded-lock && judge upgraded-locked; }; then :
-    elif [ "$platform" = macos ] && [ "$maker" != policy-file ] && ! judge upgraded-rule; then :
     elif [ "$platform" = macos ] && [ "$(fact_of "$dir" login_item_upgraded)" != "$login" ]; then
       result=contradiction; why="Open at login changed from $login to '$(fact_of "$dir" login_item_upgraded)' after upgrade"
     elif [ "$platform" = macos ] && ! unlock_changes_valid; then
@@ -357,9 +356,9 @@ rules_file() {
 data_files() {
   printf '%s\n' "$VAULT" "$HOME_DIR/app.toml" "$HOME_DIR/recent.toml" "$HOME_DIR/audit.jsonl"
   if [ "$MAKER" = current ]; then
-    # An earlier CLI's shared file can coexist with the rule the Mac app sealed for this vault.
+    # An earlier CLI's shared file can coexist with the one the Mac app keeps for this vault.
     if [ "$PLATFORM" = macos ] && [ -f "$HOME_DIR/agents.toml" ]; then printf '%s\n' "$HOME_DIR/agents.toml"; fi
-    rules_file; echo
+    if [ "$HOLDS_RULE" = true ] || [ -f "$(rules_file)" ]; then rules_file; echo; fi
   fi
 }
 
@@ -472,8 +471,7 @@ fixture() {
   grep -qF "$CLI_VERSION" <<<"$("$KP" --version | tr -d "$CR")" || { echo "the CLI is not $CLI_VERSION: $("$KP" --version)"; return 1; }
   # A release from before `keypaste clients`, such as 0.3.0, kept each variable as its own item and agents' rules in a
   # policy.toml the person writes, and its bridge is keypaste-mcp beside it. 1.0.1 renamed clients to agents.
-  if "$KP" agents --help >/dev/null 2>&1; then MAKER=current AGENTS=agents
-  elif "$KP" clients --help >/dev/null 2>&1; then MAKER=current AGENTS=clients
+  if "$KP" agents --help >/dev/null 2>&1 || "$KP" clients --help >/dev/null 2>&1; then MAKER=current
   else MAKER=policy-file
   fi
   variable_titles
@@ -496,11 +494,17 @@ fixture() {
 
   if [ "$MAKER" = current ]; then
     # The agent's run off in this vault's rules, made before any recent vault names one to hold it.
-    if [ "$AGENTS" = agents ]; then set -- set upgrade-check; else set -- upgrade-check; fi
-    "$KP" "$AGENTS" "$@" --run off --vault "$VAULT_NATIVE" >/dev/null 2>&1 || { echo "keypaste $AGENTS did not write the agent rules"; return 1; }
-    "$KP" "$AGENTS" --json --vault "$VAULT_NATIVE" 2>/dev/null \
-      | jq -e 'any(.[]; .kind == "agent" and .name == "upgrade-check" and .run == "off")' >/dev/null \
-      || { echo "keypaste $AGENTS --json does not read the agent rules back"; return 1; }
+    set --
+    if "$KP" agents set --help >/dev/null 2>&1; then set -- agents set upgrade-check
+    elif "$KP" clients --help >/dev/null 2>&1; then set -- clients upgrade-check
+    fi
+    if [ $# -gt 0 ]; then
+      "$KP" "$@" --run off --vault "$VAULT_NATIVE" >/dev/null 2>&1 || { echo "keypaste $1 did not write the agent rules"; return 1; }
+      "$KP" "$1" --json --vault "$VAULT_NATIVE" 2>/dev/null \
+        | jq -e 'any(.[]; .kind == "agent" and .name == "upgrade-check" and .run == "off")' >/dev/null \
+        || { echo "keypaste $1 --json does not read the agent rules back"; return 1; }
+      HOLDS_RULE=true
+    fi
   else
     # The rule releasing the project's variable to this agent unasked, written as that release's guide has a person write it.
     local field=password
@@ -633,15 +637,11 @@ read_after() { # read_after <when>
   local revisions
   revisions="$(keepassxc)" || revisions=failed
   fact "keepassxc_after_$1" "$revisions"
-  if [ "$MAKER" = current ]; then
-    "$KP" "$AGENTS" --json --vault "$VAULT_NATIVE" > "$OUT/rules-$1.json" 2>&1 || true
-  else
-    old_rules "$1"
-  fi
+  if [ "$MAKER" != current ]; then old_rules "$1"; fi
 }
 
-# What became of policy.toml's rule after <when>: the file, the made-it release's reading of it, and the reading of
-# the keypaste a new terminal now runs, its doctor's included. Recorded, never judged.
+# What became of policy.toml's rule after <when>: the file, the made-it release's reading of it, and what the doctor of
+# the keypaste a new terminal now runs says of it. Recorded, never judged.
 old_rules() {
   local file="$HOME_DIR/policy.toml" now
   if [ ! -f "$file" ]; then fact "policy_file_after_$1" absent
@@ -652,10 +652,9 @@ old_rules() {
   now="$(terminal_expected)"
   [ "$PLATFORM" != windows ] || now="$(cygpath -u "$now")"
   if [ -x "$now" ]; then
-    fact "rules_read_by_installed_after_$1" "$("$now" agents --json --vault "$VAULT_NATIVE" 2>&1 | tr -d "$CR" | tr '\n' ' ')"
     fact "doctor_on_policy_file_after_$1" "$("$now" doctor 2>&1 | tr -d "$CR" | grep -i 'policy.toml' | tr '\n' ' ')"
   else
-    fact "rules_read_by_installed_after_$1" "no keypaste at $now"
+    fact "doctor_on_policy_file_after_$1" "no keypaste at $now"
   fi
 }
 
@@ -767,34 +766,14 @@ link_lower() {
 prepare_lower_mac() {
   act open-at-login enable_login_item && act login-item login_item lower || return 1
   [ "$MAKER" = current ] || return 0
-  act seal-rule seal_mac_rule && lock_mac lower && act lower-rule check_mac_rule
-}
-
-mac_agents() { "$APP/Contents/MacOS/keypaste" agents "$@" --vault "$VAULT_NATIVE"; }
-
-# Only the unlocked owner can seal the fixture CLI's rule and the types seen on first unlock.
-seal_mac_rule() {
-  local answer
-  answer="$(mac_agents set upgrade-check --run off 2>&1)" \
-    || { echo 'The installed CLI could not set the agent rule'; return 1; }
-  [[ "$answer" = *'run off; sealed by the keypaste app' ]] || { echo 'The lower app did not seal the agent rule'; return 1; }
-  echo 'The lower app sealed the explicit run-off rule for upgrade-check'
-}
-
-# An unsealed file still lists the row, but the CLI warns that the app ignores it.
-check_mac_rule() {
-  mac_agents --json 2>&1 \
-    | jq -es 'length == 1 and (.[0] | any(.[]; .kind == "agent" and .name == "upgrade-check"
-        and .run_is_its_own == true and .run == "off"))' >/dev/null 2>&1 \
-    || { echo 'The installed CLI could not verify the sealed run-off rule for upgrade-check'; return 1; }
-  echo 'The installed CLI reads the sealed run-off rule for upgrade-check'
+  lock_mac lower
 }
 
 lock_mac() {
   local owner=''
   if [ "$MAKER" = current ]; then
-    owner="$HOME_DIR/sessions/$(basename "$(rules_file)" .toml).owner"
-    if [ ! -f "$owner" ]; then record "$1-lock" refused 'The unlocked app did not hold the fixture vault'; return 1; fi
+    owner="$(find "$HOME_DIR/sessions" -type f -name '*.owner' 2>/dev/null | head -n 1)"
+    if [ -z "$owner" ]; then record "$1-lock" refused 'The unlocked app did not hold the fixture vault'; return 1; fi
   fi
   act "$1-lock" drive invoke id:LockButton && act "$1-locked" await_mac_lock "$owner"
 }
@@ -898,7 +877,7 @@ unlock_upgraded() {
   if act upgraded-password-focus drive focus id:Password && act upgraded-typed drive type "$MASTER" && act upgraded-unlocked-enter drive key Return \
     && act upgraded-unlocked drive find id:LockButton; then
     { act upgraded-settings go RailSettings && act upgraded-login-item login_item upgraded; } || true
-    if lock_mac upgraded && [ "$MAKER" = current ]; then act upgraded-rule check_mac_rule || true; fi
+    lock_mac upgraded || true
   fi
   app_stop
   mv "$OUT/hashes-baseline.txt" "$OUT/hashes-baseline-before-unlock.txt"
@@ -1409,24 +1388,6 @@ FIXTURE_CLI
   check_settings || die 'settings after unlock'
   cases=$((cases + 4))
 
-  check_mac_rules() (
-    mac_agents() {
-      case "$*" in
-        'set upgrade-check --run off') echo "upgrade-check run off; ${seal:-sealed by the keypaste app}" >&2 ;;
-        --json)
-          if [ -n "${warning:-}" ]; then echo "$warning" >&2; fi
-          echo "${rows:-[]}" ;;
-        *) return 1 ;;
-      esac
-    }
-    local rows='[{"kind":"agent","name":"upgrade-check","run":"off","run_is_its_own":true}]'
-    seal_mac_rule && check_mac_rule || return 1
-    if seal='written unsealed' seal_mac_rule || warning='not sealed' check_mac_rule || rows='[]' check_mac_rule \
-      || rows="${rows/true/false}" check_mac_rule || rows="${rows/off/on}" check_mac_rule; then return 1; fi
-  )
-  check_mac_rules >/dev/null || die 'the installed app must seal and retain the explicit agent rule'
-  cases=$((cases + 7))
-
   # A complete, passing Windows run's records; each fixture below changes one thing.
   passing() {
     local dir="$work/$1" when version
@@ -1823,21 +1784,14 @@ VERIFY
     set_fact "$1" fixture_maker current
     set_fact "$1" projects_after_unlock untouched
     printf '%s\n' \
-      '{"action":"seal-rule","status":"ok","detail":"sealed by the lower app"}' \
       '{"action":"lower-lock","status":"ok","detail":"invoked id:LockButton"}' \
-      '{"action":"lower-locked","status":"ok","detail":"the vault was released"}' \
-      '{"action":"lower-rule","status":"ok","detail":"run off"}' \
-      '{"action":"upgraded-rule","status":"ok","detail":"run off"}' >> "$work/$1/driver.jsonl"
+      '{"action":"lower-locked","status":"ok","detail":"the vault was released"}' >> "$work/$1/driver.jsonl"
   }
   passing_current_mac macos-folders-untouched
-  passing_current_mac macos-unsealed-rule
-  refuse_action macos-unsealed-rule seal-rule 'written unsealed'
   passing_current_mac macos-still-saving
   refuse_action macos-still-saving lower-locked 'the app still held the vault'
   passing_current_mac macos-not-locked
   drop_action macos-not-locked lower-lock
-  passing_current_mac macos-rule-lost
-  drop_action macos-rule-lost upgraded-rule
   passing_current_mac macos-rule-changed
   set_fact macos-rule-changed unlock_changed 'recent.toml audit.jsonl vault.toml'
   passing_current_mac macos-rule-deleted
@@ -1970,10 +1924,8 @@ VERIFY
   expect macos-link-unread fixture contradiction
   expect macos-folders-untouched fixture pass
   expect macos-folders-untouched uninstall pass
-  expect macos-unsealed-rule fixture unreached
   expect macos-still-saving fixture unreached
   expect macos-not-locked fixture unreached
-  expect macos-rule-lost data-after-upgrade unreached
   expect macos-rule-changed data-after-upgrade contradiction
   expect macos-rule-deleted uninstall contradiction
   expect macos-list-gone fixture contradiction

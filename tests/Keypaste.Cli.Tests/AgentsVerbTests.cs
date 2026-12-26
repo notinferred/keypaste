@@ -96,7 +96,7 @@ public sealed class AgentsVerbTests : IDisposable
         _harness.AssertExit(allows ? ExitCode.Success : ExitCode.Refused, _harness.Run("agents", "start-over", "--vault", _harness.VaultPath));
 
         var asked = Assert.Single(owner.Asked.Changes);
-        Assert.Equal(("Every agent", "keypaste agents start-over"), (asked.Item, asked.Command));
+        Assert.Equal(("All agents", "keypaste agents start-over"), (asked.Item, asked.Command));
         Assert.Contains(asked.Changes, change => change.Contains("the old rules file is kept", StringComparison.Ordinal));
         Assert.Equal(allows ? null : SealedAgentRules.IgnoredText, owner.Settings.Ignored);
         Assert.Equal(!allows, owner.Settings.Rules.Sentences.Access.Any(sentence => sentence is { IsDefault: false, Answer: AccessRule.Block }));

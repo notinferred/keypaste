@@ -320,7 +320,7 @@ public sealed class SetupVerbTests
     }
 
     /// <summary>
-    /// The bridge is registered under the tool's own name, with no limit of its own on what it reaches, since Every agent's rules and each agent's page decide
+    /// The bridge is registered under the tool's own name, with no limit of its own on what it reaches, since what is set in the app decides
     /// what it gets; <c>--tool</c> chooses the tools, and <c>--client</c>, its 1.0.0 spelling, still does with a notice.
     /// </summary>
     [Theory]

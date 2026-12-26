@@ -33,7 +33,7 @@ The agent's page lists what it did **Today**, and **Security › Activity log** 
 
 ## 5. Take it back
 
-Press the row again and choose **Asks**, or **Remove**. To end everything an agent may do, choose **Disconnect…** on its page, or from a terminal:
+Press the row again and choose **Asks**. On an agent's page beside others, **Follow all agents** removes what is set for it alone. To end everything an agent may do, choose **Disconnect…** on its page, or from a terminal:
 
 ```sh
 keypaste agents rm claude-code

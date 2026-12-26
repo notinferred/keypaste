@@ -608,7 +608,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         var prompt = new TerminalEditPrompt
         {
             Command = $"{RequestRecords.RulesClient} start-over",
-            Item = "Every agent",
+            Item = "All agents",
             Changes = ignored switch
             {
                 SealedAgentRules.MayBeCopyText =>
@@ -643,7 +643,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             : Changed(EveryAgent, (out string problem) => _inner.TryStartOver(ignored, out problem), AuditActor.Terminal, RequestRecords.RulesClient, AuditMethod.Prompt, out _);
     }
 
-    /// <summary>What a change to Every agent's rules is recorded as being about, as the app records it.</summary>
+    /// <summary>What a change to all agents' rules is recorded as being about, as the app records it.</summary>
     public const string EveryAgent = "every agent";
 
     /// <summary>Asks the person to allow a terminal's change to the rules that gives agents more, as a terminal's edit is asked; null once they allowed it, else why not.</summary>

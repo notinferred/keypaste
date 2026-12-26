@@ -26,10 +26,9 @@ namespace Keypaste.Cli.Commands;
 /// no keypaste entry is not connected and is left alone.
 /// </para>
 /// <para>
-/// Nothing here touches a vault or a secret. <c>setup</c> writes a path into a configuration file, with run offered
-/// and every item in reach, each agent named after its tool, because what that path can release is decided by the rules
-/// Every agent follows and each agent's exceptions, which the app with the vault open applies, and a
-/// person's answer. A kind of value an agent should never see is Blocked there, which is why <c>--expose</c> is no longer offered.
+/// Nothing here touches a vault or a secret. <c>setup</c> writes a path into a configuration file, each agent named after its tool. What
+/// that path can release is decided in the app: an agent gets nothing from a vault until it is connected there, and then what is set for
+/// it and for all agents, which is why <c>--expose</c> is no longer offered.
 /// </para>
 /// </remarks>
 internal static class SetupCommand

@@ -121,7 +121,7 @@ internal static class AgentsCommand
             return reply.Refusal is { } method && EditLines.IsRefusal(method) ? ExitCode.Refused : ExitCode.InternalError;
         }
 
-        Done(context, "Every agent", "rules started over; the old file is kept; sealed by the keypaste app");
+        Done(context, "All agents", "rules started over; the old file is kept; sealed by the keypaste app");
         return ExitCode.Success;
 
         int NoApp()

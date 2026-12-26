@@ -94,7 +94,8 @@ A removed command runs nothing. It exits 1 and names the command that replaced i
 | `approve`, `agent`, `mcp serve` | Removed in 1.0.1: the keypaste app answers agents, so open it and unlock your vault ([How approvals work](../approvals.md)). With the vault open in no app, an agent's request is refused. `keypaste mcp` still accepts the flags 1.0.0's `setup` wrote into AI tools' configurations |
 | `env` | `project` ([keypaste project](project.md)) |
 | `mcp setup` | `setup` |
-| `mcp policy`, `clients` | `agents` |
+| `mcp policy`, `agents ls`, `agents set`, `agents forget` | The app's Agents ([Agents' settings](../policy.md)) |
+| `clients` | `agents` |
 | `get --show` | `get --reveal` |
 | `token` | Removed in 1.0.1, with no replacement yet; in CI, use a vault of its own ([Run in CI](../run-in-ci.md)). Tokens already in a vault stay in its `.keypaste/tokens` group untouched |
 

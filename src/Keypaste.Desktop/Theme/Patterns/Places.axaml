@@ -6,7 +6,7 @@
     Places with a list of their own, Security and Agents: the list's
     headings and rows, a place's header over its page, its notices, and the quiet controls its tables hold.
     Classes:
-      Button.place-row            a row of the list's own above its sections, Every agent, chosen while its page is open
+      Button.place-row            a row of the list's own above its sections, All agents, chosen while its page is open
       Grid.list-row               an agent's row: its icon, its name, the name it gave and its mark, then its state at the end
       TextBlock.row-state         a row's state at its end, In session or Not set up, in the small size and the dim text
       Border.place-header         a page's header: its tile, name and line under it, and its buttons at the end
