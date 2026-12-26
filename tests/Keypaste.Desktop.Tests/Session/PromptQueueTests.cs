@@ -2,7 +2,9 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Cards;
@@ -151,6 +153,44 @@ public sealed class PromptQueueTests
             await Until(() => !line.Shown[0].IsVisible && line.Turns.Current is null);
         });
 
+    /// <summary>A lock closes every kind of card a value can be typed or shown on, still asking or expired, so none is left holding one.</summary>
+    [Theory]
+    [InlineData("save", false)]
+    [InlineData("save", true)]
+    [InlineData("value", false)]
+    [InlineData("value", true)]
+    [InlineData("supplied", false)]
+    [InlineData("supplied", true)]
+    [InlineData("clash", false)]
+    [InlineData("clash", true)]
+    public Task A_lock_closes_every_card_that_can_hold_a_value(string kind, bool expired) =>
+        HeadlessSession.On(async () =>
+        {
+            await using var line = Line.Start();
+            using var vault = new CancellationTokenSource();
+            var asked = line.AskHolding(kind, vault.Token);
+            await Until(() => line.Shown.Count == 1 && line.Shown[0].IsVisible);
+            var window = line.Shown[0];
+            Assert.NotNull(MacWindowCover.Shape(window));
+            var closed = false;
+            window.Closed += (_, _) => closed = true;
+
+            if (expired)
+            {
+                line.Clock.Advance(ApprovalLimits.Default.Window);
+                await asked.WaitAsync(_wait, Token);
+                await Until(() => Card(window).IsExpired);
+                Assert.True(window.IsVisible);
+            }
+
+            // What a lock does: it withdraws what still asks, then takes the expired cards down.
+            await vault.CancelAsync();
+            line.Turns.DismissHeld();
+
+            await Until(() => closed);
+            await asked.WaitAsync(_wait, Token);
+        });
+
     private static ApprovalPrompt Prompt(string entry) => ApprovalPrompt.For("claude-code", new EntryName("env/dev", entry), "password", "deploy");
 
     private static PromptViewModel Card(Window window) => (PromptViewModel)window.DataContext!;
@@ -184,6 +224,21 @@ public sealed class PromptQueueTests
         internal List<Window> Shown { get; } = [];
 
         internal static Line Start() => new();
+
+        /// <summary>Asks with one of the cards a value can be typed or shown on, for a vault whose lock cancels <paramref name="vault"/>.</summary>
+        internal Task AskHolding(string kind, CancellationToken vault)
+        {
+            Withdrawals.AddOwner(vault);
+            Task asking = kind switch
+            {
+                "save" => _gate.AskSavingAsync(kind, SavePrompt.For("Claude Code", "claude-code", "work/stripe", "STRIPE_KEY", "the new key"), vault).AsTask(),
+                "value" => _gate.AskForValueAsync(kind, ValuePromptTests.AgentPrompt(), vault).AsTask(),
+                "supplied" => _gate.AskAsync(kind, SuppliedValuePromptTests.Prompt(), vault).AsTask(),
+                _ => _gate.AskAsync(kind, ClashPickerTests.AgentPrompt(), vault).AsTask(),
+            };
+            _asked.Add(asking);
+            return asking;
+        }
 
         internal Task<ApprovalAnswer> Ask(string entry, string asker = "agent\0claude-code")
         {
