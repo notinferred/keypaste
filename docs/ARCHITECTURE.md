@@ -118,13 +118,13 @@ The [desktop guide](desktop.md) describes what the person sees.
 
 A credential request:
 
-1. `Mcp/Tools/RequestCredentialTool.cs` → `Mcp/BridgeVaults.cs` picks the vault.
+1. `Mcp/Tools/AskTool.cs` → `Mcp/BridgeVaults.cs` picks the vault.
 2. `Mcp/ApproverConnection.cs` → `Core/Ipc/ApproverClient.cs` → pipe → `Core/Ipc/ApproverListener.cs`.
 3. `SessionAuthority` refuses a request not from its current session.
 4. `Core/Approval/ApproverHandler.cs` checks exposure and rules, asks the person if needed, then reads one field.
 5. `SessionAuthority` records the line, or refuses the release.
 
-A save takes the same path to `Core/Ownership/SessionSaver.cs` (`Core/Editing/ValueSaves.cs`), whether the value is new, handed over by the agent or typed by the person, and the origin of a value an agent supplied is kept by `Vault.MarkSuppliedBy` (`Internal/KeePassInterop.TypedFor.cs`). A request for a value goes to `Ownership/SessionAuthority.Values.cs`: a held one becomes a credential request; a missing one is checked by `Approval/ValueRequestRules.cs`, surveyed by `Ownership/SessionValues.cs` and saved through `SessionSaver`. A variable two items in a stage hold with different values settles in `EnvResolution.Settle`, by equal values or the pick a project's record keeps (`ProjectRecords.Pick`); one nobody picked (`EnvResolved.Clashes`) is asked by `Ownership/SessionAuthority.Clashes.cs` and `SessionValues.Clashes.cs`, for an agent's run. An item change goes to `Core/Ownership/SessionItemChanger.cs` (`Core/Editing/ItemChanges.cs`).
+A save takes the same path to `Core/Ownership/SessionSaver.cs` (`Core/Editing/ValueSaves.cs`), whether the value is new, handed over by the agent or typed by the person, and the origin of a value an agent supplied is kept by `Vault.MarkSuppliedBy` (`Internal/KeePassInterop.TypedFor.cs`). A request for a value goes to `Ownership/SessionAuthority.Values.cs`: a held one becomes a credential request; a missing one is checked by `Approval/ValueRequestRules.cs`, surveyed by `Ownership/SessionValues.cs` and saved through `SessionSaver`. A variable two items in a stage hold with different values settles in `EnvResolution.Settle`, by equal values or the pick a project's record keeps (`ProjectRecords.Picked`); one nobody picked (`EnvResolved.Clashes`) is asked by `Ownership/SessionAuthority.Clashes.cs` and `SessionValues.Clashes.cs`, for an agent's run. An item change goes to `Core/Ownership/SessionItemChanger.cs` (`Core/Editing/ItemChanges.cs`).
 
 Every question to the person is one `Approval/AgentQuestion.cs`, built by `ApproverHandler.Asking.cs` from the vault and asked through `ApprovalGate`. `AskWords` says it, `YesTerms` says what Always allow would keep, and the app shows it in the one `Views/Cards/AgentCardWindow.axaml`.
 

@@ -79,21 +79,34 @@ public sealed class LateAnswerTests : IDisposable
     }
 
     [Fact]
-    public async Task A_late_yes_is_collected_by_the_same_request_once_with_the_value_the_vault_holds_then()
+    public async Task A_late_yes_is_collected_by_the_same_request_once()
     {
         Assert.Equal(AuditMethod.TimedOut, (await UnansweredAsync(() => AskAsync("deploy"))).Method);
 
         await AnsweredLaterAsync(ApprovalAnswer.ApprovedOnce);
         Assert.DoesNotContain(_log.Lines(), line => line.GetProperty("decision").GetString() == "granted");
-        Assert.True(_vault.UpdateEntry(_github, new VaultEntry { GroupPath = _github.GroupPath, Title = _github.Title, Password = "second-password" }));
-        _vault.Save();
 
         var collected = await AskAsync("deploy, now that you're back");
 
-        Assert.Equal((AuditDecision.Granted, "second-password"), (collected.Decision, collected.Value));
+        Assert.Equal((AuditDecision.Granted, "first-password"), (collected.Decision, collected.Value));
         Assert.Equal(["denied", "granted"], _log.Lines().Select(line => line.GetProperty("decision").GetString()));
 
         Assert.Equal(AuditMethod.TimedOut, (await UnansweredAsync(() => AskAsync("again"))).Method);
+    }
+
+    /// <summary>A yes is for the value the card was about, so one put there since is asked about.</summary>
+    [Fact]
+    public async Task A_late_yes_is_not_for_a_value_put_there_since()
+    {
+        await UnansweredAsync(() => AskAsync("deploy"));
+        await AnsweredLaterAsync(ApprovalAnswer.ApprovedOnce);
+        Assert.True(_vault.UpdateEntry(_github, new VaultEntry { GroupPath = _github.GroupPath, Title = _github.Title, Password = "second-password" }));
+        _vault.Save();
+
+        var asked = AskAsync("deploy");
+        (await _person.NextAsync()).TrySetResult(ApprovalAnswer.ApprovedOnce);
+
+        Assert.Equal("second-password", (await asked).Value);
     }
 
     [Fact]

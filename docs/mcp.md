@@ -67,7 +67,7 @@ Each answer is sent once, as text, since some AI tools give their agent only an 
 
 `ask`, `run`, `save` and `change` wait for you. With `wait` set to `false`, the agent is told at once that you were asked and goes on with other work. It makes the same call again for the result, and may wait then or not. The same request never has a second card while its first is up, and one that needs no question is answered straight away.
 
-- A value or a command: only your answer is kept. An allow is used once, by the same agent's identical call, and the value is read, or the command runs, only then. What the agent gives as its reason may differ.
+- A value or a command: only your answer is kept. An allow is used once, by the same agent's identical call, and the value is read, or the command runs, only then. What the agent gives as its reason may differ. If the item changed since you answered, keypaste asks you again.
 - A save or a change: keypaste makes it when you answer, and the same call says how it ended. If the value it would replace has changed since the card was made, keypaste shows you a new card first.
 
 When the agent repeats a call, its card takes its turn behind the ones already waiting, and a refusal holds it back for a minute as any other. A card you open yourself from the list comes first.
