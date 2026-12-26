@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Keypaste.Core;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
@@ -63,6 +64,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private string _agentsDetail = string.Empty;
     private string? _reloadFailure;
     private readonly Dictionary<AppVaultSession, DateTimeOffset> _updatedAt = [];
+
+    // The vaults changed since the sidebar last counted them. A save marks its own on the thread pool.
+    private readonly ConcurrentDictionary<AppVaultSession, byte> _uncounted = [];
     private readonly AppUpdates? _updates;
     private bool _noticeStays;
     private readonly Action<string, string?, int?>? _openInPlace;
@@ -2211,6 +2215,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 session.QuickUnlockChanged += OnSetUpChanged;
                 session.Locked += ForgetRecentSearches;
                 session.Changes.Changed += OnCanChange;
+
+                // A save already under way may have edited the vault after the count and before this could hear it.
+                if (session.IsWriting)
+                {
+                    _uncounted[session] = 0;
+                }
             }
 
             _followed[session] = watch is null ? null : new FollowedWatch(session, watch, () => Post(() => ShowWatched(watch)));
@@ -2235,6 +2245,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         _updatedAt.Remove(session);
+        _uncounted.TryRemove(session, out _);
     }
 
     /// <summary>One vault's watch and what shows its changes. It asks the file on the watch's own thread, and a slow drive can answer after the shell is replaced, so it holds the shell only until <see cref="Stop"/>.</summary>
@@ -2427,7 +2438,15 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         VaultChanged = null;
     }
 
-    private void OnWritingChanged(object? sender, EventArgs e) => Post(ReadVaultStatus);
+    private void OnWritingChanged(object? sender, EventArgs e) => Post(() =>
+    {
+        if (sender is AppVaultSession session)
+        {
+            CountChanged(session);
+        }
+
+        ReadVaultStatus();
+    });
 
     private void ShowMerging()
     {
@@ -2441,6 +2460,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         if (sender is AppVaultSession session)
         {
+            if (merged.Merged)
+            {
+                _uncounted[session] = 0;
+            }
+
             Post(() => ShowMerged(session, merged));
         }
     }
@@ -2497,7 +2521,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 SaySaveNotices(merged.LeftBehind, merged.Unflushed);
             }
 
-            Count();
+            CountChanged(session);
 
             switch (shown ? Content : null)
             {
@@ -2812,18 +2836,42 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void OnEdited(object? sender, VaultEdit edit) => Post(() =>
+    private void OnEdited(object? sender, VaultEdit edit)
     {
         if (sender is not AppVaultSession session)
         {
             return;
         }
 
-        _updatedAt.Remove(session);
-        _finderIsStale = true;
+        // Marked before the window's thread looks, so an edit made as a save ends is counted by that end or by its own turn.
+        _uncounted[session] = 0;
+        Post(() =>
+        {
+            _updatedAt.Remove(session);
+            _finderIsStale = true;
+
+            if (CountChanged(session))
+            {
+                ReadVaultStatus();
+            }
+        });
+    }
+
+    /// <summary>
+    /// Counts a vault changed since its last count, unless a save of it is still being made: a count reads the whole vault on the window's
+    /// thread and a save can hold hundreds of edits, so the end of the last save under way counts them all at once.
+    /// </summary>
+    /// <returns>Whether it was counted.</returns>
+    private bool CountChanged(AppVaultSession session)
+    {
+        if (session.IsWriting || !_uncounted.TryRemove(session, out _))
+        {
+            return false;
+        }
+
         Count(session);
-        ReadVaultStatus();
-    });
+        return true;
+    }
 
     /// <summary>Runs <paramref name="action"/> on the window's thread, unless the shell is disposed by then: what it built would outlive the lock.</summary>
     private void Post(Action action) => PostEvenDisposed(() =>
