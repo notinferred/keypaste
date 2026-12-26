@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
@@ -458,6 +459,38 @@ public sealed class SearchBarTests
         Assert.All(entries.Rows, row => Assert.StartsWith("exam-open", row.Title, StringComparison.Ordinal));
         Assert.StartsWith("exam-open", entries.Selected?.Title, StringComparison.Ordinal);
         Assert.StartsWith("exam-open", entries.Detail?.Title, StringComparison.Ordinal);
+    });
+
+    /// <summary>A press the system takes over is over: the button coming up later leaves the chosen rows as they are, and the row it was on is let go.</summary>
+    [Fact]
+    public Task A_press_that_loses_the_pointer_leaves_the_chosen_rows_alone() => HeadlessSession.On(() =>
+    {
+        using var shell = TwoVaults("keypaste-bar-lost-");
+        var list = shell.Named<ListBox>("Rows");
+        var entries = shell.Shell.EntriesInView!;
+        IPointer? pointer = null;
+        shell.Window.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer, RoutingStrategies.Tunnel);
+        WindowInput.Tap(shell.Window, list.ContainerFromItem(entries.Rows[0])!);
+        shell.Settle();
+        var row = list.ContainerFromItem(entries.Rows[1])!;
+        var at = new Rect(row.Bounds.Size).TransformToAABB(row.TransformToVisual(shell.Window)!.Value).Center;
+        shell.Window.MouseDown(at, MouseButton.Left, RawInputModifiers.Shift);
+        shell.Window.MouseUp(at, MouseButton.Left, RawInputModifiers.Shift);
+        shell.Settle();
+        Assert.Equal(2, entries.Chosen.Count);
+
+        shell.Window.MouseDown(at, MouseButton.Left);
+        pointer!.Capture(null);
+        shell.Settle();
+        shell.Window.MouseUp(at, MouseButton.Left);
+        shell.Settle();
+        Assert.Equal(2, entries.Chosen.Count);
+
+        // A whole press on the row still chooses it alone.
+        shell.Window.MouseDown(at, MouseButton.Left);
+        shell.Window.MouseUp(at, MouseButton.Left);
+        shell.Settle();
+        Assert.Single(entries.Chosen);
     });
 
     /// <summary>A row folded away while its item is open is still the one the way back goes to once its section is open again.</summary>

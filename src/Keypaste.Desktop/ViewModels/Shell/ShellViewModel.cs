@@ -2037,7 +2037,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Leave(() =>
         {
             Search = string.Empty;
-            ShowEveryItemNow(SectionOf(vault));
+            ShowPlaceNow(SectionOf(vault), ItemPlace.All);
 
             if (Content is EntriesViewModel entries)
             {

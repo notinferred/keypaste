@@ -740,6 +740,7 @@ internal sealed partial class EntriesView : UserControl
         }
 
         _pressedIn = null;
+        _press = null;
         window.RemoveHandler(PointerReleasedEvent, OnPressEnded);
         window.PointerCaptureLost -= OnPressEnded;
         KeyboardMoved(window.FocusManager?.GetFocusedElement());
