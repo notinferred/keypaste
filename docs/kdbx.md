@@ -111,7 +111,7 @@ keypaste writes an item's one-time code as the protected `otp` field holding an 
 
 ### Passkeys
 
-KeePassXC keeps a passkey in fields named `KPEX_PASSKEY_*` and tags the item `Passkey`. keypaste reads and keeps every such field, typed Passkey, and releases none to an agent unless a rule naming Passkeys, made in the app, allows it, since a passkey's private key signs in wherever it is registered. An import from another manager writes an item's first passkey the same way: `KPEX_PASSKEY_CREDENTIAL_ID`, `KPEX_PASSKEY_PRIVATE_KEY_PEM`, `KPEX_PASSKEY_RELYING_PARTY`, `KPEX_PASSKEY_USERNAME` and `KPEX_PASSKEY_USER_HANDLE`, all protected, and the `Passkey` tag.
+KeePassXC keeps a passkey in fields named `KPEX_PASSKEY_*` and tags the item `Passkey`. keypaste reads and keeps every such field, typed Passkey, and releases none to an agent unless you let it read private keys, passkeys and setup keys in the app, since a passkey's private key signs in wherever it is registered. An import from another manager writes an item's first passkey the same way: `KPEX_PASSKEY_CREDENTIAL_ID`, `KPEX_PASSKEY_PRIVATE_KEY_PEM`, `KPEX_PASSKEY_RELYING_PARTY`, `KPEX_PASSKEY_USERNAME` and `KPEX_PASSKEY_USER_HANDLE`, all protected, and the `Passkey` tag.
 
 ### More websites
 

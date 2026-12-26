@@ -20,7 +20,7 @@ Unreleased: every request that asks you waits in one line of at most twelve, thr
 
 Each place, from everything down to one item, answers Asks, Without asking or Never, for all agents or for one. Until you set anything every request asks, and a private key, a passkey or a one-time code's setup key is never read into a conversation. The settings count only while your vault seals them, and only you, in the app, can change them.
 
-New in 1.1.0: rules by field type, in place of rules by category and the usernames switch.
+New in 1.1.0: settings for places, in place of rules by category and the usernames switch.
 
 **Limits →** Agent names aren't verified, so an Allow serves anything using that name: [T-3](../THREATS.md#t-3--confused-deputy-a-malicious-or-impersonating-client), [T-12](../THREATS.md#t-12--a-standing-approval-used-under-a-reason-nobody-read), [T-13](../THREATS.md#t-13--an-allow-covers-a-kind-of-value-not-the-values-you-pictured), [T-15](../THREATS.md#t-15--agent-rules-are-a-file-any-program-of-the-persons-can-write), [T-36](../THREATS.md#t-36--an-agents-settings-bind-only-the-bridge-that-names-them), [T-41](../THREATS.md#t-41--an-agent-asks-for-more-access), [T-63](../THREATS.md#t-63--all-vaults-reaches-vaults-added-later).
 

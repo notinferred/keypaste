@@ -54,7 +54,7 @@ An agent without one sees what all agents may, and `--expose` can limit it to le
 | Tool | Does |
 |---|---|
 | `find` | Finds names, never a value ([THREATS](../THREATS.md) T-55). With `project`, every key of that project by environment, those without a value apart. With `text`, up to five matches and why each matched: a key's name, a host, or words from an item's title, group, project or field names. With neither, an overview: each project with its environments, and up to 25 other items. A result that leaves some out says how many more there are, and gives an `after` for the next ones where there is one. |
-| `ask` | Asks for one to four values by the `ids` from `find`. One by itself follows the agents' rules; two to four are one question, all or none ([Approvals](approvals.md#linked-sets), T-56). A project's key without a value is one you type, and the agent learns only that it was saved ([below](#a-value-keypaste-doesnt-hold), T-77). An attachment is asked for by itself, up to 5 MiB. |
+| `ask` | Asks for one to four values by the `ids` from `find`. One by itself follows the agents' settings; two to four are one question, all or none ([Approvals](approvals.md#linked-sets), T-56). A project's key without a value is one you type, and the agent learns only that it was saved ([below](#a-value-keypaste-doesnt-hold), T-77). An attachment is asked for by itself, up to 5 MiB. |
 | `save` | Asks you to save a secret for a project's key or an item's field. You type it or press Generate, and the agent never sees it; with `value`, the agent hands over one it already holds ([below](#a-value-the-agent-hands-over), T-54, T-79). |
 | `change` | Asks to move an item to Trash, mark it expired or delete one the agent created; marks an item `needs-update` without asking ([Approvals](approvals.md#item-changes), T-57). |
 | `run` | Runs a command with secrets ([below](#running-a-command-with-secrets)). |
@@ -93,7 +93,7 @@ Item names are data: anyone who can edit the vault can use them for prompt injec
 
 ## A value keypaste doesn't hold
 
-`ask` with one project's key, such as `kp://billing/dev/STRIPE_KEY`, and a `reason` shown to you apart from keypaste's own words, asks for that key whether or not it has a value. When the vault holds the value, the request is a request for that field, under the same rules, Always allow included, and the agent gets the value if you allow it.
+`ask` with one project's key, such as `kp://billing/dev/STRIPE_KEY`, and a `reason` shown to you apart from keypaste's own words, asks for that key whether or not it has a value. When the vault holds the value, the request is a request for that field, by the same settings, Always allow included, and the agent gets the value if you allow it.
 
 When it doesn't, keypaste asks you on its own card, never in the conversation: "Add STRIPE_KEY", with the project and environment it goes to, that it isn't shown to the agent, and the agent's reason. What you type is masked, revealed only by its eye, and never filled in by the agent.
 

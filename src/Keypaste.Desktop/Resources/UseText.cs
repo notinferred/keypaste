@@ -135,9 +135,6 @@ internal static class UseText
     /// <summary>What keypaste's window choosing a login says happened: <c>github.com changed a password. Pick the login it belongs to…</c>.</summary>
     internal static string SiteChangedAPassword(string site) => string.Format(CultureInfo.CurrentCulture, Strings.SiteChangedAPasswordValue, site);
 
-    /// <summary>Who wants what, as Agents' waiting row says it.</summary>
-    internal static string Wants(string who, string what) => string.Format(CultureInfo.CurrentCulture, Strings.WantsValue, who, what);
-
     /// <summary>A waiting request as the unlock card's row says it to a screen reader: who asked and what for.</summary>
     internal static string Waits(string wording, string who, string what) => string.Format(CultureInfo.CurrentCulture, wording, who, what);
 

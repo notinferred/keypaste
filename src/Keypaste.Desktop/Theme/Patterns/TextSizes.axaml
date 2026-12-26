@@ -4,9 +4,6 @@
   <!-- A size for text whose other properties stay its own: the sizes of Typography's classes, without their weights and
        colours. Included after the control styles so that a size named on an element holds over a control's own. -->
 
-  <Style Selector=":is(Control).size-11">
-    <Setter Property="TextElement.FontSize" Value="{StaticResource KpFontSizeFine}" />
-  </Style>
   <!-- A floating card's footer line, a half step under the helper line so its key hints sit quieter than the card's text. -->
   <Style Selector=":is(Control).size-11-5">
     <Setter Property="TextElement.FontSize" Value="{StaticResource KpFontSizeLabel}" />

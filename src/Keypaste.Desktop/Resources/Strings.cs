@@ -1833,7 +1833,6 @@ public static class Strings
     public static string WaitingForYourKey => Manager.GetString("WaitingForYourKey", CultureInfo.CurrentUICulture)!;
     public static string WaitingToUnlock => Manager.GetString("WaitingToUnlock", CultureInfo.CurrentUICulture)!;
     public static string WaitsForASave => Manager.GetString("WaitsForASave", CultureInfo.CurrentUICulture)!;
-    public static string WantsValue => Manager.GetString("WantsValue", CultureInfo.CurrentUICulture)!;
     public static string WarnBeforeACertificateExpires => Manager.GetString("WarnBeforeACertificateExpires", CultureInfo.CurrentUICulture)!;
     public static string WarnBeforeACertificateExpiresHelp => Manager.GetString("WarnBeforeACertificateExpiresHelp", CultureInfo.CurrentUICulture)!;
     public static string WarnsAtXDays => Manager.GetString("WarnsAtXDays", CultureInfo.CurrentUICulture)!;

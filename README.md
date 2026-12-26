@@ -54,9 +54,9 @@ A project's variables are fields on items tagged for that project, so a value li
 ### AI agents ask, you answer
 
 - **[Connect your AI tools](docs/mcp.md)**: Claude Code, Codex, Cursor, Claude Desktop, VS Code, Gemini CLI and Devin, from the app or `keypaste setup`.
-- **[One value per request](docs/approvals.md)**: an agent asks for one value at a time, and keypaste asks you, unless a rule you set already answers. Each field type is Ask, Allow or Block, for every agent or for one.
+- **[One value per request](docs/approvals.md)**: an agent asks for one value at a time, and keypaste asks you, unless a setting of yours already answers. Each project, environment or item answers Without asking, Asks or Never, for all agents or for one.
 - **Allow until you lock**: Always allow lasts until the vault locks, unless you choose until you remove it.
-- **Values the agent never sees**: a value the vault lacks you type in keypaste, not the chat, and keypaste puts it into one command or your vault without returning it to the agent.
+- **Values the agent never sees**: a value the vault lacks you type in keypaste, not the chat, and keypaste saves it in your vault without returning it to the agent.
 - **[A local log](docs/audit-log.md)**: every request, allowed or refused, is recorded before keypaste answers, and `keypaste log verify` shows that no line was changed.
 
 What an agent is given goes to that AI tool and its model's provider. A run hands a project's values to one command, not to the agent, and keypaste doesn't follow the command afterwards: it can print or send them, a run is no sandbox, and locking stops only future releases. [Running agents safely](docs/safe-agents.md) sets up your tool's sandbox, and [Security features](docs/security-features.md) says what each safeguard gives you and where it stops.

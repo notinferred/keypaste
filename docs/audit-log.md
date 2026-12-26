@@ -96,7 +96,7 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `protected` / `unbound` | A shell load refused unasked: a protected stage, or not from the interactive shell it named |
 | `allowed` / `blocked` | Released or refused without asking by a setting, an Always allow or an Always block |
 | `until-locked` | Released without asking under an Always allow you gave in this unlock, which lasts until the vault locks |
-| `until-locked-ended` | That Always allow ended, on an `access_change` line naming the agent, the item and the field: the vault locked, keypaste quit, a rule for that agent changed, or you removed it |
+| `until-locked-ended` | That Always allow ended, on an `access_change` line naming the agent, the item and the field: the vault locked, keypaste quit, a setting for that agent changed, or you removed it |
 | `name-denied` | A request for a value refused without asking, because you had denied that name earlier in the same unlock; written only before 1.1.0 |
 | `exposure` | A listing or search, answered with what the bridge is set up to show |
 | `looked-up` | A terminal asked whether an item it named exists, on an `item_exists` line; any program running as you can ask, and the line's `caller` names the process that did. Nothing else was released and nobody was asked |

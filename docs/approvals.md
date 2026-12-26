@@ -15,7 +15,7 @@ When an agent asks for a value, keypaste asks you. You keep the vault unlocked i
    • writes the audit line                • returns one field, or a set
 ```
 
-Your AI tool starts the bridge, `keypaste mcp`, which holds no vault. The keypaste app, with the vault unlocked, decides each request under your agents' rules: ask you, release, or refuse. An agent cannot trigger a master-password prompt, so you never learn to trust a password window another program could imitate.
+Your AI tool starts the bridge, `keypaste mcp`, which holds no vault. The keypaste app, with the vault unlocked, decides each request by your agents' settings: ask you, release, or refuse. An agent cannot trigger a master-password prompt, so you never learn to trust a password window another program could imitate.
 
 One vault is open in one app at a time. Only the app answers agents: `keypaste approve`, which answered them in a terminal, was removed in 1.0.1, and a CLI-only install keeps every command except answering agents.
 

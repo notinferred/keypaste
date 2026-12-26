@@ -219,8 +219,6 @@
   <Thickness x:Key="KpButtonLinkPadding">0,2</Thickness>
   <Thickness x:Key="KpButtonDisclosurePadding">6,0</Thickness>
   <x:Double x:Key="KpButtonIconSpacing">7</x:Double>
-  <!-- A plain button's word and the icon beside it. -->
-  <x:Double x:Key="KpButtonIconGap">6</x:Double>
   <x:Double x:Key="KpButtonQuietGap">4</x:Double>
   <x:Double x:Key="KpStripHeight">34</x:Double>
   <x:Double x:Key="KpMenuHeight">28</x:Double>

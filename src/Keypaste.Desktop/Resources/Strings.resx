@@ -541,7 +541,6 @@
   <data name="Connected" xml:space="preserve"><value>Connected</value></data>
   <data name="ANameIsUpTo64CharactersWithNoQuoteOrSlash" xml:space="preserve"><value>A name is up to 64 characters, with no quote, backslash or slash.</value></data>
   <data name="ConnectAnAITool" xml:space="preserve"><value>Connect an AI tool</value></data>
-  <data name="WantsValue" xml:space="preserve"><value>{0} wants {1}</value></data>
   <data name="RepairLabel" xml:space="preserve"><value>Repair…</value></data>
   <data name="KeypasteCantVouchForThisRecord" xml:space="preserve"><value>keypaste can't vouch for this record.</value></data>
   <data name="Edited" xml:space="preserve"><value>Edited</value></data>

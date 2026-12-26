@@ -220,6 +220,6 @@ public sealed partial class SessionAuthority
         };
     }
 
-    /// <summary>A value line naming, by its ID, the item a suggestion released from; unchanged without one.</summary>
+    /// <summary>An answer's line naming, by its ID, the item it is about; unchanged without one.</summary>
     private static AuditRecord NamingItem(AuditRecord line, string? item) => item is null ? line : line with { Args = line.Args with { Item = item } };
 }
