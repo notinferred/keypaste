@@ -1,6 +1,7 @@
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Projects;
+using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
 
@@ -90,10 +91,19 @@ internal static class ProjectTableSample
     private static void MarkNotSecret(Vault vault, string project, params string[] keys) =>
         Apply(vault, project, [.. keys.Select(key => new ProjectTableChange(ProjectTableChangeKind.MarkNotSecret, key))]);
 
-    /// <summary>A project of this many keys, each with a value in each of five environments.</summary>
-    internal static void FillLarge(Vault vault, string project, int keys) => Apply(vault, project,
-        [.. Enumerable.Range(0, keys).SelectMany(at => Key(_five, string.Create(CultureInfo.InvariantCulture, $"{(at % 2 == 0 ? "API_SECRET" : "SETTING")}_{at:000}"),
-            [.. _five.Select(environment => string.Create(CultureInfo.InvariantCulture, $"made-up-{environment}-{at}"))]))]);
+    /// <summary>A project of this many keys, each with a value in each of five environments, written an environment at a time to be quick.</summary>
+    internal static void FillLarge(Vault vault, string project, int keys)
+    {
+        var store = new EnvStore(vault);
+
+        foreach (var environment in _five)
+        {
+            var plan = store.Plan(project, environment, [.. Enumerable.Range(0, keys).Select(at => KeyValuePair.Create(
+                string.Create(CultureInfo.InvariantCulture, $"{(at % 2 == 0 ? "API_SECRET" : "SETTING")}_{at:000}"),
+                string.Create(CultureInfo.InvariantCulture, $"made-up-{environment}-{at}")))]);
+            Assert.True(store.TryApply(plan, out var refusal), refusal);
+        }
+    }
 
     internal static void Apply(Vault vault, string project, IReadOnlyList<ProjectTableChange> changes) => ProjectTableEdit.Apply(vault, project,
         [.. changes.Select(change => change.Login is { } login ? change with { Login = login with { Item = login.Item with { Uuid = vault.EntryUuid(login.Item) } } } : change)]);
