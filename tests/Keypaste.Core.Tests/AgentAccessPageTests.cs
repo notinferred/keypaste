@@ -65,7 +65,18 @@ public sealed class AgentAccessPageTests : IDisposable
         Assert.Equal(AccessRule.Block, new AgentAsk(_claude, "Claude Code", AskedFor.Command, [_database]) { In = _vault.Place("keypaste-services", "dev"), What = "npm run x" }.Decide(_vault.Current, _now).Answer);
     }
 
-    /// <summary>A yes beside a never for a kind of field names the fields it leaves out for an item, and has them in a row of their own for all of an environment.</summary>
+    /// <summary>Each row that a Never for a group of fields cuts into names the group, whatever its own answer is.</summary>
+    [Fact]
+    public void Each_row_names_the_fields_a_never_on_the_page_takes_from_it()
+    {
+        Convert(new EarlierRule(null, EarlierCategory.Variable, AccessRule.Block), new EarlierRule(null, EarlierCategory.Password, AccessRule.Block));
+
+        Assert.Equal(
+            ["Development: Asks once, except passwords and project keys", "Production: Asks once, except passwords and project keys", "Everything else: Asks, except passwords"],
+            Page().CanUse().Where(row => row is { IsGeneral: true, Place.Stages: not null }).Select(row => $"{Line(row)}, {row.Except}"));
+    }
+
+    /// <summary>A yes beside a never for a kind of field names the fields it leaves out, for an item and for all of an environment.</summary>
     [Fact]
     public void A_yes_names_the_fields_a_never_from_an_earlier_block_keeps()
     {
@@ -77,7 +88,7 @@ public sealed class AgentAccessPageTests : IDisposable
         _vault.Keep(Page().Answer(development, AccessRule.Allow, null)(_vault.Current));
         development = Page().CanUse().Single(row => row is { IsGeneral: true, Place.Stages: StageKind.Development });
         Assert.Equal(AccessRule.Allow, development.Answer);
-        Assert.Empty(development.Except);
+        Assert.Equal("except project keys", development.Except);
         Assert.Equal(["Project keys: Never"], Page().CanUse().Where(row => row.Place.Fields is not null).Select(Line));
     }
 

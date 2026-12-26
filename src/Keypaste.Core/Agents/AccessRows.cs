@@ -424,10 +424,11 @@ internal sealed class AccessRows
 
         string NameOfSpot(AccessSpot spot) => spot.Project is { } project && row.IsWide ? $"{ShownName.Of(project)} {spot.Name}" : spot.Name;
 
-        bool IsNeverForSome(AccessRow other) => other.Answer == AccessRule.Block && (other.Actions != row.Actions || (other.Place.Fields is not null && Rank(other.Place) > Rank(row.Place)));
+        bool IsNeverForSome(AccessRow other) => other.Answer == AccessRule.Block && other.Actions != row.Actions;
 
-        // A row about something narrower says it already. Beside a row that asks, so does a Never for a group of fields or for one way of using keys.
-        bool IsSaid(AccessProbe probe) => alike.Exists(other => other.Key != row.Key
+        // A row about something narrower says it already, and beside a row that asks so does a Never for one way of using keys. A Never for a group
+        // of fields reaches into every place, where it can leave nothing to ask about, so each row it cuts into names it too.
+        bool IsSaid(AccessProbe probe) => alike.Exists(other => other.Key != row.Key && other is not { Answer: AccessRule.Block, Place.Fields: not null }
             && ((Rank(other.Place) > Rank(row.Place) && (row.Kinds.Count == 0 || other.Kinds.Count > 0)) || (row.Answer == AccessRule.Ask && IsNeverForSome(other)))
             && other.Actions.HasFlag(probe.Action) && IsOf(other, rows, probe, other.Answer == AccessRule.Block) && other.Answer == AnswerOf(row, probe));
     }
