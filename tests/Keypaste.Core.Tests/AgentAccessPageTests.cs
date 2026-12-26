@@ -396,9 +396,9 @@ public sealed class AgentAccessPageTests : IDisposable
         Assert.Equal((AccessRule.Allow, "except passwords"), (Page().CanUse()[^1].Answer, Page().CanUse()[^1].Except));
     }
 
-    /// <summary>So does a Never for commands.</summary>
+    /// <summary>A row that asks leaves a Never for commands to its own row, and one that says never names the way that is allowed.</summary>
     [Fact]
-    public void A_never_for_commands_is_said_again_only_beside_a_wider_allow()
+    public void A_never_for_commands_is_not_said_again_by_rows_that_ask()
     {
         Say(_claude, AccessActions.Commands, AccessPlace.Everywhere, null, AccessRule.Block);
         Assert.Contains("Run commands: Never", Page().CanUse().Select(Line));
@@ -407,7 +407,7 @@ public sealed class AgentAccessPageTests : IDisposable
         _vault.Keep(Page().See(SeenChoice.Everything)(_vault.Current));
         Say(_claude, AccessActions.WebRequests, AccessPlace.Everywhere, new RuledType(FieldType.PrivateKey), AccessRule.Allow);
         Say(_claude, AccessActions.WebRequests, AccessPlace.Everywhere, new RuledType(FieldType.Passkey), AccessRule.Allow);
-        Assert.Equal((AccessRule.Allow, "except commands"), (Page().CanUse()[^1].Answer, Page().CanUse()[^1].Except));
+        Assert.Equal((AccessRule.Block, "except web requests"), (Page().CanUse()[^1].Answer, Page().CanUse()[^1].Except));
     }
 
     [Theory]
@@ -702,9 +702,9 @@ public sealed class AgentAccessPageTests : IDisposable
             && (isPlace || isKind || (row.Actions != other.Actions && other.Actions.HasFlag(row.Actions)));
     }
 
-    // Whether another row says what a probe gets: one for a narrower place or for the kind of value, or a never for one way beside a row that allows nothing.
+    // Whether another row says what a probe gets: one for a narrower place or for the kind of value, or a never for one way beside a row that asks.
     private bool IsSaid(List<AccessRow> rows, AccessRow? row, Probe probe, AccessRule answer) => rows.Exists(other =>
-        other.Key != row?.Key && Covers(other, probe) && (other.Answer == answer || Tells(other, probe)) && (row is null || IsMoreExact(other, row) || Rank(other.Place) > Rank(row.Place) || (row.Answer != AccessRule.Allow && other.Answer == AccessRule.Block && other.Actions != row.Actions) || (row.Place.Fields is not null && (other.Place.Stages is not null || other.Place.Fields is not null))));
+        other.Key != row?.Key && Covers(other, probe) && (other.Answer == answer || Tells(other, probe)) && (row is null || IsMoreExact(other, row) || Rank(other.Place) > Rank(row.Place) || (row.Answer == AccessRule.Ask && other.Answer == AccessRule.Block && other.Actions != row.Actions) || (row.Place.Fields is not null && (other.Place.Stages is not null || other.Place.Fields is not null))));
 
     // Whether what a row leaves out has something a probe is about in it.
     private bool Tells(AccessRow row, Probe probe)
