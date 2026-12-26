@@ -8,13 +8,11 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <summary>A fixed field of the item. Its value and its actions stay with the item, including placeholder expansion on copy.</summary>
 internal sealed partial class BuiltInField : ItemField
 {
-    private readonly string? _storedName;
-
     internal BuiltInField(EntryDetailViewModel owner, NewItemField part)
         : base(owner)
     {
         Part = part;
-        _storedName = part switch
+        StoredName = part switch
         {
             NewItemField.Username => "UserName",
             NewItemField.Password => "Password",
@@ -23,8 +21,8 @@ internal sealed partial class BuiltInField : ItemField
             NewItemField.OneTimeCode => null,
             _ => throw new ArgumentOutOfRangeException(nameof(part)),
         };
-        Type = _storedName is null ? FieldType.OneTimeCode
-            : FieldTypes.OfStandard(_storedName) ?? throw new ArgumentOutOfRangeException(nameof(part));
+        Type = StoredName is null ? FieldType.OneTimeCode
+            : FieldTypes.OfStandard(StoredName) ?? throw new ArgumentOutOfRangeException(nameof(part));
 
         TypePopoverCommand = part == NewItemField.Notes ? new RelayCommand(() => Owner.OpenTypePopover(this), () => ShowsValue) : null;
         RemoveCommand = part is NewItemField.Username or NewItemField.Url or NewItemField.Notes ? Owner.Changes.Command(() => Owner.BeginRemoveField(this), () => ShowsValue) : null;
@@ -33,6 +31,8 @@ internal sealed partial class BuiltInField : ItemField
 
     internal NewItemField Part { get; }
 
+    internal override string? StoredName { get; }
+
     /// <summary>Why the last save of this field was refused, until the next one.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSaveProblem))]
@@ -40,7 +40,7 @@ internal sealed partial class BuiltInField : ItemField
 
     internal override bool HasSaveProblem => SaveProblem is not null;
 
-    internal override string? FieldToCheck => ShowsPlaceholder ? _storedName : null;
+    internal override string? FieldToCheck => ShowsPlaceholder ? StoredName : null;
 
     internal override FieldType Type { get; }
 

@@ -105,13 +105,15 @@ internal sealed partial class EntriesViewModel
                 listed.Add(making);
             }
 
+            var folds = !IsSearching;
+
             foreach (var section in Arranged())
             {
-                var collapsed = section.Title.Length > 0 && IsCollapsed(section.Key);
+                var collapsed = folds && section.Title.Length > 0 && IsCollapsed(section.Key);
 
                 if (section.Title.Length > 0)
                 {
-                    listed.Add(new ListSection(section.Key, section.Title, section.Rows.Count, collapsed, IsProjectSection(section.Key)));
+                    listed.Add(new ListSection(section.Key, section.Title, section.Rows.Count, collapsed, IsProjectSection(section.Key)) { CanFold = folds });
                 }
 
                 if (!collapsed)

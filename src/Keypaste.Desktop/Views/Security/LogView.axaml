@@ -8,6 +8,7 @@
 
   <!-- DESIGN 211 and A40: whether the history holds, Check history's verdict, three menus, then one sentence a row under hairlines,
        with no box round them and no column heads. -->
+  <Panel>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <Grid Name="LogPage" Classes="log-page">
       <StackPanel>
@@ -97,19 +98,6 @@
         <!-- The first read, off the screen's thread, shows loading rows until it comes back. -->
         <ctl:SkeletonRows Name="LogLoading" IsVisible="{Binding IsReading}" />
 
-        <!-- Nothing has been written yet, which is normal: said once, in the middle of the page. -->
-        <ctl:EmptyState Name="Empty"
-                        Classes="log-empty"
-                        Text="{x:Static res:Strings.NoActivityYet}"
-                        ToolTip.Tip="{Binding Message}"
-                        IsVisible="{Binding IsEmpty}">
-          <Button Name="ConnectFromLog"
-                  Classes="link"
-                  Content="{x:Static res:Strings.ConnectAnAIToolEllipsis}"
-                  IsVisible="{Binding OffersConnect}"
-                  Command="{Binding ConnectCommand}" />
-        </ctl:EmptyState>
-
         <StackPanel Name="LogTable" IsVisible="{Binding HasTable}">
           <ListBox Name="Rows"
                    Classes="log-rows"
@@ -123,7 +111,7 @@
                 <StackPanel>
                   <!-- When, who, and one sentence: what they did, to which values, where, and what came of it in its tone. -->
                   <Border Classes="log-row" Classes.edited="{Binding Edited}" ToolTip.Tip="{Binding Detail}" AutomationProperties.Name="{Binding RowName}">
-                    <Grid Classes="log-cells" ColumnDefinitions="Auto,Auto,*,Auto">
+                    <Grid Classes="log-cells" ColumnDefinitions="Auto,Auto,*">
                       <TextBlock Name="RowTime" Classes="log-time" Text="{Binding Time}" ToolTip.Tip="{Binding When}" />
 
                       <!-- An agent's name carries the agent mark; the person, their browser and keypaste never do, and their names line up with an agent's. -->
@@ -134,35 +122,37 @@
                         <TextBlock Text="{Binding Actor}" ToolTip.Tip="{Binding Actor}" />
                       </StackPanel>
 
-                      <!-- Value names and places are machine words, in mono; the rest reads in the interface face; what came of it ends the line in its tone.
-                           It wraps rather than cuts where the pane is narrow, so what came of it always reads. -->
-                      <TextBlock Grid.Column="2" Name="RowSentence" Classes="log-text wraps" ToolTip.Tip="{Binding Sentence}">
-                        <Run Text="{Binding Verb}" /><Run Classes="muted" Text="{Binding NoteWords}" /><Run Classes="mono" Text="{Binding SubjectWords}" /><Run Text="{Binding PlaceJoin}" /><Run Classes="mono" Text="{Binding PlaceWords}" /><Run Classes="ok" Text="{Binding OkWords}" /><Run Classes="danger" Text="{Binding DangerWords}" /><Run Classes="info" Text="{Binding InfoWords}" /><Run Classes="muted" Text="{Binding MutedWords}" />
-                      </TextBlock>
+                      <DockPanel Grid.Column="2">
+                        <!-- Its marks: Edited where the chain breaks, unchecked where it can't vouch, and the unread reason's warning. -->
+                        <StackPanel DockPanel.Dock="Right" Classes="log-marks">
+                          <ctl:TagChip Classes="danger" IsVisible="{Binding Edited}" ToolTip.Tip="{Binding EditedWords}">
+                            <StackPanel Classes="tag-label">
+                              <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
+                              <TextBlock Text="{x:Static res:Strings.Edited}" />
+                            </StackPanel>
+                          </ctl:TagChip>
+                          <Border Name="UnreadReason"
+                                  Background="Transparent"
+                                  IsVisible="{Binding ReasonUnread}"
+                                  ToolTip.Tip="{x:Static res:Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}"
+                                  AutomationProperties.Name="{x:Static res:Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}">
+                            <ctl:KpIcon Classes="small secondary" Icon="alert-triangle" />
+                          </Border>
+                          <Border Name="UncheckedRecord"
+                                  Background="Transparent"
+                                  IsVisible="{Binding Unchecked}"
+                                  ToolTip.Tip="{x:Static res:Strings.KeypasteCantVouchForThisRecord}"
+                                  AutomationProperties.Name="{x:Static res:Strings.KeypasteCantVouchForThisRecord}">
+                            <ctl:KpIcon Classes="small muted" Icon="info" />
+                          </Border>
+                        </StackPanel>
 
-                      <!-- Its marks: Edited where the chain breaks, unchecked where it can't vouch, and the unread reason's warning. -->
-                      <StackPanel Grid.Column="3" Classes="cell-words">
-                        <ctl:TagChip Classes="danger" IsVisible="{Binding Edited}" ToolTip.Tip="{Binding EditedWords}">
-                          <StackPanel Classes="tag-label">
-                            <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
-                            <TextBlock Text="{x:Static res:Strings.Edited}" />
-                          </StackPanel>
-                        </ctl:TagChip>
-                        <Border Name="UnreadReason"
-                                Background="Transparent"
-                                IsVisible="{Binding ReasonUnread}"
-                                ToolTip.Tip="{x:Static res:Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}"
-                                AutomationProperties.Name="{x:Static res:Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}">
-                          <ctl:KpIcon Classes="small secondary" Icon="alert-triangle" />
-                        </Border>
-                        <Border Name="UncheckedRecord"
-                                Background="Transparent"
-                                IsVisible="{Binding Unchecked}"
-                                ToolTip.Tip="{x:Static res:Strings.KeypasteCantVouchForThisRecord}"
-                                AutomationProperties.Name="{x:Static res:Strings.KeypasteCantVouchForThisRecord}">
-                          <ctl:KpIcon Classes="small muted" Icon="info" />
-                        </Border>
-                      </StackPanel>
+                        <!-- Value names and places are machine words, in mono; the rest reads in the interface face; what came of it ends the line in its tone.
+                             It wraps rather than cuts where the pane is narrow, so what came of it always reads. -->
+                        <TextBlock Name="RowSentence" Classes="log-text wraps" ToolTip.Tip="{Binding Sentence}">
+                          <Run Text="{Binding Verb}" /><Run Classes="muted" Text="{Binding NoteWords}" /><Run Classes="mono" Text="{Binding SubjectWords}" /><Run Text="{Binding PlaceJoin}" /><Run Classes="mono" Text="{Binding PlaceWords}" /><Run Classes="ok" Text="{Binding OkWords}" /><Run Classes="danger" Text="{Binding DangerWords}" /><Run Classes="info" Text="{Binding InfoWords}" /><Run Classes="muted" Text="{Binding MutedWords}" />
+                        </TextBlock>
+                      </DockPanel>
                     </Grid>
                   </Border>
 
@@ -202,5 +192,20 @@
       </StackPanel>
     </Grid>
   </ScrollViewer>
+
+  <!-- Nothing has been written yet, which is normal: said once, in the middle of the page. -->
+  <Grid Classes="log-page" IsVisible="{Binding IsEmpty}">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" MaxHeight="{StaticResource KpLogEmptyHeight}" />
+    </Grid.RowDefinitions>
+    <ctl:EmptyState Name="Empty" Text="{x:Static res:Strings.NoActivityYet}" ToolTip.Tip="{Binding Message}">
+      <Button Name="ConnectFromLog"
+              Classes="link"
+              Content="{x:Static res:Strings.ConnectAnAIToolEllipsis}"
+              IsVisible="{Binding OffersConnect}"
+              Command="{Binding ConnectCommand}" />
+    </ctl:EmptyState>
+  </Grid>
+  </Panel>
 
 </UserControl>

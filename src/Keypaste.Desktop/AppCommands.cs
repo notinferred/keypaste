@@ -108,6 +108,7 @@ internal sealed class AppCommands : IShellMenus
     private readonly IReadOnlyList<AppMenuEntry> _vaultMenu;
     private readonly IReadOnlyList<AppMenuEntry> _agentMenu;
     private readonly IReadOnlyList<AppCommand> _fieldActions;
+    private readonly IReadOnlyList<AppCommand> _fieldKey;
     private readonly IReadOnlyList<AppCommand> _fieldMore;
     private readonly IReadOnlyList<AppMenuEntry> _attachmentMenu;
     private readonly IReadOnlyList<AppMenuEntry> _linkMenu;
@@ -231,7 +232,7 @@ internal sealed class AppCommands : IShellMenus
             _line,
             new AppCommand(Strings.Cut, Chord(Key.X), () => Text() is { CanCut: true }, () => Text()?.Cut()) { ChordCanRun = static () => false },
             new AppCommand(Strings.Copy, Chord(Key.C), () => CanCopy(text: true), Copy) { ChordCanRun = () => CanCopy(text: false) },
-            new AppCommand(Strings.Paste, Chord(Key.V), CanPaste, Paste) { ChordCanRun = static () => false },
+            new AppCommand(Strings.Paste, Chord(Key.V), CanPaste, Paste) { ChordCanRun = () => FocusedKey() is not null },
             new AppCommand(Strings.SelectAll, Chord(Key.A), CanSelectAll, SelectAll) { ChordCanRun = static () => false },
             _delete,
             _line,
@@ -340,8 +341,10 @@ internal sealed class AppCommands : IShellMenus
         var emptyTrash = Routed(Strings.EmptyTrash, Trash, trash => trash.EmptyCommand) with { Icon = "trash", IsDestructive = true };
         var copyField = Routed(Strings.CopyValueMenu, Field, field => field.CopyValueCommand) with { Icon = "copy" };
         var generateField = Routed(Strings.GenerateValueLabel, Field, field => field.GenerateCommand) with { Icon = "wand-2" };
+        var pasteKey = Routed(Strings.PasteAPrivateKey, () => Items() is not null && Target<EntryFieldRow>() is { PasteKeyCommand: not null } key ? key : null, key => key.PasteKeyCommand!) with { Icon = "file-text" };
+        var importKey = Routed(Strings.ImportAFile, () => Items() is not null && Target<EntryFieldRow>() is { ImportKeyCommand: not null } key ? key : null, key => key.ImportKeyCommand!) with { Icon = "upload" };
         var typePopover = Routed(Strings.TypeMenuItem, () => Items() is not null && Target<ItemField>() is { TypePopoverCommand: not null } field ? field : null, field => field.TypePopoverCommand!) with { Icon = "sliders" };
-        var removeField = Routed(Strings.RemoveField, RemovableField, field => field.RemoveCommand!) with { Icon = "trash", IsDestructive = true };
+        var removeField = Routed(Strings.DeleteField, RemovableField, field => field.RemoveCommand!) with { Icon = "trash", IsDestructive = true };
         var saveAttachment = Routed(Strings.SaveAttachmentLabel, Attachment, attachment => attachment.SaveCommand) with { Icon = "download" };
         var replaceAttachment = Routed(Strings.ReplaceAttachmentLabel, Attachment, attachment => attachment.ReplaceCommand) with { Icon = "refresh-cw" };
         var removeAttachment = Routed(Strings.RemoveAttachment, Attachment, attachment => attachment.RemoveCommand) with { Icon = "trash", IsDestructive = true };
@@ -420,6 +423,7 @@ internal sealed class AppCommands : IShellMenus
             OnRow(Strings.Edit, row => RowKeys.GetEdit(row)?.CanExecute(null) == true, EditFrom) with { Icon = "pencil", Keys = Chord(Key.E) },
             Routed(Strings.CopyName, () => Items() is not null ? Target<ItemField>() : null, field => field.CopyNameCommand) with { Icon = "copy" },
         ];
+        _fieldKey = [pasteKey with { Keys = Chord(Key.V) }, importKey];
         _fieldMore = [generateField, typePopover, removeField];
         _attachmentMenu = [saveAttachment, replaceAttachment, _line, removeAttachment];
         _linkMenu = [checkLinks, _line, revokeLink];
@@ -438,7 +442,7 @@ internal sealed class AppCommands : IShellMenus
             copyUsername, copyPassword, copyTotp, copyUrl, copyReference, openUrl, _line,
             editFields, changeKind, duplicate, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line,
             addField, addAttachment,
-            Folder(Strings.Field, copyField, generateField, typePopover, _line, removeField),
+            Folder(Strings.Field, copyField, generateField, pasteKey, importKey, typePopover, _line, removeField),
             Folder(Strings.Attachment, saveAttachment, replaceAttachment, _line, removeAttachment),
             Folder(Strings.Revision, copyRevision, restoreRevision),
             _line,
@@ -745,8 +749,11 @@ internal sealed class AppCommands : IShellMenus
     {
         TextBox field => field.CanPaste,
         SecretEditor secret => secret.CanPaste,
-        _ => false,
+        _ => FocusedKey() is not null,
     };
+
+    // A private key's row holding the keyboard takes a pasted key in place of its own, which its eye never shows.
+    private EntryFieldRow? FocusedKey() => Focus() is FieldRow { DataContext: EntryFieldRow { PasteKeyCommand: { } paste } key } && paste.CanExecute(null) ? key : null;
 
     private void Paste()
     {
@@ -759,6 +766,7 @@ internal sealed class AppCommands : IShellMenus
                 secret.Paste();
                 break;
             default:
+                FocusedKey()?.PasteKeyCommand!.Press();
                 break;
         }
     }
@@ -837,14 +845,24 @@ internal sealed class AppCommands : IShellMenus
         }
     }
 
-    /// <summary>A field's own menu, headed by its name (414): only what can run on it now, the rest of its commands under a line.</summary>
+    /// <summary>A field's own menu, headed by its name (414): only what can run on it now, a line between each two groups that hold something.</summary>
     private List<AppMenuEntry> FieldMenu(ItemField field)
     {
-        List<AppMenuEntry> Running(IReadOnlyList<AppCommand> commands) => [.. Bound(commands, field).OfType<AppCommand>().Where(command => command.CanRun())];
-        var more = Running(_fieldMore);
-        return more.Count == 0
-            ? [new AppMenuHeading(field.DisplayName), .. Running(_fieldActions)]
-            : [new AppMenuHeading(field.DisplayName), .. Running(_fieldActions), _line, .. more];
+        List<AppMenuEntry> menu = [new AppMenuHeading(field.DisplayName)];
+
+        foreach (var group in new[] { _fieldActions, _fieldKey, _fieldMore })
+        {
+            var running = Bound(group, field).OfType<AppCommand>().Where(command => command.CanRun()).ToList();
+
+            if (running.Count > 0 && menu.Count > 1)
+            {
+                menu.Add(_line);
+            }
+
+            menu.AddRange(running);
+        }
+
+        return menu;
     }
 
     /// <summary>A command that acts on the field's drawn row as its keys do.</summary>

@@ -67,6 +67,11 @@ internal interface IVaultFilePicker
     /// <remarks>Read, never written, opened in another program or run.</remarks>
     Task<string?> PickAttachmentAsync() => Task.FromResult<string?>(null);
 
+    /// <summary>Asks which file to take a private key or a certificate from. Null when the person cancelled.</summary>
+    /// <param name="title">What the dialog says it is for.</param>
+    /// <remarks>Read, never written or deleted, and the vault keeps neither its path nor its name.</remarks>
+    Task<string?> PickKeyFileAsync(string title) => Task.FromResult<string?>(null);
+
     /// <summary>Asks where a saved copy of an attachment should go. Null when the person cancelled.</summary>
     /// <param name="suggestedName">The file name the dialog starts with, already safe to be one.</param>
     /// <remarks>

@@ -94,8 +94,6 @@ internal static class NewItemMenu
             return;
         }
 
-        menu.Gap = (double)menu.Target.FindResource("KpNewMenuGap")!;
-
         foreach (var item in menu.Items.OfType<MenuItem>())
         {
             switch (item.Name)

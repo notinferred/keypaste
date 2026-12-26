@@ -232,10 +232,12 @@
   <StaticResource x:Key="MenuIconPresenterMargin" ResourceKey="KpMenuIconMargin" />
   <StaticResource x:Key="MenuInputGestureTextMargin" ResourceKey="KpMenuRowEndMargin" />
 
-  <!-- A choice's list is DESIGN's menu-box: its rows 6 in from its edge, with no margin of Fluent's round them. The template sets these on its
+  <!-- A choice's list and a box's suggestions are DESIGN's menu-box: their rows 6 in from its edge, with no margin of Fluent's round them. The template sets these on its
        parts, where a style's setter can't reach. -->
   <Thickness x:Key="ComboBoxDropdownBorderPadding">6</Thickness>
   <Thickness x:Key="ComboBoxDropdownContentMargin">0</Thickness>
+  <Thickness x:Key="AutoCompleteListMargin">6</Thickness>
+  <Thickness x:Key="AutoCompleteListPadding">0</Thickness>
 
   <SolidColorBrush x:Key="ScrollBarBackground" Color="Transparent" />
   <SolidColorBrush x:Key="ScrollBarBackgroundPointerOver" Color="Transparent" />

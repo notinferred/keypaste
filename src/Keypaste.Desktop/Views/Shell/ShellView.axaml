@@ -431,7 +431,7 @@
                        Name="VaultChanged"
                        Text="{Binding VaultChanged}"
                        ToolTip.Tip="{Binding VaultChangedDetail}"
-                       TextTrimming="CharacterEllipsis"
+                       TextWrapping="Wrap"
                        VerticalAlignment="Center" />
             <StackPanel Grid.Column="2" Classes="strip-links">
               <Button Name="SaveOverFile" Classes="link" Content="{x:Static res:Strings.SaveWhatsOpenHere}" IsVisible="{Binding OffersSaveOverFile}" Command="{Binding SaveOverFileCommand}" />

@@ -206,7 +206,7 @@
     the name column the design's 220 in the muted text, then the value, then the row's control at the end.
       ctl:BoxedTable          a table with an inset ring and a shorter name column in a sheet
       ctl:FieldRow.boxed      one of its rows; tall for a row whose value runs to more than one line, as a top-label row's may
-      TextBlock.cell          a row's value in ink; muted for a description, mono for a path or a command
+      TextBlock.cell          a row's value in ink; muted for a description, warn for one that needs attention, mono for a path or a command
       TextBlock.table-note    one line under a table, in the label size and the muted text
   -->
   <Style Selector="ctl|FieldRow.item-field:not(.boxed), ctl|BoxedTable.received ctl|FieldRow">
@@ -329,9 +329,6 @@
   <Style Selector="ctl|BoxedTable.padded StackPanel.field-stack > ctl|MaskedInput">
     <Setter Property="MinHeight" Value="{StaticResource KpFormFieldHeight}" />
   </Style>
-  <Style Selector="ctl|BoxedTable.padded StackPanel.form-fields > StackPanel.form-body.fields">
-    <Setter Property="Spacing" Value="{StaticResource KpFormFieldsGap}" />
-  </Style>
   <Style Selector="ctl|BoxedTable.padded StackPanel.form-fields > StackPanel.form-buttons.end">
     <Setter Property="Margin" Value="{StaticResource KpFormEndMargin}" />
   </Style>
@@ -373,7 +370,11 @@
   <Style Selector=":is(TextBlock).cell.muted">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
+  <Style Selector=":is(TextBlock).cell.warn">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
   <Style Selector=":is(TextBlock).cell.wraps">
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="TextTrimming" Value="None" />
   </Style>
@@ -394,11 +395,13 @@
   </Style>
   <Style Selector=":is(TextBlock).cell-note">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector=":is(TextBlock).table-note">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="{StaticResource KpTableNoteMargin}" />
@@ -458,12 +461,14 @@
   </Style>
   <Style Selector=":is(TextBlock).note-text">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <!-- A form's sentence: the body size in ink. -->
   <Style Selector=":is(TextBlock).form-text">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>

@@ -221,6 +221,10 @@
     <DataTemplate x:Key="OneTimeCodeValue" x:DataType="itemsvm:EntryTotpRow">
       <Grid Classes="code-value" ColumnDefinitions="*,Auto">
         <ctl:CopyableValue x:Name="CopyCode" Words="True" Command="{Binding CopyCommand}" Subject="{Binding Label}" CopyTip="{Binding CopyTip}">
+          <ctl:CopyableValue.More>
+            <ctl:RowMenuButton x:Name="FieldMore" DataContext="{Binding $parent[ctl:FieldRow].((itemsvm:ItemField)DataContext)}" x:DataType="itemsvm:ItemField"
+                               Subject="{Binding DisplayName}" IsVisible="{Binding !Owner.IsEditing}" />
+          </ctl:CopyableValue.More>
           <TextBlock x:Name="CodeText" Classes="value mono" Text="{Binding Code}" VerticalAlignment="Center" />
         </ctl:CopyableValue>
         <ctl:CodeRing x:Name="CodeTimeLeft" Grid.Column="1" Left="{Binding Left}" ToolTip.Tip="{Binding Countdown}" AutomationProperties.Name="{Binding Countdown}" />
@@ -245,6 +249,12 @@
           </ctl:FieldRow>
         </DataTemplate>
       </items:ItemFieldTemplate.Row>
+      <!-- What the row can do besides its buttons: the menu a right-click on it opens. -->
+      <items:ItemFieldTemplate.More>
+        <DataTemplate x:DataType="itemsvm:ItemField">
+          <ctl:RowMenuButton x:Name="FieldMore" Subject="{Binding DisplayName}" IsVisible="{Binding !Owner.IsEditing}" />
+        </DataTemplate>
+      </items:ItemFieldTemplate.More>
       <items:ItemFieldTemplate.Copy>
         <DataTemplate x:DataType="itemsvm:ItemField">
           <ctl:CopyableValue Words="True" IsVisible="{Binding ShowsValue}" Masked="{Binding RevealSource, Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -501,14 +511,14 @@
               </ctl:FieldRow>
               <ctl:FieldRow Classes="boxed tall" Label="{x:Static res:Strings.Expires}">
                 <ctl:HeaderRow Classes="expiry-line">
-                  <Grid Classes="expiry-date" ColumnDefinitions="Auto,*">
+                  <Grid Classes="expiry-date" Classes.warns="{Binding ExpiresSoon}" ColumnDefinitions="Auto,*">
                     <ctl:KpIcon Classes="warn small" Icon="alert-triangle" IsVisible="{Binding ExpiresSoon}" VerticalAlignment="Center" />
                     <TextBlock x:Name="CertificateExpiry" Grid.Column="1" Classes="cell" Classes.warn="{Binding ExpiresSoon}" Text="{Binding CertificateExpires}" />
                   </Grid>
                   <TextBlock x:Name="CertificateWarns" Classes="caption" HorizontalAlignment="Left" Text="{Binding WarnWindow}" IsVisible="{Binding ExpiresSoon}" VerticalAlignment="Center" />
                 </ctl:HeaderRow>
               </ctl:FieldRow>
-              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Names}">
+              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Names}" IsVisible="{Binding CertificateNames, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                 <TextBlock Classes="cell mono" Text="{Binding CertificateNames}" />
               </ctl:FieldRow>
             </ctl:GroupedRows>
@@ -637,6 +647,21 @@
                   <StackPanel Classes="mark-words">
                     <ctl:KpIcon Classes="small" Icon="copy" VerticalAlignment="Center" />
                     <TextBlock Classes="gives-way" Text="{x:Static res:Strings.CopyPublicKey}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <!-- A certificate is renewed by its file, so its item's header takes the new one. -->
+                <Button x:Name="ReplaceCertificate" Classes="capsule" Command="{Binding ReplaceCertificateCommand}"
+                        AutomationProperties.Name="{x:Static res:Strings.ReplaceTheCertificate}">
+                  <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="OffersReplaceCertificate" />
+                        <Binding Path="IsViewing" />
+                        <Binding Path="!History.IsOpen" />
+                    </MultiBinding>
+                  </Button.IsVisible>
+                  <StackPanel Classes="mark-words">
+                    <ctl:KpIcon Classes="small" Icon="upload" VerticalAlignment="Center" />
+                    <TextBlock Classes="gives-way" Text="{x:Static res:Strings.ReplaceX64ca19}" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
                 <!-- The history in place of the fields (DESIGN 208): its one way back. -->
@@ -791,7 +816,7 @@
 
             <ScrollViewer Classes="item-rows" HorizontalScrollBarVisibility="Disabled">
               <Panel>
-              <StackPanel x:Name="ItemColumn" Classes="item-column">
+              <ctl:ItemColumn x:Name="ItemColumn" Classes="item-column">
 
                   <!-- The fields, in place of which the history shows (DESIGN 208). -->
                   <StackPanel Classes="item-body" IsVisible="{Binding !History.IsOpen}">
@@ -979,9 +1004,10 @@
                           </ItemsControl.ItemsPanel>
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="itemsvm:EntryAttachmentRow">
-                              <!-- Save… is its one action; Replace and Remove are its context menu's and the Item menu's. -->
+                              <!-- Save… always shows, so it keeps the row's end and ⋯ comes before it; Replace and Remove are in the row's menu. -->
                               <ctl:FieldRow Classes="item-field mono-label" Label="{Binding DisplayName}">
-                                <ctl:FieldCell>
+                                <ctl:FieldCell Classes="words">
+                                  <ctl:FieldCell.More><ctl:RowMenuButton x:Name="AttachmentMore" Subject="{Binding DisplayName}" IsVisible="{Binding !$parent[ItemsControl].((itemsvm:EntryDetailViewModel)DataContext).IsEditing}" /></ctl:FieldCell.More>
                                   <TextBlock Classes="value" Text="{Binding SizeText}" VerticalAlignment="Center" />
                                 </ctl:FieldCell>
                                 <ctl:FieldRow.Actions>
@@ -1088,17 +1114,13 @@
 
                       <StackPanel>
                         <Border x:Name="CurrentVersion" Classes="current-version" IsVisible="{Binding History.ShowsCurrent}">
-                          <Grid Classes="version-row">
-                            <Grid.ColumnDefinitions>
-                              <ColumnDefinition Width="{DynamicResource KpNameShare}" MaxWidth="{DynamicResource KpNameColumnWidth}" />
-                              <ColumnDefinition Width="{DynamicResource KpValueShare}" />
-                            </Grid.ColumnDefinitions>
+                          <ctl:NameColumns Classes="version-row">
                             <TextBlock Classes="size-13 version-when" Text="{Binding History.CurrentVersion.When, FallbackValue={x:Null}}" ToolTip.Tip="{Binding History.CurrentVersion.When, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
                             <DockPanel Grid.Column="1" HorizontalSpacing="{StaticResource KpHistoryColumnSpacing}">
                               <ctl:TagChip DockPanel.Dock="Right" VerticalAlignment="Center" Content="{x:Static res:Strings.CurrentVersion}" />
                               <TextBlock x:Name="CurrentChanges" Classes="size-13" Text="{Binding History.CurrentVersion.What, FallbackValue={x:Null}}" ctl:MachineRuns.Words="{Binding History.CurrentVersion.MachineNames, FallbackValue={x:Null}}" ToolTip.Tip="{Binding History.CurrentVersion.What, FallbackValue={x:Null}}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                             </DockPanel>
-                          </Grid>
+                          </ctl:NameColumns>
                         </Border>
                         <ListBox x:Name="Revisions"
                                  Classes="history revisions"
@@ -1108,11 +1130,7 @@
                                  SelectedItem="{Binding History.Selected}">
                           <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="itemsvm:EntryRevisionRow">
-                              <Grid Classes="version-row">
-                                <Grid.ColumnDefinitions>
-                                  <ColumnDefinition Width="{DynamicResource KpNameShare}" MaxWidth="{DynamicResource KpNameColumnWidth}" />
-                                  <ColumnDefinition Width="{DynamicResource KpValueShare}" />
-                                </Grid.ColumnDefinitions>
+                              <ctl:NameColumns Classes="version-row">
                                 <TextBlock Classes="size-13 version-when" Text="{Binding Words.When}" ToolTip.Tip="{Binding When}" TextTrimming="CharacterEllipsis" />
                                 <DockPanel Grid.Column="1" HorizontalSpacing="{StaticResource KpHistoryColumnSpacing}">
                                   <ctl:HoverActions DockPanel.Dock="Right" VerticalAlignment="Center">
@@ -1129,7 +1147,7 @@
                                   </ctl:HoverActions>
                                   <TextBlock x:Name="RevisionChanges" Classes="size-13" Text="{Binding Words.What}" ctl:MachineRuns.Words="{Binding Words.MachineNames}" ToolTip.Tip="{Binding Words.What}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
-                              </Grid>
+                              </ctl:NameColumns>
                             </DataTemplate>
                           </ListBox.ItemTemplate>
                         </ListBox>
@@ -1457,7 +1475,7 @@
                       </StackPanel>
                     </StackPanel>
                   </ctl:Card>
-              </StackPanel>
+              </ctl:ItemColumn>
               <!-- Outside the column, whose spacing would count each of them as a row and scroll a pane that fits. -->
               <!-- A type that gives agents more waits on the rules' Confirmation form, as a sheet over the pane (#25, #26); Cancel keeps the type. -->
               <Popup x:Name="LooseningPopup"

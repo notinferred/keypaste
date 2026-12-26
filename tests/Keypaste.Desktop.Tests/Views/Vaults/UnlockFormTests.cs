@@ -71,6 +71,26 @@ public sealed class UnlockFormTests
         Assert.True(Top(Named<TextBlock>(window, "PasswordLabel"), window) > Bottom(Named<TextBlock>(window, "UnlockFile"), window));
     });
 
+    /// <summary>Use a key's menu names the make of hardware key it takes, in the row and to a screen reader (A01, key menu).</summary>
+    [Fact]
+    public Task Use_a_keys_menu_says_the_hardware_key_is_a_YubiKey() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        fixture.RememberSelf();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), hardwareKeys: new SoftwareYubiKey(new byte[20]));
+        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
+        var window = Show(model);
+
+        var (menu, _) = Menus.Open(Named<Button>(window, "UseAKey"));
+        var row = Menus.Rows(menu).Single(item => item.Name == "UseHardwareKey");
+
+        Assert.Equal(["Hardware key", "YubiKey"], row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible && !string.IsNullOrEmpty(text.Text)).Select(text => text.Text));
+        Assert.Equal("Hardware key, YubiKey", Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(row).GetName());
+        Assert.Equal(260, row.FindAncestorOfType<MenuFlyoutPresenter>()!.Bounds.Width);
+        menu.Hide();
+        window.Close();
+    });
+
     /// <summary>
     /// A wait is not a refusal: while a YubiKey waits for its touch, Create a vault and Restore a backup at the foot take no press but keep
     /// their accent at rest, as 112 draws them, rather than going dim as a refused link does.
@@ -110,8 +130,76 @@ public sealed class UnlockFormTests
         await unlocking;
     });
 
-    private static Color? Ink(Button button) =>
-        (button.GetVisualDescendants().OfType<ContentPresenter>().First(part => part.Name == "PART_ContentPresenter").Foreground as ISolidColorBrush)?.Color;
+    /// <summary>While the upgrade runs Not now and the foot's links are off and drawn off, and are ready again once the upgrade has failed (A02, upgrading and failed).</summary>
+    [Fact]
+    public Task Not_now_and_the_foots_links_are_drawn_off_while_the_upgrade_runs() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        fixture.RememberSelf();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
+        var window = Show(model);
+        Set(nameof(model.UpgradeAsk), "Upgrade?");
+        Button[] ways = [Named<Button>(window, "NotNow"), Named<Button>(window, "OpenAnotherVault"), Named<Button>(window, "CreateAVaultFoot")];
+        Assert.All(ways, way => Assert.True(way.IsEffectivelyEnabled, way.Name));
+        var ready = ways.Select(Ink).ToList();
+        Assert.True(window.TryFindResource("KpDim", window.ActualThemeVariant, out var dim));
+        var off = ((ISolidColorBrush)dim!).Color;
+        Assert.DoesNotContain(off, ready.OfType<Color>());
+
+        Set(nameof(model.Busy), true);
+        Assert.All(ways, way => Assert.False(way.IsEffectivelyEnabled, way.Name));
+        Assert.All(ways, way => Assert.Equal(off, Ink(way)));
+        Assert.All(ways[1..], link => Assert.Equal(default, Face(link).BoxShadow));
+
+        Set(nameof(model.Busy), false);
+        Assert.All(ways, way => Assert.True(way.IsEffectivelyEnabled, way.Name));
+        Assert.Equal(ready, ways.Select(Ink));
+
+        void Set(string property, object value)
+        {
+            typeof(UnlockViewModel).GetProperty(property, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(model, value);
+            WindowInput.Drain();
+        }
+    });
+
+    /// <summary>While a backup is checked Cancel and the foot's links are off and drawn off, and are ready again once the check ends (A04, checking).</summary>
+    [Fact]
+    public Task Cancel_and_the_foots_links_are_drawn_off_while_a_backup_is_checked() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        fixture.RememberSelf();
+        var backups = Directory.CreateDirectory(Core.VaultBackups.DirectoryFor(fixture.Path_)).FullName;
+        File.Copy(fixture.Path_, Path.Combine(backups, $"{Path.GetFileNameWithoutExtension(fixture.Path_)}.20261216T194700Z.kdbx"));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { }, UiThread.Post);
+        var window = Show(model);
+        model.StartRestoreCommand.Press();
+        WindowInput.Drain();
+        Button[] ways = [Named<Button>(window, "CancelRestore"), Named<Button>(window, "OpenAnotherVault"), Named<Button>(window, "CreateAVaultFoot")];
+        Assert.All(ways, way => Assert.True(way.IsEffectivelyEnabled, way.Name));
+        var ready = ways.Select(Ink).ToList();
+        Assert.True(window.TryFindResource("KpDim", window.ActualThemeVariant, out var dim));
+
+        Check(true);
+        Assert.All(ways, way => Assert.False(way.IsEffectivelyEnabled, way.Name));
+        Assert.All(ways, way => Assert.Equal(((ISolidColorBrush)dim!).Color, Ink(way)));
+
+        Check(false);
+        Assert.All(ways, way => Assert.True(way.IsEffectivelyEnabled, way.Name));
+        Assert.Equal(ready, ways.Select(Ink));
+
+        void Check(bool runs)
+        {
+            typeof(RestoreBackupViewModel).GetProperty(nameof(RestoreBackupViewModel.Busy), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(model.Restore, runs);
+            WindowInput.Drain();
+        }
+    });
+
+    private static Color? Ink(Button button) => (Face(button).Foreground as ISolidColorBrush)?.Color;
+
+    private static ContentPresenter Face(Button button) =>
+        button.GetVisualDescendants().OfType<ContentPresenter>().First(part => part.Name == "PART_ContentPresenter");
 
     /// <summary>A damaged backup is listed, dim and said to be damaged, but can't be chosen, from the open list or by the arrow keys on the closed one; the form says why.</summary>
     [Fact]
@@ -198,6 +286,42 @@ public sealed class UnlockFormTests
         Assert.True(string.IsNullOrEmpty(live.Text));
     });
 
+    /// <summary>A key file that is gone turns its own row's line red over the message, which is said once (A01, key file missing).</summary>
+    [Fact]
+    public Task A_missing_key_files_row_is_drawn_refused_and_its_message_is_said_once() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        var keyfile = Path.Combine(fixture.Home, "gone.keyx");
+        Core.Recent.RecentVaults.Save(Core.Home.KeypasteHome.RecentPath(fixture.Home), [new Core.Recent.RecentVault(fixture.Path_, AppClock.Start, keyfile)]);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
+        var window = new MainWindow();
+        window.FindControl<ContentControl>("Root")!.Content = new UnlockView { DataContext = model };
+        List<string?> said = [];
+        window.Show();
+        var live = window.GetVisualDescendants().OfType<TextBlock>().First(text => text.Classes.Contains("live"));
+        said.Add(live.Text);
+        live.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == TextBlock.TextProperty)
+            {
+                said.Add(live.Text);
+            }
+        };
+        WindowInput.Drain();
+
+        Assert.True(model.IsKeyfileMissing);
+        Assert.False(model.IsKeyfileRefused);
+        var row = Named<Border>(window, "KeyfileRow");
+        Assert.Equal(row.FindResource(row.ActualThemeVariant, "KpDangerLine"), row.BoxShadow);
+        Assert.Equal([model.KeyfileHelp], said.Where(line => !string.IsNullOrEmpty(line)));
+
+        model.ClearKeyfileCommand.Execute(null);
+        WindowInput.Drain();
+        Assert.False(row.IsEffectivelyVisible);
+        window.Close();
+    });
+
     /// <summary>A ghost class drawn after primary's wins, so a button carrying both shows no fill; the two are swapped, never combined.</summary>
     [Fact]
     public void No_button_carries_both_ghost_and_primary()
@@ -211,6 +335,22 @@ public sealed class UnlockFormTests
 
         Assert.Empty(both);
     }
+
+    /// <summary>An app a test makes reads no KeePassXC settings of the computer it runs on unless the test gives it some.</summary>
+    [Fact]
+    public Task An_app_given_no_KeePassXC_settings_reads_none() => HeadlessSession.On(() =>
+    {
+        using var app = new App();
+        Assert.Empty(app.KeePassXcConfigs());
+    });
+
+    /// <summary>The app a person starts offers the databases KeePassXC last opened on this computer.</summary>
+    /// <remarks>The mutation that must fail it: the line taken out of Program.cs, or made a comment.</remarks>
+    [Fact]
+    public void Program_gives_the_app_this_computers_KeePassXC_settings() =>
+        Assert.Contains(
+            File.ReadLines(Path.Combine(RepoRoot(), "src", "Keypaste.Desktop", "Program.cs")),
+            line => line.Trim() == $"{nameof(App.KeePassXcConfigs)} = KeePassXcDatabases.LocalConfigPaths,");
 
     private static string RepoRoot()
     {

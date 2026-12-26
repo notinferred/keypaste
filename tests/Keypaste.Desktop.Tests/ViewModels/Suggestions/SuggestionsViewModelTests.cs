@@ -37,7 +37,7 @@ public sealed class SuggestionsViewModelTests
                 ("Unlock with Touch ID", "Open this vault with your fingerprint after it locks", "Turn on"),
                 ("Fill logins in your browser", "Install or connect the keypaste extension", "Connect"),
                 ("Let Claude Code ask for secrets", "It asks you each time, unless you allow more", "Connect"),
-                ("Bring in your passwords", "From 1Password, Bitwarden, Chrome or a file", "Import"),
+                ("Bring in your passwords", "From 1Password, Bitwarden, LastPass or a file", "Import"),
                 ("Keys left in 3 notes", "Move them into hidden fields", "Review"),
             ],
             fixture.Shell.Suggestions.Rows.Select(row => (row.Suggestion.Title, row.Suggestion.Detail, row.Suggestion.Verb)));

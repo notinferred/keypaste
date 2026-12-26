@@ -292,15 +292,26 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
 
     /// <summary>
     /// Whether the title is a machine name, drawn in the monospace: one word with no space that holds a dot, a dash, an underscore or a slash, as
-    /// <c>.env.newsletter</c>, <c>github-deploy</c> or <c>STRIPE_KEY</c> do; a web address such as <c>dashboard.example.com</c> reads as words.
+    /// <c>.env.newsletter</c>, <c>github-deploy</c> or <c>STRIPE_KEY</c> do; a web address such as <c>dashboard.example.com</c> reads as words, and a
+    /// file such as <c>notes.md</c> does not, though its ending is also a web address's.
     /// </summary>
     internal bool IsMachineName => IsVariable || IsMachineTitle(DisplayTitle);
+
+    // Files people keep in a vault. An ending that sites use more than files do, such as .sh, is left out.
+    private static readonly HashSet<string> _fileEndings = new(
+        [".txt", ".md", ".json", ".yml", ".yaml", ".toml", ".ini", ".conf", ".cfg", ".csv", ".log", ".xml", ".pdf", ".zip", ".key", ".pem", ".pub", ".ppk", ".crt", ".cer", ".p12", ".pfx", ".kdbx"],
+        StringComparer.OrdinalIgnoreCase);
 
     internal static bool IsMachineTitle(string title)
     {
         if (title.Length == 0 || title.Any(char.IsWhiteSpace))
         {
             return false;
+        }
+
+        if (_fileEndings.Contains(System.IO.Path.GetExtension(title)))
+        {
+            return true;
         }
 
         if (title.Contains('.', StringComparison.Ordinal) && title[0] != '.' && Uri.CheckHostName(title) == UriHostNameType.Dns)
@@ -422,6 +433,9 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The entry's own tags the current query was in, or none when there is no query or it matched no tag.</summary>
     internal IReadOnlyList<string> Tags { get; init; } = [];
 
+    /// <summary>Whether the search asks for a tag by <c>tag:</c>, so the row names it even where the title or the username matched too.</summary>
+    internal bool AsksForTag { get; init; }
+
     /// <summary>What sort of entry this is, read from which fields are filled in.</summary>
     internal EntryKind Kind { get; init; }
 
@@ -490,7 +504,7 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
         }
     }
 
-    /// <summary>What a match the row does not draw was found in, the website, tags by name or what is inside the item; empty when the title or the username shows it all.</summary>
+    /// <summary>What a match the row does not draw was found in, the website, tags by name or what is inside the item; empty when the title or the username shows it all, unless the search asked for a tag.</summary>
     /// <remarks>A tag, a field's name and an attachment's name are labels, scrubbed as a name is.</remarks>
     internal string Why => WhyFound.Text;
 
@@ -498,13 +512,13 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     {
         get
         {
-            if (Fields.HasFlag(MatchedFields.Title) || Fields.HasFlag(MatchedFields.Username))
-            {
-                return FoundInside;
-            }
-
             // The line under a variable's name already says its projects' tags.
             var tags = Fields.HasFlag(MatchedFields.Tag) ? Tags.Where(tag => !IsVariable || ProjectTag.Read(tag).Kind != ProjectTagKind.Member) : [];
+
+            if (Fields.HasFlag(MatchedFields.Title) || Fields.HasFlag(MatchedFields.Username))
+            {
+                return AsksForTag ? FoundReason.Joined([TagsFound(tags), FoundInside]) : FoundInside;
+            }
 
             return FoundReason.Joined([Fields.HasFlag(MatchedFields.Url) ? new FoundReason(Resources.Strings.URL, []) : FoundReason.None, TagsFound(tags), FoundInside]);
         }

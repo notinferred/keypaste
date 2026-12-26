@@ -170,6 +170,7 @@
   <!-- The saved search editor, in the sheet: its help, the conditions' heads and rows, Add condition and the count. -->
   <Style Selector="TextBlock.saved-search-help">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="{DynamicResource KpSavedSearchHelpMargin}" />

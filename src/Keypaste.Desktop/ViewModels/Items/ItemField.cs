@@ -78,6 +78,9 @@ internal abstract partial class ItemField(EntryDetailViewModel owner) : Observab
     /// <summary>What another value calls the field to read it: as a link names it, and as a placeholder does where that differs.</summary>
     internal abstract IReadOnlyList<string> ReadNames { get; }
 
+    /// <summary>The field's name as the vault holds it, or null for one that stands for several.</summary>
+    internal abstract string? StoredName { get; }
+
     /// <summary>Whether a stage its item is in reads the field itself, as a variable.</summary>
     internal virtual bool IsVariable => false;
 

@@ -261,7 +261,8 @@ public sealed class CurrentPasswordRevealAutomationTests
             Countdown = new ClipboardCountdown(Clipboard, new ManualClock(AppClock.Start));
             Model = new EntriesViewModel(Session, Countdown);
 
-            Window = new Window { Content = new EntriesView { DataContext = Model } };
+            // Wide enough for the 32-character value on one line beside its row's three buttons: one that breaks makes its row taller as it shows.
+            Window = new Window { Content = new EntriesView { DataContext = Model }, Width = 1200 };
             Window.Show();
             Drain();
 

@@ -75,7 +75,7 @@ public sealed class CertificateItemTests : IDisposable
             new FieldWrite("Unreadable", "not a certificate", Type: FieldType.Certificate),
         ]));
 
-        Assert.Equal(_expires, vault.ReadCertificateItem(name)!.Expires);
+        Assert.Equal(("Leaf", _expires), (vault.ReadCertificateItem(name)!.Field, vault.ReadCertificateItem(name)!.Facts.Expires));
         Assert.Equal(_expires, Assert.Single(vault.ReadCertificateItems()).Value.Expires);
 
         _ = vault.RemoveEntry(name, out _);

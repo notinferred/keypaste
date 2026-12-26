@@ -643,10 +643,18 @@ internal sealed partial class EntryDetailViewModel
 
     private RelayCommand<ItemField>? _deleteField;
 
-    /// <summary>How the screen offers Undo for a field this pane deleted: the notice's words, the field's name in them, and the write that puts the item back as it was, or null when nothing can.</summary>
-    internal Action<string, string, Func<Vault, bool>?>? OfferUndo { get; set; }
+    /// <summary>How the screen offers Undo for a field this pane deleted or replaced: the notice's words, the field's name in them, the write that puts the field back as it was, or null when nothing can, and whether it was deleted.</summary>
+    internal Action<string, string, Func<Vault, bool>?, bool>? OfferUndo { get; set; }
 
-    /// <summary>The write that undoes a field's deletion: the item's newest revision, the one the deletion kept, made current again.</summary>
-    private static Func<Vault, bool> PutBackField(EntryName item) => vault =>
-        vault.ReadHistory(item) is [var newest, ..] && vault.RestoreRevision(item, newest.Index);
+    /// <summary>Whether the undo offered with these words still is, with its notice up.</summary>
+    internal Func<string, bool>? OffersUndo { get; set; }
+
+    /// <summary>Makes a change to one field inside a write, and gives the write that undoes it, or null when the item's history doesn't keep the field as it was.</summary>
+    private static bool ChangeField(Vault vault, EntryName item, string field, bool kept, Func<bool> change, out Func<Vault, bool>? undo)
+    {
+        var found = kept ? vault.ReadFieldState(item, field) : null;
+        var changed = change();
+        undo = changed && found is not null && vault.ReadFieldState(item, field) is { } left ? open => open.PutBackField(item, found, left) : null;
+        return changed;
+    }
 }

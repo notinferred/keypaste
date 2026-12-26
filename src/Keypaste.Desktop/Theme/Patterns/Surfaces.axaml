@@ -18,6 +18,7 @@
   </Style>
   <Style Selector="Grid.sheet-foot > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="TextWrapping" Value="Wrap" />
@@ -35,6 +36,7 @@
   <!-- A sheet's sub line under its title: meta size, muted. -->
   <Style Selector="TextBlock.sheet-sub">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
@@ -57,12 +59,13 @@
   <!-- DESIGN's field error: one line of danger text at label size under the row being edited. -->
   <Style Selector="TextBlock.field-problem">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="{StaticResource KpProblemLineMargin}" />
   </Style>
 
-  <!-- DESIGN's notice strip: strip-height, the sidebar's ground, a hairline above, meta text; warn and danger tint the words and icon. -->
+  <!-- DESIGN's notice strip: strip-height, the sidebar's ground, a hairline above, meta text; warn and danger tint the words and the icon that leads them. -->
   <Style Selector="Border.strip">
     <Setter Property="MinHeight" Value="{StaticResource KpStripHeight}" />
     <Setter Property="Padding" Value="{StaticResource KpStripPad}" />
@@ -85,13 +88,13 @@
   <Style Selector="Border.strip.warn > Grid > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
-  <Style Selector="Border.strip.warn ctl|KpIcon">
+  <Style Selector="Border.strip.warn > Grid > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
   <Style Selector="Border.strip.danger > Grid > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
-  <Style Selector="Border.strip.danger ctl|KpIcon">
+  <Style Selector="Border.strip.danger > Grid > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
   <!-- The clipboard's toast, Copied, fades in over 180 ms each time it appears and moves nothing: a dissolve is what Reduce Motion asks for in place of motion, so it holds there too. -->

@@ -154,7 +154,7 @@ internal sealed partial class EntriesViewModel
 
         var moving = Moving(groupPath);
         var what = moving.Count == 1 ? moving[0].SentenceName : UseText.Items(moving.Count);
-        return SightNote(moving, groupPath) is { } note
+        return SightNote(moving, groupPath, moved: false) is { } note
             ? $"Move {what} to {DestinationName(groupPath)}. {note}"
             : $"Move {what} to {DestinationName(groupPath)}";
     }
@@ -165,10 +165,10 @@ internal sealed partial class EntriesViewModel
     private static string DestinationName(string groupPath) => groupPath.Length == 0 ? Strings.NoFolder : VaultFolders.NameOf(groupPath);
 
     /// <summary>
-    /// Says which attached agents a move would let see more or less of the items; null when none.
+    /// Says which attached agents a move lets see more or less of the items; null when none.
     /// Only the vault in view has a picture of its agents, so a move in another listed vault says nothing.
     /// </summary>
-    private string? SightNote(List<EntryRow> moving, string groupPath)
+    private string? SightNote(List<EntryRow> moving, string groupPath, bool moved)
     {
         using var read = _session.Read();
 
@@ -184,7 +184,7 @@ internal sealed partial class EntriesViewModel
             changes.AddRange(picture.SeeingOnce(row.Name, new NewPlace(new EntryName(groupPath, row.Title), IsMove: true), vault.Tags(row.Name) ?? []).Agents);
         }
 
-        return SightNotes.Of(changes, several: moving.Count > 1);
+        return SightNotes.Of(changes, several: moving.Count > 1, moved);
     }
 
     /// <summary>
@@ -212,7 +212,7 @@ internal sealed partial class EntriesViewModel
         }
 
         CloseOtherForms();
-        var note = SightNote(moving, groupPath);
+        var note = SightNote(moving, groupPath, moved: true);
         var about = moving.Count == 1 ? DroppedEdit.Of(session.Identity, moving[0].Name) : DroppedEdit.Of(session.Identity, UseText.Items(moving.Count));
         var write = await session.WriteAsync(
             vault =>
@@ -286,7 +286,7 @@ internal sealed partial class EntriesViewModel
 
     /// <summary>
     /// Shows where everything is once items or folders changed place, whichever way: the list, its sections by folder and the open item's
-    /// pane. The open item closes where the list no longer holds it, unless it has an unsaved edit.
+    /// pane. The open item closes where the list no longer holds it, unless a form is open.
     /// </summary>
     /// <param name="from">A folder renamed or deleted, by the path it had, or null when only items moved.</param>
     /// <param name="to">The path it has now, or null once deleted.</param>
@@ -307,7 +307,7 @@ internal sealed partial class EntriesViewModel
         }
 
         _pinned = null;
-        ReadList(holdsOpenItem: UnsavedDraft is not null);
+        ReadList(holdsOpenItem: !HoldsNoForm);
     }
 
     /// <summary>The path a folder beneath <paramref name="from"/> has once that folder is at <paramref name="to"/>, or null once it is deleted.</summary>

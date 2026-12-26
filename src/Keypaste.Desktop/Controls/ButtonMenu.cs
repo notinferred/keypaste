@@ -1,8 +1,8 @@
 using System.ComponentModel;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
+using Keypaste.Desktop.Theme.Tokens;
 
 namespace Keypaste.Desktop.Controls;
 
@@ -26,12 +26,18 @@ internal sealed class ButtonMenu : MenuFlyout
         ShowInView.GiveTheKeyboardToWhatItOpens(this);
     }
 
-    /// <summary>How far under its button the menu opens.</summary>
-    internal double Gap { get; set; }
+    /// <summary>How far from its button the menu opens, where its place needs another distance than every menu's.</summary>
+    internal double Gap { get; set; } = double.NaN;
 
     protected override bool ShowAtCore(Control placementTarget, bool showAtPointer = false)
     {
         var shown = base.ShowAtCore(placementTarget, showAtPointer);
+
+        // One that opens beside its button touches it.
+        if (shown && !showAtPointer && Popover.OpensAboveOrBelow(Placement))
+        {
+            Popover.KeepAway(Popup, double.IsNaN(Gap) ? Token.Of<double>("KpMenuGap") : Gap);
+        }
 
         // The base starts every menu on its first row, which would be lit beside the choice in effect.
         if (shown && Popup.Child is MenuFlyoutPresenter presenter)
@@ -51,8 +57,5 @@ internal sealed class ButtonMenu : MenuFlyout
         {
             presenter.ItemsSource = choices;
         }
-
-        // The gap is part of the page, so it grows with the zoom; Avalonia adds an offset as written.
-        VerticalOffset = Gap * (Target is { } button && TopLevel.GetTopLevel(button) is { } window && button.TransformToVisual(window) is { } drawn ? drawn.M22 : 1);
     }
 }

@@ -50,6 +50,21 @@ public sealed class SecurityRowsTests
         shell.Named<ContentControl>("FindingPage").GetVisualDescendants().OfType<Grid>()
             .First(row => row.Classes.Contains("login-row") && row.DataContext is PasswordRow { Entry: var entry } && entry == title);
 
+    /// <summary>A finding's name and its vault share the row's width with only the row's gap between them, and the whole name is in the name's tooltip.</summary>
+    [Fact]
+    public Task A_findings_name_takes_the_width_up_to_its_vaults() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-security-name-", vault =>
+            vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "a-login-whose-name-is-longer-than-the-list-is-wide", Username = "maya", Password = "hunter2" }), secondVault: "other");
+        await ShowSecurity(shell);
+        var list = shell.Named<ListBox>("PlaceSections");
+        var words = list.GetVisualDescendants().OfType<Grid>().Where(row => row.Classes.Contains("list-row") && row.IsEffectivelyVisible)
+            .Select(row => row.Children.OfType<TextBlock>().Where(text => text.IsVisible).ToList()).Single(words => words.Count == 2 && words[0].Text!.StartsWith("a-login", StringComparison.Ordinal));
+
+        Assert.Equal(10, words[1].Bounds.Left - words[0].Bounds.Right, 0.6);
+        Assert.Equal(words[0].Text, ToolTip.GetTip(words[0]));
+    });
+
     /// <summary>The hairline over Shared links sets its group apart above its row's fill: choosing Shared links fills its row and leaves the line outside it.</summary>
     [Fact]
     public Task The_line_over_Shared_links_is_outside_its_rows_selection() => HeadlessSession.On(async () =>

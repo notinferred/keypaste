@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
@@ -13,6 +14,7 @@ namespace Keypaste.Desktop.Tests;
 internal sealed class UnlockedScreens : IDisposable
 {
     private readonly EnvSetsViewModel? _envSets;
+    private readonly AppAuthority? _authority;
 
     /// <param name="vaultPath">The vault to unlock.</param>
     /// <param name="master">The vault's master password.</param>
@@ -20,16 +22,19 @@ internal sealed class UnlockedScreens : IDisposable
     /// <param name="home">The keypaste home whose files the session reads, or null for the process's.</param>
     /// <param name="picker">What Items asks for a file, or null for none.</param>
     /// <param name="envSets">Whether the env screen is built beside Items.</param>
+    /// <param name="merges">Whether the app's authority serves the vault, which is what merges another program's save; without it such a save is only refused.</param>
     internal UnlockedScreens(
         string vaultPath,
         string master,
         ManualClock? clock = null,
         string? home = null,
         IVaultFilePicker? picker = null,
-        bool envSets = false)
+        bool envSets = false,
+        bool merges = false)
     {
         Clock = clock ?? new ManualClock(AppClock.Start);
         Session = new AppVaultSession(CheapKeyDerivation.Policy, Clock, home: home);
+        _authority = merges ? new AppAuthority(Session, null, () => new NobodyAnswers()) : null;
 
         using (var secret = TempVault.Secret(master))
         {
@@ -85,6 +90,13 @@ internal sealed class UnlockedScreens : IDisposable
         _envSets?.Dispose();
         Entries.Dispose();
         Countdown.Dispose();
+        _authority?.Dispose();
         Session.Dispose();
+    }
+
+    /// <summary>Refuses every agent's request, for an authority no agent asks.</summary>
+    internal sealed class NobodyAnswers : IApprovalChannel
+    {
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) => ValueTask.FromResult<CardAnswer>(new(ApprovalAnswer.Denied));
     }
 }

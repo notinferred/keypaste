@@ -230,7 +230,9 @@
   <Thickness x:Key="KpMenuIconMargin">0,0,9,0</Thickness>
   <x:Double x:Key="KpNewMenuMinWidth">232</x:Double>
   <x:Double x:Key="KpItemMenuMinWidth">240</x:Double>
-  <x:Double x:Key="KpNewMenuGap">4</x:Double>
+  <x:Double x:Key="KpKeyMenuMinWidth">260</x:Double>
+  <!-- How far every menu opens from its button. -->
+  <x:Double x:Key="KpMenuGap">4</x:Double>
   <!-- KpShadow reaches its blur past each edge, shifted by its vertical offset. -->
   <Thickness x:Key="KpMenuShadowRoom">60,36,60,84</Thickness>
   <x:Double x:Key="KpTileSize">36</x:Double>
@@ -247,6 +249,10 @@
   <x:Double x:Key="KpSubmenuArrowStroke">0.8</x:Double>
   <!-- A field's name column: its width, the least and the most a person can drag it to, and the row width under which an adaptive row puts the name above. -->
   <x:Double x:Key="KpNameColumnWidth">220</x:Double>
+  <!-- On an item's page: what a value and its row's three buttons need for an email of 25 characters to stand on one line, which the names give way to,
+       and the least the names keep, for "Security's checks". -->
+  <x:Double x:Key="KpValueLineRoom">290</x:Double>
+  <x:Double x:Key="KpNameColumnFloor">120</x:Double>
   <x:Double x:Key="KpNameColumnLeast">80</x:Double>
   <x:Double x:Key="KpNameColumnMost">260</x:Double>
   <x:Double x:Key="KpFieldRowNarrowBelow">380</x:Double>
@@ -410,10 +416,14 @@
   <x:Double x:Key="KpLetterSpacingPairingCode">4</x:Double>
   <!-- Values the vault already holds, a row each: its name over its note, its button at the end. -->
   <x:Double x:Key="KpBarPad">16</x:Double>
-  <!-- The room macOS's traffic lights take at the bar's left. A Windows caption button's width. Linux's caption circles: their size and the room between two; Avalonia's row keeps 2 of that room and the margin the rest. -->
+  <!-- The room macOS's traffic lights take at the bar's left. A Windows caption button's width, and its sign's size and stroke, in the icons' grid units. Linux's caption circles: their size, their signs' and the room between two; Avalonia's row keeps 2 of that room and the margin the rest. -->
   <x:Double x:Key="KpTrafficLightsRoom">80</x:Double>
   <x:Double x:Key="KpWindowsCaptionWidth">46</x:Double>
+  <x:Double x:Key="KpWindowsCaptionSignSize">12</x:Double>
+  <x:Double x:Key="KpWindowsCaptionSignStroke">1.2</x:Double>
   <x:Double x:Key="KpCaptionCircleSize">22</x:Double>
+  <x:Double x:Key="KpCaptionCircleSignSize">10</x:Double>
+  <x:Double x:Key="KpCaptionCircleSignStroke">1.8</x:Double>
   <x:Double x:Key="KpCaptionCircleGap">8</x:Double>
   <Thickness x:Key="KpCaptionCircleMargin">0,0,6,0</Thickness>
   <!-- The app menu's button on Windows and Linux: the room it and its gap take in the bar, and the gap to the window controls. -->
@@ -454,6 +464,7 @@
   <Thickness x:Key="KpAgentLineMark">0,0,8,0</Thickness>
   <!-- The buttons at a field row's end, 4 apart. -->
   <x:Double x:Key="KpHoverButtonGap">4</x:Double>
+  <Thickness x:Key="KpHoverMoreMargin">4,0,0,0</Thickness>
   <Thickness x:Key="KpEditHintMargin">6,0,0,0</Thickness>
   <Thickness x:Key="KpHairline">1</Thickness>
   <Thickness x:Key="KpHairlineTop">0,1,0,0</Thickness>
@@ -580,7 +591,8 @@
   <!-- A Details line of its own, 2 above and below; a generated password's parts 2 apart. -->
   <Thickness x:Key="KpDetailsValueLineMargin">0,2</Thickness>
   <x:Double x:Key="KpLetterSpacingSetupCode">0.96</x:Double>
-  <!-- The question before a field is deleted, 300 wide: its lines 4 apart, its buttons 12 under them. -->
+  <!-- The question before a field is deleted, 300 wide: its lines 4 apart, its buttons 12 under them, 30 under its field. -->
+  <x:Double x:Key="KpDeleteAskGap">30</x:Double>
   <x:Double x:Key="KpDeleteAskWidth">300</x:Double>
   <Thickness x:Key="KpDeleteAskPad">14,12</Thickness>
   <x:Double x:Key="KpDeleteAskSpacing">4</x:Double>
@@ -756,7 +768,6 @@
   <x:Double x:Key="KpNewItemTitleWidth">420</x:Double>
   <GridLength x:Key="KpNewItemTitleGrow">1000*</GridLength>
   <GridLength x:Key="KpNewItemTitleRest">*</GridLength>
-  <Thickness x:Key="KpNewItemRowsMargin">0,4,0,0</Thickness>
   <Thickness x:Key="KpEyeRoom">0,0,5,0</Thickness>
   <Thickness x:Key="KpRowHelpMargin">0,6,0,4</Thickness>
   <x:Double x:Key="KpRowActionHeight">26</x:Double>
@@ -937,6 +948,7 @@
   <!-- Where notices and toasts stop, inside the window under the title bar. -->
   <Thickness x:Key="KpNoticeMargin">20,6,20,16</Thickness>
   <x:Double x:Key="KpToastListSpacing">8</x:Double>
+  <Thickness x:Key="KpNoticeOverGap">0,8,0,0</Thickness>
   <Thickness x:Key="KpToastPad">14,5,8,5</Thickness>
   <Thickness x:Key="KpToastMarkGap">0,0,14,0</Thickness>
   <Thickness x:Key="KpToastGap">14,0,0,0</Thickness>
@@ -1017,7 +1029,7 @@
   <Thickness x:Key="KpPlaceRowFirstMargin">6,4,6,0</Thickness>
   <x:Double x:Key="KpEmptyStateMaxWidth">380</x:Double>
   <Thickness x:Key="KpEmptyStateMargin">24</Thickness>
-  <Thickness x:Key="KpEmptyStateActionMargin">0,4,0,0</Thickness>
+  <Thickness x:Key="KpEmptyStateActionMargin">0,6,0,0</Thickness>
   <Thickness x:Key="KpEmptyStateButtonsMargin">0,16,0,0</Thickness>
   <x:Double x:Key="KpEmptyStateButtonsGap">8</x:Double>
   <Thickness x:Key="KpEmptyStateInlineMargin">6,0,0,0</Thickness>
@@ -1125,16 +1137,19 @@
   <x:Double x:Key="KpLogFilterWordsWidth">220</x:Double>
   <!-- The summary and the divider below the whole record take 34 together. -->
   <x:Double x:Key="KpLogSummaryHeight">33</x:Double>
-  <Thickness x:Key="KpLogSentencePad">0,8</Thickness>
+  <!-- With a 17.5 line this fills the 33 above, so only a second line makes a row taller. -->
+  <Thickness x:Key="KpLogSentencePad">0,7,0,8</Thickness>
   <x:Double x:Key="KpLogTimeWidth">118</x:Double>
   <x:Double x:Key="KpLogActorWidth">136</x:Double>
   <x:Double x:Key="KpLogCellGap">8</x:Double>
+  <Thickness x:Key="KpLogMarkGap">8,0,0,0</Thickness>
   <Thickness x:Key="KpLogEditedMargin">-12,0</Thickness>
   <Thickness x:Key="KpLogEditedPad">12,0</Thickness>
   <Thickness x:Key="KpLogDetailPad">0,8,0,12</Thickness>
   <x:Double x:Key="KpTagIconGap">4</x:Double>
   <x:Double x:Key="KpLogDetailGap">4</x:Double>
-  <Thickness x:Key="KpLogEmptyMargin">0,56,0,0</Thickness>
+  <!-- The room an empty log's words stand in the middle of, less where the page is shorter. -->
+  <x:Double x:Key="KpLogEmptyHeight">420</x:Double>
   <Thickness x:Key="KpPlaceHeaderPad">36,30,36,18</Thickness>
   <x:Double x:Key="KpPlaceHeaderGap">14</x:Double>
   <Thickness x:Key="KpPlacePagePad">36,0,36,24</Thickness>
@@ -1156,7 +1171,6 @@
   <Thickness x:Key="KpRowMarkMargin">10,0,0,0</Thickness>
   <x:Double x:Key="KpNoteRowGap">9</x:Double>
   <x:Double x:Key="KpStatusDotGap">7</x:Double>
-  <x:Double x:Key="KpCellNoteGap">6</x:Double>
   <x:Double x:Key="KpSectionHeadGap">12</x:Double>
   <!-- The Connect sheet (216, A51): a lines box's words 10 in and 8 down, at 1.6 lines, 6 under its label; a found tool's row 40 high, its tick 10 in; a table's names 110 wide. -->
   <Thickness x:Key="KpDiffPad">10,8</Thickness>
@@ -1194,6 +1208,9 @@
   <Thickness x:Key="KpSheetsFileSubMargin">0,2,0,0</Thickness>
   <Thickness x:Key="KpSheetsFileIconMargin">0,2,0,0</Thickness>
   <x:Double x:Key="KpSheetsStateGap">6</x:Double>
+  <!-- A choice's chevron and the gap before it, kept free after a count with no choice, so the counts and the choices' words line up. -->
+  <Thickness x:Key="KpSheetsAmountMargin">0,0,7,0</Thickness>
+  <Thickness x:Key="KpSheetsAmountPadding">0,0,12,0</Thickness>
   <Thickness x:Key="KpSheetsLeadMargin">0,18,0,4</Thickness>
   <Thickness x:Key="KpSheetsNoteMargin">0,10,0,0</Thickness>
   <Thickness x:Key="KpSheetsLineMargin">0,16,0,0</Thickness>

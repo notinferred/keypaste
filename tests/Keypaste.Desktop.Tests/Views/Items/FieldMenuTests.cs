@@ -113,14 +113,14 @@ public sealed class FieldMenuTests
 
     /// <summary>Only what a row can do is listed, so no menu holds a row that is off, and a field with nothing more ends without a line.</summary>
     [Theory]
-    [InlineData("RESEND_API_KEY", "Copy", "Reveal", "Edit", "Copy name", "-", "Generate value…", "Type…", "Remove field")]
-    [InlineData("Region", "Copy", "Edit", "Copy name", "-", "Type…", "Remove field")]
-    [InlineData("Active", "Edit", "Copy name", "-", "Type…", "Remove field")]
-    [InlineData("Username", "Copy", "Edit", "Copy name", "-", "Remove field")]
+    [InlineData("RESEND_API_KEY", "Copy", "Reveal", "Edit", "Copy name", "-", "Generate value…", "Type…", "Delete field")]
+    [InlineData("Region", "Copy", "Edit", "Copy name", "-", "Type…", "Delete field")]
+    [InlineData("Active", "Edit", "Copy name", "-", "Type…", "Delete field")]
+    [InlineData("Username", "Copy", "Edit", "Copy name", "-", "Delete field")]
     [InlineData("Password", "Copy", "Reveal", "Edit", "Copy name")]
-    [InlineData("Website", "Copy", "Edit", "Copy name", "-", "Remove field")]
+    [InlineData("Website", "Copy", "Edit", "Copy name", "-", "Delete field")]
     [InlineData("One-time code", "Copy", "Edit", "Copy name")]
-    [InlineData("Notes", "Copy", "Edit", "Copy name", "-", "Type…", "Remove field")]
+    [InlineData("Notes", "Copy", "Edit", "Copy name", "-", "Type…", "Delete field")]
     public Task A_right_click_on_a_field_opens_that_fields_menu_under_its_name(string field, params string[] offered) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-field-menu-", Seed);
@@ -135,6 +135,50 @@ public sealed class FieldMenuTests
         Assert.Equal(
             new[] { ("Copy", new KeyGesture(Key.Enter)), ("Reveal", new KeyGesture(Key.R, _shown)), ("Edit", new KeyGesture(Key.E, _shown)) }.Where(key => offered.Contains(key.Item1)),
             rows.Where(row => row.InputGesture is not null).Select(row => ((string)row.Header!, row.InputGesture!)));
+    });
+
+    /// <summary>A private key's menu takes another key, by the keys it shows, and never offers a password in its place.</summary>
+    [Fact]
+    public Task A_private_keys_menu_pastes_and_imports_another_key() => HeadlessSession.On(() =>
+    {
+        using var made = System.Security.Cryptography.ECDsa.Create();
+        var key = made.ExportPkcs8PrivateKeyPem();
+        using var shell = new RenderedShell("keypaste-field-menu-key-", vault =>
+        {
+            Seed(vault);
+            vault.SetFields(new EntryName(string.Empty, "box"), [new FieldWrite("Private key", "not a key yet", Type: FieldType.PrivateKey)]);
+        });
+        Open(shell);
+
+        var menu = RightClick(shell, Row(shell, "Private key"));
+        Assert.Equal(["Private key", "Edit", "Copy name", "-", "Paste a private key", "Import a file…", "-", "Type and rules…", "Delete field"], Headers(menu));
+        Assert.Equal(new KeyGesture(Key.V, _shown), menu.Items.OfType<MenuItem>().Single(row => row.Header as string == "Paste a private key").InputGesture);
+        menu.Hide();
+
+        shell.Clipboard.Plant(key);
+        Row(shell, "Private key").Focus(NavigationMethod.Tab);
+        shell.Window.KeyPressQwerty(PhysicalKey.V, _shown == KeyModifiers.Meta ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.V, _shown == KeyModifiers.Meta ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        Eventually.Holds(() => { RenderedShell.Drain(); return shell.Session.Unlocked!.ReadField(new EntryName(string.Empty, "box"), "Private key") == key + "\n"; }, TimeSpan.FromSeconds(10), "the key was not pasted");
+        AutomationSurface.AssertNothingExposes(shell.Window, key.Split('\n')[1]);
+    });
+
+    /// <summary>In a vault that can't be changed a private key's own commands go with the line above them.</summary>
+    [Fact]
+    public Task A_private_keys_menu_in_a_read_only_vault_keeps_one_line() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-field-menu-key-read-only-", vault =>
+        {
+            Seed(vault);
+            vault.SetFields(new EntryName(string.Empty, "box"), [new FieldWrite("Private key", "not a key yet", Type: FieldType.PrivateKey)]);
+        });
+        var detail = Open(shell).Detail!;
+        using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, shell.Session.VaultPath!);
+        shell.Session.Changes.Look();
+        shell.Settle();
+        Assert.True(detail.IsReadOnlyVault);
+
+        Assert.Equal(["Private key", "Copy name", "-", "Type and rules…"], Headers(RightClick(shell, Row(shell, "Private key"))));
     });
 
     /// <summary>Each system's own keys are shown: ⌘ on a Mac, Ctrl elsewhere.</summary>

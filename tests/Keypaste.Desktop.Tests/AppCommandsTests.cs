@@ -157,7 +157,7 @@ public sealed class AppCommandsTests : IDisposable
         foreach (var header in new[]
         {
             "Rotate", "Show history", "Copy reference", "Add field…", "New project…", "Copy as .env", "Empty Trash",
-            "Revoke link", "Activity", "Copy the one-time code", "Check log integrity", "Check status", "Clear the clipboard now", "Remove field", "Save attachment…", "Remove key",
+            "Revoke link", "Activity", "Copy the one-time code", "Check log integrity", "Check status", "Clear the clipboard now", "Delete field", "Save attachment…", "Remove key",
             "Add one-time code…", "Replace the one-time code…", "Remove the one-time code",
         })
         {

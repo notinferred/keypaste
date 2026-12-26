@@ -78,12 +78,12 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         _tools = tools;
 
         ResumeCommand = new AsyncRelayCommand(ResumeAsync, () => !Busy && OffersQuickUnlock);
-        BrowseCommand = new AsyncRelayCommand(BrowseAsync, () => !Busy && (IsOpening || OffersOpenAFile));
+        BrowseCommand = new AsyncRelayCommand(BrowseAsync, () => CanMoveOn && (!IsCreating || OffersOpenAFile));
         LocateMissingCommand = new AsyncRelayCommand(LocateMissingAsync);
         ForgetMissingCommand = new RelayCommand(ForgetMissing);
-        StartCreateCommand = new AsyncRelayCommand(StartCreateAsync, () => !Busy && IsOpening);
+        StartCreateCommand = new AsyncRelayCommand(StartCreateAsync, () => CanMoveOn && !IsCreating);
         CancelCreateCommand = new AsyncRelayCommand(CancelCreateAsync, () => !Busy);
-        StartRestoreCommand = new RelayCommand(StartRestore, () => !Busy && HasBackups && IsOpening);
+        StartRestoreCommand = new RelayCommand(StartRestore, () => CanMoveOn && OffersRestore);
         CloseRestoreCommand = new RelayCommand(CloseRestore, () => Restore is { Busy: false });
         ChooseKeyfileCommand = new AsyncRelayCommand(ChooseKeyfileAsync, () => !Busy);
         ClearKeyfileCommand = new RelayCommand(() => KeyfilePath = null, () => !Busy && KeyfilePath is not null);
@@ -252,11 +252,58 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// <summary>The restore panel, while it is open.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRestoring), nameof(IsOpening), nameof(OffersQuickUnlock), nameof(OffersRestore), nameof(HasLooseError), nameof(ShowsWelcome))]
-    [NotifyPropertyChangedFor(nameof(LeadsWithQuickUnlock), nameof(OffersRestoreLink))]
+    [NotifyPropertyChangedFor(nameof(LeadsWithQuickUnlock), nameof(OffersRestoreLink), nameof(CanOpenAnother), nameof(UnlockRuns))]
     [NotifyCanExecuteChangedFor(nameof(CloseRestoreCommand), nameof(BrowseCommand), nameof(StartCreateCommand), nameof(StartRestoreCommand), nameof(ResumeCommand))]
     internal partial RestoreBackupViewModel? Restore { get; private set; }
 
     internal bool IsRestoring => Restore is not null;
+
+    // A backup being checked or put back, or an upgrade, reads the password and writes the file, so nothing here may end it.
+    private bool StepRuns => Restore is { Busy: true } || (Busy && IsAskingUpgrade);
+
+    /// <summary>Whether another vault can be chosen: any time but while a restore or an upgrade runs.</summary>
+    internal bool CanOpenAnother => !StepRuns;
+
+    /// <summary>Whether an unlock runs, when the foot's links are off but keep their look, rather than an upgrade, when they are drawn off.</summary>
+    internal bool UnlockRuns => Busy && !StepRuns;
+
+    // Whether the person can turn to another vault from here, which leaves a restore or an upgrade's question as their Cancel and Not now do.
+    private bool CanMoveOn => !Busy && !StepRuns;
+
+    /// <summary>Leaves a restore or an upgrade's question about the vault on screen and wipes its password, unless either runs.</summary>
+    /// <returns>Whether nothing holds the screen now.</returns>
+    private bool LeaveStep()
+    {
+        if (StepRuns)
+        {
+            return false;
+        }
+
+        if (IsRestoring)
+        {
+            CloseRestore();
+        }
+
+        if (IsAskingUpgrade)
+        {
+            NotNow();
+        }
+
+        return true;
+    }
+
+    private void OnRestoreChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(RestoreBackupViewModel.Busy))
+        {
+            OnPropertyChanged(nameof(CanOpenAnother));
+            OnPropertyChanged(nameof(UnlockRuns));
+            CloseRestoreCommand.NotifyCanExecuteChanged();
+            BrowseCommand.NotifyCanExecuteChanged();
+            StartCreateCommand.NotifyCanExecuteChanged();
+            StartRestoreCommand.NotifyCanExecuteChanged();
+        }
+    }
 
     /// <summary>Help › Uninstall keypaste… over the unlock screen, made when asked; none offers no removal.</summary>
     internal Func<ComputerRemovalViewModel?> ComputerRemoval { get; init; } = () => null;
@@ -311,11 +358,11 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     internal partial bool HasBackups { get; private set; }
 
     /// <summary>Whether a backup can be restored from here, as File › Restore a backup… does.</summary>
-    internal bool OffersRestore => HasBackups && IsOpening;
+    internal bool OffersRestore => HasBackups && !IsCreating && Restore is null;
 
     /// <summary>Whether "Restore a backup…" shows under the form: for a vault that couldn't be read, or one only a backup can bring back; not
     /// for a wrong password, which a backup made under the same password wouldn't open either.</summary>
-    internal bool OffersRestoreLink => OffersRestore && (IsRestoreOnly || (IsError && !_keyRefused));
+    internal bool OffersRestoreLink => OffersRestore && IsOpening && (IsRestoreOnly || (IsError && !_keyRefused));
 
     // Whether what the screen says is that the key given was wrong, as against a file that couldn't be read.
     private bool _keyRefused;
@@ -365,6 +412,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// <summary>What the form asks before a vault's one-time upgrade, while it asks; null otherwise.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsAskingUpgrade), nameof(IsOpening), nameof(ShowsWelcome), nameof(UpgradeCopyFolder))]
+    [NotifyPropertyChangedFor(nameof(CanOpenAnother), nameof(UnlockRuns), nameof(OffersRestoreLink))]
     internal partial string? UpgradeAsk { get; private set; }
 
     /// <summary>Whether the form asks before a vault's one-time upgrade, in the password's place.</summary>
@@ -402,7 +450,16 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         // The ask stays while the upgrade runs, and again if the upgraded file couldn't be saved, so the person can try again or say Not now.
         if (again is not null)
         {
-            await again().ConfigureAwait(true);
+            Busy = true;
+
+            try
+            {
+                await again().ConfigureAwait(true);
+            }
+            finally
+            {
+                Busy = false;
+            }
         }
 
         if (!UpgradeFailed)
@@ -548,6 +605,13 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         get => _selectedPath;
         set
         {
+            // A restore or an upgrade's question is about the vault it began on, and its password is never tried on another.
+            if (!string.Equals(_selectedPath, value, StringComparison.Ordinal) && !LeaveStep())
+            {
+                OnPropertyChanged(nameof(SelectedRecent));
+                return;
+            }
+
             if (SetProperty(ref _selectedPath, value))
             {
                 ListChosenElsewhere();
@@ -820,7 +884,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(CancelCreateCommand), nameof(StartRestoreCommand), nameof(ChooseKeyfileCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearKeyfileCommand), nameof(UseHardwareKeyCommand), nameof(SwitchSlotCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearHardwareKeyCommand))]
-    [NotifyPropertyChangedFor(nameof(IsUnlocking), nameof(TakesPassword))]
+    [NotifyPropertyChangedFor(nameof(IsUnlocking), nameof(TakesPassword), nameof(CanOpenAnother), nameof(UnlockRuns))]
     internal partial bool Busy { get; private set; }
 
     /// <summary>Whether Unlock says it is working, rather than that a YubiKey waits for its touch.</summary>
@@ -1145,7 +1209,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     private void StartRestore()
     {
-        if (_disposed || _selectedPath is not { } path)
+        if (_disposed || _selectedPath is not { } path || !LeaveStep())
         {
             return;
         }
@@ -1156,6 +1220,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             path, _session.Clock, () => _session.IdleTimeout, _post, _session.RestoreBackup, OnRestoredAsync, KeyfilePath, _picker.PickKeyfileAsync,
             HardwareKeySlot is { } slot ? () => _session.NewHardwareKey(slot) : null,
             _paste);
+        Restore.PropertyChanged += OnRestoreChanged;
     }
 
     private void CloseRestore()
@@ -1515,7 +1580,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             return false;
         }
 
-        if (await _picker.PickExistingAsync().ConfigureAwait(true) is { } path && Offer(path))
+        if (await _picker.PickExistingAsync().ConfigureAwait(true) is { } path && LeaveStep() && Offer(path))
         {
             FileChosen?.Invoke(this, EventArgs.Empty);
             return true;
@@ -1629,7 +1694,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     {
         ArgumentNullException.ThrowIfNull(path);
 
-        if (_disposed)
+        // Left first, so the form says why where the name is taken.
+        if (_disposed || !LeaveStep())
         {
             return;
         }

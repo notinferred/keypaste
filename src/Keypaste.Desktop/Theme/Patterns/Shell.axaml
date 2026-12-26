@@ -158,6 +158,7 @@
   <!-- Each notice centres itself; one with lines under it takes the whole width. -->
   <Style Selector="StackPanel.notices">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Spacing" Value="0" />
   </Style>
   <!-- A short stack casts its shadow outside the viewport. Clip while scrolling so the foot strips remain clear. -->
   <Style Selector="ScrollViewer.reports:not(.overflow), ScrollViewer.reports:not(.overflow) /template/ ScrollContentPresenter">
@@ -165,6 +166,13 @@
   </Style>
   <Style Selector="StackPanel.toast-list">
     <Setter Property="Spacing" Value="{StaticResource KpToastListSpacing}" />
+  </Style>
+  <!-- Each notice brings the gap over it, since a panel's spacing also counts a screen that has nothing to say. -->
+  <Style Selector="StackPanel.notices StackPanel.toast-list">
+    <Setter Property="Spacing" Value="0" />
+  </Style>
+  <Style Selector="StackPanel.notices ctl|ToastBox">
+    <Setter Property="Margin" Value="{StaticResource KpNoticeOverGap}" />
   </Style>
 
   <!-- A dialog the shell asks itself, on DESIGN's sheet: its parts 12 apart, the title row's mark 8 before it, a field's label 4 above it. -->

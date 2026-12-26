@@ -83,6 +83,8 @@
   <data name="StrengthWeak" xml:space="preserve"><value>Weak</value></data>
   <data name="TrashIsEmpty" xml:space="preserve"><value>Trash is empty.</value></data>
   <data name="UpgradeNow" xml:space="preserve"><value>Upgrade now</value></data>
+  <data name="CouldntMergeSaveValueAsKdbx4" xml:space="preserve"><value>Couldn’t merge: save {0} as KDBX 4 in KeePassXC.</value></data>
+  <data name="CouldntMergeValue" xml:space="preserve"><value>Couldn’t merge: {0}.</value></data>
   <data name="ValueChangedElsewhere" xml:space="preserve"><value>Another program saved {0}; agents wait until you reload.</value></data>
   <data name="VaultLabel" xml:space="preserve"><value>Vault</value></data>
   <data name="Logins" xml:space="preserve"><value>Logins</value></data>
@@ -715,7 +717,7 @@
   <data name="InstallUpdatesHelp" xml:space="preserve"><value>Installs a checked update when you quit keypaste, once 48 hours have passed since keypaste found it and if dl.keypaste.com still offers it. Off by default, so only Update now installs.</value></data>
   <data name="UpdateNow" xml:space="preserve"><value>Update now</value></data>
   <data name="WhatsNew" xml:space="preserve"><value>What's new</value></data>
-  <data name="KeypasteValueIsReady" xml:space="preserve"><value>keypaste {0} is ready.</value></data>
+  <data name="KeypasteValueIsReady" xml:space="preserve"><value>keypaste {0} is ready</value></data>
   <data name="OpenKeypaste" xml:space="preserve"><value>Open keypaste</value></data>
   <data name="HowASaveEnded" xml:space="preserve"><value>keypaste: how a save ended</value></data>
   <data name="OpenKeypasteCom" xml:space="preserve"><value>Open keypaste.com</value></data>
@@ -1200,6 +1202,13 @@
   <data name="EnterTheCurrentCodeOnXToFinish" xml:space="preserve"><value>Enter the current code on {0} to finish</value></data>
   <data name="SetupKey" xml:space="preserve"><value>Setup key</value></data>
   <data name="SetUpAOneTimeCode" xml:space="preserve"><value>Set up a one-time code</value></data>
+  <data name="PasteAPrivateKey" xml:space="preserve"><value>Paste a private key</value></data>
+  <data name="ImportAFile" xml:space="preserve"><value>Import a file…</value></data>
+  <data name="ChooseAPrivateKey" xml:space="preserve"><value>Choose a private key</value></data>
+  <data name="ChooseACertificate" xml:space="preserve"><value>Choose a certificate</value></data>
+  <data name="ReplaceTheCertificate" xml:space="preserve"><value>Replace the certificate…</value></data>
+  <data name="FieldAddedNotice" xml:space="preserve"><value>{0} added</value></data>
+  <data name="FieldReplacedKeptInHistory" xml:space="preserve"><value>{0} replaced · the old one is kept in History</value></data>
   <data name="CopyPublicKey" xml:space="preserve"><value>Copy public key</value></data>
   <data name="PublicKey" xml:space="preserve"><value>Public key</value></data>
   <data name="Unlink" xml:space="preserve"><value>Unlink</value></data>
@@ -1263,6 +1272,7 @@
   <data name="TwoStagesReadIt" xml:space="preserve"><value>{0} and {1} read it.</value></data>
   <data name="MoreStagesReadIt" xml:space="preserve"><value>{0}, {1} and {2} more read it.</value></data>
   <data name="ItStaysInTheItemsHistory" xml:space="preserve"><value>It stays in the item's history.</value></data>
+  <data name="DeleteField" xml:space="preserve"><value>Delete field</value></data>
   <data name="DeleteFieldPrompt" xml:space="preserve"><value>Delete {0}?</value></data>
   <data name="FieldDeletedKeptInHistory" xml:space="preserve"><value>{0} deleted · kept in History</value></data>
   <data name="AddANote" xml:space="preserve"><value>Add a note</value></data>
@@ -1393,7 +1403,7 @@
   <data name="NoFileChosen" xml:space="preserve"><value>No file chosen</value></data>
   <data name="AnotherAppsExport" xml:space="preserve"><value>1Password, Bitwarden, LastPass or KeePassXC</value></data>
   <data name="ImportPlaintextWarning" xml:space="preserve"><value>This file holds every secret in plain text. Delete it after the import.</value></data>
-  <data name="OpensWithValue" xml:space="preserve"><value>Opens with {0}.</value></data>
+  <data name="OpensWithValue" xml:space="preserve"><value>Encrypted. Opens with {0}.</value></data>
   <data name="ExportedToValueOpensWithValue" xml:space="preserve"><value>An encrypted copy is at {0}. It opens with {1}.</value></data>
   <data name="ThisVaultsValue" xml:space="preserve"><value>this vault's {0}</value></data>
   <data name="MasterPasswordFactor" xml:space="preserve"><value>master password</value></data>
@@ -1444,7 +1454,7 @@
   <data name="UseKeypasteFromTheTerminal" xml:space="preserve"><value>Use keypaste from the terminal</value></data>
   <data name="WhenAnAgentOrTheCliNamesNoVault" xml:space="preserve"><value>When an agent or the CLI names no vault</value></data>
   <data name="RemoveKeypaste" xml:space="preserve"><value>Remove keypaste</value></data>
-  <data name="YourVaultFileStays" xml:space="preserve"><value>Your vault file stays</value></data>
+  <data name="VaultAndBackupsStay" xml:space="preserve"><value>Your vault and its backups stay</value></data>
   <data name="AddEllipsis" xml:space="preserve"><value>Add…</value></data>
   <data name="ACopyBesideTheFileAtEachSave" xml:space="preserve"><value>A copy beside the file at each save</value></data>
   <data name="WhatFailedNeverAnythingFromYourVault" xml:space="preserve"><value>What failed in keypaste’s code, never anything from your vault, a path or who you are</value></data>
@@ -1564,7 +1574,7 @@
   <data name="ShowInFolder" xml:space="preserve"><value>Show in folder</value></data>
   <data name="BringInYourPasswords" xml:space="preserve"><value>Bring in your passwords</value></data>
   <data name="FillLoginsInYourBrowser" xml:space="preserve"><value>Fill logins in your browser</value></data>
-  <data name="FromOtherAppsOrAFile" xml:space="preserve"><value>From 1Password, Bitwarden, Chrome or a file</value></data>
+  <data name="FromOtherAppsOrAFile" xml:space="preserve"><value>From 1Password, Bitwarden, LastPass or a file</value></data>
   <data name="InstallOrConnectTheKeypasteExtension" xml:space="preserve"><value>Install or connect the keypaste extension</value></data>
   <data name="ItAsksYouEachTimeUnlessYouAllowMore" xml:space="preserve"><value>It asks you each time, unless you allow more</value></data>
   <data name="KeysLeftInNNotes" xml:space="preserve"><value>Keys left in {0} notes</value></data>

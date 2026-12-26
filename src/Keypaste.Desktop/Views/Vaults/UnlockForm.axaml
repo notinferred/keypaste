@@ -110,13 +110,19 @@
             <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
           </StackPanel>
           <Button.Flyout>
-            <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft">
+            <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="use-key">
               <MenuItem Name="ChooseKeyfile" Header="{x:Static res:Strings.KeyFileLabel}" Command="{Binding ChooseKeyfileCommand}" AutomationProperties.Name="{x:Static res:Strings.ChooseAKeyFile}">
                 <MenuItem.Icon>
                   <ctl:KpIcon Icon="file" />
                 </MenuItem.Icon>
               </MenuItem>
-              <MenuItem Name="UseHardwareKey" Header="{x:Static res:Strings.HardwareKey}" InputGesture="" Command="{Binding UseHardwareKeyCommand}" IsVisible="{Binding OffersHardwareKey}">
+              <MenuItem Name="UseHardwareKey" Theme="{StaticResource DetailedCommandItem}" Header="{x:Static res:Strings.HardwareKey}" Tag="{x:Static res:Strings.YubiKey}" Command="{Binding UseHardwareKeyCommand}" IsVisible="{Binding OffersHardwareKey}">
+                <AutomationProperties.Name>
+                  <MultiBinding StringFormat="{}{0}, {1}">
+                    <Binding Source="{x:Static res:Strings.HardwareKey}" />
+                    <Binding Source="{x:Static res:Strings.YubiKey}" />
+                  </MultiBinding>
+                </AutomationProperties.Name>
                 <MenuItem.Icon>
                   <ctl:KpIcon Icon="usb" />
                 </MenuItem.Icon>
@@ -128,7 +134,13 @@
         <!-- A key chosen, or remembered from the last unlock here: its row, with × to stop using it. -->
         <StackPanel IsVisible="{Binding HasKeyfile}">
           <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.KeyFile}" />
-          <Border Classes="fw-row" DataValidationErrors.HasErrors="{Binding IsKeyfileRefused}" ToolTip.Tip="{Binding KeyfilePath}">
+          <Border Name="KeyfileRow" Classes="fw-row" ToolTip.Tip="{Binding KeyfilePath}">
+            <DataValidationErrors.HasErrors>
+              <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                <Binding Path="IsKeyfileRefused" />
+                <Binding Path="IsKeyfileMissing" />
+              </MultiBinding>
+            </DataValidationErrors.HasErrors>
             <Grid ColumnDefinitions="Auto,Auto,*,Auto">
               <ctl:KpIcon Classes="kind" Icon="file" />
               <TextBlock Grid.Column="1" Classes="mono secondary" Text="{Binding KeyfileName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -320,7 +332,7 @@
         </Grid>
       </ctl:Note>
       <StackPanel Classes="fw-actions">
-        <Button Name="NotNow" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.NotNow}" Command="{Binding NotNowCommand}" IsEnabled="{Binding !Busy}" />
+        <Button Name="NotNow" Content="{x:Static res:Strings.NotNow}" Command="{Binding NotNowCommand}" IsEnabled="{Binding !Busy}" />
         <Button Name="UpgradeNow" Classes="primary" Classes.busy="{Binding Busy}" Command="{Binding UpgradeNowCommand}" AutomationProperties.Name="{x:Static res:Strings.UpgradeNow}">
           <StackPanel Classes="face">
             <ctl:Spinner IsVisible="{Binding Busy}" />
@@ -395,7 +407,7 @@
               <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
             </StackPanel>
             <Button.Flyout>
-              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft">
+              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="use-key">
                 <MenuItem Header="{x:Static res:Strings.KeyFileLabel}" Command="{Binding ChooseKeyfileCommand}" AutomationProperties.Name="{x:Static res:Strings.ChooseAKeyFile}">
                   <MenuItem.Icon>
                     <ctl:KpIcon Icon="file" />
@@ -429,7 +441,7 @@
           </StackPanel>
 
           <Grid Classes="fw-foot" ColumnDefinitions="Auto,*,Auto">
-            <Button Content="{x:Static res:Strings.Cancel}" Command="{Binding $parent[vault:UnlockForm].((vm:UnlockViewModel)DataContext).CloseRestoreCommand, FallbackValue={x:Null}}" />
+            <Button Name="CancelRestore" Content="{x:Static res:Strings.Cancel}" Command="{Binding $parent[vault:UnlockForm].((vm:UnlockViewModel)DataContext).CloseRestoreCommand, FallbackValue={x:Null}}" />
             <Button Name="CheckBackup"
                     Grid.Column="2"
                     Classes="primary"

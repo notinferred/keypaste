@@ -109,7 +109,7 @@
       </Border>
 
       <ScrollViewer x:Name="NewItemRows" Classes="item-rows" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Classes="item-column">
+        <ctl:ItemColumn Classes="item-column">
           <StackPanel Classes="item-body">
             <StackPanel Classes="fields-block">
               <!-- The template's fields, each its row with its placeholder; the row holding the keyboard draws the edit line. -->
@@ -144,20 +144,12 @@
                       <ctl:MaskedInput x:Name="NewItemConnectionString" Classes="bare lines" Sink="{Binding ConnectionString}" MaskedLength="{Binding ConnectionString.MaskedLength}" PlaceholderText="{x:Static res:Strings.PasteAConnectionString}" AutomationProperties.Name="{x:Static res:Strings.ConnectionString}" />
                     </ctl:FieldCell>
                   </ctl:FieldRow>
-                  <Grid Classes="row-help" IsVisible="{Binding ShowsConnectionStringHelp}">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="{DynamicResource KpNameShare}" MaxWidth="{DynamicResource KpNameColumnWidth}" />
-                      <ColumnDefinition Width="{DynamicResource KpValueShare}" />
-                    </Grid.ColumnDefinitions>
+                  <ctl:NameColumns Classes="row-help" IsVisible="{Binding ShowsConnectionStringHelp}">
                     <TextBlock Grid.Column="1" Text="{x:Static res:Strings.PasteAConnectionStringToFillTheFields}" />
-                  </Grid>
-                  <Grid Classes="row-help problem" IsVisible="{Binding HasConnectionStringNote}">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="{DynamicResource KpNameShare}" MaxWidth="{DynamicResource KpNameColumnWidth}" />
-                      <ColumnDefinition Width="{DynamicResource KpValueShare}" />
-                    </Grid.ColumnDefinitions>
+                  </ctl:NameColumns>
+                  <ctl:NameColumns Classes="row-help problem" IsVisible="{Binding HasConnectionStringNote}">
                     <TextBlock Grid.Column="1" x:Name="NewItemConnectionStringNote" ctl:Announcer.Says="{Binding ConnectionStringNote}" Text="{Binding ConnectionStringNote}" />
-                  </Grid>
+                  </ctl:NameColumns>
 
                   <!-- The engine gives the DATABASE_URL its scheme; a pasted string chooses it. -->
                   <ctl:FieldRow Classes="item-field draft adaptive" Label="{x:Static res:Strings.Engine}" IsVisible="{Binding ShowsEngine}">
@@ -293,7 +285,7 @@
               </ctl:GroupedRows>
             </ctl:BoxedTable>
           </StackPanel>
-        </StackPanel>
+        </ctl:ItemColumn>
       </ScrollViewer>
     </DockPanel>
   </Border>

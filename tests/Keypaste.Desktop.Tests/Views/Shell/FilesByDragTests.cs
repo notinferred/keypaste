@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
@@ -483,6 +484,8 @@ public sealed class FilesByDragTests
         WindowDrag.Over(shell.Window, at, WindowDrag.Files(photo));
         Assert.True(Cue(shell.Window).IsVisible);
         Assert.Equal("Attach photo.png to github", Caption(Cue(shell.Window)));
+        var caption = Cue(shell.Window).GetVisualDescendants().OfType<TextBlock>().Single(text => text.IsEffectivelyVisible);
+        Assert.Contains(caption.Inlines!.OfType<Run>(), run => run.Text!.Contains("photo.png", StringComparison.Ordinal) && Equals(run.FontFamily, Application.Current!.FindResource("KpMono")));
 
         WindowDrag.Drop(shell.Window, at, WindowDrag.Files(photo));
         Assert.Contains(detail.Attachments.Rows, row => row.Name == "photo.png");

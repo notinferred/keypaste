@@ -784,7 +784,7 @@ internal static partial class ScreenDrawing
         Save(window, output, "61-title-changed-on-disk-720");
         window.Width = width;
 
-        SetDrawnState(shell, nameof(shell.VaultChanged), $"{UseText.ChangedElsewhere("acme.kdbx")} Reloading failed: another program has the file open.");
+        SetDrawnState(shell, nameof(shell.VaultChanged), $"{MergeRefused("acme.kdbx")} Reloading failed: another program has the file open.");
         Save(window, output, "61-reload-banner-merge-refused");
         SetDrawnState(shell, nameof(shell.VaultChanged), null);
 

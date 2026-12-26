@@ -207,7 +207,7 @@ public sealed class ItemFieldTemplateTests
         Assert.Same(Assert.IsType<EntryFieldRow>(check.DataContext).ToggleCommand, check.Command);
         var passkey = ItemEditTests.FieldRowOf(shell, "Sign in");
         Assert.Equal(Strings.FieldTypePasskey, passkey.Label);
-        Assert.Empty(passkey.GetVisualDescendants().OfType<Button>());
+        Assert.IsType<RowMenuButton>(Assert.Single(passkey.GetVisualDescendants().OfType<Button>()));
 
         var mail = Copy(ItemEditTests.FieldRowOf(shell, "Contact"));
         Assert.Equal(Strings.Write, mail.ClickVerb);

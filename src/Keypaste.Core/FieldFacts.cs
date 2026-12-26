@@ -16,6 +16,11 @@ public sealed record PrivateKeyFacts(string KeyType, string Fingerprint);
 /// <param name="IsForTls">Whether it is for a server or client connection, or names no purpose; false for an authority's, which signs others.</param>
 public sealed record CertificateFacts(string Subject, string Issuer, DateTimeOffset Expires, IReadOnlyList<string> Names, bool IsForTls);
 
+/// <summary>The certificate an item is the item of, and the field that holds it.</summary>
+/// <param name="Field">The field's name, as the vault holds it.</param>
+/// <param name="Facts">What the certificate says about itself.</param>
+public sealed record CertificateItem(string Field, CertificateFacts Facts);
+
 /// <summary>Reads what identifies a Private key or a Certificate field from its value, so the app can show that instead of the value.</summary>
 public static class FieldFacts
 {
@@ -138,35 +143,41 @@ public static class FieldFacts
     private static bool TryReadOpenSsh(string value, out PrivateKeyFacts? facts)
     {
         facts = null;
+
+        if (OpenSshPublicKey(value) is not { } publicKey)
+        {
+            return false;
+        }
+
+        var kind = Encoding.ASCII.GetString(new SshWireReader(publicKey, 0).String());
+        facts = new PrivateKeyFacts(KindOf(kind), "SHA256:" + Convert.ToBase64String(SHA256.HashData(publicKey)).TrimEnd('='));
+        return true;
+    }
+
+    /// <summary>The public half an OpenSSH private key holds in the clear, as SSH writes one, or null when the value is not such a key.</summary>
+    internal static byte[]? OpenSshPublicKey(string value)
+    {
         var begin = value.IndexOf(_openSshBegin, StringComparison.Ordinal);
         var end = value.IndexOf(_openSshEnd, StringComparison.Ordinal);
 
         if (begin < 0 || end < begin)
         {
-            return false;
+            return null;
         }
 
         var body = Convert.FromBase64String(string.Concat(value[(begin + _openSshBegin.Length)..end].Where(c => !char.IsWhiteSpace(c))));
 
         if (!body.AsSpan().StartsWith(_openSshMagic))
         {
-            return false;
+            return null;
         }
 
-        var reader = new WireReader(body, _openSshMagic.Length);
+        var reader = new SshWireReader(body, _openSshMagic.Length);
         _ = reader.String(); // cipher
         _ = reader.String(); // KDF
         _ = reader.String(); // KDF options
 
-        if (reader.UInt32() < 1)
-        {
-            return false;
-        }
-
-        var publicKey = reader.String().ToArray();
-        var kind = Encoding.ASCII.GetString(new WireReader(publicKey, 0).String());
-        facts = new PrivateKeyFacts(KindOf(kind), "SHA256:" + Convert.ToBase64String(SHA256.HashData(publicKey)).TrimEnd('='));
-        return true;
+        return reader.UInt32() < 1 ? null : reader.String().ToArray();
     }
 
     private static bool TryReadPkcs(string value, out PrivateKeyFacts? facts)
@@ -216,34 +227,6 @@ public static class FieldFacts
         _ when sshName.StartsWith("sk-", StringComparison.Ordinal) => "SECURITY KEY",
         _ => InvariantUpper.Of(sshName),
     };
-
-    /// <summary>Reads SSH's wire format: big-endian lengths before each string.</summary>
-    private ref struct WireReader(ReadOnlySpan<byte> data, int at)
-    {
-        private readonly ReadOnlySpan<byte> _data = data;
-        private int _at = at;
-
-        public uint UInt32()
-        {
-            var value = BinaryPrimitives.ReadUInt32BigEndian(_data[_at..]);
-            _at += 4;
-            return value;
-        }
-
-        public ReadOnlySpan<byte> String()
-        {
-            var length = checked((int)UInt32());
-
-            if (length < 0 || _at + length > _data.Length)
-            {
-                throw new FormatException("an SSH string runs past its key");
-            }
-
-            var value = _data.Slice(_at, length);
-            _at += length;
-            return value;
-        }
-    }
 }
 
 /// <summary>What became of <see cref="Vault.SaveCertificate"/>.</summary>

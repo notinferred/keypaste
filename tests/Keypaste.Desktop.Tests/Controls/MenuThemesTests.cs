@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
@@ -122,6 +123,62 @@ public sealed class MenuThemesTests
         AssertColor(other, "KpSel", Fill(other).Background);
     });
 
+    /// <summary>
+    /// Where a menu's rows have icons each name stands right beside its icon and the check ends the chosen row, in a long language, at 200% and right to
+    /// left too, and the room it takes doesn't depend on what is chosen.
+    /// </summary>
+    [Theory]
+    [InlineData("", 100)]
+    [InlineData("", 200)]
+    [InlineData("long", 100)]
+    [InlineData("long", 200)]
+    [InlineData("rtl", 100)]
+    [InlineData("rtl", 200)]
+    public Task A_menu_of_icons_ends_its_chosen_row_in_the_check(string locale, int zoom) => HeadlessSession.On(() =>
+    {
+        InterfaceZoom.Set(zoom);
+        using var pseudo = locale switch { "long" => PseudoLocale.Long(), "rtl" => PseudoLocale.RightToLeft(), _ => null };
+
+        try
+        {
+            using var shell = new RenderedShell("keypaste-menu-check-end-");
+            var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+            CheckEndsTheRow(shell, "KindMenu", locale == "rtl");
+
+            entries.Selected = entries.Rows.Single(row => row.Title == "github");
+            entries.DeleteCommand.Execute(null);
+            shell.Show<TrashViewModel>(DestinationKind.Trash);
+            CheckEndsTheRow(shell, "SortMenu", locale == "rtl");
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+    });
+
+    /// <summary>Where a menu has no icons the check has their place, and where only some rows have one the names still stand in one line.</summary>
+    [Fact]
+    public Task A_menu_without_icons_keeps_the_check_before_its_names() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-menu-check-start-");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var (menu, _) = shell.OpenMenu("SortMenu");
+
+        foreach (var row in Menus.Rows(menu).Where(row => row.Focusable))
+        {
+            Assert.Equal(33, Left(Label(row), row));
+            Assert.Equal(10, Left(Check(row), row));
+            Assert.Equal(row.IsChecked, Check(row).IsEffectivelyVisible);
+        }
+
+        menu.Hide();
+        Menus.WaitOutTheExit(menu);
+        (menu, _) = shell.OpenMenu("VaultHeading");
+        var rows = Menus.Rows(menu).Where(row => row.Focusable).ToList();
+        Assert.Contains(rows, row => row.IsChecked);
+        Assert.All(rows, row => Assert.Equal(33, Left(row.GetVisualDescendants().OfType<TextBlock>().First(text => text.IsEffectivelyVisible), row)));
+    });
+
     [Fact]
     public Task A_recent_search_lights_on_hover_and_on_Down_and_Forget_never_runs_it() => HeadlessSession.On(() =>
     {
@@ -169,6 +226,35 @@ public sealed class MenuThemesTests
         Assert.Equal("mail", field.Text);
         Assert.Equal("mail", shell.Shell.Search);
     });
+
+    private static void CheckEndsTheRow(RenderedShell shell, string button, bool mirrored)
+    {
+        shell.Settle();
+        var (menu, window) = shell.OpenMenu(button);
+        var rows = Menus.Rows(menu).Where(row => row.Focusable).ToList();
+        var chosen = Assert.Single(rows, row => row.IsChecked);
+
+        foreach (var row in rows)
+        {
+            var name = Label(row);
+            Assert.Equal(10, Left(Assert.IsType<KpIcon>(row.Icon), row), tolerance: 0.5);
+            Assert.Equal(33, Left(name, row), tolerance: 0.5);
+            Assert.Equal(row.Bounds.Width - 24, Left(Check(row), row), tolerance: 0.5);
+            Assert.True(Left(name, row) + name.TextLayout.WidthIncludingTrailingWhitespace + 18 <= Left(Check(row), row) + 0.5, $"{name.Text} runs into the check");
+            Assert.Equal(row == chosen, Check(row).IsEffectivelyVisible);
+        }
+
+        var scroller = Menus.Presenter(menu).GetVisualDescendants().OfType<ScrollViewer>().First();
+        Assert.True(scroller.Extent.Width <= scroller.Viewport.Width + 0.5, $"{button}'s rows need {scroller.Extent.Width}, {scroller.Viewport.Width} fit");
+        Assert.Equal(mirrored, Left(Check(chosen), window) < Left(Label(chosen), window));
+        menu.Hide();
+        Menus.WaitOutTheExit(menu);
+    }
+
+    private static KpIcon Check(MenuItem row) => row.GetVisualDescendants().OfType<KpIcon>().Single(icon => icon.Name == "PART_Check");
+
+    // An icon that isn't mirrored measures from its other side in a mirrored row, so its box is taken, not its corner.
+    private static double Left(Control part, Visual within) => new Rect(part.Bounds.Size).TransformToAABB(part.TransformToVisual(within)!.Value).X;
 
     private static Border Fill(MenuItem row) => row.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "PART_LayoutRoot");
 

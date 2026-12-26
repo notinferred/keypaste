@@ -1102,7 +1102,7 @@ internal sealed partial class KeePassInterop
                 if (Types.Count > 0)
                 {
                     List<StoredField> stored = ReadStored(entry) ?? [];
-                    WriteStored(entry, [.. stored.Where(field => !Types.Any(type => type.Name == field.Name)), .. Types]);
+                    WriteStored(entry, [.. stored.Select(field => Types.FirstOrDefault(type => type.Name == field.Name, field)), .. Types.Where(type => !stored.Exists(field => field.Name == type.Name))]);
                     PruneLayout(entry);
 
                     foreach (StoredField field in Types)

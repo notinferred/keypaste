@@ -158,9 +158,9 @@ internal sealed partial class KeePassInterop
 
         foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
         {
-            if (!IsRecycled(entry, bin) && !ReservedGroups.IsReserved(PathOf(entry.ParentGroup) ?? string.Empty) && CertificateOf(entry) is { } facts)
+            if (!IsRecycled(entry, bin) && !ReservedGroups.IsReserved(PathOf(entry.ParentGroup) ?? string.Empty) && CertificateOf(entry) is { } certificate)
             {
-                certificates[entry.Uuid.ToHexString()] = facts;
+                certificates[entry.Uuid.ToHexString()] = certificate.Facts;
             }
         }
 
@@ -169,7 +169,7 @@ internal sealed partial class KeePassInterop
 
     /// <summary>The certificate the one entry with this name is the item of, or null.</summary>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    internal CertificateFacts? ReadCertificateItem(EntryName name)
+    internal CertificateItem? ReadCertificateItem(EntryName name)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -181,7 +181,7 @@ internal sealed partial class KeePassInterop
     /// with nothing written in it, and no password, one-time code or filled Secret field; the certificate's private key may stand beside it.
     /// Only the Certificate fields are read, and only what the certificate says of itself is kept.
     /// </summary>
-    private static CertificateFacts? CertificateOf(PwEntry entry)
+    private static CertificateItem? CertificateOf(PwEntry entry)
     {
         if (entry.Strings.All(field => PwDefs.IsStandardField(field.Key)) || Holds(entry, PwDefs.PasswordField))
         {
@@ -199,9 +199,9 @@ internal sealed partial class KeePassInterop
 
         return fields.Exists(field => IsOwnSecret(entry, field, kind)) ? null : fields
             .Where(field => field.Type == FieldType.Certificate)
-            .Select(field => FieldFacts.TryReadCertificate(Uncached(entry.Strings.GetSafe(field.Name)), out CertificateFacts? facts) ? facts : null)
-            .OfType<CertificateFacts>()
-            .MinBy(facts => facts.Expires);
+            .Select(field => FieldFacts.TryReadCertificate(Uncached(entry.Strings.GetSafe(field.Name)), out CertificateFacts? facts) ? new CertificateItem(field.Name, facts) : null)
+            .OfType<CertificateItem>()
+            .MinBy(certificate => certificate.Facts.Expires);
     }
 
     // A password, a code or a passkey, which signs in on its own, unlike a private key, which is the certificate's other half.

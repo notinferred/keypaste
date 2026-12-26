@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -56,6 +57,27 @@ public sealed class PaneWidthsTests
 
     private static Rect Bounds(RenderedShell shell, Control part) =>
         new Rect(part.Bounds.Size).TransformToAABB(part.TransformToVisual(shell.Window)!.Value);
+
+    /// <summary>A larger text size gives the panes widths between two pixels, where a sentence can lose a line and what stands under it must follow.</summary>
+    [Fact]
+    public Task What_stands_under_a_sentence_follows_it_at_every_width_as_the_window_grows() => HeadlessSession.On(() =>
+    {
+        var sentence = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = string.Join(' ', Enumerable.Repeat("Used DATABASE_URL from .env by rule", 30)) };
+        var under = new Border { Height = 10 };
+        var panes = new ListDetail { Children = { new Border(), new StackPanel { Children = { sentence, under } } } };
+        var heights = new HashSet<double>();
+
+        for (var third = 2100; third < 3600; third++)
+        {
+            panes.Measure(new Size(third / 3d, 500));
+            // Now and then the window has grown between the two.
+            panes.Arrange(new Rect(0, 0, Math.Ceiling(third / 3d) + (third % 5 == 0 ? 1 : 0), 500));
+            heights.Add(sentence.DesiredSize.Height);
+            Assert.Equal(sentence.DesiredSize.Height, under.Bounds.Top);
+        }
+
+        Assert.True(heights.Count > 1, "the sentence never lost a line");
+    });
 
     [Theory]
     [InlineData(1100, false)]
@@ -410,9 +432,9 @@ public sealed class PaneWidthsTests
 
     [Theory]
     [InlineData("VaultHeading", false, -11)]
-    [InlineData("KindMenu", false, 0)]
-    [InlineData("SortMenu", true, 0)]
-    [InlineData("EntryMenu", true, 0)]
+    [InlineData("KindMenu", false, 4)]
+    [InlineData("SortMenu", true, 4)]
+    [InlineData("EntryMenu", true, 4)]
     public Task Menus_follow_their_buttons_as_the_sidebar_yields(string name, bool right, int gap) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-kind-position-", Seed);

@@ -211,12 +211,14 @@
   <Style Selector="TextBlock.generator-note">
     <Setter Property="Padding" Value="{StaticResource KpGeneratorErrorPadding}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="TextBlock.generator-error">
     <Setter Property="Padding" Value="{StaticResource KpGeneratorErrorPadding}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>

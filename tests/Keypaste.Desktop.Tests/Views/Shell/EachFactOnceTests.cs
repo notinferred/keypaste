@@ -69,18 +69,19 @@ public sealed class EachFactOnceTests
 
         var value = FieldMenu(shell, "API_TOKEN");
         var row = value.GetVisualAncestors().OfType<FieldRow>().First();
-        Assert.Equal(new Button[] { value.RevealToggle!, value.CopyButton! }, row.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible));
+        var more = Assert.Single(row.GetVisualDescendants().OfType<RowMenuButton>());
+        Assert.Equal(new Button[] { value.RevealToggle!, value.CopyButton!, more }, row.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible));
         Assert.Equal("Copy API_TOKEN", AutomationProperties.GetName(value.CopyButton!));
         Assert.Equal("protected", ToolTip.GetTip(row));
 
         var menu = PressMenu(FieldMenu(shell, "API_TOKEN"));
-        Assert.Equal(["API_TOKEN", "Copy", "Reveal", "Edit", "Copy name", "-", "Generate value…", "Type…", "Remove field"], Headers(menu));
+        Assert.Equal(["API_TOKEN", "Copy", "Reveal", "Edit", "Copy name", "-", "Generate value…", "Type…", "Delete field"], Headers(menu));
         Assert.All(menu.Items.OfType<MenuItem>(), item => Assert.True(item.IsEffectivelyEnabled, $"{item.Header} is off"));
         menu.Hide();
         RenderedShell.Drain();
 
         menu = PressMenu(FieldMenu(shell, "Region"));
-        Assert.Equal(["Region", "Copy", "Reveal", "Edit", "Copy name", "-", "Type…", "Remove field"], Headers(menu));
+        Assert.Equal(["Region", "Copy", "Reveal", "Edit", "Copy name", "-", "Type…", "Delete field"], Headers(menu));
         menu.Hide();
     });
 
@@ -103,7 +104,7 @@ public sealed class EachFactOnceTests
         entries.Detail.TypePopover!.CloseCommand.Execute(null);
         shell.Settle();
 
-        Choose(PressMenu(FieldMenu(shell, "API_TOKEN")), "Remove field");
+        Choose(PressMenu(FieldMenu(shell, "API_TOKEN")), "Delete field");
         Assert.True(entries.Detail!.IsRemovingField);
         Assert.True(shell.Named<Button>("KeepField").IsFocused, "Cancel does not hold the keyboard over a removal");
     });
@@ -126,7 +127,7 @@ public sealed class EachFactOnceTests
         Assert.False(Command("Generate value…").CanRun());
         Assert.True(Command("Type…").CanRun());
 
-        Command("Remove field").Run();
+        Command("Delete field").Run();
         RenderedShell.Drain();
         Assert.True(entries.Detail!.IsRemovingField);
     });

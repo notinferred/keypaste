@@ -835,6 +835,33 @@ public static class ProjectRecords
         }
     }
 
+    /// <summary>The ID each record gives the variable one item's field holds.</summary>
+    internal static IReadOnlyList<string> VariableIdsOf(IReadOnlyList<StoredProjectRecord> stored, string item, string field) =>
+        [.. Parse(stored).Select(record => record.VariableId(item, field)).OfType<string>()];
+
+    /// <summary>Follows a removed field put back as it was: each record that keeps one of its variable's IDs as removed gives it that ID again.</summary>
+    /// <param name="stored">The records as the vault holds them.</param>
+    /// <param name="item">The item's UUID.</param>
+    /// <param name="field">The field.</param>
+    /// <param name="ids">The IDs the variable had, from <see cref="VariableIdsOf"/>.</param>
+    /// <param name="write">Writes one record, as <see cref="Vault.WriteProjectRecord"/> does.</param>
+    internal static void FollowFieldBack(
+        IReadOnlyList<StoredProjectRecord> stored, string item, string field, IReadOnlyList<string> ids, Func<Guid?, string, IReadOnlyDictionary<string, string>, bool> write)
+    {
+        foreach (var record in Parse(stored))
+        {
+            if (record.VariableId(item, field) is null && record.Removed.FirstOrDefault(id => ids.Contains(id, StringComparer.Ordinal)) is { } back)
+            {
+                var updated = record with
+                {
+                    Variables = [.. record.Variables, new ProjectVariableId(back, item, field)],
+                    Removed = [.. record.Removed.Where(id => !string.Equals(id, back, StringComparison.Ordinal))],
+                };
+                write(updated.Entry, updated.Name, Encode(updated));
+            }
+        }
+    }
+
     /// <summary>Points each variable the vault upgrade moved from a home item at its own item in every record, keeping its ID.</summary>
     /// <param name="stored">The records as the vault holds them.</param>
     /// <param name="moved">The variables moved.</param>
