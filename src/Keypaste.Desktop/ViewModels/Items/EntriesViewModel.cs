@@ -88,7 +88,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         DeleteCommand = new AsyncRelayCommand(
             DeleteOrAskAsync,
             () => Selected is not null && !IsConfirmingDelete && ChosenCanChange);
-        ConfirmDeleteCommand = new AsyncRelayCommand(DeleteAsync, () => IsConfirmingDelete);
+        ConfirmDeleteCommand = new AsyncRelayCommand(() => DeleteAsync(_asked), () => IsConfirmingDelete);
         CancelDeleteCommand = new RelayCommand(
             () => IsConfirmingDelete = false,
             () => IsConfirmingDelete);
@@ -568,12 +568,22 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// and <see cref="DeletePrompt"/> says which vault this is rather than guessing.
     /// </remarks>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DeletePrompt), nameof(DeleteAction))]
     [NotifyCanExecuteChangedFor(nameof(DeleteCommand), nameof(ConfirmDeleteCommand), nameof(CancelDeleteCommand))]
     internal partial bool IsConfirmingDelete { get; private set; }
 
     /// <summary>What the confirmation asks, which only a vault with its Trash turned off asks, since there a delete is for good.</summary>
-    internal string DeletePrompt =>
-        Selected is { } row ? $"Delete {row.SentenceName} forever?" : string.Empty;
+    internal string DeletePrompt => Asked switch
+    {
+        [] => string.Empty,
+        [var row] => $"Delete {row.SentenceName} forever?",
+        var several => UseText.DeleteItemsForeverQuestion(several.Count),
+    };
+
+    /// <summary>The confirmation's action, named for how many items it erases.</summary>
+    internal string DeleteAction => UseText.DeleteItemsForever(Asked.Count);
+
+    private IReadOnlyList<EntryRow> Asked => IsConfirmingDelete ? _asked : Chosen;
 
     /// <summary>The list's sorts: each of its columns, and which way the one in force runs.</summary>
     internal IReadOnlyList<SortChoice> SortChoices => Table.SortChoices;
@@ -894,7 +904,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
     }
 
-    /// <summary>Copies the selected item beside it, under a new title, and selects the copy.</summary>
+    /// <summary>Copies the chosen items, each beside itself under a new title, and selects the open one's copy.</summary>
     internal AsyncRelayCommand DuplicateCommand { get; }
 
     /// <summary>Shows a toast, such as the vault a new item was saved in.</summary>
@@ -1511,6 +1521,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(ItemVaultTitle));
         OnPropertyChanged(nameof(DeletePrompt));
         OnPropertyChanged(nameof(Chosen));
+        OnPropertyChanged(nameof(HasSeveralChosen));
         OnPropertyChanged(nameof(MoveChoices));
         OnPropertyChanged(nameof(MoveMatches));
         OnPropertyChanged(nameof(MoveTitle));
@@ -1622,34 +1633,74 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
     }
 
-    private async Task DeleteOrAskAsync()
+    /// <summary>The rows the question about deleting for good names, so its answer erases those and no others.</summary>
+    private IReadOnlyList<EntryRow> _asked = [];
+
+    partial void OnIsConfirmingDeleteChanged(bool value)
     {
-        if (Selected is { } row && SessionOf(row).Read(vault => vault.RecyclesDeletedEntries, false))
+        if (!value)
         {
-            await DeleteAsync().ConfigureAwait(true);
-        }
-        else
-        {
-            IsConfirmingDelete = true;
+            _asked = [];
         }
     }
 
-    private async Task DeleteAsync()
+    private async Task DeleteOrAskAsync()
     {
-        Offer(null, null);
+        var rows = Chosen;
 
-        if (Selected is not { } row)
+        if (!AreOfOneVault(rows, "go to Trash together"))
         {
             return;
         }
 
-        var session = SessionOf(row);
-        var write = await session.WriteAsync(
-            vault => (Outcome: vault.RemoveEntry(row.Name, out var id), Recycled: id),
-            removal => removal.Outcome != DeletionOutcome.NothingMatched,
-            DroppedEdit.Of(session.Identity, row.Name)).ConfigureAwait(true);
+        if (rows is [var first, ..] && SessionOf(first).Read(vault => vault.RecyclesDeletedEntries, false))
+        {
+            await DeleteAsync(rows).ConfigureAwait(true);
+        }
+        else
+        {
+            _asked = rows;
+            IsConfirmingDelete = true;
+        }
+    }
 
-        if (write.Problem("delete this again") is { } problem)
+    /// <summary>Whether the rows are of one vault, whose one save changes them all or none; says so when they are not.</summary>
+    private bool AreOfOneVault(IReadOnlyList<EntryRow> rows, string act)
+    {
+        if (rows.All(row => SameVault(row, SessionOf(rows[0]))))
+        {
+            return true;
+        }
+
+        Error = $"Items from two vaults cannot {act}. Choose items of one vault.";
+        return false;
+    }
+
+    /// <summary>What a lost change to the rows is said to be about: the one item, or how many.</summary>
+    private static DroppedEdit? About(AppVaultSession session, IReadOnlyList<EntryRow> rows) =>
+        rows is [var only] ? DroppedEdit.Of(session.Identity, only.Name) : DroppedEdit.Of(session.Identity, UseText.Items(rows.Count));
+
+    /// <summary>Deletes the rows' items, of one vault, in one save: all of them, or none when one is gone.</summary>
+    private async Task DeleteAsync(IReadOnlyList<EntryRow> rows)
+    {
+        Offer(null, null);
+
+        if (rows is not [var first, ..])
+        {
+            return;
+        }
+
+        var session = SessionOf(first);
+        var open = (Selected ?? first).Name;
+        EntryName[] names = [.. rows.Select(row => row.Name)];
+        var write = await session.WriteAsync(
+            vault => names.All(name => vault.Find(name) is not null)
+                ? names.Select(name => (Outcome: vault.RemoveEntry(name, out var id), Recycled: id)).ToArray()
+                : [],
+            removals => removals.Length > 0,
+            About(session, rows)).ConfigureAwait(true);
+
+        if (write.Problem(rows.Count == 1 ? "delete this again" : "delete them again") is { } problem)
         {
             Error = problem;
             return;
@@ -1659,17 +1710,19 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         if (write.Outcome == WriteOutcome.NothingToSave)
         {
-            Error = "That item is not in this vault any more. Choose another.";
+            Error = rows.Count == 1
+                ? "That item is not in this vault any more. Choose another."
+                : "One of those items is not in this vault any more, so none was deleted. Choose them again.";
             Reload();
             return;
         }
 
-        var (outcome, recycled) = write.Value;
-        var name = row.SentenceName;
+        RecycledEntryId[] recycled = [.. write.Value!.Where(removal => removal.Outcome == DeletionOutcome.Recycled).Select(removal => removal.Recycled)];
+        var name = rows.Count == 1 ? first.SentenceName : UseText.Items(rows.Count);
 
-        if (outcome == DeletionOutcome.Recycled)
+        foreach (var id in recycled)
         {
-            session.NotePersonDeleted(recycled);
+            session.NotePersonDeleted(id);
         }
 
         Select(null);
@@ -1677,21 +1730,26 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         // Last, because Reload and the selection it clears both drop a pending offer.
         Offer(
-            outcome == DeletionOutcome.Recycled
+            recycled.Length > 0
                 ? new Undoable(
                     vault => PutBack(vault, recycled),
-                    () => ShowPutBack(row.Name, session),
+                    () => ShowPutBack(open, session),
                     Restores: true,
                     Vault: session)
                 : null,
-            outcome == DeletionOutcome.Recycled
+            recycled.Length > 0
                 ? UseText.MovedToTrash(name)
                 : $"Deleted {name}.",
-            name);
+            rows.Count == 1 ? name : null);
     }
 
-    private static bool PutBack(Vault vault, RecycledEntryId recycled) =>
-        vault.RestoreRecycled(recycled) is RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot;
+    /// <summary>Restores every item from Trash, or none when one is no longer there.</summary>
+    private static bool PutBack(Vault vault, IReadOnlyList<RecycledEntryId> recycled)
+    {
+        var held = vault.ReadRecycled().Select(row => row.Id).ToHashSet();
+        return recycled.All(held.Contains)
+            && recycled.Select(vault.RestoreRecycled).ToList().TrueForAll(outcome => outcome is RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot);
+    }
 
     internal const string CouldNotUndo = "That could not be undone, because the vault has changed since. Nothing was changed. Make the change by hand.";
 
@@ -1761,65 +1819,109 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     }
 
     /// <summary>
-    /// Copies the selected item beside it in one core write, selects the copy and says which project tags
-    /// it left out.
+    /// Copies every chosen item beside itself in one save, all of them or none, selects the open item's copy and says which project tags
+    /// the copies left out.
     /// </summary>
     /// <remarks>
     /// The copy is held in the result and followed as an organized item is, so it does not vanish under a
-    /// query its new title no longer answers. A project takes one item for each variable, so the
+    /// query its new title no longer answers. A project takes one item for each variable, so a
     /// copy is in no project until somebody tags it, and the note says so.
     /// </remarks>
     private async Task DuplicateAsync()
     {
-        if (Selected is not { } row)
+        var rows = Chosen;
+
+        if (rows.Count == 0 || !AreOfOneVault(rows, "be duplicated together"))
         {
             return;
         }
 
         CloseOtherForms();
 
-        var session = SessionOf(row);
+        var session = SessionOf(rows[0]);
+        var open = Math.Max(rows.ToList().FindIndex(IsSelected), 0);
         var write = await session.WriteAsync(
-            vault => (Outcome: vault.CloneEntry(row.Name, out var copy, out var dropped), Copy: copy, Dropped: dropped),
-            result => result.Outcome == OrganizeOutcome.Copied,
-            DroppedEdit.Of(session.Identity, row.Name)).ConfigureAwait(true);
+            vault =>
+            {
+                // Every refusal is found before anything is copied, so it is all or none.
+                foreach (var row in rows)
+                {
+                    if (vault.CloneRefusal(row.Name) is { } refusal)
+                    {
+                        return new Copies([], [], row, refusal);
+                    }
+                }
 
-        if (write.Problem("duplicate it again") is { } problem)
+                List<EntryName> made = [];
+                List<string> dropped = [];
+
+                foreach (var row in rows)
+                {
+                    vault.CloneEntry(row.Name, out var copy, out var left);
+                    made.Add(copy!);
+                    dropped.AddRange(left);
+                }
+
+                return new Copies(made, [.. dropped.Distinct(StringComparer.Ordinal)], null, default);
+            },
+            copies => copies.Made.Count > 0,
+            About(session, rows)).ConfigureAwait(true);
+
+        if (write.Problem(rows.Count == 1 ? "duplicate it again" : "duplicate them again") is { } problem)
         {
             Error = problem;
             return;
         }
 
-        if (write.Outcome == WriteOutcome.NothingToSave || write.Value.Copy is not { } made)
+        var copies = write.Value!;
+
+        if (copies.RefusedRow is { } refused)
         {
-            Error = write.Value.Outcome == OrganizeOutcome.NameRefused
-                ? "keypaste could not give a copy of this item a title it accepts. Rename the item, then duplicate it."
-                : "That item is not in this vault any more. Choose another.";
+            Error = (copies.Refusal, rows.Count) switch
+            {
+                (OrganizeOutcome.NameRefused, 1) => "keypaste could not give a copy of this item a title it accepts. Rename the item, then duplicate it.",
+                (OrganizeOutcome.NameRefused, _) => $"keypaste could not give a copy of {refused.SentenceName} a title it accepts, so nothing was duplicated. Rename it, then duplicate them again.",
+                (_, 1) => "That item is not in this vault any more. Choose another.",
+                _ => "One of those items is not in this vault any more, so nothing was duplicated. Choose them again.",
+            };
             return;
         }
 
         Error = null;
-        Pin(made, session);
-        Reselect(made, session);
+        Pin(copies.Made[open], session);
+        Reselect(copies.Made[open], session);
         Offer(
-            new Undoable(vault => vault.RemoveEntry(made, out _) != DeletionOutcome.NothingMatched, () => ShowPutBack(row.Name, session), Vault: session),
-            Duplicated(row.Title, made.Title, write.Value.Dropped));
+            new Undoable(vault => RemoveAll(vault, copies.Made), () => ShowPutBack(rows[open].Name, session), Vault: session),
+            Duplicated(rows, copies));
     }
 
-    /// <summary>What the app says a duplicate made, naming any project tag the copy left out and never a value.</summary>
-    private static string Duplicated(string title, string copy, IReadOnlyList<string> dropped)
-    {
-        var made = $"Duplicated {EntryNameSanitizer.Sanitize(title).Text} as {EntryNameSanitizer.Sanitize(copy).Text}.";
+    /// <summary>What one Duplicate did: each copy's name and the project tags the copies left out, or the row refused and why, when nothing was copied.</summary>
+    private sealed record Copies(IReadOnlyList<EntryName> Made, IReadOnlyList<string> Dropped, EntryRow? RefusedRow, OrganizeOutcome Refusal);
 
-        if (dropped.Count == 0)
+    /// <summary>Undo of a duplicate: every copy goes, or none when one is gone already.</summary>
+    private static bool RemoveAll(Vault vault, IReadOnlyList<EntryName> made) =>
+        made.All(copy => vault.Find(copy) is not null)
+        && made.Select(copy => vault.RemoveEntry(copy, out _)).ToList().TrueForAll(outcome => outcome != DeletionOutcome.NothingMatched);
+
+    /// <summary>What the app says a duplicate made, naming any project tag the copies left out and never a value.</summary>
+    private static string Duplicated(IReadOnlyList<EntryRow> rows, Copies copies)
+    {
+        var made = rows.Count == 1
+            ? $"Duplicated {EntryNameSanitizer.Sanitize(rows[0].Title).Text} as {EntryNameSanitizer.Sanitize(copies.Made[0].Title).Text}."
+            : $"Duplicated {UseText.Items(rows.Count)}.";
+
+        if (copies.Dropped.Count == 0)
         {
             return made;
         }
 
-        var tags = string.Join(", ", dropped.Select(tag => EntryNameSanitizer.Sanitize(tag).Text));
-        var which = dropped.Count == 1 ? $"the project tag {tags}" : $"the project tags {tags}";
+        var tags = string.Join(", ", copies.Dropped.Select(tag => EntryNameSanitizer.Sanitize(tag).Text));
+        var which = copies.Dropped.Count == 1 ? $"the project tag {tags}" : $"the project tags {tags}";
+        const string Why = "because a project takes one item for each variable.";
 
-        return $"{made} The copy leaves out {which}, because a project takes one item for each variable. Tag the copy to put it in another project.";
+        return rows.Count == 1
+            ? $"{made} The copy leaves out {which}, {Why} Tag the copy to put it in another project."
+            : $"{made} The copies leave out {which}, {Why} Tag a copy to put it in another project.";
     }
 
     /// <summary>

@@ -146,6 +146,7 @@
   <x:Double x:Key="KpFontSizeMask">14</x:Double>
   <!-- A mask's dots set 0.12em of their 14 px apart. -->
   <x:Double x:Key="KpLetterSpacingMask">1.68</x:Double>
+  <x:Double x:Key="KpLetterSpacingMacKeys">1</x:Double>
   <!-- A plain value at the body size, -0.01em. -->
   <x:Double x:Key="KpLetterSpacingValue">-0.13</x:Double>
   <!-- A title at 20: words at -0.01em, a machine name in the monospace at -0.02em. -->
@@ -165,6 +166,8 @@
   <!-- Half of a common laptop's screen wide, so two windows sit side by side. -->
   <x:Double x:Key="KpWindowMinWidth">720</x:Double>
   <x:Double x:Key="KpWindowMinHeight">520</x:Double>
+  <!-- At 200% text on a 1080-line screen the window has 450 to 515; under this the whole window scrolls. -->
+  <x:Double x:Key="KpBodyMinHeight">440</x:Double>
   <x:Double x:Key="KpSideWidth">244</x:Double>
   <GridLength x:Key="KpSideColumn">244</GridLength>
   <x:Double x:Key="KpListWidth">320</x:Double>
@@ -444,6 +447,8 @@
   <!-- A boxed table's row whose value runs to more than one line, 9 above and below it. -->
   <Thickness x:Key="KpTableTallRowPad">14,9,12,9</Thickness>
   <Thickness x:Key="KpTallValueMargin">8,9,0,10</Thickness>
+  <!-- Even above and below, so a label of one line stays centred in the 38 of its row. -->
+  <Thickness x:Key="KpBoxedLabelMargin">0,9</Thickness>
   <Thickness x:Key="KpWideTallRowPad">0,10</Thickness>
   <!-- A line under a boxed table, 8 below it with the section's 6. -->
   <Thickness x:Key="KpTableNoteMargin">0,2,0,0</Thickness>

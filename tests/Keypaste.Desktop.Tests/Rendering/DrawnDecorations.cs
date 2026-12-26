@@ -24,7 +24,12 @@ internal static class DrawnDecorations
         typeof(WindowDrawnDecorations).GetProperty("TitleBarHeightOverride", BindingFlags.Instance | BindingFlags.NonPublic)!
             .SetValue(decorations, Keypaste.Desktop.Views.Shell.WindowChrome.TitleBarHeight * zoom);
 
+        SayInOwnTitleBar(window, true);
         WindowInput.Drain();
         return host;
     }
+
+    /// <summary>Tells <paramref name="window"/> whether its controls are over keypaste's own title bar, which the platform answers and the headless one always denies.</summary>
+    internal static void SayInOwnTitleBar(Window window, bool isIn) =>
+        typeof(Window).GetProperty(nameof(Window.IsExtendedIntoWindowDecorations))!.SetValue(window, isIn);
 }

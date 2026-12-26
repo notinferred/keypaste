@@ -410,18 +410,14 @@ internal sealed partial class KeePassInterop
         copy = null;
         dropped = [];
 
-        if (Locate(source) is not { } found)
+        if (CloneRefusal(source) is { } refusal)
         {
-            return OrganizeOutcome.NothingMatched;
+            return refusal;
         }
 
+        var found = Locate(source)!.Value;
         string sourceTitle = ReadField(found.Entry, PwDefs.TitleField);
         string groupPath = PathOf(found.Group)!;
-
-        if (!VaultNameRules.IsValidTitle(CopyTitle(sourceTitle, 1), out _))
-        {
-            return OrganizeOutcome.NameRefused;
-        }
 
         var projected = Projected(null, null, null, null);
         string title;
@@ -464,10 +460,15 @@ internal sealed partial class KeePassInterop
         copy = new EntryName(groupPath, title) { Uuid = source.Uuid is null ? null : clone.Uuid.ToHexString() };
         dropped = projectTags;
         return OrganizeOutcome.Copied;
-
-        static string CopyTitle(string title, int copies) =>
-            copies == 1 ? $"{title} (copy)" : Invariant($"{title} (copy {copies})");
     }
+
+    /// <summary>Why <see cref="CloneEntry"/> would refuse this, or null when it would write.</summary>
+    internal OrganizeOutcome? CloneRefusal(EntryName source) => Locate(source) is not { } found
+        ? OrganizeOutcome.NothingMatched
+        : VaultNameRules.IsValidTitle(CopyTitle(ReadField(found.Entry, PwDefs.TitleField), 1), out _) ? null : OrganizeOutcome.NameRefused;
+
+    private static string CopyTitle(string title, int copies) =>
+        copies == 1 ? $"{title} (copy)" : Invariant($"{title} (copy {copies})");
 
     /// <summary>
     /// Every live entry's name as it would be <em>after</em> a write, without performing it, with

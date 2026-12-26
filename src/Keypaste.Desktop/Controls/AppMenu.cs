@@ -1,5 +1,7 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Keypaste.Desktop.Platform;
+
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
@@ -106,7 +108,7 @@ internal static class AppMenu
     {
         var item = new NativeMenuItem(command.HeaderNow)
         {
-            Command = command.MenuCommand(),
+            Command = OncePerPress(command).MenuCommand(),
             CommandParameter = command,
             Gesture = command.Shown,
             IsVisible = command.IsShown,
@@ -120,6 +122,17 @@ internal static class AppMenu
         };
         return item;
     }
+
+    private static AppCommand OncePerPress(AppCommand command) => !command.OncePerPress ? command : command with
+    {
+        Run = () =>
+        {
+            if (!MacMenuKeys.IsRepeat())
+            {
+                command.Run();
+            }
+        },
+    };
 
     // Its entries are read again as it is about to show, so Open recent lists what recent.toml holds now.
     private static NativeMenuItem NativeSubmenu(AppSubmenu submenu)

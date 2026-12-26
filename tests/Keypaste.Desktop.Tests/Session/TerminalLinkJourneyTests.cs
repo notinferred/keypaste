@@ -143,6 +143,11 @@ public sealed class TerminalLinkJourneyTests
 
             // Settings › General holds the link, and on a Mac, where Link asks for an administrator's password, the line for the person's own shell file.
             var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(root.Content).DataContext);
+
+            // That agents and the CLI use this vault is news that leaves by itself, not a notice that covers the rows until it is closed.
+            Assert.Null(shell.Notice);
+            Assert.Equal(UnlockViewModel.ChosenNotice, shell.Said());
+
             Chord(main, PhysicalKey.Digit4);
             var settings = Assert.IsType<SettingsViewModel>(shell.Content);
             WindowInput.Drain();

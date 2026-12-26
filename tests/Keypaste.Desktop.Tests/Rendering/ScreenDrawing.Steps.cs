@@ -148,7 +148,6 @@ internal static partial class ScreenDrawing
         ["1111-private-key"] = new(sample => sample with
         {
             Fields = [.. sample.Fields!.Select(field => field.Name == "Private key" ? field with { Value = FieldScreensExport.DemoKey, Type = nameof(FieldType.PrivateKey) } : field)],
-            Tables = [.. sample.Tables!.Select(row => row.Split(", imported from")[0])],
             Menus = null,
         }, Show: drawing => OpenFieldMenu(drawing, "Private key")),
         ["1112-certificate"] = new(CertificateItem, AttachChain),

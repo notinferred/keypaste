@@ -38,12 +38,12 @@ public sealed class AppClaim : IDisposable
     private static readonly TimeSpan _deliveryBound = TimeSpan.FromSeconds(1);
     private static readonly byte[] _shown = [1];
 
-    private readonly FileStream? _held;
+    private readonly ClaimHold? _held;
     private readonly Lock _late = new();
     private Task? _lateShow;
     private int _requests;
 
-    private AppClaim(FileStream? held, string endpoint)
+    private AppClaim(ClaimHold? held, string endpoint)
     {
         _held = held;
         Endpoint = endpoint;
@@ -74,12 +74,12 @@ public sealed class AppClaim : IDisposable
         var endpoint = EndpointFor(home);
         var directory = Path.Combine(home, VaultClaim.DirectoryName);
         var path = Path.Combine(directory, FileName);
-        FileStream? held = null;
+        ClaimHold? held = null;
 
         try
         {
             HomeFiles.CreateOwnerOnlyFolder(directory);
-            held = HomeFiles.Hold(path);
+            held = ClaimHold.Take(path);
             claim = new AppClaim(held, endpoint);
             held = null;
             return true;

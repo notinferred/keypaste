@@ -429,14 +429,51 @@ public sealed class ClosedAppTests : IDisposable
         Assert.Equal(ClaimState.Free, ClaimLook.StateInReads(() => missed, 8, 2, 1234));
     }
 
-    // The wait for a claim's holder starts again, with a new deadline, at each read that finds the claim not taken (run 48592842157).
+    // Other programs' locks can hide a held one from every read of the list, so a claim's holder is found without it.
     [Fact]
-    public void A_claim_held_while_reads_of_Linuxs_lock_list_miss_it_still_reads_as_taken()
+    public void A_claim_that_every_read_of_Linuxs_lock_list_misses_still_reads_as_taken_until_it_is_let_go()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "only Linux reads the claim from /proc/locks");
 
         Assert.True(AppClaim.TryAcquire(_home, out var claim));
         using (claim)
+        {
+            Assert.True(AppClaim.IsTaken(_home, () => []), "a held claim read as not taken while every read missed its lock");
+            Assert.True(AppClaim.IsTaken(_home, () => []), "a look at a held claim took its mark away");
+        }
+
+        Assert.False(AppClaim.IsTaken(_home), "a claim let go of read as taken");
+    }
+
+    // A program being started holds a copy of each of this process's handles until it runs.
+    [Fact]
+    public void A_claim_let_go_of_reads_as_free_though_a_copy_of_its_handle_is_still_open()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "only Linux marks a claim beside its lock");
+
+        Assert.True(AppClaim.TryAcquire(_home, out var claim));
+        using (claim)
+        {
+            var handle = Directory.GetFiles("/proc/self/fd").Single(file => new FileInfo(file).LinkTarget?.EndsWith($"{Path.GetFileName(_home)}/{VaultClaim.DirectoryName}/{AppClaim.FileName}", StringComparison.Ordinal) == true);
+            using var copy = new Microsoft.Win32.SafeHandles.SafeFileHandle(dup(int.Parse(Path.GetFileName(handle), System.Globalization.CultureInfo.InvariantCulture)), ownsHandle: true);
+            Assert.False(copy.IsInvalid, "the claim's handle was not copied");
+
+            claim.Dispose();
+
+            Assert.False(AppClaim.IsTaken(_home), "a claim let go of read as taken");
+        }
+    }
+
+    // A claim without the mark is one an earlier keypaste holds, found in the lock list alone. The wait for a claim's holder starts
+    // again, with a new deadline, at each read that finds the claim not taken (run 48592842157).
+    [Fact]
+    public void An_earlier_keypastes_claim_held_while_reads_of_Linuxs_lock_list_miss_it_still_reads_as_taken()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "only Linux reads the claim from /proc/locks");
+
+        var folder = Path.Combine(_home, VaultClaim.DirectoryName);
+        HomeFiles.CreateOwnerOnlyFolder(folder);
+        using (HomeFiles.Hold(Path.Combine(folder, AppClaim.FileName)))
         {
             var others = ClaimLook.ReadLockList().Where(line => !line.Contains(" FLOCK ", StringComparison.Ordinal)).ToArray();
             var reads = 0;
@@ -444,6 +481,9 @@ public sealed class ClosedAppTests : IDisposable
             Assert.True(AppClaim.IsTaken(_home, () => ++reads <= 2 ? others : ClaimLook.ReadLockList()), "a held claim read as not taken while reads missed its lock");
         }
     }
+
+    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "dup", ExactSpelling = true, SetLastError = true)]
+    private static extern int dup(int descriptor);
 
     private ClosedApp Closed(FakeAppStarter app, TimeProvider clock) => new(app, _home, clock);
 

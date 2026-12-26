@@ -11,6 +11,7 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Settings;
 using Keypaste.Desktop.Views.Shell;
@@ -189,7 +190,7 @@ public sealed class InterfaceZoomTests
     });
 
     [Fact]
-    public Task On_a_small_screen_the_body_keeps_its_minimum_and_scrolls_to_every_control() => HeadlessSession.On(() =>
+    public Task On_a_small_screen_the_body_keeps_its_least_size_and_scrolls_to_every_control() => HeadlessSession.On(() =>
     {
         InterfaceZoom.Set(200);
         using var shell = new RenderedShell("keypaste-zoom-small-");
@@ -200,7 +201,7 @@ public sealed class InterfaceZoomTests
         shell.Frame();
 
         var scroller = shell.Window.GetVisualDescendants().OfType<ScrollViewer>().First();
-        Assert.Equal(new Size(1440, 1040), scroller.Extent);
+        Assert.Equal(new Size(1440, 880), scroller.Extent);
         Assert.Empty(ReachableControls.Problems(shell.Window));
 
         var lockButton = shell.Window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "LockButton");
@@ -208,6 +209,35 @@ public sealed class InterfaceZoomTests
         WindowInput.Drain();
         shell.Frame();
         Assert.True(new Rect(shell.Window.ClientSize).Contains(InWindow(lockButton, shell.Window)), $"lock at {InWindow(lockButton, shell.Window)}");
+    });
+
+    /// <summary>A 1080-line screen has fewer than the window's 520 design pixels left at 200% once a menu bar, Dock or taskbar has its part: only lists and panes scroll there.</summary>
+    [Theory]
+    [InlineData(1032)]
+    [InlineData(970)]
+    [InlineData(900)]
+    public Task At_200_percent_on_a_full_HD_screen_the_windows_frame_stays_in_view(int height) => HeadlessSession.On(() =>
+    {
+        InterfaceZoom.Set(200);
+        using var shell = new RenderedShell("keypaste-zoom-full-hd-");
+        shell.Window.MinHeight = 0;
+        shell.Window.Width = 1920;
+        shell.Window.Height = height;
+        shell.Shell.ShowToast(new string('n', 60), ToastTone.Information);
+        shell.Frame();
+
+        var scroller = shell.Window.GetVisualDescendants().OfType<ScrollViewer>().First();
+        Assert.Equal(scroller.Viewport, scroller.Extent);
+        var window = new Rect(shell.Window.ClientSize);
+        var foot = shell.Named<ListBox>("RailFoot").GetVisualDescendants().OfType<ListBoxItem>().Last();
+        var toast = shell.Window.GetVisualDescendants().OfType<ToastBox>().Single(box => box.IsEffectivelyVisible);
+
+        foreach (var part in new Control[] { shell.Named<Border>("TitleBar"), foot, toast })
+        {
+            Assert.True(window.Contains(InWindow(part, shell.Window)), $"{part.Name ?? part.GetType().Name} at {InWindow(part, shell.Window)} of {window}");
+        }
+
+        Assert.Empty(ReachableControls.Problems(shell.Window));
     });
 
     private static (StackPanel Page, ScrollViewer Scroller, TextBox Field) Tall()
@@ -247,7 +277,7 @@ public sealed class InterfaceZoomTests
     {
         InterfaceZoom.Set(200);
         var first = new Button { Content = "first", Margin = new Thickness(4) };
-        var last = new Button { Content = "last", Margin = new Thickness(600, 400, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        var last = new Button { Content = "last", Margin = new Thickness(600, 360, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         var body = new StackPanel { Children = { first, last } };
         var window = new Window { Width = 500, Height = 300, Content = new ZoomFrame(body) };
         window.Show();

@@ -390,6 +390,29 @@ public sealed class LogViewTests
         window.Close();
     });
 
+    /// <summary>A name too long for its column ends in it, a gap short of the sentence, and its tooltip has the rest.</summary>
+    [Theory]
+    [InlineData(600)]
+    [InlineData(976)]
+    public Task A_long_agents_name_stays_clear_of_the_sentence(int width) => HeadlessSession.On(() =>
+    {
+        const string name = "windsurf-cascade-background-agent";
+        using var home = new TempAuditHome();
+        home.Write(Release(AuditMethod.Prompt, "approved once") with { Client = new AuditClient(AuditActor.Agent, name, "0.9.2", null) });
+        var window = new Window { Width = width, Height = 600, Content = new LogView { DataContext = new LogViewModel(home.Home) } };
+        window.Show();
+        WindowInput.Drain();
+
+        var actor = window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == name);
+        var sentence = Sentences(window).Single();
+        var end = actor.TranslatePoint(new Point(actor.Bounds.Width, 0), window)!.Value.X;
+        var start = sentence.TranslatePoint(default, window)!.Value.X;
+        Assert.Contains(actor.TextLayout.TextLines, line => line.HasCollapsed);
+        Assert.True(end <= start - 8, $"the name ends at {end} and the sentence starts at {start}");
+        Assert.Equal(name, ToolTip.GetTip(actor));
+        window.Close();
+    });
+
     private static List<TextBlock> Sentences(Window window) =>
         [.. window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible && block.Name == "RowSentence")];
 

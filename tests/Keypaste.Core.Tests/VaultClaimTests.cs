@@ -70,6 +70,23 @@ public sealed class VaultClaimTests : IDisposable
         command.Dispose();
     }
 
+    /// <summary>Other programs' locks can hide a held one from every read of Linux's lock list, so the holder is found without it.</summary>
+    [Fact]
+    public void A_vaults_claim_is_found_held_though_every_read_of_Linuxs_lock_list_misses_it()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "only Linux reads the claim from /proc/locks");
+
+        Assert.True(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.DesktopApp, out var app, out _));
+        var claim = Path.Combine(_home, VaultClaim.DirectoryName, app.Vault.Key + ".lock");
+
+        using (app)
+        {
+            Assert.Equal(ClaimState.Held, ClaimLook.Look(claim, () => []));
+        }
+
+        Assert.Equal(ClaimState.Free, ClaimLook.Look(claim));
+    }
+
     /// <summary>An app that holds the vault and is locked on it or still unlocking it listens for it, so a request waits there instead of being told it can't reach the app.</summary>
     [Fact]
     public async Task An_app_holding_a_vault_is_out_of_reach_only_while_it_takes_connections_nowhere_for_it()
