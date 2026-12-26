@@ -663,10 +663,11 @@ public sealed class SessionAuthorityRunTests : IDisposable
 
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var renewed = await AttachedAsync(owner);
+        _fixture.Clock.Advance(TimeSpan.FromSeconds(20));
         var again = await renewed.ReleaseRunAsync(Run(command: ["npm", "run", "migrate", "--verbose"]), Token);
         var other = await renewed.ReleaseRunAsync(Run() with { Profile = "prod" }, Token);
 
-        Assert.Equal(AuditMethod.Cooldown, again!.Method);
+        Assert.Equal((AuditMethod.Cooldown, ApproverFixture.RefusedLately), (again!.Method, again.Reason));
         Assert.NotEqual(AuditMethod.Cooldown, other!.Method);
         Assert.Equal(2, _fixture.Channel.Asked);
     }

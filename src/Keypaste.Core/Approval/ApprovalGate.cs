@@ -101,13 +101,19 @@ public sealed partial class ApprovalGate : IDisposable
     /// <summary>Why a terminal's edit was not put to the person, and when it can be asked again.</summary>
     /// <param name="otherwise">What the person can do instead, said after "or".</param>
     /// <returns>The sentence.</returns>
-    internal string CoolingDown(string otherwise)
-    {
-        var seconds = (int)Math.Ceiling(CooldownLeft(AskedForMore).TotalSeconds);
+    internal string CoolingDown(string otherwise) =>
+        "a request from a terminal to change the vault was refused or went unanswered a moment ago, so this one was not put to the person; "
+            + $"try again in {CooldownLeft([AskedForMore])}, or {otherwise}";
 
-        return "a request from a terminal to change the vault was refused or went unanswered a moment ago, so this one was not put to the person; "
-            + $"try again in {ApprovalLimits.Describe(Math.Max(seconds, 1))}, or {otherwise}";
-    }
+    /// <summary>Why an agent's request was not put to the person, and when it can be asked again.</summary>
+    /// <param name="cooldownKeys">What counts as "the same request".</param>
+    /// <param name="what">What was refused.</param>
+    /// <returns>The sentence, in keypaste's own words.</returns>
+    internal string RefusedLately(IEnumerable<string> cooldownKeys, string what = "the same request") =>
+        $"{what} was refused a moment ago and can be asked again in {CooldownLeft(cooldownKeys)}";
+
+    private string CooldownLeft(IEnumerable<string> cooldownKeys) =>
+        ApprovalLimits.Describe(Math.Max((int)Math.Ceiling(cooldownKeys.Max(CooldownLeft).TotalSeconds), 1));
 
     /// <summary>Who an agent's request waits its turn as: the bridge's label, or its connection when it gives none.</summary>
     /// <param name="label">The bridge's raw label, or null.</param>

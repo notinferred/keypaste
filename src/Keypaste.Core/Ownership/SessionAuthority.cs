@@ -1262,6 +1262,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         var answer = ApprovalAnswer.NoChannel;
+        var refusedLately = string.Empty;
         IReadOnlyList<string> shown = [];
         IReadOnlyList<string> items = [];
         AuditDecider? decider = null;
@@ -1417,6 +1418,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             var said = await environments.Gate.AskAsync(cooldownKeys, question, withdrawn, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
             answer = said.Answer;
+            refusedLately = answer == ApprovalAnswer.Cooldown ? environments.Gate.RefusedLately(cooldownKeys) : string.Empty;
 
             // A withdrawn question is not a refusal: the resolver tells a lock from a hang-up. The lock may end the card before it reaches this wait.
             if (withdrawn.IsCancellationRequested || Withdrawals.ByOwner)
@@ -1584,7 +1586,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             }
         }
 
-        var reason = resolved.Outcome == EnvOutcome.Declined ? Declined(answer) : resolved.Refusal;
+        var reason = resolved.Outcome == EnvOutcome.Declined ? answer == ApprovalAnswer.Cooldown ? refusedLately : Declined(answer) : resolved.Refusal;
         var outcomeMethod = resolved.Outcome == EnvOutcome.Declined ? answer.ToAuditMethod() : MethodOf(resolved.Outcome);
 
         return new RunReply(resolved, outcomeMethod, reason) { Entries = shown, Items = items, Typed = typedLine };
@@ -2180,7 +2182,6 @@ public sealed partial class SessionAuthority : IApproverHandler
         ApprovalAnswer.TimedOut => "nobody answered the prompt in time",
         ApprovalAnswer.AskedOnly => NotAnsweredYet,
         ApprovalAnswer.Busy => "another request is waiting for an answer; ask again once it has one",
-        ApprovalAnswer.Cooldown => "the same request was refused a moment ago; wait a minute before asking again",
         ApprovalAnswer.Cancelled => ApprovalAnswers.StoppedWaiting,
         _ => "the prompt could not be shown, so nobody was asked",
     };

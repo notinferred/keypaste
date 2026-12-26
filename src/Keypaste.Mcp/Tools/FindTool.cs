@@ -352,18 +352,25 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
     /// <summary>What matched some words: a project's key by its own id, and anything else as its item.</summary>
     private void WriteMatches(Utf8JsonWriter writer, FoundPage page)
     {
+        var shared = page.Shown.SelectMany(row => IdsOf(row.Item).Select(id => (row.Vault.Route, Id: id))).GroupBy(each => each).Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet();
+
         writer.WriteStartArray("items");
 
         foreach (var (vault, item) in page.Shown)
         {
             var listing = item.Access.Entry.Listing;
-            var ids = item.Match?.Variable is { } variable ? KeysOf(listing).Where(key => key.Name == variable).Select(key => key.Key.ToString()).ToList() : [];
+            var ids = IdsOf(item);
 
             foreach (var id in ids)
             {
                 writer.WriteStartObject();
                 writer.WriteString("id", id);
                 WriteVault(writer, vault.Route);
+
+                if (shared.Contains((vault.Route, id)))
+                {
+                    writer.WriteString("name", PathOf(listing));
+                }
 
                 if (item.Match!.Reason == AccessMatchReason.EmptyVariable)
                 {
@@ -384,6 +391,22 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
         }
 
         writer.WriteEndArray();
+
+        if (shared.Count > 0)
+        {
+            writer.WriteString("note", ToolText.SameKey);
+        }
+    }
+
+    // The ids of the project key a search named; none for anything else, which goes by its item's.
+    private static List<string> IdsOf(FoundItem item) =>
+        item.Match?.Variable is { } variable ? [.. KeysOf(item.Access.Entry.Listing).Where(key => key.Name == variable).Select(key => key.Key.ToString())] : [];
+
+    private static string PathOf(ListedEntry entry)
+    {
+        var group = EntryNameSanitizer.SanitizePath(entry.Name.GroupPath).Text;
+        var title = EntryNameSanitizer.Sanitize(entry.Name.Title).Text;
+        return group.Length == 0 ? title : $"{group}/{title}";
     }
 
     private void WriteFound(Utf8JsonWriter writer, FoundItem found, VaultRoute route)
@@ -418,12 +441,9 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
 
     private void WriteItem(Utf8JsonWriter writer, ListedEntry entry, VaultRoute route)
     {
-        var group = EntryNameSanitizer.SanitizePath(entry.Name.GroupPath).Text;
-        var title = EntryNameSanitizer.Sanitize(entry.Name.Title).Text;
-
         writer.WriteString("id", EntryHandle.For(entry.Name));
         WriteVault(writer, route);
-        writer.WriteString("name", group.Length == 0 ? title : $"{group}/{title}");
+        writer.WriteString("name", PathOf(entry));
         WriteNames(writer, "fields", entry.Fields);
 
         if (entry.WithoutValue.Count > 0)

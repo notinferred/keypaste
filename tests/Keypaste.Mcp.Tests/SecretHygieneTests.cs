@@ -437,7 +437,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
             Assert.True(result.IsError);
             Assert.Equal(ToolText.Unfillable, TextOf(result));
-            Assert.Equal(ToolText.Cooldown, TextOf(again));
+            Assert.Contains(ToolText.Cooldown, TextOf(again), StringComparison.Ordinal);
             Assert.Equal(automatic ? 0 : 1, _human.Asked);
 
             var lines = _log!.Lines();

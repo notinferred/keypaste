@@ -87,11 +87,12 @@ public sealed class ApproverHandlerSetTests
         Assert.Equal([_stripe, _bank], reply.Entries);
 
         // The person's no holds back a set naming either field, and the single request for one, without asking again.
+        fixture.Clock.Advance(TimeSpan.FromSeconds(20));
         var again = await fixture.Handler.RequestSetAsync(Set(new(_bank, "password"), new(_stripe, "username")), "conn-1", Token);
         var single = await fixture.Handler.RequestAsync(new CredentialRequest { Entry = _bank, Field = "password", Reason = "r", Exposure = ["**"], ClientLabel = ApproverFixture.Agent }, "conn-1", Token);
 
-        Assert.Equal(AuditMethod.Cooldown, again.Method);
-        Assert.Equal(AuditMethod.Cooldown, single.Method);
+        Assert.Equal((AuditMethod.Cooldown, ApproverFixture.RefusedLately), (again.Method, again.Reason));
+        Assert.Equal((AuditMethod.Cooldown, ApproverFixture.RefusedLately), (single.Method, single.Reason));
         Assert.Equal(1, fixture.Channel.Asked);
     }
 
