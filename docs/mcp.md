@@ -35,7 +35,7 @@ A key file goes to the app, never to the bridge.
 
 An agent with a `--client-label`, as `setup` and Connect register, sees what Can see in the app's Agents lets it: the title, group, tags and website of each item, to begin with those in your projects. Each value it asks for is decided by its [agents' settings](policy.md), which by default ask you for a secret.
 
-An agent without one sees what all agents may, and `--expose` can limit it to less:
+An agent without one sees what all agents may, and asks for each value, even one All agents gets without asking, except a key marked not secret. `--expose` can limit it to less:
 
 ```json
 "args": [

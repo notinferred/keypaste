@@ -406,6 +406,18 @@ public sealed class ItemChangeRequestTests : IDisposable
     }
 
     [Fact]
+    public async Task An_agent_without_a_name_is_asked_about_a_move_to_Trash_all_agents_make_without_asking()
+    {
+        _rules.Rules = TestRules.Open.Saying(AccessActions.Edit, AccessRule.Allow);
+        _channel.Answer = ApprovalAnswer.Denied;
+
+        var reply = await ChangeAsync(Change("work/github", ItemChangeRules.MoveToRecycleBin), label: null);
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, 1), (reply.Decision, reply.Method, _channel.Asked));
+        Assert.NotNull(Reopened(vault => vault.Find(_github)));
+    }
+
+    [Fact]
     public async Task Delete_is_refused_unasked_for_an_item_no_agent_created()
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
@@ -665,14 +677,14 @@ public sealed class ItemChangeRequestTests : IDisposable
         return read(reopened);
     }
 
-    private async Task<string> AttachAsync(string connection, string label)
+    private async Task<string> AttachAsync(string connection, string? label)
     {
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", label) }, connection, Token);
         Assert.True(attached.Attached, attached.Reason);
         return attached.Session!;
     }
 
-    private async Task<ItemChangeReply> ChangeAsync(ItemChangeRequest request, string label = _label)
+    private async Task<ItemChangeReply> ChangeAsync(ItemChangeRequest request, string? label = _label)
     {
         var connection = $"conn-{Guid.NewGuid():N}";
         var session = await AttachAsync(connection, label);

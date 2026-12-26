@@ -107,7 +107,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A local process starts the bridge claiming to be another client, such as `claude-code`, to be credited as that agent and get its settings.
 
-**Mitigation.** The client's own name authorizes nothing, and the label is the agent's own claim, which keypaste names it by in the prompt and the log; the `--client-label` that `setup` or Connect writes selects the agent's rules, and a bridge with no label gets only the rules for all agents, no Always allow, and no run; an Always allow answered on a prompt that offered none is a refusal. No tool lets an agent change its rules. The prompt names the agent as it names itself, and the app keypaste read that name in.
+**Mitigation.** The client's own name authorizes nothing, and the label is the agent's own claim, which keypaste names it by in the prompt and the log; the `--client-label` that `setup` or Connect writes selects the agent's rules, and a bridge with no label gets no Always allow and no run; an Always allow answered on a prompt that offered none is a refusal. Unreleased: such a bridge is refused what is Never for all agents, and asks for anything else, even what they get without asking, but for reading a key marked not secret. No tool lets an agent change its rules. The prompt names the agent as it names itself, and the app keypaste read that name in.
 
 **Limit.** Whoever starts the bridge chooses the label, exposure and vault, so a label is no authentication (T-14, T-36). keypaste can't check an agent's name: a same-user process can start the real tool with its own configuration or run its installed script, so the prompt marks no caller as verified.
 
@@ -301,7 +301,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Mitigation.** Leave places at Asks, and set to Never what agents never need. An Always allow covers what its second step shows, for one label unless the person chose all agents, and the approver records each unasked release in its own log. It ends when the vault locks unless the person chose another end; one that ends at the lock doesn't outlive it, a crash included.
 
-**Limit.** A person who sets a wider rule or a longer grant has chosen that exposure, and keypaste doesn't decide it for them. Such a process obtains every value all agents may read without asking, and under another agent's label what that agent may read or use, while the vault stays unlocked (T-73). The pipe admits only the account without authenticating the peer.
+**Limit.** A person who sets a wider rule or a longer grant has chosen that exposure, and keypaste doesn't decide it for them. Under a connected agent's label such a process obtains what that agent may read or use without asking, by its own settings or those for all agents, while the vault stays unlocked (T-73). Unreleased: under none it obtains only keys marked not secret. The pipe admits only the account without authenticating the peer.
 
 **Status.** 1.0.0; `v0.3.0` has the same exposure over `policy.toml`; Always allow until the vault locks 1.0.1.
 
@@ -357,7 +357,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Threat.** An agent that can edit its client's configuration (`.mcp.json`), or a same-user process running `keypaste use`, takes or changes an agent's settings.
 
-**Mitigation.** A label gives only what the person confirmed for it or for all agents, and an unlabelled bridge runs nothing (T-35). A tool with a name gets nothing in a vault until the person connects it there; one without gets what all agents get.
+**Mitigation.** A label gives only what the person confirmed for it or for all agents, and an unlabelled bridge runs nothing (T-35). A tool with a name gets nothing in a vault until the person connects it there; one without sees what all agents see, and asks for what they get without asking.
 
 **Limit.** Such an agent can take another agent's label, with its run, Allows and answers, or change its `--vault` or `--expose`. No setting covers a `keypaste` command an agent runs from its own shell, which asks for the master password when it opens the vault itself.
 
@@ -407,7 +407,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Mitigation.** No tool and no command changes what an agent gets, except to end it: `keypaste agents rm` disconnects an agent and keeps its Nevers, and `start-over`, which works only while a vault's rules are ignored, holds only once the person allows it in the app. Every rules change is an `access_change` line: one made unasked has the method `rules-changed`, one the person allowed `prompt`, as T-16 says, and one refused says why.
 
-**Limit.** A person who sets a place to Without asking for all agents gives every connected agent, and one without a name, every value there.
+**Limit.** A person who sets a place to Without asking for all agents gives every connected agent every value there.
 
 **Status.** 1.0.0.
 

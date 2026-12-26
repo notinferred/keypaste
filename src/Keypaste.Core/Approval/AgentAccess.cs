@@ -9,8 +9,9 @@ namespace Keypaste.Core.Approval;
 /// </summary>
 /// <remarks>
 /// An agent has nothing of a vault nobody connected it in, whatever that vault's sentences say, not even names, and is told only
-/// that it isn't connected. One without a name is held to what all agents are, and sees none of it that its own setup line didn't show:
-/// nothing the person says can name it, so its line is the only thing that ever narrowed it alone. It runs no command, whatever all agents may.
+/// that it isn't connected. One without a name sees what all agents see and none of it that its own setup line didn't show:
+/// nothing the person says can name it, so its line is the only thing that ever narrowed it alone. It is refused what all agents never get,
+/// and asks for what they get without asking, but for reading a value marked "not secret". It runs no command, whatever all agents may.
 /// </remarks>
 public sealed class AgentAccess : IAgentSight
 {
@@ -87,7 +88,7 @@ public sealed class AgentAccess : IAgentSight
     private bool IsShown(IReadOnlyList<MappedItem> items, RequestSubject field) =>
         items.All(item => Linked.RequestFor(Who, AccessActions.Read, item, field, new RuledType(FieldType.Text)).Sees(Now).Sight == Sight.Shown);
 
-    /// <summary>How the sentences decide one key.</summary>
+    /// <summary>How the sentences decide one key: for an agent without a name an ask where they say yes, unless it reads a value marked "not secret".</summary>
     /// <param name="asked">What is asked for.</param>
     /// <param name="key">The key.</param>
     /// <param name="place">The environment it is asked for in, or null when none was named.</param>
@@ -96,6 +97,12 @@ public sealed class AgentAccess : IAgentSight
     internal DecidedRule Decide(AskedFor asked, AskedKey key, AskedPlace? place, bool? hasValue = null)
     {
         var decision = IsConnected ? new AgentAsk(Who, Who.Name ?? string.Empty, asked, [key]) { In = place, KeyHasValue = hasValue }.Decide(Linked, Now) : new AccessDecision(AccessRule.Block, null);
+
+        if (decision.Answer == AccessRule.Allow && Who.Name is null && !(asked == AskedFor.Read && key.IsNotSecret))
+        {
+            decision = new AccessDecision(AccessRule.Ask, null);
+        }
+
         var said = Linked.Sentence(decision.By);
 
         return new DecidedRule(decision.Answer, said is null or { IsDefault: true } ? RuleLevel.Default : RuleLevel.Rule, key.Kind, key.Kind.Release)

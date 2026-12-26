@@ -67,14 +67,14 @@ internal sealed class SuppliedValueOwner : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    /// <summary>Sends a request as claude-code, attached under this owner's live unlock.</summary>
-    internal async Task<SaveReply> SaveAsync(SaveRequest request)
+    /// <summary>Sends a request as claude-code unless another label is given, null for none, attached under this owner's live unlock.</summary>
+    internal async Task<SaveReply> SaveAsync(SaveRequest request, string? label = "claude-code")
     {
         var connection = $"conn-{Guid.NewGuid():N}";
-        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", "claude-code") }, connection, Token);
+        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", label) }, connection, Token);
         Assert.True(attached.Attached, attached.Reason);
 
-        return await _authority.SaveAsync(request with { ClientName = "Claude Code", ClientLabel = "claude-code", Vault = VaultPath, Session = attached.Session! }, connection, Token);
+        return await _authority.SaveAsync(request with { ClientName = "Claude Code", ClientLabel = label, Vault = VaultPath, Session = attached.Session! }, connection, Token);
     }
 
     /// <summary>Reads the vault as its file holds it.</summary>

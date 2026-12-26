@@ -100,7 +100,7 @@ public sealed record Who
     public static Who Agent(string name) =>
         AgentNames.IsNamed(name) ? new Who(AskerKind.Agent, name) : throw new ArgumentException("an agent's settings need its name", nameof(name));
 
-    /// <summary>The agent asking through a bridge; one without a name of its own is held to what all agents are.</summary>
+    /// <summary>The agent asking through a bridge; one without a name of its own goes by the sentences for all agents.</summary>
     /// <param name="label">The bridge's raw label, or null.</param>
     /// <returns>The agent, or all agents.</returns>
     public static Who Asking(string? label) => AgentNames.IsNamed(label) ? new Who(AskerKind.Agent, label) : AllAgents;

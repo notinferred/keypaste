@@ -28,6 +28,7 @@ A setting says who asks, what for, where, and the answer. **All agents**, at the
 - A setting for a more exact place wins over a wider one: an item over its project, a project over everything.
 - An agent's own setting wins over All agents', except that a Never for all agents holds unless the agent's own setting is for the same place or one inside it.
 - Of two for the same place, the stricter wins.
+- A tool set up without a name follows All agents, but asks each time where All agents says Without asking. Only a key you marked not secret needs no answer.
 - A value that links to another item's field is decided for both, and the stricter answer holds.
 
 Settings follow the name an agent's tool was set up with, never the name the agent calls itself. They cover what is added to a place later, such as a key you put in a project afterwards.
@@ -76,6 +77,6 @@ The first time this keypaste opens a vault, it turns each Block of an earlier ve
 ## Limits
 
 - Nobody reads the agent's reason for what it gets without asking, and the agent keeps what it got ([THREATS](../THREATS.md) T-12).
-- Another program running as you that starts a bridge gets whatever is allowed, for all agents or for the agent's name it uses (T-14).
+- Another program running as you that starts a bridge gets whatever is allowed for the agent's name it uses, by its own settings or All agents' (T-14).
 
 `scripts/verify-policy-e2e.sh` runs the app's approval code and a bridge: an agent gets nothing until it is connected, one with no settings is asked, a hand-edited yes releases nothing, and an old `policy.toml` grants nothing.
