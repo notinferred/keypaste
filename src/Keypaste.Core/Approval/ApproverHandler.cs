@@ -526,11 +526,28 @@ public sealed partial class ApproverHandler
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(connectionId);
 
-        return JudgeAsync(request, connectionId, allowed: null, cancellationToken);
+        return SettleAsync(request, connectionId, cancellationToken);
     }
 
     // From the start again once the person answered, by the rules and the vault as they are then.
-    private async ValueTask<CredentialReply> JudgeAsync(CredentialRequest request, string connectionId, PersonsYes? allowed, CancellationToken cancellationToken)
+    private async ValueTask<CredentialReply> SettleAsync(CredentialRequest request, string connectionId, CancellationToken cancellationToken)
+    {
+        PersonsYes? allowed = null;
+
+        while (true)
+        {
+            var judged = await JudgeAsync(request, connectionId, allowed, cancellationToken).ConfigureAwait(false);
+
+            if (judged.Reply is { } reply)
+            {
+                return reply;
+            }
+
+            allowed = judged.Yes;
+        }
+    }
+
+    private async ValueTask<Judged> JudgeAsync(CredentialRequest request, string connectionId, PersonsYes? allowed, CancellationToken cancellationToken)
     {
         if (allowed is not null && Withdrawn(request.Entry, cancellationToken) is { } withdrawn)
         {
@@ -558,6 +575,12 @@ public sealed partial class ApproverHandler
         }
 
         return await DecideAsync(request, access, name, connectionId, allowed, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>A reply, or the person's yes, which the request is judged again with.</summary>
+    private readonly record struct Judged(CredentialReply? Reply, PersonsYes? Yes = null)
+    {
+        public static implicit operator Judged(CredentialReply reply) => new(reply);
     }
 
     /// <summary>A request that named no single item refused, saying why.</summary>
@@ -614,7 +637,7 @@ public sealed partial class ApproverHandler
     /// as one credential, and the prompt and the log line name both fields. The agent must see both items. A reference that leads nowhere is
     /// refused, never released as its text (law 7).
     /// </remarks>
-    private async ValueTask<CredentialReply> DecideAsync(
+    private async ValueTask<Judged> DecideAsync(
         CredentialRequest request,
         AgentAccess sight,
         EntryName name,
@@ -668,10 +691,10 @@ public sealed partial class ApproverHandler
                     return Refused(AuditMethod.OutOfScope, $"the field is a reference to {source.Shown}, which this agent can't reach", EntryName.Shown(name)) with { Item = _source.ItemId(name) };
                 }
 
-                var reply = await DecideAsync(request with { Field = source.Field }, sight, source.Item, connectionId, allowed, cancellationToken, through).ConfigureAwait(false);
+                var judged = await DecideAsync(request with { Field = source.Field }, sight, source.Item, connectionId, allowed, cancellationToken, through).ConfigureAwait(false);
 
                 // The line names the field asked for, and in its reason the source that decided it.
-                return reply with { Entry = EntryName.Shown(name), Item = _source.ItemId(name), Typed = through.Naming(reply.Typed) };
+                return judged.Reply is { } reply ? reply with { Entry = EntryName.Shown(name), Item = _source.ItemId(name), Typed = through.Naming(reply.Typed) } : judged;
             }
         }
 
@@ -741,7 +764,7 @@ public sealed partial class ApproverHandler
         var answer = await _gate.AskAsync([cooldownKey], question, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
 
         return answer.Allows
-            ? await JudgeAsync(request, connectionId, new PersonsYes(question, answer), cancellationToken).ConfigureAwait(false)
+            ? new Judged(null, new PersonsYes(question, answer))
             : Answered(request, name, itemId, display, cooldownKey, question.Ask.Agent, answer.Answer, string.Empty, string.Empty, decided, cancellationToken);
     }
 
@@ -768,7 +791,7 @@ public sealed partial class ApproverHandler
     /// Only the items the agent can see whose field is not Blocked are offered, so one it cannot get is never shown to be
     /// there; when that leaves one, the request is decided as one naming it. Of those, the ones that hold the field are put to the person.
     /// </remarks>
-    private async ValueTask<CredentialReply> PickAsync(
+    private async ValueTask<Judged> PickAsync(
         CredentialRequest request,
         AgentAccess sight,
         IReadOnlyList<EntryName> items,
@@ -842,7 +865,7 @@ public sealed partial class ApproverHandler
             return Refused(answer.Answer.ToAuditMethod(), Explain(answer.Answer), display);
         }
 
-        return await JudgeAsync(request, connectionId, new PersonsYes(question, answer), cancellationToken).ConfigureAwait(false);
+        return new Judged(null, new PersonsYes(question, answer));
     }
 
     /// <summary>A prompted request once the person has answered.</summary>

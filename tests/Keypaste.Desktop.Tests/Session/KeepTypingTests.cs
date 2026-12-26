@@ -190,10 +190,8 @@ public sealed class KeepTypingTests
         on.Clock.Advance(PromptWindow.StillDelay);
         await PromptedApp.UntilAsync(() => prompt.IsArmed);
         TypeAnswer(card);
-        Assert.Equal("typed", prompt.Composed());
-        Assert.False(prompt.IsAnswered, "Return in the field saved it");
-        Click(card, "AllowOnce");
-        Assert.Equal(ApprovalAnswer.ApprovedOnce, await asked.WaitAsync(_wait, Token));
+        var answer = await asked.WaitAsync(_wait, Token);
+        Assert.Equal((ApprovalAnswer.ApprovedOnce, "typed"), (answer.Answer, answer.TakeValue()));
     });
 
     [Fact]
@@ -410,10 +408,12 @@ public sealed class KeepTypingTests
 
         internal Task<ApprovalAnswer> Ask(string entry = "KEY") => Ask(entry, _on.Migrate());
 
-        internal Task<ApprovalAnswer> AskForValue() => Ask("value", _on.AddCron());
+        internal Task<CardAnswer> AskForValue() => AskAsync("value", _on.AddCron());
 
-        private async Task<ApprovalAnswer> Ask(string entry, AgentAsk ask) =>
-            (await _gate.AskAsync([$"{entry}|password"], _on.Question(ask), Token, "agent\0claude-code")).Answer;
+        private async Task<ApprovalAnswer> Ask(string entry, AgentAsk ask) => (await AskAsync(entry, ask)).Answer;
+
+        private Task<CardAnswer> AskAsync(string entry, AgentAsk ask) =>
+            _gate.AskAsync([$"{entry}|password"], _on.Question(ask), Token, "agent\0claude-code").AsTask();
 
         /// <summary>Denies with a click, once the card has stood still.</summary>
         internal void Deny(PromptWindow card)

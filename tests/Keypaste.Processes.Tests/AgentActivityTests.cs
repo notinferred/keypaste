@@ -20,13 +20,12 @@ public sealed class AgentActivityTests
     {
         using var workspace = Seeded();
         using var app = HeldApp.Hold(workspace);
-        app.ConnectHere(_label);
         var shown = new Shown(app);
-
         var before = shown.Activity();
         Assert.Contains(before, line => line.StartsWith("history-message Nothing has asked", StringComparison.Ordinal));
         Assert.DoesNotContain(before, line => line.StartsWith("waiting ", StringComparison.Ordinal) || line.StartsWith("history ", StringComparison.Ordinal));
 
+        app.ConnectHere(_label);
         using var bridge = McpBridge.Start(workspace, label: _label);
         var asked = bridge.Send("ask", Request("password"));
         app.WaitFor("^agent-card client=");
@@ -96,7 +95,7 @@ public sealed class AgentActivityTests
         Answer("Everything it can see=Never", 2);
         Assert.Contains("[[seal]]", File.ReadAllText(Directory.GetFiles(Path.Combine(workspace.Home, "agents"), "*.toml").Single()), StringComparison.Ordinal);
         Assert.True(McpBridge.IsError(bridge.Reply(bridge.Send("ask", Request("password")))));
-        Assert.Single(app.Driver.Output, line => line.StartsWith("prompt client", StringComparison.Ordinal));
+        Assert.Single(app.Driver.Output, line => line.StartsWith("agent-card client=", StringComparison.Ordinal));
 
         void Answer(string change, int count)
         {

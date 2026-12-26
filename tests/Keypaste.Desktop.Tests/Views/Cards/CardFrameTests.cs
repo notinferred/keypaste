@@ -163,7 +163,7 @@ public sealed class CardFrameTests
     public Task Tab_walks_an_agent_s_card_from_Deny_to_Details_and_Details_opens_its_facts() => HeadlessSession.On(() =>
     {
         using AgentCardSample on = new();
-        var model = on.Card(on.Migrate());
+        var model = on.Card(on.Migrate() with { Folder = "~/code/newsletter" });
         var window = Shown(new AgentCardWindow(model));
         window.Activate();
         WindowInput.Drain();

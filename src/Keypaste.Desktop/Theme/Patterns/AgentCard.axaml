@@ -60,6 +60,7 @@
     <Setter Property="MaxHeight" Value="{StaticResource KpAgentCardSaidMostHeight}" />
     <Setter Property="Margin" Value="{StaticResource KpAgentCardSaidMargin}" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="AllowAutoHide" Value="False" />
   </Style>
   <!-- Right under the question, whose own room is part of the gap. -->
   <Style Selector="ScrollViewer.agent-card-said.first">

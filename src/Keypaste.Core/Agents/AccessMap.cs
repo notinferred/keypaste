@@ -58,7 +58,7 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
     internal static AccessMap Read(Vault vault, string key, string path)
     {
         var (root, items, folders, memberships) = vault.ReadAccessPlaces();
-        return new AccessMap(new KnownVault(AccessStatement.NewId(), key, root, path), memberships, items, folders);
+        return new AccessMap(new KnownVault(vault.NewAccessId, key, root, path), memberships, items, folders);
     }
 
     /// <summary>The live environments, project by project.</summary>

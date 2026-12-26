@@ -287,16 +287,10 @@ internal abstract partial class PromptViewModel : ObservableObject
     internal void Closed() => Decide(ApprovalAnswer.Denied);
 
     /// <summary>Nobody is waiting for the answer any more. Safe from any thread.</summary>
-    internal void Withdraw()
-    {
-        if (_answer.TrySetResult(ApprovalAnswer.Denied))
-        {
-            WasWithdrawn = true;
-        }
-    }
+    internal void Withdraw() => _answer.TrySetResult(ApprovalAnswer.Denied);
 
-    /// <summary>Whether the prompt ended without the person, so its card closes under a press meant for it.</summary>
-    internal bool WasWithdrawn { get; private set; }
+    /// <summary>Whether the prompt ends without the person, so its card closes under a press meant for it. Set before the card comes down.</summary>
+    internal bool WasWithdrawn { get; set; }
 
     /// <summary>Lets no press deny for <see cref="ArmingDelay"/>, for a card shown where another closed by itself. Called on the UI thread.</summary>
     internal void TakePlaceOfAnother(TimeProvider clock)

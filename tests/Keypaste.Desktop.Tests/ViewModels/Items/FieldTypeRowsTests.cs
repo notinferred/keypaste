@@ -585,8 +585,7 @@ public sealed class FieldTypeRowsTests : IDisposable
         text.Command.Execute(text);
 
         var sheet = detail.Loosening!;
-        Assert.Contains("SSH key", sheet.Statement, StringComparison.Ordinal);
-        Assert.Contains("every agent is asked before it gets SSH key", sheet.Statement, StringComparison.Ordinal);
+        Assert.Equal("Agents could never get SSH key. Now they can ask for it.", sheet.Statement);
         Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "SSH key", Type: FieldType.PrivateKey });
 
         sheet.Cancel.Execute(null);

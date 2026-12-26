@@ -1858,7 +1858,7 @@
   <data name="EveryRequestIsRefusedValue" xml:space="preserve"><value>Every request is refused, because {0}.</value></data>
   <data name="IsThisTheSameVaultMoved" xml:space="preserve"><value>Is this the same vault, moved?</value></data>
   <data name="WasInAndIsNowInValue" xml:space="preserve"><value>{0} was in {1} and is now in {2}. Until you answer, agents ask every time.</value></data>
-  <data name="IsNowInValue" xml:space="preserve"><value>It is now in {1}. Until you answer, agents ask every time.</value></data>
+  <data name="IsNowInValue" xml:space="preserve"><value>It is now in {0}. Until you answer, agents ask every time.</value></data>
   <data name="IfItMovedOrIsACopy" xml:space="preserve"><value>If it moved, what you allowed stays. If it’s a copy, agents ask again. What you set to Never always stays.</value></data>
   <data name="ItsACopy" xml:space="preserve"><value>It’s a copy</value></data>
   <data name="ItMoved" xml:space="preserve"><value>It moved</value></data>

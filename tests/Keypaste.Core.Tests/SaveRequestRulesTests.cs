@@ -53,19 +53,16 @@ public sealed class SaveRequestRulesTests : IDisposable
     }
 
     [Fact]
-    public async Task An_always_allow_a_channel_answers_with_saves_nothing_and_keeps_no_rule()
+    public async Task An_always_allow_saves_it_and_the_next_new_key_unasked()
     {
         _owner.Channel.Answer = ApprovalAnswer.AlwaysAllowed;
 
         var always = await _owner.SaveAsync(Request("work/stripe"));
-        _owner.Clock.Advance(TimeSpan.FromMinutes(2));
-        _owner.Channel.Answer = ApprovalAnswer.Denied;
-        var next = await _owner.SaveAsync(Request("work/stripe"));
+        var next = await _owner.SaveAsync(Request("work/mailgun"));
 
-        Assert.Equal(AuditDecision.Denied, always.Decision);
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (next.Decision, next.Method));
-        Assert.Equal(2, _owner.Channel.Questions.Count);
-        Assert.Null(_owner.Reopened(vault => vault.Find(new EntryName("work", "stripe"))));
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (always.Decision, always.Method));
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed), (next.Decision, next.Method));
+        Assert.Single(_owner.Channel.Questions);
     }
 
     [Fact]

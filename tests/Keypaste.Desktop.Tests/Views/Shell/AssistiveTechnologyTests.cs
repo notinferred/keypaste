@@ -195,18 +195,17 @@ public sealed class AssistiveTechnologyTests
     {
         using AgentCardSample on = new();
         var model = on.Card(on.ReadSite());
-        model.Tick(TimeSpan.FromMinutes(2));
         var window = new AgentCardWindow(model);
         window.Show();
         var said = Listen(window);
         WindowInput.Drain();
 
-        model.Tick(TimeSpan.FromSeconds(119));
+        model.Tick(TimeSpan.FromSeconds(44));
         WindowInput.Drain();
 
         var line = Assert.Single(said);
         Assert.StartsWith("Claude Code: Show Claude Code this value? ", line, StringComparison.Ordinal);
-        Assert.EndsWith("After 2 minutes it waits in the list.", line, StringComparison.Ordinal);
+        Assert.EndsWith("After 45 seconds it waits in the list.", line, StringComparison.Ordinal);
         window.Close();
     });
 

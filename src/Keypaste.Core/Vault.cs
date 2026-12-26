@@ -57,6 +57,9 @@ public sealed class Vault : IDisposable
     /// <summary>The change to this computer's agent rules under way in this unlock, which every reader of the rules goes by.</summary>
     internal Agents.RulesWrite RulesWrite { get; }
 
+    /// <summary>The ID the agent rules get to know this vault by where they don't yet, one for the whole unlock, so what is asked and what is then kept name the same vault.</summary>
+    internal string NewAccessId { get; }
+
     /// <summary>Looks at every live field's type once, so this computer records each it has not seen (<see cref="TypeLedger"/>).</summary>
     internal void SeeEveryType()
     {
@@ -137,6 +140,7 @@ public sealed class Vault : IDisposable
         _interop.Clock = clock;
         Types = copyOf?.Types ?? new TypeLedger();
         RulesWrite = copyOf?.RulesWrite ?? new Agents.RulesWrite();
+        NewAccessId = copyOf?.NewAccessId ?? Agents.AccessStatement.NewId();
         _interop.Effective = Types.Effective;
         _interop.Ledger = Types;
         _claim = claim;

@@ -1239,7 +1239,7 @@ internal static class UseText
     {
         var isFolder = from is null || (Path.GetFileName(from) == Path.GetFileName(now) && Path.GetDirectoryName(from) != Path.GetDirectoryName(now));
         return from is null
-            ? Words(Strings.IsNowInValue, vault, Shown(now))
+            ? Words(Strings.IsNowInValue, Shown(now))
             : Words(Strings.WasInAndIsNowInValue, vault, Shown(from), Shown(now));
 
         string Shown(string path) => ShownPath.Of(isFolder ? Path.GetDirectoryName(path)! : path);

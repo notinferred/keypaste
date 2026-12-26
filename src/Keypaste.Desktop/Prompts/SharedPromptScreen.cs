@@ -191,7 +191,8 @@ internal sealed class SharedPromptScreen : IPromptScreen
 
     private void NoteItsEnd(WindowApprovalChannel.Showing card)
     {
-        if (card.Request.WasWithdrawn)
+        // One that stayed up saying it ended goes at the person's own press.
+        if (card.Request is { WasWithdrawn: true, IsExpired: false })
         {
             _closedByItselfAt = _clock.GetTimestamp();
         }

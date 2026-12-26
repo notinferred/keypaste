@@ -193,8 +193,8 @@ internal sealed class PromptScreen : IDisposable
         {
             AgentCardWindow =>
                 $"agent-card client={Text(window, "HeadText")} question={Text(window, "Question")} " +
-                $"says={Text(window, "FirstLine")}; {Text(window, "SecondLine")} always={window.FindControl<Button>("Always")?.IsEffectivelyVisible == true} " +
-                $"reason={Text(window, "ReasonText")}",
+                $"says={Line(window, "FirstLine")}; {Line(window, "SecondLine")} always={window.FindControl<Button>("Always")?.IsEffectivelyVisible == true} " +
+                $"reason={Line(window, "ReasonText")}",
             TerminalEditWindow =>
                 $"edit-prompt command={Text(window, "CommandText")} title={Text(window, "TitleText")} " +
                 $"warning={Text(window, "WarningText")} changes={string.Join("; ", Changes(window))}",
@@ -237,7 +237,10 @@ internal sealed class PromptScreen : IDisposable
         };
     }
 
-    private static string? Text(Window window, string name) =>
+    private static string? Text(Window window, string name) => window.FindControl<TextBlock>(name)?.Text;
+
+    // A line of an agent's card is made of runs, and one its request doesn't need is not shown.
+    private static string? Line(Window window, string name) =>
         window.FindControl<TextBlock>(name) is { IsEffectivelyVisible: true } block ? block.Inlines is { Count: > 0 } runs ? runs.Text : block.Text : null;
 
     // The card's foot is a control of its own, whose names the window's name scope does not hold.

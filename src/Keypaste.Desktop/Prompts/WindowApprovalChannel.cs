@@ -218,6 +218,8 @@ internal sealed class WindowApprovalChannel(
                 expired = line.Hold(entry);
             }
 
+            request.WasWithdrawn = true;
+
             // Before the answer, so the card is held before anything waiting on the answer takes it down.
             OnUiThread(expired ? Expire : TakeDown);
             request.Withdraw();

@@ -114,7 +114,7 @@
     },
     {
       "name": "ValueRequestFrame",
-      "frame": "{\"v\":3,\"kind\":\"value\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"project\":\"api\",\"stage\":\"dev\",\"variable\":\"API_KEY\",\"variable_id\":\"k1\",\"item\":\"Work/Projects/api\",\"field\":\"API_KEY\",\"reason\":\"run the tests\",\"exposure\":[\"Work/**\"],\"client\":\"claude-code\",\"client_version\":\"1.0.40\",\"client_label\":\"terminal-1\",\"allow_run\":true}"
+      "frame": "{\"v\":3,\"kind\":\"value\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"project\":\"api\",\"stage\":\"dev\",\"variable\":\"API_KEY\",\"variable_id\":\"k1\",\"item\":\"Work/Projects/api\",\"field\":\"API_KEY\",\"reason\":\"run the tests\",\"exposure\":[\"Work/**\"],\"client\":\"claude-code\",\"client_version\":\"1.0.40\",\"client_label\":\"terminal-1\"}"
     },
     {
       "name": "ValueReplyFrame.released",

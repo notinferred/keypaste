@@ -215,11 +215,10 @@ public sealed class DesktopApprovalTests
         });
 
     /// <summary>
-    /// A card nobody answers denies at its time, and stays up saying it expired and nothing was given, its answers gone, until
-    /// dismissed, so the next card never appears under a click aimed at it.
+    /// A card nobody answers denies at its time and closes.
     /// </summary>
     [Fact]
-    public Task A_timeout_denies_and_leaves_the_card_saying_it_expired_until_dismissed() =>
+    public Task A_timeout_denies_and_closes_the_card() =>
         HeadlessSession.On(async () =>
         {
             await using var app = await PromptedApp.StartAsync();
@@ -233,22 +232,17 @@ public sealed class DesktopApprovalTests
             Assert.NotNull(answered);
             Assert.Equal((AuditDecision.Denied, AuditMethod.TimedOut), (answered.Decision, answered.Method));
             Assert.Null(answered.Value);
-            var card = (PromptViewModel)window.DataContext!;
-            await PromptedApp.UntilAsync(() => card.IsExpired);
-            Assert.True(window.IsVisible, "the expired card came down before it was dismissed");
-            Assert.False(card.AllowOnceCommand.CanExecute(null));
-            Assert.False(app.Authority.ShowPrompt());
-
-            Key(window, PhysicalKey.Escape);
             await PromptedApp.WithdrawnAsync(window);
+            Assert.False(((PromptViewModel)window.DataContext!).IsExpired);
+            Assert.False(app.Authority.ShowPrompt());
         });
 
     /// <summary>
     /// A bridge that withdraws its request, as it does when its client cancels, is answered as cancelled and hangs up, and its
-    /// card stays saying it expired until dismissed.
+    /// card closes.
     /// </summary>
     [Fact]
-    public Task A_bridge_that_withdraws_its_request_leaves_the_card_saying_it_expired() =>
+    public Task A_bridge_that_withdraws_its_request_closes_the_card() =>
         HeadlessSession.On(async () =>
         {
             await using var app = await PromptedApp.StartAsync();
@@ -263,12 +257,8 @@ public sealed class DesktopApprovalTests
             Assert.NotNull(answered);
             Assert.Equal((AuditDecision.Denied, AuditMethod.Cancelled), (answered.Decision, answered.Method));
             Assert.Null(answered.Value);
-            var card = (PromptViewModel)window.DataContext!;
-            await PromptedApp.UntilAsync(() => card.IsExpired);
-            Assert.Equal(PromptViewModel.ExpiredText, "Expired, nothing was given.");
-
-            card.DismissCommand.Execute(null);
             await PromptedApp.WithdrawnAsync(window);
+            Assert.False(((PromptViewModel)window.DataContext!).IsExpired);
         });
 
     /// <summary>
@@ -1004,16 +994,14 @@ public sealed class DesktopApprovalTests
             var first = await app.PromptAsync();
             await givingUp.CancelAsync();
             await withdrawn.WaitAsync(_wait, Token);
-            await PromptedApp.UntilAsync(() => ((PromptViewModel)first.DataContext!).IsExpired);
-
-            Assert.False(app.Authority.ShowPrompt());
-            ((PromptViewModel)first.DataContext!).DismissCommand.Execute(null);
             await PromptedApp.WithdrawnAsync(first);
+            Assert.False(app.Authority.ShowPrompt());
 
             // A bridge that withdraws a request hangs up, so the next request comes on another.
             await using var other = await app.ConnectAsync();
             var denied = app.Ask(other);
             var second = await app.PromptAsync(count: 2);
+            await app.ArmAsync();
             Click(second, "Deny");
 
             Assert.False(app.Authority.ShowPrompt());

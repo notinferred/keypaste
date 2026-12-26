@@ -42,8 +42,8 @@ public sealed class UnansweredRequestsTests
 
         var row = Assert.Single(list.Rows);
         Assert.Equal("Use DEPLOY_KEY password", row.Asks);
-        Assert.StartsWith("Claude Code · ", row.Line, StringComparison.Ordinal);
-        Assert.Equal("claude", row.Mark);
+        Assert.StartsWith("ci-probe · ", row.Line, StringComparison.Ordinal);
+        Assert.Null(row.Mark);
         Assert.Equal("DEPLOY_KEY", Assert.Single(row.Words, word => word.IsName).Text);
         Assert.EndsWith("just now", row.Line, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(Sentinel, row.Spoken, StringComparison.Ordinal);
@@ -136,6 +136,7 @@ public sealed class UnansweredRequestsTests
         await PromptedApp.UntilAsync(() => app.Windows.Count == 3 && app.Windows[2].IsVisible && !newer.IsVisible);
         Assert.Equal("2 of 2", ((PromptViewModel)app.Windows[2].DataContext!).Place);
 
+        await app.ArmAsync();
         Click(app.Windows[2], "Deny");
         await opened.WaitAsync(_wait, Token);
         await PromptedApp.UntilAsync(() => newer.IsVisible);
@@ -171,6 +172,7 @@ public sealed class UnansweredRequestsTests
         Tap(window, PhysicalKey.Enter);
         var card = await app.PromptAsync(3);
         Assert.StartsWith("Runs when ", ((PromptViewModel)card.DataContext!).Afterwards, StringComparison.Ordinal);
+        await app.ArmAsync();
         Click(card, "Deny");
         await PromptedApp.UntilAsync(() => list.Count == 1);
         window.Close();
@@ -205,12 +207,12 @@ public sealed class UnansweredRequestsTests
         using var list = List(app);
         await LeftUnansweredAsync(app, app.AskSave());
         await PromptedApp.UntilAsync(() => list.HasRows);
-        Assert.Equal("Save WEBHOOK_SECRET to “Stripe”", list.Rows[0].Asks);
+        Assert.Equal("Enter WEBHOOK_SECRET for ci prod", list.Rows[0].Asks);
 
         var opened = list.Rows[0].OpenCommand.ExecuteAsync(null);
         var card = await app.PromptAsync(2);
         var save = (AgentCardViewModel)card.DataContext!;
-        Assert.Equal("Saved as soon as you allow it", save.Afterwards);
+        Assert.Empty(save.Afterwards);
         save.Value!.Type('x');
         await app.ArmAsync();
         Click(card, "AllowOnce");
@@ -239,7 +241,7 @@ public sealed class UnansweredRequestsTests
         await PromptedApp.UntilAsync(() => shown.Count == 1 && shown[0].IsVisible);
 
         var card = (PromptViewModel)shown[0].DataContext!;
-        Assert.Equal(waits ? string.Empty : $"Given when {card.Agent} asks again", card.Afterwards);
+        Assert.Equal(waits ? string.Empty : $"Runs when {card.Agent} asks again", card.Afterwards);
         Assert.False(card.HasAskedAgo);
         Click(shown[0], "Deny");
         Assert.Equal(waits ? ApprovalAnswer.Denied : ApprovalAnswer.AskedOnly, (await asked.WaitAsync(_wait, Token)).Answer);

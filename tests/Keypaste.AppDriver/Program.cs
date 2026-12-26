@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
@@ -1330,11 +1331,11 @@ internal sealed class Driver(string home)
             Console.Out.WriteLine("tools end");
         }
 
-        /// <summary>Connects an agent in the vault under the name its bridge gives, as the sheet does for a tool set up already.</summary>
+        /// <summary>Connects an agent in the vault under the name its bridge gives, as the sheet does for a tool set up already, and shows it every item, as the person can on its page.</summary>
         internal async Task ConnectHereAsync(string agent)
         {
             await SettledAsync().ConfigureAwait(true);
-            Console.Out.WriteLine(await _access!.ConnectAsync(agent, access => access.Sentences).ConfigureAwait(true) is { } problem ? $"not connected here: {problem}" : $"connected here {agent}");
+            Console.Out.WriteLine(await _access!.ConnectAsync(agent, new AgentAccessPage(_access, Who.Agent(agent), isAlone: false, DateTimeOffset.UtcNow, _ => null).See(SeenChoice.Everything)).ConfigureAwait(true) is { } problem ? $"not connected here: {problem}" : $"connected here {agent}");
         }
 
         /// <summary>Opens the sheet that connects a tool, and prints what connecting runs or adds.</summary>

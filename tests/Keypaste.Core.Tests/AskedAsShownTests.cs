@@ -212,7 +212,7 @@ public sealed class AskedAsShownTests : IDisposable
     public async Task A_run_with_no_keys_never_reaches_the_card()
     {
         ProjectVariables.Set(_vault, "empty", "GONE", "x");
-        _vault.RemoveEntry(EnvStore.VariableItem("empty", "GONE"));
+        _vault.RemoveEntry(ProjectVariables.Home("empty", "dev"));
         _vault.Save();
 
         var connection = $"conn-{Guid.NewGuid():N}";

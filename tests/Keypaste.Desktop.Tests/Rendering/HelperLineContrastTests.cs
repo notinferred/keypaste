@@ -82,7 +82,7 @@ public sealed class HelperLineContrastTests
     });
 
     private static bool IsHelperLine(TextBlock line) =>
-        _helperClasses.Any(line.Classes.Contains) || line.Parent is Grid parent && parent.Classes.Contains("sheet-foot");
+        _helperClasses.Any(line.Classes.Contains) || line.Name == "ReasonText" || line.Parent is Grid parent && parent.Classes.Contains("sheet-foot");
 
     /// <summary>The first opaque-enough ground behind a control, each translucent one laid over what is behind it.</summary>
     private static Color Ground(Visual from, ThemeVariant variant)
