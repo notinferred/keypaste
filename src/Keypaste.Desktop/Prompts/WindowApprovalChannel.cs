@@ -58,12 +58,28 @@ internal sealed class WindowApprovalChannel(
     /// <summary>Raised on the UI thread once a prompt window, or a notice, is on screen.</summary>
     internal event EventHandler<Window>? Shown;
 
-    // Nothing shows an agent's request until its one card takes the old windows' place, so each is refused.
-    public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
+    public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(question);
-        _ = clipboard;
-        return ValueTask.FromResult(new CardAnswer(ApprovalAnswer.NoChannel));
+
+        // Disposed in the finally below, on the UI thread, where the window it is bound to lives; CA2000 cannot see that handoff.
+#pragma warning disable CA2000
+        var request = new AgentCardViewModel(question.Ask, question.Access, _clock, clipboard?.Invoke(), question.OtherValue, question.CanKeep);
+#pragma warning restore CA2000
+
+        try
+        {
+            var answer = await ShowAsync(request, () => new AgentCardWindow(request), cancellationToken).ConfigureAwait(false);
+
+            // Read once the person answered, as a value typed on a card that went away is nobody's.
+            return answer is ApprovalAnswer.ApprovedOnce or ApprovalAnswer.AlwaysAllowed
+                ? new CardAnswer(answer) { Picked = request.Picked?.Key, Terms = request.Terms, Value = request.Composed() }
+                : new CardAnswer(answer);
+        }
+        finally
+        {
+            DisposeOnUiThread(request);
+        }
     }
 
     public ValueTask<ApprovalAnswer> AskAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken)
