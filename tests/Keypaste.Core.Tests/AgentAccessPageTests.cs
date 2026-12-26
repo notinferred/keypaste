@@ -475,16 +475,17 @@ public sealed class AgentAccessPageTests : IDisposable
         Assert.Equal(WhenItAsks.PerProject, Page(isAlone: false).When());
     }
 
-    /// <summary>The row for private keys names what a Never for a group of fields holds back from it, whether those ask or are allowed.</summary>
+    /// <summary>The Never rows say what they hold back, so the row for private keys repeats it only once those are allowed.</summary>
     [Fact]
-    public void A_never_for_a_group_of_fields_is_said_again_whatever_private_keys_get()
+    public void The_row_for_private_keys_names_a_nevers_fields_only_once_it_allows()
     {
-        ConvertFor(canRun: true, new EarlierRule(null, EarlierCategory.Password, AccessRule.Block));
-        Assert.Equal((AccessRule.Ask, "except passwords"), (Page().CanUse()[^1].Answer, Page().CanUse()[^1].Except));
+        ConvertFor(canRun: true, new EarlierRule(null, EarlierCategory.Password, AccessRule.Block), new EarlierRule(null, EarlierCategory.Card, AccessRule.Block));
+        Assert.Equal((AccessRule.Ask, string.Empty), (Page().CanUse()[^1].Answer, Page().CanUse()[^1].Except));
+        Assert.Contains("passwords", Page().CanUse().Single(row => row is { IsGeneral: true, Place.Stages: StageKind.Development }).Except, StringComparison.Ordinal);
 
         _vault.Keep(Page().See(SeenChoice.Everything)(_vault.Current));
         _vault.Keep(Page().Answer(Page().CanUse()[^1], AccessRule.Allow, null)(_vault.Current));
-        Assert.Equal((AccessRule.Allow, "except passwords"), (Page().CanUse()[^1].Answer, Page().CanUse()[^1].Except));
+        Assert.Equal((AccessRule.Allow, "except passwords and card fields"), (Page().CanUse()[^1].Answer, Page().CanUse()[^1].Except));
     }
 
     /// <summary>A row that asks leaves a Never for commands to its own row, and one that says never names the way that is allowed.</summary>

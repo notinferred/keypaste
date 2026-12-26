@@ -375,6 +375,7 @@ internal sealed class AccessRows
     {
         // Adding and changing has no row for what has to be named, so a yes says it leaves that out.
         var namesAll = row.Answer == AccessRule.Block || (row.Answer == AccessRule.Allow && row.Kinds.Count == 0 && (row.Actions & (AccessActions.Use | AccessActions.Read)) == 0);
+        var isPrivateKeysAsking = row is { IsGeneral: true, Actions: AccessActions.Use, Kinds.Count: > 0, Answer: AccessRule.Ask };
         // A row for one way of using keys isn't answered by one for both, which says nothing of that way, and one that says all environments names each that differs.
         var isProject = row.Place is { Stage: null, Item: null, Folder: null } && (row.Place.Project ?? row.Place.Names?.Project) is not null;
         List<AccessRow> alike = [.. rows.Where(other => (other.Actions == row.Actions || !other.Actions.HasFlag(row.Actions)) && !(isProject && other.Place.Stage is not null))];
@@ -427,9 +428,12 @@ internal sealed class AccessRows
         bool IsNeverForSome(AccessRow other) => other.Answer == AccessRule.Block && other.Actions != row.Actions;
 
         // A row about something narrower says it already, and beside a row that asks so does a Never for one way of using keys. A Never for a group
-        // of fields reaches into every place, where it can leave nothing to ask about, so each row it cuts into names it too.
-        bool IsSaid(AccessProbe probe) => alike.Exists(other => other.Key != row.Key && other is not { Answer: AccessRule.Block, Place.Fields: not null }
-            && ((Rank(other.Place) > Rank(row.Place) && (row.Kinds.Count == 0 || other.Kinds.Count > 0)) || (row.Answer == AccessRule.Ask && IsNeverForSome(other)))
+        // of fields reaches into every place, where it can leave nothing to ask about, so each row it cuts into names it too. Private keys that ask
+        // leave every Never to its own row, since naming those fields here would read as if private keys were passwords.
+        bool IsSaid(AccessProbe probe) => alike.Exists(other => other.Key != row.Key
+            && ((isPrivateKeysAsking && other.Answer == AccessRule.Block)
+                || (other is not { Answer: AccessRule.Block, Place.Fields: not null }
+                    && ((Rank(other.Place) > Rank(row.Place) && (row.Kinds.Count == 0 || other.Kinds.Count > 0)) || (row.Answer == AccessRule.Ask && IsNeverForSome(other)))))
             && other.Actions.HasFlag(probe.Action) && IsOf(other, rows, probe, other.Answer == AccessRule.Block) && other.Answer == AnswerOf(row, probe));
     }
 
