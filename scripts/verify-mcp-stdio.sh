@@ -99,7 +99,7 @@ for id in 3 4 5; do
 done
 
 # A tool of 1.0 is answered with the one that replaced it.
-jq -e 'select(.id == 5) | .result.content[0].text | contains("did nothing. Call ask")' <"$OUT" >/dev/null \
+jq -se 'any(.[]; .id == 5 and (.result.content[0].text | contains("did nothing. Call ask")))' <"$OUT" >/dev/null \
   || die "an old tool name was not answered with the tool to call instead"
 
 # 5. Every call that asked for anything left a line, because an unlogged access is a law 3 violation
