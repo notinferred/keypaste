@@ -30,6 +30,8 @@ internal static class UseText
     /// <summary>The tooltip of a button that Tab passes over, with the key that opens the menu it is in.</summary>
     internal static string WithMenuKey(string tip, string keys) => string.Format(CultureInfo.CurrentCulture, Strings.WithMenuKey, tip, keys);
 
+    internal static string MoreFor(string? label) => string.Format(CultureInfo.CurrentCulture, Strings.MoreForValue, label);
+
     internal static string EditFieldQuestion(string label) => string.Format(CultureInfo.CurrentCulture, Strings.EditFieldQuestion, label);
 
     /// <summary>The field label is safe to show when its value is copied.</summary>
@@ -549,6 +551,14 @@ internal static class UseText
         };
     }
 
+    /// <summary>How long ago a time was, in weeks from the second one, and the day itself once four have passed, since a month on the count of days says less than the day.</summary>
+    private static string AgoOrDay(DateTimeOffset at, DateTimeOffset now) => (now - at).TotalDays switch
+    {
+        < 14 => AgoInWords(at, now),
+        < 28 and var days => string.Format(CultureInfo.CurrentCulture, Strings.WeeksAgo, (int)days / 7),
+        _ => Day(at),
+    };
+
     /// <summary>
     /// Details' Changed row: how long since the item changed and who changed it where that is known, "1 hour ago, by you", "2 days ago, by
     /// Claude Code", "Just now, from a terminal", "3 days ago, merged from another program", or the time alone; the day itself once four weeks have passed.
@@ -559,13 +569,7 @@ internal static class UseText
     /// <param name="byYou">Whether the person made it in this app's pane this run.</param>
     internal static string ChangedAgo(DateTimeOffset at, DateTimeOffset now, EntryChange? logged, bool byYou)
     {
-        // A month on, how many days it has been says less than the day itself.
-        var ago = now - at < TimeSpan.FromDays(28) ? Capitalized(AgoInWords(at, now)) : Day(at);
-
-        if (now - at is { TotalDays: >= 14 and < 28 } weeks)
-        {
-            ago = string.Format(CultureInfo.CurrentCulture, Strings.WeeksAgo, (int)weeks.TotalDays / 7);
-        }
+        var ago = Capitalized(AgoOrDay(at, now));
 
         return logged switch
         {
@@ -656,12 +660,12 @@ internal static class UseText
         return [.. clients.Take(MaximumLines)];
     }
 
-    /// <summary>A generated password's row in an item: "Generated 2 days ago".</summary>
-    internal static string GeneratedAgo(DateTimeOffset at, DateTimeOffset now) => string.Format(CultureInfo.CurrentCulture, Strings.GeneratedValue, AgoInWords(at, now));
+    /// <summary>A generated password's row in an item: "Generated 2 days ago", "Generated 3 weeks ago" or "Generated 12 Aug 2025".</summary>
+    internal static string GeneratedAgo(DateTimeOffset at, DateTimeOffset now) => string.Format(CultureInfo.CurrentCulture, Strings.GeneratedValue, AgoOrDay(at, now));
 
     /// <summary>A custom field's generated value's row: "PIN, generated 2 days ago".</summary>
     internal static string FieldGeneratedAgo(string field, DateTimeOffset at, DateTimeOffset now) =>
-        string.Format(CultureInfo.CurrentCulture, Strings.ValueGeneratedValue, EntryNameSanitizer.Sanitize(field).Text, AgoInWords(at, now));
+        string.Format(CultureInfo.CurrentCulture, Strings.ValueGeneratedValue, EntryNameSanitizer.Sanitize(field).Text, AgoOrDay(at, now));
 
     /// <summary>A paste into Add field: "3 lines pasted".</summary>
     internal static string LinesPasted(int count) => Plural(count, Strings.ValueLinesPastedOne, Strings.ValueLinesPasted);
@@ -1491,6 +1495,12 @@ internal static class UseText
 
     /// <summary>What Delete asks before a field goes: <c>Delete API_TOKEN?</c>.</summary>
     internal static string DeleteField(string? field) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteFieldPrompt, field);
+
+    /// <summary>What the undo notice says once an empty field takes a key.</summary>
+    internal static string FieldAdded(string field) => string.Format(CultureInfo.CurrentCulture, Strings.FieldAddedNotice, field);
+
+    /// <summary>What the undo notice says once a key or a certificate is replaced.</summary>
+    internal static string FieldReplaced(string field) => string.Format(CultureInfo.CurrentCulture, Strings.FieldReplacedKeptInHistory, field);
 
     /// <summary>What the undo notice says once a field is deleted.</summary>
     internal static string FieldDeleted(string field, bool kept) => string.Format(CultureInfo.CurrentCulture, kept ? Strings.FieldDeletedKeptInHistory : Strings.FieldDeleted, field);

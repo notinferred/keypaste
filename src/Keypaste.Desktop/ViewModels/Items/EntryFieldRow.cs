@@ -90,9 +90,15 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
         GoToSourceCommand = new RelayCommand(() => Owner.GoTo(Reference!.Source!), () => Reference?.Source is not null);
         ToggleCommand = Owner.Changes.Command(() => Owner.ToggleCheckboxAsync(this), () => Type == FieldType.Checkbox && !IsReadOnly);
         ConfirmTypeCommand = Owner.Changes.Command(() => Owner.ConfirmFieldTypeAsync(this), () => HeldAs is not null && !IsReadOnly);
-        GenerateCommand = Owner.Changes.Command(() => Owner.GenerateField(this), () => !IsReadOnly && IsProtected);
+        GenerateCommand = Owner.Changes.Command(() => Owner.GenerateField(this), () => CanGenerate);
         RemoveCommand = Owner.Changes.Command(() => Owner.BeginRemoveField(this), () => !IsReadOnly);
         TypeAndRulesCommand = new RelayCommand(() => Owner.OpenTypeAndRules(this));
+
+        if (Type == FieldType.PrivateKey)
+        {
+            PasteKeyCommand = Owner.Changes.Command(() => Owner.PasteKeyAsync(this), () => Owner.CanReplace(this));
+            ImportKeyCommand = Owner.Changes.Command(() => Owner.ImportKeyAsync(this), () => Owner.CanReplace(this));
+        }
     }
 
     /// <summary>The field's name, as the vault holds it. Addresses the field on every act.</summary>
@@ -249,7 +255,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
         IsWritable && IsShown && Value is null or "" && Type is not (FieldType.Passkey or FieldType.Checkbox)
             && (Type != FieldType.Date || Owner.Layout.Place(Name) is null) ? Name : null;
 
-    /// <summary>Whether Generate is offered: on a protected field keypaste may write.</summary>
+    /// <summary>Whether Generate is offered: on a secret keypaste may write, since a password in place of a key or a certificate would break it.</summary>
     internal bool CanGenerate => !IsReadOnly && IsProtected && Type == FieldType.Secret;
 
     /// <summary>What the row says about the field beside its name.</summary>
@@ -288,12 +294,20 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     /// <summary>Confirms on this computer the type set elsewhere, which agents then get it as.</summary>
     internal AsyncRelayCommand ConfirmTypeCommand { get; }
 
-    /// <summary>Generate, on a protected field: Edit with a generated value for it.</summary>
+    /// <summary>Generate, on a secret: Edit with a generated value for it.</summary>
     internal RelayCommand GenerateCommand { get; }
+
+    /// <summary>Puts the private key on the clipboard in place of this one, or null on a field that holds none.</summary>
+    internal AsyncRelayCommand? PasteKeyCommand { get; }
+
+    /// <summary>Puts the private key in a file the person chooses in place of this one, or null on a field that holds none.</summary>
+    internal AsyncRelayCommand? ImportKeyCommand { get; }
 
     internal override RelayCommand? RemoveCommand { get; }
 
     internal override IReadOnlyList<string> ReadNames => [Name];
+
+    internal override string StoredName => Name;
 
     internal override bool IsVariable => EnvConvention.IsVariableField(Name, Owner.Name.Title);
 

@@ -129,7 +129,7 @@
               </ctl:ItemHeaderLine>
             </Border>
             <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-              <StackPanel Classes="item-column">
+              <ctl:ItemColumn Classes="item-column">
                 <StackPanel Classes="fields-block">
                   <TextBlock Classes="size-11-5" Foreground="{DynamicResource KpMuted}" HorizontalAlignment="Right" Text="{x:Static res:Strings.ReadOnlyInTrash}" />
                   <Border Classes="fields">
@@ -184,7 +184,7 @@
                     </ctl:GroupedRows>
                   </ctl:BoxedTable>
                 </StackPanel>
-              </StackPanel>
+              </ctl:ItemColumn>
             </ScrollViewer>
           </DockPanel>
         </Panel>

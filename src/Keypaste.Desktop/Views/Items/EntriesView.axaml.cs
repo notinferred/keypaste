@@ -7,6 +7,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.Views.Shell;
@@ -446,7 +447,7 @@ internal sealed partial class EntriesView : UserControl
     }
 
     /// <summary>
-    /// The arrows walk the rows as drawn, headings included, and choose an item as they reach it, or only move the keyboard where the detail would replace
+    /// The arrows walk the rows as drawn, headings that fold included, and choose an item as they reach it, or only move the keyboard where the detail would replace
     /// the list; on a heading, Return, Space and Left or Right fold it.
     /// </summary>
     private void OnRowsKeyDown(object? sender, KeyEventArgs e)
@@ -458,7 +459,7 @@ internal sealed partial class EntriesView : UserControl
         }
 
         var focused = (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault();
-        var rows = _rows.Items.Cast<object>().ToList();
+        var rows = _rows.Items.Cast<object>().Where(row => row is not ListSection { CanFold: false }).ToList();
         var at = focused?.DataContext is { } current ? rows.IndexOf(current) : -1;
         var last = rows.Count - 1;
 
@@ -883,7 +884,7 @@ internal sealed partial class EntriesView : UserControl
 
         if (e.PropertyName == nameof(EntryDetailViewModel.RemovingField))
         {
-            OpenUnder("DeleteFieldPopup", _detail?.RemovingField);
+            OpenUnder("DeleteFieldPopup", _detail?.RemovingField, gap: (double)this.FindResource("KpDeleteAskGap")!);
         }
 
         if (e.PropertyName == nameof(EntryDetailViewModel.IsDeletingField))
@@ -923,8 +924,8 @@ internal sealed partial class EntriesView : UserControl
         }
     }
 
-    /// <summary>Opens one of the pane's popups under a field's row, or closes it when there is no field.</summary>
-    private void OpenUnder(string name, object? field)
+    /// <summary>Opens one of the pane's popups <paramref name="gap"/> under a field's row, or over it where there is no room, or closes it when there is no field.</summary>
+    private void OpenUnder(string name, object? field, double gap = 0)
     {
         // The popup sits in the pane's template, a name scope of its own.
         if (this.GetVisualDescendants().OfType<Popup>().FirstOrDefault(found => found.Name == name) is not { } popup)
@@ -935,6 +936,11 @@ internal sealed partial class EntriesView : UserControl
         if (field is not null)
         {
             popup.PlacementTarget = RowOf(field) ?? popup.PlacementTarget;
+
+            if (gap > 0)
+            {
+                Popover.KeepAway(popup, gap);
+            }
         }
 
         popup.IsOpen = field is not null;
@@ -1061,8 +1067,9 @@ internal sealed partial class EntriesView : UserControl
     // The Move popover opens with its query holding the keyboard, shown by its edit line; no Tab brought it there, so it takes no ring.
     private void OnMovePopoverOpened(object? sender, EventArgs e)
     {
-        if (sender is Popup { Child: Control drawn })
+        if (sender is Popup { Child: Control drawn } popup)
         {
+            Popover.KeepAway(popup, Token.Of<double>("KpMenuGap"));
             Dispatcher.UIThread.Post(() => drawn.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => box.Name == "MoveQuery")?.Focus(NavigationMethod.Unspecified), DispatcherPriority.Loaded);
         }
     }

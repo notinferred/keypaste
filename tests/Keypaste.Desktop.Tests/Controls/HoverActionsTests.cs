@@ -251,7 +251,7 @@ public sealed class HoverActionsTests
         var copy = value.CopyButton;
         var fullWidth = copy.Bounds.Width;
         Assert.True(copy.Focus(NavigationMethod.Tab));
-        value.Width = Math.Ceiling(username.TextLayout.Width) + 26 + fullWidth + 2;
+        value.Width = Math.Ceiling(username.TextLayout.Width) + 26 + (4 + 26) + fullWidth + 2;
         shell.Settle();
         Assert.True(Word(copy, Strings.Copy).IsEffectivelyVisible);
         var width = value.Bounds.Width;

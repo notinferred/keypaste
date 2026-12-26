@@ -171,7 +171,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(ListTitle));
         OnPropertyChanged(nameof(ListEmptyNote));
         OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
+        OnPropertyChanged(nameof(ListEmptyOffersNothing));
         OnPropertyChanged(nameof(ShowsListMenus));
+        OnPropertyChanged(nameof(ShowsKindMenu));
         OnPropertyChanged(nameof(ListCount));
         _pinned = null;
         Filter();
@@ -328,15 +330,18 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>What matches the search and the place, in the table's order.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ListedRows), nameof(ListCount), nameof(ShowsListMenus), nameof(ShowsListEmpty), nameof(ShowsPlaceholder), nameof(Selected), nameof(DeletePrompt))]
+    [NotifyPropertyChangedFor(nameof(ListedRows), nameof(ListCount), nameof(ShowsListMenus), nameof(ShowsKindMenu), nameof(ShowsListEmpty), nameof(ShowsPlaceholder), nameof(Selected), nameof(DeletePrompt))]
     [NotifyCanExecuteChangedFor(nameof(DeleteCommand), nameof(DuplicateCommand))]
     internal partial IReadOnlyList<EntryRow> Rows { get; private set; } = [];
 
-    /// <summary>How many items the list shows, beside its title, as the sidebar counts a place; empty while a place shows none of the vault's items.</summary>
-    internal string ListCount => Rows.Count > 0 || IsSearching || !ShowsListMenus ? Rows.Count.ToString(CultureInfo.InvariantCulture) : string.Empty;
+    /// <summary>How many items the list shows, beside its title, as the sidebar counts a place; empty while a place other than Favorites shows none of the vault's items.</summary>
+    internal string ListCount => Rows.Count > 0 || IsSearching || !ShowsKindMenu ? Rows.Count.ToString(CultureInfo.InvariantCulture) : string.Empty;
 
     /// <summary>Whether the header offers its menus to sort, group and narrow the list: not while All items has nothing of the vault's to list, nor while a search found nothing of any kind.</summary>
     internal bool ShowsListMenus => !ListEmptyIsVaultEmpty && !HoldsOnlyVariables && !(IsSearching && Rows.Count == 0 && _kind == ItemPlace.All);
+
+    /// <summary>Whether the header offers All kinds too: not over Favorites while nothing is starred, unless a kind already narrows it.</summary>
+    internal bool ShowsKindMenu => ShowsListMenus && !(Place == ItemPlace.Favorites && Rows.Count == 0 && _kind == ItemPlace.All);
 
     /// <summary>Whether the list has nothing to show, not even the item being made, so it says why instead of standing blank.</summary>
     internal bool ShowsListEmpty => Rows.Count == 0 && !IsAdding && _session.Unlocked is not null;
@@ -393,6 +398,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// </summary>
     internal bool ListEmptyIsVaultEmpty => TotalCount == 0 && !IsSearching && Place == ItemPlace.All;
 
+    /// <summary>The empty list's line stands with no link under it, as in Favorites with nothing starred.</summary>
+    internal bool ListEmptyOffersNothing => !ListEmptyIsVaultEmpty && !IsSearching;
+
     /// <summary>The search box.</summary>
     /// <remarks>
     /// <para>
@@ -419,7 +427,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 OnPropertyChanged(nameof(ListEmptyOffersClearSearch));
                 OnPropertyChanged(nameof(ListEmptyOffersAllVaults));
                 OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
+                OnPropertyChanged(nameof(ListEmptyOffersNothing));
                 OnPropertyChanged(nameof(ShowsListMenus));
+                OnPropertyChanged(nameof(ShowsKindMenu));
                 OnPropertyChanged(nameof(ListCount));
                 // A new query is a new question, so an entry held in the list by the last one stops
                 // being held by this one.
@@ -621,7 +631,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             if (previous is not null)
             {
                 previous.PropertyChanged -= OnDetailChanged;
-                previous.KindChanged -= OnKindChanged;
+                previous.ListedFactsChanged -= OnListedFactsChanged;
                 previous.Renamed -= FollowRenamed;
                 previous.OpenRequested -= OpenOther;
                 previous.AddUserRequested -= AddUserOn;
@@ -630,7 +640,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             if (value is not null)
             {
                 value.PropertyChanged += OnDetailChanged;
-                value.KindChanged += OnKindChanged;
+                value.ListedFactsChanged += OnListedFactsChanged;
                 value.Renamed += FollowRenamed;
                 value.OpenRequested += OpenOther;
                 value.AddUserRequested += AddUserOn;
@@ -714,7 +724,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     internal bool OffersUndoKey => OffersRestore || OffersUndoLink;
 
     /// <summary>Whether the notice reports a deletion, an item moved to Trash or a field deleted, which it marks with the trash, not the check.</summary>
-    internal bool NoticeIsDeletion => _undo is { Restores: true } or { Linked: true };
+    internal bool NoticeIsDeletion => _undo is { Restores: true } or { Deletes: true };
 
     /// <summary>How many entries the vault holds, for the empty state.</summary>
     internal int TotalCount => _all.Count;
@@ -953,7 +963,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         CountCertificateDays();
         OnPropertyChanged(nameof(TotalCount));
         OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
+        OnPropertyChanged(nameof(ListEmptyOffersNothing));
         OnPropertyChanged(nameof(ShowsListMenus));
+        OnPropertyChanged(nameof(ShowsKindMenu));
         OnPropertyChanged(nameof(ListCount));
         OnPropertyChanged(nameof(ListEmptyNote));
 
@@ -1046,7 +1058,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             })];
     }
 
-    /// <summary>Reads the vault again after a merge or a terminal's edit, and the open item too, which <see cref="Reload"/> leaves to the pane that made the change; a draft or an edit holds this off until its form closes.</summary>
+    /// <summary>Reads the vault again after a merge, a terminal's edit or an undo, and the open item too, which <see cref="Reload"/> leaves to the pane that made the change; a draft or an edit holds this off until its form closes.</summary>
     /// <remarks>A renamed item already has a new pane, and a removed one none.</remarks>
     internal void ShowChangeFromElsewhere()
     {
@@ -1065,6 +1077,18 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         if (open is not null && ReferenceEquals(open, Detail))
         {
             open.ReadAgain();
+        }
+    }
+
+    /// <summary>Shows an item an undo changed or put back, its open pane too, whose rows still hold what the change left; a form open by then stays, and the change shows once it closes.</summary>
+    private void ShowPutBack(EntryName name, AppVaultSession vault)
+    {
+        var holdsNoForm = HoldsNoForm;
+        ShowChangeFromElsewhere();
+
+        if (holdsNoForm)
+        {
+            SelectIfListed(name, vault);
         }
     }
 
@@ -1152,7 +1176,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(ListEmptyOffersClearSearch));
         OnPropertyChanged(nameof(ListEmptyOffersAllVaults));
         OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
+        OnPropertyChanged(nameof(ListEmptyOffersNothing));
         OnPropertyChanged(nameof(ShowsListMenus));
+        OnPropertyChanged(nameof(ShowsKindMenu));
         OnPropertyChanged(nameof(ListCount));
     }
 
@@ -1225,7 +1251,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         detail.ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null;
         detail.OpenStage = stage => OpenStage?.Invoke(stage, session);
         detail.OpenAgents = () => OpenAgents?.Invoke(session);
-        detail.OfferUndo = (notice, field, reverse) => Offer(reverse is null ? null : new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice, field);
+        detail.OffersUndo = said => CanUndo && Notice == said;
+        detail.OfferUndo = (notice, field, reverse, deletes) => Offer(reverse is null ? null : new Undoable(reverse, () => ShowPutBack(name, session), Vault: session, Linked: true, Deletes: deletes), notice, field);
         detail.FollowSecurity(SecurityChecks?.Invoke(session));
     }
 
@@ -1242,7 +1269,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <remarks>
     /// An <see cref="EntryRow"/> is a record, so reselecting an equal row changes nothing.
     /// </remarks>
-    private void OnKindChanged(EntryName name) => Reselect(name, _session);
+    private void OnListedFactsChanged(EntryName name) => Reselect(name, _selectionVault ?? _session);
 
     /// <summary>Opens another item of the same vault, as a server card's user row does.</summary>
     private void OpenOther(EntryName name) => SelectIfListed(name, _selectionVault ?? _session);
@@ -1309,6 +1336,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         List<EntryRow> rows = [];
         List<EntryRow> foundInside = [];
+        var asksForTag = SearchQuery.Parse(query).Tags.Count > 0;
 
         foreach (var row in Sorted().Where(row => InScope(row) && OfKind(row)))
         {
@@ -1318,7 +1346,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             }
             else if (_matches.TryGetValue((SessionOf(row), row.Uuid, row.Name), out var match))
             {
-                var found = row with { Fields = match.Fields, Tags = match.Tags, SearchScore = match.Score, Marks = match.Marks };
+                var found = row with { Fields = match.Fields, Tags = match.Tags, SearchScore = match.Score, Marks = match.Marks, AsksForTag = asksForTag };
                 (found.IsFoundInside ? foundInside : rows).Add(found);
             }
         }
@@ -1652,7 +1680,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             outcome == DeletionOutcome.Recycled
                 ? new Undoable(
                     vault => PutBack(vault, recycled),
-                    () => Reselect(row.Name, session),
+                    () => ShowPutBack(row.Name, session),
                     Restores: true,
                     Vault: session)
                 : null,
@@ -1666,6 +1694,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         vault.RestoreRecycled(recycled) is RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot;
 
     internal const string CouldNotUndo = "That could not be undone, because the vault has changed since. Nothing was changed. Make the change by hand.";
+
+    /// <summary>What an undo says beside a form it left open, since what it changed may not show until the form closes.</summary>
+    internal const string UndoneBesideForm = "Undone. What you have open stays as it was.";
 
     /// <summary>Reverses the last delete, move, duplicate or folder's deletion through its inverse write.</summary>
     [RelayCommand(CanExecute = nameof(CanUndo))]
@@ -1700,10 +1731,16 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         Error = null;
+
+        if (!HoldsNoForm)
+        {
+            Toast?.Invoke(UndoneBesideForm, ToastTone.Success);
+        }
+
         last.Show();
     }
 
-    /// <summary>Whether no form or draft on this screen would be left behind by a drag taking an item or a file to its item.</summary>
+    /// <summary>Whether no form or draft on this screen would be left behind by a drag taking an item or a file to its item, or by an undo showing what it changed.</summary>
     internal bool HoldsNoForm => UnsavedDraft is null && !IsAdding && Detail is not { IsEditing: true };
 
     /// <summary>Follows an item an edit gave another title.</summary>
@@ -1765,7 +1802,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         Pin(made, session);
         Reselect(made, session);
         Offer(
-            new Undoable(vault => vault.RemoveEntry(made, out _) != DeletionOutcome.NothingMatched, () => Reselect(row.Name, session), Vault: session),
+            new Undoable(vault => vault.RemoveEntry(made, out _) != DeletionOutcome.NothingMatched, () => ShowPutBack(row.Name, session), Vault: session),
             Duplicated(row.Title, made.Title, write.Value.Dropped));
     }
 
@@ -1867,5 +1904,5 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         UndoCommand.NotifyCanExecuteChanged();
     }
 
-    private sealed record Undoable(Func<Vault, bool> Reverse, Action Show, bool Restores = false, AppVaultSession? Vault = null, bool Linked = false, ToastAction? InNotice = null);
+    private sealed record Undoable(Func<Vault, bool> Reverse, Action Show, bool Restores = false, AppVaultSession? Vault = null, bool Linked = false, bool Deletes = false, ToastAction? InNotice = null);
 }

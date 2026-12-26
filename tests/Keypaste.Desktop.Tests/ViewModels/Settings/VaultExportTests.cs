@@ -83,7 +83,7 @@ public sealed class VaultExportTests
 
         await model.ExportAsync();
 
-        Assert.Equal($"Opens with this vault's {needs}.", sheet.OpensWith);
+        Assert.Equal($"Encrypted. Opens with this vault's {needs}.", sheet.OpensWith);
         Assert.Equal($"An encrypted copy is at {picker.ExportPath}. It opens with this vault's {needs}.", _said.Last);
 
         using var again = hardwareKey ? new HardwareKey(device, 2) : null;

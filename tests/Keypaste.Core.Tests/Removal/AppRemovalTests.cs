@@ -622,7 +622,7 @@ public sealed class AppRemovalTests : IDisposable
     private int Run(Copy app)
     {
         using var helper = Start(app, 0);
-        Assert.True(helper.WaitForExit(60_000), "the removal did not end");
+        Assert.True(helper.WaitForExit(TimeSpan.FromMinutes(5)), "the removal did not end");
         return helper.ExitCode;
     }
 

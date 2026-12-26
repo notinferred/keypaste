@@ -50,9 +50,15 @@ public sealed class WindowsCaptionButtonsTests
             {
                 var bounds = InHost(Part(host, name), host);
                 Assert.Equal(0, bounds.Top);
-                AssertMuted(Part(host, name));
+                AssertSign(Part(host, name), size: 12, stroke: 1.2);
                 Assert.Equal(bar, bounds.Height);
             }
+
+            // A maximized window's middle button restores it, so its sign is two windows; the controls read the window's own state.
+            window.WindowState = state;
+            WindowInput.Drain();
+            var middle = Part(host, "PART_MaximizeButton").GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
+            Assert.Equal(state == WindowState.Maximized, middle.Data!.StrokeContains(new Avalonia.Media.Pen(Avalonia.Media.Brushes.White), new Point(15.5, 12)));
 
             var close = Part(host, "PART_CloseButton");
             Assert.Equal(_windowWidth, InHost(close, host).Right);
@@ -88,7 +94,7 @@ public sealed class WindowsCaptionButtonsTests
                 Assert.Equal((LinuxCaptionButtons.Size, LinuxCaptionButtons.Size), (bounds.Width, bounds.Height));
                 Assert.Equal((WindowChrome.TitleBarHeight - LinuxCaptionButtons.Size) / 2, bounds.Top, 0.5);
                 Assert.Equal(new CornerRadius(LinuxCaptionButtons.Size / 2), button.CornerRadius);
-                AssertMuted(button);
+                AssertSign(button, size: 10, stroke: 1.8);
                 var circle = button.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().First();
                 Assert.True(button.TryFindResource("KpFillControl", button.ActualThemeVariant, out var fill));
                 Assert.Equal(((Avalonia.Media.ISolidColorBrush)fill!).Color, Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(circle.Background).Color);
@@ -114,7 +120,7 @@ public sealed class WindowsCaptionButtonsTests
     private static List<Avalonia.Styling.IStyle> HostCaptionStyles()
     {
         var styles = Application.Current!.Styles;
-        var host = styles.OfType<Avalonia.Styling.Style>().Where(style => style.Selector?.ToString().Contains("PART_OverlayPanel", StringComparison.Ordinal) == true).Cast<Avalonia.Styling.IStyle>().ToList();
+        var host = styles.OfType<Avalonia.Styling.Style>().Where(style => style.Selector?.ToString().Contains(nameof(Avalonia.Controls.Chrome.WindowDrawnDecorations), StringComparison.Ordinal) == true).Cast<Avalonia.Styling.IStyle>().ToList();
 
         foreach (var style in host)
         {
@@ -133,11 +139,18 @@ public sealed class WindowsCaptionButtonsTests
         return (window, host);
     }
 
-    // The signs are in the colour of the title bar's other buttons.
-    private static void AssertMuted(Button button)
+    // The signs are the design's: stroked on its grid at its size, never filled, in the colour of the title bar's other buttons.
+    private static void AssertSign(Button button, double size, double stroke)
     {
+        var sign = button.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
         Assert.True(button.TryFindResource("KpMuted", button.ActualThemeVariant, out var muted));
-        Assert.Equal(((Avalonia.Media.ISolidColorBrush)muted!).Color, ((Avalonia.Media.ISolidColorBrush)button.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Fill!).Color);
+        Assert.Equal(((Avalonia.Media.ISolidColorBrush)muted!).Color, ((Avalonia.Media.ISolidColorBrush)sign.Stroke!).Color);
+        Assert.Null(sign.Fill);
+        Assert.Equal(stroke, sign.StrokeThickness);
+        var shown = InHost(sign, button);
+        Assert.Equal(size, shown.Width, 0.01);
+        Assert.Equal(button.Bounds.Width / 2, shown.Center.X, 0.51);
+        Assert.Equal(button.Bounds.Height / 2, shown.Center.Y, 0.51);
     }
 
     private static Button Part(Visual host, string name) =>

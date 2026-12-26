@@ -52,7 +52,7 @@
   <Style Selector="Button.hover-button:pressed:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
-  <Style Selector="Button.hover-button:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button.hover-button:flyout-open /template/ ContentPresenter#PART_ContentPresenter, Button.hover-button:menu-open /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>

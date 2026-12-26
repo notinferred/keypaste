@@ -383,12 +383,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     /// this vault uses most, none of which counts as a draft until changed.
     /// </summary>
     /// <param name="page">What the browser's address for the page gives.</param>
-    /// <param name="handBack">What Save and Cancel do once the form closes, to put the browser back in front.</param>
+    /// <param name="handBack">What Save and Cancel do once the form closes, to put the browser back in front, or null for nothing; it must not hold the shell, which the form can outlive.</param>
     /// <param name="awaitsClick">Whether the browser still has the keyboard.</param>
-    internal void StartFrom(NewLoginPage page, Action handBack, bool awaitsClick)
+    internal void StartFrom(NewLoginPage page, Action? handBack, bool awaitsClick)
     {
         ArgumentNullException.ThrowIfNull(page);
-        ArgumentNullException.ThrowIfNull(handBack);
 
         if (page.Title.Length > 0)
         {

@@ -269,6 +269,11 @@ internal sealed partial class ShellViewModel
             return;
         }
 
+        if (EntriesInView is { HoldsNoForm: false })
+        {
+            ShowToast(EntriesViewModel.UndoneBesideForm, ToastTone.Success);
+        }
+
         FollowFolders(SectionOf(session));
     }
 
@@ -296,7 +301,7 @@ internal sealed partial class ShellViewModel
             return picture.SeeingAfterMove(from, new EntryName(renamed + entry.GroupPath[groupPath.Length..], entry.Title), open.Tags(from) ?? []).Agents;
         });
 
-        return SightNotes.Of([.. changes], several: beneath.Count > 1);
+        return SightNotes.Of([.. changes], several: beneath.Count > 1, moved: true);
     }
 
     private static string FolderRefusal(GroupOutcome outcome) => outcome switch

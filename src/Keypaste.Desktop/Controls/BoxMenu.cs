@@ -160,17 +160,6 @@ internal sealed class BoxMenu : PointerMenu
         base.OnOpening(args);
     }
 
-    protected override void OnOpened()
-    {
-        base.OnOpened();
-
-        // A key down since before the menu opened chooses nothing in it.
-        if (Popup.Child is { } presenter)
-        {
-            RowKeys.WaitForHeld(presenter);
-        }
-    }
-
     protected override void OnClosed()
     {
         var box = Target;

@@ -110,7 +110,7 @@ public sealed class OneTimeCodeRowTests
         var word = copy.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == Strings.Copy);
         var withWord = copy.Bounds.Width;
         Assert.True(word.IsEffectivelyVisible);
-        value.Width = digits + 26 + (roomForCopy ? withWord : 26) + 2;
+        value.Width = digits + 26 + (4 + 26) + (roomForCopy ? withWord : 26) + 2;
         shell.Settle();
         Assert.Equal(roomForCopy, word.IsEffectivelyVisible);
         if (keyboard)

@@ -34,8 +34,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 [Trait("Level", "UI")]
 public sealed class DrawnRevealTests
 {
-    // Beside the rail, the sidebar and the list, the detail at 1100 wide leaves too little for a 32-character value beside its label and Reveal.
-    private const double _roomForValues = 1200;
+    // A frame is searched for the value on one line, and a 32-character value breaks onto a second beside its label and its row's three buttons in a narrower window.
+    private const double _roomForValues = 1360;
 
     public static TheoryData<string> Surfaces => ["current", "revision", "env", "field", "plain-field"];
 

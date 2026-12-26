@@ -25,6 +25,16 @@ internal sealed class HoverActions : ContentControl
         set => SetValue(FaintProperty, value);
     }
 
+    /// <summary>What stands last, after the actions and the Edit key, so the keys that show with the keyboard never move it.</summary>
+    internal static readonly StyledProperty<Control?> MoreProperty =
+        FieldCell.MoreProperty.AddOwner<HoverActions>();
+
+    internal Control? More
+    {
+        get => GetValue(MoreProperty);
+        set => SetValue(MoreProperty, value);
+    }
+
     internal static readonly StyledProperty<bool> KeyHintsProperty =
         FieldCell.KeyHintsProperty.AddOwner<HoverActions>();
 
@@ -72,6 +82,11 @@ internal sealed class HoverActions : ContentControl
         else if (change.Property == KeyHintsProperty)
         {
             PseudoClasses.Set(":keys", change.GetNewValue<bool>());
+            RemeasureWords();
+        }
+        else if (change.Property == MoreProperty)
+        {
+            PseudoClasses.Set(":more", change.NewValue is not null);
             RemeasureWords();
         }
         else if (change.Property == ContentProperty)

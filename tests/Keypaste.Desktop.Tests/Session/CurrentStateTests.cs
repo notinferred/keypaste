@@ -331,7 +331,7 @@ public sealed class CurrentStateTests : IDisposable
         await shell.Merging.WaitAsync(_connect, Cancel);
 
         Assert.True(shell.HasVaultChanged);
-        Assert.Contains("could not merge it: the file now holds another vault.", shell.VaultChangedDetail, StringComparison.Ordinal);
+        Assert.Contains("Couldn’t merge: the file now holds another vault.", shell.VaultChanged, StringComparison.Ordinal);
         var held = await HeldAsync(agent);
 
         shell.ReloadCommand.Press();

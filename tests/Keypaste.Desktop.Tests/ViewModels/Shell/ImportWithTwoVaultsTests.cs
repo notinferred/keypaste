@@ -168,7 +168,7 @@ public sealed class ImportWithTwoVaultsTests
         shell.Shell.ExportCommand.Press();
         var sheet = shell.Shell.ExportSheet!;
         Assert.Equal(("Export acme", $"{held.Count} items"), (sheet.Title, sheet.Sub));
-        Assert.Equal("Opens with this vault's master password.", sheet.OpensWith);
+        Assert.Equal("Encrypted. Opens with this vault's master password.", sheet.OpensWith);
         sheet.ExportCommand.Press();
         await Assert.IsType<SettingsViewModel>(shell.Shell.Content).ExportCommand.ExecutionTask!;
 

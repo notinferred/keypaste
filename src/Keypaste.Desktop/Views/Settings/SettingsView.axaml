@@ -247,7 +247,7 @@
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.RemoveKeypaste}" IsVisible="{Binding OffersRemoval}">
-                      <TextBlock Classes="cell muted" Text="{x:Static res:Strings.YourVaultFileStays}" />
+                      <TextBlock Classes="cell muted" Text="{x:Static res:Strings.VaultAndBackupsStay}" />
                       <ctl:FieldRow.Actions>
                         <Button Name="RemoveKeypaste" Content="{x:Static res:Strings.RemoveEllipsis}" Command="{Binding RemoveCommand}"
                                 AutomationProperties.Name="{x:Static res:Strings.RemoveKeypaste}" />
@@ -354,7 +354,7 @@
                                          IsEnabled="{Binding IsEditing}" />
                       </StackPanel>
 
-                      <StackPanel Classes="form-body fields" IsVisible="{Binding ChangesPassword}" IsEnabled="{Binding IsEditing}">
+                      <StackPanel Classes="form-fields" IsVisible="{Binding ChangesPassword}" IsEnabled="{Binding IsEditing}">
                         <StackPanel Classes="field-stack">
                           <TextBlock Classes="label" Text="{x:Static res:Strings.NewMasterPassword}" />
                           <ctl:MaskedInput x:Name="AccessNewPassword" Classes="field"

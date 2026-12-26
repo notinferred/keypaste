@@ -147,7 +147,7 @@ public sealed class AppUpdatesTests : IDisposable
 
         preferences.Update(settings => settings with { OfflineMode = false });
         Assert.True(updates.MayInstallAtQuit);
-        Assert.Equal("keypaste 1.0.1 is ready.", updates.NoticeText);
+        Assert.Equal("keypaste 1.0.1 is ready", updates.NoticeText);
         await updates.UpdateCommand.ExecuteAsync(null);
         Assert.Single(_relaunched);
     }
@@ -193,7 +193,7 @@ public sealed class AppUpdatesTests : IDisposable
         Assert.Equal(UpdateState.Ready, updates.State);
         Assert.True(updates.IsOffered);
         Assert.True(updates.ShowsNotice);
-        Assert.Equal("keypaste 1.0.1 is ready.", updates.NoticeText);
+        Assert.Equal("keypaste 1.0.1 is ready", updates.NoticeText);
         Assert.True(updates.NoticeOffersUpdateNow);
         Assert.True(updates.NoticeOffersWhatsNew);
         Assert.Equal("Update to 1.0.1", updates.UpdateHeader);
@@ -655,7 +655,7 @@ public sealed class AppUpdatesTests : IDisposable
         await updates.CheckNowCommand.ExecuteAsync(null);
 
         Assert.Equal(["1.0.1", "1.0.2"], _updater.Prepares);
-        Assert.Equal("keypaste 1.0.2 is ready.", updates.NoticeText);
+        Assert.Equal("keypaste 1.0.2 is ready", updates.NoticeText);
         Assert.False(updates.InstallAtQuit(1));
         _clock.Advance(AppUpdates.InstallAtQuitAfter);
         await updates.CheckNowCommand.ExecuteAsync(null);

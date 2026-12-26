@@ -159,7 +159,11 @@
     <Setter Property="MinHeight" Value="{StaticResource KpSectionFoldMinHeight}" />
     <Setter Property="Padding" Value="{StaticResource KpSectionFoldPadding}" />
   </Style>
-  <Style Selector="Button.section-fold > StackPanel">
+  <!-- A search's heading, which folds nothing, so it has no chevron and starts where the rows do. -->
+  <Style Selector="StackPanel.section-line">
+    <Setter Property="Margin" Value="{StaticResource KpListSectionPad}" />
+  </Style>
+  <Style Selector="Button.section-fold > StackPanel, StackPanel.section-line">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpSectionFoldSpacing}" />
   </Style>

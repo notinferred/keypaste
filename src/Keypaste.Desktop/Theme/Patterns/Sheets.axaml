@@ -41,6 +41,7 @@
 
   <Style Selector="TextBlock.sheets-sub">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsSubMargin}" />
@@ -126,6 +127,7 @@
   </Style>
   <Style Selector="TextBlock.sheets-file-sub">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsFileSubMargin}" />
@@ -152,12 +154,14 @@
   </Style>
   <Style Selector="TextBlock.sheets-note">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsNoteMargin}" />
   </Style>
   <Style Selector="TextBlock.sheets-line">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsLineMargin}" />
@@ -174,6 +178,7 @@
   </Style>
   <Style Selector="StackPanel.sheets-done > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -257,6 +262,7 @@
   </Style>
   <Style Selector="Grid.sheets-group > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsGroupProblemPad}" />
@@ -306,6 +312,11 @@
     <Setter Property="HorizontalAlignment" Value="Right" />
     <Setter Property="FontFeatures" Value="+tnum" />
   </Style>
+  <!-- With no choice after it, a count keeps the room a choice's chevron takes. -->
+  <Style Selector="ctl|FieldRow.boxed:not(:actions) > TextBlock.cell.sheets-amount">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsAmountMargin}" />
+    <Setter Property="Padding" Value="{StaticResource KpSheetsAmountPadding}" />
+  </Style>
   <Style Selector="Run.sheets-folder">
     <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
@@ -337,6 +348,7 @@
   <Style Selector="Grid.sheets-lands > TextBlock.note, StackPanel.sheets-loss > TextBlock.note">
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsLossNotePad}" />

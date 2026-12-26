@@ -7,6 +7,7 @@ using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Recent;
 using Keypaste.Core.Removal;
 using Keypaste.Core.Updates;
 using Keypaste.Desktop.Globalization;
@@ -123,6 +124,7 @@ internal static class Program
                         AwayFor = PlatformAway.ForThisProcess,
                         UpdaterFor = CoreUpdater.ForThisProcess,
                         SiteIconsFor = SiteIcons.FromLibrary,
+                        KeePassXcConfigs = KeePassXcDatabases.LocalConfigPaths,
                         RouteFor = () => InstallRoute.ForThisProcess(KeypasteProgram.App),
                         MoveFor = MoveToApplications.ForThisProcess,
                         AppRemovalFor = route => AppRemoval.ForThisProcess(route, KeypasteProgram.App),

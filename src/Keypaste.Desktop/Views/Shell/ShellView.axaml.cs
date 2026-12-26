@@ -56,7 +56,7 @@ internal sealed partial class ShellView : UserControl
 
     // Kept past the moment a control leaves the screen and takes the focus with it.
     private Visual? _lastFocused;
-    private Control? _focusBeforeFolderDialog;
+    private HeldKeyboard? _heldBeforeFolderDialog;
     private (HeldKeyboard Keyboard, object? Row)? _heldInSidebar;
     private TopLevel? _root;
 
@@ -461,9 +461,12 @@ internal sealed partial class ShellView : UserControl
 
         var menu = AppMenu.Context(entries);
 
-        if (row is ItemField && source.FindAncestorOfType<FieldRow>(includeSelf: true) is { } field)
+        var button = source as RowMenuButton;
+        button?.OpenUnder(menu);
+
+        if (row is ItemField or EntryAttachmentRow && source.FindAncestorOfType<FieldRow>(includeSelf: true) is { } field)
         {
-            RowKeys.HoldUnder(field, menu);
+            RowKeys.HoldUnder(field, menu, keepsKeyboard: button is { HoldsKeyboard: true });
         }
 
         // Attached, not set as the row's ContextFlyout, which would open itself at the next request.
@@ -571,7 +574,7 @@ internal sealed partial class ShellView : UserControl
     {
         if (asking)
         {
-            _heldBeforeDiscardPrompt = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused ? new HeldKeyboard(focused, focused.Classes.Contains(":focus-visible")) : null;
+            _heldBeforeDiscardPrompt = HeldKeyboard.InWindowOf(this);
         }
 
         Dispatcher.UIThread.Post(
@@ -591,14 +594,14 @@ internal sealed partial class ShellView : UserControl
 
                     if (_heldBeforeDiscardPrompt is { } before)
                     {
-                        _turn.Take(() => ReturnFromDiscardPrompt(before));
+                        _turn.Take(() => ReturnFromDialog(before));
                     }
                 }
             },
             DispatcherPriority.Loaded);
     }
 
-    private void ReturnFromDiscardPrompt(HeldKeyboard before)
+    private void ReturnFromDialog(HeldKeyboard before)
     {
         if (!before.GiveTo(before.Control))
         {
@@ -612,7 +615,7 @@ internal sealed partial class ShellView : UserControl
     {
         if (open)
         {
-            _focusBeforeFolderDialog ??= TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+            _heldBeforeFolderDialog ??= HeldKeyboard.InWindowOf(this);
         }
 
         Dispatcher.UIThread.Post(
@@ -620,24 +623,25 @@ internal sealed partial class ShellView : UserControl
             {
                 if (open)
                 {
-                    var first = _shell?.FolderPrompt is { AsksName: false } ? this.FindControl<Control>("CancelFolder")
-                        : _shell?.HasFolderPrompt == true ? this.FindControl<Control>("FolderName")
-                        : this.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name == "SmartGroupName" && control.IsEffectivelyVisible);
-                    first?.Focus(NavigationMethod.Tab);
+                    _turn.Take(() => FirstInFolderDialog()?.Focus(NavigationMethod.Tab));
                     return;
                 }
 
                 this.FindControl<ListBox>("Nav")!.SelectedItem = _shell?.SelectedSidebarRow;
 
-                if (_focusBeforeFolderDialog is { IsEffectivelyVisible: true } before && TopLevel.GetTopLevel(before) is not null)
+                if (_heldBeforeFolderDialog is { } before)
                 {
-                    before.Focus();
+                    _heldBeforeFolderDialog = null;
+                    _turn.Take(() => ReturnFromDialog(before));
                 }
-
-                _focusBeforeFolderDialog = null;
             },
             DispatcherPriority.Loaded);
     }
+
+    private Control? FirstInFolderDialog() =>
+        _shell?.FolderPrompt is { AsksName: false } ? this.FindControl<Control>("CancelFolder")
+            : _shell?.HasFolderPrompt == true ? this.FindControl<Control>("FolderName")
+            : this.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name == "SmartGroupName" && control.IsEffectivelyVisible);
 
     private void OnHandedPromptChanged(bool asking)
     {
@@ -789,7 +793,8 @@ internal sealed partial class ShellView : UserControl
         var notices = this.FindControl<StackPanel>("Notices")!;
         var toasts = this.FindControl<StackPanel>("ToastStack")!;
         var foot = WindowChrome.NoticeMargin;
-        var underToasts = foot.Bottom + (notices.Bounds.Height > 0 ? notices.Bounds.Height + gap : 0);
+        // The notices' height holds the gap over each of them.
+        var underToasts = foot.Bottom + notices.Bounds.Height;
         var reach = toasts.Bounds.Height > 0 ? underToasts + toasts.Bounds.Height : notices.Bounds.Height > 0 ? underToasts - gap : 0;
         // Above the strips at the window's foot, which say who has access and must stay in view (DESIGN, toast: 16 above the foot).
         var strips = this.FindControl<StackPanel>("FootStrips")!.Bounds.Height;

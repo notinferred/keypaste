@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -21,22 +20,37 @@ internal static class LinuxCaptionButtons
 
     /// <summary>Each caption button as a circle, centred in the bar's height.</summary>
     /// <remarks>Applied on Linux only: Windows keeps its full-height buttons, and macOS draws its own traffic lights.</remarks>
-    internal static Style Circles() =>
-        new(selector => selector.OfType<WindowDrawnDecorations>().Template().OfType<StackPanel>().Name("PART_OverlayPanel").Child().OfType<Button>())
+    internal static Style Circles()
+    {
+        var style = new Style(selector => selector.OfType<WindowDrawnDecorations>())
         {
-            Setters =
+            Children =
             {
-                new Setter(Layoutable.WidthProperty, Size),
-                new Setter(Layoutable.HeightProperty, Size),
-                new Setter(Layoutable.MinHeightProperty, 0d),
-                new Setter(Layoutable.MinWidthProperty, 0d),
-                new Setter(Layoutable.MarginProperty, Token.Of<Thickness>("KpCaptionCircleMargin")),
-                new Setter(Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center),
-                new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(Size / 2)),
-                new Setter(TemplatedControl.BackgroundProperty, new DynamicResourceExtension("ButtonBackgroundPointerOver")),
+                new Style(CaptionSigns.Buttons)
+                {
+                    Setters =
+                    {
+                        new Setter(Layoutable.WidthProperty, Size),
+                        new Setter(Layoutable.HeightProperty, Size),
+                        new Setter(Layoutable.MinHeightProperty, 0d),
+                        new Setter(Layoutable.MinWidthProperty, 0d),
+                        new Setter(Layoutable.MarginProperty, Token.Of<Thickness>("KpCaptionCircleMargin")),
+                        new Setter(Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center),
+                        new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(Size / 2)),
+                        new Setter(TemplatedControl.BackgroundProperty, new DynamicResourceExtension("ButtonBackgroundPointerOver")),
+                    },
+                    Children = { CircleAtRest() },
+                },
             },
-            Children = { WindowsCaptionButtons.MutedSigns(), CircleAtRest() },
         };
+
+        foreach (var sign in CaptionSigns.Drawn("KpCaptionCircleSignSize", "KpCaptionCircleSignStroke"))
+        {
+            style.Children.Add(sign);
+        }
+
+        return style;
+    }
 
     // Avalonia shows a caption button's own background only under the pointer, so the circle at rest is its presenter's.
     private static Style CircleAtRest() =>

@@ -59,6 +59,66 @@ public sealed class SearchRankingTests : IDisposable
         Assert.False(entries.IsSearching);
     }
 
+    /// <summary>A search that asks for a tag names it under each item, whatever else matched; one of plain words keeps an item whose name matches on one line.</summary>
+    [Fact]
+    public void A_search_for_a_tag_says_the_item_was_found_by_it()
+    {
+        var path = Path.Combine(_directory, "vault.kdbx");
+        using (var vault = ClaimedVault.Create(path, _master))
+        {
+            vault.AddEntry(new VaultEntry { Title = "keypaste env", Username = "env-user", Password = "tag-secret" });
+            Assert.True(vault.AddTag(new EntryName(string.Empty, "keypaste env"), "env"));
+            vault.Save();
+        }
+
+        using var screens = new UnlockedScreens(path, _master);
+        var entries = screens.Entries;
+
+        entries.Search = "tag:env key";
+        var found = Assert.Single(entries.Rows);
+        Assert.True(found.TellsBelow);
+        Assert.Equal("tag env", found.BelowLine);
+        Assert.Equal([new TextSpan(4, 3)], found.BelowLineMarks);
+
+        entries.Search = "key env";
+        Assert.DoesNotContain("tag", Assert.Single(entries.Rows).Why, StringComparison.Ordinal);
+
+        entries.Search = "key";
+        Assert.False(Assert.Single(entries.Rows).TellsBelow);
+    }
+
+    /// <summary>A search's headings fold nothing, so every result shows, whatever was folded before.</summary>
+    [Fact]
+    public void A_searchs_headings_never_hide_results()
+    {
+        var path = Path.Combine(_directory, "vault.kdbx");
+        using (var vault = ClaimedVault.Create(path, _master))
+        {
+            vault.AddEntry(new VaultEntry { Title = "Host" });
+            vault.AddEntry(new VaultEntry { Title = "staging host", GroupPath = "Work" });
+            vault.Save();
+        }
+
+        using var screens = new UnlockedScreens(path, _master);
+        var entries = screens.Entries;
+        entries.GroupByCommand.Execute(ListGrouping.Folder);
+        foreach (var section in entries.ListedRows.OfType<ListSection>().ToList())
+        {
+            Assert.True(section.CanFold);
+            entries.ToggleSectionCommand.Execute(section);
+        }
+
+        Assert.Empty(entries.ListedRows.OfType<EntryRow>());
+        entries.Search = "host";
+
+        Assert.Equal(["Host", "staging host"], entries.ListedRows.OfType<EntryRow>().Select(row => row.Title));
+        Assert.All(entries.ListedRows.OfType<ListSection>(), section => Assert.False(section.CanFold || section.IsCollapsed));
+        Assert.Equal(["Top results, 1 item", "All results, 1 item"], entries.ListedRows.OfType<ListSection>().Select(section => section.Spoken));
+
+        entries.Search = string.Empty;
+        Assert.Empty(entries.ListedRows.OfType<EntryRow>());
+    }
+
     [Fact]
     public void Words_are_found_separately_and_Top_results_hold_the_items_titled_as_the_search()
     {

@@ -186,11 +186,11 @@
       </Style>
     </ControlTheme>
 
-    <!-- Items' headings fold with the keyboard, so they keep focus and give the whole row to the button. -->
+    <!-- Items' headings that fold do so with the keyboard, so they keep focus and give the whole row to the button. -->
     <ControlTheme x:Key="ItemRow" TargetType="ListBoxItem" BasedOn="{StaticResource LineRow}">
       <Style Selector="^.heading">
         <Setter Property="IsEnabled" Value="True" />
-        <Setter Property="Focusable" Value="True" />
+        <Setter Property="Focusable" Value="{ReflectionBinding CanFold}" />
         <Setter Property="MinHeight" Value="{StaticResource KpSectionFoldMinHeight}" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Spoken}" />
@@ -326,6 +326,10 @@
     <Setter Property="Margin" Value="{StaticResource KpMenuSeparatorMargin}" />
   </Style>
 
+  <!-- A box's suggestions are a menu under its row, as a choice's list is under its field. -->
+  <Style Selector="AutoCompleteBox">
+    <Setter Property="ctl:Popover.SuggestionsGap" Value="{StaticResource KpSelectMenuGap}" />
+  </Style>
   <Style Selector="AutoCompleteBox /template/ ListBox#PART_SelectingItemsControl">
     <Setter Property="ItemContainerTheme" Value="{StaticResource SuggestionRow}" />
   </Style>

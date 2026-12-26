@@ -48,4 +48,23 @@ public sealed class SearchShortcutMenuTests
         Assert.Equal([(string)other.Header!], reopened.Where(item => item.IsChecked).Select(item => (string)item.Header!));
         menu.Hide();
     });
+
+    /// <summary>Keys another app holds are drawn in the warning ink their note has, and in the ink of any value once others are chosen (A30, shortcut taken).</summary>
+    [Fact]
+    public Task Keys_that_are_taken_are_drawn_as_a_warning_until_others_are_chosen() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-search-shortcut-taken-");
+        var settings = shell.Show<SettingsViewModel>(DestinationKind.Settings);
+        RenderedShell.Drain();
+        var keys = shell.Named<TextBlock>("SearchShortcutShown");
+
+        Assert.True(settings.HasSearchShortcutNote);
+        Assert.Equal(keys.FindResource(keys.ActualThemeVariant, "KpWarn"), keys.Foreground);
+
+        settings.SearchShortcutChoice = settings.SearchShortcutChoices[^1];
+        RenderedShell.Drain();
+
+        Assert.False(settings.HasSearchShortcutNote);
+        Assert.Equal(keys.FindResource(keys.ActualThemeVariant, "KpInk"), keys.Foreground);
+    });
 }

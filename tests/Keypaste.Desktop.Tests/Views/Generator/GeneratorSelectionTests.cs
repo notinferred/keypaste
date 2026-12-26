@@ -21,8 +21,8 @@ namespace Keypaste.Desktop.Tests.Views.Generator;
 [Trait("Level", "UI")]
 public sealed class GeneratorSelectionTests
 {
-    // A line may end at a symbol long before it is full: this value's first ends after two characters.
-    private const string _breaksEarly = """,|(?h<HGoCVMwLrrm}RnT)>hcWSc^U}AYT/gXIK*ga.vcKIwYe^vF!D-HtoLv,OUGV?dcLTe<oH_RTERNxDpbd{zPBZ+w)K!MppHW,TNLq.tsKq>oW((%#^*aQNb<p/=di.&+~{id[d<vcHFmmSZAM7mx:.Gt^by""";
+    // Wrapped as a sentence is, this value's first line would end at a symbol, after two characters.
+    private const string _symbolsEarly = """,|(?h<HGoCVMwLrrm}RnT)>hcWSc^U}AYT/gXIK*ga.vcKIwYe^vF!D-HtoLv,OUGV?dcLTe<oH_RTERNxDpbd{zPBZ+w)K!MppHW,TNLq.tsKq>oW((%#^*aQNb<p/=di.&+~{id[d<vcHFmmSZAM7mx:.Gt^by""";
 
     [Theory]
     [InlineData(RawInputModifiers.Control)]
@@ -164,14 +164,14 @@ public sealed class GeneratorSelectionTests
         }
     });
 
-    /// <summary>These values wrap to more lines drawn with their symbols coloured than they would in one colour.</summary>
+    /// <summary>These values are mostly symbols, drawn in their own colour over several lines, and hold one digit to find.</summary>
     [Theory]
     [InlineData(100, """&/=TqU[K|wxLZM|c;~$z/:~c%R{$TgpKx~!_cEB<P&jw[?ALmsG&YNq(.*;$Zr)[g,o!.r~N@&/h*&j[pMSA#M,/?_}xR#Ax.spfZ%Z{s{f[$hmiX<Nm$UsYaC:ew^<~ERwQRewP:Yi-F{k%Y.$UopXu~Uev,U!Q>fQm/!VT#~yeLNrfsmKKbE/q]cQ>~b@w>W=zH|)>uk[o(S+QC~c%jqPVvyt+kYU@Bbh(^)@uvMq)N!zDt~Ya|>n=hp7i*h,!""")]
     [InlineData(200, """&/=TqU[K|wxLZM|c;~$z/:~c%R{$TgpKx~!_cEB<P&jw[?ALmsG&YNq(.*;$Zr)[g,o!.r~N@&/h*&j[pMSA#M,/?_}xR#Ax.spfZ%Z{s{f[$hmiX<Nm$UsYaC:ew^<~ERwQRewP:Yi-F{k%Y.$UopXu~Uev,U!Q>fQm/!VT#~yeLNrfsmKKbE/q]cQ>~b@w>W=zH|)>uk[o(S+QC~c%jqPVvyt+kYU@Bbh(^)@uvMq)N!zDt~Ya|>n=hp7i*h,!""")]
     [InlineData(100, """x%;qUou}BEP/%cg[j:_MrVPg~LQTDPxtPe%)QH:@/T,YNJCPJY_f?h?^q+qi#^V:guyZBpE%~h##-)WThai_*sKGv|%*s-~i||Rsk&nusef^Jj<zp!a@W/i;/[CCP@MtiU%_CCHD::R$m->kbESV-AQn(#GsC?_VV.X;Jq<.rZ/-xJ^f{sBij[P=eR)%}qadh<hAki%.H^CiR_(J<BykL!K$A./]yv)bZ=!ABE{.RQ$GTFtx!L*X[;VLPG7zx+Rn""")]
     [InlineData(200, """x%;qUou}BEP/%cg[j:_MrVPg~LQTDPxtPe%)QH:@/T,YNJCPJY_f?h?^q+qi#^V:guyZBpE%~h##-)WThai_*sKGv|%*s-~i||Rsk&nusef^Jj<zp!a@W/i;/[CCP@MtiU%_CCHD::R$m->kbESV-AQn(#GsC?_VV.X;Jq<.rZ/-xJ^f{sBij[P=eR)%}qadh<hAki%.H^CiR_(J<BykL!K$A./]yv)bZ=!ABE{.RQ$GTFtx!L*X[;VLPG7zx+Rn""")]
-    [InlineData(100, _breaksEarly)]
-    [InlineData(200, _breaksEarly)]
+    [InlineData(100, _symbolsEarly)]
+    [InlineData(200, _symbolsEarly)]
     public Task The_keyboard_and_the_pointer_select_the_character_drawn_where_the_highlight_is(int zoom, string value) => HeadlessSession.On(() =>
     {
         InterfaceZoom.Set(zoom);
@@ -283,6 +283,39 @@ public sealed class GeneratorSelectionTests
         }
     });
 
+    /// <summary>A line that stops short at a symbol looks like the password's end, so each runs to the row's end and only the last may be shorter.</summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(200)]
+    public Task A_passwords_every_line_but_the_last_is_full_whatever_symbols_it_holds(int zoom) => HeadlessSession.On(() =>
+    {
+        InterfaceZoom.Set(zoom);
+        try
+        {
+            using var shell = new RenderedShell("keypaste-generator-full-");
+            shell.Window.MinWidth = 720;
+            shell.Window.Width = 720;
+            shell.Shell.OpenGeneratorCommand.Execute(null);
+            shell.Settle();
+            var preview = shell.Named<SelectableReveal>("GeneratedValue");
+            preview.Source = new FixedValue(_symbolsEarly);
+            preview.BeginReveal();
+            shell.Settle();
+            Assert.True(preview.Focus(NavigationMethod.Tab));
+            var full = FullLine(preview);
+
+            var lines = Lines(shell, preview);
+
+            Assert.True(lines.Count > 2);
+            Assert.All(lines.SkipLast(1), line => Assert.Equal(full, line.Length));
+            Assert.Equal(_symbolsEarly, string.Concat(lines));
+        }
+        finally
+        {
+            InterfaceZoom.ActualSize();
+        }
+    });
+
     /// <summary>A separator left to start the next line would read as part of the word after it, so a word stays on a line only where its separator fits too.</summary>
     [Theory]
     [InlineData(true)]
@@ -297,13 +330,6 @@ public sealed class GeneratorSelectionTests
         var preview = shell.Named<SelectableReveal>("GeneratedValue");
         Assert.True(preview.Focus(NavigationMethod.Tab));
         var full = FullLine(preview);
-
-        preview.Source = new FixedValue(_breaksEarly);
-        preview.BeginReveal();
-        shell.Settle();
-        var early = Lines(shell, preview);
-        Assert.Equal(2, early[0].Length);
-        Assert.Equal(_breaksEarly, string.Concat(early));
 
         var first = new string('a', full - "word.".Length - 1) + ".";
         preview.BreaksAfter = '.';
@@ -603,7 +629,7 @@ public sealed class GeneratorSelectionTests
         shell.Shell.GeneratorPopover!.Generator.Length = 256;
         shell.Settle();
         var preview = shell.Named<SelectableReveal>("GeneratedValue");
-        using var layout = new LineStyle(preview.FontFamily, preview.RenderedFontSize, preview.LineHeight, preview.Foreground, preview.DigitBrush, preview.SymbolBrush)
+        using var layout = new LineStyle(preview.FontFamily, preview.RenderedFontSize, preview.LineHeight, preview.Foreground, preview.DigitBrush, preview.SymbolBrush, Fills: true)
             .Layout(preview.Rendered, preview.Bounds.Width, 0);
         Assert.True(layout.TextLines.Count > 2);
         Assert.True(preview.Focus(NavigationMethod.Tab));
