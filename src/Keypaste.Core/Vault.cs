@@ -4010,6 +4010,21 @@ public sealed class Vault : IDisposable
         return outcome;
     }
 
+    /// <summary>Why <see cref="CloneEntry"/> would refuse this, or null when it would write, changing nothing.</summary>
+    /// <param name="name">The entry.</param>
+    /// <returns>The outcome of the refusal, or null.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public OrganizeOutcome? CloneRefusal(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return ReservedGroups.IsReserved(name.GroupPath) ? OrganizeOutcome.NothingMatched : _interop.CloneRefusal(name);
+        }
+    }
+
     /// <summary>Creates one empty group. Call <see cref="Save"/> to persist it.</summary>
     /// <param name="parentGroupPath">
     /// The group to create it in, slash-separated and excluding the root; an empty string is the

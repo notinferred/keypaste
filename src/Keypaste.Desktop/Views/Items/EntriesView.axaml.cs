@@ -346,7 +346,7 @@ internal sealed partial class EntriesView : UserControl
 
     /// <summary>
     /// Shift with an arrow and type-ahead select through the list's own keys, which know no headings, so a heading chosen that way gives the choice back;
-    /// rows added with Command- or Ctrl-click and Shift-click are the chosen rows Move to folder and a drag act on.
+    /// rows added with Command- or Ctrl-click and Shift-click are the chosen rows Move to folder, a drag, Duplicate and Move to Trash act on.
     /// </summary>
     private void OnRowsSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {

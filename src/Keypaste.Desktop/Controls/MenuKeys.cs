@@ -38,6 +38,8 @@ internal sealed class MenuKeys
 
     private static void Write(TextBlock text, KeyGesture? keys)
     {
+        text.Classes.Set("mac-keys", keys is not null && DrawnSystem.IsMac);
+
         // Setting the text empties the inlines, so it goes first.
         if (ShortcutText.MenuIcon(keys) is { } drawn)
         {

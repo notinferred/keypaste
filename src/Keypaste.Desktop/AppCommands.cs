@@ -103,7 +103,7 @@ internal sealed class AppCommands : IShellMenus
     private readonly AppCommand _delete;
     private readonly AppCommand _sidebar;
     private readonly IReadOnlyList<AppMenuEntry> _itemMenu;
-    private readonly IReadOnlyList<AppMenuEntry> _paneMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _severalItemsMenu;
     private readonly IReadOnlyList<AppMenuEntry> _trashMenu;
     private readonly IReadOnlyList<AppMenuEntry> _revisionMenu;
     private readonly IReadOnlyList<AppMenuEntry> _stageMenu;
@@ -226,7 +226,7 @@ internal sealed class AppCommands : IShellMenus
                 Routed(Strings.SignOutOfEveryComputerEllipsis, () => Settings()?.Account, account => account.AskSignOutEverywhereCommand)),
         ]);
 
-        _delete = new AppCommand(Strings.Delete, [DeleteKeys(Mac)], CanDelete, Delete);
+        _delete = new AppCommand(Strings.Delete, [DeleteKeys(Mac)], CanDelete, Delete) { OncePerPress = true };
         var edit = new AppMenuGroup(Strings.EditMenu,
         [
             new AppCommand(Strings.Undo, Chord(Key.Z), () => CanUndo(text: true), Undo) { ChordCanRun = () => CanUndo(text: false) },
@@ -316,28 +316,28 @@ internal sealed class AppCommands : IShellMenus
         ]);
 
         // Neither chord means anything to a text field, and neither holds Alt, which Windows reads as AltGr.
-        var copyUsername = Routed(Strings.CopyUsername, Pane, detail => detail.CopyUsernameCommand) with { Icon = "user", Keys = Chord(Key.C, KeyModifiers.Shift), ChordCanRun = () => !SearchHandsBack() && Pane() is { } detail && detail.CopyUsernameCommand.CanExecute(null) };
-        var copyPassword = Routed(Strings.CopyPassword, Pane, detail => detail.CopyPasswordCommand) with { Icon = "password" };
-        var copyUrl = Routed(Strings.CopyUrl, Pane, detail => detail.CopyUrlCommand) with { Icon = "globe" };
-        var copyReference = Routed(Strings.CopyReference, Pane, detail => detail.CopyReferenceCommand) with { Icon = "link" };
-        var openUrl = Routed(Strings.OpenUrl, Pane, detail => detail.OpenUrlCommand);
-        var rotate = Routed(Strings.Rotate, Pane, detail => detail.RotateCommand);
-        var generatePassword = Routed(Strings.GenerateANewPasswordLabel, Pane, detail => detail.GeneratePasswordCommand);
-        var addTotp = Routed(Strings.AddOneTimeCode, () => PaneOutOfEdit() is { CanAddTotp: true } detail ? detail : null, detail => detail.BeginSetTotpCommand);
-        var replaceTotp = Routed(Strings.ReplaceTheOneTimeCode, () => PaneOutOfEdit() is { CanAddTotp: false } detail ? detail : null, detail => detail.BeginSetTotpCommand);
-        var removeTotp = Routed(Strings.RemoveTheOneTimeCode, PaneOutOfEdit, detail => detail.BeginRemoveTotpCommand);
-        var changeKind = Folder(Strings.ChangeKind, [.. TemplateChoice.Kept.Select(kind => Routed(kind.Label, PaneOutOfEdit, detail => detail.ChangeKindCommand, _ => kind))]);
-        var history = Routed(Strings.ShowHistory, PaneOutOfEdit, detail => detail.History.ToggleCommand) with { Says = () => PaneOutOfEdit()?.History.ToggleLabel ?? Strings.ShowHistory };
-        var addField = Routed(Strings.AddFieldLabel, PaneOutOfEdit, detail => detail.BeginAddFieldCommand);
-        var addAttachment = Routed(Strings.AddAttachmentLabel, PaneOutOfEdit, detail => detail.Attachments.AddCommand);
-        var editFields = Routed(Strings.EditFieldsLabel, Pane, detail => detail.EditCommand);
+        var copyUsername = Routed(Strings.CopyUsername, OnlyItem, detail => detail.CopyUsernameCommand) with { Icon = "user", Keys = Chord(Key.C, KeyModifiers.Shift), ChordCanRun = () => !SearchHandsBack() && OnlyItem() is { } detail && detail.CopyUsernameCommand.CanExecute(null) };
+        var copyPassword = Routed(Strings.CopyPassword, OnlyItem, detail => detail.CopyPasswordCommand) with { Icon = "password" };
+        var copyUrl = Routed(Strings.CopyUrl, OnlyItem, detail => detail.CopyUrlCommand) with { Icon = "globe" };
+        var copyReference = Routed(Strings.CopyReference, OnlyItem, detail => detail.CopyReferenceCommand) with { Icon = "link" };
+        var openUrl = Routed(Strings.OpenUrl, OnlyItem, detail => detail.OpenUrlCommand);
+        var rotate = Routed(Strings.Rotate, OnlyItem, detail => detail.RotateCommand);
+        var generatePassword = Routed(Strings.GenerateANewPasswordLabel, OnlyItem, detail => detail.GeneratePasswordCommand);
+        var addTotp = Routed(Strings.AddOneTimeCode, () => OnlyItemOutOfEdit() is { CanAddTotp: true } detail ? detail : null, detail => detail.BeginSetTotpCommand);
+        var replaceTotp = Routed(Strings.ReplaceTheOneTimeCode, () => OnlyItemOutOfEdit() is { CanAddTotp: false } detail ? detail : null, detail => detail.BeginSetTotpCommand);
+        var removeTotp = Routed(Strings.RemoveTheOneTimeCode, OnlyItemOutOfEdit, detail => detail.BeginRemoveTotpCommand);
+        var changeKind = Folder(Strings.ChangeKind, [.. TemplateChoice.Kept.Select(kind => Routed(kind.Label, OnlyItemOutOfEdit, detail => detail.ChangeKindCommand, _ => kind))]);
+        var history = Routed(Strings.ShowHistory, OnlyItemOutOfEdit, detail => detail.History.ToggleCommand) with { Says = () => PaneOutOfEdit()?.History.ToggleLabel ?? Strings.ShowHistory };
+        var addField = Routed(Strings.AddFieldLabel, OnlyItemOutOfEdit, detail => detail.BeginAddFieldCommand);
+        var addAttachment = Routed(Strings.AddAttachmentLabel, OnlyItemOutOfEdit, detail => detail.Attachments.AddCommand);
+        var editFields = Routed(Strings.EditFieldsLabel, OnlyItem, detail => detail.EditCommand);
         var duplicateRow = Routed(Strings.Duplicate, ItemsInView, items => items.DuplicateCommand) with { Icon = "copy", Keys = [DuplicateKeys(Mac)] };
         // The menu bar's takes the chord, so it is off while a field or an edit holds the keyboard; the right-click row shows the chord and always runs.
-        var duplicate = duplicateRow with { CanRun = () => !InField() && Pane() is not { IsEditing: true } && OneItemInView() is not null && duplicateRow.CanRun() };
-        var share = Routed(Strings.Share, Unmodal, shell => shell.ShareCommand, _ => Pane()?.Name);
+        var duplicate = duplicateRow with { CanRun = () => !InField() && Pane() is not { IsEditing: true } && duplicateRow.CanRun(), OncePerPress = true };
+        var share = Routed(Strings.Share, Unmodal, shell => shell.ShareCommand, _ => OnlyItem()?.Name);
         var restore = Routed(Strings.Restore, Trash, trash => trash.RestoreCommand) with { Icon = "restore" };
         var purge = Routed(Strings.DeleteForever, Trash, trash => trash.PurgeCommand) with { Icon = "trash", IsDestructive = true };
-        var copyTotp = Routed(Strings.CopyTheTOTPCode, () => PaneOutOfEdit()?.Totp, totp => totp.CopyCommand) with { Icon = "one-time-code", Keys = Chord(Key.T), ChordCanRun = () => !SearchHandsBack() && PaneOutOfEdit()?.Totp is { } totp && totp.CopyCommand.CanExecute(null) };
+        var copyTotp = Routed(Strings.CopyTheTOTPCode, () => OnlyItemOutOfEdit()?.Totp, totp => totp.CopyCommand) with { Icon = "one-time-code", Keys = Chord(Key.T), ChordCanRun = () => !SearchHandsBack() && OnlyItemOutOfEdit()?.Totp is { } totp && totp.CopyCommand.CanExecute(null) };
         var copyRevision = Routed(Strings.CopyThisRevisionsPassword, () => PaneOutOfEdit()?.History.Selected, revision => revision.CopyPasswordCommand) with { Icon = "copy" };
         var restoreRevision = Routed(Strings.RestoreThisRevision, PaneOutOfEdit, detail => detail.History.RestoreCommand) with { Icon = "restore" };
         var emptyTrash = Routed(Strings.EmptyTrash, Trash, trash => trash.EmptyCommand) with { Icon = "trash", IsDestructive = true };
@@ -408,7 +408,8 @@ internal sealed class AppCommands : IShellMenus
         var moveToTrash = Routed(Strings.MoveToTrash, ItemsInView, items => items.DeleteCommand) with { Icon = "trash", IsDestructive = true, Keys = [DeleteKeys(Mac)], Says = () => Pane()?.DeleteLabel ?? Strings.MoveToTrash };
         var importAsVariables = Routed(Strings.ImportAsVariablesEllipsis, PaneOutOfEdit, detail => detail.ImportVariablesCommand) with { Icon = "braces" };
         _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, _line, historyRow, addTag, duplicateRow, moveToFolder, importAsVariables, copyReference, _line, moveToTrash];
-        _paneMenu = _itemMenu;
+        // With several items highlighted, only what acts on them all.
+        _severalItemsMenu = [duplicateRow, moveToFolder, _line, moveToTrash];
         _trashMenu = [restore, _line, purge, emptyTrash];
         _revisionMenu = [copyRevision, restoreRevision];
         _stageMenu =
@@ -469,9 +470,9 @@ internal sealed class AppCommands : IShellMenus
             copyUsername, copyPassword, copyTotp, copyUrl, copyReference, openUrl, _line,
             editFields, changeKind, duplicate, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line,
             addField, addAttachment,
-            Folder(Strings.Field, copyField, generateField, pasteKey, importKey, typeAndRules, _line, removeField),
-            Folder(Strings.Attachment, saveAttachment, replaceAttachment, _line, removeAttachment),
-            Folder(Strings.Revision, copyRevision, restoreRevision),
+            FolderOfOnlyItem(Strings.Field, copyField, generateField, pasteKey, importKey, typeAndRules, _line, removeField),
+            FolderOfOnlyItem(Strings.Attachment, saveAttachment, replaceAttachment, _line, removeAttachment),
+            FolderOfOnlyItem(Strings.Revision, copyRevision, restoreRevision),
             _line,
             Folder(Strings.Trash, restore, purge, _line, emptyTrash),
             Folder(Strings.ShareLinks, checkLinks, revokeLink),
@@ -590,6 +591,17 @@ internal sealed class AppCommands : IShellMenus
     private EntriesViewModel? ItemsInView() => Items() is { IsAdding: false } items ? items : null;
 
     private EntryDetailViewModel? Pane() => ItemsInView()?.Detail;
+
+    // With several items highlighted the pane shows only one of them, so no command about one item runs on it as though it were the one meant.
+    private EntryDetailViewModel? OnlyItem() => ItemsInView() is { HasSeveralChosen: false } items ? items.Detail : null;
+
+    private EntryDetailViewModel? OnlyItemOutOfEdit() => OnlyItem() is { IsEditing: false } detail ? detail : null;
+
+    // A field's, attachment's or revision's own right-click menu still acts on the one clicked.
+    private AppSubmenu FolderOfOnlyItem(string header, params AppMenuEntry[] entries) =>
+        Folder(header, [.. entries.Select(entry => entry is AppCommand command ? command with { CanRun = () => OnlyItem() is not null && command.CanRun() } : entry)]);
+
+    private IReadOnlyList<AppMenuEntry> ItemMenu() => Items() is { HasSeveralChosen: true } ? _severalItemsMenu : _itemMenu;
 
     // Editing an item's fields hides its custom fields, attachments and history.
     private EntryDetailViewModel? PaneOutOfEdit() => Pane() is { IsEditing: false } detail ? detail : null;
@@ -723,7 +735,7 @@ internal sealed class AppCommands : IShellMenus
     // Protected rows handle their own keys.
     private AsyncRelayCommand? ChosenPassword() =>
         (!InField() || SearchHoldsNoSelection()) && EntriesView.ProtectedRow(Focus() as Visual) is null
-        && Pane() is { } detail ? detail.CopyPasswordCommand : null;
+        && OnlyItem() is { } detail ? detail.CopyPasswordCommand : null;
 
     // A plain value selected in the item view copies the selection, never the password.
     private SelectableTextBlock? SelectedText() => Focus() is SelectableTextBlock { SelectedText.Length: > 0 } selected ? selected : null;
@@ -821,15 +833,15 @@ internal sealed class AppCommands : IShellMenus
         switch (row)
         {
             case EntryRow entry when Items() is { } items:
-                // A row among several chosen keeps them chosen, so Move to folder moves them all.
+                // A row among several chosen keeps them chosen, so its menu acts on them all.
                 if (!items.Chosen.Contains(entry))
                 {
                     items.Selected = entry;
                 }
 
-                return _itemMenu;
+                return ItemMenu();
             case EntryDetailViewModel detail when ReferenceEquals(Pane(), detail):
-                return _paneMenu;
+                return ItemMenu();
             case TrashRow deleted when Trash() is { } trash:
                 // As in the item list, so Restore and Delete act on them all.
                 if (!trash.SelectedRows.Contains(deleted))
@@ -1045,13 +1057,10 @@ internal sealed class AppCommands : IShellMenus
         }
     }
 
-    // Delete and Duplicate act on one item, so with several highlighted their keys would change one and leave the rest.
-    private EntriesViewModel? OneItemInView() => ItemsInView() is { Chosen.Count: 1 } items ? items : null;
-
     // Delete acts on what has the keyboard: a field's row asks to remove that field, or does nothing where that field stays, and while the item is edited only text is deleted, never the item.
     private bool CanDelete() =>
         !InField() && Pane() is not { IsEditing: true }
-        && (RemovableField() is { } field ? field.RemoveCommand!.CanExecute(null) : !OnFieldRow() && OneItemInView() is { } items && items.DeleteCommand.CanExecute(null));
+        && (RemovableField() is { } field ? field.RemoveCommand!.CanExecute(null) : !OnFieldRow() && ItemsInView() is { } items && items.DeleteCommand.CanExecute(null));
 
     private bool OnFieldRow() => _context is null && (Focus() as Visual)?.FindAncestorOfType<FieldRow>(includeSelf: true) is not null;
 
@@ -1064,7 +1073,7 @@ internal sealed class AppCommands : IShellMenus
         }
         else
         {
-            OneItemInView()?.DeleteCommand.Press();
+            ItemsInView()?.DeleteCommand.Press();
         }
     }
 

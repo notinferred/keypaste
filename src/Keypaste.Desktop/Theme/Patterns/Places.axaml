@@ -68,7 +68,7 @@
       WrapPanel.log-filters       the three menus, 6 apart; Button.filter-menu each one's words and chevron
       ListBox.log-rows            the rows, each a Border.log-row 34 high including its divider; a sentence that wraps keeps the same room above and below; edited for a record the chain says was changed,
                                   its tint 12 past the page each side; alone for a line in the rows' place outside the list
-      Grid.log-cells              a row's time, actor and sentence, 8 apart: TextBlock.log-time, StackPanel.log-actor with its Panel.mark-slot,
+      Grid.log-cells              a row's time, actor and sentence, 8 apart: TextBlock.log-time, Grid.log-actor with its Panel.mark-slot,
                                   TextBlock.log-text; StackPanel.log-marks what it says at the sentence's end, each 8 after what precedes it
       Run.ok, Run.danger, Run.muted, Run.info   what came of a record, after its sentence, in its tone
       Border.log-detail           a chosen row's account under it
@@ -579,16 +579,14 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
-  <Style Selector="StackPanel.log-actor">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpLogCellGap}" />
+  <Style Selector="Grid.log-actor">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpLogCellGap}" />
     <Setter Property="Width" Value="{StaticResource KpLogActorWidth}" />
   </Style>
-  <Style Selector="StackPanel.log-actor > TextBlock">
+  <Style Selector="Grid.log-actor > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-    <Setter Property="MaxWidth" Value="{StaticResource KpLogActorWidth}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Panel.mark-slot">

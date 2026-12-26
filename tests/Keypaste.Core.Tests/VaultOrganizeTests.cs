@@ -220,6 +220,30 @@ public sealed class VaultOrganizeTests : IDisposable
         Assert.Equal(OrganizeOutcome.DestinationAmbiguous, twins.RelocationRefusal(_token, new EntryName("keys", "API_TOKEN")));
     }
 
+    [Fact]
+    public void CloneRefusal_SaysWhatCloneEntryWould_AndWritesNothing()
+    {
+        var path = NewVaultPath();
+
+        using (var vault = Seeded(path))
+        {
+            vault.Save();
+        }
+
+        // Another program can give an item a title keypaste would not write.
+        ForeignEdit.Apply(path, MasterPassword, "KEPT", new DateTime(2026, 7, 26, 14, 3, 11, DateTimeKind.Utc), entry => entry.Strings.Set(KeePassLib.PwDefs.TitleField, new KeePassLib.Security.ProtectedString(false, "a/b")));
+
+        using var opened = ClaimedVault.Open(path, MasterPassword);
+        var before = opened.ReadEntries().Count;
+        var refused = EntryName.Of(opened.ReadEntries().Single(entry => entry.Title == "a/b"));
+
+        Assert.Null(opened.CloneRefusal(_token));
+        Assert.Equal(OrganizeOutcome.NameRefused, opened.CloneRefusal(refused));
+        Assert.Equal(OrganizeOutcome.NameRefused, opened.CloneEntry(refused, out _, out _));
+        Assert.Equal(OrganizeOutcome.NothingMatched, opened.CloneRefusal(new EntryName("keys", "gone")));
+        Assert.Equal(before, opened.ReadEntries().Count);
+    }
+
     /// <summary>
     /// A target equal to the name it was given is not a write. Stated here because the combined
     /// operation is the first one whose caller can reach this without meaning to: a confirm that

@@ -115,12 +115,12 @@
                       <TextBlock Name="RowTime" Classes="log-time" Text="{Binding Time}" ToolTip.Tip="{Binding When}" />
 
                       <!-- An agent's name carries the agent mark; the person, their browser and keypaste never do, and their names line up with an agent's. -->
-                      <StackPanel Grid.Column="1" Classes="log-actor">
+                      <Grid Grid.Column="1" Classes="log-actor" ColumnDefinitions="Auto,*">
                         <Panel Classes="mark-slot">
                           <Border Classes="agent-mark" IsVisible="{Binding ByAgent}" />
                         </Panel>
-                        <TextBlock Text="{Binding Actor}" ToolTip.Tip="{Binding Actor}" />
-                      </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{Binding Actor}" ToolTip.Tip="{Binding Actor}" />
+                      </Grid>
 
                       <DockPanel Grid.Column="2">
                         <!-- Its marks: Edited where the chain breaks, unchecked where it can't vouch, and the unread reason's warning. -->

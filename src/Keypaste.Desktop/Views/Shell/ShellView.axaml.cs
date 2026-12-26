@@ -114,6 +114,7 @@ internal sealed partial class ShellView : UserControl
 
         // On the window, so Escape reaches it with nothing focused too, after whatever had Escape for its own job.
         _root?.AddHandler(KeyDownEvent, OnEscapeClearsSearch, RoutingStrategies.Bubble);
+        _root?.PropertyChanged += OnWindowChanged;
         InterfaceZoom.Changed += PlaceSidebar;
         PlaceSidebar();
         Commands?.SidebarChanged();
@@ -132,6 +133,15 @@ internal sealed partial class ShellView : UserControl
 
         PlacePanes();
         CentreSearch();
+    }
+
+    // The desktop answers whether keypaste's title bar holds the window controls only once the window is up.
+    private void OnWindowChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Window.IsExtendedIntoWindowDecorationsProperty)
+        {
+            PlaceSidebar();
+        }
     }
 
     private double _width;
@@ -245,7 +255,7 @@ internal sealed partial class ShellView : UserControl
     private void PlaceSidebar()
     {
         var title = this.FindControl<Grid>("TitleColumns")!;
-        var caption = WindowChrome.CaptionInset(InterfaceZoom.Factor);
+        var caption = WindowChrome.CaptionInset(InterfaceZoom.Factor, _root is Window { IsExtendedIntoWindowDecorations: true });
         title.Margin = new Thickness(WindowChrome.LeadingInset(InterfaceZoom.Factor), 0, caption.Right + WindowChrome.BarPad, 0);
         PlacePanes();
         CentreSearch();
@@ -309,6 +319,7 @@ internal sealed partial class ShellView : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         InterfaceZoom.Changed -= PlaceSidebar;
+        _root?.PropertyChanged -= OnWindowChanged;
         _root?.RemoveHandler(KeyDownEvent, OnDiscardPromptEscape);
         _root?.RemoveHandler(KeyDownEvent, OnEscapeClearsSearch);
         _root = null;

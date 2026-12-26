@@ -45,8 +45,6 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     private string? _selectedPath;
     private string _message = string.Empty;
     private string? _heldMessage;
-    private string? _notice;
-    private string? _chosenNotice;
     private bool _disposed;
     private bool _relisting;
 
@@ -383,13 +381,12 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     /// <summary>
     /// What the shell says once on opening: what a restore did, that the vault's keyfile is one
-    /// edit from lost (T-28), that the file is older than a copy this computer saw, what the unlock's upgrade did, and that agents and the CLI now use this vault.
+    /// edit from lost (T-28), that the file is older than a copy this computer saw, and what the unlock's upgrade did. It waits until it is closed.
     /// </summary>
-    internal string? Notice
-    {
-        get => _chosenNotice is null ? _notice : _notice is null ? _chosenNotice : $"{_notice} {_chosenNotice}";
-        private set => _notice = value;
-    }
+    internal string? Notice { get; private set; }
+
+    /// <summary>What the shell mentions on opening and lets go by itself: that agents and the CLI now use this vault, which Settings keeps showing.</summary>
+    internal string? News { get; private set; }
 
     /// <summary>What the shell says when the vault's file is older than a copy this computer opened or saved.</summary>
     internal const string OlderCopyNotice = Vault.OlderCopyText +
@@ -1986,7 +1983,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         var recent = KeypasteHome.RecentPath(_home);
         _remembered = RecentVaults.Remember(RecentVaults.Load(recent), path, DateTimeOffset.UtcNow, keyfile, hardwareKeySlot);
         RecentVaults.Save(recent, _remembered);
-        _chosenNotice = ChosenVault.Choose(_home, path, onlyIfNone: true) == ChooseOutcome.Chosen ? ChosenNotice : null;
+        News = ChosenVault.Choose(_home, path, onlyIfNone: true) == ChooseOutcome.Chosen ? ChosenNotice : null;
         Project();
     }
 

@@ -14,7 +14,7 @@ namespace Keypaste.Desktop.Views.Shell;
 /// What the main window draws everything through: its body is laid out at the design's sizes and scaled by
 /// <see cref="InterfaceZoom"/>, so the layout's breakpoints read those sizes and a width in the body is never a window's.
 /// </summary>
-/// <remarks>The body never lays out under the window's minimum; where the screen cannot hold that minimum at this zoom, the whole body scrolls.</remarks>
+/// <remarks>A screen that cannot hold the window's minimum at this zoom gives a shorter body, whose lists and panes scroll; the whole body scrolls only under <see cref="WindowChrome.BodyMinimumHeight"/> or the window's minimum width.</remarks>
 internal sealed class ZoomFrame : Decorator
 {
     private readonly LayoutTransformControl _scaled;
@@ -62,7 +62,7 @@ internal sealed class ZoomFrame : Decorator
     {
         var factor = InterfaceZoom.Factor;
         _scaled.Width = Math.Max(availableSize.Width, WindowChrome.MinimumWidth * factor);
-        _scaled.Height = Math.Max(availableSize.Height, WindowChrome.MinimumHeight * factor);
+        _scaled.Height = Math.Max(availableSize.Height, WindowChrome.BodyMinimumHeight * factor);
         return base.MeasureOverride(availableSize);
     }
 
