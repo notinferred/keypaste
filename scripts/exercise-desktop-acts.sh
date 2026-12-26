@@ -23,7 +23,9 @@
 #                  refused at the app's card and started by nothing, then allowed there, which
 #                  receives the field
 #   edit-rerun     the value replaced in place in the item's pane, and the next run's child receives it project-run
-#   approve-deny   Allow off the card's front releasing nothing, its request allowed once in front, one denied connect, field
+#   approve-deny   Allow as the card appears releasing nothing, then allowed once it stood still; with Keep   connect, field
+#                  typing where I am off, Allow off the card's front releasing nothing, then allowed in front;
+#                  one denied
 #   restore        a revision, an item from Trash and a backup restored                               edit-rerun
 #   change-access  the master password changed in Settings: the old one refused, the new one unlocks  first-run
 #   lock-refused   Lock, and a request after it waits on the unlock screen and is refused             connect
@@ -220,22 +222,29 @@ evidence_connect() {
 }
 
 evidence_approve_deny() {
-  local d="$1" expected allowed
+  local d="$1" expected allowed early
   expected="$(fact_of "$d" approve-deny expected_sha256)"
   allowed="$(fact_of "$d" approve-deny allow_sha256)"
-  if [ "$(fact_of "$d" approve-deny unfocused_invoke)" != 'open none' ]; then
-    contradict "an invoke on Allow once while the card was not in front answered it: the card and the audit log read '$(fact_of "$d" approve-deny unfocused_invoke)', not 'open none'"
-  elif [ "$(fact_of "$d" approve-deny front_click)" != 'open none' ]; then
-    contradict "the click on Allow once that was to bring the card forward answered it: the card and the audit log read '$(fact_of "$d" approve-deny front_click)', not 'open none'"
+  early="$(fact_of "$d" approve-deny early_ms)"
+  if [ "$(fact_of "$d" approve-deny early_invoke)" != 'open none' ] && ! { measured "$early" && [ "$early" -lt 1000 ]; }; then
+    result=unreached; why="the press meant for the card's first second came up to ${early:-an unknown number of} ms after it appeared, and answered it"
+  elif [ "$(fact_of "$d" approve-deny early_invoke)" != 'open none' ]; then
+    contradict "an invoke on Allow once within $early ms of the card appearing answered it: the card and the audit log read '$(fact_of "$d" approve-deny early_invoke)', not 'open none'"
   elif [ "$(fact_of "$d" approve-deny allow_error)" != false ]; then contradict 'the request allowed once came back as an error'
   elif [ "$allowed" != "$expected" ]; then contradict "the client received a value whose SHA-256 is ${allowed:-none}, not the field's $expected"
   elif [ "$(fact_of "$d" approve-deny allow_audit)" != granted/prompt ]; then
     contradict "the audit log records the allowed request as $(fact_of "$d" approve-deny allow_audit), not granted/prompt"
+  elif [ "$(fact_of "$d" approve-deny unfocused_invoke)" != 'open none' ]; then
+    contradict "with Keep typing where I am off, an invoke on Allow once while the card was not in front answered it: the card and the audit log read '$(fact_of "$d" approve-deny unfocused_invoke)', not 'open none'"
+  elif [ "$(fact_of "$d" approve-deny front_click)" != 'open none' ]; then
+    contradict "with it off, the click on Allow once that was to bring the card forward answered it: the card and the audit log read '$(fact_of "$d" approve-deny front_click)', not 'open none'"
+  elif [ "$(fact_of "$d" approve-deny front_audit)" != granted/prompt ]; then
+    contradict "the audit log records the request allowed in front as $(fact_of "$d" approve-deny front_audit), not granted/prompt"
   elif [ "$(fact_of "$d" approve-deny deny_status)" != denied ]; then contradict 'the denied request was not answered as denied'
   elif [ "$(fact_of "$d" approve-deny deny_value)" != none ]; then contradict 'the denied request carried a value'
   elif [ "$(fact_of "$d" approve-deny deny_audit)" != denied/prompt ]; then
     contradict "the audit log records the denied request as $(fact_of "$d" approve-deny deny_audit), not denied/prompt"
-  else pass "an invoke and a click on Allow once while the card was not in front each only brought it forward and released nothing, then Allow once in front released the field's value to the client, and Deny released nothing, each read back from the client's reply and the audit log"
+  else pass "an invoke on Allow once within $early ms of the card appearing released nothing, and one after the card stood still released the field's value to the client, the card not in front; with Keep typing where I am off, an invoke and a click while the card was not in front each only brought it forward, then Allow once in front answered; Deny released nothing; each read back from the client's reply or the audit log"
   fi
 }
 
@@ -1216,45 +1225,65 @@ prompt_answer() {
 }
 
 act_approve_deny() {
-  local mark front_click
+  local mark front_click asking
   fact expected_sha256 "$(field_hash "$ENTRY_FIELD" "$FIELD")"
   attempt client mcp_start approve || return 1
   mark="$(lines_in "$AUDIT")"
-  mcp_request 3 'R.1a: a request a person allows once'
-  attempt prompt drive --window "$PROMPT" window 60 || { mcp_finish; return 1; }
+  # Keep typing where I am is on from the start: a card leaves the keyboard where it is, and its allow answers once it has stood still for a second.
+  # The driver looks for the card before the request goes, so its press comes as the card appears.
+  { sleep 5; mcp_request 3 'R.1a: a request a person allows once'; } &
+  asking=$!
+  attempt early drive --window "$PROMPT" invoke-new id:AllowOnce 60 || { wait "$asking"; mcp_finish; return 1; }
+  fact early_ms "$(sed -n 's/.* within \([0-9]*\) ms of the last look.*/\1/p' "$OUT/step.log" | tr -d "$CR")"
+  wait "$asking"
+  sleep 2
+  fact early_invoke "$(prompt_answer "$mark")"
+  # A press that answered the card is the evidence's to judge, not a step that could not be done.
+  if [ "$(fact_of "$OUT" approve-deny early_invoke)" != 'open none' ]; then mcp_finish; return 0; fi
   screenshot approve-prompt "$PROMPT"
-  # For 2 s after a card shows, keypaste's own window taking the focus is read as the system handing it back, and the card takes it again.
-  sleep 3
   # A real click on the app's main window takes focus with no second app, so the card is not in front.
   attempt main-front click_main || { mcp_finish; return 1; }
-  # A screen reader's invoke on a card not in front only brings it forward: nothing is released and the request still waits.
+  sleep 2
+  attempt allow drive --window "$PROMPT" invoke id:AllowOnce || { mcp_finish; return 1; }
+  attempt allowed replied 60 3 || { mcp_finish; return 1; }
+  fact allow_error "$(reply_of 3 '.result.isError // false')"
+  fact allow_sha256 "$(reply_value 3)"
+  fact allow_audit "$(audit_answer "$mark")"
+  # With it off, a card takes the keyboard, and a press on one that is not in front only brings it forward.
+  attempt settings go RailSettings || { mcp_finish; return 1; }
+  attempt keyboard-taken drive check id:KeepTyping off || { mcp_finish; return 1; }
+  mark="$(lines_in "$AUDIT")"
+  mcp_request 4 'R.1a: a request a person allows on a card in front'
+  attempt prompt-taking drive --window "$PROMPT" window 60 || { mcp_finish; return 1; }
+  # For 2 s after a card shows, keypaste's own window taking the focus is read as the system handing it back, and the card takes it again.
+  sleep 3
+  attempt main-again click_main || { mcp_finish; return 1; }
   drive --window "$PROMPT" invoke id:AllowOnce > /dev/null 2>&1 || true
   sleep 2
   fact unfocused_invoke "$(prompt_answer "$mark")"
-  # An invoke that answered the card is the evidence's contradiction, not a step that could not be done.
   if [ "$(fact_of "$OUT" approve-deny unfocused_invoke)" != 'open none' ]; then mcp_finish; return 0; fi
-  attempt main-again click_main || { mcp_finish; return 1; }
-  # A person's click on the allow of a card not in front only brings it forward; macOS's accessibility focus moves no key window between one app's windows.
+  attempt main-once-more click_main || { mcp_finish; return 1; }
+  # A person's click does the same; macOS's accessibility focus moves no key window between one app's windows.
   # Linux's and Windows' click bring the window forward before clicking, which a person's click never does.
   front_click=click
   case "$PLATFORM" in linux|windows) front_click=raw-click ;; esac
   attempt prompt-front drive --window "$PROMPT" "$front_click" id:AllowOnce || { mcp_finish; return 1; }
   sleep 2
   fact front_click "$(prompt_answer "$mark")"
-  # A click or an invoke on a card that has been in front 300 ms counts.
   if [ "$(fact_of "$OUT" approve-deny front_click)" != 'open none' ]; then mcp_finish; return 0; fi
-  attempt allow drive --window "$PROMPT" invoke id:AllowOnce || { mcp_finish; return 1; }
-  attempt allowed replied 60 3 || { mcp_finish; return 1; }
-  fact allow_error "$(reply_of 3 '.result.isError // false')"
-  fact allow_sha256 "$(reply_value 3)"
-  fact allow_audit "$(audit_answer "$mark")"
+  # A click or an invoke on a card that has been in front 300 ms counts.
+  attempt allow-in-front drive --window "$PROMPT" invoke id:AllowOnce || { mcp_finish; return 1; }
+  attempt allowed-in-front replied 60 4 || { mcp_finish; return 1; }
+  fact front_audit "$(audit_answer "$mark")"
+  attempt settings-again go RailSettings || { mcp_finish; return 1; }
+  attempt keyboard-left drive check id:KeepTyping on || { mcp_finish; return 1; }
   mark="$(lines_in "$AUDIT")"
-  mcp_request 4 'R.1a: a request a person denies'
+  mcp_request 5 'R.1a: a request a person denies'
   attempt prompt-again drive --window "$PROMPT" window 60 || { mcp_finish; return 1; }
   attempt deny drive --window "$PROMPT" invoke id:Deny || { mcp_finish; return 1; }
-  attempt denied replied 60 4 || { mcp_finish; return 1; }
-  fact deny_status "$(reply_of 4 '.result._meta["keypaste/status"] // empty')"
-  fact deny_value "$(reply_value 4)"
+  attempt denied replied 60 5 || { mcp_finish; return 1; }
+  fact deny_status "$(reply_of 5 '.result._meta["keypaste/status"] // empty')"
+  fact deny_value "$(reply_value 5)"
   fact deny_audit "$(audit_answer "$mark")"
   mcp_finish
 }
@@ -1474,6 +1503,9 @@ selftest() {
         '{"act":"connect","fact":"server","value":"{\"name\":\"keypaste\"}"}' \
         '{"act":"connect","fact":"tools","value":"find run ask save change"}' \
         '{"act":"approve-deny","fact":"expected_sha256","value":"b2"}' \
+        '{"act":"approve-deny","fact":"early_ms","value":"240"}' \
+        '{"act":"approve-deny","fact":"early_invoke","value":"open none"}' \
+        '{"act":"approve-deny","fact":"front_audit","value":"granted/prompt"}' \
         '{"act":"approve-deny","fact":"unfocused_invoke","value":"open none"}' \
         '{"act":"approve-deny","fact":"front_click","value":"open none"}' \
         '{"act":"approve-deny","fact":"allow_error","value":"false"}' \
@@ -1570,6 +1602,13 @@ selftest() {
   set_fact no-tool connect tools 'find save'
   passing automatic
   set_fact automatic approve-deny allow_audit granted/automatic
+  passing early-invoke-granted
+  set_fact early-invoke-granted approve-deny early_invoke 'closed granted/prompt'
+  passing early-invoke-late
+  set_fact early-invoke-late approve-deny early_invoke 'closed granted/prompt'
+  set_fact early-invoke-late approve-deny early_ms 1400
+  passing front-refused
+  set_fact front-refused approve-deny front_audit denied/timed-out
   passing unfocused-invoke-granted
   set_fact unfocused-invoke-granted approve-deny unfocused_invoke 'closed granted/prompt'
   passing front-closed
@@ -1641,6 +1680,9 @@ selftest() {
   expect vault-path lock-refused unreached 'connect did not pass'
   expect no-tool connect contradiction 'without ask'
   expect automatic approve-deny contradiction 'granted/automatic'
+  expect early-invoke-granted approve-deny contradiction 'within 240 ms of the card appearing answered it'
+  expect early-invoke-late approve-deny unreached 'up to 1400 ms after it appeared'
+  expect front-refused approve-deny contradiction 'denied/timed-out, not granted/prompt'
   expect unfocused-invoke-granted approve-deny contradiction "read 'closed granted/prompt'"
   expect front-closed approve-deny contradiction "read 'closed none'"
   expect front-granted approve-deny contradiction "read 'open granted/prompt'"

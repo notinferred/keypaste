@@ -259,7 +259,7 @@ public sealed class SeveralItemsMenuTests
     {
         foreach (var (header, copied) in new[]
         {
-            (Strings.CopyUsername, "four-user"), (Strings.CopyPassword, "four-password"), (Strings.CopyUrl, "https://four.example"), (Strings.CopyReference, "kp:///four"),
+            (Strings.CopyUsername, "four-user"), (Strings.CopyPassword, "four-password"), (Strings.CopyUrl, "https://four.example"), (Strings.CopyReference, "kp:///four?id="),
             (Strings.CopyTheTOTPCode, null), (Strings.History, null), (Strings.AddTag, null), (Strings.ImportAsVariablesEllipsis, null),
         })
         {
@@ -283,7 +283,9 @@ public sealed class SeveralItemsMenuTests
 
             if (copied is not null)
             {
-                Assert.Equal(copied, shell.Clipboard.Content);
+                // A reference carries the item's permanent ID too.
+                var id = header == Strings.CopyReference ? shell.Session.Read(vault => vault.EntryUuid(new EntryName(string.Empty, "four")), null) : null;
+                Assert.Equal(copied + id, shell.Clipboard.Content);
             }
             else if (header == Strings.CopyTheTOTPCode)
             {

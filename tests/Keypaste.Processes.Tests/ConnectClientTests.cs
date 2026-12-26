@@ -47,7 +47,7 @@ public sealed partial class ConnectClientTests
         var logged = Workspace.Count(home.Audit);
         var before = home.Tree();
         var doctor = home.Doctor();
-        Assert.Equal(0, doctor.Exit);
+        Assert.True(doctor.Exit == 0, $"keypaste doctor exited {doctor.Exit}: {doctor.Json}");
         foreach (var subject in new[] { "versions", "vault", "owner", _claude })
         {
             Assert.True(Says(doctor.Json, subject, "ok"), $"keypaste doctor does not find {subject} working: {doctor.Json}");
@@ -144,7 +144,7 @@ public sealed partial class ConnectClientTests
         }
 
         var doctor = home.Doctor("--vault", home.Vault);
-        Assert.Equal(0, doctor.Exit);
+        Assert.True(doctor.Exit == 0, $"keypaste doctor exited {doctor.Exit}: {doctor.Json}");
         Assert.True(Says(doctor.Json, "owner", "note"), $"keypaste doctor does not note that no app has the vault open: {doctor.Json}");
     }
 

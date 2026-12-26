@@ -270,7 +270,7 @@ public sealed class ItemHandleTests : IDisposable
     /// <summary>The handle a search gives the item of a username.</summary>
     private async Task<string> HandleOf(string username)
     {
-        var found = await _handler.FindAsync(new FindRequest(["**"], username, null, null, null), "conn-1", Token);
+        var found = await _handler.FindAsync(new FindRequest(["**"], username, null, null, null) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token);
 
         return EntryHandle.For(Assert.Single(found.Found).Entry.Listing.Name);
     }
