@@ -388,7 +388,7 @@ public sealed class AgentAccessPageTests : IDisposable
     [Fact]
     public void A_never_for_a_group_of_fields_is_said_again_only_beside_a_wider_allow()
     {
-        Convert(new EarlierRule(null, EarlierCategory.Password, AccessRule.Block));
+        ConvertFor(canRun: true, new EarlierRule(null, EarlierCategory.Password, AccessRule.Block));
         Assert.Equal((AccessRule.Ask, string.Empty), (Page().CanUse()[^1].Answer, Page().CanUse()[^1].Except));
 
         _vault.Keep(Page().See(SeenChoice.Everything)(_vault.Current));
@@ -613,9 +613,11 @@ public sealed class AgentAccessPageTests : IDisposable
     }
 
     // What keypaste 1.0.2 would hand over, an agent that may run nothing among it.
-    private void Convert(params EarlierRule[] rules)
+    private void Convert(params EarlierRule[] rules) => ConvertFor(canRun: false, rules);
+
+    private void ConvertFor(bool canRun, params EarlierRule[] rules)
     {
-        var said = AccessConversion.Convert(new EarlierRules(rules, [new KnownAgent(_claude.Name!, Run: false)], []), _vault.Current.Sentences.Vaults[0], []).Access.Where(sentence => !sentence.IsDefault);
+        var said = AccessConversion.Convert(new EarlierRules(rules, [new KnownAgent(_claude.Name!, Run: canRun)], []), _vault.Current.Sentences.Vaults[0], []).Access.Where(sentence => !sentence.IsDefault);
         _vault.Keep(_vault.Current.Sentences with { Access = [.. _vault.Current.Sentences.Access, .. said.Where(sentence => !_vault.Current.Sentences.Access.Any(one => one.Id == sentence.Id))] });
     }
 
