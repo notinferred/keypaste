@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 using Keypaste.Core;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recommendations;
@@ -33,6 +34,7 @@ public sealed class ReadOnlyVaultTests
     private const string _note = "Read-only: this vault's file can't be written.";
 
     private static readonly EntryName _item = new("Work", "sample");
+    private static readonly EntryName _certificate = new(string.Empty, "api.acme.dev");
 
     [Fact]
     public Task Items_controls_go_off_and_come_back() => BothWays(DestinationKind.Entries, shell =>
@@ -54,6 +56,83 @@ public sealed class ReadOnlyVaultTests
             ("Copy a username", detail.CopyUsernameCommand, null), ("Copy a password", detail.CopyPasswordCommand, null), ("Copy a value", field.CopyValueCommand, null), ("History", detail.History.ToggleCommand, null), ("Copy reference", detail.CopyReferenceCommand, null),
         ]);
     });
+
+    [Fact]
+    public Task Replacing_a_key_or_a_certificate_goes_off_and_comes_back() => BothWays(DestinationKind.Entries, shell =>
+    {
+        var detail = SelectCertificate(shell);
+        var key = detail.Fields.Single(row => row.Name == "Private key");
+        return ([("Paste a private key", key.PasteKeyCommand!, null), ("Import a file…", key.ImportKeyCommand!, null), ("Replace…", detail.ReplaceCertificateCommand, null)], []);
+    });
+
+    /// <summary>Replace… goes off where it stands, so the header doesn't move as the file is marked.</summary>
+    [Fact]
+    public Task Replace_stays_in_place_while_it_is_off() => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        SelectCertificate(shell);
+        var replace = shell.Named<Button>("ReplaceCertificate");
+        var before = replace.Bounds;
+        Assert.True(replace.IsEffectivelyVisible && replace.IsEffectivelyEnabled);
+
+        using (Marked(shell))
+        {
+            Assert.True(replace.IsEffectivelyVisible);
+            Assert.False(replace.IsEffectivelyEnabled);
+            Assert.Equal(before, replace.Bounds);
+        }
+
+        Look(shell);
+        Assert.True(replace.IsEffectivelyEnabled);
+    });
+
+    /// <summary>A file marked while the person chooses a key or a certificate refuses it and says why, whether or not the app has seen the mark yet.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task A_key_chosen_as_the_file_is_marked_replaces_nothing(bool certificate, bool noticed) => HeadlessSession.On(() =>
+    {
+        FakeVaultFilePicker picker = new();
+        using var shell = Shell(picker);
+        var detail = SelectCertificate(shell);
+        var written = File.ReadAllBytes(shell.Session.VaultPath!);
+        var chosen = Path.Combine(Path.GetDirectoryName(shell.Session.VaultPath!)!, "chosen.pem");
+        File.WriteAllText(chosen, certificate ? FieldScreensExport.DemoCertificate("new.acme.dev", DateTimeOffset.UtcNow.AddDays(90), "new.acme.dev") : DemoKeys.Pem("EC P-256"));
+        picker.KeyFilePath = chosen;
+        ReadOnlyMark? mark = null;
+        picker.WhileKeyFilePickerOpen = () =>
+        {
+            mark = ReadOnlyMark.Put(ReadOnlyMark.File, shell.Session.VaultPath!);
+
+            if (noticed)
+            {
+                detail.Changes.Look();
+            }
+        };
+        var command = certificate ? detail.ReplaceCertificateCommand : detail.Fields.Single(row => row.Name == "Private key").ImportKeyCommand!;
+
+        command.Press();
+        Assert.True(RenderedShell.RunUntil(command.ExecutionTask!, TimeSpan.FromSeconds(30)));
+        shell.Settle();
+
+        using (mark)
+        {
+            Assert.Equal(noticed ? _note : "Couldn't save: the vault file is read-only.", shell.Shell.EntriesInView!.Error);
+            Assert.Null(shell.Shell.EntriesInView.Notice);
+            Assert.Equal(written, File.ReadAllBytes(shell.Session.VaultPath!));
+            Assert.False(shell.Session.HasUnsaved);
+        }
+    });
+
+    private static EntryDetailViewModel SelectCertificate(RenderedShell shell)
+    {
+        var entries = shell.Shell.EntriesInView!;
+        entries.Selected = entries.Rows.Single(row => row.Title == _certificate.Title);
+        shell.Settle();
+        return entries.Detail!;
+    }
 
     [Fact]
     public Task The_windows_commands_go_off_and_come_back() => BothWays(DestinationKind.Entries, shell =>
@@ -656,6 +735,72 @@ public sealed class ReadOnlyVaultTests
         }
     });
 
+    /// <summary>A file marked once a field was replaced or deleted refuses its undo, whether or not the app has seen the mark yet: the field and the file stay as they are, and Undo works once the mark is off.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public Task A_field_is_not_put_back_once_the_file_is_marked(bool replaced, bool noticed) => HeadlessSession.On(() =>
+    {
+        FakeVaultFilePicker picker = new();
+        using var shell = Shell(picker);
+        var entries = shell.Shell.EntriesInView!;
+        var (item, field) = replaced ? (_certificate, "Private key") : (_item, "Token");
+        var found = Held();
+
+        if (replaced)
+        {
+            picker.KeyFilePath = Path.Combine(Path.GetDirectoryName(shell.Session.VaultPath!)!, "chosen.pem");
+            File.WriteAllText(picker.KeyFilePath, DemoKeys.Pem("EC P-256"));
+            Finish(SelectCertificate(shell).Fields.Single(row => row.Name == field).ImportKeyCommand!);
+        }
+        else
+        {
+            Select(shell);
+            PressDeleteOnToken(shell);
+            shell.Tap(shell.Named<Button>("ConfirmDeleteField"));
+            shell.Settle();
+        }
+
+        var left = Held();
+        Assert.NotEqual(found, left);
+        Assert.True(entries.UndoCommand.CanExecute(null));
+        var written = File.ReadAllBytes(shell.Session.VaultPath!);
+
+        using (var mark = ReadOnlyMark.Put(ReadOnlyMark.File, shell.Session.VaultPath!))
+        {
+            if (noticed)
+            {
+                Look(shell);
+                Assert.False(entries.UndoCommand.CanExecute(null));
+            }
+            else
+            {
+                Finish(entries.UndoCommand);
+                Assert.Equal("Couldn't save: the vault file is read-only.", entries.Error);
+            }
+
+            Assert.Equal(left, Held());
+            Assert.Equal(written, File.ReadAllBytes(shell.Session.VaultPath!));
+            Assert.False(shell.Session.HasUnsaved);
+        }
+
+        Look(shell);
+        Finish(entries.UndoCommand);
+        Assert.Equal(found, Held());
+
+        string? Held() => shell.Session.Read(vault => vault.ReadField(item, field), null);
+
+        void Finish(IAsyncRelayCommand command)
+        {
+            Assert.True(command.CanExecute(null));
+            command.Press();
+            Assert.True(RenderedShell.RunUntil(command.ExecutionTask!, TimeSpan.FromSeconds(30)));
+            shell.Settle();
+        }
+    });
+
     /// <summary>A deletion refused before the window could show it as running still leaves the question open, with the keyboard on Cancel.</summary>
     [Fact]
     public Task A_deletion_refused_at_once_gives_the_keyboard_to_Cancel() => HeadlessSession.On(() =>
@@ -674,6 +819,7 @@ public sealed class ReadOnlyVaultTests
         Assert.True(detail.IsRemovingField);
         Assert.False(detail.IsDeletingField);
         Assert.True(shell.Named<Button>("KeepField").IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+        Assert.DoesNotContain(":focus-visible", shell.Named<Button>("KeepField").Classes);
         Assert.Equal("kept", Token(shell));
 
         // Raised once the save is queued and before the window waits for it. Saves run in turn, so once the next one runs, this one is over.
@@ -747,15 +893,17 @@ public sealed class ReadOnlyVaultTests
         shell.Settle();
     }
 
-    private static RenderedShell Shell() => new("keypaste-read-only-", vault =>
+    private static RenderedShell Shell(FakeVaultFilePicker? picker = null) => new("keypaste-read-only-", vault =>
     {
         Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, _item.GroupPath, out _));
         vault.CreateEntry(new VaultEntry { GroupPath = _item.GroupPath, Title = _item.Title, Username = "me", Password = "weak" },
             [new FieldWrite("Token", "kept", Type: FieldType.Secret)], []);
         Assert.True(vault.SetFields(_item, [new FieldWrite("Active", "true", Type: FieldType.Checkbox)]));
+        vault.AddEntry(new VaultEntry { Title = _certificate.Title });
+        Assert.True(vault.SetFields(_certificate, [new FieldWrite("Certificate", FieldScreensExport.DemoCertificate(_certificate.Title, DateTimeOffset.UtcNow.AddDays(30), _certificate.Title), Type: FieldType.Certificate), new FieldWrite("Private key", DemoKeys.Pem("RSA"), Type: FieldType.PrivateKey)]));
         vault.AddEntry(new VaultEntry { Title = "gone", Password = "p" });
         var gone = new EntryName(string.Empty, "gone");
         vault.RemoveEntry(gone);
         ProjectVariables.Set(vault, "billing", "prod", "STRIPE_KEY", "live");
-    }, picker: new FakeVaultFilePicker());
+    }, picker: picker ?? new FakeVaultFilePicker());
 }

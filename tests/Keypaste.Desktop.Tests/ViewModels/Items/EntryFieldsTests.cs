@@ -671,6 +671,74 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.False(detail.IsEditing);
     }
 
+    /// <summary>Fields added in Edit to an item that had none come back in the order they stood in, pasted or added one at a time, and so do those added next.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Added_fields_are_saved_in_the_order_they_stand_in(bool pasted)
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var item = new EntryName(string.Empty, "alone");
+        context.Session.Unlocked!.AddEntry(new VaultEntry { Title = item.Title, Password = _secret });
+        context.Entries.Reload();
+        var detail = context.Open(item);
+        await Add("ZEBRA", "APPLE", "MANGO");
+        Assert.Equal(["ZEBRA", "APPLE", "MANGO"], Saved());
+
+        await Add("YAK", "BEAR");
+        Assert.Equal(["ZEBRA", "APPLE", "MANGO", "YAK", "BEAR"], Saved());
+
+        IEnumerable<string> Saved()
+        {
+            using var vault = ClaimedVault.Open(_vaultPath, _master);
+            return [.. vault.Fields(item)!.Select(field => field.Name)];
+        }
+
+        async Task Add(params string[] names)
+        {
+            detail.BeginAddFieldCommand.Press();
+
+            if (pasted)
+            {
+                context.Clipboard.Plant(string.Concat(names.Select(name => $"{name}=a value\n")));
+                await detail.EditedFields[^1].Value.PasteAt(0);
+                detail.EditedFields[^1].Paste.AddCommand.Press();
+            }
+            else
+            {
+                foreach (var name in names)
+                {
+                    if (name != names[0])
+                    {
+                        detail.AddEditedFieldCommand.Press();
+                    }
+
+                    detail.EditedFields[^1].Name = name;
+                    detail.EditedFields[^1].Text = "a value";
+                }
+            }
+
+            Assert.Equal(names, detail.EditedFields.TakeLast(names.Length).Select(row => row.Name));
+            detail.SaveCommand.Press();
+            Assert.False(detail.IsEditing);
+        }
+    }
+
+    /// <summary>A new field left empty is not saved, and gives the item no order of its own.</summary>
+    [Fact]
+    public void An_empty_new_field_changes_nothing()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_checking);
+        var before = File.ReadAllBytes(_vaultPath);
+
+        detail.BeginAddFieldCommand.Press();
+        detail.SaveCommand.Press();
+
+        Assert.False(detail.IsEditing);
+        Assert.Equal(before, File.ReadAllBytes(_vaultPath));
+    }
+
     /// <summary>A pasted line whose value takes lines is guessed a Note, and its value goes to the drawn editor, where Edit shows it and Save writes it.</summary>
     [Fact]
     public void A_pasted_line_guessed_a_note_keeps_its_value_in_the_drawn_editor()
@@ -741,6 +809,19 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal("13 days ago, by you", UseText.ChangedAgo(at, at.AddDays(13), null, byYou: true));
         Assert.Equal("3 weeks ago, by you", UseText.ChangedAgo(at, at.AddDays(27), null, byYou: true));
         Assert.Equal($"{UseText.Day(at)}, by you", UseText.ChangedAgo(at, at.AddDays(28), null, byYou: true));
+    }
+
+    /// <summary>A generated value's row counts as Changed does: days, then weeks, then the day itself.</summary>
+    [Fact]
+    public void A_generated_values_age_is_told_in_days_then_weeks_then_by_its_day()
+    {
+        var at = new DateTimeOffset(2026, 3, 4, 12, 0, 0, TimeSpan.Zero);
+
+        foreach (var (days, told) in new[] { (6, "6 days ago"), (7, "7 days ago"), (13, "13 days ago"), (14, "2 weeks ago"), (21, "3 weeks ago"), (27, "3 weeks ago"), (28, UseText.Day(at)), (60, UseText.Day(at)) })
+        {
+            Assert.Equal($"Generated {told}", UseText.GeneratedAgo(at, at.AddDays(days)));
+            Assert.Equal($"PIN, generated {told}", UseText.FieldGeneratedAgo("PIN", at, at.AddDays(days)));
+        }
     }
 
     /// <summary>Add field…, then the new row's name, value and protection, then Return, which keeps it.</summary>

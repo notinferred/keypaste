@@ -332,7 +332,7 @@ public sealed class ServedFilesTests
             : OperatingSystem.IsLinux() ? Path.Exists(path) && (new FileInfo(path).LinkTarget?.StartsWith("/memfd:keypaste-file", StringComparison.Ordinal) ?? false)
             : Path.Exists(path);
 
-    private static (bool Succeeded, string Output) Ran(string program, IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string>? environment = null)
+    internal static (bool Succeeded, string Output) Ran(string program, IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string>? environment = null)
     {
         var info = new ProcessStartInfo(program) { RedirectStandardOutput = true, RedirectStandardError = true };
 

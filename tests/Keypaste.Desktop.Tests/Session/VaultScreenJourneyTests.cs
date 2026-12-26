@@ -46,7 +46,6 @@ public sealed class VaultScreenJourneyTests
             {
                 KeyDerivation = CheapKeyDerivation.Policy,
                 Preferences = preferences,
-                KeePassXcConfigs = () => [],
                 Pickers = _ => new FakeVaultFilePicker { NewPath = home.FreeVaultPath },
             };
             app.Launch(lifetime);

@@ -823,8 +823,8 @@ public sealed class ShellStatusTests
         File.Copy(other, fixture.Path_, overwrite: true);
         await MergedByThePoll(shell, clock);
 
-        Assert.Equal($"Another program saved {name}; agents wait until you reload.", shell.VaultChanged);
-        Assert.Equal("keypaste could not merge it: the file now holds another vault.", shell.VaultChangedDetail);
+        Assert.Equal("Couldn’t merge: the file now holds another vault.", shell.VaultChanged);
+        Assert.Equal($"Another program saved {name}; agents wait until you reload.", shell.VaultChangedDetail);
         Assert.Equal("changed on disk", shell.VaultSaveWords);
         Assert.Equal(1, merges);
 

@@ -362,7 +362,7 @@ public sealed class CopyableValueTests
                 value.RevealToggle.Toggle();
                 shell.Hover(value);
                 shell.Frame();
-                Button[] buttons = opens ? [value.RevealToggle, value.OpenButton, value.CopyButton] : [value.RevealToggle, value.CopyButton];
+                Button[] buttons = opens ? [value.RevealToggle, value.OpenButton, value.CopyButton, (Button)value.More!] : [value.RevealToggle, value.CopyButton, (Button)value.More!];
                 Assert.All(buttons.Zip(buttons.Skip(1)), pair => Assert.Equal(4, Left(pair.Second) - Right(pair.First), 0.5));
                 Assert.Equal(end, Right(buttons[^1]), 0.5);
 

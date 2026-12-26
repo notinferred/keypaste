@@ -1141,6 +1141,16 @@ public sealed class SearchBarTests
         Assert.Equal(entries.Rows.Count, sections.Sum(section => section.Count));
         Assert.Equal(entries.Rows.Count, entries.ListedRows.OfType<EntryRow>().Distinct().Count());
 
+        // They fold nothing, so the arrows walk past them, from one result to the next.
+        var list = shell.Named<ListBox>("Rows");
+        var headings = sections.Select(section => (ListBoxItem)list.ContainerFromItem(section)!).ToList();
+        Assert.All(headings, heading => Assert.DoesNotContain(heading.GetVisualDescendants().OfType<Control>(), part => part is Button or KpIcon && part.IsEffectivelyVisible));
+        Assert.All(headings, heading => Assert.False(heading.Focusable));
+        var results = entries.ListedRows.OfType<EntryRow>().ToList();
+        list.ContainerFromItem(results[0])!.Focus(NavigationMethod.Tab);
+        Key(shell, PhysicalKey.ArrowDown, RawInputModifiers.None);
+        Assert.Same(results[1], entries.Selected);
+
         // A search no title is the whole of lists its results under no heading, as app 7 and A13 draw them.
         bar.Run("w");
         RenderedShell.Drain();

@@ -47,7 +47,8 @@ public sealed partial class PlainWordsTests
 {
     // Screens never say "trust" (DL-8); an answer names how long it lasts instead.
     // "In session" is an agent's live state, a word of DICTIONARY's own (GL-081); "session" stays retired everywhere else.
-    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|(?<!in )sessions?|kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|always answers?|agent settings|agent access|per kind|each kind's default|(?-i:T?OTP\b)|2fa\b|kept answers?|trust\w*)", RegexOptions.IgnoreCase)]
+    // "KDBX 4", with its version, is the choice a person picks in KeePassXC; the format alone stays "KeePass database".
+    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|(?<!in )sessions?|(?!(?-i:KDBX) [0-9])kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|always answers?|agent settings|agent access|per kind|each kind's default|(?-i:T?OTP\b)|2fa\b|kept answers?|trust\w*)", RegexOptions.IgnoreCase)]
     private static partial Regex Retired();
 
     // A key as a sentence's subject, "Return unlocks" or "Esc to close", or "press Esc"; "Enter the password" and "Return to the list" are verbs.
@@ -83,6 +84,13 @@ public sealed partial class PlainWordsTests
     {
         Assert.All(new[] { "Return unlocks · Esc closes", "Esc denies", "Tab moves to the next field", "Esc to close", "Press Return to finish." }, said => Assert.Matches(KeyInstruction(), said));
         Assert.All(new[] { "Enter the master password to unlock.", "Enter full screen", "Return to the list", "Copy ⌘C" }, said => Assert.DoesNotMatch(KeyInstruction(), said));
+    }
+
+    [Fact]
+    public void TheMatcher_PassesKdbxOnlyWithItsVersion()
+    {
+        Assert.DoesNotMatch(Retired(), "save Personal as KDBX 4 in KeePassXC");
+        Assert.All(new[] { "KDBX", "a KDBX file", "kdbx4", "KDBX4", "kdbx 4" }, said => Assert.Matches(Retired(), said));
     }
 
     [Fact]

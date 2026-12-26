@@ -20,7 +20,7 @@
             <TextBlock Grid.Column="1" Name="CheckedText" Classes="caption" VerticalAlignment="Center" Text="{Binding CheckedText}" />
           </Grid>
 
-          <ctl:BoxedTable x:Name="Shares" ClipToBounds="True">
+          <ctl:BoxedTable x:Name="Shares">
             <ItemsControl ItemsSource="{Binding Rows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="securityvm:SharingRow">

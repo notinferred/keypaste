@@ -41,8 +41,8 @@
                 <TextBlock Classes="section-heading" Text="{Binding Title}" IsVisible="{Binding IsHeading}" />
                 <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !IsHeading}">
                   <ctl:IconTile Classes="row-kind" Icon="{Binding Icon}" />
-                  <TextBlock Grid.Column="1" Classes.mono="{Binding IsMachineName}" Classes.muted="{Binding IsMuted}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Classes="row-state" Text="{Binding Sub}" IsVisible="{Binding Sub, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <TextBlock Grid.Column="1" Classes.mono="{Binding IsMachineName}" Classes.muted="{Binding IsMuted}" Text="{Binding Title}" ToolTip.Tip="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Classes="row-state beside-name" Text="{Binding Sub}" IsVisible="{Binding Sub, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </Grid>
               </StackPanel>
             </DataTemplate>
@@ -51,7 +51,7 @@
       </DockPanel>
     </Border>
 
-    <DockPanel>
+    <DockPanel x:Name="PageColumn">
       <Border DockPanel.Dock="Top" IsVisible="{Binding #Split.ShowsBack}">
         <Button x:Name="BackToSections"
                 Classes="ghost sm back-link"
@@ -63,7 +63,7 @@
         </Button>
       </Border>
 
-      <!-- The open section's header: its tile, its name and one muted line, its buttons at the right, all centred on one line as the design draws them; then its tables. -->
+      <!-- The open section's header, over a page that scrolls itself; PlaceFrame moves it into any other page's scroller, to leave with the page: its tile, its name and one muted line, its buttons at the right, all centred on one line as the design draws them; then its tables. -->
       <Border x:Name="PlaceHeader" DockPanel.Dock="Top" Classes="place-header">
         <Grid Classes="place-head" ColumnDefinitions="Auto,*,Auto">
           <ctl:IconTile x:Name="PlaceTile" Icon="{Binding $parent[shell:PlaceFrame].SectionIcon}"
@@ -86,12 +86,13 @@
         </Grid>
       </Border>
 
-      <!-- A page that scrolls itself, such as the activity log's table, takes the pane's height; any other scrolls here. -->
       <Panel>
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding $parent[shell:PlaceFrame].PageScrolls}">
-          <ContentPresenter Classes="place-page" Content="{Binding $parent[shell:PlaceFrame].ScrolledPage}" />
+        <ScrollViewer x:Name="PageScroller" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding $parent[shell:PlaceFrame].PageScrolls}">
+          <DockPanel x:Name="ScrolledColumn">
+            <ContentPresenter Classes="place-page" Content="{Binding $parent[shell:PlaceFrame].ScrolledPage}" />
+          </DockPanel>
         </ScrollViewer>
-        <ContentPresenter Classes="place-fixed-page" Content="{Binding $parent[shell:PlaceFrame].FixedPage}" IsVisible="{Binding !$parent[shell:PlaceFrame].PageScrolls}" />
+        <ContentPresenter x:Name="FixedPageArea" Classes="place-fixed-page" Content="{Binding $parent[shell:PlaceFrame].FixedPage}" IsVisible="{Binding !$parent[shell:PlaceFrame].PageScrolls}" />
       </Panel>
     </DockPanel>
 

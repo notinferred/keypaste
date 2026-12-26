@@ -2704,6 +2704,44 @@ public sealed class Vault : IDisposable
         return Change(() => _interop.RestoreRevision(name, index) > 0, restored => restored ? VaultEdit.Of(name) : null);
     }
 
+    /// <summary>One field of an item as it is now, read before and after a change for <see cref="PutBackField"/> to undo it; it holds no value.</summary>
+    /// <param name="name">The item.</param>
+    /// <param name="field">The field's name, such as <c>URL</c> or <c>API_KEY</c>, whether or not the item has it.</param>
+    /// <returns>The field's state, or null when the vault holds no such item.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public FieldState? ReadFieldState(EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentException.ThrowIfNullOrEmpty(field);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadFieldState(name, field);
+        }
+    }
+
+    /// <summary>Undoes a change of one field: puts it back as the change found it, from the revision the change kept, as one edit. Call <see cref="Save"/> to persist it.</summary>
+    /// <remarks>
+    /// The rest of the item stays as it is now, with whatever another program saved in it since, where <see cref="RestoreRevision"/> makes the
+    /// whole item what it was. The value it replaces stays in the item's history.
+    /// </remarks>
+    /// <param name="name">The item.</param>
+    /// <param name="found">The field as it was before the change.</param>
+    /// <param name="left">The field as it was after the change.</param>
+    /// <returns>Whether the field was put back; false, with nothing changed, when it is no longer as the change left it or no revision still holds it as it was.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public bool PutBackField(EntryName name, FieldState found, FieldState left)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(found);
+        ArgumentNullException.ThrowIfNull(left);
+
+        return Change(() => _interop.PutBackField(name, found, left) > 0, done => done ? VaultEdit.Of(name) : null);
+    }
+
     /// <summary>Every entry in the vault outside keypaste's own groups, depth-first from the root group.</summary>
     /// <param name="includeReserved">Whether entries in <see cref="ReservedGroups"/> are read too, for keypaste's own record stores.</param>
     public IReadOnlyList<VaultEntry> ReadEntries(bool includeReserved = false)
@@ -2743,9 +2781,9 @@ public sealed class Vault : IDisposable
 
     /// <summary>The certificate an item is the item of, as <see cref="ReadCertificateItems"/> tells it, or null for any other item.</summary>
     /// <param name="name">The item.</param>
-    /// <returns>The certificate that expires first among its fields.</returns>
+    /// <returns>The certificate that expires first among its fields, and its field.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    public CertificateFacts? ReadCertificateItem(EntryName name)
+    public CertificateItem? ReadCertificateItem(EntryName name)
     {
         ArgumentNullException.ThrowIfNull(name);
 

@@ -342,7 +342,7 @@ internal static partial class ScreenDrawing
         UpdateFeed? offer = null;
         if (ready is { } version)
         {
-            var sentence = UseText.Version(Strings.KeypasteValueIsReady, version.ToString());
+            var sentence = UseText.Version(Strings.KeypasteValueIsReady, version.ToString()) + ".";
             if (about && !row!.StartsWith(sentence, StringComparison.Ordinal))
             {
                 throw new UnseededException("the strip and update row don't agree on what is ready");

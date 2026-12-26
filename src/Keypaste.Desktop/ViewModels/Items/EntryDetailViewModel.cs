@@ -199,6 +199,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Changes.Follow(ToggleBrowserFillCommand);
         Changes.Follow(AddUserCommand);
         Changes.Follow(ImportVariablesCommand);
+        Changes.Follow(ReplaceCertificateCommand);
         Changes.Changed += OnCanChange;
 
         CertificatesCountedAt = Now;
@@ -244,7 +245,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The entry's custom fields, by name, in ordinal order.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ListedFields), nameof(HasListedFields), nameof(LeadFields), nameof(TrailFields), nameof(FieldsSummary), nameof(CanRemoveTotp), nameof(HasPublicKey), nameof(DotsInMonospace))]
+    [NotifyPropertyChangedFor(nameof(ListedFields), nameof(HasListedFields), nameof(LeadFields), nameof(TrailFields), nameof(FieldsSummary), nameof(CanRemoveTotp), nameof(HasPublicKey), nameof(OffersReplaceCertificate), nameof(DotsInMonospace))]
     [NotifyCanExecuteChangedFor(nameof(BeginRemoveTotpCommand))]
     internal partial IReadOnlyList<EntryFieldRow> Fields { get; private set; } = [];
 
@@ -2083,7 +2084,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             Tags = [.. (vault.Tags(Name) ?? []).Select(tag => new EntryTagChip(tag))];
             Kind = vault.Find(Name) is { } entry ? EntryKinds.Of(entry) : Kind;
-            ItemCertificate = vault.ReadCertificateItem(Name);
+            var certificate = vault.ReadCertificateItem(Name);
+            _certificateField = certificate?.Field;
+            ItemCertificate = certificate?.Facts;
             Exclusions = vault.ReadExclusions(Name) ?? Exclusions;
             ReadNotesStartHidden(vault);
             Fields = [.. (vault.Fields(Name) ?? []).Select(field => new EntryFieldRow(this, field, Layout.Preset(field.Name)))];
@@ -2127,13 +2130,16 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <param name="unchanged">What to say when it found nothing, or null to say the entry is gone.</param>
     /// <returns>Whether the change was saved.</returns>
     /// <remarks>The item's name is read here, on the window's thread, and handed to <paramref name="change"/>, which runs off it while the pane may close.</remarks>
-    private async Task<bool> WriteAsync(Func<Vault, EntryName, bool> change, string? unchanged)
+    private Task<bool> WriteAsync(Func<Vault, EntryName, bool> change, string? unchanged) => WriteOrSayAsync(change, () => unchanged);
+
+    /// <summary>As <see cref="WriteAsync"/>, for a change whose reason to do nothing is known only once it ran.</summary>
+    private async Task<bool> WriteOrSayAsync(Func<Vault, EntryName, bool> change, Func<string?> unchanged)
     {
         var name = Name;
         var path = _entryPath;
         var write = await SavingAsync(WriteInThisUnlockAsync(vault => change(vault, name), changed => changed)).ConfigureAwait(true);
         var problem = write.Outcome == WriteOutcome.NothingToSave
-            ? unchanged ?? $"'{path}' is no longer in this vault. Choose another item."
+            ? unchanged() ?? $"'{path}' is no longer in this vault. Choose another item."
             : write.Problem("make your change again");
 
         // Said even when the pane closed meanwhile, since the change was not made; only the pane's refresh is skipped.
@@ -2156,6 +2162,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         else
         {
             ReadFieldsAndTags();
+            ReadTimes();
         }
 
         // The change is a revision now, and a list read before it would name the wrong one at every index.
@@ -2297,12 +2304,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         var shown = row.DisplayName;
         var saidKept = KeepsRemovedField;
         var kept = true;
+        Func<Vault, bool>? undo = null;
 
         var removed = await WriteAsync(
             (vault, name) =>
             {
                 kept = vault.KeepsNextRevision(name);
-                return (kept || !saidKept) && row.RemoveFrom(vault, name);
+                return (kept || !saidKept) && ChangeField(vault, name, row.StoredName!, kept, () => row.RemoveFrom(vault, name), out undo);
             },
             $"{shown} is no longer on this item.").ConfigureAwait(true);
 
@@ -2310,8 +2318,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             RemovingField = null;
 
-            // The deletion is the item's newest revision, so Undo makes the one before it current again; any later write ends the offer.
-            OfferUndo?.Invoke(UseText.FieldDeleted(shown, kept), shown, kept ? PutBackField(Name) : null);
+            OfferUndo?.Invoke(UseText.FieldDeleted(shown, kept), shown, undo, true);
         }
         else if (saidKept && !kept)
         {
@@ -2438,7 +2445,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             // The kind is read again, so its rows follow the new template at once.
             Reload();
-            KindChanged?.Invoke(Name);
+            ListedFactsChanged?.Invoke(Name);
 
             // A change that moved fields from one fixed type to another is recorded, naming the fields and never a value.
             if (moves.Count > 0 && !_session.RecordKindChange(Name, choice.Kind, moves, confirmed))
@@ -2448,8 +2455,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
     }
 
-    /// <summary>Raised once this pane has changed its item's kind, which the list draws as the row's icon.</summary>
-    internal event Action<EntryName>? KindChanged;
+    /// <summary>Raised once this pane has changed what the list shows of its item: its kind, or the certificate whose last days it counts.</summary>
+    internal event Action<EntryName>? ListedFactsChanged;
 
     private async Task ConfirmRemoveTotpAsync()
     {
@@ -2925,6 +2932,30 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Raised with the item's new name once an edit gave it another title, which the list follows.</summary>
     internal event Action<EntryName>? Renamed;
 
+    // Rows Save writes: a new one left empty is not saved.
+    private IEnumerable<EditedFieldRow> SavedRows => AllEditedFields.Where(row => !row.IsNew || row.IsChanged);
+
+    /// <summary>The field order Save writes: the rows' once the person moved one; the item's own with added fields after it, since an item that keeps no order would sort them by name; null when neither happened.</summary>
+    private IReadOnlyList<string>? ComposeOrder()
+    {
+        if (_editOrderChanged)
+        {
+            return [.. SavedRows.Select(row => row.Name.Trim())];
+        }
+
+        if (!EditedFields.Any(row => row.IsNew && row.IsChanged))
+        {
+            return null;
+        }
+
+        // Fields the form doesn't offer, such as a one-time code, keep their place too.
+        return
+        [
+            .. Fields.Select(field => field.Name).Except(_editRemovedFields, StringComparer.Ordinal).Select(name => AllEditedFields.FirstOrDefault(row => row.OpenedName == name)?.Name.Trim() ?? name),
+            .. SavedRows.Where(row => row.IsNew).Select(row => row.Name.Trim()),
+        ];
+    }
+
     /// <summary>The core change the edit's inputs make: only what differs from what the form opened with.</summary>
     private ItemEdit ComposeEdit()
     {
@@ -2939,7 +2970,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Notes = NotesChanged ? NewNotes.Compose() : null,
             Password = PasswordChanged ? NewPassword.Compose() : null,
             Fields = [.. _editRemovedFields.Select(name => new FieldEdit(name, null)), .. AllEditedFields.Select(row => row.ToEdit()).OfType<FieldEdit>()],
-            Order = _editOrderChanged ? [.. AllEditedFields.Where(row => !row.IsNew || row.IsChanged).Select(row => row.Name.Trim())] : null,
+            Order = ComposeOrder(),
             AddedTags = [.. drafted.Where(tag => !opened.Contains(tag))],
             RemovedTags = [.. _editOpenedTags.Where(tag => !IsShownElsewhere(tag) && !drafted.Contains(tag, StringComparer.Ordinal))],
             Expires = ComposeExpiry(),

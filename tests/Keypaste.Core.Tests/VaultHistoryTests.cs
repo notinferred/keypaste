@@ -654,7 +654,7 @@ public sealed class VaultHistoryTests : IDisposable
     /// v3 and the revisions v0 to v2, all in the second of <paramref name="at"/>, each with a field,
     /// a tag and a key in its notes for an edit to change.
     /// </summary>
-    private static void WriteInOneSecond(string path, DateTime at)
+    private static void WriteInOneSecond(string path, DateTime at, bool firstTokenIsPlain = false)
     {
         CompositeKey key = new();
         key.AddUserKey(new KcpPassword(Encoding.UTF8.GetBytes(MasterPassword), false));
@@ -674,7 +674,7 @@ public sealed class VaultHistoryTests : IDisposable
             PwEntry entry = new(true, true);
             servers.AddEntry(entry, true);
             entry.Strings.Set(PwDefs.TitleField, new ProtectedString(false, "production"));
-            entry.Strings.Set("TOKEN", new ProtectedString(true, "t0"));
+            entry.Strings.Set("TOKEN", new ProtectedString(!firstTokenIsPlain, "t0"));
             entry.Strings.Set(PwDefs.NotesField, new ProtectedString(false, "NOTE_KEY=n0"));
             entry.AddTag("kept");
             entry.Binaries.Set("kept.bin", new ProtectedBinary(false, [1, 2, 3]));
@@ -684,6 +684,7 @@ public sealed class VaultHistoryTests : IDisposable
                 if (revision > 0)
                 {
                     entry.CreateBackup(database);
+                    entry.Strings.Set("TOKEN", new ProtectedString(true, "t0"));
                 }
 
                 entry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, $"v{revision}"));
@@ -696,6 +697,87 @@ public sealed class VaultHistoryTests : IDisposable
         {
             database.Close();
         }
+    }
+
+    /// <summary>An undo takes a field back only from the revision its change kept, so once that is gone nothing is put in its place.</summary>
+    [Fact]
+    public void PutBackField_OnceTheRevisionIsGone_ChangesNothing()
+    {
+        var path = NewVaultPath();
+        WriteRevisions(path, [_written], historyMaxItems: 1);
+        using var vault = ClaimedVault.Open(path, MasterPassword);
+        Assert.True(vault.SetFields(_production, [new FieldWrite("API key", "first"), new FieldWrite("Region", "eu")]));
+        var found = vault.ReadFieldState(_production, "API key")!;
+        Assert.True(vault.SetFields(_production, [new FieldWrite("API key", "second")]));
+        var left = vault.ReadFieldState(_production, "API key")!;
+        Assert.True(vault.SetFields(_production, [new FieldWrite("Region", "us")]));
+
+        Assert.False(vault.PutBackField(_production, found, left));
+
+        Assert.Equal(("second", "us"), (vault.ReadField(_production, "API key"), vault.ReadField(_production, "Region")));
+        Assert.Single(vault.ReadHistory(_production)!);
+    }
+
+    /// <summary>A field whose protection or type another program changed since is no longer as the change left it, though its value is.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PutBackField_OnceProtectionOrTypeChanged_ChangesNothing(bool protection)
+    {
+        var path = NewVaultPath();
+        WriteRevisions(path, [_written]);
+        using var vault = ClaimedVault.Open(path, MasterPassword);
+        Assert.True(vault.SetFields(_production, [new FieldWrite("Region", "first", Protect: false, Type: FieldType.Secret)]));
+        var found = vault.ReadFieldState(_production, "Region")!;
+        Assert.True(vault.SetFields(_production, [new FieldWrite("Region", "second")]));
+        var left = vault.ReadFieldState(_production, "Region")!;
+        var change = protection ? new FieldEdit("Region", "Region", Protect: true) : new FieldEdit("Region", "Region", Type: FieldType.Note);
+        Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_production, new ItemEdit { Fields = [change] }).Outcome);
+        var theirs = Assert.Single(vault.Fields(_production)!);
+        Assert.Equal((protection, protection ? FieldType.Secret : FieldType.Note), (theirs.IsProtected, theirs.Type!.Value));
+
+        Assert.False(vault.PutBackField(_production, found, left));
+
+        Assert.Equal("second", vault.ReadField(_production, "Region"));
+        Assert.Equal(theirs, Assert.Single(vault.Fields(_production)!));
+    }
+
+    /// <summary>Versions of one second can hold the same value with and without protection, and the one the change kept is the newest.</summary>
+    [Fact]
+    public void PutBackField_WithAnOlderUnprotectedVersionOfTheSameSecond_StaysProtected()
+    {
+        var path = NewVaultPath();
+        WriteInOneSecond(path, _written, firstTokenIsPlain: true);
+        using var vault = ClaimedVault.Open(path, MasterPassword);
+        var found = vault.ReadFieldState(_production, "TOKEN")!;
+        Assert.True(vault.RemoveField(_production, "TOKEN"));
+        var left = vault.ReadFieldState(_production, "TOKEN")!;
+
+        Assert.True(vault.PutBackField(_production, found, left));
+
+        Assert.Equal("t0", vault.ReadField(_production, "TOKEN"));
+        Assert.True(Assert.Single(vault.Fields(_production)!).IsProtected);
+    }
+
+    /// <summary>A save gives an item another program wrote the kind it then looks like, so a deletion's undo has it told again from what the item holds.</summary>
+    [Fact]
+    public void PutBackField_AfterASaveKeptAKind_GivesTheItemItsOwnBack()
+    {
+        var path = NewVaultPath();
+        WriteRevisions(path, [_written]);
+        using var vault = ClaimedVault.Open(path, MasterPassword);
+        Assert.True(vault.UpdateEntry(vault.Find(_production)! with { Password = string.Empty, Username = "root", Notes = "ask first" }));
+        var kind = vault.Find(_production)!.Kind;
+        var found = vault.ReadFieldState(_production, "UserName")!;
+        Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_production, new ItemEdit { Username = string.Empty }).Outcome);
+        var left = vault.ReadFieldState(_production, "UserName")!;
+        vault.Save();
+        Assert.NotEqual(kind, vault.Find(_production)!.Kind);
+
+        Assert.True(vault.PutBackField(_production, found, left));
+        vault.Save();
+
+        Assert.Equal((kind, "root"), (vault.Find(_production)!.Kind, vault.Find(_production)!.Username));
     }
 
     /// <summary>

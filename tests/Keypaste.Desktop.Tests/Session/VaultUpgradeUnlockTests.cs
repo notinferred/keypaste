@@ -122,6 +122,112 @@ public sealed class VaultUpgradeUnlockTests : IDisposable
         Assert.Equal(VaultFormat.Written, UpgradeFixture.FormatIn(path));
     }
 
+    /// <summary>
+    /// The upgrade is asked about one vault with its password held. Turning to another vault, a new one or a backup is Not now: the question and
+    /// the password go, so Upgrade now can never try them on the vault chosen next.
+    /// </summary>
+    [Theory]
+    [InlineData("another", false)]
+    [InlineData("another", true)]
+    [InlineData("file", false)]
+    [InlineData("new", false)]
+    [InlineData("new", true)]
+    [InlineData("backup", true)]
+    public async Task Turning_elsewhere_ends_the_ask_and_forgets_the_password(string to, bool failed)
+    {
+        var path = UpgradeFixture.Copy(_directory);
+        var home = Path.Combine(_directory, "home");
+        var other = Path.Combine(_directory, "other.kdbx");
+        File.Copy(path, other);
+        var before = File.ReadAllBytes(path);
+        var backups = VaultBackups.DirectoryFor(path);
+        File.WriteAllText(backups, "not a directory");
+        var picker = new FakeVaultFilePicker { ExistingPath = other, NewPath = Path.Combine(_directory, "new.kdbx") };
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: home);
+        using var unlock = new UnlockViewModel(session, home, picker, () => { });
+        Assert.True(unlock.Offer(path));
+        Type(unlock);
+        await unlock.UnlockAsync();
+
+        if (failed)
+        {
+            await unlock.UpgradeNowAsync();
+            Assert.True(unlock.UpgradeFailed);
+        }
+
+        File.Delete(backups);
+        Assert.True(unlock.IsAskingUpgrade);
+        Assert.True(unlock.MaskedLength > 0);
+
+        switch (to)
+        {
+            case "another":
+                Assert.True(unlock.Offer(other));
+                Assert.Equal(other, unlock.SelectedPath);
+                break;
+            case "file":
+                Assert.True(unlock.BrowseCommand.CanExecute(null));
+                Assert.True(await unlock.BrowseAsync());
+                Assert.Equal(other, unlock.SelectedPath);
+                break;
+            case "new":
+                Assert.True(unlock.StartCreateCommand.CanExecute(null));
+                await unlock.StartCreateAsync();
+                Assert.True(unlock.IsCreating);
+                break;
+            default:
+                Directory.CreateDirectory(backups);
+                File.Copy(path, Path.Combine(backups, "vault.20261216T194700Z.kdbx"));
+                unlock.SelectedPath = null;
+                Assert.True(unlock.Offer(path));
+                Type(unlock);
+                await unlock.UnlockAsync();
+                Assert.True(unlock.IsAskingUpgrade);
+                Assert.True(unlock.OffersRestore);
+                Assert.True(unlock.StartRestoreCommand.CanExecute(null));
+                unlock.StartRestoreCommand.Press();
+                Assert.True(unlock.IsRestoring);
+                break;
+        }
+
+        Assert.Equal((false, false, 0), (unlock.IsAskingUpgrade, unlock.UpgradeFailed, unlock.MaskedLength));
+        await unlock.UpgradeNowAsync();
+        Assert.False(session.IsUnlocked);
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.Equal(before, File.ReadAllBytes(other));
+    }
+
+    /// <summary>While the upgrade runs it reads the password and writes the file, so nothing turns away from it: the links are off and a vault chosen anyway is not taken.</summary>
+    [Fact]
+    public async Task Nothing_turns_away_from_a_running_upgrade()
+    {
+        var path = UpgradeFixture.Copy(_directory);
+        var home = Path.Combine(_directory, "home");
+        var other = Path.Combine(_directory, "other.kdbx");
+        File.Copy(path, other);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: home);
+        using var unlock = new UnlockViewModel(session, home, new FakeVaultFilePicker(), () => { });
+        Assert.True(unlock.Offer(path));
+        Type(unlock);
+        await unlock.UnlockAsync();
+        List<(bool Create, bool Browse, string? Chosen)> running = [];
+        unlock.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(unlock.Busy) && unlock.Busy && running.Count == 0)
+            {
+                unlock.SelectedPath = other;
+                running.Add((unlock.StartCreateCommand.CanExecute(null), unlock.BrowseCommand.CanExecute(null), unlock.SelectedPath));
+            }
+        };
+
+        await unlock.UpgradeNowAsync();
+
+        Assert.Equal((false, false, path), Assert.Single(running));
+        Assert.True(session.IsUnlocked);
+        Assert.Equal(path, session.VaultPath);
+        Assert.NotEqual(VaultFormat.Written, UpgradeFixture.FormatIn(other));
+    }
+
     [Fact]
     public void A_vault_a_newer_keypaste_wrote_is_not_unlocked()
     {

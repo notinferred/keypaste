@@ -17,6 +17,7 @@ public sealed class ItemHeaderTests
     private const string _key = "deploy-key";
     private const string _otherKey = "deploy-key-for-the-staging-hosts";
     private const string _thirdKey = "deploy-key-for-the-release-hosts";
+    private const string _certificate = "api.staging.acme.dev";
     private const string _long = "northwind-postgres-production";
 
     private static void Seed(Vault vault)
@@ -27,8 +28,37 @@ public sealed class ItemHeaderTests
             Assert.True(vault.SetFields(new EntryName(string.Empty, title), [new FieldWrite("Private key", FieldScreensExport.DemoKey, Type: FieldType.PrivateKey), new FieldWrite(KindFieldNames.PublicKey, "ssh-ed25519 AAAA", Protect: false)]));
         }
 
+        vault.AddEntry(new VaultEntry { Title = _certificate });
+        Assert.True(vault.SetFields(new EntryName(string.Empty, _certificate), [new FieldWrite("Certificate", FieldScreensExport.DemoCertificate(_certificate, DateTimeOffset.UtcNow.AddDays(90), _certificate), Type: FieldType.Certificate)]));
         vault.AddEntry(new VaultEntry { Title = _long, Password = RenderedShell.Current });
     }
+
+    [Fact]
+    public Task Replace_shows_only_its_icon_while_the_name_needs_its_words_room() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-certificate-header-", Seed);
+        shell.Window.Width = 1280;
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == _certificate);
+        shell.Settle();
+
+        AssertHeader(shell, "EntryTitle", "ReplaceCertificate", Strings.ReplaceX64ca19, words: true, Strings.ReplaceTheCertificate);
+        var title = shell.Named<TextBlock>("EntryTitle");
+        var word = shell.Named<Button>("ReplaceCertificate").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == Strings.ReplaceX64ca19);
+
+        while (word.IsEffectivelyVisible)
+        {
+            Assert.All(title.TextLayout.TextLines, line => Assert.False(line.HasCollapsed, $"{title.Text} is cut beside the button's words at {shell.Window.Width}"));
+            Assert.True(shell.Window.Width > 860, "the words never gave way");
+            shell.Window.Width -= 20;
+            shell.Settle();
+        }
+
+        AssertHeader(shell, "EntryTitle", "ReplaceCertificate", Strings.ReplaceX64ca19, words: false, Strings.ReplaceTheCertificate);
+        shell.Window.Width = 1280;
+        shell.Settle();
+        AssertHeader(shell, "EntryTitle", "ReplaceCertificate", Strings.ReplaceX64ca19, words: true, Strings.ReplaceTheCertificate);
+    });
 
     [Fact]
     public Task Copy_public_key_shows_only_its_icon_while_the_name_needs_its_words_room() => HeadlessSession.On(() =>
@@ -93,7 +123,7 @@ public sealed class ItemHeaderTests
         }
     });
 
-    private static void AssertHeader(RenderedShell shell, string name, string button, string says, bool words)
+    private static void AssertHeader(RenderedShell shell, string name, string button, string says, bool words, string? inFull = null)
     {
         var title = shell.Named<TextBlock>(name);
         var action = shell.Named<Button>(button);
@@ -101,7 +131,7 @@ public sealed class ItemHeaderTests
 
         Assert.All(title.TextLayout.TextLines, line => Assert.False(line.HasCollapsed, $"{title.Text} is cut at {shell.Window.Width}"));
         Assert.True(words == word.IsEffectivelyVisible, $"{says} {(words ? "lost" : "kept")} its words at {shell.Window.Width}");
-        Assert.Equal(words ? null : says, ToolTip.GetTip(action));
-        Assert.Equal(says, ControlAutomationPeer.CreatePeerForElement(action).GetName());
+        Assert.Equal(words ? null : inFull ?? says, ToolTip.GetTip(action));
+        Assert.Equal(inFull ?? says, ControlAutomationPeer.CreatePeerForElement(action).GetName());
     }
 }

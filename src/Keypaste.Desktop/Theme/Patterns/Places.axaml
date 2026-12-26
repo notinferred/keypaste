@@ -10,7 +10,8 @@
       Button.place-row            a row of the list's own above its sections, Every agent, chosen while its page is open
       Grid.list-row               an agent's row: its icon, its name, the name it gave and its mark, then its state at the end
       TextBlock.row-named         the name an agent gave itself, after its tool's
-      TextBlock.row-state         a row's state at its end, In session or Not set up, in the small size and the dim text
+      TextBlock.row-state         a row's state at its end, In session or Not set up, in the small size and the dim text;
+                                  beside-name puts it the row's gap from a name that needs the width
       Border.place-header         a page's header: its tile, name and line under it, and its buttons at the end
       Grid.place-head             the header's columns, the tile 14 from the name
       StackPanel.place-actions    the header's buttons, 8 apart
@@ -68,7 +69,7 @@
       ListBox.log-rows            the rows, each a Border.log-row 34 high including its divider; a sentence that wraps keeps the same room above and below; edited for a record the chain says was changed,
                                   its tint 12 past the page each side; alone for a line in the rows' place outside the list
       Grid.log-cells              a row's time, actor and sentence, 8 apart: TextBlock.log-time, StackPanel.log-actor with its Panel.mark-slot,
-                                  TextBlock.log-text
+                                  TextBlock.log-text; StackPanel.log-marks what it says at the sentence's end, each 8 after what precedes it
       Run.ok, Run.danger, Run.muted, Run.info   what came of a record, after its sentence, in its tone
       Border.log-detail           a chosen row's account under it
       ctl:TagChip.danger          the Edited label on a log row
@@ -122,6 +123,9 @@
     <Setter Property="Margin" Value="{StaticResource KpRowStateMargin}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <Style Selector=":is(TextBlock).row-state.beside-name">
+    <Setter Property="Margin" Value="0" />
+  </Style>
 
   <Style Selector="Border.place-header">
     <Setter Property="Padding" Value="{StaticResource KpPlaceHeaderPad}" />
@@ -171,11 +175,6 @@
     <Setter Property="Spacing" Value="{StaticResource KpStatusDotGap}" />
   </Style>
   <Style Selector="StackPanel.status-line > Border.dot">
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="StackPanel.cell-words">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpCellNoteGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="WrapPanel.cell-words">
@@ -342,6 +341,7 @@
   </Style>
   <Style Selector="Grid.fix-step > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -484,6 +484,7 @@
     <Setter Property="Margin" Value="{StaticResource KpLogStatusMargin}" />
   </Style>
   <Style Selector=":is(TextBlock).log-text.wraps">
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="TextTrimming" Value="None" />
   </Style>
@@ -560,7 +561,17 @@
   <Style Selector="Grid.log-cells > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Grid.log-cells > :is(TextBlock).log-text">
+  <Style Selector="Grid.log-cells > DockPanel > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- Each mark brings the gap before it, so a line without one keeps that room for its words. -->
+  <Style Selector="StackPanel.log-marks">
+    <Setter Property="Orientation" Value="Horizontal" />
+  </Style>
+  <Style Selector="StackPanel.log-marks > Border, StackPanel.log-marks > ctl|TagChip">
+    <Setter Property="Margin" Value="{StaticResource KpLogMarkGap}" />
+  </Style>
+  <Style Selector="Grid.log-cells > DockPanel > :is(TextBlock).log-text">
     <Setter Property="Padding" Value="{StaticResource KpLogSentencePad}" />
   </Style>
   <Style Selector=":is(TextBlock).log-time">
@@ -612,9 +623,5 @@
   </Style>
   <Style Selector="Border.log-detail > StackPanel">
     <Setter Property="Spacing" Value="{StaticResource KpLogDetailGap}" />
-  </Style>
-  <Style Selector="ctl|EmptyState.log-empty">
-    <Setter Property="Margin" Value="{StaticResource KpLogEmptyMargin}" />
-    <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
 </Styles>

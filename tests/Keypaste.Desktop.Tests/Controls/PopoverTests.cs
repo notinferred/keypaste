@@ -99,8 +99,8 @@ public sealed class PopoverTests
     });
 
     /// <summary>
-    /// At every zoom, in the middle and at each edge of the screen, a menu's box touches its button on the side it opens or the one it turns to
-    /// for want of room, lines up with an end or the middle of the button, covers none of it and stays on the screen.
+    /// At every zoom, in the middle and at each edge of the screen, a menu's box stands 4 from its button above or below and touches it beside, on the
+    /// side it opens or the one it turns to for want of room, lines up with an end or the middle of the button, covers none of it and stays on the screen.
     /// </summary>
     [Theory]
     [MemberData(nameof(PlacementsAndZooms))]
@@ -115,12 +115,13 @@ public sealed class PopoverTests
             var anchor = OnScreen(button);
             var screen = Limits(window);
             var beside = placement is PlacementMode.RightEdgeAlignedTop or PlacementMode.LeftEdgeAlignedBottom;
+            var gap = 4 * percent / 100d;
             var (first, second) = placement switch
             {
-                PlacementMode.Top => (anchor.Y - card.Height, anchor.Bottom),
+                PlacementMode.Top => (anchor.Y - gap - card.Height, anchor.Bottom + gap),
                 PlacementMode.RightEdgeAlignedTop => (anchor.Right, anchor.X - card.Width),
                 PlacementMode.LeftEdgeAlignedBottom => (anchor.X - card.Width, anchor.Right),
-                _ => (anchor.Bottom, anchor.Y - card.Height),
+                _ => (anchor.Bottom + gap, anchor.Y - gap - card.Height),
             };
             var fits = beside ? first >= screen.X && first + card.Width <= screen.Right : first >= screen.Y && first + card.Height <= screen.Bottom;
             Near(fits ? first : second, beside ? card.X : card.Y, $"{spot} opens away from its button");

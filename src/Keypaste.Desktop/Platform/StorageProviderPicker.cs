@@ -155,6 +155,18 @@ internal sealed class StorageProviderPicker(TopLevel top) : IVaultFilePicker
         return picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
     }
 
+    public async Task<string?> PickKeyFileAsync(string title)
+    {
+        // No type filter: a key such as id_ed25519 has no extension.
+        var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+        }).ConfigureAwait(true);
+
+        return picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
+    }
+
     public async Task<string?> PickAttachmentDestinationAsync(string suggestedName)
     {
         // No overwrite prompt, for PickNewAsync's reason: a saved attachment never replaces a file, and where a

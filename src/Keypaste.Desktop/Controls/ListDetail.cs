@@ -35,6 +35,8 @@ internal sealed class ListDetail : Panel
         AvaloniaProperty.RegisterDirect<ListDetail, bool>(nameof(ShowsBack), panel => panel.ShowsBack);
 
     private bool _showsBack;
+    private Size _measured;
+    private double _placedWidth;
 
     /// <summary>Which of the two panes a width or a choice just hid while the keyboard was in it.</summary>
     internal enum Pane
@@ -163,9 +165,19 @@ internal sealed class ListDetail : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        // A width a fraction off the one the panes already have is that same place, before it is rounded to whole pixels.
+        var width = Math.Abs(availableSize.Width - _placedWidth) < 1 ? _placedWidth : availableSize.Width;
+        return new Size(availableSize.Width, MeasurePanes(availableSize.WithWidth(width)));
+    }
+
+    // Returns the height the pane in view asks for.
+    private double MeasurePanes(Size availableSize)
+    {
+        _measured = availableSize;
+
         if (Children is not [var list, var detail])
         {
-            return default;
+            return 0;
         }
 
         var side = Fits(availableSize.Width);
@@ -182,8 +194,7 @@ internal sealed class ListDetail : Panel
             (listOn ? list : detail).Measure(availableSize);
         }
 
-        var drawn = listOn ? list : detail;
-        return new Size(availableSize.Width, drawn.DesiredSize.Height);
+        return (listOn ? list : detail).DesiredSize.Height;
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -193,6 +204,14 @@ internal sealed class ListDetail : Panel
             return finalSize;
         }
 
+        // Lines wrap to the width a pane is measured at. Measured again later at the width it already has, a row that lost a line would leave
+        // what stands under it where it was, since Avalonia places nothing again while the place is unchanged.
+        if (_measured.Width != finalSize.Width)
+        {
+            MeasurePanes(_measured.WithWidth(finalSize.Width));
+        }
+
+        _placedWidth = finalSize.Width;
         var side = Fits(finalSize.Width);
         var listOn = ShowsList && (side || !ShowsDetail);
         var detailOn = !ShowsList || side || ShowsDetail;

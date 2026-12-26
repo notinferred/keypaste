@@ -977,7 +977,7 @@ public sealed class ItemEditTests
             var ask = shell.Named<Border>("DeleteField");
             Assert.True(shell.Named<Button>("KeepField").IsFocused);
             Assert.Equal(stood, Top(row, 0));
-            Assert.InRange(Top(ask, 0) - Top(row, row.Bounds.Height), 0, row.Bounds.Height);
+            Assert.Equal(60, Top(ask, 0) - Top(row, row.Bounds.Height), 1.5);
 
             double Top(Visual shown, double under) => shown.TranslatePoint(new Point(0, under), shell.Window)!.Value.Y;
         }

@@ -13,6 +13,7 @@ internal sealed class ItemFieldTemplate : IRecyclingDataTemplate
     public required IDataTemplate Row { get; set; }
     public required IDataTemplate Custom { get; set; }
     public required IDataTemplate CertificateFacts { get; set; }
+    public required IDataTemplate More { get; set; }
     public required IDataTemplate Copy { get; set; }
     public required IDataTemplate Plain { get; set; }
     public required IDataTemplate Masked { get; set; }
@@ -73,6 +74,12 @@ internal sealed class ItemFieldTemplate : IRecyclingDataTemplate
         {
             var refusal = ((Panel)cell).Children.OfType<FieldCell>().Single();
             ((TextBlock)refusal.Content!).Name = part is null ? "FieldCodeRefusal" : "TotpRefusal";
+            refusal.Classes.Add("words");
+            refusal.More = (Control)More.Build(field)!;
+        }
+        else
+        {
+            ((FieldCell)cell).More = (Control)More.Build(field)!;
         }
 
         var row = (FieldRow)Row.Build(field)!;

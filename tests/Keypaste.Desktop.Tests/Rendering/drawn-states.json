@@ -3191,7 +3191,7 @@
     ],
     "sheet": {
      "title": "Delete 2 items forever?",
-     "note": "Erased with their history. This can’t be undone.",
+     "note": "These items and their history are erased from Personal. This can’t be undone.",
      "actions": [
       "Cancel",
       "Delete 2 items forever"
@@ -5646,11 +5646,12 @@
      [
       "All kinds",
       "Logins",
-      "Passwords",
+      "API keys",
       "Notes",
-      "Databases",
+      "Database",
+      "Server",
       "Cards",
-      "Env"
+      "Other"
      ]
     ],
     "strip": "Claude Code has access until lock"
@@ -12256,7 +12257,10 @@
       "Kind",
       "Changed",
       "Ascending",
-      "Descending"
+      "Descending",
+      "Group by",
+      "None",
+      "Folder"
      ]
     ],
     "strip": "Claude Code has access until lock"
@@ -13474,7 +13478,8 @@
      "Created | 3 Nov 2026",
      "Changed | 1 hour ago, by you",
      "Expires | 7 days",
-     "Views | 1"
+     "Views | 1",
+     "Passphrase | None"
     ],
     "sheet": {
      "title": "Share .env.newsletter",
@@ -13547,7 +13552,7 @@
     "Review",
     "End",
     "Share",
-    "Anyone with the link and the passphrase can open it.",
+    "Anyone with the link can open it.",
     "What to share",
     "Whole item",
     "6 fields",
@@ -13556,6 +13561,8 @@
     "7 days",
     "Views",
     "1",
+    "Passphrase",
+    "None",
     "Cancel",
     "Creating link…"
    ]
@@ -13731,7 +13738,8 @@
      "Created | 3 Nov 2026",
      "Changed | 1 hour ago, by you",
      "Expires | 7 days",
-     "Views | 1"
+     "Views | 1",
+     "Passphrase | None"
     ],
     "sheet": {
      "title": "Share .env.newsletter",
@@ -13804,7 +13812,7 @@
     "Review",
     "End",
     "Share",
-    "Anyone with the link and the passphrase can open it.",
+    "Anyone with the link can open it.",
     "What to share",
     "Whole item",
     "6 fields",
@@ -13813,6 +13821,8 @@
     "7 days",
     "Views",
     "1",
+    "Passphrase",
+    "None",
     "Sharing is unavailable. Nothing was shared.",
     "Cancel",
     "Try again"
@@ -14060,9 +14070,9 @@
     "Review",
     "End",
     "Shared with you",
-    "From maya@acme.dev",
     "This opens once.",
-    "Expires in 24 hours. maya@acme.dev sees that you opened it.",
+    "Expires in 24 hours.",
+    "Opening tells them you received it as sam@acme.dev.",
     "Close",
     "Open"
    ]
@@ -14308,9 +14318,8 @@
     "Review",
     "End",
     "Shared with you",
-    "From maya@acme.dev. This was the link’s only view.",
+    "From maya@acme.dev. This was its last view.",
     "staging.acme.dev",
-    "Login",
     "Username",
     "deploy@acme.dev",
     "Password",
@@ -15248,7 +15257,7 @@
     ],
     "sheet": {
      "title": "Import a KeePass database",
-     "name": "•••••••••••",
+     "typing": true,
      "actions": [
       "Cancel",
       "Unlock"
@@ -15320,7 +15329,6 @@
     "personal.kdbx",
     "Locked",
     "Password for this file",
-    "•••••••••••",
     "That password didn’t open personal.kdbx.",
     "Use a key",
     "Cancel",
@@ -15754,6 +15762,7 @@
     "sheet": {
      "title": "Import a KeePass database",
      "name": ".keypaste/ssh",
+     "typing": true,
      "actions": [
       "Cancel",
       "Import 7 items"
@@ -18241,8 +18250,6 @@
       "Host",
       "imports 7",
       "KeePassXC-Browser",
-      "Projects",
-      "keypaste-services 3",
       "New folder…"
      ]
     ]
@@ -18415,8 +18422,6 @@
       "Host 7",
       "imports 7",
       "KeePassXC-Browser",
-      "Projects",
-      "keypaste-services 3",
       "New folder…"
      ]
     ]
@@ -20155,50 +20160,6 @@
      "count": "0",
      "rows": []
     },
-    "item": {
-     "title": ".env.newsletter",
-     "sub": "keypaste-services",
-     "icon": "braces",
-     "actions": [
-      "Copy as .env",
-      "Edit"
-     ]
-    },
-    "fields": [
-     {
-      "name": "DATABASE_URL",
-      "value": "••••••••••••"
-     },
-     {
-      "name": "RESEND_API_KEY",
-      "value": "••••••••••••"
-     },
-     {
-      "name": "NEWSLETTER_FROM",
-      "value": "news@acme.dev",
-      "plain": true
-     },
-     {
-      "name": "NEWSLETTER_LIST_ID",
-      "value": "••••••••••••"
-     },
-     {
-      "name": "SENTRY_DSN",
-      "value": "••••••••••••"
-     },
-     {
-      "name": "NODE_ENV",
-      "value": "production",
-      "plain": true
-     }
-    ],
-    "tables": [
-     "Location | Projects › keypaste-services",
-     "Security’s checks | Checked",
-     "Browser fill | Offered",
-     "Created | 3 Nov 2026",
-     "Changed | 1 hour ago, by you"
-    ],
     "search": "stripe",
     "searchFocus": true
    }
@@ -20511,7 +20472,8 @@
      "sub": "keypaste-services",
      "icon": "braces",
      "actions": [
-      "Copy as .env"
+      "Copy as .env",
+      "Edit"
      ]
     },
     "fields": [
@@ -20553,9 +20515,11 @@
     "menus": [
      [
       "History",
-      "Duplicate",
+      "Duplicate ⌘D",
       "Move to…",
-      "Move to Trash"
+      "Import as variables…",
+      "Copy reference",
+      "Move to Trash ⌘⌫"
      ]
     ],
     "strip": "Claude Code has access until lock"
@@ -21037,7 +21001,7 @@
     },
     "item": {
      "title": "github-deploy",
-     "sub": "SSH key",
+     "sub": "SSH key · Folders › Host",
      "actions": [
       "Copy public key",
       "Edit"
@@ -21073,6 +21037,9 @@
     ],
     "menus": [
      [
+      "Private key",
+      "Edit ⌘E",
+      "Copy name",
       "Paste a private key ⌘V",
       "Import a file…",
       "Type and rules…",
@@ -21220,7 +21187,12 @@
      "Subject | CN=api.acme.dev",
      "Issuer | Let’s Encrypt R11",
      "Expires | 2 Jan 2027 · in 20 days | warns at 30 days",
-     "Names | api.acme.dev, acme.dev"
+     "Names | api.acme.dev, acme.dev",
+     "Location | No folder",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
+     "Created | 3 Nov 2026",
+     "Changed | 1 hour ago"
     ],
     "strip": "Claude Code has access until lock"
    }
@@ -21634,7 +21606,7 @@
      },
      {
       "place": "Security",
-      "count": "5",
+      "count": "4",
       "selected": true
      },
      {
@@ -21648,7 +21620,7 @@
     ],
     "list": {
      "title": "Security",
-     "count": "5",
+     "count": "4",
      "kinds": "All vaults",
      "rows": [
       {
@@ -21676,23 +21648,13 @@
        "selected": true
       },
       {
-       "name": "None found",
-       "heading": "Exposed in a breach"
-      },
-      {
-       "name": "Home router",
-       "icon": "globe",
-       "sub": "Personal · 3 years",
-       "heading": "Old"
-      },
-      {
        "name": "Shared links",
        "sub": "1 active",
-       "heading": "Old"
+       "heading": "Keys left in notes"
       },
       {
        "name": "Activity log",
-       "heading": "Old"
+       "heading": "Keys left in notes"
       }
      ]
     },
@@ -21750,7 +21712,7 @@
      },
      {
       "place": "Security",
-      "count": "6",
+      "count": "5",
       "selected": true
      },
      {
@@ -21764,7 +21726,7 @@
     ],
     "list": {
      "title": "Security",
-     "count": "6",
+     "count": "5",
      "kinds": "All vaults",
      "rows": [
       {
@@ -21789,16 +21751,6 @@
        "icon": "file-text",
        "sub": "Work",
        "heading": "Keys left in notes"
-      },
-      {
-       "name": "None found",
-       "heading": "Exposed in a breach"
-      },
-      {
-       "name": "Home router",
-       "icon": "globe",
-       "sub": "Personal · 3 years",
-       "heading": "Old"
       },
       {
        "name": "env:keypaste-services:prod",
@@ -21967,13 +21919,13 @@
       "plain": true
      },
      {
-      "name": "Signing key",
-      "value": "-----BEGIN PRIVATE KEY----- DN0OR3YLMT2EAEO1KEDN0OR3YLMT2EAEO1KEDN0OR3YL EAEO1KEDN0OR3YLMT2EAEO1KEDN0OR3YLMT2EAEO1KED R3YLMT2EAEO1KEDN0OR3YLMT2EAEO1KEDN0OR3YLMT2E 1KEDN0OR3YLMT2EAEO1KEDN0OR3YLMT2EAEO1KEDN0OR MT2EAEO1KEDN0OR3YLMT2EAEO1KEDN0OR3YLMT2EAEO1 N0OR3YLMT2EAEO1KEDN0OR3YLMT2EAEO1KEDN0OR3YLM AEO1KEDN0OR3YLMT2EAEO1KEDN0OR3YLMT2EAEO1KEDN 3YLMT2EAEO1KEDN0OR3YLMT2EAEO1KEDN0OR3YLMT2EA KEDN0OR3YLMT2EAEO1KEDN0OR3YLMT2EAEO1KEDN0OR3 -----END PRIVATE KEY----- Show less",
+      "name": "Notes",
+      "value": "Router is in the hall cupboard, top shelf. Admin page: 192.168.1.1, sign in with the login above. If the internet drops: 1. Check the light on port 2 is green. 2. Turn the power off, wait 30 seconds, turn it on. 3. Wait 2 minutes for the light to settle. 4. Still down? Call the provider, option 3. Customer number is on the bill, page 1. Show less",
       "plain": true
      },
      {
-      "name": "Notes",
-      "value": "Router is in the hall cupboard, top shelf. Admin page: 192.168.1.1, sign in with the login above. If the internet drops: 1. Check the light on port 2 is green. 2. Turn the power off, wait 30 seconds, turn it on. 3. Wait 2 minutes for the light to settle. 4. Still down? Call the provider, option 3. Customer number is on the bill, page 1. Show less",
+      "name": "Signing key",
+      "value": "-----BEGIN PRIVATE KEY----- DN0OR3YLMT2EAEO1KEDN0OR3YLMT2EAEO1KEDN0OR3YL EAEO1KEDN0OR3YLMT2EAEO1KEDN0OR3YLMT2EAEO1KED R3YLMT2EAEO1KEDN0OR3YLMT2EAEO1KEDN0OR3YLMT2E 1KEDN0OR3YLMT2EAEO1KEDN0OR3YLMT2EAEO1KEDN0OR MT2EAEO1KEDN0OR3YLMT2EAEO1KEDN0OR3YLMT2EAEO1 N0OR3YLMT2EAEO1KEDN0OR3YLMT2EAEO1KEDN0OR3YLM AEO1KEDN0OR3YLMT2EAEO1KEDN0OR3YLMT2EAEO1KEDN 3YLMT2EAEO1KEDN0OR3YLMT2EAEO1KEDN0OR3YLMT2EA KEDN0OR3YLMT2EAEO1KEDN0OR3YLMT2EAEO1KEDN0OR3 -----END PRIVATE KEY----- Show less",
       "plain": true
      },
      {
@@ -22279,7 +22231,10 @@
       "Copy ↵",
       "Reveal ⌘R",
       "Edit ⌘E",
-      "Copy name ⌘⇧C"
+      "Copy name",
+      "Generate value…",
+      "Type and rules…",
+      "Delete field"
      ]
     ],
     "strip": "Claude Code has access until lock"

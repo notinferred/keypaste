@@ -126,6 +126,7 @@ tests/Keypaste.Core.Tests/GitFolder.cs            backend,desktop
 tests/Keypaste.Core.Tests/ReferenceDocuments.cs   backend,desktop
 tests/Keypaste.Core.Tests/HardwareKeys/SoftwareYubiKey.cs backend,desktop
 tests/Keypaste.Core.Tests/ManualClock.cs          backend,desktop
+tests/Keypaste.Core.Tests/DemoKeys.cs             backend,desktop
 tests/Keypaste.Core.Tests/FakeShareServer.cs      backend,desktop
 tests/Keypaste.Core.Tests/TestAccount.cs          backend,desktop
 tests/Keypaste.Core.Tests/FakeCrashServer.cs      backend,desktop
