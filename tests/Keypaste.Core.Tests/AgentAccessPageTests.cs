@@ -98,10 +98,10 @@ public sealed class AgentAccessPageTests : IDisposable
     {
         AccessPlace item = new() { Vault = _vault.Current.Vault, Item = _login.Item };
         _vault.Keep(Page().Add(item, AccessRule.Allow, null)(_vault.Current));
-        Assert.Equal("Northwind: Without asking", Row(place => place.Field is null));
+        Assert.Equal("Northwind: Without asking until you remove it", Row(place => place.Field is null));
 
         _vault.Login("Personal", "northwind");
-        Assert.Equal("Northwind in Work: Without asking", Row(place => place.Field is null));
+        Assert.Equal("Northwind in Work: Without asking until you remove it", Row(place => place.Field is null));
 
         _vault.Keep(_vault.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Use, item with { Field = RequestSubject.OfField("Recovery") }, null, AccessRule.Block)));
         Assert.Equal("Northwind in Work, Recovery: Never", Row(place => place.Field is not null));
@@ -475,12 +475,12 @@ public sealed class AgentAccessPageTests : IDisposable
         Assert.Equal(WhenItAsks.PerProject, Page(isAlone: false).When());
     }
 
-    /// <summary>The Never rows say what they hold back, so the row for private keys repeats it only once those are allowed.</summary>
+    /// <summary>The row for private keys names what a Never for a group of fields holds back from it, whether those ask or are allowed.</summary>
     [Fact]
-    public void A_never_for_a_group_of_fields_is_said_again_only_beside_a_wider_allow()
+    public void A_never_for_a_group_of_fields_is_said_again_whatever_private_keys_get()
     {
         ConvertFor(canRun: true, new EarlierRule(null, EarlierCategory.Password, AccessRule.Block));
-        Assert.Equal((AccessRule.Ask, string.Empty), (Page().CanUse()[^1].Answer, Page().CanUse()[^1].Except));
+        Assert.Equal((AccessRule.Ask, "except passwords"), (Page().CanUse()[^1].Answer, Page().CanUse()[^1].Except));
 
         _vault.Keep(Page().See(SeenChoice.Everything)(_vault.Current));
         _vault.Keep(Page().Answer(Page().CanUse()[^1], AccessRule.Allow, null)(_vault.Current));

@@ -59,10 +59,10 @@ public sealed class UnansweredRequestsTests
         Assert.False(((PromptViewModel)first.DataContext!).IsExpired, "the card said its request had ended");
 
         var row = Assert.Single(list.Rows);
-        Assert.Equal("Show DEPLOY_KEY password", row.Asks);
+        Assert.Equal("Show DEPLOY_KEY password in env/ci", row.Asks);
         Assert.StartsWith("ci-probe · ", row.Line, StringComparison.Ordinal);
         Assert.Null(row.Mark);
-        Assert.Equal("DEPLOY_KEY", Assert.Single(row.Words, word => word.IsName).Text);
+        Assert.Equal(["DEPLOY_KEY", "env/ci"], row.Words.Where(word => word.IsName).Select(word => word.Text));
         Assert.EndsWith("just now", row.Line, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(Sentinel, row.Spoken, StringComparison.Ordinal);
 
@@ -178,7 +178,7 @@ public sealed class UnansweredRequestsTests
         await PromptedApp.UntilAsync(() => list.Count == 2);
 
         var rows = window.GetVisualDescendants().OfType<Button>().Where(button => button.Name == "WaitingRequest").ToList();
-        Assert.Equal("Show DEPLOY_KEY password", list.Rows[0].Asks);
+        Assert.Equal("Show DEPLOY_KEY password in env/ci", list.Rows[0].Asks);
         Assert.StartsWith("Use ci ", list.Rows[1].Asks, StringComparison.Ordinal);
         Assert.DoesNotContain("staging", list.Rows[1].Spoken, StringComparison.Ordinal);
         Assert.Equal("2", Named<TextBlock>(window, "WaitingCount").Text);

@@ -157,6 +157,8 @@ public sealed class ClashRuleTests : IDisposable
         _clock.Advance(ApprovalLimits.Default.Window);
         Assert.Equal(AuditMethod.TimedOut, (await first).Method);
 
+        // The agent is told as the card's time ends, which can be a moment before the question is on the person's list.
+        await Eventually.HoldsAsync(() => _gate.Open.Count == 1, TimeSpan.FromSeconds(10), "the question never reached the list");
         var second = await RunAsync(connection);
         var next = await RunAsync(connection);
 
