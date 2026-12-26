@@ -282,28 +282,14 @@
   <Thickness x:Key="KpCardAnswersMargin">0,14,0,0</Thickness>
   <x:Double x:Key="KpCardAnswerGap">6</x:Double>
   <x:Double x:Key="KpCardNaturalAnswerGap">8</x:Double>
-  <Thickness x:Key="KpCardReasonPad">12,9</Thickness>
-  <Thickness x:Key="KpCardReasonLabelMargin">0,0,0,2</Thickness>
   <x:Double x:Key="KpCardFactGap">8</x:Double>
   <x:Double x:Key="KpCardFactRowGap">5</x:Double>
   <x:Double x:Key="KpCardFactLabelWidth">72</x:Double>
-  <!-- A box of facts is as tall as its rows as drawn, each fact one line; a longer command, folder or file line wraps and scrolls
-       inside it: a run's four facts, a shell's three. -->
-  <x:Double x:Key="KpCardFactLineHeight">18</x:Double>
-  <x:Double x:Key="KpCardRunFactsHeight">87</x:Double>
-  <x:Double x:Key="KpCardShellFactsHeight">64</x:Double>
   <!-- An edit's changes: two lines at the diff's 1.6 line height inside its padding and line. -->
   <x:Double x:Key="KpCardChangeLineHeight">20</x:Double>
   <Thickness x:Key="KpCardChangesPad">10,8</Thickness>
   <x:Double x:Key="KpCardChangesHeight">58</x:Double>
-  <!-- A table of names, such as a linked set's at most four fields: four rows of 26 inside its padding and line. -->
-  <x:Double x:Key="KpCardTableRowHeight">26</x:Double>
-  <Thickness x:Key="KpCardTablePad">10,6</Thickness>
-  <x:Double x:Key="KpCardTableHeight">118</x:Double>
-  <x:Double x:Key="KpCardTableNameMaxWidth">200</x:Double>
   <x:Double x:Key="KpCardIconGap">6</x:Double>
-  <x:Double x:Key="KpCardTargetsMaxHeight">168</x:Double>
-  <Thickness x:Key="KpCardTargetsPad">0,4</Thickness>
   <x:Double x:Key="KpCardOptionsMaxHeight">170</x:Double>
   <Thickness x:Key="KpCardOptionPad">10,0</Thickness>
   <Thickness x:Key="KpCardOptionIconMargin">0,0,10,0</Thickness>
@@ -313,8 +299,6 @@
   <!-- A pick's username and site share the row's end, leaving the folder and title the rest. -->
   <x:Double x:Key="KpCardOptionUserMaxWidth">80</x:Double>
   <x:Double x:Key="KpCardOptionSiteMaxWidth">100</x:Double>
-  <!-- A choice of two lines, a clash's item and when it changed. -->
-  <x:Double x:Key="KpCardOptionTwoLineHeight">44</x:Double>
   <x:Double x:Key="KpIconSizeCard">14</x:Double>
   <x:Double x:Key="KpIconSizeCardStep">12</x:Double>
   <!-- A card's parts apart, where the card is not one of the design's that space each part, and its head's columns; the arrows between waiting cards, 20 square and 2 apart. -->
@@ -322,21 +306,13 @@
   <x:Double x:Key="KpCardHeadGap">8</x:Double>
   <x:Double x:Key="KpCardStepSize">20</x:Double>
   <x:Double x:Key="KpCardStepGap">2</x:Double>
-  <!-- A headline and the line under it, one row whatever it says; the facts on a value's card may run past the card's width. -->
+  <!-- A headline and the line under it. -->
   <x:Double x:Key="KpCardTitleGap">4</x:Double>
-  <x:Double x:Key="KpCardTitleLineHeight">20</x:Double>
-  <x:Double x:Key="KpCardTitleFactsMaxWidth">420</x:Double>
   <!-- A mark set 2 down, level with its first line's middle. -->
   <Thickness x:Key="KpCardMarkMargin">0,2,0,0</Thickness>
-  <!-- In a card's form: a label over what it names and the line under that; an input and the button beside it; that line's fixed height, so a problem said there moves nothing. -->
+  <!-- In a card's form: a label over what it names, and the line under that at a fixed height, so a problem said there moves nothing. -->
   <x:Double x:Key="KpCardFieldGap">6</x:Double>
-  <x:Double x:Key="KpCardInputGap">8</x:Double>
   <x:Double x:Key="KpCardNoteHeight">18</x:Double>
-  <Thickness x:Key="KpCardInlineLinkMargin">0,0,4,0</Thickness>
-  <!-- How long an always-allow lasts, under the line that says it. -->
-  <!-- The agent's words: two lines of 19 and nothing more. -->
-  <x:Double x:Key="KpCardReasonLineHeight">19</x:Double>
-  <x:Double x:Key="KpCardQuoteHeight">38</x:Double>
   <!-- A block on the grouped ground. -->
   <Thickness x:Key="KpCardBlockPad">12</Thickness>
   <CornerRadius x:Key="KpCardBlockRadius">8</CornerRadius>
@@ -430,11 +406,6 @@
   <x:Double x:Key="KpPairingCodeLineHeight">32</x:Double>
   <x:Double x:Key="KpLetterSpacingPairingCode">4</x:Double>
   <!-- Values the vault already holds, a row each: its name over its note, its button at the end. -->
-  <Thickness x:Key="KpCardSuggestionsPad">12,4</Thickness>
-  <Thickness x:Key="KpCardSuggestionMargin">0,4</Thickness>
-  <x:Double x:Key="KpCardSuggestionGap">10</x:Double>
-  <x:Double x:Key="KpCardSuggestionLinesGap">2</x:Double>
-  <x:Double x:Key="KpCardSuggestionNoteGap">4</x:Double>
   <x:Double x:Key="KpBarPad">16</x:Double>
   <!-- The room macOS's traffic lights take at the bar's left. A Windows caption button's width. Linux's caption circles: their size and the room between two; Avalonia's row keeps 2 of that room and the margin the rest. -->
   <x:Double x:Key="KpTrafficLightsRoom">80</x:Double>

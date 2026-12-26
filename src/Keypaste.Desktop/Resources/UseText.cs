@@ -149,9 +149,6 @@ internal static class UseText
     /// <summary>Who updates a package manager's copy: "Homebrew installed this copy, so Homebrew updates it."</summary>
     internal static string InstalledThisCopy(string packageManager) => string.Format(CultureInfo.CurrentCulture, Strings.ValueInstalledThisCopy, packageManager);
 
-    /// <summary>A menu entry marked as the default Agents › Every agent sets.</summary>
-    internal static string Default(string entry) => string.Format(CultureInfo.CurrentCulture, Strings.ValueDefault, entry);
-
     /// <summary>A copy icon's name: Copy and the field's label.</summary>
     internal static string Copy(string label) => string.Format(CultureInfo.CurrentCulture, Strings.CopyValue, label);
 
@@ -1144,9 +1141,6 @@ internal static class UseText
 
     /// <summary>Which agent can get a field's value, as the person allowed it.</summary>
     internal static string CanGetItsValue(string who) => string.Format(CultureInfo.CurrentCulture, Strings.XCanGetItsValueYouAllowedItInKeypaste, who);
-
-    /// <summary>What an agent is asked before it gets from a field.</summary>
-    internal static string IsAsked(string agent, string gives) => string.Format(CultureInfo.CurrentCulture, Strings.XIsAskedForY, agent, gives);
 
     /// <summary>What the notice after the unlock says about an item whose changes a lock dropped, naming the item, never a value.</summary>
     internal static string ChangesNotSavedAtLock(string item) => string.Format(CultureInfo.CurrentCulture, Strings.ChangesToItemNotSavedAtLock, item);

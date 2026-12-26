@@ -427,7 +427,6 @@
   <data name="WindowMenu" xml:space="preserve"><value>Window</value></data>
   <data name="ForgetRecentVaults" xml:space="preserve"><value>Forget recent vaults</value></data>
   <data name="RemovePairing" xml:space="preserve"><value>Remove pairing</value></data>
-  <data name="TheValueToGive" xml:space="preserve"><value>The value to give</value></data>
   <data name="TheValueToSave" xml:space="preserve"><value>The value to save</value></data>
   <data name="ChangeEllipsis" xml:space="preserve"><value>Change…</value></data>
   <data name="General" xml:space="preserve"><value>General</value></data>
@@ -527,7 +526,6 @@
   <data name="ChooseShareInAnItemsMenuToMakeOne" xml:space="preserve"><value>Choose Share… in an item&apos;s ⋯ menu to make one.</value></data>
   <data name="Off" xml:space="preserve"><value>Off</value></data>
   <data name="On" xml:space="preserve"><value>On</value></data>
-  <data name="ValueDefault" xml:space="preserve"><value>{0} (default)</value></data>
   <data name="KeypasteIgnoresItsAgentSettings" xml:space="preserve"><value>keypaste ignores its agent rules, so it asks about everything you didn't set to Never.</value></data>
   <data name="KeypasteCantReadItsAgentSettings" xml:space="preserve"><value>keypaste can't read its agent rules, so it refuses every agent.</value></data>
   <data name="Connected" xml:space="preserve"><value>Connected</value></data>
@@ -1066,7 +1064,6 @@
   <data name="HasAOneTimeCode" xml:space="preserve"><value>Has a one-time code</value></data>
   <data name="HasAnAttachment" xml:space="preserve"><value>Has an attachment</value></data>
   <data name="SuppliedByAnAgent" xml:space="preserve"><value>Supplied by an agent</value></data>
-  <data name="WhereItIsSaved" xml:space="preserve"><value>Where it is saved</value></data>
   <data name="TrustedSignInFrames" xml:space="preserve"><value>Allowed sign-in frames</value></data>
   <data name="StopTrustingValue" xml:space="preserve"><value>Stop allowing sign-in from {0}?</value></data>
   <data name="StopAllowing" xml:space="preserve"><value>Stop allowing</value></data>
@@ -1188,7 +1185,6 @@
   <data name="Copied" xml:space="preserve"><value>Copied</value></data>
   <data name="SaveACopy" xml:space="preserve"><value>Save a copy</value></data>
   <data name="SaveACopyOfValue" xml:space="preserve"><value>Save a copy of {0}</value></data>
-  <data name="XIsAskedForY" xml:space="preserve"><value>{0} is asked before it gets {1}.</value></data>
   <data name="MakeXY" xml:space="preserve"><value>Change {0} to {1}?</value></data>
   <data name="ChangeXFieldsTypes" xml:space="preserve"><value>Change the types of {0} fields?</value></data>
   <data name="ChangeXFieldsTypesOne" xml:space="preserve"><value>Change the type of {0} field?</value></data>

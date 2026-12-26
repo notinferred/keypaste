@@ -1558,7 +1558,6 @@ public static class Strings
     public static string ThePasswordAsAnObject => Manager.GetString("ThePasswordAsAnObject", CultureInfo.CurrentUICulture)!;
     public static string TheRestFollowsAllAgents => Manager.GetString("TheRestFollowsAllAgents", CultureInfo.CurrentUICulture)!;
     public static string TheSignInLinkExpiredSendAnother => Manager.GetString("TheSignInLinkExpiredSendAnother", CultureInfo.CurrentUICulture)!;
-    public static string TheValueToGive => Manager.GetString("TheValueToGive", CultureInfo.CurrentUICulture)!;
     public static string TheValueToSave => Manager.GetString("TheValueToSave", CultureInfo.CurrentUICulture)!;
     public static string TheVaultIsSavedOnceTheKeyX6aa2e0 => Manager.GetString("TheVaultIsSavedOnceTheKeyX6aa2e0", CultureInfo.CurrentUICulture)!;
     public static string TheirItemsStay => Manager.GetString("TheirItemsStay", CultureInfo.CurrentUICulture)!;
@@ -1728,7 +1727,6 @@ public static class Strings
     public static string ValueCountOne => Manager.GetString("ValueCountOne", CultureInfo.CurrentUICulture)!;
     public static string ValueDays => Manager.GetString("ValueDays", CultureInfo.CurrentUICulture)!;
     public static string ValueDaysOne => Manager.GetString("ValueDaysOne", CultureInfo.CurrentUICulture)!;
-    public static string ValueDefault => Manager.GetString("ValueDefault", CultureInfo.CurrentUICulture)!;
     public static string ValueFields => Manager.GetString("ValueFields", CultureInfo.CurrentUICulture)!;
     public static string ValueFieldsOne => Manager.GetString("ValueFieldsOne", CultureInfo.CurrentUICulture)!;
     public static string ValueFromATerminal => Manager.GetString("ValueFromATerminal", CultureInfo.CurrentUICulture)!;
@@ -1819,7 +1817,6 @@ public static class Strings
     public static string WhenItAsksEllipsis => Manager.GetString("WhenItAsksEllipsis", CultureInfo.CurrentUICulture)!;
     public static string WhenItAsksValue => Manager.GetString("WhenItAsksValue", CultureInfo.CurrentUICulture)!;
     public static string WhenShouldItAskYou => Manager.GetString("WhenShouldItAskYou", CultureInfo.CurrentUICulture)!;
-    public static string WhereItIsSaved => Manager.GetString("WhereItIsSaved", CultureInfo.CurrentUICulture)!;
     public static string WhereToLook => Manager.GetString("WhereToLook", CultureInfo.CurrentUICulture)!;
     public static string WhereValueGoes => Manager.GetString("WhereValueGoes", CultureInfo.CurrentUICulture)!;
     public static string WhichEnvironmentInValue => Manager.GetString("WhichEnvironmentInValue", CultureInfo.CurrentUICulture)!;
@@ -1841,7 +1838,6 @@ public static class Strings
     public static string X509 => Manager.GetString("X509", CultureInfo.CurrentUICulture)!;
     public static string XCanGetItsSetupKeyYouAllowedItInKeypaste => Manager.GetString("XCanGetItsSetupKeyYouAllowedItInKeypaste", CultureInfo.CurrentUICulture)!;
     public static string XCanGetItsValueYouAllowedItInKeypaste => Manager.GetString("XCanGetItsValueYouAllowedItInKeypaste", CultureInfo.CurrentUICulture)!;
-    public static string XIsAskedForY => Manager.GetString("XIsAskedForY", CultureInfo.CurrentUICulture)!;
     public static string XOfYLabel => Manager.GetString("XOfYLabel", CultureInfo.CurrentUICulture)!;
     public static string Yes => Manager.GetString("Yes", CultureInfo.CurrentUICulture)!;
     public static string Yesterday => Manager.GetString("Yesterday", CultureInfo.CurrentUICulture)!;
