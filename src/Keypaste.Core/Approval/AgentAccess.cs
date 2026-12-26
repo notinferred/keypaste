@@ -29,7 +29,9 @@ public sealed class AgentAccess : IAgentSight
 
         (Linked, Rules, Who, Now) = (linked, rules, Who.Asking(label), now);
         _limit = Who.Name is null ? EntryExposure.LimitOf(line) : null;
-        IsConnected = Who.Name is not { } name || rules.Agents.Any(agent => string.Equals(agent.Name, name, StringComparison.Ordinal));
+        var known = Who.Name is { } name ? rules.Agents.FirstOrDefault(agent => string.Equals(agent.Name, name, StringComparison.Ordinal)) : null;
+        IsConnected = Who.Name is null || known is not null;
+        Names = known is { SawLess: true } ? new Nothing() : this;
     }
 
     /// <summary>What decides.</summary>
@@ -45,6 +47,12 @@ public sealed class AgentAccess : IAgentSight
 
     /// <summary>Whether the person connected it in this vault; an agent without a name counts as all agents do.</summary>
     internal bool IsConnected { get; }
+
+    /// <summary>
+    /// What it is told the names of: what it can see, or nothing for one that saw less than a newly connected agent does, while the rules
+    /// that said how much less aren't used. It can still ask for what it names itself.
+    /// </summary>
+    internal IAgentSight Names { get; }
 
     /// <inheritdoc/>
     public ExposureReach Reach(EntryName name, IEnumerable<string> tags) => Reach(Linked.Named(name, tags), name, tags);
@@ -95,5 +103,12 @@ public sealed class AgentAccess : IAgentSight
             Said = said,
             Asked = key.Field,
         };
+    }
+
+    private sealed class Nothing : IAgentSight
+    {
+        public ExposureReach Reach(EntryName name, IEnumerable<string> tags) => ExposureReach.None;
+
+        public bool Permits(EntryName name, IEnumerable<string> tags, string field) => false;
     }
 }

@@ -229,6 +229,43 @@ public sealed class AgentsViewModelTests
         IEnumerable<string> Parts() => screen.Page!.Others.Where(row => row.IsPart).Select(row => row.Spoken);
     }
 
+    /// <summary>What is Never inside reading is named on the closed row, whatever the row for everything answers.</summary>
+    [Theory]
+    [InlineData(AccessRule.Ask, "Asks")]
+    [InlineData(AccessRule.Allow, "Without asking")]
+    public void The_closed_row_for_reading_names_every_Never_inside_it(AccessRule answer, string says)
+    {
+        using AgentsSample on = new();
+        on.WithClaude();
+        AccessPlace vault = new() { Vault = on.Current.Vault };
+        Say(vault with { InSight = true }, null, answer);
+        Say(vault with { Fields = FieldGroup.Passwords }, null, AccessRule.Block);
+        Say(vault with { Fields = FieldGroup.CardFields }, null, AccessRule.Block);
+        Say(vault, new RuledType(FieldType.Certificate), AccessRule.Block);
+        using var screen = Screen(on);
+        var whole = screen.Page!.Others.Single(row => row.Words.Key == "reading");
+        Assert.Equal(says, whole.Value);
+        var names = whole.Except["except ".Length..].Replace(" and ", ", ", StringComparison.Ordinal).Split(", ");
+        Assert.Equal(["card fields", "certificates", "passkeys", "passwords", "private keys", "setup keys"], names.Order(StringComparer.Ordinal));
+
+        void Say(AccessPlace place, RuledType? kind, AccessRule rule) =>
+            on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, place, kind, rule)));
+    }
+
+    /// <summary>A tool without a name asks under what all agents get, so that page shows though no agent is listed.</summary>
+    [Fact]
+    public void A_tool_without_a_name_opens_the_page_of_all_agents()
+    {
+        using AgentsSample on = new() { HasUnnamed = true };
+        using var screen = Screen(on);
+        Assert.False(screen.IsEmpty);
+        Assert.True(screen.OffersAll);
+        Assert.True(screen.ShowsAll);
+        Assert.NotEmpty(screen.Page!.Uses);
+        Choose(screen.Page.Uses.Single(row => row.Spoken.StartsWith("Development", StringComparison.Ordinal)), "Never");
+        Assert.Equal(AccessRule.Block, Decide(on, "dev"));
+    }
+
     [Fact]
     public void Nothing_changes_until_the_person_says_which_vault_this_is()
     {
@@ -642,7 +679,7 @@ public sealed class AgentsViewModelTests
         IReadOnlyList<RemovedLines> gone = isStopped ? [new RemovedLines(settings, "- \"mcp__keypaste__find\"\n- \"mcp__keypaste__ask\"")] : [];
         Assert.Equal(gone, sheet.Files);
         await sheet.CopyCommand.ExecuteAsync(null);
-        Assert.Equal(sheet.Command, clipboard.Content);
+        Assert.Equal(isStopped ? $"{sheet.Command}\n\n{settings}\n\"mcp__keypaste__find\"\n\"mcp__keypaste__ask\"" : sheet.Command, clipboard.Content);
         Assert.Empty(on.Disconnected);
         on.ConnectProblem = "Claude Code refused.";
         sheet.RemoveCommand.Execute(null);

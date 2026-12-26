@@ -22,7 +22,7 @@ public sealed record WaitingEdit(TerminalEditPrompt Prompt, TimeSpan Remaining);
 /// The gate exists so that no channel has to be trusted with the rules. A channel that forgets its
 /// own timeout, throws, answers twice, or answers late cannot turn any of those into a release: the
 /// deadline is measured here, and anything that is not a clean <see cref="ApprovalAnswer.ApprovedOnce"/>
-/// arriving inside the window is a denial
+/// arriving inside the window, or while the person is still answering a card that waits for them, is a denial
 /// (SECURITY.md laws 2 and 7).
 /// </para>
 /// <para>
@@ -324,8 +324,8 @@ public sealed partial class ApprovalGate : IDisposable
             return await AnsweredLaterAsync(unawaited, cancellationToken).ConfigureAwait(false);
         }
 
-        // Its card could outlast the agent's call, so the question is kept from the start and the call answered in time.
-        if (late is { AgentWaits: true, Question: null } && (hasWaited || _turns.WouldWait(asker!)) && KeepOpen(question!, late, asker!, same, cooldownKeys, ask, earlier, isAskedForAgent: true) is { } queued)
+        // Its card can outlast the agent's call, so the question is kept from the start and the call answered in time.
+        if (late is { AgentWaits: true, Question: null } && (hasWaited || _turns.TakesMore(asker!)) && KeepOpen(question!, late, asker!, same, cooldownKeys, ask, earlier, isAskedForAgent: true) is { } queued)
         {
             return await AskedInTimeAsync(queued, late, cancellationToken).ConfigureAwait(false);
         }
@@ -360,7 +360,7 @@ public sealed partial class ApprovalGate : IDisposable
             _asking = new Asking(question, edit, deadline, entry);
 
             var outlook = new CardOutlook(question, () => late is not null && StaysOpen(asker!, earlier));
-            var answer = await AskOnceAsync(token => PromptTurns.AskingAbout(entry, () => CardOutlook.Asking(outlook, () => ask(token))), deadline, cancellationToken).ConfigureAwait(false);
+            var answer = await AskOnceAsync(token => PromptTurns.AskingAbout(entry, () => CardOutlook.Asking(outlook, () => ask(token))), deadline, entry, late is null ? null : outlook, cancellationToken).ConfigureAwait(false);
 
             if (answer.Answer == ApprovalAnswer.TimedOut && late is not null && KeepOpen(question!, late, asker!, same, cooldownKeys, ask, earlier) is { } open)
             {
@@ -432,13 +432,26 @@ public sealed partial class ApprovalGate : IDisposable
     private async ValueTask<CardAnswer> AskOnceAsync(
         Func<CancellationToken, ValueTask<CardAnswer>> ask,
         Deadline deadline,
+        PromptTurns.Entry entry,
+        CardOutlook? card,
         CancellationToken cancellationToken)
     {
         using var withdraw = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 
         // The window opens before the person is asked, so time spent putting the prompt up counts
         // against it rather than starting a fresh window once the prompt is showing.
-        var window = Task.Delay(Limits.Window, _clock, withdraw.Token);
+        var window = WindowAsync();
+
+        // Without a list to step aside into, a card ends with its time.
+        async Task WindowAsync()
+        {
+            await Task.Delay(Limits.Window, _clock, withdraw.Token).ConfigureAwait(false);
+
+            if (card is not null && KeepsUnanswered)
+            {
+                await _turns.MayStepAsideAsync(entry, card, withdraw.Token).ConfigureAwait(false);
+            }
+        }
 
         Task<CardAnswer> asking;
 
@@ -484,7 +497,8 @@ public sealed partial class ApprovalGate : IDisposable
         }
 
         // The window's timer stops while the machine sleeps, so the deadline is read on both clocks too; a late no stays a no.
-        return settled.Allows && deadline.HasExpired(_clock) ? new(ApprovalAnswer.TimedOut) : settled;
+        var isTimed = !KeepsUnanswered || card is not ({ IsBegun: true } or { CountsNoTime: true });
+        return settled.Allows && isTimed && deadline.HasExpired(_clock) ? new(ApprovalAnswer.TimedOut) : settled;
     }
 
     private static async ValueTask<CardAnswer> SettleAsync(

@@ -85,13 +85,45 @@ public sealed class PromptTurns
         }
     }
 
-    /// <summary>Whether a request of <paramref name="asker"/>'s would wait behind another card, rather than take its turn at once or be refused as busy.</summary>
+    /// <summary>Whether a request of <paramref name="asker"/>'s would join the line, rather than be refused as busy.</summary>
     /// <param name="asker">Who asks.</param>
-    internal bool WouldWait(string asker)
+    internal bool TakesMore(string asker)
     {
         lock (_lock)
         {
-            return _line.Count > 0 && HasRoom(asker);
+            return HasRoom(asker);
+        }
+    }
+
+    /// <summary>Completes once <paramref name="card"/> may step aside: the person hasn't begun to answer it, and it counts time or another request waits.</summary>
+    internal async Task MayStepAsideAsync(Entry entry, CardOutlook card, CancellationToken cancellationToken)
+    {
+        while (card.IsBegun || (card.CountsNoTime && IsAlone(entry)))
+        {
+            var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Changed += OnChanged;
+
+            try
+            {
+                if (card.IsBegun || IsAlone(entry))
+                {
+                    await changed.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                Changed -= OnChanged;
+            }
+
+            void OnChanged(object? sender, EventArgs e) => changed.TrySetResult();
+        }
+    }
+
+    private bool IsAlone(Entry entry)
+    {
+        lock (_lock)
+        {
+            return _line.TrueForAll(other => other == entry || other.IsHeld);
         }
     }
 

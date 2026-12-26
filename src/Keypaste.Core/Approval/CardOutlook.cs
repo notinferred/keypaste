@@ -34,6 +34,12 @@ public sealed class CardOutlook
     /// <summary>Whether an allow is used only once the agent asks again, since its own call is over or never waited.</summary>
     public bool AgentAsksAgain { get; }
 
+    /// <summary>Whether the card counts no time down, as one the person types into; it stays while no other request waits behind it. Set by the channel.</summary>
+    public bool CountsNoTime { get; set; }
+
+    /// <summary>Whether the person has begun to answer, so the card stays until they have, however long that takes. Set by the channel.</summary>
+    public bool IsBegun { get; set; }
+
     internal static T Asking<T>(CardOutlook outlook, Func<T> ask)
     {
         var before = _current.Value;

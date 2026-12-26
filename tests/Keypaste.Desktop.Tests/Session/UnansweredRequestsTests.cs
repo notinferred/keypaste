@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
@@ -41,7 +42,7 @@ public sealed class UnansweredRequestsTests
         Assert.False(((PromptViewModel)first.DataContext!).IsExpired, "the card said its request had ended");
 
         var row = Assert.Single(list.Rows);
-        Assert.Equal("Use DEPLOY_KEY password", row.Asks);
+        Assert.Equal("Show DEPLOY_KEY password", row.Asks);
         Assert.StartsWith("ci-probe · ", row.Line, StringComparison.Ordinal);
         Assert.Null(row.Mark);
         Assert.Equal("DEPLOY_KEY", Assert.Single(row.Words, word => word.IsName).Text);
@@ -160,7 +161,7 @@ public sealed class UnansweredRequestsTests
         await PromptedApp.UntilAsync(() => list.Count == 2);
 
         var rows = window.GetVisualDescendants().OfType<Button>().Where(button => button.Name == "WaitingRequest").ToList();
-        Assert.Equal("Use DEPLOY_KEY password", list.Rows[0].Asks);
+        Assert.Equal("Show DEPLOY_KEY password", list.Rows[0].Asks);
         Assert.StartsWith("Use ci ", list.Rows[1].Asks, StringComparison.Ordinal);
         Assert.DoesNotContain("staging", list.Rows[1].Spoken, StringComparison.Ordinal);
         Assert.Equal("2", Named<TextBlock>(window, "WaitingCount").Text);
@@ -207,7 +208,7 @@ public sealed class UnansweredRequestsTests
         using var list = List(app);
         await LeftUnansweredAsync(app, app.AskSave());
         await PromptedApp.UntilAsync(() => list.HasRows);
-        Assert.Equal("Enter WEBHOOK_SECRET for ci prod", list.Rows[0].Asks);
+        Assert.Equal("Add WEBHOOK_SECRET to ci prod", list.Rows[0].Asks);
 
         var opened = list.Rows[0].OpenCommand.ExecuteAsync(null);
         var card = await app.PromptAsync(2);
@@ -261,6 +262,95 @@ public sealed class UnansweredRequestsTests
         window.Show();
         await PromptedApp.UntilAsync(() => window.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "WaitingRequest" && button.IsEffectivelyVisible));
         window.Close();
+    });
+
+    /// <summary>The agent is answered in time while the card stays, and what was typed is saved once the person allows it.</summary>
+    [Fact]
+    public Task A_card_with_a_value_being_typed_stays_past_the_time_an_answer_has() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        var asked = app.AskSave();
+        var card = await app.PromptAsync();
+        var save = (AgentCardViewModel)card.DataContext!;
+        Assert.False(save.HasTimer);
+        save.Value!.Type('x');
+        await app.ArmAsync();
+
+        app.Clock.Advance(ApprovalLimits.Default.Window);
+        Assert.Equal(AuditMethod.TimedOut, (await asked.WaitAsync(_wait, Token))!.Method);
+        WindowInput.Drain();
+
+        Assert.True(card.IsVisible, "the card closed over the value being typed");
+        Click(card, "AllowOnce");
+        await PromptedApp.UntilAsync(() => !app.Ends.IsEmpty);
+        Assert.True(Assert.Single(app.Ends).Saved);
+    });
+
+    [Fact]
+    public Task The_second_step_of_Always_allow_stays_past_the_time_an_answer_has() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        var asked = app.AskRun();
+        var card = await app.PromptAsync();
+        await app.ArmAsync();
+        Click(card, "Always");
+        Assert.True(((AgentCardViewModel)card.DataContext!).IsChoosing);
+        Assert.False(((AgentCardViewModel)card.DataContext!).HasTimer);
+
+        app.Clock.Advance(ApprovalLimits.Default.Window);
+        Assert.Equal(AuditMethod.TimedOut, (await asked.WaitAsync(_wait, Token))!.Method);
+        WindowInput.Drain();
+
+        Assert.True(card.IsVisible, "the card closed while the person chose what it covers");
+    });
+
+    /// <summary>A card nobody has touched makes room for the next request; one the person has begun to answer doesn't.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_card_with_a_value_to_type_makes_room_for_another_request_only_while_it_is_untouched(bool isBegun) => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        var saving = app.AskSave();
+        var card = await app.PromptAsync();
+
+        if (isBegun)
+        {
+            ((AgentCardViewModel)card.DataContext!).Value!.Type('x');
+        }
+
+        var asking = app.Ask();
+        await PromptedApp.UntilAsync(() => app.Turns.Requests == 2);
+        app.Clock.Advance(ApprovalLimits.Default.Window);
+        await saving.WaitAsync(_wait, Token);
+        await asking.WaitAsync(_wait, Token);
+        WindowInput.Drain();
+
+        if (isBegun)
+        {
+            Assert.True(card.IsVisible, "the card closed over the value being typed");
+            Assert.Single(app.Windows);
+        }
+        else
+        {
+            await app.PromptAsync(2);
+            Assert.False(card.IsVisible);
+        }
+    });
+
+    [Fact]
+    public Task A_lock_takes_down_a_card_the_person_has_begun_to_answer() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        _ = app.AskSave();
+        var card = await app.PromptAsync();
+        ((AgentCardViewModel)card.DataContext!).Value!.Type('x');
+
+        app.Authority.Session.Lock(VaultLockReason.Manual);
+
+        await PromptedApp.WithdrawnAsync(card);
+        await PromptedApp.UntilAsync(() => app.Unanswered.All.Count == 0);
+        Assert.Empty(app.Ends);
     });
 
     private static WaitingForYouViewModel List(PromptedApp app) => new(app.Unanswered, app.Clock, Keypaste.Desktop.Platform.UiThread.Post);

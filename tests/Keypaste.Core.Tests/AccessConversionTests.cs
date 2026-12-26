@@ -88,6 +88,58 @@ public sealed class AccessConversionTests
         Assert.True(refused > 1000 && released > 1000, $"{refused} refused, {released} released");
     }
 
+    /// <summary>
+    /// A value that wasn't saved was asked for under the rule for passwords, custom fields or variables, so where that refused it still does.
+    /// Nothing else an agent can do is allowed either: 1.0.2 asked about each of them.
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void GeneratedSettings_KeepWhatIsRefusedOfAMissingValue_AndAllowNoAct(int seed)
+    {
+        (string Item, string Field, EarlierCategory Was)[] missing =
+        [
+            ("01", "password", EarlierCategory.Password), ("01", "MISSING", EarlierCategory.Custom), ("03", "MISSING", EarlierCategory.Custom),
+            ("04", "MISSING", EarlierCategory.Custom), ("02", "MISSING", EarlierCategory.Variable), ("05", "MISSING", EarlierCategory.Variable),
+        ];
+        var random = new Random(seed);
+        var refused = 0;
+
+        for (var round = 0; round < 500; round++)
+        {
+            var rules = Generated(random);
+            var converted = Convert(rules);
+            var access = _map.Follow(converted);
+
+            foreach (var agent in _named)
+            {
+                foreach (var (item, field, was) in missing)
+                {
+                    var making = access.Request(Who.Asking(agent), AccessActions.Make, item, RequestSubject.OfField(field), _secret)!.Decide(default).Answer;
+                    var wasRefused = Rule(rules, agent, was) == AccessRule.Block;
+                    Assert.True(!wasRefused || making == AccessRule.Block, $"{agent} asks for a missing {field} of {item}: {making}, under {string.Join("; ", rules.Rules)}");
+                    refused += wasRefused ? 1 : 0;
+                }
+
+                var ranNothing = rules.Agents.Any(held => held.Agent == agent && held.Run == false);
+                Assert.Equal(
+                    Rule(rules, agent, EarlierCategory.Variable) == AccessRule.Block || (ranNothing && !converted.Access.Any(said => said.Who == Who.Asking(agent) && said.Place.Fields == FieldGroup.ProjectKeys)),
+                    access.RequestForNewItem(Who.Asking(agent), AccessActions.Make, "MISSING", _secret, ["env:shop"], []).Decide(default).Answer == AccessRule.Block);
+
+                foreach (var (item, field, kind, _, _) in _asked)
+                {
+                    Assert.All(
+                        Enum.GetValues<AccessActions>().Where(action => System.Numerics.BitOperations.IsPow2((int)action)),
+                        action => Assert.NotEqual(AccessRule.Allow, access.Request(Who.Asking(agent), action, item, field, kind)!.Decide(default).Answer));
+                }
+            }
+
+            Assert.All(converted.Access.Where(said => said.Place.Fields is FieldGroup.Passwords or FieldGroup.CustomFields or FieldGroup.ProjectKeys), said => Assert.True((said.Actions & AccessActions.Make) != 0));
+        }
+
+        Assert.True(refused > 1000, $"{refused} refused");
+    }
+
     /// <summary>Every answer of the published 1.0.2 for the rules it sealed (UpgradeVaults/README.md), after the vault's upgrade.</summary>
     [Fact]
     public void RulesThe102ReleaseSealed_RefuseWhatItRefused_AndGiveNoYes()

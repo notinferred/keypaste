@@ -162,6 +162,58 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Equal(1, _fixture.Channel.Asked);
     }
 
+    /// <summary>A Never on one of two items of one name holds for its File variable, also where the rest of the environment is used without asking.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ANeverOnAnItemThatSharesItsName_HoldsForItsFileVariable(bool isShared)
+    {
+        var id = _vault.EntryUuid(_deploy)!;
+        _fixture.Rules.Rules = Runs.Saying(AccessActions.Commands, AccessRule.Allow).SayingIn(_vault, AccessActions.Commands, AccessRule.Block, new AccessPlace { Item = id }, _label);
+
+        if (isShared)
+        {
+            _vault.AddEntry(new VaultEntry { GroupPath = _deploy.GroupPath, Title = _deploy.Title });
+            _vault.Save();
+        }
+
+        await using var owner = StartOwner();
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.ReleaseRunAsync(Run(project: "acme-files"), Token);
+
+        AssertNothingReleased(reply);
+        Assert.Equal((AuditMethod.Blocked, 0), (reply!.Method, _fixture.Channel.Asked));
+    }
+
+    /// <summary>The same for a variable, whether the run names it or takes the whole environment.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task ANeverOnAnItemThatSharesItsName_HoldsForItsVariable(bool isShared, bool isNamed)
+    {
+        EntryName twin = new("env/acme-files", "twin");
+        _vault.CreateEntry(new VaultEntry { GroupPath = twin.GroupPath, Title = twin.Title }, [new FieldWrite("REGION", "eu", Protect: false, FieldType.Text)], ["env:twins"]);
+        var id = _vault.EntryUuid(twin)!;
+
+        if (isShared)
+        {
+            _vault.AddEntry(new VaultEntry { GroupPath = twin.GroupPath, Title = twin.Title });
+        }
+
+        _vault.Save();
+        _fixture.Rules.Rules = Runs.Saying(AccessActions.Commands, AccessRule.Allow).SayingIn(_vault, AccessActions.Commands, AccessRule.Block, new AccessPlace { Item = id }, _label);
+        await using var owner = StartOwner();
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.ReleaseRunAsync(isNamed ? Run(project: "twins") with { Keys = ["REGION"] } : Run(project: "twins"), Token);
+
+        AssertNothingReleased(reply);
+        Assert.Equal((AuditMethod.Blocked, 0), (reply!.Method, _fixture.Channel.Asked));
+    }
+
     /// <summary>A whole environment runs without its private key, which the person and the agent are told by name; the key named alone is refused.</summary>
     [Fact]
     public async Task AWholeEnvironment_RunsWithoutItsPrivateKey_AndNamesIt()

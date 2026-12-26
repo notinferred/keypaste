@@ -67,6 +67,12 @@ internal sealed class WindowApprovalChannel(
         var request = new AgentCardViewModel(question.Ask, question.Access, _clock, clipboard?.Invoke(), question.OtherValue, question.CanKeep);
 #pragma warning restore CA2000
 
+        if (CardOutlook.Current is { } outlook)
+        {
+            outlook.CountsNoTime = !request.HasTimer;
+            request.Began = () => outlook.IsBegun = true;
+        }
+
         try
         {
             var answer = await ShowAsync(request, () => new AgentCardWindow(request), cancellationToken).ConfigureAwait(false);

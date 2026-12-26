@@ -4,7 +4,7 @@ namespace Keypaste.Core.Approval;
 
 /// <summary>A question nobody answered while its card was up, kept so the person can open it again.</summary>
 /// <remarks>
-/// It ends when the agent collects the answer, an hour after it was first asked, when the agent's connection ends, and when the vault
+/// It ends when the agent collects the answer, an hour after it was first asked unless the person is answering it, when the agent's connection ends, and when the vault
 /// locks or reloads, or keypaste quits. It never holds a value the agent would get: an approval only answers the agent's next identical
 /// request, which is decided, logged and released as any other. A value the person typed is held only until keypaste saves it.
 /// </remarks>
@@ -16,6 +16,7 @@ public sealed class OpenQuestion
     private readonly CancellationTokenSource _ended;
     private readonly ExecutionContext? _flow;
     private TaskCompletionSource? _showing;
+    private object _window;
 
     internal OpenQuestion(ApprovalGate gate, AgentQuestion question, LateAsk late, string asker, string? same, IReadOnlyList<string> cooldownKeys, Func<CancellationToken, ValueTask<CardAnswer>> ask, OpenQuestion? earlier, TimeProvider clock)
     {
@@ -30,7 +31,7 @@ public sealed class OpenQuestion
         CooldownKeys = cooldownKeys;
         Ask = ask;
         Asked = earlier?.Asked ?? clock.GetUtcNow();
-        Window = earlier?.Window ?? Deadline.Starting(clock, KeptFor);
+        _window = earlier?.Window ?? Deadline.Starting(clock, KeptFor);
         _ended = CancellationTokenSource.CreateLinkedTokenSource([.. Withdrawals.Owners, CancellationToken.None]);
 
         // Opened again from the app's own flow, the card must still be withdrawn by the lock or reload that ends this request.
@@ -48,7 +49,38 @@ public sealed class OpenQuestion
 
     internal ApprovalGate Gate { get; }
 
-    internal Deadline Window { get; }
+    internal Deadline Window => (Deadline)Volatile.Read(ref _window);
+
+    /// <summary>The card up for it now, or null.</summary>
+    internal CardOutlook? Card { get; set; }
+
+    /// <summary>Whether its time has run out, which it doesn't while the person is answering its card.</summary>
+    internal bool HasExpired(TimeProvider clock) => Window.HasExpired(clock) && !(Card?.IsBegun == true && Showing is not null);
+
+    /// <summary>Keeps an answer given once the hour was over for as long as the agent has to collect any other.</summary>
+    internal void KeepAnswer(TimeProvider clock)
+    {
+        if (Window.HasExpired(clock))
+        {
+            Volatile.Write(ref _window, Deadline.Starting(clock, KeptFor));
+        }
+    }
+
+    /// <summary>Completes when its time has run out or it has ended.</summary>
+    internal async Task OverAsync(TimeProvider clock)
+    {
+        try
+        {
+            while (!HasExpired(clock))
+            {
+                await (Window.HasExpired(clock) && Showing is { } showing ? showing.WaitAsync(Ended) : Task.Delay(Window.Remaining(clock), clock, Ended)).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Ended early, which is handled the same way.
+        }
+    }
 
     internal string ConnectionId { get; }
 

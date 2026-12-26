@@ -224,12 +224,18 @@ public sealed partial class ApprovalGate
 
             var deadline = Deadline.Starting(_clock, Limits.Window);
             _asking = new Asking(question.Question, Edit: null, deadline, entry);
+            var card = question.Card = new CardOutlook(question.Question, () => IsOpen(question), agentAsksAgain: !question.Finishes && !question.IsCallWaiting, followsCall: false, reopened: isByPerson ? question : null);
             var answer = await AskOnceAsync(
-                token => PromptTurns.AskingAbout(entry, () => CardOutlook.Asking(new CardOutlook(question.Question, () => IsOpen(question), agentAsksAgain: !question.Finishes && !question.IsCallWaiting, followsCall: false, reopened: isByPerson ? question : null), () => question.Ask(token))), deadline, withdrawn.Token).ConfigureAwait(false);
+                token => PromptTurns.AskingAbout(entry, () => CardOutlook.Asking(card, () => question.Ask(token))), deadline, entry, card, withdrawn.Token).ConfigureAwait(false);
 
-            // Only what a person said ends it; a card that failed or ran out leaves it as it was.
+            // Only what a person said ends it; a card that failed or ran out leaves it as it was, but the agent's call is told a failure at once.
             if (!answer.Allows && answer.Answer != ApprovalAnswer.Denied)
             {
+                if (question.IsCallWaiting && answer.Answer != ApprovalAnswer.TimedOut && !withdrawn.IsCancellationRequested)
+                {
+                    question.Answered.TrySetResult(answer);
+                }
+
                 return false;
             }
 
@@ -241,6 +247,7 @@ public sealed partial class ApprovalGate
                     return false;
                 }
 
+                question.KeepAnswer(_clock);
                 question.Answered.TrySetResult(answer);
             }
 
@@ -261,6 +268,7 @@ public sealed partial class ApprovalGate
         }
         finally
         {
+            question.Card = null;
             Finished(entry);
         }
     }
@@ -289,7 +297,7 @@ public sealed partial class ApprovalGate
     {
         lock (_openLock)
         {
-            return _open.Contains(question) && !question.Window.HasExpired(_clock) && !question.Ended.IsCancellationRequested && !question.Answered.Task.IsCompleted;
+            return _open.Contains(question) && !question.HasExpired(_clock) && !question.Ended.IsCancellationRequested && !question.Answered.Task.IsCompleted;
         }
     }
 
@@ -423,15 +431,7 @@ public sealed partial class ApprovalGate
     // Takes a question off the list when its hour, its connection or its unlock ends.
     private async Task EndedAsync(OpenQuestion question)
     {
-        try
-        {
-            await Task.Delay(question.Window.Remaining(_clock), _clock, question.Ended).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // Ended early, which is handled the same way.
-        }
-
+        await question.OverAsync(_clock).ConfigureAwait(false);
         question.End();
         Drop(question);
     }
@@ -445,7 +445,8 @@ public sealed partial class ApprovalGate
         }
         catch (OperationCanceledException)
         {
-            return new(question.Window.HasExpired(_clock) ? ApprovalAnswer.TimedOut : ApprovalAnswer.Cancelled);
+            return question.Answered.Task.IsCompletedSuccessfully ? await question.Answered.Task.ConfigureAwait(false)
+                : new(question.Window.HasExpired(_clock) ? ApprovalAnswer.TimedOut : ApprovalAnswer.Cancelled);
         }
         finally
         {

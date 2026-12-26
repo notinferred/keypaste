@@ -85,6 +85,28 @@ public sealed class AgentYesTests : IDisposable
         Assert.All(rows.Where(row => row.IsOn is not null), row => Assert.Contains($"{row.Label} {(row.IsOn == true ? "too" : "still asks")}", logged, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>An agent's own setting holds over what is said for all agents, so a yes for all of them isn't always one to its own request.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AYesForAllAgents_AnswersTheAgentThatAsked_UnlessItsOwnPageSaysOtherwise(bool hasItsOwn)
+    {
+        var ask = Ask(AskedFor.Command);
+
+        if (hasItsOwn)
+        {
+            _vault.Keep(_vault.Current.With(new AccessSentence("own", ask.Who, AccessActions.Use, new AccessPlace { Vault = _vault.Current.Vault, Stages = StageKind.Any }, null, AccessRule.Ask)));
+        }
+
+        var yes = AgentYes.First(ask, _vault, _now)!;
+        Assert.True(yes.Answers(_vault, _now));
+
+        var forAll = yes with { ForAllAgents = true };
+        Assert.Equal(!hasItsOwn, forAll.Answers(_vault, _now));
+        _vault.Keep(YesTerms.Of(forAll, _vault, _now));
+        Assert.Equal(hasItsOwn ? AccessRule.Ask : AccessRule.Allow, ask.Decide(_vault.Current, _now).Answer);
+    }
+
     private static IReadOnlyList<(AskedFor, YesSize)> NotOffered { get; } =
     [
         (AskedFor.Save, YesSize.Key),

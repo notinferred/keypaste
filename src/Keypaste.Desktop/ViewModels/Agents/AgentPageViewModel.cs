@@ -389,9 +389,10 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         var rows = _page.Doing(AccessActions.Read);
         var (general, named) = (rows[0], rows[1]);
 
-        // Nobody chose what those that have to be named get, so it is told beside the answer and isn't one of them.
-        List<AccessRule> answers = [.. rows.Where(row => row != named || row.IsOwn).Select(row => row.Answer)];
-        var leavesNamed = !named.IsOwn && named.Answer != general.Answer;
+        // A never is told beside the answer by its own name, since a closed row can't say less than what holds; so is what those that have to be named get where nobody chose it.
+        var nevers = general.Answer == AccessRule.Block ? [] : rows.Where(row => !row.IsGeneral && row.Answer == AccessRule.Block).ToList();
+        var leavesNamed = named.Answer != general.Answer && (!named.IsOwn || named.Answer == AccessRule.Block);
+        List<AccessRule> answers = [.. rows.Where(row => !nevers.Contains(row) && !(row == named && (leavesNamed || !row.IsOwn))).Select(row => row.Answer)];
 
         // A mark answers only an ask nobody set.
         var marked = general is { Answer: AccessRule.Ask, IsGiven: false } ? AccessRule.Allow : general.Answer;
@@ -399,13 +400,12 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
         yield return Whole("reading", general.Name[0].Text, answers, _showsReading, () => _showsReading = !_showsReading) with
         {
-            Except = (leavesNamed, leavesMarked) switch
-            {
-                (true, true) => Strings.ExceptPrivateKeysAndMarked,
-                (true, false) => Strings.ExceptPrivateKeysAndCodes,
-                (false, true) => Strings.ExceptKeysMarkedNotSecret,
-                _ => string.Empty,
-            },
+            Except = SettingWords.Except(
+            [
+                .. nevers.Select(InAList).Concat(general.Excepted).Distinct(StringComparer.Ordinal),
+                .. leavesNamed ? [Strings.PrivateKeysInAList, Strings.PasskeysInAList, Strings.SetupKeysInAList] : (IEnumerable<string>)[],
+                .. leavesMarked ? [Strings.KeysMarkedNotSecretInAList] : (IEnumerable<string>)[],
+            ]),
         };
 
         if (!_showsReading)
@@ -430,6 +430,11 @@ internal sealed partial class AgentPageViewModel : ObservableObject
             };
         }
     }
+
+    // A name of the person's own stays as it is.
+    private static string InAList(AccessRow row) => row.Name[0] is { IsName: false, Text: [var first, var second, ..] words } && !char.IsUpper(second)
+        ? $"{char.ToLowerInvariant(first)}{words[1..]}{Word.Join([.. row.Name.Skip(1)])}"
+        : Word.Join(row.Name);
 
     private IEnumerable<AgentSettingWords> Changing()
     {

@@ -31,7 +31,8 @@ namespace Keypaste.Core.Agents;
 /// <para>
 /// An agent counts as connected only while its ID in the rules is the one this computer has for it (<see cref="AgentConnections"/>), so one
 /// disconnected while the vault was locked has nothing in it from the next read on. The vault keeps a fingerprint of each connected agent's
-/// ID beside the count, so while the file's rules don't hold those agents still ask, as newly connected ones do. It lets an agent do nothing else.
+/// ID beside the count, so while the file's rules don't hold those agents still ask, as newly connected ones do. It lets an agent do nothing else,
+/// and one that saw less than a newly connected one does is told no names then.
 /// </para>
 /// <para>
 /// While the seal does not hold, or the file is gone though the vault counted one, nothing is written until the person starts the rules
@@ -398,8 +399,9 @@ public sealed class SealedAgentRules(
 
     /// <inheritdoc/>
     /// <remarks>
-    /// The file at the earlier path stays as it is, and holds nothing for a vault put back there, whose count is then another. What a copy of
-    /// the vault blocks at yet another path is taken along.
+    /// The file at the earlier path stays as it is. The vault put back there doesn't follow it, since its count has gone on; a copy of the
+    /// vault from before the move does, as it did there. What a copy blocks at yet another path is taken along, and what was allowed until
+    /// keypaste locks isn't.
     /// </remarks>
     public bool TryMove(out string problem) => StartOver(MayBeCopyText, isMoved: true, out problem);
 
@@ -457,7 +459,7 @@ public sealed class SealedAgentRules(
             return false;
         }
 
-        fresh = isMoved ? from!.Rules! with { Sentences = from.Rules.Sentences.AlsoRefusing(fresh.Sentences) } : fresh;
+        fresh = isMoved ? from!.Rules! with { Sentences = from.Rules.Sentences.SinceUnlock(_saidSinceUnlock).AlsoRefusing(fresh.Sentences) } : fresh.KeepingLessSeen();
         var linked = LinkedAccess.ReadAt(open, _file.VaultKey, fresh.Sentences);
         var known = isMoved ? linked.MayBe.FirstOrDefault(each => string.Equals(each.Key, from!.Key, StringComparison.Ordinal)) : null;
         fresh = _connections.Without(WithSeen(open, fresh with

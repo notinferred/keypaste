@@ -24,8 +24,9 @@ public static class EnvReferenceResolution
     /// <param name="document">The variables the run names.</param>
     /// <param name="clock">What expiry is judged against.</param>
     /// <param name="usesExpired">Whether an expired variable is released, its source saying since when, for a caller that shows a person that date first.</param>
+    /// <param name="picked">The holder this one run takes a variable from where its project says none, or null.</param>
     /// <returns>The variables in the order the run names them, or why none of them.</returns>
-    public static EnvResolved Resolve(Vault vault, EnvReferenceDocument document, TimeProvider clock, bool usesExpired = false)
+    public static EnvResolved Resolve(Vault vault, EnvReferenceDocument document, TimeProvider clock, bool usesExpired = false, Func<EnvClash, EnvHolder?>? picked = null)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(document);
@@ -90,7 +91,7 @@ public static class EnvReferenceResolution
                 case EnvReference env:
                     if (!sets.TryGetValue((env.Project, env.Profile), out var set))
                     {
-                        set = EnvResolution.Resolve(snapshot!, env.Project, env.Profile, keysBySet[(env.Project, env.Profile)], now, usesExpired);
+                        set = EnvResolution.Resolve(snapshot!, env.Project, env.Profile, keysBySet[(env.Project, env.Profile)], now, usesExpired, picked);
                         sets[(env.Project, env.Profile)] = set;
                     }
 

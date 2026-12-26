@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
@@ -12,6 +13,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Agents;
 using Xunit;
+using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 
 namespace Keypaste.Desktop.Tests.Session;
 
@@ -266,6 +268,74 @@ public sealed class VaultAgentsTests
             using var master = TempVault.Secret(TempVault.Password);
             Assert.Equal(UnlockOutcome.Opened, authority.Session.TryUnlock(path, master.Value));
         }
+    }
+
+    /// <summary>What an agent did today says "Not answered" once a request nobody answered has ended, and nothing of it while it waits.</summary>
+    [Fact]
+    public Task A_request_nobody_answered_is_told_once_it_has_ended() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+        await UnansweredAsync(app);
+        agents.Refresh();
+        Assert.Empty(Says(agents));
+
+        app.Clock.Advance(OpenQuestion.KeptFor);
+        agents.Refresh();
+        Assert.Equal(["Not answered DEPLOY_KEY"], Says(agents));
+    });
+
+    [Fact]
+    public Task A_request_the_person_allowed_late_is_told_only_as_what_it_gave() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+        await UnansweredAsync(app);
+        var opened = app.Unanswered.All[0].OpenAsync();
+        var again = await app.PromptAsync(2);
+        await app.ArmAsync();
+        Click(again, "AllowOnce");
+        await opened.WaitAsync(Token);
+        Assert.NotNull((await app.Ask())!.Value);
+
+        app.Clock.Advance(OpenQuestion.KeptFor);
+        agents.Refresh();
+        Assert.Equal(["Read DEPLOY_KEY"], Says(agents));
+    });
+
+    [Theory]
+    [InlineData(false, "Denied DEPLOY_KEY")]
+    [InlineData(true, "Refused DEPLOY_KEY")]
+    public Task Only_a_no_or_a_rule_is_told_as_one(bool isRule, string says) => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+
+        if (isRule)
+        {
+            Assert.Null(await agents.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, new AccessPlace { Vault = access.Vault }, null, AccessRule.Block))));
+            await app.Ask();
+        }
+        else
+        {
+            var asked = app.Ask();
+            Click(await app.PromptAsync(), "Deny");
+            await asked;
+        }
+
+        agents.Refresh();
+        Assert.Equal([says], Says(agents));
+    });
+
+    private static List<string> Says(VaultAgents agents) => [.. agents.Today(null).Select(deed => Word.Join(deed.Words))];
+
+    private static async Task UnansweredAsync(PromptedApp app)
+    {
+        var asked = app.Ask();
+        var card = await app.PromptAsync();
+        app.Clock.Advance(ApprovalLimits.Default.Window);
+        await asked;
+        await PromptedApp.WithdrawnAsync(card);
     }
 
     private static McpToolFinding SetUp(params string[] arguments) => new(

@@ -93,6 +93,24 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Equal((AccessRule.Block, AccessRule.Block), Answers());
     }
 
+    /// <summary>An Always allow until keypaste locks ended when the vault locked, so saying afterwards that the vault moved gives nothing of it.</summary>
+    [Fact]
+    public void Saying_it_moved_brings_back_no_allow_that_ended_when_keypaste_locked()
+    {
+        var linked = Linked();
+        AccessSentence untilLock = new(AccessStatement.NewId(), Who.Agent(_agent), AccessActions.Use, new AccessPlace { Vault = linked.Vault }, null, AccessRule.Allow) { End = AccessEnd.AtLock };
+        Change(rules => rules with { Sentences = linked.With(untilLock) });
+        Assert.Equal(AccessRule.Allow, Answers().Use);
+        Reopen(_first, () => { });
+        Assert.Equal(AccessRule.Ask, Answers().Use);
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Move(_first, second));
+
+        Assert.True(_rules.TryMove(out var problem), problem);
+
+        Assert.Equal(AccessRule.Ask, Answers().Use);
+    }
+
     /// <summary>What a later copy of the vault allows isn't this one's, so saying it moved gives nothing of it.</summary>
     [Fact]
     public void Saying_it_moved_takes_nothing_a_later_copy_sealed()

@@ -70,6 +70,20 @@ public static class SettingWords
         _ => "everything",
     };
 
+    /// <summary>What an answer leaves out, such as <c>except passwords and card fields</c>, or nothing where it leaves nothing out.</summary>
+    /// <param name="names">Each thing left out.</param>
+    /// <returns>The words.</returns>
+    public static string Except(IReadOnlyList<string> names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        return names.Count switch
+        {
+            0 => string.Empty,
+            1 => $"except {names[0]}",
+            _ => $"except {string.Join(", ", names.SkipLast(1))} and {names[^1]}",
+        };
+    }
+
     /// <summary>What a sentence is about, such as <c>shopfront dev</c>.</summary>
     /// <param name="place">The place.</param>
     /// <param name="itemName">An item's name by its UUID, or null where it isn't known.</param>

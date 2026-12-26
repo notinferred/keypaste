@@ -41,11 +41,11 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     /// <summary>How many there are.</summary>
     internal string Count => UseText.Count(Agents.Count);
 
-    /// <summary>Whether no agent is connected.</summary>
-    internal bool IsEmpty => Agents.Count == 0;
+    /// <summary>Whether no agent is connected or asks without a name.</summary>
+    internal bool IsEmpty => Agents.Count == 0 && !_access.HasUnnamed;
 
-    /// <summary>Whether the list offers All agents, which it does beside more than one.</summary>
-    internal bool OffersAll => Agents.Count > 1;
+    /// <summary>Whether the list offers All agents: beside more than one, and where the only one that asks has no name to list it by.</summary>
+    internal bool OffersAll => Agents.Count > 1 || (Agents.Count == 0 && _access.HasUnnamed);
 
     /// <summary>The agent chosen, or null while All agents or nothing is.</summary>
     [ObservableProperty]
@@ -285,7 +285,7 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     {
         var shown = Page?.Agent is { } agent ? Agents.FirstOrDefault(row => row.Agent.Name == agent.Name) : null;
 
-        if (Agents.Count == 0)
+        if (IsEmpty)
         {
             (Chosen, Page) = (null, null);
         }

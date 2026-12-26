@@ -327,6 +327,63 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal((AuditMethod.NotConnected, SealedAgentRules.MissingText), (reply.Method, _rules.Ignored));
     }
 
+    /// <summary>
+    /// While the rules aren't used, an agent that saw less than a newly connected one is told no names, and one shown every project still is.
+    /// Each asks by an exact name, and gets one answer for an item it can't see and for one that isn't there.
+    /// </summary>
+    [Theory]
+    [InlineData("only another folder", true)]
+    [InlineData("one item hidden", true)]
+    [InlineData("every project", false)]
+    [InlineData("nothing said", false)]
+    public async Task An_agent_that_saw_less_is_told_no_names_while_the_rules_are_not_used(string seen, bool isLess)
+    {
+        _vault.AddEntry(new VaultEntry { GroupPath = "personal", Title = "bank", Password = "SENTINEL-SEALED-BANK" });
+        _vault.Save();
+        var who = Who.Agent(_agent);
+        var hidden = new SightSentence("hidden", who, AccessPlace.Everywhere, Sight.Unlisted);
+        SightSentence[] said = seen switch
+        {
+            "only another folder" => [hidden, new("shown", who, new AccessPlace { Pattern = "personal/**" }, Sight.Shown)],
+            "one item hidden" => [new("never", who, new AccessPlace { Item = _vault.EntryUuid(new EntryName("work", "github"))! }, Sight.Never)],
+            "every project" => [hidden, new("shown", who, new AccessPlace { Stages = StageKind.Any }, Sight.Shown)],
+            _ => [],
+        };
+        Assert.True(_rules.TryChange(rules => said.Aggregate(rules.Connecting(_agent), (held, one) => held.Seeing(one)), out var problem), problem);
+        File.Delete(_file.Path);
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        var connection = await AttachAsync();
+
+        var listed = await _authority.ListAsync(new NamesRequest(["**"]) { ClientLabel = _agent, Vault = VaultPath, Session = "session-one" }, connection, Token);
+        var found = await _authority.FindAsync(new FindRequest(["**"], "github", null, null, null) { ClientLabel = _agent, Vault = VaultPath, Session = "session-one" }, connection, Token);
+        var asked = await RequestAsync();
+        var unseen = await _authority.RequestAsync(Request() with { Entry = "personal/bank" }, connection, Token);
+        var missing = await _authority.RequestAsync(Request() with { Entry = "personal/nothing" }, connection, Token);
+        var field = await _authority.RequestAsync(Request() with { Field = "RECOVERY" }, connection, Token);
+
+        Assert.Equal((isLess, isLess, !isLess), (listed.Names.Count == 0, found.Found.Count == 0, listed.Complete));
+        Assert.Equal((AuditMethod.Prompt, _password, 1), (asked.Method, asked.Value, _channel.Asked));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope), (unseen.Decision, unseen.Method));
+        Assert.Equal((unseen.Decision, unseen.Method, unseen.Value), (missing.Decision, missing.Method, missing.Value));
+        Assert.Equal(!isLess, field.Reason.Contains("it has", StringComparison.Ordinal));
+    }
+
+    /// <summary>Starting the rules over shows an agent that saw less nothing until the person says what, and leaves the others as newly connected.</summary>
+    [Fact]
+    public void Starting_over_shows_an_agent_that_saw_less_nothing()
+    {
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent).Connecting("cursor").Seeing(new SightSentence("hidden", Who.Agent(_agent), AccessPlace.Everywhere, Sight.Unlisted)), out var problem), problem);
+        File.Delete(_file.Path);
+        Assert.True(_rules.TryRead(out _, out _));
+
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MissingText, out problem), problem);
+
+        Assert.True(_rules.TryRead(out var held, out problem), problem);
+        Assert.Null(_rules.Ignored);
+        var linked = LinkedAccess.Read(_vault, VaultIdentity.Of(_directory, VaultPath), held.Sentences);
+        Assert.Equal(("Nothing", "All projects"), (SeenChoice.Of(linked, Who.Agent(_agent)).Words(), SeenChoice.Of(linked, Who.Agent("cursor")).Words()));
+    }
+
     /// <summary>A change a read-only vault can't count is refused with that reason alone, and nothing beside the vault changes.</summary>
     [Fact]
     public void A_read_only_vault_refuses_a_change_and_leaves_the_file_as_it_was()

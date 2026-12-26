@@ -1174,7 +1174,12 @@ public sealed partial class SessionAuthority : IApproverHandler
                 Unanswered,
                 reply => reply.Method == AuditMethod.VaultChanged,
                 () => Decided(
-                    token => DecideRunAsync(request, asked, connectionId, admitted, token),
+                    async token =>
+                    {
+                        var run = await DecideRunAsync(request, asked, connectionId, admitted, token).ConfigureAwait(false);
+                        EndPicks(run.Method);
+                        return run;
+                    },
                     admitted,
                     Unanswered,
                     CancellationToken.None,
@@ -1331,14 +1336,12 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             foreach (var (index, (name, field)) in entries.Index())
             {
-                var holder = HeldBy(preview, preview.Keys[index]) ?? name;
-
                 // A File variable is an attachment, which no reference names.
                 if (RequestSubject.Parse(field) is { IsAttachment: true } file)
                 {
                     var decidedFile = _inner.Decide(access, AskedFor.Command, name, file, place);
                     decisions.Add((field, decidedFile));
-                    keys.AddRange(_inner.KeysOf(access, holder, file, decidedFile, place, preview.Keys[index]));
+                    keys.AddRange(_inner.KeysOf(access, name, file, decidedFile, place, preview.Keys[index]));
                     continue;
                 }
 
@@ -1358,7 +1361,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
                 var decided = source is null ? _inner.DecideVariable(access, name, field, place) : _inner.DecideReference(access, AskedFor.Command, name, field, source, place);
                 decisions.Add((source is null ? field : $"{field} → {source.Shown}", decided));
-                keys.AddRange(_inner.KeysOf(access, holder, field, decided, place, preview.Keys[index]));
+                keys.AddRange(_inner.KeysOf(access, name, field, decided, place, preview.Keys[index]));
                 keys.AddRange(source is null ? [] : _inner.KeysOf(access, source, decided));
             }
 
@@ -1385,7 +1388,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             string[] cooldownKeys =
             [
                 "run\0" + connectionId,
-                .. entries.Select((entry, i) => _inner.CooldownKey(HeldBy(preview, preview.Keys[i]) ?? entry.Name, RequestSubject.Parse(entry.Field))).Distinct(StringComparer.Ordinal),
+                .. entries.Select(entry => _inner.CooldownKey(entry.Name, RequestSubject.Parse(entry.Field))).Distinct(StringComparer.Ordinal),
             ];
 
             var question = _inner.Question(access, AskedFor.Command, keys, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason));
@@ -1420,12 +1423,14 @@ public sealed partial class SessionAuthority : IApproverHandler
             return null;
         }
 
+        var picks = PicksOf(admitted);
         var resolver = new SessionEnvResolver(
             () => ReferenceEquals(Live(), admitted) ? admitted : null,
             environments.VaultFor,
             environments.Clock)
         {
             UsesExpired = true,
+            Picked = clash => picks.For(clash) ?? AlwaysPicked(access, clash, access.Linked.PlaceNamed(clash.Project, clash.Stage)),
         };
 
         if (document is null && request.Keys is null && environments.VaultFor(admitted) is { } holding)
@@ -1448,7 +1453,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             [.. EnvResolution.SourcesOf(holding, request.Project!, request.Profile).Where(source => request.Keys is not { } chosen || chosen.Contains(source.Key, StringComparer.Ordinal))];
 
         bool IsInView(EnvSource variable) =>
-            access.Permits(variable.Entry, _inner.Tags(variable.Entry), RequestSubject.Parse(variable.Field).Name);
+            access.Permits(variable.HeldBy, _inner.Tags(variable.HeldBy), RequestSubject.Parse(variable.Field).Name);
 
         // A variable the bridge doesn't reach is left in, so the run is refused as out of scope and names nothing to the agent (T-4).
         bool IsWithheld(EnvSource variable)
@@ -1462,14 +1467,14 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             if (subject.IsAttachment)
             {
-                return IsKeptBack(_inner.Decide(access, AskedFor.Command, variable.Entry, subject, place));
+                return IsKeptBack(_inner.Decide(access, AskedFor.Command, variable.HeldBy, subject, place));
             }
 
-            _inner.Follow(variable.Entry, variable.Field, out var source, out var broken);
+            _inner.Follow(variable.HeldBy, variable.Field, out var source, out var broken);
 
             return broken is null && IsKeptBack(source is null
-                ? _inner.DecideVariable(access, variable.Entry, variable.Field, place)
-                : _inner.DecideReference(access, AskedFor.Command, variable.Entry, variable.Field, source, place));
+                ? _inner.DecideVariable(access, variable.HeldBy, variable.Field, place)
+                : _inner.DecideReference(access, AskedFor.Command, variable.HeldBy, variable.Field, source, place));
         }
 
         static bool IsKeptBack(DecidedRule decided) => decided.Rule == AccessRule.Block || !FieldRelease.ReachesRun(decided.Type);
@@ -1508,18 +1513,26 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             if (await AskClashesAsync(
                 resolved.Clashes,
+                picks,
                 request,
                 access,
                 "run\0" + connectionId,
                 ApprovalGate.Asker(request.ClientLabel, connectionId),
                 AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel),
                 admitted,
-                clashing,
+                environments,
                 cancellationToken).ConfigureAwait(false) is { } pickRefused)
             {
                 return Refuse(EnvOutcome.Declined, pickRefused.Method, pickRefused.Reason, shown) with { Items = items };
             }
 
+            // An Always allow given while picking decides the run too.
+            if (!_inner.TryAccess(request.ClientLabel, request.Exposure, out var now, out var gone))
+            {
+                return Refuse(EnvOutcome.Declined, gone.Method, gone.Reason);
+            }
+
+            (access, place) = (now, PlaceOf(now));
             resolved = await ResolveAsync().ConfigureAwait(false);
         }
 
@@ -1705,13 +1718,9 @@ public sealed partial class SessionAuthority : IApproverHandler
     private static List<(EntryName Name, string Field)> EntriesOf(EnvPreview preview) =>
     [
         .. preview.Keys.Select(key => preview.Sources.FirstOrDefault(source => string.Equals(source.Key, key, StringComparison.Ordinal)) is { } source
-            ? (source.Entry, source.Field)
+            ? (source.HeldBy, source.Field)
             : (new EntryName(string.Empty, key), key)),
     ];
-
-    /// <summary>The item a variable comes from, by its UUID, or null when the preview names none.</summary>
-    private static EntryName? HeldBy(EnvPreview preview, string key) =>
-        preview.Sources.FirstOrDefault(source => string.Equals(source.Key, key, StringComparison.Ordinal))?.HeldBy;
 
     private static int AuditedLength(IReadOnlyList<string> entries)
     {

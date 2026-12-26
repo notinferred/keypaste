@@ -26,7 +26,7 @@ internal sealed partial class AgentCardViewModel
 
     /// <summary>Whether the card is on its second step.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAsking), nameof(Question), nameof(HasSaid), nameof(HasTimer), nameof(HasDetails), nameof(ShowsDetails), nameof(HasNoteAbove), nameof(OffersDetails), nameof(HasFooter), nameof(Announced))]
+    [NotifyPropertyChangedFor(nameof(IsAsking), nameof(Question), nameof(HasSaid), nameof(HasDetails), nameof(ShowsDetails), nameof(HasNoteAbove), nameof(OffersDetails), nameof(HasFooter), nameof(Announced))]
     internal partial bool IsChoosing { get; private set; }
 
     /// <summary>Whether the card is on its first step.</summary>
@@ -110,6 +110,7 @@ internal sealed partial class AgentCardViewModel
         {
             _stepSaid = $"Always allow. {RowsSaid}.";
             Turning?.Invoke();
+            HasBegun = true;
             IsChoosing = true;
             Refresh();
             AskedAnew?.Invoke();
@@ -185,12 +186,12 @@ internal sealed partial class AgentCardViewModel
         [
             .. YesWords.Rows(terms, now).Select(row => row.Part switch
             {
-                YesPart.Covers => new AgentCardRow(row, [.. _sizes.Select(size => Sized(yes with { Size = size }, size == yes.Size))], null),
+                YesPart.Covers => new AgentCardRow(row, [.. _sizes.Select(size => yes with { Size = size }).Where(sized => !yes.ForAllAgents || sized.Answers(_access, now)).Select(sized => Sized(sized, sized.Size == yes.Size))], null),
                 YesPart.Answer => new AgentCardRow(row, [], null),
                 YesPart.PrivateKeys => new AgentCardRow(row, [], isOn => Change(yes with { WithPrivateKeys = isOn })),
                 YesPart.For => new AgentCardRow(
                     row,
-                    ask.Who.Kind == AskerKind.AllAgents ? [] :
+                    ask.Who.Kind == AskerKind.AllAgents || !(yes with { ForAllAgents = true }).Answers(_access, now) ? [] :
                     [
                         Choice([new Word(AskWords.AgentName(ask))], !yes.ForAllAgents, yes with { ForAllAgents = false }),
                         Choice([new Word("All agents")], yes.ForAllAgents, yes with { ForAllAgents = true }),

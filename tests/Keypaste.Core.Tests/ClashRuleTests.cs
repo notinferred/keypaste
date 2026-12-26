@@ -12,8 +12,8 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// The clash rule end to end (F.154, S-0001j): a variable two items in a stage hold with equal values runs silently; with different
-/// values a run, an agent's or the terminal's, waits on the person's pick in keypaste's prompt, which binds the variable's ID to that
-/// item in the project's record, so the next run uses it without asking; a denial writes nothing and starts nothing.
+/// values an agent's run waits on the person's pick on a card. Allow once settles that run alone, and Always allow the agent's later runs
+/// for as long as the allow holds; a pick made in Projects settles every run; a denial writes nothing and starts nothing.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class ClashRuleTests : IDisposable
@@ -80,7 +80,7 @@ public sealed class ClashRuleTests : IDisposable
     }
 
     [Fact]
-    public async Task An_agent_s_run_waits_on_the_person_s_pick_and_the_next_run_uses_it_without_asking()
+    public async Task Allow_once_on_a_pick_settles_that_run_and_the_next_one_asks_again()
     {
         _channel.Pick = ask => ask.Keys.Single(key => key.Title == "Payments");
 
@@ -90,21 +90,78 @@ public sealed class ClashRuleTests : IDisposable
         Assert.Equal(EnvOutcome.Resolved, first.Set.Outcome);
         Assert.Equal(_other, Assert.Single(first.Set.Variables).Value);
         Assert.Equal(_other, Assert.Single(second.Set.Variables).Value);
-        var shown = Assert.Single(_channel.Questions, question => question.Ask.IsPick).Ask;
+        Assert.Equal(2, _channel.PickersAsked);
+        Assert.True(_channel.Questions[0].CanKeep);
+        var shown = _channel.Questions.First(question => question.Ask.IsPick).Ask;
         Assert.Equal((AskedFor.Pick, "acme", "dev", 2), (shown.For, shown.In!.Project, shown.In.Environment, shown.Keys.Count));
         Assert.All(shown.Keys, key => Assert.Equal("STRIPE_KEY", key.Name));
         Assert.Equal("seed the database", shown.Reason);
 
-        var record = Reopened(vault => ProjectRecords.Find(vault, "acme"))!;
-        var pick = Assert.Single(record.Picks);
-        var bound = record.Variables.Single(variable => variable.Id == pick.Variable);
-        Assert.Equal((Reopened(vault => vault.Find(_payments)!.Uuid), "STRIPE_KEY"), (bound.Item, bound.Field));
-        Assert.Equal("dev", record.Stages.Single(stage => stage.Id == pick.Stage).Name);
+        Assert.Empty(Reopened(vault => ProjectRecords.Find(vault, "acme"))?.Picks ?? []);
+        Assert.DoesNotContain(_rules.Rules.Sentences.Access, said => said.Picks.Count > 0);
 
-        var line = Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Pick);
-        Assert.Equal(("granted", "agent"), (line.GetProperty("decision").GetString(), line.GetProperty("actor").GetString()));
+        var lines = _log.Lines().Where(line => line.GetProperty("tool").GetString() == AuditTools.Pick).ToList();
+        Assert.Equal(2, lines.Count);
+        Assert.All(lines, line => Assert.Equal(("granted", "agent"), (line.GetProperty("decision").GetString(), line.GetProperty("actor").GetString())));
         Assert.DoesNotContain(_other, _log.Text(), StringComparison.Ordinal);
         Assert.DoesNotContain(_mine, _log.Text(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Always allow keeps the pick, whichever size the yes has: the agent's later runs take that item without a card until the allow is
+    /// taken back or another item gives the variable too.
+    /// </summary>
+    [Theory]
+    [InlineData(YesSize.Key)]
+    [InlineData(YesSize.Environment)]
+    public async Task Always_allow_on_a_pick_settles_later_runs_until_it_is_taken_back(YesSize size)
+    {
+        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
+        _channel.Keep = yes => yes with { Size = size };
+        _channel.Pick = ask => ask.Keys.Single(key => key.Title == "Payments");
+
+        var first = await RunAsync();
+        var second = await RunAsync();
+
+        Assert.Equal((_other, _other), (Assert.Single(first.Set.Variables).Value, Assert.Single(second.Set.Variables).Value));
+        Assert.Equal((AuditMethod.Allowed, 1), (second.Method, _channel.Questions.Count));
+        var kept = Assert.Single(_rules.Rules.Sentences.Access, said => said.Picks.Count > 0);
+        Assert.Equal((AccessRule.Allow, Who.Agent("claude-code")), (kept.Answer, kept.Who));
+
+        _vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "Third" });
+        Assert.True(_vault.SetFields(new EntryName("work", "Third"), [new FieldWrite("STRIPE_KEY", "SENTINEL-CLASH-THIRD")]));
+        Assert.True(_vault.AddTag(new EntryName("work", "Third"), "env:acme:dev"));
+        _vault.Save();
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await RunAsync();
+        Assert.Equal(2, _channel.PickersAsked);
+
+        Assert.True(_vault.RemoveTags(new EntryName("work", "Third"), ["env:acme:dev"]));
+        _vault.Save();
+        _rules.Rules = _rules.Rules with { Sentences = _rules.Rules.Sentences with { Access = [.. _rules.Rules.Sentences.Access.Where(said => said.Id != kept.Id)] } };
+        await RunAsync();
+        Assert.Equal(3, _channel.PickersAsked);
+    }
+
+    /// <summary>What was picked holds until its run is answered, so an agent told to ask again isn't asked which item a second time.</summary>
+    [Fact]
+    public async Task A_pick_holds_while_its_run_waits_for_its_own_card()
+    {
+        _gate.KeepsUnanswered = true;
+        _channel.Pick = ask => ask.Keys.Single(key => key.Title == "Payments");
+        _channel.WhileAsking = () => _channel.Hold = _channel.Questions.Count == 2;
+        const string connection = "conn-late";
+
+        var first = RunAsync(connection);
+        await _channel.Waiting.WaitAsync(TimeSpan.FromSeconds(10), Token);
+        _clock.Advance(ApprovalLimits.Default.Window);
+        Assert.Equal(AuditMethod.TimedOut, (await first).Method);
+
+        var second = await RunAsync(connection);
+        var next = await RunAsync(connection);
+
+        Assert.Equal((_other, _other), (Assert.Single(second.Set.Variables).Value, Assert.Single(next.Set.Variables).Value));
+        Assert.Equal(2, _channel.PickersAsked);
     }
 
     /// <summary>One of the two gives no value: the run asks all the same, and the other one answers.</summary>
@@ -225,9 +282,9 @@ public sealed class ClashRuleTests : IDisposable
         return read(reopened);
     }
 
-    private async Task<RunReply> RunAsync()
+    private async Task<RunReply> RunAsync(string? id = null)
     {
-        var connection = $"conn-{Guid.NewGuid():N}";
+        var connection = id ?? $"conn-{Guid.NewGuid():N}";
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", "claude-code") }, connection, Token);
         _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
 

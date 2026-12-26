@@ -79,13 +79,13 @@ internal sealed partial class DisconnectSheetViewModel : AgentSheetViewModel
         }
     }
 
-    /// <summary>Copies the command, or the lines where there is none.</summary>
+    /// <summary>Copies what the sheet shows: the command, then each file with the lines that leave it.</summary>
     [RelayCommand]
     private async Task CopyAsync()
     {
         if (_clipboard is not null && Removal is { } removal)
         {
-            await _clipboard.CopyPlainAsync(removal.Command ?? string.Join("\n\n", removal.Files.Select(file => file.Lines)), Strings.Copied);
+            await _clipboard.CopyPlainAsync(string.Join("\n\n", new[] { Command }.Concat(removal.Files.Select(file => $"{file.File}\n{file.Lines}")).Where(part => part.Length > 0)), Strings.Copied);
         }
     }
 

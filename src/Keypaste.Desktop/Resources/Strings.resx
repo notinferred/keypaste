@@ -1870,6 +1870,7 @@
   <data name="ChangedDeed" xml:space="preserve"><value>Changed</value></data>
   <data name="DeniedDeed" xml:space="preserve"><value>Denied</value></data>
   <data name="RefusedDeed" xml:space="preserve"><value>Refused</value></data>
+  <data name="NotAnsweredDeed" xml:space="preserve"><value>Not answered</value></data>
   <data name="ReadDeed" xml:space="preserve"><value>Read</value></data>
   <data name="PerProject" xml:space="preserve"><value>Per project</value></data>
   <data name="DontAsk" xml:space="preserve"><value>Don’t ask</value></data>
@@ -1878,6 +1879,7 @@
   <data name="TheOnesYouSetToAsk" xml:space="preserve"><value>keys you set to ask</value></data>
   <data name="PrivateKeysInAList" xml:space="preserve"><value>private keys</value></data>
   <data name="PasskeysInAList" xml:space="preserve"><value>passkeys</value></data>
+  <data name="SetupKeysInAList" xml:space="preserve"><value>setup keys</value></data>
   <data name="ReadingSecretValues" xml:space="preserve"><value>reading secret values</value></data>
   <data name="SavingKeysItWasGiven" xml:space="preserve"><value>saving keys it was given</value></data>
   <data name="MovingToTrash" xml:space="preserve"><value>moving to Trash</value></data>
@@ -1890,9 +1892,7 @@
   <data name="FollowsTheProject" xml:space="preserve"><value>Follows the project</value></data>
   <data name="UntilValue" xml:space="preserve"><value>Until {0}</value></data>
   <data name="KeysMarkedNotSecret" xml:space="preserve"><value>Keys marked not secret</value></data>
-  <data name="ExceptKeysMarkedNotSecret" xml:space="preserve"><value>except keys marked not secret</value></data>
-  <data name="ExceptPrivateKeysAndCodes" xml:space="preserve"><value>except private keys, passkeys and setup keys</value></data>
-  <data name="ExceptPrivateKeysAndMarked" xml:space="preserve"><value>except private keys, passkeys, setup keys and keys marked not secret</value></data>
+  <data name="KeysMarkedNotSecretInAList" xml:space="preserve"><value>keys marked not secret</value></data>
   <data name="ExceptWhereReadingIsNever" xml:space="preserve"><value>except where reading is Never</value></data>
   <data name="ExceptWhereYouAddedAsks" xml:space="preserve"><value>except where you added Asks</value></data>
   <data name="ExceptWhereYouAddedAsksOrNever" xml:space="preserve"><value>except where you added Asks or Never</value></data>
@@ -1937,7 +1937,8 @@
 This vault shows it nothing until you connect it.</value></data>
   <data name="ValuesOwnQuestion" xml:space="preserve"><value>{0}’s own question</value></data>
   <data name="WhatItCanUseEndsInEveryVault" xml:space="preserve"><value>What it can use without asking ends, in every vault.
-What you set to Never stays.</value></data>
+What you set to Never stays.
+A command already started can still finish.</value></data>
   <data name="RemoveItForMe" xml:space="preserve"><value>Remove it for me</value></data>
   <data name="StopIt" xml:space="preserve"><value>Stop it</value></data>
   <data name="DoesntAsk" xml:space="preserve"><value>Doesn’t ask</value></data>

@@ -57,14 +57,18 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
         ChooseCommand = new RelayCommand(Choose, () => CanAllow && OffersChoosing && !IsAnswered && !IsChoosing);
         BackCommand = new RelayCommand(GoBack, () => IsChoosing && !IsSuggestion && !IsAnswered);
         KeepCommand = new RelayCommand(Keep, () => IsChoosing && AlwaysAllowCommand.CanExecute(null));
-        GenerateCommand = new RelayCommand(() => Value?.Generate(SecretRecipe.Default), () => !IsAnswered);
+        GenerateCommand = new RelayCommand(Generate, () => !IsAnswered);
         UseOtherCommand = new RelayCommand(UseOther, () => !IsAnswered);
 
         if (ask.For == AskedFor.Add)
         {
             _clipboard = new ClipboardCountdown(clipboard ?? NoClipboard.Instance, clock);
             Value = new SecretField(_clipboard);
-            Value.PropertyChanged += (_, _) => Refresh();
+            Value.PropertyChanged += (_, _) =>
+            {
+                Refresh();
+                HasBegun |= Value.HasValue;
+            };
         }
 
         Start(Picked is null && Options.Count > 0 ? null : ask);
@@ -204,8 +208,18 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
         _ => "Allow once",
     };
 
-    /// <summary>Whether the card counts down: not while the person types a key or chooses what Always allow covers.</summary>
-    internal bool HasTimer => (IsAsking || IsSuggestion) && Value is null && !IsExpired;
+    /// <summary>Whether the person has begun to answer: typed, or pressed Generate or Always allow. From then the card waits for them.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTimer))]
+    internal partial bool HasBegun { get; private set; }
+
+    partial void OnHasBegunChanged(bool value) => Began?.Invoke();
+
+    /// <summary>Told once the person has begun to answer.</summary>
+    internal Action? Began { get; set; }
+
+    /// <summary>Whether the card counts down: not one the person types a key into, nor once they have begun to answer.</summary>
+    internal bool HasTimer => !HasBegun && Value is null && !IsExpired;
 
     /// <inheritdoc/>
     internal override bool StaysOnceEnded => false;
@@ -277,6 +291,12 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     {
         Value?.Dispose();
         _clipboard?.Dispose();
+    }
+
+    private void Generate()
+    {
+        HasBegun = true;
+        Value?.Generate(SecretRecipe.Default);
     }
 
     private void UseOther()

@@ -17,18 +17,19 @@ internal static class WaitingWords
         { For: AskedFor.Command, In: { } place } => [new("Use "), Name(place.Project), new($" {ShownName.Of(place.Environment)} keys")],
         { For: AskedFor.Command } => [new("Run "), Name(Program(ask.What))],
         { For: AskedFor.Pick, Keys: [var key, ..] } => [new("Use "), Field(key.Name)],
-        { For: AskedFor.PickToRead, Keys: [var key, ..] } => [new("Use "), Item(key.Title), new(" "), Field(key.Field.Name)],
+        { For: AskedFor.PickToRead, Keys: [var key, ..] } => [new("Show "), Item(key.Title), new(" "), Field(key.Field.Name)],
         { Keys: [var key] } => ask.For switch
         {
-            AskedFor.Read => [new("Use "), Item(key.Title), new(" "), Field(key.Field.Name)],
+            AskedFor.Read => [new("Show "), Item(key.Title), new(" "), Field(key.Field.Name)],
+            AskedFor.Save or AskedFor.Add when ask.IsOverAKey => [new("Replace "), Field(key.Name), new(" in "), .. Place(ask, key)],
             AskedFor.Save => [new("Save "), Field(key.Name), new(" to "), .. Place(ask, key)],
-            AskedFor.Add => [new("Enter "), Field(key.Name), new(" for "), .. Place(ask, key)],
+            AskedFor.Add => [new("Add "), Field(key.Name), new(" to "), .. Place(ask, key)],
             AskedFor.DeleteForever => [new("Delete "), Item(key.Title), new(" for good")],
             AskedFor.Trash => [new("Move "), Item(key.Title), new(" to Trash")],
             AskedFor.Expire => [new("Mark "), Item(key.Title), new(" as expired")],
             _ => [new("A request")],
         },
-        { For: AskedFor.Read } => [new($"Use {UseText.Count(ask.Keys.Count)} fields")],
+        { For: AskedFor.Read } => [new($"Show {UseText.Count(ask.Keys.Count)} fields")],
         _ => [new("A request")],
     };
 

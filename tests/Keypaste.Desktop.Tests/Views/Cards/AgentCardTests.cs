@@ -695,6 +695,31 @@ public sealed class AgentCardTests
         Assert.All(card.Terms!.Sentences, sentence => Assert.Equal(Who.AllAgents, sentence.Who));
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task All_agents_is_offered_only_where_it_also_answers_the_agent_that_asked(bool hasItsOwn) => HeadlessSession.On(() =>
+    {
+        using AgentCardSample on = new();
+        var ask = on.Migrate();
+
+        if (hasItsOwn)
+        {
+            on.Access.Keep(on.Access.Current.With(new AccessSentence("own", ask.Who, AccessActions.Use, new AccessPlace { Vault = on.Access.Current.Vault, Stages = StageKind.Any }, null, AccessRule.Ask)));
+        }
+
+        using AgentCardViewModel card = new(ask, on.Access, on.Clock);
+        var row = card.Rows.Single(one => one.Label == "For");
+        Assert.Equal(hasItsOwn ? 0 : 2, row.Choices.Count);
+
+        if (!hasItsOwn)
+        {
+            row.Choices[1].Command.Execute(null);
+            Assert.All(card.Terms!.Sentences, sentence => Assert.Equal(Who.AllAgents, sentence.Who));
+            Assert.Equal(AccessRule.Allow, ask.Decide(card.Terms.Read(on.Access), on.Clock.GetLocalNow()).Answer);
+        }
+    });
+
     private static void OpenStep(Window window, ManualClock clock)
     {
         clock.Advance(PromptWindow.FrontDelay);

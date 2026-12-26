@@ -314,7 +314,7 @@ internal sealed class AccessRows
         }
 
         // One every more exact row has taken the place of decides nothing.
-        return [.. rows.Where(row => row.IsGeneral || !probes.Any(probe => Covers(row, probe, isNever: false)) || probes.Any(probe => IsOf(row, rows, probe, row.Answer == AccessRule.Block))).Select(row => row with { Except = row.FollowsUse ? string.Empty : ExceptOf(row, rows, probes) })];
+        return [.. rows.Where(row => row.IsGeneral || !probes.Any(probe => Covers(row, probe, isNever: false)) || probes.Any(probe => IsOf(row, rows, probe, row.Answer == AccessRule.Block))).Select(row => row with { Excepted = row.FollowsUse ? [] : ExceptedOf(row, rows, probes) })];
     }
 
     private AccessRow Answered(AccessRow row, List<AccessRow> rows, IReadOnlyList<AccessProbe> probes)
@@ -371,7 +371,7 @@ internal sealed class AccessRows
         row.Key != other.Key && (row.IsOwn || !other.IsOwn) && Covers(row, probe, row.Answer == AccessRule.Block)
         && row.Placed.Any(one => _access.IsAbout(one, probe.Request) && other.Placed.Any(two => _access.IsAbout(two, probe.Request) && _access.IsInside(one, two, probe.Request)));
 
-    private string ExceptOf(AccessRow row, List<AccessRow> rows, IReadOnlyList<AccessProbe> probes)
+    private List<string> ExceptedOf(AccessRow row, List<AccessRow> rows, IReadOnlyList<AccessProbe> probes)
     {
         // Adding and changing has no row for what has to be named, so a yes says it leaves that out.
         var namesAll = row.Answer == AccessRule.Block || (row.Answer == AccessRule.Allow && row.Kinds.Count == 0 && (row.Actions & (AccessActions.Use | AccessActions.Read)) == 0);
@@ -396,12 +396,7 @@ internal sealed class AccessRows
         Whole(its.GroupBy(probe => probe.Spot.Whole).ToList(), NameOfSpot, isSplit: true);
         Whole(its.GroupBy(probe => probe.Spot).ToList(), spot => spot.Part.Length > 0 ? $"{spot.Part} in {NameOfSpot(spot)}" : NameOfSpot(spot), isSplit: true);
         names.AddRange(others.GroupBy(probe => (probe.Spot, probe.Kind)).Select(left => NameOfLeft(left.Key.Spot, left.Key.Kind, [.. left.Select(probe => probe.Action).Distinct()])));
-        return names.Distinct(StringComparer.Ordinal).ToList() switch
-        {
-            [] => string.Empty,
-            [var one] => $"except {one}",
-            [.. var most, var last] => $"except {string.Join(", ", most)} and {last}",
-        };
+        return [.. names.Distinct(StringComparer.Ordinal)];
 
         // Each group that gets another answer throughout is named once and left out of what follows.
         void Whole<T>(List<IGrouping<T, AccessProbe>> groups, Func<T, string> name, bool isSplit = false)

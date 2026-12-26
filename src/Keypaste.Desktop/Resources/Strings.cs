@@ -504,9 +504,6 @@ public static class Strings
     public static string EveryRequestIsRefusedValue => Manager.GetString("EveryRequestIsRefusedValue", CultureInfo.CurrentUICulture)!;
     public static string EveryTime => Manager.GetString("EveryTime", CultureInfo.CurrentUICulture)!;
     public static string Everyone => Manager.GetString("Everyone", CultureInfo.CurrentUICulture)!;
-    public static string ExceptKeysMarkedNotSecret => Manager.GetString("ExceptKeysMarkedNotSecret", CultureInfo.CurrentUICulture)!;
-    public static string ExceptPrivateKeysAndCodes => Manager.GetString("ExceptPrivateKeysAndCodes", CultureInfo.CurrentUICulture)!;
-    public static string ExceptPrivateKeysAndMarked => Manager.GetString("ExceptPrivateKeysAndMarked", CultureInfo.CurrentUICulture)!;
     public static string ExceptWhereReadingIsNever => Manager.GetString("ExceptWhereReadingIsNever", CultureInfo.CurrentUICulture)!;
     public static string ExceptWhereReadingIsNotNever => Manager.GetString("ExceptWhereReadingIsNotNever", CultureInfo.CurrentUICulture)!;
     public static string ExceptWhereYouAddedAsks => Manager.GetString("ExceptWhereYouAddedAsks", CultureInfo.CurrentUICulture)!;
@@ -843,6 +840,7 @@ public static class Strings
     public static string KeysLeftInNotes => Manager.GetString("KeysLeftInNotes", CultureInfo.CurrentUICulture)!;
     public static string KeysLeftOutOfEnvInValue => Manager.GetString("KeysLeftOutOfEnvInValue", CultureInfo.CurrentUICulture)!;
     public static string KeysMarkedNotSecret => Manager.GetString("KeysMarkedNotSecret", CultureInfo.CurrentUICulture)!;
+    public static string KeysMarkedNotSecretInAList => Manager.GetString("KeysMarkedNotSecretInAList", CultureInfo.CurrentUICulture)!;
     public static string Keywords => Manager.GetString("Keywords", CultureInfo.CurrentUICulture)!;
     public static string Kind => Manager.GetString("Kind", CultureInfo.CurrentUICulture)!;
     public static string KindIs => Manager.GetString("KindIs", CultureInfo.CurrentUICulture)!;
@@ -1051,6 +1049,7 @@ public static class Strings
     public static string NotACertificateKeypasteCanRead => Manager.GetString("NotACertificateKeypasteCanRead", CultureInfo.CurrentUICulture)!;
     public static string NotAKeyKeypasteCanRead => Manager.GetString("NotAKeyKeypasteCanRead", CultureInfo.CurrentUICulture)!;
     public static string NotAnEnvFileValue => Manager.GetString("NotAnEnvFileValue", CultureInfo.CurrentUICulture)!;
+    public static string NotAnsweredDeed => Manager.GetString("NotAnsweredDeed", CultureInfo.CurrentUICulture)!;
     public static string NotCheckedYet => Manager.GetString("NotCheckedYet", CultureInfo.CurrentUICulture)!;
     public static string NotConfirmed => Manager.GetString("NotConfirmed", CultureInfo.CurrentUICulture)!;
     public static string NotInItValue => Manager.GetString("NotInItValue", CultureInfo.CurrentUICulture)!;
@@ -1413,6 +1412,7 @@ public static class Strings
     public static string SettingsScreens => Manager.GetString("SettingsScreens", CultureInfo.CurrentUICulture)!;
     public static string SetupKey => Manager.GetString("SetupKey", CultureInfo.CurrentUICulture)!;
     public static string SetupKeyOrOtpauthLink => Manager.GetString("SetupKeyOrOtpauthLink", CultureInfo.CurrentUICulture)!;
+    public static string SetupKeysInAList => Manager.GetString("SetupKeysInAList", CultureInfo.CurrentUICulture)!;
     public static string SeveralRestoredWithoutFolder => Manager.GetString("SeveralRestoredWithoutFolder", CultureInfo.CurrentUICulture)!;
     public static string Share => Manager.GetString("Share", CultureInfo.CurrentUICulture)!;
     public static string ShareAddedItemValueToValue => Manager.GetString("ShareAddedItemValueToValue", CultureInfo.CurrentUICulture)!;

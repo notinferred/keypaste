@@ -34,7 +34,10 @@ public sealed record AccessRow(IReadOnlyList<Word> Name, AccessActions Actions, 
     internal IReadOnlyList<PlacedSentence> Placed { get; init; } = [];
 
     /// <summary>All that it names and that gets another answer, such as <c>except shopfront production</c>, or nothing.</summary>
-    public string Except { get; init; } = string.Empty;
+    public string Except => SettingWords.Except(Excepted);
+
+    /// <summary>The same, each by name.</summary>
+    public IReadOnlyList<string> Excepted { get; init; } = [];
 
     /// <summary>What tells it from the other rows, whatever its answer is.</summary>
     public string Key => $"{Place.Vault} {Place.Project} {Place.Stage} {Place.Stages} {Place.Folder} {Place.Item} {Place.Field} {Place.Fields} {Place.Pattern} {Place.Names?.Project} {Place.InSight}|{Actions}|{string.Join(' ', Kinds.Select(kind => kind.Token))}";

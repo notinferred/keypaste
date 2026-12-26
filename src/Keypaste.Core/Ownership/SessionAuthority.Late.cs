@@ -172,15 +172,7 @@ public sealed partial class SessionAuthority
         while (!ReferenceEquals(question, kept.Late.Question))
         {
             question = kept.Late.Question!;
-
-            try
-            {
-                await Task.Delay(question.Window.Remaining(_clock), _clock, question.Ended).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                // Ended early, which is handled the same way.
-            }
+            await question.OverAsync(_clock).ConfigureAwait(false);
         }
 
         _finishing.TryRemove(KeyValuePair.Create(key, kept));

@@ -10,7 +10,7 @@
   <Grid RowDefinitions="*,Auto" ctl:FormKeys.Cancel="{Binding CloseCommand}">
     <ScrollViewer Classes="sheets-scroll">
     <StackPanel>
-      <TextBlock Classes="dialog-title" Text="{Binding Title}" />
+      <TextBlock Classes="dialog-title" Text="{Binding Title}" ctl:Announcer.Says="{Binding Title}" />
       <ItemsControl Name="WhenTiles" Classes="choice-tiles four tools" ItemsSource="{Binding Tiles}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:ChoiceTile">

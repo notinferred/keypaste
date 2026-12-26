@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
@@ -118,7 +119,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
         [
             .. _lines
                 .Where(line => line.Actor == AuditActor.Agent && line.At is { } at && at.ToOffset(now.Offset).Date == now.Date && (agent is null || string.Equals(line.Label, agent, StringComparison.Ordinal)))
-                .SelectMany(line => DeedOf(line) is { } deed ? NamesOf(line).Select(name => (Deed: deed, Name: name, At: line.At!.Value)) : [])
+                .SelectMany(line => DeedOf(line) is { } deed && !(deed == Deed.Unanswered && (MayBeWaiting(line) || IsAnsweredLater(line))) ? NamesOf(line).Select(name => (Deed: deed, Name: name, At: line.At!.Value)) : [])
                 .GroupBy(deed => (deed.Deed, deed.Name))
                 .Select(same => new AgentDeed([new Word(WordsOf(same.Key.Deed, same.Count())), new Word(ShownName.Of(same.Key.Name), IsName: true)], same.Max(deed => deed.At)))
                 .OrderByDescending(deed => deed.At),
@@ -313,12 +314,28 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
         Changed,
         Denied,
         Refused,
+        Unanswered,
     }
+
+    // What only a rule says, or a no the person gave a moment before. Anything else that gave nothing, such as a failure, nobody refused.
+    private static readonly string[] _refusals = ["blocked", "out-of-scope", "exposure", "name-denied", "inject-only", "run-off", "protected", "not-connected", "cooldown"];
+
+    private static readonly string[] _unanswered = ["timed-out", "cancelled", "busy", "no-approver"];
+
+    private static Deed? RefusalOf(AuditEntry line) => line.Method == "prompt" ? Deed.Denied : _refusals.Contains(line.Method) ? Deed.Refused : _unanswered.Contains(line.Method) ? Deed.Unanswered : null;
+
+    // The request waits an hour for the person, unless the vault locks first.
+    private bool MayBeWaiting(AuditEntry line) => line.Method == "timed-out"
+        && line.Session.Length > 0 && string.Equals(line.Session, _authority.Session.Lifetime?.Id, StringComparison.Ordinal)
+        && line.At + OpenQuestion.KeptFor > _clock.GetUtcNow();
+
+    private bool IsAnsweredLater(AuditEntry line) => _lines.Exists(later => later.Line > line.Line && later.At <= line.At + OpenQuestion.KeptFor
+        && RefusalOf(later) != Deed.Unanswered && later.Label == line.Label && later.Tool == line.Tool && NamesOf(later).SequenceEqual(NamesOf(line), StringComparer.Ordinal));
 
     private static Deed? DeedOf(AuditEntry line) => line.Tool switch
     {
         AuditTools.List or AuditTools.Find or AuditTools.Summary or AuditTools.WaitForUnlock => null,
-        _ when !line.Granted => string.Equals(line.Method, "prompt", StringComparison.Ordinal) ? Deed.Denied : Deed.Refused,
+        _ when !line.Granted => RefusalOf(line),
         AuditTools.Run => Deed.Command,
         AuditTools.Save => Deed.Saved,
         AuditTools.ItemChange => Deed.Changed,
@@ -339,6 +356,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
         Deed.Changed => Strings.ChangedDeed,
         Deed.Denied => Strings.DeniedDeed,
         Deed.Refused => Strings.RefusedDeed,
+        Deed.Unanswered => Strings.NotAnsweredDeed,
         _ => Strings.ReadDeed,
     } + " ";
 }

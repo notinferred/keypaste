@@ -445,8 +445,9 @@ public static class EnvResolution
     /// <param name="keys">The keys to release, in the order they come out, or null for the whole set.</param>
     /// <param name="clock">What expiry is judged against.</param>
     /// <param name="usesExpired">Whether an expired variable is released, its source saying since when, for a caller that shows a person that date first.</param>
+    /// <param name="picked">The holder this one run takes a variable from where its project says none, or null.</param>
     /// <returns>The set, or why it cannot be released.</returns>
-    public static EnvResolved Resolve(Vault vault, string project, string profile, IReadOnlyList<string>? keys, TimeProvider clock, bool usesExpired = false)
+    public static EnvResolved Resolve(Vault vault, string project, string profile, IReadOnlyList<string>? keys, TimeProvider clock, bool usesExpired = false, Func<EnvClash, EnvHolder?>? picked = null)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(project);
@@ -457,7 +458,7 @@ public static class EnvResolution
 
         return state switch
         {
-            SavedRead.Current => Resolve(snapshot!, project, profile, keys, clock.GetUtcNow(), usesExpired),
+            SavedRead.Current => Resolve(snapshot!, project, profile, keys, clock.GetUtcNow(), usesExpired, picked),
             SavedRead.Unsaved => EnvResolved.Refused(project, EnvOutcome.Unsaved, profile: profile),
             SavedRead.ChangedOnDisk => EnvResolved.Refused(project, EnvOutcome.ChangedOnDisk, profile: profile),
             _ => EnvResolved.Refused(project, EnvOutcome.Unreadable, profile: profile),
@@ -471,12 +472,13 @@ public static class EnvResolution
     /// <param name="keys">The keys to release, in the order they come out, or null for the whole set.</param>
     /// <param name="now">What expiry is judged against.</param>
     /// <param name="usesExpired">Whether an expired variable is released, its source saying since when.</param>
+    /// <param name="picked">The holder this one run takes a variable from where its project says none, or null.</param>
     /// <returns>The set, or why it cannot be released.</returns>
     /// <remarks>A key subset is taken before any entry is judged, so an unusable key nobody asked for refuses nothing.</remarks>
-    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, bool usesExpired = false) =>
-        Resolve(snapshot, project, profile, keys, now, out _, usesExpired);
+    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, bool usesExpired = false, Func<EnvClash, EnvHolder?>? picked = null) =>
+        Resolve(snapshot, project, profile, keys, now, out _, usesExpired, picked);
 
-    /// <summary><see cref="Resolve(EnvSnapshot, string, string, IReadOnlyList{string}?, DateTimeOffset, bool)"/>, handing back the members it judged.</summary>
+    /// <summary><see cref="Resolve(EnvSnapshot, string, string, IReadOnlyList{string}?, DateTimeOffset, bool, Func{EnvClash, EnvHolder})"/>, handing back the members it judged.</summary>
     /// <param name="snapshot">The vault's entries, tags and group paths, read together.</param>
     /// <param name="project">The project name.</param>
     /// <param name="profile">The profile name.</param>
@@ -487,8 +489,9 @@ public static class EnvResolution
     /// placeholders could be and as stored where they could not; a key two entries hold is there twice.
     /// </param>
     /// <param name="usesExpired">Whether an expired variable is released, its source saying since when.</param>
+    /// <param name="picked">The holder this one run takes a variable from where its project says none, or null.</param>
     /// <returns>The set, or why it cannot be released.</returns>
-    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, out IReadOnlyList<EnvMember> filled, bool usesExpired = false)
+    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, out IReadOnlyList<EnvMember> filled, bool usesExpired = false, Func<EnvClash, EnvHolder?>? picked = null)
     {
         var members = Members(snapshot, project, profile, out var exists, files: true);
         filled = members;
@@ -522,7 +525,7 @@ public static class EnvResolution
         // A key on more than one item answers from one of them when their values are equal or the person picked one (S-0001j).
         List<EnvClash> clashes = [];
         List<EnvSettled> settled = [];
-        members = Settle(snapshot, project, profile, members, clashes, settled);
+        members = Settle(snapshot, project, profile, members, clashes, settled, picked);
         filled = members;
 
         // A released set holds each key once, so its filled-in texts are kept by key.
@@ -735,8 +738,9 @@ public static class EnvResolution
     /// <param name="members">The stage's members, in the vault's order.</param>
     /// <param name="clashes">Gains each key whose holders differ with no pick.</param>
     /// <param name="settled">Gains each key on more than one item that resolved to one.</param>
+    /// <param name="pickedForRun">The holder one run takes a key from where the record says none, or null.</param>
     /// <returns>The members, a settled key's chosen holder alone, in the vault's order.</returns>
-    internal static List<EnvMember> Settle(EnvSnapshot snapshot, string project, string stage, List<EnvMember> members, List<EnvClash> clashes, List<EnvSettled> settled)
+    internal static List<EnvMember> Settle(EnvSnapshot snapshot, string project, string stage, List<EnvMember> members, List<EnvClash> clashes, List<EnvSettled> settled, Func<EnvClash, EnvHolder?>? pickedForRun = null)
     {
         var dropped = new HashSet<EnvMember>(ReferenceEqualityComparer.Instance);
         IReadOnlyList<Projects.ProjectRecord>? records = null;
@@ -765,8 +769,15 @@ public static class EnvResolution
 
             if (chosen is null)
             {
-                clashes.Add(new EnvClash(project, stage, same.Key, [.. holders.Select(Holder)]));
-                continue;
+                EnvClash clash = new(project, stage, same.Key, [.. holders.Select(Holder)]);
+
+                if (pickedForRun?.Invoke(clash) is not { } forRun || holders[clash.Holders.ToList().IndexOf(forRun)] is not { } taken)
+                {
+                    clashes.Add(clash);
+                    continue;
+                }
+
+                (chosen, picked) = (taken, true);
             }
 
             dropped.UnionWith(holders.Where(holder => !ReferenceEquals(holder, chosen)));

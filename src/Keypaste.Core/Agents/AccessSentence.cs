@@ -280,15 +280,17 @@ public sealed record AccessSentence(string Id, Who Who, AccessActions Actions, A
     /// <summary>For a yes given while picking one of several items that share a name, each name and its items (<see cref="PickOf"/>) it goes on settling.</summary>
     public IReadOnlyList<string> Picks { get; init; } = [];
 
-    /// <summary>A name as an agent asked for it with every item answering to it, so a pick ends when one is added, renamed or removed.</summary>
+    /// <summary>A name as an agent asked for it with every item answering to it and the one picked, so a pick ends when one is added, renamed or removed, and settles one item however much the yes covers.</summary>
     /// <param name="name">The name as the request gave it.</param>
     /// <param name="items">The UUIDs of the items answering to it, as hex.</param>
-    /// <returns>A short hash, so the file names neither.</returns>
-    public static string PickOf(string name, IEnumerable<string> items)
+    /// <param name="picked">What tells the item picked from the others: its UUID, and the field where one item answers with several.</param>
+    /// <returns>A short hash, so the file names none of them.</returns>
+    public static string PickOf(string name, IEnumerable<string> items, string picked)
     {
         ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(picked);
 
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{string.Join(',', items.Select(item => item.ToLowerInvariant()).Order(StringComparer.Ordinal))}\n{name}")))[..32];
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{string.Join(',', items.Select(item => item.ToLowerInvariant()).Order(StringComparer.Ordinal))}\n{picked.ToLowerInvariant()}\n{name}")))[..32];
     }
 }
 

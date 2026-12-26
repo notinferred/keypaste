@@ -14,6 +14,9 @@ internal static class AccessConversion
     // What a rule decided: the value in the conversation and in a command, and a web request is one more way to use it.
     private const AccessActions _ruled = AccessActions.Read | AccessActions.Use;
 
+    // A password, a custom field or a project's variable that wasn't saved was asked for under the same rule.
+    private const AccessActions _ruledUnsaved = _ruled | AccessActions.Make;
+
     /// <summary>The sentences for one vault's rules, over the defaults: a never for each Block, and an ask wherever another rule won over one.</summary>
     /// <param name="rules">The rules, as the file sealed for this vault says them.</param>
     /// <param name="known">The vault, whose ID the sentences name it by.</param>
@@ -99,9 +102,9 @@ internal static class AccessConversion
     /// <summary>What a category is as sentences. A one-time code's setup key goes with the codes made from it, though reading it is refused by default already.</summary>
     private static IReadOnlyList<(FieldGroup? Fields, RuledType? Kind, AccessActions Actions)> Groups(EarlierCategory category) => category switch
     {
-        EarlierCategory.Password => [(FieldGroup.Passwords, null, _ruled)],
-        EarlierCategory.Custom => [(FieldGroup.CustomFields, null, _ruled)],
-        EarlierCategory.Variable => [(FieldGroup.ProjectKeys, null, _ruled)],
+        EarlierCategory.Password => [(FieldGroup.Passwords, null, _ruledUnsaved)],
+        EarlierCategory.Custom => [(FieldGroup.CustomFields, null, _ruledUnsaved)],
+        EarlierCategory.Variable => [(FieldGroup.ProjectKeys, null, _ruledUnsaved)],
         EarlierCategory.Card => [(FieldGroup.CardFields, null, _ruled)],
         EarlierCategory.Identity => [(FieldGroup.IdentityFields, null, _ruled)],
         EarlierCategory.OneTimeCode => [(null, new RuledType(FieldType.OneTimeCode), _ruled), (null, new RuledType(FieldType.OneTimeCode, SetupKey: true), AccessActions.Use)],

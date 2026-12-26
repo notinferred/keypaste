@@ -348,11 +348,17 @@ public sealed partial class ApproverHandler
 
         return decided;
 
-        DecidedRule Of(RuledType kind) => access.Decide(
-            asked,
-            new AskedKey(subject.Name, name.Title, _source.ItemId(name), subject, kind) { Folder = name.GroupPath, IsNotSecret = isNotSecret },
-            place,
-            hasValue);
+        DecidedRule Of(RuledType kind) => Answered(access, asked, name, subject, kind, place, isNotSecret, hasValue);
+    }
+
+    /// <summary>What the sentences say of one field, as one kind of value: for a name several items share, the strictest answer for any of them.</summary>
+    private DecidedRule Answered(AgentAccess access, AskedFor asked, EntryName name, RequestSubject subject, RuledType kind, AskedPlace? place = null, bool isNotSecret = false, bool? hasValue = null)
+    {
+        IEnumerable<string?> items = _source.ItemId(name) is { } only ? [only] : access.Linked.Named(name, []).Select(held => held.Id.Length == 0 ? null : held.Id);
+
+        return items
+            .Select(item => access.Decide(asked, new AskedKey(subject.Name, name.Title, item, subject, kind) { Folder = name.GroupPath, IsNotSecret = isNotSecret }, place, hasValue))
+            .MaxBy(decided => DecidedRule.Strictness(decided.Rule))!;
     }
 
     /// <summary>
@@ -454,7 +460,7 @@ public sealed partial class ApproverHandler
             return ValueTask.FromResult(new NamesReply(false, [], unread.Reason, true) { Refusal = unread.Method });
         }
 
-        if (!_lister.TryList(sight, out var names, out var failure))
+        if (!_lister.TryList(sight.Names, out var names, out var failure))
         {
             return ValueTask.FromResult(
                 IsStale(failure)
@@ -465,12 +471,13 @@ public sealed partial class ApproverHandler
         List<ListedEntry> seen =
         [
             .. names
-                .Select(entry => (Entry: entry, Reach: sight.Reach(entry.Name, entry.Tags)))
+                .Select(entry => (Entry: entry, Reach: sight.Names.Reach(entry.Name, entry.Tags)))
                 .Where(listed => listed.Reach != ExposureReach.None)
                 .Select(listed => listed.Entry.Within(listed.Reach)),
         ];
 
-        return ValueTask.FromResult(new NamesReply(true, seen, string.Empty, true));
+        // A bridge that serves several vaults asks one whose names aren't all told, rather than say no vault holds what the agent named.
+        return ValueTask.FromResult(new NamesReply(true, seen, string.Empty, Complete: sight.Names == sight));
     }
 
     /// <summary>Searches the items its bridge's exposure reaches, linking each only to others it reaches.</summary>
@@ -495,7 +502,7 @@ public sealed partial class ApproverHandler
                 new FindReply(false, [], "a search names text, a host, a kind, a related item or a project", true) { Refusal = AuditMethod.InvalidRequest });
         }
 
-        if (!_lister.TryIndex(sight, Shown(sight), out var index, out var failure))
+        if (!_lister.TryIndex(sight.Names, Shown(sight), out var index, out var failure))
         {
             return ValueTask.FromResult(
                 IsStale(failure)
@@ -503,7 +510,7 @@ public sealed partial class ApproverHandler
                     : new FindReply(false, [], Explain(failure), true));
         }
 
-        var admitted = AccessIndex.Admitted(index, sight);
+        var admitted = AccessIndex.Admitted(index, sight.Names);
 
         var page = AccessIndex.Find(admitted, query, request.Limit);
 
@@ -518,7 +525,7 @@ public sealed partial class ApproverHandler
     /// <summary>Which values a search shows this agent: those it could read without asking.</summary>
     internal Func<EntryName, string, bool> Shown(AgentAccess access) => (name, field) =>
         string.Equals(field, "username", StringComparison.Ordinal)
-            ? access.Decide(AskedFor.Read, new AskedKey(field, name.Title, name.Uuid, field, new RuledType(FieldType.Text)), null).Rule == AccessRule.Allow
+            ? Answered(access, AskedFor.Read, name, field, new RuledType(FieldType.Text)).Rule == AccessRule.Allow
             : Decide(access, AskedFor.Read, name, field).Rule == AccessRule.Allow;
 
     /// <summary>Decides one credential request, asking a human if its field's type and the rules say to.</summary>
@@ -628,7 +635,7 @@ public sealed partial class ApproverHandler
             }
 
             var tags = _source.Tags(name);
-            others.AddRange(fields.Where(other => sight.Permits(name, tags, other)));
+            others.AddRange(fields.Where(other => sight.Names.Permits(name, tags, other)));
         }
 
         List<string> named = [.. others.Distinct(StringComparer.Ordinal).Select(other => EntryNameSanitizer.Sanitize(other, CredentialFields.MaximumFieldLength).Text)];
@@ -813,10 +820,10 @@ public sealed partial class ApproverHandler
 
         List<EntryName> offered = [.. seen.Where(item => Decide(sight, AskedFor.Read, item, subject).Rule != AccessRule.Block)];
 
-        var name = AccessSentence.PickOf(request.Entry, items.Select(item => item.Uuid!));
+        string PickOf(EntryName item) => AccessSentence.PickOf(request.Entry, items.Select(each => each.Uuid!), item.Uuid!);
 
         // The yes the person gave with a pick settles that name, as long as it is still what decides the item.
-        if (offered.Where(item => Decide(sight, AskedFor.Read, item, subject) is { Rule: AccessRule.Allow, Said: AccessSentence said } && said.Picks.Contains(name, StringComparer.Ordinal)).ToList() is [var settled])
+        if (offered.Where(item => Decide(sight, AskedFor.Read, item, subject) is { Rule: AccessRule.Allow, Said: AccessSentence said } && said.Picks.Contains(PickOf(item), StringComparer.Ordinal)).ToList() is [var settled])
         {
             return await DecideAsync(request, sight, settled, connectionId, allowed, cancellationToken).ConfigureAwait(false);
         }
@@ -856,7 +863,7 @@ public sealed partial class ApproverHandler
         if (allowed is { Answer.Picked.Item: { } picked } && allowed.Question.IsSame(question) && offered.Find(item => string.Equals(_source.ItemId(item), picked, StringComparison.Ordinal)) is { } chosen)
         {
             var key = question.Ask.Keys.First(each => string.Equals(each.Item, picked, StringComparison.Ordinal));
-            return await DecideAsync(request, sight, chosen, connectionId, new PersonsYes(Question(sight, AskedFor.Read, [key], requester), allowed.Answer, name), cancellationToken).ConfigureAwait(false);
+            return await DecideAsync(request, sight, chosen, connectionId, new PersonsYes(Question(sight, AskedFor.Read, [key], requester), allowed.Answer, PickOf(chosen)), cancellationToken).ConfigureAwait(false);
         }
 
         if (cooldownKeys.Any(_gate.IsInCooldown))

@@ -64,6 +64,28 @@ public sealed class AgentsViewTests
     });
 
     [Theory]
+    [InlineData("when")]
+    [InlineData("add")]
+    [InlineData("see")]
+    public Task A_sheet_says_its_title_as_it_opens(string name) => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample("shopfront").WithClaude();
+        using var app = Shown(on, out var screen);
+
+        if (name == "see")
+        {
+            OpenSee(screen, "Projects…");
+        }
+        else
+        {
+            (name == "when" ? screen.Page!.ChangeWhenCommand : screen.Page!.AddPlaceCommand).Execute(null);
+        }
+
+        RenderedShell.Drain();
+        Assert.Single(app.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && Announcer.GetSays(text) == screen.Sheet!.Title);
+    });
+
+    [Theory]
     [InlineData("AddAnAgent")]
     [InlineData("ChangeWhen")]
     [InlineData("AddPlace")]

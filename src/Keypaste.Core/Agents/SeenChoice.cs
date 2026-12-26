@@ -63,6 +63,16 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
         return ticked.Folders.Count == 0 && ticked.Items.Count == 0 && (ticked.AllProjects || ticked.Projects.Count > 0) ? ticked with { Kind = SeenKind.Projects } : ticked;
     }
 
+    /// <summary>Whether something set for an agent, or for all, hides from it what a newly connected one sees.</summary>
+    /// <param name="sentences">The sentences.</param>
+    /// <param name="who">The agent.</param>
+    internal static bool IsLessThanNew(AccessSentences sentences, Who who)
+    {
+        var said = sentences.Seen.Where(sentence => !sentence.IsDefault && sentence.Who.Includes(who)).ToList();
+        return said.Exists(hides => hides.Sight != Sight.Shown && !(hides.Sight == Sight.Unlisted && IsWhole(hides.Place)
+            && said.Exists(shows => shows.Sight == Sight.Shown && (shows.Who == hides.Who || shows.Who == who) && (IsWhole(shows.Place) || shows.Place.Stages == StageKind.Any))));
+    }
+
     /// <summary>The sentences once an asker sees this and nothing else. What the person set to be hidden stays hidden.</summary>
     /// <param name="access">What decides.</param>
     /// <param name="who">Who it is for.</param>

@@ -83,14 +83,14 @@ public sealed record AgentYes(AgentAsk Ask, YesSize Size)
             1 => [YesSize.Key, YesSize.Environment, YesSize.Project, YesSize.Projects, YesSize.Sight],
             _ => [YesSize.Environment],
         };
-        return [.. all.Where(size => (size != YesSize.Key || ask.Keys.All(key => key.Item is not null)) && Answers(size))];
-
-        bool Answers(YesSize size)
-        {
-            var terms = YesTerms.Of(Of(ask, size), reader, now);
-            return ask.Decide(terms.Read(reader), now).Answer == AccessRule.Allow;
-        }
+        return [.. all.Where(size => (size != YesSize.Key || ask.Keys.All(key => key.Item is not null)) && Of(ask, size).Answers(reader, now))];
     }
+
+    /// <summary>Whether it allows the very request it answers: an agent's own setting holds over what is said for all agents.</summary>
+    /// <param name="reader">What decides.</param>
+    /// <param name="now">The time.</param>
+    /// <returns>Whether that request goes without asking from then on.</returns>
+    public bool Answers(IAccessReader reader, DateTimeOffset now) => Ask.Decide(YesTerms.Of(this, reader, now).Read(reader), now).Answer == AccessRule.Allow;
 
     private static AgentYes Of(AgentAsk ask, YesSize size) => new(ask, size);
 }

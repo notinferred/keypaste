@@ -7,6 +7,9 @@ public sealed record KnownAgent(string Name)
 {
     /// <summary>Its ID in <see cref="AgentConnections"/> when it was connected here; null where the rules are from a keypaste that kept none, or until they are written.</summary>
     internal string? Connection { get; init; }
+
+    /// <summary>Whether it saw less than a newly connected agent does when its vault last kept that, for as long as the rules that said so aren't used.</summary>
+    internal bool SawLess { get; init; }
 }
 
 /// <summary>
@@ -190,6 +193,21 @@ public sealed record AgentRules
     /// <param name="agents">The agents, whose IDs count over the rules' own.</param>
     internal AgentRules AlsoKnowing(IReadOnlyList<KnownAgent> agents) =>
         this with { Agents = [.. agents.Concat(_agents).DistinctBy(agent => agent.Name, StringComparer.Ordinal).Take(MaximumAgents)] };
+
+    /// <summary>These rules once they start over: each agent that saw less is shown nothing until the person says what, unless they still say what is hidden from it.</summary>
+    internal AgentRules KeepingLessSeen() => this with
+    {
+        Agents = [.. _agents.Select(agent => agent with { SawLess = false })],
+        Sentences = Sentences with
+        {
+            Seen =
+            [
+                .. Sentences.Seen,
+                .. _agents.Where(agent => agent.SawLess && !SeenChoice.IsLessThanNew(Sentences, Who.Agent(agent.Name)))
+                    .Select(agent => new SightSentence(AccessStatement.NewId(), Who.Agent(agent.Name), AccessPlace.Everywhere, Sight.Unlisted)),
+            ],
+        },
+    };
 
     /// <summary>These rules asking about every value a never doesn't refuse, while the rules a person set can't be followed.</summary>
     internal AgentRules AskingByDefault() => this with { AsksUnlessBlocked = true };

@@ -365,6 +365,25 @@ public sealed class LateAnswerTests : IDisposable
         Assert.Equal("first-password", _vault.Find(_github)!.Password);
     }
 
+    /// <summary>What the person has begun is never ended by time alone, not by the hour a request waits either.</summary>
+    [Fact]
+    public async Task A_card_the_person_has_begun_to_answer_is_answered_however_long_it_takes()
+    {
+        _person.IsBegun = true;
+        var asked = SaveAsync();
+        var card = await _person.NextAsync();
+        _clock.Advance(ApprovalLimits.Default.Window);
+        Assert.Equal(AuditMethod.TimedOut, (await asked).Method);
+
+        _clock.Advance(OpenQuestion.KeptFor + TimeSpan.FromMinutes(5));
+        Assert.Single(_gate.Open);
+        card.TrySetResult(ApprovalAnswer.ApprovedOnce);
+
+        await Eventually.HoldsAsync(() => _vault.Find(_github)!.Password == _typed, _patience, "the value was not saved");
+        Assert.Equal(AuditDecision.Granted, (await SaveAsync()).Decision);
+        Assert.Equal(1, _person.Shown);
+    }
+
     [Theory]
     [InlineData("deny")]
     [InlineData("save")]
@@ -825,6 +844,8 @@ public sealed class LateAnswerTests : IDisposable
 
         internal AgentAsk? Last { get; private set; }
 
+        internal bool IsBegun { get; set; }
+
         internal async Task<TaskCompletionSource<ApprovalAnswer>> NextAsync()
         {
             Assert.True(await _raised.WaitAsync(_patience, Token), "no card was shown");
@@ -835,6 +856,7 @@ public sealed class LateAnswerTests : IDisposable
         public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
             Last = question.Ask;
+            CardOutlook.Current!.IsBegun = IsBegun;
             var card = new TaskCompletionSource<ApprovalAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
             using var withdrawn = cancellationToken.Register(() => card.TrySetCanceled(cancellationToken));
             Interlocked.Increment(ref _shown);
