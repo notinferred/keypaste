@@ -31,6 +31,7 @@ public sealed class HomeContentsTests : IDisposable
         [
             "account.json", "account-pending.json", "audit.jsonl.lock", "agents.id.lock", "browser-hosts.toml.lock", "sessions/app.lock", $"sessions/{_vault}.lock",
             $"sessions/{_vault}.owner", $"sessions/app-start-{_vault}", "crash-reports/running", $"crash-reports/{new string('a', 64)}.json",
+            $"site-icons/{_vault}", $"site-icons/.{_vault}.{_vault}.tmp",
             "updates/1.2.3/keypaste-app-1.2.3-osx-arm64.dmg", $".app.toml.{_vault}.tmp", $"agents/.{_vault}.toml.{_vault}.tmp",
         ];
         Write(Home, ["audit.jsonl", .. settings, .. passing, "uninstalled"]);
@@ -45,7 +46,7 @@ public sealed class HomeContentsTests : IDisposable
         Assert.Equal(["audit.jsonl"], Paths(contents, HomeEntryKind.Log));
         Assert.Subset(Paths(contents, HomeEntryKind.Settings), new HashSet<string>(settings));
         Assert.Subset(Paths(contents, HomeEntryKind.Delete), new HashSet<string>(passing));
-        Assert.Equal(["agents", "agents/old", "crash-reports", "folders", "save-counts", "sessions", "updates", "updates/1.2.3", "updates/1.2.3/work"], Paths(contents, HomeEntryKind.Folder).Order(StringComparer.Ordinal));
+        Assert.Equal(["agents", "agents/old", "crash-reports", "folders", "save-counts", "sessions", "site-icons", "updates", "updates/1.2.3", "updates/1.2.3/work"], Paths(contents, HomeEntryKind.Folder).Order(StringComparer.Ordinal));
 
         var folders = contents.Entries.Where(entry => entry.Kind == HomeEntryKind.Folder).Select(entry => entry.Path).ToList();
         Assert.True(folders.IndexOf("updates/1.2.3/work") < folders.IndexOf("updates/1.2.3") && folders.IndexOf("updates/1.2.3") < folders.IndexOf("updates"), "a folder is removed before what it holds");

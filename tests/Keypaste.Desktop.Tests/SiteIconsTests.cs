@@ -498,7 +498,7 @@ public sealed class SiteIconsTests
     // The library has answered before the app has taken the answer, and the wait runs from when the app takes it.
     private static bool Refused(FakeIconLibrary library) => library.Limits.Free(library.Clock.GetUtcNow()) == 0;
 
-    private static void Until(Func<bool> done)
+    internal static void Until(Func<bool> done)
     {
         var until = DateTime.UtcNow.AddSeconds(20);
         RenderedShell.Drain();

@@ -17,7 +17,6 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="keypaste is released under the AGPL-3.0 license."></a>
-  <a href="https://github.com/notinferred/keypaste/releases"><img src="https://img.shields.io/github/v/release/notinferred/keypaste?label=release&color=brightgreen" alt="Latest keypaste release"></a>
 </p>
 
 <p align="center"><img src="docs/demo/keypaste-demo.gif" width="720" alt="./deploy.sh stops because STRIPE_KEY is not set. An agent asks keypaste for it; in the app's prompt you type the value and choose Use once, then let the agent run ./deploy.sh once with it. keypaste keeps nothing."></p>

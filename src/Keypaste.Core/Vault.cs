@@ -2917,6 +2917,17 @@ public sealed class Vault : IDisposable
         return true;
     }
 
+    /// <summary>The websites items outside the recycle bin and keypaste's own groups have an icon asked for (<see cref="Web.IconSite.Of"/>); no field but the web address is read.</summary>
+    internal IReadOnlySet<string> ReadIconSites()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadIconSites();
+        }
+    }
+
     /// <summary>Each distinct username an entry outside the recycle bin and keypaste's own groups holds, with how many entries hold it, for a username box to suggest; no other field is read.</summary>
     public IReadOnlyDictionary<string, int> ReadUsernameUses()
     {
@@ -5099,8 +5110,12 @@ public sealed class Vault : IDisposable
         // Nothing released under the old factors is reused under the new ones, and nothing
         // is read from this vault while its file is being replaced.
         bool wasPending;
+        Action? putBackIconsKey;
         lock (_state)
         {
+            // Whoever holds an old copy and its old password can read the key in it, so the saved website icons get another in this save.
+            // No edit names it, since the person changed no item.
+            putBackIconsKey = SiteIcons.SiteIconKey.Replace(new VaultUpkeep(_interop));
             wasPending = _pending;
             _pending = true;
             _changes++;
@@ -5129,6 +5144,7 @@ public sealed class Vault : IDisposable
             if (pending.Committed)
             {
                 _rekeyed = true;
+                SiteIcons.SavedSiteIcons.Delete(_claim!.Home, _claim.Vault);
             }
             else
             {
@@ -5136,6 +5152,11 @@ public sealed class Vault : IDisposable
 
                 lock (_state)
                 {
+                    if (!_disposed)
+                    {
+                        putBackIconsKey?.Invoke();
+                    }
+
                     _pending = wasPending;
                 }
             }

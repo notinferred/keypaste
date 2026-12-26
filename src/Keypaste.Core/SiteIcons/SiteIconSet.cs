@@ -20,6 +20,12 @@ public sealed class SiteIconSet
     /// <summary>The answer for a website the library has no icon for.</summary>
     public static SiteIconSet None { get; } = new(string.Empty, []);
 
+    /// <summary>How many icons it holds.</summary>
+    internal int Count => _paths.Count;
+
+    /// <summary>Its icons as <see cref="TryRead"/> reads them.</summary>
+    internal string ToText() => string.Concat(_paths.Select(icon => $"{icon.Key} {icon.Value}\n"));
+
     /// <summary>The icon of a host: its own where the site has one for that very host, else the site's.</summary>
     /// <param name="host">The host, from <see cref="Web.IconSite.Of"/>.</param>
     /// <returns>The icon, or null when there is none or it is not path data within <see cref="IconPath"/>'s limits.</returns>

@@ -227,6 +227,9 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
         ArgumentNullException.ThrowIfNull(vault);
 
         var path = PathOf(vault.Session);
+
+        // Before the lock, which would save them.
+        vault.Session.ForgetSiteIcons();
         Close(vault);
         return path is null || RememberedVaults.Forget(vault.Session.Home, path);
     }

@@ -113,6 +113,7 @@ internal static class Program
                         OpenAgain = OperatingSystem.IsMacOS() ? MacForward.Come : null,
                         FollowStart = OperatingSystem.IsMacOS() ? MacStart.Follow : null,
                         HideApp = OperatingSystem.IsMacOS() ? MacDock.Hide : null,
+                        WindowCover = OperatingSystem.IsMacOS() ? () => new MacWindowCover() : null,
                         SendBehind = OperatingSystem.IsMacOS() ? null : WindowLowering.SendBehind,
                         RaiseWithoutFocus = WindowRaising.RaiseWithoutFocus,
                         WindowKeyboard = OperatingSystem.IsMacOS() ? new MacWindowKeyboard() : new SystemWindowKeyboard(),
