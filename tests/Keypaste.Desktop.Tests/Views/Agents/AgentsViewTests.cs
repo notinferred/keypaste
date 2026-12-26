@@ -32,6 +32,13 @@ public sealed class AgentsViewTests
             ("repair", screen => screen.Page!.RepairCommand.Execute(null)),
             ("disconnect", screen => screen.Page!.DisconnectCommand.Execute(null)),
             ("question", screen => screen.Page!.Others[^1].PressCommand.Execute(null)),
+            ("question-stopped", screen =>
+            {
+                screen.Page!.Others[^1].PressCommand.Execute(null);
+                screen.OwnQuestion!.ChangeCommand.Execute(null);
+                screen.Page.Others[^1].PressCommand.Execute(null);
+                Assert.True(screen.OwnQuestion!.IsStopped);
+            }),
             ("projects", screen => OpenSee(screen, "Projects…")),
             ("picker", screen => OpenSee(screen, "You pick…")),
             ("connected", screen => OpenConnect(screen).ConnectCommand.Execute(null)),
@@ -39,7 +46,15 @@ public sealed class AgentsViewTests
             ("add", screen => screen.Page!.AddPlaceCommand.Execute(null)),
         })
         {
-            using var on = new AgentsSample("shopfront") { Question = AgentsSample.OwnQuestion, IsQuestionStopped = true }.WithClaude().WithDeeds();
+            using var on = new AgentsSample("shopfront") { IsQuestionStopped = true }.WithClaude().WithDeeds();
+            on.Question = AgentsSample.OwnQuestion with
+            {
+                ChangeAsync = () =>
+                {
+                    on.Question = AgentsSample.StoppedQuestion;
+                    return Task.FromResult<string?>(null);
+                },
+            };
             using var app = Shown(on, out var screen);
             open(screen);
             RenderedShell.Drain();

@@ -26,6 +26,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     private bool _showsReading;
     private bool _showsChanges;
     private ToolQuestion? _question;
+    private bool _isLeft;
 
     /// <param name="access">What decides, and what there is to pick from.</param>
     /// <param name="tools">The tools, for what loads keypaste and the question a tool asks by itself.</param>
@@ -36,11 +37,10 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     {
         (_access, _tools, _clock, _owner, Agent) = (access, tools, clock, owner, agent);
         Refresh(agent);
-        Looking = LookForQuestionAsync();
     }
 
     /// <summary>The look for the question its tool asks by itself.</summary>
-    internal Task Looking { get; private set; }
+    internal Task Looking { get; private set; } = Task.CompletedTask;
 
     /// <summary>Whose page it is, or null for all agents.</summary>
     internal ConnectedAgent? Agent { get; private set; }
@@ -126,6 +126,15 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     /// <param name="agent">What is known of the agent now, or null for all agents.</param>
     internal void Refresh(ConnectedAgent? agent)
     {
+        Fill(agent);
+        Looking = LookForQuestionAsync();
+    }
+
+    /// <summary>Ends it, so a look still under way shows nothing.</summary>
+    internal void Leave() => _isLeft = true;
+
+    private void Fill(ConnectedAgent? agent)
+    {
         Agent = agent;
         IsBesideAll = agent is not null && _access.Agents.Count > 1;
         _titles = _access.Holds.Items.DistinctBy(item => item.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(item => item.Id, item => item.Title, StringComparer.OrdinalIgnoreCase);
@@ -147,6 +156,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
             .. _page.Overrides().Select(row => Said(row, row.Name)),
             .. _page.HasOwnSight ? [Seen()] : (IEnumerable<AgentSettingWords>)[],
             .. _page.HasOwnSuggest ? Suggesting() : [],
+            .. OwnQuestion(),
         ]);
 
         Today.Clear();
@@ -266,21 +276,40 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
     private async Task LookForQuestionAsync()
     {
-        if (Tool is { } tool)
+        var found = Tool is { } tool ? await _tools.QuestionAsync(tool) : null;
+
+        if (_isLeft)
         {
-            _question = await _tools.QuestionAsync(tool);
-            Refresh(Agent);
+            return;
+        }
+
+        (var before, _question) = (_question, found);
+
+        if ((before?.File, before?.IsStopped) != (_question?.File, _question?.IsStopped))
+        {
+            Fill(Agent);
         }
     }
 
     private IEnumerable<AgentSettingWords> OwnQuestion() => (_question, Tool) is not ({ } question, { } tool) ? [] :
     [
-        new AgentSettingWords("own-question", [new Word(UseText.OwnQuestionOf(tool.Name))], SettingWords.Answer(AccessRule.Ask))
+        new AgentSettingWords("own-question", [new Word(UseText.OwnQuestionOf(tool.Name))], question.IsStopped ? Strings.DoesntAsk : SettingWords.Answer(AccessRule.Ask))
         {
-            Signs = AnswerSigns.Of([AccessRule.Ask]),
-            Press = () => _owner.Show(new OwnQuestionViewModel(question, tool, CloseQuestion) { Mark = Mark, Icon = Icon }),
+            Signs = AnswerSigns.Of([question.IsStopped ? AccessRule.Allow : AccessRule.Ask]),
+            Press = () => Looking = OpenQuestionAsync(),
         },
     ];
+
+    // Read again first, so the sheet shows the lines as the file has them now.
+    private async Task OpenQuestionAsync()
+    {
+        await LookForQuestionAsync();
+
+        if (!_isLeft && (_question, Tool) is ({ } question, { } tool))
+        {
+            _owner.Show(new OwnQuestionViewModel(question, tool, CloseQuestion) { Mark = Mark, Icon = Icon });
+        }
+    }
 
     private void CloseQuestion()
     {

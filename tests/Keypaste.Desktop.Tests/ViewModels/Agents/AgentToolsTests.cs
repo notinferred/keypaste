@@ -1,6 +1,7 @@
 using Keypaste.Core.Clients;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Agents;
 using Xunit;
 
@@ -64,21 +65,125 @@ public sealed class AgentToolsTests : IDisposable
     }
 
     [Fact]
-    public async Task The_tools_own_question_is_stopped_by_the_lines_shown_and_not_offered_again()
+    public async Task The_tools_own_question_is_stopped_by_the_lines_shown_and_asked_again_without_them()
     {
         _computer.ClaudeCode(connected: true);
-        var settings = _computer.Seed(Path.Combine(".claude", "settings.json"), """{"model": "opus"}""");
+        var settings = _computer.Seed(Path.Combine(".claude", "settings.json"), """{"model": "opus", "permissions": {"allow": ["Read"]}}""");
         var question = await _tools.QuestionAsync(Tool(McpClient.ClaudeCodeId));
         Assert.EndsWith("settings.json", question!.File, StringComparison.Ordinal);
-        Assert.Equal("""{"model": "opus"}""", await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken));
+        Assert.False(question.IsStopped);
+        Assert.DoesNotContain("keypaste", await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken), StringComparison.Ordinal);
 
-        Assert.Null(await question.StopAsync());
+        Assert.Null(await question.ChangeAsync());
 
         using var shown = System.Text.Json.JsonDocument.Parse($"{{{question.Lines}}}");
-        using var written = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken));
-        Assert.True(System.Text.Json.JsonElement.DeepEquals(shown.RootElement.GetProperty("permissions"), written.RootElement.GetProperty("permissions")));
-        Assert.Equal("opus", written.RootElement.GetProperty("model").GetString());
-        Assert.Null(await _tools.QuestionAsync(Tool(McpClient.ClaudeCodeId)));
+        Assert.Equal([.. Allowed(shown), "Read"], Allowed(await Written()));
+
+        var stopped = await _tools.QuestionAsync(Tool(McpClient.ClaudeCodeId));
+        Assert.True(stopped!.IsStopped);
+        Assert.Equal("\"mcp__keypaste__find\"\n\"mcp__keypaste__ask\"", stopped.Lines);
+        Assert.Null(await stopped.ChangeAsync());
+
+        using var left = await Written();
+        Assert.Equal(["Read"], Allowed(left));
+        Assert.Equal("opus", left.RootElement.GetProperty("model").GetString());
+        Assert.False((await _tools.QuestionAsync(Tool(McpClient.ClaudeCodeId)))!.IsStopped);
+
+        async Task<System.Text.Json.JsonDocument> Written() => System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken));
+
+        static IEnumerable<string?> Allowed(System.Text.Json.JsonDocument of) => of.RootElement.GetProperty("permissions").GetProperty("allow").EnumerateArray().Select(rule => rule.GetString());
+    }
+
+    [Theory]
+    [InlineData("""{"permissions": {"allow": ["mcp__keypaste__find", "mcp__keypaste__ask"]}}""", true)]
+    [InlineData("""{"permissions": {"allow": ["mcp__keypaste__find"]}}""", false)]
+    public async Task A_line_put_in_or_taken_out_by_hand_is_seen(string text, bool isStopped)
+    {
+        _computer.ClaudeCode(connected: true);
+        _computer.Seed(Path.Combine(".claude", "settings.json"), text);
+        Assert.Equal(isStopped, (await _tools.QuestionAsync(Tool(McpClient.ClaudeCodeId)))!.IsStopped);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Settings_that_cant_be_read_are_left_alone_and_the_reason_is_given(bool isStopped)
+    {
+        const string Broken = "{ not json";
+        _computer.ClaudeCode(connected: true);
+        var settings = _computer.Seed(Path.Combine(".claude", "settings.json"), isStopped ? """{"permissions": {"allow": ["mcp__keypaste__find", "mcp__keypaste__ask"]}}""" : Broken);
+        var question = await _tools.QuestionAsync(Tool(McpClient.ClaudeCodeId));
+        Assert.Equal(isStopped, question!.IsStopped);
+        await File.WriteAllTextAsync(settings, Broken, TestContext.Current.CancellationToken);
+
+        Assert.Contains("settings.json", await question.ChangeAsync(), StringComparison.Ordinal);
+        Assert.Equal(Broken, await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData("codex", "# mine\nmodel = \"gpt\" # the big one\n\n[mcp_servers.other]\ncommand = \"o\"\n# the end\n")]
+    [InlineData("codex", "# mine\r\nmodel = \"gpt\"\r\n\r\n[mcp_servers.other]\r\ncommand = \"o\"")]
+    [InlineData("codex", "# mine\nmodel = \"gpt\"")]
+    [InlineData("devin", "{\n  // mine\n  \"theme\":   \"dark\",\n  \"permissions\": {\n    \"deny\": [\"Read(./.env)\"], // never\n    \"allow\": [\n      \"Bash(ls)\", // listing\n      \"WebSearch\"\n    ]\n  }\n}\n")]
+    [InlineData("devin", "{\r\n\t\"permissions\": {\r\n\t\t\"allow\": [\r\n\t\t\t/* mine */\r\n\t\t\t\"Bash(ls)\"\r\n\t\t]\r\n\t}\r\n}")]
+    public async Task Stopping_a_question_and_asking_again_leaves_the_persons_own_lines_byte_for_byte(string id, string mine)
+    {
+        var file = QuestionFile(id);
+        Write(file, mine);
+        using var on = Connected(id);
+        using AgentsViewModel screen = new(on, _tools, null, on.Clock, () => { });
+        Assert.False((await OpenQuestionAsync(screen)).IsStopped);
+
+        await screen.OwnQuestion!.ChangeCommand.ExecuteAsync(null);
+
+        Assert.Null(screen.Sheet);
+        var stopped = await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken);
+
+        if (id == "codex")
+        {
+            Assert.StartsWith(mine, stopped, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Equal(mine, string.Join('\n', stopped.Split('\n').Where(line => !line.Contains("mcp__keypaste__", StringComparison.Ordinal))));
+        }
+
+        Assert.True((await OpenQuestionAsync(screen)).IsStopped);
+        await screen.OwnQuestion!.ChangeCommand.ExecuteAsync(null);
+
+        Assert.Null(screen.Sheet);
+        Assert.Equal(System.Text.Encoding.UTF8.GetBytes(mine), await File.ReadAllBytesAsync(file, TestContext.Current.CancellationToken));
+        Assert.False((await OpenQuestionAsync(screen)).IsStopped);
+    }
+
+    [Fact]
+    public async Task Gemini_CLIs_question_has_a_file_of_its_own_and_the_persons_policies_stay_byte_for_byte()
+    {
+        const string Mine = "# mine\n[[rule]]\ntoolName = \"run_shell_command\"\ndecision = \"ask_user\" # always\npriority = 200";
+        var file = QuestionFile("gemini-cli");
+        var policy = Path.Combine(Path.GetDirectoryName(file)!, "mine.toml");
+        Write(policy, Mine);
+        using var on = Connected("gemini-cli");
+        using AgentsViewModel screen = new(on, _tools, null, on.Clock, () => { });
+        Assert.False((await OpenQuestionAsync(screen)).IsStopped);
+
+        await screen.OwnQuestion!.ChangeCommand.ExecuteAsync(null);
+
+        Assert.True(File.Exists(file));
+        Assert.Equal(Mine, await File.ReadAllTextAsync(policy, TestContext.Current.CancellationToken));
+        Assert.True((await OpenQuestionAsync(screen)).IsStopped);
+        await screen.OwnQuestion!.ChangeCommand.ExecuteAsync(null);
+
+        Assert.Equal([policy], Directory.GetFiles(Path.GetDirectoryName(file)!));
+        Assert.Equal(Mine, await File.ReadAllTextAsync(policy, TestContext.Current.CancellationToken));
+        Assert.False((await OpenQuestionAsync(screen)).IsStopped);
+
+        // The person's own lines under the name keypaste's file has are never written over.
+        Write(file, Mine);
+        Assert.False((await OpenQuestionAsync(screen)).IsStopped);
+        await screen.OwnQuestion!.ChangeCommand.ExecuteAsync(null);
+        Assert.Contains("keypaste.toml", screen.OwnQuestion!.Problem, StringComparison.Ordinal);
+        Assert.Equal(Mine, await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -215,6 +320,29 @@ public sealed class AgentToolsTests : IDisposable
         _tools.Dispose();
         _session.Dispose();
         _fixture.Dispose();
+    }
+
+    private static AgentsSample Connected(string id)
+    {
+        AgentsSample on = new();
+        on.Set(new ConnectedAgent(id, id, AgentPresence.Seen));
+        return on;
+    }
+
+    private static async Task<OwnQuestionViewModel> OpenQuestionAsync(AgentsViewModel screen)
+    {
+        await screen.Page!.Looking;
+        screen.Page.Others[^1].PressCommand.Execute(null);
+        await screen.Page.Looking;
+        return screen.OwnQuestion!;
+    }
+
+    private string QuestionFile(string id) => McpOwnQuestion.Read(McpClientCatalog.Find(id)!, _computer.Machine)!.Path;
+
+    private static void Write(string file, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, text);
     }
 
     private AgentTool Tool(string id) => _tools.Tools.Single(tool => tool.Id == id);
