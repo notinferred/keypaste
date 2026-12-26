@@ -74,11 +74,16 @@ internal static class WindowChrome
 
     /// <summary>Room the title bar's content leaves at its right for the ≡ app menu and the window controls the platform draws, which no zoom scales.</summary>
     /// <remarks>macOS needs none: its traffic lights sit at the left.</remarks>
-    public static Thickness CaptionInset(double zoom) =>
-        DrawnSystem.IsMac ? default : new Thickness(0, 0, (CaptionButtonsWidth / zoom) + MenuButtonWidth, 0);
+    /// <param name="zoom">The zoom the title bar is drawn at.</param>
+    /// <param name="inOwnTitleBar">Whether the window controls are over keypaste's title bar, which is the window's <see cref="Avalonia.Controls.Window.IsExtendedIntoWindowDecorations"/>.</param>
+    public static Thickness CaptionInset(double zoom, bool inOwnTitleBar) =>
+        DrawnSystem.IsMac ? default : new Thickness(0, 0, AfterMenuButton(zoom, inOwnTitleBar) + MenuButtonWidth, 0);
 
-    /// <summary>The width the platform's window controls take at the title bar's right: none on macOS.</summary>
-    public static double CaptionButtonsWidth => CaptionButtonsWidthFor(DrawnSystem.Current);
+    /// <summary>What stands after the ≡ app menu: the window controls, or the bar's own padding where a Linux desktop draws them in a title bar of its own above.</summary>
+    private static double AfterMenuButton(double zoom, bool inOwnTitleBar) =>
+        inOwnTitleBar || DrawnSystem.Current != DesktopSystem.Linux
+            ? CaptionButtonsWidthFor(DrawnSystem.Current) / zoom
+            : BarPad - Token.Of<double>("KpAppMenuGap");
 
     /// <summary>The width <paramref name="system"/>'s window controls take: three buttons on Windows, three circles with a gap beside each and before the first on Linux.</summary>
     public static double CaptionButtonsWidthFor(DesktopSystem system) => system switch
@@ -88,8 +93,8 @@ internal static class WindowChrome
         _ => 0,
     };
 
-    /// <summary>Where the ≡ app menu's button sits: at the title bar's right, just before the window controls, which no zoom scales.</summary>
-    public static Thickness MenuButtonMargin(double zoom) => new(0, 0, (CaptionButtonsWidth / zoom) + Token.Of<double>("KpAppMenuGap"), 0);
+    /// <summary>Where the ≡ app menu's button sits: at the title bar's right, just before the window controls, which no zoom scales, or at the bar's end where there are none.</summary>
+    public static Thickness MenuButtonMargin(double zoom, bool inOwnTitleBar) => new(0, 0, AfterMenuButton(zoom, inOwnTitleBar) + Token.Of<double>("KpAppMenuGap"), 0);
 
     /// <summary>The ≡ app menu's button and the gap after it, on Windows and Linux.</summary>
     public static double MenuButtonWidth => Token.Of<double>("KpAppMenuRoom");

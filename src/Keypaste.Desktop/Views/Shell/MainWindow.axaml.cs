@@ -323,7 +323,7 @@ internal sealed partial class MainWindow : Window
     private void ApplyZoom()
     {
         ExtendClientAreaTitleBarHeightHint = WindowChrome.TitleBarHeight * InterfaceZoom.Factor;
-        this.FindControl<Button>("MenuButton")!.Margin = WindowChrome.MenuButtonMargin(InterfaceZoom.Factor);
+        PlaceMenuButton();
         CentreMacButtons();
         var minimum = HoldMinimum();
 
@@ -341,6 +341,9 @@ internal sealed partial class MainWindow : Window
         Width = Math.Max(Width, minimum.Width);
         Height = Math.Max(Height, minimum.Height);
     }
+
+    private void PlaceMenuButton() =>
+        this.FindControl<Button>("MenuButton")!.Margin = WindowChrome.MenuButtonMargin(InterfaceZoom.Factor, IsExtendedIntoWindowDecorations);
 
     private void CentreMacButtons() =>
         _macButtons?.Centre(WindowChrome.TitleBarRoom * InterfaceZoom.Factor, WindowChrome.BarPad, FlowDirection);
@@ -383,6 +386,11 @@ internal sealed partial class MainWindow : Window
         if (change.Property == FlowDirectionProperty || change.Property == WindowStateProperty)
         {
             CentreMacButtons();
+        }
+
+        if (_root is not null && change.Property == IsExtendedIntoWindowDecorationsProperty)
+        {
+            PlaceMenuButton();
         }
 
         if (change.Property == ActualTransparencyLevelProperty)

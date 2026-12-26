@@ -117,11 +117,12 @@ public sealed class SidebarAddTests
         Assert.False(shell.Session.IsUnlocked);
     });
 
-    /// <summary>On Windows and Linux New and Lock move to the title bar's left, and the ≡ app menu sits just before the window controls.</summary>
+    /// <summary>On Windows and Linux New and Lock move to the title bar's left, and the ≡ app menu sits just before the window controls, or at the bar's end on a Linux desktop that draws them in a title bar of its own.</summary>
     [Theory]
-    [InlineData("Windows")]
-    [InlineData("Linux")]
-    public Task On_Windows_and_Linux_New_and_Lock_sit_at_the_left_and_the_app_menu_before_the_window_controls(string drawnAs) => HeadlessSession.On(() =>
+    [InlineData("Windows", true)]
+    [InlineData("Linux", true)]
+    [InlineData("Linux", false)]
+    public Task On_Windows_and_Linux_New_and_Lock_sit_at_the_left_and_the_app_menu_before_the_window_controls(string drawnAs, bool inOwnTitleBar) => HeadlessSession.On(() =>
     {
         var system = Enum.Parse<DesktopSystem>(drawnAs);
         var was = DrawnSystem.Current;
@@ -131,6 +132,8 @@ public sealed class SidebarAddTests
         {
             using var shell = new RenderedShell("keypaste-title-bar-system-");
             shell.Window.UseMenuButton(new MenuFlyout());
+            DrawnDecorations.SayInOwnTitleBar(shell.Window, inOwnTitleBar);
+            var (controls, controlsAt200) = inOwnTitleBar ? (WindowChrome.CaptionButtonsWidthFor(system) + 4, WindowChrome.CaptionButtonsWidthFor(system) + 8) : (WindowChrome.BarPad, WindowChrome.BarPad * 2);
             shell.Window.Width = 1280;
             shell.Show<EntriesViewModel>(DestinationKind.Entries);
             shell.Frame();
@@ -145,7 +148,7 @@ public sealed class SidebarAddTests
 
             var menu = shell.Window.FindControl<Button>("MenuButton")!;
             Assert.True(menu.IsEffectivelyVisible);
-            Assert.Equal(1280 - WindowChrome.CaptionButtonsWidthFor(system) - 4, Left(menu) + menu.Bounds.Width, 0.5);
+            Assert.Equal(1280 - controls, Left(menu) + menu.Bounds.Width, 0.5);
 
             // At the largest text size the window controls keep their width, so the menu still sits just before them, clear of the search.
             InterfaceZoom.Set(200);
@@ -153,7 +156,7 @@ public sealed class SidebarAddTests
             RenderedShell.Drain();
             shell.Frame();
             double Right(Control control) => control.TranslatePoint(new Point(control.Bounds.Width, 0), shell.Window)!.Value.X;
-            Assert.Equal(shell.Window.ClientSize.Width - WindowChrome.CaptionButtonsWidthFor(system) - 8, Right(menu), 0.5);
+            Assert.Equal(shell.Window.ClientSize.Width - controlsAt200, Right(menu), 0.5);
             Assert.True(Right(search) <= Left(menu), $"the search ends at {Right(search)}, over the menu at {Left(menu)}");
         }
         finally
