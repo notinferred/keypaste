@@ -328,9 +328,17 @@ public sealed class PromptQueueTests
         {
             Withdrawals.AddOwner(vault);
 
-            // As the app's gate does, which is what lets a begun card outlast its time.
-            _gate.KeepsUnanswered = kind == "typed";
-            return kind == "typed" ? Kept(_gate.AskAsync([kind], _on.Question(_on.AddWebhook()), vault).AsTask()) : AskEdit(vault);
+            if (kind != "typed")
+            {
+                return AskEdit(vault);
+            }
+
+            // As the app asks for an agent, which is what lets a begun card outlast its time.
+            _gate.KeepsUnanswered = true;
+            LateAsk.Current = new LateAsk("one", finishes: false, kind, "deploy") { Call = Deadline.Starting(Clock, ApprovalLimits.Default.Window) };
+            var asked = _gate.AskAsync([kind], _on.Question(_on.AddWebhook()), vault, "agent\0claude-code").AsTask();
+            LateAsk.Current = null;
+            return Kept(asked);
         }
 
         private Task<T> Kept<T>(Task<T> asking)
