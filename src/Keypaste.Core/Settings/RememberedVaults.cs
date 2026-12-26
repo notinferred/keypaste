@@ -1,5 +1,6 @@
 using Keypaste.Core.Home;
 using Keypaste.Core.Recent;
+using Keypaste.Core.SiteIcons;
 
 namespace Keypaste.Core.Settings;
 
@@ -10,7 +11,7 @@ namespace Keypaste.Core.Settings;
 public static class RememberedVaults
 {
     /// <summary>
-    /// Forgets a vault everywhere it is listed. When it was the chosen vault, the most recently opened vault still there is
+    /// Forgets a vault everywhere it is listed, and deletes the website icons saved for it. When it was the chosen vault, the most recently opened vault still there is
     /// chosen instead, then one the account holds, else none.
     /// </summary>
     /// <param name="home">The value of <c>KEYPASTE_HOME</c>, or null.</param>
@@ -20,6 +21,8 @@ public static class RememberedVaults
     public static bool Forget(string? home, string vaultPath)
     {
         ArgumentException.ThrowIfNullOrEmpty(vaultPath);
+
+        SavedSiteIcons.Delete(KeypasteHome.Resolve(home), Identity(home, vaultPath));
 
         var recentPath = KeypasteHome.RecentPath(home);
         var recent = RecentVaults.Load(recentPath);
@@ -70,6 +73,9 @@ public static class RememberedVaults
         IReadOnlyList<RecentVault> moved = [.. recent
             .Where(vault => !(listsBoth && ChosenVault.Same(vault.Path, from)))
             .Select(vault => ChosenVault.Same(vault.Path, from) ? vault with { Path = full } : vault)];
+        // Its identity goes with its path, so what was saved under the old one would never be read again.
+        SavedSiteIcons.Delete(KeypasteHome.Resolve(home), Identity(home, from));
+
         var recentWritten = !recent.Any(vault => ChosenVault.Same(vault.Path, from)) || RecentVaults.Save(recentPath, moved);
 
         var settingsPath = KeypasteHome.SettingsPath(home);
@@ -95,6 +101,14 @@ public static class RememberedVaults
         }
 
         return AppSettings.Save(settingsPath, settings with { AccountVaults = held, Vault = chosen, QuickUnlock = choices }) && recentWritten;
+    }
+
+    /// <summary>Empties the recent vaults, and deletes the website icons saved for every vault.</summary>
+    /// <param name="home">The value of <c>KEYPASTE_HOME</c>, or null.</param>
+    public static void ClearRecent(string? home)
+    {
+        RecentVaults.Save(KeypasteHome.RecentPath(home), []);
+        SavedSiteIcons.DeleteAll(KeypasteHome.Resolve(home));
     }
 
     /// <summary>Forgets what was chosen for a vault's quick unlock alone, so it is off and may be suggested again.</summary>

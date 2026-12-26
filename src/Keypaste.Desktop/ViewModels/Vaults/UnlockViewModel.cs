@@ -1449,7 +1449,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// <summary>Forgets every vault, as File › Open recent › Clear menu asks.</summary>
     internal void ForgetAll()
     {
-        RecentVaults.Save(KeypasteHome.RecentPath(_home), []);
+        RememberedVaults.ClearRecent(_home);
         Reload();
     }
 

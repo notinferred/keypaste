@@ -17,6 +17,7 @@
       disclosure            an expander's header toggle
       sm / lg               small and large word buttons
       busy                  keeps its appearance and its width while its command runs and takes no presses
+    A quiet button whose words line up with the text around it sets ctl:WordsInLine.At and keeps its variant's padding.
   -->
 
   <Style Selector="Button > StackPanel.icon-label">
@@ -325,6 +326,37 @@
                 BoxShadow="{DynamicResource KpFocus}" />
       </FocusAdornerTemplate>
     </Setter>
+  </Style>
+  <!-- The face reaches past the words' column by the button's own padding, and its focus ring with it. The words keep to the column, busy or not. -->
+  <Style Selector=":is(Button)[(ctl|WordsInLine.At)=Start]">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border AdornerLayer.IsClipEnabled="False"
+                IsHitTestVisible="False"
+                Margin="{Binding $self.((TemplatedControl)(AdornerLayer.AdornedElement)).Padding, Converter={x:Static ctl:WordsInLine.PastTheStart}}"
+                CornerRadius="{Binding $self.((TemplatedControl)(AdornerLayer.AdornedElement)).CornerRadius}"
+                BoxShadow="{DynamicResource KpFocus}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector=":is(Button)[(ctl|WordsInLine.At)=Start] /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Margin" Value="{Binding $self.Padding, Converter={x:Static ctl:WordsInLine.PastTheStart}}" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector=":is(Button)[(ctl|WordsInLine.At)=Both]">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border AdornerLayer.IsClipEnabled="False"
+                IsHitTestVisible="False"
+                Margin="{Binding $self.((TemplatedControl)(AdornerLayer.AdornedElement)).Padding, Converter={x:Static ctl:WordsInLine.PastBothEnds}}"
+                CornerRadius="{Binding $self.((TemplatedControl)(AdornerLayer.AdornedElement)).CornerRadius}"
+                BoxShadow="{DynamicResource KpFocus}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector=":is(Button)[(ctl|WordsInLine.At)=Both] /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Margin" Value="{Binding $self.Padding, Converter={x:Static ctl:WordsInLine.PastBothEnds}}" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
   </Style>
   <!-- Editors, scrolling rows, switches and sliders draw focus on their own surface. -->
   <Style Selector="TextBox, ctl|SearchField, ctl|MaskedInput, ctl|SecretEditor, ComboBox, ComboBoxItem, ListBoxItem, MenuItem,

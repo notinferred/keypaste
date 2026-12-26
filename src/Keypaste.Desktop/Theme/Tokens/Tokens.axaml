@@ -836,12 +836,12 @@
   <Thickness x:Key="KpFlowUnderTableMargin">0,10,0,0</Thickness>
   <!-- A part kept at full strength where a state would fade it, as a busy field keeps its hairline. -->
   <x:Double x:Key="KpOpacityRest">1</x:Double>
-  <!-- A row that reads as a field: its parts 8 apart, its × icon 4 in from the row's end. -->
+  <!-- A row that reads as a field: its parts 8 apart, 4 of them under the hover fill of its name; its × icon 4 in from the row's end. -->
   <x:Double x:Key="KpFlowRowGap">8</x:Double>
-  <Thickness x:Key="KpFlowRowIconEnd">0,0,4,0</Thickness>
-  <!-- Use a key: 10 under the field, the ghost's 8 kept at its end, its chevron 2 nearer its words. -->
+  <Thickness x:Key="KpFlowRowNamePadding">4,0</Thickness>
+  <Thickness x:Key="KpFlowRowRemoveReach">0,0,-2,0</Thickness>
+  <!-- Use a key: 10 under the field, its chevron 2 nearer its words. -->
   <Thickness x:Key="KpUseKeyMargin">0,10,0,0</Thickness>
-  <Thickness x:Key="KpUseKeyPadding">0,0,8,0</Thickness>
   <Thickness x:Key="KpUseKeyChevronMargin">-2,0,0,0</Thickness>
   <!-- A boxed table's rows: a row of words 14 in and 10 down; a row of a fixed height 14 in and 12 from its end; its columns 12 apart, an icon 10
        from its words, a name and its value 8 apart in a 110 name column. -->
@@ -929,7 +929,6 @@
   <x:Double x:Key="KpKindsMenuSpacing">7</x:Double>
   <x:Double x:Key="KpKindsMenuSpacing2">4</x:Double>
   <x:Double x:Key="KpKindsMenuHeight">36</x:Double>
-  <Thickness x:Key="KpKindsMenuPadding">0,0,8,0</Thickness>
   <Thickness x:Key="KpTitleMenuPadding">8,0</Thickness>
   <Thickness x:Key="KpTitleMenuMargin">10,0,16,0</Thickness>
   <Thickness x:Key="KpPaneTitleMenuMargin">28,0,16,0</Thickness>
@@ -1188,7 +1187,7 @@
   <Thickness x:Key="KpSheetWindowShadowRoom">24</Thickness>
   <x:Double x:Key="KpTermsMaxHeight">540</x:Double>
   <Thickness x:Key="KpTermsHeadMargin">0,0,0,16</Thickness>
-  <Thickness x:Key="KpTermsSectionsMargin">4,6,12,14</Thickness>
+  <Thickness x:Key="KpTermsSectionsMargin">12,6,12,14</Thickness>
   <Thickness x:Key="KpTermsSectionMargin">0,16,0,0</Thickness>
   <Thickness x:Key="KpTermsFirstParagraphMargin">0,4,0,0</Thickness>
   <x:Double x:Key="KpTermsLineHeight">20.15</x:Double>
@@ -1212,7 +1211,6 @@
   <Thickness x:Key="KpSheetsLineMargin">0,16,0,0</Thickness>
   <Thickness x:Key="KpSheetsDoneMargin">0,14,0,0</Thickness>
   <Thickness x:Key="KpSheetsLeftOutMargin">0,8,0,0</Thickness>
-  <Thickness x:Key="KpSheetsLeftOutPad">0,0,10,0</Thickness>
   <x:Double x:Key="KpSheetsDoneGap">8</x:Double>
   <Thickness x:Key="KpSheetsFootMargin">0,20,0,0</Thickness>
   <x:Double x:Key="KpSheetsGroupCheckWidth">24</x:Double>
@@ -1244,7 +1242,8 @@
   <Thickness x:Key="KpSheetsFormatPad">12</Thickness>
   <Thickness x:Key="KpSheetsPlainRowPad">0,5</Thickness>
   <Thickness x:Key="KpSheetsPlainRowsRule">0,0,0,1</Thickness>
-  <Thickness x:Key="KpSheetsScrollOutset">-4,-4,-12,-4</Thickness>
-  <Thickness x:Key="KpSheetsScrollInset">4,4,12,4</Thickness>
-  <Thickness x:Key="KpSheetsScrollRingMargin">-8,4,-8,0</Thickness>
+  <!-- What scrolls in a sheet may reach 12 past the sheet's column before it is cut: a button's face 8 and its outline 4, or the bar. -->
+  <Thickness x:Key="KpSheetsScrollOutset">-12,-4,-12,-4</Thickness>
+  <Thickness x:Key="KpSheetsScrollInset">12,4,12,4</Thickness>
+  <Thickness x:Key="KpSheetsScrollRingMargin">0,4,-8,0</Thickness>
 </ResourceDictionary>

@@ -89,7 +89,7 @@ Each target's OS floor in the definition carries one of these `floor_evidence` v
    - The guard's 40-minute wait ran out: nothing was uploaded, so re-run the release run once the tag's ci run has finished.
 
    `release.yml` then runs the [checks only a tag reaches](#checks-only-a-tag-reaches) and builds and tests the binaries.
-6. `release.yml`'s `notarize` job submits the macOS packages to Apple's notary service and waits for its answers, up to 90 minutes; no run fails while Apple works, and nothing is dispatched by hand. Once Apple has notarized them, the same run takes the stapled DMG, stages and attests the release, installs it through every package manager ([Installing before publication](#installing-before-publication)), publishes, and verifies what the public origin serves. It then copies a finished version to GitHub, or rehearses the copy for a candidate ([GitHub mirror](#github-mirror)). The run ends green unless a finished version's copy fails, which leaves the release itself complete. If Apple has not answered in 90 minutes, the job fails and nothing was uploaded: re-run the release run's failed jobs, which submit again. If an install fails, nothing was uploaded: fix it on `main` and cut a new version, as for any check that really fails.
+6. `release.yml`'s `notarize` job submits the macOS packages to Apple's notary service and waits for its answers, up to 90 minutes; no run fails while Apple works, and nothing is dispatched by hand. Once Apple has notarized them, the same run takes the stapled DMG, stages and attests the release, installs it through every package manager ([Installing before publication](#installing-before-publication)), publishes, and verifies what the public origin serves, and ends green. If Apple has not answered in 90 minutes, the job fails and nothing was uploaded: re-run the release run's failed jobs, which submit again. If an install fails, nothing was uploaded: fix it on `main` and cut a new version, as for any check that really fails.
 7. Record each published component in `published[]` by hand with `advertised: false`. Take `rids` from the files published for that version. For the app, also record the public package kinds for each RID in `package_kinds`. Check these lists against the tag's definition and attested manifests. Older versions must still verify and remain available for rollback when a later version adds a platform or package.
 8. Dispatch `install.yml` with that `version` to exercise the published download before any page points at it.
 9. Once it passes, mark the version advertised and update [install.md](install.md) and the other download pages. Until then, the last verified release stays advertised. For a release with the desktop app, once that commit is on `main`, dispatch `update-feed.yml` with the version and an optional one-line note, so installed copies offer it, and sign the Linux repository on your own computer, from a checkout of that commit, with the keypaste app open: `keypaste run keypaste-repository --stage release -- scripts/sign-linux-repo.sh <version>`, which hands the signatures to `publish-linux-repo.yml` ([Linux repository](#linux-repository)). Once `update-feed.yml` has written the tap and bucket and `publish-linux-repo.yml` the repository, dispatch `install.yml` with the `version` and `-f routes=true`: it installs through the public Homebrew tap, Scoop bucket and apt and dnf repository on clean runners and records each result. Then submit winget's manifests, as the **Package managers** item under [Last known good and recovery](#last-known-good-and-recovery) says. The after-publish install only records the result: if it fails, the version is withdrawn and the fix ships as the next patch version, through [Withdrawing a bad release](#withdrawing-a-bad-release).
@@ -97,13 +97,13 @@ Each target's OS floor in the definition carries one of these `floor_evidence` v
 
 A release rests on CI's evidence alone: the [manual desktop checklist](desktop-checklist.md) is no release gate. Its items are what CI does not yet observe, and each moves into CI where it can be automated.
 
-The first tag after a change to how a release is gated or built is a release candidate, `v<version>-rc.<n>`, left unadvertised, so a defect in the pipeline uses up a candidate's version rather than a release's. A candidate's run stays green when its GitHub rehearsal fails, so read its `rehearse the GitHub mirror` job before tagging the finished version.
+The first tag after a change to how a release is gated or built is a release candidate, `v<version>-rc.<n>`, left unadvertised, so a defect in the pipeline uses up a candidate's version rather than a release's.
 
 Published paths are immutable. An upload that stops partway uses up its version, so recovery is a new version number, as [Last known good and recovery](#last-known-good-and-recovery) describes.
 
 ### Installing before publication
 
-Since a published version can't be changed, the before-publish install is the blocking gate, and it must use the exact files and checksums that will be published, with no rebuild in between. So `release.yml` publishes to dl.keypaste.com in three jobs. `stage` gathers the files, writes `SHA256SUMS` and the manifests, attests them and keeps them as one artifact. `preinstall` installs from that artifact on clean runners, and `publish` uploads the same artifact once every route passed, after checking each hash and attestation again.
+Since a published version can't be changed, the before-publish install is the blocking gate, and it must use the exact files and checksums that will be published, with no rebuild in between. So `release.yml` publishes in three jobs. `stage` gathers the files, writes `SHA256SUMS` and the manifests, attests them and keeps them as one artifact. `preinstall` installs from that artifact on clean runners, and `publish` uploads the same artifact once every route passed, after checking each hash and attestation again.
 
 | Route | Runner | Installs |
 |---|---|---|
@@ -134,7 +134,7 @@ A release is bad when a defect it carries should stop new installations of it: d
 
    Undo: advertise the version again (step 1's revert), then dispatch `update-feed.yml` with it, without `back_to_last_known_good`, and sign its repository again with `sign-linux-repo.sh <version>`.
 3. **Move keypaste.com back.** Point its download page at the last known good in keypaste.com's repository, and once the page is deployed, run that repository's disclosure check against the served page. Undo: revert that commit.
-4. **Tell people.** From 1.1.0, edit the version's [GitHub release](https://github.com/notinferred/keypaste/releases): mark it as a pre-release, which takes its Latest label away, and put the defect and the version to use instead at the top of its notes. Its files stay. Undo: remove the mark and the warning. Add the defect under the withdrawn version in [CHANGELOG](../CHANGELOG.md) and, for a security defect, in [SECURITY](../SECURITY.md) with a GitHub security advisory. The MCP bridge never checks for updates, the CLI checks only when someone runs `keypaste update`, and a desktop app already on the withdrawn version sees an offer only once a later release exists, so these notices and step 5 are how those people learn of it.
+4. **Tell people.** Add the defect under the withdrawn version in [CHANGELOG](../CHANGELOG.md) and, for a security defect, in [SECURITY](../SECURITY.md) with a GitHub security advisory. The MCP bridge never checks for updates, the CLI checks only when someone runs `keypaste update`, and a desktop app already on the withdrawn version sees an offer only once a later release exists, so these notices and step 5 are how those people learn of it.
 5. **Replace it.** Cut a new version through [Cutting a release](#cutting-a-release), with the fix or with the last known good's code reverted onto `main`, at a version above the withdrawn one. Promoting it moves the feed forward, which reaches every copy on the withdrawn version; its `notes` say what the withdrawn version got wrong. Nothing undoes a published version; a defect in the replacement is withdrawn the same way.
 
 The withdrawn version's files stay at their paths, with their checksums and attestations, and pages stop naming them.
@@ -189,7 +189,7 @@ A signing claim needs a verified identity and delivered files. Package managers 
 
 ### Publication
 
-[publish-release.sh](../scripts/publish-release.sh) is the only writer of version prefixes in the R2 bucket, [publish-update-feed.sh](../scripts/publish-update-feed.sh) the only writer of `latest.json`, and [publish-linux-repo.sh](../scripts/publish-linux-repo.sh) the only writer of the Linux repository's metadata. [publish-github-release.sh](../scripts/publish-github-release.sh) is the only writer of GitHub Releases, which hold a copy.
+[publish-release.sh](../scripts/publish-release.sh) is the only writer of version prefixes in the R2 bucket, [publish-update-feed.sh](../scripts/publish-update-feed.sh) the only writer of `latest.json`, and [publish-linux-repo.sh](../scripts/publish-linux-repo.sh) the only writer of the Linux repository's metadata; GitHub Releases are not a distribution channel.
 
 - It rechecks hashes, adds source and licences, writes a manifest and Sigstore bundle per component into one version prefix, and limits which files upload.
 - It refuses unless a listing shows the prefix empty and a positive control lists an existing release. [verify-release-destination.sh](../scripts/verify-release-destination.sh) tests these refusals without credentials.
@@ -199,19 +199,6 @@ A signing claim needs a verified identity and delivered files. Package managers 
 - macOS publishes from `notarize.yml`, which `release.yml`'s `notarize` job calls with the tag's ci run and its own run. The `notarized` job then holds what it notarized to both with [require-notarized-macos.sh](../scripts/require-notarized-macos.sh): the stapled DMG seals the same code as the one `ci.yml` attested for the tag and Gatekeeper accepts it, and the notarized CLI archive is this run's own bytes, whose code runs quarantined. The publish job then publishes the stapled DMG and attests it.
 
 [verify-release-matrix.sh](../scripts/verify-release-matrix.sh) holds the definition, workflows, projects and download pages to each other. keypaste.com's repository checks its own download page.
-
-### GitHub mirror
-
-From 1.1.0, each finished version is also a [GitHub Release](https://github.com/notinferred/keypaste/releases), a copy of what dl.keypaste.com serves. Updates, Homebrew, Scoop, winget, apt and dnf read dl.keypaste.com alone.
-
-- **Contents.** Every file [release-completion.sh](../scripts/release-completion.sh) names for the version's components: packages, archives, source, checksums, manifests and attestation bundles. A target added to the definition is included without another list. GitHub adds its own source archives, which leave out the submodules, so use `keypaste-<version>-source.tar.gz`.
-- **Notes.** The text under the version's CHANGELOG heading, with its relative links pointed at the tag. GitHub refuses very long notes, so past 120,000 characters they stop after the last whole entry that fits and link to the rest.
-- **Order.** The `mirror on GitHub` job starts after `publish` has verified dl.keypaste.com, so its failure cannot stop or change the release. It downloads the public files again and checks their attestations, fills a draft that only people who can write to the repository see, compares each file's size and SHA-256 with GitHub's, and only then publishes it. It refuses if the tag no longer names the released commit.
-- **Permission.** The job's token has `contents: write`, which no other job in `release.yml` has. The step that downloads the files does not receive the token.
-- **Candidates.** The `rehearse the GitHub mirror` job does the same download and checks with a read-only token, reads the real tag, and copies to a simulated GitHub. Nothing appears on GitHub.
-- **Latest.** GitHub labels the release Latest as soon as it is published, before the version is advertised here.
-
-When `mirror on GitHub` fails, the run turns red and the release on dl.keypaste.com is unaffected. Re-run that job alone from the same run, which GitHub allows for 30 days: it resumes the draft, sends only what is missing, clears an upload that broke off, and writes nothing if the release is already complete. It never changes a published release. If it reports a conflict, compare the draft with dl.keypaste.com. Delete a draft that is wrong and re-run the job, and never move the tag. If the `publish` job itself fails after its upload, the copy is skipped, and re-running `publish` refuses because the version is already there, so that version stays without a GitHub copy.
 
 ### Update feed
 
@@ -331,7 +318,6 @@ A dispatch rehearses the build without publishing. These paths need a tag, so th
 | R2 credentials reach the intended bucket | `publish-release.sh --check` on credentialed dispatches |
 | Desktop prerelease suffix reaches binary, archive and installer | None; needs a candidate tag |
 | Upload reaches the intended destination | Fake-AWS fixtures test refusal only |
-| The GitHub copy matches dl.keypaste.com | `publish-github-release.sh --selftest` against a simulated GitHub, and a candidate's rehearsal. Only a finished version writes to GitHub |
 | Source tarball and `SHA256SUMS` agree | None outside publication |
 | The tag's `ci.yml` run is found and its artifacts downloaded | `require-green-gates.sh --run-id`, exercised by `verify-green-gates.sh` |
 | `notarize.yml`'s DMG and CLI archive are held to the tag's | [require-notarized-macos.sh](../scripts/require-notarized-macos.sh) `--selftest`; Gatekeeper's verdict only on a tag |

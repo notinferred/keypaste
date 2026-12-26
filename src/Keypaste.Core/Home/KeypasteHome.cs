@@ -144,6 +144,22 @@ public static class KeypasteHome
         return Path.Combine(Resolve(fromEnvironment), SaveCountsDirectoryName, vault.Key);
     }
 
+    /// <summary>The folder of each vault's saved website icons, one encrypted file per vault.</summary>
+    public const string SiteIconsDirectoryName = "site-icons";
+
+    /// <summary>Resolves the folder of each vault's saved website icons. The folder is not created.</summary>
+    public static string SiteIconsDirectory(string? fromEnvironment) =>
+        Path.Combine(Resolve(fromEnvironment), SiteIconsDirectoryName);
+
+    /// <summary>Resolves a vault's saved website icons (<see cref="SiteIcons.SavedSiteIcons"/>). The file is not created.</summary>
+    /// <remarks>It is encrypted under a key the vault holds and named by the vault's identity, never its path or a website.</remarks>
+    public static string SiteIconsPath(string? fromEnvironment, VaultIdentity vault)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+
+        return Path.Combine(SiteIconsDirectory(fromEnvironment), vault.Key);
+    }
+
     /// <summary>The folder of each vault's allowed project folders, one file per vault.</summary>
     public const string FoldersDirectoryName = "folders";
 

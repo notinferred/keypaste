@@ -439,9 +439,11 @@ internal sealed partial class App : Application, IDisposable
     internal Func<string, InternetAccess, IAppUpdater?>? UpdaterFor { get; init; }
 
     /// <summary>The websites' icons an unlocked vault shows; the icon library's when <c>Program</c> starts the app, none unless a test gives them, so no test reaches icons.notinferred.com.</summary>
-    internal Func<DesktopPreferences, SiteIconLimits, TimeProvider, Action<Action>, SiteIcons>? SiteIconsFor { get; init; }
+    internal Func<DesktopPreferences, SiteIconLimits, TimeProvider, Action<Action>, Func<IReadOnlyList<AppVaultSession>>, SiteIcons>? SiteIconsFor { get; init; }
 
     private readonly SiteIconLimits _siteIconLimits = new();
+
+    private IReadOnlyList<AppVaultSession> OpenSessions() => [.. _vaults?.Unlocked.Select(vault => vault.Session) ?? []];
 
     /// <summary>How the running copy was installed, which Settings names when it can't update itself; Core's when <c>Program</c> starts the app.</summary>
     internal Func<InstallRoute>? RouteFor { get; init; }
@@ -1993,7 +1995,7 @@ internal sealed partial class App : Application, IDisposable
         {
             CaptureWarning = _captureWarning,
             ShareTransport = ShareTransport,
-            SiteIcons = SiteIconsFor?.Invoke(_preferences!, _siteIconLimits, Clock, UiThread.Post),
+            SiteIcons = SiteIconsFor?.Invoke(_preferences!, _siteIconLimits, Clock, UiThread.Post, OpenSessions),
             LoginItem = LoginItemFor(),
             CliLink = CliLinkFor(),
             CliProgram = CliLinks.TargetFor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), AppContext.BaseDirectory, null, null)?.Program,

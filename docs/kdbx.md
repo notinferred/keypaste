@@ -207,7 +207,7 @@ keypaste keeps its own records in a group `.keypaste` directly under the root gr
 
 | Group | One entry per |
 |---|---|
-| `.keypaste/keys` | Key keypaste keeps for this vault: `agent-rules`, which seals each computer's agent rules and its allowed folders, `browser-pairings`, which seals its browser pairings, and `audit-checkpoints`; and per computer, the counts of its sealed changes, such as `agent-rules-<home>` and `folders-<home>` |
+| `.keypaste/keys` | Key keypaste keeps for this vault: `agent-rules`, which seals each computer's agent rules and its allowed folders, `browser-pairings`, which seals its browser pairings, `site-icons`, which encrypts each computer's saved website icons, and `audit-checkpoints`; and per computer, the counts of its sealed changes, such as `agent-rules-<home>` and `folders-<home>` |
 | `.keypaste/audit` | Computer that saved the vault, holding where its audit log stood at the save, so a log cut short or rewritten is noticed |
 | `.keypaste/tokens` | Scoped token from 1.0.0, holding a verifier, never the token; 1.0.1 writes and verifies none and leaves them as they are |
 | `.keypaste/shares` | Share link, holding its revoke token, never its key |

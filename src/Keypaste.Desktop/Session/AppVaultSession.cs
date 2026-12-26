@@ -8,6 +8,7 @@ using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Settings;
+using Keypaste.Core.SiteIcons;
 
 namespace Keypaste.Desktop.Session;
 
@@ -87,6 +88,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     private VaultClaim? _restoring;
     private AskedUnlock? _asked;
     private SessionLifetime? _lifetime;
+    private SavedSiteIcons? _siteIcons;
     private OwnerMerge? _ownerMerge;
     private MergeResult? _refusal;
     private VaultLeftBehind? _leftBehind;
@@ -1601,6 +1603,19 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
+    /// <summary>Saves the key a vault's website icons wait for when no other save carried it; on any refusal or failure they are asked for again.</summary>
+    private static void TrySaveIconsKey(SavedSiteIcons? siteIcons, Vault vault)
+    {
+        try
+        {
+            siteIcons?.SaveKey(vault);
+        }
+        catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException)
+        {
+            // Wanted again at the next lock.
+        }
+    }
+
     /// <summary>Saves a vault's pending uses if that is all the save would change, dropping them on any refusal or failure.</summary>
     /// <remarks>A save that would need a merge, or that fails, drops the uses rather than ask: they are a convenience, and the file stays as it was.</remarks>
     private static void TrySaveUses(Vault vault)
@@ -1716,6 +1731,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         // Reads this computer's field type records and sees every field once, so each path decides a field by the stricter of its types.
         _ = rules.TryRead(out _, out _);
+        var siteIcons = SavedSiteIcons.Open(_home, claim.Vault, opened);
         VaultLockReason? replaced = null;
         SessionLifetime? ended = null;
         Vault? previous = null;
@@ -1784,6 +1800,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 _hardwareKey = hardwareKey;
                 _claim = claim;
                 _lifetime = new SessionLifetime();
+                _siteIcons = siteIcons;
                 _ownerMerge = null;
                 _upgrade = new UnlockUpgrade(upgraded, rulesReset);
                 ForgetRefusal();
@@ -1945,6 +1962,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         var lockNow = false;
         var identity = Identity;
         var lifetime = LifetimeNow();
+        var siteIcons = OpenSiteIcons();
 
         try
         {
@@ -1963,6 +1981,11 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                     SayNotSaved(lifetime, about: null);
                 }
 
+                if (changed.Outcome is AccessChangeOutcome.Changed or AccessChangeOutcome.ChangedAndLocked)
+                {
+                    siteIcons?.KeyChanged();
+                }
+
                 return changed;
             }
         }
@@ -1970,6 +1993,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         {
             // The change was written, so the parts a quick unlock kept are the old key's.
             ForgetQuickUnlock(identity);
+            siteIcons?.KeyChanged();
             throw;
         }
         catch (VaultException) when (lifetime is { IsLive: false })
@@ -2837,6 +2861,50 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         internal static Merging None => default;
     }
 
+    /// <summary>The website icons saved for the open vault, or null while it is locked.</summary>
+    private SavedSiteIcons? OpenSiteIcons() => Volatile.Read(ref _siteIcons);
+
+    /// <summary>What the open vault has saved for a website's icons, or null when it has nothing or is locked.</summary>
+    internal SavedSiteIcon? FindSiteIcon(string site) => OpenSiteIcons()?.Find(site);
+
+    /// <summary>Keeps a website's answer for the next write, when the vault is open and an item of it has the website. Reads the vault, so never on the UI thread.</summary>
+    internal void KeepSiteIcon(string site, SavedSiteIcon icon) => WithSiteIcons((icons, vault) => icons.Keep(vault, site, icon));
+
+    /// <summary>Writes the website icons kept since the last write, once the vault holds a key for them. Never on the UI thread.</summary>
+    internal void WriteSiteIcons() => WithSiteIcons((icons, vault) => icons.Write(vault));
+
+    /// <summary>Deletes the website icons saved for the open vault and saves none again, as it is forgotten.</summary>
+    internal void ForgetSiteIcons() => OpenSiteIcons()?.Forget();
+
+    // Both taken at once, so what one vault's items say is never kept for the vault this session opens next.
+    private void WithSiteIcons(Action<SavedSiteIcons, Vault> act)
+    {
+        VaultRead read;
+        SavedSiteIcons? icons;
+
+        lock (_gate)
+        {
+            read = Read();
+            icons = _siteIcons;
+        }
+
+        using var borrowed = read;
+
+        if (borrowed.Vault is not { } vault || icons is null)
+        {
+            return;
+        }
+
+        try
+        {
+            act(icons, vault);
+        }
+        catch (Exception ex) when (ex is VaultException or ObjectDisposedException)
+        {
+            // The vault closed while it was read: they are asked for again.
+        }
+    }
+
     /// <summary>Puts <paramref name="reopened"/> in the place of <paramref name="expected"/>, keeping the idle countdown, and closes <paramref name="expected"/> once the reads under way finish.</summary>
     /// <returns>False, having disposed <paramref name="reopened"/>, when the session locked or moved on meanwhile.</returns>
     private bool Swap(Vault expected, Vault reopened, HardwareKey? hardwareKey)
@@ -2863,7 +2931,10 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             _reads = new VaultReads(reopened);
             replaced = _hardwareKey;
             _hardwareKey = hardwareKey;
+            _siteIcons?.GoWithSavesOf(reopened);
         }
+
+        OpenSiteIcons()?.ItemsChanged();
 
         // Outside the gate: the last read to return closes the replaced copy, so new reads borrow the merged one at once.
         letGo?.LetGo(_clock);
@@ -2889,6 +2960,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             }
         }
 
+        OpenSiteIcons()?.ItemsChanged();
         Edited?.Invoke(this, edit);
     }
 
@@ -3054,6 +3126,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         HardwareKey? attaching;
         HardwareKey? waiting;
         VaultClaim? claim;
+        SavedSiteIcons? siteIcons;
         TaskCompletionSource finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         lock (_gate)
@@ -3080,6 +3153,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             _hardwareKey = null;
             claim = _claim;
             _claim = null;
+            siteIcons = _siteIcons;
+            _siteIcons = null;
 
             if (vault is not null)
             {
@@ -3148,9 +3223,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             _editGate.Exit();
         }
 
-        void Finish() => FinishLock(vault, reads, claim, savesUses: hardwareKey is null, finished);
+        void Finish() => FinishLock(vault, reads, claim, siteIcons, savesUses: hardwareKey is null, finished);
 
-        if (saving || (hardwareKey is null && (vault.UsesPending || Core.Agents.SealedAgentRules.HoldsSeenTypes(vault))))
+        if (saving || siteIcons is { HasUnwritten: true } || (hardwareKey is null && (vault.UsesPending || Core.Agents.SealedAgentRules.HoldsSeenTypes(vault))))
         {
             _ = OnItsOwnThread(Finish);
         }
@@ -3188,14 +3263,14 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     internal event EventHandler? EndpointEnds;
 
     /// <summary>
-    /// The last step of every lock: waits for the change being saved, saves the uses and the types seen, then lets go of the copy, so its key is
+    /// The last step of every lock: waits for the change being saved, saves the uses and the types seen, writes the website icons, then lets go of the copy, so its key is
     /// dropped once the reads under way end, and gives back the claim, unless an unlock took it meanwhile.
     /// </summary>
     /// <remarks>
     /// No one is there to answer at a lock, so any refusal drops the uses (<see cref="TrySaveUses"/>), and a vault whose save would ask a hardware
     /// key's touch drops them too. Whatever is still running when <see cref="LockSaveWait"/> has passed finds its copy closed and writes nothing.
     /// </remarks>
-    private void FinishLock(Vault vault, VaultReads reads, VaultClaim claim, bool savesUses, TaskCompletionSource finished)
+    private void FinishLock(Vault vault, VaultReads reads, VaultClaim claim, SavedSiteIcons? siteIcons, bool savesUses, TaskCompletionSource finished)
     {
         try
         {
@@ -3211,21 +3286,31 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                     _finishingUses = uses && ReferenceEquals(_finishingReads, reads);
                 }
 
-                // The types first, whose save carries the uses with it, so a lock saves once; a crash before it loses them, and the next unlock sees again.
+                // The types first, whose save carries the uses and the icons' key with it, so a lock saves once; a crash before it loses them, and the next unlock sees again.
                 if (!vault.IsClosed && Core.Agents.SealedAgentRules.HoldsSeenTypes(vault))
                 {
                     TryRecordSeen(Core.Agents.AgentRulesFile.For(_home, claim.Vault), vault);
                 }
 
                 TrySaveUses(vault);
+                TrySaveIconsKey(siteIcons, vault);
             }
+
+            siteIcons?.Write(vault);
         }
         finally
         {
             reads.LetGo(_clock);
+            siteIcons?.LetGo();
 
             lock (_gate)
             {
+                // Kept only to close the copy if this lock ran past its limit; held longer, what the vault held would stay in memory.
+                if (ReferenceEquals(_finishingReads, reads))
+                {
+                    _finishingReads = null;
+                }
+
                 if (ReferenceEquals(_finishingClaim, claim))
                 {
                     _finishingClaim = null;

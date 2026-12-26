@@ -1069,7 +1069,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     private void ForgetAll()
     {
         IsConfirmingForgetAll = false;
-        RecentVaults.Save(KeypasteHome.RecentPath(_home), []);
+        RememberedVaults.ClearRecent(_home);
         _recentVaults = null;
         Toast?.Invoke("The recent vaults list is empty.", ToastTone.Success);
         OnPropertyChanged(nameof(RecentVaultsCount));

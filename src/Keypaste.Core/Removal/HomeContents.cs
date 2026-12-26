@@ -18,7 +18,7 @@ internal enum HomeEntryKind
     /// <summary>Another lasting file, such as a setting or an agent's rules, which goes to the Trash unless the person keeps them.</summary>
     Settings,
 
-    /// <summary>The sign-in, a lock or another file that serves only the running app, which is deleted.</summary>
+    /// <summary>The sign-in, the saved website icons, a lock or another file only the installed app uses, which is deleted.</summary>
     Delete,
 
     /// <summary>A folder keypaste made, which goes only once it is empty.</summary>
@@ -71,6 +71,7 @@ public sealed partial class HomeContents
         (KeypasteHome.AgentsDirectoryName, HomeEntryKind.Settings, VaultToml()),
         (KeypasteHome.FoldersDirectoryName, HomeEntryKind.Settings, VaultJson()),
         (KeypasteHome.SaveCountsDirectoryName, HomeEntryKind.Settings, VaultKey()),
+        (KeypasteHome.SiteIconsDirectoryName, HomeEntryKind.Delete, VaultKey()),
         (KeypasteHome.CrashReportsDirectoryName, HomeEntryKind.Delete, CrashFile()),
         (VaultClaim.DirectoryName, HomeEntryKind.Delete, SessionFile()),
     ];
@@ -353,7 +354,7 @@ public sealed partial class HomeContents
         return !names.Contains(top) && names.Any(name => string.Equals(name, top, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static bool IsLink(FileSystemInfo entry) => entry.LinkTarget is not null || entry.Attributes.HasFlag(FileAttributes.ReparsePoint);
+    internal static bool IsLink(FileSystemInfo entry) => entry.LinkTarget is not null || entry.Attributes.HasFlag(FileAttributes.ReparsePoint);
 
     private static bool IsKnown(string name) =>
         name == KeypasteHome.AuditFileName || Array.IndexOf(_settings, name) >= 0 || Array.IndexOf(_passing, name) >= 0 || name == KeypasteHome.UninstalledFileName;
@@ -411,5 +412,5 @@ public sealed partial class HomeContents
 
     // What AtomicFile names a replacement before it takes the file's place, which a crash can leave.
     [GeneratedRegex(@"\A\.(?<name>.+)\.[0-9a-f]{16}\.tmp\z")]
-    private static partial Regex Staged();
+    internal static partial Regex Staged();
 }
