@@ -263,7 +263,7 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
         {
             var entries = vault.Select(row => row.Item.Access.Entry).ToList();
             vaults.Saw(vault.Key, entries.Select(entry => entry.Listing.Name), entries.SelectMany(entry => entry.Projects));
-            vaults.SawKeys(vault.Key, entries.SelectMany(entry => KeysOf(entry.Listing)).Select(key => key.Key));
+            vaults.SawKeys(vault.Key, entries.SelectMany(entry => AccessIndex.KeysOf(entry.Listing)));
         }
 
         // A vault that did not answer keeps its place, so the next page asks it from where it was.
@@ -352,7 +352,9 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
     /// <summary>What matched some words: a project's key by its own id, and anything else as its item.</summary>
     private void WriteMatches(Utf8JsonWriter writer, FoundPage page)
     {
-        var shared = page.Shown.SelectMany(row => IdsOf(row.Item).Select(id => (row.Vault.Route, Id: id))).GroupBy(each => each).Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet();
+        // An owner of an earlier version doesn't say which keys are shared, so what this page shows counts too.
+        var shared = page.Shown.SelectMany(row => IdsOf(row.Item).Select(id => (row.Vault.Route, Id: id))).GroupBy(each => each).Where(group => group.Count() > 1).Select(group => group.Key)
+            .Concat(page.Shown.SelectMany(row => row.Item.Access.SharedKeys.Select(id => (row.Vault.Route, Id: id)))).ToHashSet();
 
         writer.WriteStartArray("items");
 
@@ -400,7 +402,7 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
 
     // The ids of the project key a search named; none for anything else, which goes by its item's.
     private static List<string> IdsOf(FoundItem item) =>
-        item.Match?.Variable is { } variable ? [.. KeysOf(item.Access.Entry.Listing).Where(key => key.Name == variable).Select(key => key.Key.ToString())] : [];
+        item.Match?.Variable is { } variable ? [.. AccessIndex.KeysOf(item.Access.Entry.Listing).Where(key => key.Key == variable).Select(key => key.ToString())] : [];
 
     private static string PathOf(ListedEntry entry)
     {
@@ -502,13 +504,6 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
 
         writer.WriteEndArray();
     }
-
-    /// <summary>Each key of a project an item holds, whether it has a value or not, once for every environment it is in.</summary>
-    private static IEnumerable<(string Name, EnvReference Key)> KeysOf(ListedEntry entry) =>
-        from project in ProjectTag.ProjectsOf(entry.Tags)
-        from environment in VaultNames.Environments(entry, project)
-        from name in entry.Fields.Concat(entry.WithoutValue).Where(VaultNames.IsKey)
-        select (name, new EnvReference(project, environment, name));
 
     /// <summary>Whether an item has something its projects' keys don't already say.</summary>
     private static bool HasMoreThanKeys(ListedEntry entry) =>

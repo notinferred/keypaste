@@ -52,6 +52,9 @@ public sealed record AccessLink(EntryName Name, string? Site, IReadOnlyList<stri
 /// <param name="Links">The items it is linked to, the most shared first, at most <see cref="AccessIndex.MaximumLinks"/>.</param>
 public sealed record FoundAccess(IndexedEntry Entry, IReadOnlyList<AccessLink> Links)
 {
+    /// <summary>The ids of the project key the search named that another match holds too, on this page or another; empty for any other search.</summary>
+    public IReadOnlyList<string> SharedKeys { get; init; } = [];
+
     /// <summary>Whether its names alone are larger than one message, so a bridge is sent only its handle.</summary>
     public bool IsTooLarge { get; init; }
 
@@ -162,7 +165,7 @@ public static class AccessIndex
             related = only;
         }
 
-        List<IndexedEntry> matched =
+        List<(IndexedEntry Entry, string? Variable)> matched =
         [
             .. entries
                 .Select(entry => (Entry: entry, Match: matcher.Match(entry), Link: related is null ? null : Link(related, entry)))
@@ -172,13 +175,33 @@ public static class AccessIndex
                 .ThenBy(found => found.Entry.Listing.Name.GroupPath, StringComparer.Ordinal)
                 .ThenBy(found => found.Entry.Listing.Name.Title, StringComparer.Ordinal)
                 .ThenBy(found => found.Entry.Listing.Name.Uuid, StringComparer.Ordinal)
-                .Select(found => found.Entry),
+                .Select(found => (found.Entry, found.Match!.Variable)),
         ];
+        var shared = matched.SelectMany(found => KeysNamed(found.Entry, found.Variable)).GroupBy(key => key).Where(same => same.Skip(1).Any()).Select(same => same.Key).ToHashSet();
 
-        var passed = Math.Min(query.Skip, query.After is { } after ? matched.FindLastIndex(entry => IsNamed(entry, after)) + 1 : matched.Count);
+        var passed = Math.Min(query.Skip, query.After is { } after ? matched.FindLastIndex(found => IsNamed(found.Entry, after)) + 1 : matched.Count);
 
-        return new AccessPage([.. matched.Skip(passed).Take(limit).Select(entry => new FoundAccess(entry, Linked(entry, entries)))], matched.Count, passed);
+        return new AccessPage([.. matched.Skip(passed).Take(limit).Select(found => new FoundAccess(found.Entry, Linked(found.Entry, entries))
+        {
+            SharedKeys = [.. KeysNamed(found.Entry, found.Variable).Where(shared.Contains).Select(key => key.ToString())],
+        })], matched.Count, passed);
     }
+
+    /// <summary>Each key of a project an item holds, whether it has a value or not, once for every environment it is in.</summary>
+    /// <param name="entry">The item.</param>
+    public static IEnumerable<EnvReference> KeysOf(ListedEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        return from tag in entry.Tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member).DistinctBy(tag => (tag.Project, tag.Environment)).OrderBy(tag => tag.Project, StringComparer.Ordinal)
+               where tag.Project is not null && tag.Environment is not null
+               from name in entry.Fields.Concat(entry.WithoutValue)
+               where EnvConvention.IsValidKey(name, out _)
+               select new EnvReference(tag.Project!, tag.Environment!, name);
+    }
+
+    private static IEnumerable<EnvReference> KeysNamed(IndexedEntry entry, string? variable) =>
+        variable is null ? [] : KeysOf(entry.Listing).Where(key => string.Equals(key.Key, variable, StringComparison.Ordinal));
 
     private static bool IsNamed(IndexedEntry entry, string handle) => string.Equals(EntryHandle.OfItem(entry.Listing.Name), handle, StringComparison.Ordinal);
 

@@ -177,6 +177,7 @@ internal sealed class FoundRow(FoundAccess found)
     public IReadOnlyList<string>? WithoutValue => _sent.Entry.Listing.WithoutValue is { Count: > 0 } empty ? empty : null;
     public long? Expires => _sent.Entry.Listing.Expires?.ToUnixTimeSeconds();
     public IReadOnlyList<string> Tags => _sent.Entry.Listing.Tags;
+    public IReadOnlyList<string>? SharedKeys => _sent.SharedKeys is { Count: > 0 } shared ? shared : null;
     public IEnumerable<LinkRow> Links => _sent.Links.Select(link => new LinkRow(link));
 
     public static IEnumerable<FoundRow> Of(IEnumerable<FoundAccess> found) => found.Select(item => new FoundRow(item));

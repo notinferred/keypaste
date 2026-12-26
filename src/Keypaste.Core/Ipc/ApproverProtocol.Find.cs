@@ -196,6 +196,7 @@ public static partial class ApproverProtocol
             || !TryNames(row, "without_value", out var withoutValue)
             || !TryExpiry(row, out var expires)
             || !TryStrings(row, "tags", out var tags)
+            || !TryNames(row, "shared_keys", out var sharedKeys)
             || !row.TryGetProperty("links", out var links)
             || links.ValueKind != JsonValueKind.Array
             || links.GetArrayLength() > AccessIndex.MaximumLinks)
@@ -229,7 +230,7 @@ public static partial class ApproverProtocol
         }
 
         var listing = new ListedEntry(new EntryName(group, title) { Handle = handle }, fields, tags) { Types = types, WithoutValue = withoutValue, Expires = expires };
-        found = new FoundAccess(new IndexedEntry(listing, (ItemKind)kind, origin, username), linked) { IsTooLarge = isTooLarge };
+        found = new FoundAccess(new IndexedEntry(listing, (ItemKind)kind, origin, username), linked) { IsTooLarge = isTooLarge, SharedKeys = sharedKeys };
         return true;
     }
 

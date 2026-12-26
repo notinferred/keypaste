@@ -141,8 +141,30 @@ public sealed class FindToolTests
         var found = await FindAsync(client, new() { ["text"] = "STRIPE_KEY" });
 
         Assert.Equal(
-            $$"""{"items":[{"id":"kp://acme/dev/STRIPE_KEY","name":"{{one}}/Stripe","why":"exact name"},{"id":"kp://acme/dev/STRIPE_KEY","name":"{{other}}/Stripe","why":"exact name"}],"note":"Several items hold this key. If their values differ, the person picks which one on keypaste's card."}""",
+            $$"""{"items":[{"id":"kp://acme/dev/STRIPE_KEY","name":"{{one}}/Stripe","why":"exact name"},{"id":"kp://acme/dev/STRIPE_KEY","name":"{{other}}/Stripe","why":"exact name"}],"note":"Several items hold this key. If their values differ, the person picks one when you call run, while ask is for the first of them by folder and name."}""",
             TextOf(found));
+    }
+
+    /// <summary>A page that shows only one of the items holding a key still says which item it is and that there are others.</summary>
+    [Fact]
+    public async Task A_key_shared_across_pages_is_told_on_each_of_them()
+    {
+        await using var harness = new McpHarness();
+        IndexedEntry[] entries = [.. Enumerable.Range(1, AccessIndex.MaximumShown + 1).Select(shop => Item(new EntryName($"shop {shop}", "Stripe").WithId(), ["env:acme:dev"], fields: ["STRIPE_KEY"]).Entry)];
+        harness.Approver.FindAnswer = request =>
+        {
+            var page = AccessIndex.Find(entries, request.Query, request.Limit);
+            return Unlocked([.. page.Found]) with { Matched = page.Matched, Passed = page.Passed };
+        };
+        harness.Approver.Start();
+        var client = await harness.StartAsync();
+
+        var first = await FindAsync(client, new() { ["text"] = "STRIPE_KEY" });
+        var last = await FindAsync(client, new() { ["text"] = "STRIPE_KEY", ["after"] = JsonOf(first).GetProperty("after").GetString() });
+
+        Assert.Equal(["shop 1/Stripe", "shop 2/Stripe", "shop 3/Stripe", "shop 4/Stripe", "shop 5/Stripe"], Items(first).Select(item => item.GetProperty("name").GetString()));
+        Assert.Equal("shop 6/Stripe", Assert.Single(Items(last)).GetProperty("name").GetString());
+        Assert.All([first, last], page => Assert.Equal(ToolText.SameKey, JsonOf(page).GetProperty("note").GetString()));
     }
 
     [Fact]
