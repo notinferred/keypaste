@@ -264,7 +264,7 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         if (Read(row) is not { Length: > 0 } stored)
         {
             _owner.Report(_stale);
-            Load();
+            Refresh();
             return;
         }
 
@@ -282,7 +282,7 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         if (fill is null)
         {
             _owner.Report(_stale);
-            Load();
+            Refresh();
             return;
         }
 
@@ -356,7 +356,7 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         if (write.Value.Outcome == RevisionRestore.Stale)
         {
             _owner.Report(_stale);
-            Load();
+            Refresh();
             return;
         }
 

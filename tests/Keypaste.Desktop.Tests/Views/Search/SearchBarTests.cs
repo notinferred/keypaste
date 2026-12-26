@@ -363,9 +363,11 @@ public sealed class SearchBarTests
         Assert.Null(opened.GetValue(view));
     });
 
-    /// <summary>Another vault's lock leaves the way back to the row an item came from: the keyboard goes to that row, not to the list's first.</summary>
-    [Fact]
-    public Task Another_vaults_lock_gives_the_keyboard_back_to_the_open_items_row() => HeadlessSession.On(() =>
+    /// <summary>Another vault's lock leaves the way back to the row an item came from, its shown values changed meanwhile or not: the keyboard goes to that row, not to the list's first.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Another_vaults_lock_gives_the_keyboard_back_to_the_open_items_row(bool edited) => HeadlessSession.On(async () =>
     {
         using var shell = TwoVaults("keypaste-bar-back-");
         var entries = shell.Shell.EntriesInView!;
@@ -375,6 +377,17 @@ public sealed class SearchBarTests
         shell.Window.Width = 720;
         shell.Settle();
         Assert.True(shell.Named<Button>("BackToList").IsFocused);
+
+        if (edited)
+        {
+            entries.Detail!.EditCommand.Press();
+            shell.Settle();
+            entries.Detail.DraftUsername = "someone else";
+            await entries.Detail.SaveCommand.ExecuteAsync(null);
+            shell.Settle();
+            Assert.Equal("someone else", entries.Selected!.Username);
+            Assert.True(shell.Named<Button>("BackToList").Focus());
+        }
 
         LockSecond(shell);
 
@@ -416,6 +429,63 @@ public sealed class SearchBarTests
                 .SelectMany(held => held is System.Runtime.CompilerServices.ITuple several ? Enumerable.Range(0, several.Length).Select(part => several[part]) : [held])
                 .OfType<EntryRow>(),
         ];
+    });
+
+    /// <summary>A row a new search leaves out of the list while the button is down on it isn't opened by the release.</summary>
+    [Fact]
+    public Task A_row_that_leaves_the_list_during_a_press_is_not_opened_by_the_release() => HeadlessSession.On(() =>
+    {
+        using var shell = TwoVaults("keypaste-bar-left-");
+        var list = shell.Named<ListBox>("Rows");
+        var entries = shell.Shell.EntriesInView!;
+        var leaving = entries.Rows.Where(row => row.Title.StartsWith("exam-gone", StringComparison.Ordinal)).ToList();
+        WindowInput.Tap(shell.Window, list.ContainerFromItem(leaving[0])!);
+        shell.Settle();
+        var pressed = list.ContainerFromItem(leaving[1])!;
+        var at = new Rect(pressed.Bounds.Size).TransformToAABB(pressed.TransformToVisual(shell.Window)!.Value).Center;
+        shell.Window.MouseDown(at, MouseButton.Left, RawInputModifiers.Shift);
+        shell.Window.MouseUp(at, MouseButton.Left, RawInputModifiers.Shift);
+        shell.Settle();
+        Assert.True(entries.HasSeveralChosen);
+
+        shell.Window.MouseDown(at, MouseButton.Left);
+        entries.Search = "exam-open";
+        shell.Settle();
+        Assert.Same(entries, shell.Shell.EntriesInView);
+        shell.Window.MouseUp(at, MouseButton.Left);
+        shell.Settle();
+
+        Assert.All(entries.Rows, row => Assert.StartsWith("exam-open", row.Title, StringComparison.Ordinal));
+        Assert.StartsWith("exam-open", entries.Selected?.Title, StringComparison.Ordinal);
+        Assert.StartsWith("exam-open", entries.Detail?.Title, StringComparison.Ordinal);
+    });
+
+    /// <summary>A row folded away while its item is open is still the one the way back goes to once its section is open again.</summary>
+    [Fact]
+    public Task The_way_back_goes_to_a_row_that_was_folded_away_meanwhile() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-folded-", vault => vault.AddEntry(new VaultEntry { Title = "zebra", GroupPath = "Work", Username = "z", Password = "z-secret" }));
+        shell.Window.Width = 1280;
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.GroupByCommand.Execute(ListGrouping.Folder);
+        entries.Selected = entries.Rows.Single(row => row.Title == "zebra");
+        shell.Settle();
+        Assert.True(shell.Named<ListBox>("Rows").ContainerFromItem(entries.Selected)!.Focus(NavigationMethod.Directional));
+        shell.Window.Width = 720;
+        shell.Settle();
+
+        var section = entries.ListedRows.TakeWhile(row => !ReferenceEquals(row, entries.Selected)).OfType<ListSection>().Last();
+        entries.ToggleSectionCommand.Execute(section);
+        shell.Settle();
+        Assert.DoesNotContain(entries.ListedRows.OfType<EntryRow>(), row => row.Title == "zebra");
+        entries.ToggleSectionCommand.Execute(entries.ListedRows.OfType<ListSection>().Single(row => row.Key == section.Key));
+        shell.Settle();
+
+        var back = shell.Named<Button>("BackToList");
+        Assert.True(back.Focus());
+        WindowInput.Tap(shell.Window, back);
+        shell.Settle();
+        Assert.Equal("zebra", ((shell.Window.FocusManager!.GetFocusedElement() as Control)?.DataContext as EntryRow)?.Title);
     });
 
     private static RenderedShell TwoVaults(string prefix)

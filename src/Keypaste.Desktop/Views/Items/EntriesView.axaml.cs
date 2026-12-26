@@ -333,7 +333,7 @@ internal sealed partial class EntriesView : UserControl
             return;
         }
 
-        var index = _rows.Items.IndexOf(row);
+        var index = _rows.Items.IndexOf(row is EntryRow item ? _rows.Items.OfType<EntryRow>().FirstOrDefault(item.IsSameItem) : row);
 
         if (index < 0)
         {
@@ -442,18 +442,24 @@ internal sealed partial class EntriesView : UserControl
         _press = null;
     }
 
-    /// <summary>Lets go of each row the page remembers that is gone; the others stay, for the way back to the list and the press under way.</summary>
-    private void Forget(Func<EntryRow, bool> isGone)
+    /// <summary>
+    /// Lets go of each row the page remembers whose vault is locked or that the list no longer has; one folded away or whose values changed stays, for the
+    /// way back to the list and the press under way.
+    /// </summary>
+    private void ForgetGoneRows()
     {
-        if (_opened is { } opened && isGone(opened))
+        if (_opened is { } opened && IsGone(opened))
         {
             _opened = null;
         }
 
-        if (_press is { Row: var pressed } && isGone(pressed))
+        if (_press is { Row: var pressed } && IsGone(pressed))
         {
             _press = null;
         }
+
+        // A list that closed is empty, and the one that follows it, as when another vault locks, says which rows stay.
+        bool IsGone(EntryRow row) => row.Vault is { IsUnlocked: false } || (_entries is not { IsClosed: true } && _entries?.Rows.Any(row.IsSameItem) != true);
     }
 
     /// <summary>
@@ -649,8 +655,7 @@ internal sealed partial class EntriesView : UserControl
         }
 
         _entries = DataContext as EntriesViewModel;
-        // Another vault's lock makes this page anew with the rows it still lists; only a page that lists a row is told when that row's vault locks.
-        Forget(row => row.Vault is { IsUnlocked: false } || _entries?.Rows.Contains(row) != true);
+        ForgetGoneRows();
 
         if (_entries is not null)
         {
@@ -845,7 +850,7 @@ internal sealed partial class EntriesView : UserControl
         // A list drawn again, by a fold or another grouping, clears the selection too while the choice itself stays; once the rows are in, it is chosen again.
         if (e.PropertyName == nameof(EntriesViewModel.ListedRows))
         {
-            Forget(row => row.Vault is { IsUnlocked: false });
+            ForgetGoneRows();
 
             Dispatcher.UIThread.Post(
                 () =>
@@ -881,6 +886,11 @@ internal sealed partial class EntriesView : UserControl
             FocusEditFrom(_detail, focused?.GetSelfAndVisualAncestors().OfType<FieldRow>().FirstOrDefault());
         }
 
+        if (e.PropertyName == nameof(EntryDetailViewModel.IsEditing) && _detail is { IsEditing: false })
+        {
+            ForgetTyping();
+        }
+
         if (e.PropertyName is nameof(EntryDetailViewModel.IsSaving) or nameof(EntryDetailViewModel.Fields) && _detail is { IsSaving: false } && _held is not null)
         {
             Dispatcher.UIThread.Post(() => _turn.Take(ReturnKeyboard), DispatcherPriority.Loaded);
@@ -904,6 +914,16 @@ internal sealed partial class EntriesView : UserControl
         if (e.PropertyName == nameof(EntryDetailViewModel.IsDeletingField))
         {
             WaitForDeletion();
+        }
+    }
+
+    // The pane's boxes stay for the next edit, and one already empty when its text is cleared would keep what Undo brings back.
+    private void ForgetTyping()
+    {
+        foreach (var box in this.FindControl<ContentControl>("EntryPane")!.GetVisualDescendants().OfType<TextBox>().Where(box => box.IsUndoEnabled))
+        {
+            box.IsUndoEnabled = false;
+            box.IsUndoEnabled = true;
         }
     }
 

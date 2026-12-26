@@ -2711,6 +2711,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         DraftTitle = string.Empty;
         DraftUsername = string.Empty;
         DraftUrl = string.Empty;
+        _usernames = new UsernameSuggestions(null);
+        OnPropertyChanged(nameof(UsedUsernames));
         DraftTags = [];
         ForgetRemovedTags();
         DraftTag = string.Empty;

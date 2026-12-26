@@ -48,6 +48,8 @@ public sealed class ItemDraftTests
         }
 
         Assert.Equal((saves ? "github" : "typed", "typed", "typed"), (detail.DraftTitle, detail.DraftUsername, detail.DraftUrl));
+        Assert.Contains(detail.Username, detail.UsedUsernames);
+        Assert.Contains("typed", Suggesting());
 
         if (saves)
         {
@@ -62,11 +64,58 @@ public sealed class ItemDraftTests
         Assert.False(detail.IsEditing);
         Assert.Same(detail, shell.Shell.EntriesInView!.Detail);
         Assert.Equal((string.Empty, string.Empty, string.Empty), (detail.DraftTitle, detail.DraftUsername, detail.DraftUrl));
+        Assert.Empty(detail.UsedUsernames);
+        Assert.Equal(string.Empty, Suggesting());
         Assert.All(boxes, box => Assert.Equal((string.Empty, false), (box.Text ?? string.Empty, box.CanUndo)));
 
         detail.EditCommand.Press();
         shell.Settle();
         Assert.Equal((detail.Title, detail.Username, detail.Url), (detail.DraftTitle, detail.DraftUsername, detail.DraftUrl));
+
+        // The text the suggestions were last looked up for, which they keep beside the usernames they offer.
+        string Suggesting()
+        {
+            const System.Reflection.BindingFlags own = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var suggestions = typeof(EntryDetailViewModel).GetField("_usernames", own)!.GetValue(detail)!;
+            return suggestions.GetType().GetField("_matchedText", own)!.GetValue(suggestions) as string ?? string.Empty;
+        }
+    });
+
+    /// <summary>Undo in an edit opened again brings back nothing of the edit discarded before it, a box emptied before Cancel included.</summary>
+    [Theory]
+    [InlineData("DraftTitle")]
+    [InlineData("DraftUsername")]
+    [InlineData("DraftUrl")]
+    public Task Undo_in_an_edit_opened_again_brings_back_nothing_discarded(string name) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-undo-", vault => vault.AddEntry(new VaultEntry { Title = "bare", Password = "b-secret" }));
+        var entries = shell.Show<EntriesViewModel>(Navigation.DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "bare");
+        shell.Settle();
+        var detail = entries.Detail!;
+        detail.EditCommand.Press();
+        shell.Settle();
+        var box = shell.Named<Control>(name).GetSelfAndVisualDescendants().OfType<TextBox>().First();
+        box.Focus();
+        box.SelectAll();
+        WindowInput.Type(shell.Window, "typed");
+        box.SelectAll();
+        shell.Window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Backspace, Avalonia.Input.RawInputModifiers.None);
+        shell.Settle();
+        Assert.Equal(string.Empty, box.Text ?? string.Empty);
+        detail.CancelCommand.Press();
+        shell.Settle();
+
+        detail.EditCommand.Press();
+        shell.Settle();
+        box = shell.Named<Control>(name).GetSelfAndVisualDescendants().OfType<TextBox>().First();
+        box.Focus();
+
+        for (var step = 0; step < 4; step++)
+        {
+            box.Undo();
+            Assert.DoesNotContain("typed", box.Text ?? string.Empty, StringComparison.Ordinal);
+        }
     });
 
     [Fact]
