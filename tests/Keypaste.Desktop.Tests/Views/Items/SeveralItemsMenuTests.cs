@@ -7,16 +7,21 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Items;
 
-/// <summary>Several items highlighted in the list: Duplicate and Move to Trash in a row's menu act on them all, in one save that one Undo takes back.</summary>
+/// <summary>
+/// Several items highlighted in the list: what can act on them all does, in one save that one Undo takes back, and nothing about one item, a copy above all,
+/// runs on the open one in place of the row pointed at.
+/// </summary>
 [Trait("Level", "UI")]
 public sealed class SeveralItemsMenuTests
 {
@@ -89,6 +94,204 @@ public sealed class SeveralItemsMenuTests
         Assert.Equal(delete ? ["github", .. _three] : ["four", "four (copy)", "github", .. _three], Titles(entries.Rows));
     });
 
+    /// <summary>With several highlighted, a row's menu, the pane's and the item's ⋯ hold only what acts on them all, whichever row is open.</summary>
+    [Theory]
+    [InlineData("two")]
+    [InlineData("one")]
+    public Task Only_what_acts_on_every_highlighted_item_is_in_the_menus(string clicked) => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        var entries = Highlight(shell, "one", "two");
+        Assert.Equal("one", entries.Selected?.Title);
+
+        RightClick(shell, clicked);
+        var menu = Assert.IsType<MenuFlyout>(OpenMenu(shell), exactMatch: false);
+        Assert.Equal([Strings.Duplicate, Strings.MoveToFolder, Strings.MoveToTrash], Shown(menu.Items));
+        menu.Hide();
+        shell.Settle();
+
+        Assert.Equal([Strings.Duplicate, Strings.MoveToFolder, Strings.MoveToTrash], shell.Commands.ContextMenu(entries.Detail!)!.Select(entry => (entry as AppCommand)?.HeaderNow ?? (entry as AppSubmenu)?.Header).OfType<string>());
+
+        var (more, _) = shell.OpenMenu("EntryMenu");
+        Assert.Equal([Strings.Duplicate, Strings.MoveToEllipsis, Strings.MoveToTrash], Shown(Menus.Rows(more)));
+        more.Hide();
+        Menus.WaitOutTheExit(more);
+        shell.Settle();
+
+        // One highlighted again: the item's own entries are back.
+        Click(shell, "two");
+        (more, _) = shell.OpenMenu("EntryMenu");
+        Assert.Equal([Strings.History, Strings.AddTag, Strings.Duplicate, Strings.MoveToEllipsis, Strings.ImportAsVariablesEllipsis, Strings.CopyReference, Strings.MoveToTrash], Shown(Menus.Rows(more)));
+        more.Hide();
+    });
+
+    /// <summary>No key or menu bar command copies or shares the open item's value while several are highlighted, held down or not.</summary>
+    [Theory]
+    [InlineData(PhysicalKey.C, true, false)]
+    [InlineData(PhysicalKey.C, true, true)]
+    [InlineData(PhysicalKey.T, true, false)]
+    [InlineData(PhysicalKey.Enter, false, false)]
+    public Task No_key_copies_from_one_of_several_highlighted_items(PhysicalKey key, bool command, bool shift) => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        var entries = Highlight(shell, "one", "two");
+        var held = (command ? Chords : RawInputModifiers.None) | (shift ? RawInputModifiers.Shift : RawInputModifiers.None);
+
+        shell.Window.KeyPressQwerty(key, held);
+        shell.Window.KeyPressQwerty(key, held);
+        shell.Window.KeyReleaseQwerty(key, held);
+        shell.Settle();
+
+        Assert.Equal(0, shell.Clipboard.SetCount);
+        string[] oneOnly = [Strings.Copy, Strings.CopyUsername, Strings.CopyPassword, Strings.CopyTheTOTPCode, Strings.CopyUrl, Strings.CopyReference, Strings.Share];
+
+        if (entries.Chosen.Count > 1)
+        {
+            Assert.All(shell.Commands.All.Where(entry => oneOnly.Contains(entry.Header)), entry => Assert.False(entry.CanRun(), entry.Header));
+        }
+
+        // The same keys copy again from the one item chosen, and from no other.
+        Click(shell, "two");
+        shell.Window.KeyPressQwerty(key, held);
+        shell.Window.KeyReleaseQwerty(key, held);
+        shell.Settle();
+        Assert.Equal(1, shell.Clipboard.SetCount);
+
+        if (key != PhysicalKey.T)
+        {
+            Assert.Equal(shift ? "two-user" : "two-password", shell.Clipboard.Content);
+        }
+    });
+
+    /// <summary>A right-click on a row outside the highlighted ones, or with one other item open, acts on the row clicked, never on the item that was open.</summary>
+    [Theory]
+    [InlineData("two")]
+    [InlineData("one")]
+    public Task Every_entry_acts_on_the_row_clicked(string last) => HeadlessSession.On(() =>
+    {
+        foreach (var (header, copied) in new[]
+        {
+            (Strings.CopyUsername, "four-user"), (Strings.CopyPassword, "four-password"), (Strings.CopyUrl, "https://four.example"), (Strings.CopyReference, "kp:///four"),
+            (Strings.CopyTheTOTPCode, null), (Strings.History, null), (Strings.AddTag, null), (Strings.ImportAsVariablesEllipsis, null),
+        })
+        {
+            using var shell = Shell();
+            var entries = Highlight(shell, "one", last);
+            var before = entries.Detail;
+            RightClick(shell, "four");
+            Assert.Equal(["four"], Titles(entries.Chosen));
+            Pick(shell, header);
+
+            if (header == Strings.ImportAsVariablesEllipsis)
+            {
+                Assert.IsNotType<EntriesViewModel>(shell.Shell.Content);
+                continue;
+            }
+
+            Assert.NotSame(before, entries.Detail);
+            Assert.Equal("four", entries.Detail!.Name.Title);
+            Assert.Equal(header == Strings.History, entries.Detail.History.IsOpen);
+            Assert.Equal(header == Strings.AddTag, entries.Detail.IsEditing);
+
+            if (copied is not null)
+            {
+                Assert.Equal(copied, shell.Clipboard.Content);
+            }
+            else if (header == Strings.CopyTheTOTPCode)
+            {
+                Assert.Equal(1, shell.Clipboard.SetCount);
+            }
+        }
+    });
+
+    /// <summary>Holding Duplicate's or Move to Trash's key acts once, and a second press acts again.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public Task A_held_key_acts_once_on_every_highlighted_item(bool delete, bool several) => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        var entries = Highlight(shell, "one", several ? "two" : "one");
+        var chosen = several ? 3 : 1;
+        var before = Live(shell);
+        var (key, held) = !delete ? (PhysicalKey.D, Chords) : OperatingSystem.IsMacOS() ? (PhysicalKey.Backspace, Chords) : (PhysicalKey.Delete, RawInputModifiers.None);
+
+        for (var repeat = 0; repeat < 4; repeat++)
+        {
+            shell.Window.KeyPressQwerty(key, held);
+            shell.Settle();
+        }
+
+        shell.Window.KeyReleaseQwerty(key, held);
+        shell.Settle();
+        Assert.Null(entries.Error);
+        Assert.Equal(before.Count + (delete ? -chosen : chosen), Live(shell).Count);
+
+        entries.UndoCommand.Press();
+        shell.Settle();
+        Assert.Equal(before, Live(shell));
+
+        Click(shell, "four");
+        shell.Window.KeyPressQwerty(key, held);
+        shell.Window.KeyReleaseQwerty(key, held);
+        shell.Settle();
+        Assert.Equal(before.Count + (delete ? -1 : 1), Live(shell).Count);
+    });
+
+    /// <summary>A lock during the change's own save lets it land whole; one while the change waits behind another save drops it whole and says so.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public Task A_lock_in_the_middle_leaves_every_item_changed_or_none(bool delete, bool saving) => HeadlessSession.On(async () =>
+    {
+        using var shell = Shell();
+        var entries = Highlight(shell, "one", "two");
+        var before = Live(shell);
+        var path = shell.Session.VaultPath!;
+        List<string?> lost = [];
+        shell.Session.NotSavedAtLock += (_, dropped) =>
+        {
+            lock (lost)
+            {
+                lost.Add(dropped.Item);
+            }
+        };
+        var act = delete ? entries.DeleteCommand : entries.DuplicateCommand;
+        using var held = LockDuringASaveTests.Held.At(shell.Session.Unlocked!, "writing");
+        var first = saving ? Task.CompletedTask : shell.Session.WriteAsync(vault => vault.AddTag(new EntryName(string.Empty, "four"), "first"), added => added);
+
+        if (!saving)
+        {
+            held.WaitUntilReached();
+        }
+
+        var acting = act.ExecuteAsync(null);
+
+        if (saving)
+        {
+            held.WaitUntilReached();
+        }
+
+        var locking = shell.Session.LockAsync(VaultLockReason.Manual);
+        held.Release();
+        await locking;
+        await first;
+        await acting;
+        await shell.Session.WritingAsync(() => true);
+
+        Assert.Equal(saving ? [] : ["3 items"], lost);
+        using var reopened = ClaimedVault.Open(path, RenderedShell.Master);
+        var changed = delete
+            ? before.Where(item => item is "|four" or "|github")
+            : before.Concat(["|one (copy)", "|two (copy)", "Work|three (copy)"]).Order(StringComparer.Ordinal);
+        Assert.Equal(saving ? changed : before, Live(reopened));
+        Assert.Equal(saving && delete ? 3 : 0, reopened.ReadRecycled().Count);
+    });
+
     /// <summary>With the vault's Trash off the question counts the items, and its answer erases those it asked about, whatever is highlighted since.</summary>
     [Fact]
     public Task Deleting_several_for_good_asks_once_and_erases_the_items_it_asked_about() => HeadlessSession.On(() =>
@@ -104,7 +307,7 @@ public sealed class SeveralItemsMenuTests
         Assert.Contains(shell.Window.GetVisualDescendants().OfType<Button>(), button => button.IsEffectivelyVisible && button.Content as string == "Delete 3 items forever");
         Assert.Equal(before, Live(shell));
 
-        Click(shell, "github", modifiers: (RawInputModifiers)Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers);
+        Click(shell, "github", modifiers: Command);
         Assert.Equal(4, entries.Chosen.Count);
         Assert.True(entries.IsConfirmingDelete);
         Assert.Equal("Delete 3 items forever?", entries.DeletePrompt);
@@ -164,7 +367,9 @@ public sealed class SeveralItemsMenuTests
     {
         foreach (var title in new[] { "one", "two", "three", "four" })
         {
-            vault.AddEntry(new VaultEntry { Title = title, Password = RenderedShell.Current, GroupPath = title == "three" ? "Work" : string.Empty });
+            var group = title == "three" ? "Work" : string.Empty;
+            vault.AddEntry(new VaultEntry { Title = title, Username = $"{title}-user", Password = $"{title}-password", Url = $"https://{title}.example", Notes = "A=1", GroupPath = group });
+            vault.SetTotp(new EntryName(group, title), "GEZDGNBVGY3TQOJQ");
         }
 
         vault.SetRecyclesDeletedEntries(trash);
@@ -173,8 +378,17 @@ public sealed class SeveralItemsMenuTests
     // The project the window's vault starts with keeps its variables on an item of its own.
     private static List<string> Titles(IEnumerable<EntryRow> rows) => [.. rows.Select(row => row.Title).Where(title => title != "variables").Order(StringComparer.Ordinal)];
 
-    private static List<string> Live(RenderedShell shell) =>
-        [.. shell.Session.Unlocked!.ReadEntries().Select(entry => $"{entry.GroupPath}|{entry.Title}").Where(path => !path.StartsWith("env/", StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
+    private static RawInputModifiers Chords => OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+
+    // What a list adds a row with, which the headless window has as Ctrl on every platform.
+    private static RawInputModifiers Command => (RawInputModifiers)Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers;
+
+    private static List<string> Shown(IEnumerable<object?> rows) => [.. rows.OfType<MenuItem>().Where(row => row.IsVisible).Select(row => (string)row.Header!)];
+
+    private static List<string> Live(RenderedShell shell) => Live(shell.Session.Unlocked!);
+
+    private static List<string> Live(Vault vault) =>
+        [.. vault.ReadEntries().Select(entry => $"{entry.GroupPath}|{entry.Title}").Where(path => !path.StartsWith("env/", StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
 
     // The list reads one, three, two: from the first to the last of them highlights all three.
     private static EntriesViewModel Highlight(RenderedShell shell, string first, string last)

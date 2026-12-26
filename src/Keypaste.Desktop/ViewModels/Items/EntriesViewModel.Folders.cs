@@ -24,11 +24,15 @@ internal sealed partial class EntriesViewModel
             OnPropertyChanged();
             OnPropertyChanged(nameof(ChosenVault));
             OnPropertyChanged(nameof(OffersRowCopy));
+            OnPropertyChanged(nameof(HasSeveralChosen));
             OnPropertyChanged(nameof(MoveChoices));
             OnPropertyChanged(nameof(MoveMatches));
             OnPropertyChanged(nameof(MoveTitle));
         }
     }
+
+    /// <summary>Whether several items are chosen, so what is about one item has none to act on.</summary>
+    internal bool HasSeveralChosen => Chosen.Count > 1;
 
     /// <summary>The vault every chosen row is in, whose folders they can move to, or null when none is chosen or they span vaults.</summary>
     internal AppVaultSession? ChosenVault =>

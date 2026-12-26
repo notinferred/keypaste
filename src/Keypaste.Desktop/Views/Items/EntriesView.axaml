@@ -725,13 +725,19 @@
                   </Button.IsVisible>
                   <ctl:KpIcon Icon="ellipsis" />
                   <Button.Flyout>
-                    <!-- The item's menu as 311 draws it, Share on the header's own button: History, Add tag, Duplicate, Move to…, Import as variables… and Copy reference, then Move to Trash. -->
+                    <!-- The item's menu as 311 draws it, Share on the header's own button: History, Add tag, Duplicate, Move to…, Import as variables… and Copy reference, then Move to Trash. What is about one item leaves while several are highlighted. -->
                     <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="item-more">
-                      <MenuItem x:Name="HistoryToggle" Header="{x:Static res:Strings.History}" Command="{Binding History.ToggleCommand}">
+                      <MenuItem x:Name="HistoryToggle" Header="{x:Static res:Strings.History}" IsVisible="{Binding !$parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).HasSeveralChosen}" Command="{Binding History.ToggleCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="history" /></MenuItem.Icon>
                       </MenuItem>
                       <!-- Add tag, for an item with no tags, which shows no Tags row to add one in. -->
-                      <MenuItem x:Name="AddTagFromPane" Header="{x:Static res:Strings.AddTag}" IsVisible="{Binding OffersAddTag}" Command="{Binding EditCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Tags}">
+                      <MenuItem x:Name="AddTagFromPane" Header="{x:Static res:Strings.AddTag}" Command="{Binding EditCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Tags}">
+                        <MenuItem.IsVisible>
+                          <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="OffersAddTag" />
+                            <Binding Path="!$parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).HasSeveralChosen" />
+                          </MultiBinding>
+                        </MenuItem.IsVisible>
                         <MenuItem.Icon><ctl:KpIcon Icon="tag" /></MenuItem.Icon>
                       </MenuItem>
                       <MenuItem x:Name="DuplicateEntry" Header="{x:Static res:Strings.Duplicate}" InputGesture="{x:Static app:AppCommands.DuplicateShown}" Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).DuplicateCommand}">
@@ -742,11 +748,17 @@
                                 Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).BeginMoveCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="folder-input" /></MenuItem.Icon>
                       </MenuItem>
-                      <!-- Always listed, so the place to find it stays put; it can run only while the item holds .env text to preview. -->
-                      <MenuItem x:Name="ImportAsVariables" Header="{x:Static res:Strings.ImportAsVariablesEllipsis}" Command="{Binding ImportVariablesCommand}">
+                      <!-- Always listed for one item, so the place to find it stays put; it can run only while the item holds .env text to preview. -->
+                      <MenuItem x:Name="ImportAsVariables" Header="{x:Static res:Strings.ImportAsVariablesEllipsis}" IsVisible="{Binding !$parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).HasSeveralChosen}" Command="{Binding ImportVariablesCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="braces" /></MenuItem.Icon>
                       </MenuItem>
-                      <MenuItem x:Name="CopyReference" Header="{x:Static res:Strings.CopyReference}" IsVisible="{Binding HasReference}" Command="{Binding CopyReferenceCommand}" ToolTip.Tip="{Binding Reference}">
+                      <MenuItem x:Name="CopyReference" Header="{x:Static res:Strings.CopyReference}" Command="{Binding CopyReferenceCommand}" ToolTip.Tip="{Binding Reference}">
+                        <MenuItem.IsVisible>
+                          <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="HasReference" />
+                            <Binding Path="!$parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).HasSeveralChosen" />
+                          </MultiBinding>
+                        </MenuItem.IsVisible>
                         <MenuItem.Icon><ctl:KpIcon Icon="link" /></MenuItem.Icon>
                       </MenuItem>
                       <Separator />

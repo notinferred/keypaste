@@ -4,7 +4,9 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
@@ -118,9 +120,11 @@ public sealed class ItemMoreMenuTests
         Assert.All([RowOf(shell, "first"), RowOf(shell, "second")], row => Assert.Contains(":selected", row.Classes));
     });
 
-    /// <summary>With several rows highlighted the keys for Move to Trash and Duplicate do nothing; the row's menu acts on them all.</summary>
-    [Fact]
-    public Task The_keys_do_nothing_while_several_items_are_highlighted() => HeadlessSession.On(() =>
+    /// <summary>With several rows highlighted the keys for Move to Trash and Duplicate act on them all, as the row's menu does.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task The_keys_act_on_every_highlighted_item(bool delete) => HeadlessSession.On(() =>
     {
         using var shell = Three();
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -134,9 +138,12 @@ public sealed class ItemMoreMenuTests
         Assert.Equal(3, list.SelectedItems!.Count);
         var before = entries.Rows.Count;
 
-        Press(shell.Window, delete: true);
-        Press(shell.Window, delete: false);
-        Assert.Equal((before, false), (entries.Rows.Count, entries.CanUndo));
+        Press(shell.Window, delete);
+        shell.Settle();
+        Assert.Equal((delete ? before - 3 : before + 3, true), (entries.Rows.Count, entries.CanUndo));
+        entries.UndoCommand.Press();
+        shell.Settle();
+        Assert.Equal(before, entries.Rows.Count);
 
         // One highlighted again: the key moves that one.
         WindowInput.Tap(shell.Window, RowOf(shell, "first"));
@@ -144,6 +151,37 @@ public sealed class ItemMoreMenuTests
         Press(shell.Window, delete: true);
         Assert.DoesNotContain(entries.Rows, row => row.Title == "first");
         Assert.Contains(entries.Rows, row => row.Title == "second");
+    });
+
+    /// <summary>The macOS menu bar takes a chord before the window does, and again at each repeat of a held key: it acts once too.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_key_held_for_the_menu_bar_acts_once(bool delete) => HeadlessSession.On(() =>
+    {
+        using var shell = Three();
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        WindowInput.Tap(shell.Window, RowOf(shell, "first"));
+        var before = entries.Rows.Count;
+        var menu = AppMenu.Bar(shell.Commands.Menus).Items.OfType<NativeMenuItem>().Single(item => item.Header == (delete ? Strings.EditMenu : Strings.ItemMenu)).Menu!;
+        var command = menu.Items.OfType<NativeMenuItem>().Single(item => item.Header == (delete ? Strings.Delete : Strings.Duplicate)).Command!;
+        Assert.False(MacMenuKeys.ReadIsRepeat());
+
+        try
+        {
+            command.Execute(null);
+            shell.Settle();
+            MacMenuKeys.IsRepeat = () => true;
+            WindowInput.Tap(shell.Window, RowOf(shell, "second"));
+            command.Execute(null);
+            shell.Settle();
+        }
+        finally
+        {
+            MacMenuKeys.IsRepeat = MacMenuKeys.ReadIsRepeat;
+        }
+
+        Assert.Equal(before + (delete ? -1 : 1), entries.Rows.Count);
     });
 
     /// <summary>While the ⋯ menu is open the keyboard is the menu's: neither key reaches the item behind it, and both act again once it closes.</summary>

@@ -1521,6 +1521,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(ItemVaultTitle));
         OnPropertyChanged(nameof(DeletePrompt));
         OnPropertyChanged(nameof(Chosen));
+        OnPropertyChanged(nameof(HasSeveralChosen));
         OnPropertyChanged(nameof(MoveChoices));
         OnPropertyChanged(nameof(MoveMatches));
         OnPropertyChanged(nameof(MoveTitle));
