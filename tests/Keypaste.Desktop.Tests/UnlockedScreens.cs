@@ -13,6 +13,8 @@ namespace Keypaste.Desktop.Tests;
 /// <summary>A vault unlocked in its own session, with the Items screen over it and, when asked for, the env screen beside it.</summary>
 internal sealed class UnlockedScreens : IDisposable
 {
+    private static readonly TimeSpan _longestLock = TimeSpan.FromSeconds(60);
+
     private readonly EnvSetsViewModel? _envSets;
     private readonly AppAuthority? _authority;
 
@@ -92,6 +94,9 @@ internal sealed class UnlockedScreens : IDisposable
         Countdown.Dispose();
         _authority?.Dispose();
         Session.Dispose();
+
+        // Quitting gives a stalled save up at the app's own limit, but Windows can't delete the vault's folder until that save has let its lock file go.
+        Assert.True(Session.LockFinished.Wait(_longestLock), $"the vault's lock was still saving {_longestLock.TotalSeconds:0} s after the session closed, so its folder can't be deleted");
     }
 
     /// <summary>Refuses every agent's request, for an authority no agent asks.</summary>
