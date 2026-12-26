@@ -16,8 +16,17 @@ public sealed class AgentAccess : IAgentSight
 {
     private readonly EntryExposure? _limit;
 
-    internal AgentAccess(LinkedAccess linked, AgentRules rules, string? label, IReadOnlyList<string> line, DateTimeOffset now)
+    /// <param name="linked">What is set, read against the open vault.</param>
+    /// <param name="rules">The agents connected in it.</param>
+    /// <param name="label">The agent's label, or null for one without a name.</param>
+    /// <param name="line">The patterns its setup line showed it, which hold only an agent without a name.</param>
+    /// <param name="now">The moment.</param>
+    public AgentAccess(LinkedAccess linked, AgentRules rules, string? label, IReadOnlyList<string> line, DateTimeOffset now)
     {
+        ArgumentNullException.ThrowIfNull(linked);
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(line);
+
         (Linked, Rules, Who, Now) = (linked, rules, Who.Asking(label), now);
         _limit = Who.Name is null ? EntryExposure.LimitOf(line) : null;
         IsConnected = Who.Name is not { } name || rules.Agents.Any(agent => string.Equals(agent.Name, name, StringComparison.Ordinal));
@@ -38,14 +47,30 @@ public sealed class AgentAccess : IAgentSight
     internal bool IsConnected { get; }
 
     /// <inheritdoc/>
-    public ExposureReach Reach(EntryName name, IEnumerable<string> tags) =>
-        Permits(name, tags, SaveRequestRules.Password) ? ExposureReach.Entry
-        : IsConnected && Linked.Named(name, tags).Any(item => item.Subjects.Any(subject => IsInLimit(name, tags, subject.Name) && IsShown([item], subject))) ? ExposureReach.ProjectFields
-        : ExposureReach.None;
+    public ExposureReach Reach(EntryName name, IEnumerable<string> tags) => Reach(Linked.Named(name, tags), name, tags);
+
+    /// <summary>How much of an entry the agent may name once the entry, or a folder it is in, has another name or place.</summary>
+    /// <param name="name">Its name now.</param>
+    /// <param name="tags">Its own tags, which it keeps.</param>
+    /// <param name="to">Where it will be.</param>
+    /// <returns>The reach.</returns>
+    public ExposureReach ReachOnce(EntryName name, IEnumerable<string> tags, NewPlace to)
+    {
+        ArgumentNullException.ThrowIfNull(to);
+
+        return Reach([.. Linked.Named(name, tags).Select(item => item with { Name = to.Name, Folders = to.IsMove ? Linked.FoldersNamed(to.Name.GroupPath) : item.Folders })], to.Name, tags);
+    }
 
     /// <inheritdoc/>
-    public bool Permits(EntryName name, IEnumerable<string> tags, string field) =>
-        IsConnected && IsInLimit(name, tags, field) && IsShown(Linked.Named(name, tags), RequestSubject.OfField(field));
+    public bool Permits(EntryName name, IEnumerable<string> tags, string field) => Permits(Linked.Named(name, tags), name, tags, field);
+
+    private ExposureReach Reach(IReadOnlyList<MappedItem> items, EntryName name, IEnumerable<string> tags) =>
+        Permits(items, name, tags, SaveRequestRules.Password) ? ExposureReach.Entry
+        : IsConnected && items.Any(item => item.Subjects.Any(subject => IsInLimit(name, tags, subject.Name) && IsShown([item], subject))) ? ExposureReach.ProjectFields
+        : ExposureReach.None;
+
+    private bool Permits(IReadOnlyList<MappedItem> items, EntryName name, IEnumerable<string> tags, string field) =>
+        IsConnected && IsInLimit(name, tags, field) && IsShown(items, RequestSubject.OfField(field));
 
     // keypaste's own records are no items, whatever a sentence covers.
     private bool IsInLimit(EntryName name, IEnumerable<string> tags, string field) =>

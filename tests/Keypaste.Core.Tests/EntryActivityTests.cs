@@ -243,13 +243,15 @@ public sealed class EntryActivityTests
         Assert.False(access.Waiting);
     }
 
+    private static AgentReach By(string agent, EntryExposure patterns) => new(agent, (entry, tags, to) => patterns.Reach(to?.Name ?? entry, tags));
+
     [Fact]
     public void AgentsCanSee_WhatAnAgentsReachCovers_OrWhatLeftTheVault()
     {
         Assert.True(EntryExposure.TryCreate(["env/**"], out var bridge, out _));
 
         var nothing = Build();
-        var reached = EntryActivity.Build([], _vault, ApproverActivity.None, [], _now, [new AgentReach("claude-code", bridge.Reach)]);
+        var reached = EntryActivity.Build([], _vault, ApproverActivity.None, [], _now, [By("claude-code", bridge)]);
         var released = Build(audit: [Line("personal/github", 300)]);
 
         Assert.False(nothing.AgentsCanSee(_stripe, []));
@@ -262,7 +264,7 @@ public sealed class EntryActivityTests
     [Fact]
     public void AgentsCanSee_AnEntryTheDefaultReachesByItsProjectTag()
     {
-        var reached = EntryActivity.Build([], _vault, ApproverActivity.None, [], _now, [new AgentReach("claude-code", EntryExposure.Default.Reach)]);
+        var reached = EntryActivity.Build([], _vault, ApproverActivity.None, [], _now, [By("claude-code", EntryExposure.Default)]);
 
         Assert.True(reached.AgentsCanSee(_github, ["env:acme-api"]));
         Assert.False(reached.AgentsCanSee(_github, ["personal"]));
@@ -280,7 +282,7 @@ public sealed class EntryActivityTests
             ApproverActivity.None,
             [],
             _now,
-            [new AgentReach("cursor", bridge.Reach), new AgentReach("claude-code", EntryExposure.Default.Reach), new AgentReach("cursor", EntryExposure.Default.Reach)]);
+            [By("cursor", bridge), By("claude-code", EntryExposure.Default), By("cursor", EntryExposure.Default)]);
 
         Assert.Equal(["claude-code", "cursor"], reached.Seeing(_stripe, ["env:acme-api"]));
         Assert.Equal(["cursor"], reached.Seeing(_stripe, []));
@@ -293,7 +295,7 @@ public sealed class EntryActivityTests
     /// nothing, and each change is named, narrowing as well as widening.
     /// </summary>
     [Fact]
-    public void SeeingAfterMove_NamesEachAgentWhoseReachOfTheItemWidensOrNarrows()
+    public void SeeingOnce_NamesEachAgentWhoseReachOfTheItemWidensOrNarrows()
     {
         Assert.True(EntryExposure.TryCreate(["Work/**"], out var work, out _));
         Assert.True(EntryExposure.TryCreate(["Work/**", EntryExposure.DefaultGlob], out var workAndProjects, out _));
@@ -304,17 +306,17 @@ public sealed class EntryActivityTests
             ApproverActivity.None,
             [],
             _now,
-            [new AgentReach("cursor", work.Reach), new AgentReach("claude-code", workAndProjects.Reach)]);
+            [By("cursor", work), By("claude-code", workAndProjects)]);
         var home = new EntryName("Personal", "github");
         var office = new EntryName("Work", "github");
 
         Assert.Equal(
             [new AgentSightChange("claude-code", ExposureReach.ProjectFields, ExposureReach.Entry), new AgentSightChange("cursor", ExposureReach.None, ExposureReach.Entry)],
-            reached.SeeingAfterMove(home, office, ["env:acme-api"]).Agents);
+            reached.SeeingOnce(home, new NewPlace(office, IsMove: true), ["env:acme-api"]).Agents);
         Assert.Equal(
             [new AgentSightChange("claude-code", ExposureReach.Entry, ExposureReach.ProjectFields), new AgentSightChange("cursor", ExposureReach.Entry, ExposureReach.None)],
-            reached.SeeingAfterMove(office, home, ["env:acme-api"]).Agents);
-        Assert.True(reached.SeeingAfterMove(home, new EntryName("Archive", "github"), ["env:acme-api"]).IsNone);
+            reached.SeeingOnce(office, new NewPlace(home, IsMove: true), ["env:acme-api"]).Agents);
+        Assert.True(reached.SeeingOnce(home, new NewPlace(new EntryName("Archive", "github"), IsMove: true), ["env:acme-api"]).IsNone);
     }
 
     [Fact]

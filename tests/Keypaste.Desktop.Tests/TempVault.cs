@@ -50,9 +50,17 @@ internal sealed class TempVault : IDisposable
     /// <summary>Connects agents in <c>agents.toml</c> beside a vault, the home the tests' sessions read, sealed with the vault's key as its owner seals it, with every item in view.</summary>
     /// <param name="vault">The vault, whose directory is the home.</param>
     /// <param name="agents">The agents' names.</param>
-    internal static void Sees(Vault vault, params string[] agents)
+    internal static void Sees(Vault vault, params string[] agents) => Sees(vault, home: null, agents);
+
+    /// <summary>Connects agents as <see cref="Sees(Vault, string[])"/> does, in the home an app launched in this process reads.</summary>
+    /// <param name="vault">The vault.</param>
+    /// <param name="agents">The agents' names.</param>
+    internal static void SeesInTheApp(Vault vault, params string[] agents) =>
+        Sees(vault, KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)), agents);
+
+    private static void Sees(Vault vault, string? home, string[] agents)
     {
-        Sets(vault, Connected);
+        Sets(vault, Connected, home);
 
         AgentRules Connected(AgentRules rules) => agents.Aggregate(rules, (known, agent) => known.Connecting(agent)) with
         {
