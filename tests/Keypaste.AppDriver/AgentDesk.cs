@@ -269,7 +269,7 @@ internal sealed class AgentDesk : IDisposable
                 card.Activate();
                 var button = Button(card, name);
 
-                if (!button.IsEffectivelyEnabled || (name != "Deny" && !(card.HasBeenInFront && card.DataContext is PromptViewModel { IsArmed: true })))
+                if (!button.IsEffectivelyEnabled || (name != "Deny" && !card.HasBeenInFront) || (name == "Keep" && card.DataContext is not PromptViewModel { IsArmed: true }))
                 {
                     return null;
                 }
@@ -400,7 +400,8 @@ internal sealed class AgentDesk : IDisposable
     private static string RowText(Control row) =>
         string.Join(' ', row.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(TextOf).Where(text => text.Length > 0));
 
-    private static string TextOf(TextBlock block) => (block.Inlines is { Count: > 0 } runs ? runs.Text : block.Text) ?? string.Empty;
+    // A space that keeps a name and its environment on one line reads as any other.
+    private static string TextOf(TextBlock block) => ((block.Inlines is { Count: > 0 } runs ? runs.Text : block.Text) ?? string.Empty).Replace('\u00A0', ' ');
 
     // Escaped to ASCII, so no console encoding changes what the test reads.
     private static void Say(string said) => Console.Out.WriteLine($"\"{JsonEncodedText.Encode(said)}\"");

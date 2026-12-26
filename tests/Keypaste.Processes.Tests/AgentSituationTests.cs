@@ -101,8 +101,6 @@ public sealed class AgentSituationTests : IDisposable
         app.Do("lock");
         app.NoCard();
         var told = await onCard;
-        told.Says("Locked");
-        told.Says("again");
 
         app.Do("unlock");
         Assert.Empty(app.Waiting(0));
@@ -111,6 +109,9 @@ public sealed class AgentSituationTests : IDisposable
         app.Card("Use your acme-shop dev keys?");
         app.Do("once");
         Assert.Equal(0, (await again).Ran.Exit);
+
+        told.Says("Locked");
+        told.Says("ask again");
     }
 
     [Fact]
