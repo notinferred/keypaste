@@ -1,5 +1,4 @@
 name: upgrade-desktop
-run-name: ${{ inputs.rehearsal && 'upgrade-desktop rehearsal (not release evidence)' || format('upgrade-desktop with CLI/MCP {0}', inputs.cli_version) }}
 
 # Builds three unpublished desktop candidates from one commit at distinct numeric versions, then on a
 # fresh runner installs the lowest, fills a real vault and ~/.keypaste through the published CLI/MCP, upgrades,
@@ -17,17 +16,8 @@ run-name: ${{ inputs.rehearsal && 'upgrade-desktop rehearsal (not release eviden
 # published release. It is never release evidence; a candidate is tagged only after its rehearsal passes.
 
 on:
-  workflow_dispatch:
-    inputs:
-      cli_version:
-        description: 'The published CLI/MCP release that makes the fixture, such as 0.5.0-rc.1. Empty for a rehearsal.'
-        required: false
-        type: string
-      rehearsal:
-        description: 'Make the fixture with a CLI/MCP built from this commit; never release evidence.'
-        required: false
-        type: boolean
-        default: false
+  push:
+    branches: ['probe/run-sw-upgrade']
 
 permissions:
   contents: read
@@ -50,9 +40,9 @@ jobs:
         id: check
         shell: bash
         env:
-          REHEARSAL: ${{ inputs.rehearsal }}
-          CLI_VERSION: ${{ inputs.cli_version }}
-        run: scripts/check-desktop-dispatch.sh upgrade "$REHEARSAL" "$CLI_VERSION" >> "$GITHUB_OUTPUT"
+          REHEARSAL: false
+          CLI_VERSION: 1.0.2
+        run: scripts/check-desktop-dispatch.sh upgrade "$REHEARSAL" "$CLI_VERSION" | sed -E '/^desktop=/s/.*(\{"rid":"osx-arm64"[^}]*\}).*/desktop=[\1]/' >> "$GITHUB_OUTPUT"
 
   build:
     name: candidates (${{ matrix.rid }})
@@ -88,9 +78,6 @@ jobs:
         id: macos-signing
         if: runner.os == 'macOS'
         shell: bash
-        env:
-          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
-          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
         run: scripts/macos-signing.sh identity "$(jq -r '.components.app.signing.macos' release-targets.json)" >> "$GITHUB_OUTPUT"
 
       # One commit, three versions: the lower one is installed, the higher upgrades it, and the third
@@ -150,6 +137,10 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
+
+      - name: Use the jq of macOS, as Homebrew 1.8.2 crashes on the release definition
+        shell: bash
+        run: mkdir "$RUNNER_TEMP/jq-bin"; ln -s /usr/bin/jq "$RUNNER_TEMP/jq-bin/jq"; "$RUNNER_TEMP/jq-bin/jq" --version; echo "$RUNNER_TEMP/jq-bin" >> "$GITHUB_PATH"
 
       # Before anything that can fail, so a setup failure still has a directory to upload from.
       - name: Make the records directory
