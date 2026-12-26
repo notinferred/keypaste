@@ -39,7 +39,7 @@ Where several requests wait, the card says which it is, such as "2 of 3", with a
 
 - The reason is the agent's own text, stripped of control and invisible characters and cut to 400 characters ([THREATS](../THREATS.md) T-2). A `/` in a title shows as a space, so a title cannot pass for another group path.
 - The card names the agent as it names itself, and the app keypaste read that name in. keypaste can't check an agent's name, and the card says so when you point at it; any program you run can claim one ([THREATS](../THREATS.md) T-3).
-- The card opens with nothing focused and no focus ring, and comes forward the same way, so a keystroke meant for another window answers nothing: with nothing focused, Return and Space do nothing, and Escape denies. Once you click or Tab to a button, Return or Space presses that button: on Deny it denies, on Allow once it allows. Tab's first stop is the value field on a card that asks for a value, else Deny. A click on an allow works once the card has had focus for 0.3 seconds; Return and Space on an allow wait a second. The keypaste unlock card is the one card whose field takes the keyboard as it opens ([THREATS](../THREATS.md) T-7).
+- The card opens with nothing focused and no focus ring, and comes forward the same way, so a keystroke meant for another window answers nothing: with nothing focused, Return and Space do nothing, and Escape denies. Once you click or Tab to a button, Return or Space presses that button: on Deny it denies, on Allow once it allows. Tab's first stop is the value field on a card that asks for a value, else Deny. A click on an allow works once the card has had focus for 0.3 seconds, or a second on a card that takes the place of one that closed by itself; Return and Space on an allow wait a second. The keypaste unlock card is the one card whose field takes the keyboard as it opens ([THREATS](../THREATS.md) T-7).
 - A card's window title names only its kind of request, never a vault, item or agent, since other programs can read window titles.
 - Deny, Escape, closing the card, the timer, a lock or quitting each refuse.
 - Agents lists waiting requests under Waiting for you; you answer only in the card.
@@ -58,7 +58,7 @@ An `ask` for two to four values takes them from one item and the items linked to
 
 ### Item changes
 
-A `change` asks to move an item to Trash, mark it expired, or delete it for good. Delete is offered only for an item that same agent created through a `save` you approved. The change is asked every time, and no setting allows one. Deny holds the item back for a minute. Adding or removing the tag `needs-update` is not asked ([the tools](mcp.md#the-tools)).
+A `change` asks to move an item to Trash, mark it expired, or delete it for good. Delete is offered only for an item that same agent created through a `save` you approved. It asks unless you set otherwise under [Add and change items](policy.md), and its card offers no Always allow; marking an item expired always asks. Deny holds the item back for a minute. Adding or removing the tag `needs-update` is not asked ([the tools](mcp.md#the-tools)).
 
 ### Values keypaste doesn't hold
 

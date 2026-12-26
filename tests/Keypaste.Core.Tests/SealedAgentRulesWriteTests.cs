@@ -277,7 +277,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
         Assert.True(HoldsKeptSeal(_vault));
 
         File.WriteAllText(_file.Path, earlier);
-        Assert.False(Read(_rules).Knows(_agent));
+        Assert.Equal((true, true), (Read(_rules).Knows(_agent), Read(_rules).Knows(_other)));
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
     }
 

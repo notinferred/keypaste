@@ -30,7 +30,8 @@ namespace Keypaste.Core.Agents;
 /// </para>
 /// <para>
 /// An agent counts as connected only while its ID in the rules is the one this computer has for it (<see cref="AgentConnections"/>), so one
-/// disconnected while the vault was locked has nothing in it from the next read on.
+/// disconnected while the vault was locked has nothing in it from the next read on. The vault keeps a fingerprint of each connected agent's
+/// ID beside the count, so while the file's rules don't hold those agents still ask, as newly connected ones do. It lets an agent do nothing else.
 /// </para>
 /// <para>
 /// While the seal does not hold, or the file is gone though the vault counted one, nothing is written until the person starts the rules
@@ -92,6 +93,9 @@ public sealed class SealedAgentRules(
 
     /// <summary>The field of the same record that holds the seal counted last, after its count and a colon.</summary>
     internal const string KeptField = "seal";
+
+    /// <summary>The field of the same record that holds a fingerprint of each agent connected then (<see cref="AgentConnections.Recorded"/>).</summary>
+    internal const string ConnectedField = "connected";
 
     private readonly AgentRulesFile _file = file ?? throw new ArgumentNullException(nameof(file));
     private readonly AgentConnections _connections = AgentConnections.Beside(file.HomeIdPath);
@@ -225,7 +229,7 @@ public sealed class SealedAgentRules(
 
         reason = !isCounted ? UncountedText : found.IsNewer ? NewerText : found.IsElsewhere ? MayBeCopyText : own is { Present: true } ? IgnoredText : MissingText;
         (unopened, from) = (found.Unopened, found.From);
-        return found.Blocks;
+        return found.Blocks.AlsoKnowing(_connections.Known(Field(open, CountTitle(home), ConnectedField), key, home));
 
         bool IsSealedWithin(RulesFileRead read, int first)
         {
@@ -552,7 +556,8 @@ public sealed class SealedAgentRules(
         {
             var saved = _save(vault =>
                 vault.WriteRecord(record, AcafIds.Agent, CountField, counted)
-                | vault.WriteRecord(record, AcafIds.Agent, KeptField, KeptOf(count + 1, seal)));
+                | vault.WriteRecord(record, AcafIds.Agent, KeptField, KeptOf(count + 1, seal))
+                | vault.WriteRecord(record, AcafIds.Agent, ConnectedField, AgentConnections.Recorded(next, key, home)));
 
             // A vault that cannot be read any more, locked meanwhile, may have counted them, so they wait for the next unlock.
             var now = Count(_vault(), title);
@@ -744,11 +749,14 @@ public sealed class SealedAgentRules(
     private static string KeptOf(ulong count, string seal) => string.Create(CultureInfo.InvariantCulture, $"{count}:{seal}");
 
     /// <summary>The seal the vault counted last for this home, after its count, or null when it holds none, as before the first change this keypaste makes, or is locked.</summary>
-    private static string? Kept(Vault? vault, string title)
+    private static string? Kept(Vault? vault, string title) => Field(vault, title, KeptField);
+
+    /// <summary>A field of a home's own record, or null when it holds none or the vault is locked.</summary>
+    private static string? Field(Vault? vault, string title, string field)
     {
         try
         {
-            return vault?.ReadRecords(ReservedGroups.Keys, KeptField).FirstOrDefault(record => string.Equals(record.Title, title, StringComparison.Ordinal))?.Value is { Length: > 0 } kept ? kept : null;
+            return vault?.ReadRecords(ReservedGroups.Keys, field).FirstOrDefault(record => string.Equals(record.Title, title, StringComparison.Ordinal))?.Value is { Length: > 0 } kept ? kept : null;
         }
         catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
         {

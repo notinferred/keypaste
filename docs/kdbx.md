@@ -280,7 +280,7 @@ keypaste keeps its own records in a group `.keypaste` directly under the root gr
 
 | Group | One entry per |
 |---|---|
-| `.keypaste/keys` | Key keypaste keeps for this vault: `agent-rules`, which seals each computer's agent rules, `browser-pairings`, which seals its browser pairings, and `audit-checkpoints`; and per computer, the counts of its sealed changes, such as `agent-rules-<home>`, which also keeps the seal it counted last, and `folders-<home>` from versions before 1.1.0; and `env-files-<home>`: the folders linked to projects and those whose `.env` it keeps up to date, with the key of their marks |
+| `.keypaste/keys` | Key keypaste keeps for this vault: `agent-rules`, which seals each computer's agent rules, `browser-pairings`, which seals its browser pairings, and `audit-checkpoints`; and per computer, the counts of its sealed changes, such as `agent-rules-<home>`, which also keeps the seal it counted last and a one-way fingerprint of each AI tool connected there, and `folders-<home>` from versions before 1.1.0; and `env-files-<home>`: the folders linked to projects and those whose `.env` it keeps up to date, with the key of their marks |
 | `.keypaste/audit` | Computer that saved the vault, holding where its audit log stood at the save, so a log cut short or rewritten is noticed |
 | `.keypaste/tokens` | Scoped token from 1.0.0, holding a verifier, never the token; 1.0.1 writes and verifies none and leaves them as they are |
 | `.keypaste/shares` | Share link, holding its revoke token, never its key |

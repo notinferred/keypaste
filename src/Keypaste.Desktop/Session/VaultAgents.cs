@@ -210,7 +210,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
         }
 
         RulesProblem = !isRead ? $"{Strings.KeypasteCantReadItsAgentSettings} {SealedAgentRules.WayOut}."
-            : ignored is { } why ? $"{Strings.KeypasteIgnoresItsAgentSettings} {char.ToUpperInvariant(why[0])}{why[1..]}. {SealedAgentRules.WayOut}."
+            : ignored is { } why ? IgnoredNote(rules, why)
             : string.Empty;
 
         Refusal = _authority.Status is AuthorityStatus.NotServing stopped ? new AgentsRefusal(IsLog: false, stopped.Reason)
@@ -240,6 +240,23 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
         ];
         (var before, _shown) = (_shown, shown);
         return !before.SequenceEqual(shown);
+    }
+
+    private static string IgnoredNote(AgentRules rules, string why)
+    {
+        var keepsNevers = why is SealedAgentRules.NewerText or SealedAgentRules.MayBeCopyText
+            || rules.Sentences.Access.Any(sentence => sentence is { IsDefault: false, Answer: AccessRule.Block })
+            || rules.Sentences.Seen.Any(sentence => sentence is { IsDefault: false, Sight: Sight.Never });
+        var isConnected = rules.Agents.Count > 0;
+
+        return string.Join(' ', new[]
+        {
+            !isConnected ? Strings.KeypasteIgnoresAndConnectsNone : keepsNevers ? Strings.KeypasteIgnoresItsAgentSettings : Strings.KeypasteIgnoresAndAsksAboutEverything,
+            $"{char.ToUpperInvariant(why[0])}{why[1..]}.",
+            keepsNevers ? string.Empty : Strings.NeversInItAreGone,
+            $"{SealedAgentRules.WayOut}.",
+            isConnected ? string.Empty : Strings.ThenConnectYourToolsAgain,
+        }.Where(said => said.Length > 0));
     }
 
     // The rules name the earlier path by its key alone, which only a path keypaste still lists can be matched with.

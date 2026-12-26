@@ -7,6 +7,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Agents;
@@ -48,6 +49,68 @@ public sealed class VaultAgentsTests
         async Task<IReadOnlyList<ListedEntry>> NamesAsync() =>
             (await bridge.ListAsync(new NamesRequest([]) { ClientLabel = _codex, Vault = app.Vault, Session = app.SessionId, Waits = false }, Token))!.Names;
     });
+
+    /// <summary>With the rules' file gone, a connected agent asks and the note says which Nevers went with it; with no agent known, it says to connect them again.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_vault_whose_rules_are_gone_says_what_its_agents_get_and_that_its_nevers_are_gone(bool isKnown) => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+        Assert.Null(await agents.ConnectAsync(_codex, access => access.With(new AccessSentence(AccessStatement.NewId(), Who.Agent(_codex), AccessActions.Use, new AccessPlace { Vault = access.Vault }, null, AccessRule.Block))));
+        Assert.Empty(agents.RulesProblem);
+
+        File.Delete(AgentRulesFile.For(app.Home, VaultIdentity.Of(app.Home, app.Vault)).Path);
+
+        if (!isKnown)
+        {
+            File.Delete(Path.Combine(Path.GetDirectoryName(KeypasteHome.HomeIdPath(app.Home))!, "agent-connections.json"));
+        }
+
+        agents.Refresh();
+
+        Assert.Equal(isKnown ? [_codex] : [], agents.Agents.Select(agent => agent.Name));
+        Assert.StartsWith(isKnown ? Strings.KeypasteIgnoresAndAsksAboutEverything : Strings.KeypasteIgnoresAndConnectsNone, agents.RulesProblem, StringComparison.Ordinal);
+        Assert.Contains(Strings.NeversInItAreGone, agents.RulesProblem, StringComparison.Ordinal);
+        Assert.Equal(!isKnown, agents.RulesProblem.EndsWith(Strings.ThenConnectYourToolsAgain, StringComparison.Ordinal));
+    });
+
+    /// <summary>Under an older copy of the vault the Nevers of its newer rules hold, so none is said to be gone.</summary>
+    [Fact]
+    public async Task An_older_copy_of_the_vault_says_it_asks_and_keeps_its_nevers()
+    {
+        using var fixture = new TempVault();
+        var older = fixture.Path_ + ".older";
+#pragma warning disable CA2000
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, TimeProvider.System, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
+#pragma warning restore CA2000
+        Unlock();
+
+        using (var first = Agents())
+        {
+            Assert.Null(await first.ConnectAsync(_codex, access => access.Sentences));
+            File.Copy(fixture.Path_, older);
+            Assert.Null(await first.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), Who.Agent(_codex), AccessActions.Use, new AccessPlace { Vault = access.Vault }, null, AccessRule.Block))));
+        }
+
+        await authority.Session.LockAsync(VaultLockReason.Manual);
+        File.Copy(older, fixture.Path_, overwrite: true);
+        Unlock();
+
+        using var agents = Agents();
+        Assert.StartsWith(Strings.KeypasteIgnoresItsAgentSettings, agents.RulesProblem, StringComparison.Ordinal);
+        Assert.DoesNotContain(Strings.NeversInItAreGone, agents.RulesProblem, StringComparison.Ordinal);
+        Assert.Contains(agents.Current.Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Actions: AccessActions.Use });
+
+        VaultAgents Agents() => new(authority, Path.Combine(fixture.Home, "audit.jsonl"), TimeProvider.System, action => action());
+
+        void Unlock()
+        {
+            using var master = TempVault.Secret(TempVault.Password);
+            Assert.Equal(UnlockOutcome.Opened, authority.Session.TryUnlock(fixture.Path_, master.Value));
+        }
+    }
 
     [Fact]
     public Task A_tool_that_reaches_another_vault_or_asks_under_another_name_still_has_to_be_set_up() => HeadlessSession.On(async () =>

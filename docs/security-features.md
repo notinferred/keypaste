@@ -8,7 +8,7 @@ An agent gets a value only when you, or a rule you set, say so. Each feature bel
 
 ### Approval prompts
 
-A request waits for your answer in keypaste's own window, which opens with nothing focused (Return and Space do nothing until you click or Tab, and Escape denies) and boxes the agent's reason as its words; an Always allow ends when the vault locks, by default, and moving, expiring or deleting an item, and a terminal's edits, are asked every time.
+A request waits for your answer in keypaste's own window, which opens with nothing focused (Return and Space do nothing until you click or Tab, and Escape denies) and boxes the agent's reason as its words; an Always allow ends when the vault locks, by default, and a terminal's edits are asked every time.
 
 New in 1.0.1: opening with nothing focused, and an Always allow that ends at the lock.
 
@@ -32,7 +32,7 @@ Agents search titles, groups, tags and websites and see each field's name and ty
 
 ### One field per release
 
-A release carries one field, in the form its type allows, such as a one-time code's current code only, or a linked set of up to four that you allowed whole; a reference gives its source's value under its source's type and rule.
+A release carries one field, in the form its type allows, such as a one-time code's current code only, or a linked set of up to four that you allowed whole; a reference gives its source's value only as far as the settings for both allow.
 
 **Limits →** A variable holding `{PASSWORD}` carries that password under its own name: [T-8](../THREATS.md#t-8--only-the-requested-field-leaves-and-only-on-one-path), [T-53](../THREATS.md#t-53--what-two-items-of-one-name-did-is-recorded-under-the-name-they-share), [T-56](../THREATS.md#t-56--a-linked-set-rides-one-approval).
 
@@ -48,7 +48,7 @@ New in 1.0.1.
 
 ### Protected stages
 
-A stage named `prod`, `production`, `prod-…` or `production-…` is asked every time, whatever the rules say, and never share values with another stage.
+A stage named `prod`, `production`, `prod-…` or `production-…` asks as any other until you set it apart, has a row of its own in Agents, and never shares values with another stage.
 
 **Limits →** A stage is protected only by its name: [T-38](../THREATS.md#t-38--one-secret-shared-by-two-stages), [T-66](../THREATS.md#t-66--copy-as-env-puts-a-whole-stage-on-the-clipboard), [T-78](../THREATS.md#t-78--a-value-reused-across-stages).
 
@@ -58,9 +58,9 @@ A `kp://` reference names a value and never holds it, and importing a `.env` is 
 
 **Limits →** Deleting `.env` doesn't remove it from git history or backups: [T-64](../THREATS.md#t-64--moving-a-folders-env-into-keypaste-could-lose-or-leave-its-values).
 
-### Runs asked every time
+### Commands with your keys
 
-An agent's run puts values into one command's environment after you allow it and scrubs them from its output.
+An agent's run puts values into one command's environment, once you allow it or as you set for those keys, and scrubs them from its output.
 
 **Limits →** An approved command can still leak a value its scrubber misses: [T-30](../THREATS.md#t-30--a-run-asks-the-session-for-a-whole-stages-values), [T-34](../THREATS.md#t-34--a-runs-request-is-the-runners-claim), [T-35](../THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach).
 

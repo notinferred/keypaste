@@ -72,6 +72,28 @@ public sealed class AgentConnections
         return true;
     }
 
+    /// <summary>What a vault keeps of the agents connected in it: a fingerprint of each one's ID, which neither the ID nor the name can be read from.</summary>
+    /// <param name="rules">The vault's rules.</param>
+    /// <param name="key">The vault's agent-rules key.</param>
+    /// <param name="home">This home's identity, so another computer finds none of its agents by it.</param>
+    internal static string Recorded(AgentRules rules, byte[] key, string home) =>
+        string.Join(' ', rules.Agents.Where(agent => agent.Connection is not null).Select(agent => Fingerprint(agent.Name, agent.Connection!, key, home)));
+
+    /// <summary>The agents a vault's record says were connected in it and that are still connected on this computer. It says nothing of what they may do.</summary>
+    /// <param name="recorded">What <see cref="Recorded"/> gave, or null.</param>
+    /// <param name="key">The vault's agent-rules key.</param>
+    /// <param name="home">This home's identity.</param>
+    internal IReadOnlyList<KnownAgent> Known(string? recorded, byte[] key, string home)
+    {
+        var fingerprints = (recorded ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+
+        return fingerprints.Count == 0 || Read() is not { } held ? [] :
+        [
+            .. held.Where(each => each.Key != _any && fingerprints.Contains(Fingerprint(each.Key, each.Value.Id, key, home)))
+                .Select(each => new KnownAgent(each.Key) { Connection = each.Value.Id }),
+        ];
+    }
+
     /// <summary>Whether an agent has an ID on this computer.</summary>
     /// <param name="agent">Its name.</param>
     /// <returns>False too when the file can't be read.</returns>
@@ -89,6 +111,9 @@ public sealed class AgentConnections
         agent.Connection is { } id
             ? held?.GetValueOrDefault(agent.Name)?.Id == id
             : held is not null && !(held.GetValueOrDefault(agent.Name)?.WasDisconnected ?? held.ContainsKey(_any));
+
+    private static string Fingerprint(string name, string id, byte[] key, string home) =>
+        Convert.ToHexStringLower(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes($"keypaste agent connection 1\n{home}\n{name}\n{id}")));
 
     private static string NewId() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
 

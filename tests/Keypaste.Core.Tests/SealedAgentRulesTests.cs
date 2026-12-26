@@ -135,27 +135,30 @@ public sealed class SealedAgentRulesTests : IDisposable
     }
 
     /// <summary>
-    /// An Allow written into the file by hand, with or without the old seal, is ignored with the agents that file lists, so none it names has
-    /// anything of the vault, and the file is left as it is.
+    /// An Allow and an agent written into the file by hand, with or without the old seal, are ignored and the file is left as it is. The agent
+    /// connected in the vault asks each time as a newly connected one does, and the one written in gets nothing.
     /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task A_hand_edited_Allow_is_ignored_and_gives_nothing(bool keepsTheSeal)
+    public async Task A_hand_edited_Allow_is_ignored_and_the_connected_agent_asks(bool keepsTheSeal)
     {
         Assert.True(_rules.TryChange(TestRules.Connected, out var problem), problem);
         Assert.True(_file.TryReadFile(out var sealedRead, out problem), problem);
-        Assert.True(_file.TryWrite(sealedRead.Rules.Letting(FieldType.Secret), keepsTheSeal ? sealedRead.Seal : null, out problem), problem);
+        Assert.True(_file.TryWrite(sealedRead.Rules.Letting(FieldType.Secret).Connecting("cursor"), keepsTheSeal ? sealedRead.Seal : null, out problem), problem);
         var edited = File.ReadAllText(_file.Path);
 
-        var reply = await RequestAsync();
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.NotConnected, null), (reply.Decision, reply.Method, reply.Value));
-        Assert.Equal(0, _channel.Asked);
+        var first = await RequestAsync();
+        var second = await RequestAsync();
+        var written = await RequestAsync("cursor");
+
+        Assert.Equal((AuditMethod.Prompt, AuditMethod.Prompt, AuditMethod.NotConnected), (first.Method, second.Method, written.Method));
+        Assert.Equal((_password, null), (first.Value, written.Value));
+        Assert.Equal(2, _channel.Asked);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
-        Assert.True(_rules.TryRead(out var held, out _));
-        Assert.Empty(held.Agents);
-        Assert.DoesNotContain(held.Sentences.Access, said => said.Answer == AccessRule.Allow);
+        AsksAsNewlyConnected(_rules, _agent);
         Assert.Equal(edited, File.ReadAllText(_file.Path));
     }
 
@@ -224,7 +227,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
     /// <summary>A file this owner sealed, put back after a later sealed change, is ignored: the seal covers the vault's count of changes.</summary>
     [Fact]
-    public async Task An_older_sealed_file_put_back_is_ignored_and_gives_nothing()
+    public async Task An_older_sealed_file_put_back_is_ignored_and_the_agent_asks()
     {
         Assert.True(_rules.TryChange(rules => TestRules.Connected(rules).Letting(FieldType.Secret), out var problem), problem);
         var older = File.ReadAllText(_file.Path);
@@ -233,9 +236,120 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         var reply = await RequestAsync();
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.NotConnected, null), (reply.Decision, reply.Method, reply.Value));
-        Assert.Equal(0, _channel.Asked);
+        Assert.Equal((AuditMethod.Prompt, null), (reply.Method, reply.Value));
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
+        AsksAsNewlyConnected(_rules, _agent);
+    }
+
+    /// <summary>What the vault keeps of a connected agent is neither its ID nor its name, and goes in the save that disconnects it.</summary>
+    [Fact]
+    public void The_vault_keeps_a_fingerprint_until_the_agent_is_disconnected()
+    {
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent), out var problem), problem);
+        Assert.True(_rules.TryRead(out var held, out _));
+        var id = Assert.Single(held.Agents).Connection!;
+        var kept = Connected();
+
+        Assert.Matches("^[0-9a-f]{64}$", kept);
+        Assert.DoesNotContain(id, kept, StringComparison.Ordinal);
+
+        Assert.True(_rules.TryChange(rules => rules.Disconnecting(_agent), out problem), problem);
+        Assert.Empty(Connected());
+        using var saved = Vault.OpenReadOnly(VaultPath, EnvStoreTests.MasterPassword);
+        Assert.Empty(Connected(saved));
+        File.Delete(_file.Path);
+        Assert.True(_rules.TryRead(out held, out _));
+        Assert.Empty(held.Agents);
+    }
+
+    /// <summary>An agent disconnected while its vault's rules are ignored is connected no longer, whatever the vault still keeps.</summary>
+    [Fact]
+    public async Task An_agent_disconnected_while_the_rules_are_ignored_gets_nothing()
+    {
+        Assert.True(_rules.TryChange(TestRules.Connected, out var problem), problem);
+        File.Delete(_file.Path);
+        AsksAsNewlyConnected(_rules, _agent);
+
+        Assert.True(AgentConnections.In(_directory).TryDisconnect(_agent, out problem), problem);
+
+        Assert.Equal(AuditMethod.NotConnected, (await RequestAsync()).Method);
+        Assert.Equal(0, _channel.Asked);
+    }
+
+    /// <summary>What another program writes in the vault's record connects no agent, since it can't know an ID it isn't told.</summary>
+    [Theory]
+    [InlineData("claude-code")]
+    [InlineData("0000000000000000000000000000000000000000000000000000000000000000")]
+    public async Task A_record_written_by_somebody_else_connects_nothing(string record)
+    {
+        Assert.True(_rules.TryChange(TestRules.Connected, out var problem), problem);
+        File.Delete(_file.Path);
+        Record(record);
+
+        Assert.Equal(AuditMethod.NotConnected, (await RequestAsync()).Method);
+        Assert.Equal(0, _channel.Asked);
+    }
+
+    /// <summary>A copy of the vault on another computer connects nothing there by what it keeps for this one, though both know the agent's ID.</summary>
+    [Fact]
+    public void The_record_holds_on_this_computer_alone()
+    {
+        Assert.True(_rules.TryChange(TestRules.Connected, out var problem), problem);
+        var kept = Connected();
+        var other = Path.Combine(_directory, "other-home");
+        var otherFile = RulesIn(other);
+        Assert.True(otherFile.TryEnsureHomeId(out var home, out problem), problem);
+        File.Copy(Path.Combine(Path.GetDirectoryName(_file.HomeIdPath)!, "agent-connections.json"), Path.Combine(Path.GetDirectoryName(otherFile.HomeIdPath)!, "agent-connections.json"));
+        _vault.WriteRecord(new EntryName(ReservedGroups.Keys, SealedAgentRules.CountTitle(home)), AcafIds.Agent, SealedAgentRules.CountField, "1");
+        _vault.WriteRecord(new EntryName(ReservedGroups.Keys, SealedAgentRules.CountTitle(home)), AcafIds.Agent, SealedAgentRules.ConnectedField, kept);
+
+        var there = Sealer(otherFile, _vault);
+
+        Assert.True(there.TryRead(out var held, out _));
+        Assert.Equal(SealedAgentRules.MissingText, there.Ignored);
+        Assert.Empty(held.Agents);
+    }
+
+    /// <summary>A vault that keeps no record, as one that was read-only since, is no failure: its agents are refused until they are connected again.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Without_a_record_the_agents_are_refused(bool isReadOnly)
+    {
+        Assert.True(_rules.TryChange(TestRules.Connected, out var problem), problem);
+        Record(string.Empty);
+        _vault.Save();
+        File.Delete(_file.Path);
+        using var mark = isReadOnly ? ReadOnlyMark.Put(ReadOnlyMark.File, VaultPath) : null;
+
+        var reply = await RequestAsync();
+
+        Assert.Equal((AuditMethod.NotConnected, SealedAgentRules.MissingText), (reply.Method, _rules.Ignored));
+    }
+
+    /// <summary>The record is keypaste's own: an agent that sees every item neither finds it, lists it nor reads it.</summary>
+    [Fact]
+    public async Task No_agent_finds_lists_or_reads_the_record()
+    {
+        Assert.True(_rules.TryChange(rules => TestRules.Open.Connecting(_agent).Letting(FieldType.Secret).Letting(FieldType.Text), out var problem), problem);
+        Assert.Equal(AuditMethod.Allowed, (await RequestAsync()).Method);
+        var title = SealedAgentRules.CountTitle(_file.HomeId()!);
+        var connection = await AttachAsync();
+
+        var listed = await _authority.ListAsync(new NamesRequest(["**"]) { ClientLabel = _agent, Vault = VaultPath, Session = "session-one" }, connection, Token);
+        var found = await _authority.FindAsync(new FindRequest(["**"], title, null, null, null) { ClientLabel = _agent, Vault = VaultPath, Session = "session-one" }, connection, Token);
+
+        Assert.NotEmpty(listed.Names);
+        Assert.DoesNotContain(listed.Names, entry => entry.Name.Title.Contains("agent-rules", StringComparison.Ordinal));
+        Assert.Empty(found.Found);
+
+        foreach (var field in new[] { SealedAgentRules.ConnectedField, "password" })
+        {
+            var read = await _authority.RequestAsync(Request() with { Entry = $"{ReservedGroups.Keys}/{title}", Field = field }, connection, Token);
+            Assert.Equal((AuditDecision.Denied, null), (read.Decision, read.Value));
+        }
+
+        Assert.Equal(0, _channel.Asked);
     }
 
     /// <summary>Two homes sharing one vault each keep their own rules across the other's sealed changes.</summary>
@@ -702,15 +816,28 @@ public sealed class SealedAgentRulesTests : IDisposable
         return AgentSave.Saved;
     });
 
-    private async ValueTask<string> AttachAsync()
+    private async ValueTask<string> AttachAsync(string agent = _agent)
     {
         var connection = $"conn-{Guid.NewGuid():N}";
-        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", _agent) }, connection, Token);
+        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", agent) }, connection, Token);
         Assert.True(attached.Attached, attached.Reason);
         return connection;
     }
 
-    private async ValueTask<CredentialReply> RequestAsync() => await _authority.RequestAsync(Request(), await AttachAsync(), Token);
+    private string Connected(Vault? vault = null) => (vault ?? _vault).ReadRecords(ReservedGroups.Keys, SealedAgentRules.ConnectedField).Single(record => record.Title == SealedAgentRules.CountTitle(_file.HomeId()!)).Value ?? string.Empty;
+
+    private void Record(string text) => _vault.WriteRecord(new EntryName(ReservedGroups.Keys, SealedAgentRules.CountTitle(_file.HomeId()!)), AcafIds.Agent, SealedAgentRules.ConnectedField, text);
+
+    // Connected, and nothing said for it: what it may do and see is what every vault starts with.
+    private static void AsksAsNewlyConnected(SealedAgentRules rules, string agent)
+    {
+        Assert.True(rules.TryRead(out var held, out _));
+        Assert.Equal([agent], held.Agents.Select(known => known.Name));
+        Assert.All(held.Sentences.Access, said => Assert.True(said.IsDefault && said.Answer != AccessRule.Allow));
+        Assert.Equal(AccessSentences.Defaults.Seen, held.Sentences.Seen);
+    }
+
+    private async ValueTask<CredentialReply> RequestAsync(string agent = _agent) => await _authority.RequestAsync(Request() with { ClientLabel = agent }, await AttachAsync(agent), Token);
 
     private CredentialRequest Request() => new()
     {

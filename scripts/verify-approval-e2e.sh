@@ -254,10 +254,12 @@ grep -q '"decision":"denied"'  "$AUDIT" || die "the refusal was not recorded as 
 grep -q '"label":"ci-probe"'   "$AUDIT" || die "the operator-supplied client label was not recorded"
 
 # The request with no agent reached no session; the agent's unlock wrote one signed marker, which lands among
-# the lines as its writer gets to it, and the later answers came from its own gate, under the session it unlocked.
+# the lines as its writer gets to it, and the later answers came from its own gate, under the session it unlocked. Connecting
+# the agent is the person's own change, on a line of its own.
 jq -e -s --arg s "$SESSION" \
   '([.[] | select(.tool == "audit_unlocked")] | length == 1 and .[0].session == $s)
-   and ([.[] | select(.tool != "audit_unlocked")]
+   and ([.[] | select(.tool == "access_change")] | length == 1 and .[0].actor == "person" and .[0].args.agent == "ci-probe")
+   and ([.[] | select(.tool != "audit_unlocked" and .tool != "access_change")]
    | length == 11
    and .[0].decision == "denied" and .[0].method == "no-approver" and (.[0] | has("session") | not)
    and (.[1:4] | all(.method == "prompt" and .session == $s))
@@ -268,7 +270,7 @@ jq -e -s --arg s "$SESSION" \
    and .[9].tool == "run" and .[9].decision == "denied" and .[9].method == "prompt"
    and .[10].tool == "run" and .[10].decision == "denied" and .[10].method != "prompt")' \
   <"$AUDIT" >/dev/null \
-  || die "the audit lines do not show a sessionless denial, the unlock marker and prompts of the app's session $SESSION, the custom field, four invalid fields, an allowed run, a denied one and one refused unasked"
+  || { jq -c '[.tool, .method, .decision, .args.field, has("session")]' <"$AUDIT" >&2; die "the audit lines do not show a sessionless denial, the unlock marker and prompts of the app's session $SESSION, the custom field, four invalid fields, an allowed run, a denied one and one refused unasked"; }
 
 # The one thing the log must never contain, on the one path where a credential existed to leak.
 grep -q "$SECRET" "$AUDIT" && die "the audit log contains the released credential"

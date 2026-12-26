@@ -149,6 +149,9 @@
   <Style Selector="ctl|Note.answered > StackPanel">
     <Setter Property="Spacing" Value="{StaticResource KpAnsweredNoteGap}" />
   </Style>
+  <Style Selector="StackPanel.note-words > :is(TextBlock)">
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightNote}" />
+  </Style>
   <Style Selector="StackPanel.note-words > TextBlock.note-title">
     <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />

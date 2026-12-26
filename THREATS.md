@@ -772,7 +772,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Status.** 1.0.0. The person's own `keypaste run`, in `v0.3.0` to 1.0.2, is withdrawn, unreleased.
 
-**Protected by.** [Runs asked every time](docs/security-features.md#runs-asked-every-time).
+**Protected by.** [Commands with your keys](docs/security-features.md#commands-with-your-keys).
 
 ### T-87 — A File variable served to a run
 
@@ -784,7 +784,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Status.** Unreleased.
 
-**Protected by.** [Runs asked every time](docs/security-features.md#runs-asked-every-time).
+**Protected by.** [Commands with your keys](docs/security-features.md#commands-with-your-keys).
 
 ### T-31 — A committed reference file chooses what a run injects
 
@@ -820,7 +820,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Status.** 1.0.0.
 
-**Protected by.** [Runs asked every time](docs/security-features.md#runs-asked-every-time).
+**Protected by.** [Commands with your keys](docs/security-features.md#commands-with-your-keys).
 
 ### T-35 — A run keeps values out of the result, not out of the agent's reach
 
@@ -832,7 +832,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Status.** 1.0.0; scrubbing placeholder pieces unreleased.
 
-**Protected by.** [Runs asked every time](docs/security-features.md#runs-asked-every-time).
+**Protected by.** [Commands with your keys](docs/security-features.md#commands-with-your-keys).
 
 ### T-65 — A terminal allowed to load a stage keeps loading it
 

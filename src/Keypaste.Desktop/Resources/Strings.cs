@@ -793,6 +793,8 @@ public static class Strings
     public static string KeypasteFirstMakesTheLinkItUsesValue => Manager.GetString("KeypasteFirstMakesTheLinkItUsesValue", CultureInfo.CurrentUICulture)!;
     public static string KeypasteHelp => Manager.GetString("KeypasteHelp", CultureInfo.CurrentUICulture)!;
     public static string KeypasteHome => Manager.GetString("KeypasteHome", CultureInfo.CurrentUICulture)!;
+    public static string KeypasteIgnoresAndAsksAboutEverything => Manager.GetString("KeypasteIgnoresAndAsksAboutEverything", CultureInfo.CurrentUICulture)!;
+    public static string KeypasteIgnoresAndConnectsNone => Manager.GetString("KeypasteIgnoresAndConnectsNone", CultureInfo.CurrentUICulture)!;
     public static string KeypasteIgnoresItsAgentSettings => Manager.GetString("KeypasteIgnoresItsAgentSettings", CultureInfo.CurrentUICulture)!;
     public static string KeypasteInTheApplicationsMenu => Manager.GetString("KeypasteInTheApplicationsMenu", CultureInfo.CurrentUICulture)!;
     public static string KeypasteIsRefusingEveryAgentRequest => Manager.GetString("KeypasteIsRefusingEveryAgentRequest", CultureInfo.CurrentUICulture)!;
@@ -963,6 +965,7 @@ public static class Strings
     public static string NeverExpires => Manager.GetString("NeverExpires", CultureInfo.CurrentUICulture)!;
     public static string NeverGiven => Manager.GetString("NeverGiven", CultureInfo.CurrentUICulture)!;
     public static string NeverLabel => Manager.GetString("NeverLabel", CultureInfo.CurrentUICulture)!;
+    public static string NeversInItAreGone => Manager.GetString("NeversInItAreGone", CultureInfo.CurrentUICulture)!;
     public static string NewEnvironment => Manager.GetString("NewEnvironment", CultureInfo.CurrentUICulture)!;
     public static string NewEnvironmentName => Manager.GetString("NewEnvironmentName", CultureInfo.CurrentUICulture)!;
     public static string NewFolderLabel => Manager.GetString("NewFolderLabel", CultureInfo.CurrentUICulture)!;
@@ -1561,6 +1564,7 @@ public static class Strings
     public static string TheValueToSave => Manager.GetString("TheValueToSave", CultureInfo.CurrentUICulture)!;
     public static string TheVaultIsSavedOnceTheKeyX6aa2e0 => Manager.GetString("TheVaultIsSavedOnceTheKeyX6aa2e0", CultureInfo.CurrentUICulture)!;
     public static string TheirItemsStay => Manager.GetString("TheirItemsStay", CultureInfo.CurrentUICulture)!;
+    public static string ThenConnectYourToolsAgain => Manager.GetString("ThenConnectYourToolsAgain", CultureInfo.CurrentUICulture)!;
     public static string ThenDeleteTheApp => Manager.GetString("ThenDeleteTheApp", CultureInfo.CurrentUICulture)!;
     public static string ThenDeleteTheFilesYouUnpackedFromKeypastesArchive => Manager.GetString("ThenDeleteTheFilesYouUnpackedFromKeypastesArchive", CultureInfo.CurrentUICulture)!;
     public static string ThenDeleteTheKeypasteAppImage => Manager.GetString("ThenDeleteTheKeypasteAppImage", CultureInfo.CurrentUICulture)!;

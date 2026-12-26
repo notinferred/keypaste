@@ -179,6 +179,11 @@ public sealed record AgentRules
         return Defaults.WithRecordsFull() with { Agents = [.. agents], Records = records, Sentences = refused };
     }
 
+    /// <summary>These rules with other agents connected as well.</summary>
+    /// <param name="agents">The agents, whose IDs count over the rules' own.</param>
+    internal AgentRules AlsoKnowing(IReadOnlyList<KnownAgent> agents) =>
+        this with { Agents = [.. agents.Concat(_agents).DistinctBy(agent => agent.Name, StringComparer.Ordinal).Take(MaximumAgents)] };
+
     /// <summary>These rules asking about every value a never doesn't refuse, while the rules a person set can't be followed.</summary>
     internal AgentRules AskingByDefault() => this with { AsksUnlessBlocked = true };
 

@@ -527,6 +527,10 @@
   <data name="Off" xml:space="preserve"><value>Off</value></data>
   <data name="On" xml:space="preserve"><value>On</value></data>
   <data name="KeypasteIgnoresItsAgentSettings" xml:space="preserve"><value>keypaste ignores its agent rules, so it asks about everything you didn't set to Never.</value></data>
+  <data name="KeypasteIgnoresAndAsksAboutEverything" xml:space="preserve"><value>keypaste ignores its agent rules, so it asks about everything.</value></data>
+  <data name="KeypasteIgnoresAndConnectsNone" xml:space="preserve"><value>keypaste ignores its agent rules, and no agent is connected here.</value></data>
+  <data name="NeversInItAreGone" xml:space="preserve"><value>Nevers set in it are gone. Set them again.</value></data>
+  <data name="ThenConnectYourToolsAgain" xml:space="preserve"><value>Then connect your AI tools again.</value></data>
   <data name="KeypasteCantReadItsAgentSettings" xml:space="preserve"><value>keypaste can't read its agent rules, so it refuses every agent.</value></data>
   <data name="Connected" xml:space="preserve"><value>Connected</value></data>
   <data name="ANameIsUpTo64CharactersWithNoQuoteOrSlash" xml:space="preserve"><value>A name is up to 64 characters, with no quote, backslash or slash.</value></data>

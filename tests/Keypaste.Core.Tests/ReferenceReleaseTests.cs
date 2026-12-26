@@ -467,6 +467,27 @@ public sealed class ReferenceReleaseTests : IDisposable
         Assert.Equal((expected, asked * 2), (read.Method, _channel.Asked));
     }
 
+    /// <summary>
+    /// What is said of an environment is no yes for an item outside it, so a run with a key that links to one asks each time, whichever of its
+    /// other keys it uses, and one without that key doesn't.
+    /// </summary>
+    [Fact]
+    public async Task A_yes_for_an_environment_still_asks_about_a_key_that_links_out_of_it()
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        Assert.True(_vault.SetFields(_variables, [new FieldWrite("PLAIN_KEY", "plain", Protect: true, FieldType.Secret)]));
+        _rules.Rules = TestRules.Open.Saying(AccessActions.Use, AccessRule.Allow, new AccessPlace { Stages = StageKind.Development }, agent: _agent);
+
+        var plain = await RunAsync(["PLAIN_KEY"]);
+        var askedByPlain = _channel.Asked;
+        var first = await RunAsync(["PLAIN_KEY", "STRIPE_KEY"]);
+        var second = await RunAsync(["PLAIN_KEY", "STRIPE_KEY"]);
+
+        Assert.Equal((AuditMethod.Allowed, 0), (plain.Method, askedByPlain));
+        Assert.Equal((AuditMethod.Prompt, AuditMethod.Prompt, 2), (first.Method, second.Method, _channel.Asked));
+        Assert.Equal([YesSize.Key], AgentYes.Sizes(_channel.LastAsk!, _channel.Questions[^1].Access, _clock.GetUtcNow()));
+    }
+
     /// <summary>A reference to a reference is decided as each of them, so a never on the one in between holds.</summary>
     [Fact]
     public async Task What_is_said_of_a_reference_holds_for_one_that_leads_through_it()

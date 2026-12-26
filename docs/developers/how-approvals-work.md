@@ -28,10 +28,10 @@ The card names the agent, says what it asks for as a question, and shows the rea
 
 With no answer within 45 seconds the agent gets nothing, and the request waits for an hour in Agents, under Waiting for you.
 
-Some requests are asked every time, with no Always allow:
+Some cards offer no Always allow:
 
-- the first load of an environment into each terminal
-- replacing a value, and making, renaming, moving, expiring or deleting an item
+- replacing a value, and expiring, trashing or deleting an item
+- a value you type for a key keypaste doesn't hold
 - two to four values at once
 
 ## The record
