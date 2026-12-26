@@ -1,63 +1,99 @@
+using System.Collections.Concurrent;
 using System.Globalization;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Ownership;
 
-// A run whose set has a variable on two items with different values: the person picks which one answers, and the pick is kept.
+// A run whose set has a variable on two items with different values: the person picks which one the run uses.
 public sealed partial class SessionAuthority
 {
+    private readonly ConcurrentDictionary<string, RunPicks> _runPicks = new(StringComparer.Ordinal);
+
+    /// <summary>What the person picked for one run, kept while its agent asks for it again after another of its cards outlasted the call.</summary>
+    private sealed class RunPicks(SessionLifetime lifetime, Deadline until)
+    {
+        private volatile (EnvClash Clash, EnvHolder Holder)[] _picks = [];
+
+        internal bool IsFor(SessionLifetime asked, TimeProvider clock) => ReferenceEquals(lifetime, asked) && !until.HasExpired(clock);
+
+        internal void Add(EnvClash clash, EnvHolder holder) => _picks = [.. _picks, (clash, holder)];
+
+        // The very items the person picked between, so one that joined since is asked about.
+        internal EnvHolder? For(EnvClash clash) =>
+            Array.Find(_picks, pick => (pick.Clash.Project, pick.Clash.Stage, pick.Clash.Key) == (clash.Project, clash.Stage, clash.Key) && pick.Clash.Holders.SequenceEqual(clash.Holders)).Holder;
+    }
+
+    private static string? RunOf(LateAsk? late) => late is null ? null : $"{late.ConnectionId}\0{late.Request}";
+
+    private RunPicks PicksOf(SessionLifetime lifetime)
+    {
+        foreach (var (run, picks) in _runPicks)
+        {
+            if (!picks.IsFor(lifetime, _clock))
+            {
+                _runPicks.TryRemove(KeyValuePair.Create(run, picks));
+            }
+        }
+
+        RunPicks fresh = new(lifetime, Deadline.Starting(_clock, OpenQuestion.KeptFor));
+        return RunOf(LateAsk.Current) is { } asked ? _runPicks.GetOrAdd(asked, fresh) : fresh;
+    }
+
+    // An agent told to ask again, or whose run is judged again as the vault changed, finds its picks; once a run is answered, the next one asks anew.
+    private void EndPicks(AuditMethod method)
+    {
+        if (method is not (AuditMethod.TimedOut or AuditMethod.VaultChanged) && RunOf(LateAsk.Current) is { } asked)
+        {
+            _runPicks.TryRemove(asked, out _);
+        }
+    }
+
+    private static string NameOf(EnvClash clash) => KpReferences.For(clash.Project, clash.Stage, clash.Key);
+
+    private static string PickOf(EnvClash clash, EnvHolder holder) =>
+        AccessSentence.PickOf(NameOf(clash), clash.Holders.Select(each => each.Item), $"{holder.Item}#{holder.Source.Field}");
+
+    // The holder an Always allow given while picking goes on settling, as long as it still decides that very item.
+    private EnvHolder? AlwaysPicked(AgentAccess access, EnvClash clash, AskedPlace? place) =>
+        clash.Holders.Where(holder => DecideHolder(access, holder.Source, place) is { Rule: AccessRule.Allow, Said: AccessSentence said } && said.Picks.Contains(PickOf(clash, holder), StringComparer.Ordinal)).ToList() is [var one] ? one : null;
+
+    private DecidedRule DecideHolder(AgentAccess access, EnvSource source, AskedPlace? place) =>
+        RequestSubject.Parse(source.Field) is { IsAttachment: true } file ? _inner.Decide(access, AskedFor.Command, source.HeldBy, file, place) : _inner.DecideVariable(access, source.HeldBy, source.Field, place);
+
     /// <summary>
-    /// Asks the person, for each variable a set has on two items with different values, which item answers for it in that stage, one
-    /// at a time, each pick kept in the project's record and its line written first. Only the person picks: the requester waits.
+    /// Asks the person, for each variable a set has on two items with different values, which item answers for it, one at a time, its line
+    /// written before it counts. Allow once settles it for this run; Always allow for each later one of this agent, while that allow holds.
     /// </summary>
     /// <param name="clashes">What the set has on more than one item.</param>
-    /// <param name="requester">An agent's run, a run, or the hook.</param>
-    /// <param name="identity">Who the requester line names.</param>
-    /// <param name="reason">The agent's words for its run, or empty.</param>
-    /// <param name="command">The run's command, or empty.</param>
+    /// <param name="picks">Gains what they pick.</param>
+    /// <param name="request">The agent's run.</param>
+    /// <param name="access">What decides.</param>
     /// <param name="cooldownKey">What a refusal holds back for a minute.</param>
     /// <param name="asker">The agent whose run waits its turn, or null.</param>
     /// <param name="client">Who a line names as asking.</param>
     /// <param name="lifetime">The unlock asked under.</param>
-    /// <param name="vault">The vault the set comes from.</param>
-    /// <param name="writes">Whether that vault is this owner's, so a pick may be kept in it.</param>
+    /// <param name="environments">Where the person is asked.</param>
     /// <param name="cancellationToken">Withdraws the questions.</param>
-    /// <returns>Null once every pick is kept; otherwise how and why the set is refused.</returns>
+    /// <returns>Null once every variable is picked; otherwise how and why the set is refused.</returns>
     private async ValueTask<(AuditMethod Method, string Reason)?> AskClashesAsync(
         IReadOnlyList<EnvClash> clashes,
-        ValueRequester requester,
-        RequesterIdentity identity,
-        string reason,
-        string command,
+        RunPicks picks,
+        RunRequest request,
+        AgentAccess access,
         string cooldownKey,
         string? asker,
         AuditClient client,
         SessionLifetime lifetime,
-        Vault vault,
-        bool writes,
+        SessionEnvironments environments,
         CancellationToken cancellationToken)
     {
-        if (_values is not { } values)
-        {
-            return (AuditMethod.NoSession, _noValues);
-        }
-
-        var named = string.Join(", ", clashes.Select(clash => clash.Key).Distinct(StringComparer.Ordinal));
-
-        if (!writes)
-        {
-            return (AuditMethod.InvalidRequest, $"{named} {EnvResolution.OnSeveralItems} with different values in a vault another keypaste holds; pick one there");
-        }
-
-        if (vault.WriteBlock is { } block)
-        {
-            return (AuditMethod.Failed, $"{named} {EnvResolution.OnSeveralItems} with different values, and no pick can be kept: {VaultWriteBlocks.Why(block)}");
-        }
-
         if (clashes.Count > SessionValues.MaximumAskedPerRequest)
         {
+            var named = string.Join(", ", clashes.Select(clash => clash.Key).Distinct(StringComparer.Ordinal));
             return (AuditMethod.InvalidRequest, string.Create(
                 CultureInfo.InvariantCulture,
                 $"{clashes.Count} variables are each on more than one item with different values, more than the {SessionValues.MaximumAskedPerRequest} keypaste asks about at once: {named}"));
@@ -65,27 +101,53 @@ public sealed partial class SessionAuthority
 
         foreach (var clash in clashes.DistinctBy(clash => (clash.Project, clash.Stage, clash.Key)))
         {
-            var where = $"{clash.Project}/{clash.Stage}";
+            AuditPlace where = new(clash.Project, clash.Stage);
 
-            if (SessionValues.OptionsOf(vault, clash) is not { } options)
+            var place = access.Linked.PlaceNamed(clash.Project, clash.Stage);
+            List<AskedKey> keys = [.. clash.Holders.Select(holder => holder.Source).Select(source =>
+                _inner.KeysOf(access, source.HeldBy, RequestSubject.Parse(source.Field), DecideHolder(access, source, place), place, clash.Key)[0])];
+            var question = _inner.Question(access, AskedFor.Pick, keys, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason));
+            var waiting = lifetime.Waiting;
+            var said = await environments.Gate.AskAsync([cooldownKey], question, cancellationToken, asker).ConfigureAwait(false);
+
+            if (!lifetime.IsLive || waiting.IsCancellationRequested)
             {
-                return (AuditMethod.VaultChanged, $"{clash.Key}: the items holding it changed while keypaste read them");
+                return lifetime.IsLive ? (AuditMethod.VaultChanged, $"{lifetime.WithdrawnBecause} before a pick was made") : (AuditMethod.VaultLocked, "the vault was locked before a pick was made");
             }
 
-            var prompt = ClashPrompt.For(requester, identity, clash.Project, clash.Stage, clash.Key, options, reason, command) with
-            {
-                Preselected = ClashPrompt.ChosenToStart(options, _clock.GetUtcNow()),
-            };
+            bool Record(AuditDecision decision, AuditMethod method, string reason, string? item) =>
+                _recorder.Recorded(RequestRecords.Pick(client, where, clash.Key, decision, method, reason, item, lifetime.Id, _vault.Key));
 
-            bool Record(AuditDecision decision, AuditMethod method, string said, string? item) =>
-                _recorder.Recorded(RequestRecords.Pick(client, where, clash.Key, decision, method, said, item, lifetime.Id, _vault.Key));
-
-            if (await values.PickAsync(prompt, clash, cooldownKey, asker, lifetime, Record, cancellationToken).ConfigureAwait(false) is { } refused)
+            if (said is not { Allows: true, Picked: { } picked } || clash.Holders.FirstOrDefault(holder => holder.Source.Item == picked.Item && RequestSubject.Parse(holder.Source.Field) == picked.Field) is not { } chosen)
             {
-                return refused;
+                var why = said.Answer == ApprovalAnswer.Cooldown ? environments.Gate.RefusedLately([cooldownKey]) : NotPicked(said.Answer);
+                Record(AuditDecision.Denied, said.Answer.ToAuditMethod(), why, null);
+                environments.Narrate?.Invoke($"no pick for {clash.Key} in {clash.Project} · {clash.Stage}: {why}");
+                return (said.Answer.ToAuditMethod(), $"{clash.Key} {EnvResolution.OnSeveralItems} with different values, and {why}");
             }
+
+            var path = TerminalEdit.PathOf(chosen.Source.Entry);
+            var lasting = said.Answer == ApprovalAnswer.AlwaysAllowed ? $"; {_inner.Kept(new PersonsYes(question, said, PickOf(clash, chosen))).Approved}" : string.Empty;
+
+            if (!Record(AuditDecision.Granted, AuditMethod.Prompt, $"a person picked {path} to answer for {clash.Key} in this run{lasting}", path))
+            {
+                return (AuditMethod.Failed, LoggedWrite.Unrecorded);
+            }
+
+            picks.Add(clash, chosen);
+            environments.Narrate?.Invoke($"{path} answers for {clash.Key} in {clash.Project} · {clash.Stage}");
         }
 
         return null;
     }
+
+    private static string NotPicked(ApprovalAnswer answer) => answer switch
+    {
+        ApprovalAnswer.Denied => "a person did not pick which item answers for it",
+        ApprovalAnswer.TimedOut => "nobody answered inside the window",
+        ApprovalAnswer.Busy => "another prompt was already waiting for an answer",
+        ApprovalAnswer.Cancelled => ApprovalAnswers.StoppedWaiting,
+        ApprovalAnswer.NoChannel => "there was nowhere to ask a person to pick",
+        _ => "asking a person went wrong",
+    };
 }

@@ -4,6 +4,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Tests;
 using Keypaste.Mcp.Tools;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -424,14 +425,14 @@ internal sealed class FakeEntryNameSource : IEntryNameSource, IDisposable
 
     internal FakeEntryNameSource With(string groupPath, string title) => With(groupPath, title, ["password"], []);
 
-    internal FakeEntryNameSource With(string groupPath, string title, string[] fields, string[] tags, Dictionary<string, FieldType>? types = null)
+    internal FakeEntryNameSource With(string groupPath, string title, string[] fields, string[] tags, Dictionary<string, FieldType>? types = null, string[]? withoutValue = null)
     {
-        _names.Add(new ListedEntry(new EntryName(groupPath, title), fields, tags) { Types = types ?? [] });
+        _names.Add(new ListedEntry(new EntryName(groupPath, title).WithId(), fields, tags) { Types = types ?? [], WithoutValue = withoutValue ?? [] });
         Availability = VaultAvailability.Available;
         return this;
     }
 
-    public ValueTask<EntryNameListing> ListAsync(CancellationToken cancellationToken)
+    public ValueTask<EntryNameListing> ListAsync(CancellationToken cancellationToken, bool locates = false)
     {
         Calls++;
         Entered.Set();
@@ -453,7 +454,11 @@ internal sealed class FakeEntryNameSource : IEntryNameSource, IDisposable
     }
 
     /// <summary>Searches are answered by <see cref="FakeApprover"/> over its pipe, so this source is never asked one.</summary>
-    public ValueTask<EntryNameListing> FindAsync(AccessQuery query, CancellationToken cancellationToken) =>
+    public ValueTask<EntryNameListing> FindAsync(AccessQuery query, int limit, CancellationToken cancellationToken, bool confirms = false) =>
+        throw new NotSupportedException("the harness's searches go through its FakeApprover");
+
+    /// <summary>What a search's answer names goes to <see cref="FakeApprover"/> too.</summary>
+    public ValueTask<bool> ShownAsync(string request, IReadOnlyList<string> handles, CancellationToken cancellationToken) =>
         throw new NotSupportedException("the harness's searches go through its FakeApprover");
 
     public void Dispose()

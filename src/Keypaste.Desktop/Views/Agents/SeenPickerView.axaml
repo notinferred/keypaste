@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.SeenPickerView"
+             x:DataType="vm:SeenPickerViewModel">
+  <StackPanel>
+    <ItemsControl Name="SeenTiles" Classes="choice-tiles" ItemsSource="{Binding Tiles}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ChoiceTile">
+          <agents:ChoiceTileView />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <ctl:BoxedTable Classes="seen-list" IsVisible="{Binding ShowsProjects}">
+      <ctl:TickList x:Name="SeenProjects" Classes="tick-rows own-height" ItemsSource="{Binding ProjectRows}" AutomationProperties.Name="{x:Static res:Strings.Projects}"
+                    ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ctl:TickList.ItemTemplate>
+          <DataTemplate x:DataType="vm:SeenRow">
+            <agents:SeenRowView />
+          </DataTemplate>
+        </ctl:TickList.ItemTemplate>
+      </ctl:TickList>
+    </ctl:BoxedTable>
+
+    <ctl:BoxedTable Classes="seen-list" IsVisible="{Binding ShowsPicker}">
+      <StackPanel>
+        <Border Classes="seen-find">
+          <ctl:SearchField x:Name="SeenFind" Text="{Binding Find}" PlaceholderText="{Binding FindWords}" AutomationProperties.Name="{Binding FindWords}" />
+        </Border>
+        <Grid Classes="seen-columns" ColumnDefinitions="Auto,*">
+          <Border Classes="seen-places">
+            <ctl:TickList x:Name="SeenPlaces" Classes="tick-places" TicksOnPress="False" ItemsSource="{Binding Places}" SelectedItem="{Binding Place}"
+                          AutomationProperties.Name="{x:Static res:Strings.WhereToLook}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ctl:TickList.ItemTemplate>
+                <DataTemplate x:DataType="vm:SeenRow">
+                  <agents:SeenRowView />
+                </DataTemplate>
+              </ctl:TickList.ItemTemplate>
+            </ctl:TickList>
+          </Border>
+          <Panel Grid.Column="1">
+            <ctl:TickList x:Name="SeenItems" Classes="tick-rows" ItemsSource="{Binding Items}" AutomationProperties.Name="{x:Static res:Strings.Items}"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ctl:TickList.ItemTemplate>
+                <DataTemplate x:DataType="vm:SeenRow">
+                  <agents:SeenRowView />
+                </DataTemplate>
+              </ctl:TickList.ItemTemplate>
+            </ctl:TickList>
+            <TextBlock Classes="nothing" Text="{x:Static res:Strings.NothingMatches}" IsVisible="{Binding FindsNothing}" />
+          </Panel>
+        </Grid>
+      </StackPanel>
+    </ctl:BoxedTable>
+  </StackPanel>
+</UserControl>

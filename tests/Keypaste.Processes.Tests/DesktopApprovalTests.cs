@@ -25,13 +25,14 @@ public sealed class DesktopApprovalTests
     {
         using var workspace = Seeded();
         using var app = HeldApp.Hold(workspace);
+        app.ConnectHere(_label);
         using var bridge = McpBridge.Start(workspace, label: _label);
 
-        var asked = bridge.Send("request_credential", Request("password"));
-        Assert.Contains($"label={_label} entry={_entry} field=password for=once always=none", app.WaitFor("^prompt client"), StringComparison.Ordinal);
+        var asked = bridge.Send("ask", Request("password"));
+        Assert.Contains($"client={_label} question=Show {_label} this value? says=DEPLOY_KEY ", app.WaitFor("^agent-card client="), StringComparison.Ordinal);
         app.Send("once");
         var reply = bridge.Reply(asked);
-        app.WaitFor("^prompt withdrawn");
+        app.WaitFor("^agent-card withdrawn");
 
         Assert.False(McpBridge.IsError(reply));
         Assert.Contains(_secret, reply.ToString(), StringComparison.Ordinal);
@@ -48,15 +49,16 @@ public sealed class DesktopApprovalTests
 
     [Theory]
     [MemberData(nameof(GivingUp))]
-    public void A_client_giving_up_leaves_the_prompt_saying_it_expired_and_one_cancelled_line(string how)
+    public void A_client_giving_up_closes_the_card_and_leaves_one_cancelled_line(string how)
     {
         using var workspace = Seeded();
         using var app = HeldApp.Hold(workspace);
+        app.ConnectHere(_label);
         var before = Workspace.Count(workspace.OwnerLog);
         using (var bridge = McpBridge.Start(workspace, label: _label))
         {
-            var asked = bridge.Send("request_credential", Request("password"));
-            app.WaitFor("^prompt client");
+            var asked = bridge.Send("ask", Request("password"));
+            app.WaitFor("^agent-card client=");
             switch (how)
             {
                 case "cancelled":
@@ -70,12 +72,9 @@ public sealed class DesktopApprovalTests
                     break;
             }
 
-            Assert.Contains("text=Expired, nothing was given.", app.WaitFor("^prompt expired"), StringComparison.Ordinal);
+            app.WaitFor("^agent-card withdrawn");
             Assert.DoesNotContain(bridge.Process.Output, line => line.Contains(_secret, StringComparison.Ordinal));
         }
-
-        app.Send("close");
-        app.WaitFor("^prompt withdrawn");
 
         var line = Assert.Single(WaitForLines(workspace, before));
         Assert.Equal(
@@ -143,5 +142,5 @@ public sealed class DesktopApprovalTests
         return Workspace.Lines(workspace.OwnerLog, before);
     }
 
-    private static JsonObject Request(string field) => new() { ["entry"] = _entry, ["field"] = field, ["reason"] = "ci desktop approval probe" };
+    private static JsonObject Request(string field) => new() { ["ids"] = new JsonArray($"{_entry}#{field}"), ["reason"] = "ci desktop approval probe" };
 }

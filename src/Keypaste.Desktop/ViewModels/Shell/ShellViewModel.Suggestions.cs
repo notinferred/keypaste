@@ -21,9 +21,11 @@ internal sealed partial class ShellViewModel
     private bool _looked;
     private int _looks;
     private int _looksWhenToolsTaken = -1;
+    private int _toolLooks;
     private bool _quickUnlockCanBeOffered;
     private bool _browserFound;
     private IReadOnlyList<McpToolFinding> _toolsFound = [];
+    private AppVaultSession? _suggestedFor;
 
     /// <summary>What the person hid, which the app holds for its whole run; one of the shell's own where the app passes none.</summary>
     internal HiddenSuggestions HiddenSuggestions { get; init; }
@@ -76,12 +78,28 @@ internal sealed partial class ShellViewModel
     private static Task<(bool CanBeOffered, bool BrowserFound)> AskAsync(QuickUnlockCopies? copies, BrowserHosts? browsers) =>
         Task.Run(() => (copies?.CanBeOffered() == true, browsers?.Read().Any(browser => browser.Extension != ExtensionState.BrowserNotFound) == true));
 
-    /// <summary>Takes what Agents' own look found. Agents looks as it opens, so a look still running here began before it and leaves this as it is.</summary>
-    private void TakeToolsFound(IReadOnlyList<McpToolFinding> found)
+    /// <summary>The look for AI tools that Agents started as it opened or once a tool's settings changed, finished once what it found is posted.</summary>
+    internal Task LookingForTools { get; private set; } = Task.CompletedTask;
+
+    private void LookForTools(VaultAgents access, ClientConnector connector) => LookingForTools = LookForToolsAsync(access, connector, ++_toolLooks, _looking.Token);
+
+    private async Task LookForToolsAsync(VaultAgents access, ClientConnector connector, int look, CancellationToken cancellationToken)
     {
-        _looksWhenToolsTaken = _looks;
-        _toolsFound = found;
-        ListSuggestions();
+        var found = await McpToolSurvey.LookAsync(connector.Machine, cancellationToken).ConfigureAwait(false);
+
+        Post(() =>
+        {
+            if (look != _toolLooks)
+            {
+                return;
+            }
+
+            // A look for suggestions still running began before this one, so it leaves these as they are.
+            _looksWhenToolsTaken = _looks;
+            _toolsFound = found;
+            access.Tools = found;
+            ListSuggestions();
+        });
     }
 
     // Raised on any thread.
@@ -91,7 +109,17 @@ internal sealed partial class ShellViewModel
     {
         if (!_disposed && _looked)
         {
+            _suggestedFor = VaultForScreens.Session;
             Suggestions.List([.. new[] { QuickUnlockSuggestion(), BrowserSuggestion(), AIToolSuggestion(), ImportSuggestion(), NoteKeysSuggestion() }.OfType<Suggestion>()]);
+        }
+    }
+
+    // Posted, since a list left empty takes the person to All items, which a move still under way would undo.
+    private void SuggestForVaultInView()
+    {
+        if (_looked && !ReferenceEquals(_suggestedFor, VaultForScreens.Session))
+        {
+            Post(ListSuggestions);
         }
     }
 
@@ -139,7 +167,7 @@ internal sealed partial class ShellViewModel
             : null;
 
     private Suggestion? AIToolSuggestion() =>
-        AuthorityOf(VaultForScreens.Session) is not null && _toolsFound.FirstOrDefault(found => found.Presence.State == McpToolState.NotConnected)?.Tool is { } tool
+        AuthorityOf(VaultForScreens.Session) is { } authority && ToolToConnect(authority) is { } tool
             ? new Suggestion(
                 SetUpKind.AITool,
                 "shield",
@@ -148,11 +176,20 @@ internal sealed partial class ShellViewModel
                 Strings.Connect,
                 () => Going(() =>
                 {
-                    _agentsVault = VaultForScreens;
                     Current = Destinations.Of(DestinationKind.AgentActivity);
-                    (Content as AgentActivityViewModel)?.Connect(tool);
+                    (Content as AgentsViewModel)?.OpenConnect(tool.Id);
                 }))
             : null;
+
+    // A tool's own settings can lack keypaste where the vault has it connected, as when keypaste reads them in another home folder.
+    private McpClient? ToolToConnect(AppAuthority authority)
+    {
+        List<McpClient> tools = [.. _toolsFound.Where(found => found.Presence.State == McpToolState.NotConnected).Select(found => found.Tool)];
+
+        return tools.Count > 0 && authority.TryRules(out var rules, out _)
+            ? tools.Find(tool => !rules.Agents.Any(agent => string.Equals(agent.Name, tool.Id, StringComparison.Ordinal)))
+            : tools.FirstOrDefault();
+    }
 
     private Suggestion? ImportSuggestion() =>
         _picker is not null && VaultForScreens is { IsLocked: false, CanChange: true } vault && vault.SearchableCount < FewItems

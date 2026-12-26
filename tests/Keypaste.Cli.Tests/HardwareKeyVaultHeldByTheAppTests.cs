@@ -13,9 +13,8 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>
-/// The CLI reaches a vault that also needs a YubiKey only through the app holding it: a routed edit and
-/// <c>keypaste run --session</c> go to the holder before any password is read, the holder's save asks the key, and
-/// nothing says the vault opens only in the app.
+/// The CLI reaches a vault that also needs a YubiKey only through the app holding it: a routed edit
+/// goes to the holder before any password is read, the holder's save asks the key, and nothing says the vault opens only in the app.
 /// </summary>
 /// <remarks>
 /// The holder takes the vault's claim as the app does and answers on its pipe through the owner Core gives the app,
@@ -82,27 +81,6 @@ public sealed class HardwareKeyVaultHeldByTheAppTests : IDisposable
         using var reader = new HardwareKey(new SoftwareYubiKey(_secret), 2);
         using var saved = ClaimedVault.Open(_harness.VaultPath, _master, null, reader);
         Assert.Equal("gh-after", saved.Find(new EntryName("Work", "github"))!.Password);
-    }
-
-    [Fact]
-    public async Task Run_session_starts_the_child_with_the_set_the_app_released_and_asks_no_password()
-    {
-        using var key = new HardwareKey(_device, 2);
-        await using var owner = UnlockedOwner.Start(_harness, _pipe, _master, ApprovalAnswer.ApprovedOnce, key);
-
-        using (Hold())
-        {
-            _harness.AssertExit(
-                ExitCode.Success,
-                _harness.Run("run", "--session", "--vault", _harness.VaultPath, "dev", "--", "deploy", "--to", "staging"));
-        }
-
-        Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
-        Assert.Equal("deploy", _harness.ProcessLauncher.Started[^1].FileName);
-        Assert.Empty(_harness.Prompt.PromptsSeen);
-        Assert.DoesNotContain(_value, _harness.Out + _harness.Err, StringComparison.Ordinal);
-        Assert.DoesNotContain(VaultSession.HardwareKeyRefusal, _harness.Err, StringComparison.Ordinal);
-        Assert.Equal(["TOKEN"], Assert.IsType<EnvReleasePrompt>(owner.Channel.Last).Keys);
     }
 
     /// <summary>The vault's claim, taken as the app takes it when it unlocks.</summary>

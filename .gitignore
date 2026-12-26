@@ -27,6 +27,7 @@ Thumbs.db
 *.kdbx
 !tests/Keypaste.Core.Tests/ReleaseVaults/*/*.kdbx
 !tests/Keypaste.Core.Tests/UpgradeVaults/*/*.kdbx
+!tests/Keypaste.Core.Tests/UpgradeVaults/*/rules/*.kdbx
 *.kdbx.lock
 *.key
 *.keyx

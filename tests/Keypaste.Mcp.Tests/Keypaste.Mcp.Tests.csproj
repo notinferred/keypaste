@@ -18,12 +18,15 @@
   <ItemGroup>
     <!-- A project's variables written as env set writes them, for fixtures. -->
     <Compile Include="../Keypaste.Core.Tests/ProjectVariables.cs" Link="ProjectVariables.cs" />
-    <Compile Include="../Keypaste.Core.Tests/TypeRuleTesting.cs" Link="TypeRuleTesting.cs" />
     <Compile Include="../Keypaste.Core.Tests/Reporter.cs" Link="Reporter.cs" />
     <!-- The owner's own log, which these tests read beside the bridge's. -->
     <Compile Include="../Keypaste.Core.Tests/OwnerLog.cs" Link="OwnerLog.cs" />
     <!-- Agents' settings in memory, for the owners these tests start. -->
     <Compile Include="../Keypaste.Core.Tests/FakeAgentRules.cs" Link="FakeAgentRules.cs" />
+    <Compile Include="../Keypaste.Core.Tests/TestRules.cs" Link="TestRules.cs" />
+    <!-- The identities the fake owners' items carry. -->
+    <Compile Include="../Keypaste.Core.Tests/TestItems.cs" Link="TestItems.cs" />
+    <Compile Include="../Keypaste.Core.Tests/OwnersWrite.cs" Link="OwnersWrite.cs" />
     <Compile Include="../Keypaste.Core.Tests/ManualClock.cs" Link="ManualClock.cs" />
     <Compile Include="../Keypaste.Core.Tests/FakeAppStarter.cs" Link="FakeAppStarter.cs" />
     <!-- The core's owner on a real pipe, for the owners these tests start. -->

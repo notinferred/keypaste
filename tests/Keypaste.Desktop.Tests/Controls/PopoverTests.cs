@@ -59,12 +59,12 @@ public sealed class PopoverTests
         using var shell = new RenderedShell("keypaste-rules-", vault =>
             vault.SetFields(new EntryName(string.Empty, "github"), [new FieldWrite("Department", "sales", Type: FieldType.Text)]));
         var detail = shell.OpenPane();
-        detail.Fields.Single(field => field.Name == "Department").TypeAndRulesCommand.Execute(null);
+        detail.Fields.Single(field => field.Name == "Department").TypePopoverCommand.Execute(null);
         shell.Settle();
 
-        var card = shell.Named<Border>("TypeAndRules");
+        var card = shell.Named<Border>("TypePopover");
         AssertSurface(card, new Thickness(16, 14));
-        var type = shell.Named<Button>("TypeAndRulesType");
+        var type = shell.Named<Button>("TypePopoverType");
         Assert.True(type.Focus(NavigationMethod.Tab));
         var options = Assert.IsType<Popover>(type.Flyout);
         options.ShowAt(type);
@@ -72,7 +72,7 @@ public sealed class PopoverTests
         var presenter = Assert.IsType<FlyoutPresenter>(Menus.Presenter(options));
         AssertFlyout(presenter);
         Assert.Equal(454, presenter.Bounds.Width);
-        Assert.Equal(FieldType.Text, detail.TypeAndRules?.Type);
+        Assert.Equal(FieldType.Text, detail.TypePopover?.Type);
         var active = Option(presenter, FieldType.Text);
         Assert.Contains("active", active.Classes);
         Assert.Equal(28, active.Bounds.Height);
@@ -80,7 +80,7 @@ public sealed class PopoverTests
         WindowInput.Escape(TopLevel.GetTopLevel(active)!);
         shell.Settle();
         Assert.False(options.IsOpen);
-        Assert.Equal("Department", detail.TypeAndRules?.Field);
+        Assert.Equal("Department", detail.TypePopover?.Field);
         Assert.False(detail.Fields.Single(field => field.Name == "Department").IsProtected);
 
         options.ShowAt(type);
@@ -90,72 +90,12 @@ public sealed class PopoverTests
         WindowInput.Tap(TopLevel.GetTopLevel(secret)!, secret);
         shell.Settle();
         Assert.False(options.IsOpen);
-        Assert.Null(detail.TypeAndRules);
+        Assert.Null(detail.TypePopover);
         Eventually.Holds(() =>
         {
             shell.Settle();
             return detail.Fields.Single(field => field.Name == "Department") is { Type: FieldType.Secret, IsProtected: true };
         }, TimeSpan.FromSeconds(10), "the type chosen in the menu was not saved");
-    });
-
-    [Fact]
-    public Task A_popover_opens_from_the_keyboard_and_Escape_returns_to_its_button() => HeadlessSession.On(async () =>
-    {
-        using var shell = new RenderedShell("keypaste-popover-keys-");
-        var project = shell.OpenProject();
-        shell.Clipboard.Plant("API_TOKEN=sample\n");
-        await project.Paste.PasteCommand.ExecuteAsync(null);
-        shell.Settle();
-        var chip = shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible && button.Classes.Contains("type-chip"));
-        Assert.True(chip.Focus(NavigationMethod.Tab));
-        WindowInput.Enter(shell.Window);
-        shell.Settle();
-        var types = Assert.IsType<Popover>(chip.Flyout);
-        Assert.True(types.IsOpen);
-        var presenter = Assert.IsType<FlyoutPresenter>(Menus.Presenter(types));
-        AssertFlyout(presenter);
-        Assert.True(Option(presenter, FieldType.Text).Focus(NavigationMethod.Tab));
-        WindowInput.Escape(TopLevel.GetTopLevel(presenter)!);
-        shell.Settle();
-        Assert.False(types.IsOpen);
-        Assert.True(chip.IsKeyboardFocusWithin);
-        Assert.True(project.Paste.IsPreviewing);
-    });
-
-    [Fact]
-    public Task The_type_picked_from_a_paste_preview_reaches_the_rebuilt_row_and_Cancel_forgets_it() => HeadlessSession.On(async () =>
-    {
-        using var shell = new RenderedShell("keypaste-paste-type-");
-        var project = shell.OpenProject();
-        shell.Clipboard.Plant("API_TOKEN=sample\n");
-        await project.Paste.PasteCommand.ExecuteAsync(null);
-        shell.Settle();
-
-        var preview = Assert.Single(project.Paste.Rows);
-        Assert.NotNull(preview.Chip);
-        var chip = shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.DataContext is FieldTypeChip { TypeSubject: "API_TOKEN" } && button.IsEffectivelyVisible && button.Classes.Contains("type-chip"));
-        var types = Assert.IsType<Popover>(chip.Flyout);
-        Assert.True(chip.Focus(NavigationMethod.Tab));
-        types.ShowAt(chip);
-        shell.Settle();
-        var presenter = Menus.Presenter(types);
-        var unavailable = Option(presenter, FieldType.Reference);
-        Assert.False(unavailable.IsEffectivelyEnabled);
-        Assert.False(unavailable.Focus(NavigationMethod.Tab));
-        var text = Option(presenter, FieldType.Text);
-        Assert.True(text.Focus(NavigationMethod.Tab));
-        WindowInput.Enter(TopLevel.GetTopLevel(text)!);
-        shell.Settle();
-
-        Assert.False(types.IsOpen);
-        Assert.True(project.Paste.IsPreviewing);
-        var updated = Assert.Single(project.Paste.Rows);
-        Assert.NotSame(preview, updated);
-        Assert.Equal(FieldType.Text, updated.Type);
-        Assert.Contains(updated.TypeMenu!.Options, option => option is { IsChosen: true, IsGuessed: false, Type: FieldType.Text });
-        project.Paste.CancelCommand.Execute(null);
-        Assert.False(project.Paste.IsPreviewing);
-        Assert.Empty(project.Paste.Rows);
     });
 
     /// <summary>

@@ -9,6 +9,7 @@ using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -271,6 +272,54 @@ public sealed class ShellStatusTests
         }
     }
 
+    /// <summary>An Always allow chosen on a card that keypaste can't keep, as while it isn't using the vault's agent rules, is said in the app with why.</summary>
+    [Fact]
+    public async Task AnAlwaysAllowThatIsNotKept_IsSaidOnScreen()
+    {
+        using var fixture = new TempVault();
+
+        using (var vault = ClaimedVault.Open(fixture.Path_, TempVault.Password))
+        {
+            Assert.True(vault.AddTag(new EntryName(string.Empty, "example"), "env:app"));
+            vault.Save();
+        }
+
+        fixture.Sees("cc");
+
+        // The rules are then sealed once more, and the vault goes back to before that.
+        var older = fixture.Path_ + ".older";
+        File.Copy(fixture.Path_, older);
+        fixture.Sees("cc");
+        File.Move(older, fixture.Path_, overwrite: true);
+        using var authority = Opened(fixture, new ManualClock(AppClock.Start), new AlwaysAllows());
+        using var shell = new ShellViewModel(authority.Session, fixture.Home, authority);
+        var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
+        await using var client = await ApproverClient.TryConnectAsync(serving.Endpoint, _connect, Token);
+        Assert.NotNull(client);
+        Assert.True((await client.AttachAsync(new AttachRequest(fixture.Path_) { Client = new AttachClient("claude", "1", "cc") }, Token))!.Attached);
+
+        var reply = await client.RequestAsync(
+            new CredentialRequest
+            {
+                Entry = "example",
+                Field = "password",
+                Reason = "run the tests",
+                Exposure = ["**"],
+                ClientName = "claude",
+                ClientLabel = "cc",
+                Vault = fixture.Path_,
+                Session = serving.Session,
+            },
+            Token);
+
+        Assert.NotNull(reply?.Value);
+        await Eventually.HoldsAsync(
+            () => shell.Toasts.Shown.Any(toast => toast.Message.Contains("Always allow wasn't kept", StringComparison.Ordinal)
+                && toast.Message.Contains(Core.Agents.SealedAgentRules.NewerText, StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(10),
+            "nothing said it wasn't kept");
+    }
+
     /// <summary>
     /// Agents counts every request waiting for the person, the one asked now and those behind it in the line, as its cards' "n of N" does.
     /// A request joins the line at once but is shown only once its turn has begun on the thread pool, so the test holds that start, sees all
@@ -280,7 +329,7 @@ public sealed class ShellStatusTests
     public async Task TheAgentsRow_CountsEveryRequestInTheWaitingLine()
     {
         using var fixture = new TempVault();
-        fixture.Sees("cc");
+        fixture.Sees("cc-1", "cc-2", "cc-3");
         var clock = new ManualClock(AppClock.Start);
         using var turnStart = new HoldsTheTurnsStart(clock);
 #pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
@@ -735,9 +784,10 @@ public sealed class ShellStatusTests
         Assert.Equal(WriteOutcome.Saved, write.Outcome);
         var conflict = "Merged another program's save. example's older copy is in its History.";
         Assert.Equal(conflict, shell.Notice);
-        Assert.Contains(
-            session.Unlocked!.ReadHistory(new EntryName(string.Empty, "example"))!,
-            revision => revision.Fields.Password == "theirs-example");
+
+        // Both may fall in one second, where the versions' content says which is current.
+        var kept = session.Unlocked!.ReadHistory(new EntryName(string.Empty, "example"))!.Select(revision => revision.Fields.Password).Append(session.Unlocked.Find("example")!.Password).ToHashSet();
+        Assert.Superset(new HashSet<string> { "theirs-example", "mine-example" }, kept);
 
         SaveElsewhere(fixture, "LATER");
         await MergedByThePoll(shell, clock);
@@ -1361,32 +1411,38 @@ public sealed class ShellStatusTests
             return clock.GetUtcNow();
         }
 
-        // Read from the gate's asking, after a request's turn has come: its async method's state machine is on the stack.
+        // Read by the gate's asking itself, which it does only once a request's turn has come: its state machine is the first that isn't the clock's or a deadline's.
         private static bool FromTheGatesAsking() =>
-            new System.Diagnostics.StackTrace().GetFrames().Any(frame => frame.GetMethod()?.DeclaringType?.Name.Contains("AskThroughAsync", StringComparison.Ordinal) == true);
+            new System.Diagnostics.StackTrace().GetFrames().Select(frame => frame.GetMethod()?.DeclaringType)
+                .FirstOrDefault(type => type is not null && type != typeof(HoldsTheTurnsStart) && type != typeof(Deadline))?.Name.Contains("AskThroughAsync", StringComparison.Ordinal) == true;
     }
 
     private sealed class NeverAnswers : IApprovalChannel
     {
-        public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
             await Task.Delay(Timeout.Infinite, cancellationToken);
-            return ApprovalAnswer.Denied;
+            return new CardAnswer(ApprovalAnswer.Denied);
         }
+    }
 
+    private sealed class AlwaysAllows : IApprovalChannel
+    {
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(AgentCardSample.AlwaysAllow(question));
     }
 
     private sealed class AllowsEdits : IApprovalChannel
     {
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => ValueTask.FromResult(ApprovalAnswer.Denied);
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) => ValueTask.FromResult(new CardAnswer(ApprovalAnswer.Denied));
 
         public ValueTask<ApprovalAnswer> AskAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken) => ValueTask.FromResult(ApprovalAnswer.ApprovedOnce);
     }
 
     private sealed class NobodyAnswers : IApprovalChannel
     {
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(ApprovalAnswer.Denied);
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(new CardAnswer(ApprovalAnswer.Denied));
     }
 
     /// <summary>A prompt that comes down only when the test says, however long after its withdrawal.</summary>
@@ -1402,12 +1458,12 @@ public sealed class ShellStatusTests
 
         internal void ComeDown() => _down.TrySetResult();
 
-        public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
             using var withdrawal = cancellationToken.Register(() => _withdrawn.TrySetResult());
             _asked.TrySetResult();
             await _down.Task.ConfigureAwait(false);
-            return ApprovalAnswer.Denied;
+            return new CardAnswer(ApprovalAnswer.Denied);
         }
     }
 }

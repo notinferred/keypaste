@@ -183,6 +183,15 @@ public sealed class DotEnvTests
     }
 
     [Fact]
+    public void A_line_is_counted_past_the_comments_and_blank_lines_before_it()
+    {
+        Assert.False(DotEnv.TryParse("# one\n\nA=1\n# four\nB=2\nnothing\n", out var document));
+
+        Assert.Equal([3, 5], document.Variables.Select(variable => variable.Line));
+        Assert.Equal(6, Assert.Single(document.Problems).Line);
+    }
+
+    [Fact]
     public void CrlfParsesIdenticallyToLf()
     {
         const string Body = "A=1\nB=\"two\nlines\"\nC=3";
@@ -282,6 +291,30 @@ public sealed class DotEnvTests
         var note = Assert.Single(document.Notes);
         Assert.Equal(DotEnvNoteKind.InlineCommentRemoved, note.Kind);
         Assert.Equal("A", note.Key);
+    }
+
+    [Theory]
+    [InlineData("A=pass word #42 # why", "pass word", "pass word #42 # why")]
+    [InlineData("A= # nothing yet", "", "# nothing yet")]
+    [InlineData("A=whole#42", "whole#42", null)]
+    [InlineData("A='whole #42' # why", "whole #42", null)]
+    public void AValueCutAtAHash_IsAlsoKeptWhole(string line, string value, string? whole)
+    {
+        var variable = Assert.Single(Parse($"{line}\nB=2\n").Variables, variable => variable.Key == "A");
+
+        Assert.Equal((value, whole), (variable.Value, variable.Whole));
+    }
+
+    [Theory]
+    [InlineData("# first\n\nA=1\nB=\"open\nC=3\nD=4\n", 4, 6)]
+    [InlineData("A=1\n\nnot a line\nC=3\n", 3, 3)]
+    [InlineData("A=1\nA=\"two\nlines\"\nC=3", 2, 3)]
+    [InlineData("A=\"two\nlines\" after\nC=3", 1, 2)]
+    public void AProblem_NamesEveryLineThatIsNotRead(string text, int first, int last)
+    {
+        var problem = Assert.Single(Parse(text).Problems);
+
+        Assert.Equal((first, last), (problem.Line, problem.LastLine));
     }
 
     [Fact]

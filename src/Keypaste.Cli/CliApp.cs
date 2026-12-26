@@ -121,10 +121,10 @@ internal static class CliApp
 
     /// <summary>
     /// How to give an operand that the parser reads as an unknown option, such as a share id, which is random base64url
-    /// and can start with <c>--</c>; a verb whose tail follows <c>--</c> reads it differently, so it gets none.
+    /// and can start with <c>--</c>.
     /// </summary>
     private static string OperandHint(ParseResult line, string problem) =>
-        problem.StartsWith("unknown option '", StringComparison.Ordinal) && line.CommandResult.Command is Verb { Tail: null, Arguments.Count: > 0 }
+        problem.StartsWith("unknown option '", StringComparison.Ordinal) && line.CommandResult.Command is Verb { Arguments.Count: > 0 }
             ? "; to give an argument that starts with --, put it last, after --"
             : string.Empty;
 
@@ -148,7 +148,7 @@ internal static class CliApp
             GetCommand.Command, ShowCommand.Command, SetCommand.Command, RemoveCommand.Command, ListCommand.Command,
             GenerateCommand.Command, ShareCommand.Command,
         ]),
-        ("PROJECTS", [RunCommand.Command, ProjectCommand.Command, HookCommand.Command, HookCommand.Stage]),
+        ("PROJECTS", [ProjectCommand.Command]),
         ("AGENTS",
         [
             SetupCommand.Command, AgentsCommand.Command, DoctorCommand.Command, LogCommand.Command,
@@ -224,8 +224,7 @@ internal static class CliApp
         writer.WriteLine("  6 every AI tool refused (setup)  7 something to fix (doctor)");
         writer.WriteLine("  8 refused: you or a rule you set said no");
         writer.WriteLine("  9 only AI tools it names still hold keypaste (uninstall)");
-        writer.WriteLine("  126 run's command cannot run  127 run's command was not found  130 Ctrl+C");
-        writer.WriteLine("  once a `run` command starts, its exit code is keypaste's own.");
+        writer.WriteLine("  130 Ctrl+C");
         writer.WriteLine();
         writer.WriteLine("passwords are never echoed. Press Escape at a prompt to cancel.");
     }

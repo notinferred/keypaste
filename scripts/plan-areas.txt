@@ -117,13 +117,16 @@ keypaste.app.slnx                                 desktop
 # Projects. The backend's source rules read all of src/, the App's tests and AppDriver reference the CLI, and the
 # extension's scripts build AppDriver, which references the App, so every project under src/ plans all three.
 src/*                                             backend,desktop,extension
-# Core.Tests' files the desktop projects compile too; AppDriver compiles ClaimedVault.cs and CheapKeyDerivation.cs.
+# Core.Tests' files the desktop projects compile too; AppDriver compiles ClaimedVault.cs, CheapKeyDerivation.cs and ManualClock.cs.
+tests/Keypaste.Core.Tests/AccessVault.cs          backend,desktop
 tests/Keypaste.Core.Tests/ClaimedVault.cs         backend,desktop,extension
 tests/Keypaste.Core.Tests/PublisherMetadata.cs    backend,desktop
 tests/Keypaste.Core.Tests/CheapKeyDerivation.cs   backend,desktop,extension
 tests/Keypaste.Core.Tests/ProjectVariables.cs     backend,desktop
+tests/Keypaste.Core.Tests/GitFolder.cs            backend,desktop
+tests/Keypaste.Core.Tests/ReferenceDocuments.cs   backend,desktop
 tests/Keypaste.Core.Tests/HardwareKeys/SoftwareYubiKey.cs backend,desktop
-tests/Keypaste.Core.Tests/ManualClock.cs          backend,desktop
+tests/Keypaste.Core.Tests/ManualClock.cs          backend,desktop,extension
 tests/Keypaste.Core.Tests/DemoKeys.cs             backend,desktop
 tests/Keypaste.Core.Tests/FakeShareServer.cs      backend,desktop
 tests/Keypaste.Core.Tests/TestAccount.cs          backend,desktop
@@ -137,9 +140,11 @@ tests/Keypaste.Core.Tests/UnflushableFolder.cs    backend,desktop
 tests/Keypaste.Core.Tests/Eventually.cs          backend,desktop
 tests/Keypaste.Core.Tests/ReleasedAuditLog.cs    backend,desktop
 tests/Keypaste.Core.Tests/ReadOnlyMark.cs        backend,desktop
+tests/Keypaste.Core.Tests/TestRules.cs           backend,desktop
 tests/Keypaste.Core.Tests/*                       backend
 tests/Keypaste.Cli.Tests/CliHarness.cs            backend,desktop
 tests/Keypaste.Cli.Tests/*                        backend
+tests/Keypaste.Mcp.Tests/TeeStream.cs             backend,desktop
 tests/Keypaste.Mcp.Tests/*                        backend
 tests/Keypaste.Browser.Tests/*                    backend
 tests/Keypaste.TxfContender/*                     backend
@@ -161,7 +166,6 @@ tests/Keypaste.Consistency.Tests/*                desktop
 # Files Core.Tests reads at run time beside what else reads them.
 release-targets.json                              backend,packaging,setup
 packaging/claude-desktop/*                        backend,scripts
-packaging/macos/keypaste-launch.command           backend,packaging
 packaging/windows/signing/*                       packaging,setup
 packaging/linux/keypaste.asc                      scripts
 packaging/*                                       packaging
@@ -169,9 +173,6 @@ packaging/*                                       packaging
 # The backend's gates: integration, compat and the AOT binary's checks.
 scripts/aot-trim-baseline.txt                     backend
 scripts/verify-aot-trim.sh                        backend
-scripts/verify-run-injection.sh                   backend
-scripts/verify-run-signals.sh                     backend
-scripts/verify-shell-hook.ps1                     backend
 scripts/verify.ps1                                backend
 scripts/verify-mcp-stdio.sh                       backend
 scripts/verify-log-chain.sh                       backend
@@ -184,7 +185,6 @@ scripts/install-keepassxc.sh                      backend,scripts,setup
 scripts/musl-cli.sh                               backend,scripts
 
 # The desktop's gates; the app gates, which need the app driver to hold the vault, also run in aot on the shipped binary.
-scripts/verify-shell-hook.sh                      backend,desktop
 scripts/verify-approval-e2e.sh                    backend,desktop
 scripts/verify-policy-e2e.sh                      backend,desktop
 scripts/verify-clipboard-markers.sh               desktop,scripts
@@ -208,6 +208,8 @@ scripts/verify-browser-fill.sh                    extension,setup
 scripts/install-real-tools.sh                     tools,setup
 scripts/verify-real-tools.sh                      tools
 scripts/real-tools/*                              tools,setup
+scripts/verify-env-readers.sh                     tools
+scripts/env-readers/*                             tools
 scripts/mcpb-cli/*                                tools,scripts
 
 # Packaging and signing.

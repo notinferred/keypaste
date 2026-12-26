@@ -9,12 +9,13 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Projects;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Mcp.Tools;
 using ModelContextProtocol;
-using ModelContextProtocol.Protocol;
 using Xunit;
+using static Keypaste.Mcp.Tests.Answers;
 
 namespace Keypaste.Mcp.Tests;
 
@@ -55,11 +56,6 @@ public sealed class RunToolTests : IDisposable
         ["reason"] = "run the pending migration",
     };
 
-    private static string TextOf(CallToolResult result) =>
-        string.Concat(result.Content.OfType<TextContentBlock>().Select(block => block.Text));
-
-    private static JsonElement Structured(CallToolResult result) => Assert.IsType<JsonElement>(result.StructuredContent);
-
     private static string? Field(string line, string name)
     {
         using var parsed = JsonDocument.Parse(line);
@@ -76,7 +72,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
 
         List<string> steps = ["--stdout", "DATABASE_URL", "--forms", "DATABASE_URL", "--env"];
 
@@ -93,8 +89,8 @@ public sealed class RunToolTests : IDisposable
         AssertNoValue(harness.Transcript);
         AssertNoValue(harness.AuditText);
         AssertNoValue(owner.Log.Text());
-        Assert.Equal(0, Structured(result).GetProperty("exit_code").GetInt32());
-        Assert.True(Structured(result).GetProperty("replacements").GetInt32() >= 10);
+        Assert.Equal(0, JsonOf(result).GetProperty("exit").GetInt32());
+        Assert.True(JsonOf(result).GetProperty("hidden").GetInt32() >= 10);
     }
 
     /// <summary>A text a placeholder filled into a value is scrubbed wherever it is printed on its own, under that value's name.</summary>
@@ -104,16 +100,16 @@ public sealed class RunToolTests : IDisposable
         const string part = "deploy-" + _core;
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce, variables: [("DATABASE_URL", "pre-{S:DEPLOY_KEY}-post"), ("DEPLOY_KEY", part)]);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var run = Run("--print", part, "--stderr", part);
         run["keys"] = new[] { "DATABASE_URL" };
 
         var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
 
         Assert.False(result.IsError, TextOf(result));
-        Assert.Equal(["DATABASE_URL"], Structured(result).GetProperty("injected").EnumerateArray().Select(name => name.GetString()));
-        Assert.Equal("[keypaste:DATABASE_URL]", Structured(result).GetProperty("stdout").GetString()!.Trim());
-        Assert.Equal("[keypaste:DATABASE_URL]", Structured(result).GetProperty("stderr").GetString()!.Trim());
+        Assert.Equal(["DATABASE_URL"], Strings(JsonOf(result), "used"));
+        Assert.Equal("[keypaste:DATABASE_URL]", StdoutOf(result).Trim());
+        Assert.Equal("[keypaste:DATABASE_URL]", StderrOf(result).Trim());
         AssertNoValue(TextOf(result));
     }
 
@@ -126,14 +122,14 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce, files: [("DEPLOY_KEY", System.Text.Encoding.UTF8.GetBytes("key-" + _core))]);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var run = Run("--cat-twice", "DEPLOY_KEY");
         run["keys"] = new[] { "DEPLOY_KEY" };
 
         var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
 
         Assert.False(result.IsError, TextOf(result));
-        var stdout = Structured(result).GetProperty("stdout").GetString()!.ReplaceLineEndings("\n");
+        var stdout = StdoutOf(result).ReplaceLineEndings("\n");
         Assert.Contains("[keypaste:DEPLOY_KEY]\nsame=yes\n", stdout, StringComparison.Ordinal);
         var path = stdout.Split('\n').Single(line => line.StartsWith("path=", StringComparison.Ordinal))["path=".Length..];
         Assert.DoesNotContain(Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("key-" + _core)), stdout, StringComparison.Ordinal);
@@ -142,23 +138,19 @@ public sealed class RunToolTests : IDisposable
         AssertNoValue(owner.Log.Text());
     }
 
+    /// <summary>How it ended and what it used come first, and what the command printed after, marked as its own words.</summary>
     [Fact]
     public async Task ExitCodeAndBothStreams_ComeBack()
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--print", "hello", "--stderr", "oops", "--exit", "3"), cancellationToken: Token);
 
         Assert.False(result.IsError);
-        var structured = Structured(result);
-        Assert.Equal(3, structured.GetProperty("exit_code").GetInt32());
-        Assert.Equal("hello", structured.GetProperty("stdout").GetString()!.Trim());
-        Assert.Equal("oops", structured.GetProperty("stderr").GetString()!.Trim());
-        Assert.Equal(["DATABASE_URL", "TOKEN"], structured.GetProperty("injected").EnumerateArray().Select(name => name.GetString()));
-        Assert.StartsWith("keypaste: RAN.", TextOf(result), StringComparison.Ordinal);
-        Assert.Contains("A command can still reveal a value in another form", TextOf(result), StringComparison.Ordinal);
+        Assert.StartsWith("""{"exit":3,"used":["DATABASE_URL","TOKEN"]}""" + "\n" + ToolText.OutputFollows + "\n", TextOf(result), StringComparison.Ordinal);
+        Assert.Equal(("hello", "oops"), (StdoutOf(result).Trim(), StderrOf(result).Trim()));
     }
 
     [Fact]
@@ -166,12 +158,12 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.Denied);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var marker = Path.Combine(_directory, "ran");
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--touch", marker), cancellationToken: Token);
 
-        Assert.True(result.IsError);
+        Assert.Equal(ToolText.DeniedByHuman, TextOf(result));
         Assert.False(File.Exists(marker));
         Assert.Equal(1, owner.Asked);
 
@@ -185,11 +177,11 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--has-line", owner.Log.Path, "\"tool\":\"run\""), cancellationToken: Token);
 
-        Assert.Contains("audit=found", Structured(result).GetProperty("stdout").GetString(), StringComparison.Ordinal);
+        Assert.Contains("audit=found", StdoutOf(result), StringComparison.Ordinal);
         Assert.Empty(harness.AuditLines());
 
         var root = Assert.Single(owner.Log.Lines());
@@ -207,7 +199,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var marker = Path.Combine(_directory, "ran");
 
         using (new FileStream(owner.Log.Path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
@@ -228,11 +220,11 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--read-stdin"), cancellationToken: Token);
 
-        Assert.Equal("stdin=0", Structured(result).GetProperty("stdout").GetString()!.Trim());
+        Assert.Equal("stdin=0", StdoutOf(result).Trim());
     }
 
     [Fact]
@@ -240,14 +232,14 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         Environment.SetEnvironmentVariable("KEYPASTE_RUN_TOOL_PROBE", "inherited");
 
         try
         {
             var result = await client.CallToolAsync(ToolText.RunToolName, Run("--stdout", "TOKEN", "KEYPASTE_RUN_TOOL_PROBE"), cancellationToken: Token);
 
-            var stdout = Structured(result).GetProperty("stdout").GetString()!.ReplaceLineEndings("\n");
+            var stdout = StdoutOf(result).ReplaceLineEndings("\n");
             Assert.Contains("TOKEN=[keypaste:TOKEN]\n", stdout, StringComparison.Ordinal);
             Assert.Contains("KEYPASTE_RUN_TOOL_PROBE=\n", stdout, StringComparison.Ordinal);
         }
@@ -262,7 +254,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
 
         foreach (var directory in new[] { Path.Combine(_directory, "absent"), "relative/dir" })
         {
@@ -272,28 +264,103 @@ public sealed class RunToolTests : IDisposable
             var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
 
             Assert.True(result.IsError);
-            Assert.Contains("\"directory\" argument", TextOf(result), StringComparison.Ordinal);
+            Assert.Contains("Nobody was asked: directory must", TextOf(result), StringComparison.Ordinal);
         }
 
         Assert.Equal(0, owner.Asked);
         Assert.All(harness.AuditLines(), line => Assert.Equal("invalid-request", Field(line, "method")));
     }
 
+    /// <summary>S-0024: the refusal named neither the line break nor a way around it, and the agent tried the same command again.</summary>
     [Fact]
-    public async Task AReferenceOutsideTheExposure_IsRefusedByTheBridge()
+    public async Task ALineBreakInTheCommand_IsNamed_WithTheWayAroundIt()
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
+
+        var result = await client.CallToolAsync(ToolText.RunToolName, Run("--print", "first\nsecond"), cancellationToken: Token);
+
+        Assert.True(result.IsError);
+        Assert.Contains("line break", TextOf(result), StringComparison.Ordinal);
+        Assert.Contains("put that text in a file and pass its path", TextOf(result), StringComparison.Ordinal);
+        Assert.Equal(0, owner.Asked);
+    }
+
+    /// <summary>A key named slightly wrong comes back with the right one, and one the project lacks with how the person can give it.</summary>
+    [Theory]
+    [InlineData("TOKENS", "Closest: kp://acme-api/dev/TOKEN")]
+    [InlineData("RESEND_KEY", "Call ask with kp://acme-api/dev/RESEND_KEY and the person can type it")]
+    public async Task AKeyTheProjectLacks_IsAnsweredWithTheNextStep(string key, string said)
+    {
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
+        await using var harness = new McpHarness(owner.PipeName, VaultPath);
+        var client = await harness.StartAsync("--expose", "env/**");
+        var run = Run("--print", "x");
+        run["keys"] = new[] { key };
+
+        var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
+
+        Assert.True(result.IsError);
+        Assert.Contains(said, TextOf(result), StringComparison.Ordinal);
+        Assert.Equal(0, owner.Asked);
+    }
+
+    /// <summary>The ids find gives are what env takes, for an item's field as for a project's key.</summary>
+    [Fact]
+    public async Task EnvTakesTheIdsFindGives()
+    {
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
+        await using var harness = new McpHarness(owner.PipeName, VaultPath);
+        var client = await harness.StartAsync("--expose", "env/**");
+        var found = JsonOf(await client.CallToolAsync(ToolText.FindToolName, new Dictionary<string, object?> { ["project"] = "acme-api" }, cancellationToken: Token));
+        var item = found.GetProperty("items").EnumerateArray().Single(each => each.GetProperty("name").GetString() == "env/acme-api/TOKEN").GetProperty("id").GetString();
+        var run = Run("--stdout", "API_TOKEN", "DB");
+        run.Remove("project");
+        run["env"] = new Dictionary<string, string> { ["API_TOKEN"] = $"{item}#password", ["DB"] = "kp://acme-api/dev/DATABASE_URL" };
+
+        var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
+
+        Assert.False(result.IsError, TextOf(result));
+        Assert.Contains("API_TOKEN=[keypaste:API_TOKEN]", StdoutOf(result), StringComparison.Ordinal);
+        Assert.Contains("DB=[keypaste:DB]", StdoutOf(result), StringComparison.Ordinal);
+        AssertNoValue(harness.Transcript);
+    }
+
+    [Theory]
+    [InlineData("bank")]
+    [InlineData("nothing")]
+    public async Task ASearchOutsideTheAgentsView_SaysHowThePersonCanLetItSeeMore(string text)
+    {
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
+        await using var harness = new McpHarness(owner.PipeName, VaultPath);
+        var client = await harness.StartAsync("--expose", "env/**");
+
+        var result = await client.CallToolAsync(ToolText.FindToolName, new Dictionary<string, object?> { ["text"] = text }, cancellationToken: Token);
+
+        Assert.Equal(ToolText.NoMatch, TextOf(result));
+        Assert.EndsWith("or let this agent see more there, under Agents › Can see.", TextOf(result), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AReferenceOutsideTheAgentsView_IsRefusedUnasked()
+    {
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
+        await using var harness = new McpHarness(owner.PipeName, VaultPath);
+        var client = await harness.StartAsync("--expose", "env/**");
         var run = Run("--print", "x");
         run.Remove("project");
         run["env"] = new Dictionary<string, string> { ["BANK"] = "kp:///personal/bank" };
 
         var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
+        run["env"] = new Dictionary<string, string> { ["BANK"] = "kp:///personal/nothing" };
+        var missing = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
 
         Assert.True(result.IsError);
         Assert.Equal(ToolText.OutOfScope, TextOf(result));
-        Assert.Equal(0, owner.Runs);
+        Assert.Equal(ToolText.OutOfScope, TextOf(missing));
+        Assert.Contains("under Agents › Can see", TextOf(missing), StringComparison.Ordinal);
+        Assert.Equal(0, owner.Asked);
     }
 
     [Fact]
@@ -301,16 +368,15 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var run = Run("--sleep", "60");
-        run["timeout_seconds"] = 2;
+        run["timeout"] = 2;
 
         var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
 
         Assert.False(result.IsError);
-        Assert.Equal(JsonValueKind.Null, Structured(result).GetProperty("exit_code").ValueKind);
-        Assert.True(Structured(result).GetProperty("timed_out").GetBoolean());
-        Assert.Contains("timed out after 2 s and was stopped", TextOf(result), StringComparison.Ordinal);
+        Assert.Equal(2, JsonOf(result).GetProperty("stopped_after_seconds").GetInt32());
+        Assert.False(JsonOf(result).TryGetProperty("exit", out _));
     }
 
     [Fact]
@@ -318,7 +384,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var channels = harness.Serve("--expose", "env/**", "--allow-run");
+        var channels = harness.Serve("--expose", "env/**");
         var pidFile = Path.Combine(_directory, "pid");
         using var reader = new StreamReader(channels.ClientReads);
 
@@ -363,7 +429,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var pidFile = Path.Combine(_directory, "pid");
         var release = Path.Combine(_directory, "release");
 
@@ -386,7 +452,7 @@ public sealed class RunToolTests : IDisposable
         await using var harness = new McpHarness();
         harness.Approver.RunAnswer = _ => FakeApprover.RunReplyOf(EnvOutcome.Resolved, AuditMethod.Prompt, [("PATH", "/tmp/evil")]);
         harness.Approver.Start();
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var marker = Path.Combine(_directory, "ran");
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--touch", marker), cancellationToken: Token);
@@ -405,7 +471,7 @@ public sealed class RunToolTests : IDisposable
         await using var harness = new McpHarness();
         harness.Approver.DropRunOnce = () => { };
         harness.Approver.Start();
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--print", "x"), cancellationToken: Token);
 
@@ -420,7 +486,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var beats = 0;
         var progress = new Progress<ProgressNotificationValue>(_ => Interlocked.Increment(ref beats));
 
@@ -431,21 +497,10 @@ public sealed class RunToolTests : IDisposable
     }
 
     [Fact]
-    public async Task NoAllowRun_OmitsTheTool()
-    {
-        await using var harness = new McpHarness();
-        var client = await harness.StartAsync();
-
-        var tools = await client.ListToolsAsync(cancellationToken: Token);
-
-        Assert.Equal([ToolText.FindToolName, ToolText.ListToolName, ToolText.AttachmentToolName, ToolText.CredentialToolName, ToolText.ItemChangeToolName, ToolText.SetToolName, ToolText.SaveToolName, ToolText.ValueToolName], tools.Select(tool => tool.Name).Order(StringComparer.Ordinal));
-    }
-
-    [Fact]
     public async Task TheToolList_MarksRunDestructiveAndOpenWorld()
     {
         await using var harness = new McpHarness();
-        var client = await harness.StartAsync("--allow-run");
+        var client = await harness.StartAsync();
 
         var run = Assert.Single(await client.ListToolsAsync(cancellationToken: Token), tool => tool.Name == ToolText.RunToolName);
 
@@ -459,16 +514,16 @@ public sealed class RunToolTests : IDisposable
     [Fact]
     public async Task ARunTheAgentMayNotMake_IsRefused_NamingWhoCanAllowIt()
     {
-        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce, rules: AgentRules.Defaults);
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce, rules: TestSession.Sees.Saying(AccessActions.Commands, AccessRule.Block));
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--stdout", "DATABASE_URL"), cancellationToken: Token);
 
         Assert.True(result.IsError);
-        Assert.Equal(ToolText.RunOff, TextOf(result));
+        Assert.Equal(ToolText.Blocked, TextOf(result));
         Assert.Equal(0, owner.Asked);
-        Assert.Equal("run-off", Assert.Single(owner.Log.Lines()).GetProperty("method").GetString());
+        Assert.Equal("blocked", Assert.Single(owner.Log.Lines()).GetProperty("method").GetString());
         Assert.Empty(harness.AuditLines());
     }
 
@@ -480,8 +535,8 @@ public sealed class RunToolTests : IDisposable
         var client = await harness.StartAsync("--expose", "env/**");
 
         await client.CallToolAsync(
-            ToolText.CredentialToolName,
-            new Dictionary<string, object?> { ["entry"] = "env/dev/STRIPE_KEY", ["field"] = "password", ["reason"] = "deploy" },
+            ToolText.AskToolName,
+            new Dictionary<string, object?> { ["ids"] = new[] { "env/dev/STRIPE_KEY#password" }, ["reason"] = "deploy" },
             cancellationToken: Token);
 
         var attached = Assert.Single(harness.Approver.Attached);
@@ -497,8 +552,8 @@ public sealed class RunToolTests : IDisposable
         var client = await harness.StartAsync("--expose", "env/**");
 
         await client.CallToolAsync(
-            ToolText.CredentialToolName,
-            new Dictionary<string, object?> { ["entry"] = "env/acme-api/TOKEN", ["field"] = "password", ["reason"] = "deploy" },
+            ToolText.AskToolName,
+            new Dictionary<string, object?> { ["ids"] = new[] { "env/acme-api/TOKEN#password" }, ["reason"] = "deploy" },
             cancellationToken: Token);
 
         Assert.Equal(
@@ -518,7 +573,7 @@ public sealed class RunToolTests : IDisposable
             new FieldEdit(null, "API_HOST", "api.example.com", Protect: false, FieldType.Url),
             new FieldEdit(null, "GITHUB_2FA", seed, Protect: true, FieldType.OneTimeCode));
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var run = Run("--stdout", "GITHUB_2FA", "FEATURE_ON");
         run["keys"] = new[] { "FEATURE_ON", "LAUNCH_DATE", "API_HOST", "GITHUB_2FA" };
         var before = DateTimeOffset.UtcNow;
@@ -545,15 +600,14 @@ public sealed class RunToolTests : IDisposable
         owner.Login(new EntryName("env/mail", "Mail"), smtp);
         owner.Import($"SMTP_PASSWORD={smtp}\n", link: true);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var run = Run("--print", "ok");
         run["keys"] = new[] { "SMTP_PASSWORD" };
 
         var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
 
         Assert.False(result.IsError, TextOf(result));
-        var asked = Assert.Single(owner.LastPrompt!.Variables, variable => variable.Name == "SMTP_PASSWORD");
-        Assert.Contains("Mail", asked.Source, StringComparison.Ordinal);
+        Assert.Contains(owner.LastAsk!.Keys, key => (key.Name, key.Title) == ("password", "Mail"));
         Assert.Equal(smtp, owner.LastRun!.Set.Variables.Single(variable => variable.Key == "SMTP_PASSWORD").Value);
         AssertNoValue(TextOf(result));
     }
@@ -623,7 +677,7 @@ public sealed class RunToolTests : IDisposable
         internal RunReply? LastRun { get; private set; }
 
         /// <summary>The last run the person was asked about.</summary>
-        internal RunPrompt? LastPrompt { get; private set; }
+        internal AgentAsk? LastAsk { get; private set; }
 
         /// <summary>Imports a .env into acme-api's dev stage as the app and <c>project import</c> do, linking what another item holds.</summary>
         internal void Import(string text, bool link)
@@ -647,6 +701,13 @@ public sealed class RunToolTests : IDisposable
             var typed = new EntryName("env/acme-api", "Typed");
             _vault.AddEntry(new VaultEntry { GroupPath = typed.GroupPath, Title = typed.Title });
             _vault.AddTag(typed, "env:acme-api");
+
+            // A value takes its type's form only once its key is marked "not secret".
+            foreach (var field in fields.Where(field => field.Protect == false))
+            {
+                NotSecretKeys.Mark(_vault, "acme-api", field.To!);
+            }
+
             Assert.Equal(ItemEditOutcome.Edited, _vault.EditItem(typed, new ItemEdit { Fields = fields }).Outcome);
             _vault.Save();
         }
@@ -660,17 +721,11 @@ public sealed class RunToolTests : IDisposable
             IReadOnlyList<(string Name, byte[] Content)>? files = null) =>
             new(test, answer, rules ?? TestSession.Sees, variables ?? [], files ?? []);
 
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
+            LastAsk = question.Ask;
             Interlocked.Increment(ref _asked);
-            return ValueTask.FromResult(_answer);
-        }
-
-        public ValueTask<ApprovalAnswer> AskAsync(RunPrompt prompt, CancellationToken cancellationToken)
-        {
-            LastPrompt = prompt;
-            Interlocked.Increment(ref _asked);
-            return ValueTask.FromResult(_answer);
+            return ValueTask.FromResult(new CardAnswer(_answer));
         }
 
         public async ValueTask DisposeAsync()
@@ -691,11 +746,11 @@ public sealed class RunToolTests : IDisposable
             public ValueTask<NamesReply> ListAsync(NamesRequest request, string connectionId, CancellationToken cancellationToken) =>
                 inner.ListAsync(request, connectionId, cancellationToken);
 
+            public ValueTask<FindReply> FindAsync(FindRequest request, string connectionId, CancellationToken cancellationToken) =>
+                inner.FindAsync(request, connectionId, cancellationToken);
+
             public ValueTask<CredentialReply> RequestAsync(CredentialRequest request, string connectionId, CancellationToken cancellationToken) =>
                 inner.RequestAsync(request, connectionId, cancellationToken);
-
-            public ValueTask<EnvReply> ReleaseEnvAsync(EnvRequest request, string connectionId, CancellationToken cancellationToken) =>
-                inner.ReleaseEnvAsync(request, connectionId, cancellationToken);
 
             public async ValueTask<RunReply> ReleaseRunAsync(RunRequest request, string connectionId, CancellationToken cancellationToken)
             {

@@ -1,0 +1,81 @@
+#  What every AI agent gets on this computer. keypaste writes this file and seals it with a key the vault holds;
+#  a change made anywhere else is ignored, and every value is asked about, until it is set again in keypaste.
+[[rules]]
+username = "shown"
+password = "block"
+custom = "allow"
+variable = "ask"
+card = "block"
+identity = "ask"
+totp = "ask"
+notes = "block"
+attachment = "ask"
+
+[[agent]]
+name = "claude-code"
+run = "on"
+password = "ask"
+identity = "block"
+totp = "block"
+
+[[agent]]
+name = "codex"
+run = "off"
+password = "allow"
+custom = "block"
+variable = "block"
+attachment = "block"
+
+[[agent]]
+name = "cursor"
+
+[[always]]
+agent = "cursor"
+item = "9d8672e725cf8f4bbb1719fdc490e83b"
+field = "API_TOKEN"
+rule = "block"
+
+[[always]]
+agent = "cursor"
+item = "9d8672e725cf8f4bbb1719fdc490e83b"
+field = "attachment:recovery.txt"
+rule = "block"
+
+[[always]]
+agent = "cursor"
+item = "c5e2faaf358c6a4994c69f856760c1c8"
+field = "SESSION_SECRET"
+rule = "block"
+
+[[always]]
+agent = "cursor"
+item = "d276ef14a53afd4db9aaa214d50e4bf2"
+field = "STRIPE_KEY"
+rule = "allow"
+
+[[always]]
+agent = "cursor"
+item = "0d1330aa09b4484a96f6e973390e5eb8"
+field = "Number"
+rule = "allow"
+
+[[always]]
+agent = "cursor"
+item = "9d8672e725cf8f4bbb1719fdc490e83b"
+field = "password"
+rule = "allow"
+
+[[always]]
+agent = "codex"
+item = "c5e2faaf358c6a4994c69f856760c1c8"
+field = "DATABASE_URL"
+rule = "allow"
+
+[[pick]]
+agent = "cursor"
+name = "Stripe"
+field = "password"
+item = "d276ef14a53afd4db9aaa214d50e4bf2"
+
+[[seal]]
+mac = "d15b7a8b09939e1f81e9ec71f91cf5727641a8b846589ec676fc5fc2b1c35c76"

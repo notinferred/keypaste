@@ -1,7 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
-using Keypaste.Desktop.ViewModels.Projects;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 
@@ -9,8 +8,8 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <remarks>
 /// Names and fixed words, never a value. A variable of the item's that resolving the environment refuses is named
 /// with the environment screen's word for why, since nothing of the item is set there until it is put right.
-/// Otherwise "approval required" means no agent's settings let it have the item without a person's answer, and the
-/// item is simply set there. Nothing is said about approval when this computer's ceilings cannot be read, since every
+/// Otherwise "approval required" means no agent gets the item without a person's answer, and the
+/// item is simply set there. Nothing is said about approval when what is set for agents cannot be read, since every
 /// agent request is refused until they can.
 /// </remarks>
 internal sealed class EnvironmentRow
@@ -30,7 +29,7 @@ internal sealed class EnvironmentRow
         IsProtected = EnvProfileNames.IsProtected(environment.Environment);
         IsUnusable = environment.Problems.Count > 0;
         Status = IsUnusable
-            ? string.Join(", ", environment.Problems.Select(problem => $"{EntryNameSanitizer.Sanitize(problem.Key).Text} {EnvProfileCell.Shorten(problem)}"))
+            ? string.Join(", ", environment.Problems.Select(problem => $"{EntryNameSanitizer.Sanitize(problem.Key).Text} {Shorten(problem)}"))
             : environment.ApprovalRequired switch
             {
                 true => "approval required",
@@ -38,6 +37,15 @@ internal sealed class EnvironmentRow
                 null => string.Empty,
             };
     }
+
+    private static string Shorten(EnvProblem problem) => problem switch
+    {
+        { Reason: "" } => "unusable",
+        { Kind: EnvProblemKind.Expired } => "expired",
+        { Kind: EnvProblemKind.Placeholder } => "placeholder",
+        { Kind: EnvProblemKind.OnSeveralItems } => "on two items",
+        _ => DisplayTextSanitizer.Sanitize(problem.Reason).Text,
+    };
 
     /// <summary>The project and environment, as a project tag's chip names them.</summary>
     internal string Label { get; }

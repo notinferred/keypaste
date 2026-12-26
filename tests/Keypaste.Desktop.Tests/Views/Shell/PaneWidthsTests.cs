@@ -11,12 +11,12 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Activity;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Clients;
 using Keypaste.Core.Ownership;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
@@ -215,7 +215,7 @@ public sealed class PaneWidthsTests
         var project = nav.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == _project);
         var folder = nav.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == _folder);
         var row = project.FindAncestorOfType<ListBoxItem>()!;
-        var count = row.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Classes.Contains("place-count"));
+        var count = folder.FindAncestorOfType<ListBoxItem>()!.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Classes.Contains("place-count"));
         var icon = row.GetVisualDescendants().OfType<KpIcon>().Single();
         var originalSize = project.FontSize;
 
@@ -230,9 +230,9 @@ public sealed class PaneWidthsTests
             Assert.Equal(inset, Bounds(shell, row).Left);
             Assert.Equal(padding, Bounds(shell, icon).Left - Bounds(shell, row).Left);
             Assert.Equal(gap, Bounds(shell, project).Left - Bounds(shell, icon).Right);
-            Assert.Equal(gap, Bounds(shell, count).Left - Bounds(shell, project).Right);
+            Assert.Equal(gap, Bounds(shell, count).Left - Bounds(shell, folder).Right);
             Assert.Equal(originalSize, project.FontSize);
-            Assert.Equal("3", count.Text);
+            Assert.Equal("1", count.Text);
             foreach (var label in new[] { project, count, folder })
             {
                 Assert.True(label.IsEffectivelyVisible && Bounds(shell, sidebar).Contains(Bounds(shell, label)));
@@ -259,7 +259,7 @@ public sealed class PaneWidthsTests
         foreach (var kind in new[]
         {
             DestinationKind.Settings, DestinationKind.Diagnostics, DestinationKind.Log, DestinationKind.Recommendations,
-            DestinationKind.Sharing, DestinationKind.AgentActivity, DestinationKind.EnvSets, DestinationKind.Trash, DestinationKind.Entries,
+            DestinationKind.Sharing, DestinationKind.AgentActivity, DestinationKind.Trash, DestinationKind.Entries,
         })
         {
             shell.Shell.Current = Destinations.Of(kind);
@@ -291,20 +291,19 @@ public sealed class PaneWidthsTests
     public Task A_named_connection_keeps_its_mark_and_state_beside_its_name() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-agent-room-");
-        shell.Show<AgentActivityViewModel>(DestinationKind.AgentActivity);
+        using var sample = new AgentsSample().WithClaude();
+        shell.Shell.AgentsOf = _ => (sample, sample);
+        shell.Show<AgentsViewModel>(DestinationKind.AgentActivity);
         var agents = shell.Named<ListBox>("AgentRows");
-        const string label = "release";
-        var card = new McpClientCard(label, "claude-code", label, "mcp", ClientStatus.Connected, 1, AppClock.Start, false);
-        using var agent = new AgentRow(card, AppClock.Start, _ => null);
-        agents.ItemsSource = new[] { agent };
         shell.Settle();
+        var agent = Assert.IsType<AgentListRow>(Assert.Single(agents.Items));
         var mark = agents.GetVisualDescendants().OfType<Border>().Single(part => part.Classes.Contains("agent-mark"));
-        var state = shell.Named<TextBlock>("AgentState");
+        var state = agents.GetVisualDescendants().OfType<TextBlock>().Single(part => part.Classes.Contains("row-state"));
         foreach (var width in new[] { 1280, 1100, 1280 })
         {
             shell.Window.Width = width;
             shell.Settle();
-            Assert.True(agent.HasNamed && agent.InSession && mark.IsEffectivelyVisible);
+            Assert.True(agent.InSession && mark.IsEffectivelyVisible);
             Assert.True(mark.Bounds.Width > 0 && Bounds(shell, mark).Right < Bounds(shell, state).Left,
                 $"mark {Bounds(shell, mark)} against state {Bounds(shell, state)} at {width}");
             Assert.True(Bounds(shell, agents).Contains(Bounds(shell, state)));
@@ -568,7 +567,7 @@ public sealed class PaneWidthsTests
         var released = EntryActivity.Build(
             [], string.Empty, ApproverActivity.None,
             [new ReleaseSeen(row.Title, "claude-code", "always allowed", AppClock.Start.AddMinutes(-4))],
-            AppClock.Start, [new AgentReach("claude-code", (_, _) => ExposureReach.Entry)]);
+            AppClock.Start, [new AgentReach("claude-code", (_, _, _) => ExposureReach.Entry)]);
         row.Apply(released, AppClock.Start);
     }
 }

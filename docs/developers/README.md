@@ -16,21 +16,19 @@ Connecting AI tools, using your vault's variables in projects, and the reference
 
 ## Agents
 
-- [Set what each agent gets](set-what-each-agent-gets.md): block, ask or allow each field type, and let an agent run commands.
+- [Set what each agent gets](set-what-each-agent-gets.md): let an agent use a place without asking, refuse one item, and take it back.
 - [Sandbox your AI tool](sandbox-your-ai-tool.md): stop an agent's shell commands from reaching around keypaste.
 
 ## Reference
 
 - [CLI commands](../cli/README.md): every `keypaste` command, the flags every command takes, and exit codes.
 - [keypaste project](../cli/project.md): import, export and compare a project's stages.
-- [keypaste run](../cli/run.md): run a command with a project's variables.
-- [keypaste hook](../cli/hook.md): load a project's variables into your terminal when you enter its folder.
 - [keypaste setup](../cli/setup.md): connect AI tools, each tool's entry, and troubleshooting.
 - [keypaste share](../cli/share.md): make, list, revoke and open share links.
-- [keypaste agents](../cli/agents.md): list and change the rules agents follow.
-- [Agents' rules](../policy.md): Every agent, each field type, and protected stages.
+- [keypaste agents](../cli/agents.md): disconnect an agent, or start a vault's agent rules over.
+- [Agents' settings](../policy.md): what each agent may see and use, which setting decides, and where they are kept.
 - [The bridge and its tools](../mcp.md): what `keypaste mcp` reaches and the tools an agent calls.
-- [kp:// references](../references.md): name a value in a file you can commit.
+- [kp:// references](../references.md): name a value without holding it.
 - [The audit log](../audit-log.md): reading, checking and archiving the log, and what a line holds.
 - [Files and environment variables](../files.md): where keypaste keeps things, and what each variable changes.
 - [What keypaste keeps in a KeePass file](../kdbx.md): every field, tag and hidden key keypaste writes or reads.

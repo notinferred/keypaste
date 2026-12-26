@@ -1199,6 +1199,7 @@ validate_published_changes() {
     | if ($now | length) != 1 then "published \($old.version) (\($c)) and its unique record is missing"
       elif ($old.rids | sort) != ($now[0].rids | sort)
         or ($old.provenance == true and $now[0].provenance != true)
+        or ($old.desktop_extension == true) != ($now[0].desktop_extension == true)
         or (($old | has("package_kinds")) and
             ($old.package_kinds | map_values(sort)) != ($now[0].package_kinds | map_values(sort)))
       then "recorded a different published set for \($old.version) (\($c))"
@@ -1446,6 +1447,8 @@ expect_history_refusal "published-package-removed" "different published set for 
   "$(mutate published-package-added '(.published[] | select(.component == "app").package_kinds["linux-x64"]) += ["deb"]')" "$BASELINE"
 expect_history_refusal "published-cli-rid-replaced" "different published set for 1.0.0 (cli)" "$BASELINE" \
   "$(mutate published-cli-rid-replaced '(.published[] | select(.component == "cli" and .version == "1.0.0").rids[0]) = "osx-x64"')"
+expect_history_refusal "published-cli-extension-added" "different published set for 1.0.0 (cli)" "$BASELINE" \
+  "$(mutate published-cli-extension-added '(.published[] | select(.component == "cli" and .version == "1.0.0")).desktop_extension = true')"
 expect_history_refusal "published-cli-attestation-removed" "different published set for 1.0.0 (cli)" "$BASELINE" \
   "$(mutate published-cli-attestation-removed '(.published[] | select(.component == "cli" and .version == "1.0.0")) |= del(.provenance)')"
 expect_refusal "published-empty" "published is empty" \

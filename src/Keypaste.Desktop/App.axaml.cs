@@ -65,6 +65,8 @@ internal sealed partial class App : Application, IDisposable
     private bool _quickUnlockComposed;
     private AppAuthority? _authority;
     private OpenVaults? _vaults;
+    private UnansweredRequests? _unanswered;
+    private SaveNotices? _saves;
     private Task? _ending;
     private DesktopPreferences? _preferences;
     private HiddenSuggestions? _hiddenSuggestions;
@@ -206,7 +208,16 @@ internal sealed partial class App : Application, IDisposable
 
         var requestNotices = new RequestNotices(_notifications, TimeProvider.System, () => desktop.Windows.Any(window => window.IsActive));
         var turns = new PromptTurns();
-        var prompts = new SharedPromptScreen(TimeProvider.System, turns) { CaptureWarning = _captureWarning, Keyboard = WindowKeyboard };
+        var prompts = new SharedPromptScreen(TimeProvider.System, turns)
+        {
+            CaptureWarning = _captureWarning,
+            Keyboard = WindowKeyboard,
+            LeavesKeyboard = () => preferences.KeepsTyping,
+            AnswerKeys = () => _searchShortcut is { State: SearchShortcutState.Registered, Chosen: { } chord } shortcut ? ShortcutText.Global(chord, shortcut.Mac) : null,
+        };
+        var saves = new SaveNotices(TimeProvider.System, prompts, OpenWindow);
+        _saves = saves;
+        _unanswered = new UnansweredRequests { BringForward = () => _ = prompts.BringForward() };
         var waiting = new WaitingToUnlock(Clock, () => _vaults is { } open ? OpenWaitingLog(open.Home) : null);
 
         // Each vault is served on its own pipe, every vault's prompts share one screen and one queue, and they lock together.
@@ -231,8 +242,9 @@ internal sealed partial class App : Application, IDisposable
                 prompts,
                 () => vaults.KeysBesides(session),
                 vaults.Pairings,
-                () => vaults.UnlockedBesides(session),
-                line: waiting),
+                line: waiting,
+                unanswered: _unanswered,
+                saveEnded: saves.Tell),
             preferences,
             turns,
 
@@ -743,6 +755,12 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
+        if (_requested?.Card is { IsVisible: true } card)
+        {
+            card.BringForward();
+            return;
+        }
+
         OpenWindow();
         _unlock?.Wake();
 
@@ -918,11 +936,7 @@ internal sealed partial class App : Application, IDisposable
 
         if (_shell is { } shell)
         {
-            shell.AskOpenHanded(path, () =>
-            {
-                _afterLock = unlock => unlock.TakeHanded(path);
-                _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
-            });
+            shell.AskOpenHanded(path, () => LockThen(unlock => unlock.TakeHanded(path)));
         }
         else
         {
@@ -1097,8 +1111,22 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>File › Open vault… or Open recent with a vault open: locks it, then picks or offers the file on the unlock screen.</summary>
     private void OpenAnother(string? path)
     {
-        _afterLock = path is null ? unlock => unlock.BrowseCommand.Press() : unlock => _ = unlock.Offer(path);
-        _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
+        LockThen(path is null ? unlock => unlock.BrowseCommand.Press() : unlock => _ = unlock.Offer(path));
+    }
+
+    // Changes not saved in a project are answered about before the lock that another file needs.
+    private void LockThen(Action<UnlockViewModel> then)
+    {
+        if (_shell?.AsksBeforeDroppingTable(Lock) != true)
+        {
+            Lock();
+        }
+
+        void Lock()
+        {
+            _afterLock = then;
+            _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
+        }
     }
 
     /// <summary>
@@ -1290,13 +1318,15 @@ internal sealed partial class App : Application, IDisposable
     private void LockAtPersonsAct()
     {
         void Lock() => _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
-        if (AskedBeforeDroppingShare(ShareLeave.Lock, Lock))
+        if (_shell is not { } shell)
         {
-            ComeForwardForPerson();
-            return;
+            Lock();
         }
-
-        Lock();
+        else if (shell.LockAtPersonsAct(Lock))
+        {
+            OpenWindow();
+            ComeForwardForPerson();
+        }
     }
 
     // The question is in the receive sheet, so the window comes forward to show it.
@@ -1638,6 +1668,7 @@ internal sealed partial class App : Application, IDisposable
 
             // A card left up to say its request expired goes with the lock, as the requests still asking did.
             vaults.Turns.DismissHeld();
+            _saves?.Lock();
 
             // The Dock icon stays only while the window shows or a vault is unlocked.
             if (vaults.Unlocked.Count == 0 && _window is { IsVisible: false })
@@ -1762,8 +1793,16 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Keeps an imported file in place: locks the open vault and puts that file on the unlock screen.</summary>
     private void OpenInPlace(string path, string? keyfile, int? hardwareKeySlot)
     {
-        _openNext = (path, keyfile, hardwareKeySlot);
-        _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
+        if (_shell?.AsksBeforeDroppingTable(Lock) != true)
+        {
+            Lock();
+        }
+
+        void Lock()
+        {
+            _openNext = (path, keyfile, hardwareKeySlot);
+            _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
+        }
     }
 
     /// <summary>What the unlock screen says when an access change could not carry on with the vault open.</summary>
@@ -2020,6 +2059,7 @@ internal sealed partial class App : Application, IDisposable
             DroppedEdits = _droppedEdits,
             HiddenSuggestions = _hiddenSuggestions!,
             Vaults = _vaults,
+            Unanswered = _unanswered,
         };
         _shell.TakeRemoval(removal);
         _copies.RemoveAll(copy => !copy.IsUnfinished);

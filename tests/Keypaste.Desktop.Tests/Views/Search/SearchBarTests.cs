@@ -339,7 +339,7 @@ public sealed class SearchBarTests
 
         if (elsewhere)
         {
-            shell.Show<AgentActivityViewModel>(DestinationKind.AgentActivity);
+            shell.Show<AgentsViewModel>(DestinationKind.AgentActivity);
         }
 
         if (start == "find")

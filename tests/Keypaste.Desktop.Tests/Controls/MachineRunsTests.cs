@@ -31,6 +31,7 @@ public sealed class MachineRunsTests
     [Theory]
     [InlineData("Connect changes only /Users/maya/.cursor/mcp.json, and keeps it.", "/Users/maya/.cursor/mcp.json")]
     [InlineData("Keeps it as ~/.cursor/mcp.json.", "~/.cursor/mcp.json")]
+    [InlineData("From ~\\code\\shopfront\\.env", "~\\code\\shopfront\\.env")]
     [InlineData("C:\\Users\\maya\\mcp.json is not valid JSON at line 1.", "C:\\Users\\maya\\mcp.json")]
     [InlineData("read:project/environment/KEY, or * for the whole set.", "read:project/environment/KEY")]
     [InlineData("Run it with --client-label work.", "--client-label")]

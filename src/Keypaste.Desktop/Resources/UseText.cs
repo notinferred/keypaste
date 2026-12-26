@@ -1,8 +1,10 @@
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Activity;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Install;
 using Keypaste.Desktop.Globalization;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.Resources;
@@ -68,15 +70,6 @@ internal static class UseText
     /// <summary>The Connect sheet's primary action, naming the tool: <c>Connect Cursor</c>.</summary>
     internal static string ConnectTool(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectToolValue, tool);
 
-    /// <summary>The Connect sheet's primary action with several tools ticked: <c>Connect 2 tools</c>.</summary>
-    internal static string ConnectTools(int count) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectToolsValue, count);
-
-    /// <summary>The accessible name of what opens or closes one tool's lines among several: <c>Show lines for Cursor</c>.</summary>
-    internal static string LinesFor(string tool, bool shown) => string.Format(CultureInfo.CurrentCulture, shown ? Strings.HideLinesForValue : Strings.ShowLinesForValue, tool);
-
-    /// <summary>What heads the entry to paste by hand: <c>Add these lines to Cursor’s settings</c>.</summary>
-    internal static string AddTheseLinesTo(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.AddTheseLinesToValue, tool);
-
     /// <summary>A saved rule's row before its project's name, for a rule that names a type: <c>Secrets in</c>.</summary>
     internal static string TypeIn(string type) => string.Format(CultureInfo.CurrentCulture, Strings.TypeInValue, type);
 
@@ -88,9 +81,6 @@ internal static class UseText
 
     /// <summary>The disconnect form's action, named for it: <c>Disconnect Cursor</c>.</summary>
     internal static string Disconnect(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.DisconnectValue, tool);
-
-    /// <summary>The disconnect form's boxed statement of exactly what Disconnect removes.</summary>
-    internal static string DisconnectStatement(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.DisconnectStatementValue, tool);
 
     /// <summary>The import sheet's sub line: <c>Items come into the Personal vault.</c></summary>
     internal static string ItemsComeInto(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.ItemsComeIntoValue, vault);
@@ -114,8 +104,6 @@ internal static class UseText
     internal static string NoItemsIn(string place) => string.Format(CultureInfo.CurrentCulture, Strings.NoItemsInValue, place);
 
     internal static string Version(string version) => string.Format(CultureInfo.CurrentCulture, Strings.VersionValue, version);
-
-    internal static string LastAsked(string when) => string.Format(CultureInfo.CurrentCulture, Strings.LastAskedValue, when);
 
     internal static string YubiKeySlot(int slot) => string.Format(CultureInfo.CurrentCulture, Strings.YubiKeySlotValue, slot);
 
@@ -147,12 +135,6 @@ internal static class UseText
     /// <summary>What keypaste's window choosing a login says happened: <c>github.com changed a password. Pick the login it belongs to…</c>.</summary>
     internal static string SiteChangedAPassword(string site) => string.Format(CultureInfo.CurrentCulture, Strings.SiteChangedAPasswordValue, site);
 
-    /// <summary>A value an agent asks for, by its field and the item it is in: <c>VERCEL_TOKEN from .env.release</c>.</summary>
-    internal static string FieldFrom(string field, string item) => string.Format(CultureInfo.CurrentCulture, Strings.ValueFromValue, field, item);
-
-    /// <summary>Who wants what, as Agents' waiting row says it.</summary>
-    internal static string Wants(string who, string what) => string.Format(CultureInfo.CurrentCulture, Strings.WantsValue, who, what);
-
     /// <summary>A waiting request as the unlock card's row says it to a screen reader: who asked and what for.</summary>
     internal static string Waits(string wording, string who, string what) => string.Format(CultureInfo.CurrentCulture, wording, who, what);
 
@@ -162,24 +144,6 @@ internal static class UseText
     /// <summary>Seconds left, as <c>42 s</c>.</summary>
     internal static string SecondsShort(int seconds) => string.Format(CultureInfo.CurrentCulture, Strings.SecondsShortValue, seconds);
 
-    /// <summary>Where a tool's configuration file is, under the entry to paste into it.</summary>
-    internal static string GoesIn(string path) => string.Format(CultureInfo.CurrentCulture, Strings.GoesInValue, path);
-
-    /// <summary>The line under a connected tool's name, naming the file keypaste's entry is in.</summary>
-    internal static string ConnectedThrough(string path) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectedThroughValue, path);
-
-    /// <summary>The Connect sheet's line over the tools it found, naming the computer as the sidebar does.</summary>
-    public static string FoundTheseHere => OperatingSystem.IsMacOS() ? Strings.KeypasteFoundTheseOnThisMac : Strings.KeypasteFoundTheseOnThisPc;
-
-    /// <summary>Where AI tools were found, as the sidebar names this computer: this Mac, or this PC.</summary>
-    public static string FoundHere => OperatingSystem.IsMacOS() ? Strings.FoundOnThisMac : Strings.FoundOnThisPc;
-
-    /// <summary>An agent's When it asks row, naming the agent.</summary>
-    internal static string WhenAsks(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.WhenValueAsks, agent);
-
-    /// <summary>The title of the sheet that changes which vaults a tool reaches, naming the tool.</summary>
-    internal static string VaultsCanReach(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.VaultsValueCanReach, tool);
-
     /// <summary>A project's own group as Group by Folder titles its section, apart from a folder of the same name.</summary>
     internal static string ProjectSection(string project) => string.Format(CultureInfo.CurrentCulture, Strings.ProjectSection, project);
 
@@ -188,9 +152,6 @@ internal static class UseText
 
     /// <summary>Who updates a package manager's copy: "Homebrew installed this copy, so Homebrew updates it."</summary>
     internal static string InstalledThisCopy(string packageManager) => string.Format(CultureInfo.CurrentCulture, Strings.ValueInstalledThisCopy, packageManager);
-
-    /// <summary>A menu entry marked as the default Agents › Every agent sets.</summary>
-    internal static string Default(string entry) => string.Format(CultureInfo.CurrentCulture, Strings.ValueDefault, entry);
 
     /// <summary>A copy icon's name: Copy and the field's label.</summary>
     internal static string Copy(string label) => string.Format(CultureInfo.CurrentCulture, Strings.CopyValue, label);
@@ -475,7 +436,7 @@ internal static class UseText
     internal static string MovedIntoStage(string keys, string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.MovedValueIntoValue, keys, item, stage);
 
     /// <summary>A project tag whose stage is cased wrong: "Resend's tag env:acme-api:Prod isn't a stage name, so no stage reads it".</summary>
-    internal static string TagIsNotAStage(string item, string tag) => string.Format(CultureInfo.CurrentCulture, Strings.ValuesTagValueIsntAStageName, item, tag);
+    internal static string TagIsNotAnEnvironment(string item, string tag) => string.Format(CultureInfo.CurrentCulture, Strings.ValuesTagValueIsntAStageName, item, tag);
 
     /// <summary>"Resend is in prod now.", once its tag names a stage.</summary>
     internal static string ItemIsInStage(string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ItemIsInStageValue, item, stage);
@@ -638,6 +599,16 @@ internal static class UseText
         ? names[0]
         : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 
+    /// <summary>What still asks: <c>Private keys, passkeys and other changes still ask.</c></summary>
+    /// <param name="things">What does.</param>
+    internal static string StillAsk(IReadOnlyList<string> things) => string.Format(CultureInfo.CurrentCulture, Strings.TheseStillAsk, Capitalized(Listed(things)));
+
+    /// <summary>What to say where one setting keeps a change from being made.</summary>
+    /// <param name="setting">The setting and its answer, such as <c>Northwind: Asks</c>.</param>
+    /// <param name="isOfAllAgents">Whether it is on the page of all agents and not on this one.</param>
+    internal static string StandsInTheWay(string setting, bool isOfAllAgents) =>
+        string.Format(CultureInfo.CurrentCulture, isOfAllAgents ? Strings.ValueOnAllAgentsStandsInTheWay : Strings.ValueStandsInTheWay, setting);
+
     /// <summary>How many lines the Agents card lists under its summary.</summary>
     internal const int MaximumLines = 5;
 
@@ -682,34 +653,6 @@ internal static class UseText
     /// <summary>How often an agent was released an item: "once" or "2 times".</summary>
     internal static string Releases(int count) => count == 1 ? Strings.ReleasedOnce : string.Format(CultureInfo.CurrentCulture, Strings.ReleasedValueTimes, count);
 
-    /// <summary>A paste's save button, counting what it adds and replaces: "Add 2, replace 1", "Add 1" or "Replace 3"; "Save" when it would write nothing.</summary>
-    internal static string SaveCounts(int added, int replaced) =>
-        (added, replaced) switch
-        {
-            ( > 0, > 0) => string.Format(CultureInfo.CurrentCulture, Strings.AddValueReplaceValue, added, replaced),
-            ( > 0, _) => string.Format(CultureInfo.CurrentCulture, Strings.AddValue, added),
-            (_, > 0) => string.Format(CultureInfo.CurrentCulture, Strings.ReplaceCountValue, replaced),
-            _ => Strings.Save,
-        };
-
-    /// <summary>A paste's review: "Paste into dev".</summary>
-    internal static string PasteInto(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.PasteIntoValue, stage);
-
-    /// <summary>The review of an item's .env text: "Import into dev".</summary>
-    internal static string ImportInto(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ImportIntoValue, stage);
-
-    /// <summary>The review of a typed variable whose name the stage holds: "Replace in dev".</summary>
-    internal static string ReplaceIn(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ReplaceInValue, stage);
-
-    /// <summary>Under a review's heading: the project its stage is in, and that nothing is saved yet.</summary>
-    internal static string IntoProjectUntilAdded(string project) => string.Format(CultureInfo.CurrentCulture, Strings.IntoValueUntilAdded, project);
-
-    /// <summary>The same for one variable whose value is replaced.</summary>
-    internal static string IntoProjectUntilReplaced(string project) => string.Format(CultureInfo.CurrentCulture, Strings.IntoValueUntilReplaced, project);
-
-    /// <summary>"replaces the current value, also changes prod": a line's status and the other stages it changes.</summary>
-    internal static string StatusAnd(string change, string also) => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndAlso, change, also);
-
     /// <summary>What reading a file changed or kept in one value, a sentence for each and never the value; empty when nothing, as for a comment after a quoted value, which is whole.</summary>
     internal static string Reading(IReadOnlyList<DotEnvNoteKind> notes) => string.Join(' ', notes.Where(note => note != DotEnvNoteKind.CommentAfterQuotes).Select(note => note switch
     {
@@ -729,72 +672,13 @@ internal static class UseText
         ? string.Format(CultureInfo.CurrentCulture, Strings.SavedOneVariableInValue, stage)
         : string.Format(CultureInfo.CurrentCulture, Strings.SavedVariablesInValue, count, stage);
 
-    /// <summary>What adding one variable did, for its toast: "Saved API_KEY in dev."</summary>
-    internal static string SavedVariable(string key, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.SavedVariableInValue, key, stage);
-
-    /// <summary>"Missing in prod", under a variable some stages lack.</summary>
-    internal static string MissingIn(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.MissingInValue, Sentence(stages));
-
-    /// <summary>The line under a protected stage's name: "keypaste-services · protected".</summary>
-    internal static string ProtectedStageOf(string project) => string.Format(CultureInfo.CurrentCulture, Strings.ValueProtected, project);
-
-    /// <summary>The variables' label while a stage holds none of them: "Nothing set in qa yet."</summary>
-    internal static string NothingSetIn(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.NothingSetInValueYet, stage);
-
-    /// <summary>The stage's menu's way to tag an item into it: "Add an item to dev…".</summary>
-    internal static string AddAnItemTo(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.AddAnItemToValue, stage);
-
-    /// <summary>Beside Not set, the stages that hold the variable: "set in prod", "set in staging and prod".</summary>
-    internal static string SetIn(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.SetInValue, Sentence(stages));
-
-    /// <summary>"dev, staging and prod", for two names or more.</summary>
-    internal static string And(IReadOnlyList<string> names) =>
-        string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, string.Join(", ", names.Take(names.Count - 1)), names[^1]);
+    /// <summary>"dev, staging and prod", or the one name there is.</summary>
+    internal static string And(IReadOnlyList<string> names) => names.Count < 2
+        ? string.Concat(names)
+        : string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, string.Join(", ", names.Take(names.Count - 1)), names[^1]);
 
     /// <summary>A file review's heading: "Import .env.staging".</summary>
     internal static string ImportFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ImportFileValue, file);
-
-    /// <summary>The line under it: "From ~/code/acme-api into acme-api."</summary>
-    internal static string FromFolderIntoProject(string folder, string project) => string.Format(CultureInfo.CurrentCulture, Strings.FromFolderIntoProjectValue, folder, project);
-
-    internal static string ReviewStageRule => string.Format(CultureInfo.CurrentCulture, Strings.ReviewStageRuleValue, EnvProfileNames.MaximumLength);
-
-    internal static string ImportedIntoStage(string file, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ImportedIntoStageValue, file, stage);
-
-    internal static string ImportStopped(string file, string stage, string problem, bool imported) =>
-        string.Format(CultureInfo.CurrentCulture, imported ? Strings.ConversionStoppedValue : Strings.ImportFailedValue, file, stage, problem);
-
-    internal static string MoveIgnoresFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.MoveIgnoresFileValue, file);
-
-    /// <summary>What converting loses for good: "Conversion doesn’t keep 3 comment lines or the text after ' #' in 1 value."; empty when nothing.</summary>
-    internal static string ConversionLoses(int commentLines, int cutValues)
-    {
-        var comments = commentLines == 0 ? null : Plural(commentLines, Strings.CommentLinesOne, Strings.CommentLines);
-        var cut = cutValues == 0 ? null : Plural(cutValues, Strings.TextCutFromValuesOne, Strings.TextCutFromValues);
-
-        return (comments, cut) switch
-        {
-            (null, null) => string.Empty,
-            ({ }, { }) => string.Format(CultureInfo.CurrentCulture, Strings.ConversionDoesntKeepValue, string.Format(CultureInfo.CurrentCulture, Strings.ValueOrValue, comments, cut)),
-            _ => string.Format(CultureInfo.CurrentCulture, Strings.ConversionDoesntKeepValue, comments ?? cut),
-        };
-    }
-
-    internal static string DeleteSourceWarning(string file, string? repository)
-    {
-        var warning = string.Format(CultureInfo.CurrentCulture, Strings.DeleteSourceWarningValue, file);
-        return repository is null ? warning : warning + " " + string.Format(CultureInfo.CurrentCulture, Strings.GitHistoryWarningValue, file, repository);
-    }
-
-    internal static string GitTracksFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.GitTracksFileValue, file);
-
-    internal static string GitUncheckedFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.GitUncheckedFileValue, file);
-
-    /// <summary>"Imported prod.env. The file is as it was."</summary>
-    internal static string ImportedKeepingFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ImportedKeepingFileValue, file);
-
-    /// <summary>"Imported .env and converted it to references in .env.keypaste."</summary>
-    internal static string Converted(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ConvertedValue, file);
 
     /// <summary>"Delete acme-api?"</summary>
     internal static string DeleteEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteProjectValue, name);
@@ -819,54 +703,11 @@ internal static class UseText
     /// <summary>What the undo notice says once an item went to Trash: "fabrikam.com moved to Trash".</summary>
     internal static string MovedToTrash(string name) => string.Format(CultureInfo.CurrentCulture, Strings.ValueMovedToTrash, name);
 
-    /// <summary>A project's stages and variables, as Delete project… counts them: "2 stages, 6 variables".</summary>
-    internal static string StagesAndVariables(int stages, int variables) => string.Format(CultureInfo.CurrentCulture, Strings.StagesAndVariablesValue, Stages(stages), Variables(variables));
-
     /// <summary>"1 stage", "3 stages".</summary>
     internal static string Stages(int count) => Plural(count, Strings.OneStage, Strings.StagesValue);
 
     /// <summary>"Deleted acme-api."</summary>
     internal static string DeletedEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeletedProjectValue, name);
-
-    /// <summary>"More actions for RESEND_API_KEY", a variable's ⋯ menu to a screen reader.</summary>
-    internal static string MoreActionsFor(string name) => string.Format(CultureInfo.CurrentCulture, Strings.MoreActionsForValue, name);
-
-    /// <summary>"Open Resend".</summary>
-    internal static string OpenNamed(string item) => string.Format(CultureInfo.CurrentCulture, Strings.OpenValue, item);
-
-    /// <summary>"2 items hold it with different values", where no run can use the variable until one is picked.</summary>
-    internal static string HeldWithDifferentValues(int items) => string.Format(CultureInfo.CurrentCulture, Strings.HeldWithDifferentValues, Items(items));
-
-    /// <summary>"Resend no longer gives RESEND_API_KEY in this stage, so nothing was shown or copied. Check the list, then try again."</summary>
-    /// <param name="item">The item's title.</param>
-    /// <param name="variable">The variable's name.</param>
-    /// <param name="typing">Whether something half typed keeps the list from being read again, so it can't be checked yet.</param>
-    internal static string NoLongerGives(string item, string variable, bool typing) => string.Format(CultureInfo.CurrentCulture, typing ? Strings.NoLongerGivesValueWhileTyping : Strings.NoLongerGivesValue, item, variable);
-
-    /// <summary>"API_KEY expired 2020-01-02 03:04:05Z (work/Stripe). keypaste run refuses it.", each further reason a sentence of its own.</summary>
-    /// <param name="problems">One variable's problems, whose reasons each complete a sentence that starts with its name and name the item.</param>
-    internal static string RunRefuses(IReadOnlyList<EnvProblem> problems) => string.Format(
-        CultureInfo.CurrentCulture,
-        Strings.RunRefuses,
-        problems.Skip(1).Aggregate($"{problems[0].Key} {problems[0].Reason}", (said, next) => string.Format(CultureInfo.CurrentCulture, Strings.ReasonThenReason, said, next.Reason)));
-
-    /// <summary>"1 value is missing.", "3 values can't be used."</summary>
-    internal static string ValuesRefused(int count, bool allMissing) => allMissing
-        ? Plural(count, Strings.ValueMissingOne, Strings.ValuesMissing)
-        : Plural(count, Strings.ValueUnusableOne, Strings.ValuesUnusable);
-
-    /// <summary>Why a variable's link gives no value: "Missing: Sentry › DSN was deleted" while Trash holds the item, otherwise what the link lacks.</summary>
-    internal static LinkReason LinkRefused(FollowedReference followed, string? deleted) => followed switch
-    {
-        { Problem: ReferenceProblem.ItemGone, Missing: { } missing } when deleted is not null => Around(Strings.MissingWasDeleted, LinkedField(deleted, missing.Field)),
-        { Problem: ReferenceProblem.ItemGone, Missing: { Name: { } name } missing } => Around(Strings.MissingNotInThisVault, LinkedField(name.Title, missing.Field)),
-        { Problem: ReferenceProblem.ItemGone } => Whole(Strings.MissingItsItem),
-        { Problem: ReferenceProblem.FieldGone, Missing: { } missing, Lacking: { } item } => Around(Strings.MissingField, EntryNameSanitizer.Sanitize(item.Title).Text, FieldLabel(missing.Field)),
-        { Problem: ReferenceProblem.SeveralItems } => Whole(Strings.LinkNamesSeveral),
-        { Problem: ReferenceProblem.Loop } => Whole(Strings.LinkLoops),
-        { Problem: ReferenceProblem.TooLong } => Whole(string.Format(CultureInfo.CurrentCulture, Strings.LinkTooLong, FieldReferences.MaximumDepth)),
-        _ => Whole(Strings.LinkNotFollowed),
-    };
 
     private static LinkReason Whole(string sentence) => new(string.Empty, sentence, string.Empty);
 
@@ -881,72 +722,10 @@ internal static class UseText
         string Filled(string part) => string.Format(CultureInfo.CurrentCulture, part, string.Empty, field);
     }
 
-    /// <summary>"Links API_KEY on services/Stripe, which billing/dev and billing/prod read.", over the fields a link may lead to.</summary>
-    /// <param name="variable">The variable's name.</param>
-    /// <param name="item">The item whose field is linked.</param>
-    /// <param name="stages">", which billing/dev and billing/prod read".</param>
-    internal static string LinksFieldReadBy(string variable, string item, string stages) => string.Format(CultureInfo.CurrentCulture, Strings.LinksFieldReadBy, variable, item, stages);
-
-    /// <summary>"Resend › Test key", the item and field a link leads to.</summary>
-    internal static string LinkedField(string title, string field) => $"{EntryNameSanitizer.Sanitize(title).Text} › {FieldLabel(field)}";
-
-    /// <summary>A field a reference names, as its item's row labels it.</summary>
-    private static string FieldLabel(string field) => field switch
-    {
-        "title" => Strings.Title,
-        "username" => Strings.Username,
-        "password" => Strings.Password,
-        "url" => Strings.URL,
-        "notes" => Strings.Notes,
-        _ => EntryNameSanitizer.Sanitize(field).Text,
-    };
-
-    /// <summary>"Link SENTRY_DSN to a field", what a screen reader calls a row's Link.</summary>
-    internal static string LinkVariable(string name) => string.Format(CultureInfo.CurrentCulture, Strings.LinkValueToAField, name);
-
-    /// <summary>"Restore Sentry".</summary>
-    internal static string RestoreNamed(string title) => string.Format(CultureInfo.CurrentCulture, Strings.RestoreValue, title);
-
-    /// <summary>Why a pick linked nothing: the variable's field no longer holds the link its row drew.</summary>
-    internal static string ChangedSinceSoNotLinked(string name) => string.Format(CultureInfo.CurrentCulture, Strings.ChangedSinceSoNotLinked, name);
-
-    /// <summary>"Took Resend out of dev. The item and its fields stay."</summary>
-    internal static string TookOut(string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TookOutValue, item, stage);
-
-    /// <summary>The same once no protected stage holds the item: whether an agent still has to ask is then its rules' to say, an answer kept with Always allow included.</summary>
-    internal static string TookOutOfProtection(string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TookOutOfProtectionValue, item, stage);
-
-    /// <summary>"Tag an item from your vault into dev", over the search that adds one.</summary>
-    internal static string TagAnItemInto(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TagAnItemIntoValue, stage);
-
-    /// <summary>"in staging, prod", the stages that hold an item already; empty for none.</summary>
-    internal static string InStages(IReadOnlyList<string> stages) => stages.Count == 0 ? string.Empty : string.Format(CultureInfo.CurrentCulture, Strings.InStagesValue, string.Join(", ", stages));
-
-    /// <summary>"Added Resend to dev: RESEND_API_KEY.", or that it has no variables.</summary>
-    internal static string AddedItem(string item, string stage, IReadOnlyList<string> variables) => variables.Count == 0
-        ? string.Format(CultureInfo.CurrentCulture, Strings.AddedItemWithoutVariables, item, stage)
-        : string.Format(CultureInfo.CurrentCulture, Strings.AddedItemWithVariables, item, stage, FirstNames(variables));
-
-    /// <summary>"Rename prod to release?"</summary>
-    internal static string RenameStageQuestion(string stage, string renamed) => string.Format(CultureInfo.CurrentCulture, Strings.RenameStageQuestion, stage, renamed);
-
-    /// <summary>"release isn't protected: agents stop being asked."</summary>
-    internal static string StageIsntProtected(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.StageIsntProtected, stage);
-
-    /// <summary>"Postgres and Resend get the new tag."</summary>
-    internal static string GetTheNewTag(IReadOnlyList<string> items) =>
-        string.Format(CultureInfo.CurrentCulture, items.Count == 1 ? Strings.GetsTheNewTag : Strings.GetTheNewTag, FirstNames(items));
-
-    /// <summary>"Rename to release".</summary>
-    internal static string RenameToName(string name) => string.Format(CultureInfo.CurrentCulture, Strings.RenameToName, name);
-
     /// <summary>"Postgres and Resend", or three names and how many more, so what is said of many stays one sentence.</summary>
     internal static string FirstNames(IReadOnlyList<string> names) => names.Count <= 4
         ? Listed(names)
         : $"{string.Join(", ", names.Take(3))} {AndMore(names.Count - 3)}";
-
-    /// <summary>What Undo of a tag change says when the item is no longer as it was.</summary>
-    internal static string CouldNotUndoTags(string item) => string.Format(CultureInfo.CurrentCulture, Strings.CouldNotUndoTagsValue, item);
 
     /// <summary>"Remove the prod stage?"</summary>
     internal static string RemoveStage(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemoveStageValue, stage);
@@ -981,14 +760,8 @@ internal static class UseText
     /// <summary>"Renamed acme-api to billing."</summary>
     internal static string RenamedEnvironment(string from, string to) => string.Format(CultureInfo.CurrentCulture, Strings.RenamedProjectValue, from, to);
 
-    /// <summary>"Line 3", for a line of a paste that names no variable.</summary>
+    /// <summary>"Line 3", for a line of a file or a paste.</summary>
     internal static string Line(int line) => string.Format(CultureInfo.CurrentCulture, Strings.LineValue, line);
-
-    /// <summary>"→ field on acme-api · dev", beside a name in an import's review: the item and stage its value is written to.</summary>
-    internal static string FieldOn(string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.FieldOnValueStageValue, item, stage);
-
-    /// <summary>"DATABASE_URL, field on acme-api, stage dev": what a screen reader hears for <see cref="FieldOn"/>'s row.</summary>
-    internal static string SpokenFieldOn(string key, string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ValueFieldOnValueStageValue, key, item, stage);
 
     /// <summary>"also changes dev and staging", under a pasted name whose item other stages read.</summary>
     internal static string AlsoChanges(IReadOnlyList<string> stages) =>
@@ -997,11 +770,6 @@ internal static class UseText
             1 => stages[0],
             _ => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, string.Join(", ", stages.Take(stages.Count - 1)), stages[^1]),
         });
-
-    /// <summary>The notice over a project whose folder holds a plain .env with names its stage lacks.</summary>
-    internal static string FoundDotEnv(int count, string stage) => count == 1
-        ? string.Format(CultureInfo.CurrentCulture, Strings.FoundDotEnvWithOneValue, stage)
-        : string.Format(CultureInfo.CurrentCulture, Strings.FoundDotEnvWithValue, count, stage);
 
     /// <summary>What Copy as .env asks before a protected stage's values leave.</summary>
     internal static string CopyProtected(string stage, int count) => count == 1
@@ -1013,9 +781,6 @@ internal static class UseText
 
     /// <summary>The copy ask's button: "Copy 7 values", or "Copy value" for one.</summary>
     internal static string CopyValues(int count) => count == 1 ? Strings.CopyTheValue : string.Format(CultureInfo.CurrentCulture, Strings.CopyCountValues, count);
-
-    /// <summary>Where the shell hook's line goes, and what it does.</summary>
-    internal static string ShellHookNote(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ShellHookNoteValue, file);
 
     /// <summary>Where first run's terminal line goes: "Add it to ~/.zshrc yourself. keypaste never edits that file."</summary>
     internal static string AddThisLineTo(string file) => string.Format(CultureInfo.CurrentCulture, Strings.AddThisLineToValue, file);
@@ -1057,6 +822,8 @@ internal static class UseText
     /// <summary>"Show …" for a folded fold, "Hide …" for an open one.</summary>
     internal static string ShowOrHide(bool folded, string what) =>
         string.Format(CultureInfo.CurrentCulture, folded ? Strings.ShowValue : Strings.HideValue, what);
+
+    internal static string CommandsUsed(int count) => Plural(count, Strings.ACommandUsed, Strings.CommandsUsedValue);
 
     /// <summary>A count as the app shows it, in the person's culture and grouped as it groups thousands; nothing for zero where <paramref name="hideZero"/>, as a sidebar place shows no empty count.</summary>
     internal static string Count(long count, bool hideZero = false) =>
@@ -1112,6 +879,8 @@ internal static class UseText
     internal static string Links(int count) => Plural(count, Strings.LinkCountOne, Strings.LinkCount);
 
     /// <summary>Keys found in an item's notes: "1 key", "4 keys".</summary>
+    internal static string EnvironmentsAndKeys(int environments, int keys) => string.Format(CultureInfo.CurrentCulture, Strings.EnvironmentsAndKeysValue, Plural(environments, Strings.OneEnvironment, Strings.EnvironmentsCount), Keys(keys));
+
     internal static string Keys(int count) => Plural(count, Strings.KeyCountOne, Strings.KeyCount);
 
     /// <summary>The activity log's records an integrity check read: "1 record", "4,812 records".</summary>
@@ -1143,7 +912,7 @@ internal static class UseText
 
     /// <summary>
     /// What the app says after a vault's one-time upgrade: that other devices need updating, then a line for each thing it changed; when only this
-    /// computer's agent rules were reset, that alone. Null when nothing was.
+    /// computer's agent rules were reset, that alone. Blocks are named only beside what was reset, since on their own nothing changed for them. Null when nothing was.
     /// </summary>
     internal static string? Upgraded(UnlockUpgrade upgrade)
     {
@@ -1161,7 +930,8 @@ internal static class UseText
 
         if (upgrade.RulesReset > 0)
         {
-            lines.Add(Plural(upgrade.RulesReset, Strings.AgentRulesWereResetOne, Strings.AgentRulesWereReset));
+            var reset = Plural(upgrade.RulesReset, Strings.AgentPermissionsWereResetOne, Strings.AgentPermissionsWereReset);
+            lines.Add(upgrade.KeepsBlocks ? $"{reset} {Strings.YourBlocksStayed}" : reset);
         }
 
         return lines.Count == 0 ? null : string.Join('\n', lines);
@@ -1194,12 +964,6 @@ internal static class UseText
 
     /// <summary>Project stages a log line names: "1 set", "3 sets".</summary>
     internal static string Sets(int count) => Plural(count, Strings.SetCountOne, Strings.SetCount);
-
-    /// <summary>A stage's variables another stage has: "1 missing value", "3 missing values".</summary>
-    internal static string MissingValues(int count) => Plural(count, Strings.MissingValueCountOne, Strings.MissingValueCount);
-
-    /// <summary>Values a stage lacks, as a sentence names them: "a value", "3 values".</summary>
-    internal static string SomeValues(int count) => Plural(count, Strings.SomeValuesOne, Strings.SomeValues);
 
     /// <summary>The tray's status with several vaults open: "2 vaults unlocked".</summary>
     internal static string VaultsUnlocked(int count) => Plural(count, Strings.VaultsUnlockedOne, Strings.VaultsUnlocked);
@@ -1332,19 +1096,6 @@ internal static class UseText
     /// <summary>A folder's, tag's or website's suggestion's second line: the term it writes and how many items it holds.</summary>
     internal static string TermWithCount(string term, int count) => Plural(count, Strings.TermWithOneValue, Strings.TermWithCountValue, term);
 
-    internal static string LoadAutomaticallyIn(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.AutomaticForFolderValue, Strings.LoadAutomatically, folder);
-
-    internal static string FolderPermissionFailed(string problem) => string.Format(CultureInfo.CurrentCulture, Strings.FolderPermissionFailedValue, problem);
-
-    internal static string ImportLinksFolder(string folder, bool automatic) =>
-        string.Format(CultureInfo.CurrentCulture, Strings.ImportLinksFolderValue, folder, automatic ? Strings.FolderLoadingOn : Strings.FolderLoadingOff);
-
-    internal static string ConversionLinksFolder(string folder, bool automatic) =>
-        string.Format(CultureInfo.CurrentCulture, Strings.ConversionLinksFolderValue, folder, automatic ? Strings.FolderLoadingOn : Strings.FolderLoadingOff);
-
-    internal static string FolderLinkStatus(string folder, bool linked) =>
-        string.Format(CultureInfo.CurrentCulture, linked ? Strings.FolderLinkedValue : Strings.FolderNotLinkedValue, folder);
-
     /// <summary>What Trash says of restored items whose folder is gone: one by its title, several by their count.</summary>
     internal static string RestoredWithoutFolder(IReadOnlyList<string> titles) => titles is [var title]
         ? string.Format(CultureInfo.CurrentCulture, Strings.RestoredWithoutFolderValue, title, Strings.NoFolder)
@@ -1433,26 +1184,25 @@ internal static class UseText
     /// <summary>The button that changes one field's type.</summary>
     internal static string MakeIt(string type) => string.Format(CultureInfo.CurrentCulture, Strings.MakeItX, type);
 
-    /// <summary>What a field's new type lets an agent get without asking.</summary>
-    internal static string AsTypeGetsWithoutAsking(string type, string who, string field, string gives) => string.Format(CultureInfo.CurrentCulture, Strings.AsXYGetsZWithoutAsking, type, who, field, gives);
+    /// <summary>What a change lets agents do more with a value, from what they had to what they get.</summary>
+    /// <param name="gain">Who gets more, and what a request got and gets then.</param>
+    /// <param name="field">The field.</param>
+    internal static string NowGet(AgentGain gain, string field)
+    {
+        var who = gain.Who.Name is { } named ? EntryNameSanitizer.Sanitize(named, AgentNames.MaximumLength).Text : null;
+        var value = EntryNameSanitizer.Sanitize(field).Text;
+        var words = (gain.Before, gain.After) switch
+        {
+            (AccessRule.Block, AccessRule.Ask) => who is null ? Strings.AgentsCouldNeverGetNowAskValue : Strings.AgentCouldNeverGetNowAsksValue,
+            (AccessRule.Block, _) => who is null ? Strings.AgentsCouldNeverGetNowGetValue : Strings.AgentCouldNeverGetNowGetsValue,
+            _ => who is null ? Strings.AgentsHadToAskNowGetValue : Strings.AgentHadToAskNowGetsValue,
+        };
 
-    /// <summary>What a field's new type has an agent asked for first.</summary>
-    internal static string AsTypeIsAsked(string type, string who, string field, string gives) => string.Format(CultureInfo.CurrentCulture, Strings.AsXYIsAskedForZ, type, who, field, gives);
-
-    /// <summary>A field's new type that gives agents nothing.</summary>
-    internal static string AsTypeAgentsDontGet(string type, string field) => string.Format(CultureInfo.CurrentCulture, Strings.AsXAgentsDontGetY, type, field);
+        return who is null ? string.Format(CultureInfo.CurrentCulture, words, value) : string.Format(CultureInfo.CurrentCulture, words, who, value);
+    }
 
     /// <summary>What agents get from a Reference: what its source gives.</summary>
     internal static string AgentsGetWhatGives(string source) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsGetWhatXGives, source);
-
-    /// <summary>Which of the person's rules decides a field's release.</summary>
-    internal static string YourRuleFor(string scope) => string.Format(CultureInfo.CurrentCulture, Strings.YourRuleForX, scope);
-
-    /// <summary>A type's own default rule, when it decides a field's release.</summary>
-    internal static string TypeDefault(string type) => string.Format(CultureInfo.CurrentCulture, Strings.TheXDefault, type);
-
-    /// <summary>What a release hands an agent, when that is not the value.</summary>
-    internal static string AReleaseGives(string gives) => string.Format(CultureInfo.CurrentCulture, Strings.AReleaseGivesX, gives);
 
     /// <summary>A new item's kind button, as a screen reader says it.</summary>
     internal static string ChangeKind(string kind) => string.Format(CultureInfo.CurrentCulture, Strings.ChangeKindOfNewItem, kind);
@@ -1471,12 +1221,6 @@ internal static class UseText
 
     /// <summary>Which agent can get a field's value, as the person allowed it.</summary>
     internal static string CanGetItsValue(string who) => string.Format(CultureInfo.CurrentCulture, Strings.XCanGetItsValueYouAllowedItInKeypaste, who);
-
-    /// <summary>What an agent gets from a field without asking.</summary>
-    internal static string GetsWithoutAsking(string agent, string gives) => string.Format(CultureInfo.CurrentCulture, Strings.XGetsYWithoutAsking, agent, gives);
-
-    /// <summary>What an agent is asked before it gets from a field.</summary>
-    internal static string IsAsked(string agent, string gives) => string.Format(CultureInfo.CurrentCulture, Strings.XIsAskedForY, agent, gives);
 
     /// <summary>What the notice after the unlock says about an item whose changes a lock dropped, naming the item, never a value.</summary>
     internal static string ChangesNotSavedAtLock(string item) => string.Format(CultureInfo.CurrentCulture, Strings.ChangesToItemNotSavedAtLock, item);
@@ -1513,4 +1257,305 @@ internal static class UseText
         [var first, var second] => string.Format(CultureInfo.CurrentCulture, Strings.TwoStagesReadIt, ProjectStage(first), ProjectStage(second)),
         [var first, var second, ..] => string.Format(CultureInfo.CurrentCulture, Strings.MoreStagesReadIt, ProjectStage(first), ProjectStage(second), stages.Count - 2),
     };
+
+    /// <summary>What the sheet asks before what an agent can see changes.</summary>
+    internal static string WhatCanItSee(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.WhatCanValueSee, agent);
+
+    /// <summary>Over what is set for one agent alone.</summary>
+    internal static string OnlyFor(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.OnlyForValue, agent);
+
+    /// <summary>How many things are set for one agent alone.</summary>
+    internal static string Overrides(int count) => Plural(count, Strings.OneOverride, Strings.ValueOverrides);
+
+    /// <summary>How many of them are ticked: <c>2 of 3</c>.</summary>
+    internal static string SomeOf(int some, int all) => string.Format(CultureInfo.CurrentCulture, Strings.XOfYLabel, Count(some), Count(all));
+
+    /// <summary>What loads keypaste in a tool that has nothing to type for it.</summary>
+    internal static string StartAgain(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.StartValueAgainToLoadIt, tool);
+
+    /// <summary>What the connect sheet says over the command that adds keypaste to a tool.</summary>
+    internal static string CommandAddsKeypasteTo(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ThisCommandAddsKeypasteToValue, tool);
+
+    /// <summary>The same where only keypaste can run the command.</summary>
+    internal static string OnlyCommandAddsKeypasteTo(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ThisCommandAddsKeypasteToValueItself, tool);
+
+    /// <summary>What keypaste makes before it runs the command.</summary>
+    internal static string MakesTheLinkFirst(string link) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteFirstMakesTheLinkItUsesValue, link);
+
+    /// <summary>What repairing a connection does.</summary>
+    internal static string RemovesAndAdds(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ThisRemovesKeypasteFromValueAndAddsItAgain, tool);
+
+    /// <summary>The title of the sheet that repairs a tool's connection.</summary>
+    internal static string RepairTool(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.RepairToolValue, tool);
+
+    /// <summary>What a vault does with a tool that is set up and not connected in it.</summary>
+    internal static string IsSetUpNotHere(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ValueIsSetUpNotInThisVault, tool);
+
+    /// <summary>The question a tool asks by itself.</summary>
+    internal static string OwnQuestionOf(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ValuesOwnQuestion, tool);
+
+    /// <summary>What taking out the lines that stop a tool's own question does.</summary>
+    /// <param name="tool">The tool's name.</param>
+    internal static string TakeOutToAskAgain(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.TakeTheseLinesOutAndValueMayAskAgain, tool);
+
+    /// <summary>What it says over the lines that go into a file.</summary>
+    internal static string LinesAddKeypasteTo(string tool, string file) => string.Format(CultureInfo.CurrentCulture, Strings.TheseLinesAddKeypasteToValue, tool, file);
+
+    /// <summary>The wait while a tool is looked for.</summary>
+    internal static string LookingFor(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.LookingForValue, tool);
+
+    /// <summary>What to do once keypaste is added.</summary>
+    internal static string Then(string next) => string.Format(CultureInfo.CurrentCulture, Strings.ThenValue, next);
+
+    /// <summary>What to paste into a tool so that it adds keypaste itself.</summary>
+    /// <param name="lines">The command it runs, or the lines it adds.</param>
+    /// <param name="file">The file the lines go into, or null for a command.</param>
+    /// <param name="next">What the person does afterwards, or null for nothing.</param>
+    internal static string SetUpPrompt(string lines, string? file, string? next)
+    {
+        var end = next is null ? Strings.ThenTellMeItIsDone : string.Format(CultureInfo.CurrentCulture, Strings.ThenTellMeToValue, next);
+        var start = file is null ? Strings.SetUpPromptCommand : string.Format(CultureInfo.CurrentCulture, Strings.SetUpPromptLines, file);
+        return $"{start}\n\n{lines}\n\n{end}";
+    }
+
+    /// <summary>What to type in a connected tool that hasn't loaded keypaste yet.</summary>
+    internal static string TypeIn(string command, string tool) => string.Format(CultureInfo.CurrentCulture, Strings.TypeValueInTool, command, tool);
+
+    /// <summary>That agents can't reach the vault, and why.</summary>
+    internal static string AgentsCantReach(string? reason) =>
+        reason is null ? Strings.AgentsCantReachThisVault : string.Format(CultureInfo.CurrentCulture, Strings.AgentsCantReachThisVaultValue, reason.TrimEnd('.'));
+
+    /// <summary>That every request is refused, and why.</summary>
+    internal static string EveryRequestIsRefused(string? reason) =>
+        reason is null ? Strings.EveryRequestIsRefused : string.Format(CultureInfo.CurrentCulture, Strings.EveryRequestIsRefusedValue, reason.TrimEnd('.'));
+
+    /// <summary>Where a vault was and is: its folders, or its files where the folder is the same or its name is another.</summary>
+    /// <param name="vault">What it is called.</param>
+    /// <param name="from">The file it was, or null where nobody knows.</param>
+    /// <param name="now">The file it is.</param>
+    internal static IReadOnlyList<Word> WhereItWas(string vault, string? from, string now)
+    {
+        var isFolder = from is null || (Path.GetFileName(from) == Path.GetFileName(now) && Path.GetDirectoryName(from) != Path.GetDirectoryName(now));
+        return from is null
+            ? Words(Strings.IsNowInValue, 0, Shown(now))
+            : Words(Strings.WasInAndIsNowInValue.Replace("{0}", vault, StringComparison.Ordinal), 1, Shown(from), Shown(now));
+
+        string Shown(string path) => ShownPath.Of(isFolder ? Path.GetDirectoryName(path)! : path);
+
+        // Its paths stand apart from keypaste's words.
+        static IReadOnlyList<Word> Words(string format, int first, params string[] paths)
+        {
+            List<Word> words = [];
+            var rest = format;
+
+            foreach (var (index, path) in paths.Index())
+            {
+                var parts = rest.Split(string.Create(CultureInfo.InvariantCulture, $"{{{first + index}}}"), 2);
+                words.AddRange([new Word(parts[0]), new Word(path, IsName: true)]);
+                rest = parts[1];
+            }
+
+            return [.. words, new Word(rest)];
+        }
+    }
+
+    /// <summary>The link that says when an agent asks and changes it.</summary>
+    internal static string WhenItAsks(string when) => string.Format(CultureInfo.CurrentCulture, Strings.WhenItAsksValue, when);
+
+    /// <summary>A setting's end in its menu.</summary>
+    internal static string Until(string end) => string.Format(CultureInfo.CurrentCulture, Strings.UntilValue, end);
+
+    /// <summary>A row of settings as a screen reader says it, with whether the rows it is made of show.</summary>
+    internal static string WithParts(string row, bool show) => string.Format(CultureInfo.CurrentCulture, show ? Strings.PartsShow : Strings.PartsHidden, row);
+
+    // A project's table.
+
+    /// <summary>One cell in words: its key, its environment and what is particular to it.</summary>
+    internal static string CellIs(string key, string environment, IReadOnlyList<string> said) => string.Format(CultureInfo.CurrentCulture, Strings.CellIsValue, key, environment, string.Join(", ", said));
+
+    internal static string KeyIn(string key, string environment) => string.Format(CultureInfo.CurrentCulture, Strings.KeyInEnvironmentValue, key, environment);
+
+    internal static string SameAs(IReadOnlyList<string> environments) => string.Format(CultureInfo.CurrentCulture, Strings.SameAsValue, And(environments));
+
+    internal static string FromLogin(string login) => string.Format(CultureInfo.CurrentCulture, Strings.FromLoginValue, login);
+
+    internal static string ChangesToo(IReadOnlyList<string> places) => string.Format(CultureInfo.CurrentCulture, Strings.ChangesTooValue, And(places));
+
+    internal static string EnvironmentsShown(int shown, int all) => string.Format(CultureInfo.CurrentCulture, Strings.EnvironmentsShownValue, Count(shown), Count(all));
+
+    internal static string NoKeyMatches(string query) => string.Format(CultureInfo.CurrentCulture, Strings.NoKeyMatchesValue, query);
+
+    internal static string AddKeyNamed(string key) => string.Format(CultureInfo.CurrentCulture, Strings.AddKeyNamedValue, key);
+
+    internal static string UndoKey(string key) => string.Format(CultureInfo.CurrentCulture, Strings.UndoKeyValue, key);
+
+    internal static string AlreadyHere(string name) => string.Format(CultureInfo.CurrentCulture, Strings.AlreadyHereValue, name);
+
+    internal static string ShowOnly(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.ShowOnlyValue, environment);
+
+    internal static string HideEnvironment(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.HideEnvironmentValue, environment);
+
+    internal static string ShowEnvironment(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.ShowEnvironmentValue, environment);
+
+    internal static string CopyKeyIn(string key, string environment) => string.Format(CultureInfo.CurrentCulture, Strings.CopyKeyInValue, key, environment);
+
+    internal static string KeyIsGoing(string key) => string.Format(CultureInfo.CurrentCulture, Strings.KeyIsGoingValue, key);
+
+    internal static string KeepKey(string key) => string.Format(CultureInfo.CurrentCulture, Strings.KeepKeyValue, key);
+
+    internal static string UseValueFrom(string when) => string.Format(CultureInfo.CurrentCulture, Strings.UseValueFromValue, when);
+
+    internal static string ValueIn(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.ValueInValue, environment);
+
+    internal static string OnItems(int count) => string.Format(CultureInfo.CurrentCulture, Strings.OnItemsValue, Count(count));
+
+    internal static string RemoveFromEnvironment(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.RemoveFromEnvironmentValue, environment);
+
+    internal static string KeyIsNotSecret(string key) => string.Format(CultureInfo.CurrentCulture, Strings.KeyIsNotSecretValue, key);
+
+    internal static string AgentsHereMayGet(string key) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsHereMayGetValue, key);
+
+    internal static string KeyIsSecretAgain(string key) => string.Format(CultureInfo.CurrentCulture, Strings.KeyIsSecretAgainValue, key);
+
+    internal static string MoreLines(int count) => Plural(count, Strings.MoreLinesValueOne, Strings.MoreLinesValue);
+
+    internal static string PlusLines(int count) => Plural(count, Strings.PlusLinesValueOne, Strings.PlusLinesValue);
+
+    internal static string Changes(int count) => Plural(count, Strings.ChangesValueOne, Strings.ChangesValue);
+
+    internal static string SavedChanges(int count) => Plural(count, Strings.SavedChangesValueOne, Strings.SavedChangesValue);
+
+    internal static string DiscardedChanges(int count) => Plural(count, Strings.DiscardedChangesValueOne, Strings.DiscardedChangesValue);
+
+    internal static string MissingKeys(int count) => Plural(count, Strings.MissingKeysValueOne, Strings.MissingKeysValue);
+
+    internal static string SaveChangesTo(int count, string project) => Plural(count, Strings.SaveChangesToValueOne, Strings.SaveChangesToValue, project);
+
+    /// <summary>The other environments with the same secret, by name while there is one: "= staging", "= 3 others".</summary>
+    internal static string EqualTo(IReadOnlyList<string> environments) => environments.Count == 1
+        ? string.Format(CultureInfo.CurrentCulture, Strings.EqualToValue, environments[0])
+        : string.Format(CultureInfo.CurrentCulture, Strings.EqualToOthersValue, Count(environments.Count));
+    internal static string Replaces(IReadOnlyList<string> environments) => string.Format(CultureInfo.CurrentCulture, Strings.ReplacesValue, And(environments));
+
+    internal static string ThatWasntDone(string why) => string.Format(CultureInfo.CurrentCulture, Strings.ThatWasntDoneValue, why);
+
+    internal static string CantBeTaken(string why) => string.Format(CultureInfo.CurrentCulture, Strings.CantBeTakenValue, why);
+
+    internal static string LeftOut(string key, string why) => string.Format(CultureInfo.CurrentCulture, Strings.LeftOutValue, key, why);
+
+    internal static string OverridesEnv(string file, string keys) => string.Format(CultureInfo.CurrentCulture, Strings.OverridesEnvValue, file, keys);
+
+    internal static string UsesOtherKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.UsesOtherKeysValue, keys);
+
+    internal static string PrivateKeyInIt(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.PrivateKeyInItValue, keys);
+
+    internal static string KeysLeftOutOfEnvIn(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.KeysLeftOutOfEnvInValue, folder);
+
+    internal static string FolderUses(string programs) => string.Format(CultureInfo.CurrentCulture, Strings.FolderUsesValue, programs);
+
+    internal static string FolderIsCopiedBy(string service) => string.Format(CultureInfo.CurrentCulture, Strings.FolderIsCopiedByValue, service);
+
+    internal static string GoOnWithEnvIn(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.GoOnWithEnvInValue, folder);
+
+    internal static string NoRecordOfIt(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.NoRecordOfItValue, environment);
+
+    internal static string OtherFolderHere(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.OtherFolderHereValue, environment);
+
+    internal static string WhichEnvironmentIn(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.WhichEnvironmentInValue, folder);
+
+    internal static string OtherEnvironmentChosen(string chosen, string held) => string.Format(CultureInfo.CurrentCulture, Strings.OtherEnvironmentChosenValue, chosen, held);
+
+    internal static string Use(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.UseValue, environment);
+
+    internal static string GitSavesEnvIn(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.GitSavesEnvInValue, folder);
+
+    internal static string GitDidntSayIn(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.GitDidntSayInValue, folder);
+
+    internal static string TakingChangesToo(string others) => string.Format(CultureInfo.CurrentCulture, Strings.TakingChangesTooValue, others);
+
+    internal static string CantReadEnv(string why) => string.Format(CultureInfo.CurrentCulture, Strings.CantReadEnvValue, why);
+
+    internal static string EnvWasntUpdatedIn(string folder, string why) => string.Format(CultureInfo.CurrentCulture, Strings.EnvWasntUpdatedInValue, folder, why);
+
+    internal static string NoEnvGetsIt(string why) => string.Format(CultureInfo.CurrentCulture, Strings.NoEnvGetsItValue, why);
+
+    internal static string SecretsStayInFile(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.SecretsStayInFileValue, environment);
+
+    internal static string SecretsOnThisDisk(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.SecretsOnThisDiskValue, environment);
+
+    internal static string NotInIt(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.NotInItValue, keys);
+
+    internal static string EnvHolds(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.EnvHoldsValue, environment);
+
+    internal static string EnvNowHolds(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.EnvNowHoldsValue, environment);
+
+    internal static string More(int count) => string.Format(CultureInfo.CurrentCulture, Strings.MoreValue, Count(count));
+
+    internal static string KeepEnvIn(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.KeepEnvInValue, folder);
+
+    internal static string StopUpdatingEnvIn(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.StopUpdatingEnvInValue, folder);
+
+    internal static string UnlinkNamed(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.UnlinkNamedValue, folder);
+
+    internal static string IfYouLeaveTheEnv(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.IfYouLeaveTheEnvValue, environment);
+
+    internal static string ThenEnvChangesTo(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.ThenEnvChangesToValue, environment);
+
+    internal static string TakenInto(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.TakenIntoValue, environment);
+
+    internal static string EnvironmentIn(string path, string environment) => string.Format(CultureInfo.CurrentCulture, Strings.EnvironmentInValue, path, environment);
+
+    internal static string AgentsCanReadFile(string folder, string environment) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsCanReadFileValue, folder, environment);
+
+    internal static string NoEnvIn(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.NoEnvInValue, folder);
+
+    internal static string NotAnEnvFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.NotAnEnvFileValue, file);
+
+    internal static string CouldntReadFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.CouldntReadFileValue, file);
+
+    internal static string ImportKeys(int count) => Plural(count, Strings.ImportKeysValueOne, Strings.ImportKeysValue);
+
+    internal static string ImportedKeys(int count) => Plural(count, Strings.ImportedKeysValueOne, Strings.ImportedKeysValue);
+
+    internal static string AlreadyTheSame(int count) => Plural(count, Strings.AlreadyTheSameValueOne, Strings.AlreadyTheSameValue);
+
+    /// <summary>"Line 7 couldn't be read", or the lines, those that follow one another as "7–12".</summary>
+    internal static string LinesLeftOut(IReadOnlyList<(int First, int Last)> lines)
+    {
+        List<(int First, int Last)> runs = [];
+
+        foreach (var (first, last) in lines.Order())
+        {
+            if (runs is [.., var before] && first <= before.Last + 1)
+            {
+                runs[^1] = (before.First, Math.Max(before.Last, last));
+            }
+            else
+            {
+                runs.Add((first, last));
+            }
+        }
+
+        var isOne = runs is [var only] && only.First == only.Last;
+        return string.Format(CultureInfo.CurrentCulture, isOne ? Strings.LinesLeftOutValueOne : Strings.LinesLeftOutValue,
+            FirstNames([.. runs.Select(run => run.First == run.Last ? Count(run.First) : $"{Count(run.First)}–{Count(run.Last)}")]));
+    }
+
+    /// <summary>"Line 4 is left out: API_KEY holds …."</summary>
+    internal static string LineRefused(string line, string why) => string.Format(CultureInfo.CurrentCulture, Strings.LineRefusedValue, line, why);
+
+    /// <summary>What agents may then do with items that leave an environment.</summary>
+    internal static string AgentsMayDoMoreWith(IReadOnlyList<string> items) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsMayDoMoreWithValue, FirstNames(items));
+
+    internal static string CountMissing(int count) => string.Format(CultureInfo.CurrentCulture, Strings.CountMissingValue, Count(count));
+
+    internal static string From(string place) => string.Format(CultureInfo.CurrentCulture, Strings.ShareFromValue, place);
+    internal static string RenameEnvironment(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.RenameEnvironmentValue, environment);
+
+    internal static string HoldsNoEnvText(string item) => string.Format(CultureInfo.CurrentCulture, Strings.HoldsNoEnvTextValue, item);
+    internal static string Plus(int count) => string.Format(CultureInfo.CurrentCulture, Strings.PlusValue, Count(count));
+
+    internal static string AnotherCopyChanged(IReadOnlyList<string> keys) => Plural(keys.Count, Strings.AnotherCopyChangedValueOne, Strings.AnotherCopyChangedValue, And(keys));
+
+    internal static string EnvUpdatedIn(IReadOnlyList<string> folders) => string.Format(CultureInfo.CurrentCulture, Strings.EnvUpdatedInValue, And(folders));
 }

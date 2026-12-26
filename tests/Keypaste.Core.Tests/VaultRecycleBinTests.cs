@@ -424,15 +424,15 @@ public sealed class VaultRecycleBinTests : IDisposable
     }
 
     /// <summary>
-    /// The handle is derived from the name, so recycling changes it. Addressing a deleted entry by
-    /// the handle it had is refused like any other way of naming it.
+    /// The bin is no place an agent's name reaches, so addressing a deleted entry by the handle it had is
+    /// refused like any other way of naming it.
     /// </summary>
     [Fact]
     public void ARecycledEntry_CannotBeResolvedByTheHandleItHad()
     {
         using var vault = Seeded(out _);
         vault.Save();
-        var handle = EntryHandle.For(_token);
+        var handle = TestItems.HandleIn(vault, _token);
         var source = new VaultCredentialSource(() => vault);
 
         Assert.True(source.TryResolve(handle, out _, out _));

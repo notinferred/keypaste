@@ -1,0 +1,1 @@
+P:Keypaste.Core.Agents.KnownVault.Path;only the desktop shows a vault's path, so no log and no answer to an agent has it

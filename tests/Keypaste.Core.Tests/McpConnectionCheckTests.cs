@@ -24,14 +24,14 @@ public sealed class McpConnectionCheckTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task It_introduces_itself_before_listing_and_asks_for_the_chosen_entrys_listed_field_with_its_fixed_reason()
+    public async Task It_introduces_itself_before_looking_and_asks_for_the_chosen_items_field_with_its_fixed_reason()
     {
         await using var bridge = new ScriptedBridge();
         await using var check = bridge.Check();
 
         var listing = await check.ListAsync(Token);
         Assert.Null(listing.Problem);
-        Assert.Equal([new McpListedEntry("k1_first", "env/ci/DEPLOY_KEY", "password"), new McpListedEntry("k1_second", "env/ci/OTHER", "OTHER_TOKEN")], listing.Entries);
+        Assert.Equal([new McpListedEntry("k2_first#password", "env/ci/DEPLOY_KEY", "password"), new McpListedEntry("k2_second#OTHER_TOKEN", "env/ci/OTHER", "OTHER_TOKEN")], listing.Entries);
 
         await check.RequestAsync(listing.Entries[1], Token);
 
@@ -40,9 +40,8 @@ public sealed class McpConnectionCheckTests
         Assert.Equal(McpConnectionCheck.ClientName, (string?)hello["clientInfo"]!["name"]);
 
         var request = bridge.Received[3]["params"]!;
-        Assert.Equal("request_credential", (string?)request["name"]);
-        Assert.Equal("k1_second", (string?)request["arguments"]!["entry"]);
-        Assert.Equal("OTHER_TOKEN", (string?)request["arguments"]!["field"]);
+        Assert.Equal("ask", (string?)request["name"]);
+        Assert.Equal(["k2_second#OTHER_TOKEN"], request["arguments"]!["ids"]!.AsArray().Select(id => (string?)id));
         Assert.Equal(McpConnectionCheck.Reason, (string?)request["arguments"]!["reason"]);
     }
 
@@ -59,6 +58,31 @@ public sealed class McpConnectionCheckTests
         Assert.Contains(_secret, bridge.Sent, StringComparison.Ordinal);
     }
 
+    /// <summary>What an AI tool sees by default is projects, whose keys aren't items of their own.</summary>
+    [Fact]
+    public async Task A_vault_showing_only_projects_is_checked_with_a_projects_key()
+    {
+        await using var bridge = new ScriptedBridge { OnlyProjects = true };
+        await using var check = bridge.Check();
+
+        var entry = Assert.Single(Listed(await check.ListAsync(Token)));
+
+        Assert.Equal(new McpListedEntry("kp://acme/dev/DEPLOY_KEY", "acme/dev/DEPLOY_KEY", "DEPLOY_KEY"), entry);
+    }
+
+    /// <summary>A bridge that doesn't say a request was allowed isn't taken to have given anything.</summary>
+    [Fact]
+    public async Task An_answer_that_does_not_say_what_it_is_is_neither_a_grant_nor_read()
+    {
+        await using var bridge = new ScriptedBridge { Unmarked = true };
+        await using var check = bridge.Check();
+
+        var answer = await check.RequestAsync(Listed(await check.ListAsync(Token))[0], Token);
+
+        Assert.Equal(McpCheckOutcome.Failed, answer.Outcome);
+        Assert.DoesNotContain(_secret, answer.ToString(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_denial_is_reported_in_the_bridges_words()
     {
@@ -68,7 +92,7 @@ public sealed class McpConnectionCheckTests
         var answer = await check.RequestAsync(Listed(await check.ListAsync(Token))[0], Token);
 
         Assert.Equal(McpCheckOutcome.Denied, answer.Outcome);
-        Assert.Equal("keypaste: DENIED. A person refused this request.", answer.Said);
+        Assert.Equal("The person denied this request.", answer.Said);
     }
 
     [Fact]
@@ -121,7 +145,7 @@ public sealed class McpConnectionCheckTests
         using var bridge = new SilentBridge(clock, McpConnectionCheck.RequestTimeout);
         await using var check = new McpConnectionCheck(bridge.ToBridge, bridge.FromBridge, clock);
 
-        var answer = await bridge.Watch(check.RequestAsync(new McpListedEntry("k1_first", "env/ci/DEPLOY_KEY", "password"), Token));
+        var answer = await bridge.Watch(check.RequestAsync(new McpListedEntry("k2_first#password", "env/ci/DEPLOY_KEY", "password"), Token));
 
         Assert.Equal("tools/call", bridge.Method);
         Assert.True(bridge.PendingAtTheLastSecond);
@@ -172,6 +196,11 @@ public sealed class McpConnectionCheckTests
 
         internal bool RefuseListing { get; init; }
 
+        internal bool OnlyProjects { get; init; }
+
+        /// <summary>Whether the answer to a request doesn't say what it is.</summary>
+        internal bool Unmarked { get; init; }
+
         internal bool ExitOnRequest { get; init; }
 
         internal bool NotifyFirst { get; init; }
@@ -209,7 +238,7 @@ public sealed class McpConnectionCheckTests
                 }
 
                 var tool = (string?)message["params"]?["name"];
-                if (tool == "request_credential" && ExitOnRequest)
+                if (tool == "ask" && ExitOnRequest)
                 {
                     return;
                 }
@@ -223,41 +252,40 @@ public sealed class McpConnectionCheckTests
                 {
                     ["jsonrpc"] = "2.0",
                     ["id"] = id.DeepClone(),
-                    ["result"] = (string?)message["method"] == "initialize" ? new JsonObject() : Result(tool),
+                    ["result"] = (string?)message["method"] == "initialize" ? new JsonObject() : Result(tool, (string?)message["params"]?["arguments"]?["project"]),
                 });
             }
         }
 
-        private JsonObject Result(string? tool) => tool switch
+        private JsonObject Result(string? tool, string? project) => tool switch
         {
-            "list_entry_names" when RefuseListing => Refusal("keypaste: nothing holds this vault unlocked.\nStart it."),
-            "list_entry_names" => new JsonObject
-            {
-                ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = "names" }),
-                ["structuredContent"] = new JsonObject
-                {
-                    ["vault"] = "open",
-                    ["entries"] = new JsonArray(
-                        new JsonObject { ["handle"] = "k1_first", ["group"] = "env/ci", ["name"] = "DEPLOY_KEY", ["fields"] = new JsonArray(Field("username", "text"), Field("password", "secret")), ["tags"] = new JsonArray(), ["altered"] = false },
-                        new JsonObject { ["handle"] = "k1_second", ["group"] = "env/ci", ["name"] = "OTHER", ["fields"] = new JsonArray(Field("OTHER_TOKEN", "secret")), ["tags"] = new JsonArray("env:ci"), ["altered"] = false },
-                        new JsonObject { ["handle"] = "k1_empty", ["group"] = "env/ci", ["name"] = "EMPTY", ["fields"] = new JsonArray(), ["tags"] = new JsonArray("env:ci"), ["altered"] = false }),
-                },
-            },
-            _ when Deny => Refusal("keypaste: DENIED. A person refused this request.\nDo not retry."),
-            _ => new JsonObject
-            {
-                ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = "keypaste: APPROVED.\n" + _secret }),
-                ["structuredContent"] = new JsonObject { ["field"] = "password", ["value"] = _secret, ["expires_in_seconds"] = 60 },
-            },
+            "find" when RefuseListing => Refusal("keypaste: nothing holds this vault unlocked.\nStart it."),
+            "find" when OnlyProjects => Said(project is null
+                ? """{"projects":[{"name":"acme","environments":["dev"]}],"items":[]}"""
+                : """{"environments":[{"name":"dev","keys":["DEPLOY_KEY"],"without_value":["EMPTY"]}]}"""),
+            "find" => Said(
+                """
+                {"projects":[],"items":[{"id":"k2_first","name":"env/ci/DEPLOY_KEY","fields":["username","password"]},{"id":"k2_second","name":"env/ci/OTHER","fields":["OTHER_TOKEN"]},{"id":"k2_empty","name":"env/ci/EMPTY","fields":[]}]}
+                """),
+            _ when Deny => Marked(Said("The person denied this request.\nDon't ask again."), "denied"),
+            _ when Unmarked => Said($$$"""{"status":"allowed","values":{"password":"{{{_secret}}}"}}"""),
+            _ => Marked(Said($$$"""{"status":"allowed","values":{"password":"{{{_secret}}}"}}"""), "allowed"),
         };
 
-        private static JsonObject Field(string name, string type) => new() { ["name"] = name, ["type"] = type, ["release"] = "value" };
+        private static JsonObject Said(string text) => new() { ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }) };
 
-        private static JsonObject Refusal(string text) => new()
+        private static JsonObject Marked(JsonObject answer, string status)
         {
-            ["isError"] = true,
-            ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }),
-        };
+            answer["_meta"] = new JsonObject { [McpCheckStatus.Key] = status };
+            return answer;
+        }
+
+        private static JsonObject Refusal(string text)
+        {
+            var refusal = Said(text);
+            refusal["isError"] = true;
+            return refusal;
+        }
 
         private async Task Send(StreamWriter writer, JsonObject message)
         {

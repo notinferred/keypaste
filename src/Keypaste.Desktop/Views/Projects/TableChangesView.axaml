@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:projects="using:Keypaste.Desktop.Views.Projects"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.TableChangesView"
+             x:DataType="vm:ProjectTableViewModel"
+             AutomationProperties.Name="{x:Static res:Strings.Changes}">
+
+  <StackPanel>
+    <ScrollViewer Classes="changes-scroll" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl ItemsSource="{Binding Changes}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:TableChangeGroup">
+            <Border Classes="change-group">
+              <StackPanel>
+                <Grid Classes="change-head" ColumnDefinitions="Auto,*,Auto">
+                  <TextBlock Classes="mono" Text="{Binding Name}" />
+                  <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Kind}" IsVisible="{Binding HasKind}" />
+                  <Button Grid.Column="2" Classes="sm" Content="{x:Static res:Strings.Undo}" Command="{Binding Undo}" AutomationProperties.Name="{Binding UndoLabel}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Lines}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TableChangeLine">
+                      <Grid Classes="change-line">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="{StaticResource KpChangeEnvironmentColumn}" />
+                          <ColumnDefinition />
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Classes="mono" Text="{Binding Environment}" TextTrimming="CharacterEllipsis" />
+                        <projects:TableValueView Grid.Column="1" DataContext="{Binding Before}" />
+                        <ctl:KpIcon Grid.Column="2" Icon="chevron-right" />
+                        <projects:TableValueView Grid.Column="3" Classes="after" DataContext="{Binding After}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+    <Button x:Name="RevealChanges" Classes="ghost sm" Command="{Binding RevealChangesCommand}" IsVisible="{Binding ChangesHoldSecrets}">
+      <StackPanel Classes="icon-words">
+        <ctl:KpIcon Classes="small" Icon="eye" />
+        <TextBlock Text="{Binding RevealChangesLabel}" />
+      </StackPanel>
+    </Button>
+  </StackPanel>
+</UserControl>

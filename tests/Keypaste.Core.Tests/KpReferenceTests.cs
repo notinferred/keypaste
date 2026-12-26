@@ -114,6 +114,16 @@ public sealed class KpReferenceTests
         Assert.Equal(expected, KpReferences.ForEntry(new EntryName(group, title)));
 
     [Fact]
+    public void ForEntry_carries_the_items_UUID_so_a_field_given_it_is_followed()
+    {
+        var reference = KpReferences.ForEntry(new EntryName("work", "github") { Uuid = "46C9B1FFBD4ABC4BBB260C6190BAD20C" });
+
+        Assert.Equal("kp:///work/github?id=46C9B1FFBD4ABC4BBB260C6190BAD20C", reference);
+        Assert.True(FieldReferences.TryTarget(reference!, out var target));
+        Assert.Equal(new ReferenceTarget("46C9B1FFBD4ABC4BBB260C6190BAD20C", "password"), target);
+    }
+
+    [Fact]
     public void ForEntry_names_nothing_for_a_reserved_or_untitled_entry()
     {
         Assert.Null(KpReferences.ForEntry(new EntryName(ReservedGroups.Tokens, "t1")));

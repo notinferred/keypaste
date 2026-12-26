@@ -47,8 +47,8 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
 
     private const string _agent = "billing-bot";
 
-    /// <summary>What the test's agent may do: see as far as its bridge exposes, and run commands.</summary>
-    private static AgentRules Sees { get; } = AgentRules.Defaults.WithRun(_agent, run: true);
+    /// <summary>What the test's agent may do: see every item and ask for each.</summary>
+    private static AgentRules Sees { get; } = TestRules.Open;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -458,7 +458,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
     public async Task AnAllowedRelease_IsRecordedAsAllowed()
     {
         using var automatic = new ApproverFixture();
-        automatic.Rules.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        automatic.Rules.Rules = TestRules.Open.Letting(FieldType.Secret);
         await using var owner = StartOwner(automatic);
         await using var client = await AttachedAsync(owner);
 
@@ -469,7 +469,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Equal(0, automatic.Channel.Asked);
         Assert.Equal("granted", line.GetProperty("decision").GetString());
         Assert.Equal("allowed", line.GetProperty("method").GetString());
-        Assert.Equal("released without asking: the person allows secrets for every agent [secret: the value]", line.GetProperty("reason").GetString());
+        Assert.Equal("released without asking: the person set Read values to Without asking for all agents, for everything [secret: the value]", line.GetProperty("reason").GetString());
         Assert.NotNull(line.GetProperty("args").GetProperty("reason_sha256").GetString());
         Assert.DoesNotContain(ApproverFixture.Sentinel, _log.Text(), StringComparison.Ordinal);
     }
@@ -533,7 +533,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
     public async Task ARun_IsRecordedWithItsCommandAndEntries_BeforeItsValuesLeave()
     {
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        await using var owner = StartOwner();
+        await using var owner = StartOwner(vaultSource: true);
         await using var client = await AttachedAsync(owner);
 
         var reply = await client.ReleaseRunAsync(Run(), Token);
@@ -548,6 +548,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Equal("npm run migrate", line.GetProperty("command").GetString());
         Assert.Equal(AuditRecord.HashOf([Program, "run", "migrate"]), line.GetProperty("command_sha256").GetString());
         Assert.Equal(["env/acme-api/variables"], line.GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
+        Assert.Equal([_vault.EntryUuid(new EntryName("env/acme-api", "variables"))], line.GetProperty("items").EnumerateArray().Select(item => item.GetString()));
         Assert.Equal("session-one", line.GetProperty("session").GetString());
         Assert.DoesNotContain(_database, _log.Text(), StringComparison.Ordinal);
         Assert.Contains(_narration, said => said.StartsWith("released 1 variable(s) to billing-bot", StringComparison.Ordinal));
@@ -566,16 +567,18 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
     public async Task AReleaseTheOwnerCannotRecord_IsRefusedWithNothingInIt()
     {
         using var policed = new ApproverFixture();
-        policed.Rules.Rules = Sees.Allowing(FieldType.Secret);
+        policed.Rules.Rules = Sees.Letting(FieldType.Secret);
         policed.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner(policed);
         await using var client = await AttachedAsync(owner);
+        await using var running = StartOwner(policed, vaultSource: true);
+        await using var runner = await AttachedAsync(running);
 
         using (var held = new FileStream(_log.Path + ".lock", FileMode.Create, FileAccess.Write, FileShare.None))
         {
             var credential = await client.RequestAsync(Credential(), Token);
             var listing = await client.ListAsync(Listing(), Token);
-            var run = await client.ReleaseRunAsync(Run(), Token);
+            var run = await runner.ReleaseRunAsync(Run(), Token);
             var search = await client.FindAsync(Search(), Token);
 
             Assert.Equal(AuditDecision.Denied, credential?.Decision);
@@ -598,12 +601,13 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
 
         Assert.Empty(_log.Lines());
         Assert.Empty(owner.Authority.Released);
+        Assert.Empty(running.Authority.Released);
         Assert.Contains("refused env/dev/STRIPE_KEY for billing-bot: the audit log could not be written, so nothing was sent", _narration);
         Assert.Contains("refused a run for billing-bot: the audit log could not be written, so nothing was sent", _narration);
     }
 
     /// <summary>
-    /// An owner whose log will not open refuses a credential, a listing, a run and a <c>run --session</c>
+    /// An owner whose log will not open refuses a credential, a listing and a run
     /// at once, before anybody is asked, each reply saying it was not recorded (T-6).
     /// </summary>
     [Fact]
@@ -616,7 +620,6 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         var credential = await client.RequestAsync(Credential(), Token);
         var listing = await client.ListAsync(Listing(), Token);
         var run = await client.ReleaseRunAsync(Run(), Token);
-        var env = await client.ReleaseEnvAsync(new EnvRequest("acme-api", ["npm", "run", "migrate"], _directory) { Vault = VaultPath, Session = "session-one" }, Token);
         var search = await client.FindAsync(Search(), Token);
 
         Assert.Equal(0, _fixture.Channel.Asked);
@@ -638,11 +641,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Equal((EnvOutcome.Unreadable, AuditMethod.Failed, false), (run.Set.Outcome, run.Method, run.Recorded));
         Assert.Empty(run.Set.Variables);
 
-        Assert.NotNull(env);
-        Assert.Equal(EnvOutcome.Unreadable, env.Set.Outcome);
-        Assert.Empty(env.Set.Variables);
-
-        Assert.All([credential.Reason, listing.Reason, run.Reason, env.Reason], reason => Assert.Equal("the audit log could not be opened", reason));
+        Assert.All([credential.Reason, listing.Reason, run.Reason], reason => Assert.Equal("the audit log could not be opened", reason));
         Assert.Empty(owner.Authority.Released);
     }
 
@@ -737,13 +736,14 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
     private ServedOwner StartOwner(
         ApproverFixture? fixture = null,
         Func<AuditLog?>? audit = null,
-        Action<Exception>? unexpected = null)
+        Action<Exception>? unexpected = null,
+        bool vaultSource = false)
     {
         var used = fixture ?? _fixture;
         var authority = new SessionAuthority(
             VaultIdentity.Of(_directory, VaultPath),
             () => _lifetime,
-            used.Handler,
+            vaultSource ? ServedOwner.VaultHandler(() => _vault, used.Gate, used.Rules, used.Clock) : used.Handler,
             audit ?? (() => _log.Log),
             new SessionEnvironments(
                 used.Gate,

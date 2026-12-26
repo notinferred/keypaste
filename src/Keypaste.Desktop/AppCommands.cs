@@ -106,16 +106,12 @@ internal sealed class AppCommands : IShellMenus
     private readonly IReadOnlyList<AppMenuEntry> _severalItemsMenu;
     private readonly IReadOnlyList<AppMenuEntry> _trashMenu;
     private readonly IReadOnlyList<AppMenuEntry> _revisionMenu;
-    private readonly IReadOnlyList<AppMenuEntry> _stageMenu;
     private readonly IReadOnlyList<AppMenuEntry> _vaultMenu;
     private readonly IReadOnlyList<AppMenuEntry> _agentMenu;
     private readonly IReadOnlyList<AppCommand> _fieldActions;
     private readonly IReadOnlyList<AppCommand> _fieldKey;
     private readonly IReadOnlyList<AppCommand> _fieldMore;
     private readonly IReadOnlyList<AppMenuEntry> _attachmentMenu;
-    private readonly IReadOnlyList<AppMenuEntry> _variableMenu;
-    private readonly IReadOnlyList<AppMenuEntry> _itemVariableMenu;
-    private readonly IReadOnlyList<AppMenuEntry> _memberMenu;
     private readonly IReadOnlyList<AppMenuEntry> _linkMenu;
     private readonly IReadOnlyList<AppMenuEntry> _reportMenu;
     private readonly IReadOnlyList<AppMenuEntry> _noteKeyMenu;
@@ -173,16 +169,20 @@ internal sealed class AppCommands : IShellMenus
             () => host.Vaults is { } vaults ? vaults.CanLock : host.Session.CanLock,
             () =>
             {
-                // A received share that will not open again is asked about first, in its sheet.
                 void Lock() => _ = host.Vaults is { } vaults ? vaults.LockAllAsync(VaultLockReason.Manual) : host.Session.LockAsync(VaultLockReason.Manual);
-                if (host.Shell()?.AsksBeforeDroppingShare(ViewModels.Sheets.ShareLeave.Lock, Lock) != true)
+
+                // A received share that will not open again, and changes not saved, are asked about first.
+                if (host.Shell() is { } shell)
+                {
+                    shell.LockAtPersonsAct(Lock);
+                }
+                else
                 {
                     Lock();
                 }
             });
         var removePairing = Routed(Strings.RemovePairing, () => Settings()?.BrowserFill, browser => browser.AskRemoveCommand, _ => Target<PairingItem>()) with { Icon = "trash", IsDestructive = true };
         var changeBrowserHost = Routed(Strings.TurnOnForThisBrowser, () => Settings()?.BrowserHosts, hosts => hosts.ChangeCommand, _ => Target<BrowserHostRow>()) with { Icon = "globe", Says = () => Target<BrowserHostRow>()?.ActionName ?? Strings.TurnOnForThisBrowser };
-        var exportReferences = Routed(Strings.ExportEnvKeypasteLabel, Project, project => project.Copy.ExportReferencesCommand) with { Icon = "download" };
         var newProject = Routed(Strings.NewProjectLabel, Unmodal, shell => shell.NewProjectCommand);
         var importFromAnotherApp = new AppCommand(ImportHeader, [], CanImport, () => Unmodal()?.ImportCommand.Press());
         var importEnv = new AppCommand(Strings.ImportEnvLabel, [], () => Unmodal()?.ImportEnvCommand.CanExecute(null) == true, () => Unmodal()?.ImportEnvCommand.Press());
@@ -210,7 +210,6 @@ internal sealed class AppCommands : IShellMenus
             importEnv,
             Routed(Strings.OpenShareLink, Unmodal, shell => shell.OpenShareLinkCommand),
             new AppCommand(Strings.ExportLabel, [], () => Unmodal() is { } shell && shell.ExportCommand.CanExecute(null), () => Unmodal()?.ExportCommand.Execute(null)),
-            exportReferences,
             _line,
             Folder(
                 Strings.ThisComputer,
@@ -345,39 +344,23 @@ internal sealed class AppCommands : IShellMenus
         var generateField = Routed(Strings.GenerateValueLabel, Field, field => field.GenerateCommand) with { Icon = "wand-2" };
         var pasteKey = Routed(Strings.PasteAPrivateKey, () => Items() is not null && Target<EntryFieldRow>() is { PasteKeyCommand: not null } key ? key : null, key => key.PasteKeyCommand!) with { Icon = "file-text" };
         var importKey = Routed(Strings.ImportAFile, () => Items() is not null && Target<EntryFieldRow>() is { ImportKeyCommand: not null } key ? key : null, key => key.ImportKeyCommand!) with { Icon = "upload" };
-        var typeAndRules = Routed(Strings.TypeAndRulesMenu, () => Items() is not null && Target<ItemField>() is { TypeAndRulesCommand: not null } field ? field : null, field => field.TypeAndRulesCommand!) with { Icon = "sliders" };
+        var typePopover = Routed(Strings.TypeMenuItem, () => Items() is not null && Target<ItemField>() is { TypePopoverCommand: not null } field ? field : null, field => field.TypePopoverCommand!) with { Icon = "sliders" };
         var removeField = Routed(Strings.DeleteField, RemovableField, field => field.RemoveCommand!) with { Icon = "trash", IsDestructive = true };
         var saveAttachment = Routed(Strings.SaveAttachmentLabel, Attachment, attachment => attachment.SaveCommand) with { Icon = "download" };
         var replaceAttachment = Routed(Strings.ReplaceAttachmentLabel, Attachment, attachment => attachment.ReplaceCommand) with { Icon = "refresh-cw" };
         var removeAttachment = Routed(Strings.RemoveAttachment, Attachment, attachment => attachment.RemoveCommand) with { Icon = "trash", IsDestructive = true };
-        var addKey = Routed(Strings.AddVariable, Project, project => project.Paste.FocusCommand) with { Icon = "plus" };
-        var addStage = Routed(Strings.AddStageLabel, Project, project => project.BeginAddProfileCommand) with { Icon = "plus" };
-        var addItem = Routed(Strings.AddItem, EnvironmentInView, environment => environment.AddEntry) with { Icon = "plus" };
-        var copyDotEnv = Routed(Strings.CopyAsDotEnv, Project, project => project.Copy.CopyDotEnvCommand) with { Icon = "copy" };
-        var pasteDotEnv = Routed(Strings.PasteDotEnvLabel, Project, project => project.Paste.PasteCommand) with { Icon = "clipboard-check" };
-        var copyVariable = Routed(Strings.CopyValueMenu, Variable, variable => variable.CopyValueCommand) with { Icon = "copy" };
-        var copyVariableReference = Routed(Strings.CopyReference, Variable, variable => variable.CopyReferenceCommand) with { Icon = "link", Tip = () => Variable()?.Reference };
-        var replaceVariable = Routed(Strings.ReplaceValueLabel, Variable, variable => variable.ReplaceCommand) with { Icon = "pencil" };
-        var removeVariable = Routed(Strings.RemoveKey, Variable, variable => variable.RemoveCommand) with { Icon = "trash", IsDestructive = true };
-        var removeMember = Routed(Strings.TakeOutOfThisStage, () => Project() is not null ? Target<EnvMemberRow>() : null, member => member.Remove) with { Icon = "minus" };
-        var openVariableItem = Routed(Strings.OpenItem, () => Target<EnvKeyRow>()?.Open, open => open) with { Icon = "external-link", Says = () => Target<EnvKeyRow>()?.OpenLabel ?? Strings.OpenItem };
-        var takeOutVariable = Routed(Strings.TakeOutOfThisStage, () => Target<EnvKeyRow>()?.TakeOut, takeOut => takeOut) with { Icon = "minus" };
+        var addKey = Routed(Strings.NewKeyLabel, Project, project => project.Table.AddKeyCommand) with { Icon = "plus" };
+        var copyCell = new AppCommand(Strings.CopyValueMenu, [], () => Cell() is { HasValue: true, NeedsAChoice: false }, () => Project()?.Table.CopyCommand.Execute(Cell())) { Icon = "copy" };
+        var copyEnvironment = new AppCommand(Strings.CopyAsDotEnv, [], () => EnvironmentInView() is not null, () => _ = Project()?.Copy.CopyAsync(EnvironmentInView()!)) { Icon = "copy" };
+        var removeKey = new AppCommand(Strings.RemoveKey, [], () => Cell() is { Row.IsRemoved: false } && Project()?.Table.RemoveKeyCommand.CanExecute(null) == true, () => Project()?.Table.RemoveKeyCommand.Execute(Cell()?.Row)) { Icon = "trash", IsDestructive = true };
+        var pasteDotEnv = Routed(Strings.PasteDotEnvLabel, Project, project => project.Table.PasteCommand) with { Icon = "clipboard-check" };
         var renameProject = Routed(Strings.RenameProjectLabel, Project, project => project.BeginRenameCommand) with { Icon = "pencil" };
         var deleteProject = Routed(Strings.DeleteProjectLabel, Project, project => project.BeginDeleteCommand) with { Icon = "trash", IsDestructive = true };
-        var importIntoProject = Routed(Strings.ImportEnvLabel, Project, project => project.Folder.ChooseFileCommand) with { Icon = "file-input" };
-        var agentSettings = new AppCommand(
-            Strings.AgentSettingsLabel,
-            [],
-            () => Agents() is { } agents && Target<AgentRow>() is { HasSettings: true } row && (!agents.IsOpened || agents.Selected != row),
-            OpenAgentSettings)
-        {
-            Icon = "settings",
-        };
-        var connect = Routed(Strings.ConnectLabel, Agents, agents => agents.ConnectCommand, _ => AgentWithoutPane()) with { Icon = "plug", Says = () => AgentWithoutPane()?.ConnectLabel ?? Strings.ConnectLabel };
-        var repair = Routed(Strings.RepairLabel, Agents, agents => agents.RepairCommand, _ => AgentWithoutPane()) with { Icon = "refresh-cw", Says = () => AgentWithoutPane()?.RepairLabel ?? Strings.RepairLabel };
-        var disconnect = Routed(Strings.DisconnectLabel, Agents, agents => agents.DisconnectCommand, _ => AgentWithoutPane()) with { Icon = "log-out", IsDestructive = true };
-        var showPrompt = Routed(Strings.ShowThePrompt, () => Agents() is { HasWaiting: true } agents ? agents : null, agents => agents.ShowPromptCommand, agents => agents.Waiting[0]);
-        var openActivity = Routed(Strings.Activity, Agents, agents => agents.OpenActivityCommand);
+        var importIntoProject = Routed(Strings.ImportEnvLabel, Project, project => project.ImportFileCommand) with { Icon = "file-input" };
+        var repair = OnAgent(Strings.RepairLabel, (agents, agent) => agents.Repair(agent)) with { Icon = "refresh-cw" };
+        var disconnect = OnAgent(Strings.DisconnectLabel, (agents, agent) => agents.Disconnect(agent)) with { Icon = "log-out", IsDestructive = true };
+        var showPrompt = Routed(Strings.ShowThePrompt, () => Agents()?.WaitingForYou?.Rows.FirstOrDefault(), row => row.OpenCommand);
+        var openActivity = new AppCommand(Strings.Activity, [], () => Agents() is not null, () => Agents()?.ShowLog());
         var checkLog = Routed(Strings.CheckLogIntegrity, Log, log => log.VerifyCommand);
         var refreshLog = Routed(Strings.Refresh, Log, log => log.RefreshCommand);
         var copyHash = Routed(Strings.CopyLatestHash, Log, log => log.CopyHashCommand);
@@ -412,12 +395,6 @@ internal sealed class AppCommands : IShellMenus
         _severalItemsMenu = [duplicateRow, moveToFolder, _line, moveToTrash];
         _trashMenu = [restore, _line, purge, emptyTrash];
         _revisionMenu = [copyRevision, restoreRevision];
-        _stageMenu =
-        [
-            new AppCommand(Strings.RenameStageLabel, [], () => Target<EnvProfileColumn>() is { Rename: { } rename } && rename.CanExecute(null), () => Target<EnvProfileColumn>()?.Rename?.Execute(null)) { Icon = "pencil" },
-            _line,
-            new AppCommand(Strings.RemoveStageLabel, [], () => Target<EnvProfileColumn>() is { Remove: { } remove } && remove.CanExecute(null), () => Target<EnvProfileColumn>()?.Remove?.Execute(null)) { Icon = "trash", IsDestructive = true },
-        ];
         _vaultMenu =
         [
             new AppCommand(Strings.NewFolderLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false, Vault.CanChange: true }, () => Unmodal()?.NewFolder(Target<VaultRow>()?.Vault)) { Icon = "folder-plus" },
@@ -439,7 +416,7 @@ internal sealed class AppCommands : IShellMenus
             _line,
             new AppCommand(Strings.DeleteSmartGroup, [], () => Unmodal() is not null && Target<SmartGroupRow>() is { Vault.CanChange: true }, () => ForgetIn(shell => shell.DeleteSmartGroupAsync(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group))) { Icon = "trash", IsDestructive = true },
         ];
-        _agentMenu = [agentSettings, connect, repair, _line, disconnect];
+        _agentMenu = [repair, _line, disconnect];
         // Copy, Reveal and Edit do what their keys do on the row, so the keys shown are the ones that work there. Copy name shows none: ⇧⌘C copies the username.
         _fieldActions =
         [
@@ -449,11 +426,8 @@ internal sealed class AppCommands : IShellMenus
             Routed(Strings.CopyName, () => Items() is not null ? Target<ItemField>() : null, field => field.CopyNameCommand) with { Icon = "copy" },
         ];
         _fieldKey = [pasteKey with { Keys = Chord(Key.V) }, importKey];
-        _fieldMore = [generateField, typeAndRules, removeField];
+        _fieldMore = [generateField, typePopover, removeField];
         _attachmentMenu = [saveAttachment, replaceAttachment, _line, removeAttachment];
-        _variableMenu = [copyVariable, copyVariableReference, replaceVariable, _line, removeVariable];
-        _itemVariableMenu = [copyVariable, copyVariableReference, replaceVariable, _line, openVariableItem, takeOutVariable, _line, removeVariable];
-        _memberMenu = [removeMember];
         _linkMenu = [checkLinks, _line, revokeLink];
         _reportMenu = [deleteReport];
         _noteKeyMenu = [openFindingItem, moveNoteKey, moveNoteKeyToStage, _line, dismissFinding, reviewFindingAgain];
@@ -470,7 +444,7 @@ internal sealed class AppCommands : IShellMenus
             copyUsername, copyPassword, copyTotp, copyUrl, copyReference, openUrl, _line,
             editFields, changeKind, duplicate, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line,
             addField, addAttachment,
-            FolderOfOnlyItem(Strings.Field, copyField, generateField, pasteKey, importKey, typeAndRules, _line, removeField),
+            FolderOfOnlyItem(Strings.Field, copyField, generateField, pasteKey, importKey, typePopover, _line, removeField),
             FolderOfOnlyItem(Strings.Attachment, saveAttachment, replaceAttachment, _line, removeAttachment),
             FolderOfOnlyItem(Strings.Revision, copyRevision, restoreRevision),
             _line,
@@ -481,17 +455,15 @@ internal sealed class AppCommands : IShellMenus
 
         var projects = new AppMenuGroup(Strings.Project,
         [
-            addKey, pasteDotEnv, importIntoProject, addStage, addItem, _line,
-            copyDotEnv, _line,
-            renameProject, deleteProject, _line,
-            Folder(Strings.KeyMenu, copyVariable, copyVariableReference, replaceVariable, _line, removeVariable),
-            removeMember,
+            addKey, pasteDotEnv, importIntoProject, _line,
+            copyCell, copyEnvironment, removeKey, _line,
+            renameProject, deleteProject,
         ]);
 
         var connectAnAITool = Routed(Strings.ConnectAnAIToolEllipsis, () => Agents(), agents => agents.StartConnectCommand);
         var agents = new AppMenuGroup(Strings.Agents,
         [
-            agentSettings, connect, repair, disconnect, _line,
+            repair, disconnect, _line,
             connectAnAITool, _line,
             showPrompt, _line,
             openActivity, checkLog, copyHash, refreshLog, showWholeLog, _line,
@@ -816,8 +788,8 @@ internal sealed class AppCommands : IShellMenus
 
     /// <summary>Whether <paramref name="row"/> is a kind of row that has a context menu.</summary>
     internal static bool HasContextMenu(object? row) =>
-        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or EnvProfileColumn or VaultRow or FolderRow or SmartGroupRow or AgentRow or EntryFieldRow or BuiltInField { ShowsValue: true } or EntryAttachmentRow
-            or EnvKeyRow or EnvVariableRow or EnvMemberRow or SharingRow or CrashReportRow
+        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or VaultRow or FolderRow or SmartGroupRow or AgentListRow or EntryFieldRow or BuiltInField { ShowsValue: true } or EntryAttachmentRow
+            or SharingRow or CrashReportRow
             or RecommendationRow or LostTagRow or PasswordRow or ReminderRow or PairingItem or BrowserHostRow;
 
     /// <summary>
@@ -853,15 +825,13 @@ internal sealed class AppCommands : IShellMenus
             case EntryRevisionRow revision when Items()?.Detail is { } detail:
                 detail.History.Selected = revision;
                 return _revisionMenu;
-            case EnvProfileColumn when Project() is not null:
-                return Bound(_stageMenu, row);
             case VaultRow:
                 return Bound(_vaultMenu, row);
             case FolderRow:
                 return Bound(_folderMenu, row);
             case SmartGroupRow:
                 return Bound(_smartGroupMenu, row);
-            case AgentRow when Agents() is not null:
+            case AgentListRow when Agents() is not null:
                 return Bound(_agentMenu, row);
             case EntryFieldRow or BuiltInField { ShowsValue: true } when Items() is not null:
                 return FieldMenu((ItemField)row);
@@ -879,13 +849,6 @@ internal sealed class AppCommands : IShellMenus
                 return Bound(_browserHostMenu, row);
             case EntryAttachmentRow when Items() is not null:
                 return Bound(_attachmentMenu, row);
-            case EnvKeyRow { Variable: not null, CanTakeOut: true } when Project() is not null:
-                return Bound(_itemVariableMenu, row);
-            case EnvKeyRow { Variable: not null } when Project() is not null:
-            case EnvVariableRow when Project() is not null:
-                return Bound(_variableMenu, row);
-            case EnvMemberRow when Project() is not null:
-                return Bound(_memberMenu, row);
             case SharingRow when Links() is not null:
                 return Bound(_linkMenu, row);
             case CrashReportRow:
@@ -972,13 +935,18 @@ internal sealed class AppCommands : IShellMenus
         where T : class =>
         _context is not null ? _context as T : (Focus() as Visual)?.GetSelfAndVisualAncestors().OfType<StyledElement>().Select(element => element.DataContext).OfType<T>().FirstOrDefault();
 
+    /// <summary>The environment of the cell the keyboard is on, or the one shown alone.</summary>
+    private string? EnvironmentInView() => Cell()?.Environment ?? Project()?.Table.Only;
+
+    private TableCell? Cell() => Project() is not null ? Target<TableCell>() : null;
+
     private RecommendationsViewModel? Recommendations() => Unmodal()?.Content as RecommendationsViewModel;
 
     private IRecommendationRow? Finding() => Recommendations() is not null ? Target<IRecommendationRow>() : null;
 
     private UnlockViewModel? OpeningScreen() => _host.Shell() is null ? _host.Unlock() : null;
 
-    private AgentActivityViewModel? Agents() => Unmodal()?.Content as AgentActivityViewModel;
+    private AgentsViewModel? Agents() => Unmodal()?.Content as AgentsViewModel;
 
     private EntryFieldRow? Field() => Items() is not null ? Target<EntryFieldRow>() : null;
 
@@ -986,7 +954,20 @@ internal sealed class AppCommands : IShellMenus
 
     private EntryAttachmentRow? Attachment() => Items() is not null ? Target<EntryAttachmentRow>() : null;
 
-    private AgentRow? AgentWithoutPane() => Agents() is { HasSheet: false } ? Target<AgentRow>() : null;
+    // The agent whose row the menu is on, or whose page shows.
+    private AppCommand OnAgent(string header, Action<AgentsViewModel, ConnectedAgent> act)
+    {
+        return new(header, [], () => Its() is not null, () =>
+        {
+            if (Its() is { } on)
+            {
+                act(on.Agents, on.Agent);
+            }
+        });
+
+        (AgentsViewModel Agents, ConnectedAgent Agent)? Its() =>
+            Agents() is { Sheet: null } agents && (Target<AgentListRow>()?.Agent ?? agents.Page?.Agent) is { } agent ? (agents, agent) : null;
+    }
 
     private SettingsViewModel? Settings() => Unmodal()?.Content as SettingsViewModel;
 
@@ -995,13 +976,6 @@ internal sealed class AppCommands : IShellMenus
     private SharingViewModel? Links() => Unmodal()?.Content as SharingViewModel;
 
     private EnvProjectViewModel? Project() => (Unmodal()?.Content as EnvSetsViewModel)?.OpenProject;
-
-    private EnvEnvironmentEntries? EnvironmentInView() =>
-        Project() is { } project
-            ? Target<EnvEnvironmentEntries>() ?? project.Environments.FirstOrDefault(environment => string.Equals(environment.Name, project.SelectedProfile, StringComparison.Ordinal))
-            : null;
-
-    private EnvVariableRow? Variable() => Project() is not null ? Target<EnvVariableRow>() ?? Target<EnvKeyRow>()?.Variable : null;
 
     private static AppSubmenu Folder(string header, params AppMenuEntry[] entries) => new(header, () => entries);
 
@@ -1046,14 +1020,6 @@ internal sealed class AppCommands : IShellMenus
         if (Unmodal() is { } shell && Target<VaultRow>() is { } vault)
         {
             shell.CloseVault(vault.Vault);
-        }
-    }
-
-    private void OpenAgentSettings()
-    {
-        if (Agents() is { } agents && Target<AgentRow>() is { } agent)
-        {
-            agents.Open(agent);
         }
     }
 

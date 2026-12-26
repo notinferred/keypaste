@@ -13,7 +13,7 @@ public sealed partial class SessionAuthorityMergeTests
     [Fact]
     public async Task AnAlwaysAllow_ReleasesNothingUntilTheReload_ThenTheReloadedValueOnce()
     {
-        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        _settings.Rules = TestRules.Open.Letting(FieldType.Secret);
         await using var owner = Owner.Start(this);
         await using var client = await owner.AttachAsync();
         InFile(database => Edit(database, _github, _theirs));
@@ -37,14 +37,14 @@ public sealed partial class SessionAuthorityMergeTests
     [Fact]
     public async Task ARuleChangedWhileARequestWaits_DecidesIt()
     {
-        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        _settings.Rules = TestRules.Open.Letting(FieldType.Secret);
         await using var owner = Owner.Start(this);
         await using var client = await owner.AttachAsync();
         InFile(database => Edit(database, _github, _theirs));
 
         var pending = client.RequestAsync(Request(_github), Token).AsTask();
         await owner.HoldsAsync(1);
-        _settings.Rules = AgentRules.Defaults.Setting(TypeRuleTesting.Scope(FieldType.Secret), AccessRule.Block, confirmed: true);
+        _settings.Rules = TestRules.Open.Saying(FieldType.Secret, AccessRule.Block);
         owner.Authority.Merge(_vault, Swap, _surface);
         var reply = await pending.WaitAsync(_wait, Token);
 
@@ -55,7 +55,7 @@ public sealed partial class SessionAuthorityMergeTests
     [Fact]
     public async Task AnItemTheReloadDeleted_IsRefusedAsNotThere()
     {
-        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        _settings.Rules = TestRules.Open.Letting(FieldType.Secret);
         await using var owner = Owner.Start(this);
         await using var client = await owner.AttachAsync();
         InFile(database => Purge(database, _github, _theirEdit));
@@ -77,7 +77,7 @@ public sealed partial class SessionAuthorityMergeTests
     [InlineData(true, "another program saved the vault, keypaste could not merge that save, and nobody reloaded it in time")]
     public async Task AWaitNobodyEnds_ExpiresWithItsReason(bool mergeRefused, string reason)
     {
-        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        _settings.Rules = TestRules.Open.Letting(FieldType.Secret);
         await using var owner = Owner.Start(this, _clock);
         await using var client = await owner.AttachAsync();
         InFile(database => Edit(database, _github, _theirs));
@@ -179,7 +179,7 @@ public sealed partial class SessionAuthorityMergeTests
     [Fact]
     public async Task TheLinesLimits_HoldForOneRequester_AndInAll()
     {
-        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        _settings.Rules = TestRules.Open.Connecting([.. Enumerable.Range(0, WaitingToUnlock.MostWaiting / WaitingToUnlock.MostPerRequester + 1).Select(i => $"agent-{i}"), "one-more"]).Letting(FieldType.Secret);
         await using var owner = Owner.Start(this);
         List<ApproverClient> clients = [];
         InFile(database => Edit(database, _github, _theirs));
@@ -231,7 +231,7 @@ public sealed partial class SessionAuthorityMergeTests
     [Fact]
     public async Task ASaveLandingWhileARequestIsDecided_HoldsIt_ThenItIsDecidedAgain()
     {
-        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        _settings.Rules = TestRules.Open.Letting(FieldType.Secret);
         await using var owner = Owner.Start(this);
         await using var client = await owner.AttachAsync();
         _settings.NextRead = () => InFile(database => Edit(database, _github, _theirs));
@@ -250,7 +250,7 @@ public sealed partial class SessionAuthorityMergeTests
     [Fact]
     public async Task RequestsArrivingDuringAReload_AreGivenOnlyTheReloadedValue()
     {
-        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        _settings.Rules = TestRules.Open.Letting(FieldType.Secret);
         await using var owner = Owner.Start(this);
         await using var first = await owner.AttachAsync();
         await using var second = await owner.AttachAsync();
@@ -281,7 +281,7 @@ public sealed partial class SessionAuthorityMergeTests
     [Fact]
     public async Task ASecondSaveDuringTheReload_KeepsTheRequestWaitingForTheSecondReload()
     {
-        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        _settings.Rules = TestRules.Open.Letting(FieldType.Secret);
         await using var owner = Owner.Start(this);
         await using var client = await owner.AttachAsync();
         InFile(database => Edit(database, _github, "github-first"));
@@ -321,7 +321,7 @@ public sealed partial class SessionAuthorityMergeTests
     [InlineData("API key", "reload")]
     public async Task AFieldAddedElsewhere_LeavesNoRequestRefused(string field, string route)
     {
-        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        _settings.Rules = TestRules.Open.Letting(FieldType.Secret);
         await using var owner = Owner.Start(this);
         await using var client = await owner.AttachAsync();
         AddField(field);
@@ -380,7 +380,7 @@ public sealed partial class SessionAuthorityMergeTests
     [Fact]
     public async Task ARequestSentBackToTheLine_WaitsOnlyForWhatIsLeftOfItsFirstWait()
     {
-        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        _settings.Rules = TestRules.Open.Letting(FieldType.Secret);
         await using var owner = Owner.Start(this, _clock);
         await using var client = await owner.AttachAsync();
         InFile(database => Edit(database, _github, "github-first"));
@@ -447,7 +447,7 @@ public sealed partial class SessionAuthorityMergeTests
     [Fact]
     public async Task AFileSavedAgainAsItIsReloaded_DoesNotLengthenTheWait()
     {
-        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        _settings.Rules = TestRules.Open.Letting(FieldType.Secret);
         await using var owner = Owner.Start(this, _clock);
         await using var client = await owner.AttachAsync();
         InFile(database => Edit(database, _github, "github-first"));
@@ -485,7 +485,6 @@ public sealed partial class SessionAuthorityMergeTests
     [InlineData("change")]
     [InlineData("value")]
     [InlineData("agent-run")]
-    [InlineData("terminal-run")]
     [InlineData("terminal-edit")]
     [InlineData("terminal-lookup")]
     public async Task EveryWayIn_WaitsForTheReload(string way)
@@ -523,9 +522,6 @@ public sealed partial class SessionAuthorityMergeTests
                     connection,
                     Token),
                 reply => reply.Method),
-            "terminal-run" => Method(
-                authority.ReleaseEnvAsync(new EnvRequest("billing", ["npm"], _directory) { Vault = VaultPath, Session = "session-one" }, connection, Token),
-                reply => reply.Set.Outcome == EnvOutcome.ChangedOnDisk ? AuditMethod.VaultChanged : reply.Refusal),
             "terminal-edit" => Method(
                 authority.EditAsync(new EditRequest(new RemoveItem("work/github")) { Vault = VaultPath, Session = "session-one" }, connection, Token), reply => reply.Method),
             "terminal-lookup" => Method(authority.ItemExistsAsync(new ItemExistsRequest(_github) { Vault = VaultPath, Session = "session-one" }, connection, Token), reply => reply.Method),
@@ -541,23 +537,6 @@ public sealed partial class SessionAuthorityMergeTests
         owner.Authority.Merge(_vault, Swap, _surface);
         Assert.NotEqual(AuditMethod.VaultChanged, await answering.WaitAsync(_wait, Token));
         Assert.Empty(authority.Line.WaitingForReload);
-    }
-
-    /// <summary>The shell hook holds no prompt: its load is refused at once, and the hook asks again at the terminal's next prompt.</summary>
-    [Fact]
-    public async Task AShellLoad_WaitsForNoReload()
-    {
-        const string connection = "shell";
-        await using var owner = Owner.Start(this);
-        Assert.True((await owner.Authority.AttachAsync(new AttachRequest(VaultPath), connection, Token)).Attached);
-        InFile(database => Edit(database, _github, _theirs));
-
-        var reply = await owner.Authority.LoadShellAsync(
-            new ShellLoadRequest("billing", EnvProfileNames.Default, _directory, ShellKind.Zsh, Environment.ProcessId) { Vault = VaultPath, Session = "session-one" }, connection, Token).AsTask().WaitAsync(_wait, Token);
-
-        Assert.NotEqual(EnvOutcome.Resolved, reply.Set.Outcome);
-        Assert.Empty(owner.Authority.Line.WaitingForReload);
-        Assert.Equal(0, _channel.Asked);
     }
 
     /// <summary>A bridge serving several vaults asks each without waiting first, so one that waits for a reload does not hold the others' answer.</summary>

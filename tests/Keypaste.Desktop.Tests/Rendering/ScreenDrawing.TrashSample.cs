@@ -35,7 +35,7 @@ internal static partial class ScreenDrawing
             var path = Path.Combine(directory, (sample.Vault ?? "Personal") + ".kdbx");
             var rows = sample.List!.Rows!;
             // The sidebar's places are the vault's as for any list; the drawn rows are written and deleted below.
-            FillFromSample(path, sample with { Item = null, List = sample.List with { Rows = [] } });
+            FillFromSample(path, directory, sample with { Item = null, List = sample.List with { Rows = [] } });
 
             using (var vault = ClaimedVault.Open(path, _master, new ManualClock(_sampleNow)))
             {

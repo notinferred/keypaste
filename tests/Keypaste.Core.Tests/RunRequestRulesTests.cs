@@ -59,12 +59,12 @@ public sealed class RunRequestRulesTests
             { "env", References(("A", "literal-value")) },
             { "env", References(("A", "kp://acme api/dev/A")) },
             { "env", References(("A", "kp://acme-api/A")) },
-            { "profile", Set(profile: "Prod!") },
+            { "environment", Set(profile: "Prod!") },
             { "project", Set(project: "has/slash") },
             { "reason", Set(reason: string.Empty) },
             { "reason", Set(reason: new string('r', 2001)) },
-            { "timeout_seconds", Set(timeout: 0) },
-            { "timeout_seconds", Set(timeout: 601) },
+            { "timeout", Set(timeout: 0) },
+            { "timeout", Set(timeout: 601) },
         };
 
         if (OperatingSystem.IsWindows())
@@ -101,6 +101,18 @@ public sealed class RunRequestRulesTests
         Assert.Equal(new EnvReference("acme-api", "dev", "DATABASE_URL"), new RunReference("DATABASE_URL", "kp://acme-api/dev/DATABASE_URL").Parsed);
         Assert.Equal(new EntryReference(new EntryName("personal", "github"), "username"), new RunReference("GH", "kp:///personal/github#username").Parsed);
         Assert.Null(new RunReference("A", "not-a-reference").Parsed);
+    }
+
+    /// <summary>The person reads a command on one line, so a line break is named, with a way to run the same thing.</summary>
+    [Fact]
+    public void ALineBreakInACommand_IsNamed_WithTheWayAroundIt()
+    {
+        var problem = RunRequestRules.Check(Set(command: ["sh", "-c", "first\nsecond"]));
+
+        Assert.NotNull(problem);
+        Assert.Equal("command", problem.Argument);
+        Assert.Contains("line break", problem.Rule, StringComparison.Ordinal);
+        Assert.Contains("put that text in a file", problem.Rule, StringComparison.Ordinal);
     }
 
     [Fact]

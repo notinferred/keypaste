@@ -15,14 +15,14 @@ Bring your passwords into keypaste from another password manager or another KeeP
 4. Click **Import**, which shows how many items it brings in.
 5. Delete the export file, then empty your computer's trash. It holds your passwords unencrypted, and keypaste doesn't delete it for you.
 
-![The import preview](images/import-preview.png)
-
 ## Import a KeePass file
 
 1. Choose **File › Import…** and choose the KeePass file.
 2. Click **Copy into** your vault. To keep using that file as it is instead, click **Open as its own vault**.
 3. Type the file's password under **Password for this file**, choose its key file if it has one, and click **Unlock**.
 4. Click **Import**.
+
+![The Import a KeePass database sheet, offering Copy into acme or Open as its own vault](images/import-preview-dark.png)
 
 keypaste only reads the file you import from, and an import adds items without replacing any already in your vault.
 

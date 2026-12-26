@@ -87,6 +87,8 @@ asset_names() {
     printf '%s\n' "$archives" | sed 's/$/.sha256/'
     printf 'keypaste-%s-source.tar.gz\n'        "$VERSION"
     printf 'keypaste-%s-source.tar.gz.sha256\n' "$VERSION"
+    printf 'keypaste-%s.mcpb\n'                 "$VERSION"
+    printf 'keypaste-%s.mcpb.sha256\n'          "$VERSION"
     printf 'SHA256SUMS\n'
   } | sed '/^$/d'
 }
@@ -150,7 +152,7 @@ jq '
   (.components.cli.targets[] | select(.rid == "linux-musl-x64")).publish = "release"
   | .published += [
       {component:"cli", version:"9.9.8", rids:["linux-x64"]},
-      {component:"cli", version:"9.9.8-rc.1", rids:["linux-x64","linux-musl-x64"]}
+      {component:"cli", version:"9.9.8-rc.1", rids:["linux-x64","linux-musl-x64"], desktop_extension:true}
     ]' "$DEFINITION" > "$WORK/recorded.json"
 jq -L scripts/lib -e '
   include "release-targets";
@@ -159,6 +161,9 @@ jq -L scripts/lib -e '
   and (release_component("cli"; "9.9.8-rc.1") | has_musl)
   and (staged_component("cli"; "9.9.8-rc.1") | has_musl | not)
   and (staged_component("cli"; "9.9.8") | has_musl)
+  and (release_component("cli"; "9.9.8").desktop_extension | not)
+  and release_component("cli"; "9.9.8-rc.1").desktop_extension
+  and staged_component("cli"; "9.9.8").desktop_extension
 ' "$WORK/recorded.json" >/dev/null || die "staged and recorded release targets disagree with their inventories"
 
 echo "== fixtures: a published release that is not whole"

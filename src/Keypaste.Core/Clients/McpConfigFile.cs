@@ -58,7 +58,7 @@ public sealed record McpConfigOutcome(McpConfigOutcomeKind Kind, string? Backup,
 /// read back. A file that does not parse, holds a key twice, or changed while keypaste was editing it is left alone.
 /// </para>
 /// </remarks>
-public static class McpConfigFile
+public static partial class McpConfigFile
 {
     /// <summary>The largest configuration file read, in bytes.</summary>
     public const int MaximumBytes = 64 * _mebibyte;
@@ -104,7 +104,22 @@ public static class McpConfigFile
         ArgumentException.ThrowIfNullOrEmpty(edit.Path);
         ArgumentException.ThrowIfNullOrEmpty(edit.ServersKey);
 
-        var path = Path.GetFullPath(edit.Path);
+        return Rewrite(edit.Path, Edited, written => ReadsBack(written, edit.ServersKey, edit.Entry), beforeCommit);
+
+        (byte[]? Bytes, string Problem) Edited(byte[] original) =>
+            edit.Replaces is { } replaces && !JsonNode.DeepEquals(EntryIn(original, edit.ServersKey), replaces) ? (null, $"keypaste's entry in {Path.GetFullPath(edit.Path)} changed since keypaste read it")
+            : TrySplice(original, edit.ServersKey, edit.Entry, out var edited, out var error) ? (edited, string.Empty)
+            : (null, $"{Path.GetFullPath(edit.Path)} {error}");
+    }
+
+    /// <summary>Rewrites one file whole, keeping its first original, and only while it still is what was read.</summary>
+    /// <param name="file">The file.</param>
+    /// <param name="change">The file's bytes to its new ones, or null with why not; empty bytes stand for no file.</param>
+    /// <param name="readsBack">Whether the file, given by its path, holds what was meant once written.</param>
+    /// <param name="beforeCommit">Run just before the file is read again to commit. A test seam.</param>
+    internal static McpConfigOutcome Rewrite(string file, Func<byte[], (byte[]? Bytes, string Problem)> change, Func<string, bool> readsBack, Action? beforeCommit = null)
+    {
+        var path = Path.GetFullPath(file);
         string target;
         byte[]? original;
 
@@ -118,14 +133,11 @@ public static class McpConfigFile
             return Refused($"could not read {path}: {ex.Message}; nothing was written");
         }
 
-        if (edit.Replaces is { } replaces && !JsonNode.DeepEquals(EntryIn(original ?? [], edit.ServersKey), replaces))
-        {
-            return Refused($"keypaste's entry in {path} changed since keypaste read it; nothing was written");
-        }
+        var (edited, problem) = change(original ?? []);
 
-        if (!TrySplice(original ?? [], edit.ServersKey, edit.Entry, out var edited, out var error))
+        if (edited is null)
         {
-            return Refused($"{path} {error}; nothing was written");
+            return Refused($"{problem}; nothing was written");
         }
 
         if (edited.AsSpan().SequenceEqual(original ?? []))
@@ -171,7 +183,7 @@ public static class McpConfigFile
             return Refused($"could not write {path}: {ex.Message}; nothing was written", made);
         }
 
-        if (!ReadsBack(target, edit.ServersKey, edit.Entry))
+        if (!readsBack(target))
         {
             var kept = File.Exists(backup) ? $"; the original is kept as {backup}" : string.Empty;
             return Refused($"{path} did not read back as written{kept}", made);
@@ -504,8 +516,53 @@ public static class McpConfigFile
     private static bool TryScan(ReadOnlySpan<byte> body, string serversKey, [NotNullWhen(true)] out Layout? layout, out string error)
     {
         layout = null;
-        List<Token> tokens = [];
-        List<(int Start, int End)> comments = [];
+
+        if (!TryTokens(body, out var tokens, out var comments, out var root, out error))
+        {
+            return false;
+        }
+
+        var closes = Closes(tokens);
+        var servers = root.Members.FindAll(member => member.Name == serversKey);
+
+        if (servers.Count > 1)
+        {
+            error = $"holds \"{serversKey}\" twice";
+            return false;
+        }
+
+        if (servers.Count == 1 && servers[0].ValueType != JsonTokenType.StartObject)
+        {
+            error = $"has a \"{serversKey}\" that is not an object";
+            return false;
+        }
+
+        var inner = servers.Count == 1 ? ObjectAt(tokens, closes, servers[0].ValueToken) : null;
+
+        if (inner is not null && inner.Members.Count(member => member.Name == McpClientCatalog.ServerName) > 1)
+        {
+            error = $"holds \"{McpClientCatalog.ServerName}\" twice in \"{serversKey}\"";
+            return false;
+        }
+
+        // A tool reading a repeated key keeps one of them, so which one an edit would keep cannot be known.
+        if (HoldsAKeyTwice(tokens, closes))
+        {
+            error = "holds a key twice";
+            return false;
+        }
+
+        layout = new Layout(root, inner, inner?.Members.FindIndex(member => member.Name == McpClientCatalog.ServerName) ?? -1, comments);
+        error = string.Empty;
+        return true;
+    }
+
+    // The file as tokens and its top-level object, or why it is not one keypaste edits.
+    private static bool TryTokens(ReadOnlySpan<byte> body, out List<Token> tokens, out List<(int Start, int End)> comments, [NotNullWhen(true)] out ObjectSpan? root, out string error)
+    {
+        tokens = [];
+        comments = [];
+        root = null;
 
         try
         {
@@ -552,37 +609,7 @@ public static class McpConfigFile
         }
 
         var closes = Closes(tokens);
-        var root = ObjectAt(tokens, closes, 0);
-        var servers = root.Members.FindAll(member => member.Name == serversKey);
-
-        if (servers.Count > 1)
-        {
-            error = $"holds \"{serversKey}\" twice";
-            return false;
-        }
-
-        if (servers.Count == 1 && servers[0].ValueType != JsonTokenType.StartObject)
-        {
-            error = $"has a \"{serversKey}\" that is not an object";
-            return false;
-        }
-
-        var inner = servers.Count == 1 ? ObjectAt(tokens, closes, servers[0].ValueToken) : null;
-
-        if (inner is not null && inner.Members.Count(member => member.Name == McpClientCatalog.ServerName) > 1)
-        {
-            error = $"holds \"{McpClientCatalog.ServerName}\" twice in \"{serversKey}\"";
-            return false;
-        }
-
-        // A tool reading a repeated key keeps one of them, so which one an edit would keep cannot be known.
-        if (HoldsAKeyTwice(tokens, closes))
-        {
-            error = "holds a key twice";
-            return false;
-        }
-
-        layout = new Layout(root, inner, inner?.Members.FindIndex(member => member.Name == McpClientCatalog.ServerName) ?? -1, comments);
+        root = ObjectAt(tokens, closes, 0);
         error = string.Empty;
         return true;
     }
@@ -740,31 +767,36 @@ public static class McpConfigFile
             return body.ToArray();
         }
 
-        var member = servers.Members[layout.Keypaste];
-        var after = CommaIn(body, member.End, member.Next, layout.Comments);
+        return Without(body, [.. servers.Members.Select(member => (member.Start, member.End, member.Next))], layout.Keypaste, layout.Comments);
+    }
+
+    // One of an object's members or an array's elements, cut with one comma.
+    private static byte[] Without(ReadOnlySpan<byte> body, IReadOnlyList<(int Start, int End, int Next)> items, int at, List<(int Start, int End)> comments)
+    {
+        var after = CommaIn(body, items[at].End, items[at].Next, comments);
 
         if (after >= 0)
         {
-            if (!IsBlank(body[member.End..after]))
+            if (!IsBlank(body[items[at].End..after]))
             {
-                return Cut(Cut(body, after, after + 1), member.Start, member.End);
+                return Cut(Cut(body, after, after + 1), items[at].Start, items[at].End);
             }
 
             var separated = SpacesFrom(body, after + 1);
-            var (start, end) = WholeLines(body, member.Start, separated) ?? (member.Start, separated);
+            var (start, end) = WholeLines(body, items[at].Start, separated) ?? (items[at].Start, separated);
             return Cut(body, start, end);
         }
 
-        var before = layout.Keypaste > 0 ? CommaIn(body, servers.Members[layout.Keypaste - 1].End, member.Start, layout.Comments) : -1;
+        var before = at > 0 ? CommaIn(body, items[at - 1].End, items[at].Start, comments) : -1;
 
         if (before >= 0)
         {
-            return IsBlank(body[(before + 1)..member.Start])
-                ? Cut(body, before, member.End)
-                : Cut(Cut(body, member.Start, member.End), before, before + 1);
+            return IsBlank(body[(before + 1)..items[at].Start])
+                ? Cut(body, before, items[at].End)
+                : Cut(Cut(body, items[at].Start, items[at].End), before, before + 1);
         }
 
-        var (from, to) = WholeLines(body, member.Start, member.End) ?? (member.Start, member.End);
+        var (from, to) = WholeLines(body, items[at].Start, items[at].End) ?? (items[at].Start, items[at].End);
         return Cut(body, from, to);
     }
 

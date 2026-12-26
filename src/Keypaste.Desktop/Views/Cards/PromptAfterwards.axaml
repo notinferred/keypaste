@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Cards"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Cards.PromptAfterwards"
+             x:DataType="vm:PromptViewModel"
+             Classes="claim-note"
+             IsVisible="{Binding HasAfterwards}">
+
+  <!-- Over the answers of a card no agent's call waits on, as one opened again from the waiting list: what follows an allow. -->
+  <StackPanel Classes="claim-note">
+    <ctl:KpIcon Classes="claim-muted" Icon="clock" />
+    <TextBlock Name="AfterwardsText" Classes="claim-line" Text="{Binding Afterwards}" />
+  </StackPanel>
+
+</UserControl>

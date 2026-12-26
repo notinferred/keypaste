@@ -129,7 +129,7 @@ public sealed class BrowserHostTests
         Assert.Equal(("dana", "GitHub", "gh-s3cret"), (entry.GetProperty("login").GetString(), entry.GetProperty("name").GetString(), entry.GetProperty("password").GetString()));
         AssertLast(workspace, "fill", "granted", "picked", _chrome, label: name);
         Assert.Empty(Browser(workspace, "chrome", key, $"test-associate={name}", "get-logins=https://github.com.evil.example/")[1].GetProperty("entries").EnumerateArray());
-        Assert.DoesNotContain(app.Driver.Output, line => line.StartsWith("prompt client=", StringComparison.Ordinal));
+        Assert.DoesNotContain(app.Driver.Output, line => line.StartsWith("agent-card client=", StringComparison.Ordinal));
 
         var log = Workspace.Text(workspace.OwnerLog);
         Assert.DoesNotContain("s3cret", log, StringComparison.Ordinal);

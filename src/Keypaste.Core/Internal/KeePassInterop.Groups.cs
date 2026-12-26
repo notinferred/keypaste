@@ -457,6 +457,48 @@ internal sealed partial class KeePassInterop
         return names;
     }
 
+    /// <summary>Every live entry's name, tags and folders, and every live folder, by UUID as lower-case hex; the recycle bin and keypaste's own groups are left out.</summary>
+    internal (IReadOnlyList<MappedItem> Items, IReadOnlyDictionary<string, MappedFolder> Folders) ReadAccessPlaces()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        List<MappedItem> items = [];
+        Dictionary<string, MappedFolder> folders = new(StringComparer.Ordinal);
+        CollectAccessPlaces(_database.RootGroup, string.Empty, [], Bin(), items, folders);
+        return (items, folders);
+    }
+
+    private void CollectAccessPlaces(PwGroup group, string groupPath, IReadOnlyList<string> within, PwGroup? bin, List<MappedItem> items, Dictionary<string, MappedFolder> folders)
+    {
+        foreach (PwEntry entry in group.Entries)
+        {
+            var id = Convert.ToHexStringLower(entry.Uuid.UuidBytes);
+            FormerNames former = FormerNamesOf(entry);
+            items.Add(new MappedItem(id, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() }, TagsOf(entry), within)
+            {
+                Held = Identify(entry),
+                Kind = KindOf(entry),
+                Former = former.Names.ToDictionary(field => RequestSubject.OfField(field.Key), field => (IReadOnlyList<RequestSubject>)[.. field.Value.Select(RequestSubject.OfField)]),
+                IsFormerUnread = former.Unread is not null,
+                Subjects = [.. entry.Strings.Select(field => field.Key).Where(field => !PwDefs.IsStandardField(field)).Select(RequestSubject.OfField), .. entry.Binaries.Select(attachment => RequestSubject.OfAttachment(attachment.Key))],
+            });
+        }
+
+        foreach (PwGroup child in group.Groups)
+        {
+            var childPath = ChildPath(groupPath, child.Name);
+
+            if (ReferenceEquals(child, bin) || ReservedGroups.IsReserved(childPath))
+            {
+                continue;
+            }
+
+            var id = Convert.ToHexStringLower(child.Uuid.UuidBytes);
+            folders[id] = new MappedFolder(childPath, within);
+            CollectAccessPlaces(child, childPath, [id, .. within], bin, items, folders);
+        }
+    }
+
     /// <summary>The group names of the one live entry with this name, or null when the vault holds none.</summary>
     internal IReadOnlyList<string>? GroupNamesOf(EntryName name)
     {
@@ -547,6 +589,11 @@ internal sealed partial class KeePassInterop
         if (groupPath.Length == 0)
         {
             return current;
+        }
+
+        if (!CanHold(groupPath))
+        {
+            throw new VaultException($"The group name {Requests.SaveRequestRules.Unstorable}. Choose another.");
         }
 
         PwGroup? bin = Bin();

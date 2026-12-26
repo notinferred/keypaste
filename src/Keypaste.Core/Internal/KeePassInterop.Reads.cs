@@ -245,16 +245,15 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>
-    /// Every live entry outside keypaste's own groups as a search names it, by the traversal <see cref="Collect"/> uses; only its URL,
-    /// when <paramref name="showsUsername"/>, its username, and when <paramref name="showsLinkedHosts"/>, its host field and every
-    /// field's references, are read.
+    /// Every live entry outside keypaste's own groups as a search names it, by the traversal <see cref="Collect"/> uses; only its URL and,
+    /// where <paramref name="shows"/> says so, its username, its host field and each field's references are read.
     /// </summary>
-    internal IReadOnlyList<IndexedEntry> ReadIndex(bool showsUsername, bool showsLinkedHosts)
+    internal IReadOnlyList<IndexedEntry> ReadIndex(Func<EntryName, string, bool> shows)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<IndexedEntry> indexed = [];
-        CollectIndex(_database.RootGroup, string.Empty, indexed, Bin(), showsUsername, showsLinkedHosts);
+        CollectIndex(_database.RootGroup, string.Empty, indexed, Bin(), shows);
         return indexed;
     }
 
@@ -283,7 +282,7 @@ internal sealed partial class KeePassInterop
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<EnvEntry> found = [];
-        CollectEnvEntries(_database.RootGroup, string.Empty, found, Bin(), fileContents);
+        CollectEnvEntries(_database.RootGroup, string.Empty, found, Bin(), fileContents, new(StringComparer.Ordinal));
         return found;
     }
 
@@ -429,7 +428,7 @@ internal sealed partial class KeePassInterop
     {
         foreach (PwEntry entry in group.Entries)
         {
-            listed.Add(Listed(entry, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField))));
+            listed.Add(Listed(entry, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Handle = EntryHandle.OfUuid(entry.Uuid.ToHexString()) }));
         }
 
         foreach (PwGroup child in group.Groups)
@@ -441,7 +440,7 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    private void CollectIndex(PwGroup group, string groupPath, List<IndexedEntry> indexed, PwGroup? bin, bool showsUsername, bool showsLinkedHosts)
+    private void CollectIndex(PwGroup group, string groupPath, List<IndexedEntry> indexed, PwGroup? bin, Func<EntryName, string, bool> shows)
     {
         if (ReservedGroups.IsReserved(groupPath))
         {
@@ -451,13 +450,13 @@ internal sealed partial class KeePassInterop
         foreach (PwEntry entry in group.Entries)
         {
             var name = new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() };
-            var username = showsUsername ? ReadField(entry, PwDefs.UserNameField) : string.Empty;
+            var username = shows(name, "username") ? ReadField(entry, PwDefs.UserNameField) : string.Empty;
             var origin = OriginOf(ReadField(entry, PwDefs.UrlField))
-                ?? (showsLinkedHosts && entry.Strings.Get(IndexedEntry.HostField) is { } host ? OriginOf(Uncached(host)) : null);
+                ?? (entry.Strings.Get(IndexedEntry.HostField) is { } host && shows(name, IndexedEntry.HostField) ? OriginOf(Uncached(host)) : null);
 
             indexed.Add(new IndexedEntry(Listed(entry, name), KindOf(entry), origin, username.Length > 0 ? username : null)
             {
-                References = showsLinkedHosts ? ReferencesOf(entry) : [],
+                References = ReferencesOf(entry, field => shows(name, field)),
             });
         }
 
@@ -465,7 +464,7 @@ internal sealed partial class KeePassInterop
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectIndex(child, ChildPath(groupPath, child.Name), indexed, bin, showsUsername, showsLinkedHosts);
+                CollectIndex(child, ChildPath(groupPath, child.Name), indexed, bin, shows);
             }
         }
     }
@@ -501,8 +500,8 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    /// <summary>The items an entry's <c>kp:///</c> fields name, by UUID or by name; only a value that is such a reference is kept as text.</summary>
-    private List<string> ItemReferencesOf(PwEntry entry)
+    /// <summary>The items an entry's <c>kp:///</c> fields name, by UUID; only a value that is such a reference is kept as text.</summary>
+    private static List<string> ItemReferencesOf(PwEntry entry)
     {
         List<string> uuids = [];
 
@@ -513,10 +512,9 @@ internal sealed partial class KeePassInterop
             try
             {
                 if (chars.AsSpan().StartsWith($"{KpReferences.Scheme}/", StringComparison.Ordinal)
-                    && FieldReferences.TryTarget(new string(chars), out var target)
-                    && (target.Item ?? (target.Name is { } name && Matches(name) is [var only] ? only.Entry.Uuid.ToHexString() : null)) is { } item)
+                    && FieldReferences.TryTarget(new string(chars), out var target))
                 {
-                    uuids.Add(item);
+                    uuids.Add(target.Item);
                 }
             }
             finally
@@ -591,12 +589,17 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>The other items an entry's fields reference by UUID, each value read and cleared in place, never kept.</summary>
-    private static List<string> ReferencesOf(PwEntry entry)
+    private static List<string> ReferencesOf(PwEntry entry, Func<string, bool>? isRead = null)
     {
         HashSet<string> uuids = new(StringComparer.Ordinal);
 
         foreach (var field in entry.Strings)
         {
+            if (isRead is not null && (Requested(field.Key) is not { } name || !isRead(name)))
+            {
+                continue;
+            }
+
             char[] chars = field.Value.ReadChars();
 
             try
@@ -613,21 +616,42 @@ internal sealed partial class KeePassInterop
         return [.. uuids.Order(StringComparer.Ordinal)];
     }
 
-    /// <summary>The field types this computer knows fields by, which <see cref="TypesOf"/> decides by; null decides by the stored type alone.</summary>
+    /// <summary>The field types this computer knows fields by, which <see cref="TypesOf(PwEntry, string)"/> decides by; null decides by the stored type alone.</summary>
     internal Func<string?, string, FieldType, FieldType>? Effective { get; set; }
 
-    /// <summary>The type that decides each of an entry's custom fields, read without reading a value: never looser than what this computer recorded.</summary>
+    /// <summary>The type that decides each of an entry's custom fields, read without reading a typed field's value: never looser than what this computer recorded.</summary>
     /// <remarks>keypaste's own records, in its reserved groups, are never released, so they are decided as stored and never seen.</remarks>
-    private Dictionary<string, FieldType> TypesOf(PwEntry entry, string groupPath)
+    private Dictionary<string, FieldType> TypesOf(PwEntry entry, string groupPath) => TypesOf(entry, groupPath, ShownFieldsOf(entry, entry));
+
+    private Dictionary<string, FieldType> TypesOf(PwEntry entry, string groupPath, List<EntryField> shown)
     {
         var kind = KindOf(entry);
         var item = entry.Uuid.ToHexString();
-        return FieldsOf(entry).ToDictionary(
+        return shown.ToDictionary(
             field => field.Name,
             field => Effective is { } effective && !ReservedGroups.IsReserved(groupPath)
-                ? effective(item, field.Name, FieldTypes.OfCustom(field.Name, kind, field.Type, field.IsProtected))
-                : FieldTypes.OfCustom(field.Name, kind, field.Type, field.IsProtected),
+                ? effective(item, field.Name, FieldTypes.OfCustom(field.Name, kind, TypeOrShape(entry, field), field.IsProtected))
+                : FieldTypes.OfCustom(field.Name, kind, TypeOrShape(entry, field), field.IsProtected),
             StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// A field's stored type, or, for one another program added since keypaste last typed the vault's fields, the type its value alone proves
+    /// when that is one never released as stored, such as a one-time code's address: a command reads a vault without typing its fields first.
+    /// </summary>
+    private static FieldType? TypeOrShape(PwEntry entry, EntryField field) =>
+        field.Type ?? (FieldTypeGuesser.Guess(field.Name, Uncached(entry.Strings.Get(field.Name)!), isProtected: true) is
+            (FieldType.OneTimeCode or FieldType.PrivateKey) and var proved ? proved : null);
+
+    /// <summary>One custom field's type as <see cref="TypeOrShape"/> reads it, or null for no such entry, no such field or none.</summary>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal FieldType? ReadTypeOrShape(EntryName name, string field)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Locate(name) is { } found && FieldsOf(found.Entry).Find(held => string.Equals(held.Name, field, StringComparison.Ordinal)) is { } held
+            ? TypeOrShape(found.Entry, held)
+            : null;
     }
 
     /// <summary>Every live field's type, seen once so this computer records it (<see cref="TypeLedger"/>).</summary>
@@ -656,26 +680,36 @@ internal sealed partial class KeePassInterop
     {
         var types = TypesOf(entry, name.GroupPath);
 
+        IEnumerable<string> Custom(bool isEmpty) => entry.Strings.Where(field => field.Value.IsEmpty == isEmpty).Select(field => field.Key)
+            .Where(key => !PwDefs.IsStandardField(key) && CredentialFields.IsAgentCustom(key) && (!types.TryGetValue(key, out var type) || FieldRelease.Reaches(type)))
+            .Order(StringComparer.Ordinal);
+
         // Emptiness is read from the length KeePassLib keeps, so no value is decrypted; a field whose type never leaves is never offered.
         List<string> fields =
         [
             .. _standardFields.Where(field => entry.Strings.Get(field.Value) is { IsEmpty: false }).Select(field => field.Key),
             .. Totp.TotpSpec.MayHold(source => entry.Strings.Get(source) is { IsEmpty: false }) ? [CredentialFields.Totp] : Array.Empty<string>(),
-            .. entry.Strings.Select(field => field.Key)
-                .Where(key => !PwDefs.IsStandardField(key) && CredentialFields.IsAgentCustom(key) && (!types.TryGetValue(key, out var type) || FieldRelease.Reaches(type)))
-                .Order(StringComparer.Ordinal),
+            .. Custom(isEmpty: false),
         ];
 
-        return new ListedEntry(name, fields, [.. TagsOf(entry).Where(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member)]) { Types = types };
+        return new ListedEntry(name, fields, [.. TagsOf(entry).Where(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member)])
+        {
+            Types = types,
+            WithoutValue = [.. Custom(isEmpty: true)],
+            Expires = entry.Expires ? new DateTimeOffset(TimeUtil.ToUtc(entry.ExpiryTime, true)) : null,
+            Item = entry.Uuid.ToHexString(),
+        };
     }
 
-    private void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin, bool fileContents)
+    private void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin, bool fileContents, Dictionary<string, IReadOnlySet<string>> marks)
     {
         foreach (PwEntry entry in group.Entries)
         {
+            List<EntryField> shown = ShownFieldsOf(entry, entry, ProjectValuesOf(entry, marks));
             List<string> tags = TagsOf(entry);
             List<KeyValuePair<string, string>> fields = [];
             List<KeyValuePair<string, string>> plain = [];
+            IReadOnlySet<string> hidden = new HashSet<string>(StringComparer.Ordinal);
             List<string> names = [];
             List<string> laidOut = [];
             List<EnvAttachment> files = [];
@@ -694,9 +728,7 @@ internal sealed partial class KeePassInterop
                     .Select(field => field.Key)
                     .Where(key => !PwDefs.IsStandardField(key))
                     .Order(StringComparer.Ordinal));
-                plain.AddRange(entry.Strings
-                    .Where(field => !PwDefs.IsStandardField(field.Key) && KnownPlainFields.IsPlain(field.Key, field.Value.IsProtected, KindOf(entry)))
-                    .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())));
+                (plain, hidden) = PlainFieldsOf(entry, shown);
                 laidOut.AddRange((ReadStored(entry) ?? []).Select(field => field.Name));
                 files.AddRange(VariableFilesOf(entry, title)
                     .OrderBy(file => file.Key, StringComparer.Ordinal)
@@ -708,10 +740,12 @@ internal sealed partial class KeePassInterop
                 GroupNames = NamesOf(group),
                 FieldNames = names,
                 PlainFields = plain,
+                HiddenPlainFields = hidden,
                 LaidOutFields = laidOut,
-                FieldTypes = TypesOf(entry, groupPath),
+                FieldTypes = TypesOf(entry, groupPath, shown),
                 References = members.Count > 0 ? FollowedOf(entry) : new Dictionary<string, FollowedReference>(StringComparer.Ordinal),
                 Files = files,
+                NotSecret = members.Count == 0 ? new HashSet<string>(StringComparer.Ordinal) : shown.Where(field => !field.IsProtected).Select(field => field.Name).ToHashSet(StringComparer.Ordinal),
             });
         }
 
@@ -719,7 +753,7 @@ internal sealed partial class KeePassInterop
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectEnvEntries(child, ChildPath(groupPath, child.Name), found, bin, fileContents);
+                CollectEnvEntries(child, ChildPath(groupPath, child.Name), found, bin, fileContents, marks);
             }
         }
     }

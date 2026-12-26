@@ -1,4 +1,3 @@
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Xunit;
 
@@ -126,10 +125,10 @@ public sealed class EarlierLinesTests : IDisposable
     [InlineData("keypaste agents", "", "prompt", "changed and sealed on this computer", AuditActor.Terminal)]
     [InlineData("keypaste clients mode", "", "narrowing", "changed", AuditActor.Terminal)]
     [InlineData("keypaste", "\"entry\":\"acme/dev\",\"field\":\"KEY\"", "rules-changed", "the person let claude-code ask again for KEY, which they had denied until the vault locked", AuditActor.Person)]
-    [InlineData("keypaste", "\"entry\":\"work/github\",\"field\":\"password\"", "until-locked-ended", UntilLockedAnswers.EndedByPerson, AuditActor.Person)]
-    [InlineData("keypaste", "\"entry\":\"work/github\",\"field\":\"password\"", "until-locked-ended", UntilLockedAnswers.EndedByForget + "; it answered the name KEY", AuditActor.Person)]
-    [InlineData("keypaste", "\"entry\":\"work/github\",\"field\":\"password\"", "until-locked-ended", UntilLockedAnswers.EndedAtLock, AuditActor.Keypaste)]
-    [InlineData("keypaste", "\"entry\":\"work/github\",\"field\":\"password\"", "until-locked-ended", UntilLockedAnswers.EndedByRuleChange, AuditActor.Keypaste)]
+    [InlineData("keypaste", "\"entry\":\"work/github\",\"field\":\"password\"", "until-locked-ended", "the person ended this agent's access until the vault locks", AuditActor.Person)]
+    [InlineData("keypaste", "\"entry\":\"work/github\",\"field\":\"password\"", "until-locked-ended", "the person forgot it on the agent's page; it answered the name KEY", AuditActor.Person)]
+    [InlineData("keypaste", "\"entry\":\"work/github\",\"field\":\"password\"", "until-locked-ended", "the vault locked, which ends an Always allow that lasts until the vault locks", AuditActor.Keypaste)]
+    [InlineData("keypaste", "\"entry\":\"work/github\",\"field\":\"password\"", "until-locked-ended", "a rule for this agent changed, which ends its Always allows that last until the vault locks", AuditActor.Keypaste)]
     public void An_earlier_change_to_an_agents_rules_names_that_agent_as_changed(string name, string args, string method, string reason, AuditActor actor)
     {
         var entry = Read(Line($"\"name\":\"{name}\",\"version\":\"1.0.2\",\"label\":\"claude-code\"", "access_change", args, method, $",\"reason\":\"{reason}\""));

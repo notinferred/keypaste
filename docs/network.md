@@ -4,7 +4,7 @@ keypaste keeps your vault in a file on your computer and works on it there. This
 
 ## Local use sends no more than a website's name
 
-keypaste is local: your vault is a file on your computer, and using it, unlocking it, reading and changing items, agents' requests through the bridge, `keypaste run`, the shell hook and browser fill, makes no request but one: the app asks for the icon of a website it shows. keypaste's processes talk to each other over a local pipe on Windows or a Unix socket on macOS and Linux, which only your account can open and which never leaves the computer. keypaste doesn't call itself offline, because it isn't by default:
+keypaste is local: your vault is a file on your computer, and using it, unlocking it, reading and changing items, agents' requests through the bridge and browser fill, makes no request but one: the app asks for the icon of a website it shows. keypaste's processes talk to each other over a local pipe on Windows or a Unix socket on macOS and Linux, which only your account can open and which never leaves the computer. keypaste doesn't call itself offline, because it isn't by default:
 
 - The desktop app's update check is on by default, and Settings › About › Check for updates automatically turns it off. The bridge never checks for updates, and the `keypaste` command checks only when you run `keypaste update` (1.0.2).
 - Crash reports are on by default (unreleased; 1.0.2 and earlier send none until you turn them on), and Settings › About › Diagnostics › Send crash reports turns them off. The app sends one only after it stops working or hits an error it didn't expect.
@@ -86,5 +86,5 @@ Its limits:
 
 - The `keypaste` command and the bridge are watched through the proxy only: a connection or name lookup in them outside .NET's HTTP client, or through a client that turned the proxy off, would go unseen. The build's banned symbols keep keypaste's own code from making one; a library it carries could. Their build turns off .NET's event tracing and startup hooks, as the shipped, ahead-of-time compiled command has neither, so the app's in-process watch can't be loaded into them.
 - That the switches stop the timed requests is shown by the app's own state, at once, rather than by waiting out the 10 seconds before the first update check and the 30 before crash reports' first send; the app's unit tests hold that the state is what schedules them.
-- It watches one session of common use; what it doesn't do, such as browser fill or the shell hook, rests on the build's banned symbols and on review.
+- It watches one session of common use; what it doesn't do, such as browser fill, rests on the build's banned symbols and on review.
 - The extension is not part of it; its source makes no request of its own, only native messages to keypaste.

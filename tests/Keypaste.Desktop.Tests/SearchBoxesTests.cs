@@ -31,9 +31,9 @@ public sealed partial class SearchBoxesTests
     {
         var boxes = SearchBoxes().ToList();
 
-        // The title bar's, Add item's find in a stage and Move's: a rule that finds none of them finds nothing.
+        // The title bar's, a project's and Move's: a rule that finds none of them finds nothing.
         Assert.Contains(boxes, box => box.Where == "Views/Search/SearchBarView.axaml" && box.Type == "ctl:SearchField");
-        Assert.Contains(boxes, box => box.Where == "Views/Projects/EnvSetsView.axaml" && box.Type == "ctl:SearchField");
+        Assert.Contains(boxes, box => box.Where == "Views/Projects/ProjectView.axaml" && box.Type == "ctl:SearchField");
         Assert.Contains(boxes, box => box.Where == "Views/Items/EntriesView.axaml" && box.Type == "ctl:SearchField");
         Assert.Empty(boxes.Where(box => box.Type != "ctl:SearchField").Select(box => $"{box.Where}: a {box.Type} that searches ({box.Says})"));
     }

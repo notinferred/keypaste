@@ -33,13 +33,13 @@ internal sealed partial class EntriesView : UserControl
 
     private readonly KeyboardTurn _turn;
 
-    // The field Type and rules last opened for, which a question about its type gives the keyboard back to.
+    // The field Type last opened for, which a question about its type gives the keyboard back to.
     private string? _typedField;
     private HeldKeyboard? _heldBeforeLoosening;
     private readonly KeyboardTurn _looseningTurn;
 
-    private HeldKeyboard? _heldBeforeRules;
-    private readonly KeyboardTurn _rulesTurn;
+    private HeldKeyboard? _heldBeforeType;
+    private readonly KeyboardTurn _typeTurn;
 
     public EntriesView()
     {
@@ -47,7 +47,7 @@ internal sealed partial class EntriesView : UserControl
 
         _turn = new KeyboardTurn(this);
         _looseningTurn = new KeyboardTurn(this);
-        _rulesTurn = new KeyboardTurn(this);
+        _typeTurn = new KeyboardTurn(this);
         _split = this.FindControl<ListDetail>("Split")!;
         _split.HidKeyboardPane += OnKeyboardPaneHid;
 
@@ -872,14 +872,14 @@ internal sealed partial class EntriesView : UserControl
             Dispatcher.UIThread.Post(() => _turn.Take(ReturnKeyboard), DispatcherPriority.Loaded);
         }
 
-        if (e.PropertyName == nameof(EntryDetailViewModel.TypeAndRules))
+        if (e.PropertyName == nameof(EntryDetailViewModel.TypePopover))
         {
-            if (_detail?.TypeAndRules is { Anchor: { } anchor })
+            if (_detail?.TypePopover is { Anchor: { } anchor })
             {
                 _typedField = (anchor as EntryFieldRow)?.Name;
             }
 
-            OpenUnder("TypeAndRulesPopup", _detail?.TypeAndRules?.Anchor);
+            OpenUnder("TypePopup", _detail?.TypePopover?.Anchor);
         }
 
         if (e.PropertyName == nameof(EntryDetailViewModel.RemovingField))
@@ -997,8 +997,8 @@ internal sealed partial class EntriesView : UserControl
         row.GetVisualDescendants().OfType<CopyableValue>().FirstOrDefault()?.CopyButton
             ?? (Control?)row.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault();
 
-    /// <summary>Type and rules lies over the rows, so its first control takes the keyboard.</summary>
-    private void OnTypeAndRulesOpened(object? sender, EventArgs e)
+    /// <summary>Type lies over the rows, so its first control takes the keyboard.</summary>
+    private void OnTypePopoverOpened(object? sender, EventArgs e)
     {
         if (sender is not Popup { Child: { } card } popup)
         {
@@ -1006,25 +1006,25 @@ internal sealed partial class EntriesView : UserControl
         }
 
         // Now, while the menu it was chosen from still has the keyboard, since how the row was chosen isn't known once it has faded.
-        _heldBeforeRules = HeldKeyboard.In(this.FindControl<ContentControl>("EntryPane")!);
+        _heldBeforeType = HeldKeyboard.In(this.FindControl<ContentControl>("EntryPane")!);
         RowKeys.WaitForHeld(card);
         Dispatcher.UIThread.Post(
             () =>
             {
                 if (popup.IsOpen)
                 {
-                    var how = _heldBeforeRules is { IsShown: false } ? NavigationMethod.Pointer : NavigationMethod.Tab;
-                    _rulesTurn.Take(() => StopsIn(card).FirstOrDefault(stop => stop.IsEffectivelyEnabled)?.Focus(how));
+                    var how = _heldBeforeType is { IsShown: false } ? NavigationMethod.Pointer : NavigationMethod.Tab;
+                    _typeTurn.Take(() => (StopsIn(card).FirstOrDefault(stop => stop.IsEffectivelyEnabled) ?? card).Focus(how));
                 }
             },
             DispatcherPriority.Input);
     }
 
     /// <summary>
-    /// A control of the open card that turns off, as Starts hidden does once the vault's file can't be written, hands the keyboard to the next one that is on.
+    /// A control of the open card that turns off, as Starts hidden does once the vault's file can't be written, hands the keyboard to the next one that is on, or to the card when none is.
     /// Avalonia would leave it on the row behind the card.
     /// </summary>
-    private void OnTypeAndRulesFocusLost(object? sender, FocusChangedEventArgs e)
+    private void OnTypePopoverFocusLost(object? sender, FocusChangedEventArgs e)
     {
         if (sender is not Border card || e.Source is not InputElement { IsEffectivelyEnabled: false } off)
         {
@@ -1037,7 +1037,7 @@ internal sealed partial class EntriesView : UserControl
                 if (card is { Parent: Popup { IsOpen: true }, IsKeyboardFocusWithin: false })
                 {
                     var stops = StopsIn(card);
-                    _rulesTurn.Take(() => stops.SkipWhile(stop => stop != off).Concat(stops).FirstOrDefault(stop => stop.IsEffectivelyEnabled)?.Focus(NavigationMethod.Tab));
+                    _typeTurn.Take(() => (stops.SkipWhile(stop => stop != off).Concat(stops).FirstOrDefault(stop => stop.IsEffectivelyEnabled) ?? card).Focus(NavigationMethod.Tab));
                 }
             },
             DispatcherPriority.Input);
@@ -1047,18 +1047,18 @@ internal sealed partial class EntriesView : UserControl
         [.. card.GetVisualDescendants().OfType<InputElement>().Where(control => control is { Focusable: true, IsTabStop: true, IsEffectivelyVisible: true })];
 
     /// <summary>
-    /// The field has the keyboard again, with its ring when a key opened the card. A click outside leaves no ring, and closes Type and rules in the pane too,
+    /// The field has the keyboard again, with its ring when a key opened the card. A click outside leaves no ring, and closes Type in the pane too,
     /// so it opens again from the field's menu.
     /// </summary>
-    private void OnTypeAndRulesClosed(object? sender, EventArgs e)
+    private void OnTypePopoverClosed(object? sender, EventArgs e)
     {
-        var held = _heldBeforeRules;
-        _heldBeforeRules = null;
-        var clickedAway = (sender as Popup)?.DataContext is EntryDetailViewModel { TypeAndRules: { } open } ? open : null;
+        var held = _heldBeforeType;
+        _heldBeforeType = null;
+        var clickedAway = (sender as Popup)?.DataContext is EntryDetailViewModel { TypePopover: { } open } ? open : null;
 
         if (held is not null)
         {
-            _rulesTurn.Take(() => (held with { IsShown = held.IsShown && clickedAway is null }).GiveTo(held.Control));
+            _typeTurn.Take(() => (held with { IsShown = held.IsShown && clickedAway is null }).GiveTo(held.Control));
         }
 
         clickedAway?.CloseCommand.Execute(null);

@@ -130,6 +130,28 @@ public sealed class SavedSiteIconsTests
         Assert.True(File.Exists(saved.IconsPath));
     });
 
+    /// <summary>Marked read-only while an answer waits for its key, the vault locks as it is and no icons are saved; the key is saved at a lock after the mark is off.</summary>
+    [Fact]
+    public Task A_lock_of_a_vault_marked_read_only_writes_no_key_and_no_icons() => HeadlessSession.On(() =>
+    {
+        using var saved = new Saved(_github);
+        var before = File.ReadAllBytes(saved.Fixture.Path_);
+
+        using (var session = saved.Unlock())
+        using (var icons = saved.Library.For(saved.Preferences, session))
+        {
+            saved.Ask(icons, _github);
+            using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, saved.Fixture.Path_);
+            session.Lock(VaultLockReason.Manual);
+            Assert.True(session.LockFinished.Wait(_wait));
+            Assert.Equal(before, File.ReadAllBytes(saved.Fixture.Path_));
+        }
+
+        Assert.False(File.Exists(saved.IconsPath));
+        Assert.Equal(1, saved.UnlockAskAndLock(_github));
+        Assert.True(File.Exists(saved.IconsPath));
+    });
+
     [Fact]
     public Task With_nothing_else_to_save_the_first_lock_saves_the_key_once() => HeadlessSession.On(() =>
     {

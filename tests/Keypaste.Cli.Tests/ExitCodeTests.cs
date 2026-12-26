@@ -19,8 +19,6 @@ public sealed class ExitCodeTests
         Assert.Equal(7, ExitCode.NeedsFixing);
         Assert.Equal(8, ExitCode.Refused);
         Assert.Equal(9, ExitCode.ToolsLeft);
-        Assert.Equal(126, ExitCode.CommandNotExecutable);
-        Assert.Equal(127, ExitCode.CommandNotFound);
         Assert.Equal(130, ExitCode.Interrupted);
     }
 }

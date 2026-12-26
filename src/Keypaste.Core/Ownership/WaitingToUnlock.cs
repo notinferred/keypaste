@@ -12,7 +12,7 @@ public enum UnlockWaitKind
     /// <summary>An agent, through its bridge, or a browser whose pairing nothing proved, which wakes nothing either.</summary>
     Agent = 0,
 
-    /// <summary>A terminal: <c>keypaste run</c> or the shell hook.</summary>
+    /// <summary>A command a person typed in a terminal.</summary>
     Terminal = 1,
 
     /// <summary>A paired browser, at the person's own click in it (THREATS.md T-69).</summary>
@@ -75,6 +75,9 @@ public sealed record UnlockWait(string Token, UnlockWaitKind Kind, string Reques
 
     /// <summary>A mixed lookup already has an answer. This row is informational unless the lookup is cancelled.</summary>
     internal bool IsNotice { get; init; }
+
+    /// <summary>The ID of the request that began the wait, which its line carries whichever request is answered when it ends.</summary>
+    internal string Request { get; init; } = AuditRequest.CurrentOrNew;
 
     /// <summary>How the wait of a request to an unlocked vault that another program saved ends; null for a request to a locked vault.</summary>
     internal TaskCompletionSource<UnlockWaitEnd>? Reload { get; init; }
@@ -733,7 +736,7 @@ public sealed class WaitingToUnlock
                 ? RequestRecords.BrowserItem(browser.Identity, browser.Pairing, BrowserAct.Unlock, null, browser.Origin, AuditDecision.Denied, method, $"did not {browser.Purpose}: {why}", session: null, vault: null)
                 : RequestRecords.Waited(request.Kind switch { UnlockWaitKind.Terminal => AuditActor.Terminal, UnlockWaitKind.Browser => AuditActor.Browser, _ => AuditActor.Agent }, request.Requester, request.Asked, request.VaultKey, method, why);
 
-            return log.TryAppendNow(line, again, out busy);
+            return log.TryAppendNow(line with { Request = request.Request }, again, out busy);
         }
         catch (Exception)
         {

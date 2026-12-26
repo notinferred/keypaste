@@ -5,7 +5,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Keypaste.Core;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
@@ -18,7 +17,6 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.ViewModels.Agents;
-using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Vaults;
@@ -162,27 +160,6 @@ internal static partial class ScreenDrawing
         Assert.True(drawing.Named<Expander>("BrowserHostsDisclosure").IsExpanded);
         WindowInput.Tap(drawing.Window, Browsers(drawing, "BrowserHostsList").First(row => AutomationProperties.GetName(row) == "Chrome").GetVisualDescendants().OfType<ToggleSwitch>().First());
         WindowInput.Drain();
-    }
-
-    private static void OpenPerType(Drawing drawing)
-    {
-        WindowInput.Tap(drawing.Window, drawing.Named<Expander>("PerKind").GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().First());
-        WindowInput.Drain();
-    }
-
-    // A section the rules file doesn't have, on the line the note names.
-    private static void SpoilRules(Drawing drawing)
-    {
-        File.WriteAllText(AgentRulesFile.For(drawing.Directory, drawing.Session.Identity!).Path, "# agent rules\n\n[[client]]\n");
-        Assert.IsType<AgentActivityViewModel>(drawing.Shell.Content).Refresh();
-    }
-
-    // A look ends within the frame that starts it, so the list is told it goes on.
-    private static void KeepLooking(Drawing drawing)
-    {
-        var agents = Assert.IsType<AgentActivityViewModel>(drawing.Shell.Content);
-        SetDrawnState(agents, nameof(agents.IsLooking), true);
-        agents.Refresh();
     }
 
     private static List<FieldRow> Browsers(Drawing drawing, string list) => [.. drawing.Named<ItemsControl>(list).GetVisualDescendants().OfType<FieldRow>()];

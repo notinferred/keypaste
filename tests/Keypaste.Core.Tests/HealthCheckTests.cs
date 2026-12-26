@@ -355,7 +355,7 @@ public sealed class HealthCheckTests : IDisposable
         Assert.Equal(HealthStatus.Fix, agents.Status);
         Assert.StartsWith("line 1: ", agents.Says, StringComparison.Ordinal);
         Assert.EndsWith("; agents are refused until it is fixed", agents.Says, StringComparison.Ordinal);
-        Assert.Equal($"fix line 1 of {vaultRules}, or delete it to ask about every value again", agents.Fix);
+        Assert.Equal($"fix line 1 of {vaultRules}, or start the rules over: unlock the vault in the keypaste app and run `keypaste agents start-over`", agents.Fix);
 
         var recent = Of("recent.toml");
         Assert.StartsWith("line 2: ", recent.Says, StringComparison.Ordinal);

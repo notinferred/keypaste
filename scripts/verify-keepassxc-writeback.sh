@@ -258,30 +258,29 @@ printf 'ambiguous removal refused (exit %s, vault byte-identical)\n' "$dupe_rc"
 # ---------------------------------------------------------------------------------------
 # E. keypaste's project record survives KeePassXC's save.
 #
-# project export makes the record, with the project's ID, its variables' IDs and its seal key,
-# and writes the sealed .env.keypaste that names the project's ID and the key's. KeePassXC
-# rewrites the whole file from what it read; a record it dropped would make keypaste mint new
-# IDs and a new key, so every committed reference would lose its variable's ID and every
-# sealed folder file would ask to be sealed again. A second export must write the same bytes.
+# project set made the record, with the project's ID and its stage's. KeePassXC rewrites the whole
+# file from what it read; a record it dropped would make keypaste mint new IDs, so the project's
+# items would no longer belong to it and every reference would lose its project. The record must
+# read the same after KeePassXC's save, and after keypaste's next one.
 # ---------------------------------------------------------------------------------------
 step "E: keypaste's project record survives KeePassXC's save"
 record=".keypaste/projects/${project}"
-variable_id() { kpxc show -a keypaste.variables "$db" "$record" | jq -r --arg key "$key" '.[] | select(.field == $key) | .id'; }
-first=$(kp_run project export "$project" --vault "$db") || die "keypaste project export failed"
-project_id=$(sed -n "1s|^\\[${project} id=\\([a-z0-9]*\\)\\]\$|\\1|p" <<<"$first")
-[ -n "$project_id" ] || die "keypaste project export wrote no project ID in its header: ${first}"
-grep -Eq '^# keypaste-seal: 1 [a-z0-9]+ ' <<<"$first" || die "keypaste project export wrote no seal line: ${first}"
-[ "$(kpxc show -a keypaste.project "$db" "$record")" = "$project_id" ] \
-  || die "KeePassXC does not see the project ID keypaste wrote in its record"
-id=$(variable_id)
-[ -n "$id" ] || die "the project record keypaste wrote holds no variable ID for ${key}"
+project_id=$(kpxc show -a keypaste.project "$db" "$record") || die "KeePassXC does not see the record keypaste project set made"
+[ -n "$project_id" ] || die "the record keypaste wrote holds no project ID"
+stages() { kpxc show -a keypaste.stages "$db" "$record"; }
+first=$(stages) || die "KeePassXC does not see the stage IDs keypaste wrote in its record"
+[ -n "$first" ] || die "the record keypaste wrote holds no stage ID"
+same_record() {
+  [ "$(kpxc show -a keypaste.project "$db" "$record")" = "$project_id" ] || die "the project's ID changed from '${project_id}' across $1"
+  [ "$(stages)" = "$first" ] || die "the stages' IDs changed across $1: '${first}' became '$(stages)'"
+}
 printf '%s\n' "$pw" | "$cli" edit -g -L 20 -l -U -n "$db" "$item" >/dev/null \
   || die "keepassxc-cli edit failed after keypaste wrote the project record"
-again=$(kp_run project export "$project" --vault "$db") || die "keypaste project export failed after KeePassXC's save"
-[ "$again" = "$first" ] \
-  || die "the sealed .env.keypaste changed across KeePassXC's save, so the project's ID or seal key did not survive: '${first}' became '${again}'"
-[ "$(variable_id)" = "$id" ] || die "the variable's ID changed from '${id}' across KeePassXC's save"
-printf 'project record kept through KeePassXC'"'"'s save (project ID %s, variable ID %s, same seal)\n' "$project_id" "$id"
+same_record "KeePassXC's save"
+printf '%s\n%s\n' "$pw" 'after-keepassxc' | "$kp" project set "$project" AFTER_KPXC --vault "$db" >/dev/null \
+  || die "keypaste project set failed after KeePassXC's save"
+same_record "keypaste's save after it"
+printf 'project record kept through KeePassXC'"'"'s save (project ID %s, same stage IDs)\n' "$project_id"
 
 set +e
 wrong_out=$(printf '%s\n' "${pw}-DELIBERATELY-WRONG" | "$cli" ls -R -f "$db" 2>&1 | tr -d '\r')

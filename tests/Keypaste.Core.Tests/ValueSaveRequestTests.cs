@@ -2,6 +2,7 @@ using System.Text;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
@@ -25,6 +26,7 @@ public sealed class ValueSaveRequestTests : IDisposable
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-value-save-").FullName;
     private readonly ManualClock _clock = new();
     private readonly FakeChannel _channel = new();
+    private readonly FakeAgentRules _rules = new();
     private readonly ApprovalGate _gate;
     private readonly Vault _vault;
     private readonly OwnerLog _log;
@@ -42,11 +44,11 @@ public sealed class ValueSaveRequestTests : IDisposable
         _vault.Save();
         _log = new OwnerLog(_directory);
         _gate = new ApprovalGate(_channel, _clock, ApprovalLimits.Default);
-        _channel.SaveValue = _value;
+        _channel.Type = _ => _value;
         _authority = new SessionAuthority(
             VaultIdentity.Of(_directory, VaultPath),
             () => _lifetime,
-            new ApproverHandler(new VaultCredentialSource(() => _lifetime.IsLive ? _vault : null, _clock), new VaultEntryNameLister(() => _vault), _gate, IAgentRules.Defaults),
+            new ApproverHandler(new VaultCredentialSource(() => _lifetime.IsLive ? _vault : null, _clock), new VaultEntryNameLister(() => _vault), _gate, _rules),
             () => _logOpens ? _log.Log : null,
             clock: _clock,
             saver: new SessionSaver(_gate, lifetime => ReferenceEquals(lifetime, _lifetime) && lifetime.IsLive ? _vault : null, Write, _clock, narrate: null));
@@ -75,11 +77,43 @@ public sealed class ValueSaveRequestTests : IDisposable
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, "work/github"), (reply.Decision, reply.Method, reply.Where));
         Assert.True(reply.Recorded);
         Assert.Equal(_value, Reopened(vault => vault.Find(_github)!.Password));
-        Assert.True(_channel.LastSavePrompt!.Replaces);
+        Assert.Equal((AskedFor.Add, true), (_channel.LastAsk!.For, _channel.LastAsk.KeyHasValue));
         Assert.DoesNotContain(_value, Encoding.UTF8.GetString(ApproverProtocol.Encode(reply)), StringComparison.Ordinal);
         Assert.DoesNotContain(_value, _log.Text(), StringComparison.Ordinal);
         Assert.Equal("request_save", Assert.Single(_log.Lines()).GetProperty("tool").GetString());
+        Assert.EndsWith(RequestRecords.InPlaceOfAnother, Assert.Single(_log.Lines()).GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(RequestRecords.InPlaceOfAnother, reply.Reason, StringComparison.Ordinal);
         Assert.Equal("agent", Assert.Single(_log.Lines()).GetProperty("actor").GetString());
+        Assert.Equal(_vault.EntryUuid(_github), Assert.Single(_log.Lines()).GetProperty("args").GetProperty("item").GetString());
+    }
+
+    /// <summary>A yes to a typed value over another is for that one time, and the value it replaces is in the item's history.</summary>
+    [Fact]
+    public async Task A_value_typed_over_another_keeps_the_old_one_in_its_history_and_answers_once()
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        var request = new SaveRequest { Item = "work/github", Field = "password", Reason = "rotate", Exposure = ["**"] };
+
+        Assert.True((await SaveAsync(request)).Replaced);
+        await SaveAsync(request);
+
+        Assert.Equal(2, _channel.Asked);
+        Assert.Contains(Reopened(vault => vault.ReadHistory(_github))!, revision => revision.Fields.Password == "old-password");
+    }
+
+    /// <summary>A typed value goes where the agent asked for one, so a never on saving or on replacing refuses it unasked.</summary>
+    [Theory]
+    [InlineData(AccessActions.Save)]
+    [InlineData(AccessActions.Replace)]
+    public async Task A_never_on_saving_or_on_replacing_refuses_a_typed_value_over_another(AccessActions never)
+    {
+        _rules.Rules = TestRules.Open.Saying(never, AccessRule.Block);
+
+        var reply = await SaveAsync(new SaveRequest { Item = "work/github", Field = "password", Reason = "rotate", Exposure = ["**"] });
+
+        Assert.Equal(AuditMethod.Blocked, reply.Method);
+        Assert.Equal(0, _channel.Asked);
+        Assert.Equal("old-password", Reopened(vault => vault.Find(_github)!.Password));
     }
 
     [Fact]
@@ -88,16 +122,18 @@ public sealed class ValueSaveRequestTests : IDisposable
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
         var item = await SaveAsync(new SaveRequest { Item = "work/stripe", Field = "STRIPE_KEY", Reason = "new key", Exposure = ["**"] });
-        var itemPrompt = _channel.LastSavePrompt!;
+        var forItem = _channel.LastAsk!;
         var variable = await SaveAsync(new SaveRequest { Project = "acme-api", Environment = "dev", Key = "DATABASE_URL", Reason = "new database", Exposure = ["**"] });
-        var variablePrompt = _channel.LastSavePrompt!;
+        var forVariable = _channel.LastAsk!;
 
         Assert.Equal((AuditDecision.Granted, AuditDecision.Granted), (item.Decision, variable.Decision));
-        Assert.Equal((true, false), (itemPrompt.Creates, itemPrompt.Replaces));
-        Assert.True(variablePrompt.ForProject);
+        Assert.Equal((null, false), (Assert.Single(forItem.Keys).Item, forItem.KeyHasValue));
+        Assert.All(_log.Lines(), line => Assert.DoesNotContain(RequestRecords.InPlaceOfAnother, line.GetProperty("reason").GetString(), StringComparison.Ordinal));
+        Assert.Equal(("acme-api", "dev"), (forVariable.In!.Project, forVariable.In.Environment));
         Assert.Equal(_value, Reopened(vault => vault.ReadField(new EntryName("work", "stripe"), "STRIPE_KEY")));
         Assert.True(Reopened(vault => vault.Fields(new EntryName("work", "stripe"))!.Single().IsProtected));
         Assert.Equal(_value, Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme-api", "DATABASE_URL"), "DATABASE_URL")));
+        Assert.True(Reopened(vault => vault.Fields(EnvStore.VariableItem("acme-api", "DATABASE_URL"))!.Single().IsProtected));
     }
 
     [Fact]
@@ -169,7 +205,7 @@ public sealed class ValueSaveRequestTests : IDisposable
 
         var reply = await SaveAsync(new SaveRequest { Item = "work/github", Field = "NEW_TOKEN", Reason = "new token", Exposure = ["**"] });
 
-        Assert.False(_channel.LastSavePrompt!.Replaces);
+        Assert.False(_channel.LastAsk!.KeyHasValue);
         Assert.Equal((AuditDecision.Denied, AuditMethod.VaultChanged), (reply.Decision, reply.Method));
         Assert.Equal("arrived-meanwhile", _vault.ReadField(_github, "NEW_TOKEN"));
     }
@@ -209,11 +245,12 @@ public sealed class ValueSaveRequestTests : IDisposable
     [Theory]
     [InlineData("other/**", AuditMethod.OutOfScope)]
     [InlineData("**", AuditMethod.InvalidRequest)]
-    public async Task A_place_the_agent_cannot_see_or_name_is_refused_unasked(string exposure, AuditMethod method)
+    public async Task A_place_the_agent_cannot_see_or_name_is_refused_unasked(string view, AuditMethod method)
     {
         var request = method == AuditMethod.OutOfScope
-            ? new SaveRequest { Item = "work/github", Field = "password", Reason = "rotate", Exposure = [exposure] }
-            : new SaveRequest { Item = "work/github", Field = "password", Project = "acme-api", Reason = "both", Exposure = [exposure] };
+            ? new SaveRequest { Item = "work/github", Field = "password", Reason = "rotate", Exposure = ["**"] }
+            : new SaveRequest { Item = "work/github", Field = "password", Project = "acme-api", Reason = "both", Exposure = ["**"] };
+        _rules.Rules = TestRules.Open.Viewing(view);
 
         var reply = await SaveAsync(request);
 

@@ -180,7 +180,6 @@ public sealed class UpdateCommandTests
             Clipboard = context.Clipboard,
             ClipboardClear = context.ClipboardClear,
             Environment = context.Environment,
-            ProcessLauncher = context.ProcessLauncher,
             ProcessRunner = context.ProcessRunner,
             ConsoleStyle = context.ConsoleStyle,
             KeyDerivation = context.KeyDerivation,

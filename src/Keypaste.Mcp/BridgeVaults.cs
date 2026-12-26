@@ -30,6 +30,7 @@ internal sealed record VaultAnswer(VaultRoute Route, EntryNameListing Listing)
         VaultAvailability.Changed => "changed",
         VaultAvailability.Unrecorded => "not recorded",
         VaultAvailability.NoSession => "not reached",
+        VaultAvailability.NotConnected => "not connected",
         _ => "not answering",
     };
 }
@@ -60,6 +61,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
 {
     private readonly Lock _seenLock = new();
     private readonly Dictionary<string, HashSet<VaultRoute>> _seen = new(StringComparer.Ordinal);
+    private readonly HashSet<(VaultRoute Route, EnvReference Key)> _seenKeys = [];
 
     /// <param name="routes">At least one route: one per vault, or the one with no vault.</param>
     /// <param name="inputEnded">Cancelled once the client has closed the bridge's standard input.</param>
@@ -131,7 +133,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
     /// <returns>Each vault's answer, in the order of <paramref name="routes"/>; one whose source threw is answered as failed, and still recorded as asked.</returns>
     internal async Task<IReadOnlyList<VaultAnswer>> EachAsync(
         IReadOnlyList<VaultRoute> routes,
-        Func<IEntryNameSource, ValueTask<EntryNameListing>> ask,
+        Func<VaultRoute, IEntryNameSource, ValueTask<EntryNameListing>> ask,
         CancellationToken cancellationToken,
         bool waits = true)
     {
@@ -170,11 +172,11 @@ internal sealed class BridgeVaults : IAsyncDisposable
         return [.. answers.Select(answer => again.FirstOrDefault(waited => waited.Route == answer.Route) ?? answer)];
     }
 
-    private static async Task<VaultAnswer> OneAsync(VaultRoute route, IEntryNameSource names, Func<IEntryNameSource, ValueTask<EntryNameListing>> ask)
+    private static async Task<VaultAnswer> OneAsync(VaultRoute route, IEntryNameSource names, Func<VaultRoute, IEntryNameSource, ValueTask<EntryNameListing>> ask)
     {
         try
         {
-            return new VaultAnswer(route, await ask(names).ConfigureAwait(false));
+            return new VaultAnswer(route, await ask(route, names).ConfigureAwait(false));
         }
         catch (OperationCanceledException)
         {
@@ -207,6 +209,29 @@ internal sealed class BridgeVaults : IAsyncDisposable
 
                 routes.Add(route);
             }
+        }
+    }
+
+    /// <summary>Remembers the keys a search showed, so a request for one is not taken for a mistyped name.</summary>
+    /// <param name="route">The vault that holds them.</param>
+    /// <param name="keys">The keys.</param>
+    internal void SawKeys(VaultRoute route, IEnumerable<EnvReference> keys)
+    {
+        lock (_seenLock)
+        {
+            _seenKeys.UnionWith(keys.Select(key => (route, key)));
+        }
+    }
+
+    /// <summary>Whether a search has shown this key of this vault.</summary>
+    /// <param name="route">The vault.</param>
+    /// <param name="key">The key.</param>
+    /// <returns><see langword="true"/> if it has.</returns>
+    internal bool HasSeen(VaultRoute route, EnvReference key)
+    {
+        lock (_seenLock)
+        {
+            return _seenKeys.Contains((route, key));
         }
     }
 
@@ -274,6 +299,28 @@ internal sealed class BridgeVaults : IAsyncDisposable
             : new Routing(null, AuditMethod.OutOfScope, "no vault this bridge serves holds the item within what it can see", ToolText.InNoVault);
     }
 
+    /// <summary>Tells each vault's app that this bridge is loaded, now and again as the app opens or unlocks, until the client goes.</summary>
+    /// <param name="every">How long between two tries.</param>
+    internal async Task AnnounceAsync(TimeSpan every)
+    {
+        try
+        {
+            while (!InputEnded.IsCancellationRequested)
+            {
+                foreach (var route in Routes)
+                {
+                    await route.Connection.AnnounceAsync(InputEnded).ConfigureAwait(false);
+                }
+
+                await Task.Delay(every, InputEnded).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException or UnauthorizedAccessException)
+        {
+            // It only tells the person more, so a failure costs no request.
+        }
+    }
+
     /// <inheritdoc/>
     public async ValueTask DisposeAsync()
     {
@@ -286,7 +333,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
     /// <summary>Lists every vault, noting what each showed, and returns those that could not be read whole.</summary>
     private async Task<List<VaultRoute>> LookAsync(CancellationToken cancellationToken)
     {
-        var listings = await EachAsync(Routes, names => names.ListAsync(cancellationToken), cancellationToken, waits: false).ConfigureAwait(false);
+        var listings = await EachAsync(Routes, (_, names) => names.ListAsync(cancellationToken, locates: true), cancellationToken, waits: false).ConfigureAwait(false);
 
         foreach (var (route, listing) in listings.Where(each => each.Listing.Availability == VaultAvailability.Available))
         {
@@ -323,8 +370,9 @@ internal sealed class BridgeVaults : IAsyncDisposable
         "more than one vault this bridge serves could hold the item",
         ToolText.VaultAmbiguous(routes.Select(route => route.Vault?.Name).OfType<string>()));
 
-    /// <summary>How a request may name an item: by its handle or by its path.</summary>
-    private static IEnumerable<string> Keys(EntryName name) => [EntryHandle.For(name), PathOf(name)];
+    /// <summary>How a request may name an item: by its handle, or by its path unless that is shaped like a handle and could pose as another item's.</summary>
+    private static IEnumerable<string> Keys(EntryName name) =>
+        PathOf(name) is var path && EntryHandle.Classify(path) == EntryAddressKind.Path ? [EntryHandle.For(name), path] : [EntryHandle.For(name)];
 
     /// <summary>An item's path as a request gives it: its group and title, or its title alone in the root group.</summary>
     internal static string PathOf(EntryName name) => name.GroupPath.Length == 0 ? name.Title : $"{name.GroupPath}/{name.Title}";

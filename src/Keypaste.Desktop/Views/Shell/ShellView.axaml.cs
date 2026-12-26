@@ -593,7 +593,7 @@ internal sealed partial class ShellView : UserControl
             {
                 if (asking)
                 {
-                    _turn.Take(() => this.FindControl<Button>("KeepDraft")?.Focus());
+                    _turn.Take(() => this.FindControl<Button>(_shell is { OffersSave: true } ? "KeepEditing" : "KeepDraft")?.Focus());
                 }
                 else
                 {

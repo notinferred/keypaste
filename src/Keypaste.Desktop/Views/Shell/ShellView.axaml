@@ -33,7 +33,7 @@
   <UserControl.Resources>
     <DataTemplate x:Key="Report" x:DataType="shellvm:Toast">
       <ctl:ToastBox Classes.success="{Binding IsSuccess}" Classes.info="{Binding IsInformation}" Classes.warn="{Binding IsWarning}"
-                    Message="{Binding Message}" ActionText="{Binding OfferLabel}" ActionCommand="{Binding ActCommand}"
+                    Message="{Binding Message}" Details="{Binding Details}" ActionText="{Binding OfferLabel}" ActionCommand="{Binding ActCommand}"
                     DismissCommand="{Binding CloseCommand}"
                     PointerEntered="HoldToast" PointerExited="ReleaseToast" GotFocus="HoldToast" LostFocus="ReleaseToast" />
     </DataTemplate>
@@ -86,8 +86,8 @@
       <settings:SettingsView />
     </DataTemplate>
 
-    <DataTemplate DataType="agentsvm:AgentActivityViewModel">
-      <agents:AgentActivityView />
+    <DataTemplate DataType="agentsvm:AgentsViewModel">
+      <agents:AgentsView />
     </DataTemplate>
 
     <DataTemplate DataType="securityvm:SharingViewModel">
@@ -268,7 +268,10 @@
                             Classes.stopped="{Binding DotStopped}"
                             ToolTip.Tip="{Binding DotWords}"
                             IsVisible="{Binding ShowsDot}" />
-                    <TextBlock Grid.Column="4" Classes="place-count" Text="{Binding Count}" />
+                    <TextBlock Grid.Column="4" Classes="place-count" Text="{Binding Count}" IsVisible="{Binding ShowsCount}" />
+                    <Border Grid.Column="4" Name="AgentsWaiting" Classes="waiting-badge" IsVisible="{Binding ShowsWaiting}">
+                      <TextBlock Text="{Binding Count}" />
+                    </Border>
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>
@@ -303,12 +306,11 @@
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:ProjectRow">
                   <Panel>
-                    <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !IsRenaming}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">
+                    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding !IsRenaming}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">
                       <ctl:KpIcon Classes="place-icon" Icon="box" />
                       <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="2" Classes="place-count" Text="{Binding CountText}" />
                     </Grid>
-                    <projects:ProjectNameEdit DataContext="{Binding Renaming}" Count="{Binding $parent[ListBoxItem].((shellvm:ProjectRow)DataContext).CountText, FallbackValue={x:Null}}" IsVisible="{Binding $parent[ListBoxItem].((shellvm:ProjectRow)DataContext).IsRenaming, FallbackValue=False}" />
+                    <projects:ProjectNameEdit DataContext="{Binding Renaming}" IsVisible="{Binding $parent[ListBoxItem].((shellvm:ProjectRow)DataContext).IsRenaming, FallbackValue=False}" />
                   </Panel>
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:FolderRow">
@@ -324,7 +326,7 @@
           </DockPanel>
         </Border>
 
-        <!-- The icon rail below the rail's width or once the sidebar is hidden: the same places as icons, the counts hidden and the agent mark kept. -->
+        <!-- The icon rail below the rail's width or once the sidebar is hidden: the same places as icons, the counts hidden except of requests waiting, and the agent mark kept. -->
         <Border Name="Rail" Grid.Column="0" Classes="side-pane rail" IsVisible="{Binding ShowsRail}">
           <DockPanel KeyboardNavigation.TabNavigation="Local">
             <ListBox Name="RailFoot"
@@ -530,22 +532,12 @@
                 <ContentControl.DataTemplates>
                   <DataTemplate DataType="projectsvm:EnvProjectViewModel">
                     <StackPanel Classes="toast-list">
-                      <!-- A plain .env in the folder with names the stage lacks: offered once per opening, asked before anything moves. -->
-                      <ctl:ToastBox Name="MoveBanner" Icon="file" MessageWords=".env" Message="{Binding Folder.BannerText}" MessageTip="{Binding Folder.FolderTip}"
-                                    ActionText="{x:Static res:Strings.MoveIntoKeypasteLabel}" ActionCommand="{Binding Folder.BeginMoveCommand}"
-                                    DismissCommand="{Binding Folder.DismissCommand}">
-                        <ctl:ToastBox.IsVisible>
-                          <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding Path="Folder.OffersMove" />
-                            <Binding Path="!Folder.IsReviewingMove" />
-                            <Binding Path="!Paste.IsPreviewing" />
-                          </MultiBinding>
-                        </ctl:ToastBox.IsVisible>
-                      </ctl:ToastBox>
-
                       <!-- What the open project's record could not match back after an edit in another app. -->
                       <ctl:ToastBox Name="RecordNotice" Classes="info" IsVisible="{Binding HasRecordNotice}"
                                     Message="{Binding RecordNotice}" DismissCommand="{Binding DismissRecordNoticeCommand}" />
+                      <!-- Which keys another copy of the vault changed, which this one doesn't use. -->
+                      <ctl:ToastBox Name="CopyNotice" Classes="info" IsVisible="{Binding HasCopyNotice}"
+                                    Message="{Binding CopyNotice}" DismissCommand="{Binding DismissCopyNoticeCommand}" />
                     </StackPanel>
                   </DataTemplate>
                 </ContentControl.DataTemplates>
@@ -666,13 +658,20 @@
               KeyboardNavigation.TabNavigation="Cycle">
         <StackPanel Classes="sheet-body">
           <TextBlock Name="DiscardPrompt" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding DiscardPrompt}" />
-          <ctl:Note>
+          <ctl:Note IsVisible="{Binding OnlyDiscards}">
             <TextBlock Classes="size-13" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" Text="{x:Static res:Strings.WhatYouTypedHasNotBeenSaved}" />
           </ctl:Note>
-          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding OnlyDiscards}">
             <StackPanel Grid.Column="1">
               <Button Name="KeepDraft" Content="{x:Static res:Strings.Cancel}" Command="{Binding KeepDraftCommand}" />
               <Button Name="ConfirmDiscard" Classes="danger" Content="{x:Static res:Strings.Discard}" Command="{Binding ConfirmDiscardCommand}" />
+            </StackPanel>
+          </Grid>
+          <Grid Classes="sheet-foot" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding OffersSave}">
+            <Button Name="LeaveWithout" Classes="danger" Content="{x:Static res:Strings.Discard}" Command="{Binding ConfirmDiscardCommand}" />
+            <StackPanel Grid.Column="2">
+              <Button Name="KeepEditing" Content="{x:Static res:Strings.KeepEditing}" Command="{Binding KeepDraftCommand}" />
+              <Button Name="SaveDraft" Classes="primary" Content="{x:Static res:Strings.Save}" Command="{Binding SaveDraftCommand}" />
             </StackPanel>
           </Grid>
         </StackPanel>
@@ -743,7 +742,7 @@
       <!-- Never KpDanger: a working auto-clear is the most normal thing this feature does. -->
       <!-- What was copied, when the clipboard clears and Clear now (424). -->
       <ctl:ToastBox Name="ClipboardToast" IsVisible="{Binding Clipboard.IsVisible}"
-                    Message="{Binding Clipboard.Message}" MessageWords="{Binding Clipboard.MachineLabel}" Countdown="{Binding Clipboard.Countdown}"
+                    Message="{Binding Clipboard.Message}" MessageWords="{Binding Clipboard.MachineLabel}" Details="{Binding Clipboard.Details}" Countdown="{Binding Clipboard.Countdown}"
                     ActionText="{x:Static res:Strings.ClearNow}" ShowsAction="{Binding Clipboard.IsCounting}"
                     ActionCommand="{Binding Clipboard.ClearNowCommand}" DismissCommand="{Binding Clipboard.DismissCommand}" />
 

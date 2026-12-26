@@ -402,6 +402,25 @@ def act(action, args):
             raise Refused(f"item {args[1]} of '{args[0]}' was not selected")
         return f"selected item {args[1]} of '{args[0]}'"
 
+    if action == "invoke-new":
+        if named(args[0]) is not None:
+            raise Refused(f"'{args[0]}' was there already")
+        unseen = time.monotonic()
+
+        def probe():
+            nonlocal unseen
+            began = time.monotonic()
+            found = named(args[0], lambda e: has(e, "Action"))
+            unseen = unseen if found is not None else began
+            return found
+
+        button = until(int(args[1]), probe)
+        if button is None:
+            raise missing(args[0], f"nothing named '{args[0]}' appeared within {args[1]} s")
+        if not Atspi.Action.do_action(button, 0):
+            raise Refused(f"'{args[0]}' refused its action")
+        return f"invoked '{args[0]}' within {round((time.monotonic() - unseen) * 1000)} ms of the last look without it"
+
     if action in ("invoke", "toggle"):
         button = pressable(args[0], f"no button '{args[0]}'")
         if not Atspi.Action.do_action(button, 0):

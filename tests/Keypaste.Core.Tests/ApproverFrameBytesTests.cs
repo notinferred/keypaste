@@ -27,7 +27,7 @@ public sealed class ApproverFrameBytesTests
     private const string _pairing = "cGFpcmluZy0wMDAx";
     private const string _identificationKey = "MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW+uaR7kk1c=";
 
-    private static readonly EntryName _github = new("Work/Cloud", "GitHub");
+    private static readonly EntryName _github = new("Work/Cloud", "GitHub") { Uuid = new string('A', 32) };
     private static readonly EntryName _api = new("Work/Projects", "api");
     private static readonly EntryName _shared = new("Work/Projects", "shared");
     private static readonly DateTimeOffset _created = new(2026, 12, 1, 9, 30, 0, TimeSpan.Zero);
@@ -53,11 +53,25 @@ public sealed class ApproverFrameBytesTests
                 Vault = _vault,
                 Session = _session,
                 Project = "api",
+                Skip = 5,
+                After = "k2_0123456789abcdef",
+                Limit = 5,
+                Waits = false,
             })),
         new("FindReplyFrame", typeof(FindReplyFrame), () => ApproverProtocol.Encode(
-            new FindReply(true, [Found()], string.Empty, true) { Projects = [new AccessProject("api", ["dev", "prod"], 2)], Session = _session, Recorded = true })),
+            new FindReply(true, [Found()], string.Empty, true) { Projects = [new AccessProject("api", ["dev", "prod"], 2)], Matched = 7, Passed = 5, Session = _session, Recorded = true })),
+        new("FindReplyFrame.tooLarge", typeof(FindReplyFrame), () => ApproverProtocol.Encode(
+            new FindReply(true, [Found() with { IsTooLarge = true }], string.Empty, true) { Matched = 1, Session = _session, Recorded = true })),
         new("FindReplyFrame.refused", typeof(FindReplyFrame), () => ApproverProtocol.Encode(
             new FindReply(false, [], "the vault is locked", false) { Session = _session, Refusal = AuditMethod.VaultLocked, Recorded = true })),
+
+        new("FindRequestFrame.confirms", typeof(FindRequestFrame), () => ApproverProtocol.Encode(
+            new FindRequest(["Work/**"], "github", null, null, null) { Vault = _vault, Session = _session, Confirms = true })),
+        new("FindReplyFrame.request", typeof(FindReplyFrame), () => ApproverProtocol.Encode(
+            new FindReply(true, [], string.Empty, true) { Session = _session, Request = "0123456789abcdef", Recorded = true })),
+        new("ShownRequestFrame", typeof(ShownRequestFrame), () => ApproverProtocol.Encode(
+            new ShownRequest("0123456789abcdef", ["k2_0123456789abcdef"]) { Vault = _vault, Session = _session })),
+        new("ShownReplyFrame", typeof(ShownReplyFrame), () => ApproverProtocol.Encode(new ShownReply(false, "the audit log could not be written"))),
 
         new("AttachRequestFrame", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
             new AttachRequest(_vault) { Client = new AttachClient("claude-code", "1.0.40", "terminal-1") { Folder = "/home/dev/api" }, Exposure = ["Work/**"] })),
@@ -131,36 +145,11 @@ public sealed class ApproverFrameBytesTests
             Recorded = true,
         })),
 
-        new("EnvRequestFrame", typeof(EnvRequestFrame), () => ApproverProtocol.Encode(
-            new EnvRequest("api", ["npm", "test"], "/home/dev/api")
-            {
-                Vault = _vault,
-                Session = _session,
-                Profile = "dev",
-                Keys = ["API_KEY", "DATABASE_URL"],
-                Ids = ["k1", null],
-                FileLines = ["API_KEY=", "DATABASE_URL="],
-                Launch = "npm test",
-                Folder = "/home/dev/api",
-                SealedFile = _sealed,
-            })),
-        new("EnvReplyFrame.released", typeof(EnvReplyFrame), () => ApproverProtocol.Encode(
-            new EnvReply(
-                EnvResolved.Released("api", [new EnvVariable("DATABASE_URL", "postgres://dev:fake@localhost/api")], "dev")
-                    .WithWarnings([new EnvReferenceWarning("API_KEY", "{REF:P@T:api}", "names a title two items share", "{REF:P@I:0123456789ABCDEF0123456789ABCDEF}")]),
-                string.Empty))),
-        new("EnvReplyFrame.refused", typeof(EnvReplyFrame), () => ApproverProtocol.Encode(
-            new EnvReply(EnvResolved.Refused("api", EnvOutcome.Unusable, [new EnvProblem("API_KEY", "is empty")], "dev"), "'api/dev' cannot be used: API_KEY is empty")
-            {
-                Refusal = AuditMethod.Failed,
-            })),
-
         new("AttachedFrame.lock", typeof(AttachedFrame), () => ApproverProtocol.Encode(new LockRequest { Vault = _vault, Session = _session })),
         new("AttachedFrame.browserLock", typeof(AttachedFrame), () => ApproverProtocol.Encode(new BrowserLockRequest { Vault = _vault, Session = _session })),
         new("LockReplyFrame", typeof(LockReplyFrame), () => ApproverProtocol.Encode(new LockReply(true, "locked"))),
 
-        new("RulesChangeRequestFrame", typeof(RulesChangeRequestFrame), () => ApproverProtocol.Encode(
-            new RulesChangeRequest("claude-code", RulesChangeKind.Set) { Target = "ask/github", Vault = _vault, Session = _session })),
+        new("StartOverRequestFrame", typeof(StartOverRequestFrame), () => ApproverProtocol.Encode(new StartOverRequest(_vault, _session))),
         new("RulesChangeReplyFrame", typeof(RulesChangeReplyFrame), () => ApproverProtocol.Encode(
             new RulesChangeReply(true, "changed") { Recorded = true })),
         new("RulesChangeReplyFrame.refused", typeof(RulesChangeReplyFrame), () => ApproverProtocol.Encode(
@@ -204,7 +193,6 @@ public sealed class ApproverFrameBytesTests
             ClientName = "claude-code",
             ClientVersion = "1.0.40",
             ClientLabel = "terminal-1",
-            AllowRun = true,
             Vault = _vault,
             Session = _session,
         })),
@@ -310,14 +298,7 @@ public sealed class ApproverFrameBytesTests
             _github,
             SecretRecipe.For(new PasswordRecipe { Length = 20, Alphabet = PasswordAlphabet.Lowercase | PasswordAlphabet.Digits })))),
         new("EditRequestFrame.field-rm", typeof(EditRequestFrame), () => Edit(new RemoveField("Work/Cloud/GitHub", "Recovery code"))),
-        new("EditRequestFrame.env-set", typeof(EditRequestFrame), () => ApproverProtocol.Encode(
-            new EditRequest(new EnvSetKey("api", "dev", "API_KEY", "Work/Projects/api", NewSecret.Of("sk_test_fake")))
-            {
-                Vault = _vault,
-                Session = _session,
-                Folder = "/home/dev/api",
-                SealedFile = _sealed,
-            })),
+        new("EditRequestFrame.env-set", typeof(EditRequestFrame), () => Edit(new EnvSetKey("api", "dev", "API_KEY", "Work/Projects/api", NewSecret.Of("sk_test_fake")))),
         new("EditRequestFrame.env-rm", typeof(EditRequestFrame), () => Edit(new EnvRemoveKey("api", "dev", "API_KEY", "Work/Projects/api"))),
         new("EditRequestFrame.env-pull", typeof(EditRequestFrame), () => Edit(new EnvPullFile("api", "dev", "Work/Projects/api", "API_KEY=sk_test_fake\n"))),
         new("EditRequestFrame.env-tag", typeof(EditRequestFrame), () => Edit(new TagItem("api", "dev", "Work/Cloud/GitHub", Tagging: true))),
@@ -457,10 +438,6 @@ public sealed class ApproverFrameBytesTests
         new("BrowserCodeReplyFrame", typeof(BrowserCodeReplyFrame), () => ApproverProtocol.Encode(
             new BrowserCodeReply(BrowserOutcome.Done, string.Empty) { Code = "123456", ContinueSite = "github.com", ContinueSeconds = 120 })),
 
-        new("ShellRequestFrame.load", typeof(ShellRequestFrame), () => ApproverProtocol.Encode(ShellLoad())),
-        new("ShellRequestFrame.alive", typeof(ShellRequestFrame), () => ApproverProtocol.EncodeAlive(ShellLoad())),
-        new("ShellAliveReplyFrame", typeof(ShellAliveReplyFrame), () => ApproverProtocol.Encode(new ShellAliveReply(true, string.Empty))),
-
         new("AttachmentPartRequestFrame", typeof(AttachmentPartRequestFrame), () => ApproverProtocol.Encode(
             new AttachmentPartRequest(96, 48, _sealed) { Vault = _vault, Session = _session })),
         new("AttachmentPartReplyFrame", typeof(AttachmentPartReplyFrame), () => ApproverProtocol.Encode(
@@ -508,14 +485,14 @@ public sealed class ApproverFrameBytesTests
 
     // A typed one-time code lists as its type with its current code as what it gives, so every listing field shape is pinned.
     private static ListedEntry Listed() =>
-        new(_github, ["password", "username", "GITHUB_2FA"], ["deploy"]) { Types = new Dictionary<string, FieldType>(StringComparer.Ordinal) { ["GITHUB_2FA"] = FieldType.OneTimeCode } };
+        new(_github, ["password", "username", "GITHUB_2FA"], ["deploy"]) { Types = new Dictionary<string, FieldType>(StringComparer.Ordinal) { ["GITHUB_2FA"] = FieldType.OneTimeCode }, WithoutValue = ["GITHUB_TOKEN"] };
 
     private static FoundAccess Found()
     {
         Assert.True(WebOrigin.TryReadItem("https://github.com", out var origin));
 
         var entry = new IndexedEntry(Listed(), ItemKind.Login, origin, "octocat");
-        var link = new AccessLink(new EntryName("Work/Cloud", "GitHub token"), "github.com", ["api"]) { SameAccount = true, References = true, ReferencedBy = true };
+        var link = new AccessLink(new EntryName("Work/Cloud", "GitHub token") { Uuid = new string('B', 32) }, "github.com", ["api"]) { SameAccount = true, References = true, ReferencedBy = true };
 
         return new FoundAccess(entry, [link]);
     }
@@ -538,17 +515,6 @@ public sealed class ApproverFrameBytesTests
                 CreatesItem = true,
                 Project = "api",
             },
-        };
-
-    private static ShellLoadRequest ShellLoad() =>
-        new("api", "dev", "/home/dev/api", ShellKind.Zsh, 4242)
-        {
-            Vault = _vault,
-            Session = _session,
-            ShellStart = 1764581400,
-            FileLines = ["API_KEY="],
-            Folder = "/home/dev/api",
-            SealedFile = _sealed,
         };
 
     private static HashSet<Type> ContextFrameTypes() =>

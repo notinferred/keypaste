@@ -110,9 +110,9 @@ public sealed class ImportWithTwoVaultsTests
 
         sheet.ContinueCommand.Press();
         shell.Settle();
-        var folder = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!.Folder;
-        Assert.True(folder.IsReviewingMove);
-        await folder.ImportKeepCommand.PressAsync();
+        var check = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!.Import;
+        Assert.NotNull(check);
+        await check.ImportCommand.PressAsync();
 
         Assert.Equal(["ADDED", "SHARED"], Variables(acme.Session));
         Assert.Equal(["STRIPE_KEY"], Variables(shell.Session));
@@ -138,8 +138,7 @@ public sealed class ImportWithTwoVaultsTests
         shell.Settle();
         var project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
         Assert.Equal("shop", project.Name);
-        Assert.True(project.Paste.IsPreviewing);
-        Assert.Equal(["FROM_NOTES"], project.Paste.Rows.Select(row => row.Key));
+        Assert.Equal(["FROM_NOTES"], project.Import!.Lines.Select(line => line.Name));
         return Task.CompletedTask;
     });
 

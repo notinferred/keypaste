@@ -167,7 +167,7 @@ public sealed class PlatformUpdateTests : IDisposable
     public void A_mac_bundle_this_account_may_not_replace_needs_an_administrator_before_anything_downloads(string locked)
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix file modes do not exist on Windows");
-        Assert.SkipWhen(Internal.UnixFileFacts.CurrentUser == 0, "the test runs as root, which may write anywhere");
+        Assert.SkipWhen(Environment.IsPrivilegedProcess, "the test runs as root, which may write anywhere");
         var (target, tools) = MacFixture();
         var update = new MacBundleUpdate(tools, _launcher);
         Assert.Null(update.RefusalBeforeDownload(target));

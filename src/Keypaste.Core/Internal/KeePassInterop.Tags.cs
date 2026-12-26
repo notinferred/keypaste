@@ -2,6 +2,7 @@ extern alias KeePass;
 
 using KeePass::KeePassLib;
 using KeePass::KeePassLib.Utility;
+using Keypaste.Core.Projects;
 
 namespace Keypaste.Core.Internal;
 
@@ -39,8 +40,10 @@ internal sealed partial class KeePassInterop
             return 0;
         }
 
+        var before = Identify(found.Entry);
         KeepRevision(found.Entry);
         AddTagTo(found.Entry, tag);
+        FollowTags(found.Entry, before);
         MarkEdited(found.Entry);
         return 1;
     }
@@ -57,12 +60,15 @@ internal sealed partial class KeePassInterop
             return 0;
         }
 
+        var before = Identify(found.Entry);
         KeepRevision(found.Entry);
 
         foreach (string tag in tags)
         {
             RemoveTagFrom(found.Entry, tag);
         }
+
+        FollowTags(found.Entry, before);
 
         MarkEdited(found.Entry);
         return 1;
@@ -156,8 +162,8 @@ internal sealed partial class KeePassInterop
         var retagged = before.CloneDeep();
         Retag(retagged, TagsOf(after));
 
-        // A merge's mark on a version it kept, and an agent mark's rename at the next edit, are no change to the version.
-        foreach (string bookkeeping in (string[])[PwEntry.KeptVersionKey, PwEntry.LegacyKeptVersionKey, _agentCreated, Upgrades.RecordKeyUpgrade.FormerAgentCreated])
+        // A merge's mark on a version it kept, an agent mark's rename at the next edit, and the links beside the tags are no change to the version.
+        foreach (string bookkeeping in (string[])[PwEntry.KeptVersionKey, PwEntry.LegacyKeptVersionKey, ItemIdentity.CustomDataKey, _agentCreated, Upgrades.RecordKeyUpgrade.FormerAgentCreated])
         {
             retagged.CustomData.Remove(bookkeeping);
             if (after.CustomData.Get(bookkeeping) is { } mark)

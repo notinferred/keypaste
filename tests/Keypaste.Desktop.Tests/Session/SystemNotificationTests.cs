@@ -1,12 +1,11 @@
 using Avalonia.Controls;
-using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Cards;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
@@ -154,7 +153,7 @@ public sealed class SystemNotificationTests
             WindowInput.Drain();
             Assert.False(window.IsVisible);
 
-            var next = app.AskEnv();
+            var next = app.AskRun();
             var prompt = await app.PromptAsync(count: 2);
             await app.ArmAsync();
             Assert.Single(system.Posts);
@@ -376,7 +375,8 @@ public sealed class SystemNotificationTests
         var channel = new WindowApprovalChannel(clock, TimeSpan.FromSeconds(45), screen: screen);
         var permission = new PermissionAsk(system, () => screen.IsAsking, clock, action => action());
 
-        var answer = channel.AskAsync(ApprovalPrompt.For("claude-code", new EntryName("env/ci", "DEPLOY_KEY"), "password", "deploying", "work laptop"), withdraw.Token);
+        using var on = new AgentCardSample();
+        var answer = channel.AskAsync(on.Question(on.Migrate()), withdraw.Token);
         Assert.True(screen.IsAsking);
         var asked = permission.AnsweredAsync(() => true);
         Assert.Equal(0, system.PermissionAsks);

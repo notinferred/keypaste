@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:session="using:Keypaste.Desktop.Session"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.DisconnectSheetView"
+             x:DataType="vm:DisconnectSheetViewModel"
+             ClipToBounds="False">
+  <Grid RowDefinitions="*,Auto" ctl:FormKeys.Cancel="{Binding CloseCommand}">
+    <ScrollViewer Classes="sheets-scroll">
+    <StackPanel>
+      <StackPanel Classes="sheet-title">
+        <ctl:IconTile Classes="plain in-title" Icon="{Binding Icon}" Mark="{Binding Mark}" IsVisible="{Binding HasTile}" />
+        <TextBlock Name="DisconnectTitle" Classes="dialog-title" Text="{Binding Title}" ctl:Announcer.Says="{Binding Title}" VerticalAlignment="Center" />
+      </StackPanel>
+      <TextBlock Name="DisconnectWords" Classes="sheet-load" Text="{x:Static res:Strings.WhatItCanUseEndsInEveryVault}" />
+      <ctl:BoxedTable Classes="diff command" IsVisible="{Binding HasRemoval}">
+        <StackPanel Classes="removed-lines">
+          <SelectableTextBlock Name="RemovalCommand" Classes="diff-lines plain" Text="{Binding Command}" IsVisible="{Binding HasCommand}" />
+          <ItemsControl Name="RemovedFiles" ItemsSource="{Binding Files}" IsVisible="{Binding HasFiles}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Classes="removed-lines" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="session:RemovedLines">
+                <StackPanel>
+                  <SelectableTextBlock Classes="diff-lines plain" Text="{Binding File}" />
+                  <SelectableTextBlock Classes="diff-lines removed" Text="{Binding Lines}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ctl:BoxedTable>
+      <TextBlock Classes="body danger sheet-load" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" />
+    </StackPanel>
+    </ScrollViewer>
+    <Grid Grid.Row="1" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
+      <StackPanel Grid.Column="1">
+        <Button Name="Cancel" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseCommand}" />
+        <Button Name="CopyRemoval" Content="{x:Static res:Strings.Copy}" Command="{Binding CopyCommand}" IsVisible="{Binding OffersCopy}" />
+        <Button Name="Remove" Classes="danger" Content="{x:Static res:Strings.RemoveItForMe}" Command="{Binding RemoveCommand}" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</UserControl>

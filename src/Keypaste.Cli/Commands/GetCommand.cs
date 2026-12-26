@@ -4,7 +4,6 @@ using System.Text.Json;
 using Keypaste.Cli.Clipboard;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
-using Keypaste.Core.Home;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -119,7 +118,7 @@ internal static class GetCommand
             path,
             line,
             context,
-            vault => Read(context, vault, path, entryPath, field, totp),
+            vault => Read(context, vault, entryPath, field, totp),
             given =>
             {
                 var secret = given.Value;
@@ -177,7 +176,7 @@ internal static class GetCommand
         writer.WriteEndObject();
     }
 
-    private static (int Exit, Given? Given) Read(CliContext context, Vault vault, string vaultPath, string entryPath, string? field, bool totp)
+    private static (int Exit, Given? Given) Read(CliContext context, Vault vault, string entryPath, string? field, bool totp)
     {
         var entry = vault.Find(entryPath);
         if (entry is null)
@@ -196,16 +195,13 @@ internal static class GetCommand
         // A field that is a reference gives its source's value as the source's type releases it to this terminal, never its own text.
         if (vault.FollowReference(name, field ?? "password") is { } followed)
         {
-            var home = context.Environment.Get(KeypasteHome.EnvironmentVariable);
-            var given = FieldRelease.ForTerminal(vault, home, vaultPath, followed, context.Clock.GetUtcNow(), out var refusal);
-
-            if (given is null)
+            if (FieldRelease.ForTerminal(followed, context.Clock.GetUtcNow(), out var refusal) is not { } given)
             {
                 context.Refuse($"keypaste get: the field '{EditLines.Named(field ?? "password")}' of '{EditLines.Shown(entryPath)}' {refusal}");
                 return (ExitCode.UsageError, null);
             }
 
-            var gave = FieldRelease.ForTerminal(vault, home, vaultPath, followed.Type) == ReleaseForm.CurrentCode ? ReleaseForm.CurrentCode : ReleaseForm.Value;
+            var gave = FieldTypes.Of(followed.Type).Release == ReleaseForm.CurrentCode ? ReleaseForm.CurrentCode : ReleaseForm.Value;
             return (ExitCode.Success, new Given(given, FieldType.Reference, gave));
         }
 
@@ -216,7 +212,7 @@ internal static class GetCommand
         {
             type = vault.TypeOfCustom(name, field);
 
-            var release = FieldRelease.ForTerminal(vault, context.Environment.Get(KeypasteHome.EnvironmentVariable), vaultPath, type);
+            var release = FieldTypes.Of(type).Release;
 
             if (release is ReleaseForm.Never or ReleaseForm.UseUnseen || type == FieldType.Reference)
             {

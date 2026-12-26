@@ -20,8 +20,7 @@ public sealed class SessionAttachmentTests
 
     private static Dictionary<string, object?> Credential() => new()
     {
-        ["entry"] = "env/dev/STRIPE_KEY",
-        ["field"] = "password",
+        ["ids"] = new[] { "env/dev/STRIPE_KEY#password" },
         ["reason"] = "deploy the billing service to staging",
     };
 
@@ -41,7 +40,7 @@ public sealed class SessionAttachmentTests
         harness.Approver.StartApproving();
         var client = await harness.StartAsync("--expose", "env/**");
 
-        await client.CallToolAsync(ToolText.CredentialToolName, Credential(), cancellationToken: Token);
+        await client.CallToolAsync(ToolText.AskToolName, Credential(), cancellationToken: Token);
 
         var received = Assert.Single(harness.Approver.Received);
         Assert.Equal(harness.VaultPath, received.Vault);
@@ -59,7 +58,7 @@ public sealed class SessionAttachmentTests
         harness.Approver.StartApproving();
         var client = await harness.StartAsync("--expose", "env/**");
 
-        await client.CallToolAsync(ToolText.CredentialToolName, Credential(), cancellationToken: Token);
+        await client.CallToolAsync(ToolText.AskToolName, Credential(), cancellationToken: Token);
 
         var line = Assert.Single(harness.AuditLines());
         Assert.Equal("failed", Field(line, "method"));
@@ -132,7 +131,7 @@ public sealed class SessionAttachmentTests
         harness.Approver.StartApproving();
         var client = await harness.StartAsync("--expose", "env/**");
 
-        var result = await client.CallToolAsync(ToolText.CredentialToolName, Credential(), cancellationToken: Token);
+        var result = await client.CallToolAsync(ToolText.AskToolName, Credential(), cancellationToken: Token);
 
         Assert.True(result.IsError);
         Assert.Equal(ToolText.NoSession, TextOf(result));
@@ -152,7 +151,7 @@ public sealed class SessionAttachmentTests
         harness.Approver.StartApproving();
         var client = await harness.StartAsync("--expose", "env/**");
 
-        var result = await client.CallToolAsync(ToolText.CredentialToolName, Credential(), cancellationToken: Token);
+        var result = await client.CallToolAsync(ToolText.AskToolName, Credential(), cancellationToken: Token);
 
         Assert.Equal(ToolText.VaultLocked, TextOf(result));
         Assert.Equal("vault-locked", Field(Assert.Single(harness.AuditLines()), "method"));

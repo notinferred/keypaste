@@ -23,12 +23,11 @@ public sealed record ProjectTagged(EntryName Entry, IReadOnlyList<string> Tags)
 /// </remarks>
 public sealed class ProjectDeletion
 {
-    private ProjectDeletion(string project, IReadOnlyList<EntryName> toTrash, IReadOnlyList<ProjectTagged> toUntag, IReadOnlyList<EntryName> loosened, bool recycles)
+    private ProjectDeletion(string project, IReadOnlyList<EntryName> toTrash, IReadOnlyList<ProjectTagged> toUntag, bool recycles)
     {
         Project = project;
         ToTrash = toTrash;
         ToUntag = toUntag;
-        Loosened = loosened;
         Recycles = recycles;
     }
 
@@ -44,8 +43,8 @@ public sealed class ProjectDeletion
     /// <summary>The other items tagged into it, which lose those tags and stay where they are.</summary>
     public IReadOnlyList<ProjectTagged> ToUntag { get; }
 
-    /// <summary>Those of <see cref="ToUntag"/> that then carry no protected stage's tag, so an agent's request for one need not be asked live.</summary>
-    public IReadOnlyList<EntryName> Loosened { get; }
+    /// <summary>Whether deleting it writes to the vault. An empty project's record is marked as well, so a yes given for the project ends with it.</summary>
+    public bool ChangesVault { get; private init; }
 
     /// <summary>Reads what deleting <paramref name="project"/> does, writing nothing.</summary>
     /// <param name="vault">The open vault.</param>
@@ -58,7 +57,10 @@ public sealed class ProjectDeletion
 
         var (trash, untag) = ProjectEdit.Part(vault, ProjectEdit.Members(vault, project), entry => IsOwn(vault, entry, project));
 
-        return new ProjectDeletion(project, trash, untag, ProjectEdit.Loosened(vault, untag), vault.RecyclesItems);
+        return new ProjectDeletion(project, trash, untag, vault.RecyclesItems)
+        {
+            ChangesVault = trash.Count > 0 || untag.Count > 0 || ProjectRecords.Find(vault, project) is not null,
+        };
     }
 
     /// <summary>Deletes the environment as previewed, or nothing when the vault no longer holds what the preview read.</summary>
@@ -71,17 +73,19 @@ public sealed class ProjectDeletion
 
         var now = Preview(vault, Project);
 
-        if (!now.ToTrash.SequenceEqual(ToTrash) || !now.ToUntag.SequenceEqual(ToUntag) || !now.Loosened.SequenceEqual(Loosened) || now.Recycles != Recycles)
+        if (!now.ToTrash.SequenceEqual(ToTrash) || !now.ToUntag.SequenceEqual(ToUntag) || now.Recycles != Recycles)
         {
             problem = $"'{EntryNameSanitizer.Sanitize(Project).Text}' changed since this was shown, so nothing was deleted; look at it again";
             return false;
         }
 
-        if (ToTrash.Count == 0 && ToUntag.Count == 0)
+        if (!now.ChangesVault)
         {
             problem = $"no item is in '{EntryNameSanitizer.Sanitize(Project).Text}'";
             return false;
         }
+
+        ProjectRecords.Delete(vault, Project);
 
         foreach (var kept in ToUntag)
         {
@@ -217,20 +221,20 @@ public sealed class ProjectRename
             return false;
         }
 
+        // An empty project that has the name already is deleted by this, so nothing said of it passes to this one.
+        ProjectRecords.Delete(vault, Renamed);
+
+        // The record before the tags: a tag still spelling the old name goes on meaning this project, where a new one would name no project yet.
+        vault.SettleMemberships();
+        ProjectRecords.Rename(vault, Project, Renamed);
+
         foreach (var tagged in Retagged)
         {
             var entry = MovesGroup && home.Contains(tagged)
                 ? new EntryName(EnvConvention.GroupPath(Renamed), tagged.Entry.Title) { Uuid = tagged.Entry.Uuid }
                 : tagged.Entry;
-            vault.RemoveTags(entry, tagged.Tags);
-
-            foreach (var tag in tagged.Tags.Select(tag => Retag(tag, Renamed)).Distinct(StringComparer.Ordinal))
-            {
-                vault.AddTag(entry, tag);
-            }
+            vault.RenameTags(entry, [.. tagged.Tags.Select(tag => (tag, Retag(tag, Renamed)))]);
         }
-
-        ProjectRecords.Rename(vault, Project, Renamed);
 
         problem = string.Empty;
         return true;
@@ -271,10 +275,6 @@ public sealed class StageRename
 
     /// <summary>Why it cannot be renamed, or null.</summary>
     public string? Refusal { get; }
-
-    /// <summary>Whether the stage stops or starts being protected, which a front end says before asking: true when it becomes protected, false when it stops, null when neither.</summary>
-    public bool? BecomesProtected =>
-        EnvProfileNames.IsProtected(Stage) == EnvProfileNames.IsProtected(Renamed) ? null : EnvProfileNames.IsProtected(Renamed);
 
     /// <summary>Reads what renaming the stage does, writing nothing.</summary>
     /// <param name="vault">The open vault.</param>
@@ -345,13 +345,15 @@ public sealed class StageRename
             return false;
         }
 
+        // An empty stage of the new name ends first, and the record changes before the tags, as in a project's rename.
+        ProjectRecords.Delete(vault, Project, Renamed);
+        vault.SettleMemberships();
+        ProjectRecords.RenameStage(vault, Project, Stage, Renamed);
+
         foreach (var tagged in Retagged)
         {
-            vault.RemoveTags(tagged.Entry, tagged.Tags);
-            vault.AddTag(tagged.Entry, tag);
+            vault.RenameTags(tagged.Entry, [.. tagged.Tags.Select(old => (old, tag))]);
         }
-
-        ProjectRecords.RenameStage(vault, Project, Stage, Renamed);
 
         problem = string.Empty;
         return true;
@@ -365,21 +367,20 @@ public sealed class StageRename
 /// <remarks>
 /// <para>
 /// An own item that an item staying behind references stays too, untagged, so no other stage loses a value with this one. A recycled
-/// item keeps its history and is restored from Trash with its tags, which brings the stage back; the project's record keeps the
-/// stage's ID for that.
+/// item keeps its history and is restored from Trash with its tags, which brings the stage back under a new ID, its old one kept
+/// as an earlier ID so what was refused for it still is.
 /// </para>
 /// <para><c>dev</c> is refused, as <see cref="StageRename"/> refuses it: it is the stage a command uses when it names none.</para>
 /// </remarks>
 public sealed class StageRemoval
 {
-    private StageRemoval(string project, string stage, IReadOnlyList<EntryName> toTrash, IReadOnlyList<ProjectTagged> toUntag, IReadOnlyList<EntryName> loosened, bool recycles, string? refusal)
+    private StageRemoval(string project, string stage, IReadOnlyList<EntryName> toTrash, IReadOnlyList<ProjectTagged> toUntag, bool recycles, string? refusal)
     {
         Project = project;
         Stage = stage;
         Recycles = recycles;
         ToTrash = toTrash;
         ToUntag = toUntag;
-        Loosened = loosened;
         Refusal = refusal;
     }
 
@@ -397,9 +398,6 @@ public sealed class StageRemoval
 
     /// <summary>The other items in the stage, which lose its tag and stay where they are.</summary>
     public IReadOnlyList<ProjectTagged> ToUntag { get; }
-
-    /// <summary>Those of <see cref="ToUntag"/> that then carry no protected stage's tag, so an agent's request for one need not be asked live.</summary>
-    public IReadOnlyList<EntryName> Loosened { get; }
 
     /// <summary>Why it cannot be removed, or null.</summary>
     public string? Refusal { get; }
@@ -421,7 +419,7 @@ public sealed class StageRemoval
             : tagged.Count == 0 ? $"no item is in {EntryNameSanitizer.Sanitize(project).Text}/{stage}" : null;
         var (trash, untag) = ProjectEdit.Part(vault, tagged, entry => IsOwn(vault, entry, project, stage));
 
-        return new StageRemoval(project, stage, trash, untag, ProjectEdit.Loosened(vault, untag), vault.RecyclesItems, refusal);
+        return new StageRemoval(project, stage, trash, untag, vault.RecyclesItems, refusal);
     }
 
     /// <summary>Removes the stage as previewed, or nothing when the vault no longer holds what the preview read.</summary>
@@ -440,11 +438,13 @@ public sealed class StageRemoval
             return false;
         }
 
-        if (!now.ToTrash.SequenceEqual(ToTrash) || !now.ToUntag.SequenceEqual(ToUntag) || !now.Loosened.SequenceEqual(Loosened) || now.Recycles != Recycles)
+        if (!now.ToTrash.SequenceEqual(ToTrash) || !now.ToUntag.SequenceEqual(ToUntag) || now.Recycles != Recycles)
         {
             problem = $"{EntryNameSanitizer.Sanitize(Project).Text}/{Stage} changed since this was shown, so nothing was removed; look at it again";
             return false;
         }
+
+        ProjectRecords.Delete(vault, Project, Stage);
 
         foreach (var kept in ToUntag)
         {
@@ -464,105 +464,6 @@ public sealed class StageRemoval
         EnvConvention.IsHomeGroup(vault.GroupNamesOf(entry) ?? [], project)
         && (vault.Tags(entry) ?? []).Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member)
             .All(tag => string.Equals(tag.Project, project, StringComparison.Ordinal) && string.Equals(tag.Environment, stage, StringComparison.Ordinal));
-}
-
-/// <summary>A folder's <c>.env.keypaste</c> pointed at a renamed environment, written only when asked, and sealed again when it was sealed.</summary>
-/// <remarks>A sealed file's project line takes the new name too; its ID, which decides, stays. A file whose seal held before is sealed again under its project's key, so the person's own rename never asks to seal it again.</remarks>
-public static class ProjectReferenceRename
-{
-    /// <summary>How many of a reference file's lines name the environment, and the file as it reads under the new name.</summary>
-    /// <param name="vault">The open vault, whose project key seals the file again.</param>
-    /// <param name="path">The reference file.</param>
-    /// <param name="project">The environment's old name.</param>
-    /// <param name="renamed">Its new name.</param>
-    /// <param name="text">The file with every <c>kp://&lt;old&gt;/</c> reference naming the new name; empty when none does.</param>
-    /// <param name="problem">Why a file that is there could not be read, otherwise empty.</param>
-    /// <returns>How many references change; zero when the file is missing, unreadable or names none.</returns>
-    public static int Plan(Vault vault, string path, string project, string renamed, out string text, out string problem)
-    {
-        ArgumentNullException.ThrowIfNull(project);
-        ArgumentNullException.ThrowIfNull(renamed);
-
-        return Rewrite(vault, path, $"{KpReferences.Scheme}{project}/", $"{KpReferences.Scheme}{renamed}/", (project, renamed), out text, out problem);
-    }
-
-    /// <summary>How many of a reference file's lines name one stage of the environment, and the file as it reads under the stage's new name.</summary>
-    /// <param name="vault">The open vault, whose project key seals the file again.</param>
-    /// <param name="path">The reference file.</param>
-    /// <param name="project">The environment.</param>
-    /// <param name="stage">The stage's old name.</param>
-    /// <param name="renamed">Its new name.</param>
-    /// <param name="text">The file with every <c>kp://&lt;environment&gt;/&lt;old&gt;/</c> reference naming the new stage; empty when none does.</param>
-    /// <param name="problem">Why a file that is there could not be read, otherwise empty.</param>
-    /// <returns>How many references change.</returns>
-    public static int PlanStage(Vault vault, string path, string project, string stage, string renamed, out string text, out string problem)
-    {
-        ArgumentNullException.ThrowIfNull(project);
-        ArgumentNullException.ThrowIfNull(stage);
-        ArgumentNullException.ThrowIfNull(renamed);
-
-        return Rewrite(vault, path, $"{KpReferences.Scheme}{project}/{stage}/", $"{KpReferences.Scheme}{project}/{renamed}/", null, out text, out problem);
-    }
-
-    private static int Rewrite(Vault vault, string path, string from, string to, (string From, string To)? header, out string text, out string problem)
-    {
-        ArgumentNullException.ThrowIfNull(vault);
-        ArgumentNullException.ThrowIfNull(path);
-
-        text = string.Empty;
-
-        if (!DotEnvFile.TryRead(path, out var bytes, out _, out problem) || !DotEnv.TryDecode(bytes, out var read, out problem))
-        {
-            return 0;
-        }
-
-        var wasSealed = SealedEnvFile.TryRead(bytes, out var before, out _) == SealedEnvFileRead.Read
-            && before!.TryVerify(vault, out _, out _) == EnvSealCheck.Verified;
-        var changed = 0;
-        var lines = read.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
-
-        if (wasSealed && header is { } names && lines[0] == SealedEnvFile.Header(names.From, before!.ProjectId))
-        {
-            lines[0] = SealedEnvFile.Header(names.To, before.ProjectId);
-            changed++;
-        }
-
-        for (var i = 0; i < lines.Length; i++)
-        {
-            var equals = lines[i].IndexOf('=', StringComparison.Ordinal);
-
-            if (lines[i].TrimStart().StartsWith('#', StringComparison.Ordinal) || equals < 0)
-            {
-                continue;
-            }
-
-            var value = lines[i][(equals + 1)..];
-            var quote = value.StartsWith('"', StringComparison.Ordinal) ? "\"" : string.Empty;
-
-            if (value[quote.Length..].StartsWith(from, StringComparison.Ordinal))
-            {
-                lines[i] = string.Concat(lines[i].AsSpan(0, equals + 1), quote, to, value.AsSpan(quote.Length + from.Length));
-                changed++;
-            }
-        }
-
-        text = changed > 0 ? string.Join('\n', lines) : string.Empty;
-
-        // Sealed again only when its seal held before, so a rename never seals an edit nobody looked at.
-        if (changed > 0 && wasSealed && FolderSeal.Reseal(vault, Encoding.UTF8.GetBytes(text), project: null) is { Sealed: true, VaultChanged: false } resealed)
-        {
-            text = resealed.Text;
-        }
-
-        return changed;
-    }
-
-    /// <summary>Writes what <see cref="Plan"/> made over the file.</summary>
-    /// <param name="path">The reference file.</param>
-    /// <param name="text">The renamed text.</param>
-    /// <param name="error">Why nothing was written, otherwise empty.</param>
-    /// <returns>Whether the file was written.</returns>
-    public static bool TryWrite(string path, string text, out string error) => EnvReferenceFile.TryWrite(path, text, replace: true, out error);
 }
 
 /// <summary>What deleting and renaming an environment and its stages share.</summary>
@@ -601,10 +502,4 @@ internal static class ProjectEdit
         var parted = members.ToLookup(member => going.Contains(member.Entry.Uuid ?? string.Empty));
         return ([.. parted[true].Select(member => member.Entry)], [.. parted[false]]);
     }
-
-    /// <summary>The items an edit leaves in no protected stage, by the tags it takes off them.</summary>
-    internal static IReadOnlyList<EntryName> Loosened(Vault vault, IEnumerable<ProjectTagged> untagged) =>
-    [
-        .. untagged.Where(kept => EnvProfileNames.LosesProtection(vault.Tags(kept.Entry) ?? [], kept.Tags)).Select(kept => kept.Entry),
-    ];
 }

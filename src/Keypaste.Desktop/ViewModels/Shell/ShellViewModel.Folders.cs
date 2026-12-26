@@ -91,20 +91,37 @@ internal sealed partial class ShellViewModel
     internal void DeleteFolder(FolderRow folder)
     {
         ArgumentNullException.ThrowIfNull(folder);
+        AskToDelete(folder.Vault, folder.GroupPath);
+    }
 
-        var going = VaultFolders.Beneath(folder.Vault.Folders, folder.GroupPath);
+    private void AskToDelete(VaultSection vault, string groupPath)
+    {
+        // Read now, since the sidebar's own counts wait for the end of a save.
+        var going = vault.Session.Read(open => GoingWith(open, groupPath), []);
         var items = going.Sum(beneath => beneath.Count);
-        var others = going.Where(beneath => beneath.GroupPath != folder.GroupPath).Select(beneath => beneath.Name).ToList();
+        var others = going.Where(beneath => beneath.GroupPath != groupPath).Select(beneath => beneath.Name).ToList();
         var holds = items > 0 || others.Count > 0;
 
-        FolderPrompt = new FolderPrompt(FolderAsk.Delete, folder.Vault, folder.GroupPath, ConfirmFolderAsync, CloseFolderPrompt)
+        FolderPrompt = new FolderPrompt(FolderAsk.Delete, vault, groupPath, ConfirmFolderAsync, CloseFolderPrompt)
         {
-            Heading = $"Delete the folder {folder.Name}?",
-            Detail = holds && !folder.Vault.Session.Read(vault => vault.RecyclesDeletedEntries, false)
+            Going = going,
+            Heading = $"Delete the folder {VaultFolders.NameOf(groupPath)}?",
+            Detail = holds && !vault.Session.Read(open => open.RecyclesDeletedEntries, false)
                 ? "This vault keeps no Trash, so only an empty folder can be deleted. Move its items out first."
                 : UseText.DeletingFolder(items, others.Count, string.Join(", ", others)),
             ConfirmLabel = Strings.DeleteFolder,
         };
+    }
+
+    /// <summary>The folders a deletion takes, each with how many items it holds now.</summary>
+    private static IReadOnlyList<VaultFolder> GoingWith(Vault vault, string groupPath) => VaultFolders.Beneath(VaultSection.FoldersOf(vault), groupPath);
+
+    /// <summary>Deletes the folder the question was about, or nothing, answered with null, when it holds something else than the question said.</summary>
+    private static GroupOutcome? DeleteAsAsked(Vault vault, FolderPrompt prompt, out DeletedGroup? deleted)
+    {
+        deleted = null;
+        var going = GoingWith(vault, prompt.GroupPath);
+        return going.Count > 0 && !going.SequenceEqual(prompt.Going) ? null : vault.DeleteGroup(prompt.GroupPath, out deleted);
     }
 
     private void CloseFolderPrompt() => FolderPrompt = null;
@@ -144,12 +161,12 @@ internal sealed partial class ShellViewModel
         var sight = prompt.Ask == FolderAsk.Rename ? RenameSightNote(prompt.Vault, prompt.GroupPath, name) : null;
         var path = string.Empty;
         DeletedGroup? deleted = null;
-        var write = await session.WriteAsync(
+        var write = await session.WriteAsync<GroupOutcome?>(
             vault => prompt.Ask switch
             {
                 FolderAsk.New => vault.CreateGroup(string.Empty, name, out path),
                 FolderAsk.Rename => vault.RenameGroup(prompt.GroupPath, name, out path),
-                _ => vault.DeleteGroup(prompt.GroupPath, out deleted),
+                _ => DeleteAsAsked(vault, prompt, out deleted),
             },
             outcome => outcome is GroupOutcome.Created or GroupOutcome.Renamed or GroupOutcome.Deleted,
             DroppedEdit.Of(session.Identity, prompt.Ask == FolderAsk.New ? name : prompt.GroupPath)).ConfigureAwait(true);
@@ -162,7 +179,13 @@ internal sealed partial class ShellViewModel
 
         if (write.Outcome == WriteOutcome.NothingToSave)
         {
-            Refuse(prompt, FolderRefusal(write.Value));
+            if (write.Value is not { } refused)
+            {
+                AskToDelete(prompt.Vault, prompt.GroupPath);
+                return;
+            }
+
+            Refuse(prompt, FolderRefusal(refused));
             return;
         }
 
@@ -278,8 +301,8 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>
-    /// What renaming a folder does to connected agents' sight of the items in it and in the folders inside it, as a move says, since agents' globs
-    /// match group paths; null when nothing changes, or for a vault other than the one whose agents the window follows.
+    /// What renaming a folder does to connected agents' sight of the items in it and in the folders inside it, as a move says, where a pattern
+    /// kept from an earlier keypaste matches the folder's name; null when nothing changes, or for a vault other than the one whose agents the window follows.
     /// </summary>
     private string? RenameSightNote(VaultSection vault, string groupPath, string name)
     {
@@ -298,7 +321,7 @@ internal sealed partial class ShellViewModel
         var changes = beneath.SelectMany(entry =>
         {
             var from = EntryName.Of(entry) with { Uuid = entry.Uuid };
-            return picture.SeeingAfterMove(from, new EntryName(renamed + entry.GroupPath[groupPath.Length..], entry.Title), open.Tags(from) ?? []).Agents;
+            return picture.SeeingOnce(from, new NewPlace(new EntryName(renamed + entry.GroupPath[groupPath.Length..], entry.Title), IsMove: false), open.Tags(from) ?? []).Agents;
         });
 
         return SightNotes.Of([.. changes], several: beneath.Count > 1, moved: true);

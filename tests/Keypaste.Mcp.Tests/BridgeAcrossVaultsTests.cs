@@ -3,6 +3,7 @@ using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
+using Keypaste.Core.Tests;
 using Keypaste.Mcp.Tools;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -36,8 +37,7 @@ public sealed class BridgeAcrossVaultsTests
     {
         var arguments = new Dictionary<string, object?>
         {
-            ["entry"] = EntryHandle.For(name),
-            ["field"] = "password",
+            ["ids"] = new[] { TestItems.HandleOf(name) + "#password" },
             ["reason"] = "deploy the billing service",
         };
 
@@ -53,12 +53,12 @@ public sealed class BridgeAcrossVaultsTests
         string.Concat(result.Content.OfType<TextContentBlock>().Select(block => block.Text));
 
     private static (string? Handle, string? Vault)[] Rows(CallToolResult result) =>
-        [.. result.StructuredContent!.Value.GetProperty("items").EnumerateArray()
-            .Select(row => (row.GetProperty("handle").GetString(), row.GetProperty("vault").GetString()))];
+        [.. Answers.JsonOf(result).GetProperty("items").EnumerateArray()
+            .Select(row => (row.GetProperty("id").GetString(), row.GetProperty("vault").GetString()))];
 
-    private static (string? Name, string? State)[] Vaults(CallToolResult result) =>
-        [.. result.StructuredContent!.Value.GetProperty("vaults").EnumerateArray()
-            .Select(vault => (vault.GetProperty("name").GetString(), vault.GetProperty("state").GetString()))];
+    /// <summary>The vaults an answer says it does not cover, each with why.</summary>
+    private static (string Name, string? State)[] Unsearched(CallToolResult result) =>
+        Answers.JsonOf(result).TryGetProperty("not_searched", out var silent) ? [.. silent.EnumerateObject().Select(vault => (vault.Name, vault.Value.GetString()))] : [];
 
     [Fact]
     public async Task A_search_spans_both_unlocked_vaults_and_names_each_items_vault()
@@ -75,9 +75,8 @@ public sealed class BridgeAcrossVaultsTests
         var result = await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "e" });
 
         Assert.False(result.IsError);
-        Assert.Equal([(EntryHandle.For(_github), "Personal"), (EntryHandle.For(_stripe), "Acme")], Rows(result));
-        Assert.Equal([("Personal", "open"), ("Acme", "open")], Vaults(result));
-        Assert.Contains($"{EntryHandle.For(_stripe)}  vault=Acme  env/dev/STRIPE_KEY", TextOf(result), StringComparison.Ordinal);
+        Assert.Equal([(TestItems.HandleOf(_github), "Personal"), (TestItems.HandleOf(_stripe), "Acme")], Rows(result));
+        Assert.Empty(Unsearched(result));
         Assert.Single(personal.SearchesReceived);
         Assert.Single(acme.SearchesReceived);
         Assert.Equal(harness.VaultPath, Assert.Single(personal.SearchesReceived).Vault);
@@ -98,15 +97,14 @@ public sealed class BridgeAcrossVaultsTests
         var client = await harness.StartAsync();
 
         var found = await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "e" });
-        var listed = await CallAsync(client, ToolText.ListToolName, []);
-        var asked = await CallAsync(client, ToolText.CredentialToolName, Request(_stripe, vault: "Acme"));
+        var listed = await CallAsync(client, ToolText.FindToolName, []);
+        var asked = await CallAsync(client, ToolText.AskToolName, Request(_stripe, vault: "Acme"));
 
         Assert.False(found.IsError);
-        Assert.Equal([(EntryHandle.For(_github), "Personal")], Rows(found));
-        Assert.Equal([("Personal", "open"), ("Acme", "locked")], Vaults(found));
-        Assert.Contains("vault Acme: locked", TextOf(found), StringComparison.Ordinal);
+        Assert.Equal([(TestItems.HandleOf(_github), "Personal")], Rows(found));
+        Assert.Equal([("Acme", "locked")], Unsearched(found));
         Assert.False(listed.IsError);
-        Assert.Contains("vault Acme: locked", TextOf(listed), StringComparison.Ordinal);
+        Assert.Equal([("Acme", "locked")], Unsearched(listed));
         Assert.True(asked.IsError);
         Assert.StartsWith("Acme: ", TextOf(asked), StringComparison.Ordinal);
         Assert.Empty(acme.Received);
@@ -128,7 +126,7 @@ public sealed class BridgeAcrossVaultsTests
         var result = await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "e" });
 
         Assert.True(result.IsError);
-        Assert.Equal($"Personal: {ToolText.VaultLocked}\n\nAcme: {ToolText.VaultLocked}", TextOf(result));
+        Assert.Equal($"Personal: {ToolText.VaultLocked}\nAcme: {ToolText.VaultLocked}", TextOf(result));
     }
 
     [Fact]
@@ -144,13 +142,13 @@ public sealed class BridgeAcrossVaultsTests
         var client = await harness.StartAsync();
 
         await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "e" });
-        var stripe = await CallAsync(client, ToolText.CredentialToolName, Request(_stripe));
-        var github = await CallAsync(client, ToolText.CredentialToolName, Request(_github));
+        var stripe = await CallAsync(client, ToolText.AskToolName, Request(_stripe));
+        var github = await CallAsync(client, ToolText.AskToolName, Request(_github));
 
         Assert.False(stripe.IsError);
         Assert.False(github.IsError);
-        Assert.Equal(EntryHandle.For(_stripe), Assert.Single(acme.Received).Entry);
-        Assert.Equal(EntryHandle.For(_github), Assert.Single(personal.Received).Entry);
+        Assert.Equal(TestItems.HandleOf(_stripe), Assert.Single(acme.Received).Entry);
+        Assert.Equal(TestItems.HandleOf(_github), Assert.Single(personal.Received).Entry);
         Assert.EndsWith("Acme.kdbx", Assert.Single(acme.Received).Vault, StringComparison.Ordinal);
     }
 
@@ -166,13 +164,17 @@ public sealed class BridgeAcrossVaultsTests
         acme.StartApproving();
         var client = await harness.StartAsync();
 
-        var result = await CallAsync(client, ToolText.CredentialToolName, Request(_stripe));
+        var result = await CallAsync(client, ToolText.AskToolName, Request(_stripe));
 
         Assert.False(result.IsError);
         Assert.Single(acme.Received);
         Assert.Empty(personal.Received);
-        Assert.Single(personal.ListingsReceived);
-        Assert.Single(acme.ListingsReceived);
+        Assert.True(Assert.Single(personal.ListingsReceived).Locates);
+        Assert.True(Assert.Single(acme.ListingsReceived).Locates);
+
+        await CallAsync(client, ToolText.FindToolName, []);
+        Assert.False(personal.ListingsReceived.Last().Locates);
+        Assert.False(acme.ListingsReceived.Last().Locates);
     }
 
     [Fact]
@@ -188,14 +190,14 @@ public sealed class BridgeAcrossVaultsTests
         var client = await harness.StartAsync();
 
         await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "stripe" });
-        var ambiguous = await CallAsync(client, ToolText.CredentialToolName, Request(_stripe));
+        var ambiguous = await CallAsync(client, ToolText.AskToolName, Request(_stripe));
 
         Assert.True(ambiguous.IsError);
         Assert.Equal(ToolText.VaultAmbiguous(["Personal", "Acme"]), TextOf(ambiguous));
         Assert.Empty(personal.Received);
         Assert.Empty(acme.Received);
 
-        var named = await CallAsync(client, ToolText.CredentialToolName, Request(_stripe, vault: "acme"));
+        var named = await CallAsync(client, ToolText.AskToolName, Request(_stripe, vault: "acme"));
 
         Assert.False(named.IsError);
         Assert.Single(acme.Received);
@@ -215,7 +217,7 @@ public sealed class BridgeAcrossVaultsTests
         acme.StartApproving();
         var client = await harness.StartAsync();
 
-        var result = await CallAsync(client, ToolText.CredentialToolName, Request(_aws));
+        var result = await CallAsync(client, ToolText.AskToolName, Request(_aws));
 
         Assert.True(result.IsError);
         Assert.Equal(ToolText.InNoVault, TextOf(result));
@@ -235,7 +237,7 @@ public sealed class BridgeAcrossVaultsTests
         acme.Start();
         var client = await harness.StartAsync();
 
-        var result = await CallAsync(client, ToolText.CredentialToolName, Request(_stripe));
+        var result = await CallAsync(client, ToolText.AskToolName, Request(_stripe));
 
         Assert.True(result.IsError);
         Assert.Equal($"Acme: {ToolText.Refusal(AuditMethod.VaultLocked)}", TextOf(result));
@@ -256,10 +258,10 @@ public sealed class BridgeAcrossVaultsTests
         var client = await harness.StartAsync();
 
         await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "e" });
-        var waiting = CallAsync(client, ToolText.CredentialToolName, Request(_github));
+        var waiting = CallAsync(client, ToolText.AskToolName, Request(_github));
         await personal.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
 
-        var other = await CallAsync(client, ToolText.CredentialToolName, Request(_stripe));
+        var other = await CallAsync(client, ToolText.AskToolName, Request(_stripe));
         personal.Held.TrySetResult();
         var first = await waiting;
 
@@ -278,7 +280,7 @@ public sealed class BridgeAcrossVaultsTests
         var client = await harness.StartAsync();
 
         var found = await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "e", ["vault"] = "Acme" });
-        var asked = await CallAsync(client, ToolText.CredentialToolName, Request(_github, vault: "Acme"));
+        var asked = await CallAsync(client, ToolText.AskToolName, Request(_github, vault: "Acme"));
 
         Assert.True(found.IsError);
         Assert.True(asked.IsError);
@@ -297,4 +299,113 @@ public sealed class BridgeAcrossVaultsTests
         Assert.Contains(ToolText.VaultsInstructions.Trim(), (await several.StartAsync()).ServerInstructions, StringComparison.Ordinal);
         Assert.DoesNotContain(ToolText.VaultsInstructions.Trim(), (await one.StartAsync()).ServerInstructions, StringComparison.Ordinal);
     }
+
+    /// <summary>A page takes the best of both vaults, and the next goes on in each from where that one ended.</summary>
+    [Fact]
+    public async Task A_search_shows_the_best_of_both_vaults_and_goes_on_in_each()
+    {
+        await using var harness = McpHarness.OfVaults("Personal", "Acme");
+        var personal = harness.OwnerOf("Personal");
+        var acme = harness.OwnerOf("Acme");
+        personal.FindAnswer = Pages(new("env/dev", "first TOKEN"), new("env/dev", "second TOKEN"), new("env/dev", "third TOKEN"), new("env/TOKEN", "fourth"));
+        acme.FindAnswer = Pages(new("env/dev", "TOKEN"), new("env/dev", "sixth TOKEN"), new("env/TOKEN", "seventh"));
+        personal.StartApproving();
+        acme.StartApproving();
+        var client = await harness.StartAsync();
+
+        var first = await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "TOKEN" });
+        var after = Answers.JsonOf(first).GetProperty("after").GetString();
+        var second = await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "TOKEN", ["after"] = after });
+
+        Assert.Equal(["env/dev/TOKEN", "env/dev/first TOKEN", "env/dev/second TOKEN", "env/dev/third TOKEN", "env/dev/sixth TOKEN"], Names(first));
+        Assert.Equal(2, Answers.JsonOf(first).GetProperty("more").GetInt32());
+        Assert.Equal(["env/TOKEN/fourth", "env/TOKEN/seventh"], Names(second));
+        Assert.False(Answers.JsonOf(second).TryGetProperty("after", out _));
+    }
+
+    /// <summary>One vault's owner recorded exactly what the agent gets, so a search of one vault asks it once.</summary>
+    [Fact]
+    public async Task Only_a_search_of_several_vaults_tells_each_owner_which_of_its_items_the_answer_names()
+    {
+        await using var harness = McpHarness.OfVaults("Personal", "Acme");
+        var personal = harness.OwnerOf("Personal");
+        var acme = harness.OwnerOf("Acme");
+        personal.Found = Found(_github);
+        acme.Found = Found();
+        personal.StartApproving();
+        acme.StartApproving();
+        var client = await harness.StartAsync();
+
+        await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "e", ["vault"] = "Personal" });
+        Assert.False(Assert.Single(personal.SearchesReceived).Confirms);
+        Assert.Empty(personal.ShownReceived);
+
+        await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "e" });
+        Assert.Equal([TestItems.HandleOf(_github)], Assert.Single(personal.ShownReceived).Handles);
+        Assert.Empty(acme.ShownReceived);
+    }
+
+    [Fact]
+    public async Task An_owner_that_cannot_be_told_what_the_answer_names_leaves_the_agent_without_one()
+    {
+        await using var harness = McpHarness.OfVaults("Personal", "Acme");
+        var personal = harness.OwnerOf("Personal");
+        var acme = harness.OwnerOf("Acme");
+        personal.Found = Found(_github);
+        acme.Found = Found(_stripe);
+        acme.NamesRequests = false;
+        personal.StartApproving();
+        acme.StartApproving();
+        var client = await harness.StartAsync();
+
+        var result = await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "e" });
+
+        Assert.True(result.IsError);
+        Assert.Equal(ToolText.AuditUnavailable, TextOf(result));
+        Assert.Equal(McpAudit.Unrecorded, JsonElement.Parse(Assert.Single(harness.AuditLines())).GetProperty("reason").GetString());
+    }
+
+    /// <summary>An item titled like another vault's handle leaves no doubt which vault holds that handle's item.</summary>
+    [Fact]
+    public async Task An_item_titled_like_another_vaults_handle_is_not_taken_for_it()
+    {
+        await using var harness = McpHarness.OfVaults("Personal", "Acme");
+        var personal = harness.OwnerOf("Personal");
+        var acme = harness.OwnerOf("Acme");
+        var handle = TestItems.HandleOf(_stripe);
+        personal.Found = Found(new EntryName(string.Empty, handle));
+        acme.Found = Found(_stripe);
+        personal.StartApproving();
+        acme.StartApproving();
+        var client = await harness.StartAsync("--expose", "**");
+
+        await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "e" });
+        var asked = await CallAsync(client, ToolText.AskToolName, Request(_stripe));
+
+        Assert.False(asked.IsError);
+        Assert.Equal(handle, Assert.Single(acme.Received).Entry);
+        Assert.Empty(personal.Received);
+    }
+
+    [Fact]
+    public async Task A_handle_from_an_earlier_version_is_refused_before_any_owner_is_asked()
+    {
+        await using var harness = McpHarness.OfVaults("Personal", "Acme");
+        harness.OwnerOf("Personal").StartApproving();
+        harness.OwnerOf("Acme").StartApproving();
+        var client = await harness.StartAsync();
+        var arguments = Request(_stripe);
+        arguments["ids"] = new[] { "k1_0123456789abcdef#password" };
+
+        var asked = await CallAsync(client, ToolText.AskToolName, arguments);
+
+        Assert.Equal(ToolText.Invalid("ids", CredentialRequestRules.EarlierHandle), TextOf(asked));
+        Assert.Empty(harness.OwnerOf("Personal").ListingsReceived);
+    }
+
+    private static string[] Names(CallToolResult result) =>
+        [.. Answers.JsonOf(result).GetProperty("items").EnumerateArray().Select(row => row.GetProperty("name").GetString()!)];
+
+    private static Func<FindRequest, FindReply> Pages(params EntryName[] names) => request =>
+        Found([.. names.Skip(request.Skip).Take(request.Limit)]) with { Matched = names.Length, Passed = request.Skip };
 }

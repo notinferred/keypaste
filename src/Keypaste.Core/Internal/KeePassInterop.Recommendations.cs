@@ -199,27 +199,27 @@ internal sealed partial class KeePassInterop
     {
         PwEntry[] versions = [.. Enumerable.Reverse(HistoryNewestFirst(entry)).Select(position => entry.History.GetAt(position)), entry];
         var current = Memberships(TagsOf(entry));
-        Dictionary<(string Project, string Environment), (int Held, string Tag, bool Protects)> dropped = [];
+        Dictionary<(string Project, string Environment), (int Held, string Tag)> dropped = [];
 
         for (var version = 0; version < versions.Length - 1; version++)
         {
             foreach (var tag in TagsOf(versions[version]))
             {
-                if (ProjectTag.Read(tag) is { Kind: ProjectTagKind.Member, Project: { } project, Environment: { } environment } read
+                if (ProjectTag.Read(tag) is { Kind: ProjectTagKind.Member, Project: { } project, Environment: { } environment }
                     && !current.Contains((project, environment)))
                 {
-                    dropped[(project, environment)] = (version, tag, read.Protects);
+                    dropped[(project, environment)] = (version, tag);
                 }
             }
         }
 
-        foreach (var ((project, environment), (held, tag, protects)) in dropped)
+        foreach (var ((project, environment), (held, tag)) in dropped)
         {
             var after = versions[held + 1];
 
             if (ChangedMoreThanTags(versions[held], after))
             {
-                lost.Add(new LostProjectTag(name, entry.Uuid.ToHexString(), tag, project, environment, protects, after.LastModificationTime.ToUniversalTime()));
+                lost.Add(new LostProjectTag(name, entry.Uuid.ToHexString(), tag, project, environment, after.LastModificationTime.ToUniversalTime()));
             }
         }
     }

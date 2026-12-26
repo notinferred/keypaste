@@ -57,43 +57,6 @@ public sealed class CliLinkSettingsTests
         Assert.Contains(FakeCliLink.Location, _said.Last, StringComparison.Ordinal);
     }
 
-    /// <summary>The shell hook's line runs keypaste, so while a terminal finds none the row offers Link first and shows the line once linked.</summary>
-    [Fact]
-    public async Task The_shell_hook_row_offers_Link_first_while_a_terminal_finds_no_keypaste()
-    {
-        var link = FakeCliLink.At(CliLinkState.Absent);
-        using var home = new TempHome();
-        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
-        using var screen = Screen(home, session, link);
-
-        Assert.True(screen.ShellHookNeedsLink);
-        Assert.False(screen.CopyShellHookCommand.CanExecute(null));
-        Assert.Contains("Link the keypaste command", screen.ShellHookStatus, StringComparison.Ordinal);
-        Assert.DoesNotContain(screen.ShellHookText, screen.ShellHookStatus, StringComparison.Ordinal);
-
-        await screen.LinkCliCommand.PressAsync();
-
-        Assert.False(screen.ShellHookNeedsLink);
-        Assert.True(screen.CopyShellHookCommand.CanExecute(null));
-        Assert.Equal(screen.ShellHookText, screen.ShellHookStatus);
-    }
-
-    [Fact]
-    public void The_shell_hook_row_shows_its_line_where_a_terminal_already_finds_keypaste()
-    {
-        using var home = new TempHome();
-        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
-        using var linked = Screen(home, session, FakeCliLink.At(CliLinkState.ThisCopy));
-        using var earlier = Screen(home, session, FakeCliLink.At(CliLinkState.Absent, earlierCopy: "/opt/homebrew/bin/keypaste"));
-        using var installed = new SettingsViewModel(session, home.Path, new DesktopPreferences(home.Path));
-
-        foreach (var screen in new[] { linked, earlier, installed })
-        {
-            Assert.False(screen.ShellHookNeedsLink);
-            Assert.Equal(screen.ShellHookText, screen.ShellHookStatus);
-        }
-    }
-
     /// <summary>Homebrew's cask links the app's own keypaste, so Settings says where a terminal runs it and offers no link of its own.</summary>
     [Fact]
     public void A_terminal_that_runs_this_copy_from_Homebrews_link_is_shown_as_linked()
@@ -106,7 +69,6 @@ public sealed class CliLinkSettingsTests
         Assert.Equal($"A terminal runs this app's keypaste from {Homebrew}.", screen.CliLinkText);
         Assert.False(screen.OffersCliLink);
         Assert.False(screen.LinkCliCommand.CanExecute(null));
-        Assert.False(screen.ShellHookNeedsLink);
     }
 
     [Fact]

@@ -16,7 +16,7 @@ public enum ClosedAppOutcome
     /// <summary>The start failed, or the app did not listen for the vault in time: the requester is refused with the reason (SECURITY.md law 7).</summary>
     Failed = 2,
 
-    /// <summary>The app was started, or a start was under way, and nothing waited for it to listen, as for the shell hook's prompt.</summary>
+    /// <summary>The app was started, or a start was under way, and nothing waited for it to listen; the start itself waits on it.</summary>
     Started = 3,
 }
 
@@ -41,8 +41,8 @@ public sealed record ClosedAppStart(ClosedApp App, string Vault);
 /// listening is waited on; once it is let go with no mark left, the app is started as for keypaste closed.
 /// </para>
 /// <para>
-/// The stamp of each start is a file under the home's <c>sessions</c> folder holding its time and whether it failed, since a terminal's
-/// <c>keypaste run</c> is a new process each time.
+/// The stamp of each start is a file under the home's <c>sessions</c> folder holding its time and whether it failed, since each command typed in a
+/// terminal is a new process.
 /// </para>
 /// </remarks>
 public sealed class ClosedApp

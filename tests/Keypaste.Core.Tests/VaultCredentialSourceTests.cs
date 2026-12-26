@@ -35,6 +35,9 @@ public sealed class VaultCredentialSourceTests : IDisposable
     private static readonly EntryName _database = new("env/dev", "DATABASE");
 
     private readonly string _directory;
+    private const string _handleShaped = "k2_0123456789abcdef";
+    private const string _earlierShaped = "k1_0123456789abcdef";
+
     private readonly Vault _vault;
 
     public VaultCredentialSourceTests()
@@ -59,9 +62,10 @@ public sealed class VaultCredentialSourceTests : IDisposable
         _vault.AddEntry(new VaultEntry { GroupPath = "a", Title = "b/c", Password = "slash-in-title" });
         _vault.AddEntry(new VaultEntry { GroupPath = "a/b", Title = "c", Password = "slash-in-group" });
 
-        // An entry whose title is shaped exactly like a handle, which is why resolution has to
-        // fall back to a path match rather than stopping when no handle matches.
-        _vault.AddEntry(new VaultEntry { GroupPath = "env/dev", Title = "k1_0123456789abcdef", Password = "titled-like-a-handle" });
+        // Entries titled exactly like a handle, in the root group so that their whole path is one.
+        _vault.AddEntry(new VaultEntry { GroupPath = "", Title = _handleShaped, Password = "titled-like-a-handle" });
+        _vault.AddEntry(new VaultEntry { GroupPath = "", Title = _earlierShaped, Password = "titled-like-an-earlier-handle" });
+        _vault.AddEntry(new VaultEntry { GroupPath = "env/dev", Title = _handleShaped, Password = "in-a-folder" });
 
         // What an agent is answered from is the vault as saved.
         _vault.Save();
@@ -166,29 +170,36 @@ public sealed class VaultCredentialSourceTests : IDisposable
     }
 
     [Fact]
-    public void AHandleResolvesToTheEntryItWasDerivedFrom()
+    public void AHandleResolvesToTheEntryItBelongsTo()
     {
-        var handle = EntryHandle.For(new EntryName("env/dev", "STRIPE_KEY"));
+        var handle = TestItems.HandleIn(_vault, new EntryName("env/dev", "STRIPE_KEY"));
 
         Assert.Equal(SentinelPassword, Read(handle, "password"), StringComparer.Ordinal);
     }
 
     /// <summary>
-    /// The reason resolution does not stop at "no handle matched". An entry may legitimately be
-    /// titled something handle-shaped, and if a failed handle lookup were final that entry would
-    /// be permanently unreachable — which is a data-loss bug wearing a security bug's clothes.
+    /// A title is text anyone who can edit the vault writes, so one that copies a handle must not answer to it: the
+    /// handle may have named an item that is gone, and the agent would be given the other's secret in its place.
     /// </summary>
-    [Fact]
-    public void AnEntryTitledLikeAHandle_IsStillReachableByItsPath()
+    [Theory]
+    [InlineData(_handleShaped)]
+    [InlineData(_earlierShaped)]
+    public void AnEntryTitledLikeAHandle_IsNeverReachedByThatTitle_ButStillByItsOwnHandle(string title)
     {
-        Assert.Equal("titled-like-a-handle", Read("env/dev/k1_0123456789abcdef", "password"), StringComparer.Ordinal);
+        Assert.False(Source().TryResolve(title, out var name, out var failure));
+        Assert.Null(name);
+        Assert.Equal(CredentialFailure.NotFound, failure);
+        Assert.False(Source().TryChoose(title, out var items, out _));
+        Assert.Empty(items);
+
+        Assert.StartsWith("titled-like-a", Read(TestItems.HandleIn(_vault, new EntryName(string.Empty, title)), "password"), StringComparison.Ordinal);
+        Assert.Equal("in-a-folder", Read($"env/dev/{_handleShaped}", "password"), StringComparer.Ordinal);
     }
 
     /// <summary>
     /// Both halves in one test, because either alone would be misleading. Refusing the ambiguous
     /// path is the fail-closed half; still reaching each entry by handle is what stops that
-    /// refusal from being a permanent lockout, and is the entire justification for
-    /// <see cref="EntryHandle"/>'s NUL separator.
+    /// refusal from being a permanent lockout.
     /// </summary>
     [Fact]
     public void ACollidingPath_IsRefused_ButEachEntryIsStillReachableByItsHandle()
@@ -197,8 +208,8 @@ public sealed class VaultCredentialSourceTests : IDisposable
         Assert.Null(name);
         Assert.Equal(CredentialFailure.Ambiguous, failure);
 
-        Assert.Equal("slash-in-title", Read(EntryHandle.For(new EntryName("a", "b/c")), "password"), StringComparer.Ordinal);
-        Assert.Equal("slash-in-group", Read(EntryHandle.For(new EntryName("a/b", "c")), "password"), StringComparer.Ordinal);
+        Assert.Equal("slash-in-title", Read(TestItems.HandleIn(_vault, new EntryName("a", "b/c")), "password"), StringComparer.Ordinal);
+        Assert.Equal("slash-in-group", Read(TestItems.HandleIn(_vault, new EntryName("a/b", "c")), "password"), StringComparer.Ordinal);
     }
 
     [Fact]

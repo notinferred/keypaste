@@ -7,8 +7,8 @@ Open your vault with its master password, then, if you turn it on, with Touch ID
 ## Unlock with your master password
 
 1. Open keypaste. It shows your vault's unlock screen.
-2. Type your master password and click **Unlock**.
-3. If the vault needs a key file or a YubiKey too, click **Unlock with a key file too** or **Unlock with a YubiKey too**, choose it, and touch the YubiKey when asked.
+2. If the vault needs a key file or a YubiKey too, click **Use a key** and choose it. keypaste remembers a key file for next time.
+3. Type your master password and press Enter. Touch the YubiKey when asked.
 
 ## Unlock with Touch ID or Windows Hello
 
@@ -17,13 +17,13 @@ Touch ID and Windows Hello are off until you turn them on, for each vault on eac
 1. Unlock with your master password.
 2. Open **Settings › This vault** and turn on **Touch ID** or **Windows Hello** under **Unlock methods**. Confirm when it asks. The same choice may be waiting under **Suggestions** in the sidebar.
 3. When keypaste has locked, open it again.
-4. Click **Unlock with Touch ID** on a Mac, or **Unlock with Windows Hello** on Windows. When your Mac can't read a fingerprint, such as with its lid closed, click **Unlock with your Mac password** and enter the password you log in to your Mac with.
+4. Click **Use Touch ID** on a Mac, or **Use Windows Hello** on Windows. When your Mac can't read a fingerprint, such as with its lid closed, it asks for the password you log in to your Mac with instead.
 
 While it is on, keypaste asks for it once each time you unlock with your master password, so that it can reopen the vault next time. If you cancel, the vault still opens.
 
 When you bring keypaste forward yourself, from the Dock, the menu bar or the tray, it asks for Touch ID or Windows Hello straight away.
 
-![The unlock screen offering Unlock with Windows Hello; a Mac offers Touch ID in its place](images/unlock-touch-id.png)
+![The unlock screen offering Use Windows Hello; a Mac offers Touch ID in its place](images/unlock-touch-id-dark.png)
 
 ## When keypaste locks
 

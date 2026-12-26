@@ -5,63 +5,17 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Keypaste.Core.Internal;
 
-/// <summary>Who owns a name in a folder, as far as the system said.</summary>
-internal enum FileOwner
-{
-    /// <summary>The user this process runs as.</summary>
-    ThisUser = 0,
-
-    /// <summary>Another user.</summary>
-    AnotherUser = 1,
-
-    /// <summary>The system could not be asked, or did not answer.</summary>
-    Unknown = 2,
-}
-
-/// <summary>On macOS and Linux: who owns a name, and a file opened for reading only when it is a regular file.</summary>
+/// <summary>On macOS and Linux: a file opened for reading only when it is a regular file.</summary>
 /// <remarks>
-/// <para>
 /// .NET reports a FIFO or a device as an ordinary file of length zero, and opening a FIFO waits for a writer. So a file keypaste reads
 /// by itself is opened here without waiting, refused unless it can seek, as only a regular file here can, and read through that same
 /// descriptor: nothing can be swapped in between the check and the read.
-/// </para>
-/// <para>
-/// .NET has no public call for a file's owner, and <c>struct stat</c> differs between macOS and Linux and between Linux's x64 and arm64.
-/// The owner is read through the runtime's own native shim, the call <see cref="FileInfo"/> makes, whose first fields hold the same
-/// place in every .NET since 3.0. That shim is not a public interface, so any failure to call it answers <see cref="FileOwner.Unknown"/>,
-/// which the caller refuses.
-/// </para>
 /// </remarks>
 [UnsupportedOSPlatform("windows")]
 internal static class UnixFileFacts
 {
     private const int _readOnly = 0;
     private const int _noSuchFile = 2;
-
-    /// <summary>The user this process runs as.</summary>
-    internal static uint CurrentUser => GetEUid();
-
-    /// <summary>Who owns the name itself, a link described rather than followed.</summary>
-    /// <param name="path">The name.</param>
-    /// <returns>Its owner, or <see cref="FileOwner.Unknown"/> when nothing is there or the system could not be asked.</returns>
-    internal static FileOwner OwnerOf(string path)
-    {
-        ArgumentNullException.ThrowIfNull(path);
-
-        try
-        {
-            if (LStat(Encoding.UTF8.GetBytes(path + '\0'), out var status) != 0)
-            {
-                return FileOwner.Unknown;
-            }
-
-            return status.Uid == CurrentUser ? FileOwner.ThisUser : FileOwner.AnotherUser;
-        }
-        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or MarshalDirectiveException)
-        {
-            return FileOwner.Unknown;
-        }
-    }
 
     /// <summary>
     /// Opens a file for reading without following a link at its last step and without waiting for a writer, and keeps it open only
@@ -130,12 +84,6 @@ internal static class UnixFileFacts
         }
     }
 
-    [DllImport("libSystem.Native", EntryPoint = "SystemNative_LStat", ExactSpelling = true, SetLastError = true)]
-    private static extern int LStat(byte[] nulTerminatedPath, out FileStatus output);
-
-    [DllImport("libc", EntryPoint = "geteuid", ExactSpelling = true)]
-    private static extern uint GetEUid();
-
     // Declared without open's variadic mode, which a read never takes, since arm64 macOS passes variadic arguments differently.
     [DllImport("libc", EntryPoint = "open", ExactSpelling = true, SetLastError = true)]
     private static extern int Open(byte[] nulTerminatedPath, int flags);
@@ -152,23 +100,5 @@ internal static class UnixFileFacts
         internal static int NoFollow { get; } = OperatingSystem.IsMacOS() ? 0x100
             : RuntimeInformation.ProcessArchitecture is Architecture.Arm64 or Architecture.Arm ? 0x8000
             : 0x20000;
-    }
-
-    // The runtime's FileStatus: Flags, Mode, Uid and Gid first, then times and sizes, padded past any field a later runtime adds.
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FileStatus
-    {
-        internal int Flags;
-        internal int Mode;
-        internal uint Uid;
-        internal uint Gid;
-
-        internal Padding Rest;
-    }
-
-    [System.Runtime.CompilerServices.InlineArray(32)]
-    private struct Padding
-    {
-        private long _element;
     }
 }

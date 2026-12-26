@@ -224,14 +224,13 @@ public sealed class MacCliLinkTests : IDisposable
     }
 
     [Fact]
-    public void A_terminal_that_already_runs_this_copy_from_Homebrews_link_needs_no_link_of_keypastes()
+    public void A_terminal_that_already_runs_this_copy_from_Homebrews_link_is_told_apart()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), _posix);
 
         var target = Bundle("keypaste.app");
         var link = For(target, new Runner(Succeeds));
         Directory.CreateDirectory(Path.GetDirectoryName(Homebrew)!);
-        Assert.True(link.Read().NeedsLink);
 
         // Homebrew's cask links the app's own keypaste into its bin.
         File.CreateSymbolicLink(Homebrew, target);
@@ -240,7 +239,6 @@ public sealed class MacCliLinkTests : IDisposable
         Assert.Equal(CliLinkState.Absent, status.State);
         Assert.Equal(Homebrew, status.ThisCopyAt);
         Assert.Null(status.EarlierCopy);
-        Assert.False(status.NeedsLink);
     }
 
     [Fact]

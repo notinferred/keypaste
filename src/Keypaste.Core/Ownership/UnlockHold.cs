@@ -30,7 +30,7 @@ public enum UnlockHoldOutcome
 
 /// <summary>
 /// The requester's side of Waiting to unlock (S-0008b): puts the request on the locked vault's unlock screen and asks every quarter
-/// second how it stands, for up to <see cref="WaitingToUnlock.Expiry"/>, so an agent's bridge, <c>keypaste run</c> and the shell hook
+/// second how it stands, for up to <see cref="WaitingToUnlock.Expiry"/>, so an agent's bridge and a terminal's command
 /// go on once the person unlocks instead of refusing at once.
 /// </summary>
 /// <remarks>

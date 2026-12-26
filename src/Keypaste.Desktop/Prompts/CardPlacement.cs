@@ -8,27 +8,24 @@ using Keypaste.Desktop.Views.Shell;
 namespace Keypaste.Desktop.Prompts;
 
 /// <summary>
-/// Where a card opens on each system, as DESIGN's platform notes draw it: under the menu bar icon on macOS, above the tray
-/// at the bottom right on Windows, and under the top bar's status area at the top right on Linux.
+/// Where a card opens on each system: under the menu bar icon on macOS, at the top right on Windows, clear of the system's
+/// own notices at the bottom right, and under the top bar's status area at the top right on Linux.
 /// </summary>
 /// <remarks>
 /// Only macOS can tell where keypaste's icon is (<see cref="MacStatusItem"/>). Windows gives no tray icon position through
 /// Avalonia, and on Linux the icon is an AppIndicator (StatusNotifierItem) whose host, the desktop's panel, draws it and its
-/// menu and tells the app nothing about where; so there the card takes the corner of the work area the tray sits in, which
-/// is the system's own work area and so stays clear of the taskbar or the top bar wherever they are.
+/// menu and tells the app nothing about where; so there the card takes the top right corner of the system's own work area,
+/// which stays clear of the taskbar or the top bar wherever they are.
 /// </remarks>
 internal static class CardPlacement
 {
-    /// <summary>How far a card's edge stays from the edges of the work area it opens at on this system; one with a gap at the bottom opens there.</summary>
+    /// <summary>How far a card's edge stays from the edges of the work area it opens at on this system.</summary>
     internal static Thickness Gap => Token.Of<Thickness>(
         OperatingSystem.IsMacOS() ? "KpCardGapMac" : OperatingSystem.IsWindows() ? "KpCardGapWindows" : "KpCardGapLinux");
 
-    /// <summary>Whether a card opens at the bottom of the work area on this system.</summary>
-    internal static bool AtBottom => Gap.Bottom > 0;
-
     /// <summary>
     /// Where a card's window goes, in the screen's units, so its card sits <paramref name="gap"/> in from the edges it opens at and none of
-    /// it leaves the work area, wherever the taskbar is; centred under <paramref name="icon"/> when one is known.
+    /// it leaves the work area, wherever the taskbar is; centred under <paramref name="icon"/> when one is there.
     /// </summary>
     /// <param name="screen">The screen's work area.</param>
     /// <param name="window">The window's size, shadow band included, in device-independent pixels.</param>
@@ -44,9 +41,7 @@ internal static class CardPlacement
         var leftmost = area.X + Units(gap.Right - band.Left);
         var rightmost = Math.Max(leftmost, area.Right - size.Width + Units(band.Right - gap.Right));
         var x = icon is { } under ? Math.Clamp(under.X + (under.Width / 2) - (size.Width / 2), leftmost, rightmost) : rightmost;
-        var y = gap.Bottom > 0
-            ? Math.Max(area.Y - Units(band.Top), area.Bottom - size.Height + Units(band.Bottom - gap.Bottom))
-            : area.Y + Math.Max(0, Units(gap.Top - band.Top));
+        var y = area.Y + Math.Max(0, Units(gap.Top - band.Top));
         return new PixelPoint(x, y);
     }
 
@@ -60,7 +55,57 @@ internal static class CardPlacement
         }
     }
 
+    /// <summary>Moves a notice to where a card opens, or clear of <paramref name="card"/> while one is there.</summary>
+    internal static void Place(PromptWindow notice, PromptWindow? card)
+    {
+        Place(notice);
+
+        if (card is not { IsVisible: true } || notice.Screens is not { Primary: { } screen })
+        {
+            return;
+        }
+
+        var area = ScreenArea.Of(screen);
+        notice.Position = ClearOf(
+            area.WorkingArea,
+            Drawn(notice.Position, notice, area.Scaling),
+            Drawn(card.Position, card, area.Scaling),
+            (int)Math.Round(Gap.Top * area.Scaling)) - Corner(notice, area.Scaling);
+    }
+
+    /// <summary>Where a notice goes beside a card, both as drawn without their shadows: under the card, or at its left where that leaves the work area.</summary>
+    /// <param name="area">The work area.</param>
+    /// <param name="notice">The notice where it would open.</param>
+    /// <param name="card">The card.</param>
+    /// <param name="gap">The room between them.</param>
+    internal static PixelPoint ClearOf(PixelRect area, PixelRect notice, PixelRect card, int gap)
+    {
+        if (!notice.Intersects(card))
+        {
+            return notice.Position;
+        }
+
+        var y = card.Bottom + gap;
+        return y + notice.Height <= area.Bottom ? new PixelPoint(notice.X, y) : new PixelPoint(card.X - gap - notice.Width, notice.Y);
+    }
+
+    private static PixelPoint Corner(PromptWindow window, double scaling) =>
+        new((int)Math.Round(window.ShadowBand.Left * scaling), (int)Math.Round(window.ShadowBand.Top * scaling));
+
+    private static PixelRect Drawn(PixelPoint position, PromptWindow window, double scaling) =>
+        new(position + Corner(window, scaling), PixelSize.FromSize(window.ClientSize.Deflate(window.ShadowBand), scaling));
+
+    /// <summary>
+    /// Whether an icon is in the menu bar of the screen a card opens on. macOS says it is in the screen's bottom left corner until it has placed
+    /// it, about a second after the app starts, and beside the screen when the bar has no room for it.
+    /// </summary>
+    /// <param name="icon">The icon's frame.</param>
+    /// <param name="screen">The whole screen.</param>
+    /// <param name="work">Its work area, which starts under the menu bar.</param>
+    internal static bool IsInMenuBar(PixelRect icon, PixelRect screen, PixelRect work) =>
+        icon.X >= screen.X && icon.Right <= screen.Right && icon.Y >= screen.Y && icon.Center.Y < work.Y;
+
     // The menu bar icon in the screen's units on macOS, else null.
     private static PixelRect? Icon(Screen screen, double scaling) =>
-        MacStatusItem.Frame(screen.Bounds.Height / scaling) is { } frame ? PixelRect.FromRect(frame, scaling) : null;
+        MacStatusItem.Frame(screen.Bounds.Height / scaling) is { } frame && PixelRect.FromRect(frame, scaling) is var icon && IsInMenuBar(icon, screen.Bounds, screen.WorkingArea) ? icon : null;
 }

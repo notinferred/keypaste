@@ -7,7 +7,8 @@ namespace Keypaste.Core;
 /// </summary>
 /// <remarks>
 /// Only these names, spelled exactly: KeePass items often keep a secret in an unprotected field, so any other unprotected
-/// field is masked and released as a protected one is. Protecting one of these fields makes it secret again. A name only one
+/// field is masked and released as a protected one is. Protecting one of these fields makes it secret again, but
+/// for a project's value, which keypaste protects itself and an address built in the same item still reads (<see cref="FillsIn"/>). A name only one
 /// kind's set holds, such as a card's Brand or an identity's Company, is plain only on an item of that kind, so a project's
 /// variable of that name stays secret.
 /// </remarks>
@@ -59,6 +60,14 @@ public static class KnownPlainFields
 
         return !isProtected && (_anyKind.Contains(name) || (_ofKind.TryGetValue(kind, out var names) && names.Contains(name)));
     }
+
+    /// <summary>Whether a placeholder in a value of the same item fills in from a field of this name.</summary>
+    /// <param name="name">The field's name.</param>
+    /// <param name="isProtected">Whether the item protects it, which refuses it: the person or another app made it secret.</param>
+    /// <param name="fillsThoughHidden">Whether it is a value of a project, which keypaste protects itself, so it stays part of the address built from it.</param>
+    /// <param name="kind">The item's kind.</param>
+    /// <returns><see langword="true"/> for one of the names, unprotected or a project's value.</returns>
+    internal static bool FillsIn(string name, bool isProtected, bool fillsThoughHidden, ItemKind kind) => IsPlain(name, isProtected && !fillsThoughHidden, kind);
 
     /// <summary>Whether some kind's set keeps a field of this name plain.</summary>
     internal static bool IsPlainOnSomeKind(string name) => _anyKind.Contains(name) || _ofKind.Values.Any(names => names.Contains(name));

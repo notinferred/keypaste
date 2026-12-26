@@ -59,6 +59,9 @@ public sealed record AuditEntry
     /// <summary>The UUID, as hex, of the item the line is about, or empty where the line names none, as every line before items were named.</summary>
     public string Item { get; init; } = string.Empty;
 
+    /// <summary>The IDs of the project and stage the line is about, whose names are empty since <see cref="Entry"/> has them; null when it names none.</summary>
+    public AuditPlace? Place { get; init; }
+
     /// <summary>The field the agent asked for, or empty.</summary>
     public string Field { get; init; } = string.Empty;
 
@@ -103,8 +106,30 @@ public sealed record AuditEntry
     /// <summary>On an agent's request for a value, its bridge's label when that names one agent; empty otherwise.</summary>
     public string RequesterLabel { get; init; } = string.Empty;
 
+    /// <summary>The <c>--expose</c> patterns an agent's bridge was started with, as the line records them; empty where it records none.</summary>
+    internal IReadOnlyList<string> Exposure { get; init; } = [];
+
     /// <summary>Each entry a run or token line released or asked about, sanitized; empty otherwise.</summary>
     public IReadOnlyList<string> Entries { get; init; } = [];
+
+    /// <summary>The ID every line about one request shares, or empty on a line written before lines named their request.</summary>
+    public string Request { get; init; } = string.Empty;
+
+    /// <summary>What settled the request, or null when the line doesn't say.</summary>
+    public AuditDecider? Decided { get; init; }
+
+    /// <summary>The UUID, as hex, of each item a line about several names; empty otherwise.</summary>
+    public IReadOnlyList<string> Items { get; init; } = [];
+
+    /// <summary>On an answered listing or search, the items it showed, which is not a use of them; otherwise null, as on a line written before lines said.</summary>
+    /// <remarks>Its list is empty when <see cref="AuditShown.SameAs"/> names a line not read with it; <see cref="AuditReader.WithEarlierLists"/> fills it in.</remarks>
+    public AuditShown? Shown { get; init; }
+
+    /// <summary>On a listing the bridge says it asked for only to find which vault holds an item, the items it was sent, read as <see cref="Shown"/> is; otherwise null.</summary>
+    public AuditShown? Located { get; init; }
+
+    /// <summary>On the second line of a search of several vaults, which shares its <see cref="Request"/>, the items the bridge says the agent's answer names; otherwise null.</summary>
+    public AuditShown? Answered { get; init; }
 
     /// <summary>The command a run line names, sanitized, or empty.</summary>
     public string Command { get; init; } = string.Empty;
@@ -299,7 +324,7 @@ public static class AuditReader
 
         MarkUnreadReasons(read);
 
-        entries = read;
+        entries = WithEarlierLists(read);
         unreadable = skipped;
         error = string.Empty;
         return true;
@@ -318,7 +343,8 @@ public static class AuditReader
     /// written. A file shorter than <paramref name="from"/>, or one that no longer begins with the bytes it began
     /// with, was replaced, as compacting it does, so it is read again from its start, which a caller sees as
     /// <paramref name="next"/> numbering lines from one again.
-    /// <see cref="AuditEntry.ReasonUnread"/> is not computed here: it needs the whole file.
+    /// <see cref="AuditEntry.ReasonUnread"/> is not computed here: it needs the whole file. Nor is a list of items an earlier line
+    /// holds, which <see cref="WithEarlierLists"/> fills in once the reads are joined.
     /// </remarks>
     public static bool TryReadFrom(
         string path,
@@ -408,6 +434,38 @@ public static class AuditReader
         next = new AuditPosition(start.Offset + complete, number, head);
         unreadable = skipped;
         return true;
+    }
+
+    /// <summary>The same records, each listing or search that names an earlier request's list of items holding that list.</summary>
+    /// <param name="entries">The records, in file order.</param>
+    /// <returns>The records; one whose earlier line is not among them keeps its count and an empty list.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="entries"/> is null.</exception>
+    public static IReadOnlyList<AuditEntry> WithEarlierLists(IReadOnlyList<AuditEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+
+        if (!entries.Any(entry => (entry.Shown ?? entry.Located)?.SameAs is not null))
+        {
+            return entries;
+        }
+
+        var lists = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        var resolved = new List<AuditEntry>(entries.Count);
+
+        AuditShown? Whole(AuditShown? list) =>
+            list is { SameAs: { } earlier } && lists.TryGetValue(earlier, out var items) ? list with { Items = items } : list;
+
+        foreach (var entry in entries)
+        {
+            if ((entry.Shown ?? entry.Located) is { Items.Count: > 0 } whole && entry.Request.Length > 0)
+            {
+                lists[entry.Request] = whole.Items;
+            }
+
+            resolved.Add(entry with { Shown = Whole(entry.Shown), Located = Whole(entry.Located) });
+        }
+
+        return resolved;
     }
 
     /// <summary>
@@ -523,6 +581,7 @@ public static class AuditReader
             Tool = tool,
             Entry = EntryPath(args, "entry"),
             Item = Text(args, "item"),
+            Place = PlaceOf(args, sanitized),
             Field = Text(args, "field"),
             Decision = Repeated(root, "decision", sanitized),
             Method = Repeated(root, "method", sanitized),
@@ -539,11 +598,71 @@ public static class AuditReader
             Origin = Repeated(root, "origin", sanitized),
             Requester = Repeated(root, "requester", sanitized),
             RequesterLabel = Repeated(root, "requester_label", sanitized),
+            Exposure = root.TryGetProperty("exposure", out var globs) && globs.ValueKind == JsonValueKind.Array
+                ? [.. globs.EnumerateArray().Where(glob => glob.ValueKind == JsonValueKind.String).Select(glob => glob.GetString()!)]
+                : [],
             Entries = EntryPaths(root, "entries"),
+            Request = Text(root, "request"),
+            Decided = DeciderOf(root, sanitized),
+            Items = Items(root, sanitized),
+            Shown = ShownOf(root, "shown", sanitized),
+            Located = ShownOf(root, "located", sanitized),
+            Answered = ShownOf(root, "answered", sanitized),
             Command = Text(root, "command"),
             Summary = SummaryOf(root),
             Removal = RemovalOf(root),
         };
+    }
+
+    private static AuditPlace? PlaceOf(JsonElement args, Dictionary<string, string> sanitized) =>
+        args.ValueKind == JsonValueKind.Object && args.TryGetProperty("project", out var place) && Repeated(place, "id", sanitized) is { Length: > 0 } project
+            ? new AuditPlace(string.Empty, null) { ProjectId = project, StageId = Repeated(place, "stage", sanitized) is { Length: > 0 } stage ? stage : null }
+            : null;
+
+    private static AuditDecider? DeciderOf(JsonElement root, Dictionary<string, string> sanitized)
+    {
+        if (!root.TryGetProperty("decided", out var decided) || AuditDecider.KindOf(Raw(decided, "by")) is not { } kind)
+        {
+            return null;
+        }
+
+        var rule = Repeated(decided, "rule", sanitized);
+        var name = Repeated(decided, "name", sanitized);
+
+        return new AuditDecider(kind, rule.Length > 0 ? rule : null, name.Length > 0 ? name : null);
+    }
+
+    private static AuditShown? ShownOf(JsonElement root, string name, Dictionary<string, string> sanitized)
+    {
+        if (!root.TryGetProperty(name, out var shown) || shown.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var earlier = Text(shown, "same_as");
+
+        return new AuditShown(Number(shown, "count")) { Items = Items(shown, sanitized), SameAs = earlier.Length > 0 ? earlier : null };
+    }
+
+    /// <summary>The items' IDs a line lists; a text that is no item's UUID is dropped, and one that repeats across lines is kept once.</summary>
+    private static string[] Items(JsonElement parent, Dictionary<string, string> sanitized)
+    {
+        if (!parent.TryGetProperty("items", out var array) || array.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        List<string> items = [];
+
+        foreach (var element in array.EnumerateArray())
+        {
+            if (element.ValueKind == JsonValueKind.String && element.GetString() is { } item && AuditShown.IsItem(item))
+            {
+                items.Add(sanitized.TryGetValue(item, out var kept) ? kept : sanitized[item] = item);
+            }
+        }
+
+        return [.. items];
     }
 
     private static AuditSummary? SummaryOf(JsonElement root)
@@ -559,7 +678,8 @@ public static class AuditReader
                 .Select(count => new AuditFoldCount(
                     Text(count, "tool"),
                     string.Equals(Raw(count, "decision"), "granted", StringComparison.Ordinal) ? AuditDecision.Granted : AuditDecision.Denied,
-                    Number(count, "count")))
+                    Number(count, "count"),
+                    count.TryGetProperty("shown", out _) ? Number(count, "shown") : null))
                 .ToList()
             : [];
 

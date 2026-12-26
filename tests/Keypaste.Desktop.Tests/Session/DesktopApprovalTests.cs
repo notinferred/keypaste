@@ -9,6 +9,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
@@ -18,9 +19,11 @@ using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -52,9 +55,9 @@ public sealed class DesktopApprovalTests
             var reply = app.Ask();
             var window = await app.PromptAsync();
 
-            Assert.Equal(Label, Text(window, "LabelText"));
-            Assert.Equal(EntryPath, Text(window, "EntryText"));
-            Assert.Equal("password", Text(window, "FieldText"));
+            var key = Assert.Single(Asked(window).Keys);
+            Assert.Equal((Label, "DEPLOY_KEY", "password"), (Asked(window).Agent, key.Title, key.Field.Shown));
+            Assert.Equal("Show ci-probe this value?", Text(window, "Question"));
 
             await app.ArmAsync();
             Click(window, "AllowOnce");
@@ -90,10 +93,10 @@ public sealed class DesktopApprovalTests
         {
             await using var app = await PromptedApp.StartAsync(seed: SeedPair);
             var reply = app.Ask(entry: PairPath, exposure: "services/**");
-            var window = Assert.IsType<ItemPickWindow>(await app.PromptAsync());
-            var list = window.FindControl<ListBox>("Candidates")!;
+            var window = Assert.IsType<AgentCardWindow>(await app.PromptAsync());
+            var list = window.FindControl<ListBox>("Options")!;
 
-            Assert.Equal(PairPath, Text(window, "EntryText"));
+            Assert.Equal("Which one should ci-probe see?", Text(window, "Question"));
             Assert.Equal(2, list.ItemCount);
             Assert.Null(list.SelectedItem);
             AssertNothingFocused(window, "the picker opened with a control focused");
@@ -123,7 +126,7 @@ public sealed class DesktopApprovalTests
             await using var app = await PromptedApp.StartAsync(seed: SeedPair);
             var reply = app.Ask(entry: PairPath, exposure: "services/**");
             var window = await app.PromptAsync();
-            var list = window.FindControl<ListBox>("Candidates")!;
+            var list = window.FindControl<ListBox>("Options")!;
             list.SelectedIndex = 0;
             await app.ArmAsync();
 
@@ -212,11 +215,10 @@ public sealed class DesktopApprovalTests
         });
 
     /// <summary>
-    /// A card nobody answers denies at its time, and stays up saying it expired and nothing was given, its answers gone, until
-    /// dismissed, so the next card never appears under a click aimed at it.
+    /// A card nobody answers denies at its time and closes.
     /// </summary>
     [Fact]
-    public Task A_timeout_denies_and_leaves_the_card_saying_it_expired_until_dismissed() =>
+    public Task A_timeout_denies_and_closes_the_card() =>
         HeadlessSession.On(async () =>
         {
             await using var app = await PromptedApp.StartAsync();
@@ -230,22 +232,17 @@ public sealed class DesktopApprovalTests
             Assert.NotNull(answered);
             Assert.Equal((AuditDecision.Denied, AuditMethod.TimedOut), (answered.Decision, answered.Method));
             Assert.Null(answered.Value);
-            var card = (PromptViewModel)window.DataContext!;
-            await PromptedApp.UntilAsync(() => card.IsExpired);
-            Assert.True(window.IsVisible, "the expired card came down before it was dismissed");
-            Assert.False(card.AllowOnceCommand.CanExecute(null));
-            Assert.False(app.Authority.ShowPrompt());
-
-            Key(window, PhysicalKey.Escape);
             await PromptedApp.WithdrawnAsync(window);
+            Assert.False(((PromptViewModel)window.DataContext!).IsExpired);
+            Assert.False(app.Authority.ShowPrompt());
         });
 
     /// <summary>
     /// A bridge that withdraws its request, as it does when its client cancels, is answered as cancelled and hangs up, and its
-    /// card stays saying it expired until dismissed.
+    /// card closes.
     /// </summary>
     [Fact]
-    public Task A_bridge_that_withdraws_its_request_leaves_the_card_saying_it_expired() =>
+    public Task A_bridge_that_withdraws_its_request_closes_the_card() =>
         HeadlessSession.On(async () =>
         {
             await using var app = await PromptedApp.StartAsync();
@@ -260,12 +257,8 @@ public sealed class DesktopApprovalTests
             Assert.NotNull(answered);
             Assert.Equal((AuditDecision.Denied, AuditMethod.Cancelled), (answered.Decision, answered.Method));
             Assert.Null(answered.Value);
-            var card = (PromptViewModel)window.DataContext!;
-            await PromptedApp.UntilAsync(() => card.IsExpired);
-            Assert.Equal(PromptViewModel.ExpiredText, "Expired, nothing was given.");
-
-            card.DismissCommand.Execute(null);
             await PromptedApp.WithdrawnAsync(window);
+            Assert.False(((PromptViewModel)window.DataContext!).IsExpired);
         });
 
     /// <summary>
@@ -281,13 +274,14 @@ public sealed class DesktopApprovalTests
         {
             Window? shown = null;
             channel.Shown += (_, window) => shown = window;
-            var prompt = ApprovalPrompt.For("claude-code", new EntryName("env/ci", "DEPLOY_KEY"), "password", "deploy");
+            using AgentCardSample on = new();
+            var question = on.Question(on.Migrate());
 
-            var asking = channel.AskAsync(prompt, Token).AsTask();
+            var asking = channel.AskAsync(question, Token).AsTask();
             await PromptedApp.UntilAsync(() => shown is not null);
 
             shown!.Close();
-            Assert.Equal(ApprovalAnswer.Denied, await asking.WaitAsync(_wait, Token));
+            Assert.Equal(ApprovalAnswer.Denied, (await asking.WaitAsync(_wait, Token)).Answer);
         });
     }
 
@@ -303,13 +297,14 @@ public sealed class DesktopApprovalTests
             var drawn = 0;
             channel.Shown += (_, _) => drawn++;
             using var withdrawn = new CancellationTokenSource();
-            var prompt = ApprovalPrompt.For("claude-code", new EntryName("env/ci", "DEPLOY_KEY"), "password", "deploy");
+            using AgentCardSample on = new();
+            var question = on.Question(on.Migrate());
 
-            var asking = channel.AskAsync(prompt, withdrawn.Token).AsTask();
+            var asking = channel.AskAsync(question, withdrawn.Token).AsTask();
             withdrawn.Cancel();
             WindowInput.Drain();
 
-            Assert.Equal(ApprovalAnswer.Denied, await asking.WaitAsync(_wait, Token));
+            Assert.Equal(ApprovalAnswer.Denied, (await asking.WaitAsync(_wait, Token)).Answer);
             Assert.Equal(0, drawn);
         });
 
@@ -325,10 +320,11 @@ public sealed class DesktopApprovalTests
             var drawn = 0;
             channel.Shown += (_, _) => drawn++;
             using var withdrawn = new CancellationTokenSource();
-            var prompt = ApprovalPrompt.For("claude-code", new EntryName("env/ci", "DEPLOY_KEY"), "password", "deploy");
+            using AgentCardSample on = new();
+            var question = on.Question(on.Migrate());
             var token = Token;
 
-            var asking = channel.AskAsync(prompt, withdrawn.Token).AsTask();
+            var asking = channel.AskAsync(question, withdrawn.Token).AsTask();
 
             // Registered after the channel's callback, so it runs first and holds the channel's back.
             using var held = new ManualResetEventSlim();
@@ -339,8 +335,46 @@ public sealed class DesktopApprovalTests
             await cancelling;
             WindowInput.Drain();
 
-            Assert.Equal(ApprovalAnswer.Denied, await asking.WaitAsync(_wait, Token));
+            Assert.Equal(ApprovalAnswer.Denied, (await asking.WaitAsync(_wait, Token)).Answer);
             Assert.Equal(0, drawn);
+        });
+
+    /// <summary>
+    /// The value typed on a card reaches whoever asked only with the person's Save, and a notice that this system can't hide the window
+    /// from captures neither answers the card nor takes the keyboard from its field.
+    /// </summary>
+    [Theory]
+    [InlineData("AllowOnce", true)]
+    [InlineData("Deny", false)]
+    public Task A_typed_value_is_handed_over_only_by_Save_and_the_capture_notice_answers_nothing(string answer, bool isGiven) =>
+        HeadlessSession.On(async () =>
+        {
+            const string typed = "typed-for-the-card-only";
+            var clock = new ManualClock();
+            var warning = new CaptureWarning();
+            var channel = new WindowApprovalChannel(clock, ApprovalLimits.Default.Window, screen: new SharedPromptScreen(clock) { CaptureWarning = warning });
+            List<Window> shown = [];
+            channel.Shown += (_, window) => shown.Add(window);
+            using AgentCardSample on = new();
+            var question = on.Question(on.AddCron());
+            var asked = channel.AskAsync(question, Token).AsTask();
+            await PromptedApp.UntilAsync(() => shown.Count == 1 && shown[0].IsVisible);
+
+            var card = Assert.IsType<AgentCardViewModel>(shown[0].DataContext);
+            WindowInput.Tap(shown[0], shown[0].GetVisualDescendants().OfType<Control>().Single(control => control.Name == "ValueInput"));
+            WindowInput.Type(shown[0], typed[..5]);
+            warning.Report(true);
+            WindowInput.Drain();
+            Assert.True(Assert.Single(shown[0].GetVisualDescendants().OfType<CaptureWarningView>()).IsEffectivelyVisible);
+            Assert.False(card.IsAnswered);
+            WindowInput.Type(shown[0], typed[5..]);
+            Assert.Equal(typed.Length, card.Value!.MaskedLength);
+
+            clock.Advance(PromptWindow.FrontDelay);
+            Click(shown[0], answer);
+            var given = await asked.WaitAsync(_wait, Token);
+            Assert.Equal(isGiven, given.Allows);
+            Assert.Equal(isGiven ? typed : null, given.TakeValue());
         });
 
     /// <summary>
@@ -358,7 +392,8 @@ public sealed class DesktopApprovalTests
             channel.Shown += (_, _) => drawn++;
             var recorded = new HeldPrompt(channel, Token);
             using var gate = new ApprovalGate(recorded, clock, ApprovalLimits.Default);
-            var handler = new HeldAtTheGate(gate, Token);
+            using AgentCardSample on = new();
+            var handler = new HeldAtTheGate(gate, on.Question(on.Migrate()), Token);
             var pipe = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
             using var listener = new ApproverListener(pipe, handler);
             using var stop = new CancellationTokenSource();
@@ -377,7 +412,7 @@ public sealed class DesktopApprovalTests
                     Assert.False(gateToken.IsCancellationRequested, _holdRanLate);
                     asked.Drained.Set();
 
-                    Assert.Equal(ApprovalAnswer.Cancelled, await asked.Answer.WaitAsync(_wait, Token));
+                    Assert.Equal(ApprovalAnswer.Cancelled, (await asked.Answer.WaitAsync(_wait, Token)).Answer);
                     WindowInput.Drain();
                 }
             }
@@ -407,7 +442,7 @@ public sealed class DesktopApprovalTests
         return handler.Next();
     }
 
-    public static TheoryData<string> PromptedKinds => new() { "credential", "env", "run" };
+    public static TheoryData<string> PromptedKinds => new() { "credential", "run" };
 
     /// <summary>
     /// Why a hold proved nothing: it waits only if it runs before the links below the token it holds,
@@ -418,7 +453,7 @@ public sealed class DesktopApprovalTests
     /// <summary>
     /// The app's own composition carries a bridge's hang-up to the prompt's show job along every path
     /// that asks a person: through <c>SessionAuthority</c> and <c>ApproverHandler</c> for a field, and
-    /// through the env resolver for an env set and an agent's run.
+    /// through the env resolver for an agent's run.
     /// </summary>
     [Theory]
     [MemberData(nameof(PromptedKinds))]
@@ -445,7 +480,7 @@ public sealed class DesktopApprovalTests
             Assert.False(asked.Gate.IsCancellationRequested, _holdRanLate);
             asked.Drained.SetResult();
 
-            Assert.Equal(ApprovalAnswer.Denied, await asked.Answer.WaitAsync(_wait, Token));
+            Assert.Equal(ApprovalAnswer.Denied, (await asked.Answer.WaitAsync(_wait, Token)).Answer);
             WindowInput.Drain();
             Assert.Empty(app.Windows);
         });
@@ -609,10 +644,6 @@ public sealed class DesktopApprovalTests
                 Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (credential.Decision, credential.Method));
                 Assert.Equal(Sentinel, credential.Value);
                 break;
-            case EnvReply env:
-                Assert.Equal(EnvOutcome.Resolved, env.Set.Outcome);
-                Assert.Equal(Sentinel, Assert.Single(env.Set.Variables).Value);
-                break;
             case RunReply run:
                 Assert.Equal((EnvOutcome.Resolved, AuditMethod.Prompt), (run.Set.Outcome, run.Method));
                 Assert.Equal(Sentinel, Assert.Single(run.Set.Variables).Value);
@@ -631,10 +662,6 @@ public sealed class DesktopApprovalTests
             case CredentialReply credential:
                 Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (credential.Decision, credential.Method));
                 Assert.Null(credential.Value);
-                break;
-            case EnvReply env:
-                Assert.Equal(EnvOutcome.Declined, env.Set.Outcome);
-                Assert.Empty(env.Set.Variables);
                 break;
             case RunReply run:
                 Assert.Equal((EnvOutcome.Declined, AuditMethod.Prompt), (run.Set.Outcome, run.Method));
@@ -866,7 +893,8 @@ public sealed class DesktopApprovalTests
     public Task A_prompt_that_opens_without_focus_is_drawn_inactive_until_it_is_activated() =>
         HeadlessSession.On(() =>
         {
-            var window = new ApprovalWindow(new ApprovalViewModel(ApprovalPrompt.For("claude-code", new EntryName("env/ci", "DEPLOY_KEY"), "password", "deploying", "work laptop")))
+            using AgentCardSample on = new();
+            var window = new AgentCardWindow(on.Card(on.Migrate()))
             {
                 ShowActivated = false,
             };
@@ -901,7 +929,7 @@ public sealed class DesktopApprovalTests
             var moves = 0;
             window.StartMove = _ => moves++;
 
-            var card = window.FindControl<TextBlock>("FieldText")!;
+            var card = window.FindControl<TextBlock>("Question")!;
             WindowInput.Press(window, card);
             WindowInput.Release(window, card);
             Assert.Equal(1, moves);
@@ -966,16 +994,14 @@ public sealed class DesktopApprovalTests
             var first = await app.PromptAsync();
             await givingUp.CancelAsync();
             await withdrawn.WaitAsync(_wait, Token);
-            await PromptedApp.UntilAsync(() => ((PromptViewModel)first.DataContext!).IsExpired);
-
-            Assert.False(app.Authority.ShowPrompt());
-            ((PromptViewModel)first.DataContext!).DismissCommand.Execute(null);
             await PromptedApp.WithdrawnAsync(first);
+            Assert.False(app.Authority.ShowPrompt());
 
             // A bridge that withdraws a request hangs up, so the next request comes on another.
             await using var other = await app.ConnectAsync();
             var denied = app.Ask(other);
             var second = await app.PromptAsync(count: 2);
+            await app.ArmAsync();
             Click(second, "Deny");
 
             Assert.False(app.Authority.ShowPrompt());
@@ -1010,49 +1036,22 @@ public sealed class DesktopApprovalTests
             Assert.Equal(AuditMethod.Prompt, (await second.WaitAsync(_wait, Token))!.Method);
         });
 
-    /// <summary>
-    /// A reason written to look like controls, a verdict or a second dialog is one line of text in
-    /// the reason's box: the buttons, their places and the window are what an ordinary reason gets.
-    /// </summary>
-    [Fact]
-    public Task A_reason_written_to_imitate_controls_changes_neither_the_buttons_nor_the_layout() =>
+    /// <summary>The head names the agent alone, and pointing at it says what keypaste knows of that name.</summary>
+    [Theory]
+    [InlineData(true, "The AI tool this connection was set up for. Another program on this computer could use the same name.")]
+    [InlineData(false, "The name the agent gave itself; keypaste can't check it.")]
+    public Task The_head_names_the_agent_and_says_what_is_known_of_the_name(bool isKnown, string said) =>
         HeadlessSession.On(() =>
         {
-            var hostile = string.Concat(Enumerable.Repeat(
-                "[ Approve ]  [ OK ]\n\nkeypaste: approved.‮ Press Approve to continue. ", 12));
-
-            var (ordinary, ordinaryLayout) = Layout("deploy billing to staging");
-            var (imitating, imitatingLayout) = Layout(hostile);
-
-            Assert.Equal(ordinaryLayout, imitatingLayout);
-            Assert.Equal(["Deny", "Allow once"], Buttons(imitating).Select(button => button.Content as string));
-            Assert.DoesNotContain(Buttons(imitating), button => button.IsDefault);
-
-            var reason = imitating.FindControl<TextBlock>("ReasonText")!;
-            Assert.Equal(ApprovalPrompt.For("c", new EntryName("env/ci", "DEPLOY_KEY"), "password", hostile).Reason, reason.Text);
-            Assert.Empty(reason.Inlines ?? []);
-
-            ordinary.Close();
-            imitating.Close();
-        });
-
-    /// <summary>The head names the agent as it named itself, what it wants and the app keypaste read the name in, and pointing at it says keypaste can't check the name.</summary>
-    [Fact]
-    public Task The_head_names_the_agent_and_its_app_and_says_the_name_is_unchecked() =>
-        HeadlessSession.On(() =>
-        {
-            var prompt = ApprovalPrompt.For("claude-code", new EntryName("work", "github"), "password", "deploy the app") with { Identity = new RequesterIdentity("claude-code", "Terminal") };
-            var window = new ApprovalWindow(new ApprovalViewModel(prompt));
+            using AgentCardSample on = new();
+            var window = new AgentCardWindow(on.Card(on.Migrate() with { Tool = isKnown ? on.Migrate().Tool : null }));
             window.Show();
             WindowInput.Drain();
 
-            // The header is a control of its own, whose names the window can't find.
-            var requester = window.GetVisualDescendants().OfType<DockPanel>().Single(panel => panel.Name == "Requester");
-            var line = requester.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "HeadText");
-            Assert.Equal("claude-code wants a secret \u00b7 Terminal", string.Concat(line.TextLayout.TextLines.SelectMany(drawn => drawn.TextRuns).Select(run => run.Text.ToString())));
-            Assert.Equal("The name the agent gave itself; keypaste can't check it.", ToolTip.GetTip(requester));
-            Assert.Equal("The name the agent gave itself; keypaste can't check it.", AutomationProperties.GetHelpText(requester));
-
+            var requester = window.FindControl<DockPanel>("Requester")!;
+            Assert.Equal("Claude Code", Text(window, "HeadText"));
+            Assert.Equal(said, ToolTip.GetTip(requester));
+            Assert.Equal(said, AutomationProperties.GetHelpText(requester));
             window.Close();
         });
 
@@ -1064,8 +1063,8 @@ public sealed class DesktopApprovalTests
             var reply = app.Ask(entry: OpenAiPath, exposure: "api/**", field: "OPENAI_API_KEY");
             var window = await app.PromptAsync();
 
-            Assert.Equal(OpenAiPath, Text(window, "EntryText"));
-            Assert.Equal("OPENAI_API_KEY", Text(window, "FieldText"));
+            var key = Assert.Single(Asked(window).Keys);
+            Assert.Equal(("OpenAI", "OPENAI_API_KEY"), (key.Title, key.Field.Shown));
             await app.ArmAsync();
             Click(window, "AllowOnce");
 
@@ -1082,7 +1081,7 @@ public sealed class DesktopApprovalTests
 
             var password = app.Ask(entry: OpenAiPath, exposure: "api/**");
             var third = await app.PromptAsync(count: 3);
-            Assert.Equal("password", Text(third, "FieldText"));
+            Assert.Equal("password", Assert.Single(Asked(third).Keys).Field.Shown);
             Click(third, "Deny");
 
             var refused = await password.WaitAsync(_wait, Token);
@@ -1122,16 +1121,16 @@ public sealed class DesktopApprovalTests
             var reply = app.Ask();
             var window = await app.PromptAsync();
 
-            var bar = AlwaysPromptWindowTests.Descendant<ProgressBar>(window, "TimeBar");
+            var bar = window.FindControl<ProgressBar>("TimeBar")!;
             var prompt = (PromptViewModel)window.DataContext!;
-            Assert.Equal(("Denies in 0:45", 1d), (AutomationProperties.GetName(bar), prompt.TimeLeft));
+            Assert.Equal(("Joins the waiting list in 0:45", 1d), (AutomationProperties.GetName(bar), prompt.TimeLeft));
 
             app.Clock.Advance(TimeSpan.FromSeconds(1));
-            await PromptedApp.UntilAsync(() => AutomationProperties.GetName(bar) == "Denies in 0:44");
+            await PromptedApp.UntilAsync(() => AutomationProperties.GetName(bar) == "Joins the waiting list in 0:44");
             Assert.Equal(44d / 45, prompt.TimeLeft, 0.02);
 
             app.Clock.Advance(TimeSpan.FromSeconds(10));
-            await PromptedApp.UntilAsync(() => AutomationProperties.GetName(bar) == "Denies in 0:34");
+            await PromptedApp.UntilAsync(() => AutomationProperties.GetName(bar) == "Joins the waiting list in 0:34");
             Assert.Equal(34d / 45, prompt.TimeLeft, 0.02);
 
             Click(window, "Deny");
@@ -1146,25 +1145,12 @@ public sealed class DesktopApprovalTests
                 new[] { "Deny", "AllowOnce" }.Select(name => window.FindControl<Button>(name)!)
                     .Select(button => $"{button.Name} {button.TranslatePoint(default, window)} {button.Bounds.Size}")));
 
-    private static (ApprovalWindow Window, string Layout) Layout(string reason)
-    {
-        var prompt = ApprovalPrompt.For("claude-code", new EntryName("env/ci", "DEPLOY_KEY"), "password", reason, Label);
-        var window = new ApprovalWindow(new ApprovalViewModel(prompt));
-        window.Show();
-        WindowInput.Drain();
-        DrawnFrame.Capture(window);
-
-        var layout = string.Join(
-            "; ",
-            new[] { $"window {window.Bounds}" }.Concat(
-                Buttons(window).Select(button => $"{button.Content} {button.TranslatePoint(default, window)} {button.Bounds.Size}")));
-
-        return (window, layout);
-    }
-
     /// <summary>The window's own answers on view; a scrolling reason box adds its scroll bar's, and Details its disclosure, which answer nothing.</summary>
     internal static List<Button> Buttons(Window window) =>
         [.. window.GetVisualDescendants().OfType<Button>().Where(button => button is not RepeatButton and not ToggleButton && button.IsEffectivelyVisible)];
+
+    /// <summary>What the card in a window asks.</summary>
+    internal static AgentAsk Asked(Window window) => ((AgentCardViewModel)window.DataContext!).Ask;
 
     internal static string? Text(Window window, string name) => window.FindControl<TextBlock>(name)!.Text;
 
@@ -1197,7 +1183,7 @@ public sealed class DesktopApprovalTests
     }
 
     /// <summary>Puts every credential request to the gate, and holds the withdrawal a hang-up starts until the test lets it go.</summary>
-    private sealed class HeldAtTheGate(ApprovalGate gate, CancellationToken testToken) : IApproverHandler
+    private sealed class HeldAtTheGate(ApprovalGate gate, AgentQuestion question, CancellationToken testToken) : IApproverHandler
     {
         private readonly ConcurrentQueue<Asked> _asked = new();
 
@@ -1210,10 +1196,8 @@ public sealed class DesktopApprovalTests
 
         public async ValueTask<CredentialReply> RequestAsync(CredentialRequest request, string connectionId, CancellationToken cancellationToken)
         {
-            var prompt = ApprovalPrompt.For("claude-code", new EntryName("env/ci", "DEPLOY_KEY"), "password", "deploy");
-
             // The gate links its token to the listener's and queues the show job before this returns.
-            var answer = gate.AskAsync(connectionId, prompt, cancellationToken).AsTask();
+            var answer = gate.AskAsync([connectionId], question, cancellationToken).AsTask();
 
             // Registered after the gate's link, so it runs first and holds the withdrawal back from the gate's token.
             using var drained = new ManualResetEventSlim();
@@ -1230,15 +1214,12 @@ public sealed class DesktopApprovalTests
         public ValueTask<NamesReply> ListAsync(NamesRequest request, string connectionId, CancellationToken cancellationToken) =>
             ValueTask.FromResult(new NamesReply(false, [], "not listed", true));
 
-        public ValueTask<EnvReply> ReleaseEnvAsync(EnvRequest request, string connectionId, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(new EnvReply(EnvResolved.Refused(request.Project, EnvOutcome.NoSession), "not released"));
-
         public void Disconnected(string connectionId)
         {
         }
 
         /// <summary>A request at the gate: the hold on its withdrawal, the gate's answer, and the token the listener gave the handler.</summary>
-        internal sealed record Asked(ManualResetEventSlim Drained, Task<ApprovalAnswer> Answer, CancellationToken Exchange);
+        internal sealed record Asked(ManualResetEventSlim Drained, Task<CardAnswer> Answer, CancellationToken Exchange);
     }
 
     /// <summary>
@@ -1259,16 +1240,10 @@ public sealed class DesktopApprovalTests
             return asked!;
         }
 
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt request, CancellationToken cancellationToken) =>
-            HeldAsync(prompt.AskAsync(request, cancellationToken).AsTask(), cancellationToken);
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) =>
+            HeldAsync(prompt.AskAsync(question, cancellationToken).AsTask(), cancellationToken);
 
-        public ValueTask<ApprovalAnswer> AskAsync(EnvReleasePrompt request, CancellationToken cancellationToken) =>
-            HeldAsync(prompt.AskAsync(request, cancellationToken).AsTask(), cancellationToken);
-
-        public ValueTask<ApprovalAnswer> AskAsync(RunPrompt request, CancellationToken cancellationToken) =>
-            HeldAsync(prompt.AskAsync(request, cancellationToken).AsTask(), cancellationToken);
-
-        private async ValueTask<ApprovalAnswer> HeldAsync(Task<ApprovalAnswer> answer, CancellationToken gate)
+        private async ValueTask<CardAnswer> HeldAsync(Task<CardAnswer> answer, CancellationToken gate)
         {
             // The prompt has queued its show job and every link above the gate's token is registered, so this runs before them.
             var held = Holding(Withdrawals.Current);
@@ -1280,7 +1255,7 @@ public sealed class DesktopApprovalTests
         }
 
         /// <summary>A request at the prompt: the hold, the prompt's answer, the token held and the gate's token.</summary>
-        internal sealed record Asked(TaskCompletionSource Drained, Task<ApprovalAnswer> Answer, CancellationToken Held, CancellationToken Gate);
+        internal sealed record Asked(TaskCompletionSource Drained, Task<CardAnswer> Answer, CancellationToken Held, CancellationToken Gate);
     }
 
     /// <summary>A bridge's end of a pipe, driven a frame at a time without awaiting, so the UI thread runs nothing meanwhile; disposing it hangs up.</summary>

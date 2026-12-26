@@ -39,6 +39,12 @@ public sealed class SessionEnvResolver
         _clock = clock;
     }
 
+    /// <summary>Whether an expired variable is released, for a caller whose question shows the date it expired on.</summary>
+    internal bool UsesExpired { get; init; }
+
+    /// <summary>The holder this one run takes a variable from where several items hold it and its project says none, or null.</summary>
+    internal Func<EnvClash, EnvHolder?>? Picked { get; init; }
+
     /// <summary>Resolves a project's default profile, asking <paramref name="confirm"/> about its names first when given.</summary>
     /// <param name="project">The project name.</param>
     /// <param name="confirm">Asks about the set's names and answers whether to release it, or null to ask nobody.</param>
@@ -67,7 +73,7 @@ public sealed class SessionEnvResolver
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(profile);
 
-        return ResolveAsync(vault => EnvResolution.Resolve(vault, project, profile, keys, _clock), project, profile, confirm, cancellationToken);
+        return ResolveAsync(vault => EnvResolution.Resolve(vault, project, profile, keys, _clock, UsesExpired, Picked), project, profile, confirm, cancellationToken);
     }
 
     /// <summary>Resolves a reference document's variables, asking <paramref name="confirm"/> about their names first when given.</summary>
@@ -84,51 +90,11 @@ public sealed class SessionEnvResolver
         ArgumentNullException.ThrowIfNull(document);
 
         return ResolveAsync(
-            vault => EnvReferenceResolution.Resolve(vault, document, _clock),
+            vault => EnvReferenceResolution.Resolve(vault, document, _clock, UsesExpired, Picked),
             EnvReferenceResolution.MixedProject,
             EnvReferenceResolution.MixedProfile,
             confirm,
             cancellationToken);
-    }
-
-    /// <summary>Resolves a verified folder's file in one stage, asking <paramref name="confirm"/> about its names first when given.</summary>
-    /// <param name="file">The verified file.</param>
-    /// <param name="stage">The stage chosen.</param>
-    /// <param name="confirm">Asks about the names and answers whether to release them, or null to ask nobody.</param>
-    /// <param name="cancellationToken">Withdraws the request.</param>
-    /// <returns>The variables, or why none of them.</returns>
-    /// <remarks>The same read, confirm, read again, same names, commit flow as a set; each read resolves the whole stage anew.</remarks>
-    public ValueTask<EnvResolved> ResolveSealedAsync(
-        Projects.VerifiedEnvFile file,
-        string stage,
-        Func<EnvPreview, CancellationToken, ValueTask<bool>>? confirm,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(file);
-        ArgumentNullException.ThrowIfNull(stage);
-
-        return ResolveAsync(vault => file.Resolve(vault, stage, _clock), file.ProjectId, stage, confirm, cancellationToken);
-    }
-
-    /// <summary>As <see cref="ResolveSealedAsync(Projects.VerifiedEnvFile, string, Func{EnvPreview, CancellationToken, ValueTask{bool}}?, CancellationToken)"/>, leaving out the lines of names the person typed values for.</summary>
-    /// <param name="file">The verified file.</param>
-    /// <param name="stage">The stage chosen.</param>
-    /// <param name="without">The names whose lines are left out.</param>
-    /// <param name="confirm">Asks about the names and answers whether to release them, or null to ask nobody.</param>
-    /// <param name="cancellationToken">Withdraws the request.</param>
-    /// <returns>The variables, or why none of them.</returns>
-    public ValueTask<EnvResolved> ResolveSealedAsync(
-        Projects.VerifiedEnvFile file,
-        string stage,
-        IReadOnlySet<string> without,
-        Func<EnvPreview, CancellationToken, ValueTask<bool>>? confirm,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(file);
-        ArgumentNullException.ThrowIfNull(stage);
-        ArgumentNullException.ThrowIfNull(without);
-
-        return ResolveAsync(vault => file.Resolve(vault, stage, _clock, without), file.ProjectId, stage, confirm, cancellationToken);
     }
 
     private async ValueTask<EnvResolved> ResolveAsync(
@@ -162,7 +128,7 @@ public sealed class SessionEnvResolver
             {
                 confirmed = await confirm(preview, withdrawn.Token).ConfigureAwait(false);
             }
-            catch (OperationCanceledException) when (withdrawn.IsCancellationRequested)
+            catch (OperationCanceledException) when (withdrawn.IsCancellationRequested || waiting.IsCancellationRequested)
             {
                 return !lifetime.IsLive ? Locked(project, profile)
                     : waiting.IsCancellationRequested ? Withdrawn(lifetime, project, profile)

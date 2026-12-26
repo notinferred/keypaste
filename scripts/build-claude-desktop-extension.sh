@@ -72,7 +72,7 @@ code=0
 reply="$(printf 'ping\n' | launch "$work/empty")" || code=$?
 [ "$code" = 7 ] || die "the launcher exited $code, not the bridge's 7"
 [ "$reply" = ping ] || die "the bridge's stdio did not pass through the launcher: '$reply'"
-printf '%s\n' mcp --client-label claude-desktop --allow-run --expose '**' | diff - "$home/arguments" >&2 \
+printf '%s\n' mcp --client-label claude-desktop | diff - "$home/arguments" >&2 \
   || die 'the launcher did not start keypaste with the arguments setup registers for Claude Desktop'
 
 step 'the launcher prefers the installed keypaste to one on PATH' >&2

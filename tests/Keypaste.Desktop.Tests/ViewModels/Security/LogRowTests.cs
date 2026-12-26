@@ -1,3 +1,4 @@
+using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Online;
@@ -78,7 +79,7 @@ public sealed class LogRowTests
         {
             Entry = "env/.env.newsletter",
             Field = "DATABASE_URL",
-            Reason = Keypaste.Core.Approval.UntilLockedAnswers.ApprovedUntilLocked,
+            Reason = Keypaste.Core.Approval.ApproverHandler.ApprovedUntilLocked,
         });
         var once = Row(Entry("request_credential", "granted", "prompt") with { Entry = "env/.env.newsletter", Field = "DATABASE_URL" });
 
@@ -96,6 +97,9 @@ public sealed class LogRowTests
         Assert.Equal(("Changed ", "DATABASE_URL", " in ", ".env.newsletter", "Approved by you"), (saved.Verb, saved.SubjectWords, saved.PlaceJoin, saved.PlaceWords, saved.Result));
         Assert.Contains("Changed DATABASE_URL in .env.newsletter · Approved by you", saved.RowName, StringComparison.Ordinal);
         Assert.Equal(("Offered a value it supplied", "Denied"), (offered.Action, offered.Result));
+
+        var replaced = Row(saved.Source with { Reason = "a person saved it" + RequestRecords.InPlaceOfAnother });
+        Assert.Contains("Replaced DATABASE_URL in .env.newsletter · Approved by you", replaced.RowName, StringComparison.Ordinal);
     }
 
     /// <summary>The end of an Allow until locked is its own muted row in Activity, never a release.</summary>
@@ -244,6 +248,17 @@ public sealed class LogRowTests
         var row = Row(Entry("request_credential", "denied", "timed-out") with { Entry = "Work/github", Field = "password" });
 
         Assert.Equal("No answer", row.Result);
+        Assert.Equal(LogTone.Muted, row.Tone);
+        Assert.True(row.Denied);
+    }
+
+    /// <summary>A card closes when its agent gives up, so its line says that rather than that the person refused.</summary>
+    [Fact]
+    public void A_request_its_agent_gave_up_on_says_so()
+    {
+        var row = Row(Entry("request_credential", "denied", "cancelled") with { Entry = "Work/github", Field = "password", Reason = ApprovalAnswers.StoppedWaiting });
+
+        Assert.Equal("Agent stopped waiting", row.Result);
         Assert.Equal(LogTone.Muted, row.Tone);
         Assert.True(row.Denied);
     }

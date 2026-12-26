@@ -101,6 +101,20 @@ public sealed class ProjectImportTests
         Assert.Empty(ProjectCatalog.Read(vault).Projects);
     }
 
+    [Fact]
+    public void A_value_that_uses_another_variable_is_named_as_passed_the_way_it_is_written()
+    {
+        using var harness = Seeded();
+        var path = WriteEnvFile(harness, "HOST=db.example\nDB_URL=postgres://${HOST}/app\n");
+        harness.Prompt.Enqueue(Master);
+
+        harness.AssertExit(ExitCode.Success, harness.Run("project", "import", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath));
+
+        Assert.Contains("warning: DB_URL uses another variable, as in ${NAME}. keypaste keeps it as written", harness.Err, StringComparison.Ordinal);
+        using var vault = ClaimedVault.Open(harness.VaultPath, Master);
+        Assert.Contains(new EnvVariable("DB_URL", "postgres://${HOST}/app"), EnvResolution.List(vault, "billing", EnvProfileNames.Default).Variables);
+    }
+
     /// <summary>
     /// Re-running a pull after editing one line is the normal case, so the plan has to
     /// distinguish the three outcomes and leave the untouched ones alone. Rewriting an identical

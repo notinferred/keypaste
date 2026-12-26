@@ -9,8 +9,7 @@ namespace Keypaste.Cli;
 /// piped to a verb that asks for none is never taken for a value.
 /// </summary>
 /// <remarks>
-/// Which line is which is never guessed: a wrong guess would store the master password in an item. <c>keypaste run</c> never
-/// asks this, because the rest of its input belongs to the command it starts.
+/// Which line is which is never guessed: a wrong guess would store the master password in an item.
 /// </remarks>
 internal static class WholeInput
 {

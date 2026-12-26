@@ -65,7 +65,7 @@ public sealed class ProjectVariablesDrawnTests
         RenderedShell.Drain();
 
         var project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
-        Assert.Equal(stages == 1 ? ("billing", "dev") : ("shop", "prod"), (project.Name, project.SelectedProfile));
+        Assert.Equal(stages == 1 ? ("billing", "dev") : ("shop", "prod"), (project.Name, project.Table.Only));
     });
 
     /// <summary>The page's title and tile stand where any other item's do, and long names give way inside the pane at each window's size.</summary>

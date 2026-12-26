@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:collections="using:System.Collections"
+             x:Class="Keypaste.Desktop.Views.Agents.SettingRowsView"
+             x:DataType="collections:IEnumerable">
+  <ctl:BoxedTable>
+    <ItemsControl ItemsSource="{Binding}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:AgentSettingRow">
+          <Border Classes="may-line" Classes.part="{Binding IsPart}">
+            <agents:SettingRowView />
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </ctl:BoxedTable>
+</UserControl>

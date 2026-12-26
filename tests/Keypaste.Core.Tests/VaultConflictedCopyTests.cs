@@ -105,6 +105,70 @@ public sealed class VaultConflictedCopyTests : IDisposable
         Assert.Empty(copies.Found);
     }
 
+    /// <summary>Moved on both computers, the later move wins, and of two in one second the same one, whichever copy merges into which.</summary>
+    [Theory]
+    [InlineData(1, 2, "there")]
+    [InlineData(2, 1, "here")]
+    [InlineData(1, 1, null)]
+    public void An_item_moved_on_both_copies_is_where_the_later_move_put_it(int here, int there, string? expected)
+    {
+        MoveInFile(VaultPath, "here", here);
+        MoveInFile(CopyPath, "there", there);
+
+        var places = PlacesMergedEitherWay();
+
+        Assert.Equal(places[0], places[1]);
+        Assert.Equal(expected ?? places[0], places[0]);
+    }
+
+    /// <summary>Moved on one computer in the second it was recycled on the other, it stays out of the Trash, whichever copy merges into which.</summary>
+    [Fact]
+    public void An_item_moved_in_the_second_the_other_copy_recycled_it_stays_out_of_the_Trash()
+    {
+        MoveInFile(VaultPath, "there", 1);
+        MoveInFile(CopyPath, "Recycle Bin", 1, asBin: true);
+
+        Assert.Equal(["there", "there"], PlacesMergedEitherWay());
+    }
+
+    private static void MoveInFile(string path, string group, int hour, bool asBin = false) => ForeignEdit.InFile(path, _password, database =>
+    {
+        var item = database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == "stripe");
+        var to = new PwGroup(true, true, group, PwIcon.Folder);
+        database.RootGroup.AddGroup(to, true);
+        item.PreviousParentGroup = item.ParentGroup.Uuid;
+        item.ParentGroup.Entries.Remove(item);
+        to.AddEntry(item, true);
+        item.LocationChanged = new DateTime(2030, 1, 1, hour, 0, 0, DateTimeKind.Utc);
+
+        if (asBin)
+        {
+            database.RecycleBinEnabled = true;
+            database.RecycleBinUuid = to.Uuid;
+            database.RecycleBinChanged = item.LocationChanged;
+        }
+    });
+
+    /// <summary>Where the item is once the copy is merged into the vault, and once the vault is merged into the copy.</summary>
+    private string[] PlacesMergedEitherWay()
+    {
+        var (other, otherCopy) = (Path.Combine(_directory, "other.kdbx"), Path.Combine(_directory, "other (conflicted copy).kdbx"));
+        File.Copy(CopyPath, other);
+        File.Copy(VaultPath, otherCopy);
+        return [Merged(VaultPath, CopyPath), Merged(other, otherCopy)];
+
+        static string Merged(string path, string copy)
+        {
+            using (var open = ClaimedVault.Open(path, _password))
+            {
+                Assert.Equal(VaultMergeSaveOutcome.Saved, open.MergeConflictedCopy(copy, save: true).Outcome);
+            }
+
+            using var merged = ClaimedVault.Open(path, _password);
+            return Assert.Single(merged.ReadEntries(), entry => entry.Title == "stripe").GroupPath;
+        }
+    }
+
     [Fact]
     public void Reviewing_says_what_would_come_in_and_writes_nothing()
     {

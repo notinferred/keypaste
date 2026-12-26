@@ -31,7 +31,7 @@ public sealed class IgnoredTagTests
         shell.Settle();
         var second = shell.Named<TextBlock>("IgnoredTag").Text;
         Assert.NotEqual(first, second);
-        Assert.Contains("Resend's tag env:billing:Prod isn't a stage name, so no stage reads it", new[] { first, second });
+        Assert.Contains("Resend's tag env:billing:Prod isn't an environment's name, so no environment reads it", new[] { first, second });
         shell.Tap(shell.Named<Button>("CloseIgnoredTag"));
         shell.Settle();
 
@@ -60,7 +60,7 @@ public sealed class IgnoredTagTests
     });
 
     [Fact]
-    public Task A_tag_no_stage_fits_opens_its_item_and_other_places_show_no_strip() => HeadlessSession.On(() =>
+    public Task A_tag_no_environment_fits_opens_its_item_and_other_places_show_no_strip() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-ignored-tag-open-", vault => Seed(vault, "env:billing:Bad_Stage"));
         shell.OpenProject();

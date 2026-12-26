@@ -56,7 +56,7 @@ internal static class BrowserCommand
             return ExitCode.Success;
         }
 
-        AgentsCommand.Table(
+        Table(
             context.Stdout,
             context.ConsoleStyle,
             ["BROWSER", "EXTENSION", "ANSWERED BY"],
@@ -70,6 +70,23 @@ internal static class BrowserCommand
         }
 
         return ExitCode.Success;
+    }
+
+    private static void Table(TextWriter writer, IConsoleStyle style, string[] headings, List<string[]> rows)
+    {
+        var widths = headings[..^1]
+            .Select((heading, column) => Math.Max(heading.Length, rows.Count == 0 ? 0 : rows.Max(row => row[column].Length)))
+            .ToArray();
+
+        string Line(string[] cells) =>
+            ("  " + string.Concat(widths.Select((width, column) => cells[column].PadRight(width) + "  ")) + cells[^1]).TrimEnd();
+
+        writer.WriteLine(style.Paint(writer, Tone.Dim, Line(headings)));
+
+        foreach (var row in rows)
+        {
+            writer.WriteLine(Line(row));
+        }
     }
 
     private static int On(ParseResult line, CliContext context)

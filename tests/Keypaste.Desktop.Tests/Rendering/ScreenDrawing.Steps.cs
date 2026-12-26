@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
@@ -21,6 +22,7 @@ using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Suggestions;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
+using ItemPlace = Keypaste.Desktop.ViewModels.Shell.ItemPlace;
 
 namespace Keypaste.Desktop.Tests.Rendering;
 
@@ -126,19 +128,6 @@ internal static partial class ScreenDrawing
         }),
         // The window takes no file while an agent's request asks.
         ["A21-drop-targets--import-drop"] = new(Asks: false),
-        ["A70-project-variables--narrow-720"] = new(NarrowStage),
-        ["A70-project-variables--narrow-720-projects"] = new(NarrowStage),
-        ["A70-project-variables--narrow-720-stages"] = new(sample => NarrowStage(sample) with { Menus = null }, Show: OpenStageMenu),
-        ["422b-remove-stage"] = new(Vault: LinkUnnamedValues),
-        ["A73-stage-rename--drops-protection"] = new(Vault: TagRenamed),
-        ["A73-stage-rename--taken"] = new(StagingOpen),
-        ["A74-items-in-stage--add-item"] = new(sample => sample with { Menus = null }, OfferItems, SearchItemsToAdd),
-        ["A74-items-in-stage--item-menu"] = new(WithoutResend, HoldInResend, OpenResendMenu),
-        ["A74-items-in-stage--taken-out"] = new(WithoutResend, HoldInResend, TakeResendOut),
-        // The strip drawn first is the tag's, which the window shows by itself; the agent's is under it.
-        ["A74-items-in-stage--ignored-tag"] = new(
-            sample => sample with { Strip = sample.Text.Single(run => run.EndsWith(" has access until lock", StringComparison.Ordinal)) },
-            (path, sample) => InProject(path, sample, (vault, project) => vault.CreateEntry(new VaultEntry { Title = _resend }, [new FieldWrite("Live key", "demo-live-key", Type: FieldType.Secret)], [$"env:{project}:Prod"]))),
         ["414-key-hints"] = new(sample => sample with { Menus = null }, Show: drawing =>
         {
             var field = drawing.Sample.Fields!.Single(field => field.Hover).Name;
@@ -159,7 +148,7 @@ internal static partial class ScreenDrawing
                 Fields = [.. sample.Fields!.Select(field => field.Hover ? field with { Type = nameof(FieldType.Secret) } : field)],
                 Tables = [.. sample.Tables!.TakeWhile(row => !row.StartsWith("Type | ", StringComparison.Ordinal))],
             },
-            Show: drawing => drawing.Entries.Detail!.Fields.Single(row => row.Name == drawing.Sample.Fields!.Single(field => field.Hover).Name).TypeAndRulesCommand.Execute(null)),
+            Show: drawing => drawing.Entries.Detail!.Fields.Single(row => row.Name == drawing.Sample.Fields!.Single(field => field.Hover).Name).TypePopoverCommand.Execute(null)),
         ["A10-login-item--supplied"] = new(sample => sample with { Tables = [.. sample.Tables!.Where(row => !row.StartsWith("Supplied by", StringComparison.Ordinal))] }, MarkSupplied),
         ["A10-login-item--generated-passwords"] = new(KeepGenerated),
         ["A13-search--variable-found"] = new(FoundAlone, KeepVariables, OpenVariable),
@@ -181,7 +170,6 @@ internal static partial class ScreenDrawing
             TypeSender(drawing);
             SaveEdit(drawing);
         }),
-        ["A21-drop-targets--env-drop"] = new(sample => sample with { Item = sample.Item! with { Title = "dev" }, Tables = null }, Asks: false),
         ["A72-import-env--choose-project"] = new(),
         ["A05-several-vaults--search-all-vaults"] = new(ByVault, Show: OpenOwnFound),
         ["A13-search--all-vaults"] = new(ByVault, Show: OpenOwnFound),
@@ -257,11 +245,6 @@ internal static partial class ScreenDrawing
         ["501-windows-main"] = new(System: DesktopSystem.Windows),
         ["503-linux-main"] = new(System: DesktopSystem.Linux),
         ["505-menus"] = new(sample => sample with { Menus = null }, Show: OpenAppMenu, System: DesktopSystem.Windows),
-        ["A50-agent-pane--looking"] = new(
-            sample => sample with { List = sample.List! with { Rows = [.. sample.List!.Rows!.Where(row => !row.Name.StartsWith("Looking for", StringComparison.Ordinal))] } },
-            Show: KeepLooking),
-        ["A50-agent-pane--per-type"] = new(Show: OpenPerType),
-        ["A50-agent-pane--rules-unreadable"] = new(Show: SpoilRules),
         ["A18-new-item-suggestions--username-suggestions"] = new(Vault: UseUsernames, Show: ListUsernames),
         ["A20-notices-after-event--access-lost"] = new(
             sample => sample with { Toast = null, Tables = [.. sample.Tables!.Select(row => row.StartsWith("Location", StringComparison.Ordinal) ? "Location | Folders › imports" : row)] },
@@ -291,22 +274,6 @@ internal static partial class ScreenDrawing
             Place("Security", "3"), Place("Agents", "3", agent: true), Place("Settings"),
         ];
     }
-
-    private static DrawnSample NarrowStage(DrawnSample sample) => sample with
-    {
-        Vault = "Personal",
-        Sidebar = [.. PersonalPlaces(sample, sample.Item!.Sub!), new("billing", "Projects", null, Agent: false, Selected: false)],
-        List = new(sample.Item.Sub, null, null, null, [Stage("dev", sample), Stage("staging", sample), Stage("prod", sample)]),
-    };
-
-    // The drawing renames dev, whose name the app keeps, so staging is renamed to a name another stage has.
-    private static DrawnSample StagingOpen(DrawnSample sample)
-    {
-        var staging = sample with { Item = sample.Item! with { Title = "staging" } };
-        return staging with { List = sample.List! with { Rows = [Stage("dev", staging), Stage("staging", staging), .. sample.List.Rows!.SkipWhile(row => row.Name != "prod")] } };
-    }
-
-    private static DrawnRow Stage(string name, DrawnSample sample) => new(name, "braces", null, Agent: false, Selected: sample.Item!.Title == name, Hover: false);
 
     private static void Focus(Control control)
     {
@@ -516,12 +483,31 @@ internal static partial class ScreenDrawing
     // An agent that sees only the folder the item is in, which moving the item to the drawn folder takes out of its sight.
     private static void MoveOutOfSight(Drawing drawing)
     {
-        var serving = Assert.IsType<AuthorityStatus.Serving>(drawing.Shell.Authority!.Status);
+        var authority = drawing.Shell.Authority!;
+        var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
+
+        using (var read = authority.Session.Read())
+        {
+            var linked = authority.Session.ReadAccess(read.Vault!)!;
+            var folder = new AccessPlace { Vault = linked.Vault, Folder = linked.FoldersNamed("imports")[0] };
+            Assert.True(authority.ChangeRules(_drawnAgent, rules => rules with
+            {
+                Sentences = rules.Sentences with
+                {
+                    Seen =
+                    [
+                        new SightSentence(AccessStatement.NewId(), Who.AllAgents, AccessPlace.Everywhere, Sight.Unlisted),
+                        new SightSentence(AccessStatement.NewId(), Who.AllAgents, folder, Sight.Shown),
+                    ],
+                },
+            }).Changed);
+        }
+
         var client = Task.Run(async () =>
         {
             var connected = await Keypaste.Core.Ipc.ApproverClient.TryConnectAsync(serving.Endpoint, TimeSpan.FromSeconds(10), CancellationToken.None).ConfigureAwait(false);
             Assert.NotNull(connected);
-            Assert.True((await connected.AttachAsync(new Core.Ipc.AttachRequest(drawing.VaultPath) { Client = new Core.Ipc.AttachClient("claude-code", "1", "Claude Code"), Exposure = ["imports/**"] }, CancellationToken.None).ConfigureAwait(false))!.Attached);
+            Assert.True((await connected.AttachAsync(new Core.Ipc.AttachRequest(drawing.VaultPath) { Client = new Core.Ipc.AttachClient("claude-code", "1", _drawnAgent) }, CancellationToken.None).ConfigureAwait(false))!.Attached);
             return connected;
         }).GetAwaiter().GetResult();
         drawing.Ended.Add(() => client.DisposeAsync().AsTask().GetAwaiter().GetResult());

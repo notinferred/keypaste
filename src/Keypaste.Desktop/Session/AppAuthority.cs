@@ -1,5 +1,4 @@
 using Keypaste.Core.Approval;
-using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Desktop.Session;
@@ -18,12 +17,6 @@ namespace Keypaste.Desktop.Session;
 /// the vault's name accepts a connection: another process can listen on a name, and a listener can
 /// outlive the lifetime it answered for.
 /// </para>
-/// <para>
-/// On macOS each unlock is also served on a launch endpoint of its own, which only the run Terminal
-/// starts for a Run asks, so <see cref="LaunchFailure"/> and <see cref="IssueLaunch"/> do not depend on
-/// what agents meet. On Windows and Linux the app starts a Run's terminal itself, and
-/// <see cref="RecordRun"/> writes its History line in the same log first.
-/// </para>
 /// </remarks>
 internal sealed class AppAuthority : IDisposable
 {
@@ -38,9 +31,10 @@ internal sealed class AppAuthority : IDisposable
     /// <param name="screen">The prompt on screen every vault open in this app shares, which <see cref="ShowPrompt"/> and <see cref="IsAsking"/> read, or null for none.</param>
     /// <param name="otherKeys">The checkpoint keys of the other vaults open in this app, or null for none.</param>
     /// <param name="pairings">This computer's browser pairings as every vault open in this app serves them, or null for this vault's alone.</param>
-    /// <param name="otherVaults">The other vaults unlocked in this app, where a folder's project ID may be found, or null for none.</param>
     /// <param name="started">What a test does to each unlock's authority as it starts; nothing unless a test gives one.</param>
     /// <param name="line">The line this app's requests to a locked vault wait in, where a request waits for a reload too, or null for one of this vault's own.</param>
+    /// <param name="unanswered">Where the requests nobody answered are listed, or null to end each with its card.</param>
+    /// <param name="saveEnded">Told how each save the person allowed for an agent ended, or null.</param>
     internal AppAuthority(
         AppVaultSession session,
         string? approverOverride,
@@ -51,9 +45,10 @@ internal sealed class AppAuthority : IDisposable
         IPromptScreen? screen = null,
         Func<IReadOnlyList<Core.Audit.AuditCheckpointKey>>? otherKeys = null,
         Core.Ownership.OwnerPairings? pairings = null,
-        Func<IReadOnlyList<Core.Ownership.UnlockedVault>>? otherVaults = null,
         Action<Core.Ownership.SessionAuthority>? started = null,
-        Core.Ownership.WaitingToUnlock? line = null)
+        Core.Ownership.WaitingToUnlock? line = null,
+        UnansweredRequests? unanswered = null,
+        Action<Core.Ownership.SaveEnd>? saveEnded = null)
     {
         ArgumentNullException.ThrowIfNull(session);
 
@@ -63,15 +58,15 @@ internal sealed class AppAuthority : IDisposable
             approverOverride,
             approvals,
             requestLock,
-            servesLaunches: OperatingSystem.IsMacOS(),
             unexpected: unexpected is null ? null : exception => unexpected(exception, CrashSites.OwnerSite),
             turns,
             screen,
             otherKeys,
             pairings,
-            otherVaults,
             started,
-            line);
+            line,
+            unanswered,
+            saveEnded);
     }
 
     /// <summary>What <c>keypaste lock</c> does to the app: locks the session as requested, started from the thread <paramref name="post"/> runs it on and run off it.</summary>
@@ -88,13 +83,6 @@ internal sealed class AppAuthority : IDisposable
 
     /// <summary>The session agents are answered from.</summary>
     internal AppVaultSession Session { get; }
-
-    /// <inheritdoc cref="SessionHost.LetAskAgain"/>
-    internal bool LetAskAgain(string session, string requester, string requesterLabel, string where, string variable) =>
-        _host.LetAskAgain(session, requester, requesterLabel, where, variable);
-
-    /// <inheritdoc cref="SessionHost.EndShellGrants"/>
-    internal int EndShellGrants(ShellGrantScope gone) => _host.EndShellGrants(gone);
 
     /// <summary>What agents configured for the vault meet here now.</summary>
     /// <remarks>
@@ -123,23 +111,6 @@ internal sealed class AppAuthority : IDisposable
             }
 
             return new AuthorityStatus.NotServing(_host.Failure ?? "keypaste is not listening for agents on this vault");
-        }
-    }
-
-    /// <summary>Why the run Terminal starts for a Run on macOS could not ask this app for its set now, or null when it could or no vault is unlocked here.</summary>
-    /// <remarks>Read from the authority answering the launch endpoint, as <see cref="Status"/> is from the one answering agents.</remarks>
-    internal string? LaunchFailure
-    {
-        get
-        {
-            if (!Session.IsUnlocked || Session.Lifetime?.Id is not { } current)
-            {
-                return null;
-            }
-
-            return string.Equals(_host.Launching, current, StringComparison.Ordinal)
-                ? null
-                : _host.LaunchFailure ?? "keypaste is not listening for Terminal";
         }
     }
 
@@ -197,50 +168,35 @@ internal sealed class AppAuthority : IDisposable
     /// <remarks>An answer held until the vault locks keeps its item's ID in lower case, and the vault names an item only by its upper-case ID.</remarks>
     internal string? ItemShown(string item) => _host.ItemShown(item.ToUpperInvariant());
 
-    /// <summary>The Always allows one agent holds until the vault locks, kept in memory only.</summary>
-    /// <param name="agent">The agent's name.</param>
-    /// <returns>Its answers, none while the vault is locked.</returns>
-    internal IReadOnlyList<Core.Approval.UntilLockedAnswer> UntilLockedOf(string agent) => _host.UntilLockedOf(agent);
+    /// <inheritdoc cref="SessionHost.NamesNow"/>
+    internal Core.Audit.AuditNames NamesNow(IEnumerable<Core.Audit.AuditEntry> lines) => _host.NamesNow(lines);
 
-    /// <summary>Every agent's Always allows held until the vault locks, kept in memory only.</summary>
-    /// <returns>The answers, none while the vault is locked.</returns>
-    internal IReadOnlyList<Core.Approval.UntilLockedAnswer> UntilLockedHeld() => _host.UntilLockedHeld();
-
-    /// <summary>Ends every Always allow one agent holds until the vault locks, and records each; its saved rules stay.</summary>
-    /// <param name="agent">The agent's name.</param>
-    /// <returns>How many ended.</returns>
-    internal int EndUntilLocked(string agent) => _host.EndUntilLocked(agent);
-
-    /// <summary>Raised, on the thread that made the change, after an agent's Always allow that lasts until the vault locks is held or ends.</summary>
-    internal event EventHandler? UntilLockedChanged
+    /// <inheritdoc cref="SessionHost.RulesChanged"/>
+    internal event EventHandler? RulesChanged
     {
-        add => _host.UntilLockedChanged += value;
-        remove => _host.UntilLockedChanged -= value;
+        add => _host.RulesChanged += value;
+        remove => _host.RulesChanged -= value;
     }
 
-    /// <summary>Ends an Always allow that lasts until the vault locks, and records it.</summary>
-    /// <param name="answer">The answer.</param>
-    /// <returns>Whether it was held.</returns>
-    internal bool ForgetUntilLocked(Core.Approval.UntilLockedAnswer answer) => _host.ForgetUntilLocked(answer);
+    /// <summary>Raised, on whichever thread answered it, when a person chose Always allow on a card and it could not be kept, with why.</summary>
+    internal event EventHandler<string>? AlwaysAllowNotKept
+    {
+        add => _host.AlwaysAllowNotKept += value;
+        remove => _host.AlwaysAllowNotKept -= value;
+    }
 
     /// <summary>Changes this computer's agent rules, sealed with the vault's key and recorded.</summary>
     /// <param name="agent">The agent the change is about.</param>
     /// <param name="change">The new rules from those that hold now.</param>
     /// <returns>Whether it was made, and keypaste's words.</returns>
     internal RulesChangeReply ChangeRules(string agent, Func<Core.Agents.AgentRules, Core.Agents.AgentRules> change)
-    {
-        var reply = _host.ChangeRules(agent, change);
+        => _host.ChangeRules(agent, change);
 
-        if (reply.Changed)
-        {
-            RulesChanged?.Invoke(this, EventArgs.Empty);
-        }
+    /// <inheritdoc cref="SessionHost.MovedFrom"/>
+    internal string? MovedFrom => _host.MovedFrom;
 
-        return reply;
-    }
-
-    /// <summary>Raised, on the thread that made it, once this app changed the agent rules, so what depends on them is read again.</summary>
-    internal event EventHandler? RulesChanged;
+    /// <inheritdoc cref="SessionHost.SettleMove"/>
+    internal RulesChangeReply SettleMove(bool isMoved) => _host.SettleMove(isMoved);
 
     /// <summary>The pairings this computer holds for the unlocked vaults, with when each was last proven.</summary>
     internal IReadOnlyList<Core.Ownership.PairingRow> Pairings() => _host.Pairings();
@@ -274,24 +230,6 @@ internal sealed class AppAuthority : IDisposable
 
     /// <summary>Whether a prompt waits for the person's answer on screen; called on the UI thread.</summary>
     internal bool IsAsking => _host.IsAsking;
-
-    /// <summary>Issues the pass that lets the <c>keypaste run --session</c> Terminal starts through as the person started this Run: pressed, or confirmed on its card.</summary>
-    /// <param name="claim">The request the app named, and the set it resolved.</param>
-    /// <param name="lifetimeId">The session the Run was started in.</param>
-    /// <returns>The pass and the launch endpoint that run asks, or null when no launch endpoint listens or that session has ended.</returns>
-    internal (string Pass, string Endpoint)? IssueLaunch(LaunchClaim claim, string lifetimeId) => _host.IssueLaunch(claim, lifetimeId);
-
-    /// <summary>Forgets a pass Terminal was never handed, so nothing can present it.</summary>
-    /// <param name="pass">The pass <see cref="IssueLaunch"/> returned.</param>
-    internal void WithdrawLaunch(string pass) => _host.WithdrawLaunch(pass);
-
-    /// <summary>Writes the History line of a Run the app starts itself on Windows and Linux, before the terminal starts.</summary>
-    /// <param name="set">The set released, read again after the person pressed Run or answered its card.</param>
-    /// <param name="lifetimeId">The session the Run was started in.</param>
-    /// <param name="pressed">Whether the press of Run was the answer, with no card shown.</param>
-    /// <param name="opensTerminal">Whether the press was Open terminal rather than Run, which the line says.</param>
-    /// <returns>Whether the line was written; a Run whose line was not starts nothing (T-6).</returns>
-    internal bool RecordRun(Core.EnvResolved set, string lifetimeId, bool pressed, bool opensTerminal = false) => _host.RecordRun(set, lifetimeId, pressed, opensTerminal);
 
     /// <summary>Quits: the session locks before its endpoint stops, so what an agent has waiting is answered as locked rather than dropped with the endpoint.</summary>
     public void Dispose()

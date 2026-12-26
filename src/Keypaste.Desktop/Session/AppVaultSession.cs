@@ -377,20 +377,35 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     /// <summary>
     /// The project environments an entry's own tags put it in, each saying whether an agent gets its variables
-    /// only once a person answers, by this computer's rules.
+    /// only once a person answers, by what is set on this computer.
     /// </summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="entry">The entry.</param>
     /// <returns>The environments, empty for an entry in no project, or null when no entry answers to the name.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     internal IReadOnlyList<EntryEnvironment>? ReadEnvironments(Vault vault, EntryName entry) =>
-        EntryEnvironment.Read(vault, entry, RulesOf(vault), Clock);
+        EntryEnvironment.Read(vault, entry, RulesOf(vault).TryRead(out var rules, out _) ? ReadAccess(vault) : null, rules ?? Core.Agents.AgentRules.Defaults, Clock);
 
     /// <summary>This computer's agent rules for the open vault, read only; the defaults when none can be read, since agents are then refused every value.</summary>
     /// <param name="vault">The open vault, whose record seals them.</param>
     /// <returns>The rules.</returns>
     internal Core.Agents.AgentRules ReadAgentRules(Vault vault) =>
         RulesOf(vault).TryRead(out var rules, out _) ? rules : Core.Agents.AgentRules.Defaults;
+
+    /// <summary>What is set for agents in the open vault, read against its items; null when keypaste can't say which vault it is.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <returns>It.</returns>
+    internal Core.Agents.LinkedAccess? ReadAccess(Vault vault) =>
+        Identity is { } identity ? Core.Agents.LinkedAccess.Read(vault, identity, ReadAgentRules(vault).Sentences) : null;
+
+    /// <summary>The items agents may do more with once they are out of environments.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="leaving">Each item and the tags it loses.</param>
+    /// <returns>Those items.</returns>
+    internal IReadOnlyList<EntryName> LooserOnceOut(Vault vault, IReadOnlyList<ProjectTagged> leaving) =>
+        leaving.Count > 0 && ReadAccess(vault) is { } access
+            ? [.. leaving.Where(item => Core.Agents.AgentGain.IsByLeaving(access, vault, item, Clock.GetUtcNow())).Select(item => item.Entry)]
+            : [];
 
     private Core.Agents.IAgentRules RulesOf(Vault vault) => RulesOf(vault, Identity);
 
@@ -435,7 +450,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             edit => SessionHost.Saved(lifetime is null ? Write(edit, changed => changed) : WriteFor(lifetime, edit, changed => changed, lockApart: false)),
             Core.Agents.AgentRulesFile.Shared(_home));
 
-        if (!rules.TryChange(held => typed.Aggregate(held, (each, field) => each.Confirming(new Core.Agents.ConfirmedType(item, field.Field, field.Type))), out var problem))
+        if (!rules.TryRecord(held => typed.Aggregate(held, (each, field) => each.Confirming(new Core.Agents.ConfirmedType(item, field.Field, field.Type))), out var problem))
         {
             return TypesUnrecorded(problem);
         }
@@ -505,27 +520,24 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
-    /// <summary>The folders this computer allowed to use the open vault's projects, read and written through this session, or null while locked.</summary>
-    /// <param name="vault">The vault borrowed for the read the caller is in.</param>
-    /// <returns>The allows.</returns>
-    internal Core.Projects.FolderAllowances? FoldersOf(Vault vault) =>
-        Identity is { } identity && LifetimeNow() is { } lifetime
-            ? Core.Projects.FolderAllowances.For(_home, identity, () => vault, SavesFolders(lifetime), FoldersNotKept(lifetime, identity))
+    /// <summary>The project folders whose <c>.env</c> this unlock's vault keeps up to date, or null while locked. The answer ends with the unlock.</summary>
+    internal Core.Projects.KeptEnvFiles? EnvFiles()
+    {
+        return Identity is { } identity && LifetimeNow() is { } lifetime
+            ? new Core.Projects.KeptEnvFiles(
+                _home, identity, () => UnlockedFor(lifetime), SavesFolders(lifetime), Append, new Core.Processes.SystemProcessRunner(), _clock,
+                Core.Audit.AuditClient.Of(Core.Audit.AuditActor.Person, SessionHost.Surface, CoreInfo.Version, null), lifetime.Id)
             : null;
 
-    /// <summary>A change to a folder choice belongs only to the unlock where the person chose it.</summary>
-    internal Core.Projects.FolderAllowances? FoldersFor(SessionLifetime lifetime) =>
-        Identity is { } identity && UnlockedFor(lifetime) is not null
-            ? Core.Projects.FolderAllowances.For(_home, identity, () => UnlockedFor(lifetime), SavesFolders(lifetime), FoldersNotKept(lifetime, identity))
-            : null;
+        bool Append(Core.Audit.AuditRecord record)
+        {
+            using var log = Core.Audit.AuditLog.TryOpen(KeypasteHome.AuditPath(_home), _clock, out var opened, out _) ? opened : null;
+            return log is not null && log.TryAppend(record, out _);
+        }
+    }
 
-    // The allows say what a lock loses once for a change, which can take two saves.
     private Func<Func<Vault, bool>, Core.Agents.AgentSave> SavesFolders(SessionLifetime lifetime) =>
         edit => SessionHost.Saved(WriteFor(lifetime, edit, changed => changed, lockApart: false, DroppedEdit.Nothing));
-
-    /// <summary>Names the allowed folders in the notice after a lock that lost a change to them.</summary>
-    internal Action FoldersNotKept(SessionLifetime lifetime, VaultIdentity identity) =>
-        () => SayNotSaved(lifetime, DroppedEdit.Of(identity, Resources.Strings.AllowedFolders));
 
     /// <summary>The open vault's identity, or <see langword="null"/> when locked.</summary>
     internal VaultIdentity? Identity
@@ -1727,7 +1739,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         ProjectUpkeep.Attach(opened);
 
         var rules = RulesOf(opened, claim.Vault);
-        var rulesReset = (rules as Core.Agents.SealedAgentRules)?.PendingReset() ?? 0;
+        var (rulesReset, keepsBlocks) = (rules as Core.Agents.SealedAgentRules)?.PendingReset() ?? default;
 
         // Reads this computer's field type records and sees every field once, so each path decides a field by the stricter of its types.
         _ = rules.TryRead(out _, out _);
@@ -1802,7 +1814,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 _lifetime = new SessionLifetime();
                 _siteIcons = siteIcons;
                 _ownerMerge = null;
-                _upgrade = new UnlockUpgrade(upgraded, rulesReset);
+                _upgrade = new UnlockUpgrade(upgraded, rulesReset, keepsBlocks);
                 ForgetRefusal();
                 _warned = false;
                 MarkActivity();

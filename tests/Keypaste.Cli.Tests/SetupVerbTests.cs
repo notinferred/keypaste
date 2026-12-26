@@ -141,6 +141,21 @@ public sealed class SetupVerbTests
         Assert.Contains("rather than through dotnet", harness.Err, StringComparison.Ordinal);
     }
 
+    /// <summary>A tool that is already open doesn't have keypaste until it loads it, so each one's line says how.</summary>
+    [Theory]
+    [InlineData("claude", "claude-code", "start a new Claude Code session")]
+    [InlineData("codex", "codex", "start a new Codex session")]
+    [InlineData("gemini", "gemini-cli", "enter /mcp reload in Gemini CLI")]
+    [InlineData("devin", "devin", "start a new Devin session")]
+    public void A_connected_tools_line_says_what_loads_keypaste_in_it(string command, string id, string step)
+    {
+        using var harness = Wired(command);
+
+        harness.AssertExit(ExitCode.Success, RunSetup(harness, "--tool", id));
+
+        Assert.Contains($"; {step} to load it", harness.Out, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Gemini_cli_is_given_the_program_before_the_separator_and_the_person_is_told_about_trusted_folders()
     {
@@ -174,9 +189,49 @@ public sealed class SetupVerbTests
         Assert.Empty(harness.ProcessRunner.RealCalls);
         Assert.Contains("  claude-code      claude mcp remove --scope user keypaste", harness.Out, StringComparison.Ordinal);
         Assert.Contains($"  claude-code      starts: {Program(harness, "claude")} mcp remove --scope user keypaste", harness.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("--expose", harness.Out, StringComparison.Ordinal);
         Assert.Contains($"  cursor           edit {cursor}: set mcpServers.keypaste ", harness.Out, StringComparison.Ordinal);
         Assert.Equal("{}", File.ReadAllText(cursor));
         Assert.Empty(harness.Prompt.PromptsSeen);
+    }
+
+    /// <summary>What it writes is shown before the question, and only a yes to that question writes it.</summary>
+    [Theory]
+    [InlineData("n", false)]
+    [InlineData("y", true)]
+    public void After_connecting_is_agreed_the_tools_own_question_is_offered_apart(string answer, bool stops)
+    {
+        using var harness = Wired("claude", "codex");
+        var settings = Path.Combine(harness.Directory, ".claude", "settings.json");
+        harness.Prompt.Interactive = true;
+        harness.Prompt.Enqueue("y");
+        harness.Prompt.Enqueue(answer);
+
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--vault", harness.VaultPath));
+
+        Assert.Equal(["Connect keypaste to these 2 tools? [y/N] ", "Write this? [y/N] "], harness.Prompt.PromptsSeen);
+        Assert.Contains($"edit {settings}: add mcp__keypaste__find and mcp__keypaste__ask to permissions.allow", harness.Out, StringComparison.Ordinal);
+        Assert.Contains("Claude Code and Codex may also ask you before they use keypaste. Stop that for finding and asking?", harness.Out, StringComparison.Ordinal);
+        Assert.Contains("where you let an agent read values without asking, no question is left at all", harness.Out, StringComparison.Ordinal);
+        Assert.Equal(stops, File.Exists(settings));
+        Assert.Equal(2, Ran(harness).Count(Adds));
+    }
+
+    [Fact]
+    public void A_run_nobody_answers_writes_nothing_about_the_tools_own_question_unless_told_to_and_removing_takes_it_back()
+    {
+        using var harness = Wired("claude");
+        var settings = Path.Combine(harness.Directory, ".claude", "settings.json");
+
+        harness.AssertExit(ExitCode.Success, RunSetup(harness, "--tool", "claude-code"));
+        Assert.False(File.Exists(settings));
+
+        harness.AssertExit(ExitCode.Success, RunSetup(harness, "--tool", "claude-code", "--ask-once"));
+        Assert.Contains("mcp__keypaste__ask", File.ReadAllText(settings), StringComparison.Ordinal);
+
+        harness.AssertExit(ExitCode.UsageError, harness.Run("setup", "--remove", "--ask-once", "--yes"));
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--remove", "--yes", "--tool", "claude-code"));
+        Assert.DoesNotContain("keypaste", File.ReadAllText(settings), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -195,9 +250,11 @@ public sealed class SetupVerbTests
         harness.Prompt.PromptsSeen.Clear();
         harness.Prompt.Enqueue("y");
 
+        harness.Prompt.Enqueue("n");
+
         harness.AssertExit(ExitCode.Success, harness.Run("setup", "--vault", harness.VaultPath));
 
-        Assert.Single(harness.Prompt.PromptsSeen);
+        Assert.Equal(2, harness.Prompt.PromptsSeen.Count);
         Assert.Equal(2, Ran(harness).Count(Adds));
     }
 
@@ -263,7 +320,7 @@ public sealed class SetupVerbTests
     }
 
     /// <summary>
-    /// The bridge is registered under the tool's own name, reaching every item, since Every agent's rules and each agent's page decide
+    /// The bridge is registered under the tool's own name, with no limit of its own on what it reaches, since what is set in the app decides
     /// what it gets; <c>--tool</c> chooses the tools, and <c>--client</c>, its 1.0.0 spelling, still does with a notice.
     /// </summary>
     [Theory]
@@ -276,8 +333,8 @@ public sealed class SetupVerbTests
         harness.AssertExit(ExitCode.Success, RunSetup(harness, flag, "claude-code"));
 
         var call = Assert.Single(Ran(harness), Adds);
-        Assert.EndsWith("--client-label claude-code --allow-run --expose **", call, StringComparison.Ordinal);
-        Assert.Contains("can see        what Every agent's rules and its own page allow", harness.Out, StringComparison.Ordinal);
+        Assert.EndsWith("--client-label claude-code", call, StringComparison.Ordinal);
+        Assert.Contains("can see        what you allow it to, in the keypaste app", harness.Out, StringComparison.Ordinal);
         Assert.Equal(flag == "--client", harness.Err.Contains("keypaste setup: --client is now --tool; --client keeps working until keypaste 2.0", StringComparison.Ordinal));
     }
 
@@ -329,14 +386,14 @@ public sealed class SetupVerbTests
     }
 
     /// <summary>
-    /// Running setup again over a registration an earlier setup narrowed with <c>--expose</c> replaces it with <c>**</c>, so the
-    /// plan says so before the question; one that already reaches every item says nothing of it.
+    /// Running setup again over a registration an earlier setup narrowed with <c>--expose</c> leaves that out, so the plan says so before
+    /// the question; one that names every item or nothing says nothing of it.
     /// </summary>
     [Theory]
     [InlineData("""["mcp", "--client-label", "cursor", "--expose", "work/**", "--expose", "tag:env:web"]""", "work/** tag:env:web")]
-    [InlineData("""["mcp", "--client-label", "cursor"]""", "tag:env:*")]
+    [InlineData("""["mcp", "--client-label", "cursor"]""", null)]
     [InlineData("""["mcp", "--client-label", "cursor", "--expose", "**"]""", null)]
-    public void Setup_says_before_asking_that_a_narrower_expose_is_replaced(string arguments, string? narrower)
+    public void Setup_says_before_asking_that_a_narrower_expose_goes(string arguments, string? narrower)
     {
         using var harness = Wired();
         Seed(harness, "cursor", """{"mcpServers": {"keypaste": {"command": "keypaste", "args": """ + arguments + "}}}");
@@ -349,12 +406,12 @@ public sealed class SetupVerbTests
 
         if (narrower is null)
         {
-            Assert.DoesNotContain("narrower --expose", harness.Out, StringComparison.Ordinal);
+            Assert.DoesNotContain("--expose", harness.Out, StringComparison.Ordinal);
         }
         else
         {
             Assert.Contains(
-                $"  cursor           this tool's narrower --expose {narrower} is replaced with **, so its agent will see every item's title, group, tags and website; use Block on Every agent to keep kinds of values from it",
+                $"  cursor           this tool's --expose {narrower} goes; what its agent can see is set in the keypaste app's Agents",
                 harness.Out,
                 StringComparison.Ordinal);
         }
@@ -660,7 +717,7 @@ public sealed class SetupVerbTests
 
         harness.AssertExit(ExitCode.Success, harness.Run("setup", "--tool", "claude-code"));
 
-        Assert.Equal([$"Replace {link.LinkPath} and connect keypaste to this tool? [y/N] "], harness.Prompt.PromptsSeen);
+        Assert.Equal([$"Replace {link.LinkPath} and connect keypaste to this tool? [y/N] ", "Write this? [y/N] "], harness.Prompt.PromptsSeen);
         Assert.Contains($"  keypaste         replace {link.LinkPath}, which is another program, with a script", harness.Out, StringComparison.Ordinal);
         Assert.Equal((0, 1), (link.Links, link.Replaces));
     }

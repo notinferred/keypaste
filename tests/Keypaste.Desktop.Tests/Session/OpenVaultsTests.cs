@@ -6,7 +6,6 @@ using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
-using Keypaste.Core.Projects;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
@@ -27,6 +26,7 @@ using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Suggestions;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Xunit;
+using ItemPlace = Keypaste.Desktop.ViewModels.Shell.ItemPlace;
 
 namespace Keypaste.Desktop.Tests.Session;
 
@@ -45,7 +45,6 @@ public sealed class OpenVaultsTests : IDisposable
     // Another program's clock, a minute behind the app's, so its stamps come before any edit made in the app.
     private readonly ManualClock _otherProgram = new(AppClock.Start - TimeSpan.FromMinutes(1));
     private readonly Dictionary<AppVaultSession, HeldPrompt> _prompts = [];
-    private PeerLineage? _peer;
     private readonly OpenVaults _vaults;
     private readonly OpenVault _personal;
     private readonly OpenVault _acme;
@@ -70,7 +69,7 @@ public sealed class OpenVaultsTests : IDisposable
             {
                 var prompt = new HeldPrompt();
                 _prompts[session] = prompt;
-                return new AppAuthority(session, approverOverride: null, () => prompt, turns: vaults.Turns, otherKeys: () => vaults.KeysBesides(session), pairings: vaults.Pairings, otherVaults: () => vaults.UnlockedBesides(session), started: authority => authority.Peer = () => _peer ?? PipeCaller.Lineage);
+                return new AppAuthority(session, approverOverride: null, () => prompt, turns: vaults.Turns, otherKeys: () => vaults.KeysBesides(session), pairings: vaults.Pairings);
             });
 #pragma warning restore CA2000
         _personal = _vaults.InView;
@@ -161,7 +160,7 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.True(_personal.Watch.Merging.IsCompleted);
     }
 
-    /// <summary>A project in the second vault shows that vault's variables, and a line pasted into it is saved there, not in the first vault.</summary>
+    /// <summary>A project in the second vault shows that vault's variables, and a key typed into it is saved there, not in the first vault.</summary>
     [Fact]
     public async Task A_project_in_the_second_vault_reads_and_writes_that_vault()
     {
@@ -180,8 +179,8 @@ public sealed class OpenVaultsTests : IDisposable
         ShowIn(shell, "acme", ItemPlace.Environments);
 
         var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
-        Assert.Equal(["DATABASE_URL"], project.Variables.Select(variable => variable.Key));
-        await EnvPasting.SaveAsync(project, "QUEUE_URL=acme-queue");
+        Assert.Equal(["DATABASE_URL"], project.Table.Keys.Select(key => key.Name));
+        Assert.True(await project.SaveAsync("dev", "QUEUE_URL", "acme-queue"));
 
         Assert.Equal("acme-queue", _acme.Session.Unlocked!.ReadField(EnvStore.VariableItem("acme-api", "QUEUE_URL"), "QUEUE_URL"));
         Assert.Empty(EnvResolution.List(_personal.Session.Unlocked!, "acme-api", "dev").Variables);
@@ -202,10 +201,13 @@ public sealed class OpenVaultsTests : IDisposable
 
         await shell.Suggestions.Rows.Single(row => row.Suggestion.Kind == SetUpKind.AITool).ActCommand.ExecuteAsync(null);
 
-        var agents = Assert.IsType<AgentActivityViewModel>(shell.Content);
-        await Eventually.HoldsAsync(() => agents.Connection is { AddedLines.Length: > 0 }, _connect, () => $"Connect planned nothing: {agents.Connection?.Message}");
-        Assert.Contains("acme.kdbx", agents.Connection!.AddedLines, StringComparison.Ordinal);
-        Assert.DoesNotContain("test.kdbx", agents.Connection.AddedLines, StringComparison.Ordinal);
+        var agents = Assert.IsType<AgentsViewModel>(shell.Content);
+        await Eventually.HoldsAsync(() => agents.Connect is { Plan: not null }, _connect, () => $"Connect planned nothing: {agents.Connect?.Problem}");
+        await agents.Connect!.ConnectCommand.ExecuteAsync(null);
+        Assert.Contains("claude-code", ConnectedIn(_acme.Authority));
+        Assert.DoesNotContain("claude-code", ConnectedIn(_personal.Authority));
+
+        static IEnumerable<string> ConnectedIn(AppAuthority authority) => authority.TryRules(out var rules, out _) ? rules.Agents.Select(agent => agent.Name) : [];
     });
 
     /// <summary>Your change to the second vault meeting another program's change to the same item is merged and saved there, the notice naming that vault.</summary>
@@ -343,85 +345,20 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.False(_prompts[_acme.Session].Shown.IsCompleted);
     }
 
-    /// <summary>A terminal attached to one vault holds its grant there for a folder whose project is in the other: renaming the stage in the other ends it.</summary>
-    [Fact]
-    public Task Renaming_a_stage_in_one_vault_ends_the_grant_a_terminal_attached_to_the_other_holds() => EndsTheGrantAsync(async project =>
-    {
-        project.Columns.Single(column => column.Name == "staging").Rename!.Execute(null);
-        project.StageRenameTo = "qa";
-        await project.ConfirmRenameStageCommand.ExecuteAsync(null);
-        Assert.Equal("qa", project.SelectedProfile);
-    });
-
-    /// <summary>Deleting the project ends it too, whichever stage the terminal loaded.</summary>
-    [Fact]
-    public Task Deleting_a_project_in_one_vault_ends_the_grant_a_terminal_attached_to_the_other_holds() => EndsTheGrantAsync(async project =>
-    {
-        project.BeginDeleteCommand.Press();
-        await project.ConfirmRemovalCommand.ExecuteAsync(null);
-        Assert.Empty(_acme.Session.Read(vault => ProjectCatalog.Read(vault).Names, []));
-    });
-
-    /// <summary>Removing the stage ends it, as renaming it does.</summary>
-    [Fact]
-    public Task Removing_a_stage_in_one_vault_ends_the_grant_a_terminal_attached_to_the_other_holds() => EndsTheGrantAsync(async project =>
-    {
-        project.Columns.Single(column => column.Name == "staging").Remove!.Execute(null);
-        await project.ConfirmRemovalCommand.ExecuteAsync(null);
-        Assert.DoesNotContain(project.Columns, column => column.Name == "staging");
-    });
-
-    /// <summary>A project that couldn't be deleted is still there, so what a terminal was allowed stays.</summary>
-    [Fact]
-    public Task A_delete_whose_save_fails_leaves_the_grant() => EndsTheGrantAsync(
-        async project =>
-        {
-            project.BeginDeleteCommand.Press();
-            var held = File.ReadAllBytes(AcmePath);
-            File.WriteAllText(AcmePath, "not a vault");
-            await project.ConfirmRemovalCommand.ExecuteAsync(null);
-            File.WriteAllBytes(AcmePath, held);
-            Assert.Equal(["acme-api"], _acme.Session.Read(vault => ProjectCatalog.Read(vault).Names, []));
-        },
-        ends: false);
-
-    private async Task EndsTheGrantAsync(Func<EnvProjectViewModel, Task> change, bool ends = true)
-    {
-        UnlockBoth();
-        _peer = DesktopShellApprovalTests.InShell("/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal");
-        var folder = Directory.CreateDirectory(Path.Combine(_fixture.Home, "work")).FullName;
-        var acme = _acme.Session.Unlocked!;
-        ProjectVariables.Set(acme, "acme-api", "staging", "API_KEY", "value");
-        var made = ProjectSealKey.Ensure(acme, "acme-api");
-        acme.Save();
-        var bytes = System.Text.Encoding.UTF8.GetBytes(SealedEnvFile.Write(made.Key!.Key, made.Key.Id, "acme-api", made.Record!.Id, []));
-        Assert.True(_acme.Session.FoldersOf(acme)!.TryAllow(folder, made.Record.Id, string.Empty, _clock.GetUtcNow(), out var why), why);
-        await using var terminal = await AttachAsync(_personal, _fixture.Path_);
-        var load = new ShellLoadRequest(made.Record.Id, "staging", folder, ShellKind.Zsh, 300) { Vault = _fixture.Path_, Session = terminal.Session, Folder = folder, SealedFile = bytes };
-        _prompts[_personal.Session].Answer(ApprovalAnswer.ApprovedOnce);
-        Assert.Equal(EnvOutcome.Resolved, (await terminal.Client.LoadShellAsync(load, Token))?.Set.Outcome);
-        Assert.True((await terminal.Client.IsShellGrantAliveAsync(load, Token))?.Alive);
-
-        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, _personal.Authority, clock: _clock) { Vaults = _vaults };
-        ShowIn(shell, "acme", ItemPlace.Environments);
-        var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
-        await change(project);
-
-        Assert.Equal(!ends, (await terminal.Client.IsShellGrantAliveAsync(load, Token))?.Alive);
-    }
-
     [Fact]
     public void A_rule_changed_for_one_vault_leaves_the_others_rules_alone()
     {
         UnlockBoth();
 
-        var changed = _acme.Authority.ChangeRules(TempVault.Agent, rules => rules.Ruling(FieldType.Secret, AccessRule.Block, TempVault.Agent));
+        var changed = _acme.Authority.ChangeRules(TempVault.Agent, rules => rules.Saying(FieldType.Secret, AccessRule.Block, TempVault.Agent));
 
         Assert.True(changed.Changed, changed.Reason);
         Assert.True(_acme.Authority.TryRules(out var acme, out _));
         Assert.True(_personal.Authority.TryRules(out var personal, out _));
-        Assert.Equal(AccessRule.Block, acme.RuleFor(new RuledType(FieldType.Secret), TempVault.Agent));
-        Assert.Null(personal.RuleFor(new RuledType(FieldType.Secret), TempVault.Agent));
+        Assert.Contains(acme.Sentences.Access, IsNever);
+        Assert.DoesNotContain(personal.Sentences.Access, IsNever);
+
+        static bool IsNever(AccessSentence sentence) => sentence is { Answer: AccessRule.Block, Who.Name: TempVault.Agent };
     }
 
     [Fact]
@@ -1260,7 +1197,7 @@ public sealed class OpenVaultsTests : IDisposable
     public void Settings_Agents_and_Security_act_on_the_vault_their_picker_chose()
     {
         UnlockBoth();
-        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, _personal.Authority, clock: _clock) { Vaults = _vaults };
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, _personal.Authority, clock: _clock) { Vaults = _vaults, Tools = () => new FakeTools(Path.Combine(_fixture.Home, "computer")).Connector() };
 
         shell.Current = Navigation.Destinations.Of(Navigation.DestinationKind.Settings);
         var settings = Assert.IsType<SettingsViewModel>(shell.Content);
@@ -1273,12 +1210,7 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.EndsWith("acme.kdbx", acmeSettings.VaultLocation, StringComparison.Ordinal);
 
         shell.Current = Navigation.Destinations.Of(Navigation.DestinationKind.AgentActivity);
-        var agents = Assert.IsType<AgentActivityViewModel>(shell.Content);
-        Assert.Equal("test", agents.ShownVault?.Title);
-        Assert.Equal([("test", true), ("acme", false)], agents.VaultMenu.Select(choice => (choice.Label, choice.IsChosen)));
-        agents.VaultMenu.Single(choice => choice.Label == "acme").Command.Execute(null);
-        Assert.Equal("acme", Assert.IsType<AgentActivityViewModel>(shell.Content).VaultMenu.Single(choice => choice.IsChosen).Label);
-
+        var agents = Assert.IsType<AgentsViewModel>(shell.Content);
         shell.Current = Navigation.Destinations.Of(Navigation.DestinationKind.Recommendations);
         var security = Assert.IsType<RecommendationsViewModel>(shell.Content);
         Assert.Equal(["All vaults", "test", "acme"], security.VaultChoices.Select(choice => choice.Title));
@@ -1476,9 +1408,7 @@ public sealed class OpenVaultsTests : IDisposable
 
         internal void Answer(ApprovalAnswer answer) => _answer.TrySetResult(answer);
 
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => HeldAsync(cancellationToken);
-
-        public ValueTask<ApprovalAnswer> AskAsync(ShellLoadPrompt prompt, CancellationToken cancellationToken) => HeldAsync(cancellationToken);
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) => new(await HeldAsync(cancellationToken).ConfigureAwait(false));
 
         private async ValueTask<ApprovalAnswer> HeldAsync(CancellationToken cancellationToken)
         {

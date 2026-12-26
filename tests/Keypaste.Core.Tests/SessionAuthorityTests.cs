@@ -1,6 +1,5 @@
 using System.IO.Pipes;
 using System.Text;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
@@ -48,6 +47,7 @@ public sealed class SessionAuthorityTests : IDisposable
     [Fact]
     public async Task AnAttachedListing_IsAnsweredFromTheVaultAndNamesTheSession()
     {
+        _fixture.Rules.Rules = TestRules.Open.Viewing("env/**");
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
 
@@ -245,8 +245,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await _fixture.Channel.Waiting.WaitAsync(_connectTimeout, Token);
 
         var waiting = Assert.Single(owner.Authority.Activity.Waiting);
-        Assert.Equal("env/dev/STRIPE_KEY", waiting.Prompt.Entry, StringComparer.Ordinal);
-        Assert.Equal(ApproverFixture.Agent, waiting.Prompt.Label, StringComparer.Ordinal);
+        Assert.Equal((ApproverFixture.Agent, "STRIPE_KEY"), (waiting.Ask.Agent, Assert.Single(waiting.Ask.Keys).Title));
 
         _fixture.Clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultWindowSeconds));
         await pending.AsTask().WaitAsync(_connectTimeout, Token);
@@ -357,7 +356,7 @@ public sealed class SessionAuthorityTests : IDisposable
     public async Task AnAutomaticReleaseRacingTheLock_IsRefused()
     {
         using var policed = new ApproverFixture();
-        policed.Rules.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        policed.Rules.Rules = TestRules.Open.Letting(FieldType.Secret);
         policed.Source.During = _lifetime!.End;
         await using var owner = StartOwner(policed.Handler);
         await using var client = await ConnectAsync(owner.PipeName);
@@ -453,7 +452,7 @@ public sealed class SessionAuthorityTests : IDisposable
     {
         using var vault = SavedVault("v1");
         using var policed = new ApproverFixture();
-        policed.Rules.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        policed.Rules.Rules = TestRules.Open.Letting(FieldType.Secret);
         await using var owner = StartOwner(Over(vault, policed));
         await using var client = await ConnectAsync(owner.PipeName);
         await client.AttachAsync(new AttachRequest(VaultPath), Token);
@@ -512,14 +511,15 @@ public sealed class SessionAuthorityTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AnUnexposedEntry_IsRefusedByTheOwner_ByPathAndByHandle_Unasked(bool byHandle)
+    public async Task AnEntryTheAgentDoesNotSee_IsRefusedByTheOwner_ByPathAndByHandle_Unasked(bool byHandle)
     {
+        _fixture.Rules.Rules = TestRules.Open.Viewing("env/**");
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
         await client.AttachAsync(new AttachRequest(VaultPath), Token);
 
-        var entry = byHandle ? EntryHandle.For(new EntryName("personal", "bank")) : "personal/bank";
+        var entry = byHandle ? TestItems.HandleOf(new EntryName("personal", "bank")) : "personal/bank";
         var reply = await client.RequestAsync(Request("session-one") with { Entry = entry }, Token);
 
         Assert.NotNull(reply);

@@ -54,6 +54,12 @@ public sealed class Vault : IDisposable
     /// <summary>The field types this computer knows this vault's fields by, which every path that reads a field's type decides by.</summary>
     internal TypeLedger Types { get; }
 
+    /// <summary>The change to this computer's agent rules under way in this unlock, which every reader of the rules goes by.</summary>
+    internal Agents.RulesWrite RulesWrite { get; }
+
+    /// <summary>The ID the agent rules get to know this vault by where they don't yet, one for the whole unlock, so what is asked and what is then kept name the same vault.</summary>
+    internal string NewAccessId { get; }
+
     /// <summary>Looks at every live field's type once, so this computer records each it has not seen (<see cref="TypeLedger"/>).</summary>
     internal void SeeEveryType()
     {
@@ -133,7 +139,10 @@ public sealed class Vault : IDisposable
         _interop = interop;
         _interop.Clock = clock;
         Types = copyOf?.Types ?? new TypeLedger();
+        RulesWrite = copyOf?.RulesWrite ?? new Agents.RulesWrite();
+        NewAccessId = copyOf?.NewAccessId ?? Agents.AccessStatement.NewId();
         _interop.Effective = Types.Effective;
+        _interop.Ledger = Types;
         _claim = claim;
         Path = path;
         _stamp = stamp;
@@ -253,6 +262,16 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>Whether a keypaste of the current format saved the vault, also where another app's merge kept a copy's older format version.</summary>
+    internal bool WasUpgraded()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.FormatVersion == VaultFormat.Current || _interop.HoldsEnvRecords();
+        }
+    }
+
     /// <summary>
     /// Converts what an earlier format or another program wrote into the current shape, in memory under the lock, as one change for the
     /// next save, and writes the current format version: retired type tokens renamed, untyped fields typed, home items split with the
@@ -277,6 +296,56 @@ public sealed class Vault : IDisposable
             }
 
             return changes;
+        }
+    }
+
+    /// <summary>
+    /// Every change of an old <c>.env</c> item since the upgrade that waits for the person: the value in use, the <c>.env</c> item's, and when
+    /// each was set. keypaste never uses one by itself.
+    /// </summary>
+    /// <returns>The differences, by project, stage and variable.</returns>
+    public IReadOnlyList<EnvDifference> EnvDifferences()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.ReadEnvDifferences();
+        }
+    }
+
+    /// <summary>How many changes of old <c>.env</c> items wait for the person (<see cref="EnvDifferences"/>).</summary>
+    public int EnvDifferenceCount => EnvDifferences().Count;
+
+    /// <summary>Uses what the old <c>.env</c> item holds: its value goes on the variable's own item, or a variable it lost goes to the Trash. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="difference">One of <see cref="EnvDifferences"/>.</param>
+    /// <returns>Whether it still waited for an answer.</returns>
+    public bool TakeEnvDifference(EnvDifference difference) => Answer(difference, take: true);
+
+    /// <summary>Keeps the variable as it is, and doesn't list that value of the <c>.env</c> item again. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="difference">One of <see cref="EnvDifferences"/>.</param>
+    /// <returns>Whether it still waited for an answer.</returns>
+    public bool LeaveEnvDifference(EnvDifference difference) => Answer(difference, take: false);
+
+    /// <summary>Takes every difference (<see cref="TakeEnvDifference"/>) but those of a variable listed more than once, which the person picks between.</summary>
+    /// <returns>How many it took.</returns>
+    public int TakeAllEnvDifferences() =>
+        EnvDifferences().GroupBy(difference => (difference.Home, difference.Key)).Where(same => same.Count() == 1).Count(same => TakeEnvDifference(same.Single()));
+
+    private bool Answer(EnvDifference difference, bool take)
+    {
+        ArgumentNullException.ThrowIfNull(difference);
+
+        return Change(() => _interop.AnswerEnvDifference(difference, take), answered => answered ? VaultEdit.Of(difference.Item) : null);
+    }
+
+    /// <summary>Converts a copy nothing saves, as the vault it merges into was, so both hold the same items and IDs, but for the <c>.env</c> items both have, which are read once merged; what it held then is still what it had when it was opened.</summary>
+    /// <param name="into">The vault it merges into.</param>
+    private void ConvertUnsaved(Vault into)
+    {
+        lock (_state)
+        {
+            _interop.ConvertShapes(into._interop);
+            _base = _interop.TakeBase(_baseKey);
         }
     }
 
@@ -602,7 +671,10 @@ public sealed class Vault : IDisposable
                 // What the merge brought back from a copy an earlier keypaste saved is converted too.
                 var converted = outcome == VaultMergeOutcome.Merged && file._interop.ConvertShapes().Changed;
 
-                if (report is { TookFromOpenCopy: true } || converted)
+                // Then what the merged records and links leave to be joined or asked, before a save writes over the signs of it.
+                var settled = outcome == VaultMergeOutcome.Merged && file._interop.SettleProjects();
+
+                if (report is { TookFromOpenCopy: true } || converted || settled)
                 {
                     file._pending = true;
                     file._changes++;
@@ -655,6 +727,7 @@ public sealed class Vault : IDisposable
             using var copyOpen = Merging(copy);
             using var file = Reread(Path, key, _claim, copyOf: this);
             using var fileOpen = Merging(file);
+            copy.ConvertUnsaved(file);
 
             // A test holds this save as it holds the open copy's.
             file._interop.WhileWriting = _interop.WhileWriting;
@@ -1097,7 +1170,10 @@ public sealed class Vault : IDisposable
         return OpenWith(claim, claim.ReadSeenSaveCount(), path, masterPassword, keyfilePath, hardwareKey, clock);
     }
 
-    /// <summary>Opens an existing vault to read, which never saves, so it needs no claim.</summary>
+    /// <summary>
+    /// Opens an existing vault to read, which never saves, so it needs no claim. What another program brought back is checked in memory as an
+    /// open that saves would check it (<see cref="Upgrades.VaultUpgrade.CheckInMemory"/>), so both give the same values.
+    /// </summary>
     /// <param name="path">The vault file.</param>
     /// <param name="masterPassword">The master password, as <see cref="Open(VaultClaim, string, ReadOnlySpan{char}, string?, HardwareKey?)"/> takes it.</param>
     /// <param name="keyfilePath">The keyfile, or <see langword="null"/> for a vault that has none.</param>
@@ -1113,7 +1189,18 @@ public sealed class Vault : IDisposable
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         var seen = home is null ? null : SeenSaveCount.Read(home, VaultIdentity.Of(home, path));
-        return OpenWith(claim: null, seen, path, masterPassword, keyfilePath, hardwareKey, TimeProvider.System);
+        var vault = OpenWith(claim: null, seen, path, masterPassword, keyfilePath, hardwareKey, TimeProvider.System);
+
+        try
+        {
+            Upgrades.VaultUpgrade.CheckInMemory(vault);
+            return vault;
+        }
+        catch
+        {
+            vault.Dispose();
+            throw;
+        }
     }
 
     private static Vault OpenWith(
@@ -1327,6 +1414,22 @@ public sealed class Vault : IDisposable
             VaultEdit.Of(name));
     }
 
+    /// <summary>Creates an empty item of a project's own, which keeps its title's name, or its stage, with no value. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="name">The item's name.</param>
+    /// <param name="tag">The stage's member tag.</param>
+    /// <exception cref="VaultException">The tag is refused, or the item's name is taken. Nothing is changed.</exception>
+    internal void CreateVariableItem(EntryName name, string tag)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(tag);
+
+        CheckNew([], [tag]);
+        Change(
+            () => _interop.CreateEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title }, [], [tag], createGroup: true),
+            VaultEdit.Of(name));
+    }
+
     /// <summary>Refuses a new entry's fields and tags before anything is written.</summary>
     private static void CheckNew(IReadOnlyList<FieldWrite> fields, IReadOnlyList<string> tags)
     {
@@ -1468,10 +1571,10 @@ public sealed class Vault : IDisposable
         return Change(() => _interop.SetNoteHidden(name, field, hidden) > 0, changed => changed ? VaultEdit.Of(name) : null);
     }
 
-    /// <summary>The type that decides one custom field of the one entry with this name, read without reading its value.</summary>
+    /// <summary>The type that decides one custom field of the one entry with this name, read without reading a typed field's value.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="field">The custom field's name, matched exactly.</param>
-    /// <returns>Its type by <see cref="FieldTypes.OfCustom"/>: <see cref="FieldType.Secret"/> for a field with no type, and for no such field.</returns>
+    /// <returns>Its type by <see cref="FieldTypes.OfCustom"/>: <see cref="FieldType.Secret"/> for a field with no type whose value proves no stricter one, and for no such field.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     public FieldType TypeOfCustom(EntryName name, string field)
     {
@@ -1480,7 +1583,52 @@ public sealed class Vault : IDisposable
 
         var entry = Find(name);
         var held = Fields(name)?.FirstOrDefault(custom => string.Equals(custom.Name, field, StringComparison.Ordinal));
-        return Types.Effective(entry?.Uuid, field, FieldTypes.OfCustom(field, entry?.Kind ?? ItemKind.None, held?.Type, held?.IsProtected ?? true));
+        return Types.Effective(entry?.Uuid, field, FieldTypes.OfCustom(field, entry?.Kind ?? ItemKind.None, held is null ? null : ReadTypeOrShape(name, field), held?.IsProtected ?? true));
+    }
+
+    /// <summary>The strictest type among the item's own fields a value's placeholders fill in, since what leaves then holds them; null when it fills in none.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The field as a request names it: <c>username</c>, <c>url</c>, <c>notes</c> or a custom field's name.</param>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal FieldType? FilledType(EntryName name, string field) =>
+        FilledFields(name, field) is { Count: > 0 } filled ? filled.Select(each => each.Type).Aggregate(FieldTypes.Stricter) : null;
+
+    /// <summary>The item's own fields a value's placeholders fill in, by the names a request gives them, each with its type.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The field as a request names it.</param>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal IReadOnlyList<(string Field, FieldType Type)> FilledFields(EntryName name, string field)
+    {
+        IReadOnlySet<string> read;
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            var stored = field switch { "username" => "UserName", "password" => "Password", "url" => "URL", "notes" => "Notes", _ => field };
+
+            if (_interop.ReadStoredField(name, stored) is not { } value || !KeePassPlaceholders.HoldsPlaceholder(value) || _interop.ReadPlaceholderFields(name) is not { } fields)
+            {
+                return [];
+            }
+
+            read = KeePassPlaceholders.Reads(value, () => fields);
+        }
+
+        return
+        [
+            .. read.Select(filled => (
+                filled switch { "UserName" => "username", "Password" => "password", "URL" => "url", "Notes" => "notes", "Title" => "title", _ => filled },
+                FieldTypes.OfStandard(filled) ?? (string.Equals(filled, "Title", StringComparison.Ordinal) ? FieldType.Text : TypeOfCustom(name, filled)))),
+        ];
+    }
+
+    private FieldType? ReadTypeOrShape(EntryName name, string field)
+    {
+        lock (_state)
+        {
+            return _interop.ReadTypeOrShape(name, field);
+        }
     }
 
     /// <summary>Checks for an empty field without reading its value, even when it is protected.</summary>
@@ -1985,6 +2133,7 @@ public sealed class Vault : IDisposable
                 if (result.Outcome == ItemEditOutcome.Edited && item is not null && fields.Count > 0)
                 {
                     Projects.ProjectRecords.FollowFieldEdits(_interop.ReadProjectRecords(), item, fields, _interop.WriteProjectRecord);
+                    _interop.FollowMarks((result.Name ?? name) with { Uuid = item }, [.. fields.Where(field => field.To is not null).Select(field => (field.From, field.To!))]);
                 }
 
                 return result;
@@ -2504,6 +2653,25 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>What a custom field held in one of an entry's revisions.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="index">The revision, in <see cref="ReadHistory"/>'s order.</param>
+    /// <param name="field">The field.</param>
+    /// <returns>The value, or null when there is no such entry, revision or field.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public string? ReadRevisionField(EntryName name, int index, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadRevisionField(name, index, field);
+        }
+    }
+
     /// <summary>What was changed to make each of an item's versions, by name and never by value: the current one first, then each of <see cref="ReadHistory"/>'s in its order.</summary>
     /// <param name="name">The item.</param>
     /// <returns>The versions, or null when the vault holds no such item.</returns>
@@ -2585,7 +2753,19 @@ public sealed class Vault : IDisposable
         ArgumentNullException.ThrowIfNull(found);
         ArgumentNullException.ThrowIfNull(left);
 
-        return Change(() => _interop.PutBackField(name, found, left) > 0, done => done ? VaultEdit.Of(name) : null);
+        return Change(
+            () =>
+            {
+                var done = _interop.PutBackField(name, found, left) > 0;
+
+                if (done && found.VariableIds.Count > 0 && _interop.EntryUuid(name) is { } item)
+                {
+                    Projects.ProjectRecords.FollowFieldBack(_interop.ReadProjectRecords(), item, found.Field, found.VariableIds, _interop.WriteProjectRecord);
+                }
+
+                return done;
+            },
+            done => done ? VaultEdit.Of(name) : null);
     }
 
     /// <summary>Every entry in the vault outside keypaste's own groups, depth-first from the root group.</summary>
@@ -2901,12 +3081,13 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>Every live entry outside keypaste's own groups as a search names it, but only while this vault holds exactly what its file holds.</summary>
-    /// <param name="showsUsername">Whether the rules let the agent see text values, which a username is, without asking (<see cref="Agents.AgentRules.Shows"/>); when not, no username is read.</param>
-    /// <param name="showsLinkedHosts">Whether Settings shows agents hosts and references (<see cref="Agents.AgentRules.ShowsLinkedHosts"/>); when not, no host field or reference is read.</param>
+    /// <param name="shows">Whether a field's value may be read into it, by the item and the field's name: a username, a host and a reference are; no other value is read.</param>
     /// <param name="index">The entries when the answer is <see cref="SavedRead.Current"/>, otherwise null.</param>
     /// <returns>Whether the vault matches its file, and if not, why, as <see cref="ReadSaved(out IReadOnlyList{VaultEntry}?)"/> judges it.</returns>
-    public SavedRead ReadSavedIndex(bool showsUsername, bool showsLinkedHosts, out IReadOnlyList<IndexedEntry>? index)
+    public SavedRead ReadSavedIndex(Func<EntryName, string, bool> shows, out IReadOnlyList<IndexedEntry>? index)
     {
+        ArgumentNullException.ThrowIfNull(shows);
+
         index = null;
 
         lock (_state)
@@ -2919,7 +3100,7 @@ public sealed class Vault : IDisposable
                 return read;
             }
 
-            index = _interop.ReadIndex(showsUsername, showsLinkedHosts);
+            index = _interop.ReadIndex(shows);
             return SavedRead.Current;
         }
     }
@@ -3237,21 +3418,76 @@ public sealed class Vault : IDisposable
     internal bool WriteProjectRecord(Guid? entry, string title, IReadOnlyDictionary<string, string> fields) =>
         Change(() => _interop.WriteProjectRecord(entry, title, fields), changed => changed ? VaultEdit.Of() : null);
 
-    /// <summary>The seal key a project record holds, or null (<see cref="Projects.ProjectSealKey"/>).</summary>
-    internal (string KeyId, byte[] Key)? ReadProjectSealKey(Guid entry)
+    /// <summary>Whether a mark shows a field of an item, once the file protects it no longer (<see cref="Projects.NotSecretKeys"/>).</summary>
+    internal bool IsNotSecret(EntryName name, string field)
     {
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            return _interop.ReadProjectSealKey(entry);
+            return _interop.IsNotSecret(name, field);
         }
     }
 
-    /// <summary>Writes a project record's seal key. Call <see cref="Save"/> to persist it.</summary>
-    /// <returns>Whether the record was there to hold it.</returns>
-    internal bool WriteProjectSealKey(Guid entry, string keyId, byte[] key) =>
-        Change(() => _interop.WriteProjectSealKey(entry, keyId, key), changed => changed ? VaultEdit.Of() : null);
+    /// <summary>Whether a mark shows a field of an item now, which it never does to a private key, a one-time code, a link, a field another app protected or one that fills in a hidden field.</summary>
+    internal bool ShowsAsNotSecret(EntryName name, string field) =>
+        IsNotSecret(name, field) && Fields(name)?.Any(held => !held.IsProtected && string.Equals(held.Name, field, StringComparison.Ordinal)) == true
+        && !(FilledType(name, field) is { } filled && FieldTypes.Strictness(filled) > 0);
+
+    /// <summary>Whether a marked key waits for the person on this computer: it knew one of the key's values, in any environment, as a stricter type.</summary>
+    /// <param name="rules">What this computer recorded.</param>
+    /// <param name="name">An item holding the key.</param>
+    /// <param name="key">The key.</param>
+    internal bool MarkWaits(Agents.AgentRules rules, EntryName name, string key)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ShownAlongside(name, key).Any(shown => rules.WaitsFor(shown.Item, key, shown.Type));
+        }
+    }
+
+    /// <summary>What each item is to each project, as this vault holds it now, saved or not (<see cref="Projects.ProjectMemberships.Read"/>).</summary>
+    internal Projects.ProjectMemberships ReadMemberships()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            var items = _interop.ReadIdentifiedItems();
+            return new Projects.ProjectMemberships(Projects.ProjectRecords.Parse(_interop.ReadProjectRecords()), () => items);
+        }
+    }
+
+    /// <summary>
+    /// Records the person's word that an item belongs where its tags say: every project and stage they name is linked, and links the tags
+    /// no longer bear out go. Call <see cref="Save"/> to persist it.
+    /// </summary>
+    /// <param name="name">The item.</param>
+    /// <param name="projectId">Any ID of the project meant, where two share the name a tag spells; without it such a tag stays a question.</param>
+    /// <returns><see langword="true"/> if anything changed.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name. Nothing is changed.</exception>
+    public bool ConfirmMemberships(EntryName name, string? projectId = null)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        return Change(() => _interop.ConfirmMemberships(name, projectId) > 0, confirmed => confirmed ? VaultEdit.Of(name) : null);
+    }
+
+    /// <summary>Links the tagged items of projects just given their ID, and writes down every membership left unclear. Call <see cref="Save"/> to persist it.</summary>
+    /// <returns>Whether anything changed.</returns>
+    internal bool SettleMemberships(IReadOnlySet<string>? founding = null) =>
+        Change(() => _interop.SettleMemberships(founding), changed => changed ? VaultEdit.Of() : null);
+
+    /// <summary>Marks every item's links to deleted projects and stages as left (<see cref="Projects.ProjectRecords.Delete"/>). Call <see cref="Save"/> to persist it.</summary>
+    internal bool LeavePlaces(IReadOnlySet<string> deleted, string project, string? stage) =>
+        Change(() => _interop.LeavePlaces(deleted, project, stage), changed => changed ? VaultEdit.Of() : null);
+
+    /// <summary>Replaces an item's tags as a project or stage is renamed, its links following them. Call <see cref="Save"/> to persist it.</summary>
+    /// <returns>Whether the item carried any of the tags.</returns>
+    internal bool RenameTags(EntryName name, IReadOnlyList<(string From, string To)> renames) =>
+        Change(() => _interop.RenameTags(name, renames) > 0, renamed => renamed ? VaultEdit.Of(name) : null);
 
     /// <summary>
     /// Sets one unprotected string field of the record with this name in one of keypaste's own groups:
@@ -3443,6 +3679,18 @@ public sealed class Vault : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             return new EnvSnapshot(_interop.ReadEnvEntries(), _interop.ReadGroupPaths()) { Records = _interop.ReadProjectRecords() };
+        }
+    }
+
+    /// <summary>Its root group's UUID, which a copy of its file shares, every live item's place, every live folder, and what each item is to each project, read together, for finding what an access sentence names.</summary>
+    internal (string Root, IReadOnlyList<Agents.MappedItem> Items, IReadOnlyDictionary<string, Agents.MappedFolder> Folders, Projects.ProjectMemberships Memberships) ReadAccessPlaces()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            var (items, folders) = _interop.ReadAccessPlaces();
+            return (_interop.RootGroupHex, items, folders, ReadMemberships());
         }
     }
 
@@ -4355,6 +4603,19 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             return _interop.EntryModified(name);
+        }
+    }
+
+    /// <summary>What tells whether an entry was saved again since it was last read, or null for one not here.</summary>
+    /// <param name="name">The entry.</param>
+    internal string? VersionOf(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.EntryVersion(name);
         }
     }
 

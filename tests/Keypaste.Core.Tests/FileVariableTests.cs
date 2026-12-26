@@ -55,7 +55,7 @@ public sealed class FileVariableTests : IDisposable
     [Fact]
     public void A_reference_to_a_file_variable_is_a_file_variable()
     {
-        Assert.True(EnvReferenceFile.TryParse("SIGNING_KEY=kp://acme/dev/DEPLOY_KEY\nAREA=kp://acme/dev/REGION\n"u8.ToArray(), out var document));
+        var document = ReferenceDocuments.Of("SIGNING_KEY=kp://acme/dev/DEPLOY_KEY\nAREA=kp://acme/dev/REGION\n");
 
         var resolved = EnvReferenceResolution.Resolve(_vault, document, _clock);
 

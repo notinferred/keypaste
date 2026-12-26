@@ -26,12 +26,10 @@ public sealed class WaitingTurnTests : IDisposable
 
     public void Dispose() => _gate.Dispose();
 
-    private static ApprovalPrompt Prompt(string entry) => ApprovalPrompt.For("Claude Code", new EntryName("env/dev", entry), "password", "deploy");
-
     private Task Queued(int count) => Eventually.HoldsAsync(() => _turns.Waiting == count, _wait, $"the queue never held {count} waiting requests");
 
-    private Task<ApprovalAnswer> Ask(string entry, string? asker = "agent\0claude-code", CancellationToken? token = null) =>
-        _gate.AskAsync($"{entry}|password", Prompt(entry), token ?? Token, asker).AsTask();
+    private async Task<ApprovalAnswer> Ask(string entry, string? asker = "agent\0claude-code", CancellationToken? token = null) =>
+        (await _gate.AskAsync([$"{entry}|password"], CardAnswers.Question(new EntryName("env/dev", entry)), token ?? Token, asker)).Answer;
 
     [Fact]
     public async Task Two_requests_of_one_agent_are_each_prompted_in_the_order_they_came()
@@ -259,15 +257,15 @@ public sealed class WaitingTurnTests : IDisposable
         /// <summary>The line to hold a card on once its request ends unanswered, as the desktop's cards are; null holds none.</summary>
         internal PromptTurns? Holding { get; set; }
 
-        public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
             var answer = _answers.GetOrAdd(_shown.Count, _ => new TaskCompletionSource<ApprovalAnswer>(TaskCreationOptions.RunContinuationsAsynchronously));
             var entry = PromptTurns.Asking;
-            _shown.Enqueue(prompt.Entry);
+            _shown.Enqueue($"env/dev/{question.Ask.Keys[0].Title}");
 
             try
             {
-                return await answer.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                return new CardAnswer(await answer.Task.WaitAsync(cancellationToken).ConfigureAwait(false));
             }
             catch (OperationCanceledException) when (Holding is { } line && entry is not null)
             {

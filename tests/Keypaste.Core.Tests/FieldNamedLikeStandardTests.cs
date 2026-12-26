@@ -56,7 +56,7 @@ public sealed class FieldNamedLikeStandardTests : IDisposable
     public void A_run_an_export_and_a_reference_never_give_it(string name)
     {
         using var vault = Loosened(name, out var item);
-        Assert.True(EnvReferenceFile.TryParse(System.Text.Encoding.UTF8.GetBytes($"A=kp:///{item.GroupPath}/{item.Title}#{name}\n"), out var document));
+        var document = ReferenceDocuments.Of($"A=kp:///{item.GroupPath}/{item.Title}#{name}\n");
 
         var run = EnvResolution.Resolve(vault, "acme", "dev", _fixture.Clock);
         var export = EnvResolution.ListFilled(vault, "acme", "dev", _fixture.Clock, out _);

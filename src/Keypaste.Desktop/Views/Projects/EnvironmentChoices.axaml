@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:projects="using:Keypaste.Desktop.Views.Projects"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.EnvironmentChoices"
+             x:Name="Root"
+             AutomationProperties.Name="{x:Static res:Strings.EnvironmentInEnv}">
+
+  <ItemsControl Classes="table-popover environments" ItemsSource="{Binding #Root.ItemsSource}">
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="vm:EnvironmentChoice">
+        <Button Classes="menu-row" Command="{Binding Choose}" AutomationProperties.Name="{Binding Name}">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ctl:KpIcon Icon="check" Opacity="{Binding IsChosen, Converter={x:Static projects:EnvironmentChoices.Shown}}" />
+            <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Name}" />
+            <TextBlock Grid.Column="2" Classes="caption" Text="{Binding Missing}" IsVisible="{Binding HasMissing}" />
+          </Grid>
+        </Button>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

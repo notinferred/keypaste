@@ -24,7 +24,7 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return Locate(name) is { } found ? FieldsOf(found.Entry) : null;
+        return Locate(name) is { } found ? ShownFieldsOf(found.Entry, found.Entry) : null;
     }
 
     /// <summary>KeePass keeps the empty flag even on protected strings. Omitted standard fields read as empty.</summary>
@@ -112,7 +112,7 @@ internal sealed partial class KeePassInterop
             entry = found.Entry.History.GetAt(order[index]);
         }
 
-        List<EntryField> held = [.. entry.Strings.Where(field => !PwDefs.IsStandardField(field.Key)).Select(field => new EntryField(field.Key, field.Value.IsProtected, IsReadOnly: false))];
+        List<EntryField> held = [.. ShownFieldsOf(entry, found.Entry).Select(field => new EntryField(field.Name, field.IsProtected, IsReadOnly: false) { FillsThoughHidden = field.FillsThoughHidden })];
         List<KeyValuePair<string, PlantedPlaceholders>> planted = [];
 
         foreach (var field in entry.Strings
@@ -262,7 +262,7 @@ internal sealed partial class KeePassInterop
         uint[] order = HistoryNewestFirst(found.Entry);
 
         return revision >= 0 && revision < order.Length
-            ? PlaceholderFieldsOf(found.Entry.History.GetAt(order[revision]), PathOf(found.Group)!)
+            ? PlaceholderFieldsOf(found.Entry.History.GetAt(order[revision]), PathOf(found.Group)!, item: found.Entry)
             : null;
     }
 
@@ -319,22 +319,41 @@ internal sealed partial class KeePassInterop
             throw new VaultException($"'{name.Title}' has no field '{missing.Name}'.");
         }
 
-        KeepRevision(entry);
         List<EntryField> before = FieldsOf(entry);
+        Dictionary<string, (FieldType Type, bool Protect, bool Guessed)> decided = new(StringComparer.Ordinal);
+        List<(string Name, ProtectedString Value)> written = [];
 
         foreach (FieldWrite write in writes)
         {
+            if (before.Find(field => string.Equals(field.Name, write.Name, StringComparison.Ordinal)) is { } field && Redecide(entry, field, write.Name, write.Value, write.Protect) is { } anew)
+            {
+                decided[write.Name] = anew;
+            }
+
             ProtectedString? existing = entry.Strings.Get(write.Name);
-            bool protect = write.Protect ?? existing?.IsProtected ?? FieldWrite.ProtectsNew(write.Type);
-            entry.Strings.Set(write.Name, new ProtectedString(protect, write.Value ?? existing!.ReadString()));
+            bool protect = decided.TryGetValue(write.Name, out var given) ? given.Protect : write.Protect ?? existing?.IsProtected ?? FieldWrite.ProtectsNew(write.Type);
+            written.Add((write.Name, new ProtectedString(protect, write.Value ?? existing!.ReadString())));
+            RefuseUnstorable(write.Name, written[^1].Value);
         }
 
-        // A typed field whose value keypaste writes stays the field it typed, and a new field keeps the type its write gives.
+        KeepRevision(entry);
+
+        foreach (var (field, anew) in decided)
+        {
+            Ledger?.Redecided(entry.Uuid.ToHexString(), field, anew.Type);
+        }
+
+        foreach (var (field, value) in written)
+        {
+            entry.Strings.Set(field, value);
+        }
+
+        // A field the person typed keeps its type whatever keypaste writes, a guess is decided anew, and a new field keeps the type its write gives.
         List<LayoutField> added = [.. writes.Where(write => write.Type is not null && !before.Exists(field => string.Equals(field.Name, write.Name, StringComparison.Ordinal))).Select(LayoutOf)];
 
         if (added.Count > 0 || before.Exists(field => field.Type is not null))
         {
-            StoreLayout(entry, [.. before.Select(LayoutOf), .. added]);
+            StoreLayout(entry, [.. before.Select(field => decided.TryGetValue(field.Name, out var anew) ? new LayoutField(field.Name, anew.Type, anew.Guessed) : LayoutOf(field)), .. added]);
         }
 
         MarkEdited(entry);
@@ -431,24 +450,20 @@ internal sealed partial class KeePassInterop
         RefuseTakenFieldNames(entry, title, edit.Fields);
 
         List<EntryField> before = FieldsOf(entry);
+        ItemEdit asked = edit;
+        edit = WithRedecided(entry, before, edit);
         List<LayoutField> layout = LayoutAfter(entry, before, edit);
         HiddenNotes hidden = HiddenNotesAfter(entry, edit);
+        FormerNames former = FormerNamesOf(entry);
 
         if (!renames && !ChangesAnything(entry, edit) && SameLayout(before, layout))
         {
             return new ItemEditResult(ItemEditOutcome.Unchanged, name);
         }
 
-        KeepRevision(entry);
-
-        if (renames)
-        {
-            KeepProtection(entry, PwDefs.TitleField, edit.Title!);
-        }
-
         foreach (var (field, value) in StandardValues(edit))
         {
-            KeepProtection(entry, field, value);
+            RefuseUnstorable(field, new ProtectedString(false, value));
         }
 
         // Every value a field keeps is read before any name leaves, so two fields can trade names.
@@ -459,6 +474,20 @@ internal sealed partial class KeePassInterop
             ProtectedString? existing = field.From is null ? null : entry.Strings.Get(field.From);
             bool protect = field.Protect ?? existing?.IsProtected ?? true;
             written.Add((field.To!, field.Value is null && existing is not null ? existing.WithProtection(protect) : new ProtectedString(protect, field.Value ?? string.Empty)));
+            RefuseUnstorable(field.To!, written[^1].Value);
+        }
+
+        var identified = Identify(entry);
+        KeepRevision(entry);
+
+        if (renames)
+        {
+            KeepProtection(entry, PwDefs.TitleField, edit.Title!);
+        }
+
+        foreach (var (field, value) in StandardValues(edit))
+        {
+            KeepProtection(entry, field, value);
         }
 
         foreach (FieldEdit field in edit.Fields.Where(field => field.From is not null))
@@ -472,6 +501,8 @@ internal sealed partial class KeePassInterop
         }
 
         StoreLayout(entry, layout);
+        KeepFormerNames(entry, former, RenamesOf(edit));
+        Follow(entry, asked, edit);
         WriteHiddenNotes(entry, hidden);
 
         foreach (string tag in edit.AddedTags)
@@ -483,6 +514,8 @@ internal sealed partial class KeePassInterop
         {
             RemoveTagFrom(entry, tag);
         }
+
+        FollowTags(entry, identified);
 
         if (edit.Expires is { } expires)
         {
@@ -587,6 +620,7 @@ internal sealed partial class KeePassInterop
         }
 
         PwEntry entry = found.Entry;
+        var before = Identify(entry);
         KeepRevision(entry);
 
         foreach (FieldWrite write in writes)
@@ -601,6 +635,7 @@ internal sealed partial class KeePassInterop
             AddTagTo(entry, tag);
         }
 
+        FollowTags(entry, before);
         MarkEdited(entry);
         return 1;
     }
@@ -640,17 +675,29 @@ internal sealed partial class KeePassInterop
     }
 
     // A field keypaste never releases is named, never read; a reference fills in its source's value only when asked to follow, so a chain never recurses.
-    private PlaceholderFields PlaceholderFieldsOf(PwEntry entry, string groupPath, bool follow = false, string? draftField = null)
+    private PlaceholderFields PlaceholderFieldsOf(PwEntry entry, string groupPath, bool follow = false, string? draftField = null, PwEntry? item = null)
     {
         List<string> names = [.. entry.Strings.Select(field => field.Key).Where(key => !PwDefs.IsStandardField(key))];
-        var kind = KindOf(entry);
+        var (plain, hidden) = PlainFieldsOf(entry, ShownFieldsOf(entry, item ?? entry));
 
         return PlaceholderFields.Of(
             Read(entry, groupPath),
             names.Where(CredentialFields.IsCustom).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))),
             names,
             TypesOf(entry, groupPath),
-            names.Where(name => KnownPlainFields.IsPlain(name, entry.Strings.Get(name)?.IsProtected ?? true, kind)).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))),
-            follow ? FollowedOf(entry, draftField) : null);
+            plain,
+            follow ? FollowedOf(entry, draftField) : null,
+            hidden);
+    }
+
+    /// <summary>The fields a placeholder of the same item may fill in though no request may name them, and those of them that are hidden.</summary>
+    /// <param name="entry">The item or one of its revisions.</param>
+    /// <param name="shown">Its fields as they show, from <see cref="ShownFieldsOf(PwEntry, PwEntry)"/>.</param>
+    private static (List<KeyValuePair<string, string>> Fields, IReadOnlySet<string> Hidden) PlainFieldsOf(PwEntry entry, List<EntryField> shown)
+    {
+        var kind = KindOf(entry);
+        List<EntryField> plain = [.. shown.Where(field => KnownPlainFields.FillsIn(field.Name, field.IsProtected, field.FillsThoughHidden, kind))];
+
+        return ([.. plain.Select(field => KeyValuePair.Create(field.Name, ReadField(entry, field.Name)))], plain.Where(field => field.IsProtected).Select(field => field.Name).ToHashSet(StringComparer.Ordinal));
     }
 }
