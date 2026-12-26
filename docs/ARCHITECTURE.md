@@ -299,6 +299,7 @@ The desktop app's look is built in layers, each depending only on the ones below
 
 - A value: add a semantic token to `Tokens.axaml`, which reads its colour from `Primitives.axaml`; never write the value in a theme, a view or C#, which reads it with `Token.Of`. Reuse a token only where it means the same, and name a new one for what it is for, not for its number.
 - A variant of a built-in control: a style class on its theme in `Theme/`, its states as pseudo-classes.
+- A quiet button whose words line up with the text around it: `ctl:WordsInLine.At` in its style, never a one-sided padding or margin. Its fill and outline reach past the words' column by the button's own padding, while its box, and so its menu, stays in the column. The screen walks refuse a button with more room at one side of its content than at the other (`Rendering/ButtonRoom.cs`).
 - A part no control is: a `TemplatedControl` in `Controls/` with its `ControlTheme` in `Theme/Parts/`, its states as pseudo-classes the control sets.
 - A list beside a detail pane uses a `ListDetail`. `ShellView` sizes its list and the labelled sidebar together as the window narrows. `ListDetail` decides when the detail takes the list's place.
 - A list's rows: an item container theme in `Theme/Controls/Lists.axaml`, set by the list's class, its content's parts as classes in `Theme/Patterns/`.

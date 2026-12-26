@@ -196,16 +196,18 @@
   <!-- The hardware key's name reads as the row's value, in the secondary text, though a press on it offers the other slot. -->
   <Style Selector="Border.fw-row > Grid > Button.fw-key-name">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
-    <Setter Property="Padding" Value="0" />
+    <Setter Property="Padding" Value="{StaticResource KpFlowRowNamePadding}" />
+    <Setter Property="ctl:WordsInLine.At" Value="Both" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.fw-row > Grid > Button.fw-key-name /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
-  <!-- The row's ×, its 14 px icon 4 in from the row's end, as the kit's quiet button draws it, in a target that keeps its full size. -->
+  <!-- The row's ×, its 14 px icon 4 in from the row's end, as the kit's quiet button draws it, in the middle of a target the size of every action in a row. -->
   <Style Selector="Border.fw-row > Grid > Button.icon">
-    <Setter Property="HorizontalContentAlignment" Value="Right" />
-    <Setter Property="Padding" Value="{StaticResource KpFlowRowIconEnd}" />
+    <Setter Property="Width" Value="{StaticResource KpHoverButtonSize}" />
+    <Setter Property="Height" Value="{StaticResource KpHoverButtonSize}" />
+    <Setter Property="Margin" Value="{StaticResource KpFlowRowRemoveReach}" />
   </Style>
   <Style Selector="Border.fw-row > Grid > Button.icon > ctl|KpIcon">
     <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
@@ -217,11 +219,10 @@
   </Style>
 
   <!-- Use a key: one quiet entry under the password for every kind of key, its menu under it; 10 under the field, its words level with the field's. -->
-  <!-- Its face starts at the column's edge, so its icon lines up with the field above; the ghost's 8 in stays at the end. -->
   <Style Selector="Button.fw-use-key">
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="Margin" Value="{StaticResource KpUseKeyMargin}" />
-    <Setter Property="Padding" Value="{StaticResource KpUseKeyPadding}" />
+    <Setter Property="ctl:WordsInLine.At" Value="Start" />
   </Style>
   <Style Selector="Button.fw-use-key > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />

@@ -340,6 +340,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Fixed
 
+- **Room around quiet buttons:** All kinds, the vault menus over Agents' and Security's lists, Use a key, a hardware key's name and × and an import's Not imported have the same room on both sides when you point at them, open them or reach them from the keyboard. Their fill and outline began right at the words.
 - **Undo beside an open form:** After a delete, a duplicate, a move or a folder's deletion, Undo no longer closes an item you're editing or a new one you're filling in, which lost what you had typed. It undoes the change, says so, and leaves the form as it was.
 - **Fields keep the order you add them in:** Fields pasted from a `.env` or added in Edit to an item that had none came back in alphabetical order once saved. They stay where they stood.
 - **Turning to another vault from the lock:** Create a vault… and Restore a backup… work while a backup is being chosen or keypaste asks about a vault's upgrade, and stay off only while either runs. Choosing another vault there now closes the restore or the question and forgets its password; before, Restore and Upgrade now could go on with that password for the vault chosen next.
