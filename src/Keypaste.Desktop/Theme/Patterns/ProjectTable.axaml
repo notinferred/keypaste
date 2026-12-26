@@ -30,6 +30,9 @@
     <Setter Property="ColumnSpacing" Value="{StaticResource KpProjectHeadGap}" />
     <Setter Property="MinHeight" Value="{StaticResource KpButtonHeight}" />
   </Style>
+  <Style Selector="DockPanel.project > ctl|Note.read-only-note">
+    <Setter Property="Margin" Value="{StaticResource KpTableToolsPad}" />
+  </Style>
   <Style Selector="Grid.project-head > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -316,10 +319,10 @@
   <Style Selector="StackPanel.table-fill > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
   </Style>
-  <Style Selector=":is(Border).table-cell:pointerover StackPanel.table-fill, :is(Border).table-cell:focus-visible StackPanel.table-fill">
+  <Style Selector=":is(Border).table-cell.fillable:pointerover StackPanel.table-fill, :is(Border).table-cell.fillable:focus-visible StackPanel.table-fill">
     <Setter Property="IsVisible" Value="True" />
   </Style>
-  <Style Selector=":is(Border).table-cell:pointerover TextBlock.table-missing, :is(Border).table-cell:focus-visible TextBlock.table-missing">
+  <Style Selector=":is(Border).table-cell.fillable:pointerover TextBlock.table-missing, :is(Border).table-cell.fillable:focus-visible TextBlock.table-missing">
     <Setter Property="IsVisible" Value="False" />
   </Style>
   <Style Selector="Border.more-lines">

@@ -79,10 +79,11 @@ public sealed class BrowserHandBackTests
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             var main = lifetime.MainWindow!;
             main.Show();
+            app.Authority!.Session.TurnedOnEarlier(vault);
 
             await UnlockOnScreenAsync(main, vault);
             await ClosingTheMainWindowTests.Until(() => Root(main) is ShellView);
-            Assert.True(app.Authority!.Session.KeepsQuickUnlock);
+            Assert.True(app.Authority!.Session.CanResume(app.Authority!.Session.VaultPath));
             await LockAsync(app, main);
             _ = app.Vaults!.Pairings.ShowAsync(BrowserShow.Unlock, "agents", NewLoginPage.None, "Chrome", CancellationToken.None);
 

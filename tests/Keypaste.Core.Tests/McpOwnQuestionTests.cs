@@ -21,7 +21,7 @@ public sealed class McpOwnQuestionTests : IDisposable
     public void Stopping_the_question_is_seen_afterwards_and_letting_it_back_leaves_no_trace_of_the_two_tools(string id, string file)
     {
         var question = Question(id)!;
-        Assert.Equal(Path.GetFullPath(Path.Combine(_home, file)), Path.GetFullPath(question.Path));
+        Assert.Equal(InHome(file), question.Path);
         Assert.False(question.IsStopped);
 
         Assert.Equal(McpConfigOutcomeKind.Written, question.Edit(stops: true).Apply().Kind);
@@ -139,11 +139,13 @@ public sealed class McpOwnQuestionTests : IDisposable
 
     private string Written(string file, string text)
     {
-        var path = Path.GetFullPath(Path.Combine(_home, file));
+        var path = InHome(file);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, Encoding.UTF8.GetBytes(text));
         return path;
     }
+
+    private string InHome(string file) => Path.GetFullPath(Path.Combine(_home, file));
 
     private McpOwnQuestion? Question(string id) => McpOwnQuestion.Read(McpClientCatalog.Find(id)!, Machine());
 
@@ -152,6 +154,8 @@ public sealed class McpOwnQuestionTests : IDisposable
             name => name switch
             {
                 "HOME" or "USERPROFILE" => _home,
+
+                // Devin keeps its settings here on Windows, and in ~/.config elsewhere.
                 "APPDATA" => Path.Combine(_home, ".config"),
                 _ => Array.Find(set, pair => pair.Name == name).Value,
             },

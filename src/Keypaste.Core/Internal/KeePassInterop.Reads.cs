@@ -148,6 +148,66 @@ internal sealed partial class KeePassInterop
         return uses;
     }
 
+    /// <summary>The certificate of each live entry outside keypaste's own groups that is a certificate's item, by the entry's UUID as hex.</summary>
+    internal IReadOnlyDictionary<string, CertificateFacts> ReadCertificateItems()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        PwGroup? bin = Bin();
+        Dictionary<string, CertificateFacts> certificates = new(StringComparer.Ordinal);
+
+        foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
+        {
+            if (!IsRecycled(entry, bin) && !ReservedGroups.IsReserved(PathOf(entry.ParentGroup) ?? string.Empty) && CertificateOf(entry) is { } facts)
+            {
+                certificates[entry.Uuid.ToHexString()] = facts;
+            }
+        }
+
+        return certificates;
+    }
+
+    /// <summary>The certificate the one entry with this name is the item of, or null.</summary>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal CertificateFacts? ReadCertificateItem(EntryName name)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Locate(name) is { } found ? CertificateOf(found.Entry) : null;
+    }
+
+    /// <summary>
+    /// The certificate that expires first among the entry's Certificate fields, for an entry that is nothing else: one of no kind, or a note
+    /// with nothing written in it, and no password, one-time code or filled Secret field; the certificate's private key may stand beside it.
+    /// Only the Certificate fields are read, and only what the certificate says of itself is kept.
+    /// </summary>
+    private static CertificateFacts? CertificateOf(PwEntry entry)
+    {
+        if (entry.Strings.All(field => PwDefs.IsStandardField(field.Key)) || Holds(entry, PwDefs.PasswordField))
+        {
+            return null;
+        }
+
+        ItemKind kind = KindOf(entry);
+
+        if (kind != ItemKind.None && (kind != ItemKind.SecureNote || Holds(entry, PwDefs.NotesField)))
+        {
+            return null;
+        }
+
+        List<EntryField> fields = FieldsOf(entry);
+
+        return fields.Exists(field => IsOwnSecret(entry, field, kind)) ? null : fields
+            .Where(field => field.Type == FieldType.Certificate)
+            .Select(field => FieldFacts.TryReadCertificate(Uncached(entry.Strings.GetSafe(field.Name)), out CertificateFacts? facts) ? facts : null)
+            .OfType<CertificateFacts>()
+            .MinBy(facts => facts.Expires);
+    }
+
+    // A password, a code or a passkey, which signs in on its own, unlike a private key, which is the certificate's other half.
+    private static bool IsOwnSecret(PwEntry entry, EntryField field, ItemKind kind) => Holds(entry, field.Name)
+        && (Totp.TotpSpec.IsSeedField(field.Name) || FieldTypes.ShownAs(field, kind) is FieldType.Secret or FieldType.OneTimeCode or FieldType.Passkey);
+
     /// <summary>The names of each live entry's fields that hold something, by its UUID as hex, as a listing names them; no value is read.</summary>
     internal IReadOnlyDictionary<string, IReadOnlyList<string>> ReadFieldNames()
     {
@@ -212,7 +272,7 @@ internal sealed partial class KeePassInterop
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<EnvEntry> found = [];
-        CollectEnvEntries(_database.RootGroup, string.Empty, found, Bin(), fileContents);
+        CollectEnvEntries(_database.RootGroup, string.Empty, found, Bin(), fileContents, new(StringComparer.Ordinal));
         return found;
     }
 
@@ -522,16 +582,18 @@ internal sealed partial class KeePassInterop
         return [.. uuids.Order(StringComparer.Ordinal)];
     }
 
-    /// <summary>The field types this computer knows fields by, which <see cref="TypesOf"/> decides by; null decides by the stored type alone.</summary>
+    /// <summary>The field types this computer knows fields by, which <see cref="TypesOf(PwEntry, string)"/> decides by; null decides by the stored type alone.</summary>
     internal Func<string?, string, FieldType, FieldType>? Effective { get; set; }
 
     /// <summary>The type that decides each of an entry's custom fields, read without reading a typed field's value: never looser than what this computer recorded.</summary>
     /// <remarks>keypaste's own records, in its reserved groups, are never released, so they are decided as stored and never seen.</remarks>
-    private Dictionary<string, FieldType> TypesOf(PwEntry entry, string groupPath)
+    private Dictionary<string, FieldType> TypesOf(PwEntry entry, string groupPath) => TypesOf(entry, groupPath, ShownFieldsOf(entry, entry));
+
+    private Dictionary<string, FieldType> TypesOf(PwEntry entry, string groupPath, List<EntryField> shown)
     {
         var kind = KindOf(entry);
         var item = entry.Uuid.ToHexString();
-        return ShownFieldsOf(entry, entry).ToDictionary(
+        return shown.ToDictionary(
             field => field.Name,
             field => Effective is { } effective && !ReservedGroups.IsReserved(groupPath)
                 ? effective(item, field.Name, FieldTypes.OfCustom(field.Name, kind, TypeOrShape(entry, field), field.IsProtected))
@@ -605,10 +667,11 @@ internal sealed partial class KeePassInterop
         };
     }
 
-    private void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin, bool fileContents)
+    private void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin, bool fileContents, Dictionary<string, IReadOnlySet<string>> marks)
     {
         foreach (PwEntry entry in group.Entries)
         {
+            List<EntryField> shown = ShownFieldsOf(entry, entry, ProjectValuesOf(entry, marks));
             List<string> tags = TagsOf(entry);
             List<KeyValuePair<string, string>> fields = [];
             List<KeyValuePair<string, string>> plain = [];
@@ -631,7 +694,7 @@ internal sealed partial class KeePassInterop
                     .Select(field => field.Key)
                     .Where(key => !PwDefs.IsStandardField(key))
                     .Order(StringComparer.Ordinal));
-                (plain, hidden) = PlainFieldsOf(entry, entry);
+                (plain, hidden) = PlainFieldsOf(entry, shown);
                 laidOut.AddRange((ReadStored(entry) ?? []).Select(field => field.Name));
                 files.AddRange(VariableFilesOf(entry, title)
                     .OrderBy(file => file.Key, StringComparer.Ordinal)
@@ -645,10 +708,10 @@ internal sealed partial class KeePassInterop
                 PlainFields = plain,
                 HiddenPlainFields = hidden,
                 LaidOutFields = laidOut,
-                FieldTypes = TypesOf(entry, groupPath),
+                FieldTypes = TypesOf(entry, groupPath, shown),
                 References = members.Count > 0 ? FollowedOf(entry) : new Dictionary<string, FollowedReference>(StringComparer.Ordinal),
                 Files = files,
-                NotSecret = members.Count == 0 ? new HashSet<string>(StringComparer.Ordinal) : ShownFieldsOf(entry, entry).Where(field => !field.IsProtected).Select(field => field.Name).ToHashSet(StringComparer.Ordinal),
+                NotSecret = members.Count == 0 ? new HashSet<string>(StringComparer.Ordinal) : shown.Where(field => !field.IsProtected).Select(field => field.Name).ToHashSet(StringComparer.Ordinal),
             });
         }
 
@@ -656,7 +719,7 @@ internal sealed partial class KeePassInterop
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectEnvEntries(child, ChildPath(groupPath, child.Name), found, bin, fileContents);
+                CollectEnvEntries(child, ChildPath(groupPath, child.Name), found, bin, fileContents, marks);
             }
         }
     }

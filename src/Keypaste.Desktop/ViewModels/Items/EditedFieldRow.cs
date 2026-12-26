@@ -22,6 +22,8 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
     private readonly FieldType _openedType;
     private string? _openedText;
     private readonly bool _openedGuessed;
+    private readonly bool _openedReadable;
+    private readonly bool _confirmReads;
     private bool _typeChosen;
     private bool _opening = true;
 
@@ -69,6 +71,8 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
             : preset is not null ? (preset.IsProtected ? FieldType.Secret : FieldType.Text)
             : FieldTypeGuesser.Guess(Name, string.Empty, isProtected: false);
         _openedType = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Note : shownAs;
+        _openedReadable = _openedType == FieldType.Note && field is not null && !FieldTypes.StartsHidden(field, kind);
+        _confirmReads = _openedType == FieldType.Note && field is { IsTypeGuessed: true, IsMarkedHidden: false };
         _openedGuessed = field?.IsTypeGuessed ?? (preset is null);
         Type = _openedType;
         _openedProtected = field?.IsProtected ?? preset?.IsProtected ?? FieldWrite.ProtectsNew(_openedType);
@@ -94,6 +98,12 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
         };
         PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName is nameof(HasNameProblem) or nameof(SaveProblem))
+            {
+                OnPropertyChanged(nameof(Problem));
+                OnPropertyChanged(nameof(HasProblem));
+            }
+
             if (e.PropertyName is nameof(Name) or nameof(IsProtected) or nameof(Text) or nameof(Type))
             {
                 OnPropertyChanged(nameof(IsChanged));
@@ -139,7 +149,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
 
     /// <summary>The field's type: how it shows, and whether it is protected.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsTextBox), nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(HasLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed), nameof(StartsHiddenNote), nameof(SaysStartsHidden))]
+    [NotifyPropertyChangedFor(nameof(ShowsTextBox), nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(ReadsAtRest), nameof(HasLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed), nameof(StartsHiddenNote), nameof(SaysStartsHidden))]
     internal partial FieldType Type { get; set; }
 
     partial void OnTypeChanged(FieldType oldValue, FieldType newValue)
@@ -226,6 +236,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
                 _typeChosen = true;
                 Type = value.Type;
                 OnPropertyChanged(nameof(IsTypeGuessed));
+                OnPropertyChanged(nameof(ReadsAtRest));
                 OnPropertyChanged(nameof(TypeChooser));
             }
         }
@@ -295,6 +306,12 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
 
     /// <summary>Whether its value takes lines, as an Access or an Address does.</summary>
     internal bool TakesLines => Type == FieldType.Note;
+
+    /// <summary>
+    /// Whether it is a note the item's page shows with nothing pressed, so Edit never hides it either: one that did as the edit opened, or a new one
+    /// the person or its kind's template made a Note. A guessed one hides until the person chooses Note, and a field of another type until it is saved as one.
+    /// </summary>
+    internal bool ReadsAtRest => TakesLines && (IsNew ? !TypeIsGuess : _openedReadable || (_typeChosen && _confirmReads));
 
     /// <summary>Whether its value wraps to its lines, so its name sits level with the first.</summary>
     internal bool HasLines => TakesText || TakesSecret;
@@ -460,6 +477,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
 
         _takingPaste = false;
         OnPropertyChanged(nameof(IsTypeGuessed));
+        OnPropertyChanged(nameof(ReadsAtRest));
         OnPropertyChanged(nameof(TypeChooser));
     }
 
@@ -545,6 +563,15 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
     }
 
     internal bool HasNameProblem => ShownNameProblem is not null;
+
+    /// <summary>Why the last save of this field was refused, until the next one.</summary>
+    [ObservableProperty]
+    internal partial string? SaveProblem { get; set; }
+
+    /// <summary>What stands under the row.</summary>
+    internal string? Problem => ShownNameProblem ?? SaveProblem;
+
+    internal bool HasProblem => Problem is not null;
 
     /// <summary>Reject an unseen replacement or a short-lived code supplied in place of a setup key.</summary>
     internal string? ValueProblem() =>

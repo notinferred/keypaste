@@ -26,6 +26,7 @@ public sealed class UnlockQuickUnlockTests : IDisposable
     {
         _fixture.RememberSelf();
         _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home, quickUnlock: _hello);
+        _session.TurnedOnEarlier(_fixture.Path_);
     }
 
     public void Dispose()
@@ -185,6 +186,7 @@ public sealed class UnlockQuickUnlockTests : IDisposable
         }
 
         using var model = new UnlockViewModel(_session, _fixture.Home, _picker, () => _landed++);
+        _session.TurnedOnEarlier(path);
         Assert.True(model.Offer(path));
         _picker.KeyfilePath = keyfile;
         await model.ChooseKeyfileCommand.ExecuteAsync(null);

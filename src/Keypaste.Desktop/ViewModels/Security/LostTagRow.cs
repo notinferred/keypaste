@@ -19,10 +19,10 @@ internal sealed partial class LostTagRow : ObservableObject, IRecommendationRow
         Tag = EntryNameSanitizer.Sanitize(finding.Tag).Text;
 
         OpenCommand = new RelayCommand(() => owner.Open(this));
-        RestoreCommand = new RelayCommand(() => owner.AskRestore(this));
+        RestoreCommand = owner.Changes.Command(() => owner.AskRestore(this));
         ConfirmRestoreCommand = new AsyncRelayCommand(() => owner.RestoreAsync(this));
         CancelRestoreCommand = new RelayCommand(() => Confirmation = []);
-        DismissCommand = new AsyncRelayCommand(() => owner.DismissAsync(this));
+        DismissCommand = owner.Dismisses(() => owner.DismissAsync(this));
         ReviewAgainCommand = new RelayCommand(() => owner.ReviewAgain(this));
     }
 

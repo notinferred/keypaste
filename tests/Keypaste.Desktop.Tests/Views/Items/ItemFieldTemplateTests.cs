@@ -46,13 +46,14 @@ public sealed class ItemFieldTemplateTests
             var custom = Assert.IsType<EntryFieldRow>(other.DataContext);
             Assert.Equal(type, builtIn.Type);
             Assert.Equal(type, custom.Type);
-            Assert.Null(RowKeys.GetDelete(fixedRow));
-            Assert.Same(custom, RowKeys.GetPart(other));
-            Assert.Same(detail.DeleteFieldCommand, RowKeys.GetDelete(other));
+            Assert.True(detail.DeleteFieldCommand.CanExecute(custom));
+            Assert.Equal(standard != "PasswordRow", detail.DeleteFieldCommand.CanExecute(builtIn));
             Assert.Equal($"CopyField:{named}", AutomationProperties.GetAutomationId(Copy(other)));
 
             foreach (var row in new[] { fixedRow, other })
             {
+                Assert.Same(row.DataContext, RowKeys.GetPart(row));
+                Assert.Same(detail.DeleteFieldCommand, RowKeys.GetDelete(row));
                 var cell = Copy(row);
                 var target = cell.GetSelfAndVisualAncestors().OfType<Control>().Select(control => control.DataContext).First(AppCommands.HasContextMenu);
                 Assert.Same(row.DataContext, target);

@@ -24,7 +24,7 @@
           <TextBox Classes="bare field-name" Classes.mono="{Binding IsMachineName}" IsVisible="{Binding !IsPreset}" Text="{Binding Name}" ctl:EditorSwap.Paste="{Binding NamePaste.PasteCommand}" PlaceholderText="{x:Static res:Strings.Name}" ctl:FocusOn.Request="{Binding Paste.NameRequest}" AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
         </ctl:FieldRow.LabelContent>
         <ctl:FieldRow.Actions>
-          <Button Classes="icon ghost sm" IsVisible="{Binding !IsPreset}" ToolTip.Tip="{Binding Spoken, StringFormat={x:Static res:Strings.MoreForValue}}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.MoreForValue}}">
+          <Button Classes="icon ghost sm" IsVisible="{Binding !IsPreset}" ctl:BoxMenu.IsAction="True" ctl:BoxMenu.Tip="{Binding Spoken, StringFormat={x:Static res:Strings.MoreForValue}}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.MoreForValue}}">
             <ctl:KpIcon Classes="small" Icon="ellipsis" />
             <Button.Flyout>
               <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
@@ -39,7 +39,7 @@
           <ctl:FieldCell Classes="in-place no-slot" IsVisible="{Binding !IsBuilt}">
             <ctl:ValueAndType>
               <Panel ctl:EditorSwap.KeepsKeyboard="True" ctl:EditorSwap.Settle="{Binding SettleTypeCommand}" ctl:EditorSwap.Paste="{Binding Paste.PasteCommand}">
-                <ctl:MaskedInput Classes="bare lines" IsVisible="{Binding TakesSecret}" PlaceholderText="{Binding ValuePlaceholder}" Sink="{Binding Secret}" RevealSource="{Binding Revealed}" MaskedLength="{Binding Secret.MaskedLength}" AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
+                <ctl:MaskedInput Classes="bare lines" IsVisible="{Binding TakesSecret}" PlaceholderText="{Binding ValuePlaceholder}" Sink="{Binding Secret}" RevealSource="{Binding Revealed}" MaskedLength="{Binding Secret.MaskedLength}" AutomationProperties.Name="{Binding Spoken}" />
                 <TextBox Classes="bare lines" IsVisible="{Binding TakesText}" Text="{Binding Value}" PlaceholderText="{Binding ValuePlaceholder}" AcceptsReturn="{Binding TakesLines}" AutomationProperties.Name="{Binding Spoken}" />
                 <CalendarDatePicker Classes="in-cell" HorizontalAlignment="Stretch" IsVisible="{Binding TakesDate}" SelectedDate="{Binding Date}" AutomationProperties.Name="{Binding Spoken}" />
                 <CheckBox IsVisible="{Binding TakesCheckbox}" IsChecked="{Binding IsChecked}" AutomationProperties.Name="{Binding Spoken}" />
@@ -65,7 +65,7 @@
           KeyboardNavigation.TabNavigation="Cycle"
           AutomationProperties.Name="{x:Static res:Strings.NewItem}"
           ctl:FormKeys.Confirm="{Binding ConfirmAddCommand}" ctl:FormKeys.Cancel="{Binding CancelAddCommand}" ctl:FormKeys.Draft="{Binding NewItemDraft}">
-    <DockPanel DataContext="{Binding NewItem}" x:DataType="itemsvm:NewItemViewModel" IsEnabled="{Binding !IsSaving}">
+    <DockPanel Classes="item-form editing" DataContext="{Binding NewItem}" x:DataType="itemsvm:NewItemViewModel" Classes.saving="{Binding IsSaving}" IsEnabled="{Binding !IsSaving}">
 
       <!-- The header: the kind's tile, which switches the kind and carries what was filled in over (F-3), the title holding the keyboard on its
            edit line, the kind under it, then Cancel and Save; one line under the title says what a kind switch carried over. -->
@@ -191,7 +191,7 @@
                                          ctl:EditorSwap.Paste="{Binding UsernamePaste.PasteCommand}"
                                          ListsAsTyped="True"
                                          PlaceholderText="{Binding SelectedTemplate.UsernamePlaceholder, FallbackValue={x:Static res:Strings.UsernameOrEmail}}"
-                                         AutomationProperties.Name="{x:Static res:Strings.Username}"
+                                         AutomationProperties.Name="{Binding SelectedTemplate.UsernameLabel, FallbackValue={x:Static res:Strings.Username}}"
                                          Text="{Binding Username, Mode=TwoWay}"
                                          ItemsSource="{Binding UsedUsernames}"
                                          Suggest="{Binding SuggestUsernames}"
@@ -205,7 +205,7 @@
                   <!-- The password starts empty; Generate at the row's end fills it, and the generator it opens sets how. -->
                   <ctl:FieldRow Classes="item-field draft adaptive top-label" Label="{x:Static res:Strings.Password}" IsVisible="{Binding ShowsPassword}">
                     <ctl:FieldRow.Actions>
-                      <Button x:Name="NewEntryGenerate" Classes="ghost row-action" Command="{Binding OpenGeneratorCommand}" ToolTip.Tip="{x:Static res:Strings.GenerateAPassword}" AutomationProperties.Name="{x:Static res:Strings.GenerateAPassword}">
+                      <Button x:Name="NewEntryGenerate" Classes="ghost row-action" Command="{Binding OpenGeneratorCommand}" ctl:BoxMenu.IsAction="True" ctl:BoxMenu.Leads="True" ctl:BoxMenu.Tip="{x:Static res:Strings.GenerateAPassword}" AutomationProperties.Name="{x:Static res:Strings.GenerateAPassword}">
                         <StackPanel Classes="icon-label">
                           <ctl:KpIcon Classes="small" Icon="wand-2" />
                           <TextBlock Text="{x:Static res:Strings.Generate}" />

@@ -136,6 +136,7 @@ public sealed class ItemFieldFocusTests
         try
         {
             File.SetAttributes(path, attributes | FileAttributes.ReadOnly);
+            shell.Session.Changes.Look();
             var detail = Open(shell).Detail!;
             Assert.True(detail.IsReadOnlyVault);
             Assert.IsType<EntryFieldRow>(RowOf(shell, "Instructions").DataContext).TypePopoverCommand.Execute(null);

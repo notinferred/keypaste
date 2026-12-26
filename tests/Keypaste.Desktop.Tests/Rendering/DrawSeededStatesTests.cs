@@ -41,15 +41,7 @@ public sealed class DrawSeededStatesTests
         Assert.True(checkedFrame);
     });
 
-    [Fact]
-    public Task A_note_drawn_open_in_a_dialog_is_reported_since_its_row_shows_the_lines() => HeadlessSession.On(() =>
-    {
-        var sample = WithNote("A synthetic line", new DrawnSheet("Steps", null, null, NoteText: "A synthetic line"));
-        var missing = ScreenDrawing.DrawSamples([("notes", "states/main-window.html", sample)], ScreenDrawing.NoExport, ScreenDrawing.DrawingWidth, 1, (_, _) => Assert.Fail("a note's dialog was drawn"));
-        Assert.Contains("open in a dialog", Assert.Single(missing).Value, StringComparison.Ordinal);
-    });
-
-    private static DrawnSample WithNote(string body, DrawnSheet? sheet = null) => new(
+    private static DrawnSample WithNote(string body) => new(
         Vault: "Example",
         Sidebar: [new("All items", null, "1", false, true)],
         List: new("All items", "1", "Recent", "All kinds", [new("First", "globe", null, false, true, false)]),
@@ -60,7 +52,7 @@ public sealed class DrawSeededStatesTests
             new("Region", "Example", false, true, false, false),
             new("Other", "••••••••••••", false, false, false, false),
         ],
-        Tables: null, Menus: null, Search: null, Strip: null, Sheet: sheet);
+        Tables: null, Menus: null, Search: null, Strip: null, Sheet: null);
 
     [Theory]
     [InlineData(false, null, 0, "Clears in 14 s", 14)]

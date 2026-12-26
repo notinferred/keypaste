@@ -70,7 +70,7 @@ internal sealed class RenderedShell : IDisposable
     private UnlockViewModel? _unlock;
     private AgentsSample? _agents;
 
-    internal RenderedShell(string directoryPrefix = "keypaste-drawn-", Action<Vault>? seed = null, string fileName = "vault.kdbx", string? secondVault = null, Func<ComputerRemovalViewModel?>? computerRemoval = null, FakeVaultFilePicker? picker = null, Func<DesktopPreferences, SiteIcons>? siteIcons = null, Action<Vault>? seedSecond = null, HttpMessageHandler? shareTransport = null, bool keepsFiles = false)
+    internal RenderedShell(string directoryPrefix = "keypaste-drawn-", Action<Vault>? seed = null, string fileName = "vault.kdbx", string? secondVault = null, Func<ComputerRemovalViewModel?>? computerRemoval = null, FakeVaultFilePicker? picker = null, Func<DesktopPreferences, SiteIcons>? siteIcons = null, Action<Vault>? seedSecond = null, HttpMessageHandler? shareTransport = null, bool keepsFiles = false, Action<string>? written = null)
     {
         _directory = Directory.CreateTempSubdirectory(directoryPrefix).FullName;
         var path = Path.Combine(_directory, fileName);
@@ -84,6 +84,8 @@ internal sealed class RenderedShell : IDisposable
             seed?.Invoke(vault);
             vault.Save();
         }
+
+        written?.Invoke(path);
 
         // The unlock screen this vault was opened from remembers it, so the lock screen offers it again.
         Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(_directory), [new Core.Recent.RecentVault(path, AppClock.Start)]);
@@ -147,7 +149,7 @@ internal sealed class RenderedShell : IDisposable
     }
 
     /// <summary>Runs the window's work, idle between jobs rather than spinning, until <paramref name="task"/> completes or <paramref name="limit"/> passes.</summary>
-    private static bool RunUntil(Task task, TimeSpan limit)
+    internal static bool RunUntil(Task task, TimeSpan limit)
     {
         // Read here, on the session's thread: read on a pool thread between tests, UIThread binds a new dispatcher to that thread.
         var dispatcher = Dispatcher.UIThread;
@@ -339,9 +341,15 @@ internal sealed class RenderedShell : IDisposable
 
     internal void PressLock()
     {
-        Window.KeyPressQwerty(PhysicalKey.L, _command);
-        Window.KeyReleaseQwerty(PhysicalKey.L, _command);
+        PressCommand(PhysicalKey.L);
         UntilLocked();
+    }
+
+    /// <summary>Presses <paramref name="key"/> with this system's command key, ⌘ or Ctrl.</summary>
+    internal void PressCommand(PhysicalKey key)
+    {
+        Window.KeyPressQwerty(key, _command);
+        Window.KeyReleaseQwerty(key, _command);
     }
 
     /// <summary>Runs the window's work until a person's lock, which runs off the UI thread, has put the unlock screen up.</summary>
@@ -434,12 +442,12 @@ internal sealed class RenderedShell : IDisposable
         return cell;
     }
 
-    internal EnvProjectViewModel OpenProject()
+    internal EnvProjectViewModel OpenProject(string name = "billing")
     {
         // An environment's column has room for a whole long mask only in a wide window.
         Window.Width = 1400;
         var env = Show<EnvSetsViewModel>(DestinationKind.EnvSets);
-        env.OpenCommand.Press("billing");
+        env.OpenCommand.Press(name);
         Drain();
 
         return env.OpenProject!;

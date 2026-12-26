@@ -21,6 +21,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     private readonly ClipboardCountdown _clipboard;
     private readonly ProjectTableActions _actions;
     private readonly ValueMarks _marks = new();
+    private readonly RevealTime _changesShown;
     private readonly HashSet<string> _hidden = new(StringComparer.Ordinal);
 
     // Rows a filter would drop once they are filled in stay until the filter is chosen again, so a row never leaves under the hand.
@@ -45,14 +46,39 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         _session = session;
         _clipboard = clipboard;
         _actions = actions;
+        _changesShown = new RevealTime(session.Clock, HideChanges);
         Project = project;
         DroppedEdit = DroppedEdit.Of(session.Identity, DisplayName);
+        VaultChanges.Follow(AddKeyCommand);
+        VaultChanges.Follow(ClearCommand);
+        VaultChanges.Follow(GenerateCommand);
+        VaultChanges.Follow(NameEnvironmentCommand);
+        VaultChanges.Follow(PasteCommand);
+        VaultChanges.Follow(RemoveKeyCommand);
         Load();
+    }
+
+    /// <summary>Whether the project's vault can be changed, and the commands that change it.</summary>
+    internal VaultChanges VaultChanges => _session.Changes;
+
+    private bool VaultTakesChanges => VaultChanges.Allowed;
+
+    /// <summary>Draws every cell and folder again once the vault can be changed or no longer can.</summary>
+    internal void TellVaultChanges()
+    {
+        foreach (var key in _keys)
+        {
+            key.Say();
+        }
+
+        OnPropertyChanged(string.Empty);
     }
 
     internal string Project { get; }
 
     internal string DisplayName => EntryNameSanitizer.Sanitize(Project).Text;
+
+    internal TimeProvider Clock => _session.Clock;
 
     internal ClipboardCountdown Clipboard => _clipboard;
 

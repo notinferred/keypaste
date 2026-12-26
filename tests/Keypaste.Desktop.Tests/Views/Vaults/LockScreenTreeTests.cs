@@ -106,12 +106,13 @@ public sealed class LockScreenTreeTests
 
         using var session = new AppVaultSession(
             CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home, quickUnlock: new FakeQuickUnlockKeys(keys) { AsksPassword = asksPassword });
+        session.TurnedOnEarlier(fixture.Path_);
         using (var master = TempVault.Secret(TempVault.Password))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
         }
 
-        Assert.True(session.KeepsQuickUnlock);
+        Assert.True(session.CanResume(session.VaultPath));
         session.Lock(VaultLockReason.Manual);
 
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { }, lockedBy: VaultLockReason.Manual);

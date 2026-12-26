@@ -26,8 +26,11 @@ public sealed class QuickUnlockTests : IDisposable
     private readonly FakeQuickUnlockKeys _hello = new();
     private readonly AppVaultSession _session;
 
-    public QuickUnlockTests() =>
+    public QuickUnlockTests()
+    {
         _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home, quickUnlock: _hello);
+        _session.TurnedOnEarlier(_fixture.Path_);
+    }
 
     public void Dispose()
     {
@@ -289,7 +292,7 @@ public sealed class QuickUnlockTests : IDisposable
         _session.Lock(VaultLockReason.Manual);
         Unlock();
 
-        Assert.True(_session.KeepsQuickUnlock);
+        Assert.True(_session.CanResume(_session.VaultPath));
         Assert.Equal(1, _hello.Kept);
         Assert.Equal(1, _hello.Forgotten);
         _session.Lock(VaultLockReason.Manual);
@@ -315,7 +318,7 @@ public sealed class QuickUnlockTests : IDisposable
         UnlockAndKeep();
         Unlock();
 
-        Assert.True(_session.KeepsQuickUnlock);
+        Assert.True(_session.CanResume(_session.VaultPath));
         Assert.Equal((1, 1), (_hello.Kept, _hello.Forgotten));
     }
 
@@ -409,12 +412,13 @@ public sealed class QuickUnlockTests : IDisposable
         }
 
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home, hardwareKeys: device, quickUnlock: _hello);
+        session.TurnedOnEarlier(path);
         using (var master = TempVault.Secret(TempVault.Password))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value, null, 2));
         }
 
-        Assert.True(session.KeepsQuickUnlock);
+        Assert.True(session.CanResume(session.VaultPath));
         session.Lock(VaultLockReason.Manual);
 
         var touched = device.Challenges.Count;
@@ -444,7 +448,7 @@ public sealed class QuickUnlockTests : IDisposable
     private void UnlockAndKeep()
     {
         Unlock();
-        Assert.True(_session.KeepsQuickUnlock);
+        Assert.True(_session.CanResume(_session.VaultPath));
         Assert.Equal(1, _hello.Asked);
     }
 }

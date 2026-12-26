@@ -38,7 +38,9 @@ internal sealed class UsernameBox : AutoCompleteBox
 
     public UsernameBox()
     {
-        ItemTemplate = new FuncDataTemplate<string>((username, _) => new TextBlock { Text = username, Classes = { "mono" } });
+        // Its style key is the box it is made from, so its own list is told apart by a class.
+        Classes.Add("usernames");
+        ItemTemplate = new FuncDataTemplate<string>((username, _) => new TextBlock { Text = username });
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         DropDownOpening += OnDropDownOpening;
         DropDownClosed += (_, _) => _listAsked = false;

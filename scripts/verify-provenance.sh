@@ -319,7 +319,7 @@ FAKE
 
   # Stage with the targets from the old tags, independently of the published records under test.
   local old="$work/old.json"
-  jq '.published = []
+  jq '.published = [] | del(.components.cli.desktop_extension)
       | .components.cli.targets |= map(select(.rid == "linux-x64" or .rid == "linux-arm64"
                                          or .rid == "osx-arm64" or .rid == "win-x64"))
       | .components.app.targets |= map(select(.rid == "linux-x64" or .rid == "osx-arm64" or .rid == "win-x64"))' \

@@ -51,8 +51,18 @@ internal sealed partial class ProjectFilesViewModel
     /// <summary>What else there is to know of a kept file, a line each.</summary>
     private static IEnumerable<string> NotesOf(ProjectFolder folder)
     {
+        if (folder.IsBack)
+        {
+            yield return Strings.EnvIsStillThere;
+        }
+
         if (folder.File is not { } file)
         {
+            if (folder.Copies.Count > 0)
+            {
+                yield return CopiesOf(folder.Copies);
+            }
+
             yield break;
         }
 
@@ -104,6 +114,9 @@ internal sealed partial class ProjectFilesViewModel
         }
     }
 
+    private static IEnumerable<string> NamesOf(KeptEnvState? file) => file is null ? []
+        : [.. file.LeftOut.Select(left => left.Name), .. file.Overrides.SelectMany(other => other.Names.Append(other.File)), .. file.UsingOthers, .. file.NewPrivateKeys];
+
     private static string LeftOut(KeptEnvLeftOut left) => UseText.LeftOut(Shown(left.Name), EntryNameSanitizer.SanitizeProse(left.Reason.TrimEnd('.'), 512).Text);
 
     private static string CopiesOf(IReadOnlyList<string> copies) => KeptEnvFiles.Words([.. copies.Select(ShownPath.Of)]) + ".";
@@ -112,7 +125,7 @@ internal sealed partial class ProjectFilesViewModel
         Shown(environment),
         Folders.Any(folder => folder.Path == path && folder.Environment == environment),
         _table.NotIn(environment) is { Count: > 0 } lacks ? UseText.CountMissing(lacks.Count) : null,
-        new AsyncRelayCommand(() => Folders.FirstOrDefault(folder => folder.Path == path) is { } folder ? HoldAsync(folder, environment) : Task.CompletedTask)))];
+        Changes.Command(() => Folders.FirstOrDefault(folder => folder.Path == path) is { } folder ? HoldAsync(folder, environment) : Task.CompletedTask)))];
 
     private ProjectFolderRow RowFor(ProjectFolder folder)
     {
@@ -120,6 +133,8 @@ internal sealed partial class ProjectFilesViewModel
         var stopped = kept && folder.Stop != EnvFileStop.None;
         var gone = folder.Stop == EnvFileStop.FolderGone;
         var path = kept ? FileIn(folder.Path) : ShownPath.Of(folder.Path);
+        var saves = folder.Stop is EnvFileStop.FolderGone or EnvFileStop.NotKept || !kept;
+        Func<Task> act = () => stopped || gone ? SettleAsync(folder) : AskKeepAsync(folder);
         var asksToUnlink = kept && !gone && folder.Stop != EnvFileStop.NotKept;
 
         return new ProjectFolderRow
@@ -129,19 +144,20 @@ internal sealed partial class ProjectFilesViewModel
             Environment = folder.Environment.Length > 0 ? Shown(folder.Environment) : Strings.Choose,
             Lacks = kept && !stopped && _table.NotIn(folder.Environment) is { Count: > 0 } lacks ? UseText.NotInIt(Named(lacks)) : null,
             OnDisk = kept && HoldsValues(folder) && IsProduction(folder.Environment) ? UseText.SecretsOnThisDisk(Shown(folder.Environment)) : null,
-            Notes = [.. NotesOf(folder).Select(note => new ProjectFolderNote(note, WordsWith([.. folder.File!.LeftOut.Select(left => left.Name), .. folder.File.Overrides.SelectMany(other => other.Names.Append(other.File)), .. folder.File.UsingOthers, .. folder.File.NewPrivateKeys])))],
+            Notes = [.. NotesOf(folder).Select(note => new ProjectFolderNote(note, WordsWith(NamesOf(folder.File))))],
             MachineWords = WordsWith([.. _table.Environments, .. _table.NotIn(folder.Environment)]),
             State = stopped ? WordsOf(folder.Stop) : kept ? Strings.UpToDate : gone ? Strings.FolderNotFound : Strings.EnvIsntKept,
             IsUpToDate = kept && !stopped,
             NeedsYou = kept && IsForYou(folder.Stop),
             ActionWords = stopped || gone ? AnswerTo(folder.Stop) : kept ? null : Strings.KeepItUpToDate,
-            Act = new AsyncRelayCommand(() => stopped || gone ? SettleAsync(folder) : AskKeepAsync(folder)),
+            Act = saves ? Changes.Command(act) : new AsyncRelayCommand(act),
             Choices = kept && TakesAnother(folder.Stop) ? ChoicesFor(folder.Path) : [],
+            ReadOnlyReason = Changes.ReadOnlyNote,
             ChoicesLabel = UseText.EnvironmentIn(path, Shown(folder.Environment)),
             KeepsFile = kept && folder.Stop != EnvFileStop.NotKept,
             MoreLabel = UseText.MoreFor(path),
-            Stop = new RelayCommand(() => AskStop(folder, unlinks: false)),
-            Unlink = new AsyncRelayCommand(() => asksToUnlink ? Asked(() => AskStop(folder, unlinks: true)) : UnlinkAsync(folder)),
+            Stop = Changes.Command(() => AskStop(folder, unlinks: false)),
+            Unlink = Changes.Command(() => asksToUnlink ? Asked(() => AskStop(folder, unlinks: true)) : UnlinkAsync(folder)),
             UnlinkWords = asksToUnlink ? Strings.UnlinkFolderAsks : Strings.UnlinkFolder,
         };
 
@@ -308,7 +324,7 @@ internal sealed partial class ProjectFilesViewModel
 
         if (file.Reader == KeptEnvReader.Any && left.Exists(each => each.Form is KeptEnvFormProblem.Dollar or KeptEnvFormProblem.Backslash or KeptEnvFormProblem.Quotes))
         {
-            var write = new AsyncRelayCommand(() => AnsweredAsync(folder.Path, () => _files.WriteForAsync(folder.Path, chosen!.Value)), () => chosen is not null);
+            var write = Changes.Command(() => AnsweredAsync(folder.Path, () => _files.WriteForAsync(folder.Path, chosen!.Value)), () => chosen is not null);
             answers.Add(new FileAnswer(Strings.WriteItForThat, write, IsFirst: true));
             readers.AddRange(_readers.Select(each => new EnvironmentChoice(each.Programs, each.Reader == chosen, null, new RelayCommand(() =>
             {
@@ -340,8 +356,8 @@ internal sealed partial class ProjectFilesViewModel
                 UseText.OtherEnvironmentChosen(Shown(chosen), environment),
                 [name, chosen, folder.Environment],
                 folder.Path,
-                (UseText.Use(environment), () => _files.ConfirmAsync(folder)),
-                (UseText.Use(Shown(chosen)), () => _files.HoldAsync(folder.Path, chosen)));
+                (UseText.Use(environment), () => _files.ConfirmAsync(folder), false),
+                (UseText.Use(Shown(chosen)), () => _files.HoldAsync(folder.Path, chosen), true));
             return;
         }
 
@@ -350,8 +366,8 @@ internal sealed partial class ProjectFilesViewModel
             file.Doubt == KeptEnvDoubt.OtherFolder ? UseText.OtherFolderHere(environment) : UseText.NoRecordOfIt(environment),
             [name, folder.Environment],
             folder.Path,
-            (Strings.StopUpdatingIt, async () => (await _files.StopAsync(folder.Path, removeFile: false).ConfigureAwait(true)).Problem),
-            (Strings.KeepItUpToDate, () => _files.ConfirmAsync(folder)));
+            (Strings.StopUpdatingIt, async () => (await _files.StopAsync(folder.Path, removeFile: false).ConfigureAwait(true)).Problem, true),
+            (Strings.KeepItUpToDate, () => _files.ConfirmAsync(folder), false));
     }
 
     private void AskAboutGit(ProjectFolder folder)
@@ -363,15 +379,19 @@ internal sealed partial class ProjectFilesViewModel
             saves ? Strings.GitSavesItWhy : Strings.GitDidntSayWhy,
             [name, "git rm --cached .env"],
             folder.Path,
-            (Strings.WriteItAnyway, () => _files.WriteAnywayAsync(folder)),
-            (Strings.TryAgain, () => _files.FixAsync(folder)));
+            (Strings.WriteItAnyway, () => _files.WriteAnywayAsync(folder), true),
+            (Strings.TryAgain, () => _files.FixAsync(folder), false));
     }
 
-    /// <summary>Asks something about a folder's file. The last answer is the one offered first.</summary>
-    private void Ask(string question, string why, IReadOnlyList<string> machineWords, string path, params IReadOnlyList<(string Words, Func<Task<string?>> Act)> answers) =>
-        Question = new AskAboutFileViewModel(question, [why], WordsWith(machineWords), [.. answers.Select((answer, at) => Answer(path, answer.Words, answer.Act, at == answers.Count - 1))], Close);
+    /// <summary>Asks something about a folder's file. The last answer is the one offered first; one that is saved in the vault is off while that is read-only.</summary>
+    private void Ask(string question, string why, IReadOnlyList<string> machineWords, string path, params IReadOnlyList<(string Words, Func<Task<string?>> Act, bool Saves)> answers) =>
+        Question = new AskAboutFileViewModel(question, [why], WordsWith(machineWords), [.. answers.Select((answer, at) => Answer(path, answer.Words, answer.Act, answer.Saves, at == answers.Count - 1))], Close);
 
-    private FileAnswer Answer(string path, string words, Func<Task<string?>> act, bool isFirst = false) => new(words, new AsyncRelayCommand(() => AnsweredAsync(path, act)), isFirst);
+    private FileAnswer Answer(string path, string words, Func<Task<string?>> act, bool saves = false, bool isFirst = false)
+    {
+        Func<Task> give = () => AnsweredAsync(path, act);
+        return new(words, saves ? Changes.Command(give) : new AsyncRelayCommand(give), isFirst);
+    }
 
     private async Task AnsweredAsync(string path, Func<Task<string?>> act)
     {
@@ -397,7 +417,7 @@ internal sealed partial class ProjectFilesViewModel
             changes,
             then is null ? null : Shown(then),
             new AsyncRelayCommand(() => SettledAsync(take: false)),
-            new AsyncRelayCommand(() => SettledAsync(take: true), () => asked?.CanTake == true),
+            Changes.Command(() => SettledAsync(take: true), () => asked?.CanTake == true),
             Close);
 
         async Task SettledAsync(bool take)

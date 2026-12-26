@@ -34,9 +34,10 @@ public sealed class UnlockCardTests
         fixture.RememberSelf();
         var clock = new ManualClock(AppClock.Start);
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home, quickUnlock: new FakeQuickUnlockKeys { Available = quick });
+        session.TurnedOnEarlier(fixture.Path_);
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
-        Assert.Equal(quick, session.KeepsQuickUnlock);
+        Assert.Equal(quick, session.CanResume(session.VaultPath));
         session.Lock(VaultLockReason.Manual);
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { }, lockedBy: VaultLockReason.Manual);
         var card = new UnlockCardWindow(model, clock);
@@ -556,6 +557,7 @@ public sealed class UnlockCardTests
         var clock = new ManualClock(AppClock.Start);
         var touchId = new FakeQuickUnlockKeys();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home, quickUnlock: touchId);
+        session.TurnedOnEarlier(fixture.Path_);
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
         session.Lock(VaultLockReason.Manual);

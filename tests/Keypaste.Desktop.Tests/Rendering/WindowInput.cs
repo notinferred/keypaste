@@ -1,9 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
 using Xunit;
 
@@ -44,6 +47,14 @@ internal static class WindowInput
             },
             TimeSpan.FromSeconds(30),
             () => "the window drew no next frame");
+    }
+
+    /// <summary>Keeps the caret of <paramref name="field"/> from blinking, so a frame drawn late still has it. A text box is held before it has the keyboard.</summary>
+    internal static void HoldCaret(Control field)
+    {
+        // The part that draws the caret, since keypaste's text box does not pass its own interval on to it.
+        var drawn = field.GetSelfAndVisualDescendants().Single(part => part is TextPresenter or SecretEditor);
+        drawn.SetValue(drawn is TextPresenter ? TextPresenter.CaretBlinkIntervalProperty : SecretEditor.CaretBlinkIntervalProperty, TimeSpan.Zero);
     }
 
     /// <summary>Scrolls <paramref name="control"/> into the window's view and draws, so it can be hit.</summary>
@@ -108,10 +119,26 @@ internal static class WindowInput
     }
 
     /// <summary>What the platform does when the window stops being the one in front.</summary>
-    internal static void Deactivate(Window window) => Tell(window, "Deactivated");
+    internal static void Deactivate(Window window)
+    {
+        Tell(window, "Deactivated");
+        Drain();
+    }
 
     /// <summary>What the platform does when a window comes to the front from another app: that window alone is told, since no other of keypaste's was in front.</summary>
-    internal static void ActivateFromAnotherApp(Window window) => Tell(window, "Activated");
+    internal static void ActivateFromAnotherApp(Window window)
+    {
+        Tell(window, "Activated");
+        Drain();
+    }
+
+    /// <summary>What the platform does when one of keypaste's windows comes in front of another, with a save perhaps still going.</summary>
+    internal static void PutInFront(Window window, Window behind)
+    {
+        Tell(behind, "Deactivated");
+        Tell(window, "Activated");
+        Dispatcher.UIThread.RunJobs();
+    }
 
     private static void Tell(Window window, string change)
     {
@@ -119,7 +146,6 @@ internal static class WindowInput
             .GetProperty(change, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!
             .GetValue(window.PlatformImpl)!;
         tell();
-        Drain();
     }
 
     /// <summary>Clicks <paramref name="field"/> to focus it.</summary>

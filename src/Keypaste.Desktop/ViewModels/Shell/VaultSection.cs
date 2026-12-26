@@ -37,6 +37,9 @@ internal sealed class VaultSection
 
     internal bool IsLocked => !Session.IsUnlocked;
 
+    /// <summary>Whether its file can be written, as it last answered; a locked vault has not been asked.</summary>
+    internal bool CanChange => Session.Changes.Allowed;
+
     /// <summary>Whether its places show under it.</summary>
     internal bool IsExpanded { get; set; } = true;
 
@@ -44,6 +47,10 @@ internal sealed class VaultSection
 
     /// <summary>How many items a search of the vault can find: every one, the project variables All items leaves out included.</summary>
     internal int SearchableCount { get; private set; }
+
+    /// <summary>The vault's folders as people read them, as Finder and Explorer list them: case ignored and numbers in order, each folder before those in it.</summary>
+    internal static IReadOnlyList<VaultFolder> FoldersOf(Vault vault) =>
+        [.. VaultFolders.Read(vault).Order(Comparer<VaultFolder>.Create((left, right) => ComparePaths(left.GroupPath, right.GroupPath)))];
 
     // Two group paths name by name, so a folder's own folders follow it before the next folder.
     private static int ComparePaths(string left, string right)
@@ -122,8 +129,7 @@ internal sealed class VaultSection
             _counts[ItemPlace.Favorites] = tagged.Count(item => Favorites.AreFavorite(item.Tags));
             _counts[ItemPlace.Shared] = tagged.Count(item => item.Tags.Contains(Core.Online.ShareReceipt.SharedTag, StringComparer.Ordinal));
             Projects = projects;
-            // As people read folders, as Finder and Explorer list them: case ignored and numbers in order, each folder before those in it.
-            Folders = [.. VaultFolders.Read(vault).Order(Comparer<VaultFolder>.Create((left, right) => ComparePaths(left.GroupPath, right.GroupPath)))];
+            Folders = FoldersOf(vault);
             var groups = vault.ReadSmartGroups();
             var items = Core.SmartGroups.ItemsOf(vault, groups.Any(Core.SmartGroups.Searches));
             var now = Session.Clock.GetLocalNow();

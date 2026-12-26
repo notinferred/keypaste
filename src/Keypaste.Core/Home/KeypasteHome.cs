@@ -90,6 +90,14 @@ public static class KeypasteHome
     public static string BrowserHostsPath(string? fromEnvironment) =>
         Path.Combine(Resolve(fromEnvironment), BrowserHostsFileName);
 
+    /// <summary>The changes of old <c>.env</c> items whose notice was dismissed on this machine.</summary>
+    public const string DismissedEnvChangesFileName = "dismissed-env-changes.txt";
+
+    /// <summary>Resolves the dismissed changes of old <c>.env</c> items. The file is not created.</summary>
+    /// <remarks>It holds random identifiers alone, one a line.</remarks>
+    public static string DismissedEnvChangesPath(string? fromEnvironment) =>
+        Path.Combine(Resolve(fromEnvironment), DismissedEnvChangesFileName);
+
     /// <summary>The recommendations dismissed on this machine.</summary>
     public const string RecommendationsFileName = "recommendations.json";
 

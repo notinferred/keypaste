@@ -49,8 +49,14 @@ public sealed partial class InteractionRulesTests
         var fields = views.SelectMany(view => MaskedField().Matches(File.ReadAllText(view)).Select(field => (View: Path.GetFileName(view), field.Value))).ToList();
 
         Assert.NotEmpty(fields);
-        Assert.All(fields, field => Assert.Matches(FixedName(), field.Value));
+        Assert.All(fields.Except([Assert.Single(fields, IsNewItemsFieldValue)]), field => Assert.Matches(FixedName(), field.Value));
     }
+
+    /// <summary>The one box called by its field's name as typed: <see cref="Controls.SecretsUntoldTests"/> types a secret into it and finds none of it told.</summary>
+    private static bool IsNewItemsFieldValue((string View, string Value) field) =>
+        field.View == "NewItemSheet.axaml"
+        && field.Value.Contains("Sink=\"{Binding Secret}\"", StringComparison.Ordinal)
+        && field.Value.Contains("AutomationProperties.Name=\"{Binding Spoken}\"", StringComparison.Ordinal);
 
     [Fact]
     public Task Item_commands_are_off_while_the_pane_or_the_section_they_act_on_is_hidden() => HeadlessSession.On(() =>

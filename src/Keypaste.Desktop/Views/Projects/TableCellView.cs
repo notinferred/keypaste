@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Projects;
 
@@ -84,6 +85,7 @@ internal sealed class TableCellView : Border
 
         MarkSpot();
         Classes.Set("missing", !cell.HasValue && !cell.Row.IsRemoved);
+        Classes.Set("fillable", cell.TakesEdits);
         Classes.Set("changed", cell.IsChanged);
         Classes.Set("refused", cell.Problem is not null);
         Classes.Set("removed", cell.Row.IsRemoved);
@@ -240,24 +242,26 @@ internal sealed class TableCellView : Border
                 return;
             }
 
-            if (cell.TakesEdits && table.ItemChoices(cell) is { Count: > 0 } held)
+            var changes = table.VaultChanges;
+
+            if (cell.TakesValues && table.ItemChoices(cell) is { Count: > 0 } held)
             {
-                items.Add(Item("CellChoose", Strings.ChooseAValue, "layers", () => ShowValues(Strings.ChooseAValue, cell, held)));
+                items.Add(Item("CellChoose", Strings.ChooseAValue, "layers", () => ShowValues(table, Strings.ChooseAValue, cell, held)));
             }
 
             if (cell.TakesGenerated)
             {
-                items.Add(Item("CellGenerate", Strings.Generate, "wand-2", () => Generate(table, cell, _openedByKeyboard)));
+                items.Add(Item("CellGenerate", Strings.Generate, "wand-2", () => Generate(table, cell, _openedByKeyboard), changes));
             }
 
-            if (cell.TakesEdits)
+            if (cell.TakesValues)
             {
-                items.Add(Item("CellFromLogin", Strings.UseOneFromALogin, "key", () => ChooseLogin(table, cell)));
+                items.Add(Item("CellFromLogin", Strings.UseOneFromALogin, "key", () => ChooseLogin(table, cell), changes));
             }
 
             if (table.EarlierChoices(cell) is { Count: > 0 } earlier)
             {
-                items.Add(Item("CellHistory", Strings.History, "history", () => ShowValues(Strings.EarlierValues, cell, earlier)));
+                items.Add(Item("CellHistory", Strings.History, "history", () => ShowValues(table, Strings.EarlierValues, cell, earlier)));
             }
 
             if (items.Count > 0)
@@ -267,12 +271,12 @@ internal sealed class TableCellView : Border
 
             if (cell.Row.TakesMark)
             {
-                items.Add(Item("KeyMarkNotSecret", Strings.MarkAsNotSecret, "eye", () => _ = table.SetNotSecretAsync(cell.Row, true)));
+                items.Add(Item("KeyMarkNotSecret", Strings.MarkAsNotSecret, "eye", () => _ = table.SetNotSecretAsync(cell.Row, true), changes));
             }
 
             if (cell.Row.IsNotSecret)
             {
-                items.Add(Item("KeyMakeSecret", Strings.MakeSecretAgain, "eye-off", () => _ = table.SetNotSecretAsync(cell.Row, false)));
+                items.Add(Item("KeyMakeSecret", Strings.MakeSecretAgain, "eye-off", () => _ = table.SetNotSecretAsync(cell.Row, false), changes));
             }
 
             if (table.WaitsForAgentsHere(cell.Row))
@@ -285,12 +289,12 @@ internal sealed class TableCellView : Border
                 items.Add(new Separator());
             }
 
-            if (cell.TakesEdits)
+            if (cell.TakesValues)
             {
-                items.Add(Item("CellClear", UseText.RemoveFromEnvironment(cell.ShownEnvironment), "minus", () => table.Clear(cell), danger: true));
+                items.Add(Item("CellClear", UseText.RemoveFromEnvironment(cell.ShownEnvironment), "minus", () => table.Clear(cell), changes, danger: true));
             }
 
-            items.Add(Item("KeyRemove", Strings.RemoveKey, "trash", () => table.RemoveKey(cell.Row), danger: true));
+            items.Add(Item("KeyRemove", Strings.RemoveKey, "trash", () => table.RemoveKey(cell.Row), changes, danger: true));
             menu.ItemsSource = items;
         };
         menu.Closed += (_, _) =>
@@ -316,9 +320,9 @@ internal sealed class TableCellView : Border
             DispatcherPriority.Loaded);
     }
 
-    private static MenuItem Item(string name, string words, string icon, Action run, bool danger = false)
+    private static MenuItem Item(string name, string words, string icon, Action run, VaultChanges? changes = null, bool danger = false)
     {
-        var item = new MenuItem { Name = name, Header = words, Icon = new KpIcon { Icon = icon }, Command = new RelayCommand(run) };
+        var item = new MenuItem { Name = name, Header = words, Icon = new KpIcon { Icon = icon }, Command = changes?.Command(run) ?? new RelayCommand(run) };
         item.Classes.Set("danger", danger);
         return item;
     }
@@ -342,8 +346,8 @@ internal sealed class TableCellView : Border
     internal void ChooseLogin(ProjectTableViewModel table, TableCell cell) =>
         Open(new LoginPickerView { DataContext = new LoginPickerViewModel(table, cell, () => Opened?.Hide()) });
 
-    private void ShowValues(string kind, TableCell cell, IReadOnlyList<ValueChoice> values) =>
-        Open(new ValueChoicesView { DataContext = new ValueChoicesViewModel(kind, cell, values, () => Opened?.Hide()) });
+    private void ShowValues(ProjectTableViewModel table, string kind, TableCell cell, IReadOnlyList<ValueChoice> values) =>
+        Open(new ValueChoicesView { DataContext = new ValueChoicesViewModel(table, kind, cell, values, () => Opened?.Hide()) });
 
     private void Open(Control content)
     {

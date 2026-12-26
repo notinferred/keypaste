@@ -19,7 +19,7 @@ internal sealed partial class LoginPickerViewModel : ObservableObject
         _table = table;
         _cell = cell;
         _close = close;
-        _all = [.. table.LoginsFor(cell).Select(choice => new LoginRow(choice, cell.Login, Use))];
+        _all = [.. table.LoginsFor(cell).Select(choice => new LoginRow(choice, cell.Login, table.VaultChanges, Use))];
         Logins = _all;
 
         // Open where the name says so, or where the value already comes from; never one that only happens to be first.

@@ -2039,6 +2039,21 @@ public sealed class Vault : IDisposable
         return SetFields(name, [write]);
     }
 
+    /// <summary>Whether an edit of this item now would leave what it holds today in its history, so a person can be told before a value goes for good.</summary>
+    /// <param name="name">The item.</param>
+    /// <returns>False when the vault's history limits would drop that revision at once, or the item is not there.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public bool KeepsNextRevision(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.KeepsNextRevision(name);
+        }
+    }
+
     /// <summary>Removes one custom field as an edit with one history revision. Call <see cref="Save"/> to persist it.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="field">The field's name, matched exactly.</param>
@@ -2657,6 +2672,26 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>What was changed to make each of an item's versions, by name and never by value: the current one first, then each of <see cref="ReadHistory"/>'s in its order.</summary>
+    /// <param name="name">The item.</param>
+    /// <returns>The versions, or null when the vault holds no such item.</returns>
+    /// <remarks>
+    /// The comparison reads each pair of values, clears its copies and keeps only whether they are the same. It says nothing of who made a
+    /// version, which the file doesn't hold.
+    /// </remarks>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public IReadOnlyList<ItemVersion>? ReadVersions(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadVersions(name);
+        }
+    }
+
     /// <summary>Makes the revision at <paramref name="index"/> in <see cref="ReadHistory"/>'s order
     /// the entry's current values. Call <see cref="Save"/> to persist it.</summary>
     /// <remarks>
@@ -2705,6 +2740,34 @@ public sealed class Vault : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             return _interop.ReadModifiedTimes();
+        }
+    }
+
+    /// <summary>What each certificate's item outside the recycle bin and keypaste's own groups holds, by its UUID as hex: its certificate's own public facts, never the field's value.</summary>
+    /// <remarks>An item is a certificate's when it holds one in a Certificate field, no password, and is of no kind or a note with nothing written in it. Nothing marks it as one in the file.</remarks>
+    public IReadOnlyDictionary<string, CertificateFacts> ReadCertificateItems()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadCertificateItems();
+        }
+    }
+
+    /// <summary>The certificate an item is the item of, as <see cref="ReadCertificateItems"/> tells it, or null for any other item.</summary>
+    /// <param name="name">The item.</param>
+    /// <returns>The certificate that expires first among its fields.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public CertificateFacts? ReadCertificateItem(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadCertificateItem(name);
         }
     }
 
@@ -3309,6 +3372,20 @@ public sealed class Vault : IDisposable
     internal bool ShowsAsNotSecret(EntryName name, string field) =>
         IsNotSecret(name, field) && Fields(name)?.Any(held => !held.IsProtected && string.Equals(held.Name, field, StringComparison.Ordinal)) == true
         && !(FilledType(name, field) is { } filled && FieldTypes.Strictness(filled) > 0);
+
+    /// <summary>Whether a marked key waits for the person on this computer: it knew one of the key's values, in any environment, as a stricter type.</summary>
+    /// <param name="rules">What this computer recorded.</param>
+    /// <param name="name">An item holding the key.</param>
+    /// <param name="key">The key.</param>
+    internal bool MarkWaits(Agents.AgentRules rules, EntryName name, string key)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ShownAlongside(name, key).Any(shown => rules.WaitsFor(shown.Item, key, shown.Type));
+        }
+    }
 
     /// <summary>What each item is to each project, as this vault holds it now, saved or not (<see cref="Projects.ProjectMemberships.Read"/>).</summary>
     internal Projects.ProjectMemberships ReadMemberships()

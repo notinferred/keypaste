@@ -1,8 +1,10 @@
 using Keypaste.Core;
+using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
+using Keypaste.Desktop.ViewModels.Vaults;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 
@@ -11,6 +13,9 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 {
     private SearchBarViewModel? _searchBar;
     private EntriesViewModel? _finder;
+
+    // An edit or a merge since the finder read its vaults, which it reads again only when the search next asks.
+    private bool _finderIsStale;
     private SearchScope _finderScope;
     private IReadOnlyList<AppVaultSession> _finderVaults = [];
     private (ItemPlace, string?, string?) _finderPlace;
@@ -87,8 +92,8 @@ internal sealed partial class ShellViewModel : ISearchBarHost
     /// <summary>Any vault's lock forgets every vault's recent searches.</summary>
     private void ForgetRecentSearches(object? sender, VaultLockReason reason) => _recentSearches.Clear();
 
-    /// <summary>Why Save search cannot keep exactly what the list shows, or null: a smart group belongs to one vault, so a search of every vault cannot be one.</summary>
-    internal string? SaveSearchProblem => SearchBar.Scope == SearchScope.AllVaults ? Strings.CannotSaveEveryVaultsSearch : null;
+    /// <summary>Why Save search cannot keep exactly what the list shows, or null: a smart group belongs to one vault, so a search of every vault cannot be one, and a vault that can't be changed takes none.</summary>
+    internal string? SaveSearchProblem => SearchBar.Scope == SearchScope.AllVaults ? Strings.CannotSaveEveryVaultsSearch : _itemsVault.Session.Changes.ReadOnlyNote;
 
     string ISearchBarHost.ScopeDetail(SearchScope scope) =>
         scope == SearchScope.AllVaults ? UseText.VaultsOpen(UnlockedSections.Count) : UseText.Items(CountIn(scope));
@@ -112,7 +117,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 
     ItemPlace? ISearchBarHost.SpanningPlace => _allAccounts ? _place : null;
 
-    bool ISearchBarHost.OnlyOtherVaultsOpen => _allAccounts && _itemsVault.IsLocked && UnlockedSections.Count > 0;
+    bool ISearchBarHost.OnlyOtherVaultsOpen => _itemsVault.IsLocked && UnlockedSections.Count > 0;
 
     private string PlaceName() => _place switch
     {
@@ -177,11 +182,18 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 
         if (_finder is not null && _finderScope == scope && _finderPlace == place && _finderVaults.SequenceEqual(vaults.Select(vault => vault.Session)))
         {
+            if (_finderIsStale)
+            {
+                _finderIsStale = false;
+                _finder.Reload();
+            }
+
             return _finder;
         }
 
         _finder?.Dispose();
         _finder = null;
+        _finderIsStale = false;
         _finderScope = scope;
         _finderPlace = place;
         _finderVaults = [.. vaults.Select(vault => vault.Session)];
@@ -194,7 +206,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         var home = vaults[0];
         IReadOnlyList<AppVaultSession> others = [.. vaults.Skip(1).Select(vault => vault.Session)];
         // The activity source reads the vault this window opened, so only that vault's rows carry their last use, as on Items.
-        _finder = new EntriesViewModel(home.Session, Clipboard, ReferenceEquals(home.Session, _session) ? EntryActivity : null, post: _post, table: Tables.Items, alsoListed: others, titleOf: session => SectionOf(session).Title)
+        _finder = new EntriesViewModel(home.Session, Clipboard, ReferenceEquals(home.Session, _session) ? EntryActivity : null, post: _post, table: Tables.Items, alsoListed: others, titleOf: session => SectionOf(session).Title, namesVault: scope == SearchScope.AllVaults && _itemsVault.IsLocked)
         {
             VaultTitle = home.Title,
             FindsVariables = true,
@@ -212,9 +224,11 @@ internal sealed partial class ShellViewModel : ISearchBarHost
     {
         var searching = query.Length > 0;
 
-        if (Content is EntriesViewModel shown && !shown.Vaults.ToHashSet().SetEquals([VaultForItems.Session, .. OthersListed(VaultForItems)]))
+        if ((Content is EntriesViewModel shown && !shown.Vaults.ToHashSet().SetEquals([VaultForItems.Session, .. OthersListed(VaultForItems)]))
+            || (_current.Kind == DestinationKind.Entries && ShowsLockedForm != Content is LockedVaultViewModel))
         {
-            // The list holds the vaults it was built over, so a search of others, or of one that opened since, builds it again.
+            // The list holds the vaults it was built over, so a search of others, or of one that opened since, builds it again, and clearing
+            // one over a locked vault in view brings that vault's form back.
             _search = query;
             Show(_current);
             OnPropertyChanged(nameof(Search));
@@ -356,6 +370,14 @@ internal sealed partial class ShellViewModel : ISearchBarHost
             entries.Scope = SearchBar.Scope;
             entries.OpenVaultsChanged();
         }
+    }
+
+    /// <summary>The search in force ends without its list being shown, so nothing on screen changes but the field that said it.</summary>
+    private void ForgetSearchLeftBehind()
+    {
+        _search = string.Empty;
+        SearchBar.Forget();
+        OnPropertyChanged(nameof(Search));
     }
 
     /// <summary>The search shortcut and Find leave a finder built over vaults that may since have locked.</summary>

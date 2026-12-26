@@ -678,7 +678,7 @@ internal sealed partial class KeePassInterop
     private PlaceholderFields PlaceholderFieldsOf(PwEntry entry, string groupPath, bool follow = false, string? draftField = null, PwEntry? item = null)
     {
         List<string> names = [.. entry.Strings.Select(field => field.Key).Where(key => !PwDefs.IsStandardField(key))];
-        var (plain, hidden) = PlainFieldsOf(entry, item ?? entry);
+        var (plain, hidden) = PlainFieldsOf(entry, ShownFieldsOf(entry, item ?? entry));
 
         return PlaceholderFields.Of(
             Read(entry, groupPath),
@@ -692,11 +692,11 @@ internal sealed partial class KeePassInterop
 
     /// <summary>The fields a placeholder of the same item may fill in though no request may name them, and those of them that are hidden.</summary>
     /// <param name="entry">The item or one of its revisions.</param>
-    /// <param name="item">The item, whose place in a project decides for each of its revisions.</param>
-    private (List<KeyValuePair<string, string>> Fields, IReadOnlySet<string> Hidden) PlainFieldsOf(PwEntry entry, PwEntry item)
+    /// <param name="shown">Its fields as they show, from <see cref="ShownFieldsOf(PwEntry, PwEntry)"/>.</param>
+    private static (List<KeyValuePair<string, string>> Fields, IReadOnlySet<string> Hidden) PlainFieldsOf(PwEntry entry, List<EntryField> shown)
     {
         var kind = KindOf(entry);
-        List<EntryField> plain = [.. ShownFieldsOf(entry, item).Where(field => KnownPlainFields.FillsIn(field.Name, field.IsProtected, field.FillsThoughHidden, kind))];
+        List<EntryField> plain = [.. shown.Where(field => KnownPlainFields.FillsIn(field.Name, field.IsProtected, field.FillsThoughHidden, kind))];
 
         return ([.. plain.Select(field => KeyValuePair.Create(field.Name, ReadField(entry, field.Name)))], plain.Where(field => field.IsProtected).Select(field => field.Name).ToHashSet(StringComparer.Ordinal));
     }

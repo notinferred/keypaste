@@ -58,30 +58,31 @@
             </StackPanel>
           </StackPanel>
 
-          <!-- Once open: the title, the fields as grouped rows read as an item's are, each copied by its copy icon, a protected one masked until its eye is pressed. -->
+          <!-- Once open: the title, the fields as grouped rows read as an item's are, each copied from its row, a hidden one masked until Reveal is pressed. -->
           <StackPanel IsVisible="{Binding IsOpened}">
-            <TextBlock x:Name="ReceivedSender" Classes="sheets-sub" Text="{Binding SenderText}"
-                       IsVisible="{Binding SenderText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock x:Name="ReceivedViewsLeft" Classes="sheets-sub" ctl:Announcer.Says="{Binding ViewsLeftText}" Text="{Binding ViewsLeftText}" />
-            <TextBlock x:Name="ReceivedTitle" Classes="sheets-shared-title" Text="{Binding SharedTitle}" />
+            <Grid Classes="sheets-shared-item" ColumnDefinitions="Auto,*">
+              <ctl:IconTile Icon="{Binding SharedIcon}" />
+              <TextBlock x:Name="ReceivedTitle" Grid.Column="1" Classes="sheets-shared-title" Text="{Binding SharedTitle}" />
+            </Grid>
 
-            <ctl:BoxedTable Classes="sheets-spaced received">
+            <ctl:BoxedTable Classes="received">
               <ItemsControl x:Name="ReceivedFields" ItemsSource="{Binding Fields}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="sheetsvm:ReceivedFieldRow">
-                    <!-- As an item's row reads: the label, then the value at the row's end with its copy icon, and a protected one's eye before it. -->
+                    <!-- As an item's row reads: the label, the value, Copy while the row is pointed at or holds the keyboard, and a hidden one's Reveal. -->
                     <ctl:FieldRow Classes="boxed item-field top-label in-cell" Label="{Binding Label}">
                       <ctl:CopyableValue x:Name="CopyReceived"
-                                         Masked="{Binding IsMasked}"
+                                         Words="True"
                                          Command="{Binding CopyCommand}"
                                          Subject="{Binding Label}"
                                          CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
                         <ctl:FoldedLines IsOpen="{Binding $parent[ItemsControl].((sheetsvm:ReceiveShareViewModel)DataContext).ShowsAllLines, FallbackValue=False}">
                         <Panel>
-                          <ctl:SelectableValueText Classes="value lines" IsVisible="{Binding !IsMasked}" Text="{Binding Shown}" />
+                          <ctl:SelectableValueText Classes="value lines" Classes.note="{Binding IsNote}" IsVisible="{Binding !IsMasked}" Text="{Binding Shown}" />
                           <ctl:RevealedValue x:Name="ReceivedSecret"
                                              Classes="lines"
                                              Classes.note="{Binding IsNote}"
@@ -92,6 +93,14 @@
                         </Panel>
                         </ctl:FoldedLines>
                       </ctl:CopyableValue>
+                      <ctl:FieldRow.Actions>
+                        <ctl:RevealButton x:Name="RevealReceived"
+                                          Classes="sm"
+                                          ShowsWord="True"
+                                          IsVisible="{Binding IsMasked}"
+                                          TargetSource="{Binding}"
+                                          Subject="{Binding Label}" />
+                      </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -155,10 +164,10 @@
           </StackPanel>
         </Grid>
 
-        <!-- Once open (203): Close, and Save to the vault in view, the one primary. -->
+        <!-- Once open (203): Close at the start, and at the end Save to the vault in view, the one primary. -->
         <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsOpenedActions}">
+          <Button x:Name="CloseReceived" HorizontalAlignment="Left" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" />
           <StackPanel Grid.Column="1">
-            <Button x:Name="CloseReceived" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" />
             <Button x:Name="AddReceivedToVault"
                     Classes="primary"
                     Content="{Binding SaveLabel}"

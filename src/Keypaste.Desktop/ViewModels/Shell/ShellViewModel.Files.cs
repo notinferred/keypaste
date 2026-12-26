@@ -24,7 +24,12 @@ internal sealed partial class ShellViewModel
 
         var name = Shown(Path.GetFileName(path));
 
-        if (KdbxImport.TryProbe(path, out _, out _) || Core.Import.ExportImport.Recognize(path, Core.Import.ExportImport.Readers) is not null)
+        if (!CanImport && (IsVaultOrExport(path) || IsDotEnv(name)))
+        {
+            return null;
+        }
+
+        if (IsVaultOrExport(path))
         {
             return new FileDrop($"Import {name}", () => OpenImport(path), OnItem: false, Icon: "download");
         }
@@ -47,6 +52,9 @@ internal sealed partial class ShellViewModel
             : null;
     }
 
+    private static bool IsVaultOrExport(string path) =>
+        KdbxImport.TryProbe(path, out _, out _) || Core.Import.ExportImport.Recognize(path, Core.Import.ExportImport.Readers) is not null;
+
     // Nothing is attached while a form in this view holds work, which an attachment's write and refresh would go past.
     private EntriesViewModel? ItemTakingFiles => Content is EntriesViewModel { HoldsNoForm: true, Selected: not null, Detail: not null } entries ? entries : null;
 
@@ -55,7 +63,9 @@ internal sealed partial class ShellViewModel
     {
         ArgumentNullException.ThrowIfNull(path);
 
-        var refusal = ItemTakingFiles?.Detail?.Attachments.RefusalOfDropped(path);
+        var refusal = !CanImport && (IsVaultOrExport(path) || IsDotEnv(Shown(Path.GetFileName(path))))
+            ? VaultForScreens.Session.Changes.ReadOnlyNote
+            : ItemTakingFiles?.Detail?.Attachments.RefusalOfDropped(path);
         ShowToast(refusal ?? $"keypaste can't take {Shown(Path.GetFileName(path))} here. It imports vaults, exports and .env files, and attaches other files to an open item.", ToastTone.Information);
     }
 

@@ -91,7 +91,7 @@
           <!-- After the import: what it did. -->
           <StackPanel Classes="sheets-done" IsVisible="{Binding IsImported}">
             <ctl:KpIcon Classes="ok" Icon="check" />
-            <TextBlock Text="{Binding ImportedText}" />
+            <TextBlock ctl:MachineRuns.Ink="{x:Static sheetsvm:ExportImportViewModel.Folder}" Text="{Binding ImportedText}" />
           </StackPanel>
 
           <!-- Everything not imported, each with why; open in a review where nothing would land. -->
@@ -134,8 +134,8 @@
             <Grid ColumnDefinitions="Auto,*">
               <ctl:KpIcon Icon="trash" />
               <StackPanel Grid.Column="1">
-                <TextBlock Classes="sheets-warning-head" ctl:MachineRuns.Words="{Binding FileName}" Text="{Binding FileName, StringFormat={x:Static res:Strings.ExportDeleteValueNow}}" />
-                <TextBlock Text="{x:Static res:Strings.ExportHoldsYourPasswords}" />
+                <TextBlock Name="ExportDeleteNow" ctl:MachineRuns.Words="{Binding FileName}" ctl:MachineRuns.Ink="{Binding DeleteNow}" ctl:MachineRuns.InkWeight="{StaticResource KpWeightEmphasis}"
+                           Text="{Binding DeleteWarning}" />
                 <TextBlock Classes="muted" Text="{x:Static res:Strings.ExportBackupsMayHoldACopy}" />
                 <TextBlock Classes="muted mono" Text="{Binding FilePath}" />
               </StackPanel>

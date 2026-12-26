@@ -302,7 +302,7 @@
                       <ctl:FieldRow.Actions>
                         <Button Name="ChangePassword" Classes="ghost" Content="{Binding PasswordAction}"
                                 Command="{Binding ChangeMethodCommand}" CommandParameter="{x:Static settingsvm:UnlockMethod.Password}"
-                                AutomationProperties.Name="{x:Static res:Strings.ChangeTheMasterPassword}" />
+                                AutomationProperties.Name="{Binding PasswordActionName}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                     <ctl:FieldRow Classes="boxed" Label="{Binding QuickUnlockName}" IsVisible="{Binding ShowsQuickUnlockRow}">
@@ -317,7 +317,7 @@
                       <ctl:FieldRow.Actions>
                         <Button Name="ChangeKeyfile" Classes="ghost" Content="{Binding KeyfileAction}"
                                 Command="{Binding ChangeMethodCommand}" CommandParameter="{x:Static settingsvm:UnlockMethod.KeyFile}"
-                                AutomationProperties.Name="{x:Static res:Strings.ChangeTheKeyFile}" />
+                                AutomationProperties.Name="{Binding KeyfileActionName}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.HardwareKey}" IsVisible="{Binding ShowsHardwareKeyRow}">
@@ -325,7 +325,7 @@
                       <ctl:FieldRow.Actions>
                         <Button Name="ChangeHardwareKey" Classes="ghost" Content="{Binding HardwareKeyAction}"
                                 Command="{Binding ChangeMethodCommand}" CommandParameter="{x:Static settingsvm:UnlockMethod.HardwareKey}"
-                                AutomationProperties.Name="{x:Static res:Strings.ChangeTheYubiKey}" />
+                                AutomationProperties.Name="{Binding HardwareKeyActionName}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>

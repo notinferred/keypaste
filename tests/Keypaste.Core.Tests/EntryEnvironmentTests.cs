@@ -53,7 +53,7 @@ public sealed class EntryEnvironmentTests : IDisposable
         var prod = Access(_allowing).PlaceNamed("billing", "prod");
         var rules = _allowing.SayingIn(_vault, AccessActions.Read, AccessRule.Block, new AccessPlace { Project = prod.ProjectId, Stage = prod.EnvironmentId });
 
-        Assert.Equal([false, true], EntryEnvironment.Read(_vault, _stripe, Access(rules), _clock)!.Select(each => each.ApprovalRequired));
+        Assert.Equal([false, true], EntryEnvironment.Read(_vault, _stripe, Access(rules), rules, _clock)!.Select(each => each.ApprovalRequired));
     }
 
     /// <summary>An expired item's variables are refused where it is tagged, as resolving the stage refuses them.</summary>
@@ -67,16 +67,16 @@ public sealed class EntryEnvironmentTests : IDisposable
         Assert.True(_vault.AddTag(expired, "env:billing:dev"));
         Assert.True(_vault.AddTag(_stripe, "env:billing:dev"));
 
-        var problem = Assert.Single(Assert.Single(EntryEnvironment.Read(_vault, expired, Access(_allowing), _clock)!).Problems);
+        var problem = Assert.Single(Assert.Single(EntryEnvironment.Read(_vault, expired, Access(_allowing), _allowing, _clock)!).Problems);
 
         Assert.Equal("API_KEY", problem.Key);
         Assert.StartsWith("expired", problem.Reason, StringComparison.Ordinal);
-        Assert.Empty(Assert.Single(EntryEnvironment.Read(_vault, _stripe, Access(_allowing), _clock)!).Problems);
+        Assert.Empty(Assert.Single(EntryEnvironment.Read(_vault, _stripe, Access(_allowing), _allowing, _clock)!).Problems);
     }
 
     private (string Project, string Environment, bool? ApprovalRequired) Line(AgentRules? rules)
     {
-        var line = Assert.Single(EntryEnvironment.Read(_vault, _stripe, rules is null ? null : Access(rules), _clock)!);
+        var line = Assert.Single(EntryEnvironment.Read(_vault, _stripe, rules is null ? null : Access(rules), rules ?? AgentRules.Defaults, _clock)!);
         return (line.Project, line.Environment, line.ApprovalRequired);
     }
 

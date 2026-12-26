@@ -3,6 +3,7 @@ using Keypaste.Core.Projects;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
@@ -77,10 +78,15 @@ internal sealed class TableCell : ObservableObject, IRevealSource, ICountsCopies
 
     internal bool IsFile => Draft is null && Saved.IsFile;
 
-    internal bool TakesEdits => !Row.IsRemoved && !IsFile;
+    /// <summary>Whether it can hold what is typed, vault aside.</summary>
+    internal bool TakesValues => !Row.IsRemoved && !IsFile;
+
+    internal bool TakesEdits => TakesValues && VaultChanges.Allowed;
+
+    internal VaultChanges VaultChanges => _table.VaultChanges;
 
     /// <summary>Whether a generated value makes sense here: a secret's, not a setting's.</summary>
-    internal bool TakesGenerated => IsHidden && TakesEdits;
+    internal bool TakesGenerated => IsHidden && TakesValues;
 
     /// <summary>What a screen reader says of the cell. A secret's value is never in it.</summary>
     internal string Label

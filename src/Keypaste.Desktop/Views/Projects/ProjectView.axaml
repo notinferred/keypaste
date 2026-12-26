@@ -49,6 +49,14 @@
       </StackPanel>
     </Grid>
 
+    <!-- The vault can't be changed from here: the item pane's line, over all three pages. -->
+    <ctl:Note x:Name="ReadOnlyNote" DockPanel.Dock="Top" Classes="read-only-note" IsVisible="{Binding ShowsReadOnlyNote}">
+      <StackPanel>
+        <ctl:KpIcon Classes="muted small" Icon="lock" VerticalAlignment="Center" />
+        <TextBlock Classes="size-13" Foreground="{DynamicResource KpText2}" Text="{Binding ReadOnlyReason}" TextWrapping="Wrap" VerticalAlignment="Center" ctl:Announcer.Says="{Binding ReadOnlyReason}" />
+      </StackPanel>
+    </ctl:Note>
+
     <!-- What waits to be saved: how many changes, which they are on a press, and the two answers. -->
     <Border x:Name="ChangesBar" DockPanel.Dock="Bottom" Classes="changes-bar" DataContext="{Binding Table}" x:DataType="vm:ProjectTableViewModel" IsVisible="{Binding HasChanges}"
             AutomationProperties.Name="{x:Static res:Strings.UnsavedChanges}">

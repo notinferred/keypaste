@@ -922,6 +922,12 @@ public sealed class BrowserUnlockCardTests
         }
 
         WindowInput.Drain();
+
+        if (quickUnlock)
+        {
+            app.Authority!.Session.TurnedOnEarlier(fixture.Path_);
+        }
+
         Assert.True(running.Form.Offer(fixture.Path_));
         await test(running);
         running.Main.Close();

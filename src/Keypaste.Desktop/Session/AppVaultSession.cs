@@ -134,6 +134,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         HardwareKeys = hardwareKeys;
         QuickUnlock = quickUnlock is null ? null : new QuickUnlockCopies(quickUnlock);
         Environments = new SessionEnvResolver(() => Lifetime, UnlockedFor, clock);
+        Changes = new VaultChanges(ReadOnlyNow);
     }
 
     /// <summary>The way to the internet a terminal's share takes through this session: the app's own, or one that reads this home's settings.</summary>
@@ -245,6 +246,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <summary>Raised after the open vault has been saved, forwarded from whichever vault is open.</summary>
     /// <remarks>Subscribing here rather than to a vault keeps working after an access change replaces it.</remarks>
     internal event EventHandler? Saved;
+
+    /// <summary>Raised once the types a person set are recorded in this computer's rules, which are written only after the save <see cref="Saved"/> tells of.</summary>
+    internal event EventHandler? TypesConfirmed;
 
     /// <summary>
     /// Merges another program's save for the owner serving one unlock, as <see cref="SessionAuthority.Merge(Vault, Func{Vault, bool}, string)"/>
@@ -378,7 +382,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <returns>The environments, empty for an entry in no project, or null when no entry answers to the name.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     internal IReadOnlyList<EntryEnvironment>? ReadEnvironments(Vault vault, EntryName entry) =>
-        EntryEnvironment.Read(vault, entry, RulesOf(vault).TryRead(out _, out _) ? ReadAccess(vault) : null, Clock);
+        EntryEnvironment.Read(vault, entry, RulesOf(vault).TryRead(out var rules, out _) ? ReadAccess(vault) : null, rules ?? Core.Agents.AgentRules.Defaults, Clock);
 
     /// <summary>This computer's agent rules for the open vault, read only; the defaults when none can be read, since agents are then refused every value.</summary>
     /// <param name="vault">The open vault, whose record seals them.</param>
@@ -444,9 +448,13 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             edit => SessionHost.Saved(lifetime is null ? Write(edit, changed => changed) : WriteFor(lifetime, edit, changed => changed, lockApart: false)),
             Core.Agents.AgentRulesFile.Shared(_home));
 
-        return rules.TryRecord(held => typed.Aggregate(held, (each, field) => each.Confirming(new Core.Agents.ConfirmedType(item, field.Field, field.Type))), out var problem)
-            ? null
-            : TypesUnrecorded(problem);
+        if (!rules.TryRecord(held => typed.Aggregate(held, (each, field) => each.Confirming(new Core.Agents.ConfirmedType(item, field.Field, field.Type))), out var problem))
+        {
+            return TypesUnrecorded(problem);
+        }
+
+        TypesConfirmed?.Invoke(this, EventArgs.Empty);
+        return null;
     }
 
     /// <summary>What the person is told when the types they set could not be recorded on this computer.</summary>
@@ -642,10 +650,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     }
 
     /// <summary>
-    /// Why nothing in the open vault can be changed now, as a note says it, or null while its file may be written or none is open; asked of
-    /// the file each time, since it can be marked and unmarked while the vault is open.
+    /// Whether the open vault can be changed, and the commands that change it. The file is asked at the unlock, at the file watch's poll and
+    /// after a write that says something else, since it can be marked and unmarked while the vault is open.
     /// </summary>
-    internal string? ReadOnlyNote => Unlocked is not { WriteBlock: { } block } ? null : block switch
+    internal VaultChanges Changes { get; }
+
+    private string? ReadOnlyNow() => Unlocked is not { WriteBlock: { } block } ? null : block switch
     {
         VaultWriteBlock.Upgrade => Resources.Strings.ReadOnlyUntilUpgraded,
         VaultWriteBlock.Locked => Resources.Strings.ReadOnlyTheVaultFileIsLocked,
@@ -954,7 +964,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <para>
     /// The session stays locked meanwhile and raises nothing, so the vault opens once, for the window, agents, terminals and browsers
     /// together, and a request waiting for the unlock is not decided while the system's prompt has the person's attention (THREATS T-44).
-    /// Nothing is asked, and it opens at once, where the person turned the quick unlock off for this vault or the computer can't ask.
+    /// Nothing is asked, and it opens at once, unless the person turned the quick unlock on for this vault here and the computer can ask.
     /// </para>
     /// <para>
     /// Blocks while the person answers, holding no lock of the session's, so any lock ends the wait at once: it wipes the parts and the
@@ -965,7 +975,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     {
         kept = false;
 
-        if (QuickUnlock is not { } copies || IsQuickUnlockOff(opened.Path))
+        if (QuickUnlock is not { } copies || !QuickUnlockIsOn(opened.Path))
         {
             return null;
         }
@@ -1128,9 +1138,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         return UnlockOutcome.LockedMeanwhile;
     }
 
-    /// <summary>Whether the vault at <paramref name="path"/> has a quick unlock copy, so <see cref="TryResume"/> can open it.</summary>
+    /// <summary>Whether the vault at <paramref name="path"/> has a quick unlock copy and its quick unlock is on, so <see cref="TryResume"/> can open it.</summary>
     internal bool CanResume(string? path) =>
-        QuickUnlock is { } copies && !string.IsNullOrEmpty(path) && copies.Has(VaultIdentity.Of(_home, path));
+        QuickUnlock is { } copies && !string.IsNullOrEmpty(path) && copies.Has(VaultIdentity.Of(_home, path)) && QuickUnlockIsOn(path);
 
     /// <summary>Opens a locked vault again from its quick unlock copy, once the person answers Windows Hello or Touch ID.</summary>
     /// <param name="path">The <c>.kdbx</c> file.</param>
@@ -1180,7 +1190,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             return UnlockOutcome.NotAKdbx;
         }
 
-        if (QuickUnlock is not { } copies || !copies.Has(VaultIdentity.Of(_home, path)))
+        if (QuickUnlock is not { } copies || !CanResume(path))
         {
             LastQuickUnlock = QuickUnlockOutcome.None;
             return UnlockOutcome.QuickUnlockRefused;
@@ -1248,9 +1258,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     /// <summary>
     /// Asks the person through Windows Hello or Touch ID to keep the open vault's key parts sealed, as Settings turns it on and as
-    /// <see cref="AskToKeep"/> does before a vault opens, and forgets an earlier off once they are kept.
+    /// <see cref="AskToKeep"/> does before a vault opens, and saves that it is on for this vault here once they are kept.
     /// </summary>
-    /// <returns>What came of it; <see cref="QuickUnlockOutcome.Unavailable"/> where the app offers no quick unlock.</returns>
+    /// <returns>
+    /// What came of it; <see cref="QuickUnlockOutcome.Unavailable"/> where the app offers no quick unlock, and
+    /// <see cref="QuickUnlockOutcome.Failed"/>, with nothing kept, where the choice can't be saved.
+    /// </returns>
     /// <remarks>
     /// Blocks while the person answers, so it runs off the UI thread. A lock that forces the full unlock while the person
     /// is being asked leaves nothing kept, because the vault is forgotten after its parts were read.
@@ -1298,7 +1311,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         if (outcome == QuickUnlockOutcome.Done)
         {
-            RememberQuickUnlockOff(off: false);
+            if (!SaveQuickUnlock(vault.Path, on: true))
+            {
+                copies.Forget(identity);
+                return QuickUnlockOutcome.Failed;
+            }
+
             QuickUnlockChanged?.Invoke(this, EventArgs.Empty);
         }
 
@@ -1308,42 +1326,52 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <summary>Raised, on the thread that made the change, once the person turns quick unlock on or off for the open vault.</summary>
     internal event EventHandler? QuickUnlockChanged;
 
-    /// <summary>Whether quick unlock is neither on for the open vault nor turned off for it by the person.</summary>
-    internal bool HasNoQuickUnlockChoice => VaultPath is { } path && !KeepsQuickUnlock && !IsQuickUnlockOff(path);
+    /// <summary>Whether the person has turned quick unlock neither on nor off for the open vault on this computer; false where the settings can't be read.</summary>
+    internal bool HasNoQuickUnlockChoice => VaultPath is { } path && TryReadQuickUnlock(path, out var choice) && choice is null;
 
-    /// <summary>Whether the open vault has a quick unlock copy, so Windows Hello or Touch ID opens it after a lock that allows it.</summary>
-    internal bool KeepsQuickUnlock => CanResume(VaultPath);
+    /// <summary>Whether quick unlock is on for the open vault on this computer, whether or not a copy is kept now.</summary>
+    internal bool UsesQuickUnlock => QuickUnlock is not null && VaultPath is { } path && QuickUnlockIsOn(path);
 
-    /// <summary>Whether the person turned Windows Hello or Touch ID off for the vault at <paramref name="path"/>, so a password unlock does not ask to keep it.</summary>
-    private bool IsQuickUnlockOff(string path) =>
-        AppSettings.TryLoad(KeypasteHome.SettingsPath(_home), out var settings) && settings.QuickUnlockIsOff(path);
+    /// <summary>Whether the person turned Windows Hello or Touch ID on for the vault at <paramref name="path"/> on this computer. A setting that can't be read is off.</summary>
+    private bool QuickUnlockIsOn(string path) => TryReadQuickUnlock(path, out var choice) && choice == true;
+
+    private bool TryReadQuickUnlock(string path, out bool? choice)
+    {
+        var read = AppSettings.TryLoad(KeypasteHome.SettingsPath(_home), out var settings);
+        choice = read ? settings.QuickUnlockChoiceFor(VaultIdentity.Of(_home, path)) : null;
+        return read;
+    }
 
     /// <summary>
-    /// Drops the open vault's quick unlock copy, so only its full unlock opens it after a lock, and remembers the choice, so a later
-    /// password unlock does not offer it again.
+    /// Drops the open vault's quick unlock copy, so only its full unlock opens it after a lock, and saves the choice, so a later
+    /// password unlock asks nothing and it isn't suggested again.
     /// </summary>
-    internal void StopQuickUnlock()
+    /// <returns>Whether the choice was saved. The copy is gone either way.</returns>
+    internal bool StopQuickUnlock()
     {
         VaultIdentity? identity;
+        string? path;
 
         lock (_gate)
         {
             identity = _claim?.Vault;
+            path = _vault?.Path;
         }
 
         ForgetQuickUnlock(identity);
-        RememberQuickUnlockOff(off: true);
+        var saved = path is not null && SaveQuickUnlock(path, on: false);
         QuickUnlockChanged?.Invoke(this, EventArgs.Empty);
+        return saved;
     }
 
-    private void RememberQuickUnlockOff(bool off)
+    private bool SaveQuickUnlock(string path, bool on)
     {
         var settingsPath = KeypasteHome.SettingsPath(_home);
+        var vault = VaultIdentity.Of(_home, path);
+        using var turn = AppSettings.Writing.EnterScope();
 
-        if (VaultPath is { } path && AppSettings.TryLoad(settingsPath, out var settings) && settings.QuickUnlockIsOff(path) != off)
-        {
-            AppSettings.Save(settingsPath, settings.WithQuickUnlockOff(path, off));
-        }
+        return AppSettings.TryLoad(settingsPath, out var settings)
+            && (settings.QuickUnlockChoiceFor(vault) == on || AppSettings.Save(settingsPath, settings.WithQuickUnlock(vault, on)));
     }
 
     /// <summary>Drops the quick unlock copy of <paramref name="vault"/>, so only its full unlock opens it next.</summary>
@@ -1791,6 +1819,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             LockedForWatch?.Invoke(this, EventArgs.Empty);
         }
 
+        Changes.Look();
         Opened?.Invoke(this, EventArgs.Empty);
 
         return UnlockOutcome.Opened;
@@ -2232,6 +2261,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         ArgumentNullException.ThrowIfNull(lifetime);
 
         var written = WriteMerging(lifetime, edit, changed, lockApart);
+        LookAfter(written.Outcome);
 
         if (!lockApart && written.Outcome is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
         {
@@ -2239,6 +2269,15 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
 
         return written;
+    }
+
+    // A save that failed, or landed while the screens say it can't, knows more than the last look at the file.
+    private void LookAfter(WriteOutcome written)
+    {
+        if (written == WriteOutcome.Failed || (written == WriteOutcome.Saved && !Changes.Allowed))
+        {
+            Changes.Look();
+        }
     }
 
     /// <summary>Tells the person, once <paramref name="lifetime"/> has ended, that the lock lost a change asked under it.</summary>
@@ -2315,6 +2354,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
 
         Finish(merging);
+        LookAfter(written.Outcome);
 
         if (written.Outcome != WriteOutcome.Saved)
         {
@@ -3147,6 +3187,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         if (said is { } reason)
         {
+            Changes.Look();
             Locked?.Invoke(this, reason);
             LockedForWatch?.Invoke(this, EventArgs.Empty);
         }

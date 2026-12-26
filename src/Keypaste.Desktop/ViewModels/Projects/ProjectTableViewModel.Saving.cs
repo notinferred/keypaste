@@ -75,6 +75,18 @@ internal sealed partial class ProjectTableViewModel
     [RelayCommand]
     private void CloseChanges() => ShowsChanges = false;
 
+    partial void OnRevealsChangesChanged(bool value) => _changesShown.Run(value);
+
+    /// <summary>Raised as every value shown for the project is to hide.</summary>
+    internal event Action? Hiding;
+
+    /// <summary>Hides every value shown beside another here, as the window is left or another shown value hides.</summary>
+    internal void HideRevealed()
+    {
+        HideChanges();
+        Hiding?.Invoke();
+    }
+
     /// <summary>Shows the secrets among the changes, until the list closes or as long as a revealed value shows anywhere.</summary>
     [RelayCommand]
     internal void RevealChanges()
@@ -381,7 +393,7 @@ internal sealed partial class ProjectTableViewModel
                 {
                     var rules = _session.ReadAgentRules(vault);
                     return NotSecretKeys.Shown(vault, Project, new HashSet<string>(StringComparer.Ordinal) { row.Name })
-                        .Any(shown => shown.Item.Uuid is { } item && rules.ConfirmedFor(item, shown.Field) is { } recorded && FieldTypes.Strictness(recorded) > FieldTypes.Strictness(shown.Type));
+                        .Any(shown => shown.Item.Uuid is { } item && rules.WaitsFor(item, shown.Field, shown.Type));
                 },
                 false);
         }
@@ -409,7 +421,7 @@ internal sealed partial class ProjectTableViewModel
     /// <param name="notSecret">Whether its values are to show.</param>
     internal async Task SetNotSecretAsync(TableKeyRow row, bool notSecret)
     {
-        if (IsSaving || row.IsNew)
+        if (IsSaving || row.IsNew || !VaultTakesChanges)
         {
             return;
         }

@@ -10,9 +10,11 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.Views.Items;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Items;
@@ -34,7 +36,7 @@ public sealed class FieldMenuTests
         vault.AddEntry(new VaultEntry { Title = "box", Username = "ops", Password = RenderedShell.Current, Url = "https://box.example", Notes = "Rotate in June." });
         Assert.True(vault.SetTotp(box, _codeSetup));
         vault.SetFields(box, [new FieldWrite("RESEND_API_KEY", RenderedShell.FieldValue), new FieldWrite("Region", "eu-west", Protect: false, Type: FieldType.Text), new FieldWrite("Active", "true", Type: FieldType.Checkbox)]);
-        vault.AddEntry(new VaultEntry { Title = "bare" });
+        vault.AddEntry(new VaultEntry { Title = "bare", Kind = ItemKind.Login });
     }
 
     private static EntriesViewModel Open(RenderedShell shell, string title = "box")
@@ -81,6 +83,29 @@ public sealed class FieldMenuTests
         RenderedShell.Drain();
     }
 
+    // Holds Return a little, as a person does, so its repeats reach the card.
+    private static void OpenTypeWithKeys(RenderedShell shell, FieldRow row)
+    {
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        Press(shell, PhysicalKey.F10, RawInputModifiers.Shift);
+        var menu = Opened(row);
+        var item = menu.Items.OfType<MenuItem>().Single(item => item.Header as string == Strings.TypeMenuItem);
+        for (var step = 0; !item.IsSelected; step++)
+        {
+            Assert.True(step < menu.Items.Count, "the arrows never reach Type");
+            Press(shell, PhysicalKey.ArrowDown);
+        }
+
+        for (var press = 0; press < 5; press++)
+        {
+            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            RenderedShell.Drain();
+        }
+
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Settle();
+    }
+
     private static RevealedValue Hidden(FieldRow row) => row.GetVisualDescendants().OfType<RevealedValue>().Single(cell => cell.IsEffectivelyVisible);
 
     private static void Copied(RenderedShell shell, int before) =>
@@ -91,11 +116,11 @@ public sealed class FieldMenuTests
     [InlineData("RESEND_API_KEY", "Copy", "Reveal", "Edit", "Copy name", "-", "Generate value…", "Type…", "Remove field")]
     [InlineData("Region", "Copy", "Edit", "Copy name", "-", "Type…", "Remove field")]
     [InlineData("Active", "Edit", "Copy name", "-", "Type…", "Remove field")]
-    [InlineData("Username", "Copy", "Edit", "Copy name")]
+    [InlineData("Username", "Copy", "Edit", "Copy name", "-", "Remove field")]
     [InlineData("Password", "Copy", "Reveal", "Edit", "Copy name")]
-    [InlineData("Website", "Copy", "Edit", "Copy name")]
+    [InlineData("Website", "Copy", "Edit", "Copy name", "-", "Remove field")]
     [InlineData("One-time code", "Copy", "Edit", "Copy name")]
-    [InlineData("Notes", "Copy", "Edit", "Copy name", "-", "Type…")]
+    [InlineData("Notes", "Copy", "Edit", "Copy name", "-", "Type…", "Remove field")]
     public Task A_right_click_on_a_field_opens_that_fields_menu_under_its_name(string field, params string[] offered) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-field-menu-", Seed);
@@ -282,6 +307,104 @@ public sealed class FieldMenuTests
             Press(shell, PhysicalKey.Enter);
             Copied(shell, sets);
             Assert.Equal(RenderedShell.FieldValue, shell.Clipboard.Content);
+        }
+    });
+
+    /// <summary>
+    /// Type lies over the rows, so the keyboard goes to it and Tab stays in it, never on a control it covers. The Return that chose it
+    /// presses nothing in it, and Escape gives the field the keyboard back. Its ring shows whether the menu is gone by then or still fades.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Type_holds_the_keyboard_until_Escape_gives_it_back_to_the_field(bool menuGoneFirst) => HeadlessSession.On(() =>
+    {
+        using var motion = menuGoneFirst ? DrivenMenuMotion.OverAtOnce() : null;
+        using var shell = new RenderedShell("keypaste-field-menu-rules-", Seed);
+        var detail = Open(shell).Detail!;
+        var row = Row(shell, "RESEND_API_KEY");
+        OpenTypeWithKeys(shell, row);
+
+        var card = shell.Named<Border>("TypePopover");
+        var type = shell.Named<Button>("TypePopoverType");
+        Assert.True(type.IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+        Assert.Contains(":focus-visible", type.Classes);
+        Assert.False(type.Flyout!.IsOpen, "the Return that chose Type opened its types too");
+
+        var stops = 0;
+        do
+        {
+            Press(shell, PhysicalKey.Tab);
+            Assert.True(card.IsKeyboardFocusWithin, $"Tab left for {shell.Window.FocusManager!.GetFocusedElement()}, which Type covers");
+            Assert.True(++stops < 10, "Tab never came back round");
+        }
+        while (!type.IsFocused);
+
+        Press(shell, PhysicalKey.Escape);
+        shell.Settle();
+        Assert.Null(detail.TypePopover);
+        Assert.True(row.IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+        Assert.Contains(":focus-visible", row.Classes);
+    });
+
+    /// <summary>However a key closes Type, its field has the keyboard with its ring; a click outside leaves it without one.</summary>
+    [Theory]
+    [InlineData("a type", "Region")]
+    [InlineData("a type, then Cancel", "RESEND_API_KEY")]
+    [InlineData("Starts hidden", "Runbook")]
+    [InlineData("a click outside", "RESEND_API_KEY")]
+    public Task Type_opened_with_keys_leaves_the_ring_on_its_field(string closing, string label) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-field-menu-rules-close-", vault =>
+        {
+            Seed(vault);
+            vault.SetFields(new EntryName(string.Empty, "box"), [new FieldWrite("Runbook", "Restart it.", Protect: false, Type: FieldType.Note)]);
+        });
+        var detail = Open(shell).Detail!;
+        OpenTypeWithKeys(shell, Row(shell, label));
+
+        switch (closing)
+        {
+            case "Starts hidden":
+                PressOn(shell.Named<ToggleSwitch>("TypePopoverHidden"), PhysicalKey.Space);
+                break;
+            case "a click outside":
+                shell.Window.MouseDown(new Point(shell.Window.Width / 2, 4), MouseButton.Left);
+                shell.Window.MouseUp(new Point(shell.Window.Width / 2, 4), MouseButton.Left);
+                break;
+            default:
+                var type = shell.Named<Button>("TypePopoverType");
+                PressOn(type, PhysicalKey.Enter);
+                var menu = ((FieldTypeMenuView)((Flyout)type.Flyout!).Content!).GetVisualDescendants().OfType<Button>();
+                var wanted = closing == "a type" ? FieldType.Secret : FieldType.Text;
+                var choice = menu.Single(option => option.DataContext is FieldTypeOption { } offered && offered.Type == wanted);
+                Assert.True(choice.Focus(NavigationMethod.Tab));
+                var at = TopLevel.GetTopLevel(choice)!;
+                at.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                at.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                shell.Settle();
+                break;
+        }
+
+        if (closing == "a type, then Cancel")
+        {
+            Assert.True(detail.ShowsLoosening);
+            PressOn(shell.Named<Button>("CancelLoosening"), PhysicalKey.Enter);
+        }
+
+        Eventually.Holds(() => { shell.Settle(); return !detail.IsSaving; }, TimeSpan.FromSeconds(10), "the field was not saved");
+        Assert.Null(detail.TypePopover);
+        Assert.False(detail.ShowsLoosening);
+        var row = Row(shell, label);
+        var focused = Assert.IsAssignableFrom<Control>(shell.Window.FocusManager!.GetFocusedElement());
+        Assert.True(row.IsKeyboardFocusWithin, $"the keyboard is on {focused}");
+        Assert.Equal(closing != "a click outside", focused.Classes.Contains(":focus-visible"));
+
+        void PressOn(Control control, PhysicalKey key)
+        {
+            Assert.True(control.Focus(NavigationMethod.Tab));
+            Press(shell, key);
+            shell.Settle();
         }
     });
 

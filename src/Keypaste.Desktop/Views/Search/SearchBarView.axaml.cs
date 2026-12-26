@@ -220,6 +220,12 @@ internal sealed partial class SearchBarView : UserControl
             Dispatcher.UIThread.Post(() => _field.CaretIndex = _field.Text?.Length ?? 0);
         }
 
+        // What was last said may name an item of a vault that has locked, so the window's live text lets go of it too.
+        if (e.PropertyName == nameof(SearchBarViewModel.Announcement) && _bar?.Announcement.Length == 0)
+        {
+            Announcer.ClearReport(this.FindControl<Border>("SearchAnnouncer")!);
+        }
+
         if (e.PropertyName is nameof(SearchBarViewModel.IsDropdownOpen) or nameof(SearchBarViewModel.IsFilterOpen) or nameof(SearchBarViewModel.IsSearching) or nameof(SearchBarViewModel.Text) or nameof(SearchBarViewModel.HasSearch))
         {
             ShowState();

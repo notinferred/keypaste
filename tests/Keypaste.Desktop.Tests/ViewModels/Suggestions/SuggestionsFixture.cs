@@ -62,11 +62,7 @@ internal sealed class SuggestionsFixture : IDisposable
 #pragma warning disable CA2000 // The authority owns the session and disposes it.
         Authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _vault.Home, quickUnlock: Keys), null, () => new NobodyToAsk(), pairings: _pairings);
 #pragma warning restore CA2000
-        // A password unlock asks to keep the quick unlock itself, so it starts as it is after an unlock where the person couldn't be asked.
-        var available = Keys.Available;
-        Keys.Available = false;
         Unlock();
-        Keys.Available = available;
         Shell = Compose();
     }
 

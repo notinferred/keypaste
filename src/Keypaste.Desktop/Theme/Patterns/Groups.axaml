@@ -217,6 +217,9 @@
   </Style>
   <Style Selector="ctl|BoxedTable.received">
     <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpSheetsRowLabelWidth}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpSheetsPlainRowsRule}" />
   </Style>
   <Style Selector="ctl|FieldRow.boxed">
     <Setter Property="Margin" Value="0" />
@@ -238,6 +241,13 @@
   <!-- Lines in a value's cell keep the cell's own room, so a hidden note's row is as high as a hidden password's. -->
   <Style Selector="ctl|FieldRow.boxed.top-label.in-cell /template/ Grid#Columns">
     <Setter Property="Margin" Value="{StaticResource KpTableRowPad}" />
+  </Style>
+  <!-- A received item's rows stand on the sheet itself, each over its hairline, their values in the monospace but a note's. -->
+  <Style Selector="ctl|BoxedTable.received ctl|FieldRow.boxed.top-label.in-cell /template/ Grid#Columns">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsPlainRowPad}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.received ctl|FieldRow.boxed.item-field :is(TextBlock).value:not(.note)">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
   </Style>
   <!-- A value in a cell starts where the card's plain values do, a column gap after the name column. -->
   <Style Selector="ctl|BoxedTable#RevisionCard ctl|FieldRow.in-cell">

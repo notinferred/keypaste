@@ -32,6 +32,9 @@ internal abstract partial class ItemField(EntryDetailViewModel owner) : Observab
 
     internal virtual bool IsEditing => false;
 
+    /// <summary>Whether the row says why its save was refused; a named field's editor says it itself.</summary>
+    internal virtual bool HasSaveProblem => false;
+
     internal virtual bool IsShown => true;
 
     internal virtual bool ShowsValue => true;
@@ -68,6 +71,19 @@ internal abstract partial class ItemField(EntryDetailViewModel owner) : Observab
 
     /// <summary>Opens Type for the field, or null where nothing in it is the person's to choose.</summary>
     internal virtual RelayCommand? TypePopoverCommand => null;
+
+    /// <summary>Asks before removing the field, or null where nothing of it can be removed.</summary>
+    internal virtual RelayCommand? RemoveCommand => null;
+
+    /// <summary>What another value calls the field to read it: as a link names it, and as a placeholder does where that differs.</summary>
+    internal abstract IReadOnlyList<string> ReadNames { get; }
+
+    /// <summary>Whether a stage its item is in reads the field itself, as a variable.</summary>
+    internal virtual bool IsVariable => false;
+
+    /// <summary>Takes the field's value out of the item, as one revision.</summary>
+    /// <returns>Whether the item changed.</returns>
+    internal virtual bool RemoveFrom(Vault vault, EntryName item) => false;
 
     internal string ClickIcon => Type switch
     {

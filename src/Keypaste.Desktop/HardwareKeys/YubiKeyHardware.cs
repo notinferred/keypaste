@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Threading;
 using Keypaste.Core.HardwareKeys;
+using Keypaste.Desktop.Platform;
 using Microsoft.Extensions.Logging.Abstractions;
 using Yubico.YubiKey;
 using Yubico.YubiKey.Otp;
@@ -149,19 +151,19 @@ internal sealed class YubiKeyHardware : IChallengeResponseDevice
             return;
         }
 
-        if (!Dispatcher.UIThread.CheckAccess())
+        if (!UiThread.IsCurrent)
         {
             WaitHandle.WaitAny([finished, cancellationToken.WaitHandle]);
             return;
         }
 
         var frame = new DispatcherFrame();
-        using var cancelled = cancellationToken.Register(() => Dispatcher.UIThread.Post(() => frame.Continue = false));
+        using var cancelled = cancellationToken.Register(() => UiThread.Post(() => frame.Continue = false));
         _ = asking.ContinueWith(
-            _ => Dispatcher.UIThread.Post(() => frame.Continue = false),
+            _ => UiThread.Post(() => frame.Continue = false),
             CancellationToken.None,
             TaskContinuationOptions.None,
             TaskScheduler.Default);
-        Dispatcher.UIThread.PushFrame(frame);
+        Application.Current!.Dispatcher.PushFrame(frame);
     }
 }

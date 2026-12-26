@@ -24,7 +24,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 internal sealed partial class EntryDetailViewModel
 {
     /// <summary>The kind's icon, which the header's tile draws.</summary>
-    internal string KindIcon => EntryKinds.Icon(IsVariable ? EntryKind.Project : Kind);
+    internal string KindIcon => EntryKinds.Icon(IsVariable ? EntryKind.Project : Kind, !IsVariable && ItemCertificate is not null);
 
     /// <inheritdoc/>
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
@@ -32,6 +32,11 @@ internal sealed partial class EntryDetailViewModel
         ArgumentNullException.ThrowIfNull(e);
 
         base.OnPropertyChanged(e);
+
+        if (IsEditing && e.PropertyName is (nameof(DraftTitle) or nameof(DraftUsername) or nameof(PasswordChanged) or nameof(DraftUrl) or nameof(NotesChanged) or nameof(DraftExpires) or nameof(DraftTags)))
+        {
+            ChangedLast(e.PropertyName);
+        }
 
         if (e.PropertyName is nameof(Fields) or nameof(Kind) or nameof(Layout))
         {
@@ -54,7 +59,7 @@ internal sealed partial class EntryDetailViewModel
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsAddNote)));
         }
 
-        if (e.PropertyName is nameof(Username) or nameof(PasswordLength) or nameof(Url) or nameof(Kind) or nameof(Layout))
+        if (e.PropertyName is nameof(IsEditing) or nameof(Username) or nameof(PasswordLength) or nameof(Url) or nameof(Kind) or nameof(Layout))
         {
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsUsernameRow)));
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsPasswordRow)));
@@ -90,9 +95,156 @@ internal sealed partial class EntryDetailViewModel
     }
 
     /// <summary>Why nothing here can be changed, said once across the item pane, or null while the vault's file can be written.</summary>
-    internal string? ReadOnlyReason => _session.ReadOnlyNote;
+    internal string? ReadOnlyReason => Changes.ReadOnlyNote;
 
-    internal bool IsReadOnlyVault => ReadOnlyReason is not null;
+    internal bool IsReadOnlyVault => !CanChange;
+
+    /// <summary>Whether the note across the pane says the vault is read-only, unless a refused save says so under its field.</summary>
+    internal bool ShowsReadOnlyNote => IsReadOnlyVault && !HasSaveProblem;
+
+    /// <summary>Why the last save was refused, where the title, the expiry or the tags are what it changed.</summary>
+    [ObservableProperty]
+    internal partial string? TitleSaveProblem { get; private set; }
+
+    [ObservableProperty]
+    internal partial string? ExpiresSaveProblem { get; private set; }
+
+    [ObservableProperty]
+    internal partial string? TagsSaveProblem { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsReadOnlyNote))]
+    internal partial bool HasSaveProblem { get; private set; }
+
+    // What the edit changed, the last changed last: a row of the person's own, or the property an item's own field is typed into.
+    private readonly List<object> _changedLast = [];
+
+    private void ChangedLast(object field)
+    {
+        _changedLast.Remove(field);
+        _changedLast.Add(field);
+    }
+
+    /// <summary>Each field the edit changed, in the order drawn, with how its line is said.</summary>
+    private IEnumerable<(object Field, Action<string?> Say)> ChangedFields()
+    {
+        if (DraftTitle != _editOpenedWith.Title)
+        {
+            yield return (nameof(DraftTitle), said => TitleSaveProblem = said);
+        }
+
+        foreach (var row in ChangedRows(EditedLeadFields))
+        {
+            yield return row;
+        }
+
+        if (DraftUsername != _editOpenedWith.Username)
+        {
+            yield return (nameof(DraftUsername), said => UsernameField.SaveProblem = said);
+        }
+
+        if (PasswordChanged)
+        {
+            yield return (nameof(PasswordChanged), said => PasswordField.SaveProblem = said);
+        }
+
+        foreach (var row in ChangedRows(EditedTrailFields))
+        {
+            yield return row;
+        }
+
+        if (DraftUrl != _editOpenedWith.Url)
+        {
+            yield return (nameof(DraftUrl), said => UrlField.SaveProblem = said);
+        }
+
+        if (NotesChanged)
+        {
+            yield return (nameof(NotesChanged), said => NotesField.SaveProblem = said);
+        }
+
+        if (ComposeExpiry() is not null)
+        {
+            yield return (nameof(DraftExpires), said => ExpiresSaveProblem = said);
+        }
+
+        if (TagsChanged)
+        {
+            yield return (nameof(DraftTags), said => TagsSaveProblem = said);
+        }
+
+        foreach (var row in ChangedRows(EditedFields))
+        {
+            yield return row;
+        }
+
+        static IEnumerable<(object, Action<string?>)> ChangedRows(IEnumerable<EditedFieldRow> rows) =>
+            rows.Where(row => row.IsChanged).Select(row => ((object)row, (Action<string?>)(said => row.SaveProblem = said)));
+    }
+
+    private Action<string?>? _saidSaveProblem;
+
+    /// <summary>
+    /// Says why a save was refused under the field it changed: the one changed last. False for an edit that
+    /// only removed or moved fields, which has no row to say it under, and for a refusal no field can put right.
+    /// </summary>
+    private bool SaysUnderTheField<T>(WriteResult<T> write, string problem)
+    {
+        if (write.Outcome is not (WriteOutcome.Failed or WriteOutcome.ChangedOnDisk))
+        {
+            return false;
+        }
+
+        var changed = ChangedFields().ToList();
+
+        if (changed.Count == 0)
+        {
+            return false;
+        }
+
+        var (_, say) = changed.MaxBy(field => _changedLast.IndexOf(field.Field));
+        var said = write switch
+        {
+            { Outcome: WriteOutcome.ChangedOnDisk, Merged: false } when _session.ConflictedCopies.Found.Count > 0 && _session.VaultPath is { } path =>
+                Resources.UseText.NotSavedReviewCopy(EntryNameSanitizer.Sanitize(Path.GetFileName(path)).Text),
+            _ => problem,
+        };
+
+        _saidSaveProblem = say;
+        say(said);
+        HasSaveProblem = true;
+        return true;
+    }
+
+    private void ForgetSaveProblem()
+    {
+        _saidSaveProblem?.Invoke(null);
+        _saidSaveProblem = null;
+        HasSaveProblem = false;
+    }
+
+    /// <summary>Whether the item's vault can be changed, and the commands here that change it.</summary>
+    internal VaultChanges Changes => _session.Changes;
+
+    private bool CanChange => Changes.Allowed;
+
+    private void OnCanChange(object? sender, EventArgs e) => _post(() =>
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (CanChange)
+        {
+            ForgetSaveProblem();
+        }
+
+        OnPropertyChanged(nameof(ReadOnlyReason));
+        OnPropertyChanged(nameof(ShowsReadOnlyNote));
+        OnPropertyChanged(nameof(IsReadOnlyVault));
+        OnPropertyChanged(nameof(ChoosesBrowserFill));
+    });
 
     /// <summary>Whether the tags row shows: while the item has tags, or once Add tag opened Edit for the first.</summary>
     internal bool ShowsTagsRow => HasRowTags || (IsEditing && _asksTags);
@@ -102,7 +254,7 @@ internal sealed partial class EntryDetailViewModel
     private bool _asksNotes;
 
     /// <summary>Add a note: in Edit the empty notes row at once, otherwise as a click on an empty value, which asks before Edit opens.</summary>
-    internal RelayCommand AddNoteCommand => _addNote ??= new RelayCommand(
+    internal RelayCommand AddNoteCommand => _addNote ??= Changes.Command(
         () =>
         {
             if (IsEditing)
@@ -154,10 +306,10 @@ internal sealed partial class EntryDetailViewModel
 
     internal bool ShowsCodeRow => ShowsTotp || ShowsTotpProblem;
 
-    /// <summary>A Note has a body even while empty. On other items, offer to add the first note alongside Add field.</summary>
-    internal bool ShowsNotesRow => Kind == EntryKind.Note || ShowsNotes || (IsEditing && _asksNotes);
+    /// <summary>A Note has a body even while empty, unless it is only a certificate's item. On other items, offer to add the first note alongside Add field.</summary>
+    internal bool ShowsNotesRow => (Kind == EntryKind.Note && ItemCertificate is null) || ShowsNotes || (IsEditing && _asksNotes);
 
-    internal bool ShowsAddNote => !ShowsNotesRow && !IsReadOnlyVault;
+    internal bool ShowsAddNote => !ShowsNotesRow;
 
     /// <summary>
     /// The item's kind's own fields it does not hold yet, each an empty row Edit fills, such as a card's Number after its kind changed to a card;
@@ -183,13 +335,16 @@ internal sealed partial class EntryDetailViewModel
     private IReadOnlyList<EmptyTemplateRow> _emptyTemplateRows = [];
 
     /// <summary>Whether the username row shows: it holds one, or the item's kind uses one, so Edit can fill it.</summary>
-    internal bool ShowsUsernameRow => HasUsername || Uses(NewItemField.Username);
+    internal bool ShowsUsernameRow => HasUsername || AsksFor(NewItemField.Username);
 
     /// <summary>Whether the password row shows: it holds one, or the item's kind uses one.</summary>
     internal bool ShowsPasswordRow => HasPassword || Uses(NewItemField.Password);
 
     /// <summary>Whether the website row shows: it holds one, or the item's kind uses one.</summary>
-    internal bool ShowsUrlRow => HasUrl || Uses(NewItemField.Url);
+    internal bool ShowsUrlRow => HasUrl || AsksFor(NewItemField.Url);
+
+    // At rest an item of no kind, such as a password on its own, shows only what it holds; Edit offers it every standard field.
+    private bool AsksFor(NewItemField field) => Uses(field) && (IsEditing || Layout.Template != ItemTemplate.Blank);
 
     /// <inheritdoc/>
     public AppVaultSession SavesIn => _session;
@@ -239,7 +394,7 @@ internal sealed partial class EntryDetailViewModel
         : null;
 
     /// <summary>Edit, ⌘E or Return in the item pane: opens every field of the item at once.</summary>
-    internal RelayCommand<NewItemField?> EditCommand => _edit ??= new RelayCommand<NewItemField?>(
+    internal RelayCommand<NewItemField?> EditCommand => _edit ??= Changes.Command<NewItemField?>(
         target => LeavingFieldForm(() => OpenEdit(target)), _ => !IsEditing && !IsSaving);
 
     private RelayCommand<NewItemField?>? _edit;
@@ -248,7 +403,7 @@ internal sealed partial class EntryDetailViewModel
     internal event Action<object>? EmptyFieldClicked;
 
     internal RelayCommand OfferEditFor(object row) =>
-        new(() => EmptyFieldClicked?.Invoke(row), () => CanFill(row));
+        Changes.Command(() => EmptyFieldClicked?.Invoke(row), () => CanFill(row));
 
     /// <summary>Check the same field again after any other draft has been dealt with, before handing it the keyboard.</summary>
     internal void FillEmptyField(object row, EmptyEditText prompt, Func<bool> returnToRow) => LeavingFieldForm(() =>
@@ -337,6 +492,9 @@ internal sealed partial class EntryDetailViewModel
     /// <returns>Whether the item is in Edit now.</returns>
     internal bool OpenEdit(NewItemField? field = null)
     {
+        // Asked again before anything is typed, since the last look may be a few seconds old.
+        Changes.Look();
+
         if (ReadOnlyReason is { } why)
         {
             Report(why);
@@ -470,23 +628,23 @@ internal sealed partial class EntryDetailViewModel
     }
 
     /// <summary>The Delete key on a selected field outside Edit: asks "Delete <i>field</i>?" first.</summary>
-    internal void AskDeleteField(EntryFieldRow row)
+    internal void AskDeleteField(ItemField row)
     {
         ArgumentNullException.ThrowIfNull(row);
 
-        if (!row.IsReadOnly && !IsEditing)
+        if (!IsEditing)
         {
-            BeginRemoveField(row);
+            row.RemoveCommand?.Press();
         }
     }
 
     /// <summary>The Delete key on a selected field: asks first, then deletes it with Undo.</summary>
-    internal RelayCommand<EntryFieldRow> DeleteFieldCommand => _deleteField ??= new RelayCommand<EntryFieldRow>(row => AskDeleteField(row!), row => row is { IsReadOnly: false } && !IsEditing);
+    internal RelayCommand<ItemField> DeleteFieldCommand => _deleteField ??= Changes.Command<ItemField>(row => AskDeleteField(row!), row => row?.RemoveCommand?.CanExecute(null) == true && !IsEditing);
 
-    private RelayCommand<EntryFieldRow>? _deleteField;
+    private RelayCommand<ItemField>? _deleteField;
 
-    /// <summary>How the screen offers Undo for a field this pane deleted: the notice's words, and the write that puts the item back as it was.</summary>
-    internal Action<string, Func<Vault, bool>>? OfferUndo { get; set; }
+    /// <summary>How the screen offers Undo for a field this pane deleted: the notice's words, the field's name in them, and the write that puts the item back as it was, or null when nothing can.</summary>
+    internal Action<string, string, Func<Vault, bool>?>? OfferUndo { get; set; }
 
     /// <summary>The write that undoes a field's deletion: the item's newest revision, the one the deletion kept, made current again.</summary>
     private static Func<Vault, bool> PutBackField(EntryName item) => vault =>

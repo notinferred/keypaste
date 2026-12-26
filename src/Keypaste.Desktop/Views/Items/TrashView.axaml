@@ -107,27 +107,26 @@
           <DockPanel IsVisible="{Binding ShowsItem}">
             <!-- The item's tile and title, as Items heads it, with Restore and Delete forever at the header's right; read-only while in the bin. -->
             <Border x:Name="TrashHeader" Classes="item-header" DockPanel.Dock="Top" ZIndex="1">
-              <Grid ColumnDefinitions="Auto,*,Auto">
+              <ctl:ItemHeaderLine ColumnDefinitions="Auto,*,Auto">
                 <ctl:IconTile Icon="{Binding Item.Row.KindIcon, FallbackValue=file}" ToolTip.Tip="{Binding Item.KindLabel, FallbackValue={x:Null}}" />
                 <StackPanel Grid.Column="1" Classes="item-heading">
                   <TextBlock x:Name="DetailTitle"
                              Classes="item-title"
                              Classes.mono="{Binding IsMachineTitle}"
                              Text="{Binding DetailTitle}"
-                             TextTrimming="CharacterEllipsis"
-                             ToolTip.Tip="{Binding DetailTitle}" />
+                             TextTrimming="CharacterEllipsis" />
                   <TextBlock x:Name="DetailPlace" Classes="item-sub" Classes.mono="{Binding Selected.IsFromProject, FallbackValue=False}" Text="{Binding Selected.Where, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Classes="item-toolbar" VerticalAlignment="Center">
                   <Button Name="RestoreButton" Classes="capsule" Command="{Binding RestoreCommand}" AutomationProperties.Name="{x:Static res:Strings.Restore}">
                     <StackPanel Classes="mark-words">
                       <ctl:KpIcon Classes="small" Icon="restore" VerticalAlignment="Center" />
-                      <TextBlock Text="{x:Static res:Strings.Restore}" VerticalAlignment="Center" />
+                      <TextBlock Classes="gives-way" Text="{x:Static res:Strings.Restore}" VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
                   <Button Name="PurgeButton" Classes="danger" Command="{Binding PurgeCommand}" Content="{x:Static res:Strings.DeleteForever}" AutomationProperties.Name="{x:Static res:Strings.DeleteForever}" />
                 </StackPanel>
-              </Grid>
+              </ctl:ItemHeaderLine>
             </Border>
             <ScrollViewer HorizontalScrollBarVisibility="Disabled">
               <StackPanel Classes="item-column">
@@ -196,7 +195,7 @@
 
   <!-- KpDanger marks the two ways to erase. Each asks in DESIGN's confirmation form, a sheet over the window: the action as its title,
        one boxed statement, up to three items with what tells them apart and their age, then Cancel, the default, and the action named for what it does. -->
-  <ctl:WindowSheet Name="TrashConfirmation" TakesKeyboard="True" Foot="{Binding #TrashConfirmationFoot}" IsOpen="{Binding IsConfirming}">
+  <ctl:WindowSheet Name="TrashConfirmation" TakesKeyboard="True" Foot="{Binding #TrashConfirmationFoot}" IsOpen="{Binding IsConfirming}" IsWaiting="{Binding IsErasing}">
     <ctl:SheetBox Name="TrashConfirmationForm" Classes="sheet"
             ctl:FormKeys.Cancel="{Binding CancelConfirmCommand}">
       <StackPanel Spacing="{StaticResource KpSheetBodySpacing}">
@@ -234,7 +233,13 @@
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
           <StackPanel Name="TrashConfirmationFoot" Grid.Column="1">
             <Button Name="CancelTrashConfirmation" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelConfirmCommand}" />
-            <Button Name="ConfirmTrashConfirmation" Classes="danger" Content="{Binding ConfirmAction}" Command="{Binding ConfirmCommand}" />
+            <Button Name="ConfirmTrashConfirmation" Classes="danger" Classes.busy="{Binding IsErasing}" Command="{Binding ConfirmCommand}" AutomationProperties.Name="{Binding ConfirmAction}">
+              <ctl:BusyFace Classes="face">
+                <ctl:Spinner IsVisible="{Binding IsErasing}" />
+                <TextBlock Text="{Binding ConfirmAction}" IsVisible="{Binding !IsErasing}" />
+                <TextBlock Text="{x:Static res:Strings.Deleting}" IsVisible="{Binding IsErasing}" ctl:Announcer.Says="{x:Static res:Strings.Deleting}" />
+              </ctl:BusyFace>
+            </Button>
           </StackPanel>
         </Grid>
       </StackPanel>

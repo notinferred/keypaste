@@ -115,7 +115,7 @@ public sealed partial class PlainWordsTests
         foreach (var (state, open, close) in new (string, IRelayCommand, IRelayCommand)[]
         {
             ("an item's rotate confirmation", detail.RotateCommand, detail.CancelRotateCommand),
-            ("an item's remove-field confirmation", field.RemoveCommand, detail.CancelRemoveFieldCommand),
+            ("an item's remove-field confirmation", field.RemoveCommand!, detail.CancelRemoveFieldCommand),
             ("an item's remove-attachment confirmation", attachment.RemoveCommand, detail.Attachments.CancelRemoveCommand),
         })
         {
@@ -271,6 +271,7 @@ public sealed partial class PlainWordsTests
         using var vaultSession = new AppVaultSession(
             CheapKeyDerivation.Policy,
             new ManualClock(AppClock.Start), home: fixture.Home, hardwareKeys: new SoftwareYubiKey(new byte[20]), quickUnlock: new FakeQuickUnlockKeys());
+        vaultSession.TurnedOnEarlier(fixture.Path_);
 
         using (var locked = new UnlockViewModel(vaultSession, fixture.Home, picker, () => { }, lockedBy: VaultLockReason.Idle))
         {
@@ -293,7 +294,7 @@ public sealed partial class PlainWordsTests
             Assert.Equal(UnlockOutcome.Opened, vaultSession.TryUnlock(fixture.Path_, master.Value));
         }
 
-        Assert.True(vaultSession.KeepsQuickUnlock);
+        Assert.True(vaultSession.CanResume(vaultSession.VaultPath));
         vaultSession.Lock(VaultLockReason.Manual);
 
         using (var resumable = new UnlockViewModel(vaultSession, fixture.Home, picker, () => { }, lockedBy: VaultLockReason.Manual))
@@ -309,7 +310,7 @@ public sealed partial class PlainWordsTests
                 Assert.Equal(UnlockOutcome.Opened, touchIdSession.TryUnlock(fixture.Path_, master.Value));
             }
 
-            Assert.True(touchIdSession.KeepsQuickUnlock);
+            Assert.True(touchIdSession.CanResume(touchIdSession.VaultPath));
             touchIdSession.Lock(VaultLockReason.Manual);
 
             using var resumable = new UnlockViewModel(touchIdSession, fixture.Home, picker, () => { }, lockedBy: VaultLockReason.Manual);

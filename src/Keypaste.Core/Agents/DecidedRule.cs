@@ -23,7 +23,7 @@ public readonly record struct DecidedRule(AccessRule Rule, RuleLevel Level, Rule
     /// <summary>What within the item was asked for, which tells a sentence about it from one about what it was called before.</summary>
     internal RequestSubject? Asked { get; init; }
 
-    /// <summary>Whether a type confirmed in this computer's app decided it, stricter than the type the vault now stores, or the rules a person set can't be followed.</summary>
+    /// <summary>Whether this computer recorded a type that is stricter, or gives less, than the type the vault now stores, or the rules a person set can't be followed.</summary>
     public bool Unconfirmed { get; init; }
 
     /// <summary>The field's type as the request was decided for it, before any confirmed type, so a read can tell it changed since.</summary>

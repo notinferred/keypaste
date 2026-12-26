@@ -15,10 +15,16 @@ internal sealed record ProjectFolder(string Path, string Environment)
     /// <summary>How the .env stands, or null while none is kept.</summary>
     internal KeptEnvState? File { get; init; }
 
+    /// <summary>Whether a .env that was to go when keypaste closed is back in its place.</summary>
+    internal bool IsBack { get; init; }
+
+    /// <summary>The folders beside the .env that hold one that came out of its place, while none is kept.</summary>
+    internal IReadOnlyList<string> Copies { get; init; } = [];
+
     /// <summary>A linked folder as the screens show it.</summary>
     internal static ProjectFolder Of(KeptEnvFolder folder) => folder.File is not { } file
-        ? new ProjectFolder(folder.Path, folder.Stage ?? string.Empty) { Stop = folder.IsThere ? EnvFileStop.None : EnvFileStop.FolderGone }
-        : new ProjectFolder(folder.Path, file.Stage ?? folder.Stage ?? string.Empty) { KeepsFile = true, Stop = StopOf(file), File = file };
+        ? new ProjectFolder(folder.Path, folder.Stage ?? string.Empty) { Stop = folder.IsThere ? EnvFileStop.None : EnvFileStop.FolderGone, IsBack = folder.IsBack, Copies = folder.Copies }
+        : new ProjectFolder(folder.Path, file.Stage ?? folder.Stage ?? string.Empty) { KeepsFile = true, Stop = StopOf(file), File = file, IsBack = folder.IsBack };
 
     private static EnvFileStop StopOf(KeptEnvState file) => file.Status switch
     {

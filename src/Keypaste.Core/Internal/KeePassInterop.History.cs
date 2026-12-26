@@ -169,6 +169,16 @@ internal sealed partial class KeePassInterop
         return entry.History.IndexOf(revision) >= 0;
     }
 
+    /// <summary>Whether the next edit of an entry would leave it as it is now in its history, by the same rule <see cref="BackUp"/> keeps it by; nothing is changed.</summary>
+    /// <returns>False when the vault's history limits would drop that revision at once, or there is no such entry.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal bool KeepsNextRevision(EntryName name)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Locate(name) is { } found && BackUp(found.Entry.CloneDeep());
+    }
+
     /// <summary>Keeps the entry as it is as its newest revision, then trims the history to the vault's limits (<see cref="TrimHistory"/>).</summary>
     private void KeepRevision(PwEntry entry)
     {

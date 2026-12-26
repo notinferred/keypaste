@@ -39,7 +39,7 @@ internal sealed partial class ProjectTableViewModel
 
     internal bool HasNewEnvironmentProblem => NewEnvironmentProblem is not null;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(VaultTakesChanges))]
     private void NameEnvironment() => IsNamingEnvironment = true;
 
     /// <summary>Adds the environment typed, or says what is wrong with its name.</summary>

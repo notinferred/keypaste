@@ -25,7 +25,7 @@
     </StackPanel>
 
     <StackPanel IsVisible="{Binding IsWaiting}">
-      <TextBlock x:Name="SignInWaiting" Classes="sheets-sub" Text="{Binding WaitingText}" />
+      <TextBlock x:Name="SignInWaiting" Classes="sheets-sub" ctl:MachineRuns.Ink="{Binding SentTo}" Text="{Binding WaitingText}" />
       <StackPanel Classes="sheets-done sheets-waiting">
         <ctl:Spinner />
         <TextBlock x:Name="SignInExpires" Text="{Binding ExpiresText}" />

@@ -71,6 +71,25 @@ public sealed class MachineRunsTests
     });
 
     [Fact]
+    public Task The_part_that_stands_out_is_in_the_ink_with_its_machine_words_in_the_monospace() => HeadlessSession.On(() =>
+    {
+        var block = new TextBlock();
+        MachineRuns.SetWords(block, "bank.json");
+        MachineRuns.SetInk(block, "Delete bank.json now.");
+        MachineRuns.SetInkWeight(block, Avalonia.Media.FontWeight.Medium);
+        block.Text = "Delete bank.json now. It holds your passwords.";
+
+        var runs = block.Inlines!.OfType<Run>().ToList();
+        Assert.Equal(["Delete ", "bank.json", " now.", " It holds your passwords."], runs.Select(run => run.Text));
+        Assert.Equal([true, true, true, false], runs.Select(run => run.IsSet(TextElement.ForegroundProperty)));
+        Assert.Equal([true, true, true, false], runs.Select(run => run.IsSet(TextElement.FontWeightProperty)));
+        Assert.Equal([false, true, false, false], runs.Select(run => run.IsSet(TextElement.FontFamilyProperty)));
+
+        block.Text = "Nothing to delete.";
+        Assert.Equal(block.Text, string.Concat(block.Inlines?.OfType<Run>().Select(run => run.Text) ?? [block.Text]));
+    });
+
+    [Fact]
     public Task A_named_word_is_set_where_it_first_appears_as_a_whole_word() => HeadlessSession.On(() =>
     {
         var block = new TextBlock();

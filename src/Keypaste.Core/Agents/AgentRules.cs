@@ -67,6 +67,13 @@ public sealed record AgentRules
     public FieldType? ConfirmedFor(string item, string field) =>
         Records.TryGetValue(RecordKey(item, field), out var type) ? FieldTypes.OfText(type) : RecordsFull ? FieldType.Secret : null;
 
+    /// <summary>Whether this computer recorded a stricter type for a field than the vault now stores, so a looser one set elsewhere waits for the person.</summary>
+    /// <param name="item">The item's UUID as hex.</param>
+    /// <param name="field">The custom field's name.</param>
+    /// <param name="type">The type the vault stores.</param>
+    /// <returns>True until the type is confirmed here.</returns>
+    public bool WaitsFor(string item, string field, FieldType type) => ConfirmedFor(item, field) is { } recorded && FieldTypes.Strictness(recorded) > FieldTypes.Strictness(type);
+
     /// <summary>The key a field's record is kept under: a short hash of its item and name, so the file names neither.</summary>
     /// <param name="item">The item's UUID as hex, in any case.</param>
     /// <param name="field">The field's name.</param>

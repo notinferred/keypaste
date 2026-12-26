@@ -1,3 +1,4 @@
+using KeePassLib.Security;
 using Keypaste.Core;
 using Keypaste.Core.Activity;
 using Keypaste.Core.Import;
@@ -46,8 +47,49 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal(["protected", "KeePassXC"], detail.Fields.Select(field => field.Kind));
         Assert.All(detail.Fields, field => Assert.Equal(EntryFieldRow.MaskWidth, field.MaskedLength));
         Assert.False(detail.Fields[1].GenerateCommand.CanExecute(null));
-        Assert.False(detail.Fields[1].RemoveCommand.CanExecute(null));
+        Assert.False(detail.Fields[1].RemoveCommand!.CanExecute(null));
         Assert.Equal("4321", detail.Fields[0].Reveal());
+    }
+
+    /// <summary>An item of no kind, such as a password on its own, shows at rest only what it holds; Edit offers it a username and a website.</summary>
+    [Fact]
+    public void An_item_of_no_kind_shows_only_what_it_holds_until_it_is_edited()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        context.Session.Unlocked!.AddEntry(new VaultEntry { Title = "alone", Password = _secret });
+        context.Session.Unlocked.AddEntry(new VaultEntry { Title = "login", Password = _secret, Kind = ItemKind.Login });
+        context.Entries.Reload();
+        var alone = context.Open(new EntryName(string.Empty, "alone"));
+
+        Assert.False(alone.ShowsUsernameRow || alone.ShowsUrlRow);
+        alone.EditCommand.Press();
+        Assert.True(alone.ShowsUsernameRow && alone.ShowsUrlRow);
+        alone.CancelCommand.Press();
+        Assert.False(alone.ShowsUsernameRow || alone.ShowsUrlRow);
+
+        var login = context.Open(new EntryName(string.Empty, "login"));
+        Assert.True(login.ShowsUsernameRow && login.ShowsUrlRow);
+    }
+
+    /// <summary>A passkey signs in as the password does, so it follows it, whatever fields the item listed before it.</summary>
+    [Fact]
+    public void A_passkey_follows_the_password_and_no_longer_stands_among_the_added_fields()
+    {
+        var name = new EntryName(string.Empty, "login");
+
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            vault.AddEntry(new VaultEntry { Title = name.Title, Password = _secret, Kind = ItemKind.Login });
+            Assert.True(vault.SetFields(name, [new FieldWrite("Region", "eu", Protect: false)]));
+            vault.Save();
+        }
+
+        ForeignEdit.Apply(_vaultPath, _master, name.Title, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), entry => entry.Strings.Set("KPEX_PASSKEY_PRIVATE_KEY_PEM", new ProtectedString(true, _secret)));
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(name);
+
+        Assert.Equal(["KPEX_PASSKEY_PRIVATE_KEY_PEM"], detail.TrailFields.Select(field => field.Name));
+        Assert.Equal(["Region"], detail.ListedFields.Select(field => field.Name));
     }
 
     /// <summary>A card made from its template is a card on the pane, in the Cards place and to agents, whose protected fields are card values.</summary>
@@ -142,7 +184,8 @@ public sealed class EntryFieldsTests : IDisposable
 
         Add(detail, name, _secret, protect: true);
 
-        Assert.NotNull(detail.EditedFields[^1].NameProblem ?? context.Entries.Error);
+        Assert.NotNull(detail.EditedFields[^1].Problem);
+        Assert.Null(context.Entries.Error);
         Assert.True(detail.IsEditing);
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
     }
@@ -190,7 +233,7 @@ public sealed class EntryFieldsTests : IDisposable
         var detail = context.Open(_checking);
         var revisions = Revisions();
 
-        detail.Fields.Single(field => field.Name == "PIN").RemoveCommand.Press();
+        detail.Fields.Single(field => field.Name == "PIN").RemoveCommand!.Press();
         Assert.True(detail.IsRemovingField);
         Assert.Equal(revisions, Revisions());
 
@@ -523,7 +566,8 @@ public sealed class EntryFieldsTests : IDisposable
 
         Add(detail, "LATE", _secret, protect: true);
 
-        Assert.Contains("changed this vault", context.Entries.Error, StringComparison.Ordinal);
+        Assert.Contains("changed this vault", detail.EditedFields[^1].Problem, StringComparison.Ordinal);
+        Assert.Null(context.Entries.Error);
         Assert.DoesNotContain(Fields(), field => field.Name == "LATE");
     }
 
@@ -694,6 +738,9 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal("25 minutes ago, from a terminal", UseText.ChangedAgo(at, ago, new EntryChange(at, null, EntryChangeWay.Terminal), byYou: false));
         Assert.Equal("25 minutes ago, merged from another program", UseText.ChangedAgo(at, ago, new EntryChange(at, null, EntryChangeWay.Merge), byYou: false));
         Assert.Equal("25 minutes ago", UseText.ChangedAgo(at, ago, null, byYou: false));
+        Assert.Equal("13 days ago, by you", UseText.ChangedAgo(at, at.AddDays(13), null, byYou: true));
+        Assert.Equal("3 weeks ago, by you", UseText.ChangedAgo(at, at.AddDays(27), null, byYou: true));
+        Assert.Equal($"{UseText.Day(at)}, by you", UseText.ChangedAgo(at, at.AddDays(28), null, byYou: true));
     }
 
     /// <summary>Add field…, then the new row's name, value and protection, then Return, which keeps it.</summary>

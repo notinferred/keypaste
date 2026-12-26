@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -68,6 +70,135 @@ public sealed class CopyByKeyTests
         Assert.Null(shell.Commands.ForChord(Key.C, OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control));
         Chord(shell, PhysicalKey.C, _command);
         Assert.Equal(sets, shell.Clipboard.SetCount);
+    });
+
+    /// <summary>Return on the chosen row copies its password once however long it is held, and says so on the row only while the row has the keyboard.</summary>
+    [Fact]
+    public Task Return_on_the_chosen_row_copies_its_password_once() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-copy-row-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var list = shell.Named<ListBox>("Rows");
+        entries.Selected = entries.Rows.OfType<EntryRow>().Single(row => row.Title == "box");
+        shell.Settle();
+        Assert.False(Hinted(), "a row without the keyboard says Return copies");
+
+        list.ContainerFromItem(entries.Selected!)!.Focus(NavigationMethod.Directional);
+        shell.Settle();
+        Assert.True(Hinted(), "the row with the keyboard does not say Return copies");
+
+        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Copied(shell, 0, "Return on the row copied nothing");
+        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        RenderedShell.Drain();
+        Assert.Equal(1, shell.Clipboard.SetCount);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Assert.Equal(_password, shell.Clipboard.Content);
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.True(shell.Shell.Clipboard.IsCounting, "the copied password is not counting down");
+
+        bool Hinted() => shell.Window.GetVisualDescendants().OfType<StackPanel>().Any(hint => hint.Name == "ReturnCopies" && hint.IsEffectivelyVisible);
+    });
+
+    /// <summary>Return still held when a row gets the keyboard, by an arrow from the row it copied or from the search, copies nothing until it is pressed again.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Return_held_since_before_the_row_had_the_keyboard_copies_nothing(bool fromAnotherRow) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-copy-row-held-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var list = shell.Named<ListBox>("Rows");
+        entries.Selected = entries.Rows.OfType<EntryRow>().Single(row => row.Title == "box");
+        shell.Settle();
+
+        if (fromAnotherRow)
+        {
+            list.ContainerFromItem(entries.Selected!)!.Focus(NavigationMethod.Directional);
+            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Copied(shell, 0, "Return on the row copied nothing");
+            Chord(shell, PhysicalKey.ArrowUp, RawInputModifiers.None);
+            Assert.Equal("bare", entries.Selected?.Title);
+        }
+        else
+        {
+            shell.Named<TextBox>("TitleSearch").Focus();
+            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            RenderedShell.Drain();
+            list.ContainerFromItem(entries.Selected!)!.Focus(NavigationMethod.Tab);
+        }
+
+        shell.Settle();
+        var sets = shell.Clipboard.SetCount;
+        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Settle();
+        Assert.Equal(sets, shell.Clipboard.SetCount);
+
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Chord(shell, PhysicalKey.Enter, RawInputModifiers.None);
+        Copied(shell, sets, "Return pressed anew copied nothing");
+    });
+
+    /// <summary>Return held with several items chosen, which leaves only its own row chosen, copies nothing until it is pressed again.</summary>
+    [Fact]
+    public Task Return_held_with_several_items_chosen_copies_nothing() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-copy-row-several-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var list = shell.Named<ListBox>("Rows");
+        WindowInput.Tap(shell.Window, Row("box"));
+        shell.Settle();
+        var bare = Row("bare");
+        var at = new Rect(bare.Bounds.Size).TransformToAABB(bare.TransformToVisual(shell.Window)!.Value).Center;
+        shell.Window.MouseDown(at, MouseButton.Left, RawInputModifiers.Shift);
+        shell.Window.MouseUp(at, MouseButton.Left, RawInputModifiers.Shift);
+        shell.Settle();
+        Assert.Equal(2, entries.Chosen.Count);
+
+        for (var press = 0; press < 3; press++)
+        {
+            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            shell.Settle();
+        }
+
+        Assert.Equal(0, shell.Clipboard.SetCount);
+
+        Control Row(string title) => list.ContainerFromItem(entries.Rows.OfType<EntryRow>().Single(row => row.Title == title))!;
+    });
+
+    /// <summary>Return copies nothing from a row while Edit is open, with a modifier, or for an item with no password.</summary>
+    [Fact]
+    public Task Return_on_a_row_copies_nothing_it_should_not() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-copy-row-none-", vault =>
+        {
+            Seed(vault);
+            vault.AddEntry(new VaultEntry { Title = "empty", Username = "ops" });
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+
+        Choose("empty");
+        Chord(shell, PhysicalKey.Enter, RawInputModifiers.None);
+        Assert.False(entries.OffersRowCopy);
+
+        Choose("box");
+        Chord(shell, PhysicalKey.Enter, RawInputModifiers.Shift);
+
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+        Assert.False(entries.OffersRowCopy);
+        shell.Named<ListBox>("Rows").ContainerFromItem(entries.Selected!)!.Focus(NavigationMethod.Directional);
+        Chord(shell, PhysicalKey.Enter, RawInputModifiers.None);
+
+        Assert.Equal(0, shell.Clipboard.SetCount);
+
+        void Choose(string title)
+        {
+            entries.Selected = entries.Rows.OfType<EntryRow>().Single(row => row.Title == title);
+            shell.Settle();
+            shell.Named<ListBox>("Rows").ContainerFromItem(entries.Selected!)!.Focus(NavigationMethod.Directional);
+            shell.Settle();
+        }
     });
 
     [Fact]

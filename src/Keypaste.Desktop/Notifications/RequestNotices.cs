@@ -26,7 +26,7 @@ internal sealed class RequestNotices(ISystemNotifications notifications, TimePro
         return true;
     }
 
-    /// <summary>Asks the system to post the notice.</summary>
+    /// <summary>Asks the system to post the notice, and never the person to allow it, since their card is up beside it.</summary>
     /// <param name="pressed">Called on the UI thread when the person presses it, until it is removed.</param>
     /// <returns>What takes it down.</returns>
     internal RaisedNotice Raise(Action pressed) => RaisedNotice.Raise(notifications, SystemNotice.RequestWaiting, pressed);

@@ -58,7 +58,7 @@ public sealed class PaneKeyboardTests
     [InlineData("Zone", "Production")]
     public Task Removing_a_field_gives_the_keyboard_to_the_field_in_its_place(string removed, string next) => On((shell, detail) =>
     {
-        detail.Fields.Single(field => field.Name == removed).RemoveCommand.Execute(null);
+        detail.Fields.Single(field => field.Name == removed).RemoveCommand!.Execute(null);
         shell.Settle();
         Hold(shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible && button.Command == detail.ConfirmRemoveFieldCommand));
 

@@ -279,6 +279,7 @@ public sealed class CardFrameTests
             var deny = stops.IndexOf("Deny");
             Assert.True(deny >= 0 && stops.Skip(deny).Take(expected.Count).SequenceEqual(expected), $"{name}: Tab went {string.Join(", ", stops)}, not {string.Join(", ", expected)}");
             Assert.True(deny == 0 || window.FindControl<Control>("ValueInput") is { IsEffectivelyVisible: true }, $"{name}: Tab reached {stops[0]} before Deny");
+            Assert.True(deny == 0 || stops.Contains("PART_Eye"), $"{name}: the value's eye is no longer a stop");
             window.Close();
         }
     });

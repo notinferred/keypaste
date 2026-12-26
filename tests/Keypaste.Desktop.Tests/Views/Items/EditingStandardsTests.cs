@@ -120,7 +120,7 @@ public sealed class EditingStandardsTests
         var (shell, _) = Editing(name);
         using var _ = shell;
         var box = BoxOf(shell, name);
-        var menu = Assert.IsType<PointerMenu>(box.ContextFlyout);
+        var menu = Assert.IsType<BoxMenu>(box.ContextFlyout);
         var headers = menu.Items.OfType<MenuItem>().Select(item => item.Header as string).ToList();
 
         Assert.Equal([Resources.Strings.Cut, Resources.Strings.Copy, Resources.Strings.Paste, Resources.Strings.SelectAll], headers);
@@ -136,7 +136,7 @@ public sealed class EditingStandardsTests
         WindowInput.Type(shell.Window, "typed");
         RenderedShell.Drain();
 
-        var items = Assert.IsType<PointerMenu>(editor.ContextFlyout).Items.OfType<MenuItem>().ToList();
+        var items = Assert.IsType<BoxMenu>(editor.ContextFlyout).Items.OfType<MenuItem>().ToList();
         Assert.False(items.Single(item => (string?)item.Header == Resources.Strings.Cut).IsEnabled);
         Assert.False(items.Single(item => (string?)item.Header == Resources.Strings.Copy).IsEnabled);
         Assert.Contains(items, item => (string?)item.Header == Resources.Strings.Paste);

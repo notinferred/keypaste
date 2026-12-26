@@ -405,7 +405,7 @@ public sealed class OpenVaultsTests : IDisposable
 
         var items = Assert.IsType<EntriesViewModel>(shell.Content);
         Assert.Equal(["example"], items.Rows.Select(row => row.Title));
-        Assert.Equal("acme", items.ListSubtitle);
+        Assert.Equal("acme", shell.VaultHeading.Title);
         Assert.Equal("1", AllCountOf(shell, "acme"));
         Assert.Equal("unlocked", shell.VaultMenuRows.Single(row => row.Title == "acme").State);
     }
@@ -436,7 +436,7 @@ public sealed class OpenVaultsTests : IDisposable
 
         Assert.True(acme.Session.IsUnlocked);
         var items = Assert.IsType<EntriesViewModel>(shell.Content);
-        Assert.Equal("acme", items.ListSubtitle);
+        Assert.Equal("acme", shell.VaultHeading.Title);
         Assert.Equal(["example"], items.Rows.Select(row => row.Title));
         Assert.NotEqual(
             Assert.IsType<AuthorityStatus.Serving>(_personal.Authority.Status).Endpoint,
@@ -485,7 +485,7 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Contains(shell.SidebarRows, row => row is PlaceRow { Vault.Title: "test", Place: ItemPlace.All });
         Assert.Equal([_fixture.Path_], LocalAccount.Vaults(_fixture.Home));
         Assert.True(File.Exists(AcmePath));
-        Assert.Equal("test", Assert.IsType<EntriesViewModel>(shell.Content).ListSubtitle);
+        Assert.IsType<EntriesViewModel>(shell.Content);
     }
 
     /// <summary>
@@ -553,7 +553,7 @@ public sealed class OpenVaultsTests : IDisposable
 
         var items = Assert.IsType<EntriesViewModel>(shell.Content);
         var form = Assert.IsType<NewItemViewModel>(items.NewItem);
-        Assert.Equal("acme", items.ListSubtitle);
+        Assert.Equal("acme", shell.VaultHeading.Title);
         Assert.Equal(ItemPlace.All, items.Place);
         Assert.Equal(ItemTemplate.Login, form.Template);
         Assert.Equal("github.com", form.Title);
@@ -930,7 +930,7 @@ public sealed class OpenVaultsTests : IDisposable
     }
 
     [Fact]
-    public void A_search_of_all_vaults_says_All_vaults_in_the_lists_header_and_its_vault_again_once_cleared()
+    public void A_search_of_all_vaults_names_each_items_vault_and_lists_its_own_again_once_cleared()
     {
         UnlockBoth();
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
@@ -939,10 +939,11 @@ public sealed class OpenVaultsTests : IDisposable
 
         bar.ScopeChoices.Single(choice => choice.Scope == SearchScope.AllVaults).Command.Execute(SearchScope.AllVaults);
         bar.Run("example");
-        Assert.Equal("All vaults", Assert.IsType<EntriesViewModel>(shell.Content).ListSubtitle);
+        Assert.Equal(["acme", "test"], Assert.IsType<EntriesViewModel>(shell.Content).Rows.Select(row => row.VaultName).Order(StringComparer.Ordinal));
 
         bar.Clear();
-        Assert.Equal("acme", Assert.IsType<EntriesViewModel>(shell.Content).ListSubtitle);
+        Assert.Equal(["example"], Assert.IsType<EntriesViewModel>(shell.Content).Rows.Select(row => row.Title + row.VaultName));
+        Assert.Equal("acme", shell.VaultHeading.Title);
     }
 
     [Fact]
@@ -1123,7 +1124,6 @@ public sealed class OpenVaultsTests : IDisposable
 
         var items = Assert.IsType<EntriesViewModel>(shell.Content);
         Assert.Equal(["example · acme", "example · test"], items.Rows.Select(row => $"{row.Title} · {row.VaultName}").Order(StringComparer.Ordinal));
-        Assert.Equal("All vaults", items.ListSubtitle);
 
         items.Selected = items.Rows.Single(row => row is { Title: "example", VaultName: "acme" });
         Assert.Equal("acme", items.ItemVaultTitle);

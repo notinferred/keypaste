@@ -1,6 +1,7 @@
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Settings;
 
 namespace Keypaste.Core;
 
@@ -264,6 +265,8 @@ public static class VaultCreation
                 throw;
             }
 
+            // What was chosen for a vault that once stood at this path was never chosen for this one.
+            RememberedVaults.ForgetQuickUnlock(claim.Home, claim.Vault);
             created = vault;
             return VaultCreationOutcome.Created;
         }

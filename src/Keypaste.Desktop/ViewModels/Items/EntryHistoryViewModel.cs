@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
@@ -52,7 +53,8 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         _owner = owner;
         _restored = restored;
 
-        RestoreCommand = new AsyncRelayCommand(() => RestoreAsync(_selected, confirmed: null), () => _selected is not null);
+        RestoreRowCommand = session.Changes.Command<EntryRevisionRow>(RestoreRowAsync);
+        RestoreCommand = session.Changes.Command(() => RestoreAsync(_selected, confirmed: null), () => _selected is not null);
         ConfirmRestoreCommand = new AsyncRelayCommand(ConfirmRestoreAsync, () => Asking is not null);
         CancelRestoreCommand = new RelayCommand(() => Asking = null, () => Asking is not null);
     }
@@ -70,14 +72,23 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
 
     /// <summary>The revisions, newest first, in the order the vault answered.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsEmptyNote), nameof(Heading))]
+    [NotifyPropertyChangedFor(nameof(ShowsEmptyNote), nameof(Heading), nameof(ShowsCurrent))]
     internal partial IReadOnlyList<EntryRevisionRow> Rows { get; private set; } = [];
 
-    /// <summary>The history's label in the item pane, with how many earlier versions it holds.</summary>
-    internal string Heading => UseText.HistoryHeading(Rows.Count);
+    /// <summary>The history's label in the item pane, with how many versions there are, the current one counted.</summary>
+    internal string Heading => _read ? UseText.HistoryHeading(Rows.Count + 1) : Resources.Strings.History;
+
+    /// <summary>When the item became what it is now and what was changed, or null before a reading.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsCurrent))]
+    internal partial VersionWords? CurrentVersion { get; private set; }
+
+    /// <summary>Whether the current version stands over the earlier ones.</summary>
+    internal bool ShowsCurrent => CurrentVersion is not null && Rows.Count > 0;
 
     /// <summary>A row's own Restore: chooses that revision, then restores it as Restore does, asking first where it changes the item's projects.</summary>
-    [RelayCommand]
+    internal AsyncRelayCommand<EntryRevisionRow> RestoreRowCommand { get; }
+
     private Task RestoreRowAsync(EntryRevisionRow? row)
     {
         if (row is null)
@@ -176,9 +187,11 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         }
 
         IReadOnlyList<EntryRevision>? revisions;
+        IReadOnlyList<ItemVersion>? versions;
         try
         {
             revisions = vault.ReadHistory(_owner.Name);
+            versions = vault.ReadVersions(_owner.Name);
         }
         catch (VaultException e)
         {
@@ -187,7 +200,7 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
             return;
         }
 
-        if (revisions is null)
+        if (revisions is null || versions is null)
         {
             var gone = Gone();
             Forget();
@@ -195,12 +208,14 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
             return;
         }
 
+        var now = _owner.Now;
         Revealed = null;
         _countAtRead = revisions.Count;
         _read = true;
         Selected = null;
         var password = vault.Find(_owner.Name)?.Password;
-        Rows = [.. revisions.Select(revision => new EntryRevisionRow(this, revision, !string.Equals(revision.Fields.Password, password, StringComparison.Ordinal)))];
+        CurrentVersion = VersionWords.Of(versions[0], now);
+        Rows = [.. revisions.Zip(versions.Skip(1), (revision, version) => new EntryRevisionRow(this, revision, VersionWords.Of(version, now), !string.Equals(revision.Fields.Password, password, StringComparison.Ordinal)))];
     }
 
     /// <summary>Hands a row its password, and takes it away from whichever row had it.</summary>
@@ -438,6 +453,7 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         _read = false;
         _countAtRead = 0;
         Selected = null;
+        CurrentVersion = null;
         Rows = [];
     }
 

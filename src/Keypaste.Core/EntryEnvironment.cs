@@ -24,13 +24,15 @@ public sealed record EntryEnvironment(string Project, string Environment, bool? 
     /// <param name="vault">The open vault.</param>
     /// <param name="entry">The entry.</param>
     /// <param name="access">What is set for agents, or null when it can't be read.</param>
+    /// <param name="rules">What this computer recorded of the vault's types.</param>
     /// <param name="clock">What expiry is judged against.</param>
     /// <returns>Each environment once, empty for an entry in no project, or null when no entry answers to the name.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    public static IReadOnlyList<EntryEnvironment>? Read(Vault vault, EntryName entry, LinkedAccess? access, TimeProvider clock)
+    public static IReadOnlyList<EntryEnvironment>? Read(Vault vault, EntryName entry, LinkedAccess? access, AgentRules rules, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(clock);
 
         if (vault.Tags(entry) is not { } tags)
@@ -67,7 +69,7 @@ public sealed record EntryEnvironment(string Project, string Environment, bool? 
         {
             var type = FieldTypes.OfCustom(field.Name, kind, field.Type, field.IsProtected);
             var ruled = new RuledType(vault.FilledType(entry, field.Name) is { } filled ? FieldTypes.Stricter(type, filled) : type);
-            return access!.Request(who, AccessActions.Read, item!, RequestSubject.OfField(field.Name), ruled, stage, vault.ShowsAsNotSecret(entry, field.Name))?.Decide(now).Answer;
+            return access!.Request(who, AccessActions.Read, item!, RequestSubject.OfField(field.Name), ruled, stage, vault.ShowsAsNotSecret(entry, field.Name) && !vault.MarkWaits(rules, entry, field.Name))?.Decide(now).Answer;
         }
     }
 

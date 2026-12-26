@@ -46,7 +46,7 @@
                       </StackPanel>
                       <StackPanel Grid.Column="3" Classes="folder-acts">
                         <Button Classes="sm" Content="{Binding ActionWords}" Command="{Binding Act}" IsVisible="{Binding HasAction}" />
-                        <Button Classes="sm" IsVisible="{Binding OffersChoices}" AutomationProperties.Name="{Binding ChoicesLabel}">
+                        <Button Classes="sm" IsVisible="{Binding OffersChoices}" AutomationProperties.Name="{Binding ChoicesLabel}" AutomationProperties.HelpText="{Binding ReadOnlyReason}" ToolTip.Tip="{Binding ReadOnlyReason}">
                           <StackPanel Classes="icon-words">
                             <TextBlock Classes="mono" Text="{Binding Environment}" />
                             <ctl:KpIcon Classes="chevron" Icon="chevron-down" />

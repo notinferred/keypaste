@@ -25,7 +25,7 @@
                                 Masked="{Binding $parent[items:PastedLinesView].((vm:FieldPaste)DataContext).Secrets.IsMasked, FallbackValue=True}"
                                 Sink="{Binding Value}"
                                 MaskedLength="{Binding Value.MaskedLength}"
-                                AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
+                                AutomationProperties.Name="{Binding DisplayName}" />
             </ctl:FieldCell>
           </ctl:FieldRow>
         </DataTemplate>

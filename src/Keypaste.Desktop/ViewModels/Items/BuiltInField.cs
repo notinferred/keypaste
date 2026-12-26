@@ -6,7 +6,7 @@ using Keypaste.Desktop.Resources;
 namespace Keypaste.Desktop.ViewModels.Items;
 
 /// <summary>A fixed field of the item. Its value and its actions stay with the item, including placeholder expansion on copy.</summary>
-internal sealed class BuiltInField : ItemField
+internal sealed partial class BuiltInField : ItemField
 {
     private readonly string? _storedName;
 
@@ -27,10 +27,18 @@ internal sealed class BuiltInField : ItemField
             : FieldTypes.OfStandard(_storedName) ?? throw new ArgumentOutOfRangeException(nameof(part));
 
         TypePopoverCommand = part == NewItemField.Notes ? new RelayCommand(() => Owner.OpenTypePopover(this), () => ShowsValue) : null;
+        RemoveCommand = part is NewItemField.Username or NewItemField.Url or NewItemField.Notes ? Owner.Changes.Command(() => Owner.BeginRemoveField(this), () => ShowsValue) : null;
         Refresh();
     }
 
     internal NewItemField Part { get; }
+
+    /// <summary>Why the last save of this field was refused, until the next one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSaveProblem))]
+    internal partial string? SaveProblem { get; set; }
+
+    internal override bool HasSaveProblem => SaveProblem is not null;
 
     internal override string? FieldToCheck => ShowsPlaceholder ? _storedName : null;
 
@@ -109,6 +117,33 @@ internal sealed class BuiltInField : ItemField
     internal override ICommand? ClickCommand => Part == NewItemField.Url && ShowsValue ? Owner.OpenUrlCommand : null;
 
     internal override RelayCommand? TypePopoverCommand { get; }
+
+    internal override RelayCommand? RemoveCommand { get; }
+
+    internal override IReadOnlyList<string> ReadNames => Part switch
+    {
+        NewItemField.Username => ["username", "UserName"],
+        NewItemField.Password => ["password", "Password"],
+        NewItemField.Url => ["url", "URL"],
+        NewItemField.Notes => ["notes", "Notes"],
+        _ => [],
+    };
+
+    /// <summary>KeePass keeps its standard fields on every entry, so removing one empties it.</summary>
+    internal override bool RemoveFrom(Vault vault, EntryName item)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+
+        ItemEdit? emptied = Part switch
+        {
+            NewItemField.Username => new() { Username = string.Empty },
+            NewItemField.Url => new() { Url = string.Empty },
+            NewItemField.Notes => new() { Notes = string.Empty },
+            _ => null,
+        };
+
+        return emptied is not null && vault.EditItem(item, emptied).Outcome == ItemEditOutcome.Edited;
+    }
 
     internal override EntryTotpRow? Code => Part == NewItemField.OneTimeCode ? Owner.Totp : null;
 

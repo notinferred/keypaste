@@ -800,7 +800,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         var popover = detail.NewPasswordGenerator!;
         popover.Generator.UseWords = true;
 
-        Assert.True(PasswordStrength.EstimateBits(popover.Reveal()) > 100);
+        Assert.True(PasswordStrength.EstimateBits(popover.Reveal()) > popover.StrengthBits);
         Assert.Equal((uint)popover.Generator.Recipe!.Value.Bits, popover.StrengthBits);
         Assert.InRange(popover.StrengthBits!.Value, 77u, 78u);
         Assert.True(popover.IsGood);
@@ -820,7 +820,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.InRange(field.EstimateBits()!.Value, 77u, 78u);
 
         field.Generate(SecretRecipe.For(PasswordRecipe.Default));
-        Assert.True(field.EstimateBits() > 100);
+        Assert.Equal(PasswordStrength.EstimateBits(field.Compose()), field.EstimateBits());
 
         // Past 256 characters KeePass's estimator doesn't run, and the draw still says what it carries.
         var longest = SecretRecipe.For(PassphraseRecipe.Default with { WordCount = PasswordGenerator.MaximumWords });

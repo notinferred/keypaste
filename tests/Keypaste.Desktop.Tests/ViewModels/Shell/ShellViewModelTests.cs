@@ -81,7 +81,7 @@ public sealed class ShellViewModelTests : IDisposable
         var entries = shell.ShowKind(ItemPlace.Logins);
         Assert.Equal("All items", entries.ListTitle);
         Assert.Equal("Logins", entries.KindTitle);
-        Assert.Equal("test", entries.ListSubtitle);
+        Assert.Equal("test", shell.VaultHeading.Title);
         Assert.Equal(2, entries.Rows.Count);
         Assert.DoesNotContain(entries.Rows, row => row.Kind == EntryKind.Project);
         Assert.Equal(shell.Place(ItemPlace.All), shell.SelectedSidebarRow);

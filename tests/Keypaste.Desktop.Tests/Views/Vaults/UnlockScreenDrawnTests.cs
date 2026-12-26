@@ -197,6 +197,7 @@ public sealed class UnlockScreenDrawnTests
         using var fixture = new TempVault();
         fixture.RememberSelf();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home, quickUnlock: new FakeQuickUnlockKeys());
+        session.TurnedOnEarlier(fixture.Path_);
 
         using (var first = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { }))
         {
@@ -481,6 +482,7 @@ public sealed class UnlockScreenDrawnTests
         fixture.RememberSelf();
         var keys = new FakeQuickUnlockKeys();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home, quickUnlock: keys);
+        session.TurnedOnEarlier(fixture.Path_);
 
         using (var first = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { }))
         {

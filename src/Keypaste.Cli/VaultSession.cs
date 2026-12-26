@@ -222,7 +222,7 @@ internal static class VaultSession
 
     private static void SayWaiting(Vault vault, CliContext context)
     {
-        if (vault.EnvDifferences() is { Count: > 0 } waiting)
+        if (DismissedEnvChanges.Without(vault.EnvDifferences(), context.Environment.Get(KeypasteHome.EnvironmentVariable)) is { Count: > 0 } waiting)
         {
             context.Stderr.WriteLine($"keypaste: {UpgradeNotice.Waiting(waiting)}");
         }

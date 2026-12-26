@@ -22,8 +22,8 @@ internal sealed class EntryAttachmentRow
         SizeText = attachment.SizeText;
 #pragma warning restore RS0030
         SaveCommand = new AsyncRelayCommand(() => owner.SaveAsync(this), () => owner.CanPick);
-        ReplaceCommand = new AsyncRelayCommand(() => owner.ReplaceAsync(this), () => owner.CanPick);
-        RemoveCommand = new RelayCommand(() => owner.BeginRemove(this));
+        ReplaceCommand = owner.Changes.Command(() => owner.ReplaceAsync(this), () => owner.CanPick);
+        RemoveCommand = owner.Changes.Command(() => owner.BeginRemove(this));
     }
 
     /// <summary>The attachment's name as the vault holds it, which addresses it on every act.</summary>

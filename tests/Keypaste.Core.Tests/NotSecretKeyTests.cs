@@ -272,6 +272,52 @@ public sealed class NotSecretKeyTests : IDisposable
         Assert.Equal(given, Read(fixture, handler, known.Seeing(synced.Types.Seen), EnvStore.VariableItem(_project, "PORT"), "PORT"));
     }
 
+    /// <summary>
+    /// A key marked elsewhere waits when this computer knew it, and counts from when the person has agents here get it, in an environment added
+    /// elsewhere too. An Ask the person added wins over the mark either way.
+    /// </summary>
+    [Theory]
+    [InlineData(null, null, "PORT", "3000", AccessRule.Allow)]
+    [InlineData(null, null, "SITE", "https://acme.test", AccessRule.Allow)]
+    [InlineData(null, "claude-code", "PORT", "3000", AccessRule.Ask)]
+    [InlineData(FieldType.Text, "claude-code", "PORT", "3000", AccessRule.Ask)]
+    [InlineData(FieldType.Url, "claude-code", "SITE", "https://acme.test", AccessRule.Ask)]
+    public void A_key_marked_elsewhere_counts_once_confirmed_unless_an_added_ask_covers_it(FieldType? type, string? agent, string key, string value, AccessRule given)
+    {
+        var asks = agent is null ? TestRules.Open : TestRules.Open.Saying(AccessActions.Read, AccessRule.Ask, type: type, agent: agent);
+        var known = asks;
+
+        using (var here = ClaimedVault.Create(VaultPath, _master))
+        {
+            Apply(here, Set(key, "dev", value));
+            here.SeeEveryType();
+            known = known.Seeing(here.Types.Seen);
+            here.Save();
+        }
+
+        using (var elsewhere = ClaimedVault.Open(VaultPath, _master))
+        {
+            NotSecretKeys.Mark(elsewhere, _project, key);
+            Apply(elsewhere, Set(key, "prod", value));
+            elsewhere.Save();
+        }
+
+        using var synced = ClaimedVault.Open(VaultPath, _master);
+        var shown = NotSecretKeys.Shown(synced, _project, new HashSet<string>(StringComparer.Ordinal) { key });
+        Assert.Equal(2, shown.Count);
+
+        using var fixture = new ApproverFixture();
+        var handler = new ApproverHandler(new VaultCredentialSource(() => synced), new VaultEntryNameLister(() => synced), fixture.Gate, fixture.Rules);
+
+        IEnumerable<AccessRule> Given(AgentRules rules) => shown.Select(held => Read(fixture, handler, rules, held.Item, key)).Distinct();
+
+        var confirmed = shown.Aggregate(known, (rules, held) => rules.Confirming(new ConfirmedType(held.Item.Uuid!, key, held.Type)));
+
+        Assert.Equal([AccessRule.Ask], Given(known));
+        Assert.Equal([given], Given(confirmed));
+        Assert.Equal([AccessRule.Allow], Given(asks));
+    }
+
     /// <summary>A mark is on the key, so one environment holding a kind that never shows stays hidden while the others show.</summary>
     [Theory]
     [InlineData(_privateKey)]

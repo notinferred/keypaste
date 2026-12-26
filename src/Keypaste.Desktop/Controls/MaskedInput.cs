@@ -9,7 +9,7 @@ using Keypaste.Desktop.Presentation;
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// A form's password field: a frame, its eye, and inside it the one <see cref="SecretEditor"/>, always masked, that every secret is typed into.
+/// A form's password field: a frame, its eye, and inside it the one <see cref="SecretEditor"/>, masked unless <see cref="ShowsWhileInFront"/>, that every secret is typed into.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -26,6 +26,7 @@ namespace Keypaste.Desktop.Controls;
 /// <para>
 /// <b>Its eye.</b> Every hidden input has an eye inside its end (DESIGN Interaction 9). It shows the value through a
 /// <see cref="RevealedValue"/> asking <see cref="RevealSource"/>, or the sink's own entered characters, only while shown.
+/// With <see cref="ShowsWhileInFront"/> there is none: the value shows as an item's secrets do in Edit, and hides as they do.
 /// </para>
 /// <para>
 /// <b>Focus.</b> The editor takes the keyboard: focusing this field, from code or a click on its frame, hands it on, and the field is no
@@ -57,6 +58,14 @@ internal sealed class MaskedInput : TemplatedControl
     /// <summary>Whether a shown value wraps to its lines, as a secret in Edit does, rather than staying on one.</summary>
     internal static readonly StyledProperty<bool> DrawsLinesProperty =
         SecretEditor.DrawsLinesProperty.AddOwner<MaskedInput>();
+
+    /// <summary>Whether the value shows while it is typed, as an item's secrets do in Edit, instead of behind an eye.</summary>
+    internal static readonly StyledProperty<bool> ShowsWhileInFrontProperty =
+        SecretEditor.ShowsWhileInFrontProperty.AddOwner<MaskedInput>();
+
+    /// <summary>Whether a value shown while typed is hidden for now.</summary>
+    internal static readonly StyledProperty<bool> MaskedProperty =
+        SecretEditor.MaskedProperty.AddOwner<MaskedInput>();
 
     private SecretEditor? _editor;
     private RevealedValue? _revealed;
@@ -109,6 +118,18 @@ internal sealed class MaskedInput : TemplatedControl
         set => SetValue(DrawsLinesProperty, value);
     }
 
+    internal bool ShowsWhileInFront
+    {
+        get => GetValue(ShowsWhileInFrontProperty);
+        set => SetValue(ShowsWhileInFrontProperty, value);
+    }
+
+    internal bool Masked
+    {
+        get => GetValue(MaskedProperty);
+        set => SetValue(MaskedProperty, value);
+    }
+
     /// <summary>The editor the characters are typed into.</summary>
     internal SecretEditor? Editor => _editor;
 
@@ -124,8 +145,8 @@ internal sealed class MaskedInput : TemplatedControl
     /// <summary>The paste this field last started, for a test to await.</summary>
     internal Task PasteCompleted => _editor?.PasteCompleted ?? Task.CompletedTask;
 
-    /// <summary>What its eye shows: <see cref="RevealSource"/>, or what was typed into the sink; nothing where the field stays masked.</summary>
-    private IRevealSource? Revealing => StaysMasked ? null : RevealSource ?? Sink?.RevealEntered();
+    /// <summary>What its eye shows: <see cref="RevealSource"/>, or what was typed into the sink; nothing where the field stays masked or needs no eye.</summary>
+    private IRevealSource? Revealing => StaysMasked || ShowsWhileInFront ? null : RevealSource ?? Sink?.RevealEntered();
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -159,7 +180,7 @@ internal sealed class MaskedInput : TemplatedControl
 
         base.OnPropertyChanged(change);
 
-        if (change.Property == SinkProperty || change.Property == RevealSourceProperty || change.Property == StaysMaskedProperty)
+        if (change.Property == SinkProperty || change.Property == RevealSourceProperty || change.Property == StaysMaskedProperty || change.Property == ShowsWhileInFrontProperty)
         {
             AimEye();
         }

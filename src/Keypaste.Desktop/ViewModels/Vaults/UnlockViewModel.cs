@@ -1694,8 +1694,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
                 ResetCreation();
                 IsCreating = false;
 
-                // A lock that arrived meanwhile left the new vault locked, on its own unlock form. A new vault starts with its password alone;
-                // Touch ID or Windows Hello keeps it at its first password unlock, as for any vault.
+                // A lock that arrived meanwhile left the new vault locked, on its own unlock form. A new vault starts with its password alone.
                 if (_session.IsUnlocked)
                 {
                     _unlocked();

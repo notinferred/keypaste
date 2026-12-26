@@ -312,13 +312,21 @@ public sealed partial class ApproverHandler
             }
         }
 
-        // A type recorded as a secret holds a mark on what the vault now stores as plain back until the person confirms the change.
-        if (access.Rules.AsksUnlessBlocked || (recorded is { } known && FieldTypes.Strictness(known) > FieldTypes.Strictness(type)))
+        var isMarked = !isWord && !subject.IsAttachment && _source.IsNotSecret(name, subject.Name);
+        var waits = isMarked && _source.MarkWaits(access.Rules, name, subject.Name);
+
+        if (waits && As(FieldType.Secret) is var asSecret && DecidedRule.Strictness(asSecret.Rule) > DecidedRule.Strictness(decided.Rule))
+        {
+            decided = asSecret with { Type = type };
+        }
+
+        // A type recorded as a stricter one holds back what the vault now stores as a looser one, and a mark on it, until the person confirms the change.
+        if (waits || access.Rules.AsksUnlessBlocked || (recorded is not null && access.Rules.WaitsFor(item!, subject.Name, type)))
         {
             decided = decided with { Unconfirmed = true };
         }
 
-        return !decided.Unconfirmed && !isWord && !subject.IsAttachment && _source.IsNotSecret(name, subject.Name) ? As(type, isNotSecret: true) : decided;
+        return isMarked && !decided.Unconfirmed ? As(type, isNotSecret: true) : decided;
 
         DecidedRule As(FieldType kind, bool isNotSecret = false) => Ruled(access, asked, name, subject, kind, place, isNotSecret, hasValue);
     }
@@ -370,7 +378,7 @@ public sealed partial class ApproverHandler
 
         foreach (var (item, held, at) in Links(source).Select(link => (link.Item, link.Field, At: (AskedPlace?)null)).Prepend((name, field, place)))
         {
-            var said = Ruled(access, asked, item, RequestSubject.OfField(held), decided.Target.Type, at, !decided.Unconfirmed && (isNotSecret || _source.IsNotSecret(item, held)));
+            var said = Ruled(access, asked, item, RequestSubject.OfField(held), decided.Target.Type, at, !decided.Unconfirmed && (isNotSecret || (_source.IsNotSecret(item, held) && !_source.MarkWaits(access.Rules, item, held))));
 
             if (DecidedRule.Strictness(said.Rule) > DecidedRule.Strictness(decided.Rule))
             {

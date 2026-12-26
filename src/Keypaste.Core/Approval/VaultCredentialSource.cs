@@ -161,6 +161,23 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
     }
 
     /// <inheritdoc/>
+    public bool MarkWaits(Agents.AgentRules rules, EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        try
+        {
+            return _unlockedVault()?.MarkWaits(rules, name, field) != false;
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return true;
+        }
+    }
+
+    /// <inheritdoc/>
     /// <remarks>What cannot be read counts as a Secret, so a doubt asks.</remarks>
     public FieldType? FilledType(EntryName name, string field)
     {

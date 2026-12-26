@@ -24,10 +24,30 @@ internal sealed class FakeNotifications : ISystemNotifications
 
     internal bool RemovalThrows { get; init; }
 
-    /// <summary>How many times the person's permission was asked for.</summary>
-    internal int PermissionAsks { get; private set; }
+    private readonly TaskCompletionSource _answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private bool? _allowed = true;
+    private int _permissionAsks;
 
-    public void AskPermission() => PermissionAsks++;
+    /// <summary>A system the person has never told whether keypaste may post, as macOS is at first.</summary>
+    internal static FakeNotifications NeverAllowed() => new() { _allowed = null };
+
+    /// <summary>How many times the person's permission was asked for.</summary>
+    internal int PermissionAsks => Volatile.Read(ref _permissionAsks);
+
+    public Task<bool> NeedsPermissionAsync() => Task.FromResult(_allowed is null);
+
+    public Task AskPermissionAsync()
+    {
+        Interlocked.Increment(ref _permissionAsks);
+        return _answered.Task;
+    }
+
+    /// <summary>Answers the system's question about notifications.</summary>
+    internal void AnswerPermission(bool allows)
+    {
+        _allowed = allows;
+        _answered.SetResult();
+    }
 
     /// <summary>The notices given so far; a post reaches this from the thread pool, some time after it is asked for.</summary>
     internal IReadOnlyList<Post> Posts
@@ -46,6 +66,11 @@ internal sealed class FakeNotifications : ISystemNotifications
 
     public async Task<IPostedNotice?> PostAsync(SystemNotice notice, Action pressed)
     {
+        if (_allowed != true)
+        {
+            return null;
+        }
+
         var post = new Post(notice, pressed, RemovalThrows);
 
         lock (_posts)

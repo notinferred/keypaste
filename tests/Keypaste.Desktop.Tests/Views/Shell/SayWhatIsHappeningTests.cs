@@ -340,8 +340,12 @@ public sealed class SayWhatIsHappeningTests
         model.SelectedWhat = model.Candidates[0];
 
         held.Gate = new TaskCompletionSource();
+        var button = dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CreateLink");
+        var width = button.Bounds.Width;
+        Assert.True(width > 0);
         var creating = model.CreateCommand.ExecuteAsync(null);
         AssertWaiting(dialog, "Creating link…");
+        Assert.Equal(width, button.Bounds.Width);
         held.Gate.SetResult();
         await creating;
         WindowInput.Drain();

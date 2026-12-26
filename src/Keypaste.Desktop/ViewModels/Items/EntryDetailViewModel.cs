@@ -108,10 +108,10 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         CopyReferenceCommand = new AsyncRelayCommand(CopyReferenceAsync, () => Reference is not null);
         CopyUrlCommand = new AsyncRelayCommand(CopyUrlAsync, () => Url.Length > 0);
         SaveCommand = new AsyncRelayCommand(SaveEditAsync, () => IsEditing && !IsSaving);
-        RotateCommand = new RelayCommand(() => IsConfirmingRotate = true, () => HasPassword && !IsConfirmingRotate && !IsEditing);
+        RotateCommand = Changes.Command(() => IsConfirmingRotate = true, () => HasPassword && !IsConfirmingRotate && !IsEditing);
         ConfirmRotateCommand = new AsyncRelayCommand(ConfirmRotateAsync, () => IsConfirmingRotate);
         CancelRotateCommand = new RelayCommand(() => IsConfirmingRotate = false, () => IsConfirmingRotate);
-        BeginAddFieldCommand = new RelayCommand(() => LeavingFieldForm(() =>
+        BeginAddFieldCommand = Changes.Command(() => LeavingFieldForm(() =>
         {
             if (OpenEdit())
             {
@@ -122,7 +122,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         OpenGeneratorCommand = new RelayCommand(() => OpenGeneratorFor(NewPassword), () => IsEditing);
         OpenFieldGeneratorCommand = new RelayCommand<SecretField>(field => OpenGeneratorFor(field));
         CloseGeneratorCommand = new RelayCommand(CloseGenerator);
-        GeneratePasswordCommand = new RelayCommand(GeneratePassword, () => HasPassword);
+        GeneratePasswordCommand = Changes.Command(GeneratePassword, () => HasPassword);
         // While the panel is open, its Apply is what changes these choices, and the value it hands over is the one shown.
         Generator.PropertyChanged += (_, _) =>
         {
@@ -132,7 +132,15 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             }
         };
         ConfirmRemoveFieldCommand = new AsyncRelayCommand(ConfirmRemoveFieldAsync, () => RemovingField is not null);
-        CancelRemoveFieldCommand = new RelayCommand(() => RemovingField = null, () => RemovingField is not null);
+        CancelRemoveFieldCommand = new RelayCommand(() => RemovingField = null, () => RemovingField is not null && !IsDeletingField);
+        ConfirmRemoveFieldCommand.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AsyncRelayCommand.IsRunning))
+            {
+                OnPropertyChanged(nameof(IsDeletingField));
+                CancelRemoveFieldCommand.NotifyCanExecuteChanged();
+            }
+        };
         EditedFields.CollectionChanged += (_, _) =>
         {
             if (IsEditing)
@@ -145,13 +153,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         RemoveLastTagCommand = new RelayCommand(() => RemoveDraftTag(DraftTags[^1]), () => DraftTags.Count > 0);
         RestoreTagCommand = new RelayCommand(RestoreDraftTag, () => _removedTags.Any(removed => !HasDraftTag(removed.Chip.Tag)));
         AddTagCommand = new RelayCommand(() => AddDraftTag(DraftTag.Trim()), () => DraftTag.Trim().Length > 0);
-        BeginSetTotpCommand = new RelayCommand(() => LeavingFieldForm(OpenSetTotp), () => !IsSettingTotp && !IsEditing);
+        BeginSetTotpCommand = Changes.Command(() => LeavingFieldForm(OpenSetTotp), () => !IsSettingTotp && !IsEditing);
         ConfirmSetTotpCommand = new AsyncRelayCommand(ConfirmSetTotpAsync, () => IsSettingTotp);
-        CancelSetTotpCommand = new RelayCommand(CancelSetTotp, () => IsSettingTotp);
-        BeginRemoveTotpCommand = new RelayCommand(() => LeavingFieldForm(OpenRemoveTotp), () => !IsRemovingTotp && CanRemoveTotp);
+        CancelSetTotpCommand = new RelayCommand(CancelSetTotp, () => IsSettingTotp && !IsSaving);
+        BeginRemoveTotpCommand = Changes.Command(() => LeavingFieldForm(OpenRemoveTotp), () => !IsRemovingTotp && CanRemoveTotp);
         ConfirmRemoveTotpCommand = new AsyncRelayCommand(ConfirmRemoveTotpAsync, () => IsRemovingTotp);
         CancelRemoveTotpCommand = new RelayCommand(() => IsRemovingTotp = false, () => IsRemovingTotp);
-        ChangeKindCommand = new AsyncRelayCommand<TemplateChoice>(ChangeKindAsync, choice => choice is not null && !IsEditing);
+        ChangeKindCommand = Changes.Command<TemplateChoice>(ChangeKindAsync, choice => choice is not null && !IsEditing);
         ConfirmKindChangeCommand = new AsyncRelayCommand(ConfirmKindChangeAsync, () => PendingKindChange is not null);
         CancelKindChangeCommand = new RelayCommand(() => PendingKindChange = null, () => PendingKindChange is not null);
 
@@ -186,7 +194,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Attachments = new EntryAttachmentsViewModel(session, Name, picker, message => Report(message), (said, saved) => Tell?.Invoke(said, saved), History.Refresh);
         _picker = picker;
         ReadGeneratedPasswords();
+        Changes.Follow(ToggleFavoriteCommand);
+        Changes.Follow(ToggleChecksCommand);
+        Changes.Follow(ToggleBrowserFillCommand);
+        Changes.Follow(AddUserCommand);
+        Changes.Follow(ImportVariablesCommand);
+        Changes.Changed += OnCanChange;
 
+        CertificatesCountedAt = Now;
         ReadTimes();
         ReadFieldsAndTags();
         ReadDotEnv();
@@ -246,7 +261,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// The custom fields the Custom fields card lists: <see cref="Fields"/> without the ones the one-time code row already shows a
     /// code from, and without the template's own, which the item's card draws in the template's order.
     /// </summary>
-    internal IReadOnlyList<EntryFieldRow> ListedFields => [.. Shown.Where(row => Layout.Place(row.Name) is null)];
+    internal IReadOnlyList<EntryFieldRow> ListedFields => [.. Shown.Where(row => PlaceOf(row) is null)];
 
     /// <summary>Whether its hidden values' dots are the monospace's width: one item's dots are all one width, and the monospace's only where a machine name names every hidden value, as in an item of variables.</summary>
     internal bool DotsInMonospace => !HasPassword && !(Notes.Length > 0 && NotesStartHidden) && Fields.All(row => row.IsMachineName || !row.StartsHidden);
@@ -340,7 +355,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// The star shows the new state at once and the save runs behind it, every save still read back before it lands (SECURITY law 12); a save
     /// that fails puts the star back as the item's tags say, with the save's own error.
     /// </remarks>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChange))]
     private async Task ToggleFavoriteAsync()
     {
         var adding = !IsFavorite;
@@ -448,15 +463,15 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     /// <summary>Whether Browser fill can be chosen: not in a read-only vault, nor while a folder hides the item, since its own mark would change nothing a browser sees.</summary>
-    internal bool ChoosesBrowserFill => CanToggleBrowserFill && !IsReadOnlyVault;
+    internal bool ChoosesBrowserFill => CanToggleBrowserFill;
 
     /// <summary>Why Browser fill can't be chosen, or null.</summary>
     internal string? BrowserFillTip => Exclusions.HiddenByFolder ? Resources.Strings.HiddenFromBrowserFillByItsFolder : null;
 
-    private bool CanToggleBrowserFill => !Exclusions.HiddenByFolder;
+    private bool CanToggleBrowserFill => CanChange && !Exclusions.HiddenByFolder;
 
     /// <summary>Leaves the item out of Security's checks, as KDBX 4.1's <c>QualityCheck</c> that KeePassXC's reports read too, or puts it back.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChange))]
     private async Task ToggleChecksAsync()
     {
         var leftOut = !Exclusions.LeftOutOfChecks;
@@ -511,7 +526,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         DraftTitle != _editOpenedWith.Title || DraftUsername != _editOpenedWith.Username || DraftUrl != _editOpenedWith.Url
         || NotesChanged || PasswordChanged || DraftTag.Trim().Length > 0
         || _editRemovedFields.Count > 0 || _editOrderChanged || ComposeExpiry() is not null
-        || !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags.Where(tag => !IsShownElsewhere(tag)), StringComparer.Ordinal);
+        || TagsChanged;
+
+    private bool TagsChanged => !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags.Where(tag => !IsShownElsewhere(tag)), StringComparer.Ordinal);
 
     internal Func<string?> SetTotpDraft => () => IsSettingTotp && NewTotp.HasValue ? "this one-time code" : null;
 
@@ -522,11 +539,26 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRemovingField), nameof(RemoveFieldPrompt))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmRemoveFieldCommand), nameof(CancelRemoveFieldCommand))]
-    internal partial EntryFieldRow? RemovingField { get; private set; }
+    internal partial ItemField? RemovingField { get; private set; }
 
     internal bool IsRemovingField => RemovingField is not null;
 
+    /// <summary>Whether the deletion the person confirmed is being saved, when it can no longer be called off and its question waits for it.</summary>
+    internal bool IsDeletingField => ConfirmRemoveFieldCommand.IsRunning;
+
     internal string RemoveFieldPrompt => UseText.DeleteField(RemovingField?.DisplayName);
+
+    /// <summary>Whether the item's history will keep the value a deletion takes, which the vault's limits may not let it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RemovedFieldFate))]
+    internal partial bool KeepsRemovedField { get; private set; } = true;
+
+    /// <summary>What becomes of the value, under the question.</summary>
+    internal string RemovedFieldFate => KeepsRemovedField ? Strings.ItStaysInTheItemsHistory : Strings.ItIsGoneForGood;
+
+    /// <summary>The stages of projects that read the field, which its deletion leaves without a value; empty for none.</summary>
+    [ObservableProperty]
+    internal partial string RemovedFieldReadBy { get; private set; } = string.Empty;
 
     /// <summary>The title being typed while the item is edited.</summary>
     [ObservableProperty]
@@ -1088,13 +1120,38 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     /// <summary>Asks whether to remove one field.</summary>
-    internal void BeginRemoveField(EntryFieldRow row) =>
+    internal void BeginRemoveField(ItemField row) =>
         LeavingFieldForm(() =>
         {
             CloseTotpForms();
+            ReadWhatRemovingTakes(row);
             RemovingField = row;
             Report(null);
         });
+
+    private void ReadWhatRemovingTakes(ItemField row)
+    {
+        RemovedFieldReadBy = string.Empty;
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
+        {
+            return;
+        }
+
+        try
+        {
+            KeepsRemovedField = vault.KeepsNextRevision(Name);
+
+            // The query names every stage the item is in, so for a field that is no variable those are left out, even one that fills in from it.
+            var own = row.IsVariable ? [] : (_session.ReadEnvironments(vault, Name) ?? []).Select(environment => new ProjectMembership(environment.Project, environment.Environment)).ToHashSet();
+            RemovedFieldReadBy = UseText.StagesReadIt([.. row.ReadNames.SelectMany(field => EnvResolution.StagesReading(vault, Name with { Uuid = _uuid }, field)).Distinct().Where(stage => !own.Contains(stage))]);
+        }
+        catch (VaultException e)
+        {
+            Report(e.Message);
+        }
+    }
 
     /// <summary>Opens another of the pane's field forms, first asking when the one open holds what was typed.</summary>
     private void LeavingFieldForm(Action open)
@@ -1298,7 +1355,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [NotifyPropertyChangedFor(nameof(KindLabel), nameof(IsProjectItem), nameof(OffersCopyAsDotEnv), nameof(ShowsNotesRow), nameof(ShowsAddNote), nameof(Subtitle), nameof(LocationLine), nameof(LocationLead), nameof(LocationName), nameof(RowTags), nameof(HasRowTags), nameof(OffersAddTag), nameof(ShowsEnvironments))]
     internal partial EntryKind Kind { get; private set; }
 
-    internal string KindLabel => IsVariable ? Strings.Variable : EntryKinds.Label(Kind);
+    internal string KindLabel => IsVariable ? Strings.Variable : EntryKinds.Label(Kind, ItemCertificate?.IsForTls);
 
     /// <summary>The name of the project variable the item is of its own (<see cref="VariableItem"/>), or null for any other item.</summary>
     [ObservableProperty]
@@ -1373,7 +1430,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [RelayCommand(CanExecute = nameof(CanImportVariables))]
     private void ImportVariables() => ImportAsVariables?.Invoke(Name);
 
-    private bool CanImportVariables => HoldsDotEnv && ImportAsVariables is not null;
+    private bool CanImportVariables => CanChange && HoldsDotEnv && ImportAsVariables is not null;
 
     private void ReadDotEnv()
     {
@@ -1534,7 +1591,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal partial string Username { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OpensUrl), nameof(ShowsUrlNote), nameof(DisplayUrl), nameof(HasUrl), nameof(RotatePrompt), nameof(DisplayTitle))]
+    [NotifyPropertyChangedFor(nameof(OpensUrl), nameof(ShowsUrlNote), nameof(DisplayUrl), nameof(HasUrl), nameof(RotatePrompt), nameof(DisplayTitle), nameof(SetupFinish))]
     [NotifyCanExecuteChangedFor(nameof(CopyUrlCommand), nameof(OpenUrlCommand))]
     internal partial string Url { get; private set; }
 
@@ -1771,6 +1828,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         _disposed = true;
         _saveEnded = null;
+        Changes.Changed -= OnCanChange;
         _editSecrets?.Dispose();
         FollowSecurity(null);
         CloseGenerator();
@@ -1806,6 +1864,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         CloseTotpForms();
         NewTotp.Dispose();
         ForgetSetup();
+        _setupSecrets?.Dispose();
         TypePopover = null;
         Loosening = null;
         Environments = [];
@@ -2024,6 +2083,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             Tags = [.. (vault.Tags(Name) ?? []).Select(tag => new EntryTagChip(tag))];
             Kind = vault.Find(Name) is { } entry ? EntryKinds.Of(entry) : Kind;
+            ItemCertificate = vault.ReadCertificateItem(Name);
             Exclusions = vault.ReadExclusions(Name) ?? Exclusions;
             ReadNotesStartHidden(vault);
             Fields = [.. (vault.Fields(Name) ?? []).Select(field => new EntryFieldRow(this, field, Layout.Preset(field.Name)))];
@@ -2162,14 +2222,16 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The header shows “Saving…” with the spinner while a save runs, then “Saved” for a moment.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSaveWords))]
+    [NotifyPropertyChangedFor(nameof(HasSaveWords), nameof(IsSavedShown))]
     internal partial string SaveWords { get; private set; } = string.Empty;
 
     internal bool HasSaveWords => SaveWords.Length > 0;
 
+    internal bool IsSavedShown => SaveWords == Strings.Saved;
+
     /// <summary>Whether a change made here is being saved, while the edit takes no more input and Cancel waits for it.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(SaveCommand), nameof(CancelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(SaveCommand), nameof(CancelCommand), nameof(CancelSetTotpCommand))]
     internal partial bool IsSaving { get; private set; }
 
     /// <summary>Raised before a save turns the pane off and before its fields are drawn again, either of which would leave the keyboard on nothing.</summary>
@@ -2232,15 +2294,30 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return;
         }
 
-        var field = row.Name;
         var shown = row.DisplayName;
+        var saidKept = KeepsRemovedField;
+        var kept = true;
 
-        if (await WriteAsync((vault, name) => vault.RemoveField(name, field), $"{shown} is no longer on this item.").ConfigureAwait(true))
+        var removed = await WriteAsync(
+            (vault, name) =>
+            {
+                kept = vault.KeepsNextRevision(name);
+                return (kept || !saidKept) && row.RemoveFrom(vault, name);
+            },
+            $"{shown} is no longer on this item.").ConfigureAwait(true);
+
+        if (removed)
         {
             RemovingField = null;
 
             // The deletion is the item's newest revision, so Undo makes the one before it current again; any later write ends the offer.
-            OfferUndo?.Invoke(UseText.FieldDeleted(shown), PutBackField(Name));
+            OfferUndo?.Invoke(UseText.FieldDeleted(shown, kept), shown, kept ? PutBackField(Name) : null);
+        }
+        else if (saidKept && !kept)
+        {
+            // The item grew past the limits after the question said its history keeps the value, so it asks again with what is true now.
+            KeepsRemovedField = false;
+            Report(null);
         }
     }
 
@@ -2432,8 +2509,18 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Report(null);
     }
 
-    private EditedFieldRow NewEditedField(EntryField? field, PresetField? preset = null, string? text = null) =>
-        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, row => EditedFieldAsksType?.Invoke(row), EditSecrets, AddPastedFields, preset, text, Layout.Kind) { Picks = PickFields };
+    private EditedFieldRow NewEditedField(EntryField? field, PresetField? preset = null, string? text = null)
+    {
+        var made = new EditedFieldRow(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, row => EditedFieldAsksType?.Invoke(row), EditSecrets, AddPastedFields, preset, text, Layout.Kind) { Picks = PickFields };
+        made.PropertyChanged += (_, e) =>
+        {
+            if (IsEditing && e.PropertyName is nameof(EditedFieldRow.IsChanged))
+            {
+                ChangedLast(made);
+            }
+        };
+        return made;
+    }
 
     /// <summary>
     /// Add N fields: each <c>KEY=value</c> line pasted into a new field after the first becomes a field of its own under it, named by its key, with
@@ -2599,6 +2686,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private void EndEdit()
     {
+        ForgetSaveProblem();
+        _changedLast.Clear();
         CloseEditedRows();
         IsEditing = false;
         Loosening = null;
@@ -2636,6 +2725,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             row.SettleTypeCommand.Execute(null);
         }
+
+        ForgetSaveProblem();
 
         // An edit that changed nothing closes without a save.
         if (!ChangesOutsideFieldRows() && !AllEditedFields.Any(row => row.IsChanged))
@@ -2772,12 +2863,17 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             }
             : write.Problem("make your change again");
 
+        var leftMeanwhile = _saveEnded is not null;
         _saveEnded?.Invoke(problem is null);
 
         // Said even when the pane closed meanwhile, since the edit was not saved; only the pane's refresh is skipped.
         if (problem is not null)
         {
-            Report(problem);
+            // A pane the person left while it saved is off the screen, so the line under its field alone would be missed.
+            if (_disposed || !SaysUnderTheField(write, problem) || leftMeanwhile)
+            {
+                Report(problem);
+            }
 
             if (!_disposed)
             {

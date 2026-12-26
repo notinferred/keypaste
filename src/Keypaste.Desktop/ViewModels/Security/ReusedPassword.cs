@@ -3,12 +3,13 @@ namespace Keypaste.Desktop.ViewModels.Security;
 /// <summary>One password several logins share, as one finding (210): the logins, what fixes it, and Ignore for them all.</summary>
 internal sealed class ReusedPassword
 {
-    internal ReusedPassword(IReadOnlyList<PasswordRow> logins)
+    internal ReusedPassword(RecommendationsViewModel owner, IReadOnlyList<PasswordRow> logins)
     {
+        ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(logins);
 
         Logins = logins;
-        IgnoreCommand = new AsyncRelayCommand(async () =>
+        IgnoreCommand = owner.Dismisses(async () =>
         {
             foreach (var login in Logins.Where(login => login.NeedsReview))
             {

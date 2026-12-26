@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
@@ -252,18 +253,50 @@ public sealed class ItemListDrawnTests
         var revisions = shell.Named<ListBox>("Revisions");
         revisions.SelectedIndex = 1;
         shell.Frame();
-        var first = Assert.IsType<ListBoxItem>(revisions.ContainerFromIndex(0));
-        Assert.DoesNotContain(first.GetVisualDescendants().OfType<Separator>(), line => line.IsEffectivelyVisible);
+        Assert.True(shell.Named<Border>("CurrentVersion").IsEffectivelyVisible, "the current version isn't over the earlier ones");
+        Assert.Equal($"History · {revisions.ItemCount + 1} versions", shell.Named<TextBlock>("HistoryHeading").Text);
         var row = Assert.IsType<ListBoxItem>(revisions.ContainerFromIndex(1));
         Assert.True(row.IsSelected);
         var fill = row.GetVisualDescendants().OfType<ContentPresenter>().First(p => p.Name == "PART_ContentPresenter");
         var rule = row.GetVisualDescendants().OfType<Separator>().Single(line => line.IsEffectivelyVisible);
         Assert.Equal(1, rule.Bounds.Height);
         Assert.Equal(0, fill.BorderThickness.Bottom);
-        Assert.True(rule.TranslatePoint(new Point(0, rule.Bounds.Height), row)!.Value.Y <= fill.TranslatePoint(default, row)!.Value.Y, "the chosen row's fill covers the line over it");
-        var restore = row.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "RestoreRow");
+        Assert.True(rule.TranslatePoint(default, row)!.Value.Y >= fill.TranslatePoint(new Point(0, fill.Bounds.Height), row)!.Value.Y, "the chosen row's fill covers the line under it");
+        var restore = RestoreIn(row);
         Assert.True(restore.IsEffectivelyVisible);
         Assert.Equal(1, restore.FindAncestorOfType<HoverActions>()!.Opacity);
+
+        // A row at rest gives its names the room Restore takes only while it shows, by the pointer or the keyboard.
+        var resting = Assert.IsType<ListBoxItem>(revisions.ContainerFromIndex(0));
+        var names = resting.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "RevisionChanges");
+        var whole = names.Bounds.Width;
+        Assert.Equal(0, RestoreIn(resting).FindAncestorOfType<HoverActions>()!.Bounds.Width);
+        WindowInput.Hover(shell.Window, resting);
+        shell.Frame();
+        Assert.True(RestoreIn(resting).Bounds.Width > 0);
+        Assert.True(names.Bounds.Width < whole - 40, $"the names keep {names.Bounds.Width} of {whole} under Restore");
+        WindowInput.Hover(shell.Window, shell.Named<TextBlock>("HistoryHeading"));
+        shell.Frame();
+        Assert.Equal(whole, names.Bounds.Width);
+        Assert.DoesNotContain(RestoreIn(resting).GetVisualDescendants().OfType<TextBlock>(), word => word.IsEffectivelyVisible);
+        Assert.Equal("Restore this revision", ControlAutomationPeer.CreatePeerForElement(RestoreIn(resting)).GetName());
+        Assert.True(RestoreIn(resting).Focus(NavigationMethod.Tab), "a screen reader can't move to a resting row's Restore");
+        shell.Frame();
+        Assert.True(RestoreIn(resting).Bounds.Width > 0);
+        Assert.Contains(RestoreIn(resting).GetVisualDescendants().OfType<TextBlock>(), word => word.IsEffectivelyVisible && word.Text == "Restore");
+
+        // The list is one stop, so Tab goes on to the chosen version's own Restore.
+        row.Focus(NavigationMethod.Tab);
+
+        for (var stops = 0; stops < 10 && !shell.Named<Button>("RestoreRevision").IsFocused; stops++)
+        {
+            shell.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        }
+
+        Assert.True(shell.Named<Button>("RestoreRevision").IsFocused, "Tab doesn't reach the chosen version's Restore");
+
+        static Button RestoreIn(Control row) => row.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "RestoreRow");
     });
 
     /// <summary>Shift with an arrow and typing a heading's first letter choose rows as plain keys do, never a heading.</summary>

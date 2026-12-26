@@ -569,6 +569,10 @@ public sealed class ProjectTableTests(ITestOutputHelper output)
             foreach (var environment in table.Shown)
             {
                 var cell = Cell(shell, table.Rows[3].Name, environment).Cell!;
+
+                // Memory left from the openings before is cleared here, or its clearing falls on whichever opening comes next.
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
                 var started = Stopwatch.GetTimestamp();
                 table.BeginEdit(cell);
                 Draw(shell);

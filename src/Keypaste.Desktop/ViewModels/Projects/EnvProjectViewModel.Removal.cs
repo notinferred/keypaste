@@ -21,7 +21,7 @@ internal sealed partial class EnvProjectViewModel
 
     internal bool IsConfirmingRemoval => Removal is not null;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChange))]
     private void BeginDelete()
     {
         using var read = _session.Read();

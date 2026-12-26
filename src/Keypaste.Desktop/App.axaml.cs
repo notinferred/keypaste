@@ -93,6 +93,7 @@ internal sealed partial class App : Application, IDisposable
     private AppUpdates? _updates;
     private BrowserHostWatch? _browserWatch;
     private RaisedNotice? _browserTaken;
+    private readonly List<Core.Browser.HostCheck> _browsersUnsaid = [];
     private bool _windowWasShown;
     private int _locks;
     private IActivatableLifetime? _activatable;
@@ -161,7 +162,7 @@ internal sealed partial class App : Application, IDisposable
         // made to lock, clear and quit; a test that launches the app in the shared test process sets no hook.
         if (Crashes is not null)
         {
-            Dispatcher.UIThread.UnhandledException += OnUnhandledException;
+            Dispatcher.UnhandledException += OnUnhandledException;
         }
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -233,7 +234,7 @@ internal sealed partial class App : Application, IDisposable
                     () => _window is { } window ? Clipboards(window) : NoClipboard.Instance,
                     prompts,
                     () => OpenVaults.NameShown(session)),
-                AppAuthority.RequestLock(session, action => Dispatcher.UIThread.Post(action)),
+                AppAuthority.RequestLock(session, UiThread.Post),
                 Unexpected,
                 vaults.Turns,
                 prompts,
@@ -257,7 +258,7 @@ internal sealed partial class App : Application, IDisposable
         _vaults.Locked += OnLocked;
         _vaults.NotSavedAtLock += OnNotSavedAtLock;
 
-        _session.Opened += (_, _) => Dispatcher.UIThread.Post(() => _tray?.Refresh());
+        _session.Opened += (_, _) => UiThread.Post(() => _tray?.Refresh());
 
         InterfaceZoom.Set(_preferences.Current.ZoomPercent);
         InterfaceZoom.Changed += KeepWindowLayout;
@@ -290,7 +291,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         _activity = Observe(_window, _vaults, TimeProvider.System, () => _shell?.ClearCountdown());
-        _updates = new AppUpdates(UpdaterFor?.Invoke(KeypasteHome.Resolve(home), preferences.Internet), preferences, Clock, action => Dispatcher.UIThread.Post(action))
+        _updates = new AppUpdates(UpdaterFor?.Invoke(KeypasteHome.Resolve(home), preferences.Internet), preferences, Clock, UiThread.Post)
         {
             Relaunch = QuitIntoUpdate,
             Route = RouteFor?.Invoke(),
@@ -380,7 +381,7 @@ internal sealed partial class App : Application, IDisposable
 
         // A second start of this user's app in this home asks it to show the window instead.
         _reopen = Claim?.Listen(
-            path => Dispatcher.UIThread.InvokeAsync(() =>
+            path => UiThread.InvokeAsync(() =>
             {
                 ComeForwardForPerson();
                 OpenWindow();
@@ -393,13 +394,13 @@ internal sealed partial class App : Application, IDisposable
                 {
                     TakeHanded(path);
                 }
-            }).GetTask(),
+            }),
             reason => Console.Error.WriteLine($"keypaste: another start of keypaste cannot reach this one: {reason}"));
 
         // Where the system says only later what started the app, the window waits for that; Open at login passes no flag there.
         if (!forRequest && !background && FollowStart is { } follow)
         {
-            follow(by => Dispatcher.UIThread.Post(() => ShowAtStart(by)));
+            follow(by => UiThread.Post(() => ShowAtStart(by)));
         }
         else
         {
@@ -415,7 +416,7 @@ internal sealed partial class App : Application, IDisposable
         // Nobody here pressed anything, so the window comes forward as for a waiting request, asking nothing (THREATS.md T-7).
         if (forRequest)
         {
-            Dispatcher.UIThread.Post(() => _requested?.Ask(HandedPath, forBrowser: false));
+            UiThread.Post(() => _requested?.Ask(HandedPath, forBrowser: false));
         }
 
         // A prompt window still open must not keep the vault served once the main window closes.
@@ -570,7 +571,8 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Shows the window from the menu bar or tray.</summary>
     /// <summary>
     /// What the app's check of the browsers did: Settings' browsers are read again, and a browser another program took from
-    /// keypaste is said in the window and in a notification, which opens Settings › Browser; nothing once the app is disposed.
+    /// keypaste is said in a notification, which opens Settings › Browser, and in the window, where one found with every vault locked is
+    /// said at the next unlock; nothing once the app is disposed.
     /// </summary>
     private void TakeBrowserCheck(Core.Browser.HostCheck check)
     {
@@ -579,7 +581,14 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        _shell?.TakeBrowserCheck(check);
+        if (_shell is { } shell)
+        {
+            shell.TakeBrowserCheck(check);
+        }
+        else if (check.TakenOver.Count > 0)
+        {
+            _browsersUnsaid.Add(check);
+        }
 
         if (check.GaveUp is { } gaveUp)
         {
@@ -589,7 +598,11 @@ internal sealed partial class App : Application, IDisposable
         if (check.TakenOver.Count > 0 && _notifications is { } notifications)
         {
             _browserTaken?.Remove();
-            _browserTaken = RaisedNotice.Raise(notifications, SystemNotice.BrowserTaken, () => Dispatcher.UIThread.Post(OpenBrowserSettings));
+            _browserTaken = RaisedNotice.Raise(
+                notifications,
+                SystemNotice.BrowserTaken,
+                () => UiThread.Post(OpenBrowserSettings),
+                new PermissionAsk(notifications, () => _vaults?.IsAsking == true || _requested?.Card is { IsVisible: true }, Clock, UiThread.Post));
         }
     }
 
@@ -978,7 +991,7 @@ internal sealed partial class App : Application, IDisposable
             if (RemovalInView is { FinishesAtQuit: true })
             {
                 e.Cancel = true;
-                Dispatcher.UIThread.Post(Quit);
+                UiThread.Post(Quit);
                 return;
             }
 
@@ -1266,7 +1279,7 @@ internal sealed partial class App : Application, IDisposable
     {
         if (_browserWatch is null && SetsUpBrowsers && Claim is not null && BrowserHostsFor().Hosts is { } hosts)
         {
-            _browserWatch = new BrowserHostWatch(hosts, Clock, action => Dispatcher.UIThread.Post(action));
+            _browserWatch = new BrowserHostWatch(hosts, Clock, UiThread.Post);
             _browserWatch.Checked += TakeBrowserCheck;
             _browserWatch.Start();
         }
@@ -1476,13 +1489,13 @@ internal sealed partial class App : Application, IDisposable
 
         if (clipboard is not null)
         {
-            await Dispatcher.UIThread.InvokeAsync(clipboard.ClearNowAsync, DispatcherPriority.Send).ConfigureAwait(false);
+            await UiThread.InvokeAsync(clipboard.ClearNowAsync, DispatcherPriority.Send).ConfigureAwait(false);
         }
 
         await locking.ConfigureAwait(false);
 
         // After what the locks queued for the window, and the layout it asked for.
-        await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
+        await UiThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
     }
 
     /// <summary>
@@ -1548,7 +1561,7 @@ internal sealed partial class App : Application, IDisposable
         if (!_quitting && !_shuttingDown && RemovalInView is { FinishesAtQuit: true } && AskedByPerson(e))
         {
             e.Cancel = true;
-            Dispatcher.UIThread.Post(Quit);
+            UiThread.Post(Quit);
             return;
         }
 
@@ -1588,7 +1601,7 @@ internal sealed partial class App : Application, IDisposable
         _clearingCopies = true;
         e.Cancel = true;
 
-        _ = Dispatcher.UIThread.InvokeAsync(async () =>
+        _ = UiThread.InvokeAsync(async () =>
         {
             await GiveBackClipboardAsync().ConfigureAwait(true);
             _clearingCopies = false;
@@ -1632,7 +1645,7 @@ internal sealed partial class App : Application, IDisposable
     {
         _locks++;
 
-        Dispatcher.UIThread.Post(() =>
+        UiThread.Post(() =>
         {
             // An app ending after a crash builds no screen it is about to take down.
             if (_crashed || _vaults is not { } vaults)
@@ -1696,6 +1709,9 @@ internal sealed partial class App : Application, IDisposable
             KeepWindowLayout();
             ShowUnlock(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable), LockMessage(reason), reason);
         });
+
+        // After every screen has answered the lock.
+        UiThread.PostAfterInput(() => _window?.LetGoOfWhatLeft());
     }
 
     private void OnUnhandledException(object? sender, DispatcherUnhandledExceptionEventArgs e)
@@ -1726,7 +1742,7 @@ internal sealed partial class App : Application, IDisposable
         var session = _session;
         var desktop = _desktop ?? ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
 
-        Dispatcher.UIThread.Post(async () =>
+        UiThread.Post(async () =>
         {
             try
             {
@@ -1787,7 +1803,7 @@ internal sealed partial class App : Application, IDisposable
     private readonly List<DroppedEdit> _droppedEdits = [];
 
     /// <summary>Keeps a change a lock lost for the notice after that vault's unlock, which may have come first.</summary>
-    private void OnNotSavedAtLock(object? sender, DroppedEdit lost) => Dispatcher.UIThread.Post(() =>
+    private void OnNotSavedAtLock(object? sender, DroppedEdit lost) => UiThread.Post(() =>
     {
         if (!_droppedEdits.Contains(lost))
         {
@@ -1822,7 +1838,7 @@ internal sealed partial class App : Application, IDisposable
         var screen = ++_unlockScreens;
         _unlock = new UnlockViewModel(
             _session, home, Pickers(_window), () => OnUnlocked(screen),
-            action => Dispatcher.UIThread.Post(action),
+            UiThread.Post,
             message,
             next is null ? reason : null,
             KeePassXcConfigs,
@@ -1994,7 +2010,7 @@ internal sealed partial class App : Application, IDisposable
             anchor.Authority,
             Clipboards(_window),
             TimeProvider.System,
-            action => Dispatcher.UIThread.Post(action),
+            UiThread.Post,
             _preferences,
             notice,
             Pickers(_window),
@@ -2004,8 +2020,7 @@ internal sealed partial class App : Application, IDisposable
         {
             CaptureWarning = _captureWarning,
             ShareTransport = ShareTransport,
-            SiteIcons = SiteIconsFor?.Invoke(_preferences!, _siteIconLimits, Clock, action => Dispatcher.UIThread.Post(action)),
-            CalmMoment = _notifications is { } notifications ? new CalmPermission(notifications, () => _vaults?.IsAsking == true).Offer : null,
+            SiteIcons = SiteIconsFor?.Invoke(_preferences!, _siteIconLimits, Clock, UiThread.Post),
             LoginItem = LoginItemFor(),
             CliLink = CliLinkFor(),
             CliProgram = CliLinks.TargetFor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), AppContext.BaseDirectory, null, null)?.Program,
@@ -2035,6 +2050,8 @@ internal sealed partial class App : Application, IDisposable
             new ShellView { DataContext = _shell, Commands = _commands };
 
         _shell.ShowDroppedEdits();
+        _browsersUnsaid.ForEach(_shell.TakeBrowserCheck);
+        _browsersUnsaid.Clear();
         _shell.LookForSuggestions();
 
         if (_heldLink is { } held)
@@ -2085,7 +2102,7 @@ internal sealed partial class App : Application, IDisposable
     private Task<string?> ShowAskedAsync(BrowserShow what, string vault, Core.Browser.NewLoginPage page, string browser, CancellationToken cancellationToken)
     {
         var answered = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        Dispatcher.UIThread.Post(() => answered.SetResult(ShowAsked(what, vault, page, browser)));
+        UiThread.Post(() => answered.SetResult(ShowAsked(what, vault, page, browser)));
         return answered.Task.WaitAsync(cancellationToken);
     }
 
@@ -2200,8 +2217,8 @@ internal sealed partial class App : Application, IDisposable
             session,
             _vaults!.Home,
             Pickers(_window!),
-            () => Dispatcher.UIThread.Post(() => ShowUnlockedOnCard(session, made!)),
-            action => Dispatcher.UIThread.Post(action),
+            () => UiThread.Post(() => ShowUnlockedOnCard(session, made!)),
+            UiThread.Post,
             paste: Clipboards(_window!).TryPasteIntoAsync,
             tools: ClientConnector.ForThisProcess);
         form.Offer(vault);
@@ -2327,7 +2344,7 @@ internal sealed partial class App : Application, IDisposable
         // An app ending after a crash keeps its hook until the process ends, so nothing further reaches the runtime.
         if (Crashes is not null && !_crashed)
         {
-            Dispatcher.UIThread.UnhandledException -= OnUnhandledException;
+            Dispatcher.UnhandledException -= OnUnhandledException;
         }
 
         if (_preferences is not null)

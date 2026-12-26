@@ -31,8 +31,7 @@ internal sealed partial class ConflictedCopyRow(RecommendationsViewModel owner, 
     [RelayCommand]
     private Task ReviewChangesAsync() => owner.ReviewAsync(this);
 
-    [RelayCommand]
-    private Task MergeAsync() => owner.MergeAsync(this);
+    internal IAsyncRelayCommand MergeCommand => field ??= owner.Changes.Command(() => owner.MergeAsync(this));
 
     [RelayCommand]
     private void CancelReview() => Review = null;

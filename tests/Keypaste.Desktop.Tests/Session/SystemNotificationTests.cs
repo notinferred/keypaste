@@ -2,8 +2,10 @@ using Avalonia.Controls;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Notifications;
+using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Cards;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
@@ -283,6 +285,139 @@ public sealed class SystemNotificationTests
         raised.Remove();
 
         Assert.Equal(1, system.Posts[0].Removals);
+    }
+
+    /// <summary>The first notice keypaste has waits for the person's answer to the system, and is then posted.</summary>
+    [Fact]
+    public async Task A_first_notice_asks_permission_once_and_is_posted_after_a_yes()
+    {
+        using var system = FakeNotifications.NeverAllowed();
+        var raised = RaisedNotice.Raise(system, SystemNotice.BrowserTaken, () => { }, Permission(system, () => false));
+        Eventually.Holds(() => system.PermissionAsks == 1, _wait, "the person was never asked");
+        Assert.Empty(system.Posts);
+
+        system.AnswerPermission(allows: true);
+
+        Assert.True(await raised.AcceptedWithinAsync(_wait, TimeProvider.System));
+        Assert.Same(SystemNotice.BrowserTaken, Assert.Single(system.Posts).Notice);
+        Assert.Equal(1, system.PermissionAsks);
+    }
+
+    [Fact]
+    public async Task A_first_notice_the_person_refuses_is_not_posted_and_the_next_asks_nothing()
+    {
+        using var system = FakeNotifications.NeverAllowed();
+        var raised = RaisedNotice.Raise(system, SystemNotice.BrowserTaken, () => { }, Permission(system, () => false));
+        Eventually.Holds(() => system.PermissionAsks == 1, _wait, "the person was never asked");
+
+        system.AnswerPermission(allows: false);
+
+        Assert.False(await raised.AcceptedWithinAsync(_wait, TimeProvider.System));
+        Assert.False(await RaisedNotice.Raise(system, SystemNotice.BrowserTaken, () => { }, Permission(system, () => false)).AcceptedWithinAsync(_wait, TimeProvider.System));
+        Assert.Equal((1, 0), (system.PermissionAsks, system.Posts.Count));
+    }
+
+    [Fact]
+    public async Task While_a_card_is_up_permission_waits_for_its_end()
+    {
+        using var system = FakeNotifications.NeverAllowed();
+        var clock = new ManualClock(AppClock.Start);
+        var up = true;
+        var looks = 0;
+        var raised = RaisedNotice.Raise(system, SystemNotice.BrowserTaken, () => { }, Permission(system, () =>
+        {
+            Interlocked.Increment(ref looks);
+            return Volatile.Read(ref up);
+        }, clock));
+
+        for (var look = 1; look <= 3; look++)
+        {
+            Eventually.Holds(() => Advance(clock) && Volatile.Read(ref looks) >= look, _wait, "it never looked for the card again");
+        }
+
+        Assert.Equal(0, system.PermissionAsks);
+        Volatile.Write(ref up, false);
+        Eventually.Holds(() => Advance(clock) && system.PermissionAsks == 1, _wait, "the person was never asked once the card was gone");
+
+        system.AnswerPermission(allows: true);
+        Assert.True(await raised.AcceptedWithinAsync(_wait, TimeProvider.System));
+    }
+
+    [Fact]
+    public async Task A_notice_removed_while_it_waits_for_a_card_asks_and_posts_nothing()
+    {
+        using var system = FakeNotifications.NeverAllowed();
+        var clock = new ManualClock(AppClock.Start);
+        var looked = false;
+        var raised = RaisedNotice.Raise(system, SystemNotice.BrowserTaken, () => { }, Permission(system, () =>
+        {
+            Volatile.Write(ref looked, true);
+            return true;
+        }, clock));
+        Eventually.Holds(() => Volatile.Read(ref looked), _wait, "it never looked for a card");
+
+        raised.Remove();
+
+        var ended = raised.AcceptedWithinAsync(_wait, TimeProvider.System);
+        Eventually.Holds(() => Advance(clock) && ended.IsCompleted, _wait, "a removed notice still waited");
+        Assert.False(await ended);
+        Assert.Equal((0, 0), (system.PermissionAsks, system.Posts.Count));
+    }
+
+    /// <summary>A request the UI thread has not taken up yet is a card about to appear, and the system's dialog must not land beside it.</summary>
+    [Fact]
+    public Task A_request_on_its_way_to_the_screen_holds_the_permission_back() => HeadlessSession.On(async () =>
+    {
+        using var system = FakeNotifications.NeverAllowed();
+        using var withdraw = new CancellationTokenSource();
+        var clock = new ManualClock(AppClock.Start);
+        var screen = new SharedPromptScreen(clock);
+        var channel = new WindowApprovalChannel(clock, TimeSpan.FromSeconds(45), screen: screen);
+        var permission = new PermissionAsk(system, () => screen.IsAsking, clock, action => action());
+
+        using var on = new AgentCardSample();
+        var answer = channel.AskAsync(on.Question(on.Migrate()), withdraw.Token);
+        Assert.True(screen.IsAsking);
+        var asked = permission.AnsweredAsync(() => true);
+        Assert.Equal(0, system.PermissionAsks);
+
+        WindowInput.Drain();
+        Assert.True(screen.IsAsking);
+        clock.Advance(PermissionAsk.LooksAgain);
+        Assert.Equal(0, system.PermissionAsks);
+
+        await withdraw.CancelAsync();
+        await answer;
+        WindowInput.Drain();
+        Assert.False(screen.IsAsking);
+        await PromptedApp.UntilAsync(() => Advance(clock) && system.PermissionAsks == 1);
+
+        system.AnswerPermission(allows: true);
+        await asked.WaitAsync(_wait, Token);
+    });
+
+    /// <summary>Its card is up beside it, so the system's question would land there.</summary>
+    [Fact]
+    public Task A_requests_notice_never_asks_permission() => HeadlessSession.On(async () =>
+    {
+        using var system = FakeNotifications.NeverAllowed();
+        await using var app = await PromptedApp.StartAsync(notifications: system);
+        var reply = app.Ask();
+        var window = await app.PromptAsync();
+
+        Assert.True(window.IsVisible);
+        Click(window, "Deny");
+        Assert.Equal(AuditDecision.Denied, (await reply.WaitAsync(_wait, Token))!.Decision);
+        Assert.Equal((0, 0), (system.PermissionAsks, system.Posts.Count));
+    });
+
+    private static PermissionAsk Permission(FakeNotifications system, Func<bool> cardIsUp, TimeProvider? clock = null) =>
+        new(system, cardIsUp, clock ?? TimeProvider.System, action => action());
+
+    private static bool Advance(ManualClock clock)
+    {
+        clock.Advance(PermissionAsk.LooksAgain);
+        return true;
     }
 
     /// <summary>The ordinary macOS process a development build or this test runs in must never ask for the center, which would end it.</summary>

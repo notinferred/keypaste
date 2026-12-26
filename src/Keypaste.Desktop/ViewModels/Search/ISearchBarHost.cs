@@ -30,7 +30,7 @@ internal interface ISearchBarHost
     /// <summary>The place in view when it lists every open vault, as Favorites does, so a search from it starts over all of them; null for a place of one vault.</summary>
     ItemPlace? SpanningPlace { get; }
 
-    /// <summary>Whether the vault in view is locked while the place in view lists the open ones, so This vault has nothing to search.</summary>
+    /// <summary>Whether the vault in view is locked while another is open, so This vault has nothing to search.</summary>
     bool OnlyOtherVaultsOpen { get; }
 
     /// <summary>Checks for unsaved work before a search changes the list or replaces it with another scope.</summary>
