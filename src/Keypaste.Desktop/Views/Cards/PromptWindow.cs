@@ -64,7 +64,7 @@ internal abstract class PromptWindow : Window
     // When the window last got focus, on the system clock, or null while it has none.
     private long? _frontSince;
 
-    // Longer after StartOver, since a slow double click's second press lands on what the first one brought.
+    // Longer after StartOver, since a slow double click's second press lands on what the first one brought, and where another card closed by itself, whose press lands on this one.
     private TimeSpan _frontNeeded = FrontDelay;
 
     // Arms the card again after StartOver or once it is given the keyboard.
@@ -275,7 +275,7 @@ internal abstract class PromptWindow : Window
     }
 
     /// <summary>
-    /// Whether the window has had focus for <see cref="FrontDelay"/>, or after a change of step for as long as arming takes, so an allow, clicked or invoked, answers. A screen reader's
+    /// Whether the window has had focus for <see cref="FrontDelay"/>, or for as long as arming takes after a change of step or on a card that took another's place, so an allow, clicked or invoked, answers. A screen reader's
     /// invoke on Windows moves the focus to the button, which activates the card just before the invoke runs, so the time counts from that activation.
     /// </summary>
     /// <remarks>A card that leaves the keyboard where it is counts from <see cref="StandStill"/> instead, so one click answers it, focused or not.</remarks>
@@ -283,6 +283,9 @@ internal abstract class PromptWindow : Window
 
     /// <summary>The clock the time in front is counted by; a test gives one it moves itself.</summary>
     internal TimeProvider Clock { get; set; } = TimeProvider.System;
+
+    /// <summary>Has an allow wait for as long as arming takes, for a card shown where another closed by itself.</summary>
+    internal void TakePlaceOfAnother() => _frontNeeded = PromptViewModel.ArmingDelay;
 
     private void ComeInFront()
     {

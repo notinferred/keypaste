@@ -81,7 +81,7 @@ public sealed class ChoiceTests
             var hint = Assert.Single(row.GetVisualDescendants().OfType<TextBlock>(), block => block.IsEffectivelyVisible && block.Classes.Contains("claim-option-small"));
             Assert.Equal(Resource("KpDim"), hint.Foreground);
             var presenter = Assert.Single(row.GetVisualDescendants().OfType<ContentPresenter>(), item => item.Name == "PART_ContentPresenter");
-            Assert.Equal($"{text.Text}, {hint.Text}", ControlAutomationPeer.CreatePeerForElement(row).GetName());
+            Assert.Equal($"{text.Text}, in {hint.Text}", ControlAutomationPeer.CreatePeerForElement(row).GetName());
             Assert.Equal(Resource("KpSel"), presenter.Background);
             Assert.Equal(Resource("KpAccent"), icon.Foreground);
             Assert.Equal(Resource("KpInk"), text.Foreground);

@@ -70,10 +70,10 @@ public sealed class LockBoundaryTests
     {
         Assert.True(McpBridge.IsError(reply));
         Assert.DoesNotContain(_secret, string.Join('\n', bridge.Process.Output), StringComparison.Ordinal);
-        var line = Workspace.Lines(workspace.OwnerLog)[^1];
+        var line = Workspace.Lines(workspace.OwnerLog).Last(each => each.GetProperty("tool").GetString() == "request_credential");
         Assert.Equal(
-            ("request_credential", "denied", "vault-locked", session),
-            (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("method").GetString(), line.GetProperty("session").GetString()));
+            ("denied", "vault-locked", session),
+            (line.GetProperty("decision").GetString(), line.GetProperty("method").GetString(), line.GetProperty("session").GetString()));
     }
 
     private static JsonObject Request() => new() { ["ids"] = new JsonArray(_entry + "#password"), ["reason"] = "ci lock probe" };

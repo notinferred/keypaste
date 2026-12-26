@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using Keypaste.Core;
@@ -1059,31 +1058,31 @@ internal sealed class Driver(string home)
                     break;
 
                 case ["tools"]:
-                    await agents.ToolsAsync().ConfigureAwait(true);
+                    agents.Do(() => agents.ToolsAsync());
                     break;
 
                 case ["connect", var tool]:
-                    await agents.ConnectAsync(tool).ConfigureAwait(true);
+                    agents.Do(() => agents.ConnectAsync(tool));
                     break;
 
                 case ["connect-remove", var tool]:
-                    await agents.DisconnectAsync(tool).ConfigureAwait(true);
+                    agents.Do(() => agents.DisconnectAsync(tool));
                     break;
 
                 case ["confirm"]:
-                    await agents.ConfirmAsync().ConfigureAwait(true);
+                    agents.Do(() => agents.ConfirmAsync());
                     break;
 
                 case ["connect-here", var agent]:
-                    await agents.ConnectHereAsync(agent).ConfigureAwait(true);
+                    agents.Do(() => agents.ConnectHereAsync(agent));
                     break;
 
                 case ["answers", var agent]:
-                    await agents.AnswersAsync(agent).ConfigureAwait(true);
+                    agents.Do(() => agents.AnswersAsync(agent));
                     break;
 
                 case ["answer", var agent, ..]:
-                    await agents.AnswerAsync(agent, command[$"answer {agent} ".Length..]).ConfigureAwait(true);
+                    agents.Do(() => agents.AnswerAsync(agent, command[$"answer {agent} ".Length..]));
                     break;
 
                 case ["type"]:
@@ -1278,39 +1277,32 @@ internal sealed class Driver(string home)
     /// in the vault, the AI tools found on this machine, and the sheets that connect and disconnect one.
     /// </summary>
     /// <remarks>
-    /// Connecting uses the programs the app would: each tool's own command on PATH, and the <c>keypaste mcp</c> the app finds. What the
-    /// page's source posts goes to a queue this driver applies before each command, as the window's loop would.
+    /// Connecting uses the programs the app would: each tool's own command on PATH, and the <c>keypaste mcp</c> the app finds. Each
+    /// command runs in a loop of its own, one thing after another as in the window's, and first does what was posted since the last.
     /// </remarks>
     private sealed class AgentsScreen(AppAuthority authority, string home) : IDisposable
     {
-        private readonly ConcurrentQueue<Action> _posted = new();
+        private readonly CommandLoop _loop = new();
         private VaultAgents? _access;
         private AgentTools? _tools;
         private AgentsViewModel? _screen;
 
-        /// <summary>Looks for the tools again, as opening the page does, and applies what was posted.</summary>
+        /// <summary>Runs one command to its end.</summary>
+        internal void Do(Func<Task> command) => _loop.Run(command);
+
+        /// <summary>Looks for the tools again, as opening the page does, after what was posted since.</summary>
         private async Task<AgentsViewModel> SettledAsync()
         {
+            await Task.Yield();
             var connector = ClientConnector.ForThisProcess();
-            _access ??= new VaultAgents(authority, KeypasteHome.AuditPath(home), TimeProvider.System, _posted.Enqueue);
+            _access ??= new VaultAgents(authority, KeypasteHome.AuditPath(home), TimeProvider.System, _loop.Post);
             _tools ??= new AgentTools(authority.Session, connector, () => { });
-            var tools = await McpToolSurvey.LookAsync(connector.Machine, CancellationToken.None).ConfigureAwait(true);
-            await PageLookedAsync().ConfigureAwait(true);
-            _access.Tools = tools;
-            await PageLookedAsync().ConfigureAwait(true);
-
-            while (_posted.TryDequeue(out var posted))
-            {
-                posted();
-                await PageLookedAsync().ConfigureAwait(true);
-            }
-
+            _access.Tools = await McpToolSurvey.LookAsync(connector.Machine, CancellationToken.None).ConfigureAwait(true);
             _screen ??= new AgentsViewModel(_access, _tools, null, TimeProvider.System, () => { });
             await PageLookedAsync().ConfigureAwait(true);
             return _screen;
         }
 
-        // The window's loop runs a page's changes one after another; without one, a look at a tool's file still under way would change its rows from another thread.
         private Task PageLookedAsync() => _screen?.Page?.Looking ?? Task.CompletedTask;
 
         /// <summary>Prints each agent connected in the vault, and each tool found with whether it is set up and connected.</summary>
@@ -1446,6 +1438,60 @@ internal sealed class Driver(string home)
         }
 
         public void Dispose() => Close();
+    }
+
+    /// <summary>What the window's loop is to the app's pages: what a command leads to runs on one thread, in order.</summary>
+    private sealed class CommandLoop : SynchronizationContext
+    {
+        private readonly Queue<Action> _posted = new();
+
+        internal void Post(Action action)
+        {
+            lock (_posted)
+            {
+                _posted.Enqueue(action);
+                Monitor.Pulse(_posted);
+            }
+        }
+
+        public override void Post(SendOrPostCallback d, object? state) => Post(() => d(state));
+
+        /// <summary>Runs what is posted until the command is over; the rest waits for the next.</summary>
+        internal void Run(Func<Task> command)
+        {
+            var before = Current;
+            SetSynchronizationContext(this);
+
+            try
+            {
+                var running = command();
+                _ = running.ContinueWith(_ => Post(() => { }), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+
+                while (!running.IsCompleted)
+                {
+                    Next()();
+                }
+
+                running.GetAwaiter().GetResult();
+            }
+            finally
+            {
+                SetSynchronizationContext(before);
+            }
+        }
+
+        private Action Next()
+        {
+            lock (_posted)
+            {
+                while (_posted.Count == 0)
+                {
+                    Monitor.Wait(_posted);
+                }
+
+                return _posted.Dequeue();
+            }
+        }
     }
 
     /// <summary>A person in front of the prompt who approves whatever is asked.</summary>

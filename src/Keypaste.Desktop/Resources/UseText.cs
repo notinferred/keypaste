@@ -1239,20 +1239,20 @@ internal static class UseText
     {
         var isFolder = from is null || (Path.GetFileName(from) == Path.GetFileName(now) && Path.GetDirectoryName(from) != Path.GetDirectoryName(now));
         return from is null
-            ? Words(Strings.IsNowInValue, Shown(now))
-            : Words(Strings.WasInAndIsNowInValue, vault, Shown(from), Shown(now));
+            ? Words(Strings.IsNowInValue, 0, Shown(now))
+            : Words(Strings.WasInAndIsNowInValue.Replace("{0}", vault, StringComparison.Ordinal), 1, Shown(from), Shown(now));
 
         string Shown(string path) => ShownPath.Of(isFolder ? Path.GetDirectoryName(path)! : path);
 
         // Its paths stand apart from keypaste's words.
-        static IReadOnlyList<Word> Words(string format, string vault, params string[] paths)
+        static IReadOnlyList<Word> Words(string format, int first, params string[] paths)
         {
             List<Word> words = [];
-            var rest = format.Replace("{0}", vault, StringComparison.Ordinal);
+            var rest = format;
 
             foreach (var (index, path) in paths.Index())
             {
-                var parts = rest.Split(string.Create(CultureInfo.InvariantCulture, $"{{{index + 1}}}"), 2);
+                var parts = rest.Split(string.Create(CultureInfo.InvariantCulture, $"{{{first + index}}}"), 2);
                 words.AddRange([new Word(parts[0]), new Word(path, IsName: true)]);
                 rest = parts[1];
             }

@@ -259,6 +259,7 @@ internal sealed class SharedPromptScreen : IPromptScreen
         if (_closedByItselfAt is { } closed && _clock.GetElapsedTime(closed) < PromptViewModel.ArmingDelay)
         {
             front.Request.TakePlaceOfAnother(_clock);
+            front.Window.TakePlaceOfAnother();
         }
 
         // Its time in front is counted by the clock that arms it, so an allow and a key answer by one time.

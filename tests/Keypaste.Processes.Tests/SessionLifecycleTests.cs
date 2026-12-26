@@ -44,7 +44,7 @@ public sealed partial class SessionLifecycleTests
             app.CloseInput();
             app.WaitForOutput("^shut down");
             Assert.True(McpBridge.IsError(bridge.Reply(waiting)));
-            var line = Workspace.Lines(workspace.OwnerLog)[^1];
+            var line = Workspace.Lines(workspace.OwnerLog).Last(each => each.GetProperty("tool").GetString() == "request_credential");
             Assert.Equal(("vault-locked", second.Session), (line.GetProperty("method").GetString(), line.GetProperty("session").GetString()));
         }
 

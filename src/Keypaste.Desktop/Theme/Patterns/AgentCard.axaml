@@ -62,6 +62,10 @@
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
     <Setter Property="AllowAutoHide" Value="False" />
   </Style>
+  <!-- On the bar itself, whose own setting outranks its scroll viewer's (Lists.axaml). -->
+  <Style Selector="ScrollViewer.agent-card-said /template/ ScrollBar, ScrollViewer.agent-card-details /template/ ScrollBar">
+    <Setter Property="AllowAutoHide" Value="False" />
+  </Style>
   <!-- Right under the question, whose own room is part of the gap. -->
   <Style Selector="ScrollViewer.agent-card-said.first">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardSaidFirstMargin}" />

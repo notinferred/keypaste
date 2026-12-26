@@ -442,7 +442,7 @@ public sealed class ReferenceReleaseTests : IDisposable
         var reason = _log.Lines().Single(line => line.GetProperty("decision").GetString() == "granted").GetProperty("reason").GetString();
         Assert.Contains("STRIPE_KEY → work/Stripe › Secret key secret: the value", reason, StringComparison.Ordinal);
         Assert.Contains("STRIPE_CODE → work/Stripe › GITHUB_2FA one-time code: current code only", reason, StringComparison.Ordinal);
-        Assert.Equal([("STRIPE_KEY", "STRIPE_KEY"), ("STRIPE_KEY", "Secret key"), ("STRIPE_CODE", "STRIPE_CODE"), ("STRIPE_CODE", "GITHUB_2FA")], _channel.LastAsk!.Keys.Select(key => (key.Name, key.Field.Name)));
+        Assert.Equal([("STRIPE_KEY", "STRIPE_KEY"), ("Secret key", "Secret key"), ("STRIPE_CODE", "STRIPE_CODE"), ("GITHUB_2FA", "GITHUB_2FA")], _channel.LastAsk!.Keys.Select(key => (key.Name, key.Field.Name)));
         Assert.Contains("reference to work/Stripe › DEPLOY_KEY, which is a private key", signing.Reason, StringComparison.Ordinal);
         Assert.Empty(signing.Set.Variables);
         Assert.Equal(1, _channel.Asked);
@@ -483,16 +483,17 @@ public sealed class ReferenceReleaseTests : IDisposable
         Assert.Equal(0, _channel.Asked);
     }
 
+    /// <summary>A yes to a field that is a reference gives several items' fields, so it is for this one time.</summary>
     [Fact]
-    public async Task Always_allow_for_a_reference_is_not_asked_again()
+    public async Task A_yes_to_a_reference_is_for_one_time()
     {
-        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
         var first = await RequestAsync("work/demo", "CHAIN");
         var again = await RequestAsync("work/demo", "CHAIN");
 
-        Assert.Equal((AuditMethod.Prompt, AuditMethod.Allowed, 1), (first.Method, again.Method, _channel.Asked));
-        Assert.Equal(_secretKey, again.Value);
+        Assert.Equal((_secretKey, _secretKey, 2), (first.Value, again.Value, _channel.Asked));
+        Assert.All(_channel.Questions, question => Assert.Empty(AgentYes.Sizes(question.Ask, question.Access, _clock.GetUtcNow())));
     }
 
     private async ValueTask<RunReply> RunAsync(IReadOnlyList<string> keys)

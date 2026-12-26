@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
 
@@ -35,7 +36,8 @@ public sealed class SessionAuthorityTests
         Assert.DoesNotContain(_secret, string.Join('\n', bridge.Process.Output), StringComparison.Ordinal);
         Assert.Equal(0, bridge.Close());
 
-        var lines = Workspace.Lines(workspace.OwnerLog);
+        // The person's connecting it comes first, and the line that says the vault is open.
+        List<JsonElement> lines = [.. Workspace.Lines(workspace.OwnerLog).SkipWhile(line => line.GetProperty("tool").GetString() != "list_entry_names")];
         Assert.Equal(2, lines.Count);
         Assert.Equal(("list_entry_names", "granted", app.Session), (lines[0].GetProperty("tool").GetString(), lines[0].GetProperty("decision").GetString(), lines[0].GetProperty("session").GetString()));
         Assert.Equal(("request_credential", "denied", "prompt", app.Session), (lines[1].GetProperty("tool").GetString(), lines[1].GetProperty("decision").GetString(), lines[1].GetProperty("method").GetString(), lines[1].GetProperty("session").GetString()));
