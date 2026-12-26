@@ -17,6 +17,7 @@ using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
+using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
@@ -436,7 +437,8 @@ public sealed class FinishThePolishTests
     {
         var told = 0;
         using var context = new RenderedShell("keypaste-calm-");
-        using var shell = new ShellViewModel(context.Session, context.Home, null, clock: new ManualClock(AppClock.Start)) { CalmMoment = () => told++ };
+        using var agents = new AgentsSample();
+        using var shell = new ShellViewModel(context.Session, context.Home, null, clock: new ManualClock(AppClock.Start)) { CalmMoment = () => told++, AgentsOf = _ => (agents, agents) };
 
         shell.Current = Destinations.Of(Enum.Parse<DestinationKind>(kind));
 

@@ -559,13 +559,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal OneLinePaste UrlPaste { get; }
 
-    /// <summary>What a new title can do to what agents see, said only while an attached agent sees the item by its title and the title typed is new, or null.</summary>
+    /// <summary>The attached agents the title typed takes the item from, or null when it takes it from none.</summary>
     /// <remarks>
-    /// What an agent can see by place is globs matched against an item's group path and title (<see cref="EntryExposure"/>), so a rename
-    /// can take the item out of its view; THREATS.md T-13 records that keypaste does not prevent this, so it is a line on the form, never a refusal.
+    /// Only a pattern kept from an earlier keypaste matches an item's title; THREATS.md T-13 records that keypaste does not prevent a rename
+    /// that takes the item out of it, so it is a line on the form, never a refusal.
     /// </remarks>
     internal string? RenameAgentNote =>
-        IsEditing && TitleChanged && SeeingByName is { Count: > 0 } agents
+        IsEditing && TitleChanged && HiddenByTitle() is { Count: > 0 } agents
             ? $"{string.Join(", ", agents)} sees {UnnamedItem.Shown(Title, Url, Username)} by its title; renaming it can hide it from {string.Join(", ", agents)}."
             : null;
 
@@ -1285,8 +1285,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         NotesHasAgentMark = Asked("Notes");
     }
 
-    /// <summary>The attached agents that see this item by its title, which a rename can hide it from.</summary>
-    internal IReadOnlyList<string> SeeingByName => _activity?.SeeingByName(Name) ?? [];
+    private IReadOnlyList<string> HiddenByTitle() =>
+        [.. _activity?.SeeingOnce(Name, new NewPlace(new EntryName(GroupPath, DraftTitle.Trim()), IsMove: false), [.. Tags.Select(chip => chip.Tag)]).Agents.Where(change => !change.Widens).Select(change => change.Agent) ?? []];
 
     /// <summary>The Agents card's detail: each client that received this entry.</summary>
     [ObservableProperty]

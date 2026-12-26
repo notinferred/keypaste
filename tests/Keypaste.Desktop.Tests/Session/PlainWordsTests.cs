@@ -47,8 +47,8 @@ namespace Keypaste.Desktop.Tests.Session;
 public sealed partial class PlainWordsTests
 {
     // Screens never say "trust" (DL-8); an answer names how long it lasts instead.
-    // "In session" is an agent's live state, a word of DICTIONARY's own (GL-081); "session" stays retired everywhere else.
-    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|(?<!in )sessions?|kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|always answers?|agent settings|agent access|per kind|each kind's default|(?-i:T?OTP\b)|2fa\b|kept answers?|trust\w*)", RegexOptions.IgnoreCase)]
+    // "In session" is an agent's live state, a word of DICTIONARY's own (GL-081), and "start a new Claude Code session" names the tool's; "session" stays retired everywhere else.
+    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|(?<!in |start a new [\w ]+ )sessions?|kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|always answers?|agent settings|agent access|per kind|each kind's default|(?-i:T?OTP\b)|2fa\b|kept answers?|trust\w*)", RegexOptions.IgnoreCase)]
     private static partial Regex Retired();
 
     // A key as a sentence's subject, "Return unlocks" or "Esc to close", or "press Esc"; "Enter the password" and "Return to the list" are verbs.
@@ -543,10 +543,10 @@ public sealed partial class PlainWordsTests
         }
     }
 
-    /// <summary>A plan is the commands a tool runs and an install link encodes them, so neither is prose.</summary>
+    /// <summary>A plan is the commands a tool runs, so it is no prose.</summary>
     private static string Prose(TextBlock block) => block.Name switch
     {
-        "ConnectPlan" or "InstallLink" => string.Empty,
+        "PlanLines" => string.Empty,
         _ => block.Text ?? string.Empty,
     };
 

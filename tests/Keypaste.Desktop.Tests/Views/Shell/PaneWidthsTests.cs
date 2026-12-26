@@ -545,7 +545,7 @@ public sealed class PaneWidthsTests
         var released = EntryActivity.Build(
             [], string.Empty, ApproverActivity.None,
             [new ReleaseSeen(row.Title, "claude-code", "always allowed", AppClock.Start.AddMinutes(-4))],
-            AppClock.Start, [new AgentReach("claude-code", (_, _) => ExposureReach.Entry)]);
+            AppClock.Start, [new AgentReach("claude-code", (_, _, _) => ExposureReach.Entry)]);
         row.Apply(released, AppClock.Start);
     }
 }

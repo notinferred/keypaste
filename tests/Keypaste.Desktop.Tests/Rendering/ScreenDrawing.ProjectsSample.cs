@@ -66,7 +66,7 @@ internal static partial class ScreenDrawing
         try
         {
             var path = Path.Combine(directory, (sample.Vault ?? "Personal") + ".kdbx");
-            FillFromSample(path, sample with { List = sample.List! with { Rows = [] } });
+            FillFromSample(path, directory, sample with { List = sample.List! with { Rows = [] } });
 
             var clock = new ManualClock(_sampleNow);
 #pragma warning disable CA2000 // The authority owns the session it serves and disposes it.

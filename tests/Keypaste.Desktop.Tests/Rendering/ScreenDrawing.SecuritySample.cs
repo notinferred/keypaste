@@ -63,7 +63,7 @@ internal static partial class ScreenDrawing
         try
         {
             var path = Path.Combine(Directory.CreateDirectory(Path.Combine(directory, "Documents")).FullName, (sample.Vault ?? "Personal") + ".kdbx");
-            FillFromSample(path, sample);
+            FillFromSample(path, directory, sample);
             var steps = _steps.GetValueOrDefault(id);
             steps?.Vault?.Invoke(path, sample);
             var chosen = sample.List?.Rows?.Concat(sample.Others).FirstOrDefault(row => row.Selected)?.Name;

@@ -272,8 +272,8 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>
-    /// What renaming a folder does to connected agents' sight of the items in it and in the folders inside it, as a move says, since agents' globs
-    /// match group paths; null when nothing changes, or for a vault other than the one whose agents the window follows.
+    /// What renaming a folder does to connected agents' sight of the items in it and in the folders inside it, as a move says, where a pattern
+    /// kept from an earlier keypaste matches the folder's name; null when nothing changes, or for a vault other than the one whose agents the window follows.
     /// </summary>
     private string? RenameSightNote(VaultSection vault, string groupPath, string name)
     {
@@ -292,7 +292,7 @@ internal sealed partial class ShellViewModel
         var changes = beneath.SelectMany(entry =>
         {
             var from = EntryName.Of(entry) with { Uuid = entry.Uuid };
-            return picture.SeeingAfterMove(from, new EntryName(renamed + entry.GroupPath[groupPath.Length..], entry.Title), open.Tags(from) ?? []).Agents;
+            return picture.SeeingOnce(from, new NewPlace(new EntryName(renamed + entry.GroupPath[groupPath.Length..], entry.Title), IsMove: false), open.Tags(from) ?? []).Agents;
         });
 
         return SightNotes.Of([.. changes], several: beneath.Count > 1);

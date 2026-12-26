@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
@@ -21,6 +22,7 @@ using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Suggestions;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
+using ItemPlace = Keypaste.Desktop.ViewModels.Shell.ItemPlace;
 
 namespace Keypaste.Desktop.Tests.Rendering;
 
@@ -478,12 +480,31 @@ internal static partial class ScreenDrawing
     // An agent that sees only the folder the item is in, which moving the item to the drawn folder takes out of its sight.
     private static void MoveOutOfSight(Drawing drawing)
     {
-        var serving = Assert.IsType<AuthorityStatus.Serving>(drawing.Shell.Authority!.Status);
+        var authority = drawing.Shell.Authority!;
+        var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
+
+        using (var read = authority.Session.Read())
+        {
+            var linked = authority.Session.ReadAccess(read.Vault!)!;
+            var folder = new AccessPlace { Vault = linked.Vault, Folder = linked.FoldersNamed("imports")[0] };
+            Assert.True(authority.ChangeRules(_drawnAgent, rules => rules with
+            {
+                Sentences = rules.Sentences with
+                {
+                    Seen =
+                    [
+                        new SightSentence(AccessStatement.NewId(), Who.AllAgents, AccessPlace.Everywhere, Sight.Unlisted),
+                        new SightSentence(AccessStatement.NewId(), Who.AllAgents, folder, Sight.Shown),
+                    ],
+                },
+            }).Changed);
+        }
+
         var client = Task.Run(async () =>
         {
             var connected = await Keypaste.Core.Ipc.ApproverClient.TryConnectAsync(serving.Endpoint, TimeSpan.FromSeconds(10), CancellationToken.None).ConfigureAwait(false);
             Assert.NotNull(connected);
-            Assert.True((await connected.AttachAsync(new Core.Ipc.AttachRequest(drawing.VaultPath) { Client = new Core.Ipc.AttachClient("claude-code", "1", "Claude Code"), Exposure = ["imports/**"] }, CancellationToken.None).ConfigureAwait(false))!.Attached);
+            Assert.True((await connected.AttachAsync(new Core.Ipc.AttachRequest(drawing.VaultPath) { Client = new Core.Ipc.AttachClient("claude-code", "1", _drawnAgent) }, CancellationToken.None).ConfigureAwait(false))!.Attached);
             return connected;
         }).GetAwaiter().GetResult();
         drawing.Ended.Add(() => client.DisposeAsync().AsTask().GetAwaiter().GetResult());

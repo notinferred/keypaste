@@ -3,11 +3,11 @@ using Keypaste.Core.Activity;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 
-/// <summary>What a move or a folder's rename says about connected agents, whose globs match group paths, naming whether each sees more or less.</summary>
+/// <summary>What a move or a folder's rename says about connected agents, naming whether each sees more or less.</summary>
 internal static class SightNotes
 {
     /// <summary>One sentence per way agents' sight changes, such as "Cursor can then see them.", or null when none changes.</summary>
-    /// <param name="changes">Each item's changes, as Core's <see cref="EntryActivity.SeeingAfterMove"/> gives them.</param>
+    /// <param name="changes">Each item's changes, as Core's <see cref="EntryActivity.SeeingOnce"/> gives them.</param>
     /// <param name="several">Whether more than one item moves, which makes the sentence say "them".</param>
     internal static string? Of(IEnumerable<AgentSightChange> changes, bool several)
     {

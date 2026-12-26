@@ -161,7 +161,7 @@ internal sealed partial class EntriesViewModel
     private static string DestinationName(string groupPath) => groupPath.Length == 0 ? Strings.NoFolder : VaultFolders.NameOf(groupPath);
 
     /// <summary>
-    /// Says which attached agents a move would let see more or less of the items, since an agent's globs match group paths; null when none.
+    /// Says which attached agents a move would let see more or less of the items; null when none.
     /// Only the vault in view has a picture of its agents, so a move in another listed vault says nothing.
     /// </summary>
     private string? SightNote(List<EntryRow> moving, string groupPath)
@@ -177,7 +177,7 @@ internal sealed partial class EntriesViewModel
 
         foreach (var row in moving.Where(IsHome))
         {
-            changes.AddRange(picture.SeeingAfterMove(row.Name, new EntryName(groupPath, row.Title), vault.Tags(row.Name) ?? []).Agents);
+            changes.AddRange(picture.SeeingOnce(row.Name, new NewPlace(new EntryName(groupPath, row.Title), IsMove: true), vault.Tags(row.Name) ?? []).Agents);
         }
 
         return SightNotes.Of(changes, several: moving.Count > 1);

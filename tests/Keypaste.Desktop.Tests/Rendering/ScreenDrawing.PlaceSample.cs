@@ -149,7 +149,7 @@ internal static partial class ScreenDrawing
         try
         {
             var path = Path.Combine(Directory.CreateDirectory(Path.Combine(directory, "Documents")).FullName, (sample.Vault ?? "Personal") + ".kdbx");
-            FillFromSample(path, sample);
+            FillFromSample(path, directory, sample);
 
             var clock = new ManualClock(_sampleNow);
 #pragma warning disable CA2000 // The authority owns the session it serves and disposes it.

@@ -14,6 +14,7 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Controls;
+using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -237,7 +238,9 @@ public sealed class AppCommandsTests : IDisposable
     [Fact]
     public Task Each_command_does_what_its_item_says() => HeadlessSession.On(() =>
     {
+        using var agents = new AgentsSample();
         using var shell = NewShell();
+        shell.AgentsOf = _ => (agents, agents);
         var opened = new List<string?>();
         var front = 0;
         var commands = Commands(shell, openAnother: opened.Add, openWindow: () => front++);
@@ -444,7 +447,8 @@ public sealed class AppCommandsTests : IDisposable
     [Fact]
     public void Select_all_and_Move_selected_are_off_with_no_key_left_in_notes()
     {
-        using var shell = new ShellViewModel(_session, _vault.Home, null, clipboard: _clipboard, clock: new ManualClock(AppClock.Start));
+        using var agents = new AgentsSample();
+        using var shell = new ShellViewModel(_session, _vault.Home, null, clipboard: _clipboard, clock: new ManualClock(AppClock.Start)) { AgentsOf = _ => (agents, agents) };
         shell.Current = Destinations.Of(DestinationKind.Recommendations);
         var findings = Commands(shell).Menus.Single(group => group.Header == "Item").Entries.OfType<AppSubmenu>().Single(submenu => submenu.Header == "Security").Entries().OfType<AppCommand>();
 
@@ -593,7 +597,8 @@ public sealed class AppCommandsTests : IDisposable
     [Fact]
     public Task A_handed_files_question_holds_the_menus_like_any_other_dialog() => HeadlessSession.On(() =>
     {
-        using var shell = new ShellViewModel(_session, _vault.Home, null, clipboard: _clipboard, clock: new ManualClock(AppClock.Start));
+        using var agents = new AgentsSample();
+        using var shell = new ShellViewModel(_session, _vault.Home, null, clipboard: _clipboard, clock: new ManualClock(AppClock.Start)) { AgentsOf = _ => (agents, agents) };
         var commands = Commands(shell);
         var other = Path.Combine(_vault.Home, "other.kdbx");
 

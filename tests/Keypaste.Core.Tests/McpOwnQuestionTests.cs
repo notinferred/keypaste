@@ -21,7 +21,7 @@ public sealed class McpOwnQuestionTests : IDisposable
     public void Stopping_the_question_is_seen_afterwards_and_letting_it_back_leaves_no_trace_of_the_two_tools(string id, string file)
     {
         var question = Question(id)!;
-        Assert.Equal(Path.Combine(_home, file), question.Path);
+        Assert.Equal(Path.GetFullPath(Path.Combine(_home, file)), Path.GetFullPath(question.Path));
         Assert.False(question.IsStopped);
 
         Assert.Equal(McpConfigOutcomeKind.Written, question.Edit(stops: true).Apply().Kind);
@@ -139,7 +139,7 @@ public sealed class McpOwnQuestionTests : IDisposable
 
     private string Written(string file, string text)
     {
-        var path = Path.Combine(_home, file);
+        var path = Path.GetFullPath(Path.Combine(_home, file));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, Encoding.UTF8.GetBytes(text));
         return path;
@@ -149,6 +149,11 @@ public sealed class McpOwnQuestionTests : IDisposable
 
     private McpClientMachine Machine(params (string Name, string Value)[] set) =>
         McpClientMachine.From(
-            name => name == "HOME" ? _home : Array.Find(set, pair => pair.Name == name).Value,
-            McpClientPlatform.Linux);
+            name => name switch
+            {
+                "HOME" or "USERPROFILE" => _home,
+                "APPDATA" => Path.Combine(_home, ".config"),
+                _ => Array.Find(set, pair => pair.Name == name).Value,
+            },
+            McpClientMachine.CurrentPlatform);
 }

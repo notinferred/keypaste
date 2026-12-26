@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Keypaste.Core;
 using Keypaste.Core.Activity;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
@@ -289,7 +290,7 @@ public sealed class EntryActivityRowsTests
         }
     }
 
-    /// <summary>An agent's globs match the title the vault holds, so the warning a rename gives names that one, whatever the page shows a variable by.</summary>
+    /// <summary>A pattern kept from an earlier keypaste matches the title the vault holds, so the warning a rename out of it gives names that one, whatever the page shows a variable by.</summary>
     [Fact]
     public async Task A_variables_rename_warning_names_the_title_agents_see()
     {
@@ -298,6 +299,17 @@ public sealed class EntryActivityRowsTests
         Assert.Null(new EnvStore(vault).Set("billing", "dev", "STRIPE_KEY", "sk-test").Refusal);
         Assert.Null(new EnvStore(vault).Set("billing", "prod", "STRIPE_KEY", "sk-live").Refusal);
         vault.Save();
+        Assert.True(app.Authority.ChangeRules(TempVault.Agent, rules => rules with
+        {
+            Sentences = rules.Sentences with
+            {
+                Seen =
+                [
+                    new SightSentence(AccessStatement.NewId(), Who.AllAgents, AccessPlace.Everywhere, Sight.Unlisted),
+                    new SightSentence(AccessStatement.NewId(), Who.AllAgents, new AccessPlace { Pattern = "**/STRIPE_KEY*" }, Sight.Shown),
+                ],
+            },
+        }).Changed);
 
         await using (await app.AttachBridgeAsync(TempVault.Agent))
         {
@@ -307,6 +319,9 @@ public sealed class EntryActivityRowsTests
             var detail = screen.Entries.Detail!;
             Assert.Equal("STRIPE_KEY", detail.DisplayTitle);
             detail.EditCommand.Press();
+            detail.DraftTitle = "STRIPE_KEY_LIVE";
+            Assert.Null(detail.RenameAgentNote);
+
             detail.DraftTitle = "STRIPE_LIVE_KEY";
 
             Assert.StartsWith("ci-probe sees STRIPE_KEY (2) by its title", detail.RenameAgentNote, StringComparison.Ordinal);
@@ -436,13 +451,13 @@ public sealed class EntryActivityRowsTests
 #pragma warning restore CA2000
         }
 
-        /// <summary>A bridge attached as <paramref name="label"/>'s, announcing that it answers with every entry.</summary>
+        /// <summary>A bridge attached as <paramref name="label"/>'s, its line showing it nothing, as setup writes one.</summary>
         internal async Task<ApproverClient> AttachBridgeAsync(string label)
         {
             var serving = Assert.IsType<AuthorityStatus.Serving>(Authority.Status);
             var bridge = await ApproverClient.TryConnectAsync(serving.Endpoint, _connect, Token);
             Assert.NotNull(bridge);
-            var request = new AttachRequest(Fixture.Path_) { Client = new AttachClient("claude", "2.0", label), Exposure = ["**"] };
+            var request = new AttachRequest(Fixture.Path_) { Client = new AttachClient("claude", "2.0", label) };
             Assert.True((await bridge.AttachAsync(request, Token))!.Attached);
             return bridge;
         }
