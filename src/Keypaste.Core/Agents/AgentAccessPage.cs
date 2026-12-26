@@ -251,8 +251,8 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
 
         IEnumerable<AccessSentences> Ways()
         {
-            // Asking is what is left without an answer, but one the person adds shows beside what stops it, and one picked for reading holds for the keys marked not secret too.
-            if (answer == AccessRule.Ask && end is null && !isAdded && (row.Actions != AccessActions.Read || row.Answer == AccessRule.Ask))
+            // Asking is what is left without an answer, but one the person adds shows beside what stops it, and one picked for reading in a row they added, or for one agent beside all, holds for the keys marked not secret too.
+            if (answer == AccessRule.Ask && end is null && !isAdded && (row.Actions != AccessActions.Read || row.Answer == AccessRule.Ask || (row.IsGeneral && Writer == Who.AllAgents)))
             {
                 yield return Writers.Aggregate(kept, (sentences, by) => Cleared(sentences, row, by));
             }

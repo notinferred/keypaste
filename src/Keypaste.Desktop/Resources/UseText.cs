@@ -1107,11 +1107,22 @@ internal static class UseText
     /// <summary>The button that changes one field's type.</summary>
     internal static string MakeIt(string type) => string.Format(CultureInfo.CurrentCulture, Strings.MakeItX, type);
 
-    /// <summary>What a field's new type lets an agent get without asking.</summary>
-    internal static string AsTypeGetsWithoutAsking(string type, string who, string field, string gives) => string.Format(CultureInfo.CurrentCulture, Strings.AsXYGetsZWithoutAsking, type, who, field, gives);
+    /// <summary>What a change lets agents do more with a value, from what they had to what they get.</summary>
+    /// <param name="gain">Who gets more, and what a request got and gets then.</param>
+    /// <param name="field">The field.</param>
+    internal static string NowGet(AgentGain gain, string field)
+    {
+        var who = gain.Who.Name is { } named ? EntryNameSanitizer.Sanitize(named, AgentNames.MaximumLength).Text : null;
+        var value = EntryNameSanitizer.Sanitize(field).Text;
+        var words = (gain.Before, gain.After) switch
+        {
+            (AccessRule.Block, AccessRule.Ask) => who is null ? Strings.AgentsCouldNeverGetNowAskValue : Strings.AgentCouldNeverGetNowAsksValue,
+            (AccessRule.Block, _) => who is null ? Strings.AgentsCouldNeverGetNowGetValue : Strings.AgentCouldNeverGetNowGetsValue,
+            _ => who is null ? Strings.AgentsHadToAskNowGetValue : Strings.AgentHadToAskNowGetsValue,
+        };
 
-    /// <summary>What a field's new type has an agent asked for first.</summary>
-    internal static string AsTypeIsAsked(string type, string who, string field, string gives) => string.Format(CultureInfo.CurrentCulture, Strings.AsXYIsAskedForZ, type, who, field, gives);
+        return who is null ? string.Format(CultureInfo.CurrentCulture, words, value) : string.Format(CultureInfo.CurrentCulture, words, who, value);
+    }
 
     /// <summary>What agents get from a Reference: what its source gives.</summary>
     internal static string AgentsGetWhatGives(string source) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsGetWhatXGives, source);
@@ -1234,8 +1245,8 @@ internal static class UseText
     {
         var isFolder = from is null || (Path.GetFileName(from) == Path.GetFileName(now) && Path.GetDirectoryName(from) != Path.GetDirectoryName(now));
         return from is null
-            ? Words(Strings.WasSomewhereAndIsNowInValue, vault, Shown(now))
-            : Words(isFolder ? Strings.WasInAndIsNowInValue : Strings.WasAtAndIsNowAtValue, vault, Shown(from), Shown(now));
+            ? Words(Strings.IsNowInValue, vault, Shown(now))
+            : Words(Strings.WasInAndIsNowInValue, vault, Shown(from), Shown(now));
 
         string Shown(string path) => ShownPath.Of(isFolder ? Path.GetDirectoryName(path)! : path);
 

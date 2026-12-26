@@ -51,7 +51,7 @@ public sealed class KindChangesTests : IDisposable
         detail.ChangeKindCommand.Press(Login);
 
         Assert.True(detail.IsConfirmingKindChange);
-        Assert.Contains(detail.KindChangeLines, line => line.Contains("Number move from secrets to text values", StringComparison.Ordinal) && line.Contains("every agent: Never becomes Asks", StringComparison.Ordinal));
+        Assert.Contains("Agents could never get Number. Now they can ask for it.", detail.KindChangeLines);
         Assert.DoesNotContain(detail.KindChangeLines, line => line.Contains(_number, StringComparison.Ordinal));
         Assert.Equal((ItemKind.Card, FieldType.Secret), Decided(context));
 

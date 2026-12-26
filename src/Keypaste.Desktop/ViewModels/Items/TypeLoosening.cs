@@ -81,15 +81,6 @@ internal sealed record TypeLoosening(string Field, FieldType From, FieldType To,
             cancel);
     }
 
-    /// <summary>What agents get from the field once it has its new type.</summary>
-    private string GetsAfter()
-    {
-        var who = Most.Who.Name is { } named ? EntryNameSanitizer.Sanitize(named, AgentNames.MaximumLength).Text : Strings.EveryAgentInASentence;
-        var shown = EntryNameSanitizer.Sanitize(Field).Text;
-        var gives = FieldTypes.Gives(new RuledType(To).Release);
-
-        return Most.After == AccessRule.Allow
-            ? UseText.AsTypeGetsWithoutAsking(FieldTypeWords.Name(To), who, shown, gives)
-            : UseText.AsTypeIsAsked(FieldTypeWords.Name(To), who, shown, gives);
-    }
+    /// <summary>What agents had of the field and get once it has its new type.</summary>
+    private string GetsAfter() => UseText.NowGet(Most, Field);
 }

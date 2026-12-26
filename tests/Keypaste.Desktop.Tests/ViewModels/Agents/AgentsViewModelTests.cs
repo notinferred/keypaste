@@ -73,8 +73,8 @@ public sealed class AgentsViewModelTests
 
     [Theory]
     [InlineData("/v/Vaults/Personal.kdbx", "/v/Documents/Personal.kdbx", "Personal was in /v/Vaults and is now in /v/Documents.")]
-    [InlineData("/v/Vaults/Old.kdbx", "/v/Vaults/Personal.kdbx", "Personal was at /v/Vaults/Old.kdbx and is now at /v/Vaults/Personal.kdbx.")]
-    [InlineData(null, "/v/Documents/Personal.kdbx", "keypaste no longer knows where Personal was. It is now in /v/Documents.")]
+    [InlineData("/v/Vaults/Old.kdbx", "/v/Vaults/Personal.kdbx", "Personal was in /v/Vaults/Old.kdbx and is now in /v/Vaults/Personal.kdbx.")]
+    [InlineData(null, "/v/Documents/Personal.kdbx", "It is now in /v/Documents.")]
     public void A_page_asks_whether_a_vault_moved_and_changes_nothing_until_it_knows(string? from, string now, string says)
     {
         using var on = new AgentsSample().WithClaude();
@@ -215,10 +215,15 @@ public sealed class AgentsViewModelTests
         Assert.Equal(["Everything it can see: Never", "Private keys, passkeys and setup keys: Never", "Keys marked not secret: Never"], Parts());
         Assert.Equal(("Never", string.Empty), (whole.Value, whole.Except));
 
-        // An ask the person set asks about a marked key too.
+        // Asks on this row is what holds without an answer, so the mark is one again.
         Choose(screen.Page.Others.First(row => row.IsPart), "Asks");
-        Assert.Equal(["Everything it can see: Asks", "Private keys, passkeys and setup keys: Never", "Keys marked not secret: Asks"], Parts());
-        Assert.Equal(("Asks", "except private keys, passkeys and setup keys"), (whole.Value, whole.Except));
+        Assert.Equal(["Everything it can see: Asks", "Private keys, passkeys and setup keys: Never", "Keys marked not secret: Without asking"], Parts());
+        Assert.Equal(("Asks", "except private keys, passkeys, setup keys and keys marked not secret"), (whole.Value, whole.Except));
+
+        var place = on.Access.Place(AgentsSample.Services, "prod");
+        on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, new AccessPlace { Vault = on.Current.Vault, Project = place.ProjectId, Stage = place.EnvironmentId, Names = new ProjectNames(place.Project, place.Environment) }, null, AccessRule.Ask)));
+        on.Set(Assert.Single(on.Agents));
+        Assert.Equal("Keys marked not secret: Without asking, except where you added Asks", Parts().Last());
 
         IEnumerable<string> Parts() => screen.Page!.Others.Where(row => row.IsPart).Select(row => row.Spoken);
     }

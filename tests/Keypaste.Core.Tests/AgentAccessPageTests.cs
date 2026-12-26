@@ -138,6 +138,36 @@ public sealed class AgentAccessPageTests : IDisposable
         }
     }
 
+    /// <summary>Asks on the row every page has is what holds without an answer, so after a never and back a mark "not secret" is an answer again.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void After_never_and_back_to_asks_a_key_marked_not_secret_is_read_without_asking(bool isAlone)
+    {
+        AgentAsk marked = new(_claude, "Claude Code", AskedFor.Read, [_production with { IsNotSecret = true }]) { In = _vault.Place("keypaste-services", "production") };
+        AgentAccessPage AllAgents() => Page(isAlone ? _claude : Who.AllAgents, isAlone);
+        Assert.Equal(AccessRule.Allow, marked.Decide(_vault.Current, _now).Answer);
+
+        _vault.Keep(AllAgents().Answer(AllAgents().Doing(AccessActions.Read)[0], AccessRule.Block, null)(_vault.Current));
+        Assert.Equal(AccessRule.Block, marked.Decide(_vault.Current, _now).Answer);
+
+        _vault.Keep(AllAgents().Answer(AllAgents().Doing(AccessActions.Read)[0], AccessRule.Ask, null)(_vault.Current));
+        Assert.Equal(AccessRule.Allow, marked.Decide(_vault.Current, _now).Answer);
+    }
+
+    /// <summary>An Asks the person adds for a place wins over the mark there and nowhere else.</summary>
+    [Fact]
+    public void An_added_asks_on_production_asks_about_a_key_marked_not_secret_there()
+    {
+        var place = _vault.Place("keypaste-services", "production");
+        AgentAsk Marked(AskedKey key, string stage) => new(_claude, "Claude Code", AskedFor.Read, [key with { IsNotSecret = true }]) { In = _vault.Place("keypaste-services", stage) };
+
+        _vault.Keep(_vault.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, new AccessPlace { Vault = _vault.Current.Vault, Project = place.ProjectId, Stage = place.EnvironmentId, Names = new ProjectNames(place.Project, place.Environment) }, null, AccessRule.Ask)));
+
+        Assert.Equal(AccessRule.Ask, Marked(_production, "production").Decide(_vault.Current, _now).Answer);
+        Assert.Equal(AccessRule.Allow, Marked(_database, "dev").Decide(_vault.Current, _now).Answer);
+    }
+
     [Fact]
     public void Not_asking_covers_using_keys_and_leaves_the_rest()
     {

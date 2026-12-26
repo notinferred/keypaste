@@ -618,7 +618,7 @@ public sealed class FieldTypeRowsTests : IDisposable
         var text = detail.TypePopover!.Menu.Options.Single(option => option.Type == FieldType.Text);
         text.Command.Execute(text);
 
-        Assert.StartsWith("As Text, claude-code gets Runbook without asking", detail.Loosening!.Statement, StringComparison.Ordinal);
+        Assert.Equal("claude-code had to ask for Runbook. Now it gets it without asking.", detail.Loosening!.Statement);
     }
 
     /// <summary>In Edit, a saved hidden field given a readable type keeps its value out of the text box until it is saved, and one given a hidden type hides at once.</summary>

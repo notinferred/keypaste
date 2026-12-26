@@ -2313,9 +2313,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
                 ?
                 [
                     .. TypeMove.Of(vault, Name, choice.Kind)
-                        .Select(move => (Move: move, Gains: move.Fields.SelectMany(field => AgentGain.ByType(access, item, field, move.From, move.To, _session.Clock.GetUtcNow())).Distinct().ToList()))
-                        .Where(moved => moved.Gains.Count > 0)
-                        .Select(moved => Describe(moved.Move, moved.Gains)),
+                        .SelectMany(move => move.Fields.SelectMany(field => AgentGain.ByType(access, item, field, move.From, move.To, _session.Clock.GetUtcNow()).Distinct().Select(gain => UseText.NowGet(gain, field)))),
                 ]
                 : [];
         }
@@ -2333,13 +2331,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         await WriteKindAsync(choice, confirmed: false).ConfigureAwait(true);
-    }
-
-    /// <summary>What the question says about one move and who gets more by it, naming fields and answers, never a value.</summary>
-    private static string Describe(TypeMove move, IReadOnlyList<AgentGain> gains)
-    {
-        var who = string.Join("; ", gains.Select(gain => $"{gain.Who.Name ?? Strings.EveryAgentInASentence}: {SettingWords.Answer(gain.Before)} becomes {SettingWords.Answer(gain.After)}"));
-        return $"{string.Join(", ", move.Fields)} move from {FieldTypes.Words(move.From)} to {FieldTypes.Words(move.To)} ({who}).";
     }
 
     private async Task ConfirmKindChangeAsync()

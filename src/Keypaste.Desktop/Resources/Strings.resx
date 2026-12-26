@@ -1194,10 +1194,13 @@
   <data name="ChangeXFieldsTypesOne" xml:space="preserve"><value>Change the type of {0} field?</value></data>
   <data name="MakeItX" xml:space="preserve"><value>Make it {0}</value></data>
   <data name="ChangeTypes" xml:space="preserve"><value>Change types</value></data>
-  <data name="ChangeTheTypeBackToGiveLess" xml:space="preserve"><value>Change the type back in Type to give agents less.</value></data>
-  <data name="AsXYGetsZWithoutAsking" xml:space="preserve"><value>As {0}, {1} gets {2} without asking: {3}, logged.</value></data>
-  <data name="AsXYIsAskedForZ" xml:space="preserve"><value>As {0}, {1} is asked before it gets {2}: {3}.</value></data>
-  <data name="EveryAgentInASentence" xml:space="preserve"><value>every agent</value></data>
+  <data name="ChangeTheTypeBackToGiveLess" xml:space="preserve"><value>To give agents less, change the type back.</value></data>
+  <data name="AgentsCouldNeverGetNowAskValue" xml:space="preserve"><value>Agents could never get {0}. Now they can ask for it.</value></data>
+  <data name="AgentsCouldNeverGetNowGetValue" xml:space="preserve"><value>Agents could never get {0}. Now they get it without asking.</value></data>
+  <data name="AgentsHadToAskNowGetValue" xml:space="preserve"><value>Agents had to ask for {0}. Now they get it without asking.</value></data>
+  <data name="AgentCouldNeverGetNowAsksValue" xml:space="preserve"><value>{0} could never get {1}. Now it can ask for it.</value></data>
+  <data name="AgentCouldNeverGetNowGetsValue" xml:space="preserve"><value>{0} could never get {1}. Now it gets it without asking.</value></data>
+  <data name="AgentHadToAskNowGetsValue" xml:space="preserve"><value>{0} had to ask for {1}. Now it gets it without asking.</value></data>
   <data name="X509" xml:space="preserve"><value>X.509</value></data>
   <data name="Folders" xml:space="preserve"><value>Folders</value></data>
   <data name="Unlocked" xml:space="preserve"><value>Unlocked</value></data>
@@ -1551,7 +1554,7 @@
   <data name="TheirItemsStay" xml:space="preserve"><value>their items stay</value></data>
   <data name="ItsItemStays" xml:space="preserve"><value>its item stays</value></data>
   <data name="AgentsMayDoMoreWithIt" xml:space="preserve"><value>agents may do more with it</value></data>
-  <data name="WhatAgentsMayDoChanged" xml:space="preserve"><value>What agents may do changed since this was shown, so nothing was removed. Look at it again.</value></data>
+  <data name="WhatAgentsMayDoChanged" xml:space="preserve"><value>What agents may do changed while this was open, so nothing was removed. Look at it again.</value></data>
   <data name="RemovedStageValue" xml:space="preserve"><value>Removed {0}.</value></data>
   <data name="ItemIsInStageValue" xml:space="preserve"><value>{0} is in {1} now.</value></data>
   <data name="Apply" xml:space="preserve"><value>Apply</value></data>
@@ -1846,6 +1849,8 @@
   <data name="ExceptPrivateKeysAndCodes" xml:space="preserve"><value>except private keys, passkeys and setup keys</value></data>
   <data name="ExceptPrivateKeysAndMarked" xml:space="preserve"><value>except private keys, passkeys, setup keys and keys marked not secret</value></data>
   <data name="ExceptWhereReadingIsNever" xml:space="preserve"><value>except where reading is Never</value></data>
+  <data name="ExceptWhereYouAddedAsks" xml:space="preserve"><value>except where you added Asks</value></data>
+  <data name="ExceptWhereYouAddedAsksOrNever" xml:space="preserve"><value>except where you added Asks or Never</value></data>
   <data name="ExceptWhereReadingIsNotNever" xml:space="preserve"><value>except where reading isn’t Never</value></data>
   <data name="ValueStandsInTheWay" xml:space="preserve"><value>Nothing changed. “{0}” stands in the way, so change that one first.</value></data>
   <data name="ValueOnAllAgentsStandsInTheWay" xml:space="preserve"><value>Nothing changed. “{0}” on the All agents page stands in the way, so change that one first.</value></data>
@@ -1857,8 +1862,7 @@
   <data name="EveryRequestIsRefusedValue" xml:space="preserve"><value>Every request is refused, because {0}.</value></data>
   <data name="IsThisTheSameVaultMoved" xml:space="preserve"><value>Is this the same vault, moved?</value></data>
   <data name="WasInAndIsNowInValue" xml:space="preserve"><value>{0} was in {1} and is now in {2}. Until you answer, agents ask every time.</value></data>
-  <data name="WasAtAndIsNowAtValue" xml:space="preserve"><value>{0} was at {1} and is now at {2}. Until you answer, agents ask every time.</value></data>
-  <data name="WasSomewhereAndIsNowInValue" xml:space="preserve"><value>keypaste no longer knows where {0} was. It is now in {1}. Until you answer, agents ask every time.</value></data>
+  <data name="IsNowInValue" xml:space="preserve"><value>It is now in {1}. Until you answer, agents ask every time.</value></data>
   <data name="IfItMovedOrIsACopy" xml:space="preserve"><value>If it moved, what you allowed stays. If it’s a copy, agents ask again. What you set to Never always stays.</value></data>
   <data name="ItsACopy" xml:space="preserve"><value>It’s a copy</value></data>
   <data name="ItMoved" xml:space="preserve"><value>It moved</value></data>

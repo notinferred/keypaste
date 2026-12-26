@@ -70,6 +70,9 @@ public static class Strings
     public static string AddYubiKey => Manager.GetString("AddYubiKey", CultureInfo.CurrentUICulture)!;
     public static string AgentAccess => Manager.GetString("AgentAccess", CultureInfo.CurrentUICulture)!;
     public static string AgentAccessStrip => Manager.GetString("AgentAccessStrip", CultureInfo.CurrentUICulture)!;
+    public static string AgentCouldNeverGetNowAsksValue => Manager.GetString("AgentCouldNeverGetNowAsksValue", CultureInfo.CurrentUICulture)!;
+    public static string AgentCouldNeverGetNowGetsValue => Manager.GetString("AgentCouldNeverGetNowGetsValue", CultureInfo.CurrentUICulture)!;
+    public static string AgentHadToAskNowGetsValue => Manager.GetString("AgentHadToAskNowGetsValue", CultureInfo.CurrentUICulture)!;
     public static string AgentRules => Manager.GetString("AgentRules", CultureInfo.CurrentUICulture)!;
     public static string AgentRulesWereReset => Manager.GetString("AgentRulesWereReset", CultureInfo.CurrentUICulture)!;
     public static string AgentRulesWereResetOne => Manager.GetString("AgentRulesWereResetOne", CultureInfo.CurrentUICulture)!;
@@ -80,10 +83,13 @@ public static class Strings
     public static string AgentsCanReadFileValue => Manager.GetString("AgentsCanReadFileValue", CultureInfo.CurrentUICulture)!;
     public static string AgentsCantReachThisVault => Manager.GetString("AgentsCantReachThisVault", CultureInfo.CurrentUICulture)!;
     public static string AgentsCantReachThisVaultValue => Manager.GetString("AgentsCantReachThisVaultValue", CultureInfo.CurrentUICulture)!;
+    public static string AgentsCouldNeverGetNowAskValue => Manager.GetString("AgentsCouldNeverGetNowAskValue", CultureInfo.CurrentUICulture)!;
+    public static string AgentsCouldNeverGetNowGetValue => Manager.GetString("AgentsCouldNeverGetNowGetValue", CultureInfo.CurrentUICulture)!;
     public static string AgentsDontGetItsValueUnlessYouAllowItInKeypaste => Manager.GetString("AgentsDontGetItsValueUnlessYouAllowItInKeypaste", CultureInfo.CurrentUICulture)!;
     public static string AgentsGetOnlyTheCurrentCode => Manager.GetString("AgentsGetOnlyTheCurrentCode", CultureInfo.CurrentUICulture)!;
     public static string AgentsGetWhatItsFieldGives => Manager.GetString("AgentsGetWhatItsFieldGives", CultureInfo.CurrentUICulture)!;
     public static string AgentsGetWhatXGives => Manager.GetString("AgentsGetWhatXGives", CultureInfo.CurrentUICulture)!;
+    public static string AgentsHadToAskNowGetValue => Manager.GetString("AgentsHadToAskNowGetValue", CultureInfo.CurrentUICulture)!;
     public static string AgentsHaveAccessUntilLockValue => Manager.GetString("AgentsHaveAccessUntilLockValue", CultureInfo.CurrentUICulture)!;
     public static string AgentsHaveAccessUntilLockValueOne => Manager.GetString("AgentsHaveAccessUntilLockValueOne", CultureInfo.CurrentUICulture)!;
     public static string AgentsHereMayGetValue => Manager.GetString("AgentsHereMayGetValue", CultureInfo.CurrentUICulture)!;
@@ -135,8 +141,6 @@ public static class Strings
     public static string ApiKeys => Manager.GetString("ApiKeys", CultureInfo.CurrentUICulture)!;
     public static string Apply => Manager.GetString("Apply", CultureInfo.CurrentUICulture)!;
     public static string AsTheRowsSay => Manager.GetString("AsTheRowsSay", CultureInfo.CurrentUICulture)!;
-    public static string AsXYGetsZWithoutAsking => Manager.GetString("AsXYGetsZWithoutAsking", CultureInfo.CurrentUICulture)!;
-    public static string AsXYIsAskedForZ => Manager.GetString("AsXYIsAskedForZ", CultureInfo.CurrentUICulture)!;
     public static string Ascending => Manager.GetString("Ascending", CultureInfo.CurrentUICulture)!;
     public static string AskAgain => Manager.GetString("AskAgain", CultureInfo.CurrentUICulture)!;
     public static string AskTheShareServerHowManyViewsXbaa6a2 => Manager.GetString("AskTheShareServerHowManyViewsXbaa6a2", CultureInfo.CurrentUICulture)!;
@@ -481,7 +485,6 @@ public static class Strings
     public static string EqualToValue => Manager.GetString("EqualToValue", CultureInfo.CurrentUICulture)!;
     public static string ErasedForever => Manager.GetString("ErasedForever", CultureInfo.CurrentUICulture)!;
     public static string ErasedForeverOne => Manager.GetString("ErasedForeverOne", CultureInfo.CurrentUICulture)!;
-    public static string EveryAgentInASentence => Manager.GetString("EveryAgentInASentence", CultureInfo.CurrentUICulture)!;
     public static string EveryKeyItCanSee => Manager.GetString("EveryKeyItCanSee", CultureInfo.CurrentUICulture)!;
     public static string EveryRequestIsRefused => Manager.GetString("EveryRequestIsRefused", CultureInfo.CurrentUICulture)!;
     public static string EveryRequestIsRefusedValue => Manager.GetString("EveryRequestIsRefusedValue", CultureInfo.CurrentUICulture)!;
@@ -492,6 +495,8 @@ public static class Strings
     public static string ExceptPrivateKeysAndMarked => Manager.GetString("ExceptPrivateKeysAndMarked", CultureInfo.CurrentUICulture)!;
     public static string ExceptWhereReadingIsNever => Manager.GetString("ExceptWhereReadingIsNever", CultureInfo.CurrentUICulture)!;
     public static string ExceptWhereReadingIsNotNever => Manager.GetString("ExceptWhereReadingIsNotNever", CultureInfo.CurrentUICulture)!;
+    public static string ExceptWhereYouAddedAsks => Manager.GetString("ExceptWhereYouAddedAsks", CultureInfo.CurrentUICulture)!;
+    public static string ExceptWhereYouAddedAsksOrNever => Manager.GetString("ExceptWhereYouAddedAsksOrNever", CultureInfo.CurrentUICulture)!;
     public static string ExitFullScreen => Manager.GetString("ExitFullScreen", CultureInfo.CurrentUICulture)!;
     public static string Expired => Manager.GetString("Expired", CultureInfo.CurrentUICulture)!;
     public static string ExpiredDaysAgo => Manager.GetString("ExpiredDaysAgo", CultureInfo.CurrentUICulture)!;
@@ -698,6 +703,7 @@ public static class Strings
     public static string InstallsWhenYouQuitTodayFromValue => Manager.GetString("InstallsWhenYouQuitTodayFromValue", CultureInfo.CurrentUICulture)!;
     public static string InstallsWhenYouQuitTomorrowFromValue => Manager.GetString("InstallsWhenYouQuitTomorrowFromValue", CultureInfo.CurrentUICulture)!;
     public static string Internet => Manager.GetString("Internet", CultureInfo.CurrentUICulture)!;
+    public static string IsNowInValue => Manager.GetString("IsNowInValue", CultureInfo.CurrentUICulture)!;
     public static string IsThisTheSameVaultMoved => Manager.GetString("IsThisTheSameVaultMoved", CultureInfo.CurrentUICulture)!;
     public static string Issuer => Manager.GetString("Issuer", CultureInfo.CurrentUICulture)!;
     public static string ItAsksYouEachTimeUnlessYouAllowMore => Manager.GetString("ItAsksYouEachTimeUnlessYouAllowMore", CultureInfo.CurrentUICulture)!;
@@ -1786,10 +1792,8 @@ public static class Strings
     public static string WarnBeforeACertificateExpiresHelp => Manager.GetString("WarnBeforeACertificateExpiresHelp", CultureInfo.CurrentUICulture)!;
     public static string WarnsAtXDays => Manager.GetString("WarnsAtXDays", CultureInfo.CurrentUICulture)!;
     public static string WarnsAtXDaysOne => Manager.GetString("WarnsAtXDaysOne", CultureInfo.CurrentUICulture)!;
-    public static string WasAtAndIsNowAtValue => Manager.GetString("WasAtAndIsNowAtValue", CultureInfo.CurrentUICulture)!;
     public static string WasIn => Manager.GetString("WasIn", CultureInfo.CurrentUICulture)!;
     public static string WasInAndIsNowInValue => Manager.GetString("WasInAndIsNowInValue", CultureInfo.CurrentUICulture)!;
-    public static string WasSomewhereAndIsNowInValue => Manager.GetString("WasSomewhereAndIsNowInValue", CultureInfo.CurrentUICulture)!;
     public static string Weak => Manager.GetString("Weak", CultureInfo.CurrentUICulture)!;
     public static string WebAddressStart => Manager.GetString("WebAddressStart", CultureInfo.CurrentUICulture)!;
     public static string Website => Manager.GetString("Website", CultureInfo.CurrentUICulture)!;

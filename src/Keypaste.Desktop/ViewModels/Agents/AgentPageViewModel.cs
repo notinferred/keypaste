@@ -416,10 +416,11 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         if (_access.KeysNotSecret > 0)
         {
             var isNever = marked == AccessRule.Block;
+            var isAskedSomewhere = marked == AccessRule.Allow && rows.Any(row => row is { IsGeneral: false, IsOwn: true, Answer: AccessRule.Ask });
             yield return new AgentSettingWords("not-secret", [new Word(Strings.KeysMarkedNotSecret)], SettingWords.Answer(marked))
             {
                 Signs = AnswerSigns.Of([marked]),
-                Except = !rows.Any(row => row != named && (row.Answer == AccessRule.Block) != isNever) ? string.Empty : isNever ? Strings.ExceptWhereReadingIsNotNever : Strings.ExceptWhereReadingIsNever,
+                Except = !rows.Any(row => row != named && (row.Answer == AccessRule.Block) != isNever) ? isAskedSomewhere ? Strings.ExceptWhereYouAddedAsks : string.Empty : isNever ? Strings.ExceptWhereReadingIsNotNever : isAskedSomewhere ? Strings.ExceptWhereYouAddedAsksOrNever : Strings.ExceptWhereReadingIsNever,
                 IsPart = true,
             };
         }
