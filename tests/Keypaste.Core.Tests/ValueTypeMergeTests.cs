@@ -80,6 +80,40 @@ public sealed class ValueTypeMergeTests : IDisposable
         Assert.Equal(new EntryField("Contact", true, false) { Type = FieldType.Secret }, Field(merged, "Contact"));
     }
 
+    /// <summary>Fields one copy changed keep their places in the item though the other's later edit is the version kept, and one added there comes last.</summary>
+    [Fact]
+    public void Fields_one_copy_changed_keep_their_places_beside_the_others_later_edit()
+    {
+        Change(CopyPath, vault => Assert.True(vault.SetFields(_item, [new FieldWrite("Runbook", "three"), new FieldWrite("Contact", "kim@example.com"), new FieldWrite("Zone", "z1", Type: FieldType.Text)])));
+        Change(VaultPath, vault => vault.EditItem(_item, new ItemEdit { Username = "kim" }));
+
+        using var merged = Merged();
+
+        Assert.Equal("three", merged.ReadField(_item, "Runbook"));
+        Assert.Equal(["Runbook", "Contact", "Region", "Zone"], merged.Fields(_item)!.Select(field => field.Name));
+    }
+
+    /// <summary>A field both copies added under one name is there once, in the later copy's place with its value, hidden when either copy hid it; the other value stays in the item's history.</summary>
+    [Theory]
+    [InlineData(FieldType.Secret, FieldType.Text, FieldType.Secret)]
+    [InlineData(FieldType.Text, FieldType.Secret, FieldType.Secret)]
+    [InlineData(FieldType.Text, FieldType.Text, FieldType.Text)]
+    public void A_field_both_copies_added_is_there_once_and_hidden_when_either_hid_it(FieldType earlier, FieldType later, FieldType kept)
+    {
+        Change(CopyPath, vault => Assert.True(vault.SetFields(_item, [Zone("z1", earlier)])));
+        Change(VaultPath, vault => Assert.True(vault.SetFields(_item, [Zone("z2", later), new FieldWrite("After", "x", Protect: false, Type: FieldType.Text)])));
+
+        using var merged = Merged();
+
+        Assert.Equal(["Runbook", "Contact", "Region", "Zone", "After"], merged.Fields(_item)!.Select(field => field.Name));
+        Assert.Equal("z2", merged.ReadField(_item, "Zone"));
+        Assert.Equal(new EntryField("Zone", kept == FieldType.Secret, false) { Type = kept }, Field(merged, "Zone"));
+        Assert.Equal(new EntryField("After", false, false) { Type = FieldType.Text }, Field(merged, "After"));
+        Assert.Contains("z1", merged.ReadHistory(_item)!.Select(revision => merged.ReadRevisionField(_item, revision.Index, "Zone")));
+
+        static FieldWrite Zone(string value, FieldType type) => new("Zone", value, Protect: type == FieldType.Secret, Type: type);
+    }
+
     /// <summary>An item edited in a copy keypaste 1.0.2 wrote after the update keeps its types, whether or not the vault changed it too.</summary>
     [Theory]
     [InlineData(false)]

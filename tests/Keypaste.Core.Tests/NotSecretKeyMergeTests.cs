@@ -71,6 +71,39 @@ public sealed class NotSecretKeyMergeTests : IDisposable
         });
     }
 
+    /// <summary>A key both copies added to one item is there once with the later value: it shows only when both marked it, and the mark stays either way.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void A_key_both_copies_added_to_one_item_shows_only_when_both_marked_it(bool bothMark, bool markedLast)
+    {
+        var item = EnvStore.VariableItem(_project, "PORT");
+        InOrder(markedLast, () => Edit(Theirs, vault => Add(vault, "blue", bothMark)), () => Edit(Mine, vault => Add(vault, "green", marks: true)));
+
+        InBothOrders(merged =>
+        {
+            var fields = merged.Fields(item)!;
+            Assert.Equal(["PORT", "EXTRA", "LAST"], fields.Select(field => field.Name));
+            Assert.Equal(markedLast ? "green" : "blue", merged.ReadField(item, "EXTRA"));
+            Assert.Equal((!bothMark, bothMark), (fields[1].IsProtected, fields[1].Type != FieldType.Secret));
+            Assert.True(NotSecretKeys.Has(merged, _project, "EXTRA"));
+            Assert.False(NotSecretKeys.Has(merged, _project, "LAST"));
+            Assert.True(fields[2].IsProtected);
+        });
+
+        void Add(Vault vault, string value, bool marks)
+        {
+            Assert.True(vault.SetFields(item, [new FieldWrite("EXTRA", value, Protect: true, Type: FieldType.Secret), new FieldWrite("LAST", "made-up", Protect: true, Type: FieldType.Secret)]));
+
+            if (marks)
+            {
+                NotSecretKeys.Mark(vault, _project, "EXTRA");
+            }
+        }
+    }
+
     /// <summary>One copy took the mark off and put it back, the other took it off: the two disagree, so it is hidden.</summary>
     [Fact]
     public void A_mark_put_back_in_one_copy_does_not_undo_the_other_taking_it_off()
