@@ -81,6 +81,23 @@ public sealed class AgentAccessPageTests : IDisposable
         Assert.Equal(["Project keys: Never"], Page().CanUse().Where(row => row.Place.Fields is not null).Select(Line));
     }
 
+    /// <summary>An item whose title another item has is named with its folder on its row, and only then; with a field, before it.</summary>
+    [Fact]
+    public void A_row_names_the_folder_of_an_item_whose_title_another_has()
+    {
+        AccessPlace item = new() { Vault = _vault.Current.Vault, Item = _login.Item };
+        _vault.Keep(Page().Add(item, AccessRule.Allow, null)(_vault.Current));
+        Assert.Equal("Northwind: Without asking", Row(place => place.Field is null));
+
+        _vault.Login("Personal", "northwind");
+        Assert.Equal("Northwind in Work: Without asking", Row(place => place.Field is null));
+
+        _vault.Keep(_vault.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Use, item with { Field = RequestSubject.OfField("Recovery") }, null, AccessRule.Block)));
+        Assert.Equal("Northwind in Work, Recovery: Never", Row(place => place.Field is not null));
+
+        string Row(Func<AccessPlace, bool> isIt) => Line(Page().CanUse().Single(row => row.Place.Item is not null && isIt(row.Place)));
+    }
+
     [Fact]
     public void A_yes_from_a_card_is_a_row_of_its_own()
     {

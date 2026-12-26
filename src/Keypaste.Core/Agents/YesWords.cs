@@ -96,7 +96,7 @@ public static class YesWords
         var ask = terms.Yes.Ask;
         if (terms.Sentences[0].Place.Item is not null)
         {
-            return AskWords.Names([.. terms.Sentences.Select(sentence => NameOf(ask, sentence.Place))], AskWords.LineLength, ShownName.WholeLength);
+            return AskWords.Names([.. terms.Sentences.Select(sentence => NameOf(ask, sentence.Place))], AskWords.LineLength);
         }
 
         return ask.Lasting is AccessActions.Use or AccessActions.Read && terms.Yes.Size == YesSize.Environment ? [.. Places(terms), new Word(" keys")] : Places(terms);
@@ -110,10 +110,12 @@ public static class YesWords
         var places => places[0],
     };
 
-    private static string NameOf(AgentAsk ask, AccessPlace place)
+    // The question above says the environment, so there a folder is named only where that doesn't tell the item from another.
+    private static IReadOnlyList<Word> NameOf(AgentAsk ask, AccessPlace place)
     {
         var key = ask.Keys.First(key => string.Equals(key.Item, place.Item, StringComparison.OrdinalIgnoreCase) && (place.Field is null || place.Field == key.Field));
-        return ask.NameOf(key).Text;
+        var needsFolder = ask.PlaceOf(key) is null ? key.HasNamesake : key.HasNamesakeThere;
+        return [new Word(ShownName.Of(ask.NameOf(key).Text, ShownName.WholeLength), IsName: true), .. SettingWords.InFolder(needsFolder ? key.Where : null)];
     }
 
     private static string Except(IReadOnlyList<AskedPlace> still) => still.Count switch

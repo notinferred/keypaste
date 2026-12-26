@@ -45,7 +45,8 @@ public sealed partial class ApproverHandler
         var facts = _source.Facts(name);
         List<AskedPlace> places = item is null ? [] : [.. access.Linked.StagesOf(item).Select(stage => access.Linked.PlaceNamed(stage.Project, stage.Stage))];
         var at = place ?? (places is [var only] ? only : null);
-        var hasNamesake = access.Linked.HasNamesake(name, item, at?.Stage);
+        var hasNamesake = access.Linked.HasNamesake(name, item);
+        var hasNamesakeThere = hasNamesake && at is not null && access.Linked.HasNamesake(name, item, at.Stage);
 
         return
         [
@@ -60,6 +61,7 @@ public sealed partial class ApproverHandler
             Where = name.GroupPath,
             Folder = name.GroupPath,
             HasNamesake = hasNamesake,
+            HasNamesakeThere = hasNamesakeThere,
             In = at,
             Elsewhere = [.. places.Where(other => other != at)],
             IsOnlySecret = facts.Secrets is [var secret] && secret == each,

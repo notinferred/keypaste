@@ -135,7 +135,10 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
 
     /// <summary>Names in a sentence, as many as the line has room for and then how many more, so a list is never cut without saying so.</summary>
     internal static IReadOnlyList<Word> Names(IReadOnlyList<string> names, int room, int most = ShownName.MaximumLength) =>
-        Listed([.. names.Select(name => (IReadOnlyList<Word>)[new Word(ShownName.Of(name, most), IsName: true)])], room).Words;
+        Names([.. names.Select(name => (IReadOnlyList<Word>)[new Word(ShownName.Of(name, most), IsName: true)])], room);
+
+    /// <summary>Names already in words, as many as there is room for.</summary>
+    internal static IReadOnlyList<Word> Names(IReadOnlyList<IReadOnlyList<Word>> names, int room) => Listed(names, room).Words;
 
     private static Line Listed(IReadOnlyList<IReadOnlyList<Word>> all, int room)
     {
@@ -347,7 +350,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         key.Item != other.Item && ask.PlaceOf(key) == ask.PlaceOf(other) && string.Equals(key.Title, other.Title, StringComparison.OrdinalIgnoreCase);
 
     // Whether an environment doesn't say which item a key is, so Details says its folder too.
-    private static bool NeedsFolder(AgentAsk ask, AskedKey key) => ask.PlaceOf(key) is not null && (key.HasNamesake || ask.Keys.Any(other => IsNamedAs(ask, other, key)));
+    private static bool NeedsFolder(AgentAsk ask, AskedKey key) => ask.PlaceOf(key) is not null && (key.HasNamesakeThere || ask.Keys.Any(other => IsNamedAs(ask, other, key)));
 
     // Whether two rows could be taken for one another, or one leaves out part of what it says. One the card's width cuts is the window's to see.
     private static bool ReadAlike(IReadOnlyList<AskRow> rows) =>
@@ -384,7 +387,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             AskedFor.Trash or AskedFor.DeleteForever => ask.Keys.Select(key => key.Title),
             _ => [],
         };
-        return said.LeavesOut || given.Any(name => !shown.Contains(name)) || (!ask.IsPick && ask.Keys.Any(key => NeedsFolder(ask, key)))
+        return said.LeavesOut || given.Any(name => !shown.Contains(name)) || ask.Keys.Any(key => NeedsFolder(ask, key))
             || said.Question.Contains('…', StringComparison.Ordinal) || said.Lines.Skip(1).Any(IsCutShort)
             || (ask.For is AskedFor.Command or AskedFor.Read && ask.Keys.DistinctBy(key => ask.NameOf(key).Text, StringComparer.Ordinal).Count() < ask.Keys.Count);
     }

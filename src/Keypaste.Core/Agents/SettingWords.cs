@@ -108,6 +108,12 @@ public static class SettingWords
         };
     }
 
+    /// <summary>What follows an item's name where another item has it too.</summary>
+    /// <param name="folder">Its folder, empty at the top of the vault; null where its name alone tells it.</param>
+    /// <returns>The words, none for null.</returns>
+    public static IReadOnlyList<Word> InFolder(string? folder) =>
+        folder is null ? [] : [new Word(" in "), folder.Length > 0 ? new Word(ShownName.Of(folder, ShownName.WholeLength), IsName: true) : new Word("your vault")];
+
     /// <summary>A group of fields keypaste 1.0.2 had one rule for.</summary>
     /// <param name="fields">The group.</param>
     /// <returns>The words.</returns>

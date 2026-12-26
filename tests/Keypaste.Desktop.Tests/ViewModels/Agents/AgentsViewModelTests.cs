@@ -36,6 +36,19 @@ public sealed class AgentsViewModelTests
         Assert.Equal(["2 min ago", "8 min ago", "9:38"], page.Today.Select(row => row.When));
     }
 
+    /// <summary>What is added for good is chosen by its folder too where two items have one title.</summary>
+    [Fact]
+    public void Two_items_of_one_title_are_added_by_their_folders()
+    {
+        using AgentsSample on = new();
+        on.Northwind();
+        on.Northwind("Personal");
+
+        AddPlacesViewModel sheet = new("Add", on, DateTimeOffset.UnixEpoch, (_, _, _) => Task.FromResult<string?>(null), () => { });
+
+        Assert.Equal(["Northwind in Work", "Northwind in Personal"], sheet.Rows.Select(row => row.Name).Where(name => name.StartsWith("Northwind", StringComparison.Ordinal)));
+    }
+
     /// <summary>One note says why no request is answered and does the one thing that helps; an exact reason takes the general one's place.</summary>
     [Theory]
     [InlineData(false, null, "Agents can’t reach this vault, because keypaste isn’t listening for them.", "lock")]

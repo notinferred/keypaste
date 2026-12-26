@@ -192,6 +192,18 @@ public sealed class AgentYesTests : IDisposable
         Assert.Equal(AccessRule.Ask, Ask(AskedFor.Command).Decide(_vault.Current, _now).Answer);
     }
 
+    /// <summary>The step that allows an item for good names its folder where the card's question doesn't tell it from another of its title.</summary>
+    [Fact]
+    public void AYesForAnItemWithANamesake_NamesItsFolder()
+    {
+        Assert.Equal("Cloudflare DNS token", Covers(Ask(AskedFor.Pick)));
+        Assert.Equal("Cloudflare DNS token in Work", Covers(Ask(AskedFor.Pick) with { Keys = [_cloudflare with { HasNamesake = true }] }));
+        Assert.Equal("DATABASE_URL", Covers(Ask(AskedFor.Read) with { Keys = [_database with { Where = "first shop", HasNamesake = true }] }));
+        Assert.Equal("DATABASE_URL in first shop", Covers(Ask(AskedFor.Read) with { Keys = [_database with { Where = "first shop", HasNamesake = true, HasNamesakeThere = true }] }));
+
+        string Covers(AgentAsk ask) => Word.Join(YesWords.Rows(YesTerms.Of(AgentYes.First(ask, _vault, _now)! with { Size = YesSize.Key }, _vault, _now), _now)[0].Value);
+    }
+
     /// <summary>A yes says nothing of making or replacing secrets, which its card doesn't show.</summary>
     [Theory]
     [InlineData(false)]

@@ -223,7 +223,7 @@ public sealed class AskWordsTests
         var words = AskWords.Of(ask with { Keys = keys });
 
         Assert.Equal(["first shop", "second shop", "shopfront dev"], words.Rows.Select(row => row.Place));
-        Assert.False(words.IsCut);
+        Assert.True(words.IsCut, "a folder stands where the environment would, so Details says both");
         Assert.Equal(["Stripe: shopfront dev · first shop", "Stripe: shopfront dev · second shop", "Other: shopfront dev"], Keys(words));
     }
 
@@ -232,7 +232,7 @@ public sealed class AskWordsTests
     public void AnItemWithANamesake_SaysItsFolder()
     {
         var ask = Ask(AskedFor.Trash, "", "Stripe") with { In = _shop };
-        var words = AskWords.Of(ask with { Keys = [ask.Keys[0] with { Where = "first shop", HasNamesake = true }] });
+        var words = AskWords.Of(ask with { Keys = [ask.Keys[0] with { Where = "first shop", HasNamesakeThere = true }] });
 
         Assert.True(words.IsCut);
         Assert.Equal(["Project: shopfront dev", "Kept in: first shop", "Key: Stripe", "Agent: claude-code"], words.Facts.Select(Say));

@@ -36,7 +36,7 @@ internal sealed partial class AddPlacesViewModel : AgentSheetViewModel
             true,
             vault with { Project = place.ProjectId, Stage = place.EnvironmentId, Names = new ProjectNames(place.Project, place.Environment) })));
         Group(Strings.Folders, access.Holds.Folders.Select(folder => (ShownName.Of(folder.Name, AgentPageViewModel.LongestName), "folder", false, vault with { Folder = folder.Id, FolderName = folder.Name })));
-        Group(Strings.Items, access.Holds.Items.Select(item => (ShownName.Of(item.Title, AgentPageViewModel.LongestName), item.Icon, item.IsName, vault with { Item = item.Id })));
+        Group(Strings.Items, access.Holds.Items.Select(item => (ShownName.Of(item.Title, AgentPageViewModel.LongestName) + Word.Join(SettingWords.InFolder(access.Current.FolderToTellApart(item.Id))), item.Icon, item.IsName, vault with { Item = item.Id })));
 
         FindWords = UseText.SearchItems(access.Holds.Items.Count);
         Answer = new AgentSettingRow(Said());

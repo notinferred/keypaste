@@ -59,8 +59,11 @@ public sealed record AskedKey(string Name, string Title, string? Item, RequestSu
     /// <summary>Where the person keeps it, such as its folder, to tell two of one title apart.</summary>
     public string Where { get; init; } = string.Empty;
 
-    /// <summary>Whether another item of its title is where a line says this one is, so only its folder tells the two apart.</summary>
+    /// <summary>Whether another item in the vault has its title, so a line that says no environment names its folder.</summary>
     public bool HasNamesake { get; init; }
+
+    /// <summary>Whether another item in its environment has its title, so its folder is named beside the environment too.</summary>
+    public bool HasNamesakeThere { get; init; }
 
     /// <summary>The environment it is in, where a request is about keys from more than one; null for the request's own (<see cref="AgentAsk.In"/>).</summary>
     public AskedPlace? In { get; init; }

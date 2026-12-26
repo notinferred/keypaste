@@ -446,7 +446,7 @@ internal sealed class AccessRows
     private IReadOnlyList<Word> NamedItem(string item, RequestSubject? field)
     {
         var title = _itemName(item);
-        return [.. SettingWords.Place(new AccessPlace { Item = item }, _itemName), .. field is null || string.Equals(field.Name, title, StringComparison.Ordinal) ? [] : (IEnumerable<Word>)[new Word(", "), new Word(ShownName.Of(field.Name), IsName: true)]];
+        return [.. SettingWords.Place(new AccessPlace { Item = item }, _itemName), .. SettingWords.InFolder(_access.FolderToTellApart(item)), .. field is null || string.Equals(field.Name, title, StringComparison.Ordinal) ? [] : (IEnumerable<Word>)[new Word(", "), new Word(ShownName.Of(field.Name), IsName: true)]];
     }
 
     private IReadOnlyList<Word> Named(AccessSentence sentence)

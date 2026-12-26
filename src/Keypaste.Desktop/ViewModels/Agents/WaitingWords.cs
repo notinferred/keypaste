@@ -43,9 +43,7 @@ internal static class WaitingWords
         (key.In ?? ask.In) is { } place ? [Name(place.Project), new($" {ShownName.Of(place.Environment)}")] : [Item(key.Title), .. Folder(key)];
 
     // The folder, where the title alone would say another item too.
-    private static IReadOnlyList<Word> Folder(AskedKey key) => key.HasNamesake ? InFolder(key.Where) : [];
-
-    internal static IReadOnlyList<Word> InFolder(string folder) => [new(" in "), folder.Length > 0 ? Name(folder) : new("your vault")];
+    private static IReadOnlyList<Word> Folder(AskedKey key) => SettingWords.InFolder(key.HasNamesake ? key.Where : null);
 
     private static Word Name(string name) => new(ShownName.Of(name), IsName: true);
 

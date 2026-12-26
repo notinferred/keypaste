@@ -356,10 +356,18 @@ public sealed class LinkedAccess : IAccessReader
     /// <param name="name">The item.</param>
     /// <param name="item">Its UUID as hex, or null for one not made yet.</param>
     /// <param name="place">The environment a line says it is in, or null.</param>
-    internal bool HasNamesake(EntryName name, string? item, KeyStage? place) => _map.Items.Any(other =>
+    internal bool HasNamesake(EntryName name, string? item, KeyStage? place = null) => _map.Items.Any(other =>
         !string.Equals(other.Id, item, StringComparison.OrdinalIgnoreCase)
         && string.Equals(other.Name?.Title, name.Title, StringComparison.OrdinalIgnoreCase)
         && (place is null || StagesOf(other.Id).Contains(place)));
+
+    /// <summary>The folder that tells a live item from another of its title, empty at the top of the vault; null where its title alone does.</summary>
+    /// <param name="item">Its UUID as hex.</param>
+    public string? FolderToTellApart(string item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return _map.Find(item) is [{ Name: { } name }, ..] && HasNamesake(name, item) ? name.GroupPath : null;
+    }
 
     /// <summary>A live item's attachments, by its UUID as hex.</summary>
     internal IEnumerable<RequestSubject> AttachmentsOf(string item) => _map.Find(item).SelectMany(held => held.Subjects).Where(subject => subject.IsAttachment);

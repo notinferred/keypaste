@@ -280,9 +280,9 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
     }
 
     /// <summary>An item in no project, which its rows name.</summary>
-    internal AskedKey Northwind()
+    internal AskedKey Northwind(string folder = "Work")
     {
-        var login = Access.Login("Work", "Northwind");
+        var login = Access.Login(folder, "Northwind");
         Holds = Holds with { Items = [.. Holds.Items, new HeldItem(login.Item!, "Northwind", "globe")] };
         return login;
     }
