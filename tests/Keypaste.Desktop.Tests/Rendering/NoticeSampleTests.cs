@@ -9,6 +9,8 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
 
+// Drawing a Settings page changes this process's HOME, which a vault's identity is made from, so no other test runs beside these.
+[Collection(nameof(HomeChanged))]
 [Trait("Level", "UI")]
 public sealed class NoticeSampleTests
 {
@@ -209,3 +211,6 @@ public sealed class NoticeSampleTests
             check(window, Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(root.Content).DataContext));
         });
 }
+
+[CollectionDefinition(nameof(HomeChanged), DisableParallelization = true)]
+public sealed class HomeChanged;
