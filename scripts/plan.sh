@@ -299,9 +299,9 @@ selftest() {
     branch src/Keypaste.Core/Vault.cs
   check 'a CLI change plans the extension too' 'backend desktop extension' branch src/Keypaste.Cli/Program.cs
   check 'a Core.Tests file only the desktop also compiles plans both' 'backend desktop' \
-    branch tests/Keypaste.Core.Tests/ManualClock.cs
+    branch tests/Keypaste.Core.Tests/DemoKeys.cs
   check 'AppDriver, which the compat gate and the extension build, plans all three' 'backend desktop extension' \
-    branch tests/Keypaste.AppDriver/Program.cs tests/Keypaste.Core.Tests/ClaimedVault.cs
+    branch tests/Keypaste.AppDriver/Program.cs tests/Keypaste.Core.Tests/ClaimedVault.cs tests/Keypaste.Core.Tests/ManualClock.cs
   check 'the fake browser, which the desktop gates start, plans the desktop too' 'backend desktop' \
     branch tests/Keypaste.FakeBrowser/Program.cs
   # WorkflowRulesTests reads these, and ci's rules job runs it for a change beyond documents that plans no backend.
