@@ -114,6 +114,9 @@ public sealed record AttachRequest(string Vault)
     /// <remarks>It lets a bridge reach only answers to its own identical requests, and proves nothing about who it is (THREATS.md T-3).</remarks>
     public string? Bridge { get; init; }
 
+    /// <summary>How long the call this attachment is for has waited for the vault to be unlocked, in whole seconds on the wire, so its agent is answered before the tool ends the call; zero from an older bridge.</summary>
+    public TimeSpan Waited { get; init; }
+
     /// <summary>
     /// The KeePassXC-Browser build a browser relay attaches for, as its browser named the caller, which makes this a browser's
     /// attachment; null from a bridge, a runner or a terminal.

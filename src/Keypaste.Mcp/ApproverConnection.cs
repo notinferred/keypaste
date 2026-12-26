@@ -338,6 +338,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
         {
             // The client giving up, its closing standard input and the bound each withdraw the request
             // the same way, and the owner's reply to the withdrawal is still read.
+            var called = Clock.GetTimestamp();
             using var bounded = new CancellationTokenSource(bound, Clock);
             using var withdrawing = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, InputEnded, bounded.Token);
             LineWaits.Extend(bounded);
@@ -376,7 +377,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
                         return new(null, ApproverOutcome.NotStarted);
                     case UnlockHoldOutcome.Unlocked:
                         bounded.CancelAfter(bound);
-                        (client, attached, outcome) = await AttachedAfterUnlockAsync(lane, withdrawn).ConfigureAwait(false);
+                        (client, attached, outcome) = await AttachedAfterUnlockAsync(lane, called, withdrawn).ConfigureAwait(false);
                         break;
                 }
             }
@@ -490,13 +491,13 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     }
 
     /// <summary>Attaches to the owner an unlock just started, which may take a moment to listen.</summary>
-    private async ValueTask<(ApproverClient? Client, AttachReply? Attached, ApproverOutcome Outcome)> AttachedAfterUnlockAsync(Lane lane, CancellationToken cancellationToken)
+    private async ValueTask<(ApproverClient? Client, AttachReply? Attached, ApproverOutcome Outcome)> AttachedAfterUnlockAsync(Lane lane, long called, CancellationToken cancellationToken)
     {
         (ApproverClient? Client, AttachReply? Attached, ApproverOutcome Outcome) attached = (null, null, ApproverOutcome.Unreachable);
 
         for (var attempt = 0; attempt < 4 && attached.Outcome is ApproverOutcome.Unreachable or ApproverOutcome.OutOfReach && !cancellationToken.IsCancellationRequested; attempt++)
         {
-            attached = await AttachedAsync(lane, cancellationToken).ConfigureAwait(false);
+            attached = await AttachedAsync(lane, cancellationToken, Clock.GetElapsedTime(called)).ConfigureAwait(false);
         }
 
         return attached;
@@ -533,7 +534,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     /// <summary>Connects the lane if need be and attaches, reconnecting once if an idle connection has died.</summary>
     private async ValueTask<(ApproverClient? Client, AttachReply? Attached, ApproverOutcome Outcome)> AttachedAsync(
         Lane lane,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        TimeSpan waited = default)
     {
         for (var attempt = 0; attempt < 2; attempt++)
         {
@@ -544,7 +546,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
                 return (null, null, outOfReach ? ApproverOutcome.OutOfReach : ApproverOutcome.Unreachable);
             }
 
-            var attached = await client.AttachAsync(new AttachRequest(vaultPath) { Client = Client, Exposure = Exposure, Bridge = _bridge }, cancellationToken).ConfigureAwait(false);
+            var attached = await client.AttachAsync(new AttachRequest(vaultPath) { Client = Client, Exposure = Exposure, Bridge = _bridge, Waited = waited }, cancellationToken).ConfigureAwait(false);
 
             if (attached is not null)
             {

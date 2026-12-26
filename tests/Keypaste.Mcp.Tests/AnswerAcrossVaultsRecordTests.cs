@@ -123,10 +123,6 @@ public sealed class AnswerAcrossVaultsRecordTests
     /// <summary>Nobody is there to ask, and a search asks nobody.</summary>
     private sealed class Nobody : IApprovalChannel
     {
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => ValueTask.FromResult(ApprovalAnswer.Denied);
-
-        public ValueTask<ApprovalAnswer> AskAsync(ItemChangePrompt prompt, CancellationToken cancellationToken) => ValueTask.FromResult(ApprovalAnswer.Denied);
-
-        public ValueTask<SaveAnswer> AskToSaveAsync(SavePrompt prompt, CancellationToken cancellationToken) => ValueTask.FromResult(new SaveAnswer(ApprovalAnswer.Denied, Value: null));
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) => ValueTask.FromResult(new CardAnswer(ApprovalAnswer.Denied));
     }
 }

@@ -436,6 +436,7 @@ internal sealed record LogRow
             return entry.Method switch
             {
                 "timed-out" => ("No answer", LogTone.Muted),
+                "cancelled" when Is(entry.Reason, ApprovalAnswers.StoppedWaiting) => ("Agent stopped waiting", LogTone.Muted),
                 "unchanged" => ("Unchanged", LogTone.Muted),
                 // Refused without a prompt: the person denied the same name earlier in this unlock (DESIGN screen 8A).
                 "name-denied" => ("Refused unasked · until the vault locks", LogTone.Muted),
@@ -449,7 +450,8 @@ internal sealed record LogRow
             "prompt" when entry.Actor == AuditActor.Hook => ("Allowed in this terminal", LogTone.Ok),
             "shell-grant" => ("Loaded again in that terminal", LogTone.Ok),
             "prompt" when Is(entry.Tool, AuditTools.Save) => ("Approved by you", LogTone.Ok),
-            "prompt" when entry.Reason is ApproverHandler.ApprovedUntilLocked or ApproverHandler.PickedUntilLocked => (AllowedUntilLock, LogTone.Ok),
+            "prompt" when entry.Reason.StartsWith(ApproverHandler.KeptForLater, StringComparison.Ordinal) => (Strings.AlwaysAllowed, LogTone.Ok),
+            "prompt" when entry.Reason is ApproverHandler.ApprovedUntilLocked or ApproverHandler.PickedUntilLocked || entry.Reason.StartsWith(ApproverHandler.KeptUntilLocked, StringComparison.Ordinal) => (AllowedUntilLock, LogTone.Ok),
             "prompt" => (entry.GrantedSeconds is > 0 and var seconds ? $"Allowed for {Lifetime(TimeSpan.FromSeconds(seconds))}" : Strings.AllowedOnce, LogTone.Ok),
             "always-allowed" => (Strings.AlwaysAllowed, LogTone.Ok),
             "until-locked" => (AllowedUntilLock, LogTone.Ok),

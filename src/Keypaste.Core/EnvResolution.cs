@@ -162,7 +162,7 @@ public sealed record EnvPreview(string Project, IReadOnlyList<string> Keys)
     /// <summary>Where each variable's value lives, in <see cref="Keys"/> order, a literal having none; empty for a preview made without a vault.</summary>
     public IReadOnlyList<EnvSource> Sources { get; init; } = [];
 
-    /// <summary>Whether an entry of the set belongs to a protected environment by any of its own tags, so its release is asked live with Allow once only.</summary>
+    /// <summary>Whether an entry of the set belongs to a protected environment by any of its own tags, so a person asked before it did is asked again.</summary>
     public bool RequiresLiveApproval { get; init; }
 
     /// <summary>Whether another preview names the same keys, from the same entries, under the same protection; an entry made later under the same name is another.</summary>
@@ -275,18 +275,6 @@ public sealed class EnvResolved
     /// <summary>This set, with what settling its variables on more than one item found.</summary>
     internal EnvResolved WithSettling(IReadOnlyList<EnvClash> clashes, IReadOnlyList<EnvSettled> settled) =>
         clashes.Count == 0 && settled.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Missing = Missing, Clashes = clashes, Settled = settled };
-
-    /// <summary>This released set with values the person typed for this one command added after its own, which no item holds.</summary>
-    /// <param name="typed">Each typed value under the name the set gives it.</param>
-    /// <returns>The set with them; a refused set, or none typed, as it is.</returns>
-    public EnvResolved Including(IReadOnlyList<EnvVariable> typed)
-    {
-        ArgumentNullException.ThrowIfNull(typed);
-
-        return typed.Count == 0 || Outcome != EnvOutcome.Resolved
-            ? this
-            : new(Project, Profile, Outcome, [.. Variables, .. typed], Problems, Sources, RequiresLiveApproval, Fills, _refusal);
-    }
 
     /// <summary>The source entries, each once, in the order their first variable comes out.</summary>
     public IReadOnlyList<EntryName> Entries => [.. Sources.Select(source => source.Entry).Distinct()];

@@ -1,71 +1,20 @@
-using Keypaste.Core.Agents;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Approval;
 
-/// <summary>Whether a variable or field asked for is held in its stage, held only in another stage of its project, or held nowhere.</summary>
-public enum ValueHolding
-{
-    /// <summary>The stage, or the item, holds it: the request is a request for a stored value.</summary>
-    Held = 0,
-
-    /// <summary>The stage lacks it and another stage of the project holds it.</summary>
-    HeldInOtherStage = 1,
-
-    /// <summary>Nothing holds it.</summary>
-    Missing = 2,
-}
-
-/// <summary>What keypaste does with a request for a value.</summary>
-public enum ValueStep
-{
-    /// <summary>A held value: asked and released as a request for that field is (Deny, Allow once, Always allow by the rules).</summary>
-    Release = 0,
-
-    /// <summary>Refused without a prompt.</summary>
-    Refuse = 1,
-
-    /// <summary>The other stage's value is offered first; Enter another value opens the value prompt.</summary>
-    OfferReuse = 2,
-
-    /// <summary>The value prompt: the person types it, or denies.</summary>
-    AskValue = 3,
-}
-
-/// <summary>What a request for a value comes to before anybody is asked.</summary>
-/// <param name="Step">What happens.</param>
-/// <param name="UseOnce">Whether a value prompt offers Use once.</param>
-/// <param name="Method">How a refusal is recorded; <see cref="AuditMethod.Prompt"/> otherwise.</param>
-/// <param name="Refusal">keypaste's words for a refusal, or null.</param>
-public sealed record ValuePlan(ValueStep Step, UseOnceOffer UseOnce, AuditMethod Method, string? Refusal);
-
 /// <summary>
-/// The rules for a value an agent asks for: the request's shape, and what keypaste does before anybody is
-/// asked. One place, so the bridge, the owner and every front end decide alike.
+/// The shape of a request for a value by what it is for, and how its line says where a value came from. One place, so the bridge, the owner
+/// and every front end decide alike.
 /// </summary>
 /// <remarks>
-/// <para>
-/// A held value is a request for a stored value and follows its own approval. A value nothing holds is typed by the person in
-/// keypaste's prompt and never reaches the agent (SECURITY.md law 2): Use once goes into one command, a save or a link writes the
-/// vault, asked every time and never under a read's Always allow. A stage that lacks a variable another stage of its project holds
-/// is offered that value first, never assumed, and a protected stage is never offered another stage's value (THREATS.md T-78).
-/// </para>
-/// <para>
-/// The category Block refuses without a prompt, as it refuses a read. A name the person denied in this unlock is refused without a
-/// prompt, for the same requester, until the vault locks, and the refusal is recorded (THREATS.md T-77).
-/// </para>
+/// A held value is a request for a stored value and follows its own approval. A value nothing holds is typed by the person on keypaste's
+/// card, asked every time, and never reaches the agent (SECURITY.md law 2). A stage that lacks a variable another stage of its project holds
+/// is offered that value, never assumed, and a protected stage is never offered another stage's value (THREATS.md T-78).
 /// </remarks>
 public static class ValueRequestRules
 {
-    /// <summary>How long a value typed with Use once waits for the agent's run: long enough to start it, short enough not to linger.</summary>
-    public static readonly TimeSpan OneUseWindow = TimeSpan.FromMinutes(2);
-
     /// <summary>Where a typed value came from, as its audit line records it.</summary>
     public const string TypedByThePerson = "typed by the person";
-
-    /// <summary>Where a value the person chose among a prompt's suggestions came from, as its audit line records it.</summary>
-    public const string HeldUnderAnotherName = "a value the vault holds under another name, chosen by the person";
 
     /// <summary>Where a value copied from another stage came from, as its audit line records it.</summary>
     public const string FromAnotherStage = "another stage's value, chosen by the person";
@@ -129,36 +78,5 @@ public static class ValueRequestRules
             || (CredentialFields.IsAgentCustom(request.Field) && !CredentialFields.IsPasskey(request.Field))
                 ? null
                 : new CredentialRequestProblem("field", "is password or a custom field's name");
-    }
-
-    /// <summary>What happens to a request before anybody is asked.</summary>
-    /// <param name="forField">Whether it names an item's field rather than a project's variable.</param>
-    /// <param name="stage">The stage asked for; empty for a field.</param>
-    /// <param name="holding">What holds the value.</param>
-    /// <param name="rule">The rule for the value's category for this requester: a project variable's, or a custom field's.</param>
-    /// <param name="runs">Whether this agent may run commands, which Use once needs.</param>
-    /// <returns>The plan.</returns>
-    public static ValuePlan Plan(bool forField, string stage, ValueHolding holding, AccessRule rule, bool runs)
-    {
-        ArgumentNullException.ThrowIfNull(stage);
-
-        if (rule == AccessRule.Block)
-        {
-            return new ValuePlan(ValueStep.Refuse, UseOnceOffer.Offered, AuditMethod.Blocked, $"{(forField ? "custom fields" : "project variables")} are blocked for this agent");
-        }
-
-        if (holding == ValueHolding.Held)
-        {
-            return new ValuePlan(ValueStep.Release, UseOnceOffer.Offered, AuditMethod.Prompt, null);
-        }
-
-        var useOnce = forField ? UseOnceOffer.ForField
-            : !runs ? UseOnceOffer.RunOff
-            : UseOnceOffer.Offered;
-
-        // Offered, never assumed, and never for a protected stage, whose value must be its own.
-        return holding == ValueHolding.HeldInOtherStage && !forField && !EnvProfileNames.IsProtected(stage)
-            ? new ValuePlan(ValueStep.OfferReuse, useOnce, AuditMethod.Prompt, null)
-            : new ValuePlan(ValueStep.AskValue, useOnce, AuditMethod.Prompt, null);
     }
 }

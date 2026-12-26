@@ -1,8 +1,6 @@
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
-using Keypaste.Core.Clients;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 
@@ -19,16 +17,11 @@ public sealed partial class SessionAuthority
     /// <para>
     /// The order is the security property. Admitted; the request's shape; this computer's rules and what the bridge may see; then
     /// the vault read for what holds the value, before anybody is asked. A held value is asked for, released and recorded exactly as a
-    /// request for its field is, under the same rules, Always allow included. A value nothing holds is refused unasked when its
-    /// category is Blocked for this agent or the person denied that name for this agent in this unlock; otherwise the person is
-    /// asked, another stage's value first where one is offered, and what they type never goes into the reply. The values the vault
-    /// holds under other names that the request likely means are found before anybody is asked, whether or not any matches, and shown
-    /// only in the person's prompt: the reply is the same whether or not one was found, unless the person chose one (T-77).
+    /// request for its field is, under the same rules, Always allow included. A value nothing holds is asked for as a save the person types
+    /// is (<see cref="SessionSaver"/>), another stage's value offered on the same card, and what they type never goes into the reply.
     /// </para>
     /// <para>
-    /// Use once is offered only to an agent with a name that may run commands, through a bridge that offers the run tool, and holds
-    /// the value for its next run of that project's stage for <see cref="ValueRequestRules.OneUseWindow"/>. Every outcome is recorded before the reply, naming where a value came
-    /// from and never the value (SECURITY.md law 3).
+    /// Every outcome is recorded before the reply, naming where a value came from and never the value (SECURITY.md law 3).
     /// </para>
     /// </remarks>
     public async ValueTask<ValueReply> RequestValueAsync(ValueRequest request, string connectionId, CancellationToken cancellationToken)
@@ -57,13 +50,12 @@ public sealed partial class SessionAuthority
             return Answer(Refused(refusal.Method, refusal.Reason));
         }
 
-        if (_values is not { } values || _environments is not { } environments)
+        if (_saver is not { } saver || _environments is not { } environments)
         {
             return Answer(Refused(AuditMethod.NoSession, _noValues) with { Session = lifetime.Id });
         }
 
-        // A suggestion's line also names the item released by its ID; the request_credential line beside it names the field.
-        bool Record(ValueReply reply, string? origin, string? item) => _recorder.Recorded(NamingItem(LineOf(reply, origin), item));
+        bool Record(ValueReply reply, string? origin) => _recorder.Recorded(LineOf(reply, origin));
 
         return await FinishedLaterAsync(
             connectionId,
@@ -83,7 +75,7 @@ public sealed partial class SessionAuthority
                 Withdrawals.AddOwner(waiting);
 
                 return await Decided(
-                    token => DecideValueAsync(request, connectionId, lifetime, values, environments, Record, waiting, token),
+                    token => DecideValueAsync(request, connectionId, lifetime, saver, environments, Record, waiting, token),
                     lifetime,
                     Refused,
                     waiting,
@@ -107,9 +99,9 @@ public sealed partial class SessionAuthority
         ValueRequest request,
         string connectionId,
         SessionLifetime lifetime,
-        SessionValues values,
+        SessionSaver saver,
         SessionEnvironments environments,
-        Func<ValueReply, string?, string?, bool> record,
+        Func<ValueReply, string?, bool> record,
         CancellationToken waiting,
         CancellationToken cancellationToken)
     {
@@ -131,27 +123,12 @@ public sealed partial class SessionAuthority
         }
 
         ValueSurvey survey;
-        IReadOnlyList<ValueSuggestion> suggestions;
-
-        // Offered as an approved read of it would be: what this agent may see, never one blocked for this agent or released as anything
-        // but its value, and never a protected stage's item, which is offered nowhere else.
-        bool MayOffer(EntryName item, string field)
-        {
-            var tags = vault.Tags(item) ?? [];
-            return !EnvProfileNames.RequiresLiveApproval(tags)
-                && access.Permits(item, tags, field)
-                && _inner.Decide(access, AskedFor.Read, item, field) is { Rule: not AccessRule.Block, Release: ReleaseForm.Value } decided
-                && FieldRelease.Reaches(decided.Type);
-        }
 
         try
         {
             survey = request.ForProject
                 ? SessionValues.SurveyVariable(vault, request.Project, request.Stage, request.Variable, request.VariableId, access)
                 : SessionValues.SurveyField(vault, request.Item, request.Field, access);
-            suggestions = survey.Holding == ValueHolding.Held
-                ? []
-                : ExistingValues.Matching(vault, survey.Variable, MayOffer);
         }
         catch (VaultException failure)
         {
@@ -170,12 +147,12 @@ public sealed partial class SessionAuthority
             return Refused(survey.RefusalMethod, refused);
         }
 
-        if (survey is { Holding: ValueHolding.Held, Holder: { } holder })
+        if (survey.Holder is { } holder)
         {
             // As a request for that field, under its rules: the reply carries the stored value, and its line is the field's.
             var held = new CredentialRequest
             {
-                Entry = TerminalEditPath(holder),
+                Entry = TerminalEdit.PathOf(holder),
                 Field = survey.HolderField,
                 Reason = request.Reason,
                 Exposure = request.Exposure,
@@ -194,6 +171,7 @@ public sealed partial class SessionAuthority
             LateAsk.Current = new LateAsk(AskedBy(connectionId), finishes: false, Hashed(ApproverProtocol.Encode(held with { Session = string.Empty, Reason = string.Empty })), request.Reason)
             {
                 AgentWaits = request.Waits,
+                Waited = WaitedBy(connectionId),
             };
             var released = await RequestThroughAsync(
                 held,
@@ -211,79 +189,40 @@ public sealed partial class SessionAuthority
             };
         }
 
-        var label = request.ClientLabel;
-        var asker = ApprovalGate.Asker(label, connectionId);
-        var place = request.ForProject ? access.Linked.PlaceNamed(survey.Project, survey.Stage) : null;
-        var ruled = _inner.DecideMissing(access, survey.Target!, survey.Variable, place);
-        var plan = ValueRequestRules.Plan(
-            !request.ForProject,
-            survey.Stage,
-            survey.Holding,
-            ruled.Rule,
-            runs: request.AllowRun && AgentNames.IsNamed(label) && access.Decide(AskedFor.Command, new AskedKey(survey.Variable, survey.Variable, null, survey.Variable, new RuledType(FieldType.Secret)), place).Rule != AccessRule.Block);
-
-        if (plan.Step == ValueStep.Refuse)
-        {
-            environments.Narrate?.Invoke($"refused {survey.Variable} for {ConnectedClient.Named(label, request.ClientName)} without asking: {plan.Refusal}");
-            return Refused(plan.Method, plan.Method == AuditMethod.Blocked ? ApproverHandler.Blocked(ruled) : plan.Refusal ?? "refused") with { Decided = plan.Method == AuditMethod.Blocked ? AuditDecider.Of(ruled) : null };
-        }
-
-        if (plan.UseOnce != UseOnceOffer.Offered && suggestions.Count == 0 && vault.WriteBlock is { } block)
-        {
-            return Refused(AuditMethod.Failed, $"{VaultWriteBlocks.Why(block)}, so no value can be saved for it");
-        }
-
-        var prompt = ValuePrompt.ForAgent(request.ClientName, label, survey.Project, survey.Stage, survey.Variable, survey.Item, request.Reason) with
-        {
-            Suggestions = suggestions,
-        };
-
         // A refusal holds this agent's next request for a value back for a minute, whichever name it asks for (T-11).
-        var decided = await values.DecideAsync(
-            new ValueAsk(prompt, survey, plan, $"value\0{asker}", asker, request.Reason, label),
-            lifetime,
-            (reply, origin) => record(reply, origin, null),
-            waiting,
-            cancellationToken).ConfigureAwait(false);
-
-        if (decided.Chosen is { } chosen)
-        {
-            var asked = new CredentialRequest
+        return Of(await saver.DecideAsync(
+            new SaveRequest
             {
-                Entry = chosen.Path,
-                Field = chosen.Field,
+                Item = survey.Item,
+                Field = survey.ForField ? survey.Variable : string.Empty,
+                Project = survey.Project,
+                Environment = survey.Stage,
+                Key = survey.ForField ? string.Empty : survey.Variable,
                 Reason = request.Reason,
                 Exposure = request.Exposure,
                 ClientName = request.ClientName,
                 ClientVersion = request.ClientVersion,
                 ClientLabel = request.ClientLabel,
-                Vault = request.Vault,
-                Session = request.Session,
-            };
-            var released = await RequestThroughAsync(
-                asked,
-                connectionId,
-                token => ValueTask.FromResult(_inner.ReleaseChosen(asked, chosen.Item, forAgent: true, token)),
-                waits: false,
-                cancellationToken).ConfigureAwait(false);
-            var used = released.Decision == AuditDecision.Granted
-                ? new ValueReply(AuditDecision.Granted, released.Method, "a person chose a value the vault holds under another name, released as its request_credential line says") { Outcome = ValueOutcome.Released, Value = released.Value, Where = released.Entry }
-                : new ValueReply(AuditDecision.Denied, released.Method, $"a person chose a value the vault holds under another name, and it was not released: {released.Reason}");
+            },
+            connectionId,
+            lifetime,
+            _inner,
+            made => record(Of(made), made.Reused ? ValueRequestRules.FromAnotherStage : ValueRequestRules.TypedByThePerson),
+            waiting,
+            cancellationToken,
+            SessionValues.OtherOf(vault, survey, _clock),
+            $"value\0{ApprovalGate.Asker(request.ClientLabel, connectionId)}").ConfigureAwait(false));
 
-            return record(used with { Value = null }, ValueRequestRules.HeldUnderAnotherName, chosen.Item)
-                ? used with { Recorded = true }
-                : Refused(AuditMethod.Failed, LoggedWrite.Unrecorded);
-        }
-
-        if (decided is { UseOnce: { } typed, Reply.Decision: AuditDecision.Granted } && label is not null)
+        static ValueReply Of(SaveReply saved) => new(saved.Decision, saved.Method, saved.Reason)
         {
-            values.HoldOneUse(new OneUseBinding(label, survey.Project, survey.Stage, survey.Variable), typed, lifetime.Id);
-        }
-
-        return decided.Reply;
+            Outcome = saved.Decision != AuditDecision.Granted ? ValueOutcome.None : saved.Reused ? ValueOutcome.Reused : ValueOutcome.Saved,
+            Where = saved.Decision == AuditDecision.Granted ? saved.Where : null,
+            Reference = saved.Reference,
+            Item = saved.Item,
+            Decided = saved.Decided,
+            Recorded = saved.Recorded,
+        };
     }
-
-    private static string TerminalEditPath(EntryName name) => TerminalEdit.PathOf(name);
 
     /// <summary>A value line naming, by its ID, the item a suggestion released from; unchanged without one.</summary>
     private static AuditRecord NamingItem(AuditRecord line, string? item) => item is null ? line : line with { Args = line.Args with { Item = item } };

@@ -50,7 +50,7 @@ public sealed class ClashRuleTests : IDisposable
             () => _log.Log,
             new SessionEnvironments(_gate, lifetime => ReferenceEquals(lifetime, _lifetime) && lifetime.IsLive ? _vault : null, _clock),
             clock: _clock,
-            values: new SessionValues(_gate, Write, _clock, narrate: null));
+            values: new SessionValues(_gate, Write, narrate: null));
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -76,13 +76,13 @@ public sealed class ClashRuleTests : IDisposable
 
         Assert.Equal(EnvOutcome.Resolved, run.Set.Outcome);
         Assert.Equal(_mine, Assert.Single(run.Set.Variables).Value);
-        Assert.Empty(_channel.ClashPrompts);
+        Assert.Equal(0, _channel.PickersAsked);
     }
 
     [Fact]
     public async Task An_agent_s_run_waits_on_the_person_s_pick_and_the_next_run_uses_it_without_asking()
     {
-        _channel.AnswerClash = prompt => new ClashAnswer(ApprovalAnswer.ApprovedOnce, prompt.Options.ToList().FindIndex(option => option.Title == "Payments"));
+        _channel.Pick = ask => ask.Keys.Single(key => key.Title == "Payments");
 
         var first = await RunAsync();
         var second = await RunAsync();
@@ -90,8 +90,9 @@ public sealed class ClashRuleTests : IDisposable
         Assert.Equal(EnvOutcome.Resolved, first.Set.Outcome);
         Assert.Equal(_other, Assert.Single(first.Set.Variables).Value);
         Assert.Equal(_other, Assert.Single(second.Set.Variables).Value);
-        var shown = Assert.Single(_channel.ClashPrompts);
-        Assert.Equal(("acme", "dev", "STRIPE_KEY", 2), (shown.Project, shown.Stage, shown.Variable, shown.Options.Count));
+        var shown = Assert.Single(_channel.Questions, question => question.Ask.IsPick).Ask;
+        Assert.Equal((AskedFor.Pick, "acme", "dev", 2), (shown.For, shown.In!.Project, shown.In.Environment, shown.Keys.Count));
+        Assert.All(shown.Keys, key => Assert.Equal("STRIPE_KEY", key.Name));
         Assert.Equal("seed the database", shown.Reason);
 
         var record = Reopened(vault => ProjectRecords.Find(vault, "acme"))!;
@@ -104,22 +105,6 @@ public sealed class ClashRuleTests : IDisposable
         Assert.Equal(("granted", "agent"), (line.GetProperty("decision").GetString(), line.GetProperty("actor").GetString()));
         Assert.DoesNotContain(_other, _log.Text(), StringComparison.Ordinal);
         Assert.DoesNotContain(_mine, _log.Text(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task The_picker_never_starts_on_a_value_an_agent_supplied_even_when_it_is_the_newest()
-    {
-        // T-79: an agent's planted value is usually the newest change, so recency alone would choose it.
-        _vault.MarkSuppliedBy(_payments, "STRIPE_KEY", new TypedMark("claude-code", "Claude Code", DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime)));
-        _vault.Save();
-        _clock.Advance(TimeSpan.FromMinutes(1));
-
-        await RunAsync();
-
-        var shown = Assert.Single(_channel.ClashPrompts);
-        var planted = shown.Options.ToList().FindIndex(option => option.Title == "Payments");
-        Assert.True(shown.Options[planted].AgentSupplied, "the planted value carries no agent origin");
-        Assert.Equal(1 - planted, shown.Preselected);
     }
 
     /// <summary>One of the two gives no value: the run asks all the same, and the other one answers.</summary>
@@ -140,11 +125,11 @@ public sealed class ClashRuleTests : IDisposable
         }
 
         _vault.Save();
-        _channel.AnswerClash = prompt => new ClashAnswer(ApprovalAnswer.ApprovedOnce, prompt.Options.ToList().FindIndex(option => option.Title == "Payments"));
+        _channel.Pick = ask => ask.Keys.Single(key => key.Title == "Payments");
 
         var run = await RunAsync();
 
-        Assert.Single(_channel.ClashPrompts);
+        Assert.Equal(1, _channel.PickersAsked);
         Assert.Equal(EnvOutcome.Resolved, run.Set.Outcome);
         Assert.Equal(_other, Assert.Single(run.Set.Variables).Value);
     }
@@ -155,9 +140,9 @@ public sealed class ClashRuleTests : IDisposable
         var run = await RunAsync();
 
         Assert.NotEqual(EnvOutcome.Resolved, run.Set.Outcome);
-        Assert.Single(_channel.ClashPrompts);
+        Assert.Equal(1, _channel.PickersAsked);
         Assert.Empty(Reopened(vault => ProjectRecords.Find(vault, "acme"))?.Picks ?? []);
-        Assert.Null(_channel.LastRunPrompt);
+        Assert.Single(_channel.Questions);
     }
 
     [Fact]

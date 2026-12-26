@@ -7,10 +7,10 @@ public sealed class CardOutlook
     private static readonly AsyncLocal<CardOutlook?> _current = new();
     private readonly Func<bool> _staysOpen;
 
-    internal CardOutlook(object? prompt, Func<bool> staysOpen, bool agentAsksAgain = false, bool followsCall = true, OpenQuestion? reopened = null)
+    internal CardOutlook(AgentQuestion? question, Func<bool> staysOpen, bool agentAsksAgain = false, bool followsCall = true, OpenQuestion? reopened = null)
     {
         FollowsCall = followsCall;
-        Prompt = prompt;
+        Question = question;
         AgentAsksAgain = agentAsksAgain;
         _staysOpen = staysOpen;
         Reopened = reopened;
@@ -25,8 +25,8 @@ public sealed class CardOutlook
     /// <summary>The question this card shows again, or null the first time it is asked.</summary>
     public OpenQuestion? Reopened { get; }
 
-    /// <summary>What the card shows, or null for one that names nothing to keep.</summary>
-    public object? Prompt { get; }
+    /// <summary>The agent's request the card shows, or null for another question, which nothing keeps.</summary>
+    public AgentQuestion? Question { get; }
 
     /// <summary>Whether the card ends when the agent's own call does. One shown again, or that no call waits on, outlasts it.</summary>
     public bool FollowsCall { get; }

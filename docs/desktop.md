@@ -276,7 +276,7 @@ When an agent asks, a card shows who is asking and what, the item, what keypaste
 
 | Answer | What it does |
 |---|---|
-| Deny | Refuses; works at once, as does `Escape` |
+| Deny | Refuses; works at once, as does `Escape`, except for a second on a card that takes the place of one that closed by itself |
 | Allow once | Releases this one value. Other cards name their own one-time answer, such as Run once, Save or Pair |
 | Always allow | For an agent with a name: keeps allowing that field to that agent. By default it lasts until the vault locks, held in memory only, and also ends when keypaste quits or any of that agent's rules changes; where Agents › Every agent makes it last until you remove it, it lasts until you remove it on the agent's page |
 

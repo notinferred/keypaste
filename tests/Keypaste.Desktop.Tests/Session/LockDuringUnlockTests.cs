@@ -183,7 +183,7 @@ public sealed class LockDuringUnlockTests : IDisposable
 
     private sealed class NobodyAnswers : IApprovalChannel
     {
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => ValueTask.FromResult(ApprovalAnswer.NoChannel);
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) => ValueTask.FromResult(new CardAnswer(ApprovalAnswer.NoChannel));
     }
 
     private string WithYubiKey()

@@ -1,14 +1,15 @@
 using System.Reflection;
-using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
+using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -1417,30 +1418,30 @@ public sealed class ShellStatusTests
 
     private sealed class NeverAnswers : IApprovalChannel
     {
-        public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
             await Task.Delay(Timeout.Infinite, cancellationToken);
-            return ApprovalAnswer.Denied;
+            return new CardAnswer(ApprovalAnswer.Denied);
         }
-
     }
 
     private sealed class AlwaysAllows : IApprovalChannel
     {
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => ValueTask.FromResult(ApprovalAnswer.AlwaysAllowed);
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(AgentCardSample.AlwaysAllow(question));
     }
 
     private sealed class AllowsEdits : IApprovalChannel
     {
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => ValueTask.FromResult(ApprovalAnswer.Denied);
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) => ValueTask.FromResult(new CardAnswer(ApprovalAnswer.Denied));
 
         public ValueTask<ApprovalAnswer> AskAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken) => ValueTask.FromResult(ApprovalAnswer.ApprovedOnce);
     }
 
     private sealed class NobodyAnswers : IApprovalChannel
     {
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(ApprovalAnswer.Denied);
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(new CardAnswer(ApprovalAnswer.Denied));
     }
 
     /// <summary>A prompt that comes down only when the test says, however long after its withdrawal.</summary>
@@ -1456,12 +1457,12 @@ public sealed class ShellStatusTests
 
         internal void ComeDown() => _down.TrySetResult();
 
-        public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
             using var withdrawal = cancellationToken.Register(() => _withdrawn.TrySetResult());
             _asked.TrySetResult();
             await _down.Task.ConfigureAwait(false);
-            return ApprovalAnswer.Denied;
+            return new CardAnswer(ApprovalAnswer.Denied);
         }
     }
 }

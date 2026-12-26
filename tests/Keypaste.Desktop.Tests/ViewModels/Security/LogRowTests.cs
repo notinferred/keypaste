@@ -1,3 +1,4 @@
+using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Online;
@@ -247,6 +248,17 @@ public sealed class LogRowTests
         var row = Row(Entry("request_credential", "denied", "timed-out") with { Entry = "Work/github", Field = "password" });
 
         Assert.Equal("No answer", row.Result);
+        Assert.Equal(LogTone.Muted, row.Tone);
+        Assert.True(row.Denied);
+    }
+
+    /// <summary>A card closes when its agent gives up, so its line says that rather than that the person refused.</summary>
+    [Fact]
+    public void A_request_its_agent_gave_up_on_says_so()
+    {
+        var row = Row(Entry("request_credential", "denied", "cancelled") with { Entry = "Work/github", Field = "password", Reason = ApprovalAnswers.StoppedWaiting });
+
+        Assert.Equal("Agent stopped waiting", row.Result);
         Assert.Equal(LogTone.Muted, row.Tone);
         Assert.True(row.Denied);
     }

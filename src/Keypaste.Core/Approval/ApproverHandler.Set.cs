@@ -28,13 +28,13 @@ public sealed partial class ApproverHandler
         ArgumentNullException.ThrowIfNull(connectionId);
 
         List<string> items = [];
-        var reply = await DecideSetAsync(request, connectionId, items, cancellationToken).ConfigureAwait(false);
+        var reply = await DecideSetAsync(request, connectionId, items, allowed: null, cancellationToken).ConfigureAwait(false);
 
         return reply with { Items = items };
     }
 
     /// <summary>Decides a set as <see cref="RequestSetAsync"/> does, adding each item it resolves to <paramref name="items"/> by its UUID.</summary>
-    private async ValueTask<SetReply> DecideSetAsync(SetRequest request, string connectionId, List<string> items, CancellationToken cancellationToken)
+    private async ValueTask<SetReply> DecideSetAsync(SetRequest request, string connectionId, List<string> items, PersonsYes? allowed, CancellationToken cancellationToken)
     {
         if (SetRequestRules.Check(request.Items, request.Reason) is { } problem)
         {
@@ -121,28 +121,31 @@ public sealed partial class ApproverHandler
 
         List<string> cooldownKeys = [.. asked.Select(field => CooldownKey(field.Entry, field.Field)).Distinct(StringComparer.Ordinal)];
 
+        // Every value of a set is asked for each time, so its card offers nothing to keep.
+        var question = Question(sight, AskedFor.Read, [.. asked.Zip(decisions).SelectMany(each => KeysOf(sight, each.First.Entry, each.First.Field, each.Second))], new Requester(request.ClientName, request.ClientLabel, request.Reason)) with { CanKeep = false };
+        var client = question.Ask.Agent;
+
+        if (allowed is not null && allowed.Question.IsSame(question))
+        {
+            return Withdrawn(shown[0], cancellationToken) is { } withdrawn ? ForSet(withdrawn, shown) : Released(asked, decisions, cooldownKeys, shown, client);
+        }
+
         if (cooldownKeys.Any(_gate.IsInCooldown))
         {
             _narrate?.Invoke($"refused a set: {Explain(ApprovalAnswer.Cooldown)}");
             return SetRefused(AuditMethod.Cooldown, Explain(ApprovalAnswer.Cooldown), shown);
         }
 
-        var prompt = SetPrompt.For(request.ClientName, request.ClientLabel, asked, request.Reason) with { Typed = [.. decisions.Select(decided => decided.Named)] };
-        var answer = await _gate.AskAsync(cooldownKeys, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
-        var client = prompt.Label ?? prompt.Client;
+        var answer = await _gate.AskAsync(cooldownKeys, question, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
 
-        if (!answer.Releases())
+        if (!answer.Allows)
         {
-            _narrate?.Invoke($"refused a set of {asked.Count} fields for {client}: {Explain(answer)}");
-            return SetRefused(answer.ToAuditMethod(), Explain(answer), shown);
+            _narrate?.Invoke($"refused a set of {asked.Count} fields for {client}: {Explain(answer.Answer)}");
+            return SetRefused(answer.Answer.ToAuditMethod(), Explain(answer.Answer), shown);
         }
 
-        if (Withdrawn(shown[0], cancellationToken) is { } withdrawn)
-        {
-            return ForSet(withdrawn, shown);
-        }
-
-        return Released(asked, decisions, cooldownKeys, shown, client);
+        // From the start again, by the rules and the vault as they are now.
+        return await DecideSetAsync(request, connectionId, items, new PersonsYes(question, answer), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Why the bridge does not let the agent name this field of this item, or null when it does.</summary>

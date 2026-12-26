@@ -60,8 +60,7 @@ readonly ENTRY_SCRATCH='acts-scratch'
 readonly PROJECT='acts'
 readonly TOOL='Claude Code'
 # A card's title names only its kind of request, never the vault, since other programs read window titles.
-readonly PROMPT="keypaste: an agent is asking for a credential"
-readonly RUN_PROMPT="keypaste: an agent wants to run a command"
+readonly PROMPT="keypaste: an agent is asking"
 readonly CR=$'\r'
 readonly TAB=$'\t'
 
@@ -366,7 +365,7 @@ perform() {
   done
   lines="$(lines_in "$AUDIT")"
   if "act_$(printf '%s' "$act" | tr - _)"; then fact performed true; else fact performed false; fi
-  [ "$act" != approve-deny ] || dismiss_left_prompt
+  [ "$act" != approve-deny ] || deny_left_card
   screenshot "$act"
   out_of_edit
   fact audit "$(lines_after "$AUDIT" "$lines" 2> /dev/null | tr -d "$CR" || true)"
@@ -553,9 +552,9 @@ click_main() {
   if drive wait id:Nav 0 > /dev/null 2>&1; then drive click id:Nav; else drive click id:RailNav; fi
 }
 
-# An expired prompt stays until it is dismissed and sits over the main window, so an act that left one dismisses it.
-dismiss_left_prompt() {
-  if drive --window "$PROMPT" window 0 > /dev/null 2>&1; then drive --window "$PROMPT" invoke id:Dismiss > /dev/null 2>&1 || true; fi
+# A card left up sits over the main window, so an act that left one denies it.
+deny_left_card() {
+  if drive --window "$PROMPT" window 0 > /dev/null 2>&1; then drive --window "$PROMPT" invoke id:Deny > /dev/null 2>&1 || true; fi
 }
 
 # --- the vault through the CLI --------------------------------------------------------------------
@@ -964,7 +963,7 @@ ask_run() {
   mcp_say "$(jq -cn --argjson id "$1" --arg dir "$(native "$RUN_DIR")" --arg project "$PROJECT" \
     '{jsonrpc: "2.0", id: $id, method: "tools/call", params: {name: "run", arguments: {command: $ARGS.positional, directory: $dir, project: $project, reason: "R.1a: the project'\''s child"}}}' \
     --args "${CHILD[@]}")"
-  drive --window "$RUN_PROMPT" window 60
+  drive --window "$PROMPT" window 60
 }
 
 run_client() {
@@ -982,7 +981,7 @@ run_exited() {
 refuse_run() {
   attempt refused-client run_client "$CURRENT-refused" || return 1
   attempt refused-prompt ask_run 3 || { mcp_finish; return 1; }
-  attempt refuse press "$RUN_PROMPT" Deny || { mcp_finish; return 1; }
+  attempt refuse press "$PROMPT" Deny || { mcp_finish; return 1; }
   attempt refused replied 60 3 || { mcp_finish; return 1; }
   fact refused_status "$(reply_of 3 '.result._meta["keypaste/status"] // empty')"
   if [ -e "$RUN_DIR/report.txt" ]; then fact refused_child ran; else fact refused_child none; fi
@@ -1000,8 +999,8 @@ refusal_over() {
 run_child() {
   attempt client run_client "$CURRENT" || return 1
   attempt prompt ask_run 4 || { mcp_finish; return 1; }
-  screenshot run-prompt "$RUN_PROMPT"
-  attempt allow press "$RUN_PROMPT" AllowOnce || { mcp_finish; return 1; }
+  screenshot run-prompt "$PROMPT"
+  attempt allow press "$PROMPT" AllowOnce || { mcp_finish; return 1; }
   attempt child wait_for_file "$RUN_DIR/report.txt" 60 || { mcp_finish; return 1; }
   attempt run-exit run_exited 4 || { mcp_finish; return 1; }
   mcp_finish

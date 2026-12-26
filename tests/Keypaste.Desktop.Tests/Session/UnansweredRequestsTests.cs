@@ -2,13 +2,13 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Views.Agents;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -89,7 +89,7 @@ public sealed class UnansweredRequestsTests
     });
 
     [Fact]
-    public Task Without_a_list_the_card_still_says_nothing_was_given() => HeadlessSession.On(async () =>
+    public Task Without_a_list_the_card_closes_and_nothing_was_given() => HeadlessSession.On(async () =>
     {
         await using var app = await PromptedApp.StartAsync();
         var asked = app.Ask();
@@ -97,7 +97,7 @@ public sealed class UnansweredRequestsTests
         app.Clock.Advance(ApprovalLimits.Default.Window);
 
         Assert.Null((await asked.WaitAsync(_wait, Token))!.Value);
-        await PromptedApp.ExpiredAsync(card);
+        await PromptedApp.WithdrawnAsync(card);
         Assert.Empty(app.Unanswered.All);
     });
 
@@ -209,9 +209,9 @@ public sealed class UnansweredRequestsTests
 
         var opened = list.Rows[0].OpenCommand.ExecuteAsync(null);
         var card = await app.PromptAsync(2);
-        var save = (SaveValueViewModel)card.DataContext!;
+        var save = (AgentCardViewModel)card.DataContext!;
         Assert.Equal("Saved as soon as you allow it", save.Afterwards);
-        save.Value.Type('x');
+        save.Value!.Type('x');
         await app.ArmAsync();
         Click(card, "AllowOnce");
         await opened.WaitAsync(_wait, Token);
@@ -233,7 +233,8 @@ public sealed class UnansweredRequestsTests
         using var gate = new ApprovalGate(channel, clock, ApprovalLimits.Default) { KeepsUnanswered = true };
 
         LateAsk.Current = new LateAsk("one", finishes: false, "KEY", "deploy") { AgentWaits = waits };
-        var asked = gate.AskAsync("KEY|password", ApprovalPrompt.For("claude-code", new EntryName("env/dev", "KEY"), "password", "deploy"), Token, "agent\0claude-code").AsTask();
+        using AgentCardSample on = new();
+        var asked = gate.AskAsync(["KEY|password"], on.Question(on.Migrate()), Token, "agent\0claude-code").AsTask();
         LateAsk.Current = null;
         await PromptedApp.UntilAsync(() => shown.Count == 1 && shown[0].IsVisible);
 
@@ -241,7 +242,7 @@ public sealed class UnansweredRequestsTests
         Assert.Equal(waits ? string.Empty : $"Given when {card.Agent} asks again", card.Afterwards);
         Assert.False(card.HasAskedAgo);
         Click(shown[0], "Deny");
-        Assert.Equal(waits ? ApprovalAnswer.Denied : ApprovalAnswer.AskedOnly, await asked.WaitAsync(_wait, Token));
+        Assert.Equal(waits ? ApprovalAnswer.Denied : ApprovalAnswer.AskedOnly, (await asked.WaitAsync(_wait, Token)).Answer);
         await PromptedApp.WithdrawnAsync(shown[0]);
     });
 

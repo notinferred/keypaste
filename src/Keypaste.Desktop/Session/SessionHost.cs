@@ -708,6 +708,7 @@ internal sealed class SessionHost : IDisposable
                     Audit = audit.Open,
                     AuditPath = auditPath,
                     KeepLogDays = () => Core.Settings.LogRetention.KeptDays(session.Home),
+                    ExpiryReminderDays = () => Core.Settings.AppSettings.TryLoad(KeypasteHome.SettingsPath(session.Home), out var settings) ? settings.ExpiryReminderDays : Core.Settings.AppSettings.DefaultExpiryReminderDays,
                     IsOffline = () => session.Internet.IsOffline,
                     LockNow = requestLock,
                     Clock = session.Clock,

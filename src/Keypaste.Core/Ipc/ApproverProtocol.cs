@@ -619,6 +619,13 @@ public static partial class ApproverProtocol
                 return false;
             }
 
+            var waited = 0;
+
+            if (root.TryGetProperty("waited_seconds", out _) && (!TryInteger(root, "waited_seconds", out waited) || waited < 0))
+            {
+                return false;
+            }
+
             // A browser's attachment says nothing of an agent, so it can never be counted or listed as one.
             var browser = Optional(root, "browser");
 
@@ -634,6 +641,7 @@ public static partial class ApproverProtocol
                 Exposure = exposure,
                 Bridge = bridge,
                 Browser = browser,
+                Waited = TimeSpan.FromSeconds(waited),
             };
 
             return true;

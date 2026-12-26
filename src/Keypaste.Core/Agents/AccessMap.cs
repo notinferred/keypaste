@@ -61,6 +61,20 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
         return new AccessMap(new KnownVault(AccessStatement.NewId(), key, root, path), memberships, items, folders);
     }
 
+    /// <summary>The live environments, project by project.</summary>
+    internal IReadOnlyList<AskedPlace> Places => PlacesOf(memberships);
+
+    /// <summary>A vault's live environments, project by project.</summary>
+    internal static IReadOnlyList<AskedPlace> PlacesOf(ProjectMemberships memberships) =>
+    [
+        .. (from project in memberships.Places.Projects
+            where project.IsLive
+            from stage in project.Stages
+            where stage.IsLive
+            select new AskedPlace(project.Names[0], stage.Names[0], project.Id, stage.Id))
+            .OrderBy(place => place.Project, StringComparer.CurrentCultureIgnoreCase).ThenBy(place => place.Environment, StringComparer.CurrentCultureIgnoreCase),
+    ];
+
     /// <summary>The live items.</summary>
     internal IEnumerable<MappedItem> Items => _items.SelectMany(same => same);
 
@@ -81,18 +95,24 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
     /// <summary>The UUIDs of the folders of a path, the innermost first; for one not made yet, those of the nearest folder it is to be made in.</summary>
     internal IReadOnlyList<string> FoldersNamed(string path)
     {
-        for (var left = path; left.Length > 0; left = left[..Math.Max(left.LastIndexOf('/', StringComparison.Ordinal), 0)])
+        IReadOnlyList<string> within = [];
+
+        // The first of each name, as the folder is made: of two of one name, it is made in the first.
+        var name = string.Empty;
+
+        foreach (var part in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
-            foreach (var (id, folder) in folders)
+            name = name.Length == 0 ? part : $"{name}/{part}";
+
+            if (folders.FirstOrDefault(each => string.Equals(each.Value.Name, name, StringComparison.Ordinal) && each.Value.Within.SequenceEqual(within, StringComparer.Ordinal)) is not { Key: { } id })
             {
-                if (string.Equals(folder.Name, left, StringComparison.Ordinal))
-                {
-                    return [id, .. folder.Within];
-                }
+                break;
             }
+
+            within = [id, .. within];
         }
 
-        return [];
+        return within;
     }
 
     /// <summary>A stage by its project's name and its own, with the IDs they have.</summary>

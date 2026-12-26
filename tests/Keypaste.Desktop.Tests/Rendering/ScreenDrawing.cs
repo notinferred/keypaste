@@ -1,15 +1,14 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
-using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
-using Keypaste.Core;
+using Avalonia;
 using Keypaste.Core.Activity;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -23,9 +22,10 @@ using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Removal;
 using Keypaste.Core.Requests;
-using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
+using Keypaste.Core.Tests;
 using Keypaste.Core.Updates;
+using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.Navigation;
@@ -39,6 +39,7 @@ using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels.Agents;
 using Keypaste.Desktop.Tests.ViewModels.Items;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.Theme.Controls;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Items;
@@ -920,18 +921,12 @@ internal static partial class ScreenDrawing
         shell.Current = Destinations.Of(DestinationKind.Settings);
         Save(window, output, "53-settings");
 
-        foreach (var (make, name) in new (Func<PromptWindow>, string)[]
-        {
-            (() => new ApprovalWindow(new ApprovalViewModel(ApprovalPrompt.For("claude-code", new EntryName("env/ci", "DEPLOY_KEY"), "password", "deploying", "work laptop"))), "55-approval-inactive"),
-        })
-        {
-            var prompt = make();
-            ((PromptViewModel)prompt.DataContext!).Tick(TimeSpan.FromSeconds(28));
-            prompt.ShowActivated = false;
-            prompt.Show();
-            Save(prompt, output, name);
-            prompt.Close();
-        }
+        using AgentCardSample on = new();
+        var prompt = new AgentCardWindow(on.Card(on.Migrate())) { ShowActivated = false };
+        ((PromptViewModel)prompt.DataContext!).Tick(TimeSpan.FromSeconds(28));
+        prompt.Show();
+        Save(prompt, output, "55-approval-inactive");
+        prompt.Close();
     }
 
     /// <summary>A drag's highlight on each surface that takes one, the rail's included, and what a file the system names says.</summary>
@@ -1045,25 +1040,11 @@ internal static partial class ScreenDrawing
             Save(window, output, $"s-items-on-{name}");
             window.Close();
 
-            var run = new RunApprovalWindow(new RunApprovalViewModel(LongRun())) { OpensOn = () => area };
-            DrawWindow(run, output, $"s-run-approval-on-{name}");
+            using AgentCardSample on = new();
+            var run = new AgentCardWindow(on.Card(on.Migrate() with { Reason = string.Concat(Enumerable.Repeat("Run the pending database migration for the api service before the deploy. ", 20)) })) { OpensOn = () => area };
+            DrawWindow(run, output, $"s-agent-card-on-{name}");
         }
     }
-
-    private static RunPrompt LongRun() => new()
-    {
-        Client = "claude-code",
-        Label = "work laptop",
-        Reason = string.Concat(Enumerable.Repeat("Run the pending database migration for the api service before the deploy. ", 20)),
-        ReasonWasTruncated = false,
-        ReasonWasAltered = false,
-        Program = "/usr/local/bin/npm",
-        Command = "npm run migrate",
-        Directory = "/home/maya/acme/api",
-        Project = "acme-api",
-        Profile = "dev",
-        Variables = [new("DATABASE_URL", "env/acme-api/.env", "DATABASE_URL"), new("STRIPE_SECRET_KEY", "env/acme-api/.env", "STRIPE_SECRET_KEY")],
-    };
 
     /// <summary>A vault that also needs a YubiKey: the unlock screen offering it, waiting for a touch, a save waiting for one, and adding one in Settings.</summary>
     private static void DrawHardwareKey(string output)
@@ -1351,14 +1332,14 @@ internal static partial class ScreenDrawing
         /// <summary>Whether a prompt that offers Always allow is answered with it.</summary>
         internal bool AlwaysAllows { get; set; }
 
-        public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
-            if (prompt.Entry == HeldEntry && prompt.Field == HeldField)
+            if (question.Ask.Keys is [{ Field.Key: HeldField } key] && $"{key.Folder}/{key.Title}" == HeldEntry)
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken);
             }
 
-            return AlwaysAllows && prompt.OffersAlways ? ApprovalAnswer.AlwaysAllowed : ApprovalAnswer.ApprovedOnce;
+            return AlwaysAllows && question.CanKeep && question.Ask.Lasting != Core.Agents.AccessActions.None ? AgentCardSample.AlwaysAllow(question) : new CardAnswer(ApprovalAnswer.ApprovedOnce);
         }
     }
 
@@ -2224,63 +2205,22 @@ internal static partial class ScreenDrawing
         asked.Close();
     }
 
-    /// <summary>claude-code, as the prompts' frames name it.</summary>
-    private static readonly RequesterIdentity _requester = new("claude-code", null);
-
-    /// <summary>The vault the prompts' frames name beside their item.</summary>
-    private const string _promptVault = "Acme";
-
     private static void DrawPrompts(string output)
     {
-        var directory = OperatingSystem.IsWindows() ? @"C:\Users\maya\acme\api" : "~/acme/api";
-        var run = new RunPrompt
-        {
-            Client = "claude-code",
-            Label = "claude-code",
-            Identity = _requester,
-            Reason = "Apply the new billing tables to the dev database.",
-            ReasonWasTruncated = false,
-            ReasonWasAltered = false,
-            Program = OperatingSystem.IsWindows() ? @"C:\Program Files\nodejs\npm.cmd" : "/usr/local/bin/npm",
-            Command = "npm run migrate",
-            Directory = directory,
-            Project = "acme-api",
-            Profile = "dev",
-            Variables = [new("DATABASE_URL", "env/acme-api/.env", "DATABASE_URL"), new("STRIPE_SECRET_KEY", "env/acme-api/.env", "STRIPE_SECRET_KEY")],
-        };
-        DrawWindow(new RunApprovalWindow(new RunApprovalViewModel(run)), output, "91c-run-approval");
+        using AgentCardSample on = new();
 
-        var stripe = new EntryName("Acme/Stripe", "Stripe live key");
-        var protectedPrompt = ApprovalPrompt.For("claude-code", stripe, "STRIPE_SECRET_KEY", "Check the live webhook signing secret.", "claude-code") with
+        foreach (var (name, ask) in new[]
         {
-            Identity = _requester,
-            Protected = true,
-        };
-        DrawWindow(new ApprovalWindow(new ApprovalViewModel(protectedPrompt) { Vault = _promptVault }), output, "91d-approval-protected");
-        var ordinary = ApprovalPrompt.For("claude-code", new EntryName("api", "Stripe"), "password", "Run the webhook tests against the dev Stripe account.", null);
-        DrawWindow(new ApprovalWindow(new ApprovalViewModel(ordinary)), output, "91e3-approval-unnamed");
-
-        var asked = ApprovalPrompt.For(
-            "claude-code",
-            _apiHome,
-            "STRIPE_SECRET_KEY",
-            "I need the \u202eproduction key to check the webhook.",
-            "work laptop");
-        DrawWindow(new ApprovalWindow(new ApprovalViewModel(asked)), output, "91e-approval");
-
-        var save = SavePrompt.For("claude-code", "claude-code", "Acme/OpenAI", "OPENAI_API_KEY", "I rotated the eval key. Please store the new one for the eval runs.") with { Identity = _requester };
-        using (var saving = new SaveValueViewModel(save, Keypaste.Desktop.Clipboard.NoClipboard.Instance, new ManualClock(AppClock.Start)) { Vault = _promptVault })
+            ("91c-agent-command", on.Migrate()),
+            ("91d-agent-read", on.ReadSite()),
+            ("91f-agent-missing-key", on.AddWebhook()),
+            ("91g-agent-trash", on.Trash()),
+            ("91k-agent-pick", on.Pick()),
+            ("91u-agent-save", on.Save()),
+        })
         {
-            DrawWindow(new SaveValueWindow(saving), output, "91f-save-value");
+            DrawWindow(new AgentCardWindow(on.Card(ask)), output, name);
         }
-
-        DrawValuePrompts(output);
-
-        var change = ItemChangePrompt.For("claude-code", "claude-code", new EntryName("Acme", "Old staging key"), new ItemChange(ItemChangeKind.MoveToTrash, null), "The staging key was rotated last week.") with { Identity = _requester };
-        DrawWindow(new ItemChangeWindow(new ItemChangeViewModel(change) { Vault = _promptVault }), output, "91g-item-change");
-
-        var set = SetPrompt.For("claude-code", "claude-code", [(new EntryName("Acme", "staging db"), "host"), (new EntryName("Acme", "staging db"), "password"), (new EntryName("Acme/ssh", "deploy"), "password")], "Run the migration against the staging database.") with { Identity = _requester };
-        DrawWindow(new SetApprovalWindow(new SetApprovalViewModel(set)), output, "91l-linked-set");
 
         DrawWindow(
             new TerminalEditWindow(new TerminalEditViewModel(new TerminalEditPrompt
@@ -2292,65 +2232,17 @@ internal static partial class ScreenDrawing
             output,
             "91h-terminal-edit");
 
-        DrawPickers(output);
         DrawBrowserPrompts(output);
 
-        var arming = new ApprovalWindow(new ApprovalViewModel(StripeTestKey()) { Vault = _promptVault });
+        var arming = new AgentCardWindow(on.Card(on.Migrate()));
         arming.Show();
-        Save(arming, output, "91j-approval-arming");
+        Save(arming, output, "91j-agent-card-arming");
         arming.Close();
     }
 
-    /// <summary>The card family under the design's shot numbers: app 08, 301 to 306, 420 and the Windows and Linux cards (502, 504).</summary>
+    /// <summary>A terminal's and a browser's cards under the design's shot numbers; an agent's are drawn with the Agents page's (<see cref="AgentScreensExport"/>).</summary>
     internal static void DrawCards(string output)
     {
-        var newsletter = ApprovalPrompt.For("claude-code", new EntryName("keypaste-services", ".env.newsletter"), "DATABASE_URL", "Needed to run the newsletter migration.", "claude-code") with
-        {
-            Identity = new RequesterIdentity("Claude Code", null),
-            OffersAlways = true,
-        };
-        DrawWindow(new ApprovalWindow(new ApprovalViewModel(newsletter) { Vault = "Personal" }), output, "app-08");
-        DrawWindow(new ApprovalWindow(new ApprovalViewModel(newsletter) { Vault = "Personal" }), output, "502");
-        DrawWindow(new ApprovalWindow(new ApprovalViewModel(newsletter) { Vault = "Personal" }), output, "504");
-
-        DrawWindow(new ClashPickerWindow(new ClashPickerViewModel(ClashPickerTests.AgentPrompt()) { Vault = "Personal" }), output, "301-clash");
-        var pick = ApprovalPrompt.For("claude-code", new EntryName("Stripe", "Secret key"), "password", "Needed to create the test webhook for the newsletter.", "claude-code") with
-        {
-            Identity = new RequesterIdentity("Claude Code", null),
-            OffersAlways = true,
-            Candidates =
-            [
-                new ItemCandidate { Name = new EntryName("Stripe", "Secret key"), Item = new string('a', 32), Title = "Secret key", Group = "Stripe", Username = "acme", Url = "https://dashboard.stripe.com" },
-                new ItemCandidate { Name = new EntryName("Stripe", "Test key"), Item = new string('b', 32), Title = "Test key", Group = "Stripe", Username = "acme-test", Url = "https://dashboard.stripe.com" },
-            ],
-        };
-        var picker = new ItemPickViewModel(pick) { Vault = "Personal" };
-        picker.InLine(1, 2);
-        DrawWindow(new ItemPickWindow(picker), output, "301-pick");
-
-        var save = SavePrompt.For("claude-code", "claude-code", "keypaste-services/.env.newsletter", "NEWSLETTER_FROM", "The sender address changed; please store the new one.") with { Identity = new RequesterIdentity("Claude Code", null) };
-        using (var saving = new SaveValueViewModel(save, Keypaste.Desktop.Clipboard.NoClipboard.Instance, new ManualClock(AppClock.Start)) { Vault = "Personal" })
-        {
-            DrawWindow(new SaveValueWindow(saving), output, "302");
-        }
-
-        RunPrompt Run(string stage) => new()
-        {
-            Client = "claude-code",
-            Label = "claude-code",
-            Identity = new RequesterIdentity("Claude Code", null),
-            Reason = "Apply migration 0042 to the local database.",
-            ReasonWasTruncated = false,
-            ReasonWasAltered = false,
-            Program = "/usr/local/bin/npm",
-            Command = "npm run migrate",
-            Directory = "~/code/keypaste-services",
-            Project = "keypaste-services",
-            Profile = stage,
-            Variables = [new("DATABASE_URL", "env/keypaste-services/.env", "DATABASE_URL")],
-        };
-        DrawWindow(new RunApprovalWindow(new RunApprovalViewModel(Run("dev"))), output, "303");
-
         DrawWindow(
             new TerminalEditWindow(new TerminalEditViewModel(new TerminalEditPrompt
             {
@@ -2360,9 +2252,6 @@ internal static partial class ScreenDrawing
             })),
             output,
             "304-edit");
-        var first = new ApprovalViewModel(newsletter) { Vault = "Personal" };
-        first.InLine(1, 3);
-        DrawWindow(new ApprovalWindow(first), output, "306-1-of-3");
         var frame = new FrameTrustViewModel(new FrameTrustPrompt
         {
             Identity = Core.Browser.BrowserIdentity.ChromeWebStore,
@@ -2372,99 +2261,6 @@ internal static partial class ScreenDrawing
         });
         frame.InLine(2, 3);
         DrawWindow(new FrameTrustWindow(frame), output, "306-2-of-3");
-        var expired = new RunApprovalViewModel(Run("prod"));
-        expired.InLine(3, 3);
-        expired.Withdraw();
-        expired.Expire("Asked 09:40 \u00b7 no answer in 45 s");
-        DrawWindow(new RunApprovalWindow(expired), output, "306-3-of-3-expired");
-
-        var set = SetPrompt.For("claude-code", "claude-code", [(new EntryName("keypaste-services", "db"), "DATABASE_URL"), (new EntryName("keypaste-services", "db"), "DATABASE_PASSWORD"), (new EntryName("keypaste-services/ssh", "deploy"), "password")], "Run the migration against the staging database.") with { Identity = new RequesterIdentity("Claude Code", null) };
-        DrawWindow(new SetApprovalWindow(new SetApprovalViewModel(set)), output, "420");
-    }
-
-    /// <summary>S-0001's picked screens: 4B an agent's ask for a missing value and its Save as a field… step, 7B the stage offer, its protected variant, 6A an agent's value and 10A the clash picker, unpicked and picked.</summary>
-    private static void DrawValuePrompts(string output)
-    {
-        var clock = new ManualClock(AppClock.Start);
-
-        void Draw(ValuePrompt prompt, string name, Action<ValuePromptViewModel>? before = null)
-        {
-            using var model = new ValuePromptViewModel(prompt, Keypaste.Desktop.Clipboard.NoClipboard.Instance, clock) { Vault = "Personal" };
-
-            foreach (var key in "sk_test_51Hq8xT")
-            {
-                model.Value.Type(key);
-            }
-
-            before?.Invoke(model);
-            DrawWindow(new ValuePromptWindow(model), output, name);
-        }
-
-        Draw(ValuePromptTests.AgentPrompt(), "91n-value-agent");
-        Draw(ValuePromptTests.AgentPrompt(), "91o-value-save-step", model => model.SaveStepCommand.Execute(null));
-        DrawWindow(new StageReuseWindow(new StageReuseViewModel(ValuePromptTests.Offer()) { Vault = "Personal" }), output, "91q-stage-reuse");
-        Draw(ValuePromptTests.AgentPrompt("prod") with { Reason = "Deploying the billing worker; it needs the live Stripe key." }, "91r-value-protected");
-        Draw(ValuePromptTests.SuggestingPrompt(), "91t-value-suggestions");
-        DrawWindow(new SuppliedValueWindow(new SuppliedValueViewModel(SuppliedValuePromptTests.Prompt()) { Vault = "Personal" }), output, "91u-supplied-value");
-        DrawWindow(new ClashPickerWindow(new ClashPickerViewModel(ClashPickerTests.AgentPrompt()) { Vault = "Personal" }), output, "91v-clash-picker");
-        var other = new ClashPickerViewModel(ClashPickerTests.AgentPrompt()) { Vault = "Personal" };
-        other.Picked = other.Options[1];
-        DrawWindow(new ClashPickerWindow(other), output, "91v2-clash-picker-other-picked");
-    }
-
-    /// <summary>The target's value request: claude-code asking for the Stripe test key's secret.</summary>
-    private static ApprovalPrompt StripeTestKey() =>
-        ApprovalPrompt.For("claude-code", new EntryName("Acme/Stripe", "Stripe test key"), "STRIPE_SECRET_KEY", "Run the webhook tests against the dev Stripe account.", "claude-code") with
-        {
-            Identity = _requester,
-            OffersAlways = true,
-        };
-
-    /// <summary>The picker armed with nothing picked, with an item picked, with a protected one picked, and with as many items as it offers.</summary>
-    private static void DrawPickers(string output)
-    {
-        static ItemCandidate Candidate(int number, string username, string url, bool protectedItem) => new()
-        {
-            Name = new EntryName("work", "GitHub"),
-            Item = new string((char)('a' + number), 32),
-            Title = "GitHub",
-            Group = "work",
-            Username = username,
-            Url = url,
-        };
-
-        var pair = ApprovalPrompt.For("claude-code", new EntryName("work", "GitHub"), "password", "Push the release branch to the company repository.", "claude-code") with
-        {
-            Identity = _requester,
-            OffersAlways = true,
-            Candidates =
-            [
-                Candidate(0, "dana@acme.example", "https://github.com", protectedItem: false),
-                Candidate(1, "dana-personal", "https://github.com/login", protectedItem: true),
-            ],
-        };
-        var many = pair with
-        {
-            Candidates = [.. Enumerable.Range(0, ApprovalPrompt.MaximumCandidates).Select(number => Candidate(number, $"bot-{number + 1}", "https://github.com", protectedItem: false))],
-        };
-
-        foreach (var (prompt, pick, name) in new (ApprovalPrompt, int?, string)[]
-        {
-            (pair, null, "91k-picker-nothing-picked"),
-            (pair, 0, "91k2-picker-picked"),
-            (pair, 1, "91k3-picker-protected-picked"),
-            (many, 3, "91k4-picker-most-items"),
-        })
-        {
-            var picker = new ItemPickViewModel(prompt) { Vault = _promptVault };
-            var window = new ItemPickWindow(picker);
-            picker.Tick(TimeSpan.FromSeconds(28));
-            picker.Arm();
-            picker.Picked = pick is { } index ? picker.Rows[index] : null;
-            window.Show();
-            Save(window, output, name);
-            window.Close();
-        }
     }
 
     /// <summary>A browser asking to pair with its code, under a free name and a taken one.</summary>
@@ -3192,10 +2988,11 @@ internal static partial class ScreenDrawing
 
     private static void DrawApproval(string output, string name = "91-approval")
     {
-        var model = new ApprovalViewModel(StripeTestKey()) { Vault = _promptVault };
+        using AgentCardSample on = new();
+        var model = on.Card(on.Migrate());
         model.Tick(TimeSpan.FromSeconds(28));
         model.Arm();
-        var window = new ApprovalWindow(model);
+        var window = new AgentCardWindow(model);
         window.Show();
         Save(window, output, name);
         window.Close();

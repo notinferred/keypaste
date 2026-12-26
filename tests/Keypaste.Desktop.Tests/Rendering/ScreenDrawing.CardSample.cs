@@ -5,7 +5,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
-using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
@@ -53,7 +52,7 @@ internal static partial class ScreenDrawing
     private static string? CardUnseeded(DrawnCard card) => Kind(card) switch
     {
         CardKind.None => $"no card of the app's says \"{card.Who}\"",
-        CardKind.ItemEdit => "an agent's edit of an item's values, drawn as a diff, is a card the app doesn't show: it asks for a change to an item's expiry or its deletion",
+        CardKind.Agent => "an agent's card is drawn with the Agents page's screens (AgentScreensExport)",
         CardKind.Fill => "a browser's fill is a card the app doesn't show: a paired browser fills without a card",
         _ => null,
     };
@@ -62,16 +61,8 @@ internal static partial class ScreenDrawing
     {
         None,
         Unlock,
-        Secret,
-        Pick,
-        Clash,
-        Linked,
-        Run,
-        ItemEdit,
-        Supplied,
-        Missing,
+        Agent,
         TerminalEdit,
-        Stage,
         Fill,
     }
 
@@ -91,16 +82,9 @@ internal static partial class ScreenDrawing
         // The words after the middle dot name where the request came from.
         return head.Groups["what"].Value.Split(" \u00b7 ")[0] switch
         {
-            "a secret" when card.Options is { Count: > 0 } && card.Meta?.Contains("hold different values", StringComparison.Ordinal) == true => CardKind.Clash,
-            "a secret" when card.Options is { Count: > 0 } => CardKind.Pick,
-            "a secret" => CardKind.Secret,
-            var what when LinkedSecrets().IsMatch(what) => CardKind.Linked,
-            "to run a command" => CardKind.Run,
-            "to change an item" => CardKind.ItemEdit,
-            "to save a value" => CardKind.Supplied,
-            "a value keypaste lacks" => CardKind.Missing,
+            "a secret" or "to run a command" or "to change an item" or "to save a value" or "a value keypaste lacks" or "a value for a stage" => CardKind.Agent,
+            var what when LinkedSecrets().IsMatch(what) => CardKind.Agent,
             "to change a value" => CardKind.TerminalEdit,
-            "a value for a stage" => CardKind.Stage,
             "to fill a login" => CardKind.Fill,
             _ => CardKind.None,
         };
@@ -252,31 +236,6 @@ internal static partial class ScreenDrawing
         Assert.Equal(focused.Text, (window.FocusManager?.GetFocusedElement() as Button)?.Content as string);
     }
 
-    // The requester's name, the words before "wants".
-    private static string Requester(DrawnCard card) => CardHead().Match(card.Who).Groups["who"].Value;
-
-    // The agent's name as its bridge gives it, the name it shows lower-cased and joined.
-    private static string Client(DrawnCard card) => Requester(card).ToLowerInvariant().Replace(' ', '-');
-
-    // The names the meta line sets in the monospace, as item, project or stage, by the words before each.
-    private static string? NameAfter(DrawnCard card, string words) =>
-        card.Meta is { } meta && card.MetaNames?.FirstOrDefault(name => meta.Contains(words + name, StringComparison.Ordinal)) is { } found ? found : null;
-
-    private static string Project(DrawnCard card) =>
-        NameAfter(card, "in project ") ?? NameAfter(card, "in ") ?? NameAfter(card, "of ") ?? (card.MetaNames is [.., var last] ? last : "keypaste-services");
-
-    private static string? ItemOf(DrawnCard card) =>
-        NameAfter(card, "from ") ?? (card.MetaNames is [var first, _, ..] && card.Meta!.StartsWith(first, StringComparison.Ordinal) ? first : null);
-
-    [GeneratedRegex(@"^(?<first>\S+) and (?<more>\d+) more$")]
-    private static partial Regex AndMore();
-
-    // The variables a card's Variables fact names: the first by its name, and as many more as it counts, each named after it.
-    private static List<string> Variables(DrawnCard card) =>
-        (Fact(card, "Variables") ?? "DATABASE_URL") is var shown && AndMore().Match(shown) is { Success: true } more
-            ? [more.Groups["first"].Value, .. Enumerable.Range(2, int.Parse(more.Groups["more"].Value, CultureInfo.InvariantCulture)).Select(index => $"VARIABLE_{index}")]
-            : [shown.Split(' ')[0]];
-
     private static string? Fact(DrawnCard card, string name) => card.Facts?.FirstOrDefault(fact => fact is [var key, _] && key == name)?[1];
 
     // The unlock card over a locked vault Touch ID can open, holding the request the drawing's words name, "Chrome asked to fill a login on
@@ -317,9 +276,6 @@ internal static partial class ScreenDrawing
     private static (PromptWindow Window, PromptViewModel? Card) CardWindow(DrawnCard card, List<IDisposable> owned, out ManualClock? unlockClock)
     {
         unlockClock = null;
-        var identity = new RequesterIdentity(Requester(card), null);
-        var reason = card.Why ?? string.Empty;
-        var project = Project(card);
 
         switch (Kind(card))
         {
@@ -327,105 +283,10 @@ internal static partial class ScreenDrawing
                 unlockClock = new ManualClock(AppClock.Start);
                 return (UnlockCard(card, owned, unlockClock), null);
 
-            case CardKind.Secret:
-                {
-                    var prompt = ApprovalPrompt.For(Client(card), new EntryName(project, ItemOf(card) ?? card.What!), card.What!, reason, Client(card)) with
-                    {
-                        Identity = identity,
-                        OffersAlways = card.Answers?.Any(answer => answer.Text == "Always allow") == true,
-                    };
-                    var model = new ApprovalViewModel(prompt);
-                    return (new ApprovalWindow(model), model);
-                }
-
-            case CardKind.Pick:
-                {
-                    var candidates = card.Options!.Select((option, index) => option.Text.Split(" › ") is [var group, var title]
-                        ? new ItemCandidate { Name = new EntryName(group, title), Item = new string((char)('a' + index), 32), Title = title, Group = group, Username = string.Empty, Url = string.Empty }
-                        : throw new UnseededException($"its choice \"{option.Text}\" isn't drawn as group › item")).ToList();
-                    var prompt = ApprovalPrompt.For(Client(card), candidates[0].Name, card.What!, reason, Client(card)) with
-                    {
-                        Identity = identity,
-                        OffersAlways = true,
-                        Candidates = candidates,
-                    };
-                    var model = new ItemPickViewModel(prompt);
-                    model.Picked = model.Rows[Math.Max(0, card.Options!.ToList().FindIndex(option => option.Selected))];
-                    return (new ItemPickWindow(model), model);
-                }
-
-            case CardKind.Clash:
-                {
-                    // A row's quieter words are "ends <where its value ends> · <when its item changed>": the value is made to end there.
-                    var options = card.Options!.Select((option, index) => (option.Small ?? string.Empty).Split(" \u00b7 ", 2) is [var ends, var changed] && ends.StartsWith("ends ", StringComparison.Ordinal)
-                        ? new ClashOption(option.Text, string.Empty, changed, string.Empty, new RevealableValue("postgres://db.example.com" + ends[5..]), DateTimeOffset.UnixEpoch.AddDays(index))
-                        : new ClashOption(option.Text, string.Empty, option.Small ?? string.Empty, string.Empty, new RevealableValue("drawn-" + index), DateTimeOffset.UnixEpoch.AddDays(index))).ToArray();
-                    var prompt = ClashPrompt.For(identity, project, "dev", card.What!, options, reason) with
-                    {
-                        Preselected = Math.Max(0, card.Options!.ToList().FindIndex(option => option.Selected)),
-                    };
-                    var model = new ClashPickerViewModel(prompt);
-                    return (new ClashPickerWindow(model), model);
-                }
-
-            case CardKind.Linked:
-                {
-                    // Each drawn row is a name, then the item › field it comes from; the row that counts the rest isn't a field.
-                    var fields = (card.Diff ?? []).Select(line => line.Text.Split(' ', 2)).Where(row => row is [var name, _] && name.All(character => char.IsUpper(character) || character == '_'))
-                        .Select(row => (new EntryName(project, row[1].Split(" \u203A ")[0]), row[0])).ToList();
-                    var model = new SetApprovalViewModel(SetPrompt.For(Client(card), Client(card), fields, reason) with { Identity = identity });
-                    return (new SetApprovalWindow(model), model);
-                }
-
-            case CardKind.Run:
-                {
-                    var stage = NameAfter(card, "with ") ?? "dev";
-                    var model = new RunApprovalViewModel(new RunPrompt
-                    {
-                        Client = Client(card),
-                        Label = Client(card),
-                        Identity = identity,
-                        Reason = reason,
-                        ReasonWasTruncated = false,
-                        ReasonWasAltered = false,
-                        Program = card.What!.Split(' ')[0],
-                        Command = card.What!,
-                        Directory = Fact(card, "Folder") ?? "~/code/" + project,
-                        Project = project,
-                        Profile = stage,
-                        Variables = [.. Variables(card).Select(named => new RunPromptVariable(named, $"env/{project}/.env", named))],
-                    });
-                    return (new RunApprovalWindow(model), model);
-                }
-
             case CardKind.TerminalEdit:
                 {
                     var model = new TerminalEditViewModel(new TerminalEditPrompt { Command = Fact(card, "Command") ?? "keypaste set", Item = card.What!, Changes = card.Diff?.Select(line => line.Text).ToList() ?? [] });
                     return (new TerminalEditWindow(model), model);
-                }
-
-            case CardKind.Stage:
-                {
-                    var stage = NameAfter(card, "for ") ?? throw new UnseededException("its card names no stage");
-                    var asked = ValuePrompt.ForAgent(Client(card), Client(card), project, stage, card.What!, string.Empty, reason) with { Identity = identity };
-                    var model = new StageReuseViewModel(StageReuseOffer.For(asked, "dev", project));
-                    return (new StageReuseWindow(model), model);
-                }
-
-            case CardKind.Supplied:
-                {
-                    var prompt = SuppliedValuePrompt.For(Client(card), Client(card), card.What!, project, "dev", reason, "drawn-" + card.What, [new SuppliedTarget(string.Empty, ItemOf(card) ?? project, project, Creates: true, Replaces: false)]) with { Identity = identity };
-                    var model = new SuppliedValueViewModel(prompt);
-                    return (new SuppliedValueWindow(model), model);
-                }
-
-            case CardKind.Missing:
-                {
-                    var prompt = ValuePrompt.ForAgent(Client(card), Client(card), project, "dev", card.What!, string.Empty, reason) with { Identity = identity };
-#pragma warning disable CA2000 // The card's window disposes of the prompt's view model as it closes; DrawCardsSeeded disposes of it after.
-                    var model = new ValuePromptViewModel(prompt, Keypaste.Desktop.Clipboard.NoClipboard.Instance, new ManualClock(AppClock.Start));
-#pragma warning restore CA2000
-                    return (new ValuePromptWindow(model), model);
                 }
 
             default:

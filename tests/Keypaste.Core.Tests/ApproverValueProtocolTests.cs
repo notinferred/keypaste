@@ -12,9 +12,8 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// A request for a value end to end: a real vault, the owner's own authority and log, and only the person faked. A value the person
-/// types never reaches the agent's reply or the log; Use once waits for one run of the same agent, project and stage; a save, a link
-/// and another stage's value are written and found by reference; a denial is final for that name until the vault locks; values held
-/// under other names are suggested to the person alone, and the agent's reply is the same whether or not one is.
+/// types is saved, found by its reference and never reaches the agent's reply or the log; another environment's value is theirs to use on the
+/// same card; and a refusal holds the agent's next request for a value back.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class ApproverValueProtocolTests : IDisposable
@@ -55,7 +54,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
             () => _log.Log,
             new SessionEnvironments(_gate, lifetime => ReferenceEquals(lifetime, _lifetime) && lifetime.IsLive ? _vault : null, _clock),
             clock: _clock,
-            values: new SessionValues(_gate, Write, _clock, narrate: null),
+            values: new SessionValues(_gate, Write, narrate: null),
             saver: new SessionSaver(_gate, lifetime => ReferenceEquals(lifetime, _lifetime) && lifetime.IsLive ? _vault : null, Write, _clock, narrate: null));
     }
 
@@ -73,89 +72,9 @@ public sealed class ApproverValueProtocolTests : IDisposable
     }
 
     [Fact]
-    public async Task A_value_typed_with_use_once_reaches_the_agent_s_next_run_and_never_the_reply_or_the_log()
-    {
-        Typing(ValueAction.UseOnce);
-
-        var reply = await AskAsync("acme", "dev", "STRIPE_KEY");
-
-        Assert.Equal((AuditDecision.Granted, ValueOutcome.UseOnce, true), (reply.Decision, reply.Outcome, reply.Recorded));
-        Assert.Null(reply.Value);
-        Assert.DoesNotContain(_typed, Encoding.UTF8.GetString(ApproverProtocol.Encode(reply)), StringComparison.Ordinal);
-        var prompt = Assert.Single(_channel.ValuePrompts);
-        Assert.Equal(("acme", "dev", "STRIPE_KEY", UseOnceOffer.Offered), (prompt.Project, prompt.Stage, prompt.Variable, prompt.UseOnce));
-
-        _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        var run = await RunAsync(["STRIPE_KEY"]);
-        var again = await RunAsync(["STRIPE_KEY"]);
-
-        Assert.Equal(EnvOutcome.Resolved, run.Set.Outcome);
-        Assert.Equal(_typed, Assert.Single(run.Set.Variables).Value);
-        Assert.Contains(_channel.LastRunPrompt!.Variables, variable => variable.Entry == RunPromptVariable.TypedForThisRun);
-        Assert.NotEqual(EnvOutcome.Resolved, again.Set.Outcome);
-        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "STRIPE_KEY"), "STRIPE_KEY")));
-
-        var value = _log.Lines().First(line => line.GetProperty("tool").GetString() == AuditTools.Value);
-        Assert.Equal(ValueRequestRules.TypedByThePerson, value.GetProperty("origin").GetString());
-        Assert.Equal("agent", value.GetProperty("actor").GetString());
-        LogHoldsNo(_typed);
-    }
-
-    /// <summary>A typed value goes to one judgement of one run: overtaken by another program's save, that run is refused and the value is gone.</summary>
-    [Fact]
-    public async Task A_run_that_took_a_typed_value_when_another_program_saves_is_judged_once()
-    {
-        Typing(ValueAction.UseOnce);
-        await AskAsync("acme", "dev", "STRIPE_KEY");
-        _rules.NextRead = () => ForeignEdit.InFile(VaultPath, _master, database => database.RootGroup.Notes = "saved elsewhere");
-
-        var run = await RunAsync(["STRIPE_KEY", "DATABASE_URL"]).WaitAsync(TimeSpan.FromSeconds(10), Token);
-
-        Assert.Equal((AuditMethod.VaultChanged, 0), (run.Method, run.Set.Variables.Count));
-        Assert.Empty(_authority.Line.WaitingForReload);
-        LogHoldsNo(_typed);
-    }
-
-    [Fact]
-    public async Task A_use_once_value_waits_only_for_its_window_and_only_for_its_agent()
-    {
-        Typing(ValueAction.UseOnce);
-        await AskAsync("acme", "dev", "STRIPE_KEY");
-        _channel.Answer = ApprovalAnswer.ApprovedOnce;
-
-        var otherAgent = await RunAsync(["STRIPE_KEY"], label: "codex");
-        _clock.Advance(ValueRequestRules.OneUseWindow + TimeSpan.FromSeconds(1));
-        var late = await RunAsync(["STRIPE_KEY"]);
-
-        Assert.NotEqual(EnvOutcome.Resolved, otherAgent.Set.Outcome);
-        Assert.NotEqual(EnvOutcome.Resolved, late.Set.Outcome);
-    }
-
-    [Fact]
-    public async Task A_missing_key_is_refused_unasked_where_commands_are_set_to_never()
-    {
-        _rules.Rules = TestRules.Open.Saying(AccessActions.Commands, AccessRule.Block);
-
-        var reply = await AskAsync("acme", "dev", "STRIPE_KEY");
-
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (reply.Decision, reply.Method));
-        Assert.Empty(_channel.ValuePrompts);
-    }
-
-    [Fact]
-    public async Task Use_once_is_not_offered_through_a_bridge_started_without_allow_run_even_when_the_agent_may_run()
-    {
-        _channel.Answer = ApprovalAnswer.Denied;
-
-        await AskAsync("acme", "dev", "STRIPE_KEY", allowRun: false);
-
-        Assert.Equal(UseOnceOffer.RunOff, Assert.Single(_channel.ValuePrompts).UseOnce);
-    }
-
-    [Fact]
     public async Task A_saved_value_is_found_by_its_reference_and_its_line_names_the_person_as_its_origin()
     {
-        Typing(ValueAction.Save, target: 0);
+        Typing(_typed);
 
         var reply = await AskAsync("acme", "dev", "STRIPE_KEY");
 
@@ -179,7 +98,6 @@ public sealed class ApproverValueProtocolTests : IDisposable
             var item = _vault.ReadEntries().Single(entry => entry.Username == user);
             var name = EntryName.Of(item) with { Uuid = item.Uuid };
 
-            // Outside the project they could be linked for the value; inside it they are places to save it.
             if (group == "work")
             {
                 Assert.True(_vault.SetFields(name, [new FieldWrite("STRIPE_KEY", "SENTINEL-TWIN-" + user)]));
@@ -191,240 +109,61 @@ public sealed class ApproverValueProtocolTests : IDisposable
         }
 
         _vault.Save();
-        Typing(ValueAction.Save, target: 0);
+        Typing(_typed);
 
         var reply = await AskAsync("acme", "dev", "STRIPE_KEY");
 
         Assert.Equal((AuditDecision.Granted, ValueOutcome.Saved), (reply.Decision, reply.Outcome));
-        var prompt = Assert.Single(_channel.ValuePrompts);
-        Assert.Equal(["Stripe (test)"], prompt.LinkTargets.Select(target => target.Title));
-        Assert.DoesNotContain(prompt.SaveTargets, target => target.Title == "Mail");
+        Assert.DoesNotContain("Mail", reply.Where, StringComparison.Ordinal);
         LogHoldsNo("SENTINEL-TWIN");
     }
 
     [Fact]
-    public async Task A_link_puts_an_item_that_holds_the_variable_in_the_stage_without_typing()
+    public async Task Another_environments_value_is_the_persons_to_use_on_the_same_card_and_is_saved_for_this_one()
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _channel.AnswerValue = prompt => (ValueAction.Link, null, prompt.LinkTargets.ToList().FindIndex(target => target.Title == "Stripe (test)"));
-
-        var reply = await AskAsync("acme", "dev", "STRIPE_KEY");
-
-        Assert.Equal((AuditDecision.Granted, ValueOutcome.Linked), (reply.Decision, reply.Outcome));
-        Assert.Equal("SENTINEL-LINKED-VALUE", Reopened(vault => EnvResolution.List(vault, "acme", "dev").Variables.Single(variable => variable.Key == "STRIPE_KEY").Value));
-    }
-
-    [Fact]
-    public async Task A_stage_lacking_a_variable_another_stage_holds_is_offered_that_value_and_a_click_saves_it_for_the_stage()
-    {
-        _channel.ReuseAnswer = new StageReuseAnswer(ApprovalAnswer.ApprovedOnce, StageReuseChoice.Reuse);
+        _channel.Type = question => question.OtherValue!();
 
         var reply = await AskAsync("acme", "staging", "SHARED_KEY");
 
-        var offer = Assert.Single(_channel.ReuseOffers);
-        Assert.Equal(("dev", "staging"), (offer.FromStage, offer.Asked.Stage));
-        Assert.Empty(_channel.ValuePrompts);
-        Assert.Equal((AuditDecision.Granted, ValueOutcome.Reused), (reply.Decision, reply.Outcome));
-        Assert.Equal(_held, Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "SHARED_KEY"), "SHARED_KEY")));
+        Assert.Equal((AskedFor.Add, "dev"), (Assert.Single(_channel.Questions).Ask.For, _channel.LastAsk!.AlsoIn));
+        Assert.Equal((AuditDecision.Granted, ValueOutcome.Reused, null), (reply.Decision, reply.Outcome, reply.Value));
+        Assert.Equal(_held, Reopened(vault => EnvResolution.List(vault, "acme", "staging").Variables.Single(variable => variable.Key == "SHARED_KEY").Value));
         Assert.Equal(ValueRequestRules.FromAnotherStage, Assert.Single(_log.Lines()).GetProperty("origin").GetString());
         LogHoldsNo(_held);
     }
 
     [Fact]
-    public async Task Enter_another_value_opens_the_value_prompt_after_the_offer()
+    public async Task Another_value_typed_there_is_the_persons_own()
     {
-        _channel.ReuseAnswer = new StageReuseAnswer(ApprovalAnswer.ApprovedOnce, StageReuseChoice.EnterAnother);
-        Typing(ValueAction.Save, target: 0);
+        Typing(_typed);
 
         var reply = await AskAsync("acme", "staging", "SHARED_KEY");
 
-        Assert.Single(_channel.ReuseOffers);
-        Assert.Single(_channel.ValuePrompts);
-        Assert.Equal(_typed, Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "SHARED_KEY"), "SHARED_KEY")));
         Assert.Equal(ValueOutcome.Saved, reply.Outcome);
+        Assert.Equal(_typed, Reopened(vault => EnvResolution.List(vault, "acme", "staging").Variables.Single(variable => variable.Key == "SHARED_KEY").Value));
+        Assert.Equal(ValueRequestRules.TypedByThePerson, Assert.Single(_log.Lines()).GetProperty("origin").GetString());
     }
 
     [Fact]
-    public async Task A_protected_stage_is_never_offered_another_stage_s_value()
+    public async Task No_value_is_offered_for_production_or_from_it()
     {
-        _channel.ReuseAnswer = new StageReuseAnswer(ApprovalAnswer.ApprovedOnce, StageReuseChoice.Reuse);
+        ProjectVariables.Set(_vault, "acme", "prod", "PROD_ONLY_KEY", "SENTINEL-PROD-VALUE");
+        _vault.Save();
         _channel.Answer = ApprovalAnswer.Denied;
 
         await AskAsync("acme", "prod", "SHARED_KEY");
-
-        Assert.Empty(_channel.ReuseOffers);
-        Assert.True(Assert.Single(_channel.ValuePrompts).Protected);
-        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "SHARED_KEY"), "SHARED_KEY")));
-    }
-
-    [Fact]
-    public async Task A_protected_stage_s_value_is_never_offered_to_another_stage()
-    {
-        // The variable only prod holds: dev lacks it, and prod's value must not leak down as an offer.
-        ProjectVariables.Set(_vault, "acme", "prod", "PROD_ONLY_KEY", "SENTINEL-PROD-VALUE");
-        _vault.Save();
-        _channel.ReuseAnswer = new StageReuseAnswer(ApprovalAnswer.ApprovedOnce, StageReuseChoice.Reuse);
-        _channel.Answer = ApprovalAnswer.Denied;
-
+        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
         await AskAsync("acme", "dev", "PROD_ONLY_KEY");
 
-        Assert.Empty(_channel.ReuseOffers);
-        Assert.Single(_channel.ValuePrompts);
-        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "PROD_ONLY_KEY"), "PROD_ONLY_KEY")));
-    }
-
-    [Fact]
-    public async Task A_variable_naming_a_site_the_vault_holds_a_login_for_suggests_that_login_first_and_the_agent_s_words_name_none()
-    {
-        _vault.AddEntry(new VaultEntry { GroupPath = "Personal", Title = "Stripe", Url = "https://dashboard.stripe.com/login", Password = "SENTINEL-LOGIN-PASSWORD" });
-        _vault.Save();
-        _channel.Answer = ApprovalAnswer.Denied;
-
-        await AskAsync("acme", "dev", "STRIPE_KEY");
-        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
-        await AskAsync("acme", "dev", "SIGNING_KEY", reason: "the deploy script signs with the key from dashboard.stripe.com");
-        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
-        await AskAsync("acme", "dev", "OTHER_KEY");
-
-        Assert.Equal(["dashboard.stripe.com", null, null], _channel.ValuePrompts.Select(prompt => prompt.Suggestions.Count > 0 ? prompt.Suggestions[0].Login : null));
-        Assert.Equal(("Personal/Stripe", "password"), (_channel.ValuePrompts[0].Suggestions[0].Path, _channel.ValuePrompts[0].Suggestions[0].Field));
-        Assert.Equal(_vault.EntryUuid(new EntryName("Personal", "Stripe")), _channel.ValuePrompts[0].Suggestions[0].Item);
-        Assert.Equal("work/Stripe (test)", _channel.ValuePrompts[0].Suggestions[1].Path);
-        Assert.Empty(_channel.ValuePrompts[1].Suggestions);
-        Assert.Empty(_channel.ValuePrompts[2].Suggestions);
-    }
-
-    [Fact]
-    public async Task A_variable_is_suggested_the_field_of_an_item_its_name_names_never_a_protected_stage_s_and_at_most_three()
-    {
-        AddGitHub();
-        ProjectVariables.Set(_vault, "acme", "prod", "GITHUB_TOKEN", "SENTINEL-PROD-TOKEN");
-        foreach (var other in new[] { "GitHub (old)", "GitHub (bot)", "GitHub (ci)" })
-        {
-            _vault.AddEntry(new VaultEntry { GroupPath = "work", Title = other });
-            Assert.True(_vault.SetFields(new EntryName("work", other), [new FieldWrite("token", "SENTINEL-OTHER-TOKEN")]));
-        }
-
-        _vault.Save();
-        _channel.Answer = ApprovalAnswer.Denied;
-
-        await AskAsync("acme", "dev", "GITHUB_TOKEN");
-
-        var suggestions = Assert.Single(_channel.ValuePrompts).Suggestions;
-        Assert.Equal(ExistingValues.MaximumShown, suggestions.Count);
-        Assert.Equal(("work/GitHub", "token", "GitHub", "work"), (suggestions[0].Path, suggestions[0].Field, suggestions[0].Title, suggestions[0].Place));
-        Assert.DoesNotContain(suggestions, suggestion => suggestion.Path.Contains("prod", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task The_agent_s_reply_is_the_same_whether_or_not_the_vault_holds_a_likely_match()
-    {
-        // T-77: a suggestion is the person's alone; nothing in the reply, refused or used once, tells the agent one was found.
-        _channel.Answer = ApprovalAnswer.Denied;
-        var deniedWithout = await AskAsync("acme", "dev", "GITHUB_TOKEN", label: "codex");
-        Typing(ValueAction.UseOnce);
-        var onceWithout = await AskAsync("acme", "dev", "GITHUB_TOKEN", label: "cursor");
-
-        AddGitHub();
-        _channel.Answer = ApprovalAnswer.Denied;
-        var deniedWith = await AskAsync("acme", "dev", "GITHUB_TOKEN", label: "gemini");
-        Typing(ValueAction.UseOnce);
-        var onceWith = await AskAsync("acme", "dev", "GITHUB_TOKEN", label: "windsurf");
-
-        Assert.Equal([0, 0, 1, 1], _channel.ValuePrompts.Select(prompt => prompt.Suggestions.Count));
-        Assert.Equal(ApproverProtocol.Encode(deniedWithout), ApproverProtocol.Encode(deniedWith));
-        Assert.Equal(ApproverProtocol.Encode(onceWithout), ApproverProtocol.Encode(onceWith));
-        Assert.Equal(AuditDecision.Denied, deniedWith.Decision);
-        Assert.Equal(ValueOutcome.UseOnce, onceWith.Outcome);
-        LogHoldsNo(_gitHubToken);
-    }
-
-    [Fact]
-    public async Task Use_this_gives_the_agent_the_suggested_value_once_as_an_approved_read_and_copies_nothing()
-    {
-        AddGitHub();
-        _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _channel.AnswerValue = _ => (ValueAction.UseExisting, null, 0);
-        var item = _vault.EntryUuid(new EntryName("work", "GitHub"));
-
-        var used = await AskAsync("acme", "dev", "GITHUB_TOKEN");
-
-        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, ValueOutcome.Released, _gitHubToken), (used.Decision, used.Method, used.Outcome, used.Value));
-        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "GITHUB_TOKEN"), "GITHUB_TOKEN")));
-
-        // SECURITY.md law 3: the value line names the variable asked and the item by ID; the release line names the field given.
-        var value = Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Value);
-        Assert.Equal(ValueRequestRules.HeldUnderAnotherName, value.GetProperty("origin").GetString());
-        Assert.Equal(("GITHUB_TOKEN", item), (value.GetProperty("args").GetProperty("field").GetString(), value.GetProperty("args").GetProperty("item").GetString()));
-        var released = Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Credential);
-        Assert.Equal(("token", item, "granted"), (released.GetProperty("args").GetProperty("field").GetString(), released.GetProperty("args").GetProperty("item").GetString(), released.GetProperty("decision").GetString()));
-        LogHoldsNo(_gitHubToken);
-
-        _channel.Answer = ApprovalAnswer.Denied;
-        await AskAsync("acme", "dev", "GITHUB_TOKEN", label: "codex");
-        Assert.Single(_channel.ValuePrompts[^1].Suggestions);
-    }
-
-    [Fact]
-    public async Task Use_this_is_checked_again_after_the_answer_and_a_block_set_meanwhile_releases_nothing()
-    {
-        AddGitHub();
-        _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _channel.AnswerValue = _ => (ValueAction.UseExisting, null, 0);
-        _channel.WhileAsking = () => _rules.Rules = _rules.Rules.Saying(FieldType.Secret, AccessRule.Block);
-
-        var used = await AskAsync("acme", "dev", "GITHUB_TOKEN");
-
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked, null), (used.Decision, used.Method, used.Value));
-        Assert.Equal("denied", Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Value).GetProperty("decision").GetString());
-        LogHoldsNo(_gitHubToken);
-    }
-
-    [Fact]
-    public async Task Use_this_releases_by_the_item_s_ID_and_refuses_a_value_the_file_does_not_hold_yet()
-    {
-        AddGitHub();
-        _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _channel.AnswerValue = _ => (ValueAction.UseExisting, null, 0);
-
-        // A change not saved yet is not what the file holds, so a release refuses it, as any release does.
-        _channel.WhileAsking = () => Assert.True(_vault.SetFields(new EntryName("work", "GitHub"), [new FieldWrite("token", "SENTINEL-UNSAVED")]));
-
-        var used = await AskAsync("acme", "dev", "GITHUB_TOKEN");
-
-        Assert.Equal(AuditDecision.Denied, used.Decision);
-        Assert.Null(used.Value);
-        LogHoldsNo("SENTINEL-UNSAVED");
-    }
-
-    [Fact]
-    public void A_TOTP_seed_a_passkey_s_field_and_the_request_words_are_never_offered()
-    {
-        // An agent's request and the terminal's find suggestions through ExistingValues.Matching, which offers
-        // only what this allows; keypaste itself can't write these fields, which KeePassXC keeps, so a vault from KeePassXC holds them.
-        Assert.All(
-            new[] { "otp", "TOTP Seed", "TOTP Settings", "TimeOtp-Secret-Base32", "HmacOtp-Secret", "KPEX_PASSKEY_PRIVATE_KEY_PEM", "KPEX_PASSKEY_USERNAME", CredentialFields.Totp, CredentialFields.Attachment },
-            field => Assert.False(ExistingValues.IsOffered(field), $"{field} was offered"));
-        Assert.All(new[] { "password", "token", "api key", "GITHUB_TOKEN" }, field => Assert.True(ExistingValues.IsOffered(field), $"{field} was not offered"));
-    }
-
-    [Fact]
-    public async Task A_blocked_category_and_an_item_the_bridge_can_t_see_are_never_suggested()
-    {
-        _channel.Answer = ApprovalAnswer.Denied;
-        AddToken(new EntryName("work", "GitHub (ci)"), _gitHubToken);
-        _rules.Rules = _rules.Rules.Saying(FieldType.Secret, AccessRule.Block);
-        await AskAsync("acme", "dev", "GITHUB_TOKEN", label: "d");
-        _rules.Rules = TestRules.Open.Connecting("e").Viewing("env/**");
-        await AskAsync("acme", "dev", "GITHUB_TOKEN", label: "e");
-
-        Assert.All(_channel.ValuePrompts, prompt => Assert.Empty(prompt.Suggestions));
+        Assert.Equal(2, _channel.Questions.Count);
+        Assert.All(_channel.Questions, question => Assert.Equal((null, null), (question.Ask.AlsoIn, question.OtherValue)));
     }
 
     [Fact]
     public async Task A_value_typed_for_an_agent_follows_its_rules_as_any_other()
     {
-        Typing(ValueAction.Save, target: 0);
+        Typing(_typed);
         await AskAsync("acme", "dev", "STRIPE_KEY");
         AllowUnasked("STRIPE_KEY");
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
@@ -441,7 +180,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
     public async Task A_value_typed_into_a_save_request_for_an_item_s_field_is_marked_for_that_agent()
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _channel.SaveValue = _typed;
+        _channel.Type = _ => _typed;
 
         var saved = await SaveAsync(new SaveRequest { Item = "work/Stripe (test)", Field = "SIGNING_SECRET", Reason = "store the webhook secret", Exposure = ["**"] });
 
@@ -460,7 +199,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
 
         Assert.Equal((AuditDecision.Denied, ValueOutcome.None, AuditMethod.Prompt), (denied.Decision, denied.Outcome, denied.Method));
         Assert.Equal(AuditMethod.Prompt, again.Method);
-        Assert.Equal(2, _channel.ValuePrompts.Count);
+        Assert.Equal(2, _channel.Questions.Count);
     }
 
     [Fact]
@@ -479,7 +218,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
             Assert.True(reply.Method is AuditMethod.Prompt or AuditMethod.Cooldown, reply.Reason);
         }
 
-        Assert.InRange(_channel.ValuePrompts.Count, 2, waits + 1);
+        Assert.InRange(_channel.Questions.Count, 2, waits + 1);
     }
 
     /// <summary>What is said of a folder holds for a key that is to be added in it.</summary>
@@ -494,7 +233,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
         var reply = await AskAsync("acme", "dev", "STRIPE_KEY");
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (reply.Decision, reply.Method));
-        Assert.Empty(_channel.ValuePrompts);
+        Assert.Empty(_channel.Questions);
     }
 
     [Fact]
@@ -505,7 +244,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
         var reply = await AskAsync("acme", "dev", "STRIPE_KEY");
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (reply.Decision, reply.Method));
-        Assert.Empty(_channel.ValuePrompts);
+        Assert.Empty(_channel.Questions);
         Assert.Equal(0, _channel.Asked);
     }
 
@@ -517,15 +256,14 @@ public sealed class ApproverValueProtocolTests : IDisposable
         var reply = await AskAsync("acme", "dev", "SHARED_KEY");
 
         Assert.Equal((AuditDecision.Granted, ValueOutcome.Released, _held), (reply.Decision, reply.Outcome, reply.Value));
-        Assert.Empty(_channel.ValuePrompts);
-        Assert.NotNull(_channel.LastPrompt);
+        Assert.Equal(AskedFor.Read, Assert.Single(_channel.Questions).Ask.For);
         Assert.Equal(AuditTools.Credential, Assert.Single(_log.Lines()).GetProperty("tool").GetString());
     }
 
     [Fact]
     public void A_value_request_and_reply_survive_the_wire_and_only_a_released_reply_carries_a_value()
     {
-        var request = new ValueRequest { Project = "acme", Stage = "dev", Variable = "STRIPE_KEY", VariableId = "abcdefgh", Reason = "why", Exposure = ["**"], ClientLabel = _agent, AllowRun = true, Vault = "/v", Session = "s" };
+        var request = new ValueRequest { Project = "acme", Stage = "dev", Variable = "STRIPE_KEY", VariableId = "abcdefgh", Reason = "why", Exposure = ["**"], ClientLabel = _agent, Vault = "/v", Session = "s" };
         var released = new ValueReply(AuditDecision.Granted, AuditMethod.Prompt, "r") { Outcome = ValueOutcome.Released, Value = _held, Recorded = true };
         var saved = new ValueReply(AuditDecision.Granted, AuditMethod.Prompt, "r") { Outcome = ValueOutcome.Saved, Value = _typed, Reference = "kp://acme/STRIPE_KEY?id=abcdefgh", Recorded = true };
 
@@ -533,29 +271,19 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(released), out ValueReply? releasedBack));
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(saved), out ValueReply? savedBack));
 
-        Assert.Equal((request.Where, request.Named, request.VariableId, true), (decoded.Where, decoded.Named, decoded.VariableId, decoded.AllowRun));
+        Assert.Equal((request.Where, request.Named, request.VariableId), (decoded.Where, decoded.Named, decoded.VariableId));
         Assert.Equal(ApproverMessageKind.Value, ApproverProtocol.KindOf(ApproverProtocol.Encode(request)));
         Assert.Equal(_held, releasedBack.Value);
         Assert.Null(savedBack.Value);
         Assert.Equal(saved.Reference, savedBack.Reference);
         Assert.DoesNotContain(_typed, Encoding.UTF8.GetString(ApproverProtocol.Encode(saved)), StringComparison.Ordinal);
+        Assert.DoesNotContain(_typed, saved.ToString(), StringComparison.Ordinal);
     }
 
-    private const string _gitHubToken = "SENTINEL-GITHUB-TOKEN";
-
-    private void AddGitHub() => AddToken(new EntryName("work", "GitHub"), _gitHubToken);
-
-    private void AddToken(EntryName item, string token)
-    {
-        _vault.AddEntry(new VaultEntry { GroupPath = item.GroupPath, Title = item.Title, Url = "https://github.com" });
-        Assert.True(_vault.SetFields(item, [new FieldWrite("token", token)]));
-        _vault.Save();
-    }
-
-    private void Typing(ValueAction action, int? target = null)
+    private void Typing(string value)
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _channel.AnswerValue = _ => (action, _typed, target);
+        _channel.Type = _ => value;
     }
 
     private void AllowUnasked(string field)
@@ -590,7 +318,6 @@ public sealed class ApproverValueProtocolTests : IDisposable
         string project,
         string stage,
         string variable,
-        bool allowRun = true,
         string reason = "seed the database",
         string? label = _agent,
         string client = "Claude Code",
@@ -601,7 +328,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.True(attached.Attached, attached.Reason);
 
         return await _authority.RequestValueAsync(
-            new ValueRequest { Project = project, Stage = stage, Variable = variable, Reason = reason, Exposure = ["**"], ClientName = client, ClientLabel = label, AllowRun = allowRun, Vault = VaultPath, Session = attached.Session! },
+            new ValueRequest { Project = project, Stage = stage, Variable = variable, Reason = reason, Exposure = ["**"], ClientName = client, ClientLabel = label, Vault = VaultPath, Session = attached.Session! },
             connection,
             Token);
     }
@@ -615,27 +342,4 @@ public sealed class ApproverValueProtocolTests : IDisposable
         return await _authority.SaveAsync(request with { ClientName = "Claude Code", ClientLabel = _agent, Vault = VaultPath, Session = attached.Session! }, connection, Token);
     }
 
-    private async Task<RunReply> RunAsync(IReadOnlyList<string> keys, string label = _agent)
-    {
-        var connection = $"conn-{Guid.NewGuid():N}";
-        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", label) }, connection, Token);
-
-        return await _authority.ReleaseRunAsync(
-            new RunRequest
-            {
-                Program = OperatingSystem.IsWindows() ? @"C:\tools\npm.exe" : "/usr/bin/npm",
-                Command = ["npm", "run", "seed"],
-                Directory = _directory,
-                Project = "acme",
-                Keys = keys,
-                Reason = "seed the database",
-                Exposure = ["**"],
-                ClientName = "Claude Code",
-                ClientLabel = label,
-                Vault = VaultPath,
-                Session = attached.Session!,
-            },
-            connection,
-            Token);
-    }
 }

@@ -83,7 +83,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
 
         Assert.Equal(AuditDecision.Granted, reply.Decision);
         Assert.Equal(_apiKey, reply.Value);
-        Assert.Equal("OPENAI_API_KEY", approver.Channel.LastPrompt!.Field);
+        Assert.Equal("OPENAI_API_KEY", approver.Channel.LastAsk!.Keys[0].Field.Name);
         Assert.Equal("api/OpenAI", reply.Entry);
     }
 
@@ -206,7 +206,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
         Assert.Equal(AuditMethod.Prompt, again.Method);
         Assert.Equal(_databaseUrlFilled, again.Value);
         Assert.Equal(2, approver.Channel.Asked);
-        Assert.Equal("DATABASE_URL", approver.Channel.LastPrompt!.Field);
+        Assert.Equal("DATABASE_URL", approver.Channel.LastAsk!.Keys[0].Field.Name);
     }
 
     [Fact]

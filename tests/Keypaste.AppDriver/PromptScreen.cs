@@ -78,7 +78,7 @@ internal sealed class PromptScreen : IDisposable
     }
 
     /// <summary>
-    /// Answers the prompt on screen: <c>once</c>, <c>always</c> (Always allow),
+    /// Answers the prompt on screen: <c>once</c>, <c>always</c> (Always allow, then what it starts with),
     /// <c>allow</c> (a change's confirmation, or a fill's Fill), <c>deny</c> or <c>close</c>.
     /// </summary>
     internal Task AnswerAsync(string answer) =>
@@ -89,27 +89,13 @@ internal sealed class PromptScreen : IDisposable
 
                 switch (answer)
                 {
-                    case "once" or "always" or "allow":
-                        var allow = Button(window, answer switch
-                        {
-                            "once" => "AllowOnce",
-                            "always" => "AlwaysAllow",
-                            _ => "Allow",
-                        });
-                        var armedBy = DateTime.UtcNow + _armingWait;
+                    case "once" or "allow":
+                        await AllowAsync(window, answer == "once" ? "AllowOnce" : "Allow").ConfigureAwait(true);
+                        break;
 
-                        // An allow can be clicked once the prompt has been in front a moment, and a picker's once an item is picked.
-                        while (!allow.IsEffectivelyEnabled || window is PromptWindow { HasBeenInFront: false })
-                        {
-                            if (DateTime.UtcNow > armedBy)
-                            {
-                                throw new DriverException($"{allow.Name} never became pressable");
-                            }
-
-                            await Task.Delay(50).ConfigureAwait(true);
-                        }
-
-                        Click(window, allow);
+                    case "always":
+                        await AllowAsync(window, "Always").ConfigureAwait(true);
+                        await AllowAsync(window, "Keep").ConfigureAwait(true);
                         break;
 
                     case "deny":
@@ -122,18 +108,37 @@ internal sealed class PromptScreen : IDisposable
                 }
             });
 
-    /// <summary>Types <paramref name="value"/> into the value prompt on screen one keystroke at a time, as its masked field forwards them.</summary>
-    internal Task TypeAsync(string value) =>
-        Dispatcher.UIThread.InvokeAsync(() =>
-        {
-            var prompt = _open?.DataContext as ValuePromptViewModel ?? throw new DriverException("no value prompt is on screen");
+    // An allow can be clicked once the prompt has been in front a moment, and a picker's once an item is picked.
+    private static async Task AllowAsync(Window window, string name)
+    {
+        var allow = Button(window, name);
+        var armedBy = DateTime.UtcNow + _armingWait;
 
-            foreach (var key in value)
+        while (!allow.IsEffectivelyEnabled || window is PromptWindow { HasBeenInFront: false })
+        {
+            if (DateTime.UtcNow > armedBy)
             {
-                prompt.Value.Type(key);
+                throw new DriverException($"{name} never became pressable");
             }
 
-            Console.Out.WriteLine($"typed {prompt.Value.MaskedLength}");
+            await Task.Delay(50).ConfigureAwait(true);
+        }
+
+        Click(window, allow);
+    }
+
+    /// <summary>Types <paramref name="typed"/> into the card on screen one keystroke at a time, as its masked field forwards them.</summary>
+    internal Task TypeAsync(string typed) =>
+        Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            var value = (_open?.DataContext as AgentCardViewModel)?.Value ?? throw new DriverException("no card that takes a value is on screen");
+
+            foreach (var key in typed)
+            {
+                value.Type(key);
+            }
+
+            Console.Out.WriteLine($"typed {value.MaskedLength}");
         }).GetTask();
 
     /// <summary>Saves the prompt on screen as a PNG at <paramref name="path"/>, drawn as the window shows it once its transitions end.</summary>
@@ -174,7 +179,7 @@ internal sealed class PromptScreen : IDisposable
 
                 press();
                 Dispatcher.UIThread.RunJobs();
-                var focus = new[] { "Deny", "AllowOnce", "AlwaysAllow", "Allow" }.FirstOrDefault(name => window.FindControl<Button>(name)?.IsFocused == true)
+                var focus = new[] { "Deny", "AllowOnce", "Always", "Allow" }.FirstOrDefault(name => window.FindControl<Button>(name)?.IsFocused == true)
                     ?? (window.FocusManager?.GetFocusedElement() is null or Window ? "none" : "elsewhere");
                 return $"prompt raised armed={(prompt.IsArmed ? "true" : "false")} focus={focus}";
             });
@@ -186,25 +191,18 @@ internal sealed class PromptScreen : IDisposable
 
         Console.Out.WriteLine(window switch
         {
-            RunApprovalWindow =>
-                $"run-prompt title={Text(window, "TitleText")} program={Text(window, "ProgramText")} " +
-                $"command={Text(window, "CommandText")} directory={Text(window, "DirectoryText")} " +
-                $"always={window.FindControl<Button>("AlwaysAllow")?.IsVisible == true} sources={Text(window, "SourcesText")} " +
+            AgentCardWindow =>
+                $"agent-card client={Text(window, "HeadText")} question={Text(window, "Question")} " +
+                $"says={Text(window, "FirstLine")}; {Text(window, "SecondLine")} always={window.FindControl<Button>("Always")?.IsEffectivelyVisible == true} " +
                 $"reason={Text(window, "ReasonText")}",
             TerminalEditWindow =>
                 $"edit-prompt command={Text(window, "CommandText")} title={Text(window, "TitleText")} " +
                 $"warning={Text(window, "WarningText")} changes={string.Join("; ", Changes(window))}",
-            ValuePromptWindow =>
-                $"value-prompt title={Text(window, "TitleText")} facts={Text(window, "FactsText")} " +
-                $"primary={window.FindControl<Button>("AllowOnce")?.Content} reason={Text(window, "ReasonText")}",
             PairingWindow =>
                 $"pair-prompt identity={Text(window, "IdentityText")} code={Text(window, "CodeText")} name={window.FindControl<TextBox>("NameBox")?.Text}",
             FrameTrustWindow =>
                 $"frame-prompt pairing={Text(window, "PairingText")} top={Text(window, "TopText")} frame={Text(window, "FrameText")}",
-            _ =>
-                $"prompt client={Text(window, "ClientText")} label={Text(window, "LabelText")} " +
-                $"entry={Text(window, "EntryText")} field={Text(window, "FieldText")} for=once always=none " +
-                $"reason={Text(window, "ReasonText")}",
+            _ => $"prompt {window.GetType().Name}",
         });
 
         var kind = window switch
@@ -212,11 +210,11 @@ internal sealed class PromptScreen : IDisposable
             TerminalEditWindow => "edit-prompt",
             PairingWindow => "pair-prompt",
             FrameTrustWindow => "frame-prompt",
-            ValuePromptWindow => "value-prompt",
+            AgentCardWindow => "agent-card",
             _ => "prompt",
         };
 
-        // A card whose asker gave up or whose time ran out stays up saying so until the person dismisses it.
+        // A terminal's or a browser's card whose asker gave up or whose time ran out stays up saying so until the person dismisses it.
         if (window.DataContext is PromptViewModel prompt)
         {
             prompt.PropertyChanged += (_, changed) =>
@@ -239,7 +237,8 @@ internal sealed class PromptScreen : IDisposable
         };
     }
 
-    private static string? Text(Window window, string name) => window.FindControl<TextBlock>(name)?.Text;
+    private static string? Text(Window window, string name) =>
+        window.FindControl<TextBlock>(name) is { IsEffectivelyVisible: true } block ? block.Inlines is { Count: > 0 } runs ? runs.Text : block.Text : null;
 
     // The card's foot is a control of its own, whose names the window's name scope does not hold.
     private static string? Footed(Window window, string name) =>

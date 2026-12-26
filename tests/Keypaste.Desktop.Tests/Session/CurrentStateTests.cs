@@ -522,10 +522,10 @@ public sealed class CurrentStateTests : IDisposable
         /// <summary>Presses Allow on the held request, whether or not it was withdrawn meanwhile.</summary>
         internal void Allow() => _allowed.TrySetResult();
 
-        public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
             await AnswerAsync(cancellationToken).ConfigureAwait(false);
-            return ApprovalAnswer.ApprovedOnce;
+            return new CardAnswer(ApprovalAnswer.ApprovedOnce);
         }
 
         public async ValueTask<ApprovalAnswer> AskAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken)

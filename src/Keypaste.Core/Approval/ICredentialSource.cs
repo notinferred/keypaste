@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Keypaste.Core.Agents;
 
 namespace Keypaste.Core.Approval;
 
@@ -63,6 +64,20 @@ public interface ICredentialSource
     /// <returns>Null when it fills in none.</returns>
     FieldType? FilledType(EntryName name, string field) => null;
 
+    /// <summary>The entry's own fields a field's value fills in, by the names a request gives them, each with its type.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The field as a request names it, or a custom field's name.</param>
+    /// <returns>None when it fills in none, or can't be read, which the read after it then refuses.</returns>
+    IReadOnlyList<(string Field, FieldType Type)> FilledFields(EntryName name, string field) => [];
+
+    /// <summary>What a card says of an entry besides its name.</summary>
+    /// <param name="name">The entry.</param>
+    /// <returns>The facts; an entry that can't be read has none, so its card names the field.</returns>
+    ItemFacts Facts(EntryName name) => ItemFacts.None;
+
+    /// <summary>Whether what the person says of an agent can be kept, which a vault opened to read only can't.</summary>
+    bool KeepsRules => true;
+
     /// <summary>The type that decides a custom field on a path no agent rule decides: never looser than this computer recorded for it.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="field">The custom field's name.</param>
@@ -115,11 +130,8 @@ public interface ICredentialSource
     /// <param name="items">The items, each carrying its UUID, in the vault's order.</param>
     /// <param name="failure">Why none could be read.</param>
     /// <returns><see langword="true"/> when the vault could be read and the argument is a path.</returns>
-    /// <remarks>
-    /// Each item's username and URL are for the person picking, who sees them on Items too, and never for the agent.
-    /// Nothing here reads a field the agent asked for.
-    /// </remarks>
-    bool TryChoose(string entryArgument, out IReadOnlyList<AnsweringItem> items, out CredentialFailure failure)
+    /// <remarks>Nothing here reads a field the agent asked for.</remarks>
+    bool TryChoose(string entryArgument, out IReadOnlyList<EntryName> items, out CredentialFailure failure)
     {
         items = [];
         failure = CredentialFailure.Ambiguous;
@@ -135,7 +147,7 @@ public interface ICredentialSource
         ArgumentNullException.ThrowIfNull(sight);
 
         return TryChoose(entryArgument, out var items, out _)
-            ? [.. items.Select(item => item.Name).Where(name => sight.Reach(name, Tags(name)) != ExposureReach.None)]
+            ? [.. items.Select(item => item).Where(name => sight.Reach(name, Tags(name)) != ExposureReach.None)]
             : [];
     }
 
@@ -181,12 +193,6 @@ public interface ICredentialSource
         out CredentialFailure failure,
         out string unfilled);
 
-    /// <summary>Whether the entry is in a protected environment, whose every release is asked about live.</summary>
-    /// <param name="name">The entry, as returned by <see cref="TryResolve"/>.</param>
-    /// <returns><see langword="true"/> for an entry in a protected environment.</returns>
-    /// <remarks>The entry's own tags decide; its path never does.</remarks>
-    bool RequiresLiveApproval(EntryName name);
-
     /// <summary>Reads one attachment of one entry as base64, for a release a person or a rule allowed.</summary>
     /// <param name="name">The entry, as <see cref="TryRead"/> takes it.</param>
     /// <param name="attachment">The attachment's name, exactly as the item holds it.</param>
@@ -205,4 +211,14 @@ public interface ICredentialSource
     /// <param name="name">The entry, as returned by <see cref="TryResolve"/>.</param>
     /// <returns>Its tags, or none when they cannot be read, so a tag reaches nothing it cannot be shown to carry.</returns>
     IReadOnlyList<string> Tags(EntryName name);
+}
+
+/// <summary>What a card says of an entry besides its name, never a value.</summary>
+/// <param name="Expires">When it expires or expired, or null for one with no such date.</param>
+/// <param name="Secrets">The fields and files it holds that aren't shown, by the names a request gives them.</param>
+/// <param name="Version">What tells whether it was saved again since.</param>
+public sealed record ItemFacts(DateTimeOffset? Expires, IReadOnlyList<RequestSubject> Secrets, string Version)
+{
+    /// <summary>Those of an entry that can't be read.</summary>
+    public static ItemFacts None { get; } = new(null, [], string.Empty);
 }

@@ -588,8 +588,7 @@ public sealed class RunToolTests : IDisposable
         var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
 
         Assert.False(result.IsError, TextOf(result));
-        var asked = Assert.Single(owner.LastPrompt!.Variables, variable => variable.Name == "SMTP_PASSWORD");
-        Assert.Contains("Mail", asked.Source, StringComparison.Ordinal);
+        Assert.Contains(owner.LastAsk!.Keys, key => (key.Name, key.Title) == ("SMTP_PASSWORD", "Mail"));
         Assert.Equal(smtp, owner.LastRun!.Set.Variables.Single(variable => variable.Key == "SMTP_PASSWORD").Value);
         AssertNoValue(TextOf(result));
     }
@@ -659,7 +658,7 @@ public sealed class RunToolTests : IDisposable
         internal RunReply? LastRun { get; private set; }
 
         /// <summary>The last run the person was asked about.</summary>
-        internal RunPrompt? LastPrompt { get; private set; }
+        internal AgentAsk? LastAsk { get; private set; }
 
         /// <summary>Imports a .env into acme-api's dev stage as the app and <c>project import</c> do, linking what another item holds.</summary>
         internal void Import(string text, bool link)
@@ -703,17 +702,11 @@ public sealed class RunToolTests : IDisposable
             IReadOnlyList<(string Name, byte[] Content)>? files = null) =>
             new(test, answer, rules ?? TestSession.Sees, variables ?? [], files ?? []);
 
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
+            LastAsk = question.Ask;
             Interlocked.Increment(ref _asked);
-            return ValueTask.FromResult(_answer);
-        }
-
-        public ValueTask<ApprovalAnswer> AskAsync(RunPrompt prompt, CancellationToken cancellationToken)
-        {
-            LastPrompt = prompt;
-            Interlocked.Increment(ref _asked);
-            return ValueTask.FromResult(_answer);
+            return ValueTask.FromResult(new CardAnswer(_answer));
         }
 
         public async ValueTask DisposeAsync()

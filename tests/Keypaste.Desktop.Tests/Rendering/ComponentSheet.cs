@@ -1,14 +1,15 @@
-using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.Styling;
-using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Media;
 using Avalonia.VisualTree;
+using Avalonia;
+using Keypaste.Core.Agents;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.ViewModels.Cards;
@@ -272,12 +273,12 @@ internal static class ComponentSheet
     // The sidebar's place row, its count at the end, in the sidebar's list.
     private static ListBox OptionRow()
     {
-        var card = new ItemPickWindow();
+        var card = new AgentCardWindow();
         var list = new ListBox
         {
             Classes = { "claim-options" },
-            ItemTemplate = card.FindControl<ListBox>("Candidates")!.ItemTemplate,
-            ItemsSource = new[] { new PickRow("Stripe › Secret key", "Personal", "Password", false) { Username = "Personal" } },
+            ItemTemplate = card.FindControl<ListBox>("Options")!.ItemTemplate,
+            ItemsSource = new[] { new AgentCardOption(new AskRow(new AskedKey("STRIPE_KEY", "Stripe", null, RequestSubject.OfField("password"), new RuledType(FieldType.Secret)), "Stripe", "Personal"), string.Empty) },
             SelectedIndex = 0,
         };
         list.Styles.Add(new StyleInclude(new Uri("avares://keypaste-app/")) { Source = new Uri("avares://keypaste-app/Theme/Patterns/Prompts.axaml") });

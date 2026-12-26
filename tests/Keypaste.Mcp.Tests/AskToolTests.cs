@@ -58,13 +58,11 @@ public sealed class AskToolTests
         Assert.Equal(["ids", "reason"], tool.InputSchema.GetProperty("required").EnumerateArray().Select(name => name.GetString()));
     }
 
-    /// <summary>What became of a typed value is said, with the id ask and run take when it was saved, whatever reference the owner has for it.</summary>
+    /// <summary>What became of a typed value is said, with the id ask and run take, whatever reference the owner has for it.</summary>
     [Theory]
-    [InlineData(ValueOutcome.UseOnce, "typed for one run")]
-    [InlineData(ValueOutcome.Saved, "saved")]
-    [InlineData(ValueOutcome.Linked, "saved")]
-    [InlineData(ValueOutcome.Reused, "saved")]
-    public async Task What_became_of_a_typed_value_is_said_and_the_value_never_is(ValueOutcome outcome, string status)
+    [InlineData(ValueOutcome.Saved)]
+    [InlineData(ValueOutcome.Reused)]
+    public async Task What_became_of_a_typed_value_is_said_and_the_value_never_is(ValueOutcome outcome)
     {
         await using var harness = new McpHarness();
         harness.Approver.Names = Holding("DATABASE_URL");
@@ -72,24 +70,16 @@ public sealed class AskToolTests
         var client = await harness.StartAsync();
 
         // An owner that wrongly sends the typed value back: the frame drops it before the bridge reads it.
-        harness.Approver.ValueAnswer = new ValueReply(AuditDecision.Granted, AuditMethod.Prompt, "typed") { Outcome = outcome, Value = _typed, Reference = outcome == ValueOutcome.UseOnce ? null : "kp://acme/STRIPE_KEY?id=abcdefgh" };
+        harness.Approver.ValueAnswer = new ValueReply(AuditDecision.Granted, AuditMethod.Prompt, "typed") { Outcome = outcome, Value = _typed, Reference = "kp://acme/STRIPE_KEY?id=abcdefgh" };
 
         var result = await AskAsync(client, _key);
 
         Assert.NotEqual(true, result.IsError);
-        Assert.Equal(status, JsonOf(result).GetProperty("status").GetString());
+        Assert.Equal("saved", JsonOf(result).GetProperty("status").GetString());
         Assert.DoesNotContain(_typed, harness.Transcript, StringComparison.Ordinal);
         Assert.DoesNotContain(_typed, harness.AuditText, StringComparison.Ordinal);
 
-        if (outcome == ValueOutcome.UseOnce)
-        {
-            Assert.Contains("run with project acme, environment dev and keys [STRIPE_KEY]", JsonOf(result).GetProperty("next").GetString(), StringComparison.Ordinal);
-        }
-        else
-        {
-            Assert.Equal(_key, JsonOf(result).GetProperty("id").GetString());
-        }
-
+        Assert.Equal(_key, JsonOf(result).GetProperty("id").GetString());
         var sent = Assert.Single(harness.Approver.ValuesReceived);
         Assert.Equal(("acme", "dev", "STRIPE_KEY"), (sent.Project, sent.Stage, sent.Variable));
     }

@@ -4,13 +4,10 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
-using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
-using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.Views.Cards;
 using Xunit;
@@ -23,17 +20,14 @@ namespace Keypaste.Desktop.Tests.Views.Cards;
 [Trait("Level", "UI")]
 public sealed class CardAnswerButtonTests
 {
-    private static ApprovalWindow Approval() => new(new ApprovalViewModel(
-        ApprovalPrompt.For("Claude Code", new EntryName("work", "github"), "password", "deploy", "claude-code") with { OffersAlways = true }));
-
     [Theory]
     [InlineData("Deny", "Deny", "KpDanger", ApprovalAnswer.Denied)]
     [InlineData("AllowOnce", "Allow once", "KpOnAccent", ApprovalAnswer.ApprovedOnce)]
-    [InlineData("AlwaysAllow", "Always allow", "KpText2", ApprovalAnswer.AlwaysAllowed)]
     public Task Each_answer_changes_under_the_pointer_and_gives_its_own_answer_on_release(string name, string words, string ink, ApprovalAnswer expected) =>
         HeadlessSession.On(() =>
         {
-            var card = Approval();
+            using AgentCardSample on = new();
+            var card = new AgentCardWindow(on.Card(on.Migrate()));
             Show(card, clock =>
             {
                 var button = card.FindControl<Button>(name)!;
@@ -67,7 +61,7 @@ public sealed class CardAnswerButtonTests
                 var deny = card.FindControl<Button>("Deny")!;
                 Assert.Same(deny, Assert.IsAssignableFrom<Panel>(deny.Parent).Children[0]);
                 Assert.Equal(deny.Content, ControlAutomationPeer.CreatePeerForElement(deny).GetName());
-                AssertHover(card, deny, "KpFillControl", "ButtonBackgroundPointerOver", "KpDanger");
+                AssertHover(card, deny, "KpFillControl", "ButtonBackgroundPointerOver", window.DataContext is AgentCardViewModel { IsRefusal: false } ? "KpText2" : "KpDanger");
             });
         }
     });
@@ -100,7 +94,8 @@ public sealed class CardAnswerButtonTests
     [Fact]
     public Task Tab_draws_a_ring_on_the_answer_and_coming_back_clears_it() => HeadlessSession.On(() =>
     {
-        var card = Approval();
+        using AgentCardSample on = new();
+        var card = new AgentCardWindow(on.Card(on.Migrate()));
         Show(card, _ =>
         {
             AssertNothingFocused(card, "the card opened with an answer focused");
@@ -121,43 +116,34 @@ public sealed class CardAnswerButtonTests
     });
 
     [Fact]
-    public Task A_value_enables_the_answers_in_place_and_never_reaches_automation() => HeadlessSession.On(() =>
+    public Task A_value_enables_the_answer_in_place_and_never_reaches_automation() => HeadlessSession.On(() =>
     {
-        using var prompt = new ValuePromptViewModel(ValuePromptTests.SuggestingPrompt(), NoClipboard.Instance, new ManualClock(AppClock.Start));
-        var card = new ValuePromptWindow(prompt);
-        Show(card, _ =>
+        using AgentCardSample on = new();
+        var prompt = on.Card(on.AddCron());
+        var card = new AgentCardWindow(prompt);
+        Show(card, clock =>
         {
-            var choice = Buttons(card).Where(button => Equals(button.Content, "Use this")).ToList();
-            Assert.Equal(2, choice.Count);
-            Assert.All(choice, button => AssertHover(card, button, "KpFillControl", "ButtonBackgroundPointerOver", "KpText2"));
             var once = card.FindControl<Button>("AllowOnce")!;
-            var save = card.FindControl<Button>("SaveStep")!;
-            var targets = (once.Bounds, save.Bounds);
-            foreach (var button in new[] { once, save })
-            {
-                Assert.False(button.IsEffectivelyEnabled);
-                Assert.False(button.Focus(NavigationMethod.Tab));
-                WindowInput.Hover(card, button);
-                AssertFace(Face(button), null, "KpDim");
-                Assert.Equal(1, Face(button).BoxShadow.Count);
-                WindowInput.Tap(card, button);
-                Assert.False(prompt.IsAnswered);
-                Assert.True(prompt.OnValueStep);
-            }
+            var target = once.Bounds;
+            Assert.False(once.IsEffectivelyEnabled);
+            Assert.False(once.Focus(NavigationMethod.Tab));
+            WindowInput.Hover(card, once);
+            AssertFace(Face(once), null, "KpDim");
+            Assert.Equal(1, Face(once).BoxShadow.Count);
+            clock.Advance(PromptWindow.FrontDelay);
+            WindowInput.Tap(card, once);
+            Assert.False(prompt.IsAnswered);
 
             const string typed = "card-test-only-493";
             WindowInput.Click(card, card.FindControl<Control>("ValueInput")!);
             WindowInput.Type(card, typed);
-            Assert.Equal(typed.Length, prompt.Value.MaskedLength);
-            Assert.Equal(targets, (once.Bounds, save.Bounds));
-            AssertHover(card, save, "KpFillControl", "ButtonBackgroundPointerOver", "KpText2");
+            Assert.Equal(typed.Length, prompt.Value!.MaskedLength);
+            Assert.Equal(target, once.Bounds);
             WindowInput.Hover(card, once);
             AssertFace(Face(once), "AccentButtonBackgroundPointerOver", "KpOnAccent");
             AutomationSurface.AssertNothingExposes(card, typed);
             Assert.False(prompt.IsAnswered);
-            var deny = card.FindControl<Button>("Deny")!;
-            AssertHover(card, deny, "KpFillControl", "ButtonBackgroundPointerOver", "KpDanger");
-            WindowInput.Tap(card, deny);
+            WindowInput.Tap(card, card.FindControl<Button>("Deny")!);
             AssertAnswer(card, ApprovalAnswer.Denied);
         });
     });

@@ -1,14 +1,13 @@
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Input;
-using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Platform;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.Views.Cards;
 using Xunit;
@@ -177,21 +176,24 @@ public sealed class KeepTypingTests
         using var on = new Rig();
         var asked = on.AskForValue();
         var card = await on.CardAsync();
-        var prompt = (ValuePromptViewModel)card.DataContext!;
+        var prompt = (AgentCardViewModel)card.DataContext!;
 
         card.Activate();
         on.Clock.Advance(PromptWindow.StillDelay);
         WindowInput.Drain();
         TypeAnswer(card);
-        Assert.False(prompt.Value.HasValue, "what was typed for another app went into the card");
+        Assert.False(prompt.Value!.HasValue, "what was typed for another app went into the card");
         Assert.False(prompt.IsAnswered);
 
         card.StartMove = _ => { };
-        WindowInput.Tap(card, card.FindControl<TextBlock>("QuestionText")!);
+        WindowInput.Tap(card, card.FindControl<TextBlock>("Question")!);
         on.Clock.Advance(PromptWindow.StillDelay);
         await PromptedApp.UntilAsync(() => prompt.IsArmed);
         TypeAnswer(card);
-        Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.UseOnce, "typed", null), await asked.WaitAsync(_wait, Token));
+        Assert.Equal("typed", prompt.Composed());
+        Assert.False(prompt.IsAnswered, "Return in the field saved it");
+        Click(card, "AllowOnce");
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, await asked.WaitAsync(_wait, Token));
     });
 
     [Fact]
@@ -360,35 +362,6 @@ public sealed class KeepTypingTests
         await first.WaitAsync(_wait, Token);
     });
 
-    [Fact]
-    public Task A_double_click_on_save_as_a_field_opens_the_step_and_saves_nothing() => HeadlessSession.On(async () =>
-    {
-        using var on = new Rig();
-        var asked = on.AskForValue();
-        var card = await on.CardAsync();
-        var prompt = (ValuePromptViewModel)card.DataContext!;
-        prompt.Value.Type('x');
-        WindowInput.NextFrame(card);
-        on.Clock.Advance(PromptWindow.StillDelay);
-
-        var save = card.FindControl<Button>("SaveStep")!;
-        var place = save.TranslatePoint(new Point(save.Bounds.Width / 2, save.Bounds.Height / 2), card)!.Value;
-        Click(card, "SaveStep");
-        Assert.True(prompt.OnSaveStep);
-
-        WindowInput.NextFrame(card);
-        card.MouseDown(place, MouseButton.Left);
-        card.MouseUp(place, MouseButton.Left);
-        Click(card, "AllowOnce");
-        Assert.True(prompt.OnSaveStep, "the second press took the step back");
-        Assert.False(prompt.IsAnswered, "the second press saved");
-
-        WindowInput.NextFrame(card);
-        on.Clock.Advance(PromptWindow.StillDelay);
-        Click(card, "AllowOnce");
-        Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.Save, "x", 0), await asked.WaitAsync(_wait, Token));
-    });
-
     private static void Step(PromptWindow card, int by)
     {
         var prompt = (PromptViewModel)card.DataContext!;
@@ -407,6 +380,7 @@ public sealed class KeepTypingTests
     {
         private readonly ApprovalGate _gate;
         private readonly List<Window> _shown = [];
+        private readonly AgentCardSample _on = new();
 
         internal Rig(bool leaves = true)
         {
@@ -425,6 +399,7 @@ public sealed class KeepTypingTests
             }
 
             _gate.Dispose();
+            _on.Dispose();
         }
 
         internal ManualClock Clock { get; } = new(AppClock.Start);
@@ -433,11 +408,12 @@ public sealed class KeepTypingTests
 
         internal SharedPromptScreen Screen { get; }
 
-        internal Task<ApprovalAnswer> Ask(string entry = "KEY") =>
-            _gate.AskAsync($"{entry}|password", ApprovalPrompt.For("claude-code", new EntryName("env/dev", entry), "password", "deploy"), Token, "agent\0claude-code").AsTask();
+        internal Task<ApprovalAnswer> Ask(string entry = "KEY") => Ask(entry, _on.Migrate());
 
-        internal Task<ValueAnswer> AskForValue() =>
-            _gate.AskForValueAsync("value", ValuePromptTests.AgentPrompt(), Token, "agent\0claude-code").AsTask();
+        internal Task<ApprovalAnswer> AskForValue() => Ask("value", _on.AddCron());
+
+        private async Task<ApprovalAnswer> Ask(string entry, AgentAsk ask) =>
+            (await _gate.AskAsync([$"{entry}|password"], _on.Question(ask), Token, "agent\0claude-code")).Answer;
 
         /// <summary>Denies with a click, once the card has stood still.</summary>
         internal void Deny(PromptWindow card)

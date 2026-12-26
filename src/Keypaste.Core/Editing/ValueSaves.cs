@@ -98,7 +98,8 @@ public static class ValueSaves
         }
 
         var replaces = string.Equals(request.Field, SaveRequestRules.Password, StringComparison.Ordinal)
-            || vault.Fields(name)?.Any(field => string.Equals(field.Name, request.Field, StringComparison.Ordinal)) == true;
+            ? vault.Find(name) is { Password.Length: > 0 }
+            : vault.Fields(name)?.Any(field => string.Equals(field.Name, request.Field, StringComparison.Ordinal)) == true && !vault.IsFieldEmpty(name, request.Field);
 
         return new SaveCheck { Holder = name, Replaces = replaces, ChangedAt = replaces ? vault.ModifiedAt(name) : null, HolderTags = vault.Tags(name) ?? [] };
     }

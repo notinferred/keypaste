@@ -25,7 +25,7 @@ public sealed class SessionAuthorityTests
 
         var listing = bridge.Call("find");
         var asked = bridge.Send("ask", Request());
-        app.WaitFor("^prompt client");
+        app.WaitFor("^agent-card client=");
         app.Send("deny");
         var denied = bridge.Reply(asked);
 

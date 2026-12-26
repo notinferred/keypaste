@@ -85,6 +85,16 @@ public sealed class PromptTurns
         }
     }
 
+    /// <summary>Whether a request of <paramref name="asker"/>'s would wait behind another card, rather than take its turn at once or be refused as busy.</summary>
+    /// <param name="asker">Who asks.</param>
+    internal bool WouldWait(string asker)
+    {
+        lock (_lock)
+        {
+            return _line.Count > 0 && HasRoom(asker);
+        }
+    }
+
     /// <summary>The card shown now, or null while the line is empty.</summary>
     public Entry? Current
     {
@@ -118,9 +128,7 @@ public sealed class PromptTurns
 
         lock (_lock)
         {
-            var asking = _line.Where(waiting => !waiting.IsHeld).ToList();
-
-            if (asker is null ? _line.Count > 0 : asking.Count >= _inLine || asking.Count(waiting => string.Equals(waiting.Asker, asker, StringComparison.Ordinal)) >= _perAsker)
+            if (asker is null ? _line.Count > 0 : !HasRoom(asker))
             {
                 return null;
             }
@@ -140,6 +148,12 @@ public sealed class PromptTurns
 
         Tell();
         return entry;
+    }
+
+    private bool HasRoom(string asker)
+    {
+        var asking = _line.Where(waiting => !waiting.IsHeld).ToList();
+        return asking.Count < _inLine && asking.Count(waiting => string.Equals(waiting.Asker, asker, StringComparison.Ordinal)) < _perAsker;
     }
 
     /// <summary>Waits for <paramref name="entry"/>'s turn: the first time its card is the one shown.</summary>

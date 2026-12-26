@@ -16,8 +16,10 @@ namespace Keypaste.Core.Tests;
 [Trait("Level", "Unit")]
 public sealed class ApprovalGateTests
 {
-    private static ApprovalPrompt Prompt() =>
-        ApprovalPrompt.For("claude-code", new EntryName("env/dev", "STRIPE_KEY"), "password", "deploy billing");
+    private static AgentQuestion Asked(string title = "STRIPE_KEY") => CardAnswers.Question(new EntryName("env/dev", title));
+
+    private static async Task<ApprovalAnswer> AskAsync(ApprovalGate gate, string cooldownKey, CancellationToken token, AgentQuestion? question = null) =>
+        (await gate.AskAsync([cooldownKey], question ?? Asked(), token)).Answer;
 
     private static (ApprovalGate Gate, ManualClock Clock) Build(IApprovalChannel channel, ApprovalLimits? limits = null)
     {
@@ -31,7 +33,7 @@ public sealed class ApprovalGateTests
         var (gate, _) = Build(new ScriptedChannel(ApprovalAnswer.ApprovedOnce));
         using var owned = gate;
 
-        Assert.Equal(ApprovalAnswer.ApprovedOnce, await owned.AskAsync("k", Prompt(), TestContext.Current.CancellationToken));
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, await AskAsync(owned, "k", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -40,7 +42,7 @@ public sealed class ApprovalGateTests
         var (gate, _) = Build(new ScriptedChannel(ApprovalAnswer.Denied));
         using var owned = gate;
 
-        Assert.Equal(ApprovalAnswer.Denied, await owned.AskAsync("k", Prompt(), TestContext.Current.CancellationToken));
+        Assert.Equal(ApprovalAnswer.Denied, await AskAsync(owned, "k", TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -54,7 +56,7 @@ public sealed class ApprovalGateTests
         var (gate, clock) = Build(channel);
         using var owned = gate;
 
-        var asking = owned.AskAsync("k", Prompt(), TestContext.Current.CancellationToken).AsTask();
+        var asking = AskAsync(owned, "k", TestContext.Current.CancellationToken);
 
         await channel.Entered.WaitAsync(TestContext.Current.CancellationToken);
 
@@ -79,8 +81,7 @@ public sealed class ApprovalGateTests
         var channel = new SlowToShowChannel(clock, TimeSpan.FromSeconds(ApprovalLimits.DefaultWindowSeconds));
         using var gate = new ApprovalGate(channel, clock, ApprovalLimits.Default);
 
-        var answer = await gate.AskAsync("k", Prompt(), TestContext.Current.CancellationToken)
-            .AsTask()
+        var answer = await AskAsync(gate, "k", TestContext.Current.CancellationToken)
             .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         Assert.Equal(ApprovalAnswer.TimedOut, answer);
@@ -98,7 +99,7 @@ public sealed class ApprovalGateTests
         var (gate, clock) = Build(channel);
         using var owned = gate;
 
-        var asking = owned.AskAsync("k", Prompt(), TestContext.Current.CancellationToken).AsTask();
+        var asking = AskAsync(owned, "k", TestContext.Current.CancellationToken);
 
         await channel.Entered.WaitAsync(TestContext.Current.CancellationToken);
 
@@ -124,7 +125,7 @@ public sealed class ApprovalGateTests
         var (gate, _) = Build(new ThrowingChannel());
         using var owned = gate;
 
-        Assert.Equal(ApprovalAnswer.Failed, await owned.AskAsync("k", Prompt(), TestContext.Current.CancellationToken));
+        Assert.Equal(ApprovalAnswer.Failed, await AskAsync(owned, "k", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -136,7 +137,7 @@ public sealed class ApprovalGateTests
 
         using var caller = new CancellationTokenSource();
 
-        var asking = owned.AskAsync("k", Prompt(), caller.Token).AsTask();
+        var asking = AskAsync(owned, "k", caller.Token);
 
         await channel.Entered.WaitAsync(TestContext.Current.CancellationToken);
 
@@ -156,7 +157,7 @@ public sealed class ApprovalGateTests
         using var caller = new CancellationTokenSource();
         await caller.CancelAsync();
 
-        Assert.Equal(ApprovalAnswer.Cancelled, await owned.AskAsync("k", Prompt(), caller.Token));
+        Assert.Equal(ApprovalAnswer.Cancelled, await AskAsync(owned, "k", caller.Token));
         Assert.Equal(0, channel.Asked);
     }
 
@@ -175,15 +176,15 @@ public sealed class ApprovalGateTests
         using var personalGate = new ApprovalGate(personal, clock, ApprovalLimits.Default, turns);
         using var acmeGate = new ApprovalGate(acme, clock, ApprovalLimits.Default, turns);
 
-        var first = personalGate.AskAsync("a", Prompt(), TestContext.Current.CancellationToken).AsTask();
+        var first = AskAsync(personalGate, "a", TestContext.Current.CancellationToken);
         await personal.Entered.WaitAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(ApprovalAnswer.Busy, await acmeGate.AskAsync("b", Prompt(), TestContext.Current.CancellationToken));
+        Assert.Equal(ApprovalAnswer.Busy, await AskAsync(acmeGate, "b", TestContext.Current.CancellationToken));
         Assert.Equal(0, acme.Asked);
 
         personal.Release();
         Assert.Equal(ApprovalAnswer.ApprovedOnce, await first);
-        Assert.Equal(ApprovalAnswer.ApprovedOnce, await acmeGate.AskAsync("b", Prompt(), TestContext.Current.CancellationToken));
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, await AskAsync(acmeGate, "b", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -193,11 +194,11 @@ public sealed class ApprovalGateTests
         var (gate, _) = Build(channel);
         using var owned = gate;
 
-        var first = owned.AskAsync("a", Prompt(), TestContext.Current.CancellationToken).AsTask();
+        var first = AskAsync(owned, "a", TestContext.Current.CancellationToken);
 
         await channel.Entered.WaitAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(ApprovalAnswer.Busy, await owned.AskAsync("b", Prompt(), TestContext.Current.CancellationToken));
+        Assert.Equal(ApprovalAnswer.Busy, await AskAsync(owned, "b", TestContext.Current.CancellationToken));
 
         // Exactly one prompt reached a human, which is the claim. Asserting the second answer alone
         // would pass for a gate that showed both and discarded one.
@@ -214,8 +215,8 @@ public sealed class ApprovalGateTests
         var (gate, _) = Build(channel);
         using var owned = gate;
 
-        Assert.Equal(ApprovalAnswer.ApprovedOnce, await owned.AskAsync("a", Prompt(), TestContext.Current.CancellationToken));
-        Assert.Equal(ApprovalAnswer.ApprovedOnce, await owned.AskAsync("b", Prompt(), TestContext.Current.CancellationToken));
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, await AskAsync(owned, "a", TestContext.Current.CancellationToken));
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, await AskAsync(owned, "b", TestContext.Current.CancellationToken));
         Assert.Equal(2, channel.Asked);
     }
 
@@ -230,8 +231,8 @@ public sealed class ApprovalGateTests
         var (gate, _) = Build(channel);
         using var owned = gate;
 
-        Assert.Equal(ApprovalAnswer.Denied, await owned.AskAsync("same", Prompt(), TestContext.Current.CancellationToken));
-        Assert.Equal(ApprovalAnswer.Cooldown, await owned.AskAsync("same", Prompt(), TestContext.Current.CancellationToken));
+        Assert.Equal(ApprovalAnswer.Denied, await AskAsync(owned, "same", TestContext.Current.CancellationToken));
+        Assert.Equal(ApprovalAnswer.Cooldown, await AskAsync(owned, "same", TestContext.Current.CancellationToken));
         Assert.Equal(1, channel.Asked);
     }
 
@@ -242,9 +243,9 @@ public sealed class ApprovalGateTests
         var (gate, _) = Build(channel);
         using var owned = gate;
 
-        await owned.AskAsync("one", Prompt(), TestContext.Current.CancellationToken);
+        await AskAsync(owned, "one", TestContext.Current.CancellationToken);
 
-        Assert.Equal(ApprovalAnswer.Denied, await owned.AskAsync("two", Prompt(), TestContext.Current.CancellationToken));
+        Assert.Equal(ApprovalAnswer.Denied, await AskAsync(owned, "two", TestContext.Current.CancellationToken));
         Assert.Equal(2, channel.Asked);
     }
 
@@ -255,11 +256,11 @@ public sealed class ApprovalGateTests
         var (gate, clock) = Build(channel);
         using var owned = gate;
 
-        await owned.AskAsync("same", Prompt(), TestContext.Current.CancellationToken);
+        await AskAsync(owned, "same", TestContext.Current.CancellationToken);
 
         clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
 
-        Assert.Equal(ApprovalAnswer.Denied, await owned.AskAsync("same", Prompt(), TestContext.Current.CancellationToken));
+        Assert.Equal(ApprovalAnswer.Denied, await AskAsync(owned, "same", TestContext.Current.CancellationToken));
         Assert.Equal(2, channel.Asked);
     }
 
@@ -276,11 +277,11 @@ public sealed class ApprovalGateTests
         var (gate, clock) = Build(channel);
         using var owned = gate;
 
-        await owned.AskAsync("same", Prompt(), TestContext.Current.CancellationToken);
+        await AskAsync(owned, "same", TestContext.Current.CancellationToken);
 
         clock.AdvanceWallOnly(TimeSpan.FromHours(1));
 
-        Assert.Equal(ApprovalAnswer.Cooldown, await owned.AskAsync("same", Prompt(), TestContext.Current.CancellationToken));
+        Assert.Equal(ApprovalAnswer.Cooldown, await AskAsync(owned, "same", TestContext.Current.CancellationToken));
         Assert.Equal(1, channel.Asked);
     }
 
@@ -295,9 +296,9 @@ public sealed class ApprovalGateTests
         var (gate, _) = Build(channel);
         using var owned = gate;
 
-        await owned.AskAsync("same", Prompt(), TestContext.Current.CancellationToken);
+        await AskAsync(owned, "same", TestContext.Current.CancellationToken);
 
-        Assert.Equal(ApprovalAnswer.ApprovedOnce, await owned.AskAsync("same", Prompt(), TestContext.Current.CancellationToken));
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, await AskAsync(owned, "same", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -306,7 +307,7 @@ public sealed class ApprovalGateTests
         var (gate, _) = Build(new ScriptedChannel(ApprovalAnswer.NoChannel));
         using var owned = gate;
 
-        Assert.Equal(ApprovalAnswer.NoChannel, await owned.AskAsync("k", Prompt(), TestContext.Current.CancellationToken));
+        Assert.Equal(ApprovalAnswer.NoChannel, await AskAsync(owned, "k", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -318,11 +319,11 @@ public sealed class ApprovalGateTests
 
         Assert.Null(owned.Waiting);
 
-        var asking = owned.AskAsync("k", Prompt(), TestContext.Current.CancellationToken).AsTask();
+        var asking = AskAsync(owned, "k", TestContext.Current.CancellationToken);
         await channel.Entered.WaitAsync(TestContext.Current.CancellationToken);
 
         var waiting = Assert.IsType<WaitingRequest>(owned.Waiting);
-        Assert.Equal(Prompt(), waiting.Prompt);
+        Assert.Equal("STRIPE_KEY", Assert.Single(waiting.Ask.Keys).Title);
         Assert.Equal(TimeSpan.FromSeconds(ApprovalLimits.DefaultWindowSeconds), waiting.Remaining);
 
         clock.Advance(TimeSpan.FromSeconds(10));
@@ -341,7 +342,7 @@ public sealed class ApprovalGateTests
         var (gate, clock) = Build(channel);
         using var owned = gate;
 
-        var asking = owned.AskAsync("k", Prompt(), TestContext.Current.CancellationToken).AsTask();
+        var asking = AskAsync(owned, "k", TestContext.Current.CancellationToken);
         await channel.Entered.WaitAsync(TestContext.Current.CancellationToken);
 
         clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultWindowSeconds));
@@ -358,12 +359,11 @@ public sealed class ApprovalGateTests
         using var owned = gate;
         using var withdraw = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 
-        var asking = owned.AskAsync("k", Prompt(), withdraw.Token).AsTask();
+        var asking = AskAsync(owned, "k", withdraw.Token);
         await channel.Entered.WaitAsync(TestContext.Current.CancellationToken);
 
-        var other = ApprovalPrompt.For("other", new EntryName("env/dev", "OTHER"), "password", "x");
-        Assert.Equal(ApprovalAnswer.Busy, await owned.AskAsync("k2", other, TestContext.Current.CancellationToken));
-        Assert.Equal(Prompt(), owned.Waiting!.Prompt);
+        Assert.Equal(ApprovalAnswer.Busy, await AskAsync(owned, "k2", TestContext.Current.CancellationToken, Asked("OTHER")));
+        Assert.Equal("STRIPE_KEY", Assert.Single(owned.Waiting!.Ask.Keys).Title);
 
         await withdraw.CancelAsync();
 
@@ -377,7 +377,7 @@ public sealed class ApprovalGateTests
         var (gate, _) = Build(new ScriptedChannel(ApprovalAnswer.ApprovedOnce));
         using var owned = gate;
 
-        var answer = await owned.AskAsync("k", Prompt(), TestContext.Current.CancellationToken);
+        var answer = await AskAsync(owned, "k", TestContext.Current.CancellationToken);
 
         Assert.Equal(ApprovalAnswer.ApprovedOnce, answer);
         Assert.True(answer.Releases());
@@ -391,7 +391,7 @@ public sealed class ApprovalGateTests
         var (gate, clock) = Build(channel);
         using var owned = gate;
 
-        var asking = owned.AskAsync("k", Prompt(), TestContext.Current.CancellationToken).AsTask();
+        var asking = AskAsync(owned, "k", TestContext.Current.CancellationToken);
         await channel.Entered.WaitAsync(TestContext.Current.CancellationToken);
 
         clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultWindowSeconds));
@@ -411,7 +411,7 @@ public sealed class ApprovalGateTests
         var (gate, clock) = Build(channel);
         using var owned = gate;
 
-        var asking = owned.AskAsync("k", Prompt(), TestContext.Current.CancellationToken).AsTask();
+        var asking = AskAsync(owned, "k", TestContext.Current.CancellationToken);
         await channel.Entered.WaitAsync(TestContext.Current.CancellationToken);
 
         clock.AdvanceWallOnly(TimeSpan.FromMinutes(20));
@@ -428,14 +428,14 @@ public sealed class ApprovalGateTests
         var (gate, clock) = Build(channel);
         using var owned = gate;
 
-        var asking = owned.AskAsync("same", Prompt(), TestContext.Current.CancellationToken).AsTask();
+        var asking = AskAsync(owned, "same", TestContext.Current.CancellationToken);
         await channel.Entered.WaitAsync(TestContext.Current.CancellationToken);
 
         clock.AdvanceWallOnly(TimeSpan.FromMinutes(20));
         channel.Release();
 
         Assert.Equal(ApprovalAnswer.Denied, await asking);
-        Assert.Equal(ApprovalAnswer.Cooldown, await owned.AskAsync("same", Prompt(), TestContext.Current.CancellationToken));
+        Assert.Equal(ApprovalAnswer.Cooldown, await AskAsync(owned, "same", TestContext.Current.CancellationToken));
         Assert.Equal(1, channel.Asked);
     }
 
@@ -447,7 +447,7 @@ public sealed class ApprovalGateTests
         using var owned = gate;
         using var caller = new CancellationTokenSource();
 
-        var asking = owned.AskAsync("k", Prompt(), caller.Token).AsTask();
+        var asking = AskAsync(owned, "k", caller.Token);
         await channel.Entered.WaitAsync(TestContext.Current.CancellationToken);
         await caller.CancelAsync();
 
@@ -462,10 +462,10 @@ public sealed class ApprovalGateTests
         var (gate, _) = Build(channel);
         using var owned = gate;
 
-        await owned.AskAsync("same", Prompt(), TestContext.Current.CancellationToken);
+        await AskAsync(owned, "same", TestContext.Current.CancellationToken);
 
         Assert.False(owned.IsInCooldown("same"));
-        Assert.Equal(ApprovalAnswer.ApprovedOnce, await owned.AskAsync("same", Prompt(), TestContext.Current.CancellationToken));
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, await AskAsync(owned, "same", TestContext.Current.CancellationToken));
         Assert.Equal(2, channel.Asked);
     }
 
@@ -534,14 +534,14 @@ public sealed class ApprovalGateTests
 
         internal void Release() => _released.TrySetResult();
 
-        public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
             Asked++;
             _entered.TrySetResult();
 
             if (!Park)
             {
-                return answer;
+                return new CardAnswer(answer);
             }
 
             using var registration = cancellationToken.Register(() =>
@@ -556,26 +556,26 @@ public sealed class ApprovalGateTests
 
             await _released.Task.ConfigureAwait(false);
 
-            return answer;
+            return new CardAnswer(answer);
         }
     }
 
     /// <summary>A channel whose prompt takes <paramref name="showing"/> to appear and is then never answered.</summary>
     private sealed class SlowToShowChannel(ManualClock clock, TimeSpan showing) : IApprovalChannel
     {
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
             clock.Advance(showing);
 
-            var answer = new TaskCompletionSource<ApprovalAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
-            cancellationToken.Register(() => answer.TrySetResult(ApprovalAnswer.Denied));
-            return new ValueTask<ApprovalAnswer>(answer.Task);
+            var answer = new TaskCompletionSource<CardAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+            cancellationToken.Register(() => answer.TrySetResult(new CardAnswer(ApprovalAnswer.Denied)));
+            return new ValueTask<CardAnswer>(answer.Task);
         }
     }
 
     private sealed class ThrowingChannel : IApprovalChannel
     {
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) =>
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("the dialog tool is not installed");
     }
 }

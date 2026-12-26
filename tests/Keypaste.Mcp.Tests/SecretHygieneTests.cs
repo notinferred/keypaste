@@ -774,19 +774,13 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
         internal int Asked { get; private set; }
 
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
             Asked++;
 
             return Throw
                 ? throw new InvalidOperationException("the approval channel is not available")
-                : ValueTask.FromResult(Answer);
-        }
-
-        public ValueTask<ApprovalAnswer> AskAsync(RunPrompt prompt, CancellationToken cancellationToken)
-        {
-            Asked++;
-            return ValueTask.FromResult(Answer);
+                : ValueTask.FromResult(new CardAnswer(Answer));
         }
     }
 }

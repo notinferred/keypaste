@@ -200,7 +200,7 @@ public sealed class ApproverHandlerTests
         await fixture.Channel.Waiting.WaitAsync(Token);
 
         var waiting = Assert.Single(fixture.Handler.Activity().Waiting);
-        Assert.Equal("env/dev/STRIPE_KEY", waiting.Prompt.Entry, StringComparer.Ordinal);
+        Assert.Equal(("env/dev", "STRIPE_KEY"), (Assert.Single(waiting.Ask.Keys).Where, waiting.Ask.Keys[0].Title));
 
         fixture.Clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultWindowSeconds));
         await asking;
@@ -209,13 +209,13 @@ public sealed class ApproverHandlerTests
     }
 
     [Fact]
-    public async Task ThePromptCarriesTheBridgesLabel()
+    public async Task TheQuestionNamesTheAgentItsConnectionIsSetUpFor()
     {
         using var fixture = new ApproverFixture();
 
         await fixture.Handler.RequestAsync(Request(), "conn-1", Token);
 
-        Assert.Equal(ApproverFixture.Agent, fixture.Channel.LastPrompt!.Label, StringComparer.Ordinal);
+        Assert.Equal((Who.Agent(ApproverFixture.Agent), ApproverFixture.Agent), (fixture.Channel.LastAsk!.Who, fixture.Channel.LastAsk.Agent));
     }
 
     [Fact]

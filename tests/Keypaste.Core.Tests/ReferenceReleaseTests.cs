@@ -136,7 +136,7 @@ public sealed class ReferenceReleaseTests : IDisposable
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, _password), (reply.Decision, reply.Method, reply.Value));
         Assert.Equal(1, _channel.Asked);
-        Assert.Equal(("demo", "password → work/Stripe › password"), (_channel.LastPrompt!.ItemTitle, _channel.LastPrompt.Field));
+        Assert.Equal([("demo", "password"), ("Stripe", "password")], _channel.LastAsk!.Keys.Select(key => (key.Title, key.Field.Name)));
         var line = _log.Lines()[^1];
         Assert.Equal("work/demo", line.GetProperty("args").GetProperty("entry").GetString());
         Assert.Equal("password", line.GetProperty("args").GetProperty("field").GetString());
@@ -152,7 +152,7 @@ public sealed class ReferenceReleaseTests : IDisposable
         var chained = await RequestAsync("work/demo", "CHAIN");
 
         Assert.Equal((_secretKey, _secretKey), (reply.Value, chained.Value));
-        Assert.Equal("CHAIN → work/Stripe › Secret key", _channel.LastPrompt!.Field);
+        Assert.Equal([("demo", "CHAIN"), ("demo", "STRIPE_KEY"), ("Stripe", "Secret key")], _channel.LastAsk!.Keys.Select(key => (key.Title, key.Field.Name)));
         Assert.All(_log.Lines()[^2..], line => Assert.EndsWith("[reference to work/Stripe › Secret key; secret: the value]", line.GetProperty("reason").GetString(), StringComparison.Ordinal));
     }
 
@@ -442,7 +442,7 @@ public sealed class ReferenceReleaseTests : IDisposable
         var reason = _log.Lines().Single(line => line.GetProperty("decision").GetString() == "granted").GetProperty("reason").GetString();
         Assert.Contains("STRIPE_KEY → work/Stripe › Secret key secret: the value", reason, StringComparison.Ordinal);
         Assert.Contains("STRIPE_CODE → work/Stripe › GITHUB_2FA one-time code: current code only", reason, StringComparison.Ordinal);
-        Assert.Equal(["work/Stripe › Secret key", "work/Stripe › GITHUB_2FA"], _channel.LastRunPrompt!.Variables.Select(variable => variable.Source));
+        Assert.Equal([("STRIPE_KEY", "STRIPE_KEY"), ("STRIPE_KEY", "Secret key"), ("STRIPE_CODE", "STRIPE_CODE"), ("STRIPE_CODE", "GITHUB_2FA")], _channel.LastAsk!.Keys.Select(key => (key.Name, key.Field.Name)));
         Assert.Contains("reference to work/Stripe › DEPLOY_KEY, which is a private key", signing.Reason, StringComparison.Ordinal);
         Assert.Empty(signing.Set.Variables);
         Assert.Equal(1, _channel.Asked);

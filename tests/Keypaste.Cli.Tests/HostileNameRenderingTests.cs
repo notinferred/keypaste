@@ -22,8 +22,7 @@ namespace Keypaste.Cli.Tests;
 /// legal XML 1.0 character, and the round trip drops it. Measured rather than assumed — an entry
 /// titled with ESC, U+202E, U+200B and BEL comes back holding only U+202E and U+200B. So the honest
 /// threat to a listing is not a repainted terminal; it is a name that <em>reads</em> as something it
-/// is not, which is the case <see cref="Keypaste.Core.Approval.ApprovalPrompt"/> already argues about
-/// an entry "rendering as though it lived somewhere it does not".
+/// is not, such as an entry that seems to live somewhere it does not.
 /// </para>
 /// <para>
 /// The exception is <c>env pull</c>, whose rejection message quotes a key straight out of a file

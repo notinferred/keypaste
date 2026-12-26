@@ -245,8 +245,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await _fixture.Channel.Waiting.WaitAsync(_connectTimeout, Token);
 
         var waiting = Assert.Single(owner.Authority.Activity.Waiting);
-        Assert.Equal("env/dev/STRIPE_KEY", waiting.Prompt.Entry, StringComparer.Ordinal);
-        Assert.Equal(ApproverFixture.Agent, waiting.Prompt.Label, StringComparer.Ordinal);
+        Assert.Equal((ApproverFixture.Agent, "STRIPE_KEY"), (waiting.Ask.Agent, Assert.Single(waiting.Ask.Keys).Title));
 
         _fixture.Clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultWindowSeconds));
         await pending.AsTask().WaitAsync(_connectTimeout, Token);

@@ -1,5 +1,5 @@
-using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -12,6 +12,7 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Shell;
@@ -85,9 +86,10 @@ public sealed class KeyboardHoldTests
         var keyboard = new FakeWindowKeyboard { Gives = false };
         var screen = new SharedPromptScreen(clock) { Keyboard = keyboard };
         var channel = new WindowApprovalChannel(clock, ApprovalLimits.Default.Window, screen: screen);
-        var asking = channel.AskForValueAsync(ValuePromptTests.AgentPrompt(), TestContext.Current.CancellationToken).AsTask();
+        using AgentCardSample on = new();
+        var asking = channel.AskAsync(on.Question(on.AddCron()), TestContext.Current.CancellationToken).AsTask();
         await ClosingTheMainWindowTests.Until(() => screen.Showing?.Window is { IsActive: true });
-        var card = Assert.IsType<ValuePromptWindow>(screen.Showing!.Window);
+        var card = Assert.IsType<AgentCardWindow>(screen.Showing!.Window);
         var box = card.FindControl<MaskedInput>("ValueInput")!;
 
         box.Focus();

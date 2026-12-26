@@ -27,7 +27,7 @@ public sealed class SavedUnaskedTests : IDisposable
         var reply = await _owner.SaveAsync(Sent());
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed), (reply.Decision, reply.Method));
-        Assert.Empty(_owner.Channel.SuppliedPrompts);
+        Assert.Empty(_owner.Channel.Questions);
         Assert.Equal(_sent, Kept());
         Assert.Contains("set Save keys it was given to Without asking for this agent", reply.Reason, StringComparison.Ordinal);
         Assert.Contains(_owner.Rules.Rules.Sentences.Access[^1].Id, _owner.Log.Text(), StringComparison.Ordinal);
@@ -40,11 +40,10 @@ public sealed class SavedUnaskedTests : IDisposable
     {
         Hold();
         _owner.Channel.Answer = answer;
-        _owner.Channel.AnswerSupplied = _ => (0, true);
 
         await _owner.SaveAsync(Sent());
 
-        Assert.True(Assert.Single(Assert.Single(_owner.Channel.SuppliedPrompts).Targets).Replaces);
+        Assert.Equal((AskedFor.Save, true), (Assert.Single(_owner.Channel.Questions).Ask.For, _owner.Channel.LastAsk!.KeyHasValue));
         Assert.Equal(kept, Kept());
     }
 
@@ -56,7 +55,7 @@ public sealed class SavedUnaskedTests : IDisposable
         var reply = await _owner.SaveAsync(Sent());
 
         Assert.Equal(AuditDecision.Denied, reply.Decision);
-        Assert.True(Assert.Single(Assert.Single(_owner.Channel.SuppliedPrompts).Targets).Replaces);
+        Assert.Equal((AskedFor.Save, true), (Assert.Single(_owner.Channel.Questions).Ask.For, _owner.Channel.LastAsk!.KeyHasValue));
         Assert.Equal(_held, Kept());
     }
 
@@ -69,7 +68,7 @@ public sealed class SavedUnaskedTests : IDisposable
 
         Assert.Equal(AuditMethod.Blocked, reply.Method);
         Assert.Contains("set Save keys it was given to Never for all agents", reply.Reason, StringComparison.Ordinal);
-        Assert.Empty(_owner.Channel.SuppliedPrompts);
+        Assert.Empty(_owner.Channel.Questions);
     }
 
     [Fact]
@@ -81,7 +80,7 @@ public sealed class SavedUnaskedTests : IDisposable
         var reply = await _owner.SaveAsync(Sent());
 
         Assert.Equal(AuditMethod.Blocked, reply.Method);
-        Assert.Empty(_owner.Channel.SuppliedPrompts);
+        Assert.Empty(_owner.Channel.Questions);
         Assert.Equal(_held, Kept());
     }
 
@@ -95,7 +94,6 @@ public sealed class SavedUnaskedTests : IDisposable
     {
         var folder = VaultContents.Read(_owner.Vault).Folders.Single(held => held.Name == "work");
         _owner.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _owner.Channel.AnswerSupplied = _ => (0, true);
         _owner.Rules.Rules = _owner.Rules.Rules.SayingIn(_owner.Vault, AccessActions.Save, said, new AccessPlace { Folder = folder.Id, FolderName = folder.Name }, agent: "claude-code");
 
         var reply = await _owner.SaveAsync(new SaveRequest { Item = item, Field = "API_TOKEN", Reason = "a new key", Exposure = ["**"], Value = _sent });

@@ -1338,16 +1338,10 @@ internal static partial class ScreenDrawing
     /// <summary>The person, who answers no request while a state is drawn.</summary>
     private sealed class HoldsEveryAsk : IApprovalChannel
     {
-        public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
             await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
-            return ApprovalAnswer.Denied;
-        }
-
-        public async ValueTask<SaveAnswer> AskToSaveAsync(SavePrompt prompt, CancellationToken cancellationToken)
-        {
-            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
-            return SaveAnswer.NoChannel;
+            return new CardAnswer(ApprovalAnswer.Denied);
         }
     }
 

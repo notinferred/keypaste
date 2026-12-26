@@ -90,6 +90,12 @@ public sealed record SaveReply(AuditDecision Decision, AuditMethod Method, strin
     /// <summary>Whether the value took the place of one that was there, for the audit line; never sent.</summary>
     internal bool Replaced { get; init; }
 
+    /// <summary>Whether it is another environment's value, which the person chose; never sent.</summary>
+    internal bool Reused { get; init; }
+
+    /// <summary>Whether the owner was told how it ended, or refused it themselves; never sent.</summary>
+    internal bool IsTold { get; init; }
+
     /// <summary>For a project's variable, the reference it is found by, with its ID; null otherwise.</summary>
     public string? Reference { get; init; }
 

@@ -44,9 +44,6 @@ public sealed record ValueRequest
     /// <summary>Whether the agent's call waits for the person. One that doesn't is told at once that they were asked, and collects the answer by asking again.</summary>
     public bool Waits { get; init; } = true;
 
-    /// <summary>Whether this bridge offers the run tool that Use once needs.</summary>
-    public bool AllowRun { get; init; }
-
     /// <summary>The vault this connection attached to.</summary>
     public string Vault { get; init; } = string.Empty;
 
@@ -75,18 +72,12 @@ public enum ValueOutcome
     /// <summary>The person typed a value and saved it as a field.</summary>
     Saved = 2,
 
-    /// <summary>The person put an item that holds it in the project's stage.</summary>
-    Linked = 3,
-
-    /// <summary>The person typed a value for one run, which waits for the agent's next run of the project's stage.</summary>
-    UseOnce = 4,
-
     /// <summary>The person chose another stage's value for this stage, which was saved as this stage's.</summary>
     Reused = 5,
 }
 
 /// <summary>The answer to a request for a value.</summary>
-/// <param name="Decision">Granted when something was released, saved, linked or held for a run.</param>
+/// <param name="Decision">Granted when something was released or saved.</param>
 /// <param name="Method">How it was decided.</param>
 /// <param name="Reason">keypaste's own words.</param>
 public sealed record ValueReply(AuditDecision Decision, AuditMethod Method, string Reason)
@@ -100,10 +91,10 @@ public sealed record ValueReply(AuditDecision Decision, AuditMethod Method, stri
     /// <summary>The session that answered.</summary>
     public string? Session { get; init; }
 
-    /// <summary>Where it now lives, as a <c>kp://</c> reference with the variable's ID, once saved, linked or reused; otherwise null.</summary>
+    /// <summary>Where it now lives, as a <c>kp://</c> reference with the variable's ID, once saved or reused; otherwise null.</summary>
     public string? Reference { get; init; }
 
-    /// <summary>The item that holds it, by path, once saved, linked or released; otherwise null.</summary>
+    /// <summary>The item that holds it, by path, once saved or released; otherwise null.</summary>
     public string? Where { get; init; }
 
     /// <summary>The UUID as hex of the item that holds it, for the audit line; never sent.</summary>

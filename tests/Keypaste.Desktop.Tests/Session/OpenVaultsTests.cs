@@ -1408,7 +1408,7 @@ public sealed class OpenVaultsTests : IDisposable
 
         internal void Answer(ApprovalAnswer answer) => _answer.TrySetResult(answer);
 
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => HeldAsync(cancellationToken);
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) => new(await HeldAsync(cancellationToken).ConfigureAwait(false));
 
         private async ValueTask<ApprovalAnswer> HeldAsync(CancellationToken cancellationToken)
         {

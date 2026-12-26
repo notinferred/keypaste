@@ -9,16 +9,6 @@ public sealed record KnownAgent(string Name)
     internal string? Connection { get; init; }
 }
 
-/// <summary>How long a new Always allow lasts, one setting for every agent of a vault.</summary>
-public enum AlwaysAllowLasts
-{
-    /// <summary>Kept in the owner's memory alone and ended by the vault's lock, by quitting and by any change to that agent's rules; the default.</summary>
-    UntilLocked = 0,
-
-    /// <summary>Kept in the rules file until the person removes it.</summary>
-    UntilRemoved = 1,
-}
-
 /// <summary>
 /// What agents get on this computer from one vault: the sentences the person wrote, the agents connected in it, and the field types this
 /// computer's app confirmed. Kept in <c>agents.toml</c> under the keypaste home and never in a vault, so a synced or edited vault releases
@@ -36,9 +26,6 @@ public sealed record AgentRules
 
     /// <summary>What holds before the person sets anything, with no agent connected.</summary>
     public static AgentRules Defaults { get; } = new();
-
-    /// <summary>How long a new Always allow lasts; an answer already kept stays until removed whatever this says.</summary>
-    public AlwaysAllowLasts AlwaysAllowLasts { get; init; }
 
     /// <summary>What the person said agents may do and see, as sentences.</summary>
     public AccessSentences Sentences { get; init; } = AccessSentences.Defaults;
@@ -151,7 +138,6 @@ public sealed record AgentRules
     /// <inheritdoc/>
     public bool Equals(AgentRules? other) =>
         other is not null
-        && AlwaysAllowLasts == other.AlwaysAllowLasts
         && _agents.SequenceEqual(other._agents)
         && RecordsFull == other.RecordsFull
         && AsksUnlessBlocked == other.AsksUnlessBlocked
@@ -160,7 +146,7 @@ public sealed record AgentRules
         && (ReferenceEquals(Sentences, other.Sentences) || string.Equals(AgentRulesFile.Canonical(Defaults with { Sentences = Sentences }), AgentRulesFile.Canonical(Defaults with { Sentences = other.Sentences }), StringComparison.Ordinal));
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(AlwaysAllowLasts, _agents.Count, Records.Count, Sentences.Access.Count);
+    public override int GetHashCode() => HashCode.Combine(_agents.Count, Records.Count, Sentences.Access.Count);
 
     /// <summary>These rules as a file holds them, its sections read in turn, nothing confirmed by a person.</summary>
     internal AgentRules Read(IReadOnlyDictionary<string, FieldType> records, bool recordsFull) => this with { Records = records, RecordsFull = recordsFull };

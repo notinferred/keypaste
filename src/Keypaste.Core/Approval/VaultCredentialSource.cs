@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Totp;
 
 namespace Keypaste.Core.Approval;
@@ -68,26 +69,6 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
     }
 
     /// <inheritdoc/>
-    /// <remarks>
-    /// Any of the entry's own tags, read from the open vault; a request it answers is
-    /// released only after a read of the saved file, which refuses a tag not yet saved. It fails
-    /// closed: with no vault, no single such entry or no way to read its tags, the answer is yes.
-    /// </remarks>
-    public bool RequiresLiveApproval(EntryName name)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-
-        try
-        {
-            return _unlockedVault()?.Tags(name) is not { } tags || EnvProfileNames.RequiresLiveApproval(tags);
-        }
-        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
-        {
-            return true;
-        }
-    }
-
-    /// <inheritdoc/>
     public bool TryLink(AccessSentences sentences, [NotNullWhen(true)] out LinkedAccess? linked, out CredentialFailure failure)
     {
         ArgumentNullException.ThrowIfNull(sentences);
@@ -115,7 +96,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
 
     /// <inheritdoc/>
     /// <remarks>
-    /// Read from the open vault, as <see cref="RequiresLiveApproval"/> reads them: a field is
+    /// Read from the open vault: a field is
     /// released only after a read of the saved file, which refuses a tag not yet saved.
     /// </remarks>
     public IReadOnlyList<string> Tags(EntryName name)
@@ -195,6 +176,49 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return FieldType.Secret;
         }
     }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<(string Field, FieldType Type)> FilledFields(EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        try
+        {
+            return _unlockedVault()?.FilledFields(name, field) ?? [];
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return [];
+        }
+    }
+
+    /// <inheritdoc/>
+    public ItemFacts Facts(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        try
+        {
+            if (_unlockedVault() is not { } vault || vault.Find(name) is not { } entry)
+            {
+                return ItemFacts.None;
+            }
+
+            List<RequestSubject> secrets = entry.Password.Length > 0 ? [SaveRequestRules.Password] : [];
+            secrets.AddRange(entry.Notes.Length > 0 ? ["notes"] : (IEnumerable<RequestSubject>)[]);
+            secrets.AddRange((vault.Fields(name) ?? []).Where(field => FieldTypes.Of(vault.TypeOfCustom(name, field.Name)).Group != FieldMenuGroup.CanBeShown && !vault.IsFieldEmpty(name, field.Name)).Select(field => RequestSubject.OfField(field.Name)));
+            secrets.AddRange((vault.Attachments(name) ?? []).Select(attachment => RequestSubject.OfAttachment(attachment.Name)));
+            return new ItemFacts(entry.Expires, secrets, vault.VersionOf(name) ?? string.Empty);
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return ItemFacts.None;
+        }
+    }
+
+    /// <inheritdoc/>
+    public bool KeepsRules => _unlockedVault() is { WriteBlock: null };
 
     /// <inheritdoc/>
     public FieldType? StoredType(EntryName name, string field)
@@ -299,7 +323,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
     private static EntryName Named(VaultEntry entry) => EntryName.Of(entry) with { Uuid = entry.Uuid };
 
     /// <inheritdoc/>
-    public bool TryChoose(string entryArgument, out IReadOnlyList<AnsweringItem> items, out CredentialFailure failure)
+    public bool TryChoose(string entryArgument, out IReadOnlyList<EntryName> items, out CredentialFailure failure)
     {
         ArgumentNullException.ThrowIfNull(entryArgument);
 
@@ -317,7 +341,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return false;
         }
 
-        items = [.. entries.Where(Naming(entryArgument)).Where(entry => entry.Uuid is not null).Select(entry => new AnsweringItem(Named(entry), entry.Username, entry.Url))];
+        items = [.. entries.Where(Naming(entryArgument)).Where(entry => entry.Uuid is not null).Select(Named)];
         return true;
     }
 

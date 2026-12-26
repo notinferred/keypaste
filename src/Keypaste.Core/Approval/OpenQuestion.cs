@@ -6,8 +6,7 @@ namespace Keypaste.Core.Approval;
 /// <remarks>
 /// It ends when the agent collects the answer, an hour after it was first asked, when the agent's connection ends, and when the vault
 /// locks or reloads, or keypaste quits. It never holds a value the agent would get: an approval only answers the agent's next identical
-/// request, which is decided, logged and released as any other. A value the agent sent to be saved, or one the person typed for a run, is
-/// held until the person refuses, the request is completed or the question ends, and no longer.
+/// request, which is decided, logged and released as any other. A value the person typed is held only until keypaste saves it.
 /// </remarks>
 public sealed class OpenQuestion
 {
@@ -17,24 +16,19 @@ public sealed class OpenQuestion
     private readonly CancellationTokenSource _ended;
     private readonly ExecutionContext? _flow;
     private TaskCompletionSource? _showing;
-    private object _shown;
-    private IReadOnlyList<EnvVariable> _typed;
-    private Func<CancellationToken, ValueTask<ApprovalAnswer>> _ask;
 
-    internal OpenQuestion(ApprovalGate gate, object prompt, LateAsk late, string asker, string? same, IReadOnlyList<string> cooldownKeys, Func<CancellationToken, ValueTask<ApprovalAnswer>> ask, bool always, OpenQuestion? earlier, TimeProvider clock)
+    internal OpenQuestion(ApprovalGate gate, AgentQuestion question, LateAsk late, string asker, string? same, IReadOnlyList<string> cooldownKeys, Func<CancellationToken, ValueTask<CardAnswer>> ask, OpenQuestion? earlier, TimeProvider clock)
     {
         Gate = gate;
-        _shown = prompt;
+        Question = question;
         ConnectionId = late.ConnectionId;
         Finishes = late.Finishes;
         Request = late.Request;
         Reason = late.Reason;
-        _typed = late.Typed;
         Asker = asker;
         Same = same;
         CooldownKeys = cooldownKeys;
-        _ask = ask;
-        Always = always;
+        Ask = ask;
         Asked = earlier?.Asked ?? clock.GetUtcNow();
         Window = earlier?.Window ?? Deadline.Starting(clock, KeptFor);
         _ended = CancellationTokenSource.CreateLinkedTokenSource([.. Withdrawals.Owners, CancellationToken.None]);
@@ -43,8 +37,8 @@ public sealed class OpenQuestion
         _flow = ExecutionContext.Capture();
     }
 
-    /// <summary>What the person was shown, such as a <see cref="RunPrompt"/>.</summary>
-    public object Prompt => Volatile.Read(ref _shown);
+    /// <summary>What the person was asked.</summary>
+    public AgentQuestion Question { get; }
 
     /// <summary>When it was first asked.</summary>
     public DateTimeOffset Asked { get; }
@@ -65,25 +59,23 @@ public sealed class OpenQuestion
     /// <summary>The agent's reason as it sent it, which the card shows and the log records.</summary>
     internal string Reason { get; }
 
-    /// <summary>What the person typed with Use once for the run this asks about; once let go, the names alone.</summary>
-    internal IReadOnlyList<EnvVariable> Typed => Volatile.Read(ref _typed);
-
     internal string Asker { get; }
 
     internal string? Same { get; }
 
     internal IReadOnlyList<string> CooldownKeys { get; }
 
-    internal Func<CancellationToken, ValueTask<ApprovalAnswer>> Ask => Volatile.Read(ref _ask);
-
-    internal bool Always { get; }
+    internal Func<CancellationToken, ValueTask<CardAnswer>> Ask { get; }
 
     internal CancellationToken Ended => _ended.Token;
 
-    internal TaskCompletionSource<ApprovalAnswer> Answered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    internal TaskCompletionSource<CardAnswer> Answered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>Whether a card its agent asked for is up or in the line, so it isn't one nobody answered.</summary>
     internal bool IsAskedForAgent { get; set; }
+
+    /// <summary>Whether the agent's own call still waits for the answer, so an allow is used at once.</summary>
+    internal bool IsCallWaiting { get; set; }
 
     /// <summary>Completes when the card that is up or in the line for it now has gone; null when there is none.</summary>
     internal Task? Showing => Volatile.Read(ref _showing)?.Task;
@@ -94,19 +86,6 @@ public sealed class OpenQuestion
     internal void Closed() => Interlocked.Exchange(ref _showing, null)?.TrySetResult();
 
     internal void End() => _ended.Cancel();
-
-    /// <summary>Lets go of the values it holds, since a question can outlast its answer until the agent is told.</summary>
-    internal void Forget()
-    {
-        Volatile.Write(ref _ask, static _ => ValueTask.FromResult(ApprovalAnswer.Cancelled));
-
-        Volatile.Write(ref _typed, [.. Typed.Select(typed => new EnvVariable(typed.Key, string.Empty))]);
-
-        if (Prompt is SuppliedValuePrompt supplied)
-        {
-            Volatile.Write(ref _shown, supplied with { Value = new RevealableValue(string.Empty) });
-        }
-    }
 
     /// <summary>Runs <paramref name="act"/> in the flow the question was first asked in, telling its place to the call that waits now, if any.</summary>
     internal T InItsFlow<T>(Func<T> act, Action<int>? told)

@@ -184,8 +184,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Equal([new EnvVariable("REGION", "eu")], whole!.Set.Variables);
         Assert.Equal(["SIGNING_KEY"], whole.LeftOut);
         Assert.Contains("without SIGNING_KEY", whole.Reason, StringComparison.Ordinal);
-        Assert.Equal(["SIGNING_KEY"], _fixture.Channel.LastRunPrompt!.LeftOut);
-        Assert.Equal(["REGION"], _fixture.Channel.LastRunPrompt.VariableNames);
+        Assert.Equal(["REGION"], _fixture.Channel.LastAsk!.Keys.Select(key => key.Name));
         AssertNothingReleased(named);
         Assert.Equal(AuditMethod.Blocked, named!.Method);
         AssertNothingReleased(hidden);
@@ -215,7 +214,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
 
         Assert.Equal([new EnvVariable("OLD_KEY", "SENTINEL-RUN-OLD")], reply!.Set.Variables);
         Assert.Equal(["OLD_KEY"], reply.Expired);
-        Assert.Equal(expired.ToUnixTimeSeconds(), Assert.Single(_fixture.Channel.LastRunPrompt!.Variables).Expired?.ToUnixTimeSeconds());
+        Assert.Equal(expired.ToUnixTimeSeconds(), Assert.Single(_fixture.Channel.LastAsk!.Keys).Expires?.ToUnixTimeSeconds());
     }
 
     /// <summary>A text variable called <c>attachment</c> or <c>totp</c> is decided by its own type, not by what an agent's request means by the word.</summary>
@@ -288,12 +287,13 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Equal(["DATABASE_URL", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK"], reply.Set.Variables.Select(variable => variable.Key));
         Assert.Equal(["env/acme-api/variables", "personal/stripe"], reply.Entries);
 
-        var prompt = Assert.IsType<RunPrompt>(_fixture.Channel.LastRunPrompt);
-        Assert.Equal(new RunPromptVariable("STRIPE_WEBHOOK", "personal/stripe", "STRIPE_WEBHOOK"), prompt.Variables[2]);
+        var tagged = _fixture.Channel.LastAsk!.Keys[2];
+        Assert.Equal(("STRIPE_WEBHOOK", "personal", "stripe", RequestSubject.OfField("STRIPE_WEBHOOK")), (tagged.Name, tagged.Where, tagged.Title, tagged.Field));
+        Assert.Equal("prod", Assert.Single(tagged.Elsewhere).Environment);
     }
 
     [Fact]
-    public async Task ThePrompt_CarriesClientToolProgramCommandDirectoryVariablesAndReason()
+    public async Task TheQuestion_CarriesAgentCommandFolderEnvironmentKeysAndReason()
     {
         _fixture.Channel.Answer = ApprovalAnswer.Denied;
         await using var owner = StartOwner();
@@ -301,19 +301,14 @@ public sealed class SessionAuthorityRunTests : IDisposable
 
         await client.ReleaseRunAsync(Run(command: ["npm", "run", "migrate --to staging"]), Token);
 
-        var prompt = Assert.IsType<RunPrompt>(_fixture.Channel.LastRunPrompt);
-        Assert.Equal("claude-code-cli", prompt.Client);
-        Assert.Equal(_label, prompt.Label);
-        Assert.Equal(Program, prompt.Program);
-        Assert.Equal("npm run \"migrate --to staging\"", prompt.Command);
-        Assert.Equal(_directory, prompt.Directory);
-        Assert.Equal("acme-api", prompt.Project);
-        Assert.Equal("dev", prompt.Profile);
-        Assert.Equal(
-            [new RunPromptVariable("DATABASE_URL", "env/acme-api/variables", "DATABASE_URL"), new RunPromptVariable("STRIPE_SECRET_KEY", "env/acme-api/variables", "STRIPE_SECRET_KEY")],
-            prompt.Variables);
-        Assert.Equal("run the pending migration", prompt.Reason);
-        Assert.DoesNotContain(_database, prompt.ToString(), StringComparison.Ordinal);
+        var asked = _fixture.Channel.LastAsk!;
+        Assert.Equal((AskedFor.Command, _label), (asked.For, asked.Agent));
+        Assert.Equal("npm run \"migrate --to staging\"", asked.What);
+        Assert.Equal(HomeFolder.Shorten(_directory), asked.Folder);
+        Assert.Equal(("acme-api", "dev"), (asked.In!.Project, asked.In.Environment));
+        Assert.Equal([("DATABASE_URL", "variables"), ("STRIPE_SECRET_KEY", "variables")], asked.Keys.Select(key => (key.Name, key.Title)));
+        Assert.Equal("run the pending migration", asked.Reason);
+        Assert.DoesNotContain(_database, asked.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -801,8 +796,8 @@ public sealed class SessionAuthorityRunTests : IDisposable
         var pending = client.ReleaseRunAsync(Run(), Token).AsTask();
         await _fixture.Channel.Waiting.WaitAsync(_wait, Token);
 
-        var waiting = Assert.Single(owner.Authority.Activity.WaitingRuns);
-        Assert.Equal("npm run migrate", waiting.Prompt.Command);
+        var waiting = Assert.Single(owner.Authority.Activity.Waiting);
+        Assert.Equal((AskedFor.Command, "npm run migrate"), (waiting.Ask.For, waiting.Ask.What));
 
         _fixture.Clock.Advance(ApprovalLimits.Default.Window);
         await pending.WaitAsync(_wait, Token);

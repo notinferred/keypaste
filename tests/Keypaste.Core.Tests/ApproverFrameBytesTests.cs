@@ -193,7 +193,6 @@ public sealed class ApproverFrameBytesTests
             ClientName = "claude-code",
             ClientVersion = "1.0.40",
             ClientLabel = "terminal-1",
-            AllowRun = true,
             Vault = _vault,
             Session = _session,
         })),

@@ -44,19 +44,6 @@ public sealed class AgentRulesFileTests : IDisposable
         Assert.Equal(AccessRule.Allow, read.Answers(FieldType.Secret));
     }
 
-    /// <summary>How long an Always allow lasts is never written to the file, which any program can write, so the file renders as keypaste 1.0.0's does.</summary>
-    [Fact]
-    public void How_long_an_Always_allow_lasts_is_never_written_to_the_file()
-    {
-        var written = AgentRules.Defaults with { AlwaysAllowLasts = AlwaysAllowLasts.UntilRemoved };
-
-        Assert.True(File.TryWrite(written, null, out var problem), problem);
-        Assert.True(File.TryRead(out var read, out problem), problem);
-
-        Assert.Equal(AgentRulesFile.Canonical(AgentRules.Defaults), AgentRulesFile.Canonical(written));
-        Assert.Equal(AlwaysAllowLasts.UntilLocked, read.AlwaysAllowLasts);
-    }
-
     /// <summary>
     /// The <c>[[fill]]</c> sections keypaste 1.0.0 wrote to remember the logins filled on each site, their sites encrypted or in the clear and as
     /// many as it kept, are read past, and the seal covers them as it wrote them.

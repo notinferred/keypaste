@@ -1,14 +1,13 @@
 using System.Globalization;
-using Avalonia;
 using Avalonia.Automation;
-using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Keypaste.Core;
-using Keypaste.Core.Approval;
+using Avalonia;
 using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
+using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Navigation;
@@ -18,6 +17,7 @@ using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Security;
@@ -408,7 +408,8 @@ public sealed class FinishThePolishTests
         var channel = new WindowApprovalChannel(clock, TimeSpan.FromSeconds(45), screen: screen);
         var calm = new CalmPermission(notifications, () => screen.IsAsking);
 
-        var answer = channel.AskAsync(ApprovalPrompt.For("claude-code", new EntryName("env/ci", "DEPLOY_KEY"), "password", "deploying", "work laptop"), withdraw.Token);
+        using AgentCardSample on = new();
+        var answer = channel.AskAsync(on.Question(on.Migrate()), withdraw.Token);
 
         Assert.True(screen.IsAsking);
         calm.Offer();

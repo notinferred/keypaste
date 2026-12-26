@@ -1,15 +1,13 @@
-using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
-using Keypaste.Core;
-using Keypaste.Core.Approval;
+using Avalonia;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Vaults;
@@ -63,14 +61,10 @@ public sealed class HelperLineContrastTests
             Measure(new Window { Width = 900, Height = 1000, Content = new UnlockView { DataContext = create } }, "the create form");
         }
 
-        var ask = ApprovalPrompt.For("claude-code", new EntryName("billing", "STRIPE_KEY"), "password", "Needed to run the tests.", "claude-code") with
-        {
-            Identity = new RequesterIdentity("Claude Code", null),
-            OffersAlways = true,
-        };
-        var card = new ApprovalViewModel(ask);
+        using AgentCardSample on = new();
+        var card = on.Card(on.Migrate());
         card.Arm();
-        Measure(new ApprovalWindow(card), "an approval card");
+        Measure(new AgentCardWindow(card), "an agent's card");
 
         var foot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         foot.Classes.Add("sheet-foot");

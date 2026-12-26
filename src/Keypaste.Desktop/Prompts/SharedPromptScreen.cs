@@ -31,6 +31,9 @@ internal sealed class SharedPromptScreen : IPromptScreen
     private PixelPoint? _placed;
     private long _shownAt;
 
+    // When the card in front last closed without the person, under a press they may have begun.
+    private long? _closedByItselfAt;
+
     // The app a card that left it the keyboard took it from, and the request the person stepped to from a card that has it.
     private nint _earlier;
     private PromptTurns.Entry? _steppedTo;
@@ -132,6 +135,7 @@ internal sealed class SharedPromptScreen : IPromptScreen
         if (ReferenceEquals(Showing, card))
         {
             Remember(card);
+            NoteItsEnd(card);
             Showing = null;
             Moved?.Invoke(this, EventArgs.Empty);
         }
@@ -185,6 +189,14 @@ internal sealed class SharedPromptScreen : IPromptScreen
         });
     }
 
+    private void NoteItsEnd(WindowApprovalChannel.Showing card)
+    {
+        if (card.Request.WasWithdrawn)
+        {
+            _closedByItselfAt = _clock.GetTimestamp();
+        }
+    }
+
     // Shows the line's current card and hides the rest, each saying its place; a card with no place in a line shows as it comes.
     private void Sync()
     {
@@ -222,6 +234,7 @@ internal sealed class SharedPromptScreen : IPromptScreen
         if (Showing is { } shown && !ReferenceEquals(shown, front))
         {
             Remember(shown);
+            NoteItsEnd(shown);
             shown.Request.Disarm();
 
             if (shown.Window.LeavesKeyboard && _steppedTo is null)
@@ -241,6 +254,12 @@ internal sealed class SharedPromptScreen : IPromptScreen
 
         Showing = front;
         front.Request.Disarm();
+
+        if (_closedByItselfAt is { } closed && _clock.GetElapsedTime(closed) < PromptViewModel.ArmingDelay)
+        {
+            front.Request.TakePlaceOfAnother(_clock);
+        }
+
         // Its time in front is counted by the clock that arms it, so an allow and a key answer by one time.
         front.Window.Clock = _clock;
         Place(front);

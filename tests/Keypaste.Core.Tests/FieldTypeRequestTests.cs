@@ -160,7 +160,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.Equal(2, _channel.Asked);
         Assert.Equal([("denied", "prompt"), ("granted", "prompt")], Lines());
         var named = $"{FieldTypes.Word(type)}: {FieldTypes.Gives(FieldTypes.Of(type).Release)}";
-        Assert.Equal(named, _channel.LastPrompt!.Typed);
+        Assert.Equal((RequestSubject.OfField(field), type), (Assert.Single(_channel.LastAsk!.Keys).Field, _channel.LastAsk.Keys[0].Kind.Type));
         Assert.All(_log.Lines(), line => Assert.EndsWith($"[{named}]", line.GetProperty("reason").GetString(), StringComparison.Ordinal));
     }
 
@@ -225,7 +225,7 @@ public sealed class FieldTypeRequestTests : IDisposable
 
         Assert.All([asked, allowed], reply => Assert.Matches("^[0-9]{6}$", reply.Value!));
         Assert.DoesNotContain(_setupKey, _log.Text(), StringComparison.Ordinal);
-        Assert.Equal("one-time code: current code only", _channel.LastPrompt!.Typed);
+        Assert.Equal(new RuledType(FieldType.OneTimeCode), Assert.Single(_channel.LastAsk!.Keys).Kind);
     }
 
     /// <summary>
@@ -296,7 +296,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         var allowed = await RequestAsync("work/github", field);
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (asked.Decision, asked.Method, asked.Value));
-        Assert.Equal(field, _channel.LastPrompt!.Field);
+        Assert.Equal(RequestSubject.OfField(field), Assert.Single(_channel.LastAsk!.Keys).Field);
         Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, value), (allowed.Decision, allowed.Method, allowed.Value));
         Assert.Equal(1, _channel.Asked);
     }
@@ -422,7 +422,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         var reply = await RequestAttachmentAsync("work/github", _key);
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, Convert.ToBase64String(_keyBytes)), (reply.Decision, reply.Method, reply.Value));
-        Assert.Equal($"attachment {_key}", _channel.LastPrompt!.Field);
+        Assert.Equal(RequestSubject.OfAttachment(_key), Assert.Single(_channel.LastAsk!.Keys).Field);
         var line = Assert.Single(_log.Lines());
         Assert.Equal("attachment", line.GetProperty("args").GetProperty("field").GetString());
         Assert.EndsWith($"; attachment {_key} [file: the value]", line.GetProperty("reason").GetString(), StringComparison.Ordinal);
@@ -554,7 +554,7 @@ public sealed class FieldTypeRequestTests : IDisposable
     public async Task Two_items_answering_to_an_attachment_request_are_picked_from()
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _channel.Pick = prompt => prompt.Candidates.ToList().FindIndex(candidate => candidate.Username == "second");
+        _channel.Pick = ask => ask.Keys.Single(key => key.Item == _vault.ReadEntries().Single(entry => entry.Username == "second").Uuid);
 
         var reply = await RequestAttachmentAsync("shared/certificate", "cert.pem");
 

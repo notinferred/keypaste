@@ -112,11 +112,11 @@ public sealed class AttachmentToolTests : IAsyncLifetime
 
         internal string? Field { get; private set; }
 
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
             Asked++;
-            Field = prompt.Field;
-            return ValueTask.FromResult(Answer);
+            Field = question.Ask.Keys[0].Field.Shown;
+            return ValueTask.FromResult(new CardAnswer(Answer));
         }
     }
 }

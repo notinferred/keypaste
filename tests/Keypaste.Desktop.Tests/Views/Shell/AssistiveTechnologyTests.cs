@@ -1,16 +1,14 @@
-using Avalonia.Automation;
 using Avalonia.Automation.Peers;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
-using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -195,9 +193,10 @@ public sealed class AssistiveTechnologyTests
     [Fact]
     public Task A_prompt_says_what_it_asks_and_its_time_limit_once_while_its_countdown_ticks() => HeadlessSession.On(() =>
     {
-        var model = new ApprovalViewModel(ApprovalPrompt.For("claude-code", new EntryName("env/ci", "DEPLOY_KEY"), "password", "deploy", "label"));
+        using AgentCardSample on = new();
+        var model = on.Card(on.ReadSite());
         model.Tick(TimeSpan.FromMinutes(2));
-        var window = new ApprovalWindow(model);
+        var window = new AgentCardWindow(model);
         window.Show();
         var said = Listen(window);
         WindowInput.Drain();
@@ -206,8 +205,8 @@ public sealed class AssistiveTechnologyTests
         WindowInput.Drain();
 
         var line = Assert.Single(said);
-        Assert.StartsWith("Give claude-code the password for DEPLOY_KEY? ", line, StringComparison.Ordinal);
-        Assert.EndsWith("2 minutes to answer.", line);
+        Assert.StartsWith("Claude Code: Show Claude Code this value? ", line, StringComparison.Ordinal);
+        Assert.EndsWith("After 2 minutes it waits in the list.", line, StringComparison.Ordinal);
         window.Close();
     });
 

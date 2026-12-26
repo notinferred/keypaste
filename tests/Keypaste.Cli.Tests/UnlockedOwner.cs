@@ -171,7 +171,7 @@ internal sealed class UnlockedOwner : IAsyncDisposable
             return ValueTask.FromResult(answer);
         }
 
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(ApprovalAnswer.Denied);
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(new CardAnswer(ApprovalAnswer.Denied));
     }
 }

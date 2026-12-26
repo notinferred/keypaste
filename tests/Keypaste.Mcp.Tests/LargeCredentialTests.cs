@@ -221,11 +221,11 @@ public sealed class LargeCredentialTests : IAsyncLifetime
 
         internal int Asked { get; private set; }
 
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
             Asked++;
 
-            return ValueTask.FromResult(Answer);
+            return ValueTask.FromResult(new CardAnswer(Answer));
         }
     }
 }

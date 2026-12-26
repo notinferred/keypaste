@@ -17,16 +17,7 @@ public sealed record VaultContents(IReadOnlyList<AskedPlace> Places, IReadOnlyLi
     {
         ArgumentNullException.ThrowIfNull(vault);
         var (_, items, folders, memberships) = vault.ReadAccessPlaces();
-        List<AskedPlace> places =
-        [
-            .. (from project in memberships.Places.Projects
-                where project.IsLive
-                from stage in project.Stages
-                where stage.IsLive
-                select new AskedPlace(project.Names[0], stage.Names[0], project.Id, stage.Id))
-                .OrderBy(place => place.Project, StringComparer.CurrentCultureIgnoreCase).ThenBy(place => place.Environment, StringComparer.CurrentCultureIgnoreCase),
-        ];
-
+        var places = AccessMap.PlacesOf(memberships);
         return new VaultContents(
             places,
             [.. folders.Select(folder => new ContentFolder(folder.Key, folder.Value.Name, folder.Value.Within)).OrderBy(folder => folder.Name, StringComparer.CurrentCultureIgnoreCase)],

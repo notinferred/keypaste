@@ -76,7 +76,7 @@ jq -e 'any(.[]; (.says // "") | contains("no longer reads it"))' <"$WORK/doctor.
 # A request a person refuses cools its field down for every bridge for a minute (T-11), so phase C asks for a
 # field phase A does not. The driver prints each prompt window as the app puts it up, so a prompt that was drawn
 # is on disk whatever happened next; `|| true` because grep -c exits 1 on zero matches.
-prompts_drawn() { grep -c '^prompt client' "$HOLD_OUT" 2>/dev/null || true; }
+prompts_drawn() { grep -c '^agent-card client=' "$HOLD_OUT" 2>/dev/null || true; }
 
 # A bridge here is labelled ci-probe and exposed to env/**, unless the call says otherwise.
 ask() {
@@ -117,7 +117,7 @@ jq -se --arg name "$LABEL" 'any(.[]; .tool == "access_change" and .actor == "per
 
 before="$(prompts_drawn)"
 OUT="$WORK/defaults.json"
-(WAIT_SECONDS=20 hold_answer '^prompt client' $((before + 1)) deny) &
+(WAIT_SECONDS=20 hold_answer '^agent-card client=' $((before + 1)) deny) &
 ask 3 DEPLOY_KEY "$OUT"
 wait $! || die "an agent with no rules was not asked about a request"
 
@@ -132,7 +132,7 @@ grep -q '^\[\[seal\]\]' "$RULES" || die "the edit dropped the seal, so this phas
 
 before="$(prompts_drawn)"
 OUT="$WORK/edited.json"
-(WAIT_SECONDS=20 hold_answer '^prompt client' $((before + 1)) deny) &
+(WAIT_SECONDS=20 hold_answer '^agent-card client=' $((before + 1)) deny) &
 ask 4 OTHER_KEY "$OUT"
 wait $! || die "a hand-edited Allow was followed: the request did not reach a person"
 

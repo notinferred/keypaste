@@ -99,6 +99,7 @@
           <StackPanel Classes="agent-card-entry" IsVisible="{Binding HasValue}">
             <ctl:MaskedInput x:Name="ValueInput" Classes="field awaits-keyboard"
                              AutomationProperties.Name="{x:Static res:Strings.TheValueToSave}"
+                             PlaceholderText="{Binding ValuePlaceholder}"
                              Sink="{Binding Value}" MaskedLength="{Binding Value.MaskedLength}" />
             <StackPanel Classes="agent-card-fills">
               <Button Name="Generate" Command="{Binding GenerateCommand}">

@@ -189,20 +189,11 @@
     <Setter Property="HorizontalContentAlignment" Value="Center" />
   </Style>
 
-  <!-- The always-allow line and an expired card's line: quiet helper lines, not controls, muted so they read. -->
-  <Style Selector="TextBlock.claim-always">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
   <!-- Words that tell the person something stay in the readable muted grey, 4.5:1 on the card, where the drawings set them
-       dim. The foot: the always-allow line 10 under the answers, the timer and the footer 12 apart, Details or Dismiss at its right. -->
+       dim. The foot: the timer and the footer 12 apart, Details or Dismiss at its right. -->
   <Style Selector="StackPanel.claim-foot > Border.claim-expired, StackPanel.claim-foot > ProgressBar.claim-time,
                    StackPanel.claim-foot > Border.claim-rule, StackPanel.claim-foot > DockPanel.claim-footer">
     <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />
-  </Style>
-  <Style Selector="StackPanel.claim-foot > TextBlock.claim-always">
-    <Setter Property="Margin" Value="{StaticResource KpCardAlwaysMargin}" />
   </Style>
   <Style Selector="DockPanel.claim-footer > ToggleButton, DockPanel.claim-footer > Button">
     <Setter Property="DockPanel.Dock" Value="Right" />

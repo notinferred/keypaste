@@ -1,3 +1,4 @@
+using Keypaste.Core.Activity;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -6,6 +7,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
 using Keypaste.Core.Requests;
+using Keypaste.Core.Settings;
 
 namespace Keypaste.Core.Ownership;
 
@@ -53,6 +55,9 @@ public sealed record SessionServerOptions
 
     /// <summary>How many days the person keeps the agent log for, as <c>app.toml</c> says, read each time the owner compacts it.</summary>
     public Func<int> KeepLogDays { get; init; } = () => AuditRetention.DefaultDays;
+
+    /// <summary>How many days before it expires a card says a key does, as Settings reminds of it, read as each card is made.</summary>
+    public Func<int> ExpiryReminderDays { get; init; } = () => AppSettings.DefaultExpiryReminderDays;
 
     /// <summary>Whether Offline mode is on, read at each check of a pairing, since an extension told to look for an update asks its browser's store.</summary>
     public Func<bool> IsOffline { get; init; } = () => false;
@@ -174,7 +179,11 @@ public sealed class SessionServer : IDisposable
                 new VaultEntryNameLister(() => options.UnlockedFor(lifetime)),
                 gate,
                 options.Rules,
-                options.Narrate);
+                options.Narrate)
+            {
+                ExpiryReminderDays = options.ExpiryReminderDays,
+                ReleasedBefore = () => options.AuditPath is { } log && AuditReader.TryRead(log, out var lines, out _, out _) ? EntryActivity.Fold(lines, options.Vault.Key) : new AuditReleases(),
+            };
 
             var editor = options.WriteEdit is { } write
                 ? new SessionEditor(gate, options.UnlockedFor, write, options.Clock, options.Narrate, options.Edited)
@@ -189,7 +198,7 @@ public sealed class SessionServer : IDisposable
                 : null;
 
             var values = options.WriteEdit is { } typed
-                ? new SessionValues(gate, typed, options.Clock, options.Narrate, options.SaveEnded)
+                ? new SessionValues(gate, typed, options.Narrate)
                 : null;
 
             var browsers = options.BrowserPairings is { } pairings && options.WriteEdit is { } pair

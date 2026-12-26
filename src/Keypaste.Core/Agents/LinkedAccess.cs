@@ -105,7 +105,7 @@ internal sealed record PlacedSentence(AccessStatement Sentence, PlaceState State
 /// <para>An ask or never on a field follows it through each rename in keypaste, also where another field has its old name since; a yes follows none.</para>
 /// <para>Where an item's tags and links disagree, only a yes for the item itself goes unasked.</para>
 /// </remarks>
-public sealed class LinkedAccess
+public sealed class LinkedAccess : IAccessReader
 {
     private readonly AccessMap _map;
     private readonly VaultInUse _vault;
@@ -140,6 +140,14 @@ public sealed class LinkedAccess
 
     /// <summary>Reads what sentences mean in the open vault, named by its path's <see cref="Home.VaultIdentity.Key"/>.</summary>
     internal static LinkedAccess ReadAt(Vault vault, string key, AccessSentences sentences) => AccessMap.Read(vault, key, vault.Path).Follow(sentences);
+
+    LinkedAccess IAccessReader.Current => this;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<AskedPlace> Places => _map.Places;
+
+    // Read against the vault as it was when this was, so a card says the same however long it is up.
+    LinkedAccess IAccessReader.Read(AccessSentences sentences) => _map.Follow(sentences);
 
     /// <summary>The vault's ID, which <see cref="AccessPlace.Vault"/> names it by, or null until the person says which vault it is (<see cref="MayBe"/>).</summary>
     public string? Vault => _vault.Id;

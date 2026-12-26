@@ -18,11 +18,11 @@ namespace Keypaste.Desktop.ViewModels.Cards;
 /// click on an allow in front answers at once. A key reaches an allow only once the prompt is armed as well, which is
 /// <see cref="ArmingDelay"/> after it is shown, brought forward from Agents or given focus back: a keystroke typed for
 /// another window lands on the prompt as it appears, and that keystroke is not an approval. A wait begun before the
-/// latest of those arms nothing. Denying needs no focus and no delay.
+/// latest of those arms nothing. Denying needs no focus and no
+/// delay, but for a second on a card that takes the place of one that closed by itself, since that press was meant for the other.
 /// </para>
 /// <para>
-/// Where a prompt offers it, the lasting answer answers at once, as Allow once does, and keypaste keeps it for as long as
-/// Agents › Every agent says, which the line under the answers names; the button is always Always allow.
+/// Where a prompt offers a lasting answer, it is pressed under the same protections as one for this one time.
 /// </para>
 /// <para>
 /// A claim card answers Return with its primary, Allow once, only once the prompt is armed, and Escape with Deny. A
@@ -36,6 +36,7 @@ internal abstract partial class PromptViewModel : ObservableObject
 
     private readonly TaskCompletionSource<ApprovalAnswer> _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _arming;
+    private Func<bool>? _canDeny;
 
     protected PromptViewModel()
         : this(null)
@@ -48,7 +49,7 @@ internal abstract partial class PromptViewModel : ObservableObject
     {
         Requester = requester;
         AllowOnceCommand = new RelayCommand(() => Allow(ApprovalAnswer.ApprovedOnce), () => CanAllow && !IsAnswered);
-        DenyCommand = new RelayCommand(() => Decide(ApprovalAnswer.Denied), () => !IsAnswered);
+        DenyCommand = new RelayCommand(Deny, () => !IsAnswered);
         AlwaysAllowCommand = new RelayCommand(() => Allow(ApprovalAnswer.AlwaysAllowed), () => CanAllow && OffersAlways && !IsAnswered);
         PreviousCommand = new RelayCommand(() => StepLine?.Invoke(-1), () => HasPlace);
         NextCommand = new RelayCommand(() => StepLine?.Invoke(1), () => HasPlace);
@@ -110,9 +111,6 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>Whether <paramref name="command"/> allows, so that a key reaches it only once the prompt is armed.</summary>
     internal virtual bool IsAllow(ICommand? command) => command is not null && (command == AllowOnceCommand || command == AlwaysAllowCommand);
 
-    /// <summary>An item as a card names it: its title, and the vault it is in when one is named.</summary>
-    protected string InVault(string title) => Vault is { } vault ? $"{title} \u00b7 {vault}" : title;
-
     /// <summary>Allows this request and keeps nothing.</summary>
     internal RelayCommand AllowOnceCommand { get; }
 
@@ -123,9 +121,6 @@ internal abstract partial class PromptViewModel : ObservableObject
 
     /// <summary>Whether the prompt offers Always allow.</summary>
     internal virtual bool OffersAlways => false;
-
-    /// <summary>The lasting answer's button, always Always allow.</summary>
-    internal virtual string AlwaysLabel => "Always allow";
 
     /// <summary>How long until the prompt denies by itself, in words, which the time bar is named by.</summary>
     [ObservableProperty]
@@ -209,6 +204,9 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>Shows the card after this one in the line.</summary>
     internal RelayCommand NextCommand { get; }
 
+    /// <summary>Whether the card stays up once its request ended, saying so until the person dismisses it, rather than closing.</summary>
+    internal virtual bool StaysOnceEnded => true;
+
     /// <summary>What an expired card says: the request ended and nothing was released.</summary>
     internal const string ExpiredText = "Expired, nothing was given.";
 
@@ -289,7 +287,31 @@ internal abstract partial class PromptViewModel : ObservableObject
     internal void Closed() => Decide(ApprovalAnswer.Denied);
 
     /// <summary>Nobody is waiting for the answer any more. Safe from any thread.</summary>
-    internal void Withdraw() => _answer.TrySetResult(ApprovalAnswer.Denied);
+    internal void Withdraw()
+    {
+        if (_answer.TrySetResult(ApprovalAnswer.Denied))
+        {
+            WasWithdrawn = true;
+        }
+    }
+
+    /// <summary>Whether the prompt ended without the person, so its card closes under a press meant for it.</summary>
+    internal bool WasWithdrawn { get; private set; }
+
+    /// <summary>Lets no press deny for <see cref="ArmingDelay"/>, for a card shown where another closed by itself. Called on the UI thread.</summary>
+    internal void TakePlaceOfAnother(TimeProvider clock)
+    {
+        var shown = clock.GetTimestamp();
+        _canDeny = () => clock.GetElapsedTime(shown) >= ArmingDelay;
+    }
+
+    private void Deny()
+    {
+        if (_canDeny?.Invoke() != false)
+        {
+            Decide(ApprovalAnswer.Denied);
+        }
+    }
 
     /// <summary>The prompt could not be put in front of anybody. Safe from any thread.</summary>
     internal void Fail() => _answer.TrySetResult(ApprovalAnswer.Failed);

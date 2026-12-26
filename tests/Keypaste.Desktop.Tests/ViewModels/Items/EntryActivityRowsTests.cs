@@ -505,7 +505,7 @@ public sealed class EntryActivityRowsTests
     {
         internal ApprovalAnswer Answer { get; set; } = ApprovalAnswer.Denied;
 
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(Answer);
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(new CardAnswer(Answer));
     }
 }

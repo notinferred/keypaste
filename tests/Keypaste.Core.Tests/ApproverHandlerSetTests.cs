@@ -52,14 +52,12 @@ public sealed class ApproverHandlerSetTests
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (reply.Decision, reply.Method));
         Assert.Equal([(_stripe, "password"), (_bank, "username"), (_stripe, "url")], reply.Fields.Select(field => (field.Entry, field.Field)));
         Assert.All(reply.Fields, field => Assert.Equal(ApproverFixture.Sentinel, field.Value));
-        Assert.Equal(1, fixture.Channel.SetsAsked);
         Assert.Equal(1, fixture.Channel.Asked);
         Assert.Equal(3, fixture.Source.Reads);
 
-        var prompt = fixture.Channel.LastSetPrompt!;
-        Assert.Equal([(_stripe, "password"), (_bank, "username"), (_stripe, "url")], prompt.Fields.Select(field => (field.Entry, field.Field)));
-        Assert.Equal("deploy billing to staging", prompt.Reason);
-        Assert.Equal(ApproverFixture.Agent, prompt.Label);
+        var asked = fixture.Channel.LastAsk!;
+        Assert.Equal((AskedFor.Read, "deploy billing to staging", ApproverFixture.Agent), (asked.For, asked.Reason, asked.Agent));
+        Assert.Equal([("STRIPE_KEY", "password"), ("bank", "username"), ("STRIPE_KEY", "url")], asked.Keys.Select(key => (key.Title, key.Field.Name)));
     }
 
     /// <summary>A set is never released by a rule alone: with every field's category Allow, the person is still asked.</summary>
@@ -72,7 +70,7 @@ public sealed class ApproverHandlerSetTests
         var refused = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (refused.Decision, refused.Method));
-        Assert.Equal(1, fixture.Channel.SetsAsked);
+        Assert.Equal(1, fixture.Channel.Asked);
         Assert.Equal(0, fixture.Source.Reads);
     }
 
@@ -369,7 +367,7 @@ public sealed class ApproverHandlerSetTests
         var reply = await fixture.Handler.RequestSetAsync(Set(anchor, linked), "conn-1", Token);
 
         Assert.Equal(AuditDecision.Granted, reply.Decision);
-        Assert.Equal(1, fixture.Channel.SetsAsked);
+        Assert.Equal(1, fixture.Channel.Asked);
     }
 
     private static IndexedEntry Item(string group, string title, string url, string? username = null, string? uuid = null) =>

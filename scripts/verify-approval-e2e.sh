@@ -101,11 +101,11 @@ hold_connect ci-probe || die "could not connect ci-probe in the vault"
 SESSION="$HOLD_SESSION"
 (
   WAIT_SECONDS=90
-  hold_answer '^prompt client' 1 once
-  hold_answer '^prompt client' 2 deny
-  hold_answer '^prompt client' 3 once
-  hold_answer '^run-prompt' 1 once
-  hold_answer '^run-prompt' 2 deny
+  hold_answer '^agent-card client=' 1 once
+  hold_answer '^agent-card client=' 2 deny
+  hold_answer '^agent-card client=' 3 once
+  hold_answer '^agent-card client=' 4 once
+  hold_answer '^agent-card client=' 5 deny
 ) &
 ANSWERER_PID=$!
 
@@ -185,8 +185,8 @@ for field in otp TimeOtp-Secret TimeOtp-Secret-Base32 URL; do
   id=$((id + 1))
 done
 
-[ "$(grep -c '^prompt client' "$HOLD_OUT")" = 3 ] || die "the person was not asked exactly three times: a refused field reached a person"
-grep -q '^prompt client.* field=OPENAI_API_KEY ' "$HOLD_OUT" || die "the app's prompt did not name the custom field"
+[ "$(grep -c '^agent-card client=' "$HOLD_OUT")" = 3 ] || die "the person was not asked exactly three times: a refused field reached a person"
+grep -q '^agent-card client=.* says=OpenAI OPENAI_API_KEY from api;' "$HOLD_OUT" || die "the app's card did not name the item and its custom field"
 
 # The run tool names the field beside its entry on the prompt, which the person's fourth answer allows and
 # whose fifth denies, in that order since a refusal answers the same request for a minute. A run's command writes what
@@ -228,7 +228,7 @@ ask_run 10 OPENAI_API_KEY 'kp:///api/OpenAI#OPENAI_API_KEY' "$OUT" "$ERR"
 
 jq -e 'select(.id == 10) | .result.content[0].text | startswith("The person denied this request")' <"$OUT" >/dev/null || die "a denied run does not say that the person denied it"
 [ ! -e "$WORK/project/received.txt" ] || die "a denied run started its command"
-LC_ALL=C grep -Eq '^run-prompt .*sources=OPENAI_API_KEY from api/OpenAI .{1,3} OPENAI_API_KEY' "$HOLD_OUT" \
+grep -Eq '^agent-card client=.* says=To run .*with OpenAI OPENAI_API_KEY( as OPENAI_API_KEY)? from api ' "$HOLD_OUT" \
   || die "the run's prompt did not name the entry and its custom field"
 for value in "$API_PASSWORD" "$API_KEY" "$RECOVERY"; do
   grep -q "$value" "$OUT" && die "a denied run returned a value"
@@ -243,7 +243,7 @@ ask_run 11 CODES 'kp:///api/OpenAI#Recovery%20codes' "$OUT" "$ERR"
 jq -e 'select(.id == 11) | .result.isError == true' <"$OUT" >/dev/null || die "a run naming 'Recovery codes' was not refused"
 [ ! -e "$WORK/project/received.txt" ] || die "a run naming 'Recovery codes' started its command"
 grep -q "$RECOVERY" "$OUT" && die "a refused run returned the field it named"
-[ "$(grep -c '^run-prompt' "$HOLD_OUT")" = 2 ] || die "the person was not asked exactly twice about runs"
+[ "$(grep -c '^agent-card client=' "$HOLD_OUT")" = 5 ] || die "the person was not asked exactly twice about runs"
 
 # ------------------------------------------------------------------------------- what was logged
 [ -f "$AUDIT" ] || die "no audit log was written"
@@ -279,7 +279,7 @@ done
 
 # And the person really was shown who was asking and why, rather than being asked to approve a
 # blank. This is the display half of THREATS.md T-2.
-grep -q '^prompt client.* reason=.*ci approval probe' "$HOLD_OUT" || die "the agent's stated reason was not shown to the human"
-grep -q "^prompt client.* entry=$ENTRY " "$HOLD_OUT"              || die "the entry was not shown to the human"
+grep -q '^agent-card client=.* reason=.*ci approval probe' "$HOLD_OUT" || die "the agent's stated reason was not shown to the human"
+grep -q "^agent-card client=.* says=$(basename "$ENTRY") from " "$HOLD_OUT"              || die "the entry was not shown to the human"
 
 echo "ok: a person approved one request and refused another, across two real processes, and only the approved one released anything"

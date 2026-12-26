@@ -91,13 +91,6 @@ internal static class ToolResults
         }
     }));
 
-    /// <summary>A value the person typed for one run, which the agent was not given.</summary>
-    internal static CallToolResult TypedForOneRun(string next) => Said(Json(writer =>
-    {
-        writer.WriteString("status", "typed for one run");
-        writer.WriteString("next", next);
-    }));
-
     /// <summary>A command's result: how it ended and what it used, then what it printed, which is never keypaste's own words.</summary>
     internal static CallToolResult Ran(RunReply run, int? exitCode, int timeoutSeconds, ScrubbedText stdout, ScrubbedText stderr)
     {

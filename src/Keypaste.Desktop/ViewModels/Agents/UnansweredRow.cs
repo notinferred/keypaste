@@ -16,10 +16,10 @@ internal sealed partial class UnansweredRow : ObservableObject
     {
         Request = request;
         _bringForward = bringForward;
-        Words = WaitingWords.Asks(request.Question.Prompt);
+        Words = WaitingWords.Asks(request.Question.Question.Ask);
         Asks = Word.Join(Words);
-        Mark = WaitingWords.Mark(request.Question.Prompt);
-        Who = WaitingWords.Who(request.Question.Prompt);
+        Mark = WaitingWords.Mark(request.Question.Question.Ask);
+        Who = WaitingWords.Who(request.Question.Question.Ask);
         OpenCommand = new AsyncRelayCommand(OpenAsync, AsyncRelayCommandOptions.AllowConcurrentExecutions);
         Tick(now);
     }

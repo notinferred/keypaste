@@ -52,10 +52,10 @@ namespace Keypaste.AppDriver;
 /// act on the held vault through the entries screen, so
 /// <c>CurrentStateTests</c> can change it between two real requests. With
 /// neither, a request is put to the person in the app's own prompt window, as launch does, drawn on
-/// a headless display: <c>prompt</c> prints what the window shows, <c>prompt expired</c> when its asker gives up or its time
-/// runs out and it stays up saying so, and <c>prompt withdrawn</c> when it comes down, and the lines <c>once</c>, <c>always</c>, <c>allow</c>, <c>deny</c> and <c>close</c> click its buttons through
+/// a headless display: <c>agent-card</c>, or <c>edit-prompt</c> for a terminal's change, prints what the window shows, <c>expired</c> after that name when a
+/// terminal's or a browser's stays up saying its time ran out, and <c>withdrawn</c> when it comes down, and the lines <c>once</c>, <c>always</c>, <c>allow</c>, <c>deny</c> and <c>close</c> click its buttons through
 /// the display's hit-testing or close it, so <c>DesktopApprovalTests</c> can answer a
-/// real request as a person would. <c>type</c> types <c>KEYPASTE_DRIVER_NEW_PASSWORD</c> into a value prompt and
+/// real request as a person would. <c>type</c> types <c>KEYPASTE_DRIVER_NEW_PASSWORD</c> into a card that takes a value and
 /// <c>frame</c> saves the prompt on screen as a PNG, which scripts/demo/capture-demo.py records the demo with.
 /// </para>
 /// <para>
@@ -100,7 +100,7 @@ internal static class Program
         "            (then per line of standard input: lock, unlock, status, edit <entry-path> [password], delete <entry-path>,\n" +
         "             restore <title>, notice, reload, merge,\n" +
         "             and with the app's own\n" +
-        "             prompt: once, always, allow, deny, close, show-prompt, type (KEYPASTE_DRIVER_NEW_PASSWORD into a value prompt),\n" +
+        "             prompt: once, always, allow, deny, close, show-prompt, type (KEYPASTE_DRIVER_NEW_PASSWORD into a card that takes a value),\n" +
         "             frame <png> (the prompt as drawn); activity;\n" +
         "             tools, connect <tool>, connect-remove <agent>, confirm, connect-here <agent>;\n" +
         "             answers <agent>, answer <agent> <row>[=<answer>];\n" +
@@ -1243,8 +1243,8 @@ internal sealed class Driver(string home)
 
         foreach (var (index, waiting) in authority.Activity.Waiting.Index())
         {
-            var asked = waiting.Prompt;
-            Console.Out.WriteLine($"waiting n={index + 1} client={asked.Client} label={asked.Label} entry={asked.Entry} field={asked.Field}");
+            var keys = waiting.Ask.Keys.Select(key => $"{key.Title} {key.Field.Name}");
+            Console.Out.WriteLine($"waiting n={index + 1} client={waiting.Ask.Agent} keys={string.Join(", ", keys)}");
         }
 
         // Read by that screen's own view model, which shows the whole file.
@@ -1440,11 +1440,11 @@ internal sealed class Driver(string home)
     /// <summary>A person in front of the prompt who approves whatever is asked.</summary>
     internal sealed class ApprovingPrompt : IApprovalChannel
     {
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
-            Console.Out.WriteLine($"asking {prompt.Entry}");
+            Console.Out.WriteLine($"asking {string.Join(", ", question.Ask.Keys.Select(key => key.Title))}");
             Console.Out.WriteLine("approved");
-            return ValueTask.FromResult(ApprovalAnswer.ApprovedOnce);
+            return ValueTask.FromResult(new CardAnswer(ApprovalAnswer.ApprovedOnce));
         }
 
         public ValueTask<ApprovalAnswer> AskAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken)
@@ -1458,8 +1458,8 @@ internal sealed class Driver(string home)
     /// <summary>A person in front of the prompt who never answers.</summary>
     internal sealed class HeldPrompt : IApprovalChannel
     {
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) =>
-            HoldAsync($"asking {prompt.Entry}", cancellationToken);
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) =>
+            new(await HoldAsync($"asking {string.Join(", ", question.Ask.Keys.Select(key => key.Title))}", cancellationToken).ConfigureAwait(false));
 
         public ValueTask<ApprovalAnswer> AskAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken) =>
             HoldAsync($"edit-asking command={prompt.Command} item={prompt.Item}", cancellationToken);

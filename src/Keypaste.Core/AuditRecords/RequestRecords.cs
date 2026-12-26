@@ -360,7 +360,7 @@ public static class RequestRecords
         var record = Credential(client, request.Where, request.Named, request.Reason, decision, method, reason, request.Where, request.Exposure, session, vault);
 
         // A value the agent supplied is named as the agent's, never shown: a model has seen it.
-        return record with { Tool = AuditTools.Save, Origin = request.Supplied ? Approval.SuppliedValuePrompt.OriginOf(SuppliedBy(client)) : null };
+        return record with { Tool = AuditTools.Save, Origin = request.Supplied ? Approval.ValueChanges.OriginOf(SuppliedBy(client)) : null };
     }
 
     /// <summary>Who an agent-supplied value is recorded as coming from: the agent's label, else the name it gave, sanitized.</summary>

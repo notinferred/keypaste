@@ -1,11 +1,11 @@
 using Avalonia.Controls;
 using Avalonia.VisualTree;
-using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Cards;
 using Xunit;
 
@@ -101,7 +101,7 @@ public sealed class PromptQueueTests
             await first.WaitAsync(_wait, Token);
             await Until(() => line.Shown.Count == 2 && line.Shown[1].IsVisible);
 
-            Assert.Equal("Denies in 0:45", Card(line.Shown[1]).DeniesIn);
+            Assert.Equal("Joins the waiting list in 0:45", Card(line.Shown[1]).DeniesIn);
             Card(line.Shown[1]).Escape();
             await second.WaitAsync(_wait, Token);
         });
@@ -112,7 +112,7 @@ public sealed class PromptQueueTests
         HeadlessSession.On(async () =>
         {
             await using var line = Line.Start();
-            var first = line.Ask("FIRST");
+            var first = line.AskEdit();
             await Until(() => line.Shown.Count == 1);
             var second = line.Ask("SECOND", "agent\0cursor");
             await Until(() => Card(line.Shown[0]).HasPlace);
@@ -135,13 +135,51 @@ public sealed class PromptQueueTests
             await second.WaitAsync(_wait, Token);
         });
 
+    /// <summary>An agent's card closes once its request ended, and a press meant for it answers nothing on the card that takes its place.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task An_agents_card_closes_when_its_request_ends(bool agentGaveUp) =>
+        HeadlessSession.On(async () =>
+        {
+            await using var line = Line.Start();
+            using var agent = new CancellationTokenSource();
+            var first = line.Ask("FIRST", calls: agent.Token);
+            await Until(() => line.Shown.Count == 1);
+            var second = line.Ask("SECOND", "agent\0cursor");
+            await Until(() => Card(line.Shown[0]).HasPlace);
+
+            if (agentGaveUp)
+            {
+                await agent.CancelAsync();
+            }
+            else
+            {
+                line.Clock.Advance(ApprovalLimits.Default.Window);
+            }
+
+            Assert.Equal(agentGaveUp ? ApprovalAnswer.Cancelled : ApprovalAnswer.TimedOut, await first.WaitAsync(_wait, Token));
+            await Until(() => line.Shown.Count == 2 && line.Shown[1].IsVisible && !line.Shown[0].IsVisible);
+            var next = Card(line.Shown[1]);
+            line.Clock.Advance(PromptViewModel.ArmingDelay - TimeSpan.FromMilliseconds(1));
+            next.AllowOnceCommand.Execute(null);
+            next.DenyCommand.Execute(null);
+            next.Escape();
+            Assert.False(next.IsArmed);
+            Assert.False(next.IsAnswered);
+
+            line.Clock.Advance(TimeSpan.FromMilliseconds(1));
+            next.Escape();
+            Assert.Equal(ApprovalAnswer.Denied, await second.WaitAsync(_wait, Token));
+        });
+
     /// <summary>A lock takes an expired card down with the requests still asking.</summary>
     [Fact]
     public Task A_lock_takes_an_expired_card_down() =>
         HeadlessSession.On(async () =>
         {
             await using var line = Line.Start();
-            var first = line.Ask("FIRST");
+            var first = line.AskEdit();
             await Until(() => line.Shown.Count == 1);
 
             line.Clock.Advance(ApprovalLimits.Default.Window);
@@ -199,8 +237,6 @@ public sealed class PromptQueueTests
             }
         });
 
-    private static ApprovalPrompt Prompt(string entry) => ApprovalPrompt.For("claude-code", new EntryName("env/dev", entry), "password", "deploy");
-
     private static PromptViewModel Card(Window window) => (PromptViewModel)window.DataContext!;
 
     // What the head's place says, as drawn.
@@ -215,6 +251,7 @@ public sealed class PromptQueueTests
     {
         private readonly ApprovalGate _gate;
         private readonly List<Task> _asked = [];
+        private readonly AgentCardSample _on = new();
 
         private Line()
         {
@@ -233,9 +270,15 @@ public sealed class PromptQueueTests
 
         internal static Line Start() => new();
 
-        internal Task<ApprovalAnswer> Ask(string entry, string asker = "agent\0claude-code")
+        internal async Task<ApprovalAnswer> Ask(string entry, string asker = "agent\0claude-code", CancellationToken? calls = null) =>
+            (await Kept(_gate.AskAsync([$"{entry}|password"], _on.Question(_on.Migrate()), calls ?? Token, asker).AsTask())).Answer;
+
+        /// <summary>Asks for a terminal's change, whose card stays up once its time ran out.</summary>
+        internal Task<ApprovalAnswer> AskEdit() =>
+            Kept(_gate.AskAsync(["edit"], new TerminalEditPrompt { Command = "keypaste set", Item = "work/github", Changes = ["Replaces its password."] }, Token).AsTask());
+
+        private Task<T> Kept<T>(Task<T> asking)
         {
-            var asking = _gate.AskAsync($"{entry}|password", Prompt(entry), Token, asker).AsTask();
             _asked.Add(asking);
             return asking;
         }
@@ -249,6 +292,7 @@ public sealed class PromptQueueTests
 
             await Task.WhenAll(_asked).WaitAsync(_wait, Token);
             _gate.Dispose();
+            _on.Dispose();
         }
     }
 }

@@ -1,5 +1,3 @@
-using Keypaste.Core.Approval;
-
 namespace Keypaste.Core.Clients;
 
 /// <summary>A bridge attached to the live session, as it described its client (display only, THREATS.md T-3).</summary>
@@ -17,6 +15,8 @@ public sealed record ConnectedClient(
     DateTimeOffset AttachedAt,
     DateTimeOffset LastRequestAt)
 {
+    private const int _maximumNameLength = 64;
+
     /// <summary>The folder it said it runs in, or null; display only (T-3).</summary>
     public string? Folder { get; init; }
 
@@ -31,7 +31,7 @@ public sealed record ConnectedClient(
     /// <param name="name">What it called itself, or null.</param>
     /// <returns>The name to show.</returns>
     public static string Named(string? label, string? name) =>
-        label is { Length: > 0 } ? EntryNameSanitizer.Sanitize(label, ApprovalPrompt.MaximumClientLength).Text
-        : name is { Length: > 0 } ? EntryNameSanitizer.Sanitize(name, ApprovalPrompt.MaximumClientLength).Text
+        label is { Length: > 0 } ? EntryNameSanitizer.Sanitize(label, _maximumNameLength).Text
+        : name is { Length: > 0 } ? EntryNameSanitizer.Sanitize(name, _maximumNameLength).Text
         : "an unnamed agent";
 }

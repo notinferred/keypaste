@@ -47,6 +47,9 @@ public enum AskedFor
 
     /// <summary>Mark an item as expired, which takes nothing away and says that its value is no longer good.</summary>
     Expire = 14,
+
+    /// <summary>Get the value of one of several items of the name it asked for, which the person picks.</summary>
+    PickToRead = 15,
 }
 
 /// <summary>An environment of a project, as a card names it and as a sentence does.</summary>
@@ -103,7 +106,7 @@ public sealed record AskedKey(string Name, string Title, string? Item, RequestSu
 /// <param name="Who">Who asks: one agent, or all agents for one without a name of its own.</param>
 /// <param name="Agent">What the agent is called, as keypaste knows it, or as it names itself.</param>
 /// <param name="For">What it asks for.</param>
-/// <param name="Keys">The keys it is about; for <see cref="AskedFor.Pick"/> those the person picks from. What a card names one key for has one.</param>
+/// <param name="Keys">The keys it is about; for a pick those the person picks from. What a card names one key for has one.</param>
 public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList<AskedKey> Keys)
 {
     /// <summary>What it asks for.</summary>
@@ -137,8 +140,8 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     public string? AlsoIn { get; init; }
 
     /// <summary>
-    /// For a save, whether its key has a value already, which the new one would replace. It is looked up in the vault and never taken from
-    /// the agent; null, for nobody looked, counts as yes, so the save asks as a replacement.
+    /// For a save, whether its key has a value already, which the new one would replace; for one the person types, the same. It is looked up
+    /// in the vault and never taken from the agent; null, for nobody looked, counts as yes for a save, so it asks as a replacement.
     /// </summary>
     public bool? KeyHasValue { get; init; }
 
@@ -153,6 +156,7 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     {
         AskedFor.Command or AskedFor.WebCall or AskedFor.Pick or AskedFor.Setting => AccessActions.Use,
         AskedFor.Read when Keys.Count == 1 => AccessActions.Read,
+        AskedFor.PickToRead => AccessActions.Read,
         AskedFor.Save when !IsOverAKey => AccessActions.Save,
         _ => AccessActions.None,
     };
@@ -162,10 +166,11 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     {
         AskedFor.Command or AskedFor.Pick or AskedFor.Setting => AccessActions.Commands,
         AskedFor.WebCall => AccessActions.WebRequests,
+        AskedFor.Add when IsOverAKey => AccessActions.Replace,
         AskedFor.Make or AskedFor.Add => AccessActions.Make,
         AskedFor.Rename or AskedFor.Edit or AskedFor.MoveIn or AskedFor.Trash or AskedFor.Expire => AccessActions.Edit,
         AskedFor.DeleteForever => AccessActions.DeleteForever,
-        AskedFor.Read => AccessActions.Read,
+        AskedFor.Read or AskedFor.PickToRead => AccessActions.Read,
         AskedFor.Replace => AccessActions.Replace,
         AskedFor.Save when IsOverAKey => AccessActions.Replace,
         _ => Lasting,
@@ -174,7 +179,10 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>This request once the person picked one of its keys.</summary>
     /// <param name="key">The key.</param>
     /// <returns>The request for that key alone.</returns>
-    public AgentAsk Picked(AskedKey key) => this with { Keys = [key] };
+    public AgentAsk Picked(AskedKey key) => this with { For = For == AskedFor.PickToRead ? AskedFor.Read : For, Keys = [key] };
+
+    /// <summary>Whether the person picks one of its keys.</summary>
+    public bool IsPick => For is AskedFor.Pick or AskedFor.PickToRead;
 
     /// <summary>
     /// The answer to it. Renaming, editing, moving and marking an item as expired ask at most, for no setting says that a yes would cover them. A save over a
@@ -207,12 +215,13 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>What a key goes by in the vault, which is never what the agent calls it.</summary>
     internal VaultName NameOf(AskedKey key) => VaultName.Of(key, PlaceOf(key) is not null);
 
-    internal bool IsOverAKey => For == AskedFor.Save && KeyHasValue != false;
+    /// <summary>Whether a yes puts a new value in place of the one that is there.</summary>
+    public bool IsOverAKey => For switch { AskedFor.Save => KeyHasValue != false, AskedFor.Add => KeyHasValue == true, _ => false };
 
     private static ArgumentException Several => new("Only a command, a web request, a read and a pick are about several keys, and a new value is for one.", nameof(Keys));
 
     private static bool Carries(AskedFor asked, IReadOnlyList<AskedKey>? keys) =>
-        keys is null or { Count: < 2 } || asked is AskedFor.Command or AskedFor.WebCall or AskedFor.Read or AskedFor.Pick
+        keys is null or { Count: < 2 } || asked is AskedFor.Command or AskedFor.WebCall or AskedFor.Read or AskedFor.Pick or AskedFor.PickToRead
         || (asked == AskedFor.Replace && keys is [var now, var next] && (now.Name, now.Title, now.Item, now.Field) == (next.Name, next.Title, next.Item, next.Field));
 
     private IEnumerable<AccessRequest> Requests(LinkedAccess access, AccessActions action) => Keys.Select(key => Request(access, key, action)).OfType<AccessRequest>();

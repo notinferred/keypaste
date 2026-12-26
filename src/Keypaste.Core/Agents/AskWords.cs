@@ -77,7 +77,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         var key = ask.Keys.Count > 0 ? ask.Keys[0] : new AskedKey(string.Empty, string.Empty, null, RequestSubject.OfField("password"), new RuledType(FieldType.Secret));
         var (hint, hintText) = HintOf(ask, agent);
         var (named, changed) = (ShownName.Of(ask.NameOf(key).Text), Changed(ask, key));
-        IReadOnlyList<AskRow> rows = ask.For == AskedFor.Pick ? RowsOf(ask) : [];
+        IReadOnlyList<AskRow> rows = ask.IsPick ? RowsOf(ask) : [];
 
         Said said = ask.For switch
         {
@@ -85,8 +85,8 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             AskedFor.Read when ask.Keys.Count > 1 => Several(ask, agent),
             AskedFor.Read => Single(ask, key, agent),
             AskedFor.Make => new($"Make {named}?", [[new Word("in "), .. changed.Words]], changed.LeavesOut || !ask.NameOf(key).SaysItem),
+            AskedFor.Add or AskedFor.Save when ask.IsOverAKey => new($"Replace {named}?", [[new Word("in "), .. changed.Words]], changed.LeavesOut || !ask.NameOf(key).SaysItem),
             AskedFor.Add => new($"Add {named}", [[new Word("to "), .. changed.Words]], changed.LeavesOut || !ask.NameOf(key).SaysItem),
-            AskedFor.Save when ask.IsOverAKey => new($"Replace {named}?", [[new Word("in "), .. changed.Words]], changed.LeavesOut || !ask.NameOf(key).SaysItem),
             AskedFor.Save => new($"Save {named}?", [[new Word("to "), .. changed.Words]], changed.LeavesOut || !ask.NameOf(key).SaysItem),
             AskedFor.Rename => new("Rename this item?", [Renamed(key.Title, what), [new Word("in "), .. changed.Words]], changed.LeavesOut),
             AskedFor.Edit => new("Edit this item?", [Beside(key.Title, " in ", changed.Words), [Name(what)]], changed.LeavesOut),
@@ -96,6 +96,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             AskedFor.MoveIn => MoveIn(ask, key, agent),
             AskedFor.Replace => new($"Switch to the new {named}?", [[new Word("in "), .. changed.Words]], changed.LeavesOut || !ask.NameOf(key).SaysItem),
             AskedFor.Setting => new("Change a setting?", []),
+            AskedFor.PickToRead => new($"Which one should {agent} see?", [[new Word("Its "), FieldOf(key), new Word(" goes into the conversation.")]], ReadAlike(rows)),
             _ => new("Which one should it use?", [], ReadAlike(rows)),
         };
 
@@ -343,6 +344,16 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     private static IReadOnlyList<AskRow> RowsOf(AgentAsk ask) =>
         [.. ask.Keys.Select(key => new AskRow(key, ShownName.Of(VaultName.OfItem(key).Text), ShownName.Of(PlaceText(ask, key), IsOneKey(ask) ? _rowPlaceLength : ShownName.MaximumLength)))];
 
+    // The value asked for, which every row has under the same name.
+    private static Word FieldOf(AskedKey key) => key.Field switch
+    {
+        { IsAttachment: true } => new(ShownName.Of(key.Field.Name), IsName: true),
+        { Name: "password" or "username" or "notes" } => new(key.Field.Name),
+        { Name: "url" } => new("website"),
+        { Name: CredentialFields.Totp } => new("one-time code"),
+        _ => new(ShownName.Of(key.Field.Name), IsName: true),
+    };
+
     private static string PlaceText(AgentAsk ask, AskedKey key) =>
         ask.PlaceOf(key) is { } at ? $"{at.Project} {at.Environment}" : key.Where.Length > 0 ? key.Where : "your vault";
 
@@ -355,6 +366,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     private static (AskHint, string) HintOf(AgentAsk ask, string agent) => ask switch
     {
         { For: AskedFor.Save } => (AskHint.SentByAgent, $"Sent by {agent}"),
+        { For: AskedFor.Add, IsOverAKey: true } => (AskHint.NotShown, $"Not shown to {agent}"),
         { For: AskedFor.Add, IssuedBy: { } service } => (AskHint.IssuedBy, $"{ShownName.Of(service)} issues this one"),
 
         // Another environment's value may have been shown before, so nothing is promised of it.
@@ -393,7 +405,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     private static List<AskFact> FactsOf(AgentAsk ask, string what, Said said, bool leavesOutAKey)
     {
         List<AskFact> facts = [];
-        var isPick = ask.For == AskedFor.Pick;
+        var isPick = ask.IsPick;
 
         if (ask.For == AskedFor.Command)
         {
@@ -407,6 +419,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         if (isPick)
         {
             facts.AddRange(ask.Keys.Select(OfRow));
+            Add("Field", said.Lines.Any(IsCutShort) ? ask.Keys[0].Field.Name : string.Empty, isName: true);
         }
         else if (ask.Keys.Count > 1)
         {

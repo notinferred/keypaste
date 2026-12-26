@@ -160,7 +160,7 @@ public sealed class ItemHandleTests : IDisposable
     [Fact]
     public async Task A_path_two_items_answer_to_is_still_the_person_s_to_pick()
     {
-        _fixture.Channel.Pick = _ => 1;
+        _fixture.Channel.Pick = ask => ask.Keys[1];
 
         Assert.Equal("bob-password", (await AskAsync("services/Mail")).Value);
         Assert.Equal(1, _fixture.Channel.PickersAsked);
@@ -230,7 +230,7 @@ public sealed class ItemHandleTests : IDisposable
         Assert.Equal(["alice-password", "bob-password"], both.Fields.Select(field => field.Value));
         Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (shared.Decision, shared.Method));
         Assert.Contains("search with find", shared.Reason, StringComparison.Ordinal);
-        Assert.Equal(1, _fixture.Channel.SetsAsked);
+        Assert.Equal(1, _fixture.Channel.Asked);
     }
 
     [Fact]

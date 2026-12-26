@@ -58,29 +58,82 @@ public sealed partial class ApprovalGate
         }
     }
 
-    /// <summary>What a person typed for a run whose question is still open, or was answered and not collected yet. A refused one keeps the names alone.</summary>
-    internal IReadOnlyList<EnvVariable> TypedFor(LateAsk late)
-    {
-        lock (_openLock)
-        {
-            return _open.Find(question => !question.Finishes && question.ConnectionId == late.ConnectionId && question.Request == late.Request) is { } open
-                && !open.Window.HasExpired(_clock) && !open.Ended.IsCancellationRequested ? open.Typed : [];
-        }
-    }
-
     /// <summary>Waits for the card a question already has, or has it take its turn again as any request does, so one request never has two.</summary>
     internal async ValueTask JoinAsync(OpenQuestion question, CancellationToken cancellationToken)
     {
+        var call = Deadline.Starting(_clock, Limits.Window);
+
         if (question.Showing is { } showing)
         {
-            await showing.WaitAsync(cancellationToken).ConfigureAwait(false);
+            await InTheCallAsync(showing, call, cancellationToken).ConfigureAwait(false);
+            return;
         }
-        else
+
+        question.IsAskedForAgent = true;
+        OpenChanged?.Invoke(this, EventArgs.Empty);
+#pragma warning disable CA2000 // Outlives this call with the card, and holds no timer.
+        var stop = new CancellationTokenSource();
+#pragma warning restore CA2000
+
+        await using (cancellationToken.Register(stop.Cancel).ConfigureAwait(false))
         {
-            question.IsAskedForAgent = true;
-            OpenChanged?.Invoke(this, EventArgs.Empty);
-            await AskedForAgentAsync(question, LinePlaces.Told, cancellationToken).ConfigureAwait(false);
+            await InTheCallAsync(AskedForAgentAsync(question, LinePlaces.Told, stop.Token), call, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    // Tools end a call on their own after a while, often a minute, so one is answered before that, however long the person takes.
+    private async ValueTask<bool> InTheCallAsync(Task answered, Deadline call, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await answered.WaitAsync(call.Remaining(_clock), _clock, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+    }
+
+    // Its card has its own window once it is up, though the call may have been answered by then.
+    private async ValueTask<CardAnswer> AskedInTimeAsync(OpenQuestion question, LateAsk late, Deadline call, CancellationToken cancellationToken)
+    {
+        Called(late);
+        question.IsCallWaiting = true;
+
+        try
+        {
+            using var ended = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, question.Ended);
+
+            // The agent gave up, so its card goes and nothing is kept.
+            await using (cancellationToken.Register(question.End).ConfigureAwait(false))
+            {
+                _ = AskedForAgentAsync(question, LinePlaces.Told, CancellationToken.None);
+
+                if (await InTheCallAsync(question.Answered.Task, call, ended.Token).ConfigureAwait(false))
+                {
+                    Drop(question);
+                    return await question.Answered.Task.ConfigureAwait(false);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return new(!cancellationToken.IsCancellationRequested && question.CooldownKeys.Any(InCooldown) ? ApprovalAnswer.Cooldown : ApprovalAnswer.Cancelled);
+        }
+        finally
+        {
+            question.IsCallWaiting = false;
+            Uncalled(late);
+        }
+
+        if (!late.Finishes)
+        {
+            return new(ApprovalAnswer.TimedOut);
+        }
+
+        late.Leave(question);
+        return await AnsweredLaterAsync(question, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<bool> ShownAsync(OpenQuestion question, bool isByPerson, Action<int>? told, CancellationToken cancellationToken)
@@ -169,18 +222,15 @@ public sealed partial class ApprovalGate
                 return false;
             }
 
+            var deadline = Deadline.Starting(_clock, Limits.Window);
+            _asking = new Asking(question.Question, Edit: null, deadline, entry);
             var answer = await AskOnceAsync(
-                token => PromptTurns.AskingAbout(entry, () => CardOutlook.Asking(new CardOutlook(question.Prompt, () => IsOpen(question), agentAsksAgain: !question.Finishes, followsCall: false, reopened: isByPerson ? question : null), () => question.Ask(token))), Deadline.Starting(_clock, Limits.Window), withdrawn.Token).ConfigureAwait(false);
+                token => PromptTurns.AskingAbout(entry, () => CardOutlook.Asking(new CardOutlook(question.Question, () => IsOpen(question), agentAsksAgain: !question.Finishes && !question.IsCallWaiting, followsCall: false, reopened: isByPerson ? question : null), () => question.Ask(token))), deadline, withdrawn.Token).ConfigureAwait(false);
 
             // Only what a person said ends it; a card that failed or ran out leaves it as it was.
-            if (answer is not (ApprovalAnswer.ApprovedOnce or ApprovalAnswer.AlwaysAllowed or ApprovalAnswer.Denied))
+            if (!answer.Allows && answer.Answer != ApprovalAnswer.Denied)
             {
                 return false;
-            }
-
-            if (answer == ApprovalAnswer.AlwaysAllowed && !question.Always)
-            {
-                answer = ApprovalAnswer.Denied;
             }
 
             // Under the lock an agent's next request takes the question by, so it finds either the answer or the open question.
@@ -194,10 +244,8 @@ public sealed partial class ApprovalGate
                 question.Answered.TrySetResult(answer);
             }
 
-            if (answer == ApprovalAnswer.Denied)
+            if (answer.Answer == ApprovalAnswer.Denied)
             {
-                question.Forget();
-
                 foreach (var key in question.CooldownKeys)
                 {
                     CoolDown(key);
@@ -213,7 +261,7 @@ public sealed partial class ApprovalGate
         }
         finally
         {
-            _turns.Finish(entry);
+            Finished(entry);
         }
     }
 
@@ -227,7 +275,7 @@ public sealed partial class ApprovalGate
 
         if (question.Finishes)
         {
-            question.Answered.TrySetResult(ApprovalAnswer.Cooldown);
+            question.Answered.TrySetResult(new(ApprovalAnswer.Cooldown));
         }
         else
         {
@@ -258,12 +306,12 @@ public sealed partial class ApprovalGate
             return _open.Exists(question => question.ConnectionId == late.ConnectionId
                 && question.Request == late.Request
                 && question.CooldownKeys.Contains(cooldownKey, StringComparer.Ordinal)
-                && question.Answered.Task is { IsCompletedSuccessfully: true, Result: ApprovalAnswer.Denied });
+                && question.Answered.Task is { IsCompletedSuccessfully: true, Result.Answer: ApprovalAnswer.Denied });
         }
     }
 
     // A request whose question is still up waits for that card, or is told it is still open when its agent doesn't wait.
-    private async ValueTask<bool> AwaitsItsCardAsync(LateAsk late, string same, CancellationToken cancellationToken)
+    private async ValueTask<bool> AwaitsItsCardAsync(LateAsk late, string same, Deadline call, CancellationToken cancellationToken)
     {
         OpenQuestion? open;
 
@@ -284,7 +332,7 @@ public sealed partial class ApprovalGate
                 return false;
             }
 
-            await showing.WaitAsync(cancellationToken).ConfigureAwait(false);
+            await InTheCallAsync(showing, call, cancellationToken).ConfigureAwait(false);
         }
 
         if (!IsOpen(open))
@@ -297,7 +345,7 @@ public sealed partial class ApprovalGate
     }
 
     // What the person said to this same question since its card went, which one request uses up, or the question if they haven't said.
-    private OpenQuestion? TakeOpen(LateAsk late, string same, out ApprovalAnswer? answered)
+    private OpenQuestion? TakeOpen(LateAsk late, string same, out CardAnswer? answered)
     {
         answered = null;
         OpenQuestion? found;
@@ -319,12 +367,8 @@ public sealed partial class ApprovalGate
 
         var isOver = found.Window.HasExpired(_clock) || found.Ended.IsCancellationRequested;
 
-        // Read before the end, which lets go of it.
-        var kept = found.Typed;
-
         // Takes down a card opened again meanwhile: the request asks its question anew, in one card.
         found.End();
-        found.Forget();
 
         if (isOver)
         {
@@ -333,7 +377,6 @@ public sealed partial class ApprovalGate
         }
         else
         {
-            late.Typed = [.. late.Typed, .. kept.Where(typed => !late.Typed.Any(own => own.Key == typed.Key))];
             late.Reason = answered is null ? late.Reason : found.Reason;
         }
 
@@ -353,14 +396,14 @@ public sealed partial class ApprovalGate
     private bool HasRoom(string asker) => _open.Count < MaximumOpen && _open.Count(open => open.Asker == asker) < MaximumOpenPerAsker;
 
     private OpenQuestion? KeepOpen(
-        object shown, LateAsk late, string asker, string? same, IReadOnlyList<string> cooldownKeys, Func<CancellationToken, ValueTask<ApprovalAnswer>> ask, bool always, OpenQuestion? earlier, bool isAskedForAgent = false)
+        AgentQuestion asked, LateAsk late, string asker, string? same, IReadOnlyList<string> cooldownKeys, Func<CancellationToken, ValueTask<CardAnswer>> ask, OpenQuestion? earlier, bool isAskedForAgent = false)
     {
         if (!KeepsUnanswered)
         {
             return null;
         }
 
-        var question = new OpenQuestion(this, shown, late, asker, same, cooldownKeys, ask, always, earlier, _clock) { IsAskedForAgent = isAskedForAgent };
+        var question = new OpenQuestion(this, asked, late, asker, same, cooldownKeys, ask, earlier, _clock) { IsAskedForAgent = isAskedForAgent };
 
         lock (_openLock)
         {
@@ -393,7 +436,7 @@ public sealed partial class ApprovalGate
         Drop(question);
     }
 
-    private async ValueTask<ApprovalAnswer> AnsweredLaterAsync(OpenQuestion question, CancellationToken cancellationToken)
+    private async ValueTask<CardAnswer> AnsweredLaterAsync(OpenQuestion question, CancellationToken cancellationToken)
     {
         try
         {
@@ -402,7 +445,7 @@ public sealed partial class ApprovalGate
         }
         catch (OperationCanceledException)
         {
-            return question.Window.HasExpired(_clock) ? ApprovalAnswer.TimedOut : ApprovalAnswer.Cancelled;
+            return new(question.Window.HasExpired(_clock) ? ApprovalAnswer.TimedOut : ApprovalAnswer.Cancelled);
         }
         finally
         {
@@ -419,22 +462,9 @@ public sealed partial class ApprovalGate
             dropped = _open.Remove(question);
         }
 
-        question.Forget();
-
         if (dropped)
         {
             OpenChanged?.Invoke(this, EventArgs.Empty);
         }
     }
-
-    // What the person was shown and which items it was about, but not the reason, which an agent words anew. With the request itself
-    // (LateAsk.Request), an answer stands only for what it was given to: shown text alone can be the same for two items.
-    private static string Same(ApprovalPrompt prompt) =>
-        string.Join('\0', "ask", prompt.Client, prompt.Label, prompt.Item, prompt.Entry, prompt.Field, prompt.Typed);
-
-    private static string Same(SetPrompt prompt) =>
-        string.Join('\0', ["set", prompt.Client, prompt.Label, .. prompt.Items, .. prompt.Fields.SelectMany(field => new[] { field.Entry, field.Field }), .. prompt.Typed]);
-
-    private static string Same(RunPrompt prompt) =>
-        string.Join('\0', ["run", prompt.Client, prompt.Label, prompt.Program, prompt.Command, prompt.Directory, prompt.Project, prompt.Profile, .. prompt.Items, .. prompt.Variables.SelectMany(variable => new[] { variable.Name, variable.Entry, variable.Field, variable.Source })]);
 }

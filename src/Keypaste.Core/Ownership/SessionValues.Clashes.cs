@@ -1,3 +1,4 @@
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Projects;
@@ -5,43 +6,14 @@ using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Ownership;
 
-// A variable a stage has on two items with different values: the person picks which one answers, in the run's prompt, and the pick is kept.
+// A variable a stage has on two items with different values: the person picks which one answers, on the run's card, and the pick is kept.
 public sealed partial class SessionValues
 {
-    /// <summary>The items a clash picker lists, read from the vault: each one's place, when it changed, its field's origin, and its value.</summary>
-    /// <param name="vault">The open vault.</param>
-    /// <param name="clash">The clash.</param>
-    /// <returns>One option per holder, in the clash's order; null when a holder can no longer be read.</returns>
-    public static IReadOnlyList<ClashOption>? OptionsOf(Vault vault, EnvClash clash)
-    {
-        ArgumentNullException.ThrowIfNull(vault);
-        ArgumentNullException.ThrowIfNull(clash);
-
-        var listing = EnvResolution.List(vault, clash.Project, clash.Stage);
-        List<ClashOption> options = [];
-
-        foreach (var holder in clash.Holders)
-        {
-            var name = holder.Source.Entry;
-            var index = listing.Sources.ToList().FindIndex(source => source == holder.Source);
-
-            if (index < 0)
-            {
-                return null;
-            }
-
-            var origin = ValueChanges.SuppliedOrigin(vault, name, holder.Source.Field);
-            options.Add(new ClashOption(EntryNameSanitizer.Sanitize(name.Title).Text, name.ShownFolder(), ValueChanges.ItemChanged(vault, name), origin, new RevealableValue(listing.Variables[index].Value), vault.ModifiedAt(name)));
-        }
-
-        return options;
-    }
-
     /// <summary>
     /// Asks the person which item answers for a clashing variable and keeps the pick in the project's record, its line written before
     /// the vault is saved.
     /// </summary>
-    /// <param name="prompt">The picker.</param>
+    /// <param name="question">The items to pick from, in the clash's order.</param>
     /// <param name="clash">The clash it shows.</param>
     /// <param name="cooldownKey">What a refusal holds back for a minute.</param>
     /// <param name="asker">The agent whose run waits its turn, or null.</param>
@@ -50,7 +22,7 @@ public sealed partial class SessionValues
     /// <param name="cancellationToken">Withdraws the question.</param>
     /// <returns>Null once the pick is kept; otherwise how and why the run is refused.</returns>
     internal async ValueTask<(AuditMethod Method, string Reason)?> PickAsync(
-        ClashPrompt prompt,
+        AgentQuestion question,
         EnvClash clash,
         string cooldownKey,
         string? asker,
@@ -59,14 +31,14 @@ public sealed partial class SessionValues
         CancellationToken cancellationToken)
     {
         var waiting = lifetime.Waiting;
-        var said = await _gate.AskAsync(cooldownKey, prompt, cancellationToken, asker).ConfigureAwait(false);
+        var said = await _gate.AskAsync([cooldownKey], question, cancellationToken, asker).ConfigureAwait(false);
 
         if (!lifetime.IsLive || waiting.IsCancellationRequested)
         {
             return lifetime.IsLive ? (AuditMethod.VaultChanged, $"{lifetime.WithdrawnBecause} before a pick was made") : (AuditMethod.VaultLocked, "the vault was locked before a pick was made");
         }
 
-        if (said is not { Answer: ApprovalAnswer.ApprovedOnce, Pick: { } index })
+        if (said is not { Allows: true, Picked: { } picked } || clash.Holders.ToList().FindIndex(holder => holder.Source.Item == picked.Item && RequestSubject.Parse(holder.Source.Field) == picked.Field) is not (>= 0 and var index))
         {
             var why = said.Answer switch
             {
@@ -74,7 +46,7 @@ public sealed partial class SessionValues
                 ApprovalAnswer.Cooldown => "the same request was refused a moment ago",
                 ApprovalAnswer.TimedOut => "nobody answered inside the window",
                 ApprovalAnswer.Busy => "another prompt was already waiting for an answer",
-                ApprovalAnswer.Cancelled => "the requester gave up before anybody answered",
+                ApprovalAnswer.Cancelled => ApprovalAnswers.StoppedWaiting,
                 ApprovalAnswer.NoChannel => "there was nowhere to ask a person to pick",
                 _ => "asking a person went wrong",
             };

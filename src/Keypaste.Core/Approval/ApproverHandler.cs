@@ -38,6 +38,9 @@ public sealed partial class ApproverHandler
     private const int _maximumFieldsNamed = 20;
     private const int _mostPicks = 8;
 
+    /// <summary>The most items a person picks from; a name more of them answer to is refused.</summary>
+    public const int MaximumCandidates = 9;
+
     private readonly ICredentialSource _source;
     private readonly IEntryNameLister _lister;
     private readonly ApprovalGate _gate;
@@ -73,10 +76,10 @@ public sealed partial class ApproverHandler
         _narrate = narrate;
     }
 
-    /// <summary>keypaste's own sentence for a release a person approved and allowed until the vault locks, which the activity log reads.</summary>
+    /// <summary>keypaste's own sentence for a release an earlier version made and allowed until the vault locked, which the activity log reads.</summary>
     public const string ApprovedUntilLocked = "a person approved this request and allows this item's field to this agent until the vault locks";
 
-    /// <summary>keypaste's own sentence for a pick a person made and gave until the vault locks, which the activity log reads.</summary>
+    /// <summary>keypaste's own sentence for a pick a person made in an earlier version and gave until the vault locked, which the activity log reads.</summary>
     public const string PickedUntilLocked = "a person picked this item and gives it to this agent for that name until the vault locks";
 
     /// <summary>Raised, on the thread that changed them, after the rules changed, by a card's answer as by a change made elsewhere.</summary>
@@ -406,21 +409,6 @@ public sealed partial class ApproverHandler
             .Prepend(Decide(access, asked, name, SaveRequestRules.Password))
             .MaxBy(decided => DecidedRule.Strictness(decided.Rule));
 
-    /// <summary>How a value the vault does not hold is decided: as a Secret, never looser, since it has no type yet.</summary>
-    /// <param name="access">What decides.</param>
-    /// <param name="name">The item it is to be kept on, which may not be made yet.</param>
-    /// <param name="field">The field it is to be kept in.</param>
-    /// <param name="place">The environment it is for, or null for a field of an item.</param>
-    /// <returns>The decision.</returns>
-    public DecidedRule DecideMissing(AgentAccess access, EntryName name, RequestSubject field, AskedPlace? place)
-    {
-        ArgumentNullException.ThrowIfNull(access);
-        ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(field);
-
-        return Ruled(access, AskedFor.Add, name, field, FieldType.Secret, place, isNotSecret: false);
-    }
-
     /// <summary>Where a field whose whole value is a reference leads, as a run's set decides it: the source, or why it leads nowhere.</summary>
     /// <param name="name">The entry holding the field.</param>
     /// <param name="field">The field as a request names it.</param>
@@ -527,13 +515,24 @@ public sealed partial class ApproverHandler
     /// <param name="connectionId">Who is asking.</param>
     /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
     /// <returns>The decision, and the field value on the one path that has one.</returns>
-    public async ValueTask<CredentialReply> RequestAsync(
+    public ValueTask<CredentialReply> RequestAsync(
         CredentialRequest request,
         string connectionId,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(connectionId);
+
+        return JudgeAsync(request, connectionId, allowed: null, cancellationToken);
+    }
+
+    // From the start again once the person answered, by the rules and the vault as they are then.
+    private async ValueTask<CredentialReply> JudgeAsync(CredentialRequest request, string connectionId, PersonsYes? allowed, CancellationToken cancellationToken)
+    {
+        if (allowed is not null && Withdrawn(request.Entry, cancellationToken) is { } withdrawn)
+        {
+            return withdrawn with { Entry = null };
+        }
 
         if (CredentialRequestRules.Check(request.Entry, request.Field, request.Attachment, request.Reason) is { } problem)
         {
@@ -549,79 +548,13 @@ public sealed partial class ApproverHandler
         {
             if (failure == CredentialFailure.Ambiguous && _source.TryChoose(request.Entry, out var items, out failure))
             {
-                return await PickAsync(request, access, items, connectionId, cancellationToken).ConfigureAwait(false);
+                return await PickAsync(request, access, items, connectionId, allowed, cancellationToken).ConfigureAwait(false);
             }
 
             return Unresolved(failure);
         }
 
-        return await DecideAsync(request, access, name, connectionId, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Releases the item's field a person chose among a value prompt's suggestions with Use this, as an approved request for it is released:
-    /// the person's click is the answer, so nobody is asked again, but everything else is checked again now, after it. The item is found
-    /// by its ID, never its path; the field must be one an agent may ever be given; an agent must see it and no never may cover it; and the read is of the saved file, with
-    /// placeholders filled as any release fills them.
-    /// </summary>
-    /// <param name="request">The field as a request for it, with the asking agent's label, or none for a run or the hook.</param>
-    /// <param name="item">The item's UUID as hex.</param>
-    /// <param name="forAgent">Whether an agent asked, whose sentences apply; a run or the hook is the person's own terminal.</param>
-    /// <param name="cancellationToken">Withdraws it.</param>
-    /// <returns>The release, or why not.</returns>
-    public CredentialReply ReleaseChosen(CredentialRequest request, string item, bool forAgent, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(item);
-
-        if (!ExistingValues.IsOffered(request.Field))
-        {
-            return Refused(AuditMethod.InvalidRequest, "that field is never given to an agent or a command");
-        }
-
-        if (!TryAccess(request.ClientLabel, request.Exposure, out var access, out var unread))
-        {
-            return unread;
-        }
-
-        if (_source.ItemNamed(item) is not { } name)
-        {
-            return Refused(AuditMethod.VaultChanged, "the item the person chose is no longer in the vault, or no longer one item");
-        }
-
-        var display = EntryName.Shown(name);
-
-        if (!forAgent && _source.RequiresLiveApproval(name))
-        {
-            return Refused(AuditMethod.VaultChanged, "the item the person chose is now in a protected stage, which is asked about only in its own prompt", display) with { Item = item };
-        }
-
-        if (forAgent && !access.Permits(name, _source.Tags(name), request.Field))
-        {
-            return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see") with { Item = item };
-        }
-
-        // A person's own run or hook has no agent's sentences, and still gets no private key or passkey.
-        var decided = Decide(access, AskedFor.Read, name, Subject(request));
-
-        if (decided.Rule == AccessRule.Block && (forAgent || decided.Target.NamedOnly))
-        {
-            return Refused(AuditMethod.Blocked, Blocked(decided), display) with { Item = item, Typed = decided.Named, Decided = AuditDecider.Of(decided) };
-        }
-
-        var client = ApprovalPrompt.For(request.ClientName, name, Subject(request).Shown, request.Reason, request.ClientLabel).Client;
-        return Answered(
-            request,
-            name,
-            item,
-            display,
-            CooldownKey(name, Subject(request)),
-            client,
-            ApprovalAnswer.ApprovedOnce,
-            string.Empty,
-            "a person chose this item's field in a value prompt's suggestions",
-            decided,
-            cancellationToken);
+        return await DecideAsync(request, access, name, connectionId, allowed, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>A request that named no single item refused, saying why.</summary>
@@ -683,6 +616,7 @@ public sealed partial class ApproverHandler
         AgentAccess sight,
         EntryName name,
         string connectionId,
+        PersonsYes? allowed,
         CancellationToken cancellationToken,
         Referred? referred = null)
     {
@@ -731,7 +665,7 @@ public sealed partial class ApproverHandler
                     return Refused(AuditMethod.OutOfScope, $"the field is a reference to {source.Shown}, which this agent can't reach", EntryName.Shown(name)) with { Item = _source.ItemId(name) };
                 }
 
-                var reply = await DecideAsync(request with { Field = source.Field }, sight, source.Item, connectionId, cancellationToken, through).ConfigureAwait(false);
+                var reply = await DecideAsync(request with { Field = source.Field }, sight, source.Item, connectionId, allowed, cancellationToken, through).ConfigureAwait(false);
 
                 // The line names the field asked for, and in its reason the source that decided it.
                 return reply with { Entry = EntryName.Shown(name), Item = _source.ItemId(name), Typed = through.Naming(reply.Typed) };
@@ -771,6 +705,22 @@ public sealed partial class ApproverHandler
             _askedAs.TryRemove(cooldownKey, out _);
         }
 
+        var asked = referred is null
+            ? KeysOf(sight, name, subject, decided)
+            : (IReadOnlyList<AskedKey>)
+            [
+                .. KeysOf(sight, referred.Name, referred.Field, decided),
+                .. Links(referred.Source).SelectMany(link => KeysOf(sight, link.Item, link.Field, decided)),
+                .. KeysOf(sight, name, subject, decided),
+            ];
+        var question = Question(sight, AskedFor.Read, asked, new Requester(request.ClientName, request.ClientLabel, request.Reason));
+
+        if (allowed is not null && allowed.Question.IsSame(question))
+        {
+            var (approved, lasting) = Kept(allowed);
+            return Answered(request, name, itemId, display, cooldownKey, question.Ask.Agent, ApprovalAnswer.ApprovedOnce, lasting, approved, decided, cancellationToken);
+        }
+
         // Before Allow, not after. A person who refused this exact request a moment ago has said something more
         // specific and more recent than the rule that held then; only changing that rule ends the refusal.
         if (_gate.IsInCooldown(cooldownKey))
@@ -784,76 +734,12 @@ public sealed partial class ApproverHandler
             return Unasked(request, name, itemId, display, cooldownKey, Allowed(decided), AllowedBy(decided), AuditDecider.Of(decided), decided, cancellationToken);
         }
 
-        var lasts = sight.Rules.AlwaysAllowLasts;
-        List<(string? Item, RequestSubject Field)> asked = [(itemId, subject)];
-
-        // A yes for the source alone would leave the field asked for, and each reference on the way, asking again.
-        if (referred is not null)
-        {
-            asked.Add((_source.ItemId(referred.Name), RequestSubject.OfField(referred.Field)));
-            asked.AddRange(Links(referred.Source).Select(link => (_source.ItemId(link.Item), RequestSubject.OfField(link.Field))));
-        }
-
-        var offersAlways = asked.TrueForAll(each => MayAlways(sight, each.Item, decided));
-        var prompt = ApprovalPrompt.For(request.ClientName, referred?.Name ?? name, referred?.Asked ?? Subject(request).Shown, request.Reason, request.ClientLabel) with
-        {
-            Item = itemId,
-            OffersAlways = offersAlways,
-            AlwaysLasts = lasts,
-            Typed = decided.Named,
-        };
         _askedAs[cooldownKey] = decided.Type;
-        var answer = await _gate.AskAsync(cooldownKey, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
-        var unremembered = answer == ApprovalAnswer.AlwaysAllowed ? Keep(sight, [.. asked.Select(each => (each.Item!, each.Field))], lasts) : null;
-        SayNotKept(unremembered);
-        var approved = (answer, lasts, unremembered) switch
-        {
-            (not ApprovalAnswer.AlwaysAllowed, _, _) => "a person approved this one request",
-            (_, AlwaysAllowLasts.UntilLocked, null) => ApprovedUntilLocked,
-            (_, _, null) => "a person approved this request and always allows this item's field to this agent",
-            _ => $"a person approved this one request; keypaste could not keep Always allow: {unremembered}",
-        };
+        var answer = await _gate.AskAsync([cooldownKey], question, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
 
-        return Answered(request, name, itemId, display, cooldownKey, prompt.Client, answer, Lasting(answer, lasts, unremembered), approved, decided, cancellationToken);
-    }
-
-    /// <summary>Whether the card may offer Always allow: for an agent with a name, in a vault the person has said which it is, and never for a kind a yes must name.</summary>
-    private static bool MayAlways(AgentAccess access, string? item, DecidedRule decided) =>
-        access.Who.Name is not null && item is not null && !decided.Target.NamedOnly && access.Linked.Vault is not null;
-
-    /// <summary>Keeps a person's Always allow as a sentence for this agent and each field it was asked about, with the name it settles when the person picked the item (<see cref="AccessSentence.Picks"/>).</summary>
-    /// <returns>Null once it holds, otherwise why it does not.</returns>
-    private string? Keep(AgentAccess access, IReadOnlyList<(string Item, RequestSubject Field)> fields, AlwaysAllowLasts lasts, string? pick = null) => Remember(held =>
-        held with { Sentences = fields.Aggregate(held.Sentences, (sentences, each) => Allowing(sentences, access.Who, each.Item, each.Field, lasts, pick)) });
-
-    private AccessSentences Allowing(AccessSentences sentences, Who who, string item, RequestSubject field, AlwaysAllowLasts lasts, string? pick)
-    {
-        if (!_source.TryLink(sentences, out var linked, out var failure))
-        {
-            throw new InvalidOperationException(Explain(failure));
-        }
-
-        AccessPlace place = new() { Vault = linked.Vault, Item = item, Field = field };
-        AccessSentence yes = new(AccessStatement.NewId(), who, AccessActions.Read, place, null, AccessRule.Allow) { End = lasts == AlwaysAllowLasts.UntilLocked ? AccessEnd.AtLock : null };
-        var earlier = sentences.Access.Where(said => said.Who == yes.Who && said.Place == place && said.Kind is null && said.Answer == AccessRule.Allow && said.End == yes.End).SelectMany(said => said.Picks);
-
-        return linked.With(yes with { Picks = [.. (pick is null ? earlier : earlier.Append(pick)).Distinct(StringComparer.Ordinal).TakeLast(_mostPicks)] });
-    }
-
-    /// <summary>How the operator's terminal says a prompted release lasts.</summary>
-    private static string Lasting(ApprovalAnswer answer, AlwaysAllowLasts lasts, string? unremembered) => (answer, lasts, unremembered) switch
-    {
-        (ApprovalAnswer.AlwaysAllowed, AlwaysAllowLasts.UntilLocked, null) => ", and until the vault locks",
-        (ApprovalAnswer.AlwaysAllowed, _, null) => ", and always from now on",
-        _ => " once",
-    };
-
-    private void SayNotKept(string? unremembered)
-    {
-        if (unremembered is not null)
-        {
-            AlwaysAllowNotKept?.Invoke(this, unremembered);
-        }
+        return answer.Allows
+            ? await JudgeAsync(request, connectionId, new PersonsYes(question, answer), cancellationToken).ConfigureAwait(false)
+            : Answered(request, name, itemId, display, cooldownKey, question.Ask.Agent, answer.Answer, string.Empty, string.Empty, decided, cancellationToken);
     }
 
     /// <summary>Remembers a person's Always allow as this owner changes the rules.</summary>
@@ -871,66 +757,73 @@ public sealed partial class ApproverHandler
     }
 
     /// <summary>
-    /// Asks the person to pick which of the items an agent's request names it gets, when more than one it can see does:
-    /// the agent did not name one item, so nothing is released unasked, whatever the rule for the field, but for the item an Always allow was given with for that very name.
+    /// Asks the person which of the items an agent's request names it may see, when more than one it can see does: the agent did not name one,
+    /// so nobody picks for them but an Always allow given with a pick for that very name. Their answer is for the item they picked alone,
+    /// which is then decided as if the agent had named it: should that ask for more than their card said, they are asked again.
     /// </summary>
     /// <remarks>
     /// Only the items the agent can see whose field is not Blocked are offered, so one it cannot get is never shown to be
-    /// there; when that leaves one, the request is decided as one naming it. Of those,
-    /// the ones that hold the field are put to the person. Exactly the picked item's field is read, by its UUID, once the person allows it.
+    /// there; when that leaves one, the request is decided as one naming it. Of those, the ones that hold the field are put to the person.
     /// </remarks>
     private async ValueTask<CredentialReply> PickAsync(
         CredentialRequest request,
         AgentAccess sight,
-        IReadOnlyList<AnsweringItem> items,
+        IReadOnlyList<EntryName> items,
         string connectionId,
+        PersonsYes? allowed,
         CancellationToken cancellationToken)
     {
         var subject = Subject(request);
 
-        List<AnsweringItem> seen = [.. items.Where(item => Reaches(sight, item.Name, request.Field))];
+        List<EntryName> seen = [.. items.Where(item => Reaches(sight, item, request.Field))];
 
-        List<AnsweringItem> offered = [.. seen.Where(item => Decide(sight, AskedFor.Read, item.Name, subject).Rule != AccessRule.Block)];
+        List<EntryName> offered = [.. seen.Where(item => Decide(sight, AskedFor.Read, item, subject).Rule != AccessRule.Block)];
 
-        var name = AccessSentence.PickOf(request.Entry, items.Select(item => item.Name.Uuid!));
+        var name = AccessSentence.PickOf(request.Entry, items.Select(item => item.Uuid!));
 
         // The yes the person gave with a pick settles that name, as long as it is still what decides the item.
-        if (offered.Find(item => Decide(sight, AskedFor.Read, item.Name, subject) is { Rule: AccessRule.Allow, Said: AccessSentence said } && said.Picks.Contains(name, StringComparer.Ordinal)) is { } settled)
+        if (offered.Where(item => Decide(sight, AskedFor.Read, item, subject) is { Rule: AccessRule.Allow, Said: AccessSentence said } && said.Picks.Contains(name, StringComparer.Ordinal)).ToList() is [var settled])
         {
-            return await DecideAsync(request, sight, settled.Name, connectionId, cancellationToken).ConfigureAwait(false);
+            return await DecideAsync(request, sight, settled, connectionId, allowed, cancellationToken).ConfigureAwait(false);
         }
 
         switch (offered.Count)
         {
             case 0 when seen.Count > 0:
-                var never = Decide(sight, AskedFor.Read, seen[0].Name, subject);
+                var never = Decide(sight, AskedFor.Read, seen[0], subject);
                 return Refused(AuditMethod.Blocked, $"every item answering to that name is refused; for the first, {Blocked(never)}") with { Decided = AuditDecider.Of(never) };
             case 0:
                 return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see");
             case 1:
-                return await DecideAsync(request, sight, offered[0].Name, connectionId, cancellationToken).ConfigureAwait(false);
+                return await DecideAsync(request, sight, offered[0], connectionId, allowed, cancellationToken).ConfigureAwait(false);
         }
 
         if (request.Attachment is null)
         {
-            if (Lacking(sight, [.. offered.Select(item => item.Name)], request.Field) is { } lacking)
+            if (Lacking(sight, offered, request.Field) is { } lacking)
             {
-                return Refused(AuditMethod.InvalidRequest, lacking, EntryName.Shown(offered[0].Name));
+                return Refused(AuditMethod.InvalidRequest, lacking, EntryName.Shown(offered[0]));
             }
 
             // One left is still put to the person: the agent named several items, and only their own pick settles which.
-            offered = [.. offered.Where(item => _source.Holds(item.Name, request.Field, out _))];
+            offered = [.. offered.Where(item => _source.Holds(item, request.Field, out _))];
         }
 
-        switch (offered.Count)
+        if (offered.Count > MaximumCandidates)
         {
-            case > ApprovalPrompt.MaximumCandidates:
-                return Refused(AuditMethod.OutOfScope, $"more than {ApprovalPrompt.MaximumCandidates} items this agent can see answer to that name, too many to pick from; a person can rename or move some");
+            return Refused(AuditMethod.OutOfScope, $"more than {MaximumCandidates} items this agent can see answer to that name, too many to pick from; a person can rename or move some");
         }
 
-        var shared = offered[0].Name;
-        var display = EntryName.Shown(shared);
-        List<string> cooldownKeys = [.. offered.Select(item => CooldownKey(item.Name, subject)).Distinct(StringComparer.Ordinal)];
+        var display = EntryName.Shown(offered[0]);
+        List<string> cooldownKeys = [.. offered.Select(item => CooldownKey(item, subject)).Distinct(StringComparer.Ordinal)];
+        var requester = new Requester(request.ClientName, request.ClientLabel, request.Reason);
+        var question = Question(sight, AskedFor.PickToRead, [.. offered.Select(item => KeysOf(sight, item, subject, Decide(sight, AskedFor.Read, item, subject))[0])], requester);
+
+        if (allowed is { Answer.Picked.Item: { } picked } && allowed.Question.IsSame(question) && offered.Find(item => string.Equals(_source.ItemId(item), picked, StringComparison.Ordinal)) is { } chosen)
+        {
+            var key = question.Ask.Keys.First(each => string.Equals(each.Item, picked, StringComparison.Ordinal));
+            return await DecideAsync(request, sight, chosen, connectionId, new PersonsYes(Question(sight, AskedFor.Read, [key], requester), allowed.Answer, name), cancellationToken).ConfigureAwait(false);
+        }
 
         if (cooldownKeys.Any(_gate.IsInCooldown))
         {
@@ -938,52 +831,16 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.Cooldown, Explain(ApprovalAnswer.Cooldown), display);
         }
 
-        var lasts = sight.Rules.AlwaysAllowLasts;
-        List<ItemCandidate> candidates = [.. offered.Select(item => Candidate(item))];
-        List<DecidedRule> decisions = [.. offered.Select(item => Decide(sight, AskedFor.Read, item.Name, subject))];
-        var prompt = ApprovalPrompt.For(request.ClientName, shared, Subject(request).Shown, request.Reason, request.ClientLabel) with
-        {
-            Candidates = candidates,
-            OffersAlways = offered.Zip(decisions).All(each => MayAlways(sight, each.First.Name.Uuid, each.Second)),
-            AlwaysLasts = lasts,
-            Typed = string.Join(", ", decisions.Select(decided => decided.Named).Distinct(StringComparer.Ordinal)),
-        };
-        var pick = await _gate.AskPickingAsync(cooldownKeys, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
-        var picked = pick.Picked is { } index ? candidates[index] : null;
-        var unremembered = (pick.Answer, picked) is (ApprovalAnswer.AlwaysAllowed, not null) ? Keep(sight, [(picked.Item, subject)], lasts, name) : null;
-        SayNotKept(unremembered);
-        var approved = (pick.Answer, lasts, unremembered) switch
-        {
-            (not ApprovalAnswer.AlwaysAllowed, _, _) => "a person picked this item and approved this one request",
-            (_, AlwaysAllowLasts.UntilLocked, null) => PickedUntilLocked,
-            (_, _, null) => "a person picked this item and always allows its field to this agent",
-            _ => $"a person picked this item and approved this one request; keypaste could not keep Always allow: {unremembered}",
-        };
+        var answer = await _gate.AskAsync(cooldownKeys, question, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
 
-        return Answered(
-            request,
-            picked?.Name ?? shared,
-            picked?.Item,
-            display,
-            CooldownKey(picked?.Name ?? shared, subject),
-            prompt.Client,
-            pick.Answer,
-            Lasting(pick.Answer, lasts, unremembered),
-            approved,
-            Decide(sight, AskedFor.Read, picked?.Name ?? shared, subject),
-            cancellationToken);
+        if (!answer.Allows)
+        {
+            _narrate?.Invoke($"refused {display} for {question.Ask.Agent}: {Explain(answer.Answer)}");
+            return Refused(answer.Answer.ToAuditMethod(), Explain(answer.Answer), display);
+        }
+
+        return await JudgeAsync(request, connectionId, new PersonsYes(question, answer), cancellationToken).ConfigureAwait(false);
     }
-
-    /// <summary>One item on a picker.</summary>
-    private static ItemCandidate Candidate(AnsweringItem answering) => new()
-    {
-        Name = answering.Name,
-        Item = answering.Name.Uuid!,
-        Title = EntryNameSanitizer.Sanitize(answering.Name.Title).Text,
-        Group = EntryNameSanitizer.SanitizePath(answering.Name.GroupPath).Text,
-        Username = DisplayTextSanitizer.Sanitize(answering.Username).Text,
-        Url = DisplayTextSanitizer.Sanitize(answering.Url).Text,
-    };
 
     /// <summary>A prompted request once the person has answered.</summary>
     private CredentialReply Answered(
@@ -999,7 +856,7 @@ public sealed partial class ApproverHandler
         DecidedRule decided,
         CancellationToken cancellationToken)
     {
-        if (!answer.Releases() && answer != ApprovalAnswer.AlwaysAllowed)
+        if (!answer.Releases())
         {
             var refused = Explain(answer);
             _narrate?.Invoke($"refused {display} for {client}: {refused}");
@@ -1063,7 +920,7 @@ public sealed partial class ApproverHandler
         CancellationToken cancellationToken,
         AuditMethod method = AuditMethod.Allowed)
     {
-        var client = ApprovalPrompt.For(request.ClientName, name, request.Field, string.Empty, request.ClientLabel).Client;
+        var client = Clients.ConnectedClient.Named(request.ClientLabel, request.ClientName);
 
         if (Withdrawn(display, cancellationToken) is { } withdrawn)
         {
@@ -1149,9 +1006,6 @@ public sealed partial class ApproverHandler
         new(_gate.Waiting is { } waiting ? [waiting] : [])
         {
             WaitingEdits = _gate.WaitingEdit is { } edit ? [edit] : [],
-            WaitingSets = _gate.WaitingSet is { } set ? [set] : [],
-            WaitingSaves = _gate.WaitingSave is { } save ? [save] : [],
-            WaitingChanges = _gate.WaitingChange is { } change ? [change] : [],
             InLine = _gate.InLine,
         };
 
@@ -1269,7 +1123,7 @@ public sealed partial class ApproverHandler
         ApprovalAnswer.Denied => "a person refused this request",
         ApprovalAnswer.TimedOut => "nobody answered inside the window",
         ApprovalAnswer.AskedOnly => Ownership.SessionAuthority.NotAnsweredYet,
-        ApprovalAnswer.Cancelled => "the agent gave up before anybody answered",
+        ApprovalAnswer.Cancelled => ApprovalAnswers.StoppedWaiting,
         ApprovalAnswer.Busy => "another prompt was already waiting for an answer",
         ApprovalAnswer.Cooldown => "the same request was refused a moment ago",
         ApprovalAnswer.NoChannel => "there was nowhere to ask a person",

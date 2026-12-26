@@ -1,7 +1,9 @@
 using System.Globalization;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Ownership;
 
@@ -13,26 +15,24 @@ public sealed partial class SessionAuthority
     /// at a time, each pick kept in the project's record and its line written first. Only the person picks: the requester waits.
     /// </summary>
     /// <param name="clashes">What the set has on more than one item.</param>
-    /// <param name="identity">Who the requester line names.</param>
-    /// <param name="reason">The agent's words for its run, or empty.</param>
+    /// <param name="request">The agent's run.</param>
+    /// <param name="access">What decides.</param>
     /// <param name="cooldownKey">What a refusal holds back for a minute.</param>
     /// <param name="asker">The agent whose run waits its turn, or null.</param>
     /// <param name="client">Who a line names as asking.</param>
     /// <param name="lifetime">The unlock asked under.</param>
     /// <param name="vault">The vault the set comes from.</param>
-    /// <param name="writes">Whether that vault is this owner's, so a pick may be kept in it.</param>
     /// <param name="cancellationToken">Withdraws the questions.</param>
     /// <returns>Null once every pick is kept; otherwise how and why the set is refused.</returns>
     private async ValueTask<(AuditMethod Method, string Reason)?> AskClashesAsync(
         IReadOnlyList<EnvClash> clashes,
-        RequesterIdentity identity,
-        string reason,
+        RunRequest request,
+        AgentAccess access,
         string cooldownKey,
         string? asker,
         AuditClient client,
         SessionLifetime lifetime,
         Vault vault,
-        bool writes,
         CancellationToken cancellationToken)
     {
         if (_values is not { } values)
@@ -41,11 +41,6 @@ public sealed partial class SessionAuthority
         }
 
         var named = string.Join(", ", clashes.Select(clash => clash.Key).Distinct(StringComparer.Ordinal));
-
-        if (!writes)
-        {
-            return (AuditMethod.InvalidRequest, $"{named} {EnvResolution.OnSeveralItems} with different values in a vault another keypaste holds; pick one there");
-        }
 
         if (vault.WriteBlock is { } block)
         {
@@ -63,20 +58,24 @@ public sealed partial class SessionAuthority
         {
             AuditPlace where = new(clash.Project, clash.Stage);
 
-            if (SessionValues.OptionsOf(vault, clash) is not { } options)
-            {
-                return (AuditMethod.VaultChanged, $"{clash.Key}: the items holding it changed while keypaste read them");
-            }
+            var place = access.Linked.PlaceNamed(clash.Project, clash.Stage);
+            List<AskedKey> keys =
+            [
+                .. clash.Holders.Select(holder => holder.Source).Select(source =>
+                {
+                    var (item, field) = (source.Item is { } id ? source.Entry with { Uuid = id } : source.Entry, RequestSubject.Parse(source.Field));
+                    var decided = field.IsAttachment ? _inner.Decide(access, AskedFor.Command, item, field, place) : _inner.DecideVariable(access, item, source.Field, place);
+                    return _inner.KeysOf(access, item, field, decided, place, clash.Key)[0];
+                }),
+            ];
 
-            var prompt = ClashPrompt.For(identity, clash.Project, clash.Stage, clash.Key, options, reason) with
-            {
-                Preselected = ClashPrompt.ChosenToStart(options, _clock.GetUtcNow()),
-            };
+            // The pick is kept in the project's record, for every run; what an agent may do with it is asked apart.
+            var question = _inner.Question(access, AskedFor.Pick, keys, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason)) with { CanKeep = false };
 
             bool Record(AuditDecision decision, AuditMethod method, string said, string? item) =>
                 _recorder.Recorded(RequestRecords.Pick(client, where, clash.Key, decision, method, said, item, lifetime.Id, _vault.Key));
 
-            if (await values.PickAsync(prompt, clash, cooldownKey, asker, lifetime, Record, cancellationToken).ConfigureAwait(false) is { } refused)
+            if (await values.PickAsync(question, clash, cooldownKey, asker, lifetime, Record, cancellationToken).ConfigureAwait(false) is { } refused)
             {
                 return refused;
             }

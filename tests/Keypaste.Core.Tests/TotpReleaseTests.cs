@@ -56,8 +56,7 @@ public sealed class TotpReleaseTests : IDisposable
         Assert.Equal(_codeAt09, reply.Value);
         Assert.Equal("api/GitHub", reply.Entry);
 
-        var prompt = approver.Channel.LastPrompt!;
-        Assert.Equal(CredentialFields.Totp, prompt.Field);
+        Assert.Equal(CredentialFields.Totp, Assert.Single(approver.Channel.LastAsk!.Keys).Field.Name);
     }
 
     [Fact]

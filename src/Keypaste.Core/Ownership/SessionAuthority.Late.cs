@@ -26,7 +26,7 @@ public sealed partial class SessionAuthority
     /// <returns>The reply, and the reason the person saw, which its line records.</returns>
     private async ValueTask<(T Reply, string Seen)> AnsweredLaterAsync<T>(string connectionId, byte[] request, string reason, bool waits, Func<ValueTask<T>> decide, Func<AuditMethod, string, T> refused)
     {
-        var late = new LateAsk(AskedBy(connectionId), finishes: false, Hashed(request), reason) { AgentWaits = waits };
+        var late = new LateAsk(AskedBy(connectionId), finishes: false, Hashed(request), reason) { AgentWaits = waits, Waited = WaitedBy(connectionId) };
 
         if (IsAskedInAnotherCall(late))
         {
@@ -66,7 +66,7 @@ public sealed partial class SessionAuthority
         var asker = AskedBy(connectionId);
         var hash = Hashed(request);
         var key = asker + "\0" + hash;
-        var late = new LateAsk(asker, finishes: true, hash, reason) { AgentWaits = waits };
+        var late = new LateAsk(asker, finishes: true, hash, reason) { AgentWaits = waits, Waited = WaitedBy(connectionId) };
 
         if (IsAskedInAnotherCall(late))
         {
@@ -123,6 +123,9 @@ public sealed partial class SessionAuthority
     // An agent's session may send a request again on another of its bridge's connections.
     private string AskedBy(string connectionId) =>
         _attached.TryGetValue(connectionId, out var attached) && attached.Bridge is { } bridge ? OfBridge(bridge) : connectionId;
+
+    private TimeSpan WaitedBy(string connectionId) =>
+        _attached.TryGetValue(connectionId, out var attached) ? attached.Waited : TimeSpan.Zero;
 
     private static string OfBridge(string bridge) => "bridge\0" + bridge;
 

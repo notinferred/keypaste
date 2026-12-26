@@ -1,3 +1,4 @@
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ownership;
@@ -48,7 +49,7 @@ public sealed class SaveRequestRulesTests : IDisposable
 
         Assert.Equal((AuditDecision.Granted, AuditDecision.Granted), (first.Decision, second.Decision));
         Assert.Equal((AuditMethod.Prompt, AuditMethod.Prompt), (first.Method, second.Method));
-        Assert.Equal(2, _owner.Channel.SuppliedPrompts.Count);
+        Assert.Equal(2, _owner.Channel.Questions.Count);
     }
 
     [Fact]
@@ -63,7 +64,7 @@ public sealed class SaveRequestRulesTests : IDisposable
 
         Assert.Equal(AuditDecision.Denied, always.Decision);
         Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (next.Decision, next.Method));
-        Assert.Equal(2, _owner.Channel.SuppliedPrompts.Count);
+        Assert.Equal(2, _owner.Channel.Questions.Count);
         Assert.Null(_owner.Reopened(vault => vault.Find(new EntryName("work", "stripe"))));
     }
 
@@ -77,45 +78,32 @@ public sealed class SaveRequestRulesTests : IDisposable
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (denied.Decision, denied.Method));
         Assert.Equal(AuditMethod.Cooldown, again.Method);
-        Assert.Single(_owner.Channel.SuppliedPrompts);
+        Assert.Single(_owner.Channel.Questions);
         Assert.Null(_owner.Reopened(vault => vault.Find(new EntryName("work", "stripe"))));
     }
 
     [Fact]
-    public async Task Replacing_a_value_saves_only_once_the_person_confirms_the_replace()
+    public async Task A_value_sent_over_one_that_is_there_is_asked_as_a_replacement_and_the_old_one_goes_to_its_history()
     {
         _owner.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _owner.Channel.AnswerSupplied = _ => (0, false);
 
-        var unconfirmed = await _owner.SaveAsync(new SaveRequest { Item = "work/github", Field = "password", Reason = "rotated", Exposure = ["**"], Value = _supplied });
+        var replaced = await _owner.SaveAsync(new SaveRequest { Item = "work/github", Field = "password", Reason = "rotated", Exposure = ["**"], Value = _supplied });
 
-        Assert.True(_owner.Channel.SuppliedPrompts[0].Targets[0].Replaces);
-        Assert.StartsWith("item changed ", _owner.Channel.SuppliedPrompts[0].Targets[0].Changed, StringComparison.Ordinal);
-        Assert.DoesNotContain("old-password", _owner.Channel.SuppliedPrompts[0].Targets[0].ToString(), StringComparison.Ordinal);
-        Assert.Equal(AuditDecision.Denied, unconfirmed.Decision);
-        Assert.Equal("old-password", _owner.Reopened(vault => vault.Find(new EntryName("work", "github"))!.Password));
-
-        _owner.Channel.AnswerSupplied = _ => (0, true);
-        _owner.Clock.Advance(TimeSpan.FromMinutes(2));
-        var confirmed = await _owner.SaveAsync(new SaveRequest { Item = "work/github", Field = "password", Reason = "rotated", Exposure = ["**"], Value = _supplied });
-
-        Assert.Equal(AuditDecision.Granted, confirmed.Decision);
+        Assert.Equal((AskedFor.Save, true), (Assert.Single(_owner.Channel.Questions).Ask.For, _owner.Channel.LastAsk!.KeyHasValue));
+        Assert.Equal(AuditDecision.Granted, replaced.Decision);
         Assert.Equal(_supplied, _owner.Reopened(vault => vault.Find(new EntryName("work", "github"))!.Password));
         Assert.Contains(_owner.Reopened(vault => vault.ReadHistory(new EntryName("work", "github"))!), revision => revision.Fields.Password == "old-password");
     }
 
     [Fact]
-    public async Task The_prompt_shows_the_agent_s_value_and_its_origin_but_no_typed_value_is_asked_for()
+    public async Task The_question_never_holds_the_value_and_its_line_says_a_model_has_seen_it()
     {
         _owner.Channel.Answer = ApprovalAnswer.Denied;
 
         await _owner.SaveAsync(Request("work/stripe"));
 
-        var shown = Assert.Single(_owner.Channel.SuppliedPrompts);
-        Assert.Equal(_supplied, shown.Value.Text);
-        Assert.DoesNotContain(_supplied, shown.ToString(), StringComparison.Ordinal);
-        Assert.Null(_owner.Channel.LastSavePrompt);
-        Assert.Equal("supplied by claude-code; a model has seen it", SuppliedValuePrompt.OriginOf("claude-code"));
+        Assert.DoesNotContain(_supplied, Assert.Single(_owner.Channel.Questions).ToString(), StringComparison.Ordinal);
+        Assert.Equal("supplied by claude-code; a model has seen it", Assert.Single(_owner.Log.Lines()).GetProperty("origin").GetString());
     }
 
     /// <summary>A reference and a placeholder are the person's to set, so an agent's own is refused unasked and gives no other item's value.</summary>
@@ -143,7 +131,7 @@ public sealed class SaveRequestRulesTests : IDisposable
             Assert.Contains("no reference", reply.Reason, StringComparison.Ordinal);
             Assert.DoesNotContain("github", reply.Reason, StringComparison.Ordinal);
         });
-        Assert.Empty(_owner.Channel.SuppliedPrompts);
+        Assert.Empty(_owner.Channel.Questions);
         Assert.Null(_owner.Vault.Find(new EntryName("work", "planted")));
         Assert.Null(_owner.Vault.Find(new EntryName("work", "planted field")));
     }
@@ -162,7 +150,7 @@ public sealed class SaveRequestRulesTests : IDisposable
         Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (value.Decision, value.Method));
         Assert.Contains("value holds a character keypaste can't store", value.Reason, StringComparison.Ordinal);
         Assert.Equal("the new item's title holds a character keypaste can't store", SaveRequestRules.NameRefusal(new EntryName("work", text)));
-        Assert.Empty(_owner.Channel.SuppliedPrompts);
+        Assert.Empty(_owner.Channel.Questions);
     }
 
     /// <summary>A text another KeePass app would act on is refused unasked as a value, a new item's title and its folder, saying why.</summary>
@@ -191,7 +179,7 @@ public sealed class SaveRequestRulesTests : IDisposable
         Assert.Equal("the new item's title " + why, SessionValues.SurveyField(_owner.Vault, "work/" + text, "STRIPE_KEY", exposure).Refusal);
         Assert.Equal("the new item's folder " + why, SessionValues.SurveyField(_owner.Vault, text + "/stripe", "STRIPE_KEY", exposure).Refusal);
         Assert.Equal(0, _owner.Channel.Asked);
-        Assert.Empty(_owner.Channel.SuppliedPrompts);
+        Assert.Empty(_owner.Channel.Questions);
     }
 
     [Theory]
@@ -224,7 +212,7 @@ public sealed class SaveRequestRulesTests : IDisposable
         Assert.All([supplied, typed], reply => Assert.Equal((AuditMethod.InvalidRequest, SaveRequestRules.NameStandsForAnother), (reply.Method, reply.Reason)));
         Assert.Equal(SaveRequestRules.NameStandsForAnother, survey.Refusal);
         Assert.Equal(0, _owner.Channel.Asked);
-        Assert.Empty(_owner.Channel.SuppliedPrompts);
+        Assert.Empty(_owner.Channel.Questions);
     }
 
     private static SaveRequest Request(string item) =>

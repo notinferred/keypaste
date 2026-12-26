@@ -188,43 +188,14 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(written, File.ReadAllText(_file.Path));
     }
 
-    /// <summary>With no record in the vault, a new Always allow lasts until the vault locks.</summary>
-    [Fact]
-    public void Always_allow_lasts_until_the_vault_locks_when_the_vault_holds_no_record()
-    {
-        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent), out var problem), problem);
-
-        Assert.True(_rules.TryRead(out var held, out _));
-        Assert.Equal(AlwaysAllowLasts.UntilLocked, held.AlwaysAllowLasts);
-    }
-
-    /// <summary>
-    /// How long a new Always allow lasts is a record of this home's in the vault, never in the file: rewriting the file, sealed or not, as
-    /// any program can, leaves it as the owner set it.
-    /// </summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Until_removed_is_kept_in_the_vault_and_no_write_to_the_file_changes_it(bool keepsTheSeal)
-    {
-        Assert.True(_rules.TryChange(rules => rules with { AlwaysAllowLasts = AlwaysAllowLasts.UntilRemoved }, out var problem), problem);
-        Assert.True(_file.TryReadFile(out var sealedRead, out problem), problem);
-        Assert.True(_file.TryWrite(sealedRead.Rules with { AlwaysAllowLasts = AlwaysAllowLasts.UntilLocked }, keepsTheSeal ? sealedRead.Seal : null, out problem), problem);
-
-        Assert.True(_rules.TryRead(out var held, out _));
-        Assert.Equal(AlwaysAllowLasts.UntilRemoved, held.AlwaysAllowLasts);
-        Assert.DoesNotContain("until-removed", File.ReadAllText(_file.Path), StringComparison.Ordinal);
-        Assert.Contains(_vault.ReadRecords(ReservedGroups.Keys, SealedAgentRules.LastsField), record => record.Value == SealedAgentRules.UntilRemovedWord);
-    }
-
     /// <summary>
     /// keypaste 1.0.0, used again in this home, seals its own file and counts it in its own record. This one goes by neither once it has a
-    /// file of its own, and the setting's record, which 1.0.0 never writes, still holds.
+    /// file of its own.
     /// </summary>
     [Fact]
-    public void A_change_keypaste_1_0_0_makes_afterwards_is_not_followed_and_leaves_how_long_an_allow_lasts()
+    public void A_change_keypaste_1_0_0_makes_afterwards_is_not_followed()
     {
-        Assert.True(_rules.TryChange(rules => rules with { AlwaysAllowLasts = AlwaysAllowLasts.UntilRemoved }, out var problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent), out var problem), problem);
         var counted = _vault.ReadRecords(ReservedGroups.Keys, SealedAgentRules.CountField).Single(record => record.Title == SealedAgentRules.CountTitle(_file.HomeId()!)).Value;
         WriteSealedAsWritten(Earlier(cursorRun: 0), isFirst: false);
 
@@ -232,7 +203,6 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
         Assert.DoesNotContain(held.Sentences.Access, sentence => sentence.Answer == AccessRule.Allow);
-        Assert.Equal(AlwaysAllowLasts.UntilRemoved, held.AlwaysAllowLasts);
         Assert.Contains(held.Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Who.Name: "cursor", Place.Fields: FieldGroup.Passwords });
         Assert.Equal(counted, _vault.ReadRecords(ReservedGroups.Keys, SealedAgentRules.CountField).Single(record => record.Title == SealedAgentRules.CountTitle(_file.HomeId()!)).Value);
     }
@@ -241,7 +211,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     [Fact]
     public async Task An_always_answered_on_a_prompt_is_sealed_and_holds()
     {
-        Assert.True(_rules.TryChange(rules => TestRules.Connected(rules) with { AlwaysAllowLasts = AlwaysAllowLasts.UntilRemoved }, out var problem), problem);
+        Assert.True(_rules.TryChange(rules => TestRules.Connected(rules), out var problem), problem);
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
 
         var first = await RequestAsync();

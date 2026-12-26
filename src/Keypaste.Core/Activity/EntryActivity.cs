@@ -90,11 +90,22 @@ public sealed class AuditReleases
 
     internal Dictionary<string, DateTimeOffset> FilledByItem { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>When a line about several items, such as a run's, last released each, by its UUID.</summary>
+    internal Dictionary<string, DateTimeOffset> SharedByItem { get; } = new(StringComparer.Ordinal);
+
     /// <summary>When an agent was last released each field of an entry it asked for one field of, by the entry's name.</summary>
     internal Dictionary<string, Dictionary<string, DateTimeOffset>> FieldsByName { get; } = new(StringComparer.Ordinal);
 
     /// <summary>The last change to each entry the log records, by the entry's name.</summary>
     internal Dictionary<string, EntryChange> ChangesByName { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>When an item, by its UUID as hex, was last released or filled in, or null for never.</summary>
+    internal DateTimeOffset? LastUseOf(string item) => new[]
+    {
+        ByItem.TryGetValue(item, out var clients) ? clients.Values.Max(access => (DateTimeOffset?)access.LastAt) : null,
+        FilledByItem.TryGetValue(item, out var filled) ? filled : null,
+        SharedByItem.TryGetValue(item, out var shared) ? shared : null,
+    }.Max();
 }
 
 /// <summary>
@@ -119,7 +130,6 @@ public sealed class EntryActivity
     private readonly DateTimeOffset _now;
     private readonly Dictionary<string, Dictionary<string, ClientAccess>> _released = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Dictionary<string, ClientAccess>> _releasedItems = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _waiting = new(StringComparer.Ordinal);
     private readonly HashSet<string> _waitingItems = new(StringComparer.Ordinal);
     private readonly AuditReleases _folded;
     private readonly ApproverActivity _live;
@@ -225,6 +235,11 @@ public sealed class EntryActivity
             {
                 Released(folded.ByItem, entry.Item, client, how, at, counted: true);
             }
+
+            foreach (var each in entry.Items)
+            {
+                Filled(folded.SharedByItem, each, at);
+            }
         }
 
         return folded;
@@ -267,28 +282,7 @@ public sealed class EntryActivity
 
         foreach (var waiting in live.Waiting)
         {
-            activity._waiting.Add(Key(waiting.Prompt.Entry));
-            activity._waitingItems.UnionWith(waiting.Prompt.AskedItems);
-        }
-
-        foreach (var run in live.WaitingRuns)
-        {
-            activity._waiting.UnionWith(run.Prompt.NamedEntries.Select(Key));
-        }
-
-        foreach (var set in live.WaitingSets)
-        {
-            activity._waiting.UnionWith(set.Prompt.NamedEntries.Select(Key));
-        }
-
-        foreach (var save in live.WaitingSaves.Where(save => !save.Prompt.ForProject))
-        {
-            activity._waiting.Add(Key(save.Prompt.Where));
-        }
-
-        foreach (var change in live.WaitingChanges)
-        {
-            activity._waiting.Add(Key(change.Prompt.Item));
+            activity._waitingItems.UnionWith(waiting.Ask.Keys.Select(key => key.Item).OfType<string>());
         }
 
         return activity;
@@ -489,7 +483,7 @@ public sealed class EntryActivity
         return new EntryUse(state, last);
     }
 
-    /// <summary>What is recorded of an entry, by its name or by its UUID, and whether a waiting request names it.</summary>
+    /// <summary>What is recorded of an entry, by its name or by its UUID, and whether a waiting request is about it, which its UUID alone tells.</summary>
     private (Dictionary<string, ClientAccess>? Released, bool Waiting) Recorded(EntryName entry, bool byItem)
     {
         if (byItem)
@@ -499,8 +493,7 @@ public sealed class EntryActivity
                 : (null, false);
         }
 
-        var key = KeyOf(entry);
-        return (_released.GetValueOrDefault(key), _waiting.Contains(key));
+        return (_released.GetValueOrDefault(KeyOf(entry)), false);
     }
 
     /// <summary>When the person's browser last filled an entry, by its name or by its UUID, or null.</summary>

@@ -54,7 +54,7 @@ public sealed class AgentSuppliedOriginTests : IDisposable
         var reply = await _owner.SaveAsync(new SaveRequest { Project = "acme", Environment = "dev", Key = "STRIPE_KEY", Reason = "new key", Exposure = ["**"], Value = _supplied });
 
         Assert.Equal(AuditDecision.Granted, reply.Decision);
-        Assert.DoesNotContain(_owner.Channel.SuppliedPrompts[^1].Targets, target => target.Title == "Mail");
+        Assert.DoesNotContain("Mail", reply.Where, StringComparison.Ordinal);
         Assert.Equal(_supplied, _owner.Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "STRIPE_KEY"), "STRIPE_KEY")));
     }
 
@@ -81,18 +81,15 @@ public sealed class AgentSuppliedOriginTests : IDisposable
     }
 
     [Fact]
-    public async Task Replacing_a_value_an_agent_supplied_names_who_supplied_it_and_when()
+    public async Task Replacing_a_value_an_agent_supplied_is_asked_and_logged_as_a_replacement()
     {
         await _owner.SaveAsync(new SaveRequest { Item = "work/stripe", Field = "STRIPE_KEY", Reason = "new key", Exposure = ["**"], Value = _supplied });
-        _owner.Channel.AnswerSupplied = _ => (0, true);
         _owner.Clock.Advance(TimeSpan.FromMinutes(2));
 
         await _owner.SaveAsync(new SaveRequest { Item = "work/stripe", Field = "STRIPE_KEY", Reason = "another key", Exposure = ["**"], Value = "rk_test_SECOND" });
 
-        var target = _owner.Channel.SuppliedPrompts[^1].Targets[0];
-        Assert.True(target.Replaces);
+        Assert.Equal([false, true], _owner.Channel.Questions.Select(question => question.Ask.KeyHasValue));
         Assert.Equal([false, true], _owner.Log.Lines().Select(line => line.GetProperty("reason").GetString()!.EndsWith(RequestRecords.InPlaceOfAnother, StringComparison.Ordinal)));
-        Assert.Equal($"supplied by claude-code on {DateOnly.FromDateTime(_owner.Clock.GetLocalNow().DateTime).ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}", target.Changed);
     }
 
     [Fact]

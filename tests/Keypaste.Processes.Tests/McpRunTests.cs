@@ -134,13 +134,13 @@ public sealed class McpRunTests
         return RunAnswer.Read(McpBridge.Text(reply));
     }
 
-    private static int Prompts(HeldApp app) => app.Driver.Output.Count(line => line.StartsWith("run-prompt ", StringComparison.Ordinal));
+    private static int Prompts(HeldApp app) => app.Driver.Output.Count(line => line.StartsWith("agent-card client=", StringComparison.Ordinal));
 
     /// <summary>Sends a run, answers the <paramref name="nth"/> run prompt the app draws for it, and returns the bridge's reply.</summary>
     internal static JsonElement Answered(HeldApp app, McpBridge bridge, JsonObject run, string answer, int nth)
     {
         var asked = bridge.Send("run", run);
-        app.WaitFor("^run-prompt ", nth);
+        app.WaitFor("^agent-card client=", nth);
         app.Send(answer);
         return bridge.Reply(asked);
     }

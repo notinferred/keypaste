@@ -95,24 +95,16 @@ public sealed class EntryActivityTests
     }
 
     [Fact]
-    public void Each_item_of_a_waiting_linked_set_and_the_item_a_waiting_save_names_are_in_use()
+    public void Each_item_a_waiting_request_is_about_is_in_use_and_no_other_of_its_name()
     {
-        var set = new WaitingSet(SetPrompt.For("claude", null, [(_github, "username"), (_stripe, "password")], "why"), TimeSpan.FromSeconds(30));
-        var save = new WaitingSave(SavePrompt.For("claude", null, "personal/github", "API_TOKEN", "why"), TimeSpan.FromSeconds(30));
-        var variable = new WaitingSave(SavePrompt.For("claude", null, "env/acme-api/STRIPE_KEY", "STRIPE_KEY", "why") with { ForProject = true }, TimeSpan.FromSeconds(30));
+        var github = _github with { Uuid = "aa" };
+        var question = CardAnswers.Question(github);
+        var ask = question.Ask with { Keys = [question.Ask.Keys[0] with { Item = "aa" }, question.Ask.Keys[0] with { Item = "bb", Field = "username" }] };
 
-        var setting = Build(live: ApproverActivity.None with { WaitingSets = [set] });
-        Assert.Equal((EntryUseState.InUse, EntryUseState.InUse), (setting.Use(_github).State, setting.Use(_stripe).State));
-        Assert.Equal(EntryUseState.InUse, Build(live: ApproverActivity.None with { WaitingSaves = [save] }).Use(_github).State);
-        Assert.NotEqual(EntryUseState.InUse, Build(live: ApproverActivity.None with { WaitingSaves = [variable] }).Use(_stripe).State);
-    }
+        var asked = Build(live: new ApproverActivity([new WaitingRequest(ask, TimeSpan.FromSeconds(30))]));
 
-    [Fact]
-    public void AWaitingCredential_IsInUse()
-    {
-        var credential = new WaitingRequest(ApprovalPrompt.For("claude", _github, "password", "why"), TimeSpan.FromSeconds(30));
-
-        Assert.Equal(EntryUseState.InUse, Build(live: new ApproverActivity([credential])).Use(_github).State);
+        Assert.Equal((EntryUseState.InUse, EntryUseState.InUse), (asked.Use(github, byItem: true).State, asked.Use(_stripe with { Uuid = "bb" }, byItem: true).State));
+        Assert.NotEqual(EntryUseState.InUse, asked.Use(github with { Uuid = "cc" }, byItem: true).State);
     }
 
     [Fact]

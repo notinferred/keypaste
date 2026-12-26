@@ -71,16 +71,12 @@ public sealed class ItemPickerTests : IDisposable
     {
         var reply = await AskAsync("services/Mail");
 
-        var prompt = Assert.IsType<ApprovalPrompt>(_fixture.Channel.LastPrompt);
-        Assert.Equal(1, _fixture.Channel.PickersAsked);
-        Assert.Equal("services/Mail", prompt.Entry);
-        Assert.Equal(["alice", "bob"], prompt.Candidates.Select(candidate => candidate.Username));
-        Assert.Equal(["https://mail.example.com", string.Empty], prompt.Candidates.Select(candidate => candidate.Url));
-        Assert.All(prompt.Candidates, candidate => Assert.Equal(("Mail", "services"), (candidate.Title, candidate.Group)));
-        Assert.Equal([Uuid("alice"), Uuid("bob")], prompt.Candidates.Select(candidate => candidate.Item));
+        var asked = Assert.Single(_fixture.Channel.Questions).Ask;
+        Assert.Equal(AskedFor.PickToRead, asked.For);
+        Assert.All(asked.Keys, key => Assert.Equal(("Mail", "services", RequestSubject.OfField("password")), (key.Title, key.Where, key.Field)));
+        Assert.Equal([Uuid("alice"), Uuid("bob")], asked.Keys.Select(key => key.Item));
         Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (reply.Decision, reply.Method));
         Assert.Null(reply.Value);
-        Assert.DoesNotContain("-password", prompt.ToString(), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -89,7 +85,7 @@ public sealed class ItemPickerTests : IDisposable
     public async Task The_picked_items_field_alone_is_released_and_its_line_names_that_item(string username)
     {
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _fixture.Channel.Pick = prompt => prompt.Candidates.ToList().FindIndex(candidate => candidate.Username == username);
+        _fixture.Channel.Pick = ask => ask.Keys.Single(key => key.Item == Uuid(username));
 
         var reply = await AskAsync("services/Mail");
         var line = Assert.Single(_log.Lines());
@@ -111,7 +107,7 @@ public sealed class ItemPickerTests : IDisposable
         var unpicked = await AskAsync("services/Mail");
 
         _fixture.Clock.Advance(ApprovalLimits.Default.DenialCooldown);
-        _fixture.Channel.Pick = _ => 2;
+        _fixture.Channel.Pick = ask => ask.Keys[0] with { Item = Uuid("carol") };
         var outside = await AskAsync("services/Mail");
 
         Assert.All([unpicked, outside], reply => Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (reply.Decision, reply.Method, reply.Value)));
@@ -122,7 +118,7 @@ public sealed class ItemPickerTests : IDisposable
     public async Task A_lock_while_the_person_picks_releases_nothing()
     {
         _fixture.Channel.Hold = true;
-        _fixture.Channel.Pick = _ => 0;
+        _fixture.Channel.Pick = ask => ask.Keys[0];
 
         var asking = AskAsync("services/Mail");
         await _fixture.Channel.Waiting.WaitAsync(TimeSpan.FromSeconds(10), Token);
@@ -144,7 +140,6 @@ public sealed class ItemPickerTests : IDisposable
         var line = Assert.Single(_log.Lines());
 
         Assert.Equal(0, _fixture.Channel.PickersAsked);
-        Assert.Empty(_fixture.Channel.LastPrompt!.Candidates);
         Assert.Equal("carol-password", reply.Value);
         Assert.Equal("a person approved this one request [secret: the value]", line.GetProperty("reason").GetString());
         Assert.Equal(Uuid("carol"), line.GetProperty("args").GetProperty("item").GetString());
@@ -173,13 +168,13 @@ public sealed class ItemPickerTests : IDisposable
     {
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
 
-        _fixture.Channel.Pick = _ => 0;
+        _fixture.Channel.Pick = ask => ask.Keys[0];
 
         var reply = await AskAsync("services/Mail", "url");
 
         Assert.Equal((AuditDecision.Granted, "https://mail.example.com"), (reply.Decision, reply.Value));
         Assert.Equal(1, _fixture.Channel.PickersAsked);
-        Assert.Equal(["alice"], _fixture.Channel.LastPrompt!.Candidates.Select(candidate => candidate.Username));
+        Assert.Equal([Uuid("alice")], _fixture.Channel.LastAsk!.Keys.Select(key => key.Item));
         Assert.Equal(Uuid("alice"), Assert.Single(_log.Lines()).GetProperty("args").GetProperty("item").GetString());
     }
 

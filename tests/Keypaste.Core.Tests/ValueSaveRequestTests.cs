@@ -44,7 +44,7 @@ public sealed class ValueSaveRequestTests : IDisposable
         _vault.Save();
         _log = new OwnerLog(_directory);
         _gate = new ApprovalGate(_channel, _clock, ApprovalLimits.Default);
-        _channel.SaveValue = _value;
+        _channel.Type = _ => _value;
         _authority = new SessionAuthority(
             VaultIdentity.Of(_directory, VaultPath),
             () => _lifetime,
@@ -77,7 +77,7 @@ public sealed class ValueSaveRequestTests : IDisposable
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, "work/github"), (reply.Decision, reply.Method, reply.Where));
         Assert.True(reply.Recorded);
         Assert.Equal(_value, Reopened(vault => vault.Find(_github)!.Password));
-        Assert.True(_channel.LastSavePrompt!.Replaces);
+        Assert.Equal((AskedFor.Add, true), (_channel.LastAsk!.For, _channel.LastAsk.KeyHasValue));
         Assert.DoesNotContain(_value, Encoding.UTF8.GetString(ApproverProtocol.Encode(reply)), StringComparison.Ordinal);
         Assert.DoesNotContain(_value, _log.Text(), StringComparison.Ordinal);
         Assert.Equal("request_save", Assert.Single(_log.Lines()).GetProperty("tool").GetString());
@@ -93,14 +93,14 @@ public sealed class ValueSaveRequestTests : IDisposable
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
         var item = await SaveAsync(new SaveRequest { Item = "work/stripe", Field = "STRIPE_KEY", Reason = "new key", Exposure = ["**"] });
-        var itemPrompt = _channel.LastSavePrompt!;
+        var forItem = _channel.LastAsk!;
         var variable = await SaveAsync(new SaveRequest { Project = "acme-api", Environment = "dev", Key = "DATABASE_URL", Reason = "new database", Exposure = ["**"] });
-        var variablePrompt = _channel.LastSavePrompt!;
+        var forVariable = _channel.LastAsk!;
 
         Assert.Equal((AuditDecision.Granted, AuditDecision.Granted), (item.Decision, variable.Decision));
-        Assert.Equal((true, false), (itemPrompt.Creates, itemPrompt.Replaces));
+        Assert.Equal((null, false), (Assert.Single(forItem.Keys).Item, forItem.KeyHasValue));
         Assert.All(_log.Lines(), line => Assert.DoesNotContain(RequestRecords.InPlaceOfAnother, line.GetProperty("reason").GetString(), StringComparison.Ordinal));
-        Assert.True(variablePrompt.ForProject);
+        Assert.Equal(("acme-api", "dev"), (forVariable.In!.Project, forVariable.In.Environment));
         Assert.Equal(_value, Reopened(vault => vault.ReadField(new EntryName("work", "stripe"), "STRIPE_KEY")));
         Assert.True(Reopened(vault => vault.Fields(new EntryName("work", "stripe"))!.Single().IsProtected));
         Assert.Equal(_value, Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme-api", "DATABASE_URL"), "DATABASE_URL")));
@@ -176,7 +176,7 @@ public sealed class ValueSaveRequestTests : IDisposable
 
         var reply = await SaveAsync(new SaveRequest { Item = "work/github", Field = "NEW_TOKEN", Reason = "new token", Exposure = ["**"] });
 
-        Assert.False(_channel.LastSavePrompt!.Replaces);
+        Assert.False(_channel.LastAsk!.KeyHasValue);
         Assert.Equal((AuditDecision.Denied, AuditMethod.VaultChanged), (reply.Decision, reply.Method));
         Assert.Equal("arrived-meanwhile", _vault.ReadField(_github, "NEW_TOKEN"));
     }

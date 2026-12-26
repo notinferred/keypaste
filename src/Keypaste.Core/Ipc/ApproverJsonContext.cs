@@ -206,6 +206,7 @@ internal sealed class AttachRequestFrame(AttachRequest request)
     public IReadOnlyList<string>? Exposure => request.Exposure;
     public string? Bridge => request.Bridge;
     public string? Browser => request.Browser;
+    public int? WaitedSeconds => request.Waited > TimeSpan.Zero ? (int)Math.Ceiling(request.Waited.TotalSeconds) : null;
 
     // Every peer of this version reads the owner's word on a request's place before its reply; an older peer says nothing and is told nothing.
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822", Justification = "The serializer writes instance members only.")]
@@ -891,7 +892,6 @@ internal sealed class ValueRequestFrame(ValueRequest request)
     public string? ClientVersion => request.ClientVersion;
     public string? ClientLabel => request.ClientLabel;
     public bool? Wait => request.Waits ? null : false;
-    public bool AllowRun => request.AllowRun;
 }
 
 internal sealed class ValueReplyFrame(ValueReply reply)

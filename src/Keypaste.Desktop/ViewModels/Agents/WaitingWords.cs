@@ -1,10 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Agents;
-using Keypaste.Core.Approval;
-using Keypaste.Core.Clients;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
-using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
 
@@ -14,22 +11,35 @@ internal static class WaitingWords
     internal const string Heading = "Waiting for you";
 
     /// <summary>What a request asks, in one line, with its projects, keys and programs as names.</summary>
-    /// <param name="prompt">What its card showed.</param>
-    internal static IReadOnlyList<Word> Asks(object prompt) => prompt switch
+    /// <param name="ask">The request.</param>
+    internal static IReadOnlyList<Word> Asks(AgentAsk ask) => ask switch
     {
-        RunPrompt { Project.Length: > 0 } run => [new("Use "), Name(run.Project), new(run.Profile.Length > 0 ? $" {run.Profile} keys" : " keys")],
-        RunPrompt run => [new("Run "), Name(run.Program[(run.Program.LastIndexOfAny(['/', '\\']) + 1)..])],
-        ApprovalPrompt value => [new("Use "), Item(value.ItemTitle), new(" "), Field(value.Field)],
-        SetPrompt { Fields: [var only] } => [new("Use "), Item(only.ItemTitle), new(" "), Field(only.Field)],
-        SetPrompt set => [new($"Use {UseText.Count(set.Fields.Count)} fields")],
-        SavePrompt save => [new("Save "), Field(save.Field), new(" to "), .. Place(save.Place, save.ForProject)],
-        SuppliedValuePrompt supplied => [new("Save "), Field(supplied.Field), new(" to "), .. Place(supplied.Place, supplied.ForProject)],
-        ValuePrompt missing => [new("Enter "), Field(missing.Variable), new(" for "), .. Place(missing.Place, !missing.ForField)],
-        ItemChangePrompt { DeletesForGood: true } change => [new("Delete "), Item(change.ItemTitle), new(" for good")],
-        ItemChangePrompt { Change: Core.Requests.ItemChangeKind.MoveToTrash } change => [new("Move "), Item(change.ItemTitle), new(" to Trash")],
-        ItemChangePrompt change => [new("Mark "), Item(change.ItemTitle), new(" as expired")],
+        { For: AskedFor.Command, In: { } place } => [new("Use "), Name(place.Project), new($" {ShownName.Of(place.Environment)} keys")],
+        { For: AskedFor.Command } => [new("Run "), Name(Program(ask.What))],
+        { For: AskedFor.Pick, Keys: [var key, ..] } => [new("Use "), Field(key.Name)],
+        { For: AskedFor.PickToRead, Keys: [var key, ..] } => [new("Use "), Item(key.Title), new(" "), Field(key.Field.Name)],
+        { Keys: [var key] } => ask.For switch
+        {
+            AskedFor.Read => [new("Use "), Item(key.Title), new(" "), Field(key.Field.Name)],
+            AskedFor.Save => [new("Save "), Field(key.Name), new(" to "), .. Place(ask, key)],
+            AskedFor.Add => [new("Enter "), Field(key.Name), new(" for "), .. Place(ask, key)],
+            AskedFor.DeleteForever => [new("Delete "), Item(key.Title), new(" for good")],
+            AskedFor.Trash => [new("Move "), Item(key.Title), new(" to Trash")],
+            AskedFor.Expire => [new("Mark "), Item(key.Title), new(" as expired")],
+            _ => [new("A request")],
+        },
+        { For: AskedFor.Read } => [new($"Use {UseText.Count(ask.Keys.Count)} fields")],
         _ => [new("A request")],
     };
+
+    private static string Program(string command)
+    {
+        var program = command.Split(' ', 2)[0];
+        return program[(program.LastIndexOfAny(['/', '\\']) + 1)..];
+    }
+
+    private static IReadOnlyList<Word> Place(AgentAsk ask, AskedKey key) =>
+        (key.In ?? ask.In) is { } place ? [Name(place.Project), new($" {ShownName.Of(place.Environment)}")] : [Item(key.Title)];
 
     private static Word Name(string name) => new(ShownName.Of(name), IsName: true);
 
@@ -44,35 +54,21 @@ internal static class WaitingWords
         !isProject ? [Item(place)] : place.LastIndexOf(' ', StringComparison.Ordinal) is var at and > 0 ? [Name(place[..at]), new(place[at..])] : [Name(place)];
 
     /// <summary>The mark of the tool that asks, or null for one keypaste doesn't know.</summary>
-    /// <param name="prompt">What its card showed.</param>
-    internal static string? Mark(object prompt) => Identity(prompt) is { } asker ? Marks.OfTool(McpClientCatalog.Find(asker.Agent)?.Id) : null;
+    internal static string? Mark(AgentAsk ask) => Marks.OfTool(ask.Tool);
 
-    /// <summary>Who asks, named as the Agents page names it.</summary>
-    /// <param name="prompt">What its card showed.</param>
-    internal static string Who(object prompt) => Identity(prompt) is { } asker ? AccessStripViewModel.Shown(asker.Agent) : "An agent";
-
-    private static RequesterIdentity? Identity(object prompt) => prompt switch
-    {
-        RunPrompt run => run.Identity,
-        ApprovalPrompt value => value.Identity,
-        SetPrompt set => set.Identity,
-        SavePrompt save => save.Identity,
-        SuppliedValuePrompt supplied => supplied.Identity,
-        ValuePrompt missing => missing.Identity,
-        ItemChangePrompt change => change.Identity,
-        _ => null,
-    };
+    /// <summary>Who asks, named as its card names it.</summary>
+    internal static string Who(AgentAsk ask) => AskWords.AgentName(ask.Agent);
 
     /// <summary>What follows an allow while no agent's call waits on the card: who acts next. Empty where the card's own answers say it.</summary>
-    /// <param name="prompt">What the card shows.</param>
+    /// <param name="ask">The request the card shows.</param>
     /// <param name="agent">The agent, as the card names it.</param>
     /// <param name="agentAsksAgain">Whether the answer waits for the agent to ask again, rather than keypaste acting on it.</param>
-    internal static string Afterwards(object prompt, string agent, bool agentAsksAgain) => prompt switch
+    internal static string Afterwards(AgentAsk ask, string agent, bool agentAsksAgain) => ask.For switch
     {
-        RunPrompt => $"Runs when {agent} asks again",
+        AskedFor.Command => $"Runs when {agent} asks again",
         _ when agentAsksAgain => $"Given when {agent} asks again",
-        SavePrompt or SuppliedValuePrompt => "Saved as soon as you allow it",
-        ItemChangePrompt => "Done as soon as you allow it",
+        AskedFor.Save => "Saved as soon as you allow it",
+        AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire => "Done as soon as you allow it",
         _ => string.Empty,
     };
 

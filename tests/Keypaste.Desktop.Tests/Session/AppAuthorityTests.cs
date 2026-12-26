@@ -308,7 +308,7 @@ public sealed class AppAuthorityTests
 
         internal Task Waiting => _waiting.Task;
 
-        public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
             _waiting.TrySetResult();
 
@@ -321,7 +321,7 @@ public sealed class AppAuthorityTests
                 // Withdrawn, which is what the test is waiting to see answered.
             }
 
-            return ApprovalAnswer.Denied;
+            return new CardAnswer(ApprovalAnswer.Denied);
         }
     }
 }

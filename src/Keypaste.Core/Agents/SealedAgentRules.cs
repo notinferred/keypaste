@@ -93,12 +93,6 @@ public sealed class SealedAgentRules(
     /// <summary>The field of the same record that holds the seal counted last, after its count and a colon.</summary>
     internal const string KeptField = "seal";
 
-    /// <summary>The field of each home's own record that says how long a new Always allow lasts: <see cref="UntilRemovedWord"/>, or absent for the default.</summary>
-    internal const string LastsField = "lasts";
-
-    /// <summary>What <see cref="LastsField"/> holds while a new Always allow lasts until removed.</summary>
-    internal const string UntilRemovedWord = "until-removed";
-
     private readonly AgentRulesFile _file = file ?? throw new ArgumentNullException(nameof(file));
     private readonly AgentConnections _connections = AgentConnections.Beside(file.HomeIdPath);
     private readonly Func<Vault?> _vault = vault ?? throw new ArgumentNullException(nameof(vault));
@@ -157,7 +151,7 @@ public sealed class SealedAgentRules(
             Elsewhere? from = null;
 
             // A file whose seal does not hold may have dropped records to loosen a type, so every field it does not record counts as at least a Secret.
-            rules = (before ?? (holds ? Said(read!, open) : Blocks(open, read, out reason, out _, out from).AskingByDefault())) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
+            rules = before ?? (holds ? Said(read!, open) : Blocks(open, read, out reason, out _, out from).AskingByDefault());
             rules = rules with { Sentences = rules.Sentences.SinceUnlock(_saidSinceUnlock) };
 
             rules = _connections.Without(WithSeen(open, rules));
@@ -460,7 +454,6 @@ public sealed class SealedAgentRules(
         fresh = _connections.Without(WithSeen(open, fresh with
         {
             Sentences = known is null ? linked.Separate() : linked.Moved(known.Id),
-            AlwaysAllowLasts = Lasts(open, _file.HomeId()),
         }));
 
         if (fresh.Sentences.Access.Count + fresh.Sentences.Seen.Count + fresh.Sentences.Suggestions.Count > AccessSentenceSections.Maximum)
@@ -544,7 +537,6 @@ public sealed class SealedAgentRules(
         var seal = Seal(key, home, count + 1, next);
         var counted = (count + 1).ToString(CultureInfo.InvariantCulture);
         var record = new EntryName(ReservedGroups.Keys, title);
-        var lasts = next.AlwaysAllowLasts == AlwaysAllowLasts.UntilRemoved ? UntilRemovedWord : string.Empty;
 
         // An earlier keypaste's own file is kept whatever happens to the ones after it.
         if ((_file.TryReadFile(out var replaced, out _) && replaced.Earlier is not null && Sealed(replaced, _vault()) && !_file.TryKeepEarlier(out problem)) || !_file.TryWriteNext(next, seal, out problem))
@@ -560,8 +552,7 @@ public sealed class SealedAgentRules(
         {
             var saved = _save(vault =>
                 vault.WriteRecord(record, AcafIds.Agent, CountField, counted)
-                | vault.WriteRecord(record, AcafIds.Agent, KeptField, KeptOf(count + 1, seal))
-                | (next.AlwaysAllowLasts != current.AlwaysAllowLasts && vault.WriteRecord(new EntryName(ReservedGroups.Keys, LastsTitle(home)), AcafIds.Agent, LastsField, lasts)));
+                | vault.WriteRecord(record, AcafIds.Agent, KeptField, KeptOf(count + 1, seal)));
 
             // A vault that cannot be read any more, locked meanwhile, may have counted them, so they wait for the next unlock.
             var now = Count(_vault(), title);
@@ -749,27 +740,6 @@ public sealed class SealedAgentRules(
 
     /// <summary>The title of the record keypaste 1.0.2 and earlier count a home's writes in, which this one only reads.</summary>
     internal static string EarlierCountTitle(string home) => $"{KeyTitle}-{home}";
-
-    /// <summary>The title of a home's own record of how long a new Always allow lasts.</summary>
-    /// <remarks>A record of its own beside the count, for the same reason, under a title keypaste 1.0.0 neither reads nor writes.</remarks>
-    internal static string LastsTitle(string home) => $"{KeyTitle}-lasts-{home}";
-
-    /// <summary>How long a new Always allow lasts for this home: until removed only when its record says so, otherwise, locked or unreadable included, until the vault locks.</summary>
-    internal static AlwaysAllowLasts Lasts(Vault? vault, string? home)
-    {
-        try
-        {
-            var title = home is null ? null : LastsTitle(home);
-            return title is not null
-                && vault?.ReadRecords(ReservedGroups.Keys, LastsField).FirstOrDefault(record => string.Equals(record.Title, title, StringComparison.Ordinal))?.Value is UntilRemovedWord
-                    ? AlwaysAllowLasts.UntilRemoved
-                    : AlwaysAllowLasts.UntilLocked;
-        }
-        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
-        {
-            return AlwaysAllowLasts.UntilLocked;
-        }
-    }
 
     private static string KeptOf(ulong count, string seal) => string.Create(CultureInfo.InvariantCulture, $"{count}:{seal}");
 

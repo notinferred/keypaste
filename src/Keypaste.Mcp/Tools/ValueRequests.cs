@@ -98,7 +98,6 @@ internal sealed class KeyAsk(Asker asker, KeyAddress address, EnvReference key, 
         ClientVersion = asker.Client.Version,
         ClientLabel = asker.Options.ClientLabel,
         Waits = asker.Waits,
-        AllowRun = true,
     };
 
     internal override async ValueTask<Verdict> SendAsync(VaultRoute route, CancellationToken cancellationToken)
@@ -132,8 +131,7 @@ internal sealed class KeyAsk(Asker asker, KeyAddress address, EnvReference key, 
         return reply.Decision != AuditDecision.Granted ? answered : reply.Outcome switch
         {
             ValueOutcome.Released when reply.Value is { } value => answered with { Answer = ToolResults.Allowed([new GivenValue(address, value, 0)]) },
-            ValueOutcome.UseOnce => answered with { Answer = ToolResults.TypedForOneRun(ToolText.UseOnce(key)) },
-            ValueOutcome.Saved or ValueOutcome.Linked or ValueOutcome.Reused => answered with { Answer = ToolResults.Saved(null, address.Id) },
+            ValueOutcome.Saved or ValueOutcome.Reused => answered with { Answer = ToolResults.Saved(null, address.Id) },
             _ => answered with { Method = AuditMethod.Failed },
         };
     }

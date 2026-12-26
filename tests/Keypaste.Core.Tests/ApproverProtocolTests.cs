@@ -909,6 +909,17 @@ public sealed class ApproverProtocolTests
         Assert.Null(silent.Exposure);
     }
 
+    [Fact]
+    public void An_attach_says_how_long_its_call_waited_for_the_unlock_or_nothing()
+    {
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new AttachRequest("/v.kdbx") { Waited = TimeSpan.FromSeconds(29.5) }), out AttachRequest? waited));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new AttachRequest("/v.kdbx")), out AttachRequest? came));
+
+        Assert.Equal(TimeSpan.FromSeconds(30), waited.Waited);
+        Assert.Equal(TimeSpan.Zero, came.Waited);
+        Assert.False(ApproverProtocol.TryDecode(ApproverFrame.Versioned("""{"kind":"attach","vault":"/v.kdbx","waited_seconds":-1}"""), out AttachRequest? _));
+    }
+
     [Theory]
     [InlineData("""{"kind":"attach","vault":"/v.kdbx","exposure":"env/**"}""")]
     [InlineData("""{"kind":"attach","vault":"/v.kdbx","exposure":[1]}""")]

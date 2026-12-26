@@ -257,12 +257,7 @@ public sealed class OneLinePerRequestTests : IAsyncLifetime
 
         internal TaskCompletionSource Asked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => AnswerAsync(cancellationToken);
-
-        public ValueTask<ApprovalAnswer> AskAsync(ItemChangePrompt prompt, CancellationToken cancellationToken) => AnswerAsync(cancellationToken);
-
-        public async ValueTask<SaveAnswer> AskToSaveAsync(SavePrompt prompt, CancellationToken cancellationToken) =>
-            new(await AnswerAsync(cancellationToken), Value: null);
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) => new(await AnswerAsync(cancellationToken));
 
         private async ValueTask<ApprovalAnswer> AnswerAsync(CancellationToken cancellationToken)
         {

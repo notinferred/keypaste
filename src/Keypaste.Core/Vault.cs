@@ -1586,7 +1586,14 @@ public sealed class Vault : IDisposable
     /// <param name="name">The entry.</param>
     /// <param name="field">The field as a request names it: <c>username</c>, <c>url</c>, <c>notes</c> or a custom field's name.</param>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    internal FieldType? FilledType(EntryName name, string field)
+    internal FieldType? FilledType(EntryName name, string field) =>
+        FilledFields(name, field) is { Count: > 0 } filled ? filled.Select(each => each.Type).Aggregate(FieldTypes.Stricter) : null;
+
+    /// <summary>The item's own fields a value's placeholders fill in, by the names a request gives them, each with its type.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The field as a request names it.</param>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal IReadOnlyList<(string Field, FieldType Type)> FilledFields(EntryName name, string field)
     {
         IReadOnlySet<string> read;
 
@@ -1598,15 +1605,18 @@ public sealed class Vault : IDisposable
 
             if (_interop.ReadStoredField(name, stored) is not { } value || !KeePassPlaceholders.HoldsPlaceholder(value) || _interop.ReadPlaceholderFields(name) is not { } fields)
             {
-                return null;
+                return [];
             }
 
             read = KeePassPlaceholders.Reads(value, () => fields);
         }
 
-        return read.Count == 0 ? null : read
-            .Select(filled => FieldTypes.OfStandard(filled) ?? (string.Equals(filled, "Title", StringComparison.Ordinal) ? FieldType.Text : TypeOfCustom(name, filled)))
-            .Aggregate(FieldTypes.Stricter);
+        return
+        [
+            .. read.Select(filled => (
+                filled switch { "UserName" => "username", "Password" => "password", "URL" => "url", "Notes" => "notes", "Title" => "title", _ => filled },
+                FieldTypes.OfStandard(filled) ?? (string.Equals(filled, "Title", StringComparison.Ordinal) ? FieldType.Text : TypeOfCustom(name, filled)))),
+        ];
     }
 
     private FieldType? ReadTypeOrShape(EntryName name, string field)
@@ -4436,6 +4446,19 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             return _interop.EntryModified(name);
+        }
+    }
+
+    /// <summary>What tells whether an entry was saved again since it was last read, or null for one not here.</summary>
+    /// <param name="name">The entry.</param>
+    internal string? VersionOf(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.EntryVersion(name);
         }
     }
 

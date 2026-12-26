@@ -45,7 +45,8 @@ public sealed class WholeSessionTests : IDisposable
             ServedOwner.VaultHandler(() => _vault, _gate, _rules),
             () => _log.Log,
             new SessionEnvironments(_gate, lifetime => ReferenceEquals(lifetime, _lifetime) ? _vault : null, TimeProvider.System),
-            values: new SessionValues(_gate, (_, apply) => OwnersWrite.To(_vault, apply), TimeProvider.System, narrate: null));
+            values: new SessionValues(_gate, (_, apply) => OwnersWrite.To(_vault, apply), narrate: null),
+            saver: new SessionSaver(_gate, lifetime => ReferenceEquals(lifetime, _lifetime) ? _vault : null, (_, apply) => OwnersWrite.To(_vault, apply), TimeProvider.System, narrate: null));
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -155,7 +156,7 @@ public sealed class WholeSessionTests : IDisposable
     private IEnumerable<string?> Decisions(string tool) =>
         _log.Lines().Where(line => line.GetProperty("tool").GetString() == tool).Select(line => line.GetProperty("decision").GetString());
 
-    /// <summary>The person at the app, who saves a typed value where the card first offers to.</summary>
+    /// <summary>The person at the app, who types the missing key.</summary>
     private sealed class Person : IApprovalChannel
     {
         internal ApprovalAnswer Answer { get; set; } = ApprovalAnswer.Denied;
@@ -167,12 +168,8 @@ public sealed class WholeSessionTests : IDisposable
         /// <summary>Leaves the next card up until the test answers it.</summary>
         internal TaskCompletionSource<ApprovalAnswer> LeavesTheCardUp() => _card = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => Answered();
-
-        public ValueTask<ApprovalAnswer> AskAsync(RunPrompt prompt, CancellationToken cancellationToken) => Answered();
-
-        public async ValueTask<ValueAnswer> AskForValueAsync(ValuePrompt prompt, CancellationToken cancellationToken) =>
-            new(await Answered(), ValueAction.Save, _stripeKey, 0);
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) =>
+            new(await Answered()) { Value = _stripeKey };
 
         private ValueTask<ApprovalAnswer> Answered()
         {

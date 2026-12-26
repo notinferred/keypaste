@@ -1,24 +1,24 @@
-using Keypaste.Desktop.ViewModels.Agents;
-using System.Text;
 using System.Text.RegularExpressions;
+using System.Text;
 using Avalonia.Automation;
-using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Controls;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
-using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Internal;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Terms;
-using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
+using Keypaste.Core.Tests;
+using Keypaste.Core;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Views.Agents;
+using Keypaste.Desktop.Tests.Views.Cards;
+using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
@@ -434,33 +434,21 @@ public sealed partial class PlainWordsTests
 
     internal static IEnumerable<(string Name, Window Window)> Prompts()
     {
-        var run = new RunPrompt
+        using AgentCardSample on = new();
+
+#pragma warning disable CA2000 // Each window disposes of its view model as it closes.
+        foreach (var (name, ask) in new[]
         {
-            Client = "claude-code",
-            Label = "work laptop",
-            Reason = "Run the tests against the dev account.",
-            ReasonWasTruncated = false,
-            ReasonWasAltered = false,
-            Program = "/usr/local/bin/npm",
-            Command = "npm test",
-            Directory = "/home/maya/billing",
-            Project = "billing",
-            Profile = "dev",
-            Variables = [new("STRIPE_KEY", "env/billing/.env", "STRIPE_KEY")],
-        };
-
-        yield return ("the run prompt", new RunApprovalWindow(new RunApprovalViewModel(run)));
-        yield return ("the linked set prompt", new SetApprovalWindow(new SetApprovalViewModel(SetPrompt.For(
-            "claude-code",
-            "work laptop",
-            [(new EntryName("env/billing", ".env"), "STRIPE_KEY"), (new EntryName("env/billing", "webhook"), "password")],
-            "Rotate the webhook secret."))));
-
-        var timed = ApprovalPrompt.For("claude-code", new EntryName("env/billing", ".env"), "STRIPE_KEY", "Run the tests against the dev account.", "work laptop");
-
-        yield return ("the credential prompt", new ApprovalWindow(new ApprovalViewModel(timed)));
-        yield return ("the credential prompt, from an unnamed agent", new ApprovalWindow(new ApprovalViewModel(
-            ApprovalPrompt.For("claude-code", new EntryName("env/billing", ".env.prod"), "STRIPE_KEY", "Check the live account.", null))));
+            ("an agent's command", on.Migrate()),
+            ("an agent's read", on.ReadSite()),
+            ("an agent's missing key", on.AddWebhook()),
+            ("an agent's save", on.Save()),
+            ("an agent's move to Trash", on.Trash()),
+        })
+        {
+            yield return (name, new AgentCardWindow(new AgentCardViewModel(ask, on.Access, on.Clock)));
+        }
+#pragma warning restore CA2000
 
         yield return ("a terminal's edit", new TerminalEditWindow(new TerminalEditViewModel(new TerminalEditPrompt
         {
@@ -468,12 +456,6 @@ public sealed partial class PlainWordsTests
             Item = "env/billing/.env",
             Changes = ["Adds STRIPE_KEY to billing/dev on env/billing/.env with the value the terminal sent."],
         })));
-        yield return ("an agent's change to an item", new ItemChangeWindow(new ItemChangeViewModel(ItemChangePrompt.For(
-            "claude-code",
-            "work laptop",
-            new EntryName("env/billing", "webhook"),
-            new ItemChange(ItemChangeKind.MoveToTrash, null),
-            "The webhook was removed from the dashboard."))));
         yield return ("a browser's pairing", new PairingWindow(new PairingViewModel(new PairingPrompt
         {
             Identity = Core.Browser.BrowserIdentity.ChromeWebStore,

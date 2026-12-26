@@ -614,8 +614,8 @@ public sealed class ClosingTheMainWindowTests
 
     internal static async Task<Window> PromptAsync(ClassicDesktopStyleApplicationLifetime lifetime)
     {
-        await Until(() => lifetime.Windows.Any(window => window is ApprovalWindow));
-        return lifetime.Windows.Single(window => window is ApprovalWindow);
+        await Until(() => lifetime.Windows.Any(window => window is AgentCardWindow));
+        return lifetime.Windows.Single(window => window is AgentCardWindow);
     }
 
     private static async Task AssertRefusedAsLocked(Task<CredentialReply?> reply)

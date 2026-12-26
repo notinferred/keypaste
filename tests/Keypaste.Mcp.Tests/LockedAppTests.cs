@@ -374,6 +374,29 @@ public sealed class LockedAppTests
         Assert.Empty(waiting.Waiting);
     }
 
+    /// <summary>The unlock's wait is part of the agent's call, so the app is told how much of the call is gone.</summary>
+    [Fact]
+    public async Task ARequestThatWaited_TellsTheAppForHowLong()
+    {
+        await using var approver = new FakeApprover();
+        var clock = new ManualClock();
+        await using var harness = new McpHarness(approver.PipeName) { InItsOwnHome = true, Clock = clock };
+        var client = await harness.StartAsync();
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        using var app = Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System);
+        var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
+        await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1 && clock.PendingTimers >= 2, _wait, "the request never waited on the unlock screen");
+
+        approver.Start();
+        clock.Advance(TimeSpan.FromSeconds(5));
+        waiting.Unlocked(harness.VaultPath);
+        await asking.WaitAsync(_wait, Token);
+        await client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask().WaitAsync(_wait, Token);
+
+        Assert.InRange(approver.Attached.First().Waited, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10));
+        Assert.Equal(TimeSpan.Zero, approver.Attached.Last().Waited);
+    }
+
     [Fact]
     public async Task WithKeypasteClosed_ARequestStartsTheAppBesideTheBridgeOnce_WaitsOnItsUnlockScreen_AndGoesOnOnceUnlocked_S0008c()
     {

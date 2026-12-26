@@ -52,7 +52,7 @@ public sealed class ItemChangeRequestTests : IDisposable
         _vault.Save();
         _log = new OwnerLog(_directory);
         _gate = new ApprovalGate(_channel, _clock, ApprovalLimits.Default);
-        _channel.SaveValue = "SENTINEL-NEW-TOKEN";
+        _channel.Type = _ => "SENTINEL-NEW-TOKEN";
         Func<SessionLifetime, Vault?> unlockedFor = lifetime => ReferenceEquals(lifetime, _lifetime) && lifetime.IsLive ? _vault : null;
         _authority = new SessionAuthority(
             VaultIdentity.Of(_directory, VaultPath),
@@ -86,7 +86,7 @@ public sealed class ItemChangeRequestTests : IDisposable
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, "work/github"), (reply.Decision, reply.Method, reply.Item));
         Assert.True(reply.Recorded);
-        Assert.Equal("Move work/github to Trash", _channel.LastChangePrompt!.Says);
+        Assert.Equal((AskedFor.Trash, "github", "work"), (_channel.LastAsk!.For, Assert.Single(_channel.LastAsk.Keys).Title, _channel.LastAsk.Keys[0].Where));
         Assert.Null(Reopened(vault => vault.Find(_github)));
         Assert.Single(Reopened(vault => vault.ReadRecycled()), row => row.Title == "github");
         var line = Assert.Single(_log.Lines());
@@ -129,14 +129,14 @@ public sealed class ItemChangeRequestTests : IDisposable
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
         var now = await ChangeAsync(Change("work/github", ItemChangeRules.MarkExpired));
-        Assert.Equal("Mark work/github as expired now", _channel.LastChangePrompt!.Says);
+        Assert.Equal((AskedFor.Expire, null), (_channel.LastAsk!.For, _channel.LastAsk.Expires));
         var nowExpires = Reopened(vault => vault.ReadTimes(_github)!.Expires);
         _clock.Advance(TimeSpan.FromMinutes(2));
         var later = await ChangeAsync(Change("work/github", ItemChangeRules.MarkExpired) with { Expires = "2026-12-01" });
 
         Assert.Equal((AuditDecision.Granted, AuditDecision.Granted), (now.Decision, later.Decision));
         Assert.Equal(_clock.GetUtcNow().AddMinutes(-2).ToUnixTimeSeconds(), nowExpires!.Value.ToUnixTimeSeconds());
-        Assert.Equal("Mark work/github as expired on 2026-12-01", _channel.LastChangePrompt!.Says);
+        Assert.Equal((AskedFor.Expire, new DateOnly(2026, 12, 1)), (_channel.LastAsk!.For, _channel.LastAsk.Expires));
         var expires = Reopened(vault => vault.ReadTimes(_github)!.Expires)!.Value;
         Assert.Equal(new DateTime(2026, 12, 1), TimeZoneInfo.ConvertTime(expires, _clock.LocalTimeZone).DateTime);
         Assert.Equal(2, Reopened(vault => vault.ReadHistory(_github)!.Count));
@@ -436,8 +436,7 @@ public sealed class ItemChangeRequestTests : IDisposable
 
         Assert.Equal(AuditMethod.InvalidRequest, other.Method);
         Assert.Equal(AuditDecision.Granted, deleted.Decision);
-        Assert.True(_channel.LastChangePrompt!.DeletesForGood);
-        Assert.StartsWith("Delete work/scratch-token for good. An agent created it on ", _channel.LastChangePrompt.Says, StringComparison.Ordinal);
+        Assert.Equal((AskedFor.DeleteForever, "scratch-token"), (_channel.LastAsk!.For, Assert.Single(_channel.LastAsk.Keys).Title));
         Assert.Null(Reopened(vault => vault.Find(scratch)));
         Assert.Empty(Reopened(vault => vault.ReadRecycled()));
     }

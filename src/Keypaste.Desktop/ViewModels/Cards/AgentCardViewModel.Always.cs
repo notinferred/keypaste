@@ -18,8 +18,11 @@ internal sealed partial class AgentCardViewModel
     /// <summary>What Always allow would keep, or null where it isn't offered. Once the card is answered so, these are the sentences to keep.</summary>
     internal YesTerms? Terms { get; private set; }
 
+    /// <summary>Whether a yes for later can be kept, which a vault opened to read only can't.</summary>
+    internal bool CanKeep { get; }
+
     /// <summary>Whether the card offers Always allow.</summary>
-    internal bool OffersChoosing => Terms is not null || (HasOptions && Picked is null && Ask.Who.Kind == AskerKind.Agent && _access.Current.MayBe.Count == 0);
+    internal bool OffersChoosing => Terms is not null || (CanKeep && HasOptions && Picked is null && Ask.Who.Kind == AskerKind.Agent && _access.Current.MayBe.Count == 0);
 
     /// <summary>Whether the card is on its second step.</summary>
     [ObservableProperty]
@@ -94,7 +97,7 @@ internal sealed partial class AgentCardViewModel
     {
         var now = _clock.GetLocalNow();
         _asked = ask;
-        _yes = ask is null ? null : Suggestion?.Yes ?? AgentYes.First(ask, _access, now);
+        _yes = ask is null || !CanKeep ? null : Suggestion?.Yes ?? AgentYes.First(ask, _access, now);
         _sizes = ask is null || _yes is null ? [] : Suggestion?.Sizes ?? AgentYes.Sizes(ask, _access, now);
         Terms = _yes is null ? null : YesTerms.Of(_yes, _access, now);
         ShowRows();

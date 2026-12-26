@@ -44,7 +44,7 @@ public sealed class PlainReasonTests : IDisposable
             () => _log.Log,
             new SessionEnvironments(_gate, Unlocked, TimeProvider.System),
             saver: new SessionSaver(_gate, Unlocked, (_, apply) => OwnersWrite.To(_vault, apply), TimeProvider.System, narrate: null),
-            values: new SessionValues(_gate, (_, apply) => OwnersWrite.To(_vault, apply), TimeProvider.System, narrate: null));
+            values: new SessionValues(_gate, (_, apply) => OwnersWrite.To(_vault, apply), narrate: null));
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -86,6 +86,6 @@ public sealed class PlainReasonTests : IDisposable
 
     private sealed class Person : IApprovalChannel
     {
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => ValueTask.FromResult(ApprovalAnswer.Denied);
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) => ValueTask.FromResult(new CardAnswer(ApprovalAnswer.Denied));
     }
 }

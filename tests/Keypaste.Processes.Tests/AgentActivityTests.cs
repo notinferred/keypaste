@@ -29,8 +29,8 @@ public sealed class AgentActivityTests
 
         using var bridge = McpBridge.Start(workspace, label: _label);
         var asked = bridge.Send("ask", Request("password"));
-        app.WaitFor("^prompt client");
-        Assert.Contains(shown.Activity(), line => line.StartsWith($"waiting n=1 client=ci-probe label={_label} entry={_entry} field=password", StringComparison.Ordinal));
+        app.WaitFor("^agent-card client=");
+        Assert.Contains(shown.Activity(), line => line.StartsWith($"waiting n=1 client={_label} keys=DEPLOY_KEY password", StringComparison.Ordinal));
 
         app.Send("show-prompt");
         Assert.Equal("prompt raised armed=false focus=none", app.WaitFor("^prompt raised "));
@@ -54,12 +54,12 @@ public sealed class AgentActivityTests
         using (var bridge = McpBridge.Start(workspace, label: _label))
         {
             var allowed = bridge.Send("ask", Request("password"));
-            app.WaitFor("^prompt client");
+            app.WaitFor("^agent-card client=");
             app.Send("once");
             bridge.Reply(allowed);
 
             var waiting = bridge.Send("ask", Request("password"));
-            app.WaitFor("^prompt client", 2);
+            app.WaitFor("^agent-card client=", 2);
             Assert.Contains(shown.Activity(), line => line.StartsWith("waiting n=1 ", StringComparison.Ordinal));
             app.Send("lock");
             app.WaitFor("^locked");
@@ -88,7 +88,7 @@ public sealed class AgentActivityTests
 
         app.ConnectHere(_label);
         var asked = bridge.Send("ask", Request("password"));
-        app.WaitFor("^prompt client");
+        app.WaitFor("^agent-card client=");
         app.Send("once");
         Assert.Contains(_secret, bridge.Reply(asked).ToString(), StringComparison.Ordinal);
 

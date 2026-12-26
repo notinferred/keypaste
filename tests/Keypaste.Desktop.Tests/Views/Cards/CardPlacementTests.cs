@@ -1,12 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
-using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Theme.Tokens;
-using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
@@ -91,8 +88,9 @@ public sealed class CardPlacementTests
                     _ => new PixelRect(0, 0, size.Width - bar, size.Height),
                 };
                 var area = new ScreenArea(work, scaling);
-                var model = new ApprovalViewModel(ApprovalPrompt.For("claude-code", new EntryName("keypaste-services", ".env.newsletter"), "DATABASE_URL", "Needed to run the newsletter migration.", "claude-code"));
-                var window = new ApprovalWindow(model) { OpensOn = () => area };
+                using AgentCardSample on = new();
+                var model = on.Card(on.Migrate());
+                var window = new AgentCardWindow(model) { OpensOn = () => area };
                 window.Show();
                 WindowInput.Drain();
                 DrawnFrame.Capture(window);

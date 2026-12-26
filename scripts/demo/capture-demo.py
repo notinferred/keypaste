@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Records the demo GIF's session from the real binaries, as a tape for render-gif.py.
 
-An agent asks for a value keypaste doesn't hold, the person types it in the app's prompt and chooses Use once,
-and the agent's next run gets it. A scripted MCP client stands in for Claude Code and sends exactly the calls
+An agent asks for a value keypaste doesn't hold, the person types it in the app's card and adds it to
+the vault, and the agent's next run gets it. A scripted MCP client stands in for Claude Code and sends exactly the calls
 below, so nothing in the recording is a model's choice. tests/Keypaste.AppDriver holds the vault as the app
 does and puts each request in the app's own prompt window on a headless display, where it types the value,
 clicks, and saves each prompt as drawn into the tape's folder. The fixture's first refusal runs as the client's
@@ -200,7 +200,7 @@ def main():
         client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
         asked = client.ask(tool(2, "ask", {"ids": [f"kp://{PROJECT}/{STAGE}/{KEY}"], "reason": REASON}))
-        app.wait_for("value-prompt title=")
+        app.wait_for("agent-card client=")
         frame("value-asked")
         time.sleep(2.2)
         app.send("type")
@@ -208,22 +208,22 @@ def main():
         tape.add("act", text="you typed the key in keypaste")
         frame("value-typed")
         time.sleep(1.4)
-        tape.add("act", text="you clicked Use once")
+        tape.add("act", text="you clicked Save")
         time.sleep(0.7)
         app.send("once")
-        app.wait_for("value-prompt withdrawn")
+        app.wait_for("agent-card withdrawn")
         tape.add("prompt", frame=None)
         used = client.reply(asked)
         time.sleep(3.0)
 
         asked = client.ask(tool(3, "run", {"command": ["./deploy.sh"], "directory": project, "project": PROJECT, "environment": STAGE, "keys": [KEY], "reason": REASON}))
-        app.wait_for("run-prompt title=")
+        app.wait_for("agent-card client=")
         frame("run-asked")
         time.sleep(2.2)
-        tape.add("act", text="you clicked Run once")
+        tape.add("act", text="you clicked Allow once")
         time.sleep(0.7)
         app.send("once")
-        app.wait_for("prompt withdrawn")
+        app.wait_for("agent-card withdrawn")
         tape.add("prompt", frame=None)
         ran = client.reply(asked)
         time.sleep(0.5)
@@ -231,8 +231,8 @@ def main():
         client.close()
     app.close()
 
-    if used["result"].get("isError") or json.loads(used["result"]["content"][0]["text"])["status"] != "typed for one run":
-        sys.exit("capture: the typed value was not used once")
+    if used["result"].get("isError") or json.loads(used["result"]["content"][0]["text"])["status"] != "saved":
+        sys.exit("capture: the typed value was not saved")
     if ran["result"].get("isError") or json.loads(ran["result"]["content"][0]["text"].splitlines()[0])["exit"] != 0:
         sys.exit("capture: the run did not deploy")
 

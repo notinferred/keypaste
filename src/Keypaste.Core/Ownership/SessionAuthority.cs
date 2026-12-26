@@ -161,7 +161,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             ? ApproverActivity.None
             : _inner.Activity() with
             {
-                WaitingRuns = _environments?.Gate.WaitingRun is { } run ? [run] : [],
             };
 
     /// <summary>The bridges attached to the live session that said who their client is, the most recently active first.</summary>
@@ -243,6 +242,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             HasAsked = before?.HasAsked ?? false,
             Exposure = request.Exposure ?? [],
             Bridge = request.Bridge,
+            Waited = request.Waited,
             Browser = browser,
         };
 
@@ -1163,8 +1163,6 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         RunReply Unanswered(AuditMethod method, string reason) => RunRefused(request, OutcomeOf(method), method, reason);
 
-        // A value typed for this agent's next run is gone once a run is judged with it, so that run is judged once.
-        var tookTyped = false;
         (var decided, seen) = await AnsweredLaterAsync(
             connectionId,
             ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, Waits = true }),
@@ -1174,9 +1172,9 @@ public sealed partial class SessionAuthority : IApproverHandler
                 new Requester(UnlockWaitKind.Agent, client),
                 admitted,
                 Unanswered,
-                reply => reply.Method == AuditMethod.VaultChanged && !tookTyped,
+                reply => reply.Method == AuditMethod.VaultChanged,
                 () => Decided(
-                    token => DecideRunAsync(request, asked, connectionId, admitted, () => tookTyped = true, token),
+                    token => DecideRunAsync(request, asked, connectionId, admitted, token),
                     admitted,
                     Unanswered,
                     CancellationToken.None,
@@ -1206,7 +1204,6 @@ public sealed partial class SessionAuthority : IApproverHandler
         RunArguments arguments,
         string connectionId,
         SessionLifetime admitted,
-        Action tookTyped,
         CancellationToken cancellationToken)
     {
         RunReply Refuse(EnvOutcome outcome, AuditMethod method, string reason, IReadOnlyList<string>? entries = null) =>
@@ -1229,7 +1226,9 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         // Each key is judged in the environment the run is for; a run of references names none.
-        var place = request.Project is { } project && request.References is null ? access.Linked.PlaceNamed(project, request.Profile) : null;
+        var place = PlaceOf(access);
+
+        AskedPlace? PlaceOf(AgentAccess by) => request.Project is { } project && request.References is null ? by.Linked.PlaceNamed(project, request.Profile) : null;
 
         EnvReferenceDocument? document = null;
 
@@ -1258,40 +1257,45 @@ public sealed partial class SessionAuthority : IApproverHandler
         var refusedMethod = AuditMethod.InvalidRequest;
         DecidedRule? allowedBy = null;
 
-        // A value the person typed with Use once for this agent's request is taken by its first run of that stage, whatever the run's
-        // answer, so it goes into one command at most; one the run does not name stays out and is gone. While that run's question stays
-        // open it waits there, for the identical run that collects the answer.
-        var typed = document is null && request.Project is { } typedProject && AgentNames.IsNamed(request.ClientLabel) && _values is { } values
-            ? values.TakeOneUse(request.ClientLabel!, typedProject, request.Profile, admitted.Id)
-                .Where(value => request.Keys is not { } named || named.Contains(value.Key, StringComparer.Ordinal))
-                .ToList()
-            : [];
-
-        var late = LateAsk.Current;
-
-        if (late is not null)
-        {
-            // Its open question keeps what was typed until one call takes the answer, so two calls at once never both use it.
-            late.Typed = [.. typed];
-            typed.AddRange(environments.Gate.TypedFor(late).Where(kept => !typed.Exists(value => string.Equals(value.Key, kept.Key, StringComparison.Ordinal))).ToList());
-        }
-
-        var typedNames = new HashSet<string>(typed.Select(value => value.Key), StringComparer.Ordinal);
+        PersonsYes? yes = null;
         string? typedLine = null;
-
-        if (typed.Count > 0)
-        {
-            tookTyped();
-        }
 
         // A whole environment goes without the variables agents may not use, which the agent and the person are told by name; a variable
         // the agent names itself is refused instead.
         var wanted = request.Keys;
         IReadOnlyList<string> leftOut = [];
 
+        // Once the person answered, the same is judged again by the rules as they are then; what the vault holds the resolver reads again.
         async ValueTask<bool> Confirm(EnvPreview preview, CancellationToken withdrawn)
         {
+            while (true)
+            {
+                if (await JudgeRunAsync(preview, withdrawn).ConfigureAwait(false) is { } settled)
+                {
+                    return settled;
+                }
+
+                if (!_inner.TryAccess(request.ClientLabel, request.Exposure, out var now, out var gone))
+                {
+                    (refused, refusedMethod) = (gone.Reason, gone.Method);
+                    return false;
+                }
+
+                (access, place) = (now, PlaceOf(now));
+            }
+        }
+
+        // Null once the person allowed it, for what they allowed to be judged as it is now.
+        async ValueTask<bool?> JudgeRunAsync(EnvPreview preview, CancellationToken withdrawn)
+        {
             var entries = EntriesOf(preview);
+
+            if (entries.Count == 0)
+            {
+                (refused, refusedMethod) = ("the environment has no keys for a command to use", AuditMethod.InvalidRequest);
+                return false;
+            }
+
             var perKey = entries.Select(entry => EntryName.Shown(entry.Name)).ToList();
             List<string> named = [.. perKey.Distinct(StringComparer.Ordinal)];
             var recordable = AuditedLength(named) <= MaximumAgentRunEntriesBytes;
@@ -1308,7 +1312,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 return false;
             }
 
-            if (RunRequestRules.NameProblem([.. preview.Keys, .. typed.Select(value => value.Key).Where(key => !preview.Keys.Contains(key, StringComparer.Ordinal))]) is { } names)
+            if (RunRequestRules.NameProblem(preview.Keys) is { } names)
             {
                 (refused, refusedMethod) = ($"the set's variables {names}", AuditMethod.InvalidRequest);
                 return false;
@@ -1323,15 +1327,18 @@ public sealed partial class SessionAuthority : IApproverHandler
             // Decided for this agent, as its own requests are, so a run is no way around an agent's Block or an item's Always block.
             // A variable whose value is a reference is decided as itself and as its source, which the agent must see too, and its line names both fields.
             List<(string Field, DecidedRule Decided)> decisions = [];
-            List<string?> referred = [];
+            List<AskedKey> keys = [];
 
-            foreach (var (name, field) in entries)
+            foreach (var (index, (name, field)) in entries.Index())
             {
+                var holder = HeldBy(preview, preview.Keys[index]) ?? name;
+
                 // A File variable is an attachment, which no reference names.
                 if (RequestSubject.Parse(field) is { IsAttachment: true } file)
                 {
-                    referred.Add(null);
-                    decisions.Add((field, _inner.Decide(access, AskedFor.Command, name, file, place)));
+                    var decidedFile = _inner.Decide(access, AskedFor.Command, name, file, place);
+                    decisions.Add((field, decidedFile));
+                    keys.AddRange(_inner.KeysOf(access, holder, file, decidedFile, place, preview.Keys[index]));
                     continue;
                 }
 
@@ -1349,10 +1356,10 @@ public sealed partial class SessionAuthority : IApproverHandler
                     return false;
                 }
 
-                referred.Add(source?.Shown);
-                decisions.Add(source is null
-                    ? (field, _inner.DecideVariable(access, name, field, place))
-                    : ($"{field} → {source.Shown}", _inner.DecideReference(access, AskedFor.Command, name, field, source, place)));
+                var decided = source is null ? _inner.DecideVariable(access, name, field, place) : _inner.DecideReference(access, AskedFor.Command, name, field, source, place);
+                decisions.Add((source is null ? field : $"{field} → {source.Shown}", decided));
+                keys.AddRange(_inner.KeysOf(access, holder, field, decided, place, preview.Keys[index]));
+                keys.AddRange(source is null ? [] : _inner.KeysOf(access, source, decided));
             }
 
             typedLine = string.Join("; ", decisions.Select(entry => $"{entry.Field} {entry.Decided.Named}").Distinct(StringComparer.Ordinal));
@@ -1381,53 +1388,36 @@ public sealed partial class SessionAuthority : IApproverHandler
                 .. entries.Select((entry, i) => _inner.CooldownKey(HeldBy(preview, preview.Keys[i]) ?? entry.Name, RequestSubject.Parse(entry.Field))).Distinct(StringComparer.Ordinal),
             ];
 
-            // A key typed for this run is decided as one the environment doesn't hold yet, by what using that environment's keys is.
-            List<DecidedRule> all = [.. decisions.Select(entry => entry.Decided), .. typed.Where(value => !preview.Keys.Contains(value.Key, StringComparer.Ordinal)).Select(value => access.Decide(AskedFor.Command, new AskedKey(value.Key, value.Key, null, RequestSubject.OfField(value.Key), new RuledType(FieldType.Secret)), place))];
+            var question = _inner.Question(access, AskedFor.Command, keys, new Approval.Requester(request.ClientName, request.ClientLabel, request.Reason));
+            question = question with { Ask = question.Ask with { What = EnvRequestRules.CommandLine(request.Command), Folder = HomeFolder.Shorten(request.Directory) } };
 
-            if (all.FirstOrDefault(each => each.Rule == AccessRule.Block) is { Rule: AccessRule.Block } never)
+            if (yes is not null && yes.Question.IsSame(question))
             {
-                (refused, refusedMethod, decider) = ($"a key typed for this run is blocked: {ApproverHandler.Blocked(never)}", AuditMethod.Blocked, AuditDecider.Of(never));
-                return false;
-            }
-
-            // Without a key to decide by, the command itself is still the person's to allow. One refused a moment ago is, too.
-            if (all.Count > 0 && all.TrueForAll(each => each.Rule == AccessRule.Allow) && !cooldownKeys.Any(environments.Gate.IsInCooldown))
-            {
-                allowedBy = all[0];
                 return true;
             }
 
-            var prompt = RunPrompt.For(
-                request,
-                preview.Project,
-                preview.Profile,
-                [
-                    .. preview.Keys.Select((name, i) => new RunPromptVariable(name, perKey[i], entries[i].Field) { Source = referred[i], Expired = preview.Sources.FirstOrDefault(source => string.Equals(source.Key, name, StringComparison.Ordinal))?.Expired }),
-                    .. typed.Where(value => !preview.Keys.Contains(value.Key, StringComparer.Ordinal)).Select(value => new RunPromptVariable(value.Key, RunPromptVariable.TypedForThisRun, value.Key)),
-                ]) with
-            {
-                LeftOut = leftOut,
-                Items = [.. preview.Keys.Select((name, i) => (HeldBy(preview, name) ?? entries[i].Name).Uuid ?? string.Empty)],
-            };
+            yes = null;
 
-            answer = await environments.Gate.AskAsync(cooldownKeys, prompt, withdrawn, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
+            // One refused a moment ago stays refused, whatever the rules allow since.
+            if (decisions.TrueForAll(each => each.Decided.Rule == AccessRule.Allow) && !cooldownKeys.Any(environments.Gate.IsInCooldown))
+            {
+                allowedBy = decisions[0].Decided;
+                return true;
+            }
+
+            var said = await environments.Gate.AskAsync(cooldownKeys, question, withdrawn, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
+            answer = said.Answer;
 
             // A withdrawn question is not a refusal: the resolver tells a lock from a hang-up.
             withdrawn.ThrowIfCancellationRequested();
 
-            if (late is not null)
+            if (!said.Allows)
             {
-                typed = [.. late.Typed.Where(value => typedNames.Contains(value.Key))];
-            }
-
-            // Another identical call took the answer, and the value with it, before this one was asked again.
-            if (answer.Releases() && (typed.Count < typedNames.Count || typed.Exists(value => value.Value.Length == 0)))
-            {
-                (refused, refusedMethod) = ("the value typed for this run is gone", AuditMethod.VaultChanged);
                 return false;
             }
 
-            return answer.Releases();
+            yes = new PersonsYes(question, said);
+            return null;
         }
 
         var resolver = new SessionEnvResolver(
@@ -1484,40 +1474,22 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         static bool IsKeptBack(DecidedRule decided) => decided.Rule == AccessRule.Block || !FieldRelease.ReachesRun(decided.Type);
 
-        EnvResolved resolved;
+        var resolved = await ResolveAsync().ConfigureAwait(false);
 
-        if (document is not null)
+        // What was allowed changed while the card was up: read again, and asked again unless the same would still leave.
+        async ValueTask<EnvResolved> ResolveAsync()
         {
-            resolved = await resolver.ResolveReferencesAsync(document, Confirm, cancellationToken).ConfigureAwait(false);
-        }
-        else if (typed.Count > 0 && request.Keys is { } keys && keys.All(typedNames.Contains))
-        {
-            // Every name the run asks for was typed for it, so no item is read; the run itself is still asked (T-35).
-            var preview = new EnvPreview(request.Project!, []) { Profile = request.Profile, RequiresLiveApproval = EnvProfileNames.IsProtected(request.Profile) };
-            var waiting = admitted.Waiting;
-            using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
+            while (true)
+            {
+                var set = document is not null
+                    ? await resolver.ResolveReferencesAsync(document, Confirm, cancellationToken).ConfigureAwait(false)
+                    : await resolver.ResolveAsync(request.Project!, request.Profile, wanted, Confirm, cancellationToken).ConfigureAwait(false);
 
-            // As the resolver does for a set it reads: a lock or a reload ends the question, and nothing typed leaves after one.
-            Withdrawals.AddOwner(waiting);
-            var isAllowed = await Confirm(preview, withdrawn.Token).ConfigureAwait(false);
-            withdrawn.Token.ThrowIfCancellationRequested();
-
-            resolved = isAllowed && admitted.TryCommitAfter(waiting)
-                ? EnvResolved.Released(request.Project!, [], request.Profile, requiresLiveApproval: preview.RequiresLiveApproval)
-                : EnvResolved.Refused(request.Project!, EnvOutcome.Declined, profile: request.Profile);
-        }
-        else
-        {
-            var stage = await resolver.ResolveAsync(
-                request.Project!,
-                request.Profile,
-                wanted is { } named ? [.. named.Where(key => request.Keys is null || !typedNames.Contains(key))] : null,
-                Confirm,
-                cancellationToken).ConfigureAwait(false);
-
-            // A whole stage's run gets a typed value only for a name the stage still lacks; one saved meanwhile is the stage's own.
-            resolved = stage;
-            typed = [.. typed.Where(value => stage.VariableOf(value.Key) is null)];
+                if (set.Outcome != EnvOutcome.ChangedWhileAsked || yes is null || !admitted.IsLive || cancellationToken.IsCancellationRequested)
+                {
+                    return set;
+                }
+            }
         }
 
         // A variable on two items with different values is the person's to pick, never the agent's; the run waits on it and is read again.
@@ -1529,40 +1501,35 @@ public sealed partial class SessionAuthority : IApproverHandler
                 return Refuse(EnvOutcome.Declined, AuditMethod.OutOfScope, "a variable's item or field is outside what this agent can see");
             }
 
+            if (resolved.Clashes.SelectMany(clash => clash.Holders).Any(holder => IsWithheld(holder.Source)))
+            {
+                return Refuse(EnvOutcome.Declined, AuditMethod.Blocked, "a variable of the set is blocked for this agent");
+            }
+
             if (await AskClashesAsync(
                 resolved.Clashes,
-                RequesterIdentity.Current(ApprovalPrompt.For(request.ClientName, EntryName.Parse("run"), "run", string.Empty, request.ClientLabel).Client),
-                request.Reason,
+                request,
+                access,
                 "run\0" + connectionId,
                 ApprovalGate.Asker(request.ClientLabel, connectionId),
                 AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel),
                 admitted,
                 clashing,
-                writes: true,
                 cancellationToken).ConfigureAwait(false) is { } pickRefused)
             {
                 return Refuse(EnvOutcome.Declined, pickRefused.Method, pickRefused.Reason, shown) with { Items = items };
             }
 
-            resolved = document is not null
-                ? await resolver.ResolveReferencesAsync(document, Confirm, cancellationToken).ConfigureAwait(false)
-                : await resolver.ResolveAsync(
-                    request.Project!,
-                    request.Profile,
-                    wanted is { } again ? [.. again.Where(key => request.Keys is null || !typedNames.Contains(key))] : null,
-                    Confirm,
-                    cancellationToken).ConfigureAwait(false);
+            resolved = await ResolveAsync().ConfigureAwait(false);
         }
-
-        resolved = resolved.Including(typed);
 
         if (resolved.Outcome == EnvOutcome.Resolved)
         {
             var without = leftOut.Count == 0 ? string.Empty : $", without {string.Join(", ", leftOut)}, which agents may not use";
 
             return new RunReply(resolved, allowedBy is null ? AuditMethod.Prompt : AuditMethod.Allowed, (allowedBy is { } by ? $"run without asking: the person {SettingWords.Decided(by)}"
-                : typed.Count == 0 ? "a person approved this one run"
-                : $"a person approved this one run, with {string.Join(", ", typed.Select(value => value.Key))} typed by the person for it") + without)
+                : yes is { Answer.Answer: ApprovalAnswer.AlwaysAllowed } ? _inner.Kept(yes).Approved
+                : "a person approved this one run") + without)
             {
                 LeftOut = leftOut,
                 Decided = allowedBy is { } settled ? AuditDecider.Of(settled) : null,
@@ -2195,7 +2162,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         ApprovalAnswer.AskedOnly => NotAnsweredYet,
         ApprovalAnswer.Busy => "another request is waiting for an answer; ask again once it has one",
         ApprovalAnswer.Cooldown => "the same request was refused a moment ago; wait a minute before asking again",
-        ApprovalAnswer.Cancelled => "the request was withdrawn before anybody answered",
+        ApprovalAnswer.Cancelled => ApprovalAnswers.StoppedWaiting,
         _ => "the prompt could not be shown, so nobody was asked",
     };
 
@@ -2269,6 +2236,9 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         /// <summary>What the connections of its bridge have in common, or null when it said nothing.</summary>
         internal string? Bridge { get; init; }
+
+        /// <summary>How long the call it attached for had already waited for the unlock.</summary>
+        internal TimeSpan Waited { get; init; }
 
         /// <summary>The KeePassXC-Browser build a browser's attachment named, or null for any other attachment.</summary>
         internal BrowserIdentity? Browser { get; init; }

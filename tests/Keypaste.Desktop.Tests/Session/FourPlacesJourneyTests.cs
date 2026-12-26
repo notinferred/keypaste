@@ -196,8 +196,8 @@ public sealed class FourPlacesJourneyTests
             var session = app.Authority.Session.SessionId!;
             await using var client = await ConnectAsync(app.Authority, vault);
             var reply = client.RequestAsync(Request(vault, session), Token).AsTask();
-            await Until(() => lifetime.Windows.Any(window => window is ApprovalWindow { IsVisible: true }));
-            var prompt = lifetime.Windows.OfType<ApprovalWindow>().Single(window => window.IsVisible);
+            await Until(() => lifetime.Windows.Any(window => window is AgentCardWindow { IsVisible: true }));
+            var prompt = lifetime.Windows.OfType<AgentCardWindow>().Single(window => window.IsVisible);
             await Until(() => prompt.FindControl<Button>("AllowOnce")!.IsEffectivelyEnabled && prompt.HasBeenInFront);
             DesktopApprovalTests.Click(prompt, "AllowOnce");
             var answered = await reply.WaitAsync(Wait, Token);

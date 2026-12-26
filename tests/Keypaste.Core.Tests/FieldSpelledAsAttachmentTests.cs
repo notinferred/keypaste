@@ -64,6 +64,8 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    private EntryName Bob => new("work", "Mail") { Uuid = _vault.ReadEntries().Single(entry => entry.Username == "bob").Uuid };
+
     private string VaultPath => Path.Combine(_directory, "vault.kdbx");
 
     public void Dispose()
@@ -76,13 +78,13 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
     }
 
     [Theory]
-    [InlineData(true, AlwaysAllowLasts.UntilLocked)]
-    [InlineData(true, AlwaysAllowLasts.UntilRemoved)]
-    [InlineData(false, AlwaysAllowLasts.UntilLocked)]
-    [InlineData(false, AlwaysAllowLasts.UntilRemoved)]
-    public async Task An_Always_allow_for_one_releases_it_unasked_and_the_other_is_asked(bool file, AlwaysAllowLasts lasts)
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task An_Always_allow_for_one_releases_it_unasked_and_the_other_is_asked(bool file, bool untilLocked)
     {
-        _rules.Rules = TestRules.Open with { AlwaysAllowLasts = lasts };
+        _channel.Keep = yes => yes with { Until = untilLocked ? AccessEnd.AtLock : null };
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
         await RequestAsync("work/github", file);
         _channel.Answer = ApprovalAnswer.Denied;
@@ -97,19 +99,19 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
     }
 
     [Theory]
-    [InlineData(true, AlwaysAllowLasts.UntilLocked)]
-    [InlineData(true, AlwaysAllowLasts.UntilRemoved)]
-    [InlineData(false, AlwaysAllowLasts.UntilLocked)]
-    [InlineData(false, AlwaysAllowLasts.UntilRemoved)]
-    public async Task An_Always_allow_on_a_pick_for_one_releases_it_of_that_item_unasked_and_the_other_is_asked(bool file, AlwaysAllowLasts lasts)
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task An_Always_allow_on_a_pick_for_one_releases_it_of_that_item_unasked_and_the_other_is_asked(bool file, bool untilLocked)
     {
-        _rules.Rules = TestRules.Open with { AlwaysAllowLasts = lasts };
-        _channel.Pick = prompt => prompt.Candidates.ToList().FindIndex(candidate => candidate.Username == "bob");
+        _channel.Keep = yes => yes with { Until = untilLocked ? AccessEnd.AtLock : null };
+        _channel.Pick = ask => ask.Keys.Single(key => key.Item == Bob.Uuid);
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
         await RequestAsync("work/Mail", file);
         _channel.Answer = ApprovalAnswer.Denied;
 
-        var bob = TestItems.HandleOf(new EntryName("work", "Mail") { Uuid = _vault.ReadEntries().Single(entry => entry.Username == "bob").Uuid });
+        var bob = TestItems.HandleOf(Bob);
         var same = await RequestAsync(bob, file);
         var other = await RequestAsync(bob, !file);
 
@@ -151,10 +153,9 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
     public async Task The_prompt_names_which_one_is_asked_for()
     {
         await RequestAsync("work/github", file: true);
-        var file = _channel.LastPrompt!.Field;
         await RequestAsync("work/github", file: false);
 
-        Assert.Equal(("attachment notes.txt", "field attachment:notes.txt"), (file, _channel.LastPrompt!.Field));
+        Assert.Equal([RequestSubject.OfAttachment(_file), RequestSubject.OfField(_field)], _channel.Questions.Select(question => Assert.Single(question.Ask.Keys).Field));
     }
 
     private async Task<CredentialReply> RequestAsync(string entry, bool file)

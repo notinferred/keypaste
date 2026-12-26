@@ -5,6 +5,9 @@ namespace Keypaste.Core.Approval;
 /// <summary>Reading an <see cref="ApprovalAnswer"/> the one safe way.</summary>
 public static class ApprovalAnswers
 {
+    /// <summary>What the line of a request says that its agent ended before the person answered, which closes its card.</summary>
+    public const string StoppedWaiting = "the agent stopped waiting before anybody answered";
+
     /// <summary>Whether the answer releases anything. Every other value is a denial.</summary>
     public static bool Releases(this ApprovalAnswer answer) =>
         answer is ApprovalAnswer.ApprovedOnce;

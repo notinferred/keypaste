@@ -77,9 +77,6 @@ internal static class ToolText
     internal static string AskAlone(EnvReference key) =>
         $"{key.Project}/{key.Profile} has no single value for {key.Key}, so nobody was asked. Ask for {KpReferences.For(key.Project, key.Profile, key.Key)} by itself.";
 
-    internal static string UseOnce(EnvReference key) =>
-        $"Within 2 minutes, call run with project {key.Project}, environment {key.Profile} and keys [{key.Key}]. It isn't saved.";
-
     internal const string NotTogether = "No visible match for at least one of these, or they aren't linked by a project or site. Nobody was asked. Ask for them one at a time.";
 
     // Why nothing was given.

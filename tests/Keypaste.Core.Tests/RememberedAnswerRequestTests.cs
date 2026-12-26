@@ -138,30 +138,29 @@ public sealed class RememberedAnswerRequestTests : IDisposable
 
         var reply = await RequestAsync("work/github", "password", label: null);
 
-        Assert.False(_channel.LastPrompt!.OffersAlways);
+        Assert.Equal(AskerKind.AllAgents, _channel.LastAsk!.Who.Kind);
         Assert.Equal((AuditDecision.Denied, null), (reply.Decision, reply.Value));
         Assert.Equal(before, _rules.Rules.Sentences);
     }
 
     [Theory]
-    [InlineData(AlwaysAllowLasts.UntilRemoved, "a person approved this request and always allows this item's field to this agent")]
-    [InlineData(AlwaysAllowLasts.UntilLocked, ApproverHandler.ApprovedUntilLocked)]
-    public async Task Always_allow_on_the_prompt_releases_now_and_then_without_asking(AlwaysAllowLasts lasts, string because)
+    [InlineData(false, ApproverHandler.KeptForLater)]
+    [InlineData(true, ApproverHandler.KeptUntilLocked)]
+    public async Task Always_allow_on_the_prompt_releases_now_and_then_without_asking(bool untilLocked, string because)
     {
-        _rules.Rules = TestRules.Open with { AlwaysAllowLasts = lasts };
+        _channel.Keep = yes => yes with { Until = untilLocked ? AccessEnd.AtLock : null };
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
 
         var first = await RequestAsync("work/github", "password");
         var second = await RequestAsync("work/github", "password");
 
-        Assert.True(_channel.LastPrompt!.OffersAlways);
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, _password), (first.Decision, first.Method, first.Value));
-        Assert.Equal(because, first.Reason);
+        Assert.StartsWith(because, first.Reason, StringComparison.Ordinal);
         Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, _password), (second.Decision, second.Method, second.Value));
         Assert.Equal(1, _channel.Asked);
         var kept = Assert.Single(_rules.Rules.Sentences.Access, said => said.Who == Who.Agent(_agent));
         Assert.Equal((AccessActions.Read, AccessRule.Allow, RequestSubject.OfField("password")), (kept.Actions, kept.Answer, kept.Place.Field));
-        Assert.Equal(lasts == AlwaysAllowLasts.UntilLocked ? AccessEnd.AtLock : null, kept.End);
+        Assert.Equal(untilLocked ? AccessEnd.AtLock : null, kept.End);
     }
 
     /// <summary>A kept answer is for the field that was asked about: another field of the item, and a command using this one, still ask.</summary>
@@ -316,7 +315,7 @@ public sealed class RememberedAnswerRequestTests : IDisposable
     private void PickBobAlways()
     {
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
-        _channel.Pick = prompt => prompt.Candidates.ToList().FindIndex(candidate => candidate.Username == "bob");
+        _channel.Pick = ask => ask.Keys.FirstOrDefault(key => key.Item == Uuid("bob"));
     }
 
     /// <summary>An item set to never is left out of the pick, and the one that is left is asked about by itself.</summary>
@@ -364,7 +363,7 @@ public sealed class RememberedAnswerRequestTests : IDisposable
 
         Assert.Equal(AuditMethod.Blocked, reply.Method);
         Assert.Contains("to Never for this agent, for everything", reply.Reason, StringComparison.Ordinal);
-        Assert.Null(_channel.LastRunPrompt);
+        Assert.Empty(_channel.Questions);
     }
 
     private AccessPlace Password => new() { Item = GithubId, Field = RequestSubject.OfField("password") };

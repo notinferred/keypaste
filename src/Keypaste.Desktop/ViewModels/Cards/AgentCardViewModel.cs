@@ -4,6 +4,7 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
 
@@ -25,8 +26,9 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <param name="clock">The clock.</param>
     /// <param name="clipboard">Where a key the person types is pasted from, or null for none.</param>
     /// <param name="otherValue">Reads the other environment's value (<see cref="AgentAsk.AlsoIn"/>) once the person asks for it.</param>
-    internal AgentCardViewModel(AgentAsk ask, IAccessReader access, TimeProvider clock, IAppClipboard? clipboard = null, Func<string?>? otherValue = null)
-        : this(ask, null, access, clock, clipboard, otherValue)
+    /// <param name="canKeep">Whether a yes for later can be kept.</param>
+    internal AgentCardViewModel(AgentAsk ask, IAccessReader access, TimeProvider clock, IAppClipboard? clipboard = null, Func<string?>? otherValue = null, bool canKeep = true)
+        : this(ask, null, access, clock, clipboard, otherValue, canKeep)
     {
     }
 
@@ -35,14 +37,14 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <param name="access">What decides.</param>
     /// <param name="clock">The clock.</param>
     internal AgentCardViewModel(AgentSuggestion suggestion, IAccessReader access, TimeProvider clock)
-        : this(suggestion.Yes.Ask, suggestion, access, clock, null, null)
+        : this(suggestion.Yes.Ask, suggestion, access, clock, null, null, canKeep: true)
     {
     }
 
-    private AgentCardViewModel(AgentAsk ask, AgentSuggestion? suggestion, IAccessReader access, TimeProvider clock, IAppClipboard? clipboard, Func<string?>? otherValue)
+    private AgentCardViewModel(AgentAsk ask, AgentSuggestion? suggestion, IAccessReader access, TimeProvider clock, IAppClipboard? clipboard, Func<string?>? otherValue, bool canKeep)
         : base(new RequesterIdentity(AskWords.AgentName(ask.Agent), null))
     {
-        (Ask, Suggestion, _access, _clock, _otherValue) = (ask, suggestion, access, clock, otherValue);
+        (Ask, Suggestion, _access, _clock, _otherValue, CanKeep) = (ask, suggestion, access, clock, otherValue, canKeep);
         IsChoosing = suggestion is not null;
         Words = AskWords.Of(ask);
         DetailsOpen = Words.IsCut;
@@ -168,6 +170,9 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>Whether the person types a value.</summary>
     internal bool HasValue => Value is not null;
 
+    /// <summary>What the empty field says where the value takes the place of one that is there.</summary>
+    internal string? ValuePlaceholder => Ask.IsOverAKey ? Strings.NewValue : null;
+
     /// <summary>Fills the value with one keypaste makes.</summary>
     internal RelayCommand GenerateCommand { get; }
 
@@ -184,7 +189,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     internal string DenyLabel => Ask.For switch
     {
         AskedFor.Add => "Not now",
-        AskedFor.Pick => "None",
+        AskedFor.Pick or AskedFor.PickToRead => "None",
         _ => "Deny",
     };
 
@@ -194,13 +199,16 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>The answer for this one time.</summary>
     internal string OnceLabel => Ask.For switch
     {
-        AskedFor.Add => "Save",
+        AskedFor.Add => Ask.IsOverAKey ? "Replace" : "Save",
         AskedFor.MoveIn => "Move it",
         _ => "Allow once",
     };
 
     /// <summary>Whether the card counts down: not while the person types a key or chooses what Always allow covers.</summary>
     internal bool HasTimer => (IsAsking || IsSuggestion) && Value is null && !IsExpired;
+
+    /// <inheritdoc/>
+    internal override bool StaysOnceEnded => false;
 
     /// <inheritdoc/>
     protected override string AtTheEnd => "Joins the waiting list";
@@ -280,7 +288,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     }
 
     // One key found with several values, which their names can't tell apart.
-    private static bool IsOneKey(AgentAsk ask) => ask.Keys.Count > 1 && ask.Keys.All(key => string.Equals(key.Name, ask.Keys[0].Name, StringComparison.Ordinal));
+    private static bool IsOneKey(AgentAsk ask) => ask.For == AskedFor.Pick && ask.Keys.Count > 1 && ask.Keys.All(key => string.Equals(key.Name, ask.Keys[0].Name, StringComparison.Ordinal));
 
     private string LastUsed(AskedKey key) => SettingWords.Used(key.LastUsed, _clock.GetLocalNow());
 }

@@ -1,15 +1,14 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
-using Keypaste.Core.Approval;
+using Avalonia;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Settings;
@@ -53,24 +52,10 @@ public sealed class InterfaceZoomTests
         }
     });
 
-    private static RunPrompt Run(string reason = "Run the migration.") => new()
+    private static AgentCardWindow Open(string reason = "Run the migration.", ScreenArea? area = null)
     {
-        Client = "claude-code",
-        Label = "work laptop",
-        Reason = reason,
-        ReasonWasTruncated = false,
-        ReasonWasAltered = false,
-        Program = "/usr/local/bin/npm",
-        Command = "npm run migrate",
-        Directory = "/home/maya/acme/api",
-        Project = "acme-api",
-        Profile = "dev",
-        Variables = [new("DATABASE_URL", "env/acme-api/.env", "DATABASE_URL")],
-    };
-
-    private static RunApprovalWindow Open(RunPrompt prompt, ScreenArea? area = null)
-    {
-        var window = new RunApprovalWindow(new RunApprovalViewModel(prompt));
+        using AgentCardSample on = new();
+        var window = new AgentCardWindow(on.Card(on.Migrate() with { Reason = reason }));
 
         if (area is not null)
         {
@@ -403,13 +388,13 @@ public sealed class InterfaceZoomTests
     [Fact]
     public Task A_prompt_scales_as_a_whole_with_its_layout_fixed_and_nothing_focused() => HeadlessSession.On(() =>
     {
-        var actual = Open(Run());
+        var actual = Open();
         var actualSize = actual.ClientSize;
         var deny = InWindow(actual.FindControl<Button>("Deny")!, actual);
         actual.Close();
 
         InterfaceZoom.Set(125);
-        var zoomed = Open(Run());
+        var zoomed = Open();
         var button = zoomed.FindControl<Button>("Deny")!;
 
         Assert.Equal(actualSize.Width * 1.25, zoomed.ClientSize.Width, 1d);
@@ -425,12 +410,13 @@ public sealed class InterfaceZoomTests
     public Task A_long_reason_cannot_change_a_zoomed_prompts_size_or_move_its_buttons() => HeadlessSession.On(() =>
     {
         InterfaceZoom.Set(200);
-        var brief = Open(Run());
+        // Two lines, the most the box for the agent's words shows.
+        var brief = Open("Run the migration that adds the new tables, then check that the shop still starts with them.");
         var size = brief.ClientSize;
         var deny = InWindow(brief.FindControl<Button>("Deny")!, brief);
         brief.Close();
 
-        var longest = Open(Run(new string('x', 4000)));
+        var longest = Open(new string('x', 4000));
 
         Assert.Equal(size, longest.ClientSize);
         Assert.Equal(deny, InWindow(longest.FindControl<Button>("Deny")!, longest));
@@ -445,7 +431,7 @@ public sealed class InterfaceZoomTests
     {
         InterfaceZoom.Set(200);
         var area = new ScreenArea(new PixelRect(0, 0, width, height), scaling);
-        var window = Open(Run(string.Concat(Enumerable.Repeat("Run the migration. ", 100))), area);
+        var window = Open(string.Concat(Enumerable.Repeat("Run the migration. ", 100)), area);
 
         Assert.True(window.ClientSize.Width <= area.Size.Width + 1, $"{window.ClientSize} on {area.Size}");
         Assert.True(window.ClientSize.Height <= area.Size.Height + 1, $"{window.ClientSize} on {area.Size}");
@@ -453,7 +439,7 @@ public sealed class InterfaceZoomTests
         foreach (var name in new[] { "Deny", "AllowOnce", "AllowOnce", "ReasonText" })
         {
             var control = window.FindControl<Control>(name)!;
-            var box = name == "ReasonText" ? control.FindAncestorOfType<Border>()! : control;
+            var box = name == "ReasonText" ? control.FindAncestorOfType<ScrollViewer>()! : control;
             Assert.True(new Rect(window.ClientSize).Contains(InWindow(box, window)), $"{name} at {InWindow(box, window)} in {window.ClientSize}");
         }
 
@@ -464,7 +450,7 @@ public sealed class InterfaceZoomTests
     [Fact]
     public Task Zooming_while_a_prompt_is_open_moves_nothing_under_the_pointer() => HeadlessSession.On(() =>
     {
-        var window = Open(Run());
+        var window = Open();
         var size = window.ClientSize;
         var approve = InWindow(window.FindControl<Button>("AllowOnce")!, window);
 

@@ -36,7 +36,6 @@ public sealed class LateAnswerTests : IDisposable
     private readonly OwnerLog _log;
     private readonly SessionLifetime _lifetime = new("session-one");
     private readonly SessionAuthority _authority;
-    private readonly SessionValues _values;
     private readonly ConcurrentQueue<SaveEnd> _ends = [];
     private AgentSave? _fails;
     private string _session = string.Empty;
@@ -54,7 +53,6 @@ public sealed class LateAnswerTests : IDisposable
 
         Vault? Unlocked(SessionLifetime asked) => ReferenceEquals(asked, _lifetime) && asked.IsLive ? _vault : null;
 
-        _values = new SessionValues(_gate, (_, apply) => OwnersWrite.To(_vault, apply, null), _clock, narrate: null);
         _authority = new SessionAuthority(
             VaultIdentity.Of(_directory, VaultPath),
             () => _lifetime.IsLive ? _lifetime : null,
@@ -63,7 +61,7 @@ public sealed class LateAnswerTests : IDisposable
             new SessionEnvironments(_gate, Unlocked, _clock, null),
             clock: _clock,
             saver: new SessionSaver(_gate, Unlocked, (_, apply) => OwnersWrite.To(_vault, apply, _fails), _clock, narrate: null, ended: _ends.Enqueue),
-            values: _values);
+            values: new SessionValues(_gate, (_, apply) => OwnersWrite.To(_vault, apply, null), narrate: null));
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -159,8 +157,10 @@ public sealed class LateAnswerTests : IDisposable
         async Task<ApprovalAnswer> SetAsync(string asked, string uuid)
         {
             LateAsk.Current = new LateAsk(_connection, finishes: false, asked, string.Empty);
-            var prompt = SetPrompt.For("Claude Code", "claude-code", [(_github with { Uuid = uuid }, "password"), (_github with { Uuid = uuid }, "username")], "deploy");
-            return await _gate.AskAsync([uuid], prompt, Token, "claude-code");
+            var question = CardAnswers.Question(_github);
+            var key = question.Ask.Keys[0] with { Item = uuid };
+            question = question with { Ask = question.Ask with { Keys = [key, key with { Name = "username", Field = "username" }] } };
+            return (await _gate.AskAsync([uuid], question, Token, "claude-code")).Answer;
         }
     }
 
@@ -359,11 +359,10 @@ public sealed class LateAnswerTests : IDisposable
     [InlineData("lock")]
     [InlineData("disconnect")]
     [InlineData("quit")]
-    public async Task A_value_waiting_to_be_saved_is_let_go_once_it_is_answered_or_can_no_longer_be(string end)
+    public async Task A_value_waiting_to_be_saved_is_saved_only_by_a_yes_and_waits_no_longer_than_its_question(string end)
     {
         await UnansweredAsync(() => SaveAsync(_supplied));
-        var kept = Assert.Single(_gate.Open);
-        Assert.Equal(_supplied, Held());
+        Assert.Single(_gate.Open);
 
         switch (end)
         {
@@ -387,7 +386,7 @@ public sealed class LateAnswerTests : IDisposable
                 break;
         }
 
-        await Eventually.HoldsAsync(() => Held().Length == 0 && _gate.Open.Count == 0, TimeSpan.FromSeconds(10), "the value was still held");
+        await Eventually.HoldsAsync(() => _gate.Open.Count == 0, _patience, "the question was still open");
 
         if (end == "save")
         {
@@ -397,8 +396,6 @@ public sealed class LateAnswerTests : IDisposable
         {
             Assert.Equal("first-password", _vault.Find(_github)!.Password);
         }
-
-        string Held() => ((SuppliedValuePrompt)kept.Prompt).Value.Text;
     }
 
     [Fact]
@@ -410,6 +407,123 @@ public sealed class LateAnswerTests : IDisposable
         Assert.Equal(AuditMethod.TimedOut, (await UnansweredAsync(() => SaveAsync())).Method);
 
         Assert.Empty(_gate.Open);
+    }
+
+    /// <summary>A tool ends a call on its own after about a minute, so a request behind another card is answered within one window and stays for the person.</summary>
+    [Fact]
+    public async Task A_request_behind_another_card_is_answered_in_time_and_its_card_waits_on_for_the_person()
+    {
+        var up = OtherAsync("one");
+        var first = await _person.NextAsync();
+        var behind = AskAsync("deploy");
+        await Eventually.HoldsAsync(() => _gate.InLine == 2, _patience, "the second never joined");
+
+        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultWindowSeconds - 5));
+        first.TrySetResult(ApprovalAnswer.Denied);
+        await up;
+        var second = await _person.NextAsync();
+        _clock.Advance(TimeSpan.FromSeconds(5));
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.TimedOut), await DecidedAsync(behind));
+        second.TrySetResult(ApprovalAnswer.ApprovedOnce);
+        var collected = await EventuallyAsync(() => AskAsync("deploy", waits: false), reply => reply.Decision == AuditDecision.Granted);
+        Assert.Equal("first-password", collected.Value);
+        Assert.Equal(2, _person.Shown);
+    }
+
+    /// <summary>The time a call waited for the unlock is part of what its tool gives it, so what is left of a window is all its card gets of it.</summary>
+    [Fact]
+    public async Task A_request_that_waited_for_the_unlock_is_answered_in_what_is_left_of_the_call()
+    {
+        await AttachedAsync(_connection, waited: TimeSpan.FromSeconds(30));
+        var asked = AskAsync("deploy", attaches: false);
+        var card = await _person.NextAsync();
+        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultWindowSeconds - 30));
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.TimedOut), await DecidedAsync(asked));
+        Assert.Equal(1, _gate.InLine);
+        card.TrySetResult(ApprovalAnswer.ApprovedOnce);
+        var collected = await EventuallyAsync(() => AskAsync("deploy", waits: false), reply => reply.Decision == AuditDecision.Granted);
+        Assert.Equal("first-password", collected.Value);
+    }
+
+    [Fact]
+    public async Task A_request_whose_turn_never_came_in_time_is_on_the_persons_list_once_its_card_went_unanswered()
+    {
+        var up = OtherAsync("one");
+        await _person.NextAsync();
+        var behind = AskAsync("deploy");
+        await Eventually.HoldsAsync(() => _gate.InLine == 2, _patience, "the second never joined");
+
+        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultWindowSeconds));
+        await up;
+        Assert.Equal((AuditDecision.Denied, AuditMethod.TimedOut), await DecidedAsync(behind));
+
+        await _person.NextAsync();
+        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultWindowSeconds));
+        await Eventually.HoldsAsync(() => _gate.Open.Count == 1, _patience, "the request never reached the list");
+    }
+
+    [Fact]
+    public async Task A_request_behind_another_card_is_answered_at_once_when_the_person_answers_in_time()
+    {
+        var up = OtherAsync("one");
+        var first = await _person.NextAsync();
+        var behind = AskAsync("deploy");
+        await Eventually.HoldsAsync(() => _gate.InLine == 2, _patience, "the second never joined");
+
+        first.TrySetResult(ApprovalAnswer.Denied);
+        await up;
+        (await _person.NextAsync()).TrySetResult(ApprovalAnswer.ApprovedOnce);
+
+        Assert.Equal("first-password", (await behind).Value);
+        Assert.Empty(_gate.Open);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_agent_that_stops_waiting_closes_its_card_and_keeps_nothing(bool isBehindAnother)
+    {
+        using var gaveUp = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var up = isBehindAnother ? OtherAsync("one") : Task.FromResult(new CardAnswer(ApprovalAnswer.Denied));
+        var first = isBehindAnother ? await _person.NextAsync() : null;
+        await AttachedAsync(_connection);
+        var asked = AskAsync("deploy", attaches: false, token: gaveUp.Token);
+
+        if (isBehindAnother)
+        {
+            await Eventually.HoldsAsync(() => _gate.InLine == 2, _patience, "the second never joined");
+            first!.TrySetResult(ApprovalAnswer.Denied);
+            await up;
+        }
+
+        var card = await _person.NextAsync();
+        await gaveUp.CancelAsync();
+        var reply = await asked;
+
+        Assert.Equal((AuditMethod.Cancelled, ApprovalAnswers.StoppedWaiting), (reply.Method, reply.Reason));
+        await Eventually.HoldsAsync(() => card.Task.IsCanceled && _gate.InLine == 0, _patience, "the card stayed up");
+        Assert.Empty(_gate.Open);
+    }
+
+    [Fact]
+    public async Task A_save_behind_another_card_is_answered_in_time_and_made_once_the_person_answers()
+    {
+        var up = OtherAsync("one");
+        var first = await _person.NextAsync();
+        var behind = SaveAsync();
+        await Eventually.HoldsAsync(() => _gate.InLine == 2, _patience, "the second never joined");
+
+        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultWindowSeconds - 5));
+        first.TrySetResult(ApprovalAnswer.Denied);
+        await up;
+        var second = await _person.NextAsync();
+        _clock.Advance(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(AuditMethod.TimedOut, (await behind).Method);
+        second.TrySetResult(ApprovalAnswer.ApprovedOnce);
+        await Eventually.HoldsAsync(() => _vault.Find(_github)!.Password == _typed, _patience, "the value was never saved");
     }
 
     [Fact]
@@ -430,10 +544,7 @@ public sealed class LateAnswerTests : IDisposable
         (await _person.NextAsync()).TrySetResult(ApprovalAnswer.Denied);
         await Task.WhenAll(up, next, repeated);
 
-        Assert.IsType<ApprovalPrompt>(shown);
-
-        Task<ApprovalAnswer> OtherAsync(string label) =>
-            _gate.AskAsync(label, ApprovalPrompt.For("Other", _github, "password", "deploy", label), Token, ApprovalGate.Asker(label, label)).AsTask();
+        Assert.Equal(AskedFor.Read, shown?.For);
     }
 
     [Fact]
@@ -473,12 +584,10 @@ public sealed class LateAnswerTests : IDisposable
         var asked = SaveAsync();
         var card = await _person.NextAsync();
         Assert.True(_vault.UpdateEntry(_github, new VaultEntry { GroupPath = _github.GroupPath, Title = _github.Title, Password = "second-password" }));
-        _vault.MarkSuppliedBy(_github, "password", new TypedMark("claude-code", "Claude Code", new DateOnly(2026, 12, 3)));
         _vault.Save();
         card.TrySetResult(ApprovalAnswer.ApprovedOnce);
 
         var fresh = await _person.NextAsync();
-        Assert.Equal("supplied by claude-code on 3 Dec 2026", ((SavePrompt)_person.Last!).Changed);
         Assert.Equal("second-password", _vault.Find(_github)!.Password);
         fresh.TrySetResult(ApprovalAnswer.ApprovedOnce);
 
@@ -492,7 +601,6 @@ public sealed class LateAnswerTests : IDisposable
     [InlineData(true)]
     public async Task A_late_save_to_another_item_of_the_stage_keeps_what_it_holds_by_then(bool filled)
     {
-        _person.Title = _keys.Title;
         await UnansweredAsync(() => ProjectSaveAsync());
 
         if (filled)
@@ -502,89 +610,16 @@ public sealed class LateAnswerTests : IDisposable
         }
 
         await AnsweredLaterAsync(ApprovalAnswer.ApprovedOnce);
-        await ProjectSaveAsync();
+        var asked = ProjectSaveAsync();
+
+        if (filled)
+        {
+            (await _person.NextAsync()).TrySetResult(ApprovalAnswer.Denied);
+        }
+
+        await asked;
 
         Assert.Equal(filled ? "persons-own" : _supplied, EnvResolution.List(_vault, "acme", "dev").Variables.Single(variable => variable.Key == "STRIPE_KEY").Value);
-    }
-
-    [Fact]
-    public async Task A_run_nobody_waited_for_keeps_the_value_typed_for_it()
-    {
-        _rules.Rules = TestRules.Open;
-        _values.HoldOneUse(new OneUseBinding("claude-code", "acme", "dev", "STRIPE_KEY"), _typed, _lifetime.Id);
-
-        Assert.Equal(SessionAuthority.NotAnsweredYet, (await RunAsync(waits: false)).Reason);
-        (await _person.NextAsync()).TrySetResult(ApprovalAnswer.ApprovedOnce);
-        var collected = await EventuallyAsync(() => RunAsync(waits: false), reply => reply.Method != AuditMethod.TimedOut);
-
-        Assert.Equal((EnvOutcome.Resolved, AuditMethod.Prompt), (collected.Set.Outcome, collected.Method));
-    }
-
-    [Theory]
-    [InlineData("run")]
-    [InlineData("deny")]
-    [InlineData("hour")]
-    [InlineData("lock")]
-    [InlineData("disconnect")]
-    [InlineData("quit")]
-    public async Task A_value_typed_for_a_run_waits_with_it_until_it_runs_or_no_longer_can(string end)
-    {
-        _rules.Rules = TestRules.Open;
-        _values.HoldOneUse(new OneUseBinding("claude-code", "acme", "dev", "STRIPE_KEY"), _typed, _lifetime.Id);
-        await UnansweredAsync(() => RunAsync(waits: true));
-        var kept = Assert.Single(_gate.Open);
-        Assert.Equal(_typed, Assert.Single(kept.Typed).Value);
-
-        switch (end)
-        {
-            case "run":
-                await AnsweredLaterAsync(ApprovalAnswer.ApprovedOnce);
-                Assert.Equal(_typed, (await RunAsync(waits: true)).Set.VariableOf("STRIPE_KEY")?.Value);
-                break;
-            case "deny":
-                await AnsweredLaterAsync(ApprovalAnswer.Denied);
-                break;
-            case "hour":
-                _clock.Advance(OpenQuestion.KeptFor);
-                break;
-            case "lock":
-                _lifetime.Dispose();
-                break;
-            case "disconnect":
-                _authority.Disconnected(_connection);
-                break;
-            default:
-                _gate.Dispose();
-                break;
-        }
-
-        await Eventually.HoldsAsync(() => kept.Typed.All(typed => typed.Value.Length == 0) && _gate.Open.Count == 0, _patience, "the value was still held");
-
-        if (end == "deny")
-        {
-            Assert.Equal("the person asked said no", (await RunAsync(waits: true)).Reason);
-        }
-    }
-
-    [Fact]
-    public async Task A_value_typed_for_a_run_goes_into_one_of_two_identical_runs()
-    {
-        _rules.Rules = TestRules.Open;
-        _values.HoldOneUse(new OneUseBinding("claude-code", "acme", "dev", "STRIPE_KEY"), _typed, _lifetime.Id);
-        await RunAsync(waits: false);
-        var card = await _person.NextAsync();
-        var both = Task.WhenAll(RunAsync(waits: true), RunAsync(waits: true));
-        card.TrySetResult(ApprovalAnswer.ApprovedOnce);
-        var next = _person.NextAsync();
-
-        // The later one is asked again only if it was waiting on the first card too.
-        if (await Task.WhenAny(both, next) == next)
-        {
-            (await next).TrySetResult(ApprovalAnswer.ApprovedOnce);
-        }
-
-        var outcomes = (await both).Select(run => run.Set.VariableOf("STRIPE_KEY")?.Value).Order().ToList();
-        Assert.Equal([null, _typed], outcomes);
     }
 
     [Theory]
@@ -594,7 +629,6 @@ public sealed class LateAnswerTests : IDisposable
     public async Task A_request_whose_card_is_up_has_no_second_one_when_its_agent_stops_waiting(string request)
     {
         _rules.Rules = TestRules.Open;
-        _values.HoldOneUse(new OneUseBinding("claude-code", "acme", "dev", "STRIPE_KEY"), _typed, _lifetime.Id);
         var asked = AnsweredAsync(waits: true);
         var card = await _person.NextAsync();
 
@@ -672,6 +706,9 @@ public sealed class LateAnswerTests : IDisposable
         Assert.Empty(_ends);
     }
 
+    private Task<CardAnswer> OtherAsync(string label) =>
+        _gate.AskAsync([label], CardAnswers.Question(_github, agent: label), Token, ApprovalGate.Asker(label, label)).AsTask();
+
     private static async Task<(AuditDecision, AuditMethod)> DecidedAsync(Task<CredentialReply> asked)
     {
         var reply = await asked;
@@ -711,14 +748,14 @@ public sealed class LateAnswerTests : IDisposable
         Assert.True(await opened);
     }
 
-    private async Task AttachedAsync(string connection, string? bridge = null)
+    private async Task AttachedAsync(string connection, string? bridge = null, TimeSpan waited = default)
     {
-        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Bridge = bridge, Client = new AttachClient("Claude Code", "2.1.0", "claude-code") }, connection, Token);
+        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Bridge = bridge, Waited = waited, Client = new AttachClient("Claude Code", "2.1.0", "claude-code") }, connection, Token);
         Assert.True(attached.Attached, attached.Reason);
         _session = attached.Session!;
     }
 
-    private async Task<CredentialReply> AskAsync(string reason, string field = "password", string connection = _connection, string? bridge = null, bool waits = true, bool attaches = true)
+    private async Task<CredentialReply> AskAsync(string reason, string field = "password", string connection = _connection, string? bridge = null, bool waits = true, bool attaches = true, CancellationToken? token = null)
     {
         if (attaches)
         {
@@ -728,7 +765,7 @@ public sealed class LateAnswerTests : IDisposable
         return await _authority.RequestAsync(
             new CredentialRequest { Entry = "work/github", Field = field, Reason = reason, Waits = waits, Exposure = ["**"], ClientName = "Claude Code", ClientLabel = "claude-code", Vault = VaultPath, Session = _session },
             connection,
-            Token);
+            token ?? Token);
     }
 
     private async Task<SaveReply> SaveAsync(string? value = null, bool waits = true)
@@ -757,7 +794,7 @@ public sealed class LateAnswerTests : IDisposable
         var program = OperatingSystem.IsWindows() ? @"C:\tools\npm.exe" : "/usr/bin/npm";
 
         return await _authority.ReleaseRunAsync(
-            new RunRequest { Program = program, Command = ["npm", "test"], Directory = _directory, Project = "acme", Keys = ["STRIPE_KEY"], Reason = "test", Waits = waits, Exposure = ["**"], ClientName = "Claude Code", ClientLabel = "claude-code", Vault = VaultPath, Session = _session },
+            new RunRequest { Program = program, Command = ["npm", "test"], Directory = _directory, Project = "acme", Keys = ["DATABASE_URL"], Reason = "test", Waits = waits, Exposure = ["**"], ClientName = "Claude Code", ClientLabel = "claude-code", Vault = VaultPath, Session = _session },
             _connection,
             Token);
     }
@@ -773,9 +810,7 @@ public sealed class LateAnswerTests : IDisposable
 
         internal int Shown => Volatile.Read(ref _shown);
 
-        internal object? Last { get; private set; }
-
-        internal string? Title { get; set; }
+        internal AgentAsk? Last { get; private set; }
 
         internal async Task<TaskCompletionSource<ApprovalAnswer>> NextAsync()
         {
@@ -784,27 +819,15 @@ public sealed class LateAnswerTests : IDisposable
             return card;
         }
 
-        public ValueTask<ApprovalAnswer> AskAsync(SetPrompt prompt, CancellationToken cancellationToken) => new(CardAsync(prompt, cancellationToken));
-
-        public ValueTask<ApprovalAnswer> AskAsync(RunPrompt prompt, CancellationToken cancellationToken) => new(CardAsync(prompt, cancellationToken));
-
-        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => new(CardAsync(prompt, cancellationToken));
-
-        public async ValueTask<SaveAnswer> AskToSaveAsync(SavePrompt prompt, CancellationToken cancellationToken) =>
-            new(await CardAsync(prompt, cancellationToken), _typed);
-
-        public async ValueTask<SuppliedAnswer> AskAsync(SuppliedValuePrompt prompt, CancellationToken cancellationToken) =>
-            new(await CardAsync(prompt, cancellationToken), Title is null ? 0 : prompt.Targets.ToList().FindIndex(target => target.Title == Title), Title is null);
-
-        private async Task<ApprovalAnswer> CardAsync(object prompt, CancellationToken cancellationToken)
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
-            Last = prompt;
+            Last = question.Ask;
             var card = new TaskCompletionSource<ApprovalAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
             using var withdrawn = cancellationToken.Register(() => card.TrySetCanceled(cancellationToken));
             Interlocked.Increment(ref _shown);
             _cards.Enqueue(card);
             _raised.Release();
-            return await card.Task;
+            return CardAnswers.To(question, await card.Task, typed: _typed);
         }
     }
 }

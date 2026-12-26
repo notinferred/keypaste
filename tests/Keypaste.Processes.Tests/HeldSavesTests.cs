@@ -78,7 +78,7 @@ public sealed class HeldSavesTests
         using (var bridge = McpBridge.Start(held.Workspace, label: "ci-held-drawn"))
         {
             var asked = bridge.Send("ask", Held.Request());
-            app.WaitFor("^prompt client");
+            app.WaitFor("^agent-card client=");
             app.Send("once");
             held.AssertReleased(bridge.Reply(asked));
         }

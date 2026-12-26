@@ -70,7 +70,6 @@ public sealed partial class PlainWordsTests
         said.Add(("Nearest", ToolText.Nearest(key, ["kp://acme/dev/STRIPE_TOKEN"])));
         said.Add(("NoValueYet", ToolText.NoValueYet(key)));
         said.Add(("AskAlone", ToolText.AskAlone(key)));
-        said.Add(("UseOnce", ToolText.UseOnce(key)));
         said.AddRange(RetiredTools.Names.Select(name => ($"an old name, {name}", RetiredTools.Instead(name))));
         said.Add(("RunNotStarted", ToolText.RunNotStarted("/usr/bin/npm", "no such file")));
         said.Add(("Invalid", ToolText.Invalid("reason", "must not be empty")));
