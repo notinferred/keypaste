@@ -109,6 +109,7 @@ internal sealed class AppCommands : IShellMenus
     private readonly IReadOnlyList<AppMenuEntry> _vaultMenu;
     private readonly IReadOnlyList<AppMenuEntry> _agentMenu;
     private readonly IReadOnlyList<AppCommand> _fieldActions;
+    private readonly IReadOnlyList<AppCommand> _fieldKey;
     private readonly IReadOnlyList<AppCommand> _fieldMore;
     private readonly IReadOnlyList<AppMenuEntry> _attachmentMenu;
     private readonly IReadOnlyList<AppMenuEntry> _variableMenu;
@@ -445,7 +446,8 @@ internal sealed class AppCommands : IShellMenus
             OnRow(Strings.Edit, row => RowKeys.GetEdit(row)?.CanExecute(null) == true, EditFrom) with { Icon = "pencil", Keys = Chord(Key.E) },
             Routed(Strings.CopyName, () => Items() is not null ? Target<ItemField>() : null, field => field.CopyNameCommand) with { Icon = "copy" },
         ];
-        _fieldMore = [generateField, pasteKey with { Keys = Chord(Key.V) }, importKey, typeAndRules, removeField];
+        _fieldKey = [pasteKey with { Keys = Chord(Key.V) }, importKey];
+        _fieldMore = [generateField, typeAndRules, removeField];
         _attachmentMenu = [saveAttachment, replaceAttachment, _line, removeAttachment];
         _variableMenu = [copyVariable, copyVariableReference, replaceVariable, _line, removeVariable];
         _itemVariableMenu = [copyVariable, copyVariableReference, replaceVariable, _line, openVariableItem, takeOutVariable, _line, removeVariable];
@@ -880,14 +882,24 @@ internal sealed class AppCommands : IShellMenus
         }
     }
 
-    /// <summary>A field's own menu, headed by its name (414): only what can run on it now, the rest of its commands under a line.</summary>
+    /// <summary>A field's own menu, headed by its name (414): only what can run on it now, a line between each two groups that hold something.</summary>
     private List<AppMenuEntry> FieldMenu(ItemField field)
     {
-        List<AppMenuEntry> Running(IReadOnlyList<AppCommand> commands) => [.. Bound(commands, field).OfType<AppCommand>().Where(command => command.CanRun())];
-        var more = Running(_fieldMore);
-        return more.Count == 0
-            ? [new AppMenuHeading(field.DisplayName), .. Running(_fieldActions)]
-            : [new AppMenuHeading(field.DisplayName), .. Running(_fieldActions), _line, .. more];
+        List<AppMenuEntry> menu = [new AppMenuHeading(field.DisplayName)];
+
+        foreach (var group in new[] { _fieldActions, _fieldKey, _fieldMore })
+        {
+            var running = Bound(group, field).OfType<AppCommand>().Where(command => command.CanRun()).ToList();
+
+            if (running.Count > 0 && menu.Count > 1)
+            {
+                menu.Add(_line);
+            }
+
+            menu.AddRange(running);
+        }
+
+        return menu;
     }
 
     /// <summary>A command that acts on the field's drawn row as its keys do.</summary>

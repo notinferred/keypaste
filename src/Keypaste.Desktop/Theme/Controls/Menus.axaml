@@ -99,7 +99,7 @@
       </Style>
     </ControlTheme>
 
-    <!-- A choice reports the held value. Its command can still ask, refuse or leave that value unchanged. -->
+    <!-- A choice reports the held value, its check in the icon's place where the menu has no icons. Its command can still ask, refuse or leave that value unchanged. -->
     <ControlTheme x:Key="ChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
       <Setter Property="IsChecked" Value="{ReflectionBinding IsChosen, Mode=OneWay}" />
       <Setter Property="HeaderTemplate">
@@ -112,6 +112,22 @@
           </Grid>
         </DataTemplate>
       </Setter>
+      <!-- An icon has the place before the name, so the check ends the row. Every row keeps its room, so a menu is as wide whatever is chosen. -->
+      <Style Selector="^:icon">
+        <Setter Property="HeaderTemplate">
+          <DataTemplate x:DataType="x:String">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource KpMenuDetailGap}">
+              <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+              <Panel Grid.Column="1" Width="{DynamicResource KpMenuIconSize}" VerticalAlignment="Center">
+                <ctl:KpIcon Name="PART_Check" Classes="choice-check" IsVisible="{Binding $parent[MenuItem].IsChecked}" />
+              </Panel>
+            </Grid>
+          </DataTemplate>
+        </Setter>
+        <Style Selector="^ /template/ TextBlock#PART_InputGestureText">
+          <Setter Property="IsVisible" Value="{Binding $parent[MenuItem].InputGesture, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </Style>
+      </Style>
     </ControlTheme>
 
     <!-- A label without its own spoken state names the selection through its status. -->

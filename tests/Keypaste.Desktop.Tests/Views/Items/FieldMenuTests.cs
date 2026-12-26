@@ -151,7 +151,7 @@ public sealed class FieldMenuTests
         Open(shell);
 
         var menu = RightClick(shell, Row(shell, "Private key"));
-        Assert.Equal(["Private key", "Edit", "Copy name", "-", "Paste a private key", "Import a file…", "Type and rules…", "Delete field"], Headers(menu));
+        Assert.Equal(["Private key", "Edit", "Copy name", "-", "Paste a private key", "Import a file…", "-", "Type and rules…", "Delete field"], Headers(menu));
         Assert.Equal(new KeyGesture(Key.V, _shown), menu.Items.OfType<MenuItem>().Single(row => row.Header as string == "Paste a private key").InputGesture);
         menu.Hide();
 
@@ -161,6 +161,24 @@ public sealed class FieldMenuTests
         shell.Window.KeyReleaseQwerty(PhysicalKey.V, _shown == KeyModifiers.Meta ? RawInputModifiers.Meta : RawInputModifiers.Control);
         Eventually.Holds(() => { RenderedShell.Drain(); return shell.Session.Unlocked!.ReadField(new EntryName(string.Empty, "box"), "Private key") == key + "\n"; }, TimeSpan.FromSeconds(10), "the key was not pasted");
         AutomationSurface.AssertNothingExposes(shell.Window, key.Split('\n')[1]);
+    });
+
+    /// <summary>In a vault that can't be changed a private key's own commands go with the line above them.</summary>
+    [Fact]
+    public Task A_private_keys_menu_in_a_read_only_vault_keeps_one_line() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-field-menu-key-read-only-", vault =>
+        {
+            Seed(vault);
+            vault.SetFields(new EntryName(string.Empty, "box"), [new FieldWrite("Private key", "not a key yet", Type: FieldType.PrivateKey)]);
+        });
+        var detail = Open(shell).Detail!;
+        using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, shell.Session.VaultPath!);
+        shell.Session.Changes.Look();
+        shell.Settle();
+        Assert.True(detail.IsReadOnlyVault);
+
+        Assert.Equal(["Private key", "Copy name", "-", "Type and rules…"], Headers(RightClick(shell, Row(shell, "Private key"))));
     });
 
     /// <summary>Each system's own keys are shown: ⌘ on a Mac, Ctrl elsewhere.</summary>
