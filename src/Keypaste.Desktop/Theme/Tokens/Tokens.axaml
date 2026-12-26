@@ -165,6 +165,8 @@
   <!-- Half of a common laptop's screen wide, so two windows sit side by side. -->
   <x:Double x:Key="KpWindowMinWidth">720</x:Double>
   <x:Double x:Key="KpWindowMinHeight">520</x:Double>
+  <!-- At 200% text on a 1080-line screen the window has 450 to 515; under this the whole window scrolls. -->
+  <x:Double x:Key="KpBodyMinHeight">440</x:Double>
   <x:Double x:Key="KpSideWidth">244</x:Double>
   <GridLength x:Key="KpSideColumn">244</GridLength>
   <x:Double x:Key="KpListWidth">320</x:Double>

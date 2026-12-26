@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Sheets;
 
-/// <summary>In the smallest window, a sheet that brings variables in keeps its sides inside the window and its buttons whole, whatever scrolls between.</summary>
+/// <summary>In the smallest window, a sheet that can grow long keeps its sides inside the window and its buttons whole, whatever scrolls between.</summary>
 [Collection(nameof(ScreenDrawing))]
 [Trait("Level", "UI")]
 public sealed class SheetsInTheSmallestWindowTests
@@ -39,6 +39,26 @@ public sealed class SheetsInTheSmallestWindowTests
         shell.Settle();
 
         AssertFits(shell, shell.Named<Button>("SavePaste"));
+    });
+
+    /// <summary>At 200% a 1080-line screen leaves the window less than its usual least height, where a saved search's conditions scroll and its buttons stay.</summary>
+    [Fact]
+    public Task A_saved_searchs_editor_fits_the_least_height_a_screen_leaves() => HeadlessSession.On(() =>
+    {
+        using var shell = Opened();
+        shell.Window.MinHeight = 0;
+        shell.Window.Width = WindowChrome.MinimumWidth;
+        shell.Window.Height = 440;
+        shell.Shell.NewSmartGroupCommand.Execute(null);
+
+        for (var more = 0; more < 4; more++)
+        {
+            shell.Shell.SmartGroupEditor!.AddConditionCommand.Execute(null);
+        }
+
+        shell.Settle();
+
+        AssertFits(shell, shell.Named<Button>("SaveSmartGroup"));
     });
 
     private static RenderedShell Opened() => new("keypaste-smallest-sheets-", vault =>

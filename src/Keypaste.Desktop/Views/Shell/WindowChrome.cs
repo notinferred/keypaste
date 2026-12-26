@@ -30,6 +30,9 @@ internal static class WindowChrome
     /// <inheritdoc cref="MinimumWidth"/>
     public static double MinimumHeight => Token.Of<double>("KpWindowMinHeight");
 
+    /// <summary>The least height everything in the window lays out in, for a screen too short for <see cref="MinimumHeight"/> at the zoom.</summary>
+    public static double BodyMinimumHeight => Token.Of<double>("KpBodyMinHeight");
+
     /// <summary>The sidebar's full width.</summary>
     public static double SidebarWidth => Token.Of<double>("KpSideWidth");
 
