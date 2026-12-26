@@ -388,8 +388,9 @@ public sealed class LockedAppTests
         await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1 && clock.PendingTimers >= 2, _wait, "the request never waited on the unlock screen");
 
         approver.Start();
-        clock.Advance(TimeSpan.FromSeconds(5));
+        // Unlocked first: the bridge looks again only as this clock moves, and it moves once.
         waiting.Unlocked(harness.VaultPath);
+        clock.Advance(TimeSpan.FromSeconds(5));
         await asking.WaitAsync(_wait, Token);
         await client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask().WaitAsync(_wait, Token);
 
