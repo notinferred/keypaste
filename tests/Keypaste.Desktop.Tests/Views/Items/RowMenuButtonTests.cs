@@ -430,7 +430,7 @@ public sealed class RowMenuButtonTests
         shell.Settle();
         Assert.True(detail.IsReadOnlyVault);
 
-        foreach (var (label, offered) in new[] { ("LONG_SECRET", new[] { "LONG_SECRET", "Copy", "Reveal", "Copy name", "-", "Type and rules…" }), ("Region", ["Region", "Copy", "Copy name", "-", "Type and rules…"]), ("Active", ["Active", "Copy name", "-", "Type and rules…"]) })
+        foreach (var (label, offered) in new[] { ("LONG_SECRET", new[] { "LONG_SECRET", "Copy", "Reveal", "Copy name", "-", "Type…" }), ("Region", ["Region", "Copy", "Copy name", "-", "Type…"]), ("Active", ["Active", "Copy name", "-", "Type…"]) })
         {
             var row = Row(shell, label);
             shell.Hover(row);

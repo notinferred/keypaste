@@ -206,12 +206,13 @@ public sealed class UnansweredRequestsTests
     {
         await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
         using var list = List(app);
-        await LeftUnansweredAsync(app, app.AskSave());
-        await PromptedApp.UntilAsync(() => list.HasRows);
+        await using var other = await app.ConnectAsync();
+        await LeftForAnotherAsync(app, app.AskSave(), () => app.Ask(other));
+        await PromptedApp.UntilAsync(() => list.Rows.Count == 2);
         Assert.Equal("Add WEBHOOK_SECRET to ci prod", list.Rows[0].Asks);
 
         var opened = list.Rows[0].OpenCommand.ExecuteAsync(null);
-        var card = await app.PromptAsync(2);
+        var card = await app.PromptAsync(3);
         var save = (AgentCardViewModel)card.DataContext!;
         Assert.Empty(save.Afterwards);
         save.Value!.Type('x');
@@ -311,6 +312,7 @@ public sealed class UnansweredRequestsTests
     public Task A_card_with_a_value_to_type_makes_room_for_another_request_only_while_it_is_untouched(bool isBegun) => HeadlessSession.On(async () =>
     {
         await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        await using var other = await app.ConnectAsync();
         var saving = app.AskSave();
         var card = await app.PromptAsync();
 
@@ -319,7 +321,7 @@ public sealed class UnansweredRequestsTests
             ((AgentCardViewModel)card.DataContext!).Value!.Type('x');
         }
 
-        var asking = app.Ask();
+        var asking = app.Ask(other);
         await PromptedApp.UntilAsync(() => app.Turns.Requests == 2);
         app.Clock.Advance(ApprovalLimits.Default.Window);
         await saving.WaitAsync(_wait, Token);
@@ -363,6 +365,20 @@ public sealed class UnansweredRequestsTests
         await asked.WaitAsync(_wait, Token);
         await PromptedApp.WithdrawnAsync(card);
         return card;
+    }
+
+    // A card with a value to type steps aside only for another request, whose own card then runs out of time too.
+    private static async Task LeftForAnotherAsync(PromptedApp app, Task saving, Func<Task> ask)
+    {
+        var card = await app.PromptAsync();
+        var asking = ask();
+        await PromptedApp.UntilAsync(() => app.Turns.Requests == 2);
+        app.Clock.Advance(ApprovalLimits.Default.Window);
+        await Task.WhenAll(saving, asking).WaitAsync(_wait, Token);
+        await PromptedApp.WithdrawnAsync(card);
+        var next = await app.PromptAsync(2);
+        app.Clock.Advance(ApprovalLimits.Default.Window);
+        await PromptedApp.WithdrawnAsync(next);
     }
 
     private static T Named<T>(Window window, string name)

@@ -54,8 +54,12 @@ public sealed class WaitingScreensExport
         shell.Current = Destinations.Of(DestinationKind.AgentActivity);
         Draw("2-one-waiting");
 
-        await LeaveAsync(app, () => app.AskSave("logins/old mail login", "RECOVERY_CODE"), TimeSpan.FromMinutes(3));
-        await LeaveAsync(app, () => app.Ask(), TimeSpan.FromMinutes(1));
+        // A card with a value to type steps aside only for another request.
+        var saving = app.AskSave("logins/old mail login", "RECOVERY_CODE");
+        await app.PromptAsync(2);
+        app.Clock.Advance(TimeSpan.FromMinutes(3));
+        await LeaveAsync(app, () => app.Ask(other), TimeSpan.FromMinutes(1));
+        await saving;
         Draw("3-three-waiting");
 
         await OpenedAsync(0, "5-run-card-from-the-list");

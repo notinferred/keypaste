@@ -684,7 +684,7 @@ internal sealed class SessionHost : IDisposable
             Action<string>? alwaysAllowNotKept = null)
         {
             var auditPath = KeypasteHome.AuditPath(session.Home);
-            AuditOpener? audit = new(auditPath, auditWritten);
+            AuditOpener? audit = new(auditPath, session.Clock, auditWritten);
             SessionServer? server = null;
 
             try
@@ -824,7 +824,7 @@ internal sealed class SessionHost : IDisposable
     /// The home's audit log, opened at the first request or a Run's check before its card, so an
     /// unlock alone creates no log, and tried again at the next after an open that failed.
     /// </summary>
-    private sealed class AuditOpener(string path, Action written) : IDisposable
+    private sealed class AuditOpener(string path, TimeProvider clock, Action written) : IDisposable
     {
         private readonly Lock _gate = new();
         private AuditLog? _log;
@@ -870,7 +870,7 @@ internal sealed class SessionHost : IDisposable
 
                 if (_log is null && !_disposed)
                 {
-                    if (AuditLog.TryOpen(path, TimeProvider.System, out var log, out var error))
+                    if (AuditLog.TryOpen(path, clock, out var log, out var error))
                     {
                         _log = log;
                         log.AppendFinished += NoteAppend;

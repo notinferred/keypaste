@@ -151,7 +151,7 @@ public sealed class FieldMenuTests
         Open(shell);
 
         var menu = RightClick(shell, Row(shell, "Private key"));
-        Assert.Equal(["Private key", "Edit", "Copy name", "-", "Paste a private key", "Import a file…", "-", "Type and rules…", "Delete field"], Headers(menu));
+        Assert.Equal(["Private key", "Edit", "Copy name", "-", "Paste a private key", "Import a file…", "-", "Type…", "Delete field"], Headers(menu));
         Assert.Equal(new KeyGesture(Key.V, _shown), menu.Items.OfType<MenuItem>().Single(row => row.Header as string == "Paste a private key").InputGesture);
         menu.Hide();
 
@@ -178,7 +178,7 @@ public sealed class FieldMenuTests
         shell.Settle();
         Assert.True(detail.IsReadOnlyVault);
 
-        Assert.Equal(["Private key", "Copy name", "-", "Type and rules…"], Headers(RightClick(shell, Row(shell, "Private key"))));
+        Assert.Equal(["Private key", "Copy name", "-", "Type…"], Headers(RightClick(shell, Row(shell, "Private key"))));
     });
 
     /// <summary>Each system's own keys are shown: ⌘ on a Mac, Ctrl elsewhere.</summary>
