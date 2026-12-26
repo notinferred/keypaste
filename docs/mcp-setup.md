@@ -43,7 +43,7 @@ A tool that was already open loads keypaste after the step its line names, such 
 
 ## 3. Open the vault in the app
 
-Open the keypaste app and unlock the vault. The app is what answers agents: with the vault open in no app, every request is refused, and the agent is told to ask you to open keypaste to answer.
+Open the keypaste app and unlock the vault. In Agents, choose the tool you set up and press Connect: this vault shows it nothing until then, and so does each other vault you want it to use. The app is what answers agents: with the vault open in no app, every request is refused, and the agent is told to ask you to open keypaste to answer.
 
 ## 4. Check it
 
@@ -61,7 +61,7 @@ Each line that needs you ends with the command or step that fixes it.
 
 ## From the desktop app
 
-In Agents, + (Connect an AI tool…) lists the tools found on this computer, starting none until you pick it. Connect… beside one shows what it changes and, with more than one vault, asks which it can reach: All vaults, including vaults you add later, or Only these. Connect writes it. A connected tool has Repair… and Disconnect….
+In Agents, + (Connect an AI tool…) lists the tools found on this computer. Pick one and choose Continue to see the command or lines that set it up; copy them, or let keypaste run it. That also connects the tool in the open vault. A connected tool has Repair… and Disconnect….
 
 ## Claude Desktop's extension
 
@@ -73,7 +73,7 @@ Each release from 1.1.0 also has `keypaste-<version>.mcpb`, keypaste's extension
 keypaste setup --remove
 ```
 
-Or Disconnect… in Agents, which asks first, showing exactly the lines it removes from the tool's settings file, or the tool's own command it runs, with Cancel as the default. Its rules in keypaste stay. Neither erases what an agent already received; rotate a credential at its provider when that matters.
+Or Disconnect… in Agents, which first shows the command or lines that take keypaste out of the tool. What the tool could use without asking ends in every vault, and what you set to Never stays; `setup --remove` leaves both as they are. Neither erases what an agent already received; rotate a credential at its provider when that matters.
 
 ## Next steps
 

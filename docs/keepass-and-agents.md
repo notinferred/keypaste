@@ -18,9 +18,9 @@ A coding agent that needs a credential often asks you to paste it into the chat,
 
 **Agents can ask.** Your AI tool starts `keypaste mcp`, a bridge that holds no vault. You unlock the vault where you approve: in the keypaste app. An agent cannot make keypaste ask for the master password.
 
-**An agent sees names, not values.** It sees each item's title, group, tags and URL, and cannot name an item outside that.
+**An agent sees names, not values.** Once connected in the vault, it sees the title, group, tags and URL of your projects' items, and of others you add.
 
-**You decide each value.** The agent's [settings](policy.md) set each field type to Ask, Allow or Block: text, URLs and the like are given and logged by default, secrets are asked, and private keys and passkeys are blocked. Silence for 45 seconds denies ([Approvals](approvals.md)).
+**You decide each value.** The agent's [settings](policy.md) say for each place whether it asks, gets the value without asking or never gets it. Until you set anything every value asks, and private keys and passkeys are never read into the conversation. Silence for 45 seconds denies ([Approvals](approvals.md)).
 
 The app asks in a window of its own: it names the agent, the item, its group and the field, and shows the agent's reason as the agent's claim, not keypaste's. You choose Deny, Allow once or Always allow.
 

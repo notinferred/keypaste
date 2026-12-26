@@ -37,7 +37,7 @@ At the value prompt, paste this fake key:
 sk_test_EXAMPLE_ONLY_not_a_real_key_0000
 ```
 
-The key is now a variable of the project `demo`, which an agent with no settings of its own can see.
+The key is now a variable of the project `demo`, whose names a connected agent can see.
 
 ## 2. Connect Claude Code
 
@@ -49,14 +49,14 @@ claude mcp add --transport stdio --scope local keypaste \
 ```
 
 - `--client-label claude-code` is the name the log records and the agent's [settings](policy.md) follow.
-- With no `--expose`, the bridge reaches only environment variables, where `project set` put the key.
+- The agent is shown the items in your projects, where `project set` put the key, once it is connected in the vault (step 3).
 - The master password goes into the app, never into client configuration ([Connect an AI tool](mcp-setup.md)).
 
 <a id="000--start-the-approver"></a>
 
 ## 3. Open the vault in the app
 
-Open the keypaste app, choose `~/keypaste-demo.kdbx` and unlock it with its master password. While it is unlocked, the app answers Claude's requests; lock it or quit and every request is refused.
+Open the keypaste app, choose `~/keypaste-demo.kdbx` and unlock it with its master password. In Agents, choose Claude Code, which is set up but not connected in this vault, and press **Connect**. While the vault is unlocked, the app answers Claude's requests; lock it or quit and every request is refused.
 
 <a id="008--ask-for-the-deploy"></a>
 
@@ -144,6 +144,7 @@ For a minute, the same request is refused without asking you.
 | `keypaste isn't open with this vault` | Open keypaste and unlock the same vault, then ask again. |
 | Claude asks you to paste the key | Say `use the keypaste MCP server to read STRIPE_KEY from env/demo/STRIPE_KEY`. |
 | `No visible match, so nobody was asked` | The request named another item, or the key was not stored with `project set`. |
+| `This agent isn't connected in this vault` | In Agents, choose Claude Code and press **Connect**, then ask again. |
 | No prompt appears | Check the app has this vault unlocked, not another one. |
 | The server fails to start | Check the absolute path to `keypaste` and that `~/.keypaste` is writable. |
 

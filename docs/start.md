@@ -56,7 +56,7 @@ No master password goes into a tool's configuration. In the desktop app, Agents 
 
 ## 4. Open the vault in the app
 
-Open the keypaste app and unlock the vault. The app answers agents; with it closed, an agent is told to ask you to open keypaste.
+Open the keypaste app and unlock the vault. In Agents, choose your AI tool and press Connect, since a vault shows a tool nothing until then. The app answers agents; with it closed, an agent is told to ask you to open keypaste.
 
 ## 5. Ask, and answer
 
