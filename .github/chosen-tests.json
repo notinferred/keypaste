@@ -20,46 +20,6 @@
     "Keypaste.Processes.Tests.ConnectClientTests"
    ],
    "trait": null
-  },
-  {
-   "name": "win-words",
-   "code": "candidate",
-   "project": "tests/Keypaste.Desktop.Tests",
-   "classes": [
-    "Keypaste.Desktop.Tests.Session.PlainWordsTests",
-    "Keypaste.Desktop.Tests.ViewModels.Agents.AgentsViewModelTests",
-    "Keypaste.Desktop.Tests.ViewModels.Agents.AgentToolsTests"
-   ],
-   "trait": null
-  },
-  {
-   "name": "words",
-   "code": "candidate",
-   "project": "tests/Keypaste.Desktop.Tests",
-   "classes": [
-    "Keypaste.Desktop.Tests.Session.PlainWordsTests",
-    "Keypaste.Desktop.Tests.ViewModels.Agents.AgentsViewModelTests",
-    "Keypaste.Desktop.Tests.ViewModels.Agents.AgentToolsTests"
-   ],
-   "trait": null
-  },
-  {
-   "name": "win-own",
-   "code": "candidate",
-   "project": "tests/Keypaste.Core.Tests",
-   "classes": [
-    "Keypaste.Core.Tests.McpOwnQuestionTests"
-   ],
-   "trait": null
-  },
-  {
-   "name": "own",
-   "code": "candidate",
-   "project": "tests/Keypaste.Core.Tests",
-   "classes": [
-    "Keypaste.Core.Tests.McpOwnQuestionTests"
-   ],
-   "trait": null
   }
  ]
 }
