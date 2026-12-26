@@ -65,9 +65,6 @@ internal static class UseText
     /// <summary>The Connect sheet's primary action, naming the tool: <c>Connect Cursor</c>.</summary>
     internal static string ConnectTool(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectToolValue, tool);
 
-    /// <summary>The Connect sheet's primary action with several tools ticked: <c>Connect 2 tools</c>.</summary>
-    internal static string ConnectTools(int count) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectToolsValue, count);
-
     /// <summary>A saved rule's row before its project's name, for a rule that names a type: <c>Secrets in</c>.</summary>
     internal static string TypeIn(string type) => string.Format(CultureInfo.CurrentCulture, Strings.TypeInValue, type);
 
@@ -100,8 +97,6 @@ internal static class UseText
     internal static string NoItemsIn(string place) => string.Format(CultureInfo.CurrentCulture, Strings.NoItemsInValue, place);
 
     internal static string Version(string version) => string.Format(CultureInfo.CurrentCulture, Strings.VersionValue, version);
-
-    internal static string LastAsked(string when) => string.Format(CultureInfo.CurrentCulture, Strings.LastAskedValue, when);
 
     internal static string YubiKeySlot(int slot) => string.Format(CultureInfo.CurrentCulture, Strings.YubiKeySlotValue, slot);
 
@@ -144,12 +139,6 @@ internal static class UseText
 
     /// <summary>Seconds left, as <c>42 s</c>.</summary>
     internal static string SecondsShort(int seconds) => string.Format(CultureInfo.CurrentCulture, Strings.SecondsShortValue, seconds);
-
-    /// <summary>The Connect sheet's line over the tools it found, naming the computer as the sidebar does.</summary>
-    public static string FoundTheseHere => OperatingSystem.IsMacOS() ? Strings.KeypasteFoundTheseOnThisMac : Strings.KeypasteFoundTheseOnThisPc;
-
-    /// <summary>Where AI tools were found, as the sidebar names this computer: this Mac, or this PC.</summary>
-    public static string FoundHere => OperatingSystem.IsMacOS() ? Strings.FoundOnThisMac : Strings.FoundOnThisPc;
 
     /// <summary>A project's own group as Group by Folder titles its section, apart from a folder of the same name.</summary>
     internal static string ProjectSection(string project) => string.Format(CultureInfo.CurrentCulture, Strings.ProjectSection, project);
@@ -1124,20 +1113,8 @@ internal static class UseText
     /// <summary>What a field's new type has an agent asked for first.</summary>
     internal static string AsTypeIsAsked(string type, string who, string field, string gives) => string.Format(CultureInfo.CurrentCulture, Strings.AsXYIsAskedForZ, type, who, field, gives);
 
-    /// <summary>A field's new type that gives agents nothing.</summary>
-    internal static string AsTypeAgentsDontGet(string type, string field) => string.Format(CultureInfo.CurrentCulture, Strings.AsXAgentsDontGetY, type, field);
-
     /// <summary>What agents get from a Reference: what its source gives.</summary>
     internal static string AgentsGetWhatGives(string source) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsGetWhatXGives, source);
-
-    /// <summary>Which of the person's rules decides a field's release.</summary>
-    internal static string YourRuleFor(string scope) => string.Format(CultureInfo.CurrentCulture, Strings.YourRuleForX, scope);
-
-    /// <summary>A type's own default rule, when it decides a field's release.</summary>
-    internal static string TypeDefault(string type) => string.Format(CultureInfo.CurrentCulture, Strings.TheXDefault, type);
-
-    /// <summary>What a release hands an agent, when that is not the value.</summary>
-    internal static string AReleaseGives(string gives) => string.Format(CultureInfo.CurrentCulture, Strings.AReleaseGivesX, gives);
 
     /// <summary>A new item's kind button, as a screen reader says it.</summary>
     internal static string ChangeKind(string kind) => string.Format(CultureInfo.CurrentCulture, Strings.ChangeKindOfNewItem, kind);
@@ -1156,9 +1133,6 @@ internal static class UseText
 
     /// <summary>Which agent can get a field's value, as the person allowed it.</summary>
     internal static string CanGetItsValue(string who) => string.Format(CultureInfo.CurrentCulture, Strings.XCanGetItsValueYouAllowedItInKeypaste, who);
-
-    /// <summary>What an agent gets from a field without asking.</summary>
-    internal static string GetsWithoutAsking(string agent, string gives) => string.Format(CultureInfo.CurrentCulture, Strings.XGetsYWithoutAsking, agent, gives);
 
     /// <summary>What an agent is asked before it gets from a field.</summary>
     internal static string IsAsked(string agent, string gives) => string.Format(CultureInfo.CurrentCulture, Strings.XIsAskedForY, agent, gives);
