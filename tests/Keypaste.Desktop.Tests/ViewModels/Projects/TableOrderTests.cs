@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
@@ -40,9 +41,11 @@ public sealed class TableOrderTests : IDisposable
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, _on.Session.TryUnlock(other.Path_, master.Value));
 
-        Assert.True(_on.Project.IsLockedOut);
-        Assert.False(await Table.SaveAllAsync());
+        var saved = await Table.SaveAllAsync();
+
         Assert.Equal("made-up-session-shared", _on.Session.Read(vault => ProjectTable.ReadValue(vault, ProjectTableSample.Shopfront, "SESSION_SECRET", "prod"), null));
+        Assert.False(saved);
+        Assert.True(_on.Project.IsLockedOut);
     }
 
     [Fact]
@@ -306,6 +309,122 @@ public sealed class TableOrderTests : IDisposable
 
         Assert.Equal((null, "made-up-since"), (_on.Saved("ADDED_KEY", "dev"), _on.Saved("ADDED_KEY", "prod")));
     }
+
+    [Fact]
+    public async Task What_is_unsaved_goes_on_under_the_projects_new_name()
+    {
+        using ClipboardCountdown clipboard = new(_on.Clipboard, new ManualClock(AppClock.Start));
+        using EnvSetsViewModel sets = new(_on.Session, clipboard, connections: new ProjectConnections { Files = _on.Files });
+        sets.OpenCommand.Execute(ProjectTableSample.Shopfront);
+        var project = sets.OpenProject!;
+        project.Table.Type("SESSION_SECRET", "prod", "made-up-session-new");
+        project.Table.AddKey("NEW_KEY");
+        project.Table.NewKey!.Values["dev"].Load("made-up-new-key");
+
+        project.BeginRenameCommand.Execute(null);
+        project.RenameTo = "storefront";
+        await project.ConfirmRenameCommand.ExecuteAsync(null);
+
+        var renamed = sets.OpenProject!;
+        Assert.Equal("storefront", renamed.Name);
+        Assert.Equal("made-up-session-new", renamed.Table.Find("SESSION_SECRET")!["prod"].Read());
+        Assert.Equal(("NEW_KEY", "made-up-new-key"), (renamed.Table.NewKey?.Name, renamed.Table.NewKey?.Values["dev"].Compose()));
+        Assert.True(await renamed.Table.SaveAllAsync());
+        Assert.Equal(("made-up-session-new", "made-up-new-key"), (_on.Saved("SESSION_SECRET", "prod", "storefront"), _on.Saved("NEW_KEY", "dev", "storefront")));
+        Assert.Null(_on.Saved("SESSION_SECRET", "prod"));
+    }
+
+    [Fact]
+    public Task A_save_begun_during_a_rename_writes_under_the_new_name() => HeadlessSession.On(async () =>
+    {
+        using var on = new TableFixture();
+        on.Table.Type("SESSION_SECRET", "prod", "made-up-session-new");
+        on.Project.BeginRenameCommand.Execute(null);
+        on.Project.RenameTo = "storefront";
+        using var held = LockDuringASaveTests.Held.At(on.Session.Unlocked!, "writing");
+        var renaming = on.Project.ConfirmRenameCommand.ExecuteAsync(null);
+        held.WaitUntilReached();
+        var saving = on.Table.SaveAllAsync();
+        held.Release();
+        await renaming;
+
+        Assert.True(await saving);
+        Assert.Equal("made-up-session-new", on.Saved("SESSION_SECRET", "prod", "storefront"));
+        Assert.Null(on.Saved("SESSION_SECRET", "prod"));
+    });
+
+    /// <summary>A merge can read the table again as soon as a write has ended, before what follows it here.</summary>
+    [Fact]
+    public async Task An_environment_taken_out_stays_out_when_the_table_is_read_as_the_write_ends()
+    {
+        Table.Type("SESSION_SECRET", "staging", "made-up-session-new");
+        ReadAsTheWriteEnds();
+
+        _on.Project.BeginRemoveEnvironment("staging");
+        await _on.Project.ConfirmRemovalCommand.ExecuteAsync(null);
+
+        Assert.Null(_on.Problem);
+        Assert.DoesNotContain("staging", Table.Environments);
+        Assert.False(Table.HasChanges);
+    }
+
+    [Fact]
+    public async Task An_environment_keeps_only_its_new_name_when_the_table_is_read_as_the_write_ends()
+    {
+        Table.Type("SESSION_SECRET", "staging", "made-up-session-new");
+        ReadAsTheWriteEnds();
+
+        _on.Project.BeginRenameEnvironment("staging");
+        _on.Project.EnvironmentRenameTo = "testing";
+        await _on.Project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+
+        Assert.DoesNotContain("staging", Table.Environments);
+        Assert.Equal("made-up-session-new", _on.Cell("SESSION_SECRET", "testing").Read());
+        Assert.Equal(1, Table.ChangeCount);
+    }
+
+    [Theory]
+    [InlineData("import")]
+    [InlineData("new key")]
+    [InlineData("pasted file")]
+    public async Task A_key_being_typed_stays_when_something_else_is_begun(string begun)
+    {
+        Table.AddKey("NEW_KEY");
+        Table.NewKey!.Values["prod"].Load("made-up-new-key");
+
+        switch (begun)
+        {
+            case "import": await _on.Project.CheckAsync("ONE=made-up-1\nTWO=made-up-2\n", null); break;
+            case "new key": Table.AddKeyCommand.Execute(null); break;
+            default: Assert.True(Table.PasteAsName("ONE=made-up-1\nTWO=made-up-2\n")); break;
+        }
+
+        Assert.Equal(("NEW_KEY", "made-up-new-key"), (Table.NewKey?.Name, Table.NewKey?.Values["prod"].Compose()));
+    }
+
+    /// <summary>As a cell's, so the environment comes back as an unsaved change.</summary>
+    [Fact]
+    public async Task A_new_keys_value_stays_when_its_environment_is_taken_out_elsewhere()
+    {
+        Table.AddKey("NEW_KEY");
+        Table.NewKey!.Values["staging"].Load("made-up-new-key");
+        using (EnvProjectViewModel elsewhere = new(_on.Session, _on.Project.Clipboard, ProjectTableSample.Shopfront, _ => { }))
+        {
+            elsewhere.BeginRemoveEnvironment("staging");
+            await elsewhere.ConfirmRemovalCommand.ExecuteAsync(null);
+            Assert.DoesNotContain("staging", elsewhere.Table.Environments);
+        }
+
+        Table.Reload();
+
+        Assert.Contains("staging", Table.Environments);
+        Assert.True(Table.FinishNewKey());
+        Assert.True(await Table.SaveAllAsync());
+        Assert.Equal("made-up-new-key", _on.Saved("NEW_KEY", "staging"));
+    }
+
+    // As a merge that ends with the write does.
+    private void ReadAsTheWriteEnds() => _on.Session.Saved += (_, _) => Table.Reload();
 
     // Written to the same vault by another screen or program, with the table not told.
     private void Elsewhere(ProjectTableChange change) =>

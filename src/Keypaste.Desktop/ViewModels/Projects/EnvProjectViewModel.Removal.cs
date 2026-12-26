@@ -126,12 +126,22 @@ internal sealed partial class EnvProjectViewModel
 
     private async Task RemoveEnvironmentAsync(StageRemoval removal, IReadOnlyList<EntryName> looser)
     {
-        if (!await RemovedAsync(removal.TryApply, removal.ToUntag, looser, "remove it again").ConfigureAwait(true))
+        Table.Hold();
+
+        try
         {
-            return;
+            if (!await RemovedAsync(removal.TryApply, removal.ToUntag, looser, "remove it again").ConfigureAwait(true))
+            {
+                return;
+            }
+
+            Table.Leave(removal.Stage);
+        }
+        finally
+        {
+            Table.LetGo();
         }
 
-        Table.Leave(removal.Stage);
         ReloadWithProjects();
         _announce(UseText.RemovedStage(EntryNameSanitizer.Sanitize(removal.Stage).Text), ToastTone.Success);
     }

@@ -286,6 +286,11 @@ internal sealed partial class ProjectTableViewModel
 
     private async Task<bool> WriteAllAsync()
     {
+        if (_held is { } held)
+        {
+            await held.Task.ConfigureAwait(true);
+        }
+
         EndEdit();
 
         if (NewKey is { } adding && !adding.IsBlank && !FinishNewKey())
@@ -706,7 +711,7 @@ internal sealed partial class ProjectTableViewModel
     internal bool HoldsUnwritten => NewKey is { IsBlank: false } || (_taken is { } taken ? HoldsMoreThan(taken) : HasChanges);
 
     /// <summary>What the notice after a lock names, had the lock lost the changes here.</summary>
-    internal DroppedEdit? DroppedEdit { get; }
+    internal DroppedEdit? DroppedEdit { get; private set; }
 
     internal string LeaveQuestion => UseText.SaveChangesTo(Math.Max(ChangeCount, 1), DisplayName);
 

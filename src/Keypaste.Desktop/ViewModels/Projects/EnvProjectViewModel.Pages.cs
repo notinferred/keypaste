@@ -194,7 +194,7 @@ internal sealed partial class EnvProjectViewModel
 
         _report(null);
         Table.EndEdit();
-        Table.CancelNewKey();
+        Table.CloseBlankNewKey();
         CloseImport();
         Import = new ImportCheckViewModel(Table, document, file, fileRead, environment ?? EnvironmentOf(file), facts, Clipboard, ImportAsync, CloseImport);
     }

@@ -310,6 +310,10 @@ public sealed class ProjectTableViewModelTests : IDisposable
         var draft = _on.Cell("SESSION_SECRET", "preview").Draft!.Value!;
         await draft.PasteAt(0);
         Assert.Equal((0, 2), (_on.Clipboard.ReadCount, windows.ReadCount));
+        Assert.Null(Table.AddEnvironment("later"));
+        next.Reload();
+        await Table.NewKey!.Values["later"].PasteAt(0);
+        Assert.Equal((0, 3), (_on.Clipboard.ReadCount, windows.ReadCount));
         Assert.True(await next.Table.SaveAllAsync());
         Assert.NotNull(_on.Saved("SESSION_SECRET", "preview"));
         Assert.NotNull(_on.Saved("NEW_KEY", "preview"));

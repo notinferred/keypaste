@@ -423,7 +423,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
                 if (IsInView())
                 {
                     RefreshProjects();
-                    Open(renamed);
+                    Open(renamed, opened!.HandOverTable());
                 }
                 else
                 {

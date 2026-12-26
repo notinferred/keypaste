@@ -178,10 +178,21 @@ public sealed class WindowVaultLockTests
     });
 
     /// <summary>The project's own vault can lock while the window is built again.</summary>
-    [Fact]
-    public Task Changes_the_next_window_cannot_show_are_told_and_cleared() => HeadlessSession.On(async () =>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Changes_the_next_window_cannot_show_are_told_and_cleared(bool aThirdStaysOpen) => HeadlessSession.On(async () =>
     {
+        using TempVault third = new();
         using var window = await TwoVaults.OpenAsync();
+
+        if (aThirdStaysOpen)
+        {
+            var open = window.Vaults.Add(third.Path_);
+            Open(open.Session, third.Path_);
+            window.Shell.UnlockedElsewhere(open.Session);
+        }
+
         window.Table.Type("SESSION_SECRET", "dev", "made-up-new");
         var typed = window.Table.Find("SESSION_SECRET")!["dev"].Draft!.Value!;
         window.Main.FindControl<ContentControl>("Root")!.PropertyChanged += (_, change) =>
@@ -199,8 +210,12 @@ public sealed class WindowVaultLockTests
         Assert.True(typed.IsZeroed);
 
         // Told once the vault that lost it is open again.
-        await ClosingTheMainWindowTests.Until(() => Root(window.Main) is UnlockView);
-        await UnlockAsync(window.Main, window.Path);
+        if (!aThirdStaysOpen)
+        {
+            await ClosingTheMainWindowTests.Until(() => Root(window.Main) is UnlockView);
+            await UnlockAsync(window.Main, window.Path);
+        }
+
         Open(window.Second.Session, window.OtherPath);
         window.Shell.UnlockedElsewhere(window.Second.Session);
         WindowInput.Drain();

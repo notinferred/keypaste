@@ -95,7 +95,22 @@ internal sealed partial class EnvProjectViewModel
         }
 
         string? stopped = null;
-        var write = await _session.WriteForAsync(Table.Unlock, vault => rename.TryApply(vault, out stopped), changed => changed, DroppedEdit.Of(_session.Identity, DisplayName)).ConfigureAwait(true);
+        WriteResult<bool> write;
+        Table.Hold();
+
+        try
+        {
+            write = await _session.WriteForAsync(Table.Unlock, vault => rename.TryApply(vault, out stopped), changed => changed, DroppedEdit.Of(_session.Identity, DisplayName)).ConfigureAwait(true);
+
+            if (write.Outcome == WriteOutcome.Saved)
+            {
+                Table.Renamed(rename.Stage, rename.Renamed);
+            }
+        }
+        finally
+        {
+            Table.LetGo();
+        }
 
         if (write.Outcome != WriteOutcome.Saved)
         {
@@ -106,7 +121,6 @@ internal sealed partial class EnvProjectViewModel
         }
 
         CancelRenameEnvironment();
-        Table.Renamed(rename.Stage, rename.Renamed);
         ReloadWithProjects();
         _report(null);
         _announce(UseText.RenamedEnvironment(EntryNameSanitizer.Sanitize(rename.Stage).Text, EntryNameSanitizer.Sanitize(rename.Renamed).Text), ToastTone.Success);

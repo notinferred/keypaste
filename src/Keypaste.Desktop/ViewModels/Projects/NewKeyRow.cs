@@ -7,7 +7,8 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 internal sealed partial class NewKeyRow : ObservableObject, IDisposable
 {
     private readonly Dictionary<string, SecretField> _values = new(StringComparer.Ordinal);
-    private readonly ClipboardCountdown _clipboard;
+    private readonly HashSet<string> _formerNames = new(StringComparer.Ordinal);
+    private ClipboardCountdown _clipboard;
 
     internal NewKeyRow(ClipboardCountdown clipboard, IReadOnlyList<string> environments, IReadOnlyList<string> shown, string name)
     {
@@ -20,10 +21,35 @@ internal sealed partial class NewKeyRow : ObservableObject, IDisposable
     /// <summary>Takes a value for each environment the table has, keeping what is typed for one under its new name.</summary>
     internal void Follow(IReadOnlyList<string> environments, (string From, string To)? renamed)
     {
-        foreach (var environment in environments)
+        if (renamed is { } name && _values.TryGetValue(name.From, out var typed))
         {
             // Under both names, as the row drawn until now still asks for the old one.
-            _values.TryAdd(environment, renamed is { } name && name.To == environment && _values.TryGetValue(name.From, out var typed) ? typed : new SecretField(_clipboard) { TakesLines = true });
+            _values[name.To] = typed;
+            _formerNames.Add(name.From);
+        }
+
+        foreach (var environment in environments)
+        {
+            _formerNames.Remove(environment);
+
+            if (!_values.ContainsKey(environment))
+            {
+                _values[environment] = new SecretField(_clipboard) { TakesLines = true };
+            }
+        }
+    }
+
+    /// <summary>The environments a value is typed for, by the names they have now; none by name while one value goes into them all.</summary>
+    internal IEnumerable<string> TypedIn => IsSame ? [] : _values.Where(value => value.Value.HasValue && !_formerNames.Contains(value.Key)).Select(value => value.Key);
+
+    /// <summary>Pastes from the clipboard of the screen it is shown on next.</summary>
+    internal void MoveTo(ClipboardCountdown next)
+    {
+        _clipboard = next;
+
+        foreach (var value in _values.Values)
+        {
+            value.MoveTo(next);
         }
     }
 
@@ -36,7 +62,7 @@ internal sealed partial class NewKeyRow : ObservableObject, IDisposable
     [ObservableProperty]
     internal partial bool IsSame { get; set; }
 
-    internal bool OffersSame => _values.Count > 1;
+    internal bool OffersSame => _values.Count - _formerNames.Count > 1;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasProblem))]

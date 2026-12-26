@@ -87,7 +87,9 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         _actions = actions;
         EnvironmentMenu = environmentMenu;
 
-        foreach (var typed in _keys.SelectMany(key => key.Cells).Select(cell => cell.Draft?.Value).OfType<SecretField>().Concat(NewKey?.Values.Values ?? []))
+        NewKey?.MoveTo(clipboard);
+
+        foreach (var typed in Drafts().Select(draft => draft.Value).OfType<SecretField>())
         {
             typed.MoveTo(clipboard);
         }
@@ -104,7 +106,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
 
     private T Read<T>(Func<Vault, T> read, T locked) => _session.ReadFor(_unlock, read, locked);
 
-    internal string Project { get; }
+    internal string Project { get; private set; }
 
     internal string DisplayName => EntryNameSanitizer.Sanitize(Project).Text;
 
@@ -278,7 +280,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         }
 
         // What a save has put in the open vault is taken out again if it fails, so what is typed is not matched with it until the save has ended.
-        if (IsSaving)
+        if (IsSaving || _held is not null)
         {
             _readsAfterSaving = true;
             return;
@@ -288,6 +290,23 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     }
 
     private bool _readsAfterSaving;
+    private TaskCompletionSource? _held;
+
+    /// <summary>Puts reading and saving the table off while the project or an environment is renamed or taken out, until <see cref="LetGo"/>, since a read between the write and its answer finds a name gone that what is typed still has, and a save would write under it.</summary>
+    internal void Hold() => _held ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    internal void LetGo()
+    {
+        var held = _held;
+        _held = null;
+
+        if (_readsAfterSaving)
+        {
+            Reload();
+        }
+
+        held?.TrySetResult();
+    }
 
     /// <summary>Reads the table again, bringing back rows let go of before with what is unsaved in them.</summary>
     private void Load(IReadOnlyList<TableKeyRow>? broughtBack = null)
@@ -307,7 +326,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         var held = _isUnmade ? _starting : table.Environments;
 
         // An environment taken out since stays while something typed for it isn't saved.
-        List<string> typedIn = [.. before.Where(row => !row.IsRemoved).SelectMany(row => row.Cells).Where(cell => cell.Draft is { Value: not null }).Select(EnvironmentNow).Except(held, StringComparer.Ordinal).Except(_added, StringComparer.Ordinal)];
+        List<string> typedIn = [.. before.Where(row => !row.IsRemoved).SelectMany(row => row.Cells).Where(cell => cell.Draft is { Value: not null }).Select(cell => cell.Environment).Concat(NewKey?.TypedIn ?? []).Select(EnvironmentNow).Except(held, StringComparer.Ordinal).Except(_added, StringComparer.Ordinal)];
         _added.AddRange(typedIn);
         Environments = [.. held.Concat(_added.Except(held, StringComparer.Ordinal))];
         NewKey?.Follow(Environments, _renamed);
@@ -353,6 +372,18 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         {
             cell.Put(null);
         }
+
+        if (NewKey?.Values.GetValueOrDefault(environment) is { } typed)
+        {
+            typed.Clear();
+        }
+    }
+
+    /// <summary>Follows the project's new name once it is saved, with all that is unsaved here.</summary>
+    internal void ProjectRenamed(string to)
+    {
+        Project = to;
+        DroppedEdit = DroppedEdit.Of(_session.Identity, DisplayName);
     }
 
     /// <summary>Follows an environment's new name once it is saved: what is typed in it, and whether its column shows.</summary>
@@ -389,9 +420,9 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     }
 
     // The cell of a row read again that is where another was.
-    private TableCell? In(TableKeyRow? row, TableCell cell) => row?.Cells.FirstOrDefault(other => other.Environment == EnvironmentNow(cell));
+    private TableCell? In(TableKeyRow? row, TableCell cell) => row?.Cells.FirstOrDefault(other => other.Environment == EnvironmentNow(cell.Environment));
 
-    private string EnvironmentNow(TableCell cell) => _renamed is { } renamed && renamed.From == cell.Environment ? renamed.To : cell.Environment;
+    private string EnvironmentNow(string environment) => _renamed is { } renamed && renamed.From == environment ? renamed.To : environment;
 
     /// <summary>The cell where one held since is now, as reading the table again makes each anew; null when it is gone.</summary>
     private TableCell? Now(TableCell cell) => In(Find(cell.Row.Name), cell);

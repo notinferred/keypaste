@@ -19,10 +19,28 @@ internal sealed partial class ProjectTableViewModel
         EndEdit();
         ShowsChanges = false;
         Query = string.Empty;
-        NewKey?.Dispose();
 
-        NewKey = new NewKeyRow(_clipboard, Environments, Shown, name ?? string.Empty);
+        // A key being typed stays, and takes the name when it has none yet.
+        if (NewKey is { IsBlank: false } typed)
+        {
+            typed.Name = string.IsNullOrWhiteSpace(typed.Name) ? name ?? string.Empty : typed.Name;
+        }
+        else
+        {
+            NewKey?.Dispose();
+            NewKey = new NewKeyRow(_clipboard, Environments, Shown, name ?? string.Empty);
+        }
+
         Arrange();
+    }
+
+    /// <summary>Closes the new key's row unless something is typed in it.</summary>
+    internal void CloseBlankNewKey()
+    {
+        if (NewKey is { IsBlank: true })
+        {
+            CancelNewKey();
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanSave))]
@@ -115,7 +133,12 @@ internal sealed partial class ProjectTableViewModel
 
         if (read.Variables.Count > 1)
         {
-            CancelNewKey();
+            if (NewKey is { } typed && typed.Name == text)
+            {
+                typed.Name = string.Empty;
+            }
+
+            CloseBlankNewKey();
             _actions.Import(text);
             return true;
         }
