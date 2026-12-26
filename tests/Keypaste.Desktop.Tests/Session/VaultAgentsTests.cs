@@ -52,6 +52,35 @@ public sealed class VaultAgentsTests
             (await bridge.ListAsync(new NamesRequest([]) { ClientLabel = _codex, Vault = app.Vault, Session = app.SessionId, Waits = false }, Token))!.Names;
     });
 
+    /// <summary>A lock can land at any step of reading a vault's agents, and what was read by then is told.</summary>
+    [Fact]
+    public Task A_lock_while_agents_are_read_leaves_the_reading_whole() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        var log = Path.Combine(app.Home, "audit.jsonl");
+        var asked = 0;
+
+        // The time is asked for once the vault's access has been read.
+        using VaultAgents agents = new(app.Authority, log, new ClockThatTells(() =>
+        {
+            asked++;
+            app.Authority.Session.Lock(VaultLockReason.Idle);
+        }), action => action());
+
+        Assert.NotEqual(0, asked);
+        Assert.False(app.Authority.Session.IsUnlocked);
+        Assert.Single(agents.Agents);
+    });
+
+    private sealed class ClockThatTells(Action asked) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow()
+        {
+            asked();
+            return base.GetUtcNow();
+        }
+    }
+
     /// <summary>With the rules' file gone, a connected agent asks and the note says which Nevers went with it; with no agent known, it says to connect them again.</summary>
     [Theory]
     [InlineData(true)]

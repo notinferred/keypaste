@@ -200,17 +200,20 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
 
     private static string Sentence(string said) => $"{char.ToUpperInvariant(said[0])}{said[1..]}";
 
-    private LinkedAccess? Linked(AccessSentences sentences) => _authority.Session.Identity is { } identity
-        ? _authority.Session.Read<LinkedAccess?>(vault => LinkedAccess.Read(vault, identity, sentences), null)
-        : null;
+    private LinkedAccess? Linked(AccessSentences sentences) => _authority.Session.Identity is { } identity ? Linked(sentences, identity) : null;
+
+    private LinkedAccess? Linked(AccessSentences sentences, VaultIdentity identity) =>
+        _authority.Session.Read<LinkedAccess?>(vault => LinkedAccess.Read(vault, identity, sentences), null);
 
     // Whether anything a screen shows is another than at the last read.
     private bool Read()
     {
+        // Taken once, since a lock can land between any two steps below.
+        var identity = _authority.Session.Identity;
         var isRead = _authority.TryRules(out var held, out var ignored);
         var rules = isRead ? held! : AgentRules.Defaults;
 
-        if (Linked(rules.Sentences) is not { } linked)
+        if (identity is null || Linked(rules.Sentences, identity) is not { } linked)
         {
             return false;
         }
@@ -224,12 +227,12 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
             : null;
         Moved = isRead && ignored == SealedAgentRules.MayBeCopyText ? MovedHere() : null;
 
-        ReadLines();
+        ReadLines(identity.Key);
         _contents = _authority.Session.Read(VaultContents.Read, VaultContents.None);
         _current = linked;
         Agents =
         [
-            .. McpClientCards.Build(_authority.Clients, _lines, _authority.Session.Identity!.Key, rules, _tools, _clock.GetUtcNow())
+            .. McpClientCards.Build(_authority.Clients, _lines, identity.Key, rules, _tools, _clock.GetUtcNow())
                 .Where(card => rules.Agents.Any(known => string.Equals(known.Name, card.Label, StringComparison.Ordinal)))
                 .Select(ConnectedAgent.From)
                 .OfType<ConnectedAgent>()
@@ -286,7 +289,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
         && string.Equals(launch.Label, finding.Tool.Id, StringComparison.Ordinal)
         && McpVaultReach.Of(launch.Arguments, ChosenVault.Read(_authority.Session.Home)).Includes(_authority.Session.VaultPath);
 
-    private void ReadLines()
+    private void ReadLines(string key)
     {
         if (!AuditReader.TryReadFrom(_auditPath, _position, out var added, out var next, out _, out _))
         {
@@ -300,7 +303,6 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
         }
 
         var now = _clock.GetUtcNow();
-        var key = _authority.Session.Identity?.Key;
         _position = next;
         _lines.AddRange(added.Where(line => string.Equals(line.Vault, key, StringComparison.Ordinal)));
         _lines.RemoveAll(line => line.At is not { } at || now - at > McpClientCards.SeenWindow);

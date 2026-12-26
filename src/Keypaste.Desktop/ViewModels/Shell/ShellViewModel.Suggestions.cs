@@ -25,7 +25,10 @@ internal sealed partial class ShellViewModel
     private bool _quickUnlockCanBeOffered;
     private bool _browserFound;
     private IReadOnlyList<McpToolFinding> _toolsFound = [];
-    private AppVaultSession? _suggestedFor;
+    private (AppVaultSession Session, bool IsInView)? _suggestedFor;
+
+    /// <summary>The vault the suggestions act on, and whether it is the one in view, which a locked one leaves to another.</summary>
+    private (AppVaultSession Session, bool IsInView) SuggestsFor => (VaultForScreens.Session, !_itemsVault.IsLocked);
 
     /// <summary>What the person hid, which the app holds for its whole run; one of the shell's own where the app passes none.</summary>
     internal HiddenSuggestions HiddenSuggestions { get; init; }
@@ -109,7 +112,7 @@ internal sealed partial class ShellViewModel
     {
         if (!_disposed && _looked)
         {
-            _suggestedFor = VaultForScreens.Session;
+            _suggestedFor = SuggestsFor;
             Suggestions.List([.. new[] { QuickUnlockSuggestion(), BrowserSuggestion(), AIToolSuggestion(), ImportSuggestion(), NoteKeysSuggestion() }.OfType<Suggestion>()]);
         }
     }
@@ -117,7 +120,7 @@ internal sealed partial class ShellViewModel
     // Posted, since a list left empty takes the person to All items, which a move still under way would undo.
     private void SuggestForVaultInView()
     {
-        if (_looked && !ReferenceEquals(_suggestedFor, VaultForScreens.Session))
+        if (_looked && _suggestedFor != SuggestsFor)
         {
             Post(ListSuggestions);
         }
@@ -166,8 +169,9 @@ internal sealed partial class ShellViewModel
                 () => Going(() => OpenSettings(SettingsSectionChoice.Browser)))
             : null;
 
+    /// <remarks>Only for the vault in view, whose own agents it is about.</remarks>
     private Suggestion? AIToolSuggestion() =>
-        AuthorityOf(VaultForScreens.Session) is { } authority && ToolToConnect(authority) is { } tool
+        SuggestsFor is { IsInView: true, Session: var session } && AuthorityOf(session) is { } authority && ToolToConnect(authority) is { } tool
             ? new Suggestion(
                 SetUpKind.AITool,
                 "shield",
