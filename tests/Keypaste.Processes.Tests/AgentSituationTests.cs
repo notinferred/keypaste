@@ -164,7 +164,7 @@ public sealed class AgentSituationTests : IDisposable
         Assert.Equal((0, "finished"), ((await running).Ran.Exit, (await running).Ran.Stdout.Trim()));
 
         var next = await RunAsync(tool, "echo ran > next");
-        next.Says("nobody was asked");
+        Assert.True(next.IsError, $"the next command should be refused and is told:\n{next.Text}");
         Assert.False(File.Exists(Path.Combine(_home.Project, "next")), "a command started after access ended");
         Assert.Empty(app.Do("card"));
     }
@@ -246,6 +246,9 @@ public sealed class AgentSituationTests : IDisposable
             app.Do("deny");
             (await more).Says("denied this request");
             Assert.False(File.Exists(Path.Combine(_home.Project, "more")), $"a command got {project} {environment} without being allowed");
+
+            // A denial holds back the agent's next run for a minute.
+            app.Do("clock 61");
         }
     }
 
