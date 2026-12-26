@@ -42,7 +42,7 @@ public sealed class AgentSessionTests : IDisposable
 
         // The card names the key, its project and the agent's own reason, and stays while the person is typing past its 45 seconds.
         var asked = tool.AskAsync("kp://acme-shop/dev/STRIPE_KEY", "take a test payment");
-        app.Card("Add STRIPE_KEY", "Claude Code", "to acme-shop dev", "Stripe issues this one", "Says, not verified: “take a test payment”", "Generate", "Not now", "Save", "Details");
+        app.Card("Add STRIPE_KEY", "Claude Code", "to acme-shop dev", "Not shown to Claude Code", "Says, not verified: “take a test payment”", "Generate", "Not now", "Save", "Details");
         app.Do($"type {_paymentKey[..8]}");
         app.Do("clock 60");
         (await asked).Says("Make the same call again");

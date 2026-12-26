@@ -17,6 +17,7 @@ using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Agents;
 using Keypaste.Desktop.Views.Cards;
@@ -268,7 +269,7 @@ internal sealed class AgentDesk : IDisposable
                 card.Activate();
                 var button = Button(card, name);
 
-                if (!button.IsEffectivelyEnabled || (name != "Deny" && !card.HasBeenInFront))
+                if (!button.IsEffectivelyEnabled || (name != "Deny" && !(card.HasBeenInFront && card.DataContext is PromptViewModel { IsArmed: true })))
                 {
                     return null;
                 }

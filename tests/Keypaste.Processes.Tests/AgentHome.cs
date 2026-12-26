@@ -39,7 +39,8 @@ internal sealed class AgentHome : IDisposable
     /// <summary>What keypaste logged under this home.</summary>
     internal string Log => Workspace.Text(_workspace.OwnerLog);
 
-    internal IReadOnlyList<JsonElement> LogLines => Workspace.Lines(_workspace.OwnerLog);
+    /// <summary>What was asked and how it was decided, a line for each, for a failure to quote.</summary>
+    internal string Decisions => string.Join('\n', Workspace.Lines(_workspace.OwnerLog).Select(line => $"{line.GetProperty("tool")} {line.GetProperty("decision")} {line.GetProperty("method")}: {line.GetProperty("reason")}"));
 
     /// <summary>Gives a project's environment a key, as the person does before any agent asks.</summary>
     internal void Set(string project, string assignment, params string[] options) =>

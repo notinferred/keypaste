@@ -163,7 +163,7 @@ public sealed class AgentSituationTests : IDisposable
         Assert.Equal((0, "finished"), ((await running).Ran.Exit, (await running).Ran.Stdout.Trim()));
 
         var next = await RunAsync(tool, "echo ran > next");
-        next.Says("isn't connected in this vault");
+        next.Says("nobody was asked");
         Assert.False(File.Exists(Path.Combine(_home.Project, "next")), "a command started after access ended");
         Assert.Empty(app.Do("card"));
     }

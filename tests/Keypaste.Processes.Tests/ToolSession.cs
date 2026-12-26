@@ -109,7 +109,7 @@ internal sealed class ToolSession : IAsyncDisposable
     internal async Task<ToolAnswer> CallAsync(string tool, Dictionary<string, object?> arguments)
     {
         var result = await Client.CallToolAsync(tool, arguments, cancellationToken: Token);
-        return new ToolAnswer(string.Join('\n', result.Content.OfType<TextContentBlock>().Select(block => block.Text)), result.IsError == true, () => _home.Log);
+        return new ToolAnswer(string.Join('\n', result.Content.OfType<TextContentBlock>().Select(block => block.Text)), result.IsError == true, () => _home.Decisions);
     }
 
     public async ValueTask DisposeAsync()
