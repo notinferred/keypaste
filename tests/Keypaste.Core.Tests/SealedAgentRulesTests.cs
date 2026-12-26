@@ -368,6 +368,22 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(!isLess, field.Reason.Contains("it has", StringComparison.Ordinal));
     }
 
+    /// <summary>What was hidden from all agents was hidden from one without a name too, so it is told no names either while the rules aren't used.</summary>
+    [Fact]
+    public async Task An_agent_without_a_name_is_told_no_names_while_the_rules_are_not_used_where_all_agents_saw_less()
+    {
+        _vault.AddTag(new EntryName("work", "github"), "env:shop:dev");
+        _vault.Save();
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent).Seeing(new SightSentence("hidden", Who.AllAgents, AccessPlace.Everywhere, Sight.Unlisted)), out var problem), problem);
+        var connection = $"conn-{Guid.NewGuid():N}";
+        await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", null) }, connection, Token);
+
+        Assert.Empty((await _authority.ListAsync(new NamesRequest(["**"]) { Vault = VaultPath, Session = "session-one" }, connection, Token)).Names);
+        File.Delete(_file.Path);
+
+        Assert.Empty((await _authority.ListAsync(new NamesRequest(["**"]) { Vault = VaultPath, Session = "session-one" }, connection, Token)).Names);
+    }
+
     /// <summary>Starting the rules over shows an agent that saw less nothing until the person says what, and leaves the others as newly connected.</summary>
     [Fact]
     public void Starting_over_shows_an_agent_that_saw_less_nothing()
@@ -382,6 +398,28 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Null(_rules.Ignored);
         var linked = LinkedAccess.Read(_vault, VaultIdentity.Of(_directory, VaultPath), held.Sentences);
         Assert.Equal(("Nothing", "All projects"), (SeenChoice.Of(linked, Who.Agent(_agent)).Words(), SeenChoice.Of(linked, Who.Agent("cursor")).Words()));
+    }
+
+    /// <summary>
+    /// Starting over where all agents saw less shows all of them nothing. Of one agent alone it is said for all agents, since its page sets
+    /// theirs; of several, each keeps its own too, so an answer for all agents shows none of them more.
+    /// </summary>
+    [Theory]
+    [InlineData("", "")]
+    [InlineData(_agent, "")]
+    [InlineData(_agent + " cursor", _agent + " cursor")]
+    public void Starting_over_shows_all_agents_nothing_where_they_saw_less(string connected, string own)
+    {
+        Assert.True(_rules.TryChange(rules => connected.Split(' ', StringSplitOptions.RemoveEmptyEntries).Aggregate(rules, (held, agent) => held.Connecting(agent)).Seeing(new SightSentence("hidden", Who.AllAgents, AccessPlace.Everywhere, Sight.Unlisted)), out var problem), problem);
+        File.Delete(_file.Path);
+        Assert.True(_rules.TryRead(out _, out _));
+
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MissingText, out problem), problem);
+
+        Assert.True(_rules.TryRead(out var held, out problem), problem);
+        var linked = LinkedAccess.Read(_vault, VaultIdentity.Of(_directory, VaultPath), held.Sentences);
+        Assert.All(held.Agents.Select(agent => Who.Agent(agent.Name)).Append(Who.AllAgents), who => Assert.Equal("Nothing", SeenChoice.Of(linked, who).Words()));
+        Assert.Equal(own.Split(' ', StringSplitOptions.RemoveEmptyEntries), held.Sentences.Seen.Where(sentence => !sentence.IsDefault && sentence.Who != Who.AllAgents).Select(sentence => sentence.Who.Name));
     }
 
     /// <summary>A change a read-only vault can't count is refused with that reason alone, and nothing beside the vault changes.</summary>

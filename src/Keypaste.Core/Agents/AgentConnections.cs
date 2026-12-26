@@ -74,12 +74,20 @@ public sealed class AgentConnections
         return true;
     }
 
-    /// <summary>What a vault keeps of the agents connected in it: a fingerprint of each one's ID and of whether it sees less than a newly connected one, none of which can be read from it.</summary>
+    /// <summary>What a vault keeps of the agents connected in it: a fingerprint of each one's ID and of whether it sees less than a newly connected one, and of whether all agents do, none of which can be read from it.</summary>
     /// <param name="rules">The vault's rules.</param>
     /// <param name="key">The vault's agent-rules key.</param>
     /// <param name="home">This home's identity, so another computer finds none of its agents by it.</param>
     internal static string Recorded(AgentRules rules, byte[] key, string home) =>
-        string.Join(' ', rules.Agents.Where(agent => agent.Connection is not null).Select(agent => Fingerprint(agent.Name, agent.Connection!, SeenChoice.IsLessThanNew(rules.Sentences, Who.Agent(agent.Name)), key, home)));
+        string.Join(' ', rules.Agents.Where(agent => agent.Connection is not null).Select(agent => Fingerprint(agent.Name, agent.Connection!, SeenChoice.IsLessThanNew(rules.Sentences, Who.Agent(agent.Name)), key, home))
+            .Concat(SeenChoice.IsLessThanNew(rules.Sentences, Who.AllAgents) ? [AllSeeLess(key, home)] : []));
+
+    /// <summary>Whether a vault's record says that all agents saw less than a newly connected one.</summary>
+    /// <param name="recorded">What <see cref="Recorded"/> gave, or null.</param>
+    /// <param name="key">The vault's agent-rules key.</param>
+    /// <param name="home">This home's identity.</param>
+    internal static bool AllSawLess(string? recorded, byte[] key, string home) =>
+        (recorded ?? string.Empty).Split(' ').Contains(AllSeeLess(key, home), StringComparer.Ordinal);
 
     /// <summary>The agents a vault's record says were connected in it and that are still connected on this computer. It says nothing of what they may do.</summary>
     /// <param name="recorded">What <see cref="Recorded"/> gave, or null.</param>
@@ -119,6 +127,8 @@ public sealed class AgentConnections
 
     private static string Fingerprint(string name, string id, bool seesLess, byte[] key, string home) =>
         Convert.ToHexStringLower(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes($"keypaste agent connection 1\n{home}\n{name}\n{id}\n{(seesLess ? "less" : "as new")}")));
+
+    private static string AllSeeLess(byte[] key, string home) => Fingerprint(_any, string.Empty, seesLess: true, key, home);
 
     private static string NewId() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
 

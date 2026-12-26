@@ -223,6 +223,27 @@ public sealed class AccessConversionTests
         Assert.Equal(AccessRule.Block, access.Request(Who.AllAgents, AccessActions.Read, "02", _field, _secret)!.Decide(default).Answer);
     }
 
+    /// <summary>A never from a Block that the person takes back in both rows its page has leaves nothing of it that no row shows.</summary>
+    [Theory]
+    [InlineData(nameof(EarlierCategory.Password), "01", "password")]
+    [InlineData(nameof(EarlierCategory.Custom), "01", "MISSING")]
+    public void ANeverFromABlock_IsLiftedWholeOnThePage(string blocked, string item, string field)
+    {
+        var category = Enum.Parse<EarlierCategory>(blocked);
+        var access = _map.Follow(Convert(new EarlierRules([new(null, category, AccessRule.Block)], [], [])));
+
+        foreach (var action in new[] { AccessActions.Use, AccessActions.Read })
+        {
+            AgentAccessPage page = new(access, Who.AllAgents, isAlone: false, default, _ => null);
+            var row = Assert.Single(action == AccessActions.Use ? page.CanUse() : page.Doing(action), each => each.Place.Fields is not null && each.Answer == AccessRule.Block);
+            access = _map.Follow(page.Answer(row, AccessRule.Ask, null)(access));
+        }
+
+        AgentAccessPage after = new(access, Who.AllAgents, isAlone: false, default, _ => null);
+        Assert.DoesNotContain(after.CanUse().Concat(after.Doing(AccessActions.Read)), each => each.Place.Fields is not null && each.Answer == AccessRule.Block);
+        Assert.Equal(AccessRule.Ask, access.Request(Who.AllAgents, AccessActions.Make, item, RequestSubject.OfField(field), _secret)!.Decide(default).Answer);
+    }
+
     /// <summary>An Always block for an attachment, which that keypaste named as a field spelled so, refuses both.</summary>
     [Fact]
     public void AnAnswerThatNamedTwoThings_RefusesBoth()

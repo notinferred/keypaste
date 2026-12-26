@@ -31,7 +31,7 @@ public sealed class AgentAccess : IAgentSight
         _limit = Who.Name is null ? EntryExposure.LimitOf(line) : null;
         var known = Who.Name is { } name ? rules.Agents.FirstOrDefault(agent => string.Equals(agent.Name, name, StringComparison.Ordinal)) : null;
         IsConnected = Who.Name is null || known is not null;
-        Names = known is { SawLess: true } ? new Nothing() : this;
+        Names = known is { SawLess: true } || (Who.Name is null && rules.AsksUnlessBlocked) ? new Nothing() : this;
     }
 
     /// <summary>What decides.</summary>
@@ -49,8 +49,8 @@ public sealed class AgentAccess : IAgentSight
     internal bool IsConnected { get; }
 
     /// <summary>
-    /// What it is told the names of: what it can see, or nothing for one that saw less than a newly connected agent does, while the rules
-    /// that said how much less aren't used. It can still ask for what it names itself.
+    /// What it is told the names of: what it can see, or nothing while the rules aren't used for one that saw less than a newly connected
+    /// agent does by them, and for one without a name. It can still ask for what it names itself.
     /// </summary>
     internal IAgentSight Names { get; }
 

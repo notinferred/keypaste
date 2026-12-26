@@ -63,6 +63,9 @@ public sealed record AgentRules
     /// <summary>Whether the rules a person set can't be followed, so every value not blocked is asked about, one marked "not secret" too.</summary>
     internal bool AsksUnlessBlocked { get; private init; }
 
+    /// <summary>Whether all agents saw less than a newly connected one does when the vault last kept that, for as long as the rules that said so aren't used.</summary>
+    internal bool AllSawLess { get; init; }
+
     /// <summary>The type this computer recorded for an item's field, or null; a Secret for any unrecorded field once <see cref="RecordsFull"/>.</summary>
     /// <param name="item">The item's UUID as hex.</param>
     /// <param name="field">The custom field's name.</param>
@@ -151,6 +154,7 @@ public sealed record AgentRules
         && _agents.SequenceEqual(other._agents)
         && RecordsFull == other.RecordsFull
         && AsksUnlessBlocked == other.AsksUnlessBlocked
+        && AllSawLess == other.AllSawLess
         && Records.Count == other.Records.Count
         && Records.All(record => other.Records.TryGetValue(record.Key, out var type) && type == record.Value)
         && (ReferenceEquals(Sentences, other.Sentences) || string.Equals(AgentRulesFile.Canonical(Defaults with { Sentences = Sentences }), AgentRulesFile.Canonical(Defaults with { Sentences = other.Sentences }), StringComparison.Ordinal));
@@ -194,17 +198,23 @@ public sealed record AgentRules
     internal AgentRules AlsoKnowing(IReadOnlyList<KnownAgent> agents) =>
         this with { Agents = [.. agents.Concat(_agents).DistinctBy(agent => agent.Name, StringComparer.Ordinal).Take(MaximumAgents)] };
 
-    /// <summary>These rules once they start over: each agent that saw less is shown nothing until the person says what, unless they still say what is hidden from it.</summary>
+    /// <summary>
+    /// These rules once they start over: each agent that saw less, and all agents where they did, is shown nothing until the person says what,
+    /// unless they still say what is hidden from it. The only agent's page sets that for all agents, so there it is said for them alone.
+    /// </summary>
     internal AgentRules KeepingLessSeen() => this with
     {
+        AllSawLess = false,
         Agents = [.. _agents.Select(agent => agent with { SawLess = false })],
         Sentences = Sentences with
         {
             Seen =
             [
                 .. Sentences.Seen,
-                .. _agents.Where(agent => agent.SawLess && !SeenChoice.IsLessThanNew(Sentences, Who.Agent(agent.Name)))
-                    .Select(agent => new SightSentence(AccessStatement.NewId(), Who.Agent(agent.Name), AccessPlace.Everywhere, Sight.Unlisted)),
+                .. (AllSawLess ? [Who.AllAgents] : (IEnumerable<Who>)[])
+                    .Concat(AllSawLess && _agents.Count == 1 ? [] : _agents.Where(agent => agent.SawLess).Select(agent => Who.Agent(agent.Name)))
+                    .Where(who => !SeenChoice.IsLessThanNew(Sentences, who))
+                    .Select(who => new SightSentence(AccessStatement.NewId(), who, AccessPlace.Everywhere, Sight.Unlisted)),
             ],
         },
     };

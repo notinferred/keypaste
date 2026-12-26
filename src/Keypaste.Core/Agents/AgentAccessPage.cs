@@ -340,11 +340,12 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
         .Where(sentence => !sentence.IsDefault && sentence.Who == target && (only is null || sentence.Answer == only) && AccessRows.IsSame(sentence.Place, row.Place) && (sentence.Kind is { } kind ? row.Kinds.Contains(kind) : row.Kinds.Count == 0))
         .Aggregate(sentences, (kept, sentence) => Without(kept, sentence, row.Actions));
 
+    // Making a secret goes by using that place's keys and has no row, so what a sentence says of it goes with what it says of using them.
     private static AccessSentences Without(AccessSentences sentences, AccessSentence one, AccessActions actions) => sentences with
     {
         Access =
         [
-            .. sentences.Access.Select(sentence => sentence.Id == one.Id ? sentence with { Actions = sentence.Actions & ~actions } : sentence)
+            .. sentences.Access.Select(sentence => sentence.Id == one.Id ? sentence with { Actions = sentence.Actions & ~((actions & AccessActions.Use) != 0 ? actions | AccessActions.Make : actions) } : sentence)
                 .Where(sentence => sentence.Actions != AccessActions.None),
         ],
     };

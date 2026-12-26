@@ -95,7 +95,7 @@ public sealed class SealedAgentRules(
     /// <summary>The field of the same record that holds the seal counted last, after its count and a colon.</summary>
     internal const string KeptField = "seal";
 
-    /// <summary>The field of the same record that holds a fingerprint of each agent connected then (<see cref="AgentConnections.Recorded"/>).</summary>
+    /// <summary>The field of the same record that holds a fingerprint of each agent connected then and of what they saw (<see cref="AgentConnections.Recorded"/>).</summary>
     internal const string ConnectedField = "connected";
 
     private readonly AgentRulesFile _file = file ?? throw new ArgumentNullException(nameof(file));
@@ -230,7 +230,8 @@ public sealed class SealedAgentRules(
 
         reason = !isCounted ? UncountedText : found.IsNewer ? NewerText : found.IsElsewhere ? MayBeCopyText : own is { Present: true } ? IgnoredText : MissingText;
         (unopened, from) = (found.Unopened, found.From);
-        return found.Blocks.AlsoKnowing(_connections.Known(Field(open, CountTitle(home), ConnectedField), key, home));
+        var recorded = Field(open, CountTitle(home), ConnectedField);
+        return found.Blocks.AlsoKnowing(_connections.Known(recorded, key, home)) with { AllSawLess = AgentConnections.AllSawLess(recorded, key, home) };
 
         bool IsSealedWithin(RulesFileRead read, int first)
         {
