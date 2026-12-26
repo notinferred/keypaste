@@ -1029,7 +1029,7 @@ public sealed class SessionBrowsers : IBrowserRequests
         }
 
         var origin = top is null ? lookup.Page.ToString() : $"{lookup.Page} in a sign-in frame on {top}";
-        var line = RequestRecords.Browser(browser, pairing.Id, BrowserAct.List, AuditDecision.Granted, AuditMethod.Exposure, $"listed {names.Count} login(s) by name, marking those with a one-time code, no password, on {origin}", _lifetime.Id, _vault.Key);
+        var line = RequestRecords.Browser(browser, pairing.Id, BrowserAct.List, AuditDecision.Granted, AuditMethod.Exposure, $"listed {names.Count} login(s) by name, no password, on {origin}; marked those that may have a one-time code", _lifetime.Id, _vault.Key);
         return _recorder.Recorded(reply, line);
     }
 

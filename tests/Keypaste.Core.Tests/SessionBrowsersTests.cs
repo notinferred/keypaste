@@ -505,7 +505,7 @@ public sealed partial class SessionBrowsersTests : IDisposable
 
         var line = Assert.Single(_log.Lines().Skip(before));
         Assert.Equal(("list", "granted", "exposure"), (line.GetProperty("args").GetProperty("field").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("method").GetString()));
-        Assert.EndsWith("on https://github.com:443", line.GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.EndsWith("no password, on https://github.com:443; marked those that may have a one-time code", line.GetProperty("reason").GetString(), StringComparison.Ordinal);
         Assert.DoesNotContain("next=", _log.Text(), StringComparison.Ordinal);
     }
 

@@ -1559,7 +1559,7 @@ public sealed partial class SessionBrowsersTests
         Assert.Equal([("Shop", marked), ("Shop plain", false)], listed!.Names.Select(login => (login.Title, login.HasCode)).Order());
         using var code = _vault.ReadTotp(name, out _);
         Assert.True(marked || code is null);
-        Assert.Contains("marking those with a one-time code", Assert.Single(_log.Lines().Skip(before)).GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.Equal("listed 2 login(s) by name, no password, on https://shop.example:443; marked those that may have a one-time code", Assert.Single(_log.Lines().Skip(before)).GetProperty("reason").GetString());
     }
 
     private static (string?, string?, string?) Field(System.Text.Json.JsonElement line) =>
