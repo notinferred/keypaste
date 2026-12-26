@@ -270,6 +270,9 @@ public sealed class EnvFilesOnScreenTests : IDisposable
         Wait(Assert.IsType<AskAboutFileViewModel>(project.Files.Question).Answers.Single(answer => answer.Words == Strings.WriteItAnyway).Give.ExecuteAsync(null));
         Assert.True(Row(project).IsUpToDate);
         Assert.Contains("PORT=9090\n", File.ReadAllText(repository.File_(".env")), StringComparison.Ordinal);
+
+        // The answer is saved in the vault, and the pass after a save asks git, which holds the folder on Windows while it runs.
+        Wait(project.Files.UpdateAsync([]));
     });
 
     [Fact]

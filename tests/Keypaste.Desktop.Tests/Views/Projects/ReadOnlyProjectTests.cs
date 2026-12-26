@@ -261,6 +261,9 @@ public sealed class ReadOnlyProjectTests : IDisposable
         Assert.IsAssignableFrom<IAsyncRelayCommand>(asked.Keep).Press();
         Assert.True(File.Exists(repository.File_(".gitignore")));
         Assert.True(File.Exists(repository.File_(".env")));
+
+        // The pass after a save asks git, which holds the folder on Windows while it runs.
+        Assert.True(RenderedShell.RunUntil(project.Files.UpdateAsync([]), TimeSpan.FromSeconds(20)));
     });
 
     [Fact]
