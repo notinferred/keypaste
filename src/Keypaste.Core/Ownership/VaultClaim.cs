@@ -24,11 +24,11 @@ public sealed class VaultClaim : IDisposable
     /// <summary>The directory under keypaste's home that holds claims.</summary>
     public const string DirectoryName = "sessions";
 
-    private readonly FileStream _lock;
+    private readonly ClaimHold _lock;
     private readonly string _ownerPath;
     private volatile bool _disposed;
 
-    private VaultClaim(FileStream held, string ownerPath, string home, VaultIdentity vault, VaultOwner owner)
+    private VaultClaim(ClaimHold held, string ownerPath, string home, VaultIdentity vault, VaultOwner owner)
     {
         _lock = held;
         _ownerPath = ownerPath;
@@ -126,7 +126,7 @@ public sealed class VaultClaim : IDisposable
         var lockPath = Path.Combine(directory, vault.Key + ".lock");
         var ownerPath = Path.Combine(directory, vault.Key + ".owner");
 
-        FileStream? held = null;
+        ClaimHold? held = null;
 
         try
         {
@@ -134,7 +134,7 @@ public sealed class VaultClaim : IDisposable
 
             try
             {
-                held = HomeFiles.Hold(lockPath);
+                held = ClaimHold.Take(lockPath);
             }
             catch (IOException) when (File.Exists(lockPath))
             {

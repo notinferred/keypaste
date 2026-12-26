@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace Keypaste.Core.Ownership;
 
@@ -11,9 +12,13 @@ namespace Keypaste.Core.Ownership;
 /// <para>
 /// .NET claims a file held with no sharing by <c>flock</c> on macOS and Linux. On macOS, <c>lockf</c>'s <c>F_TEST</c> reports a
 /// <c>flock</c> lock, since both share one lock list there, and opening the file through libc's <c>open</c> takes none; <c>lockf</c>
-/// rather than <c>fcntl</c>, whose variadic argument a P/Invoke can't pass on Apple silicon. On Linux the two are apart, so the look
-/// reads <c>/proc/locks</c> for a <c>FLOCK</c> write lock on the file's device and inode, in up to four reads. On btrfs that list
-/// names another device than <c>stat</c> does, so a lock on the same inode of another device can't be told from this file's.
+/// rather than <c>fcntl</c>, whose variadic argument a P/Invoke can't pass on Apple silicon.
+/// </para>
+/// <para>
+/// On Linux the two are apart, so the look asks for the mark a holder puts beside its lock (<see cref="ClaimHold"/>), which no other
+/// lock on the computer can hide. A claim without one, held by an earlier keypaste or not marked yet, is looked for in
+/// <c>/proc/locks</c>: a <c>FLOCK</c> write lock on the file's device and inode, in up to four reads. On btrfs that list names
+/// another device than <c>stat</c> does, so a lock on the same inode of another device can't be told from this file's.
 /// </para>
 /// <para>
 /// Windows shows a file held with no sharing only by refusing to open it, so the look opens it for an instant, sharing everything. A
@@ -27,6 +32,9 @@ namespace Keypaste.Core.Ownership;
 internal static class ClaimLook
 {
     private const int _readOnly = 0;
+
+    // Linux's O_CLOEXEC, so a program started during a look inherits no handle of it.
+    private const int _closeOnExec = 0x80000;
     private const int _test = 3;
 
     // A read can miss a held lock but never shows one that is not there, so a free answer takes this many reads that all miss it.
@@ -104,9 +112,18 @@ internal static class ClaimLook
         return found;
     }
 
-    /// <summary>What reads of <c>/proc/locks</c> say of <paramref name="path"/>: held while one shows a <c>flock</c> write lock on it.</summary>
+    /// <summary>Held while <paramref name="path"/> carries its holder's mark, and otherwise what reads of <c>/proc/locks</c> say of a <c>flock</c> write lock on it.</summary>
     private static ClaimState LookOnLinux(string path, Func<IEnumerable<string>> readLocks)
     {
+        // libc's open, since .NET's takes a flock of its own, which a claim taken at that moment would meet.
+        using (var file = new SafeFileHandle(open(NativePath(path), _readOnly | _closeOnExec), ownsHandle: true))
+        {
+            if (!file.IsInvalid && ClaimHold.IsMarked(file))
+            {
+                return ClaimState.Held;
+            }
+        }
+
         var status = new byte[256];
 
         if (stat(NativePath(path), status) != 0)
