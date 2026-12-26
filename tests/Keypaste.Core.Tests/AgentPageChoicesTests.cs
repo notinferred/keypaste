@@ -149,9 +149,7 @@ public sealed class AgentPageChoicesTests : IDisposable
 
     [Theory]
     [InlineData(AskedFor.Trash)]
-    [InlineData(AskedFor.Rename)]
-    [InlineData(AskedFor.Edit)]
-    [InlineData(AskedFor.MoveIn)]
+    [InlineData(AskedFor.MarkForUpdate)]
     [InlineData(AskedFor.Expire)]
     public void TheRowForTrash_CoversWhatItNames(AskedFor asked)
     {
@@ -209,10 +207,9 @@ public sealed class AgentPageChoicesTests : IDisposable
     }
 
     [Theory]
-    [InlineData(AskedFor.Make)]
-    [InlineData(AskedFor.Add)]
-    [InlineData(AskedFor.Replace)]
-    public void MakingAndReplacing_AskWhateverIsSaid(AskedFor asked)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MakingAndReplacing_AskWhateverIsSaid(bool hasValue)
     {
         _vault.Keep(Page().See(SeenChoice.Everything)(_vault.Current));
 
@@ -221,7 +218,7 @@ public sealed class AgentPageChoicesTests : IDisposable
             foreach (var place in new[] { Vault, AccessPlace.Everywhere, In("dev"), In("dev", true), Vault with { InSight = true }, Vault with { Item = _dev.Item } })
             {
                 Say(who, AccessActions.Use | AccessActions.Make | AccessActions.Replace | AccessActions.Save | AccessActions.Edit, place, null, AccessRule.Allow);
-                Assert.Equal(AccessRule.Ask, Ask(asked).Decide(_vault.Current, _now).Answer);
+                Assert.Equal(AccessRule.Ask, (Ask(AskedFor.Add) with { KeyHasValue = hasValue }).Decide(_vault.Current, _now).Answer);
             }
         }
     }

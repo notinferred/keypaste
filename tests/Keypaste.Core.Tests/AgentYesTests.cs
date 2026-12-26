@@ -37,7 +37,7 @@ public sealed class AgentYesTests : IDisposable
     {
         TheoryData<AskedFor, YesSize, bool, bool, string> all = [];
 
-        foreach (var asked in new[] { AskedFor.Command, AskedFor.WebCall, AskedFor.Read, AskedFor.Save, AskedFor.Pick })
+        foreach (var asked in new[] { AskedFor.Command, AskedFor.Read, AskedFor.Save, AskedFor.Pick })
         {
             foreach (var size in new[] { YesSize.Key, YesSize.Environment, YesSize.Project, YesSize.Projects, YesSize.Sight })
             {
@@ -204,7 +204,7 @@ public sealed class AgentYesTests : IDisposable
 
         Assert.Equal(before, Hidden());
         Assert.Equal(AccessRule.Allow, Ask(AskedFor.Command).Decide(_vault.Current, _now).Answer);
-        Assert.Equal(AccessRule.Ask, Ask(AskedFor.Make).Decide(_vault.Current, _now).Answer);
+        Assert.Equal(AccessRule.Ask, Ask(AskedFor.Add).Decide(_vault.Current, _now).Answer);
 
         List<AccessSentence> Hidden() => [.. _vault.Current.Sentences.Access.Where(sentence => (sentence.Actions & (AccessActions.Make | AccessActions.Replace)) != 0)];
     }
@@ -217,7 +217,7 @@ public sealed class AgentYesTests : IDisposable
         var terms = YesTerms.Of(AgentYes.First(Ask(AskedFor.Command), _vault, _now)!, _vault, _now);
         _vault.Keep(terms);
 
-        Assert.Equal(AccessRule.Block, Ask(AskedFor.Make).Decide(_vault.Current, _now).Answer);
+        Assert.Equal(AccessRule.Block, Ask(AskedFor.Add).Decide(_vault.Current, _now).Answer);
         Assert.Equal(AccessRule.Allow, Ask(AskedFor.Command).Decide(_vault.Current, _now).Answer);
     }
 
@@ -259,11 +259,6 @@ public sealed class AgentYesTests : IDisposable
 
     [Theory]
     [InlineData(AskedFor.Add)]
-    [InlineData(AskedFor.MoveIn)]
-    [InlineData(AskedFor.Make)]
-    [InlineData(AskedFor.Replace)]
-    [InlineData(AskedFor.Rename)]
-    [InlineData(AskedFor.Edit)]
     [InlineData(AskedFor.Trash)]
     [InlineData(AskedFor.DeleteForever)]
     [InlineData(AskedFor.Expire)]
@@ -289,7 +284,7 @@ public sealed class AgentYesTests : IDisposable
         Assert.Equal(AccessRule.Ask, Making("production"));
         Assert.Equal(AccessRule.Ask, Making("later"));
 
-        AccessRule Making(string environment) => (Ask(AskedFor.Make) with { In = _vault.Place("shopfront", environment) }).Decide(_vault.Current, _now).Answer;
+        AccessRule Making(string environment) => (Ask(AskedFor.Add) with { In = _vault.Place("shopfront", environment) }).Decide(_vault.Current, _now).Answer;
     }
 
     /// <summary>
@@ -366,7 +361,7 @@ public sealed class AgentYesTests : IDisposable
     private AgentAsk Ask(AskedFor asked) => new(_claude, "Claude Code", asked, asked switch
     {
         AskedFor.Command => [_database, _resend],
-        AskedFor.Make or AskedFor.Save or AskedFor.Add => [new AskedKey("SESSION_SECRET", "SESSION_SECRET", null, "password", new RuledType(FieldType.Secret))],
+        AskedFor.Save or AskedFor.Add => [new AskedKey("SESSION_SECRET", "SESSION_SECRET", null, "password", new RuledType(FieldType.Secret))],
         AskedFor.Pick => [_cloudflare],
         _ => [_database],
     })

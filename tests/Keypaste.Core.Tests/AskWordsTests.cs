@@ -25,18 +25,12 @@ public sealed class AskWordsTests
     }
 
     [Theory]
-    [InlineData(AskedFor.WebCall, "Use your keypaste-services dev keys?", "To call it|with KEY")]
     [InlineData(AskedFor.Read, "Show Claude Code this value?", "KEY from keypaste-services dev|It goes into the conversation.")]
-    [InlineData(AskedFor.Make, "Make KEY?", "in keypaste-services dev")]
     [InlineData(AskedFor.Add, "Add KEY", "to keypaste-services dev")]
     [InlineData(AskedFor.Save, "Save KEY?", "to keypaste-services dev")]
-    [InlineData(AskedFor.Rename, "Rename this item?", "KEY to it|in keypaste-services dev")]
-    [InlineData(AskedFor.Edit, "Edit this item?", "KEY in keypaste-services dev|it")]
     [InlineData(AskedFor.Trash, "Move this item to Trash?", "KEY|in keypaste-services dev")]
     [InlineData(AskedFor.DeleteForever, "Delete this item forever?", "KEY in keypaste-services dev|You can’t get it back.")]
     [InlineData(AskedFor.Expire, "Mark KEY as expired?", "in keypaste-services dev")]
-    [InlineData(AskedFor.MoveIn, "Move KEY into keypaste-services dev?", "from your vault|Claude Code could then use it without asking.")]
-    [InlineData(AskedFor.Replace, "Switch to the new KEY?", "in keypaste-services dev")]
     [InlineData(AskedFor.Pick, "Which one should it use?", "")]
     public void EachRequest_SaysWhatItIs(AskedFor asked, string question, string lines)
     {
@@ -186,7 +180,7 @@ public sealed class AskWordsTests
     {
         AskedPlace staging = new("shopfront", "staging", "shopfront", "e3"), production = new("shopfront", "production", "shopfront", "e4"), far = new("customer-notifications", "production", "far", "e5");
 
-        foreach (var asked in new[] { AskedFor.Rename, AskedFor.Edit, AskedFor.Trash, AskedFor.DeleteForever, AskedFor.Expire, AskedFor.Replace, AskedFor.Save })
+        foreach (var asked in new[] { AskedFor.Trash, AskedFor.DeleteForever, AskedFor.Expire, AskedFor.Save })
         {
             Assert.Equal((" shopfront dev and production", false), In(asked, production));
             Assert.Equal((" shopfront dev, staging and production", false), In(asked, staging, production));
@@ -231,25 +225,6 @@ public sealed class AskWordsTests
         Assert.Equal(["Stripe: Work · Used 21 Dec", "Stripe: Work · Never used"], Keys(words));
     }
 
-    /// <summary>An item moved into an environment stays in those it is in, so they are named, or counted with Details open.</summary>
-    [Fact]
-    public void MovingAnItemIn_SaysWhereElseItIs()
-    {
-        AskedPlace production = new("shopfront", "production", "shopfront", "e4"), far = new("customer-notifications", "production", "far", "e5");
-
-        Assert.Equal(("from Work", false), From());
-        Assert.Equal(("from Work, also in shopfront production", false), From(production));
-        Assert.Equal(("from Work, also in 2 more", true), From(production, far));
-
-        (string, bool) From(params AskedPlace[] elsewhere)
-        {
-            var ask = Ask(AskedFor.MoveIn, "", "KEY") with { In = _shop };
-            var words = AskWords.Of(ask with { Keys = [ask.Keys[0] with { Where = "Work", Elsewhere = elsewhere }] });
-            Assert.Equal(elsewhere.Select(at => $"{at.Project} {at.Environment}"), words.Facts.Where(fact => fact.Label == "Also in").Select(fact => Word.Join(fact.Text)));
-            return (Lines(words)[0], words.IsCut);
-        }
-    }
-
     /// <summary>Details has the places first, and an item only where the key goes by another name.</summary>
     [Fact]
     public void Details_HasThePlacesFirst()
@@ -283,17 +258,18 @@ public sealed class AskWordsTests
         RequestSubject[] fields = ["password", "username", "PAYMENTS_KEY", "API key", RequestSubject.OfAttachment("account.json"), RequestSubject.OfAttachment("the account of the newsletter.json")];
         AskedPlace?[] places = [null, _shop, new("shopfront", "production", "shopfront", "e4"), new("customer-notifications-gateway", "integration-testing", "far", "e5"), _dev];
         string[] folders = ["", "Work", "Clients of the agency, first half of the year"];
+        AskedFor[] all = [.. Enum.GetValues<AskedFor>().Where(each => each != AskedFor.MarkForUpdate)];
         Random random = new(11);
         var (closed, opened) = (0, 0);
 
         for (var round = 0; round < 40_000; round++)
         {
-            var asked = Enum.GetValues<AskedFor>()[round % Enum.GetValues<AskedFor>().Length];
+            var asked = all[round % all.Length];
 
-            var isMany = asked is AskedFor.Command or AskedFor.WebCall or AskedFor.Read or AskedFor.Pick;
+            var isMany = asked is AskedFor.Command or AskedFor.Read or AskedFor.Pick;
             var shared = places[random.Next(places.Length)];
             var count = asked == AskedFor.Pick ? random.Next(2, 4) : isMany ? random.Next(1, 5) : 1;
-            var changes = asked is AskedFor.Rename or AskedFor.Edit or AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire or AskedFor.Replace or AskedFor.Save or AskedFor.Make or AskedFor.Add or AskedFor.MoveIn;
+            var changes = asked is AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire or AskedFor.Save or AskedFor.Add;
             List<AskedKey> keys = [];
 
             for (var index = 0; index < count; index++)
@@ -314,7 +290,7 @@ public sealed class AskWordsTests
             var details = string.Join('\n', words.Facts.Select(Say));
             _ = words.IsCut ? opened++ : closed++;
 
-            if (asked is AskedFor.Command or AskedFor.WebCall or AskedFor.Read && keys.Select(PlaceOf).Distinct(StringComparer.Ordinal).Count() > 1)
+            if (asked is AskedFor.Command or AskedFor.Read && keys.Select(PlaceOf).Distinct(StringComparer.Ordinal).Count() > 1)
             {
                 Assert.True(words.IsCut, $"{asked}: the closed card doesn't say which key is from where\n{card}\n{details}");
                 Assert.All(keys.Zip(words.Facts.Where(fact => fact.IsKey)), pair => Assert.Contains(PlaceOf(pair.First), Say(pair.Second), StringComparison.Ordinal));
@@ -325,7 +301,7 @@ public sealed class AskWordsTests
 
             foreach (var key in keys)
             {
-                var isWhole = asked is AskedFor.Rename or AskedFor.Edit or AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire or AskedFor.MoveIn;
+                var isWhole = asked is AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire;
                 List<string> gives = [key.Title];
                 gives.AddRange(isWhole || (key.IsOnlySecret && !key.Field.IsAttachment) ? [] : [key.Field.Name]);
 
@@ -334,7 +310,7 @@ public sealed class AskWordsTests
                     gives.AddRange([at.Project, at.Environment]);
                 }
 
-                gives.AddRange(((key.In ?? shared) is null && key.Elsewhere.Count == 0) || asked == AskedFor.MoveIn ? [key.Where.Length > 0 ? key.Where : "your vault"] : []);
+                gives.AddRange((key.In ?? shared) is null && key.Elsewhere.Count == 0 ? [key.Where.Length > 0 ? key.Where : "your vault"] : []);
 
                 foreach (var each in gives)
                 {
@@ -361,11 +337,10 @@ public sealed class AskWordsTests
         Assert.Equal([line], Lines(words));
     }
 
-    /// <summary>A new value is promised unseen only where keypaste makes it or the person types it, and nothing is said of one that may have been shown elsewhere.</summary>
+    /// <summary>A new value is promised unseen only where the person types it, and nothing is said of one that may have been shown elsewhere.</summary>
     [Fact]
     public void TheHint_SaysWhoSeesTheValue()
     {
-        Assert.Equal((AskHint.NotShown, "Not shown to Claude Code"), Hint(Ask(AskedFor.Make, "", "KEY")));
         Assert.Equal((AskHint.NotShown, "Not shown to Claude Code"), Hint(Ask(AskedFor.Add, "", "KEY")));
         Assert.Equal((AskHint.SentByAgent, "Sent by Claude Code"), Hint(Ask(AskedFor.Save, "", "KEY")));
         Assert.Equal((AskHint.IssuedBy, "Stripe issues this one"), Hint(Ask(AskedFor.Add, "", "KEY") with { IssuedBy = "Stripe" }));
@@ -415,14 +390,10 @@ public sealed class AskWordsTests
     /// <summary>A card that names one key is never about another as well, so nothing is allowed that it doesn't say.</summary>
     [Theory]
     [InlineData(AskedFor.Save)]
-    [InlineData(AskedFor.Make)]
     [InlineData(AskedFor.Add)]
-    [InlineData(AskedFor.Rename)]
-    [InlineData(AskedFor.Edit)]
     [InlineData(AskedFor.Trash)]
     [InlineData(AskedFor.DeleteForever)]
     [InlineData(AskedFor.Expire)]
-    [InlineData(AskedFor.MoveIn)]
     public void ARequestThatNamesOneKey_CantHoldSeveral(AskedFor asked)
     {
         var one = Ask(asked, "it", "KEY");

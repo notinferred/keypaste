@@ -153,24 +153,6 @@ public sealed class AgentRowsAgainTests : IDisposable
         Assert.True(Get(AccessActions.Commands) == AccessRule.Allow, $"card sizes {sizes} | {Lines(isAlone)}");
     }
 
-    [Fact]
-    public void ASwitchToANewValue_NamesEachKey()
-    {
-        AgentAsk ask;
-
-        try
-        {
-            ask = new(_claude, "Claude Code", AskedFor.Replace, [_dev, _blog]) { In = PlaceAt("dev") };
-        }
-        catch (ArgumentException)
-        {
-            return;
-        }
-
-        var words = AskWords.Of(ask);
-        Assert.True(words.IsCut || (words.Question + string.Join(' ', words.Lines.Select(Word.Join))).Contains("TOKEN", StringComparison.Ordinal), words.Question);
-    }
-
     /// <summary>One sentence about several actions means what one for each would.</summary>
     [Theory]
     [InlineData(true)]
@@ -318,7 +300,7 @@ public sealed class AgentRowsAgainTests : IDisposable
                 Change(Page(isAlone).Answer(Page(isAlone).CanUse()[^(2 + random.Next(3))], answer, null));
                 return "general " + answer;
             default:
-                var what = new[] { AskedFor.Command, AskedFor.Command, AskedFor.Read, AskedFor.WebCall }[random.Next(4)];
+                var what = new[] { AskedFor.Command, AskedFor.Command, AskedFor.Read }[random.Next(3)];
                 var ask = Ask(what, at);
                 var sizes = AgentYes.Sizes(ask, _vault, _now);
 

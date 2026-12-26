@@ -81,21 +81,6 @@
             </ListBox.ItemTemplate>
           </ListBox>
 
-          <ctl:BoxedTable Classes="may-table agent-card-table" IsVisible="{Binding HasVersions}">
-            <ItemsControl Name="Versions" ItemsSource="{Binding Versions}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:AgentCardVersion">
-                  <Border Classes="may-line">
-                    <DockPanel Classes="may-fact alone" AutomationProperties.Name="{Binding Spoken}">
-                      <TextBlock Classes="may-value" DockPanel.Dock="Right" Text="{Binding Used}" />
-                      <TextBlock Classes="may-name" Text="{Binding Label}" />
-                    </DockPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ctl:BoxedTable>
-
           <StackPanel Classes="agent-card-entry" IsVisible="{Binding HasValue}">
             <ctl:MaskedInput x:Name="ValueInput" Classes="field awaits-keyboard"
                              AutomationProperties.Name="{x:Static res:Strings.TheValueToSave}"

@@ -175,7 +175,7 @@ public sealed class AgentAccessPageTests : IDisposable
         var place = _vault.Place("keypaste-services", "production");
         AgentAsk ask = new(_claude, "Claude Code", AskedFor.Command, [_production]) { In = place, What = "npm run deploy" };
         Assert.Equal(AccessRule.Allow, ask.Decide(_vault.Current, _now).Answer);
-        Assert.All([AskedFor.Read, AskedFor.Make, AskedFor.Save, AskedFor.Rename, AskedFor.Replace, AskedFor.DeleteForever], other => Assert.Equal(AccessRule.Ask, (ask with { For = other }).Decide(_vault.Current, _now).Answer));
+        Assert.All([AskedFor.Read, AskedFor.Add, AskedFor.Save, AskedFor.Expire, AskedFor.DeleteForever], other => Assert.Equal(AccessRule.Ask, (ask with { For = other }).Decide(_vault.Current, _now).Answer));
         Assert.Equal(AccessRule.Ask, (ask with { Keys = [_production with { Kind = new RuledType(FieldType.PrivateKey) }] }).Decide(_vault.Current, _now).Answer);
         Assert.Equal("Private keys and passkeys: Asks", Line(Page().CanUse()[^1]));
     }

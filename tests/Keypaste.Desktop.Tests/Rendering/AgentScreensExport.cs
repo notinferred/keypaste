@@ -45,13 +45,13 @@ public sealed class AgentScreensExport
             "AA4-cards-always-allow-use",
             on => [("Choosing what it covers", Step(on.Card(on.Migrate()))), ("This key only", Step(on.Card(on.Migrate()), 0)), ("Everything it can see", Step(on.Card(on.Migrate()), 4))],
             menuOf: 0);
-        Cards("AA4-cards-first-time", on => [("Reading a value", on.Card(on.ReadSite())), ("A private key", on.Card(on.Sign())), ("Changing an item", on.Card(on.Rename()))]);
-        Cards("AA4-cards-other", on => [("A web request", on.Card(on.Send())), ("A key that isn’t saved", Typed(on.Card(on.AddWebhook()))), ("Something outside its projects", on.Card(on.Pick()))]);
-        Cards("AA4-cards-after", on => [("A key the agent hands over", on.Card(on.Save())), ("An edit that would give it more", on.Card(on.MoveIn())), ("Nobody answered yet", Waiting(on.Card(on.Seed())))]);
+        Cards("AA4-cards-first-time", on => [("Reading a value", on.Card(on.ReadSite())), ("A private key", on.Card(on.Sign()))]);
+        Cards("AA4-cards-other", on => [("A key that isn’t saved", Typed(on.Card(on.AddWebhook()))), ("Something outside its projects", on.Card(on.Pick()))]);
+        Cards("AA4-cards-after", on => [("A key the agent hands over", on.Card(on.Save())), ("Nobody answered yet", Waiting(on.Card(on.Seed())))]);
         Cards("AA4-cards-expiry", on => [("Expires soon", on.Card(on.SeedExpiring(5))), ("Has expired", on.Card(on.SeedExpiring(-3))), ("Not near its date", on.Card(on.SeedExpiring(60)))]);
-        Cards("AA7-add-and-change-cards", on => [("Making a secret", on.Card(on.Make())), ("A key a service issues", Typed(on.Card(on.AddStripe())))]);
-        Cards("AA7-add-and-change-cards-saving", on => [("keypaste makes it", on.Card(on.Make())), ("You type it", Typed(on.Card(on.AddCron()))), ("The agent sends it", on.Card(on.Save()))]);
-        Cards("AA7-add-and-change-cards-more", on => [("Replacing a secret", on.Card(on.Switch())), ("A key that isn’t saved", on.Card(on.AddCronAlsoInDev(), () => "made up"))]);
+        Cards("AA7-add-and-change-cards", on => [("A key a service issues", Typed(on.Card(on.AddStripe())))]);
+        Cards("AA7-add-and-change-cards-saving", on => [("You type it", Typed(on.Card(on.AddCron()))), ("The agent sends it", on.Card(on.Save()))]);
+        Cards("AA7-add-and-change-cards-more", on => [("A key that isn’t saved", on.Card(on.AddCronAlsoInDev(), () => "made up"))]);
         Cards("more", on => [("A key that has a value", on.Card(on.SaveOver())), ("Long names", Step(on.Card(on.LongNames()))), ("Long names, the whole project", Step(on.Card(on.LongNames()), 2))]);
         Cards("M9-M10-cards", on => [("Move to Trash", on.Card(on.Trash())), ("Replace", on.Card(on.SaveOver())), ("Delete forever", on.Card(on.DeleteForever()))]);
         Cards("M12-cards", on => [("Use a file", on.Card(on.UseFile())), ("Two projects", on.Card(on.Digest())), ("Mark as expired", on.Card(on.Expire()))]);
@@ -62,7 +62,7 @@ public sealed class AgentScreensExport
         Cards("exact-uses", on => [("Another name", on.Card(on.BuildAs())), ("Always allow", Step(on.Card(on.BuildAs()), 0)), ("Outside a project", on.Card(on.Charge()))]);
         Cards("exact-places", on => [("Two places", on.Card(on.ReadApart())), ("In two environments", on.Card(on.TrashShared(2))), ("In four", on.Card(on.TrashShared(4)))]);
         Cards("exact-picks", on => [("Rows alike", on.Card(on.PickAlike())), ("Two values of one item", on.Card(on.PickFields()))]);
-        Cards("exact-rows", on => [("Too long for the row", on.Card(on.PickLong("CUSTOMER_PAYMENTS_WEBHOOK_KEY", "Clients of the agency"))), ("One title, one folder", on.Card(on.PickSame())), ("Already in another", on.Card(on.MoveInShared()))]);
+        Cards("exact-rows", on => [("Too long for the row", on.Card(on.PickLong("CUSTOMER_PAYMENTS_WEBHOOK_KEY", "Clients of the agency"))), ("One title, one folder", on.Card(on.PickSame()))]);
         Cards("details", on => [("Details", Detailed(on.Card(on.Deploy()))), ("Picked", Chosen(on.Card(on.Pick()))), ("Wide yes", Step(on.Card(on.Deploy()), 3))]);
     });
 

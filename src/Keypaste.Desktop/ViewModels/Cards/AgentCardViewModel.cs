@@ -34,10 +34,6 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
         Words = AskWords.Of(ask);
         DetailsOpen = Words.IsCut;
         Options = [.. Words.Rows.Select(row => new AgentCardOption(row, IsOneKey(ask) ? LastUsed(row.Key) : string.Empty))];
-        Versions = ask.For == AskedFor.Replace && ask.Keys is [var current, var next]
-            ? [new AgentCardVersion("Current", LastUsed(current)), new AgentCardVersion("New", LastUsed(next))]
-            : [];
-
         Expiry = Options.Count > 0 ? null : KeyExpiry.Of(ask, clock.GetLocalNow());
         ChooseCommand = new RelayCommand(Choose, () => CanAllow && OffersChoosing && !IsAnswered && !IsChoosing);
         BackCommand = new RelayCommand(GoBack, () => IsChoosing && !IsAnswered);
@@ -71,7 +67,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>What it asks, or the second step's heading.</summary>
     internal string Question => IsChoosing ? "Always allow" : Words.Question;
 
-    /// <summary>What it is for: a command, an address or a place, and the keys.</summary>
+    /// <summary>What it is for: a command or a place, and the keys.</summary>
     internal IReadOnlyList<Word> FirstLine => Words.Lines.Count > 0 ? Words.Lines[0] : [];
 
     /// <summary>The line under it.</summary>
@@ -138,12 +134,6 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>What a screen reader is told as a key is picked; the opening says it otherwise, so it is said once.</summary>
     internal string ExpirySaid => HasOptions ? Word.Join(ExpiryWords) : string.Empty;
 
-    /// <summary>The two values a card asks to switch between, by when each was used and never by what it is.</summary>
-    internal IReadOnlyList<AgentCardVersion> Versions { get; }
-
-    /// <summary>Whether it asks to switch one value for another.</summary>
-    internal bool HasVersions => Versions.Count > 0;
-
     /// <summary>What the person types for a key that isn't saved, or null. The agent isn't sent it.</summary>
     internal SecretField? Value { get; }
 
@@ -180,7 +170,6 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     internal string OnceLabel => Ask.For switch
     {
         AskedFor.Add => Ask.IsOverAKey ? "Replace" : "Save",
-        AskedFor.MoveIn => "Move it",
         _ => "Allow once",
     };
 

@@ -82,26 +82,22 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
 
         Said said = ask.For switch
         {
-            AskedFor.Command or AskedFor.WebCall => Use(ask, key, what),
+            AskedFor.Command => Use(ask, key, what),
             AskedFor.Read when ask.Keys.Count > 1 => Several(ask, agent),
             AskedFor.Read => Single(ask, key, agent),
-            AskedFor.Make => new($"Make {named}?", [[new Word("in "), .. changed.Words]], changed.LeavesOut || !ask.NameOf(key).SaysItem),
             AskedFor.Add or AskedFor.Save when ask.IsOverAKey => new($"Replace {named}?", [[new Word("in "), .. changed.Words]], changed.LeavesOut || !ask.NameOf(key).SaysItem),
             AskedFor.Add => new($"Add {named}", [[new Word("to "), .. changed.Words]], changed.LeavesOut || !ask.NameOf(key).SaysItem),
             AskedFor.Save => new($"Save {named}?", [[new Word("to "), .. changed.Words]], changed.LeavesOut || !ask.NameOf(key).SaysItem),
-            AskedFor.Rename => new("Rename this item?", [Renamed(key.Title, what), [new Word("in "), .. changed.Words]], changed.LeavesOut),
-            AskedFor.Edit => new("Edit this item?", [Beside(key.Title, " in ", changed.Words), [Name(what)]], changed.LeavesOut),
             AskedFor.Trash => new("Move this item to Trash?", [[Name(key.Title, LineLength)], [new Word("in "), .. changed.Words]], changed.LeavesOut),
             AskedFor.DeleteForever => new("Delete this item forever?", [Beside(key.Title, " in ", changed.Words), [new Word("You can’t get it back.")]], changed.LeavesOut),
             AskedFor.Expire => new($"Mark {ShownName.Of(key.Title)} as expired{(ask.Expires is { } day ? $" on {day.ToString(day.Year == ask.At.Year ? "d MMMM" : "d MMMM yyyy", CultureInfo.InvariantCulture)}" : string.Empty)}?", [[new Word("in "), .. changed.Words]], changed.LeavesOut),
-            AskedFor.MoveIn => MoveIn(ask, key, agent),
-            AskedFor.Replace => new($"Switch to the new {named}?", [[new Word("in "), .. changed.Words]], changed.LeavesOut || !ask.NameOf(key).SaysItem),
             AskedFor.PickToRead => new($"Which one should {agent} see?", [[new Word("Its "), FieldOf(key), new Word(" goes into the conversation.")]], ReadAlike(rows)),
-            _ => new("Which one should it use?", [], ReadAlike(rows)),
+            AskedFor.Pick => new("Which one should it use?", [], ReadAlike(rows)),
+            _ => throw new ArgumentException("A mark for an update has no card.", nameof(ask)),
         };
 
         var leavesOutAKey = LeavesOutAKey(ask, said);
-        var isCut = leavesOutAKey || said.Lines.Take(1).Any(IsCutShort) || (ask.For is AskedFor.Command or AskedFor.WebCall or AskedFor.Rename or AskedFor.Edit && !Names(said).Contains(what));
+        var isCut = leavesOutAKey || said.Lines.Take(1).Any(IsCutShort) || (ask.For == AskedFor.Command && !Names(said).Contains(what));
         return new AskWords(said.Question, said.Lines, hint, hintText, ShownReason(ask.Reason), WarningOf(ask), FactsOf(ask, what, said, leavesOutAKey), rows, isCut);
     }
 
@@ -185,17 +181,10 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     private static IReadOnlyList<Word> Beside(string name, string join, IReadOnlyList<Word> place) =>
         [Name(name, Math.Max(_shortest, _wrappedLength - join.Length - Length(place))), new Word(join), .. place];
 
-    // Each name takes what the other leaves of the line, and half of it when both are long.
-    private static IReadOnlyList<Word> Renamed(string name, string to)
-    {
-        const int room = LineLength - 4;
-        return [Name(name, Math.Max(room / 2, room - to.Length)), new Word(" to "), Name(to, Math.Max(room / 2, room - name.Length))];
-    }
-
     // What a request uses. The question names the environment of ordinary project keys; otherwise the place ends the line that names the keys.
     private static Said Use(AgentAsk ask, AskedKey key, string what)
     {
-        IReadOnlyList<Word> run = ask.For == AskedFor.WebCall ? [new Word("To call "), Name(what)] : [new Word("To run "), Name(what)];
+        IReadOnlyList<Word> run = [new Word("To run "), Name(what)];
 
         if (IsOneFile(ask))
         {
@@ -276,7 +265,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
 
     // A file goes by its own name and not by that of the variable a command gets it in.
     private static bool IsRenamed(AgentAsk ask, AskedKey key) =>
-        ask.For is AskedFor.Command or AskedFor.WebCall && !key.Field.IsAttachment && !string.Equals(ask.NameOf(key).Text, key.Name, StringComparison.Ordinal);
+        ask.For == AskedFor.Command && !key.Field.IsAttachment && !string.Equals(ask.NameOf(key).Text, key.Name, StringComparison.Ordinal);
 
     // A key that is released only by naming it is asked for by its own name, since its environment says nothing of it.
     private static string UseOf(AgentAsk ask, AskedKey key) => ask switch
@@ -310,22 +299,6 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     private static IReadOnlyList<Word> Folder(AskedKey key) => [key.Where.Length > 0 ? new Word(ShownName.Of(key.Where), IsName: true) : new Word("your vault")];
 
     private static IReadOnlyList<AskedPlace> AllPlaces(AgentAsk ask, AskedKey key) => [.. new[] { ask.PlaceOf(key) }.OfType<AskedPlace>().Concat(key.Elsewhere).Distinct()];
-
-    // An item keeps the environments it is in, so moving it into another opens those to the agent too.
-    private static Said MoveIn(AgentAsk ask, AskedKey key, string agent)
-    {
-        List<Word> from = [new Word("from "), .. Folder(key)];
-        var also = Changed(ask with { In = null }, key with { In = null });
-
-        if (key.Elsewhere.Count > 0)
-        {
-            var fits = !also.LeavesOut && Length(from) + 10 + Length(also.Words) <= _wrappedLength;
-            also = fits ? also : new([new Word(string.Create(CultureInfo.InvariantCulture, $"{key.Elsewhere.Count} more"))], true);
-            from.AddRange([new Word(", also in "), .. also.Words]);
-        }
-
-        return new($"Move {ShownName.Of(key.Title)} into {AtText(ask)}?", [from, [new Word($"{agent} could then use it without asking.")]], also.LeavesOut);
-    }
 
     // Every environment an item is changed in, or how many where there is no room for them all.
     private static Line Changed(AgentAsk ask, AskedKey key)
@@ -380,7 +353,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
 
         // Another environment's value may have been shown before, so nothing is promised of it.
         { For: AskedFor.Add, AlsoIn: not null } => (AskHint.None, string.Empty),
-        { For: AskedFor.Make or AskedFor.Add } => (AskHint.NotShown, $"Not shown to {agent}"),
+        { For: AskedFor.Add } => (AskHint.NotShown, $"Not shown to {agent}"),
         _ => (AskHint.None, string.Empty),
     };
 
@@ -396,14 +369,14 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         var shown = Names(said);
         var given = ask.For switch
         {
-            AskedFor.Command or AskedFor.WebCall => ask.Keys.SelectMany(key => IsRenamed(ask, key) ? ask.NameOf(key).Given.Append(key.Name) : ask.NameOf(key).Given),
+            AskedFor.Command => ask.Keys.SelectMany(key => IsRenamed(ask, key) ? ask.NameOf(key).Given.Append(key.Name) : ask.NameOf(key).Given),
             AskedFor.Read => ask.Keys.SelectMany(key => ask.NameOf(key).Given),
-            AskedFor.Rename or AskedFor.Edit or AskedFor.Trash or AskedFor.DeleteForever => ask.Keys.Select(key => key.Title),
+            AskedFor.Trash or AskedFor.DeleteForever => ask.Keys.Select(key => key.Title),
             _ => [],
         };
         return said.LeavesOut || given.Any(name => !shown.Contains(name))
             || said.Question.Contains('…', StringComparison.Ordinal) || said.Lines.Skip(1).Any(IsCutShort)
-            || (ask.For is AskedFor.Command or AskedFor.WebCall or AskedFor.Read && ask.Keys.DistinctBy(key => ask.NameOf(key).Text, StringComparer.Ordinal).Count() < ask.Keys.Count);
+            || (ask.For is AskedFor.Command or AskedFor.Read && ask.Keys.DistinctBy(key => ask.NameOf(key).Text, StringComparer.Ordinal).Count() < ask.Keys.Count);
     }
 
     private static HashSet<string> Names(Said said) => said.Lines.SelectMany(line => line).Where(word => word.IsName).Select(word => word.Text).ToHashSet(StringComparer.Ordinal);
@@ -436,19 +409,15 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         }
         else
         {
-            var isMove = ask.For == AskedFor.MoveIn;
             var key = ask.Keys is [var only] ? only : null;
-            facts.AddRange((key is null || isMove || ask.For is AskedFor.Read or AskedFor.WebCall ? ask.Places : AllPlaces(ask, key)).Select(at => new AskFact("Project", At(at))));
-            facts.AddRange(isMove ? key!.Elsewhere.Select(at => new AskFact("Also in", At(at))) : []);
-            Add("Kept in", key is not null && (ask.Places.Count == 0 || isMove) ? key.Where : string.Empty, isName: true);
+            facts.AddRange((key is null || ask.For == AskedFor.Read ? ask.Places : AllPlaces(ask, key)).Select(at => new AskFact("Project", At(at))));
+            Add("Kept in", key is not null && ask.Places.Count == 0 ? key.Where : string.Empty, isName: true);
         }
-
-        Add(ask.For switch { AskedFor.WebCall => "Request", AskedFor.Rename => "New name", _ => "Change" }, what, isName: true);
 
         if (!isPick && ask.Keys is [var one])
         {
             var name = ask.NameOf(one).Text;
-            var isWhole = ask.For is AskedFor.Rename or AskedFor.Edit or AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire or AskedFor.MoveIn;
+            var isWhole = ask.For is AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire;
             var isSame = string.Equals(name, one.Title, StringComparison.Ordinal);
             Add("Key", isWhole && !isSame ? string.Empty : name, isName: true);
             Add("Item", isSame ? string.Empty : one.Title, isName: false);

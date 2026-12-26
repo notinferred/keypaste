@@ -147,8 +147,7 @@ public sealed class SessionItemChanger
             return Refused(AuditMethod.InvalidRequest, check.Refusal ?? "no item answers to that name", where);
         }
 
-        // The mark that an item needs updating is only recorded, and still not made where the person refuses changes.
-        var what = change.Kind switch { ItemChangeKind.MoveToTrash => AskedFor.Trash, ItemChangeKind.Delete => AskedFor.DeleteForever, ItemChangeKind.MarkExpired => AskedFor.Expire, _ => AskedFor.Edit };
+        var what = change.Kind switch { ItemChangeKind.MoveToTrash => AskedFor.Trash, ItemChangeKind.Delete => AskedFor.DeleteForever, ItemChangeKind.MarkExpired => AskedFor.Expire, _ => AskedFor.MarkForUpdate };
         var decided = decider.DecideItem(access, what, name with { Uuid = item.Uuid });
 
         if (decided.Rule == AccessRule.Block)

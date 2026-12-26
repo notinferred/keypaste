@@ -29,11 +29,9 @@ internal sealed class AgentCardSample : IDisposable
         Signing = Access.Login("Work", "release signing key") with { Name = "SIGNING_KEY", Kind = new RuledType(FieldType.PrivateKey) };
         Cloudflare = Access.Login("Work", "Cloudflare DNS token");
         CloudflareLogin = Access.Login("Personal", "Cloudflare login");
-        GitHub = Access.Login("Personal", "GitHub login");
         Access.Key("shopfront", "dev", "PORT");
         Access.Key("shopfront", "staging", "PORT");
         Access.Key("shopfront", "production", "PORT");
-        Password = Access.Key("shopfront", "dev", "DATABASE_PASSWORD");
     }
 
     internal const string LongProject = "customer-notifications-gateway";
@@ -61,10 +59,6 @@ internal sealed class AgentCardSample : IDisposable
 
     internal AskedKey CloudflareLogin { get; }
 
-    internal AskedKey GitHub { get; }
-
-    internal AskedKey Password { get; }
-
     internal AskedPlace Dev => Access.Place(Project, "dev");
 
     internal AskedPlace Production => Access.Place(Project, "production");
@@ -85,8 +79,6 @@ internal sealed class AgentCardSample : IDisposable
     internal AgentAsk ReadSite() => Ask(AskedFor.Read, "I need the address to write the test.", Dev, string.Empty, Site);
 
     internal AgentAsk Sign() => Ask(AskedFor.Command, "Sign the build before publishing it.", null, "npm run sign", Signing);
-
-    internal AgentAsk Rename() => Ask(AskedFor.Rename, "So both environments use the same name.", Dev, "Resend", Old);
 
     internal AgentAsk Trash() => Ask(AskedFor.Trash, "Nothing uses it any more.", Dev, string.Empty, Old);
 
@@ -112,9 +104,6 @@ internal sealed class AgentCardSample : IDisposable
 
     /// <summary>Two items of one title in one folder.</summary>
     internal AgentAsk PickSame() => Pick() with { Reason = "A Stripe key for test payments.", Keys = [Cloudflare with { Title = "Stripe", LastUsed = Clock.GetLocalNow().AddDays(-3) }, CloudflareLogin with { Title = "Stripe", Where = "Work" }] };
-
-    /// <summary>An item to be put in another environment than the one it is in.</summary>
-    internal AgentAsk MoveInShared() => MoveIn() with { Keys = [GitHub with { Elsewhere = [Production] }] };
 
     /// <summary>Two values of one item.</summary>
     internal AgentAsk PickFields() => Pick() with { Reason = "A Stripe key for test payments.", Keys = [Cloudflare with { Title = "Stripe", IsOnlySecret = false }, Cloudflare with { Title = "Stripe", Field = RequestSubject.OfField("API key"), IsOnlySecret = false }] };
@@ -152,8 +141,6 @@ internal sealed class AgentCardSample : IDisposable
         Cloudflare with { Name = "CLOUDFLARE_TOKEN", Where = "Cloudflare", LastUsed = Clock.GetLocalNow().AddDays(-3) },
         CloudflareLogin with { Name = "CLOUDFLARE_TOKEN", Where = "Archive" });
 
-    internal AgentAsk Send() => Ask(AskedFor.WebCall, "Send one test email.", Dev, "POST api.resend.com/emails", Resend);
-
     internal AgentAsk AddWebhook() => Ask(AskedFor.Add, "Needed to verify webhooks from Resend.", Dev, string.Empty, Unsaved("RESEND_WEBHOOK_SECRET"));
 
     internal AgentAsk Pick() => Ask(AskedFor.Pick, "A Cloudflare token that can edit DNS.", null, string.Empty, Cloudflare, CloudflareLogin);
@@ -174,28 +161,16 @@ internal sealed class AgentCardSample : IDisposable
         return Migrate() with { Keys = [_long], In = Access.Place(LongProject, LongEnvironment) };
     }
 
-    internal AgentAsk MoveIn() => Ask(AskedFor.MoveIn, "The deploy script needs it.", Dev, string.Empty, GitHub);
-
     internal AgentAsk Seed() => Ask(AskedFor.Command, "Fill the local database.", Dev, "npm run seed", Database) with { At = Clock.GetLocalNow().AddMinutes(-12) };
 
     /// <summary>A command with a key that expires, or expired, some days from now.</summary>
     internal AgentAsk SeedExpiring(int days) => Ask(AskedFor.Command, "Fill the local database.", Dev, "npm run seed", Database with { Expires = Clock.GetLocalNow().AddDays(days) });
-
-    internal AgentAsk Make() => Ask(AskedFor.Make, "Sign the login sessions.", Shop, string.Empty, Unsaved("SESSION_SECRET"));
 
     internal AgentAsk AddStripe() => Ask(AskedFor.Add, "Take test payments.", Shop, string.Empty, Unsaved("STRIPE_KEY")) with { IssuedBy = "Stripe" };
 
     internal AgentAsk AddCron() => Ask(AskedFor.Add, "Needed to run the nightly job.", Shop, string.Empty, Unsaved("CRON_SECRET"));
 
     internal AgentAsk AddCronAlsoInDev() => AddCron() with { In = Access.Place("shopfront", "staging"), AlsoIn = "dev" };
-
-    internal AgentAsk Switch() => Ask(
-        AskedFor.Replace,
-        "The database accepts the new one.",
-        Shop,
-        string.Empty,
-        Password with { LastUsed = Clock.GetLocalNow().AddMinutes(-3) },
-        Password with { LastUsed = Clock.GetLocalNow().AddMinutes(-1) });
 
     // Each request is asked for more than once, and an environment has one item of a name.
     private AskedKey In(string project, string environment, string name)
