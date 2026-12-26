@@ -779,6 +779,28 @@ public sealed class AgentsViewModelTests
         Assert.Equal((null, "Asks"), (screen.Sheet, page.Own[^1].Value));
     }
 
+    /// <summary>The tool's file is read again at every change, and the page shows what the last reading found, whichever ends last.</summary>
+    [Fact]
+    public async Task An_earlier_look_at_a_question_that_ends_late_shows_nothing()
+    {
+        using var on = new AgentsSample { Question = AgentsSample.OwnQuestion }.WithClaude();
+        using var screen = Screen(on);
+        var page = screen.Page!;
+        TaskCompletionSource<ToolQuestion?> reading = new();
+        on.Reading = reading.Task;
+        page.Refresh(page.Agent);
+        var early = page.Looking;
+        on.Reading = null;
+        on.Question = AgentsSample.StoppedQuestion;
+        page.Refresh(page.Agent);
+        await page.Looking;
+        Assert.Equal("Doesn’t ask", page.Others[^1].Value);
+
+        reading.SetResult(AgentsSample.OwnQuestion);
+        await early;
+        Assert.Equal("Doesn’t ask", page.Others[^1].Value);
+    }
+
     [Fact]
     public void Elsewhere_in_the_app_a_tool_and_an_agent_open_by_name()
     {

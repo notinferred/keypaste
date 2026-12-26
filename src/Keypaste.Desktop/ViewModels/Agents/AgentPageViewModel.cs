@@ -27,6 +27,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     private bool _showsChanges;
     private ToolQuestion? _question;
     private bool _isLeft;
+    private int _looks;
 
     /// <param name="access">What decides, and what there is to pick from.</param>
     /// <param name="tools">The tools, for what loads keypaste and the question a tool asks by itself.</param>
@@ -274,13 +275,15 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
     private AgentTool? Tool => _tools.Tools.FirstOrDefault(tool => tool.Id == Agent?.Tool);
 
-    private async Task LookForQuestionAsync()
+    private async Task<ToolQuestion?> LookForQuestionAsync()
     {
+        var look = ++_looks;
         var found = Tool is { } tool ? await _tools.QuestionAsync(tool) : null;
 
-        if (_isLeft)
+        // Only the last look shows: an earlier one can come back after it, with what the file said before.
+        if (_isLeft || look != _looks)
         {
-            return;
+            return found;
         }
 
         (var before, _question) = (_question, found);
@@ -289,6 +292,8 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         {
             Fill(Agent);
         }
+
+        return found;
     }
 
     private IEnumerable<AgentSettingWords> OwnQuestion() => (_question, Tool) is not ({ } question, { } tool) ? [] :
@@ -303,9 +308,9 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     // Read again first, so the sheet shows the lines as the file has them now.
     private async Task OpenQuestionAsync()
     {
-        await LookForQuestionAsync();
+        var found = await LookForQuestionAsync();
 
-        if (!_isLeft && (_question, Tool) is ({ } question, { } tool))
+        if (!_isLeft && (found, Tool) is ({ } question, { } tool))
         {
             _owner.Show(new OwnQuestionViewModel(question, tool, CloseQuestion) { Mark = Mark, Icon = Icon });
         }

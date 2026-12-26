@@ -126,7 +126,7 @@ public sealed class AgentToolsTests : IDisposable
     [InlineData("codex", "# mine\nmodel = \"gpt\"")]
     [InlineData("devin", "{\n  // mine\n  \"theme\":   \"dark\",\n  \"permissions\": {\n    \"deny\": [\"Read(./.env)\"], // never\n    \"allow\": [\n      \"Bash(ls)\", // listing\n      \"WebSearch\"\n    ]\n  }\n}\n")]
     [InlineData("devin", "{\r\n\t\"permissions\": {\r\n\t\t\"allow\": [\r\n\t\t\t/* mine */\r\n\t\t\t\"Bash(ls)\"\r\n\t\t]\r\n\t}\r\n}")]
-    public async Task Stopping_a_question_and_asking_again_leaves_the_persons_own_lines_byte_for_byte(string id, string mine)
+    public Task Stopping_a_question_and_asking_again_leaves_the_persons_own_lines_byte_for_byte(string id, string mine) => HeadlessSession.On(async () =>
     {
         var file = QuestionFile(id);
         Write(file, mine);
@@ -154,10 +154,10 @@ public sealed class AgentToolsTests : IDisposable
         Assert.Null(screen.Sheet);
         Assert.Equal(System.Text.Encoding.UTF8.GetBytes(mine), await File.ReadAllBytesAsync(file, TestContext.Current.CancellationToken));
         Assert.False((await OpenQuestionAsync(screen)).IsStopped);
-    }
+    });
 
     [Fact]
-    public async Task Gemini_CLIs_question_has_a_file_of_its_own_and_the_persons_policies_stay_byte_for_byte()
+    public Task Gemini_CLIs_question_has_a_file_of_its_own_and_the_persons_policies_stay_byte_for_byte() => HeadlessSession.On(async () =>
     {
         const string Mine = "# mine\n[[rule]]\ntoolName = \"run_shell_command\"\ndecision = \"ask_user\" # always\npriority = 200";
         var file = QuestionFile("gemini-cli");
@@ -184,7 +184,7 @@ public sealed class AgentToolsTests : IDisposable
         await screen.OwnQuestion!.ChangeCommand.ExecuteAsync(null);
         Assert.Contains("keypaste.toml", screen.OwnQuestion!.Problem, StringComparison.Ordinal);
         Assert.Equal(Mine, await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken));
-    }
+    });
 
     [Fact]
     public async Task Disconnecting_takes_out_the_command_and_the_lines_shown_and_leaves_the_rest()

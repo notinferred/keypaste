@@ -95,16 +95,14 @@ public sealed class TypeQuestionKeyboardTests
         }
     });
 
-    // From the field's own ⋯ with the keyboard, as a person opens Type.
+    // From the field's row with the keyboard, as a person opens Type.
     private static EntryDetailViewModel Ask(RenderedShell shell, Action? justBefore = null)
     {
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         items.Selected = items.Rows.Single(row => row.Title == "github");
         shell.Settle();
         var detail = items.Detail!;
-        var row = Row(shell);
-        var action = row.GetVisualDescendants().OfType<Button>().First(button => button.IsEffectivelyVisible && button.Focusable);
-        Assert.True(action.Focus(NavigationMethod.Tab));
+        Assert.True(Row(shell).Focus(NavigationMethod.Tab));
         detail.Fields.Single(field => field.Name == RenderedShell.PrivateKeyField).TypePopoverCommand!.Execute(null);
         shell.Settle();
         var asText = detail.TypePopover!.Menu.Options.Single(option => option.Type == FieldType.Text);
