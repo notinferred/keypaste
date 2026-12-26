@@ -109,7 +109,7 @@ internal static class Program
         "             and press Turn on or Turn off, set up under the KEYPASTE_DRIVER_BROWSER_ folders)\n" +
         "       desk <vault>\n" +
         "            (the app's Agents screen, cards, waiting list and saved notices on a clock that moves only when told; per line of standard input:\n" +
-        "             clock <seconds>, card, saved, agents, waiting, open <text of a row>, type <value>, pick <text of an option>,\n" +
+        "             clock <seconds>, card, saved, agents, waiting, open <text of a row>, type <value>, pick <the option's number>,\n" +
         "             once, always, keep, deny, connect <tool>, disconnect <agent>, lock, unlock; each answered by one JSON string)\n" +
         "       launch [--background | --online]\n" +
         "            (runs the app as keypaste-app does, on a headless display, until standard input closes;\n" +

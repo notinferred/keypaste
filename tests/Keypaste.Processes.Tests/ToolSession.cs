@@ -13,14 +13,15 @@ namespace Keypaste.Processes.Tests;
 internal sealed class ToolSession : IAsyncDisposable
 {
     private readonly Process _server;
+    private readonly AgentHome _home;
     private readonly Pipe _heard = new();
     private readonly TeeStream _wire;
     private readonly StringBuilder _errors = new();
     private McpClient? _client;
 
-    private ToolSession(Process server)
+    private ToolSession(Process server, AgentHome home)
     {
-        _server = server;
+        (_server, _home) = (server, home);
         _wire = new TeeStream(_heard.Writer.AsStream());
         server.ErrorDataReceived += (_, line) =>
         {
@@ -51,7 +52,7 @@ internal sealed class ToolSession : IAsyncDisposable
             start.Environment[name] = value;
         }
 
-        var session = new ToolSession(Process.Start(start)!);
+        var session = new ToolSession(Process.Start(start)!, home);
         session._client = await McpClient.CreateAsync(
             new StreamClientTransport(session._server.StandardInput.BaseStream, session._heard.Reader.AsStream()),
             new McpClientOptions { ClientInfo = new Implementation { Name = tool, Version = "1.0.0" } },
@@ -108,7 +109,7 @@ internal sealed class ToolSession : IAsyncDisposable
     internal async Task<ToolAnswer> CallAsync(string tool, Dictionary<string, object?> arguments)
     {
         var result = await Client.CallToolAsync(tool, arguments, cancellationToken: Token);
-        return new ToolAnswer(string.Join('\n', result.Content.OfType<TextContentBlock>().Select(block => block.Text)), result.IsError == true);
+        return new ToolAnswer(string.Join('\n', result.Content.OfType<TextContentBlock>().Select(block => block.Text)), result.IsError == true, () => _home.Log);
     }
 
     public async ValueTask DisposeAsync()
@@ -128,19 +129,21 @@ internal sealed class ToolSession : IAsyncDisposable
     }
 }
 
-/// <summary>What the tool was answered.</summary>
-internal sealed record ToolAnswer(string Text, bool IsError)
+/// <summary>What the tool was answered, with keypaste's log for a failure to quote, since a refusal's words name no cause.</summary>
+internal sealed record ToolAnswer(string Text, bool IsError, Func<string> Log)
 {
     /// <summary>The answer's first line, which is JSON when something was given or found.</summary>
     internal JsonElement Json => JsonElement.Parse(Text.Split('\n', 2)[0]);
+
+    /// <summary>Holds the answer to saying <paramref name="words"/>.</summary>
+    internal void Says(string words) => Assert.True(Text.Contains(words, StringComparison.Ordinal), $"the agent should be told '{words}' and is told:\n{Text}\n{Log()}");
 
     /// <summary>What an allowed run ended with and printed.</summary>
     internal RunAnswer Ran
     {
         get
         {
-            Assert.False(IsError, $"the run was refused: {Text}");
-            Assert.True(Text.StartsWith('{'), $"the run gave no result: {Text}");
+            Assert.True(!IsError && Text.StartsWith('{'), $"the run gave no result: {Text}\n{Log()}");
             return RunAnswer.Read(Text);
         }
     }

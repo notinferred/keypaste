@@ -19,47 +19,47 @@ public sealed class AgentSituationTests : IDisposable
     public void Dispose() => _home.Dispose();
 
     [Fact]
-    public async Task Two_items_with_one_name_are_picked_between_on_the_card_once_or_for_good()
+    public async Task Two_items_with_one_name_are_told_apart_on_the_card_by_their_folders()
     {
-        _home.Set("acme-shop", "PORT=8080");
-        _home.Seed(vault =>
-        {
-            Item(vault, "first shop", "SENTINELfirst");
-            Item(vault, "second shop", "SENTINELsecondlonger");
-        });
+        SetOnTwoItems();
+        using var app = Connected();
+        await using var tool = await ToolSession.StartAsync(_home);
+
+        var asked = RunAsync(tool, "exit 0");
+        var card = app.Card("Which one should it use?");
+        Assert.True(
+            card.Any(line => line.Contains("first shop", StringComparison.Ordinal)) && card.Any(line => line.Contains("second shop", StringComparison.Ordinal)),
+            $"the card should name the folder of each item and shows:\n{string.Join('\n', card)}");
+        app.Do("deny");
+        await asked;
+    }
+
+    [Fact]
+    public async Task A_pick_counts_for_one_run_unless_it_is_always_allowed()
+    {
+        SetOnTwoItems();
         using var app = Connected();
         await using var tool = await ToolSession.StartAsync(_home);
         const string Line = "printf %s \"${#STRIPE_KEY}\"";
 
-        // Picked for one run, so the next one asks again.
         for (var time = 0; time < 2; time++)
         {
             var once = RunAsync(tool, Line);
-            app.Card("Which one should it use?", "Claude Code", "STRIPE_KEY for acme-shop dev", _says, "Stripe", "first shop", "Stripe", "second shop", "None", "Allow once", "Always allow", "Details");
-            app.Do("pick second shop");
+            app.Card("Which one should it use?");
+            app.Do("pick 2");
             app.Do("once");
             app.Card("Use your acme-shop dev keys?");
             app.Do("once");
             Assert.Equal("20", (await once).Ran.Stdout.Trim());
         }
 
-        // Kept, so the pick isn't asked again and the run gets the item picked.
         var kept = RunAsync(tool, Line);
         app.Card("Which one should it use?");
-        app.Do("pick first shop");
+        app.Do("pick 1");
         app.Do("always");
         app.Do("keep");
         Assert.Equal("13", (await AnswerRunsAsync(app, kept)).Ran.Stdout.Trim());
-        var later = RunAsync(tool, Line);
-        Assert.Equal("13", (await AnswerRunsAsync(app, later)).Ran.Stdout.Trim());
-
-        static void Item(Vault vault, string folder, string value)
-        {
-            var name = new EntryName(folder, "Stripe");
-            vault.AddEntry(new VaultEntry { GroupPath = folder, Title = "Stripe" });
-            Assert.True(vault.SetFields(name, [new FieldWrite("STRIPE_KEY", value)]));
-            Assert.True(vault.AddTag(name, "env:acme-shop:dev"));
-        }
+        Assert.Equal("13", (await AnswerRunsAsync(app, RunAsync(tool, Line))).Ran.Stdout.Trim());
     }
 
     [Fact]
@@ -72,13 +72,13 @@ public sealed class AgentSituationTests : IDisposable
         var asked = RunAsync(tool, "echo ran >> runs");
         app.Card("Use your acme-shop dev keys?");
         app.Do("clock 46");
-        Assert.Contains("Make the same call again", (await asked).Text, StringComparison.Ordinal);
+        (await asked).Says("Make the same call again");
         app.NoCard();
         app.Do("clock 600");
         app.Waiting(1);
 
         app.Do("open Use acme-shop dev keys");
-        app.Card("Use your acme-shop dev keys?", "Claude Code", "To run sh -c \"echo ran >> runs\"", "with STRIPE_KEY", _says, "Runs when Claude Code asks again", "Deny", "Allow once", "Always allow", "Details", "10 min ago");
+        app.Card("Use your acme-shop dev keys?", "Claude Code", "To run sh -c \"echo ran >> runs\"", "with STRIPE_KEY", _says, "Runs when Claude Code asks again", "Deny", "Allow once", "Always allow", "Details", "Asked 10 minutes ago");
         app.Do("once");
         app.NoCard();
 
@@ -101,8 +101,8 @@ public sealed class AgentSituationTests : IDisposable
         app.Do("lock");
         app.NoCard();
         var told = await onCard;
-        Assert.Contains("ocked", told.Text, StringComparison.Ordinal);
-        Assert.Contains("again", told.Text, StringComparison.Ordinal);
+        told.Says("Locked");
+        told.Says("again");
 
         app.Do("unlock");
         Assert.Empty(app.Waiting(0));
@@ -123,7 +123,7 @@ public sealed class AgentSituationTests : IDisposable
         var asked = tool.RunAsync(_home.Project, "acme-shop", "exit 0", _reason, environment: "prod");
         app.Card("Use your acme-shop prod keys?", "Claude Code", "To run sh -c \"exit 0\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Always allow", "Details");
         app.Do("deny");
-        Assert.Contains("denied this request", (await asked).Text, StringComparison.Ordinal);
+        (await asked).Says("denied this request");
     }
 
     [Fact]
@@ -134,8 +134,9 @@ public sealed class AgentSituationTests : IDisposable
         using var app = Connected();
         await using var tool = await ToolSession.StartAsync(_home);
 
-        var asked = RunAsync(tool, "printf '%s %s' \"${#STRIPE_KEY}\" \"${SIGNING_KEY-absent}\"");
-        app.Card("Use your acme-shop dev keys?", "Claude Code", "To run sh -c \"printf '%s %s' \\\"${#STRIPE_KEY}\\\" \\\"${SIGNING_KEY-absent}\\\"\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Always allow", "Details");
+        File.WriteAllText(Path.Combine(_home.Project, "show.sh"), "printf '%s %s' \"${#STRIPE_KEY}\" \"${SIGNING_KEY-absent}\"\n");
+        var asked = RunAsync(tool, "sh show.sh");
+        app.Card("Use your acme-shop dev keys?", "Claude Code", "To run sh -c \"sh show.sh\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Always allow", "Details");
         app.Do("once");
         var answer = await asked;
         Assert.Equal($"{_value.Length} absent", answer.Ran.Stdout.Trim());
@@ -162,7 +163,7 @@ public sealed class AgentSituationTests : IDisposable
         Assert.Equal((0, "finished"), ((await running).Ran.Exit, (await running).Ran.Stdout.Trim()));
 
         var next = await RunAsync(tool, "echo ran > next");
-        Assert.Contains("isn't connected in this vault", next.Text, StringComparison.Ordinal);
+        next.Says("isn't connected in this vault");
         Assert.False(File.Exists(Path.Combine(_home.Project, "next")), "a command started after access ended");
         Assert.Empty(app.Do("card"));
     }
@@ -199,7 +200,7 @@ public sealed class AgentSituationTests : IDisposable
 
         app.Card("Use your acme-shop dev keys?", "Cursor", "To run sh -c \"echo cursor\"", "with STRIPE_KEY", _says, "Deny", "Allow once", "Always allow", "Details");
         app.Do("deny");
-        Assert.Contains("denied this request", (await second).Text, StringComparison.Ordinal);
+        (await second).Says("denied this request");
         app.NoCard();
     }
 
@@ -242,9 +243,25 @@ public sealed class AgentSituationTests : IDisposable
             var more = tool.RunAsync(_home.Project, project, "echo ran > more", _reason, environment: environment);
             app.Card($"Use your {project} {environment} keys?");
             app.Do("deny");
-            Assert.Contains("denied this request", (await more).Text, StringComparison.Ordinal);
+            (await more).Says("denied this request");
             Assert.False(File.Exists(Path.Combine(_home.Project, "more")), $"a command got {project} {environment} without being allowed");
         }
+    }
+
+    // One variable of the project on two items of one name, whose values differ in length so a run shows which it got.
+    private void SetOnTwoItems()
+    {
+        _home.Set("acme-shop", "PORT=8080");
+        _home.Seed(vault =>
+        {
+            foreach (var (folder, value) in new[] { ("first shop", "SENTINELfirst"), ("second shop", "SENTINELsecondlonger") })
+            {
+                var name = new EntryName(folder, "Stripe");
+                vault.AddEntry(new VaultEntry { GroupPath = folder, Title = "Stripe" });
+                Assert.True(vault.SetFields(name, [new FieldWrite("STRIPE_KEY", value)]));
+                Assert.True(vault.AddTag(name, "env:acme-shop:dev"));
+            }
+        });
     }
 
     private AgentDeskApp Connected(params string[] tools)

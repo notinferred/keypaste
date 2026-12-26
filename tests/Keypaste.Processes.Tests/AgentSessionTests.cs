@@ -35,17 +35,17 @@ public sealed class AgentSessionTests : IDisposable
 
         // It finds the project, and learns that the payment key isn't there and how to get it.
         var found = await tool.FindAsync("acme-shop");
-        Assert.Contains("DATABASE_URL", found.Text, StringComparison.Ordinal);
+        found.Says("DATABASE_URL");
         Assert.DoesNotContain("STRIPE_KEY", found.Text, StringComparison.Ordinal);
         var missing = await tool.RunAsync(_home.Project, "acme-shop", "exit 0", "take a test payment", ["STRIPE_KEY"]);
-        Assert.Contains("Call ask with kp://acme-shop/dev/STRIPE_KEY", missing.Text, StringComparison.Ordinal);
+        missing.Says("Call ask with kp://acme-shop/dev/STRIPE_KEY");
 
         // The card names the key, its project and the agent's own reason, and stays while the person is typing past its 45 seconds.
         var asked = tool.AskAsync("kp://acme-shop/dev/STRIPE_KEY", "take a test payment");
         app.Card("Add STRIPE_KEY", "Claude Code", "to acme-shop dev", "Stripe issues this one", "Says, not verified: “take a test payment”", "Generate", "Not now", "Save", "Details");
         app.Do($"type {_paymentKey[..8]}");
         app.Do("clock 60");
-        Assert.Contains("make the same call again", (await asked).Text, StringComparison.OrdinalIgnoreCase);
+        (await asked).Says("Make the same call again");
         app.Card("Add STRIPE_KEY");
         app.Do($"type {_paymentKey[8..]}");
         app.Do("once");
@@ -58,8 +58,8 @@ public sealed class AgentSessionTests : IDisposable
 
         // A line break in the command is named with the way around it, and nobody is asked.
         var broken = await tool.RunAsync(_home.Project, "acme-shop", "echo one\necho two", "take a test payment", ["STRIPE_KEY"]);
-        Assert.Contains("holds a line break", broken.Text, StringComparison.Ordinal);
-        Assert.Contains("put that text in a file", broken.Text, StringComparison.Ordinal);
+        broken.Says("holds a line break");
+        broken.Says("put that text in a file");
         Assert.Empty(app.Do("card"));
 
         // Taken around it, the command gets the key and the agent gets its name.
@@ -75,7 +75,7 @@ public sealed class AgentSessionTests : IDisposable
         var unseen = tool.RunAsync(_home.Project, "acme-shop", "sh pay.sh again", "take another", ["STRIPE_KEY"]);
         app.Card("Use your acme-shop dev keys?");
         app.Do("clock 46");
-        Assert.Contains("make the same call again", (await unseen).Text, StringComparison.OrdinalIgnoreCase);
+        (await unseen).Says("Make the same call again");
         app.NoCard();
         Assert.Contains("Use acme-shop dev keys", Assert.Single(app.Waiting(1)), StringComparison.Ordinal);
 

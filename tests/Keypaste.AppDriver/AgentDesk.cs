@@ -150,7 +150,7 @@ internal sealed class AgentDesk : IDisposable
                 return await OnAsync(() =>
                 {
                     var card = Card;
-                    Click(card, Shown<ListBoxItem>(card).FirstOrDefault(option => RowText(option).Contains(rest, StringComparison.Ordinal)) ?? throw new DriverException($"the card offers no '{rest}'"));
+                    Click(card, Shown<ListBoxItem>(card).ElementAtOrDefault(int.Parse(rest, System.Globalization.CultureInfo.InvariantCulture) - 1) ?? throw new DriverException($"the card offers no option {rest}"));
                     return Drawn(card);
                 }).ConfigureAwait(false);
 

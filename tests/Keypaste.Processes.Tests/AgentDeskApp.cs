@@ -55,8 +55,27 @@ internal sealed class AgentDeskApp : IDisposable
     /// <summary>Waits until <paramref name="count"/> requests are in the waiting list, and returns a line for each.</summary>
     internal string[] Waiting(int count) => Lines("waiting", lines => lines.Length == count, $"{count} requests in the waiting list");
 
-    /// <summary>Waits until Agents lists a row that says <paramref name="text"/>.</summary>
-    internal string[] Agents(string text) => Lines("agents", lines => lines.Any(line => line.Contains(text, StringComparison.Ordinal)), $"'{text}' on Agents");
+    /// <summary>Waits until Agents lists a row that says <paramref name="text"/>, and returns every row; Agents is read again every two seconds of the app's clock.</summary>
+    internal string[] Agents(string text)
+    {
+        string[] rows = [];
+
+        for (var reading = 0; reading < 10; reading++)
+        {
+            Do("clock 2");
+            rows = Do("agents").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+            if (rows.Any(row => row.Contains(text, StringComparison.Ordinal)))
+            {
+                return rows;
+            }
+
+            TestContext.Current.CancellationToken.WaitHandle.WaitOne(TimeSpan.FromMilliseconds(200));
+        }
+
+        Assert.Fail($"Agents never listed '{text}'; it lists:\n{string.Join('\n', rows)}");
+        return rows;
+    }
 
     private string[] Lines(string act, Func<string[], bool> holds, string wanted)
     {
