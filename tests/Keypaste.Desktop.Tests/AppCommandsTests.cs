@@ -238,7 +238,9 @@ public sealed class AppCommandsTests : IDisposable
     [Fact]
     public Task Each_command_does_what_its_item_says() => HeadlessSession.On(() =>
     {
+        using var agents = new AgentsSample();
         using var shell = NewShell();
+        shell.AgentsOf = _ => (agents, agents);
         var opened = new List<string?>();
         var front = 0;
         var commands = Commands(shell, openAnother: opened.Add, openWindow: () => front++);

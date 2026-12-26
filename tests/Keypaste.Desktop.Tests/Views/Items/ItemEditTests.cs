@@ -1359,14 +1359,12 @@ public sealed class ItemEditTests
     [InlineData(true)]
     public Task A_new_type_change_needs_its_own_confirmation_in_the_same_edit(bool reuseName) => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell(seed: vault => vault.SetFields(_github, [new FieldWrite("API_TOKEN", "example", Type: FieldType.PrivateKey), new FieldWrite("Second", "example", Type: FieldType.PrivateKey)]));
+        using var shell = new RenderedShell(seed: vault => vault.SetFields(_github, [new FieldWrite("First", "example", Type: FieldType.PrivateKey), new FieldWrite("Second", "example", Type: FieldType.PrivateKey)]));
         var detail = OpenGithub(shell).Detail!;
         detail.EditCommand.Press();
         shell.Settle();
-        MakePlain(detail.EditorOf("API_TOKEN"));
+        MakePlain(detail.EditorOf("First"));
         detail.SaveCommand.Press();
-        var asked = detail.EditorOf("API_TOKEN");
-        Assert.True(detail.Loosening is not null, $"editing {detail.IsEditing}, lines [{string.Join("; ", detail.SaveLines)}], opened {asked.OpenedType}, now {asked.Type}, changed {asked.TypeChanged}, problem {asked.ValueProblem()}, toasts [{string.Join("; ", shell.Shell.Toasts.Shown.Select(toast => toast.Message))}]");
         detail.Loosening!.Confirm.Press();
         shell.Settle();
         Assert.True(detail.IsConfirmingSave);
@@ -1374,8 +1372,8 @@ public sealed class ItemEditTests
         var second = detail.EditorOf("Second");
         if (reuseName)
         {
-            detail.EditorOf("API_TOKEN").RemoveCommand.Press();
-            second.Name = "API_TOKEN";
+            detail.EditorOf("First").RemoveCommand.Press();
+            second.Name = "First";
         }
 
         MakePlain(second);

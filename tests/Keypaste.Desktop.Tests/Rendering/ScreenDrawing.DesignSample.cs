@@ -516,7 +516,7 @@ internal static partial class ScreenDrawing
         try
         {
             var path = Path.Combine(directory, (sample.Vault ?? "Personal") + ".kdbx");
-            FillFromSample(path, sample);
+            FillFromSample(path, directory, sample);
             steps?.Vault?.Invoke(path, sample);
 
             var clock = new ManualClock(_sampleNow);
@@ -1423,7 +1423,7 @@ internal static partial class ScreenDrawing
         }
 
         var path = Path.Combine(home, "Work.kdbx");
-        FillFromSample(path, sample with { Vault = "Work", Sidebar = [.. sample.Sidebar!.Where(place => place.Section is null)], List = sample.List! with { Rows = sample.Others }, Item = null, Fields = null, Tables = sample.Tables?.Where(row => row.StartsWith("Changed | ", StringComparison.Ordinal)).ToList() });
+        FillFromSample(path, home, sample with { Vault = "Work", Sidebar = [.. sample.Sidebar!.Where(place => place.Section is null)], List = sample.List! with { Rows = sample.Others }, Item = null, Fields = null, Tables = sample.Tables?.Where(row => row.StartsWith("Changed | ", StringComparison.Ordinal)).ToList() });
         using var master = TempVault.Secret(_master);
         Assert.Equal(UnlockOutcome.Opened, vaults.Add(path).Session.TryUnlock(path, master.Value));
     }
@@ -1432,7 +1432,7 @@ internal static partial class ScreenDrawing
     /// Fills a vault with the drawn rows, the open item's fields, and folders.
     /// <see cref="ShowSampleCounts"/> supplies the counts for a larger vault without filling it with extra items.
     /// </summary>
-    private static void FillFromSample(string path, DrawnSample sample)
+    private static void FillFromSample(string path, string home, DrawnSample sample)
     {
         var places = sample.Sidebar ?? [];
         // A sectioned place's list holds its sections, Agents' its AI tools, Security's its findings and a project's its stages, not items.
@@ -1607,7 +1607,7 @@ internal static partial class ScreenDrawing
             // An agent whose requests the drawing counts is connected in the vault.
             if (places.Any(place => place.Place == Keypaste.Desktop.Resources.Strings.Agents && Count(place.Count) > 0))
             {
-                TempVault.Sees(vault, _drawnAgent);
+                TempVault.Sees(vault, home, [_drawnAgent]);
             }
         }
 

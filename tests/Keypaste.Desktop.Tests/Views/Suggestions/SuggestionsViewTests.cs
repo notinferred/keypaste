@@ -113,7 +113,7 @@ public sealed class SuggestionsViewTests
         fixture.Computer.ClaudeCode(connected: false);
         await fixture.LookAsync();
         using var opened = Open(fixture, width);
-        using var agents = new AgentsSample();
+        using var agents = new AgentsSample().WithThree().WithDeeds();
 
         if (fromAgents)
         {

@@ -58,7 +58,11 @@ internal sealed class TempVault : IDisposable
     internal static void SeesInTheApp(Vault vault, params string[] agents) =>
         Sees(vault, KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)), agents);
 
-    private static void Sees(Vault vault, string? home, string[] agents)
+    /// <summary>Connects agents as <see cref="Sees(Vault, string[])"/> does, in a home of its own.</summary>
+    /// <param name="vault">The vault.</param>
+    /// <param name="home">The home the session reads, or null for the vault's directory.</param>
+    /// <param name="agents">The agents' names.</param>
+    internal static void Sees(Vault vault, string? home, string[] agents)
     {
         Sets(vault, Connected, home);
 
