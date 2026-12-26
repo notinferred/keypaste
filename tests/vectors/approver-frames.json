@@ -273,12 +273,20 @@
       "frame": "{\"v\":3,\"kind\":\"browser-show\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"what\":1,\"vault_name\":\"personal\",\"url\":\"https://github.com/login\"}"
     },
     {
+      "name": "BrowserShowRequestFrame.login",
+      "frame": "{\"v\":3,\"kind\":\"browser-show\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"what\":3,\"vault_name\":\"\",\"url\":\"https://github.com/login\",\"uuid\":\"0123456789ABCDEF0123456789ABCDEF\"}"
+    },
+    {
       "name": "BrowserReplyFrame",
       "frame": "{\"v\":3,\"kind\":\"browser\",\"outcome\":0,\"reason\":\"\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"check_for_update\":true}"
     },
     {
       "name": "BrowserListReplyFrame",
       "frame": "{\"v\":3,\"kind\":\"browser-list\",\"outcome\":0,\"reason\":\"\",\"site\":\"github.com\",\"warning\":\"this page is not the item\\u0027s site\",\"locked_vaults\":[\"work\"],\"names\":[{\"uuid\":\"0123456789ABCDEF0123456789ABCDEF\",\"title\":\"GitHub\",\"username\":\"octocat\",\"vault\":\"personal\"}]}"
+    },
+    {
+      "name": "BrowserListReplyFrame.code",
+      "frame": "{\"v\":3,\"kind\":\"browser-list\",\"outcome\":0,\"reason\":\"\",\"site\":\"github.com\",\"warning\":\"\",\"locked_vaults\":[],\"names\":[{\"uuid\":\"0123456789ABCDEF0123456789ABCDEF\",\"title\":\"GitHub\",\"username\":\"octocat\",\"vault\":\"personal\",\"code\":true}]}"
     },
     {
       "name": "BrowserFillReplyFrame",
@@ -297,6 +305,14 @@
       "frame": "{\"v\":3,\"kind\":\"browser-save\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"identification_key\":\"MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW\\u002BuaR7kk1c=\",\"url\":\"https://github.com/signup\",\"submit_url\":\"https://github.com/session\",\"write\":1,\"username\":\"octocat\",\"password\":\"fake-password-6\",\"uuid\":\"0123456789ABCDEF0123456789ABCDEF\",\"folder\":\"Work/Cloud\",\"generated\":\"g-0001\"}"
     },
     {
+      "name": "BrowserSaveRequestFrame.automatic",
+      "frame": "{\"v\":3,\"kind\":\"browser-save\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"identification_key\":\"MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW\\u002BuaR7kk1c=\",\"url\":\"https://github.com/signup\",\"write\":6,\"username\":\"octocat\",\"password\":\"fake-password-6\",\"uuid\":\"\",\"folder\":\"\",\"generated\":\"\"}"
+    },
+    {
+      "name": "BrowserSaveRequestFrame.email",
+      "frame": "{\"v\":3,\"kind\":\"browser-save\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"identification_key\":\"MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW\\u002BuaR7kk1c=\",\"url\":\"https://github.com/signup\",\"write\":0,\"username\":\"octocat\",\"password\":\"fake-password-6\",\"uuid\":\"\",\"folder\":\"\",\"generated\":\"\",\"email\":\"octocat@mail.example\"}"
+    },
+    {
       "name": "BrowserSaveReplyFrame",
       "frame": "{\"v\":3,\"kind\":\"browser-save\",\"outcome\":0,\"reason\":\"\",\"written\":2,\"uuid\":\"0123456789ABCDEF0123456789ABCDEF\"}"
     },
@@ -307,6 +323,34 @@
     {
       "name": "BrowserCodeReplyFrame",
       "frame": "{\"v\":3,\"kind\":\"browser-code\",\"outcome\":0,\"reason\":\"\",\"code\":\"123456\",\"continue_site\":\"github.com\",\"continue_seconds\":120}"
+    },
+    {
+      "name": "BrowserHasCodeRequestFrame",
+      "frame": "{\"v\":3,\"kind\":\"browser-has-code\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"identification_key\":\"MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW\\u002BuaR7kk1c=\",\"url\":\"https://github.com/sessions/two-factor\"}"
+    },
+    {
+      "name": "BrowserHasCodeReplyFrame",
+      "frame": "{\"v\":3,\"kind\":\"browser-has-code\",\"outcome\":0,\"reason\":\"\",\"has_code\":false}"
+    },
+    {
+      "name": "BrowserHasCodeReplyFrame.cannot-say",
+      "frame": "{\"v\":3,\"kind\":\"browser-has-code\",\"outcome\":0,\"reason\":\"\"}"
+    },
+    {
+      "name": "BrowserReplyFrame.never_sites",
+      "frame": "{\"v\":3,\"kind\":\"browser\",\"outcome\":0,\"reason\":\"\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"never_sites\":\"0123456789abcdef\"}"
+    },
+    {
+      "name": "BrowserNeverSitesRequestFrame",
+      "frame": "{\"v\":3,\"kind\":\"browser-never-sites\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"identification_key\":\"MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW\\u002BuaR7kk1c=\"}"
+    },
+    {
+      "name": "BrowserNeverSitesRequestFrame.add",
+      "frame": "{\"v\":3,\"kind\":\"browser-never-sites\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"identification_key\":\"MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW\\u002BuaR7kk1c=\",\"url\":\"https://app.netlify.com\",\"added\":1796302800123}"
+    },
+    {
+      "name": "BrowserNeverSitesReplyFrame",
+      "frame": "{\"v\":3,\"kind\":\"browser-never-sites\",\"outcome\":0,\"reason\":\"\",\"fingerprint\":\"0123456789abcdef\",\"sites\":[\"netlify.com\",\"ycombinator.com\"]}"
     },
     {
       "name": "ShellRequestFrame.load",

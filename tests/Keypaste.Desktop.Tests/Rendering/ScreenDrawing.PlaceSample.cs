@@ -182,6 +182,7 @@ internal static partial class ScreenDrawing
             if (pairings is not null)
             {
                 PairBrowsers(pairings, session, sample);
+                NeverSaveFromSample(pairings, sample);
                 SwitchOnBrowsers(browsers, sample);
             }
 

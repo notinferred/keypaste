@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using Avalonia;
 using Avalonia.Automation;
@@ -210,6 +211,25 @@ internal static partial class ScreenDrawing
             var version = sample.Table(name)!.EndsWith(Strings.UpdateEllipsis, StringComparison.Ordinal) ? "1.0.0" : extension["extension ".Length..];
             pairings.Reported(name, extension.StartsWith("extension ", StringComparison.Ordinal) ? version : string.Empty);
         }
+    }
+
+    // The drawing's rows name hosts, as a list from an extension may, so the file is written as it holds them rather than through a choice.
+    private static void NeverSaveFromSample(OwnerPairings pairings, DrawnSample sample)
+    {
+        var added = sample.Text.Zip(sample.Text.Skip(1)).Where(run => run.Second.StartsWith("Added ", StringComparison.Ordinal)).ToList();
+
+        if (added.Count == 0)
+        {
+            return;
+        }
+
+        var rows = added.Select(run =>
+        {
+            var day = DateTime.ParseExact(run.Second["Added ".Length..], "d MMM", CultureInfo.InvariantCulture);
+            return $$"""{"site":"{{run.First}}","added":"{{new DateTime(_sampleNow.Year, day.Month, day.Day, 12, 0, 0):yyyy-MM-ddTHH:mm:ss}}Z"}""";
+        });
+        File.WriteAllText(pairings.NeverSave.Path, $$"""{"v":1,"sites":[{{string.Join(',', rows)}}]}""");
+        Assert.NotNull(pairings.NeverSave.Read());
     }
 
     private static PairingVault Pairing(AppVaultSession session, Vault vault) => new(vault, edit => SessionHost.Saved(session.Write(edit, changed => changed)));

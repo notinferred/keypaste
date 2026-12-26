@@ -699,6 +699,41 @@
                   </ctl:BoxedTable>
                 </StackPanel>
 
+                <!-- A33: the sites where keypaste never offers to save, one list for every paired browser; Remove shows on pointing at the row or on its focus. -->
+                <StackPanel Name="NeverSaveSites" Classes="section" IsVisible="{Binding ShowsNeverSave}">
+                  <TextBlock Classes="section-heading" Text="{x:Static res:Strings.NeverSaveOnTheseSites}" />
+                  <TextBlock ctl:MachineRuns.InText="True" Name="NeverSaveUnreadable" Classes="table-note" TextWrapping="Wrap"
+                             Text="{x:Static res:Strings.NeverSaveListUnreadable}" IsVisible="{Binding IsNeverSaveUnreadable}" />
+                  <ctl:BoxedTable Grid.IsSharedSizeScope="False" IsVisible="{Binding HasNeverSave}">
+                    <ItemsControl Name="NeverSaveList" ItemsSource="{Binding NeverSave}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="settingsvm:NeverSaveItem">
+                          <ctl:FieldRow Classes="boxed tall reveals-actions" AutomationProperties.Name="{Binding Site}">
+                            <ctl:FieldRow.LabelContent>
+                              <StackPanel Classes="icon-name">
+                                <ctl:KpIcon Classes="muted" Icon="globe" />
+                                <TextBlock Classes="cell" Text="{Binding Site}" />
+                              </StackPanel>
+                            </ctl:FieldRow.LabelContent>
+                            <TextBlock Classes="cell muted wraps" Text="{Binding Added}" />
+                            <ctl:FieldRow.Actions>
+                              <ctl:HoverActions>
+                                <Button Classes="row" Content="{x:Static res:Strings.Remove}" Click="OnRemovingNeverSave"
+                                        AutomationProperties.Name="{Binding Site, StringFormat={x:Static res:Strings.RemoveValue}}"
+                                        Command="{Binding $parent[ItemsControl].((settingsvm:BrowserFillViewModel)DataContext).RemoveNeverSaveCommand}"
+                                        CommandParameter="{Binding}" />
+                              </ctl:HoverActions>
+                            </ctl:FieldRow.Actions>
+                          </ctl:FieldRow>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ctl:BoxedTable>
+                </StackPanel>
+
                 <!-- Each browser's host for keypaste's extension: a manifest of this computer's, not the vault's. -->
                 <StackPanel Name="BrowserHosts" Classes="section"
                             IsVisible="{Binding $parent[settings:SettingsView].((settingsvm:SettingsViewModel)DataContext).HasBrowserHosts}"

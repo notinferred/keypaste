@@ -23,6 +23,7 @@ namespace Keypaste.Browser.Tests;
 public sealed class RelayTests
 {
     private const string _pairing = "keypaste on this computer";
+    private const string _uuid = "0123456789abcdef0123456789abcdef";
 
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
 
@@ -933,6 +934,197 @@ public sealed class RelayTests
         Assert.Null(answer.ErrorCode);
     }
 
+    [Theory]
+    [InlineData("save", true, true)]
+    [InlineData("automatic", true, true)]
+    [InlineData("choose", true, true)]
+    [InlineData("update", true, false)]
+    [InlineData("save", false, false)]
+    public async Task An_email_reaches_only_an_owner_that_keeps_it_with_an_answer_that_may_save_a_new_login(string answered, bool knows, bool sent)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = knows ? BrowserFeatures.All : [BrowserFeatures.Saves];
+        rig.Owner.SaveReply = new BrowserSaveReply(BrowserOutcome.Done, string.Empty) { Written = BrowserWritten.Saved, Uuid = _uuid };
+        await CheckAsync(rig, Key());
+        var asked = rig.Owner.Asked.Count;
+        var save = new JsonObject { ["url"] = "https://shop.example/", ["login"] = "dana", ["password"] = "pw", ["answer"] = answered, ["uuid"] = answered == "update" ? _uuid : string.Empty, ["email"] = "dana@mail.example" };
+
+        var answer = await rig.Browser.RequestAsync("set-login", save, Token);
+        save["email"] = new string('e', BrowserSaveRequest.LongestEmail + 1);
+        var tooLong = await rig.Browser.RequestAsync("set-login", save, Token);
+
+        Assert.Equal(sent ? null : "6", answer.ErrorCode);
+        Assert.Equal("6", tooLong.ErrorCode);
+        Assert.Equal(sent ? ["dana@mail.example"] : [], rig.Owner.Asked.Skip(asked).Cast<BrowserSaveRequest>().Select(request => request.Email));
+    }
+
+    [Theory]
+    [InlineData("set-login", BrowserSaveReply.NotPlainText, true)]
+    [InlineData("set-login", BrowserSaveReply.NotStorable, true)]
+    [InlineData("keep-draft", BrowserSaveReply.NotPlainText, false)]
+    [InlineData("set-login", "the vault has no folder named Work", false)]
+    public async Task Only_the_refusal_of_a_text_keypaste_doesn_t_take_is_answered_in_keypaste_s_words(string action, string reason, bool told)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.SaveReply = new BrowserSaveReply(BrowserOutcome.Refused, reason);
+        await CheckAsync(rig, Key());
+
+        var answer = await rig.Browser.RequestAsync(action, new JsonObject { ["url"] = "https://github.com/", ["login"] = "ada", ["password"] = "pw", ["generated"] = "g1" }, Token);
+
+        Assert.Equal("6", answer.ErrorCode);
+        Assert.Equal(told, (string?)answer.Reply["error"] == reason);
+        Assert.DoesNotContain("Work", (string?)answer.Reply["error"], StringComparison.Ordinal);
+    }
+
+    /// <summary>JSON can write half of an emoji's two UTF-16 units, which is no text, and a page can put one in a field.</summary>
+    [Theory]
+    [InlineData("""{"action":"set-login","url":"https://github.com/","login":"a\ud83dda","password":"pw"}""", "6", BrowserSaveReply.NotStorable)]
+    [InlineData("""{"action":"set-login","url":"https://github.com/","login":"ada","password":"p\ude00w"}""", "6", BrowserSaveReply.NotStorable)]
+    [InlineData("""{"action":"set-login","url":"https://github.com/\ud83d","login":"ada","password":"p\ude00w"}""", "4", "Cannot decrypt message")]
+    [InlineData("""{"action":"set-login","url":"https://github.com/","login":"ada","password":"pw","\ud83d":"x"}""", "4", "Cannot decrypt message")]
+    [InlineData("""{"action":"get-logins","url":"https://github.com/\ud83d"}""", "4", "Cannot decrypt message")]
+    [InlineData("""{"action":"get-logins","url":"https://github.com/","password":"p\ude00w"}""", "4", "Cannot decrypt message")]
+    public async Task Half_an_emoji_in_a_sealed_message_is_refused_and_the_relay_goes_on(string message, string code, string words)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        await CheckAsync(rig, Key());
+        var asked = rig.Owner.Asked.Count;
+        var nonce = ExtensionClient.NewNonce();
+
+        await rig.Browser.SendAsync(Request(message.Contains("set-login", StringComparison.Ordinal) ? "set-login" : "get-logins", rig.Browser.Seal(Encoding.UTF8.GetBytes(message), nonce), nonce), Token);
+        var reply = await rig.Browser.ReceiveAsync(Token).WaitAsync(_wait, Token);
+
+        Assert.Equal((code, words), ((string?)reply?["errorCode"], (string?)reply?["error"]));
+        Assert.Equal(asked, rig.Owner.Asked.Count);
+        await CheckAsync(rig, Key());
+    }
+
+    [Theory]
+    [InlineData("""{"action":"get-databasehash","nonce":"\ud83d","message":"x"}""")]
+    [InlineData("""{"action":"\ude00"}""")]
+    [InlineData("""{"action":"get-databasehash","\ud83d":"x"}""")]
+    public async Task Half_an_emoji_outside_the_seal_is_refused_as_any_bad_message_and_the_relay_goes_on(string message)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+
+        await NativeMessages.WriteAsync(rig.ToRelay, Encoding.UTF8.GetBytes(message), Token);
+        var reply = await rig.Browser.ReceiveAsync(Token).WaitAsync(_wait, Token);
+
+        Assert.Equal(("13", string.Empty), ((string?)reply?["errorCode"], (string?)reply?["action"]));
+        await CheckAsync(rig, Key());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_list_says_which_logins_have_a_code_only_when_the_owner_marks_them(bool marks)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = marks ? BrowserFeatures.All : [BrowserFeatures.Fill];
+        rig.Owner.ListReply = new BrowserListReply(BrowserOutcome.Done, string.Empty) { Site = "github.com", Names = [new BrowserLoginName(_uuid, "GitHub", "ada") { HasCode = true }, new BrowserLoginName(_uuid, "GitHub work", "ada")] };
+        await CheckAsync(rig, Key());
+
+        var list = await rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login" }, Token);
+
+        var entries = list.Message!["entries"]!.AsArray().Select(entry => entry!.AsObject()).ToList();
+        Assert.Equal(marks ? ["true", "false"] : new string?[] { null, null }, entries.Select(entry => (string?)entry["hasCode"]));
+        Assert.All(entries, entry => Assert.Equal(marks, entry.ContainsKey("hasCode")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_check_names_the_never_save_list_and_the_list_is_read_and_added_to_only_when_the_owner_decides_it(bool decides)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = decides ? BrowserFeatures.All : [BrowserFeatures.Fill];
+        rig.Owner.CheckReply = new BrowserReply(BrowserOutcome.Done, string.Empty) { NeverSites = "0123456789abcdef" };
+        rig.Owner.NeverSitesReply = new BrowserNeverSitesReply(BrowserOutcome.Done, string.Empty) { Fingerprint = "fedcba9876543210", Sites = ["example.com", "example.org"] };
+        var key = Key();
+        var check = await CheckAsync(rig, key);
+
+        var read = await rig.Browser.RequestAsync("never-sites", [], Token);
+        var added = await rig.Browser.RequestAsync("never-sites", new JsonObject { ["url"] = "https://app.example.com", ["added"] = "1796302800123" }, Token);
+
+        Assert.Equal(decides ? "0123456789abcdef" : null, (string?)check.Message!["neverSites"]);
+
+        if (!decides)
+        {
+            Assert.Equal(("12", "12"), (read.ErrorCode, added.ErrorCode));
+            Assert.Empty(rig.Owner.Asked.OfType<BrowserNeverSitesRequest>());
+            return;
+        }
+
+        Assert.Equal("fedcba9876543210", (string?)added.Message!["neverSites"]);
+        Assert.Equal(["example.com", "example.org"], read.Message!["sites"]!.AsArray().Select(site => (string)site!));
+        var asked = rig.Owner.Asked.OfType<BrowserNeverSitesRequest>().ToList();
+        Assert.Equal([null, new NeverSiteChoice("https://app.example.com", DateTimeOffset.FromUnixTimeMilliseconds(1796302800123))], asked.Select(request => request.Add));
+        Assert.All(asked, request => Assert.Equal((_pairing, key), (request.Pairing, request.IdentificationKey)));
+    }
+
+    [Theory]
+    [InlineData("https://example.com/account?token=1", "1796302800123")]
+    [InlineData("example.com", "1796302800123")]
+    [InlineData("", "1796302800123")]
+    [InlineData(null, "1796302800123")]
+    [InlineData("https://example.com", null)]
+    [InlineData("https://example.com", "")]
+    [InlineData("https://example.com", "-1")]
+    [InlineData("https://example.com", "yesterday")]
+    [InlineData("https://example.com", "253402300800000")]
+    public async Task A_never_save_choice_that_is_not_a_page_s_scheme_and_host_with_a_time_never_reaches_the_owner(string? url, string? added)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = BrowserFeatures.All;
+        await CheckAsync(rig, Key());
+        var request = new JsonObject();
+
+        if (url is not null)
+        {
+            request["url"] = url;
+        }
+
+        if (added is not null)
+        {
+            request["added"] = added;
+        }
+
+        var answer = await rig.Browser.RequestAsync("never-sites", request, Token);
+
+        Assert.Equal("6", answer.ErrorCode);
+        Assert.Empty(rig.Owner.Asked.OfType<BrowserNeverSitesRequest>());
+    }
+
+    [Fact]
+    public async Task The_never_save_list_needs_a_pairing_proven_in_this_unlock_and_never_asks_for_an_unlock()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = BrowserFeatures.All;
+
+        var unproven = await rig.Browser.RequestAsync("never-sites", [], Token);
+        await CheckAsync(rig, Key());
+        rig.Owner.Session = "session-two";
+        await rig.Owner.StopAsync();
+        rig.Owner.Listen();
+        var later = await rig.Browser.RequestAsync("never-sites", [], Token);
+
+        Assert.Equal(("8", "8"), (unproven.ErrorCode, later.ErrorCode));
+        Assert.Empty(rig.Owner.Asked.OfType<BrowserNeverSitesRequest>());
+    }
+
+    [Fact]
+    public async Task A_never_save_choice_the_owner_refuses_is_error_6()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = BrowserFeatures.All;
+        rig.Owner.NeverSitesReply = new BrowserNeverSitesReply(BrowserOutcome.Refused, "the list is full");
+        await CheckAsync(rig, Key());
+
+        var answer = await rig.Browser.RequestAsync("never-sites", new JsonObject { ["url"] = "https://example.com", ["added"] = "1796302800123" }, Token);
+
+        Assert.Equal("6", answer.ErrorCode);
+    }
+
     [Fact]
     public async Task A_write_the_owner_refuses_is_error_6()
     {
@@ -964,6 +1156,92 @@ public sealed class RelayTests
         Assert.Equal(new[] { "continueSeconds", "continueSite", "id", "nonce", "success", "totp", "version" }, answer.Message.Select(member => member.Key).Order(StringComparer.Ordinal));
         Assert.Equal("15", noItem.ErrorCode);
         Assert.Equal(asked, rig.Owner.Asked.Count);
+    }
+
+    [Theory]
+    [InlineData(true, "true")]
+    [InlineData(false, "false")]
+    [InlineData(null, null)]
+    public async Task Has_code_seals_yes_or_no_leaves_it_out_when_keypaste_cannot_say_and_says_nothing_else(bool? has, string? told)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = BrowserFeatures.All;
+        rig.Owner.HasCodeReply = new BrowserHasCodeReply(BrowserOutcome.Done, string.Empty) { HasCode = has };
+        var key = Key();
+        await CheckAsync(rig, key);
+
+        var answer = await rig.Browser.RequestAsync("has-code", new JsonObject { ["url"] = "https://github.com/sessions/two-factor" }, Token);
+
+        Assert.Equal(
+            new BrowserHasCodeRequest(_pairing, key, "https://github.com/sessions/two-factor") { Vault = rig.VaultPath, Session = "session-one" },
+            Assert.IsType<BrowserHasCodeRequest>(rig.Owner.Asked[^1]));
+        Assert.Equal(told, (string?)answer.Message!["hasCode"]);
+        string[] members = told is null ? ["nonce", "success", "version"] : ["hasCode", "nonce", "success", "version"];
+        Assert.Equal(members, answer.Message.Select(member => member.Key).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Has_code_is_refused_for_a_frame_no_address_no_pairing_or_an_owner_that_does_not_know_it_and_none_reaches_the_owner()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = BrowserFeatures.All;
+        var page = new JsonObject { ["url"] = "https://github.com/" };
+
+        var unpaired = await rig.Browser.RequestAsync("has-code", page.DeepClone().AsObject(), Token);
+        await CheckAsync(rig, Key());
+        var frame = await rig.Browser.RequestAsync("has-code", new JsonObject { ["url"] = "https://idmsa.apple.com/", ["topUrl"] = "https://www.icloud.com/" }, Token);
+        var noAddress = await rig.Browser.RequestAsync("has-code", new JsonObject(), Token);
+        rig.Owner.Features = [BrowserFeatures.Codes];
+        var older = await rig.Browser.RequestAsync("has-code", page, Token);
+
+        Assert.Equal(["8", "6", "14", "12"], new[] { unpaired, frame, noAddress, older }.Select(answer => answer.ErrorCode));
+        Assert.DoesNotContain(rig.Owner.Asked, asked => asked is BrowserHasCodeRequest);
+    }
+
+    [Theory]
+    [InlineData(BrowserOutcome.Locked, "1")]
+    [InlineData(BrowserOutcome.Refused, "6")]
+    [InlineData(BrowserOutcome.NotPaired, "8")]
+    public async Task Has_code_the_owner_does_not_answer_is_an_error_and_never_a_no(BrowserOutcome outcome, string error)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = BrowserFeatures.All;
+        rig.Owner.HasCodeReply = new BrowserHasCodeReply(outcome, "why");
+        await CheckAsync(rig, Key());
+
+        var answer = await rig.Browser.RequestAsync("has-code", new JsonObject { ["url"] = "https://github.com/" }, Token);
+
+        Assert.Equal(error, answer.ErrorCode);
+        Assert.Null(answer.Message);
+    }
+
+    [Fact]
+    public async Task Has_code_with_every_vault_locked_is_not_open_and_never_knocks_even_when_it_asks_to_unlock()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = BrowserFeatures.All;
+        var key = Key();
+        await CheckAsync(rig, key);
+        rig.Owner.Session = null;
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        using var app = LockedAppEndpoint.Listen(rig.LockedAppName, rig.Identity, waiting, _ => { }, _ => { });
+
+        var answer = await rig.Browser.RequestAsync("has-code", new JsonObject { ["url"] = "https://github.com/", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+
+        Assert.Equal("1", answer.ErrorCode);
+        Assert.Equal(0, await RowsBeforeOursAsync(rig.LockedAppName, waiting));
+    }
+
+    [Fact]
+    public async Task Has_code_with_keypaste_closed_starts_nothing_even_when_it_asks_to_unlock()
+    {
+        using var app = new FakeAppStarter(() => throw new InvalidOperationException("the app was started"));
+        await using var rig = await RelayRig.KeyedAsync(app, owner: false);
+
+        var answer = await rig.Browser.RequestAsync("has-code", new JsonObject { ["url"] = "https://github.com/", ["id"] = _pairing, ["key"] = Key() }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+
+        Assert.NotNull(answer.ErrorCode);
+        Assert.Equal(0, app.Starts);
     }
 
     [Fact]
@@ -1143,6 +1421,27 @@ public sealed class RelayTests
     }
 
     private static Task<Answer> StartAsync(RelayRig rig) => rig.Browser.RequestAsync("open-keypaste", new JsonObject { ["what"] = "start" }, Token);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_login_saved_by_itself_or_shown_reaches_only_an_owner_that_knows_both(bool knows)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = knows ? [BrowserFeatures.Saves] : [];
+        await CheckAsync(rig, Key());
+        var asked = rig.Owner.Asked.Count;
+
+        var shown = await rig.Browser.RequestAsync("open-keypaste", new JsonObject { ["what"] = "login", ["url"] = "https://shop.example/", ["uuid"] = _uuid }, Token);
+        var save = new JsonObject { ["url"] = "https://shop.example/", ["login"] = "dana", ["password"] = "pw", ["answer"] = "automatic", ["id"] = _pairing, ["key"] = Key() };
+        var saved = await rig.Browser.RequestAsync("set-login", save, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+        var heard = rig.Owner.Asked.Skip(asked).ToList();
+
+        Assert.Equal(knows ? null : "6", shown.ErrorCode);
+        Assert.Equal(knows, heard.OfType<BrowserShowRequest>().Any(request => request is { What: BrowserShow.Login, Uuid: _uuid }));
+        Assert.Equal(knows, heard.OfType<BrowserSaveRequest>().Any(request => request.Write == BrowserWrite.Automatic));
+        Assert.Equal(knows, saved.ErrorCode is null);
+    }
 
     [Fact]
     public async Task Open_keypaste_the_owner_refuses_is_answered_with_its_reason()

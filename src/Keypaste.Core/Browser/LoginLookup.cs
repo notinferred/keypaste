@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Keypaste.Core.Web;
 
 namespace Keypaste.Core.Browser;
@@ -172,6 +173,47 @@ public sealed class LoginLookup
         || (name.Length > _keePassDxAddresses.Length
             && name.StartsWith(_keePassDxAddresses, StringComparison.Ordinal)
             && !name.AsSpan(_keePassDxAddresses.Length).ContainsAnyExceptInRange('0', '9'));
+
+    /// <summary>
+    /// Whether an address could be a login of the page's site, wider than any fill: any host of its registrable domain or of one that
+    /// shares its sign-in, whatever the scheme and port, in quotes or not. One that can't be read counts only when it names the site.
+    /// </summary>
+    /// <param name="address">An item's URL, or the value of one of its fields <see cref="IsMoreAddressField"/> accepts, its references followed.</param>
+    /// <returns><see langword="true"/> when it could.</returns>
+    internal bool MayBeOnSite(string? address)
+    {
+        var text = WithAsciiHost(address?.Trim().Trim('"').Trim() ?? string.Empty);
+
+        return !text.Contains('*', StringComparison.Ordinal) && WebOrigin.TryReadItemParts(text, out var item)
+            ? item.Host == Page.Host || (item.Site is { } site && site == Page.Site) || SharedSignIns.Joining(item.Host, Page.Host) is not null
+            : text.Contains(Page.SiteOrHost, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>An address with its host in the A-labels a browser names it by, or as it is when it has none to convert.</summary>
+    private static string WithAsciiHost(string address)
+    {
+        if (Ascii.IsValid(address))
+        {
+            return address;
+        }
+
+        var scheme = address.IndexOf("://", StringComparison.Ordinal);
+        var start = scheme < 0 ? 0 : scheme + 3;
+        var length = address.AsSpan(start).IndexOfAny("/?#\\");
+        var end = length < 0 ? address.Length : start + length;
+        start += address.AsSpan(start, end - start).LastIndexOf('@') + 1;
+        var port = address.AsSpan(start, end - start).IndexOf(':');
+        var hostEnd = port < 0 ? end : start + port;
+
+        try
+        {
+            return $"{address[..start]}{new IdnMapping().GetAscii(address[start..hostEnd].ToLowerInvariant())}{address[hostEnd..]}";
+        }
+        catch (ArgumentException)
+        {
+            return address;
+        }
+    }
 
     private bool MatchesWidened(string? address, bool anyPageOnDomain)
     {

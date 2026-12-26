@@ -27,6 +27,8 @@ Where keypaste keeps things on your computer, and the environment variables that
 | `site-icons/` | Each vault's website icons, so an unlock doesn't ask for them again, encrypted with a key the vault holds. Deleting one makes keypaste ask again. |
 | `save-counts/` | Each vault's last seen save count, so an older copy is noticed. |
 | `browsers.json` | [Browser pairings](browser-fill.md#2-pair-the-browser), as a hash of each extension's key, and the sign-in frames you trusted, each sealed by the vaults open when it was made. |
+| `never-save.json` | The sites where keypaste [never offers to save](browser-fill.md#4-codes-new-passwords-and-saving) and the day you chose each, in the clear, one list for every browser paired on this computer. No vault holds it. |
+| `never-save.json.lock` | Empty. Held while that list changes. |
 | `crash-reports/` | Reports waiting to be sent, only while Send crash reports is on, as it is until you turn it off. |
 | `uninstalled` | The time an uninstall finished, there until you next open keypaste or the uninstall takes the folder, so an AI tool, a terminal or a browser doesn't start keypaste meanwhile. |
 

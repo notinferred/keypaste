@@ -5,7 +5,6 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Theme.Tokens;
-using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;
@@ -66,7 +65,7 @@ internal static class HeadlessSession
             {
                 _isUIThread = true;
                 IsolatedHome.StartAfresh();
-                using var windows = new MainWindows();
+                using var windows = new OpenWindows();
                 PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Dark);
                 Keypaste.Desktop.Platform.InterfaceZoom.Set(Core.Settings.WindowLayout.ActualSizePercent);
 
@@ -104,7 +103,7 @@ internal static class HeadlessSession
                 ArgumentNullException.ThrowIfNull(body);
                 _isUIThread = true;
                 IsolatedHome.StartAfresh();
-                using var windows = new MainWindows();
+                using var windows = new OpenWindows();
                 PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Dark);
                 Keypaste.Desktop.Platform.InterfaceZoom.Set(Core.Settings.WindowLayout.ActualSizePercent);
 
@@ -126,18 +125,18 @@ internal static class HeadlessSession
     internal static void AssertOnUIThread() =>
         Assert.True(_isUIThread, "only a test inside HeadlessSession.On can run the window's queued work");
 
-    // A first-close prompt or a tray can keep a window and all its static event handlers alive across tests.
-    private sealed class MainWindows : IDisposable
+    // A window a test leaves open keeps its static event handlers, and with them its whole app, for every test after it.
+    private sealed class OpenWindows : IDisposable
     {
-        private readonly HashSet<MainWindow> _windows = [];
+        private readonly HashSet<Window> _windows = [];
         private readonly IDisposable _created;
         private readonly IDisposable _closed;
 
-        internal MainWindows()
+        internal OpenWindows()
         {
-            // MainWindow builds its content and subscribes to zoom even when a test never shows it.
-            _created = ContentControl.ContentProperty.Changed.AddClassHandler<MainWindow>((window, _) => _windows.Add(window));
-            _closed = Window.WindowClosedEvent.AddClassHandler<MainWindow>((window, _) => _windows.Remove(window));
+            // Counted from its content, not its opening: MainWindow subscribes to zoom even when a test never shows it.
+            _created = ContentControl.ContentProperty.Changed.AddClassHandler<Window>((window, _) => _windows.Add(window));
+            _closed = Window.WindowClosedEvent.AddClassHandler<Window>((window, _) => _windows.Remove(window));
         }
 
         public void Dispose()

@@ -156,7 +156,7 @@ internal sealed class Relay : IAsyncDisposable
         }
 
         if (action is not (GetDatabaseHash or Associate or TestAssociate or GetLogins or GetLogin or OpenKeypaste or LockDatabase
-            or GeneratePassword or SetLogin or GetTotp or KeepDraft or DiscardDraft or UndoLogin))
+            or GeneratePassword or SetLogin or GetTotp or HasCode or KeepDraft or DiscardDraft or UndoLogin or NeverSites))
         {
             return Error(action, ExtensionError.IncorrectAction);
         }
@@ -166,7 +166,7 @@ internal sealed class Relay : IAsyncDisposable
             return Error(action, ExtensionError.ClientPublicKeyNotReceived);
         }
 
-        if (!TryOpen(outer, _keys, _extensionKey, out var replyNonce, out var inner))
+        if (!TryOpen(outer, _keys, _extensionKey, out var replyNonce, out var inner, out var broken))
         {
             return Error(action, ExtensionError.CannotDecryptMessage);
         }
@@ -174,6 +174,13 @@ internal sealed class Relay : IAsyncDisposable
         if (inner.GetValueOrDefault("action") != action)
         {
             return Error(action, ExtensionError.IncorrectAction);
+        }
+
+        if (broken.Count > 0)
+        {
+            return action == SetLogin && broken.TrueForAll(name => name is "login" or "password")
+                ? Error(action, ExtensionError.ActionCancelledOrDenied, words: BrowserSaveReply.NotStorable)
+                : Error(action, ExtensionError.CannotDecryptMessage);
         }
 
         var knock = outer.GetValueOrDefault("triggerUnlock") == True;
@@ -188,7 +195,9 @@ internal sealed class Relay : IAsyncDisposable
             OpenKeypaste => await OpenKeypasteAsync(inner, replyNonce, stop).ConfigureAwait(false),
             GeneratePassword => await GeneratePasswordAsync(inner, replyNonce, knock, outer.GetValueOrDefault("requestID"), stop).ConfigureAwait(false),
             SetLogin or KeepDraft or DiscardDraft or UndoLogin => await SetLoginAsync(action, inner, replyNonce, knock, stop).ConfigureAwait(false),
+            NeverSites => await NeverSitesAsync(inner, replyNonce, stop).ConfigureAwait(false),
             GetTotp => await GetTotpAsync(inner, replyNonce, knock, stop).ConfigureAwait(false),
+            HasCode => await HasCodeAsync(inner, replyNonce, stop).ConfigureAwait(false),
             _ => await LockAsync(replyNonce, stop).ConfigureAwait(false),
         };
     }
@@ -225,17 +234,20 @@ internal sealed class Relay : IAsyncDisposable
 
     /// <summary>
     /// Opens a request's box, refusing a nonce the session has used or whose increment it has, and reads its string
-    /// members; every other member, the extension's other pairings' keys among them, goes no further.
+    /// members; every other member, the extension's other pairings' keys among them, goes no further. The names of the members that
+    /// hold no whole text, such as half an emoji from a page's field, come apart, so they are refused and never read as another text.
     /// </summary>
     private bool TryOpen(
         Dictionary<string, string> outer,
         BoxKeyPair keys,
         byte[] extensionKey,
         [NotNullWhen(true)] out byte[]? replyNonce,
-        [NotNullWhen(true)] out Dictionary<string, string>? inner)
+        [NotNullWhen(true)] out Dictionary<string, string>? inner,
+        out List<string> broken)
     {
         replyNonce = null;
         inner = null;
+        broken = [];
 
         if (!TryBase64(outer.GetValueOrDefault("nonce"), NaclBox.NonceLength, out var nonce)
             || !TryBase64(outer.GetValueOrDefault("message"), null, out var box)
@@ -247,7 +259,7 @@ internal sealed class Relay : IAsyncDisposable
 
         try
         {
-            inner = Strings(opened);
+            inner = Strings(opened, broken);
         }
         finally
         {
@@ -362,6 +374,7 @@ internal sealed class Relay : IAsyncDisposable
         {
             _paired = new Pairing(pairing, key, session);
             var checkForUpdate = reply.CheckForUpdate && Decides(BrowserFeatures.Version);
+            var neverSites = Decides(BrowserFeatures.NeverSites) ? reply.NeverSites : null;
             return Sealed(TestAssociate, replyNonce, writer =>
             {
                 WritePaired(writer, pairing);
@@ -369,6 +382,11 @@ internal sealed class Relay : IAsyncDisposable
                 if (checkForUpdate)
                 {
                     writer.WriteString("checkUpdate", True);
+                }
+
+                if (neverSites is not null)
+                {
+                    writer.WriteString("neverSites", neverSites);
                 }
             });
         }
@@ -413,7 +431,7 @@ internal sealed class Relay : IAsyncDisposable
         switch (reply)
         {
             case { Outcome: BrowserOutcome.Done }:
-                return Sealed(GetLogins, replyNonce, writer => WriteNames(writer, reply, page.Paired.Id));
+                return Sealed(GetLogins, replyNonce, writer => WriteNames(writer, reply, page.Paired.Id, Decides(BrowserFeatures.Codes)));
             case { Outcome: BrowserOutcome.NotPaired }:
                 _paired = null;
                 return Error(GetLogins, ExtensionError.AssociationFailed);
@@ -574,8 +592,8 @@ internal sealed class Relay : IAsyncDisposable
 
     /// <summary>
     /// Asks the owner to write a login the page's form held: KeePassXC's <c>set-login</c> with its <c>url</c>, <c>submitUrl</c>,
-    /// <c>login</c>, <c>password</c>, <c>group</c> and <c>uuid</c>, and keypaste's <c>answer</c> (<c>save</c>, <c>update</c> or
-    /// <c>choose</c>; without one, a <c>uuid</c> updates and none saves), or keypaste's own <c>keep-draft</c>,
+    /// <c>login</c>, <c>password</c>, <c>group</c> and <c>uuid</c>, and keypaste's <c>answer</c> (<c>save</c>, <c>update</c>,
+    /// <c>choose</c> or <c>automatic</c>; without one, a <c>uuid</c> updates and none saves), or keypaste's own <c>keep-draft</c>,
     /// <c>discard-draft</c> and <c>undo-login</c>. Answered as KeePassXC answers <c>set-login</c>, with keypaste's
     /// <c>uuid</c> and <c>written</c>.
     /// </summary>
@@ -593,6 +611,7 @@ internal sealed class Relay : IAsyncDisposable
                 "save" => BrowserWrite.Save,
                 "update" => BrowserWrite.Update,
                 "choose" => BrowserWrite.Choose,
+                "automatic" => BrowserWrite.Automatic,
                 _ => null,
             },
         };
@@ -609,11 +628,26 @@ internal sealed class Relay : IAsyncDisposable
             return refusal!;
         }
 
-        var carriesLogin = answered is BrowserWrite.Save or BrowserWrite.Update or BrowserWrite.Choose;
+        // An owner that doesn't know it would log a save the person never answered as their answer.
+        if (answered == BrowserWrite.Automatic && !Decides(BrowserFeatures.Saves))
+        {
+            return Error(action, ExtensionError.ActionCancelledOrDenied);
+        }
+
+        var email = inner.GetValueOrDefault("email");
+
+        // Refused, never dropped, so the extension learns that this owner keeps no email.
+        if (email is not null && (!BrowserSaveRequest.MayCarryEmail(answered) || email.Length > BrowserSaveRequest.LongestEmail || !Decides(BrowserFeatures.Email)))
+        {
+            return Error(action, ExtensionError.ActionCancelledOrDenied);
+        }
+
+        var carriesLogin = answered is BrowserWrite.Save or BrowserWrite.Automatic or BrowserWrite.Update or BrowserWrite.Choose;
         var request = new BrowserSaveRequest(page.Paired.Id, page.Paired.Key, page.Url, answered)
         {
             SubmitUrl = page.SubmitUrl,
             Username = answered is BrowserWrite.Discard or BrowserWrite.Undo ? string.Empty : inner.GetValueOrDefault("login") ?? string.Empty,
+            Email = email,
             Password = carriesLogin ? inner.GetValueOrDefault("password") ?? string.Empty : string.Empty,
             Uuid = uuid,
             Folder = carriesLogin ? inner.GetValueOrDefault("group") ?? string.Empty : string.Empty,
@@ -645,6 +679,8 @@ internal sealed class Relay : IAsyncDisposable
                 writer.WriteString("uuid", reply.Uuid);
                 writer.WriteString("written", reply.Written.ToString().ToLowerInvariant());
             }),
+            { Outcome: BrowserOutcome.Refused, Reason: BrowserSaveReply.NotPlainText or BrowserSaveReply.NotStorable } when action == SetLogin =>
+                Error(action, ExtensionError.ActionCancelledOrDenied, words: reply.Reason),
             _ => Refusal(action, reply?.Outcome),
         };
     }
@@ -703,6 +739,120 @@ internal sealed class Relay : IAsyncDisposable
         };
     }
 
+    /// <summary>
+    /// Asks whether any login of the tab's own site has a one-time code, which no click of the person's stands behind: so it never
+    /// unlocks, starts or knocks on keypaste, whatever the request says. <c>hasCode</c> is left out when keypaste can't say.
+    /// </summary>
+    private async Task<byte[]> HasCodeAsync(Dictionary<string, string> inner, byte[] replyNonce, CancellationToken stop)
+    {
+        var (page, refusal) = await PageAsync(HasCode, inner, knock: false, stop).ConfigureAwait(false);
+
+        if (page is null)
+        {
+            return refusal!;
+        }
+
+        if (!Decides(BrowserFeatures.HasCode))
+        {
+            return Error(HasCode, ExtensionError.IncorrectAction);
+        }
+
+        var request = new BrowserHasCodeRequest(page.Paired.Id, page.Paired.Key, page.Url) { Vault = VaultPath, Session = page.Session };
+
+        if (ApproverProtocol.Encode(request).Length > MessageFramer.MaximumPayloadBytes)
+        {
+            return Error(HasCode, ExtensionError.ActionCancelledOrDenied);
+        }
+
+        var reply = await ExchangeAsync((link, token) => link.HasCodeAsync(request, token), stop).ConfigureAwait(false);
+
+        return reply is { Outcome: BrowserOutcome.Done }
+            ? Sealed(HasCode, replyNonce, writer =>
+            {
+                if (reply.HasCode is { } hasCode)
+                {
+                    writer.WriteString("hasCode", hasCode ? True : False);
+                }
+            })
+            : Refusal(HasCode, reply?.Outcome);
+    }
+
+    /// <summary>
+    /// Asks for the sites where keypaste never offers to save, under the pairing the last check proved in this unlock, first adding the
+    /// page whose scheme and host <c>url</c> names with <c>added</c>, when the person chose it in milliseconds since 1970. It never asks
+    /// for an unlock: the extension keeps a choice until a check proves its pairing.
+    /// </summary>
+    private async Task<byte[]> NeverSitesAsync(Dictionary<string, string> inner, byte[] replyNonce, CancellationToken stop)
+    {
+        if (!TryNeverSiteChoice(inner, out var choice))
+        {
+            return Error(NeverSites, ExtensionError.ActionCancelledOrDenied);
+        }
+
+        if (_paired is not { } paired)
+        {
+            return Error(NeverSites, ExtensionError.AssociationFailed);
+        }
+
+        if (await AttachAsync(knock: false, _connectTimeout, stop).ConfigureAwait(false) is not { } session)
+        {
+            return Error(NeverSites, ExtensionError.DatabaseNotOpened);
+        }
+
+        if (session != paired.Session)
+        {
+            _paired = null;
+            return Error(NeverSites, ExtensionError.AssociationFailed);
+        }
+
+        if (!Decides(BrowserFeatures.NeverSites))
+        {
+            return Error(NeverSites, ExtensionError.IncorrectAction);
+        }
+
+        var request = new BrowserNeverSitesRequest(paired.Id, paired.Key) { Add = choice, Vault = VaultPath, Session = session };
+        var reply = await ExchangeAsync((link, token) => link.NeverSitesAsync(request, token), stop).ConfigureAwait(false);
+
+        return reply is { Outcome: BrowserOutcome.Done }
+            ? Sealed(NeverSites, replyNonce, writer =>
+            {
+                writer.WriteString("neverSites", reply.Fingerprint);
+                writer.WriteStartArray("sites");
+
+                foreach (var site in reply.Sites)
+                {
+                    writer.WriteStringValue(site);
+                }
+
+                writer.WriteEndArray();
+            })
+            : Refusal(NeverSites, reply?.Outcome);
+    }
+
+    /// <summary>The site a request adds, or none when it names neither an address nor a time; false for anything but a page's scheme and host with a time.</summary>
+    private static bool TryNeverSiteChoice(Dictionary<string, string> inner, out NeverSiteChoice? choice)
+    {
+        choice = null;
+        var url = inner.GetValueOrDefault("url");
+        var added = inner.GetValueOrDefault("added");
+
+        if (url is null && added is null)
+        {
+            return true;
+        }
+
+        if (url is null
+            || !NeverSaveSites.TryReadSite(url, out _)
+            || !long.TryParse(added, NumberStyles.None, CultureInfo.InvariantCulture, out var milliseconds)
+            || milliseconds > NeverSiteChoice.LatestMilliseconds)
+        {
+            return false;
+        }
+
+        choice = new NeverSiteChoice(url, DateTimeOffset.FromUnixTimeMilliseconds(milliseconds));
+        return true;
+    }
+
     /// <summary>KeePassXC's error for a request the owner did not do: not paired, not open, or refused.</summary>
     private byte[] Refusal(string action, BrowserOutcome? outcome, string? requestId = null)
     {
@@ -752,13 +902,15 @@ internal sealed class Relay : IAsyncDisposable
             "open" => BrowserShow.Open,
             "new-login" => BrowserShow.NewLogin,
             "unlock" => BrowserShow.Unlock,
+            "login" => BrowserShow.Login,
             _ => null,
         };
 
         var vaultName = inner.GetValueOrDefault("vault") ?? string.Empty;
         var url = inner.GetValueOrDefault("url") ?? string.Empty;
+        var uuid = what == BrowserShow.Login ? inner.GetValueOrDefault("uuid") ?? string.Empty : null;
 
-        if (what is not { } shown || vaultName.Length > AttachClient.MaximumLength || url.Length > _longestNewLoginUrl)
+        if (what is not { } shown || uuid is { Length: 0 or > AttachClient.MaximumLength } || vaultName.Length > AttachClient.MaximumLength || url.Length > _longestNewLoginUrl)
         {
             return Error(OpenKeypaste, ExtensionError.IncorrectAction);
         }
@@ -773,7 +925,12 @@ internal sealed class Relay : IAsyncDisposable
             return Error(OpenKeypaste, ExtensionError.DatabaseNotOpened);
         }
 
-        var request = new BrowserShowRequest(shown) { VaultName = vaultName, Url = url, Vault = VaultPath, Session = session };
+        if (shown == BrowserShow.Login && !Decides(BrowserFeatures.Saves))
+        {
+            return Error(OpenKeypaste, ExtensionError.ActionCancelledOrDenied);
+        }
+
+        var request = new BrowserShowRequest(shown) { VaultName = vaultName, Url = url, Uuid = uuid, Vault = VaultPath, Session = session };
         var reply = await ExchangeAsync((link, token) => link.ShowAsync(request, token), stop).ConfigureAwait(false);
 
         return reply is { Outcome: BrowserOutcome.Done }
@@ -1185,7 +1342,7 @@ internal sealed class Relay : IAsyncDisposable
     /// A page's list as KeePassXC lists logins, each with its username, title and UUID, an empty password and, while several vaults
     /// are open, its vault; then the open vaults that are locked, the page's site and the warning the list shows before a pick, if there is one.
     /// </summary>
-    private static void WriteNames(Utf8JsonWriter writer, BrowserListReply reply, string pairing)
+    private static void WriteNames(Utf8JsonWriter writer, BrowserListReply reply, string pairing, bool marksCodes)
     {
         writer.WriteNumber("count", reply.Names.Count);
         writer.WriteStartArray("entries");
@@ -1198,6 +1355,13 @@ internal sealed class Relay : IAsyncDisposable
             writer.WriteString("password", string.Empty);
             writer.WriteString("uuid", name.Uuid);
             writer.WriteString("vault", name.Vault);
+
+            // Left out when the owner doesn't say, which is not the same as none.
+            if (marksCodes)
+            {
+                writer.WriteString("hasCode", name.HasCode ? True : False);
+            }
+
             writer.WriteEndObject();
         }
 
@@ -1291,8 +1455,11 @@ internal sealed class Relay : IAsyncDisposable
         }
     }
 
-    /// <summary>The string members of a JSON object, or null when the bytes are not one; a member named twice refuses it.</summary>
-    private static Dictionary<string, string>? Strings(ReadOnlyMemory<byte> json)
+    /// <summary>
+    /// The string members of a JSON object, or null when the bytes are not one; a member named twice refuses it, and so does one that
+    /// holds no whole text, unless <paramref name="broken"/> takes its name.
+    /// </summary>
+    private static Dictionary<string, string>? Strings(ReadOnlyMemory<byte> json, List<string>? broken = null)
     {
         try
         {
@@ -1307,15 +1474,26 @@ internal sealed class Relay : IAsyncDisposable
 
             foreach (var member in document.RootElement.EnumerateObject())
             {
-                if (member.Value.ValueKind == JsonValueKind.String)
+                var name = member.Name;
+
+                if (member.Value.ValueKind != JsonValueKind.String)
                 {
-                    strings[member.Name] = member.Value.GetString()!;
+                    continue;
+                }
+
+                try
+                {
+                    strings[name] = member.Value.GetString()!;
+                }
+                catch (InvalidOperationException) when (broken is not null)
+                {
+                    broken.Add(name);
                 }
             }
 
             return strings;
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
             return null;
         }

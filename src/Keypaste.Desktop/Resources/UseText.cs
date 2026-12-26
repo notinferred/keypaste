@@ -132,6 +132,16 @@ internal static class UseText
             : string.Format(CultureInfo.CurrentCulture, Strings.UsedValue, string.Format(CultureInfo.CurrentCulture, Strings.DaysAgo, days));
     }
 
+    /// <summary>When a site was added to the never-save list, as its row says it: "Added 3 Dec", with the year when it isn't this one.</summary>
+    internal static string AddedOn(DateTimeOffset at, DateTimeOffset now) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.AddedOnValue, at.Year == now.Year ? PersonTime.DayMonth(at.DateTime) : PersonTime.DayMonthYear(at));
+
+    /// <summary>That a site left the never-save list.</summary>
+    internal static string OffersToSaveOn(string site) => string.Format(CultureInfo.CurrentCulture, Strings.OffersToSaveOnValue, site);
+
+    /// <summary>That a site is still on the never-save list.</summary>
+    internal static string CouldNotOfferToSaveOn(string site) => string.Format(CultureInfo.CurrentCulture, Strings.CouldNotOfferToSaveOnValue, site);
+
     /// <summary>Why a pairing's row says old extension, in its tooltip.</summary>
     internal static string ExtensionOlderThan(string version) => string.Format(CultureInfo.CurrentCulture, Strings.ExtensionOlderThanValue, version);
 

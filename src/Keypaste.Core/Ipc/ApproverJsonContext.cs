@@ -59,6 +59,10 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(BrowserSaveReplyFrame))]
 [JsonSerializable(typeof(BrowserCodeRequestFrame))]
 [JsonSerializable(typeof(BrowserCodeReplyFrame))]
+[JsonSerializable(typeof(BrowserHasCodeRequestFrame))]
+[JsonSerializable(typeof(BrowserHasCodeReplyFrame))]
+[JsonSerializable(typeof(BrowserNeverSitesRequestFrame))]
+[JsonSerializable(typeof(BrowserNeverSitesReplyFrame))]
 [JsonSerializable(typeof(ShellRequestFrame))]
 [JsonSerializable(typeof(ShellAliveReplyFrame))]
 [JsonSerializable(typeof(AttachmentPartRequestFrame))]
@@ -749,6 +753,9 @@ internal sealed class BrowserShowRequestFrame(BrowserShowRequest request)
     public int What => (int)request.What;
     public string VaultName => request.VaultName;
     public string Url => request.Url;
+
+    // Written only when named, so every other request is the frame it always was.
+    public string? Uuid => request.Uuid;
 }
 
 internal sealed class BrowserReplyFrame(BrowserReply reply)
@@ -761,6 +768,7 @@ internal sealed class BrowserReplyFrame(BrowserReply reply)
 
     // Written only when true, so every other answer is the frame it always was.
     public bool? CheckForUpdate => reply.CheckForUpdate ? true : null;
+    public string? NeverSites => reply.NeverSites;
 }
 
 internal sealed class BrowserListReplyFrame(BrowserListReply reply)
@@ -781,6 +789,7 @@ internal sealed class BrowserLoginNameRow(BrowserLoginName name)
     public string Title => name.Title;
     public string Username => name.Username;
     public string Vault => name.Vault;
+    public bool? Code => name.HasCode ? true : null;
 }
 
 internal sealed class BrowserFillReplyFrame(BrowserFillReply reply)
@@ -847,6 +856,7 @@ internal sealed class BrowserSaveRequestFrame(BrowserSaveRequest request)
     public string Uuid => request.Uuid;
     public string Folder => request.Folder;
     public string Generated => request.Generated;
+    public string? Email => request.Email;
 }
 
 internal sealed class BrowserSaveReplyFrame(BrowserSaveReply reply)
@@ -883,6 +893,48 @@ internal sealed class BrowserCodeReplyFrame(BrowserCodeReply reply)
     public string Code => reply.Code;
     public string ContinueSite => reply.ContinueSite;
     public int ContinueSeconds => reply.ContinueSeconds;
+}
+
+internal sealed class BrowserHasCodeRequestFrame(BrowserHasCodeRequest request)
+{
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserHasCodeKind;
+    public string Vault => request.Vault;
+    public string Session => request.Session;
+    public string Pairing => request.Pairing;
+    public string IdentificationKey => request.IdentificationKey;
+    public string Url => request.Url;
+}
+
+internal sealed class BrowserHasCodeReplyFrame(BrowserHasCodeReply reply)
+{
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserHasCodeKind;
+    public int Outcome => (int)reply.Outcome;
+    public string Reason => reply.Reason;
+    public bool? HasCode => reply.HasCode;
+}
+
+internal sealed class BrowserNeverSitesRequestFrame(BrowserNeverSitesRequest request)
+{
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserNeverSitesKind;
+    public string Vault => request.Vault;
+    public string Session => request.Session;
+    public string Pairing => request.Pairing;
+    public string IdentificationKey => request.IdentificationKey;
+    public string? Url => request.Add?.Address;
+    public long? Added => request.Add?.Added.ToUnixTimeMilliseconds();
+}
+
+internal sealed class BrowserNeverSitesReplyFrame(BrowserNeverSitesReply reply)
+{
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserNeverSitesKind;
+    public int Outcome => (int)reply.Outcome;
+    public string Reason => reply.Reason;
+    public string Fingerprint => reply.Fingerprint;
+    public IReadOnlyList<string> Sites => reply.Sites;
 }
 
 internal sealed class SaveRequestFrame(SaveRequest request)

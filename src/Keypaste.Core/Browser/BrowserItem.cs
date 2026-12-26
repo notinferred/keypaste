@@ -10,6 +10,9 @@ internal sealed record BrowserItem(EntryName Name, string Username, string Url, 
     /// <summary>Its custom fields holding more web addresses, as <see cref="LoginLookup.IsMoreAddressField"/> names them, by name and value.</summary>
     public IReadOnlyList<KeyValuePair<string, string>> Addresses { get; init; } = [];
 
+    /// <summary>What its Email field holds, named so in any case, as stored.</summary>
+    public IReadOnlyList<string> Emails { get; init; } = [];
+
     /// <summary>What KeePassXC's browser settings on the item or its groups keep it from.</summary>
     public BrowserNarrowing Narrowing { get; init; }
 
@@ -18,6 +21,9 @@ internal sealed record BrowserItem(EntryName Name, string Username, string Url, 
 
     /// <summary>Whether its switch lists it on any page of its registrable domain, from keypaste's custom data on it.</summary>
     public bool AnyPageOnDomain { get; init; }
+
+    /// <summary>Whether it may have a one-time code, judged by which fields a code is read from hold anything, one typed as a one-time code included, so no code is worked out; false is certain.</summary>
+    public bool MayHoldCode { get; init; }
 
     /// <summary>Whether it is a draft login a browser's sign-up kept, from keypaste's custom data on it.</summary>
     public bool IsDraft { get; init; }

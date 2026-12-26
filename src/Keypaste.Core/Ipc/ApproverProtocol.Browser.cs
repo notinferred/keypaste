@@ -222,12 +222,14 @@ public static partial class ApproverProtocol
             || !Enum.IsDefined((BrowserShow)what)
             || !TryString(root, "vault_name", out var vaultName)
             || vaultName.Length > AttachClient.MaximumLength
-            || !TryString(root, "url", out var url))
+            || !TryString(root, "url", out var url)
+            || !TryOptionalText(root, "uuid", AttachClient.MaximumLength, out var uuid)
+            || (uuid is not null) != ((BrowserShow)what == BrowserShow.Login))
         {
             return false;
         }
 
-        request = new BrowserShowRequest((BrowserShow)what) { VaultName = vaultName, Url = url, Vault = vault, Session = session };
+        request = new BrowserShowRequest((BrowserShow)what) { VaultName = vaultName, Url = url, Uuid = uuid, Vault = vault, Session = session };
         return true;
     }
 
@@ -265,12 +267,13 @@ public static partial class ApproverProtocol
                 || !TryOutcome(root, out var outcome)
                 || !TryString(root, "reason", out var reason)
                 || (root.TryGetProperty("pairing", out _) && !TryBrowserField(root, "pairing", out _))
-                || !TryCheckForUpdate(root, out var checkForUpdate))
+                || !TryCheckForUpdate(root, out var checkForUpdate)
+                || !TryNeverSites(root, out var neverSites))
             {
                 return false;
             }
 
-            reply = new BrowserReply(outcome, reason) { Pairing = Optional(root, "pairing"), CheckForUpdate = checkForUpdate };
+            reply = new BrowserReply(outcome, reason) { Pairing = Optional(root, "pairing"), CheckForUpdate = checkForUpdate, NeverSites = neverSites };
             return true;
         }
     }
@@ -313,12 +316,13 @@ public static partial class ApproverProtocol
                     || !TryString(row, "uuid", out var uuid)
                     || !TryString(row, "title", out var title)
                     || !TryString(row, "username", out var username)
-                    || !TryString(row, "vault", out var vaultName))
+                    || !TryString(row, "vault", out var vaultName)
+                    || !TryHasCode(row, out var hasCode))
                 {
                     return false;
                 }
 
-                names.Add(new BrowserLoginName(uuid, title, username) { Vault = vaultName });
+                names.Add(new BrowserLoginName(uuid, title, username) { Vault = vaultName, HasCode = hasCode });
             }
 
             reply = new BrowserListReply(outcome, reason) { Site = site, Warning = warning, LockedVaults = locked, Names = names };
@@ -415,6 +419,14 @@ public static partial class ApproverProtocol
         return !root.TryGetProperty("continued", out _) || TryBoolean(root, "continued", out continued);
     }
 
+    /// <summary>Whether a listed login has a one-time code: false when the row leaves it out.</summary>
+    private static bool TryHasCode(JsonElement row, out bool hasCode)
+    {
+        hasCode = false;
+
+        return !row.TryGetProperty("code", out _) || TryBoolean(row, "code", out hasCode);
+    }
+
     /// <summary>Where and for how long a fill may be continued: neither from an owner before continuations, and a site, a host name of at most 253 characters, only with a time.</summary>
     private static bool TryContinuation(JsonElement root, out string site, out int seconds)
     {
@@ -456,6 +468,19 @@ public static partial class ApproverProtocol
         check = false;
 
         return !root.TryGetProperty("check_for_update", out _) || TryBoolean(root, "check_for_update", out check);
+    }
+
+    /// <summary>The fingerprint of the never-save list in a check's answer, which an owner before it, or one that can't read the list, leaves out.</summary>
+    private static bool TryNeverSites(JsonElement root, out string? fingerprint)
+    {
+        fingerprint = null;
+
+        if (!root.TryGetProperty("never_sites", out _))
+        {
+            return true;
+        }
+
+        return TryString(root, "never_sites", out fingerprint) && NeverSaveList.IsFingerprint(fingerprint);
     }
 
     /// <summary>A pairing's id or a key: a string of one to <see cref="AttachClient.MaximumLength"/> characters.</summary>

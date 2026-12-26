@@ -273,7 +273,7 @@ internal sealed partial class KeePassInterop
         }
 
         // Only browser fill reads an item this way, at the person's own pick, so a placeholder may fill in a reference's source.
-        return (Read(entry, groupPath), PlaceholderFieldsOf(entry, groupPath, follow: true));
+        return (Read(entry, groupPath), PlaceholderFieldsOf(entry, groupPath, follow: true, onlyById: true));
     }
 
     /// <summary>Every live entry with its own tags, and the variable fields of each one a project tag names, by the traversal <see cref="Collect"/> uses.</summary>
@@ -660,7 +660,7 @@ internal sealed partial class KeePassInterop
         List<string> fields =
         [
             .. _standardFields.Where(field => entry.Strings.Get(field.Value) is { IsEmpty: false }).Select(field => field.Key),
-            .. Totp.TotpSpec.MayHold(source => entry.Strings.Get(source) is { IsEmpty: false }) ? [CredentialFields.Totp] : Array.Empty<string>(),
+            .. MayHoldTotp(entry) ? [CredentialFields.Totp] : Array.Empty<string>(),
             .. entry.Strings.Select(field => field.Key)
                 .Where(key => !PwDefs.IsStandardField(key) && CredentialFields.IsAgentCustom(key) && (!types.TryGetValue(key, out var type) || FieldRelease.Reaches(type)))
                 .Order(StringComparer.Ordinal),

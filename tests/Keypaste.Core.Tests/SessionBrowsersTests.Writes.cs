@@ -1,6 +1,7 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
@@ -55,6 +56,368 @@ public sealed partial class SessionBrowsersTests
         using var reopened = ClaimedVault.Open(VaultPath, _master);
         Assert.Equal("Work", Assert.Single(reopened.ReadEntries(), entry => entry.Title == "example.com").GroupPath);
         Assert.DoesNotContain(reopened.ReadEntries(includeReserved: true), entry => entry.Password is "pw-two" or "pw-three");
+    }
+
+    [Fact]
+    public async Task A_login_saved_by_itself_says_so_in_the_log_and_never_stands_beside_one_of_that_username()
+    {
+        AddLogin("web", "Shop", "Dana", "kept", "https://shop.example");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var before = _log.Lines().Count;
+
+        var saved = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "sam", "pw-one"), Token);
+        var known = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "dana", "pw-two"), Token);
+        var unnamed = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "", "pw-three"), Token);
+        var undone = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Undo) with { Uuid = saved!.Uuid }, Token);
+
+        Assert.Equal((BrowserOutcome.Done, BrowserWritten.Saved), (saved.Outcome, saved.Written));
+        Assert.Equal(BrowserOutcome.Refused, known?.Outcome);
+        Assert.Equal(BrowserOutcome.Refused, unnamed?.Outcome);
+        Assert.Equal(BrowserOutcome.Done, undone?.Outcome);
+        Assert.Equal(
+            [("save", "granted", "saved-unasked"), ("save", "denied", "out-of-scope"), ("save", "denied", "out-of-scope"), ("undo", "granted", "answered")],
+            _log.Lines().Skip(before).Select(Field));
+        Assert.Contains("the browser said the person sent it", _log.Lines()[before].GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(_vault.ReadEntries(), entry => entry.Password.StartsWith("pw-", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_draft_login_becomes_the_login_when_it_is_saved_by_itself()
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var made = (await link.GenerateAsync(Choose("https://shop.example/"), Token))!;
+        var used = (await link.GenerateAsync(Used("https://shop.example/", made.Generated), Token))!;
+        var draft = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Draft, "dana") with { Generated = used.Generated }, Token);
+
+        var saved = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "dana", made.Password), Token);
+
+        Assert.Equal((BrowserOutcome.Done, draft!.Uuid), (saved!.Outcome, saved.Uuid));
+        Assert.Single(_vault.ReadEntries(), entry => entry.Url.Contains("shop.example", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("expired")]
+    [InlineData("other vault")]
+    [InlineData("other file changed")]
+    [InlineData("spaced")]
+    public async Task A_login_is_not_saved_by_itself_beside_one_the_list_leaves_out_or_that_could_not_be_compared(string why)
+    {
+        var expires = why == "expired" ? _fixture.Clock.GetUtcNow().AddDays(-1) : (DateTimeOffset?)null;
+        AddLogin(string.Empty, "Shop", why == "other vault" ? "someone else" : "dana", "kept", "https://shop.example", expires);
+        using var other = new SecondVault(this, "acme");
+        other.AddLogin("Shop", why == "other vault" ? "DANA" : "nobody", "acme-kept", "https://shop.example");
+        await using var owner = Owner.Start(this, () => [new PairingVault(_vault, edit => Write(_lifetime, edit)), other.Pairing]);
+        other.Serve(owner);
+        await using var link = await PairedLinkAsync(owner);
+        var before = _log.Lines().Count;
+
+        if (why == "other file changed")
+        {
+            ForeignEdit.InFile(other.Path_, _master, database => database.RootGroup.GetEntries(true).First().Strings.Set("Note", new KeePassLib.Security.ProtectedString(false, "changed")));
+        }
+
+        var reply = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, why switch { "other file changed" => "new", "spaced" => "dana ", _ => "dana" }, "pw-one"), Token);
+
+        Assert.Equal(BrowserOutcome.Refused, reply?.Outcome);
+        Assert.Equal(("save", "denied", "out-of-scope"), Field(Assert.Single(_log.Lines().Skip(before))));
+        Assert.DoesNotContain(_vault.ReadEntries(), entry => entry.Password == "pw-one");
+    }
+
+    [Theory]
+    [InlineData("dana", "sam", "typed")]
+    [InlineData("dana", "dana", "typed")]
+    [InlineData("dana", "sam", null)]
+    [InlineData("", "dana", "typed")]
+    public async Task A_draft_is_never_written_over_unasked_even_by_the_browser_that_kept_it(string kept, string username, string? typed)
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var (draft, password) = await DraftAsync(link, kept);
+        var before = _log.Lines().Count;
+
+        var unasked = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, username, typed ?? password), Token);
+
+        Assert.Equal(BrowserOutcome.Refused, unasked?.Outcome);
+        Assert.Equal(("save", "denied", "out-of-scope"), Field(Assert.Single(_log.Lines().Skip(before))));
+        var held = Assert.Single(_vault.ReadEntries(), entry => entry.Url.Contains("shop.example", StringComparison.Ordinal));
+        Assert.Equal((kept, password), (held.Username, held.Password));
+        Assert.Empty(_vault.ReadHistory(EntryName.Of(held))!);
+
+        var answered = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Save, username, typed ?? password), Token);
+        Assert.Equal((BrowserOutcome.Done, kept.Length == 0 || kept == username), (answered!.Outcome, answered.Uuid == draft));
+        Assert.Equal(answered.Uuid == draft ? 1 : 2, _vault.ReadEntries().Count(entry => entry.Url.Contains("shop.example", StringComparison.Ordinal)));
+        Assert.Equal(answered.Uuid == draft ? (username, typed ?? password) : (kept, password), LoginOf(draft));
+    }
+
+    [Fact]
+    public async Task Another_username_s_password_is_kept_beside_a_draft_and_cancel_and_undo_leave_that_draft()
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var (dana, password) = await DraftAsync(link, "dana");
+        var (sam, other) = await DraftAsync(link, "sam");
+
+        Assert.NotEqual(dana, sam);
+        Assert.Equal(("dana", password), LoginOf(dana));
+        Assert.Equal(("sam", other), LoginOf(sam));
+
+        var unnamed = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Discard), Token);
+        Assert.Equal((BrowserOutcome.Refused, ("sam", other)), (unnamed!.Outcome, LoginOf(sam)));
+
+        var cancelled = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Discard) with { Uuid = sam }, Token);
+        Assert.Equal((BrowserOutcome.Done, sam), (cancelled!.Outcome, cancelled.Uuid));
+        Assert.Equal(("dana", password), LoginOf(dana));
+
+        var saved = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Save, "sam", "typed"), Token);
+        var undone = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Undo) with { Uuid = saved!.Uuid }, Token);
+        Assert.Equal(BrowserOutcome.Done, undone?.Outcome);
+        Assert.Equal(("dana", password), LoginOf(dana));
+        Assert.DoesNotContain(_vault.ReadEntries(), entry => entry.Username == "sam");
+    }
+
+    [Fact]
+    public async Task The_draft_of_the_username_sent_is_taken_whichever_was_kept_first()
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var (dana, password) = await DraftAsync(link, "dana");
+        var (sam, other) = await DraftAsync(link, "sam");
+
+        var unasked = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "sam", other), Token);
+
+        Assert.Equal((BrowserOutcome.Done, sam), (unasked!.Outcome, unasked.Uuid));
+        Assert.Equal(("dana", password), LoginOf(dana));
+    }
+
+    [Fact]
+    public async Task A_draft_given_another_username_as_it_is_saved_is_left_as_it_is()
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var (draft, password) = await DraftAsync(link, "dana");
+        _duringWrite = () =>
+        {
+            var entry = _vault.ReadEntries().Single(entry => entry.Password == password);
+            _vault.UpdateEntry(EntryName.Of(entry), entry with { Username = "sam" });
+            _vault.Save();
+        };
+
+        var saved = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Save, "dana", "typed"), Token);
+
+        Assert.Equal(BrowserOutcome.Refused, saved?.Outcome);
+        Assert.Equal(("sam", password), LoginOf(draft));
+    }
+
+    [Fact]
+    public async Task A_draft_saved_unasked_keeps_its_own_spelling_of_the_username()
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var (draft, password) = await DraftAsync(link, "Dana");
+
+        var saved = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "dana", password), Token);
+
+        Assert.Equal((BrowserOutcome.Done, draft), (saved!.Outcome, saved.Uuid));
+        Assert.Equal(("Dana", password), LoginOf(draft));
+    }
+
+    [Theory]
+    [InlineData(BrowserWrite.Automatic)]
+    [InlineData(BrowserWrite.Save)]
+    public async Task A_save_does_not_wait_long_for_another_under_way(BrowserWrite write)
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        using var held = new ManualResetEventSlim();
+        using var done = new ManualResetEventSlim();
+        var before = _log.Lines().Count;
+        var holder = Task.Run(() =>
+        {
+            lock (owner.Pairings.Saving)
+            {
+                held.Set();
+                done.Wait(TimeSpan.FromSeconds(30));
+            }
+        }, Token);
+        held.Wait(Token);
+
+        try
+        {
+            var reply = await link.SaveLoginAsync(Write("https://shop.example/", write, "dana", "pw-one"), Token).AsTask().WaitAsync(TimeSpan.FromSeconds(20), Token);
+
+            Assert.Equal(BrowserOutcome.Refused, reply?.Outcome);
+            Assert.Equal(("save", "denied", "busy"), Field(Assert.Single(_log.Lines().Skip(before))));
+        }
+        finally
+        {
+            done.Set();
+            await holder;
+        }
+
+        Assert.Equal(BrowserOutcome.Done, (await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Save, "dana", "pw-one"), Token))?.Outcome);
+    }
+
+    [Fact]
+    public async Task A_username_that_is_not_text_is_asked_about()
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var before = _log.Lines().Count;
+
+        var reply = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "sam\uFDD0", "pw-one"), Token);
+
+        Assert.Equal(BrowserOutcome.Refused, reply?.Outcome);
+        Assert.Equal(("save", "denied", "out-of-scope"), Field(Assert.Single(_log.Lines().Skip(before))));
+    }
+
+    [Theory]
+    [InlineData("cmd://ssh {S:MISSING}")]
+    [InlineData("the router {in the hall}")]
+    [InlineData("caf\u00E9")]
+    [InlineData("https://b\u00FCcher.example/")]
+    [InlineData("https://{S:HOST}/")]
+    [InlineData("{REF:A@I:MAIN}")]
+    public async Task A_login_whose_address_is_of_another_place_does_not_stop_one_saving_by_itself(string address)
+    {
+        var main = AddLogin(string.Empty, "Main account", "someone", "kept", "https://unrelated.example");
+        AddLoginWithHost(address.Replace("MAIN", main, StringComparison.Ordinal), "unrelated.example");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        Assert.Equal(BrowserOutcome.Done, (await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "dana", "pw-one"), Token))?.Outcome);
+    }
+
+    [Theory]
+    [InlineData("https://{S:HOST}/", "https://shop.example/")]
+    [InlineData("{S:HOST}", "https://shop.example/")]
+    [InlineData("{REF:A@I:MAIN}", "https://shop.example/")]
+    [InlineData("{REF:A@T:No such login}", "https://shop.example/")]
+    [InlineData("https://{S:MISSING}/", "https://shop.example/")]
+    [InlineData("the router at shop.example", "https://shop.example/")]
+    [InlineData("https://B\u00DCCHER.example:8443/caf\u00E9", "https://xn--bcher-kva.example/")]
+    [InlineData("b\u00FCcher.example", "https://www.xn--bcher-kva.example/")]
+    [InlineData("https://dana@b\u00FCcher.example/", "https://xn--bcher-kva.example/")]
+    public async Task A_login_whose_address_leads_to_the_site_or_nowhere_is_asked_about(string address, string page)
+    {
+        var main = AddLogin(string.Empty, "Main account", "someone", "kept", "https://shop.example");
+        AddLoginWithHost(address.Replace("MAIN", main, StringComparison.Ordinal), "shop.example");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        Assert.Equal(BrowserOutcome.Refused, (await link.SaveLoginAsync(Write(page, BrowserWrite.Automatic, "dana", "pw-one"), Token))?.Outcome);
+    }
+
+    [Theory]
+    [InlineData("dana")]
+    [InlineData("")]
+    public async Task The_draft_of_the_login_sent_becomes_it_unasked(string kept)
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var (draft, password) = await DraftAsync(link, kept);
+
+        var saved = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "dana", password), Token);
+
+        Assert.Equal((BrowserOutcome.Done, draft), (saved!.Outcome, saved.Uuid));
+        var held = Assert.Single(_vault.ReadEntries(), entry => entry.Url.Contains("shop.example", StringComparison.Ordinal));
+        Assert.Equal(("dana", password), (held.Username, held.Password));
+    }
+
+    [Fact]
+    public async Task A_draft_changed_as_it_is_saved_unasked_is_left_as_it_is()
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var (_, password) = await DraftAsync(link, "dana");
+        _duringWrite = () =>
+        {
+            var entry = _vault.ReadEntries().Single(entry => entry.Url.Contains("shop.example", StringComparison.Ordinal));
+            _vault.UpdateEntry(EntryName.Of(entry), entry with { Password = "the person's own" });
+            _vault.Save();
+        };
+
+        var saved = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "dana", password), Token);
+
+        Assert.Equal(BrowserOutcome.Refused, saved?.Outcome);
+        Assert.Equal("the person's own", Assert.Single(_vault.ReadEntries(), entry => entry.Url.Contains("shop.example", StringComparison.Ordinal)).Password);
+    }
+
+    [Fact]
+    public async Task Two_saves_of_a_login_at_once_give_one()
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        await using var second = await CheckedLinkAsync(owner);
+        var request = Write("https://shop.example/", BrowserWrite.Automatic, "dana", "pw-one");
+        Task<BrowserSaveReply?>? other = null;
+        _duringWrite = () =>
+        {
+            other = Task.Run(() => second.SaveLoginAsync(request, Token).AsTask(), Token);
+            other.Wait(TimeSpan.FromSeconds(1), Token);
+        };
+
+        var first = await link.SaveLoginAsync(request, Token);
+
+        Assert.Equal(BrowserOutcome.Done, first?.Outcome);
+        Assert.Equal(BrowserOutcome.Refused, (await other!)?.Outcome);
+        Assert.Single(_vault.ReadEntries(), entry => entry.Username == "dana");
+    }
+
+    [Theory]
+    [InlineData("https://login.shop.example", "https://shop.example/")]
+    [InlineData("https://www.shop.example", "https://login.shop.example/")]
+    [InlineData("http://shop.example", "https://shop.example/")]
+    [InlineData("https://shop.example:8443", "https://shop.example/")]
+    [InlineData("\"https://shop.example/account\"", "https://shop.example/")]
+    [InlineData("https://*.shop.example/*", "https://shop.example/")]
+    [InlineData("https://shop.example", "https://shop.example/", "da\u200Bna")]
+    [InlineData("https://shop.example", "https://shop.example/", "{REF:U@I:00000000000000000000000000000000}")]
+    [InlineData("https://shop.example", "https://shop.example/", "{REF:U@T:Main account}")]
+    public async Task A_login_held_under_another_address_or_spelling_of_the_same_one_is_asked_about(string address, string page, string held = "Dana")
+    {
+        AddLogin(string.Empty, "Main account", "dana", "kept", "https://unrelated.example");
+        AddLogin(string.Empty, "Shop", held, "kept", address);
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var same = await link.SaveLoginAsync(Write(page, BrowserWrite.Automatic, "dana", "pw-one"), Token);
+        var elsewhere = await link.SaveLoginAsync(Write("https://other.example/", BrowserWrite.Automatic, "dana", "pw-two"), Token);
+
+        Assert.Equal(BrowserOutcome.Refused, same?.Outcome);
+        Assert.Equal(BrowserOutcome.Done, elsewhere?.Outcome);
+    }
+
+    [Fact]
+    public async Task A_save_refused_unasked_leaves_the_site_s_five_to_the_asking_but_counts_in_all()
+    {
+        AddLogin(string.Empty, "Shop", "dana", "kept", "https://shop.example");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        for (var i = 0; i < OwnerPairings.ProposalsPerPairing - 1; i++)
+        {
+            Assert.Contains("must be asked", (await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "dana", "pw"), Token))!.Reason, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(BrowserOutcome.Done, (await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Save, "sam", "pw"), Token))?.Outcome);
+        Assert.Contains("too many", (await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "dana", "pw"), Token))!.Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Logins_saved_by_themselves_count_toward_what_a_browser_may_propose()
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        for (var i = 0; i < OwnerPairings.ProposalsPerSite; i++)
+        {
+            Assert.Equal(BrowserOutcome.Done, (await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, $"user{i}", $"pw-{i}"), Token))?.Outcome);
+        }
+
+        Assert.Equal(BrowserOutcome.Refused, (await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "last", "pw-last"), Token))?.Outcome);
+        Assert.Equal(BrowserOutcome.Refused, (await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Save, "last", "pw-last"), Token))?.Outcome);
     }
 
     [Fact]
@@ -559,7 +922,7 @@ public sealed partial class SessionBrowsersTests
         await using var owner = Owner.Start(this);
         await using var link = await PairedLinkAsync(owner);
         var generated = await link.GenerateAsync(Generate("https://shop.example/signup"), Token);
-        var drafted = await link.SaveLoginAsync(Write("https://shop.example/signup", BrowserWrite.Draft, "dana") with { Generated = generated!.Generated }, Token);
+        var drafted = await link.SaveLoginAsync(Write("https://shop.example/signup", BrowserWrite.Draft, string.Empty) with { Generated = generated!.Generated }, Token);
 
         var saved = await link.SaveLoginAsync(Write("https://shop.example/welcome", BrowserWrite.Save, "dana@shop", generated.Password), Token);
 
@@ -686,11 +1049,548 @@ public sealed partial class SessionBrowsersTests
         Assert.Equal(moved, Assert.Single(backwards!.Names).Uuid, ignoreCase: true);
     }
 
+    [Theory]
+    [InlineData("{REF:P@I:BANK}")]
+    [InlineData("kp:///web/Bank#password")]
+    [InlineData("kp:///web/Bank?id=BANK#password")]
+    public async Task A_password_that_is_a_reference_is_refused_from_a_browser(string sent)
+    {
+        var bank = AddLogin("web", "Bank", "dana", "bank-s3cret", "https://bank.example");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var saved = await link.SaveLoginAsync(Write("https://shop.example/signup", BrowserWrite.Save, "dana", sent.Replace("BANK", bank.ToUpperInvariant(), StringComparison.Ordinal)), Token);
+        var listed = await link.ListAsync(List("https://shop.example/login"), Token);
+        List<string> given = [];
+
+        foreach (var name in listed!.Names)
+        {
+            var picked = await link.ReleaseAsync(Release("https://shop.example/login", name.Uuid), Token);
+            given.AddRange(picked!.Logins.Select(login => login.Password));
+        }
+
+        Assert.DoesNotContain("bank-s3cret", given);
+        Assert.Equal(BrowserOutcome.Refused, saved?.Outcome);
+        Assert.Empty(listed.Names);
+    }
+
+    public static TheoryData<BrowserWrite, bool, string> ValuesRefusedFromABrowser()
+    {
+        TheoryData<BrowserWrite, bool, string> rows = [];
+        string[] values = ["{REF:P@I:00000000000000000000000000000000}", "{ref:p@t:Bank}", "kp:///web/Bank#password", "kp://acme/prod/KEY", "x{REF:P@T:Bank}y", "{S:Recovery code}", "a{password}b", "{NOTES}", "{TOTP}", "{CMD:/made-up/}", @"\{REF:P@I:00000000000000000000000000000000\}", @"\{PASSWORD\}", "{GROUP}", "a%API_KEY%b"];
+
+        foreach (var write in (BrowserWrite[])[BrowserWrite.Save, BrowserWrite.Automatic, BrowserWrite.Update, BrowserWrite.Choose, BrowserWrite.Draft])
+        {
+            foreach (var value in values)
+            {
+                rows.Add(write, true, value);
+
+                if (write != BrowserWrite.Draft)
+                {
+                    rows.Add(write, false, value);
+                }
+            }
+        }
+
+        return rows;
+    }
+
+    [Theory]
+    [MemberData(nameof(ValuesRefusedFromABrowser))]
+    public async Task A_username_or_password_that_is_a_reference_or_holds_a_placeholder_is_refused_in_every_write(BrowserWrite write, bool asUsername, string value)
+    {
+        var shop = AddLogin("web", "Shop", "dana", "kept", "https://shop.example");
+        _fixture.Channel.AnswerLoginChoice = _ => new LoginChoiceAnswer(ApprovalAnswer.ApprovedOnce, LoginChoiceAction.SaveNew, null);
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var generated = write == BrowserWrite.Draft ? (await link.GenerateAsync(Generate("https://shop.example/"), Token))!.Generated : string.Empty;
+        var before = _log.Lines().Count;
+
+        var reply = await link.SaveLoginAsync(
+            Write("https://shop.example/", write, asUsername ? value : "dana", write == BrowserWrite.Draft ? string.Empty : asUsername ? "pw" : value) with { Uuid = write == BrowserWrite.Update ? shop : string.Empty, Generated = generated },
+            Token);
+
+        Assert.Equal((BrowserOutcome.Refused, BrowserSaveReply.NotPlainText), (reply?.Outcome, reply?.Reason));
+        Assert.Empty(_fixture.Channel.LoginChoicePrompts);
+        var entry = Assert.Single(_vault.ReadEntries());
+        Assert.Equal(("dana", "kept"), (entry.Username, entry.Password));
+        var line = Assert.Single(_log.Lines().Skip(before));
+        Assert.Equal((write switch { BrowserWrite.Update => "update", BrowserWrite.Draft => "draft", _ => "save" }, "denied", "invalid-request"), Field(line));
+        Assert.DoesNotContain(value, line.GetProperty("reason").GetString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A character the vault can't keep is refused as that, whatever else the text holds, since it isn't a link or a command.</summary>
+    [Theory]
+    [InlineData(BrowserWrite.Save, "da\u0001na", "pw")]
+    [InlineData(BrowserWrite.Automatic, "dana", "p\uFFFEw")]
+    [InlineData(BrowserWrite.Update, "dana", "{PASS\u0001WORD}")]
+    [InlineData(BrowserWrite.Choose, "dana", "p\u0001w")]
+    [InlineData(BrowserWrite.Draft, "da\u0001na", "")]
+    public async Task A_username_or_password_the_vault_can_t_store_is_refused_in_words_of_its_own(BrowserWrite write, string username, string password)
+    {
+        var shop = AddLogin("web", "Shop", "dana", "kept", "https://shop.example");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var generated = write == BrowserWrite.Draft ? (await link.GenerateAsync(Generate("https://shop.example/"), Token))!.Generated : string.Empty;
+
+        var reply = await link.SaveLoginAsync(Write("https://shop.example/", write, username, password) with { Uuid = write == BrowserWrite.Update ? shop : string.Empty, Generated = generated }, Token);
+
+        Assert.Equal((BrowserOutcome.Refused, BrowserSaveReply.NotStorable), (reply?.Outcome, reply?.Reason));
+        Assert.Equal("kept", Assert.Single(_vault.ReadEntries()).Password);
+        Assert.Equal("the username or password holds a character keypaste can't store, on https://shop.example:443", _log.Lines()[^1].GetProperty("reason").GetString());
+    }
+
+    [Fact]
+    public async Task Half_an_emoji_sent_over_the_link_saves_nothing_and_never_another_text()
+    {
+        var shop = AddLogin("web", "Shop", "dana", "kept", "https://shop.example");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var updated = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Update, "dana", "p\uD83Dw") with { Uuid = shop }, Token);
+        var saved = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Save, "sam\uDE00", "pw"), Token);
+        var mailed = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Save, "sam", "pw") with { Email = "sam\uD83D@mail.example" }, Token);
+
+        Assert.Equal((BrowserOutcome.Refused, BrowserSaveReply.NotStorable), (updated?.Outcome, updated?.Reason));
+        Assert.Equal((BrowserOutcome.Refused, BrowserSaveReply.NotStorable), (saved?.Outcome, saved?.Reason));
+        Assert.Equal(BrowserOutcome.Refused, mailed?.Outcome);
+        var entry = Assert.Single(_vault.ReadEntries());
+        Assert.Equal(("dana", "kept"), (entry.Username, entry.Password));
+        Assert.Equal(BrowserOutcome.Done, (await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Save, "sam", "\U0001F600"), Token))?.Outcome);
+    }
+
+    /// <summary>The page's rules here make about half of what the generator gives hold <c>%word%</c>, which keypaste refuses to save.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("password length=40 lower symbols")]
+    public async Task A_password_made_for_a_page_is_never_one_keypaste_refuses_to_save(string? settings)
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        for (var made = 0; made < OwnerPairings.GenerationsPerPairing; made++)
+        {
+            var reply = await link.GenerateAsync(Generate("https://shop.example/") with { Settings = settings, PasswordRules = "minlength: 40; maxlength: 40; required: lower; required: [%];" }, Token);
+
+            Assert.Equal((BrowserOutcome.Done, 40), (reply?.Outcome, reply?.Password.Length));
+            Assert.False(KeePassPlaceholders.StandsForAnotherValue(reply!.Password));
+        }
+    }
+
+    public static TheoryData<BrowserWrite, string, string?> PagesWithNoWebAddress()
+    {
+        TheoryData<BrowserWrite, string, string?> rows = [];
+
+        foreach (var write in Enum.GetValues<BrowserWrite>())
+        {
+            foreach (var address in (string[])["cmd://made-up", "CMD://made-up/x", "javascript:made-up", "file:///made-up", "https://{PASSWORD}.shop.example/", "https://shop.example@cmd://made-up"])
+            {
+                rows.Add(write, address, null);
+                rows.Add(write, "https://shop.example/", address);
+            }
+        }
+
+        return rows;
+    }
+
+    [Theory]
+    [MemberData(nameof(PagesWithNoWebAddress))]
+    public async Task No_write_takes_a_page_or_form_address_that_is_not_http_or_https(BrowserWrite write, string page, string? form)
+    {
+        var shop = AddLogin("web", "Shop", "dana", "kept", "https://shop.example");
+        _fixture.Channel.AnswerLoginChoice = _ => new LoginChoiceAnswer(ApprovalAnswer.ApprovedOnce, LoginChoiceAction.SaveNew, null);
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var generated = write == BrowserWrite.Draft ? (await link.GenerateAsync(Generate("https://shop.example/"), Token))!.Generated : string.Empty;
+
+        var reply = await link.SaveLoginAsync(
+            Write(page, write, "sam", write == BrowserWrite.Draft ? string.Empty : "pw") with { SubmitUrl = form, Uuid = write == BrowserWrite.Update ? shop : string.Empty, Generated = generated },
+            Token);
+
+        Assert.NotEqual(BrowserOutcome.Done, reply?.Outcome);
+        Assert.Equal("https://shop.example", Assert.Single(_vault.ReadEntries()).Url);
+        Assert.Equal(NewLoginPage.None, NewLoginPage.Of(form ?? page));
+    }
+
+    [Theory]
+    [InlineData(BrowserWrite.Save)]
+    [InlineData(BrowserWrite.Choose)]
+    public async Task A_new_login_keeps_only_the_origin_of_the_tabs_address(BrowserWrite write)
+    {
+        AddLogin("web", "Shop", "dana", "kept", "https://shop.example");
+        _fixture.Channel.AnswerLoginChoice = _ => new LoginChoiceAnswer(ApprovalAnswer.ApprovedOnce, LoginChoiceAction.SaveNew, null);
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var reply = await link.SaveLoginAsync(Write("https://shop.example/cmd://made-up?next=cmd://made-up#{CMD:/made-up/}", write, "sam", "pw") with { SubmitUrl = "https://form.example/cmd://made-up" }, Token);
+
+        Assert.Equal(BrowserOutcome.Done, reply?.Outcome);
+        Assert.Equal("https://shop.example", Assert.Single(_vault.ReadEntries(), entry => entry.Username == "sam").Url);
+    }
+
+    [Fact]
+    public async Task A_generated_password_that_holds_a_placeholder_is_refused_in_a_draft()
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        using var value = new SecretBuffer();
+        value.Append("a{NOTES}b");
+        var id = _vault.KeepGeneratedForBrowser(value, "laptop");
+        _vault.Save();
+        owner.Pairings.Generated("laptop", "https://shop.example:443", id, VaultIdentity.Of(_directory, VaultPath).Key, _fixture.Clock.GetUtcNow());
+
+        var reply = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Draft, "dana") with { Generated = id }, Token);
+
+        Assert.Equal(BrowserOutcome.Refused, reply?.Outcome);
+        Assert.Empty(_vault.ReadEntries());
+        Assert.Equal(("draft", "denied", "invalid-request"), Field(_log.Lines()[^1]));
+    }
+
+    [Theory]
+    [InlineData("p{x}w")]
+    [InlineData("{\"k\":1}${HOME}")]
+    [InlineData("{REF:")]
+    [InlineData("see kp:///web/Bank#password")]
+    public async Task A_password_with_braces_or_a_link_in_its_text_saves_and_fills_as_it_was_typed(string typed)
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var saved = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Save, "dana", typed), Token);
+        var picked = await link.ReleaseAsync(Release("https://shop.example/", saved!.Uuid), Token);
+
+        Assert.Equal(BrowserOutcome.Done, saved.Outcome);
+        Assert.Equal(typed, Assert.Single(picked!.Logins).Password);
+    }
+
+    [Fact]
+    public async Task A_password_wrapped_in_escaped_braces_around_plain_text_saves()
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var saved = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Save, "dana", @"\{x\}"), Token);
+
+        Assert.Equal(BrowserOutcome.Done, saved?.Outcome);
+        Assert.Equal(@"\{x\}", Assert.Single(_vault.ReadEntries()).Password);
+    }
+
+    [Fact]
+    public async Task A_reference_the_person_made_still_fills_with_its_source_s_value()
+    {
+        var main = AddLogin("web", "Main", "dana", "main-s3cret", "https://main.example");
+        var shop = AddLogin("web", "Shop", $"{{REF:U@I:{main.ToUpperInvariant()}}}", $"{{REF:P@I:{main.ToUpperInvariant()}}}", "https://shop.example");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var picked = await link.ReleaseAsync(Release("https://shop.example/", shop), Token);
+
+        var login = Assert.Single(picked!.Logins);
+        Assert.Equal(("dana", "main-s3cret"), (login.Login, login.Password));
+    }
+
+    [Theory]
+    [InlineData("dana", "kp:///web/Bank#password")]
+    [InlineData("dana", "kp:///web/Bank")]
+    [InlineData("kp:///web/Bank#password", "shop-s3cret")]
+    [InlineData("{PASSWORD}", "kp:///web/Bank#password")]
+    [InlineData("dana", "{S:Link}")]
+    [InlineData("dana", "{REF:P@I:MIDDLE}")]
+    [InlineData("dana", "kp:///web/Bank?id=00000000000000000000000000000000#password")]
+    [InlineData("dana", "{REF:P@I:TRASHED}")]
+    [InlineData("dana", "kp:///web/Trashed?id=TRASHED#password")]
+    public async Task A_fill_follows_no_reference_without_the_id_of_one_live_item(string username, string password)
+    {
+        AddLogin("web", "Bank", "dana", "bank-s3cret", "https://bank.example");
+        var middle = AddLogin("web", "Middle", "dana", "kp:///web/Bank#password", "https://middle.example");
+        var trashed = AddLogin("web", "Trashed", "dana", "bank-s3cret", "https://trashed.example");
+        string Named(string value) => value.Replace("MIDDLE", middle.ToUpperInvariant(), StringComparison.Ordinal).Replace("TRASHED", trashed.ToUpperInvariant(), StringComparison.Ordinal);
+        var shop = AddLogin("web", "Shop", Named(username), Named(password), "https://shop.example");
+        _vault.SetFields(_vault.EntryNameOf(shop.ToUpperInvariant())!, [new FieldWrite("Link", "kp:///web/Bank#password")]);
+        _vault.RemoveEntry(new EntryName("web", "Trashed"), out _);
+        _vault.Save();
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var picked = await link.ReleaseAsync(Release("https://shop.example/", shop), Token);
+
+        Assert.Equal(BrowserOutcome.Refused, picked!.Outcome);
+        Assert.Empty(picked.Logins);
+        Assert.DoesNotContain("Bank", picked.Reason, StringComparison.Ordinal);
+        Assert.DoesNotContain("Middle", picked.Reason, StringComparison.Ordinal);
+        Assert.Equal(("fill", "denied", "unfillable"), Field(_log.Lines()[^1]));
+    }
+
+    [Fact]
+    public async Task A_fill_a_reference_by_folder_and_title_stops_says_to_type_the_value_itself()
+    {
+        AddLogin("web", "Bank", "dana", "bank-s3cret", "https://bank.example");
+        var shop = AddLogin("web", "Shop", "dana", "kp:///web/Bank#password", "https://shop.example");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        await link.ReleaseAsync(Release("https://shop.example/", shop), Token);
+
+        Assert.Contains("type the value itself in keypaste", _log.Lines()[^1].GetProperty("reason").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_fill_follows_a_reference_by_its_item_s_id_whatever_folder_and_title_it_gives()
+    {
+        var bank = AddLogin("web", "Bank", "dana", "bank-s3cret", "https://bank.example");
+        var shop = AddLogin("web", "Shop", "dana", $"kp:///old/Name?id={bank.ToUpperInvariant()}#password", "https://shop.example");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var picked = await link.ReleaseAsync(Release("https://shop.example/", shop), Token);
+
+        Assert.Equal("bank-s3cret", Assert.Single(picked!.Logins).Password);
+    }
+
+    [Theory]
+    [InlineData("kp:///web/Bank#totp")]
+    [InlineData("kp:///web/Bank?id=BANK#totp")]
+    [InlineData("{REF:P@I:BANK}")]
+    public async Task A_one_time_code_fill_follows_no_reference(string otp)
+    {
+        var bank = AddLogin("web", "Bank", "dana", _base32Secret, "https://bank.example");
+        _vault.SetTotp(new EntryName("web", "Bank"), _base32Secret);
+        _vault.Save();
+        var shop = AddLogin("web", "Shop", "dana", "shop-s3cret", "https://shop.example");
+        EditElsewhere(database => database.RootGroup.GetEntries(true).Single(found => found.Strings.ReadSafe(KeePassLib.PwDefs.TitleField) == "Shop")
+            .Strings.Set("otp", new KeePassLib.Security.ProtectedString(true, otp.Replace("BANK", bank.ToUpperInvariant(), StringComparison.Ordinal))));
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var code = await link.CodeAsync(Code("https://shop.example/", shop), Token);
+
+        Assert.Equal((BrowserOutcome.Refused, string.Empty), (code!.Outcome, code.Code));
+    }
+
+    [Theory]
+    [InlineData(BrowserWrite.Save)]
+    [InlineData(BrowserWrite.Automatic)]
+    [InlineData(BrowserWrite.Choose)]
+    public async Task A_new_login_keeps_the_email_sent_with_it_in_a_plain_email_field_and_the_log_does_not(BrowserWrite write)
+    {
+        if (write == BrowserWrite.Choose)
+        {
+            AddLogin("web", "Shop", "someone", "kept", "https://shop.example");
+        }
+
+        _fixture.Channel.AnswerLoginChoice = _ => new LoginChoiceAnswer(ApprovalAnswer.ApprovedOnce, LoginChoiceAction.SaveNew, null);
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var saved = await link.SaveLoginAsync(Write("https://shop.example/", write, "dana", "pw-one") with { Email = "dana@mail.example" }, Token);
+
+        Assert.Equal((BrowserOutcome.Done, ("dana", "pw-one")), (saved!.Outcome, LoginOf(saved.Uuid)));
+        using var reopened = ClaimedVault.Open(VaultPath, _master);
+        var name = reopened.EntryNameOf(saved.Uuid.ToUpperInvariant())!;
+        var field = Assert.Single(reopened.Fields(name)!);
+        Assert.Equal((KindFieldNames.Email, false, FieldType.Email), (field.Name, field.IsProtected, field.Type));
+        Assert.Equal("dana@mail.example", reopened.ReadField(name, KindFieldNames.Email));
+        Assert.DoesNotContain("mail.example", _log.Text(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("own@mail.example")]
+    public async Task A_draft_that_becomes_the_login_gets_the_email_only_where_it_has_none_and_undo_takes_both_back(string? held)
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var (draft, password) = await DraftAsync(link, string.Empty);
+        var name = _vault.EntryNameOf(draft.ToUpperInvariant())!;
+
+        if (held is not null)
+        {
+            _vault.SetFields(name, [new FieldWrite("email", held)]);
+            _vault.Save();
+        }
+
+        var revisions = _vault.ReadHistory(name)!.Count;
+
+        var saved = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Save, "dana", password) with { Email = "dana@mail.example" }, Token);
+
+        Assert.Equal((BrowserOutcome.Done, draft), (saved!.Outcome, saved.Uuid));
+        Assert.Equal(("dana", password), LoginOf(draft));
+        Assert.Equal(revisions + 1, _vault.ReadHistory(name)!.Count);
+        var field = Assert.Single(_vault.Fields(name)!);
+        Assert.Equal((held is null ? KindFieldNames.Email : "email", held ?? "dana@mail.example"), (field.Name, _vault.ReadField(name, field.Name)));
+
+        var undone = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Undo) with { Uuid = draft }, Token);
+
+        Assert.Equal(BrowserOutcome.Done, undone?.Outcome);
+        Assert.Equal((string.Empty, password), LoginOf(draft));
+        Assert.Equal(held is null ? [] : new[] { "email" }, _vault.Fields(name)!.Select(kept => kept.Name));
+    }
+
+    [Fact]
+    public async Task An_update_the_person_chose_keeps_no_email()
+    {
+        var shop = AddLogin("web", "Shop", "dana", "old", "https://shop.example");
+        _fixture.Channel.AnswerLoginChoice = _ => new LoginChoiceAnswer(ApprovalAnswer.ApprovedOnce, LoginChoiceAction.Update, shop);
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var updated = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Choose, "dana", "new") with { Email = "dana@mail.example" }, Token);
+
+        Assert.Equal((BrowserOutcome.Done, ("dana", "new")), (updated!.Outcome, LoginOf(shop)));
+        Assert.Empty(_vault.Fields(_vault.EntryNameOf(shop.ToUpperInvariant())!)!);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("dana")]
+    [InlineData("dana@mail")]
+    [InlineData("dana@.example")]
+    [InlineData("dana@mail.")]
+    [InlineData("@mail.example")]
+    [InlineData("dana@mail@mail.example")]
+    [InlineData("dana @mail.example")]
+    [InlineData("dana@mail.example\n")]
+    [InlineData("{NOTES}@mail.example")]
+    [InlineData("dana@mail.example{")]
+    [InlineData("kp:///dana@mail.example/Bank#password")]
+    [InlineData("dana%API_KEY%@mail.example")]
+    [InlineData("dana\uFFFE@mail.example")]
+    public async Task What_is_not_an_email_address_saves_nothing(string email)
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var before = _log.Lines().Count;
+
+        var reply = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Save, "dana", "pw-one") with { Email = email }, Token);
+
+        Assert.Equal(BrowserOutcome.Refused, reply?.Outcome);
+        Assert.Empty(_vault.ReadEntries());
+        var line = Assert.Single(_log.Lines().Skip(before));
+        Assert.Equal(("save", "denied", "invalid-request"), Field(line));
+        Assert.Equal("the email sent with the login isn't an email address, on https://shop.example:443", line.GetProperty("reason").GetString());
+    }
+
+    [Theory]
+    [InlineData("dana@mail.example", null, BrowserOutcome.Refused)]
+    [InlineData("Dana@Mail.example", null, BrowserOutcome.Refused)]
+    [InlineData("sam", "dana@mail.example", BrowserOutcome.Refused)]
+    [InlineData("other@mail.example", null, BrowserOutcome.Done)]
+    public async Task A_login_is_not_saved_by_itself_beside_one_whose_email_field_holds_its_username_or_email(string username, string? email, BrowserOutcome outcome)
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var first = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "dana", "pw-one") with { Email = "dana@mail.example" }, Token);
+
+        var second = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, username, "pw-two") with { Email = email }, Token);
+
+        Assert.Equal((BrowserOutcome.Done, outcome), (first!.Outcome, second!.Outcome));
+        Assert.Equal(outcome == BrowserOutcome.Done ? 2 : 1, _vault.ReadEntries().Count);
+    }
+
+    [Fact]
+    public async Task A_login_is_not_saved_by_itself_beside_one_whose_email_is_held_as_a_reference()
+    {
+        var shop = AddLogin("web", "Shop", "sam", "kept", "https://shop.example");
+        _vault.SetFields(_vault.EntryNameOf(shop.ToUpperInvariant())!, [new FieldWrite("email", "{REF:U@I:00000000000000000000000000000000}")]);
+        _vault.Save();
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var reply = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "dana@mail.example", "pw-one"), Token);
+
+        Assert.Equal(BrowserOutcome.Refused, reply?.Outcome);
+    }
+
+    [Theory]
+    [InlineData("Dana@Mail.example", BrowserOutcome.Refused)]
+    [InlineData("other@mail.example", BrowserOutcome.Done)]
+    public async Task A_login_is_not_saved_by_itself_beside_one_whose_username_is_its_email(string held, BrowserOutcome outcome)
+    {
+        AddLogin("web", "Shop", held, "kept", "https://shop.example");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var reply = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "dana", "pw-one") with { Email = "dana@mail.example" }, Token);
+
+        Assert.Equal(outcome, reply?.Outcome);
+        Assert.Equal(outcome == BrowserOutcome.Done ? 2 : 1, _vault.ReadEntries().Count);
+    }
+
+    [Theory]
+    [InlineData(FieldType.OneTimeCode, _base32Secret, true)]
+    [InlineData(FieldType.OneTimeCode, "", false)]
+    [InlineData(FieldType.Secret, _base32Secret, false)]
+    public async Task A_list_marks_a_login_whose_code_is_in_a_field_typed_so_as_its_code_fill_finds_it(FieldType type, string value, bool marked)
+    {
+        var shop = AddLogin("web", "Shop", "dana", "pw", "https://shop.example");
+        _vault.SetFields(_vault.EntryNameOf(shop.ToUpperInvariant())!, [new FieldWrite("Site code", value, true, type)]);
+        _vault.Save();
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var listed = await link.ListAsync(List("https://shop.example/login"), Token);
+        var code = await link.CodeAsync(Code("https://shop.example/login", shop), Token);
+
+        Assert.Equal(marked, Assert.Single(listed!.Names).HasCode);
+        Assert.Equal(marked ? BrowserOutcome.Done : BrowserOutcome.Refused, code!.Outcome);
+    }
+
+    [Theory]
+    [InlineData("otp", _base32Secret, true)]
+    [InlineData("otp", "not a seed", true)]
+    [InlineData("otp", "", false)]
+    [InlineData("TOTP Seed", _base32Secret, true)]
+    [InlineData("TimeOtp-Secret-Base32", _base32Secret, true)]
+    [InlineData("TimeOtp-Secret-Hex", "31323334353637383930", true)]
+    [InlineData("Recovery code", "1234", false)]
+    public async Task A_list_marks_a_login_that_may_have_a_one_time_code_and_says_nothing_of_the_code(string field, string value, bool marked)
+    {
+        var shop = AddLogin("web", "Shop", "dana", "pw", "https://shop.example");
+        var name = _vault.EntryNameOf(shop.ToUpperInvariant())!;
+        _vault.SetFieldsUnchecked(name, [new FieldWrite(field, value, true)]);
+        _vault.Save();
+        AddLogin("web", "Shop plain", "sam", "pw", "https://shop.example");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var before = _log.Lines().Count;
+
+        var listed = await link.ListAsync(List("https://shop.example/login"), Token);
+
+        Assert.Equal([("Shop", marked), ("Shop plain", false)], listed!.Names.Select(login => (login.Title, login.HasCode)).Order());
+        using var code = _vault.ReadTotp(name, out _);
+        Assert.True(marked || code is null);
+        Assert.Equal("listed 2 login(s) by name, no password, on https://shop.example:443; marked those that may have a one-time code", Assert.Single(_log.Lines().Skip(before)).GetProperty("reason").GetString());
+    }
+
     private static (string?, string?, string?) Field(System.Text.Json.JsonElement line) =>
         (line.GetProperty("args").GetProperty("field").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("method").GetString());
 
     private BrowserSaveRequest Write(string url, BrowserWrite write, string username = "", string password = "") =>
         new("laptop", _key, url, write) { Username = username, Password = password, Vault = VaultPath, Session = "session-one" };
+
+    /// <summary>Keeps a draft login on shop.example with a password keypaste generated for it.</summary>
+    private async Task<(string Uuid, string Password)> DraftAsync(BrowserLink link, string username)
+    {
+        var made = (await link.GenerateAsync(Generate("https://shop.example/"), Token))!;
+        var draft = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Draft, username) with { Generated = made.Generated }, Token);
+        Assert.Equal(BrowserOutcome.Done, draft?.Outcome);
+        return (draft!.Uuid, made.Password);
+    }
+
+    /// <summary>The username and password of the item with this id.</summary>
+    private (string Username, string Password) LoginOf(string uuid)
+    {
+        var entry = _vault.ReadEntries().Single(entry => string.Equals(entry.Uuid, uuid, StringComparison.OrdinalIgnoreCase));
+        return (entry.Username, entry.Password);
+    }
+
+    /// <summary>Adds dana's login at an address that may read its HOST field.</summary>
+    private void AddLoginWithHost(string address, string host)
+    {
+        AddLogin(string.Empty, "Shop", "dana", "kept", address);
+        Assert.True(_vault.SetFields(new EntryName(string.Empty, "Shop"), [new FieldWrite("HOST", host)]));
+        _vault.Save();
+    }
 
     private BrowserGenerateRequest Choose(string url) => Generate(url) with { Settings = "password length=20 upper lower digits symbols" };
 

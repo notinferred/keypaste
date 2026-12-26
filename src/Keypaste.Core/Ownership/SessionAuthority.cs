@@ -2279,6 +2279,28 @@ public sealed partial class SessionAuthority : IApproverHandler
     }
 
     /// <inheritdoc/>
+    /// <remarks>It waits for no reload, since a vault that differs from its file is one keypaste can't say anything of.</remarks>
+    public async ValueTask<BrowserHasCodeReply> HasCodeBrowserAsync(BrowserHasCodeRequest request, string connectionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(connectionId);
+
+        if (!IsBoundTo(connectionId, request.Pairing))
+        {
+            return new BrowserHasCodeReply(BrowserOutcome.NotPaired, _unbound);
+        }
+
+        return await DecideBrowserAsync(
+            request.Vault,
+            request.Session,
+            connectionId,
+            (browsers, browser, token) => browsers.HasCodeAsync(request, browser, connectionId, token),
+            static (outcome, reason) => new BrowserHasCodeReply(outcome, reason),
+            admitted: null,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
     /// <remarks>The code leaves only while the lifetime the request was admitted to is live and nothing withdrew it.</remarks>
     public async ValueTask<BrowserCodeReply> CodeBrowserAsync(BrowserCodeRequest request, string connectionId, CancellationToken cancellationToken)
     {
@@ -2317,6 +2339,27 @@ public sealed partial class SessionAuthority : IApproverHandler
         return reply;
     }
 
+    /// <inheritdoc/>
+    public async ValueTask<BrowserNeverSitesReply> NeverSitesBrowserAsync(BrowserNeverSitesRequest request, string connectionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(connectionId);
+
+        if (!IsBoundTo(connectionId, request.Pairing))
+        {
+            return new BrowserNeverSitesReply(BrowserOutcome.NotPaired, _unbound);
+        }
+
+        return await DecideBrowserAsync(
+            request.Vault,
+            request.Session,
+            connectionId,
+            (browsers, browser, token) => browsers.NeverSitesAsync(request, browser, connectionId, token),
+            static (outcome, reason) => new BrowserNeverSitesReply(outcome, reason),
+            admitted: null,
+            cancellationToken).ConfigureAwait(false);
+    }
+
     private const string _unbound = "this connection has proved no pairing of that name; check it first";
 
     /// <summary>Whether a browser's connection is bound to the pairing a list or release names, as only a check or a pairing on it binds one.</summary>
@@ -2329,7 +2372,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// Admits a browser's pairing, pairing check, list, release or show on a browser's attachment to the live session and has
     /// <see cref="_browsers"/> decide it, withdrawn by a lock or a reload as a person's question is; <paramref name="admitted"/>
     /// is told the lifetime it was admitted to and the wait a release must commit after. One that reads or writes the vault carries
-    /// <paramref name="waits"/> and waits for a reload first; a check, a show and a lock read no item and are answered at once.
+    /// <paramref name="waits"/> and waits for a reload first; a check, a show and a lock read no item, and a page's has-code question can go unanswered, so those are answered at once.
     /// One a reload overtakes after that wait is refused, not judged again as <see cref="JudgedAsync"/> does, since its decision is
     /// recorded as it is made and a one-time code or a continued fill is spent by it.
     /// </summary>

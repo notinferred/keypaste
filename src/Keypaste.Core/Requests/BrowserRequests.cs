@@ -95,6 +95,9 @@ public sealed record BrowserLoginName(string Uuid, string Title, string Username
 {
     /// <summary>The vault holding it, named while several vaults are open; otherwise empty.</summary>
     public string Vault { get; init; } = string.Empty;
+
+    /// <summary>Whether it may have a one-time code, of which nothing else is said; false is certain from an owner that decides <see cref="BrowserFeatures.Codes"/>.</summary>
+    public bool HasCode { get; init; }
 }
 
 /// <summary>The owner's answer to a list: the matching logins' names in every unlocked vault, and the open vaults that are locked.</summary>
@@ -152,11 +155,32 @@ public static class BrowserFeatures
     /// </summary>
     public const string Generator = "generator";
 
+    /// <summary>
+    /// A new login may be saved with no answer of the person's (<see cref="BrowserWrite.Automatic"/>), and a page may ask keypaste to
+    /// show one of its logins (<see cref="BrowserShow.Login"/>).
+    /// </summary>
+    public const string Saves = "saves";
+
+    /// <summary>A new login may come with the email its form held beside the username (<see cref="BrowserSaveRequest.Email"/>).</summary>
+    public const string Email = "email";
+
+    /// <summary>A list says which logins have a one-time code (<see cref="BrowserLoginName.HasCode"/>).</summary>
+    public const string Codes = "codes";
+
+    /// <summary>The extension may ask whether any login of a page has a one-time code (<see cref="BrowserHasCodeRequest"/>).</summary>
+    public const string HasCode = "has-code";
+
+    /// <summary>
+    /// A pairing's check names the list of sites where keypaste never offers to save, and the extension may read it and add to it
+    /// (<see cref="BrowserReply.NeverSites"/>, <see cref="BrowserNeverSitesRequest"/>).
+    /// </summary>
+    public const string NeverSites = "never-sites";
+
     /// <summary>The most features an attachment is told.</summary>
     public const int MaximumCount = 16;
 
     /// <summary>Every feature this owner decides.</summary>
-    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, Generator];
+    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, Generator, Saves, Email, Codes, HasCode, NeverSites];
 }
 
 /// <summary>Asks the vault's owner to fill the one login the person picked in a page's list, under the one pairing the relay checked.</summary>
@@ -201,6 +225,9 @@ public enum BrowserShow
 
     /// <summary>A locked vault's unlock.</summary>
     Unlock = 2,
+
+    /// <summary>One of the page's logins, to edit it or copy from it.</summary>
+    Login = 3,
 }
 
 /// <summary>Asks the vault's owner to bring keypaste forward for what the person pressed in a page's list; nothing is released.</summary>
@@ -210,8 +237,11 @@ public sealed record BrowserShowRequest(BrowserShow What)
     /// <summary>The locked vault to unlock, or the vault of the logins the list showed for a new login, as the list named it, or empty.</summary>
     public string VaultName { get; init; } = string.Empty;
 
-    /// <summary>The page a new login is for, as the browser named it, or empty.</summary>
+    /// <summary>The page a new login is for, or the one the login to show matches, as the browser named it, or empty.</summary>
     public string Url { get; init; } = string.Empty;
+
+    /// <summary>The login to show, or null for anything else.</summary>
+    public string? Uuid { get; init; }
 
     /// <summary>The vault this connection attached to.</summary>
     public string Vault { get; init; } = string.Empty;
@@ -240,6 +270,60 @@ public sealed record BrowserReply(BrowserOutcome Outcome, string Reason)
 
     /// <summary>Whether a check's answer asks the extension to check its browser's store for an update, as it is older than this owner expects.</summary>
     public bool CheckForUpdate { get; init; }
+
+    /// <summary>The fingerprint of the sites where keypaste never offers to save in a check's answer, or null when the list can't be read.</summary>
+    public string? NeverSites { get; init; }
+}
+
+/// <summary>
+/// Asks the vault's owner for the sites where keypaste never offers to save, first adding the one the person chose when it names one.
+/// Nothing a browser sends removes a site; only the person does, in keypaste.
+/// </summary>
+/// <param name="Pairing">The pairing's id.</param>
+/// <param name="IdentificationKey">The pairing's identification key, in base64.</param>
+public sealed record BrowserNeverSitesRequest(string Pairing, string IdentificationKey)
+{
+    /// <summary>The site to add, or null to read alone.</summary>
+    public NeverSiteChoice? Add { get; init; }
+
+    /// <summary>The vault this connection attached to.</summary>
+    public string Vault { get; init; } = string.Empty;
+
+    /// <summary>The session this connection attached to.</summary>
+    public string Session { get; init; } = string.Empty;
+
+    /// <summary>A description with the key and the site left out.</summary>
+    /// <returns>The pairing, and whether a site is added.</returns>
+    public override string ToString() => $"BrowserNeverSitesRequest {{ Pairing = {Pairing}, Adds = {Add is not null} }}";
+}
+
+/// <summary>A site the person chose Never for in the extension's bar.</summary>
+/// <param name="Address">The scheme and host of the page the bar was on, as the browser reports the tab's.</param>
+/// <param name="Added">When the person chose it.</param>
+public sealed record NeverSiteChoice(string Address, DateTimeOffset Added)
+{
+    /// <summary>The latest time a message can carry, in milliseconds since 1970.</summary>
+    public const long LatestMilliseconds = 253402300799999;
+
+    /// <summary>A description with the site left out.</summary>
+    /// <returns>The choice's type alone.</returns>
+    public override string ToString() => nameof(NeverSiteChoice);
+}
+
+/// <summary>The owner's answer with the sites where keypaste never offers to save, or why it has none to give.</summary>
+/// <param name="Outcome">What became of the request; done only when a site it named is listed.</param>
+/// <param name="Reason">keypaste's own words for a refusal, naming no site, or empty.</param>
+public sealed record BrowserNeverSitesReply(BrowserOutcome Outcome, string Reason)
+{
+    /// <summary>The list's fingerprint, as a check's answer names it, or empty unless done.</summary>
+    public string Fingerprint { get; init; } = string.Empty;
+
+    /// <summary>The sites, the last added first; none unless done.</summary>
+    public IReadOnlyList<string> Sites { get; init; } = [];
+
+    /// <summary>A description with the sites left out.</summary>
+    /// <returns>The outcome and how many sites.</returns>
+    public override string ToString() => $"BrowserNeverSitesReply {{ Outcome = {Outcome}, Count = {Sites.Count} }}";
 }
 
 /// <summary>One login released to a browser: of an item's username and password those the page shows, its title and its UUID, and nothing else of it.</summary>
@@ -354,6 +438,9 @@ public enum BrowserWrite
 
     /// <summary>Undo: the last save or update this pairing made on the site is taken back.</summary>
     Undo = 5,
+
+    /// <summary>A new login saved with no answer: the page showed that it worked. Never one that would stand beside a login of that username.</summary>
+    Automatic = 6,
 }
 
 /// <summary>Asks the vault's owner to write a login a page's form held, as the person answered, under the one pairing the relay checked.</summary>
@@ -361,14 +448,20 @@ public enum BrowserWrite
 /// <param name="IdentificationKey">The pairing's identification key, in base64.</param>
 /// <param name="Url">The tab's URL as the browser reports it to the extension, which alone names the site.</param>
 /// <param name="Write">What the person answered.</param>
-/// <remarks>A record prints every member, so the username and password are left out of its description.</remarks>
+/// <remarks>A record prints every member, so the username, email and password are left out of its description.</remarks>
 public sealed record BrowserSaveRequest(string Pairing, string IdentificationKey, string Url, BrowserWrite Write)
 {
+    /// <summary>The longest <see cref="Email"/> carried.</summary>
+    public const int LongestEmail = 320;
+
     /// <summary>The URL the page's form posts to, as the extension reports it, or null when it named none.</summary>
     public string? SubmitUrl { get; init; }
 
     /// <summary>The form's username, or empty.</summary>
     public string Username { get; init; } = string.Empty;
+
+    /// <summary>The email a new login's form held beside its username, or null; only with an answer that may save a new login (<see cref="MayCarryEmail"/>).</summary>
+    public string? Email { get; init; }
 
     /// <summary>The form's password, empty for a draft, a discard and an undo.</summary>
     public string Password { get; init; } = string.Empty;
@@ -388,7 +481,12 @@ public sealed record BrowserSaveRequest(string Pairing, string IdentificationKey
     /// <summary>The session this connection attached to.</summary>
     public string Session { get; init; } = string.Empty;
 
-    /// <summary>A description with the key, the username and the password left out.</summary>
+    /// <summary>Whether an answer may save a new login, and so carry its email.</summary>
+    /// <param name="write">The answer.</param>
+    /// <returns><see langword="true"/> for a save, one saved by itself, and a choice in keypaste's window.</returns>
+    public static bool MayCarryEmail(BrowserWrite write) => write is BrowserWrite.Save or BrowserWrite.Automatic or BrowserWrite.Choose;
+
+    /// <summary>A description with the key, the username, the email and the password left out.</summary>
     /// <returns>The pairing, the page, the answer and the item.</returns>
     public override string ToString() => $"BrowserSaveRequest {{ Pairing = {Pairing}, Url = {Url}, Write = {Write}, Uuid = {Uuid} }}";
 }
@@ -420,11 +518,52 @@ public enum BrowserWritten
 /// <param name="Reason">keypaste's own words for a refusal, or empty.</param>
 public sealed record BrowserSaveReply(BrowserOutcome Outcome, string Reason)
 {
+    /// <summary>The refusal of a username or password that is a reference, or holds a placeholder or a command. The relay passes on only this and <see cref="NotStorable"/> in keypaste's words.</summary>
+    public const string NotPlainText = "keypaste doesn't save this username or password from a page, because it could be read as a link to another value or as a command. If you typed it yourself, add it in keypaste.";
+
+    /// <summary>The refusal of a username or password holding a character the vault's format can't keep.</summary>
+    public const string NotStorable = "keypaste can't save this username or password, because it holds a character keypaste can't store. Choose one without that character on the site, then save it again.";
+
+    /// <summary>The refusal of an email that isn't an address.</summary>
+    internal const string NotAnEmail = "the email sent with the login isn't an email address";
+
     /// <summary>What was written.</summary>
     public BrowserWritten Written { get; init; }
 
     /// <summary>The login written, which an undo names, or empty.</summary>
     public string Uuid { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// Asks the vault's owner whether any login of a page may have a one-time code, with no click of the person's, so the extension draws
+/// no icon in a code field where keypaste has none (THREATS.md T-59).
+/// </summary>
+/// <param name="Pairing">The pairing's id.</param>
+/// <param name="IdentificationKey">The pairing's identification key, in base64.</param>
+/// <param name="Url">The tab's address, as the browser reports it to the extension.</param>
+public sealed record BrowserHasCodeRequest(string Pairing, string IdentificationKey, string Url)
+{
+    /// <summary>The vault this connection attached to.</summary>
+    public string Vault { get; init; } = string.Empty;
+
+    /// <summary>The session this connection attached to.</summary>
+    public string Session { get; init; } = string.Empty;
+
+    /// <summary>A description with the key left out.</summary>
+    /// <returns>The pairing and the page.</returns>
+    public override string ToString() => $"BrowserHasCodeRequest {{ Pairing = {Pairing}, Url = {Url} }}";
+}
+
+/// <summary>The owner's answer to whether a page's logins have a one-time code, and nothing of any login.</summary>
+/// <param name="Outcome">What became of the request.</param>
+/// <param name="Reason">keypaste's own words for a refusal, or empty.</param>
+public sealed record BrowserHasCodeReply(BrowserOutcome Outcome, string Reason)
+{
+    /// <summary>
+    /// Whether one may have a code; false is certain, for every open vault. Null when keypaste can't say, as while a vault is locked
+    /// or the pairing has asked too often, which the answer never tells apart.
+    /// </summary>
+    public bool? HasCode { get; init; }
 }
 
 /// <summary>Asks the vault's owner to fill the one-time code of the login the person picked in a page's list, or of the login the last fill in the tab filled.</summary>

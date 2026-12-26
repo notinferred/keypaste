@@ -30,8 +30,11 @@ namespace Keypaste.Core.Ownership;
 /// list named, a locked one for an unlock or the site's for a new login, and what a new login starts with. It answers null once shown,
 /// or why not. Null in an owner with no window, which refuses it.
 /// </param>
-public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<PairingVault>>? unlocked = null, Func<IReadOnlyList<string>>? locked = null, Func<BrowserShow, string, NewLoginPage, string, CancellationToken, Task<string?>>? show = null)
+/// <param name="showLogin">Brings keypaste forward with one item shown, by its vault's path and its name, answering as <paramref name="show"/> does.</param>
+public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<PairingVault>>? unlocked = null, Func<IReadOnlyList<string>>? locked = null, Func<BrowserShow, string, NewLoginPage, string, CancellationToken, Task<string?>>? show = null, Func<string, EntryName, CancellationToken, Task<string?>>? showLogin = null)
 {
+    private const string _noWindow = "this keypaste has no window to show";
+
     /// <summary>How long the first refusal holds the next request to pair back.</summary>
     public static readonly TimeSpan FirstHoldBack = TimeSpan.FromMinutes(1);
 
@@ -57,8 +60,15 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     /// <summary>How many passwords one pairing may have made and held in memory within <see cref="ProposalWindow"/>; a slider drawn along its length asks for one at each stop.</summary>
     public const int HeldPerPairing = 300;
 
+    /// <summary>How many times one pairing may be told within <see cref="ProposalWindow"/> whether a page's logins have a one-time code, as no line records it (THREATS.md T-59).</summary>
+    /// <remarks>The extension asks once for a page that shows a code field and seldom again, so a person's own browsing stays far below it.</remarks>
+    public const int HasCodePerPairing = 60;
+
     /// <summary>How many passwords this process holds in memory for browsers until used; a new one past it lets the oldest go.</summary>
     internal const int MostHeld = 16;
+
+    /// <summary>How long after a login was shown for a browser the next one may be, in all browsers, so none keeps putting keypaste over the app in use.</summary>
+    public static readonly TimeSpan ShowsLoginEvery = TimeSpan.FromSeconds(3);
 
     /// <summary>How long a generated password may still become a draft login, and a save or update still be undone, from the page it was made on.</summary>
     public static readonly TimeSpan RecentWindow = TimeSpan.FromMinutes(30);
@@ -70,6 +80,7 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     private readonly List<HeldPassword> _held = [];
     private ITimer? _heldExpiry;
     private readonly Dictionary<string, List<DateTimeOffset>> _holds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<DateTimeOffset>> _hasCodes = new(StringComparer.Ordinal);
 
     private readonly ConcurrentDictionary<string, DateTimeOffset> _uses = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, string> _versions = new(StringComparer.Ordinal);
@@ -77,7 +88,9 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     private readonly Func<IReadOnlyList<PairingVault>> _unlocked = unlocked ?? (() => []);
     private readonly Func<IReadOnlyList<string>> _locked = locked ?? (() => []);
     private readonly Func<BrowserShow, string, NewLoginPage, string, CancellationToken, Task<string?>>? _show = show;
+    private readonly Func<string, EntryName, CancellationToken, Task<string?>>? _showLogin = showLogin;
     private readonly List<SessionBrowsers> _serving = [];
+    private long? _loginShown;
     private readonly Lock _gate = new();
     private bool _asking;
     private int _refusals;
@@ -89,6 +102,24 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     /// <summary>This computer's pairings file.</summary>
     public BrowserPairings File { get; } = file ?? throw new ArgumentNullException(nameof(file));
 
+    /// <summary>The sites where keypaste never offers to save, one list beside the pairings for every browser paired here.</summary>
+    public NeverSaveSites NeverSave { get; } = NeverSaveSites.In(Path.GetDirectoryName(file.Path)!);
+
+    /// <summary>Takes a site off the never-save list for the person, so each paired browser may offer to save there from its next check.</summary>
+    /// <param name="site">The site, as the list names it.</param>
+    /// <returns>Whether it is off the list, and why not.</returns>
+    public PairingRemoval AllowSaving(string site)
+    {
+        var removed = NeverSave.TryRemove(site, out var problem);
+
+        if (removed)
+        {
+            Change();
+        }
+
+        return new PairingRemoval(removed, problem);
+    }
+
     /// <summary>Brings keypaste forward for what the person pressed in a page's list, on whichever thread asked.</summary>
     /// <param name="what">What was pressed.</param>
     /// <param name="vault">The vault the list named, a locked one for an unlock or the site's for a new login, or empty to open the window.</param>
@@ -97,7 +128,11 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     /// <param name="cancellationToken">Stops waiting for the answer.</param>
     /// <returns>Null once shown, or keypaste's own words for why not.</returns>
     public Task<string?> ShowAsync(BrowserShow what, string vault, NewLoginPage page, string browser, CancellationToken cancellationToken) =>
-        _show is { } show ? show(what, vault, page, browser, cancellationToken) : Task.FromResult<string?>("this keypaste has no window to show");
+        _show is { } show ? show(what, vault, page, browser, cancellationToken) : Task.FromResult<string?>(_noWindow);
+
+    /// <summary>Brings keypaste forward with one of its logins shown.</summary>
+    internal Task<string?> ShowLoginAsync(string vaultPath, EntryName login, CancellationToken cancellationToken) =>
+        _showLogin is { } show ? show(vaultPath, login, cancellationToken) : Task.FromResult<string?>(_noWindow);
 
     /// <summary>When the pairing was last paired or checked here, or null when it has not been since this process started.</summary>
     /// <param name="pairing">The pairing's name.</param>
@@ -308,6 +343,44 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
         }
     }
 
+    /// <summary>
+    /// Stops counting the pairing's last proposal on a site there, as when nobody was asked and the same login comes again to be asked
+    /// about; it still counts toward <see cref="ProposalsPerPairing"/>.
+    /// </summary>
+    internal void Unpropose(string pairing, string origin)
+    {
+        lock (_gate)
+        {
+            if (_proposals.TryGetValue(pairing, out var made) && made.FindLastIndex(proposal => proposal.Origin == origin) is >= 0 and var last)
+            {
+                made[last] = (string.Empty, made[last].At);
+            }
+        }
+    }
+
+    /// <summary>Whether a login may be shown for a browser now, <see cref="ShowsLoginEvery"/> after the last one, and counts it when so.</summary>
+    /// <remarks>By the monotonic clock, so one set back holds nothing up.</remarks>
+    internal bool TryShowLogin(TimeProvider clock)
+    {
+        lock (_gate)
+        {
+            if (_loginShown is { } last && clock.GetElapsedTime(last) < ShowsLoginEvery)
+            {
+                return false;
+            }
+
+            _loginShown = clock.GetTimestamp();
+            return true;
+        }
+    }
+
+    /// <summary>Held from a new login's check to its save, so two sent at once, from any browser and to any vault, never both find it missing.</summary>
+    /// <remarks>Waited for at most <see cref="SavingWait"/>, so one vault's slow save never holds up another vault's lock.</remarks>
+    internal Lock Saving { get; } = new();
+
+    /// <summary>How long a save waits for another under way before it is refused.</summary>
+    internal static readonly TimeSpan SavingWait = TimeSpan.FromSeconds(2);
+
     /// <summary>Counts a password one pairing has generated, or says it is one too many.</summary>
     /// <param name="pairing">The pairing's name.</param>
     /// <param name="now">The time now.</param>
@@ -319,6 +392,12 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     /// <param name="now">The time now.</param>
     /// <returns>Whether it is within <see cref="HeldPerPairing"/>, and was counted.</returns>
     internal bool TryHold(string pairing, DateTimeOffset now) => TryCount(_holds, pairing, HeldPerPairing, now);
+
+    /// <summary>Counts an answer to whether a page's logins have a one-time code, or says it is one too many.</summary>
+    /// <param name="pairing">The pairing's name.</param>
+    /// <param name="now">The time now.</param>
+    /// <returns>Whether it is within <see cref="HasCodePerPairing"/>, and was counted.</returns>
+    internal bool TryHasCode(string pairing, DateTimeOffset now) => TryCount(_hasCodes, pairing, HasCodePerPairing, now);
 
     private bool TryCount(Dictionary<string, List<DateTimeOffset>> counts, string pairing, int most, DateTimeOffset now)
     {
@@ -857,6 +936,7 @@ public sealed class SessionBrowsers : IBrowserRequests
         {
             Pairing = request.Pairing,
             CheckForUpdate = !IsOffline() && ExtensionVersions.TryParse(request.ExtensionVersion, out _) && ExtensionVersions.IsBehind(request.ExtensionVersion!),
+            NeverSites = _pairings.NeverSave.Read()?.Fingerprint,
         });
     }
 
@@ -949,7 +1029,7 @@ public sealed class SessionBrowsers : IBrowserRequests
         }
 
         var origin = top is null ? lookup.Page.ToString() : $"{lookup.Page} in a sign-in frame on {top}";
-        var line = RequestRecords.Browser(browser, pairing.Id, BrowserAct.List, AuditDecision.Granted, AuditMethod.Exposure, $"listed {names.Count} login(s) by name, no password, on {origin}", _lifetime.Id, _vault.Key);
+        var line = RequestRecords.Browser(browser, pairing.Id, BrowserAct.List, AuditDecision.Granted, AuditMethod.Exposure, $"listed {names.Count} login(s) by name, no password, on {origin}; marked those that may have a one-time code", _lifetime.Id, _vault.Key);
         return _recorder.Recorded(reply, line);
     }
 
@@ -1182,12 +1262,36 @@ public sealed class SessionBrowsers : IBrowserRequests
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        if (request.What == BrowserShow.Login)
+        {
+            return await ShowLoginAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+
         var refusal = await _pairings.ShowAsync(
             request.What,
             request.What == BrowserShow.Open ? string.Empty : request.VaultName,
             request.What == BrowserShow.NewLogin ? NewLoginPage.Of(request.Url) : NewLoginPage.None,
             browser.Browser,
             cancellationToken).ConfigureAwait(false);
+
+        return refusal is null ? new BrowserReply(BrowserOutcome.Done, string.Empty) : new BrowserReply(BrowserOutcome.Refused, refusal);
+    }
+
+    /// <summary>Shows a login only for a page it matches, so a browser can bring up none it could not fill there.</summary>
+    private async Task<BrowserReply> ShowLoginAsync(BrowserShowRequest request, CancellationToken cancellationToken)
+    {
+        if (!LoginLookup.TryRead(request.Url, null, httpAuthentication: false, out var lookup, out _)
+            || Matching(lookup).FirstOrDefault(match => IsItem(match.Item, request.Uuid ?? string.Empty)) is not { Owner: { } owner, Item: { } item })
+        {
+            return new BrowserReply(BrowserOutcome.Refused, "no open vault holds that login for this page");
+        }
+
+        if (!_pairings.TryShowLogin(_clock))
+        {
+            return new BrowserReply(BrowserOutcome.Refused, "keypaste showed a login a moment ago; try again in a few seconds");
+        }
+
+        var refusal = await _pairings.ShowLoginAsync(owner._vault.Path, item.Name, cancellationToken).ConfigureAwait(false);
 
         return refusal is null ? new BrowserReply(BrowserOutcome.Done, string.Empty) : new BrowserReply(BrowserOutcome.Refused, refusal);
     }
@@ -1244,9 +1348,19 @@ public sealed class SessionBrowsers : IBrowserRequests
         }
 
         using var value = new SecretBuffer();
-        PasswordGenerator.Append(recipe, value);
+        Make(SecretRecipe.For(recipe), value);
         var (kept, refusal) = Keep(value, browser, pairing.Id, origin, source);
         return kept is null ? refusal! : new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = new string(value.Value), Generated = kept };
+    }
+
+    /// <summary>Generates a password keypaste would also save, since chance can spell what it refuses, such as <c>%word%</c>. A page whose rules leave hardly anything else gets the last try.</summary>
+    private static void Make(SecretRecipe recipe, SecretBuffer value)
+    {
+        for (var tries = 0; tries == 0 || (tries < 100 && KeePassPlaceholders.StandsForAnotherValue(new string(value.Value))); tries++)
+        {
+            value.Clear();
+            PasswordGenerator.Append(recipe, value);
+        }
     }
 
     /// <summary>Makes a password from the person's choices and the site's rules, and holds it unwritten and unrecorded until <see cref="Use"/>.</summary>
@@ -1273,7 +1387,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 #pragma warning disable CA2000
         var held = new HeldPassword(Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)), pairing, origin, _vault.Key, source, new SecretBuffer(), now);
 #pragma warning restore CA2000
-        PasswordGenerator.Append(recipe, held.Value);
+        Make(recipe, held.Value);
         var reply = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty)
         {
             Password = new string(held.Value.Value),
@@ -1375,11 +1489,11 @@ public sealed class SessionBrowsers : IBrowserRequests
     /// <remarks>
     /// <para>
     /// The site is the tab's alone (THREATS.md T-59): a new login is titled with its registrable domain and keeps its origin as its
-    /// website. Save makes a new login in the folder named, or No folder, or makes the site's draft the login; Update
-    /// replaces the password of the one login matching the page, and is refused when several do, which Choose puts to the person
-    /// in keypaste's own window (<see cref="LoginChoicePrompt"/>); Draft keeps a password generated for this pairing on this page as
-    /// a draft login; Discard removes the site's draft for good; Undo takes back the last save or update, a new login to Trash and
-    /// an update to the revision before it (T-68, T-71).
+    /// website. Save makes a new login in the folder named, or No folder, or makes the site's draft of that username, or of none, the login; Automatic does so with
+    /// no answer, for a username and an email no login of the site has as its username or in its Email field, where a new login keeps the email; Update replaces the password of the one login matching the page, and is
+    /// refused when several do, which Choose puts to the person in keypaste's own window (<see cref="LoginChoicePrompt"/>); Draft keeps
+    /// a password generated for this pairing on this page as a draft login; Discard removes the draft named, or the site's only one, for good; Undo takes back
+    /// the last save or update, a new login to Trash and an update to the revision before it (T-68, T-71).
     /// </para>
     /// <para>
     /// Every write is recorded with the page's origin before the vault is saved, and one whose line cannot be written is not made.
@@ -1404,13 +1518,13 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         var origin = lookup.Page.ToString();
 
-        if (request.Write is BrowserWrite.Save or BrowserWrite.Update or BrowserWrite.Choose
+        if (request.Write is BrowserWrite.Save or BrowserWrite.Automatic or BrowserWrite.Update or BrowserWrite.Choose
             && (request.Password.Length is 0 or > _longestValue || request.Username.Length > _longestValue))
         {
             return new BrowserSaveReply(BrowserOutcome.Refused, "a login needs a password, and a username and password of at most 4096 characters");
         }
 
-        if (request.Write is BrowserWrite.Save or BrowserWrite.Update or BrowserWrite.Choose or BrowserWrite.Draft
+        if (request.Write is BrowserWrite.Save or BrowserWrite.Automatic or BrowserWrite.Update or BrowserWrite.Choose or BrowserWrite.Draft
             && !_pairings.TryPropose(pairing.Id, origin, _clock.GetUtcNow()))
         {
             return new BrowserSaveReply(BrowserOutcome.Refused, $"this browser proposed too many logins; try again in {Minutes(OwnerPairings.ProposalWindow)}");
@@ -1418,9 +1532,27 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         var page = new BrowserPage(lookup, origin, NewLoginPage.Of(request.Url), pairing, browser);
 
+        var act = request.Write switch
+        {
+            BrowserWrite.Update => BrowserAct.Update,
+            BrowserWrite.Draft => BrowserAct.Draft,
+            _ => BrowserAct.Save,
+        };
+
+        if (RefusedText(page, act, request.Username, request.Password) is { } refused)
+        {
+            return refused;
+        }
+
+        if (request.Email is { } email && !LoginEmail.IsAddress(email))
+        {
+            return RefuseWrite(page, BrowserAct.Save, AuditMethod.InvalidRequest, BrowserSaveReply.NotAnEmail, null);
+        }
+
         return request.Write switch
         {
-            BrowserWrite.Save => SaveNew(page, request, AuditMethod.Answered),
+            BrowserWrite.Save => SaveAnswered(page, request, AuditMethod.Answered),
+            BrowserWrite.Automatic => SaveUnasked(page, request),
             BrowserWrite.Update => UpdateTheOne(page, request),
             BrowserWrite.Choose => await ChooseAsync(page, request, cancellationToken).ConfigureAwait(false),
             BrowserWrite.Draft => Draft(page, request),
@@ -1440,6 +1572,68 @@ public sealed class SessionBrowsers : IBrowserRequests
         ArgumentNullException.ThrowIfNull(browser);
 
         return ValueTask.FromResult(Code(request, browser));
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The logins looked at are those a list for the page offers, in every vault unlocked in this process. One that can't be looked in
+    /// leaves the answer open unless another has a code. The question isn't a use of the pairing, and a refused pairing is recorded as ever.
+    /// </remarks>
+    public ValueTask<BrowserHasCodeReply> HasCodeAsync(BrowserHasCodeRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(browser);
+
+        return ValueTask.FromResult(HasCode(request, browser));
+    }
+
+    private BrowserHasCodeReply HasCode(BrowserHasCodeRequest request, BrowserIdentity browser)
+    {
+        if (!TryAdmit(request.Pairing, request.IdentificationKey, browser, out var pairing, out var outcome, out var reason, isUse: false))
+        {
+            return new BrowserHasCodeReply(outcome, reason);
+        }
+
+        if (!LoginLookup.TryRead(request.Url, submitUrl: null, httpAuthentication: false, out var lookup, out _))
+        {
+            return new BrowserHasCodeReply(BrowserOutcome.Refused, "keypaste looks for no login on this page");
+        }
+
+        return new BrowserHasCodeReply(BrowserOutcome.Done, string.Empty)
+        {
+            HasCode = _pairings.TryHasCode(pairing.Id, _clock.GetUtcNow()) ? AnyHasCode(lookup) : null,
+        };
+    }
+
+    /// <summary>Whether a login the page's list would offer may have a one-time code, or null when none is found and a vault could not be looked in.</summary>
+    private bool? AnyHasCode(LoginLookup lookup)
+    {
+        List<Vault> looked = [];
+        var missedOne = false;
+
+        foreach (var serving in Serving())
+        {
+            if (serving._unlockedFor(serving._lifetime) is not { } vault || serving.Match(lookup, out var read) is not null)
+            {
+                missedOne = true;
+                continue;
+            }
+
+            if (read.Candidates.Any(item => item.MayHoldCode))
+            {
+                return true;
+            }
+
+            looked.Add(vault);
+        }
+
+        // The locked ones are read last, so a vault that locks between the two reads is in one of them.
+        var everyOne = !missedOne
+            && _unlockedFor(_lifetime) is { } own
+            && Vouching(own).TrueForAll(vault => looked.Exists(one => ReferenceEquals(one, vault)))
+            && _pairings.Locked().Count == 0;
+
+        return everyOne ? false : null;
     }
 
     private BrowserCodeReply Code(BrowserCodeRequest request, BrowserIdentity browser)
@@ -1572,11 +1766,213 @@ public sealed class SessionBrowsers : IBrowserRequests
     /// <summary>The longest username or password a browser's write carries, so a page cannot fill the vault with one field.</summary>
     private const int _longestValue = 4096;
 
+    /// <inheritdoc/>
+    /// <remarks>No line in the activity log: the log would hold the site, and nothing of the vault is read, written or sent.</remarks>
+    public ValueTask<BrowserNeverSitesReply> NeverSitesAsync(BrowserNeverSitesRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(browser);
+
+        return ValueTask.FromResult(NeverSites(request, browser));
+    }
+
+    private BrowserNeverSitesReply NeverSites(BrowserNeverSitesRequest request, BrowserIdentity browser)
+    {
+        if (!TryAdmit(request.Pairing, request.IdentificationKey, browser, out _, out var outcome, out var reason))
+        {
+            return new BrowserNeverSitesReply(outcome, reason);
+        }
+
+        if (request.Add is { } choice)
+        {
+            if (!_pairings.NeverSave.TryAdd(choice.Address, choice.Added, _clock.GetUtcNow(), out var problem))
+            {
+                return new BrowserNeverSitesReply(BrowserOutcome.Refused, problem);
+            }
+
+            _pairings.Change();
+        }
+
+        return _pairings.NeverSave.Read() is { } list
+            ? new BrowserNeverSitesReply(BrowserOutcome.Done, string.Empty) { Fingerprint = list.Fingerprint, Sites = [.. list.Sites.Select(listed => listed.Site)] }
+            : new BrowserNeverSitesReply(BrowserOutcome.Refused, "the list can't be read");
+    }
+
     /// <summary>What every write of a browser's names: the page, the new login it would start as, and who asked.</summary>
     private sealed record BrowserPage(LoginLookup Lookup, string Origin, NewLoginPage NewLogin, BrowserPairing Pairing, BrowserIdentity Browser);
 
-    /// <summary>Saves a new login for the tab's site in this vault, or makes the site's draft here the login.</summary>
-    private BrowserSaveReply SaveNew(BrowserPage page, BrowserSaveRequest request, AuditMethod method)
+    /// <summary>Saves a new login the person answered for, or makes its draft here the login.</summary>
+    private BrowserSaveReply SaveAnswered(BrowserPage page, BrowserSaveRequest request, AuditMethod method) =>
+        OneAtATime(page, () => SaveNew(page, request, method, DraftFor(page, request.Username)));
+
+    /// <summary>Saves a new login nobody was asked about, unless <see cref="WhyAsk"/> says the person must be.</summary>
+    private BrowserSaveReply SaveUnasked(BrowserPage page, BrowserSaveRequest request)
+    {
+        // An unreadable list may hold this site, so it is no reason to save with nobody asked.
+        if (_pairings.NeverSave.Read() is not { } never)
+        {
+            _pairings.Unpropose(page.Pairing.Id, page.Origin);
+            return RefuseWrite(page, BrowserAct.Save, AuditMethod.OutOfScope, "the sites where keypaste never offers to save can't be read, so the person must be asked", null);
+        }
+
+        // Done with nothing written, since a refusal would make the extension ask, which is what the person turned off here.
+        if (never.Covers(page.Lookup.Page.Host))
+        {
+            _pairings.Unpropose(page.Pairing.Id, page.Origin);
+            return new BrowserSaveReply(BrowserOutcome.Done, string.Empty) { Written = BrowserWritten.None };
+        }
+
+        return OneAtATime(page, () =>
+        {
+            if (WhyAsk(page, request, out var draft) is not { } why)
+            {
+                return SaveNew(page, request, AuditMethod.SavedUnasked, draft);
+            }
+
+            _pairings.Unpropose(page.Pairing.Id, page.Origin);
+            return RefuseWrite(page, BrowserAct.Save, AuditMethod.OutOfScope, why, null);
+        });
+    }
+
+    /// <summary>Makes a save once no other is under way, or refuses it when one still is after <see cref="OwnerPairings.SavingWait"/>.</summary>
+    private BrowserSaveReply OneAtATime(BrowserPage page, Func<BrowserSaveReply> save)
+    {
+        if (!_pairings.Saving.TryEnter(OwnerPairings.SavingWait))
+        {
+            _pairings.Unpropose(page.Pairing.Id, page.Origin);
+            return RefuseWrite(page, BrowserAct.Save, AuditMethod.Busy, "keypaste was still saving another login; save it again", null);
+        }
+
+        try
+        {
+            return save();
+        }
+        finally
+        {
+            _pairings.Saving.Exit();
+        }
+    }
+
+    /// <summary>
+    /// Why a login can't be saved with no answer, or null. It compares wider than a fill does, in doubt refusing, since a refusal only
+    /// means the person is asked: every login <see cref="LoginLookup.MayBeOnSite"/> finds, by <see cref="IsSameAccount"/>.
+    /// </summary>
+    /// <param name="page">The page.</param>
+    /// <param name="request">The login.</param>
+    /// <param name="draft">The site's draft here that is this login, which the save makes the login, or null.</param>
+    private string? WhyAsk(BrowserPage page, BrowserSaveRequest request, out BrowserItem? draft)
+    {
+        draft = null;
+
+        if (LoginUsername.IsBlank(request.Username))
+        {
+            return "a login with no username is saved only at the person's answer";
+        }
+
+        if (!LoginUsername.IsText(request.Username))
+        {
+            return "the username holds characters that aren't text, so the person must be asked";
+        }
+
+        var drafts = DraftsOf(page);
+        draft = drafts.FirstOrDefault(found => _unlockedFor(_lifetime)?.Find(found.Name) is { } entry && IsDraftOf(entry, request));
+
+        if (draft is null && drafts.Count > 0)
+        {
+            return "the site has a draft login with another username or password, so the person must be asked";
+        }
+
+        foreach (var vault in Serving().Where(vault => vault._lifetime.IsLive))
+        {
+            if (vault.ReadItems(out var items) is { Method: not AuditMethod.VaultLocked } unread)
+            {
+                return $"the site's logins could not be compared: {unread.Reason}";
+            }
+
+            foreach (var item in items.Where(item => vault.MayBeOnSite(page.Lookup, item, "url", item.Url) || item.Addresses.Any(more => vault.MayBeOnSite(page.Lookup, item, more.Key, more.Value))))
+            {
+                if (ReferenceEquals(vault, this) && draft?.Name.Uuid is { } own && IsItem(item, own))
+                {
+                    continue;
+                }
+
+                if ((item.IsDraft && draft is null) || vault.IsSameAccount(item, request.Username) || (request.Email is { } email && vault.IsSameAccount(item, email)))
+                {
+                    return "the site may have this login already, so the person must be asked";
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether a draft is the login sent, so making it the login replaces nothing.</summary>
+    private static bool IsDraftOf(VaultEntry draft, BrowserSaveRequest request) =>
+        string.Equals(draft.Password, request.Password, StringComparison.Ordinal)
+        && IsDraftFor(draft.Username, request.Username);
+
+    /// <summary>Whether a draft of that username may become, or be kept again for, a login of the other: it has none, or the same one.</summary>
+    private static bool IsDraftFor(string draft, string username) => LoginUsername.IsBlank(draft) || LoginUsername.AreSame(draft, username) == true;
+
+    /// <summary>Whether an address opens something other than a website, as <c>cmd://</c> does, whatever its placeholders hold.</summary>
+    private static bool HasOtherScheme(string address)
+    {
+        var scheme = address.Split("://", 2) is [var before, _] ? before.Trim(' ', '"') : string.Empty;
+        return scheme.Length > 0 && scheme.All(char.IsAsciiLetter) && !scheme.StartsWith("http", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Whether an address of an item of this vault may be on the page's site, read through its reference; one that leads nowhere may be.</summary>
+    private bool MayBeOnSite(LoginLookup lookup, BrowserItem item, string field, string address)
+    {
+        if (!FieldReferences.IsReference(address) && (!KeePassPlaceholders.HoldsPlaceholder(address) || HasOtherScheme(address)))
+        {
+            return lookup.MayBeOnSite(address);
+        }
+
+        try
+        {
+            if (_unlockedFor(_lifetime) is not { } vault)
+            {
+                return true;
+            }
+
+            var read = FieldReferences.IsReference(address)
+                ? vault.ReadSavedReference(item.Name, field, out var followed) == SavedRead.Current && followed is not null ? EnvResolution.Through(followed, _clock.GetUtcNow()) : null
+                : vault.ReadSavedFill(item.Name, address, out var filled) == SavedRead.Current ? filled : null;
+
+            return read?.Value is not { } led || lookup.MayBeOnSite(led);
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>Whether a name sent, a username or an email, may be an item's username or in its Email field; an email held as a reference or placeholder may be any.</summary>
+    private bool IsSameAccount(BrowserItem item, string name) =>
+        IsSameUsername(item, name)
+        || item.Emails.Any(held => held.Contains('{', StringComparison.Ordinal) || FieldReferences.IsReference(held) || LoginUsername.AreSame(held, name) != false);
+
+    /// <summary>Whether an item of this vault may be of that username, read through its reference; one that can't be read may be.</summary>
+    private bool IsSameUsername(BrowserItem item, string username)
+    {
+        var held = item.Username;
+
+        if (held.Contains('{', StringComparison.Ordinal) || FieldReferences.IsReference(held))
+        {
+            if (_unlockedFor(_lifetime) is not { } vault || vault.ReadSavedLogin(item.Name.Uuid!, out var login) != SavedRead.Current || login?.Username.Value is not { } read)
+            {
+                return true;
+            }
+
+            held = read;
+        }
+
+        return LoginUsername.AreSame(held, username) != false;
+    }
+
+    /// <summary>Saves a new login for the tab's site in this vault, or makes <paramref name="draft"/> the login, only while it still is that login's.</summary>
+    private BrowserSaveReply SaveNew(BrowserPage page, BrowserSaveRequest request, AuditMethod method, BrowserItem? draft)
     {
         if (_unlockedFor(_lifetime) is not { } vault)
         {
@@ -1595,9 +1991,19 @@ public sealed class SessionBrowsers : IBrowserRequests
             return RefuseWrite(page, BrowserAct.Save, AuditMethod.InvalidRequest, $"the vault has no folder named {EntryNameSanitizer.Sanitize(folder).Text}", null);
         }
 
-        if (DraftOf(page) is { } draft)
+        if (draft is not null)
         {
-            return Rewrite(page, draft, request.Username, request.Password, BrowserAct.Save, method, clearDraft: true, "made the site's draft login a saved login");
+            return Rewrite(
+                page,
+                draft.Name,
+                method == AuditMethod.SavedUnasked && !LoginUsername.IsBlank(draft.Username) ? null : request.Username,
+                request.Password,
+                BrowserAct.Save,
+                method,
+                clearDraft: true,
+                "made the site's draft login a saved login",
+                entry => method == AuditMethod.SavedUnasked ? IsDraftOf(entry, request) : IsDraftFor(entry.Username, request.Username),
+                request.Email);
         }
 
         EntryName? added = null;
@@ -1608,7 +2014,8 @@ public sealed class SessionBrowsers : IBrowserRequests
             {
                 added = open.AddBrowserLogin(
                     new VaultEntry { GroupPath = folder, Title = page.NewLogin.Title, Username = request.Username, Password = request.Password, Url = page.NewLogin.Website },
-                    draft: false);
+                    draft: false,
+                    request.Email);
                 return true;
             },
             () => _recorder.Recorded(ItemLine(page.Browser, page.Pairing.Id, BrowserAct.Save, added, page.Origin, AuditDecision.Granted, method, Answered(method, "saved a new login"))));
@@ -1672,7 +2079,7 @@ public sealed class SessionBrowsers : IBrowserRequests
         switch (said)
         {
             case { Answer: ApprovalAnswer.ApprovedOnce, Action: LoginChoiceAction.SaveNew }:
-                return SaveNew(page, request, AuditMethod.Prompt);
+                return SaveAnswered(page, request, AuditMethod.Prompt);
             case { Answer: ApprovalAnswer.ApprovedOnce, Action: LoginChoiceAction.Update, Uuid: { } uuid }
                 when matching.FirstOrDefault(match => IsItem(match.Item, uuid)) is { Owner: { } owner, Item: { } item }:
                 return owner.Rewrite(page, item.Name, username: null, request.Password, BrowserAct.Update, AuditMethod.Prompt, clearDraft: false, "updated the login's password the person chose in keypaste, the old one kept in its history");
@@ -1721,9 +2128,14 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         var password = new string(value.Value);
 
-        if (DraftOf(page) is { } draft)
+        if (RefusedText(page, BrowserAct.Draft, password) is { } refused)
         {
-            return Rewrite(page, draft, request.Username.Length > 0 ? request.Username : null, password, BrowserAct.Draft, AuditMethod.Answered, clearDraft: false, "kept the site's draft login with the password keypaste generated and the page filled");
+            return refused;
+        }
+
+        if (DraftFor(page, request.Username) is { } draft)
+        {
+            return Rewrite(page, draft.Name, request.Username.Length > 0 ? request.Username : null, password, BrowserAct.Draft, AuditMethod.Answered, clearDraft: false, "kept the site's draft login with the password keypaste generated and the page filled", entry => IsDraftFor(entry.Username, request.Username));
         }
 
         EntryName? added = null;
@@ -1745,15 +2157,16 @@ public sealed class SessionBrowsers : IBrowserRequests
     /// <summary>Removes the site's draft login for good, from whichever open vault holds it.</summary>
     private BrowserSaveReply Discard(BrowserPage page, BrowserSaveRequest request)
     {
-        foreach (var vault in Serving())
-        {
-            if (vault.DraftOf(page) is { } draft && (request.Uuid.Length == 0 || string.Equals(draft.Uuid, request.Uuid, StringComparison.OrdinalIgnoreCase)))
-            {
-                return vault.Remove(page, draft, BrowserAct.Discard, permanently: true, BrowserWritten.Discarded, "removed the site's draft login, which the person cancelled");
-            }
-        }
+        var drafts = Serving().SelectMany(vault => vault.DraftsOf(page).Select(draft => (Vault: vault, draft.Name)))
+            .Where(draft => request.Uuid.Length == 0 || string.Equals(draft.Name.Uuid, request.Uuid, StringComparison.OrdinalIgnoreCase))
+            .ToList();
 
-        return RefuseWrite(page, BrowserAct.Discard, AuditMethod.OutOfScope, "no draft login for this site", null);
+        return drafts switch
+        {
+            [var (vault, draft)] => vault.Remove(page, draft, BrowserAct.Discard, permanently: true, BrowserWritten.Discarded, "removed the site's draft login, which the person cancelled"),
+            [] => RefuseWrite(page, BrowserAct.Discard, AuditMethod.OutOfScope, "no draft login for this site", null),
+            _ => RefuseWrite(page, BrowserAct.Discard, AuditMethod.OutOfScope, "the site has several draft logins, and the browser didn't say which", null),
+        };
     }
 
     /// <summary>Takes back this pairing's last save or update on the page, once.</summary>
@@ -1800,8 +2213,8 @@ public sealed class SessionBrowsers : IBrowserRequests
         return Written(page, written, name, BrowserAct.Undo, BrowserWritten.Undone, created: null);
     }
 
-    /// <summary>Writes a login's password, and its username when given, keeping it as it was in its history, and clears its draft mark when asked.</summary>
-    private BrowserSaveReply Rewrite(BrowserPage page, EntryName name, string? username, string password, BrowserAct act, AuditMethod method, bool clearDraft, string done)
+    /// <summary>Writes a login's password, and its username when given, keeping it as it was in its history, and clears its draft mark when asked; <paramref name="only"/> says inside the write whether it still may, and <paramref name="email"/> is kept where the login has none.</summary>
+    private BrowserSaveReply Rewrite(BrowserPage page, EntryName name, string? username, string password, BrowserAct act, AuditMethod method, bool clearDraft, string done, Predicate<VaultEntry>? only = null, string? email = null)
     {
         if (_unlockedFor(_lifetime) is null)
         {
@@ -1813,19 +2226,20 @@ public sealed class SessionBrowsers : IBrowserRequests
             _lifetime,
             open =>
             {
-                if (open.Find(name) is not { } entry)
+                if (open.Find(name) is not { } entry || only?.Invoke(entry) == false)
                 {
                     return false;
                 }
 
                 var changed = open.UpdateEntry(name, entry with { Username = username ?? entry.Username, Password = password });
+                changed |= email is not null && open.AddEmailToLastEdit(name, email);
                 return (clearDraft && open.MarkBrowserDraft(name, on: false, keepRevision: !changed)) || changed;
             },
             () => _recorder.Recorded(ItemLine(page.Browser, page.Pairing.Id, act, name, page.Origin, AuditDecision.Granted, method, Answered(method, done))));
 
         if (written.Late)
         {
-            return RefuseWrite(page, act, AuditMethod.VaultChanged, "the login is no longer in the vault, or already holds that password", name);
+            return RefuseWrite(page, act, AuditMethod.VaultChanged, "the login changed or is no longer in the vault, or already holds that password", name);
         }
 
         return Written(page, written, name, act, act == BrowserAct.Draft ? BrowserWritten.Drafted : act == BrowserAct.Update ? BrowserWritten.Updated : BrowserWritten.Saved, created: act == BrowserAct.Draft ? null : false);
@@ -1884,6 +2298,14 @@ public sealed class SessionBrowsers : IBrowserRequests
         return new BrowserSaveReply(BrowserOutcome.Done, string.Empty) { Written = outcome, Uuid = uuid };
     }
 
+    /// <summary>Refuses a username or password that <see cref="KeePassPlaceholders.StandsForAnotherValue"/> refuses, in the log's words and in the sentence the browser is given for its cause; null when none is.</summary>
+    private BrowserSaveReply? RefusedText(BrowserPage page, BrowserAct act, params string[] texts) =>
+        !texts.All(Internal.KeePassInterop.CanHold)
+            ? RefuseWrite(page, act, AuditMethod.InvalidRequest, "the username or password holds a character keypaste can't store", null) with { Reason = BrowserSaveReply.NotStorable }
+        : texts.Any(KeePassPlaceholders.StandsForAnotherValue)
+            ? RefuseWrite(page, act, AuditMethod.InvalidRequest, "the username or password could be read as a link to another value or as a command", null) with { Reason = BrowserSaveReply.NotPlainText }
+        : null;
+
     private BrowserSaveReply RefuseWrite(BrowserPage page, BrowserAct act, AuditMethod method, string reason, EntryName? item)
     {
         _recorder.Recorded(ItemLine(page.Browser, page.Pairing.Id, act, item, page.Origin, AuditDecision.Denied, method, reason));
@@ -1903,19 +2325,26 @@ public sealed class SessionBrowsers : IBrowserRequests
         }
     }
 
-    /// <summary>The draft login this vault holds for the page's site, by the website a draft is saved with.</summary>
-    private EntryName? DraftOf(BrowserPage page)
+    /// <summary>The draft logins this vault holds for the page's site, by the website a draft is saved with.</summary>
+    private IReadOnlyList<BrowserItem> DraftsOf(BrowserPage page)
     {
         try
         {
             return _lifetime.IsLive && _unlockedFor(_lifetime) is { } vault && vault.ReadSavedBrowserItems(out var items) == SavedRead.Current
-                ? items!.FirstOrDefault(item => item.IsDraft && string.Equals(item.Url, page.NewLogin.Website, StringComparison.OrdinalIgnoreCase))?.Name
-                : null;
+                ? [.. items!.Where(item => item.IsDraft && string.Equals(item.Url, page.NewLogin.Website, StringComparison.OrdinalIgnoreCase))]
+                : [];
         }
         catch (ObjectDisposedException)
         {
-            return null;
+            return [];
         }
+    }
+
+    /// <summary>The site's draft here a login of that username takes the place of: one of the same username, else one with none. Another account's is left alone.</summary>
+    private BrowserItem? DraftFor(BrowserPage page, string username)
+    {
+        var drafts = DraftsOf(page);
+        return drafts.FirstOrDefault(draft => LoginUsername.AreSame(draft.Username, username) == true) ?? drafts.FirstOrDefault(draft => LoginUsername.IsBlank(draft.Username));
     }
 
     /// <summary>The logins every open vault offers the page, each with the vault's browsers that hold it.</summary>
@@ -1950,7 +2379,8 @@ public sealed class SessionBrowsers : IBrowserRequests
         BrowserIdentity browser,
         [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out BrowserPairing? proven,
         out BrowserOutcome outcome,
-        out string reason)
+        out string reason,
+        bool isUse = true)
     {
         proven = null;
         (outcome, reason) = (BrowserOutcome.Done, string.Empty);
@@ -1967,13 +2397,17 @@ public sealed class SessionBrowsers : IBrowserRequests
             return false;
         }
 
-        var proof = Prove(pairing, key, browser);
+        var proof = Prove(pairing, key, browser, isUse);
         (proven, outcome, reason) = (proof.Pairing, proof.Outcome, proof.Reason);
         return proven is not null;
     }
 
-    private static string Answered(AuditMethod method, string done) =>
-        method == AuditMethod.Prompt ? $"{done}; the person chose it in keypaste" : $"{done}; the person answered in keypaste's bar in the page";
+    private static string Answered(AuditMethod method, string done) => method switch
+    {
+        AuditMethod.Prompt => $"{done}; the person chose it in keypaste",
+        AuditMethod.SavedUnasked => $"{done} by itself; the browser said the person sent it",
+        _ => $"{done}; the person answered in keypaste's bar in the page",
+    };
 
     private static string Minutes(TimeSpan span) => ApprovalLimits.Describe((int)span.TotalSeconds);
 
@@ -1994,7 +2428,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         var vault = named ? VaultName : string.Empty;
 
-        return [.. read.Candidates.Select(item => new BrowserLoginName(item.Name.Uuid!, Sanitized(item.Name.Title), Sanitized(item.Username)) { Vault = vault })];
+        return [.. read.Candidates.Select(item => new BrowserLoginName(item.Name.Uuid!, Sanitized(item.Name.Title), Sanitized(item.Username)) { Vault = vault, HasCode = item.MayHoldCode })];
     }
 
     /// <summary>Whether this vault holds an item of that UUID the page matches, offered or kept out, with the page's match it read.</summary>
@@ -2140,7 +2574,15 @@ public sealed class SessionBrowsers : IBrowserRequests
     /// <summary>The page's matching items and those kept out, as the vault's file holds them, or why they cannot be read.</summary>
     private (AuditMethod Method, string Reason)? Match(LoginLookup lookup, out (IReadOnlyList<BrowserItem> Candidates, IReadOnlyList<RefusedMatch> Refused) read)
     {
-        read = ([], []);
+        var unread = ReadItems(out var items);
+        read = unread is null ? LoginCandidates.Of(lookup, items, _clock.GetUtcNow()) : ([], []);
+        return unread;
+    }
+
+    /// <summary>Every item of this vault a browser's request may be compared with, as the vault's file holds them, or why they cannot be read.</summary>
+    private (AuditMethod Method, string Reason)? ReadItems(out IReadOnlyList<BrowserItem> items)
+    {
+        items = [];
 
         try
         {
@@ -2149,10 +2591,10 @@ public sealed class SessionBrowsers : IBrowserRequests
                 return (AuditMethod.VaultLocked, "the vault is locked");
             }
 
-            switch (vault.ReadSavedBrowserItems(out var items))
+            switch (vault.ReadSavedBrowserItems(out var saved))
             {
                 case SavedRead.Current:
-                    read = LoginCandidates.Of(lookup, items!, _clock.GetUtcNow());
+                    items = saved!;
                     return null;
                 case SavedRead.Unreadable:
                     return (AuditMethod.Failed, "the vault's file could not be read to compare");
@@ -2166,8 +2608,8 @@ public sealed class SessionBrowsers : IBrowserRequests
         }
     }
 
-    /// <summary>Proves a pairing against the vaults unlocked in this process, recording a refusal.</summary>
-    private (BrowserPairing? Pairing, BrowserOutcome Outcome, string Reason) Prove(string id, string identificationKey, BrowserIdentity browser)
+    /// <summary>Proves a pairing against the vaults unlocked in this process, recording a refusal, and its last use when <paramref name="isUse"/>.</summary>
+    private (BrowserPairing? Pairing, BrowserOutcome Outcome, string Reason) Prove(string id, string identificationKey, BrowserIdentity browser, bool isUse = true)
     {
         PairingCheck check;
         BrowserPairing? pairing;
@@ -2188,7 +2630,11 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         if (pairing is not null)
         {
-            _pairings.Used(id, _clock.GetUtcNow());
+            if (isUse)
+            {
+                _pairings.Used(id, _clock.GetUtcNow());
+            }
+
             return (pairing, BrowserOutcome.Done, string.Empty);
         }
 

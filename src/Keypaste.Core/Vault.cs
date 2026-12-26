@@ -3107,8 +3107,9 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>A login's username or password as it leaves for a browser: its source's, under the source's type, when its whole value is a reference.</summary>
+    /// <remarks>A reference without its item's ID is refused (THREATS.md T-68).</remarks>
     private PlaceholderFill LoginPart(EntryName name, string field, string value, PlaceholderFields fields) =>
-        FieldReferences.IsReference(value) && _interop.FollowReference(name, field) is { } followed
+        FieldReferences.IsReference(value) && _interop.FollowReference(name, field, onlyById: true) is { } followed
             ? Through(followed, DateTimeOffset.UtcNow)
             : Filled(value, () => fields)!;
 
@@ -4571,9 +4572,10 @@ public sealed class Vault : IDisposable
     /// <summary>Adds a login a browser's page held, or a draft of one, to a folder the vault has. Call <see cref="Save"/> to persist it.</summary>
     /// <param name="entry">Its folder, title, username, password and website.</param>
     /// <param name="draft">Whether it is a draft a sign-up kept, until the person saves or cancels it (THREATS.md T-71).</param>
+    /// <param name="email">The email kept in its Email field, or null for none.</param>
     /// <returns>Its name, under the title asked or the first <c>title (2)</c> and on that the folder doesn't hold, with its UUID.</returns>
     /// <exception cref="VaultException">The folder is missing. Nothing is changed.</exception>
-    internal EntryName AddBrowserLogin(VaultEntry entry, bool draft)
+    internal EntryName AddBrowserLogin(VaultEntry entry, bool draft, string? email = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
 
@@ -4581,13 +4583,21 @@ public sealed class Vault : IDisposable
         Change(
             () =>
             {
-                var (title, uuid) = _interop.AddBrowserLogin(entry, draft);
+                var (title, uuid) = _interop.AddBrowserLogin(entry, draft, email);
                 added = new EntryName(entry.GroupPath, title) { Uuid = uuid };
                 return true;
             },
             _ => VaultEdit.Of(added));
         return added!;
     }
+
+    /// <summary>Adds an Email field to an item that has none, right after a write to it, whose history revision it shares. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="name">The item.</param>
+    /// <param name="email">The email.</param>
+    /// <returns>Whether it was added; an Email field already there is left alone.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal bool AddEmailToLastEdit(EntryName name, string email) =>
+        Change(() => _interop.AddEmailToLastEdit(name, email), added => added ? VaultEdit.Of(name) : null);
 
     /// <summary>Marks an item as a browser's draft login, or no longer one. Call <see cref="Save"/> to persist it.</summary>
     /// <param name="name">The item.</param>

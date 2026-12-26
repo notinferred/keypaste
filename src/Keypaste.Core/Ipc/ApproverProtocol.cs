@@ -450,6 +450,8 @@ public static partial class ApproverProtocol
                 BrowserGenerateKind => ApproverMessageKind.BrowserGenerate,
                 BrowserSaveKind => ApproverMessageKind.BrowserSave,
                 BrowserCodeKind => ApproverMessageKind.BrowserCode,
+                BrowserHasCodeKind => ApproverMessageKind.BrowserHasCode,
+                BrowserNeverSitesKind => ApproverMessageKind.BrowserNeverSites,
                 SaveKind => ApproverMessageKind.Save,
                 ValueKind => ApproverMessageKind.Value,
                 ApproverWire.ItemChangeKind => ApproverMessageKind.ItemChange,
@@ -2100,7 +2102,7 @@ public static partial class ApproverProtocol
             using var stream = new MemoryStream(copy, writable: false);
             var parsed = JsonDocument.Parse(stream, _strict);
 
-            if (parsed.RootElement.ValueKind != JsonValueKind.Object)
+            if (parsed.RootElement.ValueKind != JsonValueKind.Object || !HoldsWholeText(copy))
             {
                 parsed.Dispose();
                 return false;
@@ -2109,13 +2111,42 @@ public static partial class ApproverProtocol
             document = parsed;
             return true;
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
             return false;
         }
         finally
         {
             CryptographicOperations.ZeroMemory(copy);
+        }
+    }
+
+    /// <summary>Whether every name and text of a frame is whole: JSON can write half of an emoji's two UTF-16 units, which reading would throw on.</summary>
+    private static bool HoldsWholeText(ReadOnlySpan<byte> frame)
+    {
+        var reader = new Utf8JsonReader(frame);
+        char[] text = [];
+
+        try
+        {
+            while (reader.Read())
+            {
+                if (reader.TokenType is JsonTokenType.PropertyName or JsonTokenType.String && (reader.ValueIsEscaped || !Ascii.IsValid(reader.ValueSpan)))
+                {
+                    text = text.Length == 0 ? new char[frame.Length] : text;
+                    reader.CopyString(text);
+                }
+            }
+
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+        finally
+        {
+            Array.Clear(text);
         }
     }
 

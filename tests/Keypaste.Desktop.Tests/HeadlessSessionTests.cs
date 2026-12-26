@@ -1,4 +1,6 @@
+using Avalonia.Controls;
 using Avalonia.Threading;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
@@ -80,6 +82,22 @@ public sealed class HeadlessSessionTests
 
         Assert.Equal(1, neverShown);
         Assert.Equal(1, closed);
+    }
+
+    /// <summary>What a window shows signs off from the app's static events only when it leaves the screen, so a window left open would stay for every later test.</summary>
+    [Fact]
+    public async Task Teardown_takes_what_a_window_left_open_shows_off_the_screen()
+    {
+        var left = 0;
+        await HeadlessSession.On(() =>
+        {
+            var box = new MaskedInput();
+            box.DetachedFromVisualTree += (_, _) => left++;
+            new Window { Content = box }.Show();
+            Assert.Equal(0, left);
+        });
+
+        Assert.Equal(1, left);
     }
 
     [Fact]

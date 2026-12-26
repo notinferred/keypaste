@@ -511,6 +511,14 @@ internal sealed class SessionHost : IDisposable
         return browsers?.RemoveFrameTrust(trust) ?? new PairingRemoval(false, _notAnswering);
     }
 
+    /// <summary>The sites where keypaste never offers to save, which belong to this computer and need no vault; null when the file can't be read.</summary>
+    internal NeverSaveList? NeverSaveSites() => _pairings.NeverSave.Read();
+
+    /// <summary>Takes a site off the never-save list for the person.</summary>
+    /// <param name="site">The site, as <see cref="NeverSaveSites"/> named it.</param>
+    /// <returns>Whether it is off the list, and why not.</returns>
+    internal PairingRemoval AllowSaving(string site) => _pairings.AllowSaving(site);
+
     /// <summary>Issues the pass a Run started in the app hands the <c>keypaste run --session</c> Terminal starts on macOS.</summary>
     /// <param name="claim">The request the app named, and the set it resolved.</param>
     /// <param name="lifetimeId">The session the Run was started in.</param>

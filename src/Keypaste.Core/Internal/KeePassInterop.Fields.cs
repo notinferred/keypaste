@@ -150,8 +150,10 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return Locate(name) is { } found && Totp.TotpSpec.MayHold(field => found.Entry.Strings.Get(field) is { IsEmpty: false });
+        return Locate(name) is { } found && MayHoldTotp(found.Entry);
     }
+
+    private static bool MayHoldTotp(PwEntry entry) => Totp.TotpSpec.MayHold(field => entry.Strings.Get(field) is { IsEmpty: false });
 
     /// <summary>
     /// The Auto-Type settings of the one entry with this name and of each group above it, as KeePass 2 and KeePassXC
@@ -320,6 +322,14 @@ internal sealed partial class KeePassInterop
         }
 
         KeepRevision(entry);
+        ApplyWrites(entry, writes);
+        MarkEdited(entry);
+        return 1;
+    }
+
+    /// <summary>Stores each write's value, protection and type on an entry, with no history revision.</summary>
+    private static void ApplyWrites(PwEntry entry, IReadOnlyList<FieldWrite> writes)
+    {
         List<EntryField> before = FieldsOf(entry);
 
         foreach (FieldWrite write in writes)
@@ -336,9 +346,6 @@ internal sealed partial class KeePassInterop
         {
             StoreLayout(entry, [.. before.Select(LayoutOf), .. added]);
         }
-
-        MarkEdited(entry);
-        return 1;
     }
 
     /// <summary>
@@ -640,7 +647,7 @@ internal sealed partial class KeePassInterop
     }
 
     // A field keypaste never releases is named, never read; a reference fills in its source's value only when asked to follow, so a chain never recurses.
-    private PlaceholderFields PlaceholderFieldsOf(PwEntry entry, string groupPath, bool follow = false, string? draftField = null)
+    private PlaceholderFields PlaceholderFieldsOf(PwEntry entry, string groupPath, bool follow = false, string? draftField = null, bool onlyById = false)
     {
         List<string> names = [.. entry.Strings.Select(field => field.Key).Where(key => !PwDefs.IsStandardField(key))];
         var kind = KindOf(entry);
@@ -651,6 +658,6 @@ internal sealed partial class KeePassInterop
             names,
             TypesOf(entry, groupPath),
             names.Where(name => KnownPlainFields.IsPlain(name, entry.Strings.Get(name)?.IsProtected ?? true, kind)).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))),
-            follow ? FollowedOf(entry, draftField) : null);
+            follow ? FollowedOf(entry, draftField, onlyById) : null);
     }
 }

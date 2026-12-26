@@ -153,6 +153,16 @@ public sealed class BrowserLink : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        if (!ApproverProtocol.IsWhole(request.Username) || !ApproverProtocol.IsWhole(request.Password))
+        {
+            return new BrowserSaveReply(BrowserOutcome.Refused, BrowserSaveReply.NotStorable);
+        }
+
+        if (!ApproverProtocol.IsWhole(request.Email))
+        {
+            return new BrowserSaveReply(BrowserOutcome.Refused, BrowserSaveReply.NotAnEmail);
+        }
+
         var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
 
         return ApproverProtocol.Decoded<BrowserSaveReply>(frame, ApproverProtocol.TryDecode);
@@ -170,6 +180,34 @@ public sealed class BrowserLink : IAsyncDisposable
         var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
 
         return ApproverProtocol.Decoded<BrowserCodeReply>(frame, ApproverProtocol.TryDecode);
+    }
+
+    /// <summary>Asks the owner whether any login of a page has a one-time code.</summary>
+    /// <param name="request">The pairing, its key and the page, and the attachment it is made under.</param>
+    /// <param name="cancellationToken">Cancels the exchange, which spends the link.</param>
+    /// <returns>The reply, or null when the owner could not be reached or understood.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public async ValueTask<BrowserHasCodeReply?> HasCodeAsync(BrowserHasCodeRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
+
+        return ApproverProtocol.Decoded<BrowserHasCodeReply>(frame, ApproverProtocol.TryDecode);
+    }
+
+    /// <summary>Asks the owner for the sites where keypaste never offers to save, first adding the one the person chose when it names one.</summary>
+    /// <param name="request">The pairing, its key and the site to add, and the attachment it is made under.</param>
+    /// <param name="cancellationToken">Cancels the exchange, which spends the link.</param>
+    /// <returns>The reply, or null when the owner could not be reached or understood.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public async ValueTask<BrowserNeverSitesReply?> NeverSitesAsync(BrowserNeverSitesRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
+
+        return ApproverProtocol.Decoded<BrowserNeverSitesReply>(frame, ApproverProtocol.TryDecode);
     }
 
     /// <summary>Asks the owner to lock now.</summary>

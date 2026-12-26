@@ -50,6 +50,7 @@ public sealed partial class HomeContents
         KeypasteHome.RecommendationsFileName,
         KeypasteHome.BrowserHostsFileName,
         BrowserPairings.FileName,
+        NeverSaveSites.FileName,
     ];
 
     // 1.0.0's list of project folders, a name another program's file can have too, so it counts only in keypaste's own folder.
@@ -62,6 +63,7 @@ public sealed partial class HomeContents
         KeypasteHome.AuditFileName + AuditLog.LockSuffix,
         KeypasteHome.BrowserHostsFileName + AuditLog.LockSuffix,
         BrowserPairings.FileName + AuditLog.LockSuffix,
+        NeverSaveSites.FileName + AuditLog.LockSuffix,
         KeypasteHome.AccountFileName + AuditLog.LockSuffix,
         KeypasteHome.PendingSignInsFileName + AuditLog.LockSuffix,
     ];

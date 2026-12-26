@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -19,6 +20,20 @@ public sealed class KeePassPlaceholdersTests
         ("API_KEY", _apiKey),
         ("Recovery codes", _recovery),
         ("EMPTY_KEY", string.Empty));
+
+    /// <summary>The browser extension's tests read the same list, so its check and this one can't drift apart.</summary>
+    [Theory]
+    [InlineData("refused", true)]
+    [InlineData("allowed", false)]
+    [InlineData("refusedByTheExtensionAlone", false)]
+    public void A_reference_or_a_text_holding_a_placeholder_stands_for_another_value(string list, bool stands)
+    {
+        using var vectors = JsonDocument.Parse(File.ReadAllText(Path.Combine(VendoredWordList.RepoRoot(), "tests", "vectors", "refused-values.json")));
+        var values = vectors.RootElement.GetProperty(list).EnumerateArray().Select(value => value.GetString()!).ToList();
+
+        Assert.NotEmpty(values);
+        Assert.All(values, value => Assert.Equal((value, stands), (value, KeePassPlaceholders.StandsForAnotherValue(value))));
+    }
 
     [Theory]
     [InlineData("{PASSWORD}", _password)]
@@ -352,6 +367,86 @@ public sealed class KeePassPlaceholdersTests
 
         Assert.Equal((false, true), (project.IsPlain("Company"), project.IsPlain("Host")));
         Assert.Equal((true, true), (identity.IsPlain("Company"), identity.IsPlain("Host")));
+    }
+
+    /// <summary>What KeePass 2 carries out, as its source finds it: in any case, with no closing brace, inside other braces or an escape, and split by a comment it takes out first.</summary>
+    [Theory]
+    [InlineData("{CMD:/tool/}")]
+    [InlineData("pre{cmd:!tool --flag!W=0!}post")]
+    [InlineData("{CMD:/tool/")]
+    [InlineData("{x{CMD:/tool/}}")]
+    [InlineData("{C{C:note}MD:/tool/}")]
+    [InlineData("a{Clipboard}b")]
+    [InlineData("{CLIPBOARD-SET:/text/}")]
+    [InlineData("{NEWPASSWORD}")]
+    [InlineData("{NewPassword:/Profile/}")]
+    [InlineData("{HMACOTP}")]
+    [InlineData("{PICKCHARS}")]
+    [InlineData("{PICKCHARS:Password:C=3}")]
+    [InlineData("{PICKPASSWORDCHARS3}")]
+    [InlineData("{PICKFIELD}")]
+    public void A_text_another_KeePass_app_would_act_on_is_no_value_of_its_own(string value)
+    {
+        Assert.True(KeePassPlaceholders.Acts(value));
+        Assert.True(KeePassPlaceholders.StandsForAnotherValue(value));
+        Assert.True(KeePassPlaceholders.StandsForAnotherValue(@"\" + value + @"\}"));
+        Assert.Equal(value, KeePassPlaceholders.Fill(value, () => _stripe).Value);
+    }
+
+    /// <summary>What KeePass 2 fills in from around the item is refused to a page.</summary>
+    [Theory]
+    [InlineData("{BASE}")]
+    [InlineData("{BASE:HOST}")]
+    [InlineData("{PASSWORD_ENC}")]
+    [InlineData("{GROUP}")]
+    [InlineData("{GROUP_PATH}")]
+    [InlineData("{GROUPPATH}")]
+    [InlineData("{GROUP_NOTES}")]
+    [InlineData("{GROUP_SEL}")]
+    [InlineData("{GROUP_SEL_PATH}")]
+    [InlineData("{GROUP_SELPATH}")]
+    [InlineData("{GROUP_SEL_NOTES}")]
+    [InlineData("{DB_PATH}")]
+    [InlineData("{DB_NAME}")]
+    [InlineData("{DB_BASENAME}")]
+    [InlineData("{DB_EXT}")]
+    [InlineData("{DOCDIR}")]
+    [InlineData("{APPDIR}")]
+    [InlineData("{ENV_DIRSEP}")]
+    [InlineData("{ENV_PROGRAMFILES_X86}")]
+    [InlineData("{INTERNETEXPLORER}")]
+    [InlineData("{FIREFOX}")]
+    [InlineData("{OPERA}")]
+    [InlineData("{GOOGLECHROME}")]
+    [InlineData("{SAFARI}")]
+    [InlineData("{EDGE}")]
+    [InlineData("%PATH%")]
+    [InlineData("x%username%y")]
+    [InlineData("50%off%Api_Key%")]
+    public void A_text_KeePass_fills_in_from_around_the_item_is_no_value_of_a_pages(string value)
+    {
+        Assert.True(KeePassPlaceholders.StandsForAnotherValue(value));
+        Assert.Equal(value, KeePassPlaceholders.Fill(value, () => _stripe).Value);
+    }
+
+    [Theory]
+    [InlineData("{\"cmd\":\"npm start\",\"c\":1}")]
+    [InlineData("{CMD}")]
+    [InlineData("{CLIPBOARD")]
+    [InlineData("cmd://tool")]
+    [InlineData("CMD:/tool/")]
+    [InlineData("{ CMD:/tool/}")]
+    [InlineData("${CMD}{c}{newpasswords}")]
+    [InlineData("{group_id}/{clipboards}/{\"base\":1}")]
+    [InlineData("%Y%m%d-%H%M%S")]
+    [InlineData("caf%C3%A9t%C3%A9%20au%20lait")]
+    [InlineData("%{MESSAGE}%n %d%s")]
+    [InlineData("x%Kq7vT%9%aB%")]
+    [InlineData("100%")]
+    public void A_secret_that_only_looks_like_a_command_is_its_own_value(string value)
+    {
+        Assert.False(KeePassPlaceholders.Acts(value));
+        Assert.False(KeePassPlaceholders.StandsForAnotherValue(value));
     }
 
     private static PlaceholderFields Fields(VaultEntry entry, params (string Name, string Value)[] custom) =>

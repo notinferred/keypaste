@@ -33,6 +33,9 @@ internal static class ExtensionProtocol
     /// <summary>The one-time code of the login the person picked in a page's list.</summary>
     internal const string GetTotp = "get-totp";
 
+    /// <summary>keypaste's own action: whether any login of a page has a one-time code, asked with no click of the person's.</summary>
+    internal const string HasCode = "has-code";
+
     /// <summary>keypaste's own action: a password it generated was filled on a sign-up page, so keep a draft login until the person saves or cancels.</summary>
     internal const string KeepDraft = "keep-draft";
 
@@ -41,6 +44,9 @@ internal static class ExtensionProtocol
 
     /// <summary>keypaste's own action: the person pressed Undo after a save or an update.</summary>
     internal const string UndoLogin = "undo-login";
+
+    /// <summary>keypaste's own action: read the sites where keypaste never offers to save, first adding the one the person chose when it names one.</summary>
+    internal const string NeverSites = "never-sites";
     internal const string DatabaseLocked = "database-locked";
     internal const string DatabaseUnlocked = "database-unlocked";
 

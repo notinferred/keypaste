@@ -103,6 +103,45 @@ public sealed class ApproverBrowserProtocolTests
     }
 
     [Fact]
+    public void A_login_to_show_and_a_save_nobody_answered_round_trip_and_a_login_is_named_only_when_it_is_what_to_show()
+    {
+        var show = new BrowserShowRequest(BrowserShow.Login) { Url = "https://github.com/login", Uuid = "0123456789abcdef0123456789abcdef", Vault = "/v.kdbx", Session = "s" };
+        var save = new BrowserSaveRequest("laptop", _key, "https://github.com/login", BrowserWrite.Automatic) { Username = "ada", Password = "hunter2", Vault = "/v.kdbx", Session = "s" };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(show), out BrowserShowRequest? decodedShow));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(save), out BrowserSaveRequest? decodedSave));
+        Assert.Equal((show, save), (decodedShow, decodedSave));
+
+        BrowserShowRequest[] refused =
+        [
+            show with { Uuid = null },
+            show with { Uuid = new string('u', AttachClient.MaximumLength + 1) },
+            show with { What = BrowserShow.Open },
+            show with { What = BrowserShow.NewLogin },
+            show with { What = BrowserShow.Unlock },
+        ];
+        Assert.All(refused, request => Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request), out BrowserShowRequest? _)));
+    }
+
+    [Theory]
+    [InlineData(BrowserWrite.Save, true)]
+    [InlineData(BrowserWrite.Automatic, true)]
+    [InlineData(BrowserWrite.Choose, true)]
+    [InlineData(BrowserWrite.Update, false)]
+    [InlineData(BrowserWrite.Draft, false)]
+    [InlineData(BrowserWrite.Discard, false)]
+    [InlineData(BrowserWrite.Undo, false)]
+    public void An_email_comes_only_with_an_answer_that_may_save_a_new_login_and_is_not_described(BrowserWrite write, bool carried)
+    {
+        var save = new BrowserSaveRequest("laptop", _key, "https://github.com/signup", write) { Username = "ada", Email = "ada@mail.example", Vault = "/v.kdbx", Session = "s" };
+
+        Assert.Equal(carried, ApproverProtocol.TryDecode(ApproverProtocol.Encode(save), out BrowserSaveRequest? decoded));
+        Assert.Equal(carried ? save : null, decoded);
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(save with { Email = new string('e', BrowserSaveRequest.LongestEmail + 1) }), out BrowserSaveRequest? _));
+        Assert.DoesNotContain("mail.example", save.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_pairing_key_item_or_vault_name_out_of_bounds_is_refused()
     {
         var tooLong = new string('k', AttachClient.MaximumLength + 1);
@@ -121,7 +160,7 @@ public sealed class ApproverBrowserProtocolTests
         var list = new BrowserListReply(BrowserOutcome.Done, string.Empty)
         {
             Site = "github.com",
-            Names = [new BrowserLoginName("0123456789abcdef0123456789abcdef", "GitHub", "ada") { Vault = "Personal" }],
+            Names = [new BrowserLoginName("0123456789abcdef0123456789abcdef", "GitHub", "ada") { Vault = "Personal", HasCode = true }, new BrowserLoginName("fedcba9876543210fedcba9876543210", "GitHub work", "ada") { Vault = "Personal" }],
             LockedVaults = ["Acme"],
             Warning = "This page's connection is not secure.",
         };
@@ -262,6 +301,64 @@ public sealed class ApproverBrowserProtocolTests
     }
 
     [Fact]
+    public void The_never_save_list_and_an_addition_round_trip_and_a_check_without_the_list_is_the_frame_it_always_was()
+    {
+        var read = new BrowserNeverSitesRequest("laptop", _key) { Vault = "/v.kdbx", Session = "s" };
+        var add = read with { Add = new NeverSiteChoice("https://app.example.com", DateTimeOffset.FromUnixTimeMilliseconds(1796302800123)) };
+        var reply = new BrowserNeverSitesReply(BrowserOutcome.Done, string.Empty) { Fingerprint = "0123456789abcdef", Sites = ["example.com", "[::1]"] };
+        var check = new BrowserReply(BrowserOutcome.Done, string.Empty) { Pairing = "laptop", NeverSites = "0123456789abcdef" };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(read), out BrowserNeverSitesRequest? decodedRead));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(add), out BrowserNeverSitesRequest? decodedAdd));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out BrowserNeverSitesReply? decodedReply));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(check), out BrowserReply? decodedCheck));
+        Assert.Equal((read, add, check), (decodedRead, decodedAdd, decodedCheck));
+        Assert.Equal(reply.Fingerprint, decodedReply.Fingerprint);
+        Assert.Equal(reply.Sites, decodedReply.Sites);
+        Assert.Equal(ApproverMessageKind.BrowserNeverSites, ApproverProtocol.KindOf(ApproverProtocol.Encode(read)));
+
+        Assert.DoesNotContain("never_sites", Encoding.UTF8.GetString(ApproverProtocol.Encode(check with { NeverSites = null })), StringComparison.Ordinal);
+        Assert.DoesNotContain("example", $"{add} {add.Add} {reply}", StringComparison.Ordinal);
+        Assert.DoesNotContain(_key, add.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("\"url\":\"https://example.com\"")]
+    [InlineData("\"added\":1796302800123")]
+    [InlineData("\"url\":\"https://example.com/account\",\"added\":1796302800123")]
+    [InlineData("\"url\":\"https://example.com?q=1\",\"added\":1796302800123")]
+    [InlineData("\"url\":\"example.com\",\"added\":1796302800123")]
+    [InlineData("\"url\":null,\"added\":1796302800123")]
+    [InlineData("\"url\":\"https://example.com\",\"added\":\"1796302800123\"")]
+    [InlineData("\"url\":\"https://example.com\",\"added\":-1")]
+    [InlineData("\"url\":\"https://example.com\",\"added\":253402300800000")]
+    [InlineData("\"url\":\"https://example.com\",\"added\":1.5")]
+    public void An_addition_that_is_not_a_page_s_scheme_and_host_with_a_time_is_no_request(string members)
+    {
+        var frame = """{"kind":"browser-never-sites","vault":"/v.kdbx","session":"s","pairing":"laptop","identification_key":"k",""" + members + "}";
+
+        Assert.False(ApproverProtocol.TryDecode(ApproverFrame.Versioned(frame), out BrowserNeverSitesRequest? _));
+    }
+
+    [Theory]
+    [InlineData("""{"kind":"browser-never-sites","outcome":2,"reason":"full","fingerprint":"","sites":["example.com"]}""")]
+    [InlineData("""{"kind":"browser-never-sites","outcome":2,"reason":"full","fingerprint":"0123456789abcdef","sites":[]}""")]
+    [InlineData("""{"kind":"browser-never-sites","outcome":0,"reason":"","fingerprint":"","sites":[]}""")]
+    [InlineData("""{"kind":"browser-never-sites","outcome":0,"reason":"","fingerprint":"0123456789ABCDEF","sites":[]}""")]
+    [InlineData("""{"kind":"browser-never-sites","outcome":0,"reason":"","fingerprint":"0123456789abcdef","sites":[7]}""")]
+    public void An_answer_carries_sites_and_their_fingerprint_only_when_done(string frame) =>
+        Assert.False(ApproverProtocol.TryDecode(ApproverFrame.Versioned(frame), out BrowserNeverSitesReply? _));
+
+    [Fact]
+    public void The_longest_list_kept_fits_one_frame()
+    {
+        var sites = Enumerable.Range(0, NeverSaveSites.MaximumCount).Select(n => $"{n:D4}".PadLeft(NeverSaveSites.MaximumCharacters / NeverSaveSites.MaximumCount, 'a')).ToList();
+        var reply = new BrowserNeverSitesReply(BrowserOutcome.Done, string.Empty) { Fingerprint = "0123456789abcdef", Sites = sites };
+
+        Assert.True(ApproverProtocol.Encode(reply).Length <= Keypaste.Infrastructure.MessageFramer.MaximumPayloadBytes);
+    }
+
+    [Fact]
     public void A_check_round_trips_the_extension_s_version_and_its_answer_an_ask_to_check_for_an_update_and_older_frames_name_neither()
     {
         var check = new BrowserCheckRequest("laptop", _key) { ExtensionVersion = "1.0.3", Vault = "/v.kdbx", Session = "s" };
@@ -351,6 +448,54 @@ public sealed class ApproverBrowserProtocolTests
         Assert.False(ApproverProtocol.TryDecode(unknownWrite, out BrowserSaveRequest? _));
         Assert.False(ApproverProtocol.TryDecode(longRules, out BrowserGenerateRequest? _));
         Assert.False(ApproverProtocol.TryDecode(shortLength, out BrowserGenerateRequest? _));
+    }
+
+    [Fact]
+    public void Whether_a_page_has_a_code_round_trips_as_yes_no_or_cannot_say_and_is_told_only_when_done()
+    {
+        var question = new BrowserHasCodeRequest("pairing", _key, "https://shop.example/") { Vault = "/v.kdbx", Session = "s" };
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(question), out BrowserHasCodeRequest? decoded));
+        Assert.Equal(question, decoded);
+        Assert.Equal(ApproverMessageKind.BrowserHasCode, ApproverProtocol.KindOf(ApproverProtocol.Encode(question)));
+        Assert.DoesNotContain(_key, question.ToString(), StringComparison.Ordinal);
+
+        foreach (var answer in new bool?[] { true, false, null })
+        {
+            var reply = new BrowserHasCodeReply(BrowserOutcome.Done, string.Empty) { HasCode = answer };
+            Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out BrowserHasCodeReply? decodedReply));
+            Assert.Equal(reply, decodedReply);
+        }
+
+        Assert.False(ApproverProtocol.TryDecode(ApproverFrame.Versioned("""{"kind":"browser-has-code","outcome":2,"reason":"no","has_code":false}"""), out BrowserHasCodeReply? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverFrame.Versioned("""{"kind":"browser-has-code","outcome":0,"reason":"","has_code":"false"}"""), out BrowserHasCodeReply? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(question), out BrowserListRequest? _));
+    }
+
+    /// <summary>JSON can write half of an emoji's two UTF-16 units, which is no text: read as something near it, a login would be saved with another password.</summary>
+    [Theory]
+    [InlineData("hunter2", "hun\\ud83dter2")]
+    [InlineData("hunter2", "hun\\ude00ter2")]
+    [InlineData("\"folder\"", "\"\\ud83d\":\"x\",\"folder\"")]
+    public void Half_an_emoji_in_a_frame_makes_it_no_request(string text, string broken)
+    {
+        var frame = Encoding.UTF8.GetString(ApproverProtocol.Encode(new BrowserSaveRequest("pairing", _key, "https://github.com/", BrowserWrite.Save) { Username = "ada", Password = "hunter2", Vault = "/v", Session = "s" }));
+        var halved = Encoding.UTF8.GetBytes(frame.Replace(text, broken, StringComparison.Ordinal));
+
+        Assert.False(ApproverProtocol.TryDecode(halved, out BrowserSaveRequest? _));
+        Assert.Equal(ApproverMessageKind.Unknown, ApproverProtocol.KindOf(halved));
+        Assert.True(ApproverProtocol.TryDecode(Encoding.UTF8.GetBytes(frame.Replace("hunter2", "\\ud83d\\ude00", StringComparison.Ordinal)), out BrowserSaveRequest? whole));
+        Assert.Equal("\U0001F600", whole.Password);
+    }
+
+    [Fact]
+    public void A_save_holding_half_an_emoji_is_never_encoded_as_another_text()
+    {
+        var save = new BrowserSaveRequest("pairing", _key, "https://github.com/", BrowserWrite.Save) { Username = "ada", Password = "pw", Vault = "/v", Session = "s" };
+
+        Assert.Throws<ArgumentException>(() => ApproverProtocol.Encode(save with { Username = "a\uD83Dda" }));
+        Assert.Throws<ArgumentException>(() => ApproverProtocol.Encode(save with { Password = "pw\uDE00" }));
+        Assert.Throws<ArgumentException>(() => ApproverProtocol.Encode(save with { Email = "ada\uD83D@mail.example" }));
+        Assert.NotEmpty(ApproverProtocol.Encode(save with { Password = "\U0001F600" }));
     }
 
     [Fact]

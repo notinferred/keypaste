@@ -402,6 +402,8 @@ public sealed class ApproverFrameBytesTests
             })),
         new("BrowserShowRequestFrame", typeof(BrowserShowRequestFrame), () => ApproverProtocol.Encode(
             new BrowserShowRequest(BrowserShow.NewLogin) { VaultName = "personal", Url = "https://github.com/login", Vault = _vault, Session = _session })),
+        new("BrowserShowRequestFrame.login", typeof(BrowserShowRequestFrame), () => ApproverProtocol.Encode(
+            new BrowserShowRequest(BrowserShow.Login) { Url = "https://github.com/login", Uuid = "0123456789ABCDEF0123456789ABCDEF", Vault = _vault, Session = _session })),
         new("BrowserReplyFrame", typeof(BrowserReplyFrame), () => ApproverProtocol.Encode(
             new BrowserReply(BrowserOutcome.Done, string.Empty) { Pairing = _pairing, CheckForUpdate = true })),
         new("BrowserListReplyFrame", typeof(BrowserListReplyFrame), () => ApproverProtocol.Encode(
@@ -411,6 +413,12 @@ public sealed class ApproverFrameBytesTests
                 Names = [new BrowserLoginName("0123456789ABCDEF0123456789ABCDEF", "GitHub", "octocat") { Vault = "personal" }],
                 LockedVaults = ["work"],
                 Warning = "this page is not the item's site",
+            })),
+        new("BrowserListReplyFrame.code", typeof(BrowserListReplyFrame), () => ApproverProtocol.Encode(
+            new BrowserListReply(BrowserOutcome.Done, string.Empty)
+            {
+                Site = "github.com",
+                Names = [new BrowserLoginName("0123456789ABCDEF0123456789ABCDEF", "GitHub", "octocat") { Vault = "personal", HasCode = true }],
             })),
         new("BrowserFillReplyFrame", typeof(BrowserFillReplyFrame), () => ApproverProtocol.Encode(
             new BrowserFillReply(BrowserOutcome.Done, string.Empty)
@@ -443,6 +451,23 @@ public sealed class ApproverFrameBytesTests
                 Vault = _vault,
                 Session = _session,
             })),
+        new("BrowserSaveRequestFrame.automatic", typeof(BrowserSaveRequestFrame), () => ApproverProtocol.Encode(
+            new BrowserSaveRequest(_pairing, _identificationKey, "https://github.com/signup", BrowserWrite.Automatic)
+            {
+                Username = "octocat",
+                Password = "fake-password-6",
+                Vault = _vault,
+                Session = _session,
+            })),
+        new("BrowserSaveRequestFrame.email", typeof(BrowserSaveRequestFrame), () => ApproverProtocol.Encode(
+            new BrowserSaveRequest(_pairing, _identificationKey, "https://github.com/signup", BrowserWrite.Save)
+            {
+                Username = "octocat",
+                Email = "octocat@mail.example",
+                Password = "fake-password-6",
+                Vault = _vault,
+                Session = _session,
+            })),
         new("BrowserSaveReplyFrame", typeof(BrowserSaveReplyFrame), () => ApproverProtocol.Encode(
             new BrowserSaveReply(BrowserOutcome.Done, string.Empty) { Written = BrowserWritten.Updated, Uuid = "0123456789ABCDEF0123456789ABCDEF" })),
         new("BrowserCodeRequestFrame", typeof(BrowserCodeRequestFrame), () => ApproverProtocol.Encode(
@@ -456,6 +481,26 @@ public sealed class ApproverFrameBytesTests
             })),
         new("BrowserCodeReplyFrame", typeof(BrowserCodeReplyFrame), () => ApproverProtocol.Encode(
             new BrowserCodeReply(BrowserOutcome.Done, string.Empty) { Code = "123456", ContinueSite = "github.com", ContinueSeconds = 120 })),
+        new("BrowserHasCodeRequestFrame", typeof(BrowserHasCodeRequestFrame), () => ApproverProtocol.Encode(
+            new BrowserHasCodeRequest(_pairing, _identificationKey, "https://github.com/sessions/two-factor") { Vault = _vault, Session = _session })),
+        new("BrowserHasCodeReplyFrame", typeof(BrowserHasCodeReplyFrame), () => ApproverProtocol.Encode(
+            new BrowserHasCodeReply(BrowserOutcome.Done, string.Empty) { HasCode = false })),
+        new("BrowserHasCodeReplyFrame.cannot-say", typeof(BrowserHasCodeReplyFrame), () => ApproverProtocol.Encode(
+            new BrowserHasCodeReply(BrowserOutcome.Done, string.Empty))),
+
+        new("BrowserReplyFrame.never_sites", typeof(BrowserReplyFrame), () => ApproverProtocol.Encode(
+            new BrowserReply(BrowserOutcome.Done, string.Empty) { Pairing = _pairing, NeverSites = "0123456789abcdef" })),
+        new("BrowserNeverSitesRequestFrame", typeof(BrowserNeverSitesRequestFrame), () => ApproverProtocol.Encode(
+            new BrowserNeverSitesRequest(_pairing, _identificationKey) { Vault = _vault, Session = _session })),
+        new("BrowserNeverSitesRequestFrame.add", typeof(BrowserNeverSitesRequestFrame), () => ApproverProtocol.Encode(
+            new BrowserNeverSitesRequest(_pairing, _identificationKey)
+            {
+                Add = new NeverSiteChoice("https://app.netlify.com", DateTimeOffset.FromUnixTimeMilliseconds(1796302800123)),
+                Vault = _vault,
+                Session = _session,
+            })),
+        new("BrowserNeverSitesReplyFrame", typeof(BrowserNeverSitesReplyFrame), () => ApproverProtocol.Encode(
+            new BrowserNeverSitesReply(BrowserOutcome.Done, string.Empty) { Fingerprint = "0123456789abcdef", Sites = ["netlify.com", "ycombinator.com"] })),
 
         new("ShellRequestFrame.load", typeof(ShellRequestFrame), () => ApproverProtocol.Encode(ShellLoad())),
         new("ShellRequestFrame.alive", typeof(ShellRequestFrame), () => ApproverProtocol.EncodeAlive(ShellLoad())),

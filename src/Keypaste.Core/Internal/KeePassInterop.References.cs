@@ -7,6 +7,7 @@ namespace Keypaste.Core.Internal;
 internal sealed partial class KeePassInterop
 {
     private const string _referenceRefused = "is a reference keypaste doesn't follow; only a reference to an item by its UUID, or a kp:/// reference to an item, is followed";
+    private const string _withoutId = "is a reference without its item's ID, which keypaste doesn't follow for a browser; type the value itself in keypaste";
 
     /// <summary>
     /// Follows a field whose whole value is a reference, through every reference its source holds, to the first field that holds a value,
@@ -14,19 +15,20 @@ internal sealed partial class KeePassInterop
     /// </summary>
     /// <param name="name">The item holding the field.</param>
     /// <param name="field">The field as a request names it: <c>title</c>, <c>username</c>, <c>password</c>, <c>url</c>, <c>notes</c> or a custom field's name.</param>
+    /// <param name="onlyById">Whether every step must carry its item's ID, so none is found by its folder and title.</param>
     /// <returns>Where it led, or why nowhere: a missing item or field, a loop, a chain too long or a reference keypaste does not follow.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    internal FollowedReference? FollowReference(EntryName name, string field)
+    internal FollowedReference? FollowReference(EntryName name, string field, bool onlyById = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         return Locate(name) is { } start && ValueOf(start.Entry, field) is { } value && FieldReferences.IsReference(value)
-            ? Follow(start.Entry, field, value)
+            ? Follow(start.Entry, field, value, onlyById: onlyById)
             : null;
     }
 
     /// <summary>Each of an entry's fields whose whole value is a reference, by the name a placeholder gives it (<c>Password</c>, a custom field's own), followed.</summary>
-    private Dictionary<string, FollowedReference> FollowedOf(PwEntry entry, string? draftField = null)
+    private Dictionary<string, FollowedReference> FollowedOf(PwEntry entry, string? draftField = null, bool onlyById = false)
     {
         Dictionary<string, FollowedReference> followed = new(StringComparer.Ordinal);
         var draft = draftField is not null && Requested(draftField) is { } edited ? Visit(entry, edited) : null;
@@ -35,7 +37,7 @@ internal sealed partial class KeePassInterop
         {
             if (held.Value.Length > 0 && Uncached(held.Value) is var value && FieldReferences.IsReference(value) && Requested(held.Key) is { } field)
             {
-                followed[held.Key] = Follow(entry, field, value, draft);
+                followed[held.Key] = Follow(entry, field, value, draft, onlyById);
             }
         }
 
@@ -54,7 +56,7 @@ internal sealed partial class KeePassInterop
         _ => key,
     };
 
-    private FollowedReference Follow(PwEntry start, string field, string value, string? draft = null)
+    private FollowedReference Follow(PwEntry start, string field, string value, string? draft = null, bool onlyById = false)
     {
         HashSet<string> visited = new(StringComparer.Ordinal) { Visit(start, field) };
         // References are followed before placeholders are filled, so both traversals must know about the draft.
@@ -70,6 +72,11 @@ internal sealed partial class KeePassInterop
             if (!FieldReferences.TryTarget(value, out var target))
             {
                 return FollowedReference.Refused(ReferenceProblem.NotFollowed, _referenceRefused, steps);
+            }
+
+            if (onlyById && target.Item is null)
+            {
+                return FollowedReference.Refused(ReferenceProblem.NotFollowed, _withoutId, steps);
             }
 
             (PwGroup Group, PwEntry Entry)? found;

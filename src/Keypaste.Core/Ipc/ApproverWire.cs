@@ -48,6 +48,8 @@ public static class ApproverWire
     internal const string BrowserGenerateKind = "browser-generate";
     internal const string BrowserSaveKind = "browser-save";
     internal const string BrowserCodeKind = "browser-code";
+    internal const string BrowserHasCodeKind = "browser-has-code";
+    internal const string BrowserNeverSitesKind = "browser-never-sites";
 
     /// <summary>The kind of the reply to a pairing, a pairing check, a lock and a show, which carry nothing of an item.</summary>
     internal const string BrowserReplyKind = "browser";

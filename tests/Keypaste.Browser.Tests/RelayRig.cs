@@ -225,6 +225,10 @@ internal sealed class FakeOwner(string pipeName) : IApproverHandler, IAsyncDispo
 
     internal BrowserCodeReply CodeReply { get; set; } = new(BrowserOutcome.Done, string.Empty);
 
+    internal BrowserHasCodeReply HasCodeReply { get; set; } = new(BrowserOutcome.Done, string.Empty);
+
+    internal BrowserNeverSitesReply NeverSitesReply { get; set; } = new(BrowserOutcome.Done, string.Empty) { Fingerprint = "0123456789abcdef" };
+
     /// <summary>Starts answering on the pipe, as an owner does once it unlocks.</summary>
     internal void Listen()
     {
@@ -304,6 +308,12 @@ internal sealed class FakeOwner(string pipeName) : IApproverHandler, IAsyncDispo
 
     public ValueTask<BrowserCodeReply> CodeBrowserAsync(BrowserCodeRequest request, string connectionId, CancellationToken cancellationToken) =>
         Answer(request, CodeReply);
+
+    public ValueTask<BrowserHasCodeReply> HasCodeBrowserAsync(BrowserHasCodeRequest request, string connectionId, CancellationToken cancellationToken) =>
+        Answer(request, HasCodeReply);
+
+    public ValueTask<BrowserNeverSitesReply> NeverSitesBrowserAsync(BrowserNeverSitesRequest request, string connectionId, CancellationToken cancellationToken) =>
+        Answer(request, NeverSitesReply);
 
     public void Disconnected(string connectionId)
     {
