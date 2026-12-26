@@ -297,6 +297,8 @@ public sealed class VaultAgentsTests
         Click(again, "AllowOnce");
         await opened.WaitAsync(Token);
         Assert.NotNull((await app.Ask())!.Value);
+        agents.Refresh();
+        Assert.Equal(["Read DEPLOY_KEY"], Says(agents));
 
         app.Clock.Advance(OpenQuestion.KeptFor);
         agents.Refresh();
