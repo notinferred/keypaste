@@ -41,6 +41,11 @@
 
   <!-- Implicit templates, matched by the type of whatever Content holds. Adding a destination
        means a line in Destinations.All, a view model in ShellViewModel.Show and a template here. -->
+  <UserControl.Resources>
+    <!-- One menu for the sidebar's heading and the rail's tile. Under the heading it is drawn against the vault's name, inside the taller button that holds it. -->
+    <ctl:ButtonMenu x:Key="VaultMenu" Placement="BottomEdgeAlignedLeft" Gap="-11" />
+  </UserControl.Resources>
+
   <UserControl.DataTemplates>
 
     <DataTemplate DataType="itemsvm:EntriesViewModel">
@@ -233,6 +238,7 @@
                     DockPanel.Dock="Top"
                     DataContext="{Binding VaultHeading}"
                     x:DataType="shellvm:VaultRow"
+                    Flyout="{StaticResource VaultMenu}"
                     ToolTip.Tip="{Binding Vault.VaultPath}"
                     AutomationProperties.Name="{x:Static res:Strings.VaultMenu}"
                     AutomationProperties.HelpText="{Binding Title}">
@@ -240,10 +246,6 @@
                 <TextBlock Name="VaultTitle" Classes="size-11-5" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 <ctl:KpIcon Grid.Column="1" Classes="dim chevron" Icon="chevron-down" VerticalAlignment="Center" />
               </Grid>
-              <Button.Flyout>
-                <!-- Drawn against the vault's name, inside the taller button that holds it. -->
-                <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" Gap="-11" />
-              </Button.Flyout>
             </Button>
 
             <ListBox Name="FootNav"
@@ -324,12 +326,34 @@
           </DockPanel>
         </Border>
 
-        <!-- The icon rail below the rail's width or once the sidebar is hidden: the same places as icons, the counts hidden and the agent mark kept. -->
+        <!-- The icon rail below the rail's width or once the sidebar is hidden: the vault in view as a tile that opens the heading's menu, then the same places as icons, the counts hidden and the agent mark kept. -->
         <Border Name="Rail" Grid.Column="0" Classes="side-pane rail" IsVisible="{Binding ShowsRail}">
           <DockPanel KeyboardNavigation.TabNavigation="Local">
+            <Button Name="RailVault"
+                    Classes="ghost icon vault-tile"
+                    KeyboardNavigation.TabIndex="1"
+                    DockPanel.Dock="Top"
+                    DataContext="{Binding VaultHeading}"
+                    x:DataType="shellvm:VaultRow"
+                    Flyout="{StaticResource VaultMenu}"
+                    ToolTip.Tip="{Binding Title}"
+                    ToolTip.Placement="Right"
+                    AutomationProperties.Name="{x:Static res:Strings.VaultMenu}"
+                    AutomationProperties.HelpText="{Binding Title}">
+              <Panel>
+                <Border Classes="vault-initial" IsVisible="{Binding HasInitial}">
+                  <!-- Some scripts and emoji draw larger than a letter. -->
+                  <Viewbox StretchDirection="DownOnly">
+                    <TextBlock Name="VaultInitial" Classes="size-12" FontWeight="{StaticResource KpWeightStrong}" Text="{Binding Initial}" AutomationProperties.AccessibilityView="Raw" />
+                  </Viewbox>
+                </Border>
+                <ctl:KpIcon Icon="vault" IsVisible="{Binding !HasInitial}" />
+              </Panel>
+            </Button>
+            <Separator DockPanel.Dock="Top" />
             <ListBox Name="RailFoot"
                      DockPanel.Dock="Bottom"
-                     KeyboardNavigation.TabIndex="2"
+                     KeyboardNavigation.TabIndex="3"
                      AutomationProperties.Name="{x:Static res:Strings.Places}"
                      Classes="rail foot"
                      ItemsSource="{Binding FootPlaces}"
@@ -352,7 +376,7 @@
             </ListBox>
             <Separator DockPanel.Dock="Bottom" />
             <ListBox Name="RailNav"
-                     KeyboardNavigation.TabIndex="1"
+                     KeyboardNavigation.TabIndex="2"
                      AutomationProperties.Name="{x:Static res:Strings.Places}"
                      Classes="rail"
                      ItemsSource="{Binding RailRows}"

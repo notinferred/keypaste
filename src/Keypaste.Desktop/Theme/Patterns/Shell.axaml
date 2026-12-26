@@ -10,6 +10,7 @@
     Classes:
       Border.title-bar        the title bar, each pane's tint under it as under the pane
       Button.vault-heading    the sidebar's heading: the vault's name in the label size, dim, with ⌄
+      Button.vault-tile       the rail's heading: the vault's first letter in an outlined square (Border.vault-initial), as large as the places' tiles
       Border.side-pane        the sidebar and the rail, on the sidebar's tint with a hairline at their right
       Grid.content-column     the place in view, on the item pane's tint unless it draws its own panes (own-panes)
       StackPanel.notices      every notice at the window's foot; StackPanel.toasts the toasts just above them
@@ -66,7 +67,7 @@
   <Style Selector="Border.side-pane.rail > DockPanel">
     <Setter Property="Margin" Value="{StaticResource KpRailMargin}" />
   </Style>
-  <!-- The line over the foot's places, which stays as the places above it scroll. -->
+  <!-- The line over the foot's places, and the rail's under its vault, which stay as the places between them scroll. -->
   <Style Selector="Border.side-pane > DockPanel > Separator">
     <Setter Property="Margin" Value="{DynamicResource KpSideRuleMargin}" />
   </Style>
@@ -97,6 +98,22 @@
   <Style Selector="Button.vault-heading:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+
+  <Style Selector="Button.vault-tile">
+    <Setter Property="Width" Value="{StaticResource KpTileSize}" />
+    <Setter Property="Height" Value="{StaticResource KpTileSize}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.vault-initial">
+    <Setter Property="Width" Value="{StaticResource KpVaultInitialSize}" />
+    <Setter Property="Height" Value="{StaticResource KpVaultInitialSize}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpMuted}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpVaultInitialBorderThickness}" />
+  </Style>
+  <Style Selector="Border.vault-initial > Viewbox">
+    <Setter Property="Margin" Value="{StaticResource KpVaultInitialMargin}" />
   </Style>
 
   <!-- A row of the vault menu or the projects menu: its name, then 18 after whether the vault is locked, at the small size in muted, or the open

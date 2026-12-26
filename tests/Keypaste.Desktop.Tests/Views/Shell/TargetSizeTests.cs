@@ -26,6 +26,7 @@ public sealed class TargetSizeTests
 
         shell.Window.Width = 820;
         shell.Frame();
+        AssertLargeEnough(shell.Named<Button>("RailVault"));
         var places = shell.Named<ListBox>("RailNav").GetVisualDescendants().OfType<ListBoxItem>().Where(row => row.IsEffectivelyVisible).ToList();
         Assert.NotEmpty(places);
         Assert.All(places, place => Assert.True(place.Bounds.Width >= _minimum && place.Bounds.Height >= _minimum, $"{place.DataContext} is {place.Bounds.Width}x{place.Bounds.Height}"));

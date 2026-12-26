@@ -251,30 +251,69 @@ internal sealed partial class ShellView : UserControl
         }
     }
 
+    /// <summary>What opens the vault menu now: the sidebar's heading or the rail's tile.</summary>
+    private Button VaultButton => this.FindControl<Button>(_shell is { ShowsRail: true } ? "RailVault" : "VaultHeading")!;
+
+    private ButtonMenu VaultMenu => (ButtonMenu)VaultButton.Flyout!;
+
     /// <summary>The sidebar's column is the sidebar's width or the icon rail's; the title bar keeps room for the traffic lights or the window controls.</summary>
     private void PlaceSidebar()
     {
         var title = this.FindControl<Grid>("TitleColumns")!;
         var caption = WindowChrome.CaptionInset(InterfaceZoom.Factor, _root is Window { IsExtendedIntoWindowDecorations: true });
         title.Margin = new Thickness(WindowChrome.LeadingInset(InterfaceZoom.Factor), 0, caption.Right + WindowChrome.BarPad, 0);
+        VaultMenu.Placement = _shell is { ShowsRail: true } ? PlacementMode.RightEdgeAlignedTop : PlacementMode.BottomEdgeAlignedLeft;
         PlacePanes();
         CentreSearch();
     }
 
-    /// <summary>The rail takes the keyboard from the sidebar it replaced, on the same place, and the sidebar from the project's name that opened its menu, so the keyboard is never left on nothing.</summary>
-    private void OnSidebarShownChanged() =>
+    /// <summary>The rail takes the keyboard from the sidebar it replaced, on the same place or the vault, and the sidebar from the project's name that opened its menu, so the keyboard is never left on nothing.</summary>
+    private void OnSidebarShownChanged()
+    {
+        if (VaultMenu.IsOpen)
+        {
+            // Its button has just gone, so it would stay where that was.
+            VaultMenu.Closed += OnVaultMenuClosed;
+            VaultMenu.Hide();
+            return;
+        }
+
         Dispatcher.UIThread.Post(
             () =>
             {
                 if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not Control { IsEffectivelyVisible: true }
                     && _lastFocused?.GetSelfAndVisualAncestors().Any(visual => visual is Control { Name: "Sidebar" or "Rail" }) == true)
                 {
-                    FocusChosenRow();
+                    if (_lastFocused is Button { Name: "VaultHeading" or "RailVault" })
+                    {
+                        GiveFocus(VaultButton, NavigationMethod.Directional);
+                    }
+                    else
+                    {
+                        FocusChosenRow();
+                    }
                 }
 
                 KeepFocusOnProjectName();
             },
             DispatcherPriority.Loaded);
+
+        void OnVaultMenuClosed(object? sender, EventArgs e)
+        {
+            VaultMenu.Closed -= OnVaultMenuClosed;
+
+            // After the menu hands the keyboard back to the button that opened it, which is gone.
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not Control { IsEffectivelyVisible: true })
+                    {
+                        GiveFocus(VaultButton, NavigationMethod.Directional);
+                    }
+                },
+                DispatcherPriority.Loaded);
+        }
+    }
 
     /// <summary>A project's name being typed keeps the keyboard when the row holding it is made again or the rail replaces it, and hands it to the project once it is saved or left.</summary>
     private void KeepFocusOnProjectName()
@@ -395,7 +434,8 @@ internal sealed partial class ShellView : UserControl
     /// <summary>The vault menu: each open vault and its lock state, with a tick beside the vault in view; then Create vault… and Open KeePass file….</summary>
     private void FillVaultMenu()
     {
-        var menu = (MenuFlyout)this.FindControl<Button>("VaultHeading")!.Flyout!;
+        var menu = VaultMenu;
+        var lit = menu.Items.OfType<MenuItem>().FirstOrDefault(row => row.IsFocused) is { } held ? menu.Items.IndexOf(held) : -1;
         menu.Items.Clear();
 
         if (_shell is not { } shell)
@@ -428,6 +468,12 @@ internal sealed partial class ShellView : UserControl
         menu.Items.Add(new Separator());
         menu.Items.Add(new MenuItem { Name = "CreateVault", Classes = { "no-keys" }, Header = Strings.CreateVaultLabel, Icon = new KpIcon { Icon = "plus" }, Command = shell.CreateVaultCommand });
         menu.Items.Add(new MenuItem { Name = "OpenVault", Classes = { "no-keys" }, Header = Strings.OpenKeePassFileLabel, Icon = new KpIcon { Icon = "folder" }, Command = shell.OpenVaultCommand });
+
+        // Filled while open, as when another vault locks, the menu keeps the keyboard on its row.
+        if (lit >= 0 && menu.Items[Math.Min(lit, menu.Items.Count - 1)] is MenuItem row)
+        {
+            Dispatcher.UIThread.Post(() => row.Focus(), DispatcherPriority.Loaded);
+        }
     }
 
     /// <summary>Escape from anywhere in the window clears a search in effect and shows the whole list again, once whatever had Escape for its own job has taken it and nothing covers the window.</summary>
