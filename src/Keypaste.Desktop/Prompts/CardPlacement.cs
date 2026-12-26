@@ -25,7 +25,7 @@ internal static class CardPlacement
 
     /// <summary>
     /// Where a card's window goes, in the screen's units, so its card sits <paramref name="gap"/> in from the edges it opens at and none of
-    /// it leaves the work area, wherever the taskbar is; centred under <paramref name="icon"/> when one is known.
+    /// it leaves the work area, wherever the taskbar is; centred under <paramref name="icon"/> when one is there.
     /// </summary>
     /// <param name="screen">The screen's work area.</param>
     /// <param name="window">The window's size, shadow band included, in device-independent pixels.</param>
@@ -95,7 +95,17 @@ internal static class CardPlacement
     private static PixelRect Drawn(PixelPoint position, PromptWindow window, double scaling) =>
         new(position + Corner(window, scaling), PixelSize.FromSize(window.ClientSize.Deflate(window.ShadowBand), scaling));
 
+    /// <summary>
+    /// Whether an icon is in the menu bar of the screen a card opens on. macOS says it is in the screen's bottom left corner until it has placed
+    /// it, about a second after the app starts, and beside the screen when the bar has no room for it.
+    /// </summary>
+    /// <param name="icon">The icon's frame.</param>
+    /// <param name="screen">The whole screen.</param>
+    /// <param name="work">Its work area, which starts under the menu bar.</param>
+    internal static bool IsInMenuBar(PixelRect icon, PixelRect screen, PixelRect work) =>
+        icon.X >= screen.X && icon.Right <= screen.Right && icon.Y >= screen.Y && icon.Center.Y < work.Y;
+
     // The menu bar icon in the screen's units on macOS, else null.
     private static PixelRect? Icon(Screen screen, double scaling) =>
-        MacStatusItem.Frame(screen.Bounds.Height / scaling) is { } frame ? PixelRect.FromRect(frame, scaling) : null;
+        MacStatusItem.Frame(screen.Bounds.Height / scaling) is { } frame && PixelRect.FromRect(frame, scaling) is var icon && IsInMenuBar(icon, screen.Bounds, screen.WorkingArea) ? icon : null;
 }

@@ -49,6 +49,16 @@ public sealed class CardPlacementTests
         Assert.Equal(14, Under(3).X);
     });
 
+    /// <summary>The frames macOS 26 gave for the icon: placed, not placed yet, and with no room in the bar; and one in the bar of another screen.</summary>
+    [Theory]
+    [InlineData(763, 0, 38, 30, true)]
+    [InlineData(0, 768, 38, 0, false)]
+    [InlineData(-1131, 0, 38, 30, false)]
+    [InlineData(1400, 0, 38, 30, false)]
+    [InlineData(763, -30, 38, 30, false)]
+    public void An_icon_counts_only_in_the_menu_bar_of_the_card_s_screen(int x, int y, int width, int height, bool counts) =>
+        Assert.Equal(counts, CardPlacement.IsInMenuBar(new PixelRect(x, y, width, height), new PixelRect(0, 0, 1024, 768), new PixelRect(0, 31, 1024, 674)));
+
     public static TheoryData<string, int, double, int, bool> Screens()
     {
         var data = new TheoryData<string, int, double, int, bool>();
