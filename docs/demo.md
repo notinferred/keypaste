@@ -86,9 +86,9 @@ The script never names keypaste. Claude has to decide how to get the key.
 
 ## 6. Review the request
 
-Claude calls `ask`, and the app puts a prompt in front of you. It names the agent, `claude-code`, the item `env/demo/STRIPE_KEY` and the field `STRIPE_KEY`, and quotes the reason Claude gave, such as "deploy the billing service to staging".
+Claude calls `ask`, and the app puts a prompt in front of you. It names the agent, Claude Code, the item `env/demo/STRIPE_KEY` and the field `STRIPE_KEY`, and quotes the reason Claude gave, such as "deploy the billing service to staging".
 
-- The agent's name is the one the AI tool gave itself. Nothing checks it; the log records `--client-label`.
+- The agent's name is the one its connection was set up under, `--client-label`, shown as the tool's own name where keypaste knows the tool. Nothing checks that the program is that tool.
 - The item and field are what the request resolved to.
 - The reason is Claude's, and its wording varies. The prompt says so: treat it as a claim.
 

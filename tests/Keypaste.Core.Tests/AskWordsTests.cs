@@ -499,6 +499,16 @@ public sealed class AskWordsTests
     [InlineData("", "An agent")]
     public void AnAgentsName_IsNotTakenForKeypastesWords(string name, string shown) => Assert.Equal(shown, AskWords.AgentName(name));
 
+    /// <summary>A tool keypaste knows is called by its name, as on the Agents page, and never by the label it was set up under.</summary>
+    [Fact]
+    public void ATool_IsCalledByItsNameOnItsCard()
+    {
+        var ask = Ask(AskedFor.Add, "STRIPE_KEY", "STRIPE_KEY") with { Agent = "claude-code" };
+
+        Assert.Equal("Not shown to Claude Code", AskWords.Of(ask with { Tool = "claude-code" }).HintText);
+        Assert.Equal("Not shown to claude-code", AskWords.Of(ask).HintText);
+    }
+
     [Theory]
     [InlineData(20, "Just now")]
     [InlineData(60, "1 minute ago")]

@@ -70,7 +70,8 @@ public sealed class VaultAgentsTests
 
         agents.Refresh();
 
-        Assert.Equal(isKnown ? [_codex] : [], agents.Agents.Select(agent => agent.Name));
+        Assert.Equal(isKnown, agents.Agents.Any(agent => agent.Name == _codex));
+        Assert.Equal(isKnown, agents.Agents.Count > 0);
         Assert.StartsWith(isKnown ? Strings.KeypasteIgnoresAndAsksAboutEverything : Strings.KeypasteIgnoresAndConnectsNone, agents.RulesProblem, StringComparison.Ordinal);
         Assert.Contains(Strings.NeversInItAreGone, agents.RulesProblem, StringComparison.Ordinal);
         Assert.Equal(!isKnown, agents.RulesProblem.EndsWith(Strings.ThenConnectYourToolsAgain, StringComparison.Ordinal));

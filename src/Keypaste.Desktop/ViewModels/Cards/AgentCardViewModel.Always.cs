@@ -192,7 +192,7 @@ internal sealed partial class AgentCardViewModel
                     row,
                     ask.Who.Kind == AskerKind.AllAgents ? [] :
                     [
-                        Choice([new Word(AskWords.AgentName(ask.Agent))], !yes.ForAllAgents, yes with { ForAllAgents = false }),
+                        Choice([new Word(AskWords.AgentName(ask))], !yes.ForAllAgents, yes with { ForAllAgents = false }),
                         Choice([new Word("All agents")], yes.ForAllAgents, yes with { ForAllAgents = true }),
                     ],
                     null),

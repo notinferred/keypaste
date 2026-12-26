@@ -42,7 +42,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     }
 
     private AgentCardViewModel(AgentAsk ask, AgentSuggestion? suggestion, IAccessReader access, TimeProvider clock, IAppClipboard? clipboard, Func<string?>? otherValue, bool canKeep)
-        : base(new RequesterIdentity(AskWords.AgentName(ask.Agent), null))
+        : base(new RequesterIdentity(AskWords.AgentName(ask), null))
     {
         (Ask, Suggestion, _access, _clock, _otherValue, CanKeep) = (ask, suggestion, access, clock, otherValue, canKeep);
         IsChoosing = suggestion is not null;

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Keypaste.Core.Clients;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Agents;
@@ -72,7 +73,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     {
         ArgumentNullException.ThrowIfNull(ask);
 
-        var agent = AgentName(ask.Agent);
+        var agent = AgentName(ask);
         var what = DisplayTextSanitizer.SanitizeWhole(ask.What).Replace('\n', ' ').Replace('\t', ' ').Trim();
         var key = ask.Keys.Count > 0 ? ask.Keys[0] : new AskedKey(string.Empty, string.Empty, null, RequestSubject.OfField("password"), new RuledType(FieldType.Secret));
         var (hint, hintText) = HintOf(ask, agent);
@@ -105,10 +106,19 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         return new AskWords(said.Question, said.Lines, hint, hintText, ShownReason(ask.Reason), WarningOf(ask), FactsOf(ask, what, said, leavesOutAKey), rows, isCut);
     }
 
-    /// <summary>What an agent is called: the name keypaste knows its tool by, or the one it gave itself, which is never taken for keypaste's.</summary>
+    /// <summary>What the agent that asks is called: its tool's name where keypaste knows the tool, as Agents says it, or the one it gave.</summary>
+    /// <param name="ask">Its request.</param>
+    /// <returns>The name as shown.</returns>
+    public static string AgentName(AgentAsk ask)
+    {
+        ArgumentNullException.ThrowIfNull(ask);
+        return ask.Tool is { } tool && McpClientCatalog.Find(tool) is { } client ? client.DisplayName : AgentName(ask.Agent);
+    }
+
+    /// <summary>What an agent is called by a name it gave itself, which is never taken for keypaste's.</summary>
     /// <param name="agent">The name.</param>
     /// <returns>The name as shown.</returns>
-    public static string AgentName(string agent) => string.IsNullOrWhiteSpace(agent) ? "An agent" : ShownName.OfAgent(agent, _agentLength);
+    internal static string AgentName(string agent) => string.IsNullOrWhiteSpace(agent) ? "An agent" : ShownName.OfAgent(agent, _agentLength);
 
     /// <summary>The place a request is about in a question, such as <c>shopfront dev</c>.</summary>
     internal static string AtText(AgentAsk ask) => ask.Places switch
@@ -412,7 +422,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             Add("Command", said.Lines[0].Any(word => word.IsName && string.Equals(word.Text, what, StringComparison.Ordinal)) ? string.Empty : what, isName: true);
             facts.AddRange(leavesOutAKey || !IsOnePlace(ask) ? ask.Keys.Select(OfKey) : []);
             Add("Folder", ask.Folder, isName: true);
-            Add("Agent", AgentName(ask.Agent).Contains('…', StringComparison.Ordinal) ? ask.Agent : string.Empty, isName: false);
+            Add("Agent", AgentName(ask).Contains('…', StringComparison.Ordinal) ? ask.Agent : string.Empty, isName: false);
             return facts;
         }
 

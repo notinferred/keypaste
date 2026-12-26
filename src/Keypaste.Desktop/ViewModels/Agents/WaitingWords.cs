@@ -57,7 +57,7 @@ internal static class WaitingWords
     internal static string? Mark(AgentAsk ask) => Marks.OfTool(ask.Tool);
 
     /// <summary>Who asks, named as its card names it.</summary>
-    internal static string Who(AgentAsk ask) => AskWords.AgentName(ask.Agent);
+    internal static string Who(AgentAsk ask) => AskWords.AgentName(ask);
 
     /// <summary>What follows an allow while no agent's call waits on the card: who acts next. Empty where the card's own answers say it.</summary>
     /// <param name="ask">The request the card shows.</param>

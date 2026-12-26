@@ -20,7 +20,7 @@ A coding agent that needs a credential often asks you to paste it into the chat,
 
 **An agent sees names, not values.** Once connected in the vault, it sees the title, group, tags and URL of your projects' items, and of others you add.
 
-**You decide each value.** The agent's [settings](policy.md) say for each place whether it asks, gets the value without asking or never gets it. Until you set anything every value asks, and private keys and passkeys are never read into the conversation. Silence for 45 seconds denies ([Approvals](approvals.md)).
+**You decide each value.** The agent's [settings](policy.md) say for each place whether it asks, gets the value without asking or never gets it. Until you set anything every value asks, and reading a private key or a passkey is Never. Silence for 45 seconds denies ([Approvals](approvals.md)).
 
 The app asks in a window of its own: it names the agent, the item, its group and the field, and shows the agent's reason as the agent's claim, not keypaste's. You choose Deny, Allow once or Always allow.
 

@@ -62,7 +62,7 @@ public static class YesWords
             rows.Add(new YesRow(YesPart.PrivateKeys, SettingWords.PrivateKeys, [], terms.Sentences.Any(sentence => sentence.Kind is not null && sentence.Place == first.Place && first.Kind is null)));
         }
 
-        rows.Add(new YesRow(YesPart.For, "For", For(first.Who, ask.Agent)));
+        rows.Add(new YesRow(YesPart.For, "For", For(first.Who, ask)));
         rows.Add(new YesRow(YesPart.Until, "Until", [new Word(SettingWords.Until(first.End, now))]));
         return rows;
     }
@@ -103,7 +103,7 @@ public static class YesWords
     }
 
     /// <summary>Who a yes is for.</summary>
-    internal static IReadOnlyList<Word> For(Who who, string agent) => [new Word(who.Kind == AskerKind.AllAgents ? "All agents" : AskWords.AgentName(agent))];
+    internal static IReadOnlyList<Word> For(Who who, AgentAsk ask) => [new Word(who.Kind == AskerKind.AllAgents ? "All agents" : AskWords.AgentName(ask))];
 
     private static IReadOnlyList<Word> Covers(YesTerms terms)
     {

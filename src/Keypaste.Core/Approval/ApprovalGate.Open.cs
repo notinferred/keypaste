@@ -30,7 +30,7 @@ public sealed partial class ApprovalGate
         {
             lock (_openLock)
             {
-                return [.. _open.Where(question => !question.IsAskedForAgent && !question.Answered.Task.IsCompleted)];
+                return [.. _open.Where(question => !question.IsAskedForAgent && !question.Answered.Task.IsCompleted && !question.Ended.IsCancellationRequested)];
             }
         }
     }
