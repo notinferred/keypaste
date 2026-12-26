@@ -601,7 +601,9 @@ public sealed class AgentsViewModelTests
         screen.Page!.DisconnectCommand.Execute(null);
         var sheet = screen.Disconnecting!;
         Assert.Equal(("Disconnect Claude Code?", "claude mcp remove --scope user keypaste"), (sheet.Title, sheet.Command));
-        IReadOnlyList<RemovedLines> gone = isStopped ? [new RemovedLines("~/.claude/settings.json", "- \"mcp__keypaste__find\"\n- \"mcp__keypaste__ask\"")] : [];
+        // The sample's computer is a Mac, whose paths Windows doesn't shorten.
+        var settings = OperatingSystem.IsWindows() ? "/Users/sam/.claude/settings.json" : "~/.claude/settings.json";
+        IReadOnlyList<RemovedLines> gone = isStopped ? [new RemovedLines(settings, "- \"mcp__keypaste__find\"\n- \"mcp__keypaste__ask\"")] : [];
         Assert.Equal(gone, sheet.Files);
         await sheet.CopyCommand.ExecuteAsync(null);
         Assert.Equal(sheet.Command, clipboard.Content);
