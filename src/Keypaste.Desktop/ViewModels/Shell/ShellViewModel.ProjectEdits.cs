@@ -101,14 +101,6 @@ internal sealed partial class ShellViewModel
         {
             return;
         }
-
-        if (table is { HoldsUnwritten: true, DroppedEdit: { } lost })
-        {
-            Keep(lost);
-            ShowDroppedEdits();
-        }
-
-        table.Dispose();
     }
 
     /// <summary>Changes the lock of the table's own vault loses, or null.</summary>
