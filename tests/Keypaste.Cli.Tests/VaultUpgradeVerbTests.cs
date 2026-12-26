@@ -15,7 +15,7 @@ namespace Keypaste.Cli.Tests;
 [Trait("Level", "Integration")]
 public sealed class VaultUpgradeVerbTests : IDisposable
 {
-    private const string _told = "keypaste: another copy of this vault changed 1 key here: DATABASE_URL in shop. keypaste keeps its own values. Update keypaste on your other computers.\n";
+    private static readonly string _told = "keypaste: another copy of this vault changed 1 key here: DATABASE_URL in shop. keypaste keeps its own values. Update keypaste on your other computers." + Environment.NewLine;
 
     private readonly CliHarness _harness = new();
     private readonly string _path;
