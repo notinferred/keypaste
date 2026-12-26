@@ -5,8 +5,8 @@
 # The app carries no automation hook. It is driven through the platform accessibility tree and real
 # keystrokes: UI Automation on Windows (drive-desktop-windows.ps1), AT-SPI and xdotool on Linux
 # (drive-desktop-linux.py), the accessibility API and System Events on macOS (drive-desktop-macos.js). The vault
-# is made by the CLI. The approval is the installed app's own answer: launched again and unlocked, it releases
-# to a bridge the username agents see unasked. A new terminal must then run the keypaste
+# is made by the CLI. The approval is the installed app's own answer: launched again and unlocked, it connects an
+# agent by its name in Agents and releases to that agent's bridge the username agents see unasked. A new terminal must then run the keypaste
 # the install carries: on Windows the MSI puts its folder on the user PATH, and on Linux and macOS the person
 # links it from Settings, which the first session does.
 #
@@ -164,11 +164,11 @@ classify() {
 
   blocked=''
   [ "$installed" = pass ] || blocked=install
-  if judge second-unlocked && judge request; then
+  if judge second-unlocked && judge agent-connected && judge request; then
     if [ "$(fact_of "$dir" mcp_error)" != false ]; then result=contradiction; why='keypaste mcp reported the approved request as an error'
     elif [ "$(fact_of "$dir" audit_decision)" != granted ]; then result=contradiction; why="the audit records $(fact_of "$dir" audit_decision), not granted"
     elif [ "$(fact_of "$dir" audit_method)" != allowed ]; then result=contradiction; why="the audit records method $(fact_of "$dir" audit_method), not a username agents see unasked"
-    else result=pass; why="the installed app, unlocked again, released the username agents see unasked"
+    else result=pass; why="the installed app, unlocked again, connected the agent and released the username agents see unasked"
     fi
   fi
   emit approval
@@ -400,6 +400,14 @@ approval() {
     return 0
   fi
 
+  # An agent gets nothing until it is connected in the vault; copying another tool's prompt connects it by its name.
+  if ! { act agents go RailAgentActivity && act connect-sheet drive invoke id:ConnectFromEmpty && act another-tool drive invoke Another \
+    && act connect-next drive invoke id:Continue && act agent-name drive set-named id:AgentName install-check \
+    && act copy-prompt drive invoke id:CopyPrompt && act agent-connected drive wait-gone id:CopyPrompt 60; }; then
+    app_stop
+    return 0
+  fi
+
   response="$OUT/mcp-response.jsonl"
   {
     printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"install-check","version":"1.0.0"}}}'
@@ -515,6 +523,7 @@ selftest() {
       '{"action":"save-entry","status":"ok","detail":"invoked id:SaveEdit"}' \
       '{"action":"add-variable","status":"ok","detail":"invoked id:SaveChanges"}' \
       '{"action":"second-unlocked","status":"ok","detail":"found id:LockButton"}' \
+      '{"action":"agent-connected","status":"ok","detail":"gone id:CopyPrompt"}' \
       '{"action":"request","status":"ok","detail":"{}"}' \
       '{"action":"terminal-shell","status":"ok","detail":"C:\\Users\\runner\\AppData\\Local\\Programs\\keypaste\\keypaste.exe"}' > "$dir/driver.jsonl"
     printf '%s\n' \
@@ -625,6 +634,8 @@ selftest() {
   set_fact denied mcp_error true
   passing no-agent-screen
   refuse_action no-agent-screen second-unlocked "nothing named 'Lock now' appeared"
+  passing not-connected
+  refuse_action not-connected agent-connected 'id:CopyPrompt was still there after 60 s'
   passing unfinished
   jq -c 'select(.fact != "finished")' "$work/unfinished/facts.jsonl" > "$work/t" && mv "$work/t" "$work/unfinished/facts.jsonl"
   passing terminal-other-version
@@ -707,6 +718,7 @@ selftest() {
   expect automatic-release approval contradiction
   expect denied approval contradiction
   expect no-agent-screen approval unreached
+  expect not-connected approval unreached
   expect unfinished candidate harness-failure
   expect unfinished approval harness-failure
   expect unfinished terminal harness-failure
