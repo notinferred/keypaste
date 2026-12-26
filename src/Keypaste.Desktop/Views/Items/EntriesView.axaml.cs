@@ -383,14 +383,12 @@ internal sealed partial class EntriesView : UserControl
     }
 
     private const double _dragStartsAfter = 6;
-    private PointerPressedEventArgs? _press;
-    private EntryRow? _pressedChosen;
+    private (PointerPressedEventArgs Args, EntryRow Row, bool KeepsChosen)? _press;
 
     /// <summary>A press on a row that may start a drag; one on a row among several chosen keeps them chosen until the press ends without a drag.</summary>
     private void OnRowPressed(object? sender, PointerPressedEventArgs e)
     {
         _press = null;
-        _pressedChosen = null;
 
         if (_entries is null || !e.GetCurrentPoint(_rows).Properties.IsLeftButtonPressed
             || (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext is not EntryRow row)
@@ -398,11 +396,11 @@ internal sealed partial class EntriesView : UserControl
             return;
         }
 
-        _press = e;
+        var keepsChosen = e.KeyModifiers == KeyModifiers.None && _entries.Chosen.Count > 1 && _entries.Chosen.Contains(row);
+        _press = (e, row, keepsChosen);
 
-        if (e.KeyModifiers == KeyModifiers.None && _entries.Chosen.Count > 1 && _entries.Chosen.Contains(row))
+        if (keepsChosen)
         {
-            _pressedChosen = row;
             e.Handled = true;
         }
     }
@@ -410,7 +408,7 @@ internal sealed partial class EntriesView : UserControl
     /// <summary>A press that moves far enough drags the chosen rows, which a folder in the sidebar takes (Interaction 11).</summary>
     private void OnRowDragged(object? sender, PointerEventArgs e)
     {
-        if (_press is not { } press || !e.GetCurrentPoint(_rows).Properties.IsLeftButtonPressed)
+        if (_press is not { Args: var press } || !e.GetCurrentPoint(_rows).Properties.IsLeftButtonPressed)
         {
             return;
         }
@@ -423,7 +421,6 @@ internal sealed partial class EntriesView : UserControl
         }
 
         _press = null;
-        _pressedChosen = null;
         _ = DragChosenAsync(press);
     }
 
@@ -436,14 +433,27 @@ internal sealed partial class EntriesView : UserControl
     /// <summary>A press on one of several chosen rows that did not drag chooses that row alone, as a click does.</summary>
     private void OnRowReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (_pressedChosen is { } row && _entries is not null)
+        if (_press is { KeepsChosen: true, Row: var row } && _entries is not null)
         {
             _rows.SelectedItem = row;
             _entries.Selected = row;
         }
 
         _press = null;
-        _pressedChosen = null;
+    }
+
+    /// <summary>Lets go of each row the page remembers that is gone; the others stay, for the way back to the list and the press under way.</summary>
+    private void Forget(Func<EntryRow, bool> isGone)
+    {
+        if (_opened is { } opened && isGone(opened))
+        {
+            _opened = null;
+        }
+
+        if (_press is { Row: var pressed } && isGone(pressed))
+        {
+            _press = null;
+        }
     }
 
     /// <summary>
@@ -639,7 +649,8 @@ internal sealed partial class EntriesView : UserControl
         }
 
         _entries = DataContext as EntriesViewModel;
-        _opened = null;
+        // Another vault's lock makes this page anew with the rows it still lists; only a page that lists a row is told when that row's vault locks.
+        Forget(row => row.Vault is { IsUnlocked: false } || _entries?.Rows.Contains(row) != true);
 
         if (_entries is not null)
         {
@@ -834,10 +845,7 @@ internal sealed partial class EntriesView : UserControl
         // A list drawn again, by a fold or another grouping, clears the selection too while the choice itself stays; once the rows are in, it is chosen again.
         if (e.PropertyName == nameof(EntriesViewModel.ListedRows))
         {
-            if (_opened?.Vault is { IsUnlocked: false })
-            {
-                _opened = null;
-            }
+            Forget(row => row.Vault is { IsUnlocked: false });
 
             Dispatcher.UIThread.Post(
                 () =>

@@ -59,8 +59,8 @@ public sealed partial class ItemRowStylesTests
         ":is(Control).sheets-spaced",
     ];
 
-    // A list, its row and the screen around them are above every item row, so naming one of them first narrows nothing.
-    [GeneratedRegex(@"^((ListBoxItem|ListBox|UserControl|:is\((UserControl|Control)\))[^\s>]*\s+(>\s+)?)*(:is\((TextBlock|Control|Panel|Grid|StackPanel|Decorator)\)|ctl\|(MatchText|RowGrid|RowStack|MadeWhenShown))[^\s>]*$")]
+    // A list, its row, the screen around them and the row's own frame are above every item row, so naming one of them first narrows nothing.
+    [GeneratedRegex(@"^((ListBoxItem|ListBox|UserControl|:is\((UserControl|Control)\)|\S*\.item-row)[^\s>]*\s+(>\s+)?)*(:is\((TextBlock|Control|Panel|Grid|StackPanel|Decorator)\)|ctl\|(MatchText|RowGrid|RowStack|MadeWhenShown|IconTile))[^\s>]*$")]
     private static partial Regex ReachesRows();
 
     [GeneratedRegex(@",(?![^(]*\))")]
@@ -106,6 +106,8 @@ public sealed partial class ItemRowStylesTests
     [InlineData(":is(UserControl).new-screen ListBoxItem > :is(Control)", true)]
     [InlineData(":is(TextBlock)", true)]
     [InlineData("ctl|MatchText.new-screen", true)]
+    [InlineData("ctl|IconTile.row-kind", true)]
+    [InlineData(":is(Grid).item-row :is(TextBlock).row-title", true)]
     [InlineData(":is(TextBlock).cell.wraps", false)]
     [InlineData(":is(TextBlock).cell.new-screen", true)]
     public void A_style_that_reaches_every_row_is_told(string selector, bool reaches) => Assert.Equal(reaches, Reaching(selector).Any());

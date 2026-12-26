@@ -278,6 +278,31 @@ public sealed class ItemListDrawnTests
         entries.CloseMoveCommand.Execute(null);
     });
 
+    /// <summary>A search that opens another item reads no vault's folders for Move while its popover is closed.</summary>
+    [Fact]
+    public Task A_search_that_opens_another_item_leaves_Moves_folders_unread() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-pane-move-", vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = "maple", Password = "m-secret" });
+            vault.AddEntry(new VaultEntry { Title = "willow", Password = "w-secret" });
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        RenderedShell.Drain();
+        var asked = 0;
+        entries.PropertyChanged += (_, change) => asked += change.PropertyName == nameof(EntriesViewModel.MoveMatches) ? 1 : 0;
+
+        foreach (var title in new[] { "maple", "willow", "maple" })
+        {
+            entries.Search = title;
+            RenderedShell.Drain();
+            Assert.Equal(title, entries.Detail?.Title);
+        }
+
+        Assert.Equal(0, asked);
+    });
+
     /// <summary>The open item's editors, problems and history are made when they first show, whole and said aloud as they come, and stay out of sight again after.</summary>
     [Fact]
     public Task An_open_item_makes_its_seldom_shown_parts_only_when_they_show() => HeadlessSession.On(() =>

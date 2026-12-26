@@ -32,6 +32,29 @@ public sealed class HistoryReadsAsPasswordsTests
 
     private static double Left(Control control, RenderedShell shell) => control.TranslatePoint(default, shell.Window)!.Value.X;
 
+    /// <summary>Back to fields leaves no earlier version, its hidden note among it, in the rows the list keeps to use again.</summary>
+    [Fact]
+    public Task Closing_the_history_leaves_no_version_in_its_rows() => HeadlessSession.On(() =>
+    {
+        var github = new Core.EntryName(string.Empty, "github");
+        using var shell = new RenderedShell("keypaste-history-left-", vault =>
+        {
+            foreach (var number in Enumerable.Range(1, 4))
+            {
+                vault.UpdateEntry(vault.Find(github)! with { Notes = $"note {number}" });
+            }
+        });
+        var history = shell.OpenPane().History;
+        history.ToggleCommand.Execute(null);
+        shell.Settle();
+        var drawn = shell.Named<ListBox>("Revisions").GetRealizedContainers().Cast<ListBoxItem>().ToList();
+        Assert.True(drawn.Count >= 4 && drawn.All(row => row.DataContext is EntryRevisionRow), $"{drawn.Count} versions were drawn");
+
+        history.ToggleCommand.Execute(null);
+        shell.Settle();
+        Assert.DoesNotContain(drawn, row => row.DataContext is EntryRevisionRow || row.Content is EntryRevisionRow);
+    });
+
     [Fact]
     public Task A_revision_reads_as_label_and_value_rows_with_the_values_own_icons() => HeadlessSession.On(() =>
     {

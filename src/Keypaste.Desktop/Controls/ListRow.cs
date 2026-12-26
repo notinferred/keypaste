@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 
 namespace Keypaste.Desktop.Controls;
 
@@ -24,6 +25,25 @@ internal sealed class ListRow : AvaloniaObject
     private ListRow()
     {
     }
+
+    private static bool _installed;
+
+    /// <summary>Has every list let go of an item with its row, once for the app's life: a row kept for reuse otherwise holds what it last showed, a locked vault's items and earlier versions' notes among it.</summary>
+    internal static void Install()
+    {
+        if (!_installed)
+        {
+            _installed = true;
+            TemplatedControl.TemplateAppliedEvent.AddClassHandler<ListBox>((list, _) =>
+            {
+                // A list given another template is followed once.
+                list.ContainerClearing -= LetGo;
+                list.ContainerClearing += LetGo;
+            });
+        }
+    }
+
+    private static void LetGo(object? sender, ContainerClearingEventArgs e) => e.Container.ClearValue(StyledElement.DataContextProperty);
 
     public static Type? GetHeadingType(ListBox list) => list.GetValue(HeadingTypeProperty);
 
@@ -65,12 +85,8 @@ internal sealed class ListRow : AvaloniaObject
         }
     }
 
-    // A row kept for reuse gives up its heading's name and keyboard behaviour, and its item, which a locked vault's list must not leave behind.
-    private static void OnClearing(object? sender, ContainerClearingEventArgs e)
-    {
-        e.Container.ClearValue(IsHeadingProperty);
-        e.Container.ClearValue(StyledElement.DataContextProperty);
-    }
+    // A row kept for reuse gives up its heading's name and keyboard behaviour.
+    private static void OnClearing(object? sender, ContainerClearingEventArgs e) => e.Container.ClearValue(IsHeadingProperty);
 
     private static void Mark(ListBox list, ListBoxItem row)
     {

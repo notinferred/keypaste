@@ -27,11 +27,16 @@ internal sealed partial class EntriesViewModel
             OnPropertyChanged(nameof(HasSeveralChosen));
             OnPropertyChanged(nameof(MoveTitle));
 
-            // Reads the vault's folders, and each letter typed in the search clears the choice and makes it again; opening the popover reads them anew.
-            if (IsChoosingMove)
-            {
-                OnPropertyChanged(nameof(MoveMatches));
-            }
+            FoldersMayDiffer();
+        }
+    }
+
+    // Move's rows read the vault's folders, and each letter typed in the search can choose another item; opening the popover reads them anew.
+    private void FoldersMayDiffer()
+    {
+        if (IsChoosingMove)
+        {
+            OnPropertyChanged(nameof(MoveMatches));
         }
     }
 

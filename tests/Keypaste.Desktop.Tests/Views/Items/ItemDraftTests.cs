@@ -28,6 +28,47 @@ public sealed class ItemDraftTests
         return detail;
     }
 
+    /// <summary>An edit that ends while its item stays open keeps nothing typed in it, in the form or in its boxes, whether it was discarded or saved.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task An_edit_that_ends_keeps_nothing_typed_in_it(bool saves) => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-ends-");
+        var detail = OpenEdit(shell);
+
+        // A new title would open the renamed item in a pane of its own.
+        TextBox[] boxes = [.. (saves ? new[] { "DraftUsername", "DraftUrl" } : ["DraftTitle", "DraftUsername", "DraftUrl"]).Select(name => shell.Named<Control>(name).GetSelfAndVisualDescendants().OfType<TextBox>().First())];
+
+        foreach (var box in boxes)
+        {
+            box.Focus();
+            box.SelectAll();
+            WindowInput.Type(shell.Window, "typed");
+        }
+
+        Assert.Equal((saves ? "github" : "typed", "typed", "typed"), (detail.DraftTitle, detail.DraftUsername, detail.DraftUrl));
+
+        if (saves)
+        {
+            await detail.SaveCommand.ExecuteAsync(null);
+        }
+        else
+        {
+            detail.CancelCommand.Press();
+        }
+
+        shell.Settle();
+        Assert.False(detail.IsEditing);
+        Assert.Same(detail, shell.Shell.EntriesInView!.Detail);
+        Assert.Equal((string.Empty, string.Empty, string.Empty), (detail.DraftTitle, detail.DraftUsername, detail.DraftUrl));
+        Assert.All(boxes, box => Assert.Equal((string.Empty, false), (box.Text ?? string.Empty, box.CanUndo)));
+
+        detail.EditCommand.Press();
+        shell.Settle();
+        Assert.Equal((detail.Title, detail.Username, detail.Url), (detail.DraftTitle, detail.DraftUsername, detail.DraftUrl));
+    });
+
     [Fact]
     public Task A_queued_save_keeps_the_edit_still_until_it_finishes() => HeadlessSession.On(() =>
     {
