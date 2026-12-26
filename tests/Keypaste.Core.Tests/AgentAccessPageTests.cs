@@ -384,6 +384,18 @@ public sealed class AgentAccessPageTests : IDisposable
         Assert.Equal(WhenItAsks.PerProject, Page(isAlone: false).When());
     }
 
+    /// <summary>The Never rows say what they hold back, so the row for private keys repeats it only once those are allowed.</summary>
+    [Fact]
+    public void A_never_for_a_group_of_fields_is_said_again_only_beside_a_wider_allow()
+    {
+        Convert(new EarlierRule(null, EarlierCategory.Password, AccessRule.Block));
+        Assert.Equal((AccessRule.Ask, string.Empty), (Page().CanUse()[^1].Answer, Page().CanUse()[^1].Except));
+
+        _vault.Keep(Page().See(SeenChoice.Everything)(_vault.Current));
+        _vault.Keep(Page().Answer(Page().CanUse()[^1], AccessRule.Allow, null)(_vault.Current));
+        Assert.Equal((AccessRule.Allow, "except passwords"), (Page().CanUse()[^1].Answer, Page().CanUse()[^1].Except));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -110,7 +110,7 @@ public static class YesWords
         var ask = terms.Yes.Ask;
         if (terms.Sentences[0].Place.Item is not null)
         {
-            return AskWords.Names([.. terms.Sentences.Select(sentence => NameOf(ask, sentence.Place))], AskWords.LineLength);
+            return AskWords.Names([.. terms.Sentences.Select(sentence => NameOf(ask, sentence.Place))], AskWords.LineLength, ShownName.WholeLength);
         }
 
         return ask.Lasting is AccessActions.Use or AccessActions.Read && terms.Yes.Size == YesSize.Environment ? [.. Places(terms), new Word(" keys")] : Places(terms);

@@ -83,7 +83,7 @@ public sealed class AskWordsTests
         Assert.Equal(names, cut.Facts.Where(fact => fact.IsKey).Select(fact => fact.Label));
     }
 
-    /// <summary>Two environments are both in the question, and what they have in common is said once.</summary>
+    /// <summary>Two environments are both in the question, and what they have in common is said once. Details, which says which key is from which, starts open.</summary>
     [Theory]
     [InlineData("newsletter", "dev", "Use your shopfront and newsletter dev keys?")]
     [InlineData("newsletter", "production", "Use your shopfront dev and newsletter production keys?")]
@@ -94,7 +94,7 @@ public sealed class AskWordsTests
 
         Assert.Equal(question, words.Question);
         Assert.Equal(["To run npm run digest", "with KEY_0 and KEY_1"], Lines(words));
-        Assert.False(words.IsCut);
+        Assert.True(words.IsCut);
         Assert.Equal(["KEY_0: shopfront dev", $"KEY_1: {project} {environment}"], Keys(words));
     }
 
@@ -163,7 +163,7 @@ public sealed class AskWordsTests
         var words = AskWords.Of(ask with { In = isInProject ? _shop : null, Keys = [ask.Keys[0] with { Title = title, Field = field, IsOnlySecret = isOnlySecret, Where = "Work" }] });
 
         Assert.Equal((line, isOpen), (Lines(words)[1], words.IsCut));
-        Assert.Equal(isInProject ? "Use your shopfront dev keys?" : "Use your Stripe?", words.Question);
+        Assert.Equal(isInProject ? "Use your shopfront dev keys?" : isOnlySecret ? "Use your Stripe?" : $"Use your Stripe {field}?", words.Question);
     }
 
     [Fact]
@@ -216,7 +216,49 @@ public sealed class AskWordsTests
         var words = AskWords.Of(ask with { Keys = [ask.Keys[0] with { Title = first, Where = firstFolder }, ask.Keys[1] with { Title = second, Where = secondFolder, Item = "0b" }] });
 
         Assert.Equal(isOpen, words.IsCut);
-        Assert.Equal(isOpen ? [$"{first}: {firstFolder}", $"{second}: {secondFolder}"] : [], Keys(words));
+        var used = first == second && firstFolder == secondFolder ? " · Never used" : string.Empty;
+        Assert.Equal([$"{first}: {firstFolder}{used}", $"{second}: {secondFolder}{used}"], Keys(words));
+    }
+
+    [Fact]
+    public void TwoItemsOfOneTitleInOneFolder_DifferByTheirLastUse()
+    {
+        var ask = Ask(AskedFor.Pick, "", "A", "B") with { At = new(2026, 12, 24, 14, 0, 0, TimeSpan.Zero) };
+        var key = ask.Keys[0] with { Title = "Stripe", Where = "Work", LastUsed = new(2026, 12, 21, 9, 0, 0, TimeSpan.Zero) };
+        var words = AskWords.Of(ask with { Keys = [key, key with { Item = "0b", LastUsed = null }] });
+
+        Assert.True(words.IsCut);
+        Assert.Equal(["Stripe: Work · Used 21 Dec", "Stripe: Work · Never used"], Keys(words));
+    }
+
+    /// <summary>An item moved into an environment stays in those it is in, so they are named, or counted with Details open.</summary>
+    [Fact]
+    public void MovingAnItemIn_SaysWhereElseItIs()
+    {
+        AskedPlace production = new("shopfront", "production", "shopfront", "e4"), far = new("customer-notifications", "production", "far", "e5");
+
+        Assert.Equal(("from Work", false), From());
+        Assert.Equal(("from Work, also in shopfront production", false), From(production));
+        Assert.Equal(("from Work, also in 2 more", true), From(production, far));
+
+        (string, bool) From(params AskedPlace[] elsewhere)
+        {
+            var ask = Ask(AskedFor.MoveIn, "", "KEY") with { In = _shop };
+            var words = AskWords.Of(ask with { Keys = [ask.Keys[0] with { Where = "Work", Elsewhere = elsewhere }] });
+            Assert.Equal(elsewhere.Select(at => $"{at.Project} {at.Environment}"), words.Facts.Where(fact => fact.Label == "Also in").Select(fact => Word.Join(fact.Text)));
+            return (Lines(words)[0], words.IsCut);
+        }
+    }
+
+    /// <summary>Details has the places first, and an item only where the key goes by another name.</summary>
+    [Fact]
+    public void Details_HasThePlacesFirst()
+    {
+        var ask = Ask(AskedFor.Trash, "", "KEY") with { In = _shop };
+
+        Assert.Equal(["Project: shopfront dev", "Key: KEY", "Agent: claude-code"], AskWords.Of(ask).Facts.Select(Say));
+        Assert.Equal(["Project: shopfront dev", "Item: Stripe", "Agent: claude-code"], AskWords.Of(ask with { Keys = [ask.Keys[0] with { Title = "Stripe", IsOnlySecret = false }] }).Facts.Select(Say));
+        Assert.Equal(["Project: shopfront dev", "Key: Stripe password", "Item: Stripe", "Agent: claude-code"], AskWords.Of(ask with { For = AskedFor.Read, Keys = [ask.Keys[0] with { Title = "Stripe", IsOnlySecret = false }] }).Facts.Select(Say));
     }
 
     [Fact]
@@ -256,7 +298,7 @@ public sealed class AskWordsTests
             var isMany = asked is AskedFor.Command or AskedFor.WebCall or AskedFor.Read or AskedFor.Pick;
             var shared = places[random.Next(places.Length)];
             var count = asked == AskedFor.Pick ? random.Next(2, 4) : isMany ? random.Next(1, 5) : 1;
-            var changes = asked is AskedFor.Rename or AskedFor.Edit or AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire or AskedFor.Replace or AskedFor.Save or AskedFor.Make or AskedFor.Add;
+            var changes = asked is AskedFor.Rename or AskedFor.Edit or AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire or AskedFor.Replace or AskedFor.Save or AskedFor.Make or AskedFor.Add or AskedFor.MoveIn;
             List<AskedKey> keys = [];
 
             for (var index = 0; index < count; index++)
@@ -276,6 +318,15 @@ public sealed class AskWordsTests
             var card = string.Join('\n', [words.Question, .. Lines(words), .. words.Rows.Select(row => $"{row.Name} {row.Place}")]);
             var details = string.Join('\n', words.Facts.Select(Say));
             _ = words.IsCut ? opened++ : closed++;
+
+            if (asked is AskedFor.Command or AskedFor.WebCall or AskedFor.Read && keys.Select(PlaceOf).Distinct(StringComparer.Ordinal).Count() > 1)
+            {
+                Assert.True(words.IsCut, $"{asked}: the closed card doesn't say which key is from where\n{card}\n{details}");
+                Assert.All(keys.Zip(words.Facts.Where(fact => fact.IsKey)), pair => Assert.Contains(PlaceOf(pair.First), Say(pair.Second), StringComparison.Ordinal));
+                Assert.Equal(keys.Count, words.Facts.Count(fact => fact.IsKey));
+            }
+
+            string PlaceOf(AskedKey key) => (key.In ?? shared) is { } at ? $"{at.Project} {at.Environment}" : key.Where.Length > 0 ? key.Where : "your vault";
 
             foreach (var key in keys)
             {

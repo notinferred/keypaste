@@ -329,7 +329,7 @@ public sealed class AgentCardTests
         Shown(card, (window, clock) =>
         {
             Assert.Equal("Asked 12 minutes ago", Text(window, "AskedAgo"));
-            Assert.Equal("Runs when Claude Code asks again", Named<TextBlock>(window, "AfterwardsText").Text);
+            Assert.Equal("Runs when Claude Code asks again", window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "AfterwardsText").Text);
             Assert.EndsWith("Asked 12 minutes ago. Runs when Claude Code asks again.", card.Opening, StringComparison.Ordinal);
             Assert.False(card.IsAnswered);
             clock.Advance(PromptWindow.FrontDelay);
@@ -359,7 +359,7 @@ public sealed class AgentCardTests
     });
 
     [Fact]
-    public Task Names_and_reasons_that_come_from_outside_move_no_answer_and_pass_for_no_words_of_keypaste() => HeadlessSession.On(() =>
+    public Task A_reason_from_outside_pushes_no_answer_lower_and_no_name_passes_for_words_of_keypaste() => HeadlessSession.On(() =>
     {
         using AgentCardSample on = new();
         var (lowest, line) = (0d, 0d);
@@ -517,6 +517,30 @@ public sealed class AgentCardTests
         }
     });
 
+    /// <summary>What a row's width cuts is in Details, which opens for it, and only for it.</summary>
+    [Theory]
+    [InlineData("CUSTOMER_PAYMENTS_WEBHOOK_KEY", "Work", null)]
+    [InlineData("CUSTOMER_PAYMENTS_WEBHOOK_KEY", "Clients of the agency", true)]
+    [InlineData("STRIPE_KEY", "Work", false)]
+    public Task A_row_too_long_for_the_card_opens_Details(string name, string folder, bool? isCut) => Shown(on => on.PickLong(name, folder), (_, card, window, _) =>
+    {
+        var cuts = Named<ListBox>(window, "Options").GetVisualDescendants().OfType<TextBlock>().Any(text => text.TextLayout.TextLines.Any(line => line.HasCollapsed));
+        Assert.Equal(cuts, card.ShowsDetails);
+        Assert.Equal(isCut ?? cuts, cuts);
+        Assert.Equal([$"{name}_A", $"{name}_B"], card.Words.Facts.Where(fact => fact.IsKey).Select(fact => fact.Label));
+    });
+
+    [Fact]
+    public Task A_project_and_its_environment_stay_on_one_line() => Shown(on => on.ReadThree(), (_, _, window, _) =>
+    {
+        var line = Named<WordsText>(window, "FirstLine");
+        var text = string.Concat(line.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(run => run.Text));
+        var at = text.IndexOf("shopfront", StringComparison.Ordinal);
+        Assert.True(line.TextLayout.TextLines.Count > 1, text);
+        Assert.Equal(line.TextLayout.GetLineIndexFromCharacterIndex(at, false), line.TextLayout.GetLineIndexFromCharacterIndex(text.Length - 1, false));
+        Assert.Equal("SITE_URL, MAIL_FROM and PAYMENTS_ID from shopfront dev", AutomationProperties.GetName(line));
+    });
+
     [Fact]
     public Task Two_rows_that_read_alike_open_Details_with_each_ones_place() => Shown(on => on.PickAlike(), (on, card, _, _) =>
     {
@@ -537,7 +561,7 @@ public sealed class AgentCardTests
     public Task Every_control_has_a_name_and_every_kind_of_card_says_itself_once() => HeadlessSession.On(() =>
     {
         using AgentCardSample on = new();
-        AgentAsk[] asks = [on.Migrate(), on.Deploy(), on.ReadSite(), on.Sign(), on.Rename(), on.Trash(), on.Send(), on.AddWebhook(), on.Pick(), on.Save(), on.SaveOver(), on.MoveIn(), on.Make(), on.AddStripe(), on.AddCronAlsoInDev(), on.Switch(), on.UseFile(), on.ReadFile(), on.ReadThree(), on.Digest(), on.DigestBoth(), on.Report(), on.Build(), on.Expire(), on.ExpireOn(), on.DeleteForever(), on.PickOne(), on.BuildAs(), on.Charge(), on.ReadApart(), on.TrashShared(2), on.TrashShared(4), on.PickAlike(), on.PickFields()];
+        AgentAsk[] asks = [on.Migrate(), on.Deploy(), on.ReadSite(), on.Sign(), on.Rename(), on.Trash(), on.Send(), on.AddWebhook(), on.Pick(), on.Save(), on.SaveOver(), on.MoveIn(), on.Make(), on.AddStripe(), on.AddCronAlsoInDev(), on.Switch(), on.UseFile(), on.ReadFile(), on.ReadThree(), on.Digest(), on.DigestBoth(), on.Report(), on.Build(), on.Expire(), on.ExpireOn(), on.DeleteForever(), on.PickOne(), on.BuildAs(), on.Charge(), on.ReadApart(), on.TrashShared(2), on.TrashShared(4), on.PickAlike(), on.PickFields(), on.PickLong("CUSTOMER_PAYMENTS_WEBHOOK_KEY", "Work"), on.PickSame(), on.MoveInShared()];
 
         foreach (var ask in asks)
         {

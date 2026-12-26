@@ -282,5 +282,5 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     // One key found with several values, which their names can't tell apart.
     private static bool IsOneKey(AgentAsk ask) => ask.Keys.Count > 1 && ask.Keys.All(key => string.Equals(key.Name, ask.Keys[0].Name, StringComparison.Ordinal));
 
-    private string LastUsed(AskedKey key) => key.LastUsed is { } used ? $"Used {SettingWords.Ago(used, _clock.GetLocalNow(), isShort: true)}" : "Never used";
+    private string LastUsed(AskedKey key) => SettingWords.Used(key.LastUsed, _clock.GetLocalNow());
 }

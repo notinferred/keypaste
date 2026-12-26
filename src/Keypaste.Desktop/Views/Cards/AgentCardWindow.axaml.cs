@@ -17,6 +17,7 @@ internal sealed partial class AgentCardWindow : PromptWindow
     {
         AvaloniaXamlLoader.Load(this);
         FrameCard();
+        Opened += (_, _) => ShowWhatRowsCut();
     }
 
     internal AgentCardWindow(AgentCardViewModel request)
@@ -25,6 +26,18 @@ internal sealed partial class AgentCardWindow : PromptWindow
         DataContext = request;
         request.Turning = Turn;
         request.AskedAnew = () => AskAnew(request);
+    }
+
+    // A row the person picks from is one line, so what the card's width cuts off it is in Details.
+    private void ShowWhatRowsCut()
+    {
+        UpdateLayout();
+
+        if (DataContext is AgentCardViewModel { HasOptions: true } card
+            && this.FindControl<ListBox>("Options")!.GetVisualDescendants().OfType<TextBlock>().Any(text => text.TextLayout.TextLines.Any(line => line.HasCollapsed)))
+        {
+            card.DetailsOpen = true;
+        }
     }
 
     protected override Control? FirstStop() =>

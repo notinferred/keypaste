@@ -62,8 +62,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     private const int _shortProjectLength = 16;
     private const int _reasonLength = 2000;
 
-    // A row the person picks from is one line for a key's name, its place and, for one of several values of one key, when it was used.
-    private const int _rowLength = 44;
+    // The most of a place on the row of one of several values of one key, which says when it was used too.
     private const int _rowPlaceLength = 14;
 
     /// <summary>What a request's card says.</summary>
@@ -94,10 +93,10 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             AskedFor.Trash => new("Move this item to Trash?", [[Name(key.Title, LineLength)], [new Word("in "), .. changed.Words]], changed.LeavesOut),
             AskedFor.DeleteForever => new("Delete this item forever?", [Beside(key.Title, " in ", changed.Words), [new Word("You can’t get it back.")]], changed.LeavesOut),
             AskedFor.Expire => new($"Mark {ShownName.Of(key.Title)} as expired{(ask.Expires is { } day ? $" on {day.ToString(day.Year == ask.At.Year ? "d MMMM" : "d MMMM yyyy", CultureInfo.InvariantCulture)}" : string.Empty)}?", [[new Word("in "), .. changed.Words]], changed.LeavesOut),
-            AskedFor.MoveIn => new($"Move {ShownName.Of(key.Title)} into {AtText(ask)}?", [[new Word("from "), .. Folder(key)], [new Word($"{agent} could then use it without asking.")]]),
+            AskedFor.MoveIn => MoveIn(ask, key, agent),
             AskedFor.Replace => new($"Switch to the new {named}?", [[new Word("in "), .. changed.Words]], changed.LeavesOut || !ask.NameOf(key).SaysItem),
             AskedFor.Setting => new("Change a setting?", []),
-            _ => new("Which one should it use?", [], ReadAlike(ask, rows)),
+            _ => new("Which one should it use?", [], ReadAlike(rows)),
         };
 
         var leavesOutAKey = LeavesOutAKey(ask, said);
@@ -129,8 +128,8 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     }
 
     /// <summary>Names in a sentence, as many as the line has room for and then how many more, so a list is never cut without saying so.</summary>
-    internal static IReadOnlyList<Word> Names(IReadOnlyList<string> names, int room) =>
-        Listed([.. names.Select(name => (IReadOnlyList<Word>)[new Word(ShownName.Of(name), IsName: true)])], room).Words;
+    internal static IReadOnlyList<Word> Names(IReadOnlyList<string> names, int room, int most = ShownName.MaximumLength) =>
+        Listed([.. names.Select(name => (IReadOnlyList<Word>)[new Word(ShownName.Of(name, most), IsName: true)])], room).Words;
 
     private static Line Listed(IReadOnlyList<IReadOnlyList<Word>> all, int room)
     {
@@ -203,7 +202,9 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         var names = Listed([.. ask.Keys.Select(each => Used(ask, each))], isRenamed ? _wrappedLength - 5 : LineLength);
         var saysItems = (ask.Keys.Count == 1 && ask.Keys[0].Kind.NamedOnly) || ask.Keys.All(each => ask.NameOf(each).SaysItem);
         var line = SaysPlaces(ask) || ask.Keys.Count == 0 ? names : From(ask, names, 5);
-        return new(UseOf(ask, key), [run, [new Word("with "), .. line.Words]], line.LeavesOut || !saysItems);
+
+        // The question may name two places, but only Details says which key is from which.
+        return new(UseOf(ask, key), [run, [new Word("with "), .. line.Words]], line.LeavesOut || !saysItems || (ask.Keys.Count > 1 && !IsOnePlace(ask)));
     }
 
     private static Said Single(AgentAsk ask, AskedKey key, string agent)
@@ -274,7 +275,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             ? string.Create(CultureInfo.InvariantCulture, $"Use keys from {projects} projects?")
             : string.Create(CultureInfo.InvariantCulture, $"Use keys from {ask.Places.Count} environments?"),
         _ when SaysPlaces(ask) => $"Use your {AtText(ask)} keys?",
-        { Keys.Count: 1 } => $"Use your {ShownName.Of(key.Title)}?",
+        { Keys.Count: 1 } => $"Use your {ShownName.Of(VaultName.OfItem(key).Text)}?",
         _ => string.Create(CultureInfo.InvariantCulture, $"Use these {ask.Keys.Count} keys?"),
     };
 
@@ -293,12 +294,28 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     }
 
     private static IReadOnlyList<Word> At(AgentAsk ask, AskedKey key) => ask.PlaceOf(key) is { } at
-        ? [new Word(ShownName.Of(at.Project, _projectLength), IsName: true), new Word($" {ShownName.Of(at.Environment, _environmentLength)}")]
+        ? [new Word(ShownName.Of(at.Project, _projectLength), IsName: true), new Word($" {ShownName.Of(at.Environment, _environmentLength)}") { StaysWithName = true }]
         : Folder(key);
 
     private static IReadOnlyList<Word> Folder(AskedKey key) => [key.Where.Length > 0 ? new Word(ShownName.Of(key.Where), IsName: true) : new Word("your vault")];
 
     private static IReadOnlyList<AskedPlace> AllPlaces(AgentAsk ask, AskedKey key) => [.. new[] { ask.PlaceOf(key) }.OfType<AskedPlace>().Concat(key.Elsewhere).Distinct()];
+
+    // An item keeps the environments it is in, so moving it into another opens those to the agent too.
+    private static Said MoveIn(AgentAsk ask, AskedKey key, string agent)
+    {
+        List<Word> from = [new Word("from "), .. Folder(key)];
+        var also = Changed(ask with { In = null }, key with { In = null });
+
+        if (key.Elsewhere.Count > 0)
+        {
+            var fits = !also.LeavesOut && Length(from) + 10 + Length(also.Words) <= _wrappedLength;
+            also = fits ? also : new([new Word(string.Create(CultureInfo.InvariantCulture, $"{key.Elsewhere.Count} more"))], true);
+            from.AddRange([new Word(", also in "), .. also.Words]);
+        }
+
+        return new($"Move {ShownName.Of(key.Title)} into {AtText(ask)}?", [from, [new Word($"{agent} could then use it without asking.")]], also.LeavesOut);
+    }
 
     // Every environment an item is changed in, or how many where there is no room for them all.
     private static Line Changed(AgentAsk ask, AskedKey key)
@@ -329,11 +346,11 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     private static string PlaceText(AgentAsk ask, AskedKey key) =>
         ask.PlaceOf(key) is { } at ? $"{at.Project} {at.Environment}" : key.Where.Length > 0 ? key.Where : "your vault";
 
-    // Whether two rows could be taken for one another, or one has no room for all it says.
-    private static bool ReadAlike(AgentAsk ask, IReadOnlyList<AskRow> rows) =>
+    // Whether two rows could be taken for one another, or one leaves out part of what it says. One the card's width cuts is the window's to see.
+    private static bool ReadAlike(IReadOnlyList<AskRow> rows) =>
         rows.DistinctBy(row => $"{row.Name}\n{row.Place}", StringComparer.OrdinalIgnoreCase).Count() < rows.Count
         || rows.DistinctBy(row => row.Key.Item, StringComparer.OrdinalIgnoreCase).Count() < rows.Count
-        || rows.Any(row => IsCutShort([new Word(row.Name), new Word(row.Place)]) || row.Name.Length + row.Place.Length + (IsOneKey(ask) ? _rowPlaceLength : 0) > _rowLength);
+        || rows.Any(row => IsCutShort([new Word(row.Name), new Word(row.Place)]));
 
     private static (AskHint, string) HintOf(AgentAsk ask, string agent) => ask switch
     {
@@ -387,27 +404,34 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             return facts;
         }
 
-        Add(ask.For switch { AskedFor.WebCall => "Request", AskedFor.Rename => "New name", _ => "Change" }, what, isName: true);
-
         if (isPick)
         {
-            facts.AddRange(leavesOutAKey || IsOneKey(ask) ? ask.Keys.Select(key => new AskFact(Line(VaultName.OfItem(key).Text), Whole(ask, key), IsKey: true)) : []);
+            facts.AddRange(ask.Keys.Select(OfRow));
+        }
+        else if (ask.Keys.Count > 1)
+        {
+            facts.AddRange(ask.Keys.Select(OfKey));
         }
         else
         {
-            facts.AddRange(ask.Keys.Count > 1 ? ask.Keys.Select(OfKey) : []);
-            Add("Key", ask.Keys is [var key] ? ask.NameOf(key).Text : string.Empty, isName: true);
-            Add("Item", string.Join('\n', ask.Keys.Select(each => Line(each.Title)).Distinct(StringComparer.Ordinal)), isName: false);
+            var isMove = ask.For == AskedFor.MoveIn;
+            var key = ask.Keys is [var only] ? only : null;
+            facts.AddRange((key is null || isMove || ask.For is AskedFor.Read or AskedFor.WebCall ? ask.Places : AllPlaces(ask, key)).Select(at => new AskFact("Project", At(at))));
+            facts.AddRange(isMove ? key!.Elsewhere.Select(at => new AskFact("Also in", At(at))) : []);
+            Add("Kept in", key is not null && (ask.Places.Count == 0 || isMove) ? key.Where : string.Empty, isName: true);
         }
 
-        var places = ask.Keys is [var one] && ask.For is not (AskedFor.MoveIn or AskedFor.Read or AskedFor.WebCall) ? AllPlaces(ask, one) : ask.Places;
+        Add(ask.For switch { AskedFor.WebCall => "Request", AskedFor.Rename => "New name", _ => "Change" }, what, isName: true);
 
-        if (places.Count == 1 || ask.Keys.Count == 1)
+        if (!isPick && ask.Keys is [var one])
         {
-            facts.AddRange(places.Select(at => new AskFact("Project", At(at))));
+            var name = ask.NameOf(one).Text;
+            var isWhole = ask.For is AskedFor.Rename or AskedFor.Edit or AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire or AskedFor.MoveIn;
+            var isSame = string.Equals(name, one.Title, StringComparison.Ordinal);
+            Add("Key", isWhole && !isSame ? string.Empty : name, isName: true);
+            Add("Item", isSame ? string.Empty : one.Title, isName: false);
         }
 
-        Add("Kept in", !isPick && ask.Keys is [var held] && (ask.Places.Count == 0 || ask.For == AskedFor.MoveIn) ? held.Where : string.Empty, isName: true);
         Add("Agent", ask.Who.Name ?? "It has no name of its own", isName: false);
         return facts;
 
@@ -416,6 +440,15 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         static IReadOnlyList<Word> At(AskedPlace at) => [new Word(Line(at.Project), IsName: true), new Word($" {Line(at.Environment)}")];
 
         static IReadOnlyList<Word> Whole(AgentAsk ask, AskedKey key) => ask.PlaceOf(key) is { } at ? At(at) : [key.Where.Length > 0 ? new Word(Line(key.Where), IsName: true) : new Word("your vault")];
+
+        // Two that are called the same in one place differ only by when they were used.
+        AskFact OfRow(AskedKey key)
+        {
+            var isAlike = ask.Keys.Count(other => string.Equals(Said(other), Said(key), StringComparison.OrdinalIgnoreCase)) > 1;
+            return new(Line(VaultName.OfItem(key).Text), [.. Whole(ask, key), .. isAlike ? [new Word($" · {SettingWords.Used(key.LastUsed, ask.At)}")] : (IEnumerable<Word>)[]], IsKey: true);
+
+            string Said(AskedKey each) => $"{VaultName.OfItem(each).Text}\n{PlaceText(ask, each)}";
+        }
 
         AskFact OfKey(AskedKey key)
         {

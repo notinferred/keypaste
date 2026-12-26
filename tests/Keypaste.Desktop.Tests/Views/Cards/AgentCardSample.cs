@@ -106,6 +106,15 @@ internal sealed class AgentCardSample : IDisposable
     /// <summary>Two items of one title in folders whose names differ only in their end.</summary>
     internal AgentAsk PickAlike() => Pick() with { Reason = "A Stripe key for test payments.", Keys = [Cloudflare with { Title = "Stripe", Where = "Clients of the agency, first half of spring" }, CloudflareLogin with { Title = "Stripe", Where = "Clients of the agency, first half of summer" }] };
 
+    /// <summary>Two keys whose names differ only in their last letter.</summary>
+    internal AgentAsk PickLong(string name, string folder) => Pick() with { Reason = "The key that signs webhooks.", Keys = [Cloudflare with { Title = name + "_A", Where = folder }, CloudflareLogin with { Title = name + "_B", Where = folder }] };
+
+    /// <summary>Two items of one title in one folder.</summary>
+    internal AgentAsk PickSame() => Pick() with { Reason = "A Stripe key for test payments.", Keys = [Cloudflare with { Title = "Stripe", LastUsed = Clock.GetLocalNow().AddDays(-3) }, CloudflareLogin with { Title = "Stripe", Where = "Work" }] };
+
+    /// <summary>An item to be put in another environment than the one it is in.</summary>
+    internal AgentAsk MoveInShared() => MoveIn() with { Keys = [GitHub with { Elsewhere = [Production] }] };
+
     /// <summary>Two values of one item.</summary>
     internal AgentAsk PickFields() => Pick() with { Reason = "A Stripe key for test payments.", Keys = [Cloudflare with { Title = "Stripe", IsOnlySecret = false }, Cloudflare with { Title = "Stripe", Field = RequestSubject.OfField("API key"), IsOnlySecret = false }] };
 

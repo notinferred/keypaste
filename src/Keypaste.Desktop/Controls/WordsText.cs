@@ -45,7 +45,7 @@ internal sealed class WordsText : TextBlock
         foreach (var (index, word) in words.Index())
         {
             var isApart = SetsNamesApart && index > 0 && words[index - 1].IsName && word.Text is [' ', ..];
-            Run run = new(isApart ? "  " + word.Text : word.Text);
+            Run run = new(isApart ? "  " + word.Text : word.StaysWithName ? word.Text.Replace(' ', '\u00A0') : word.Text);
             run.Classes.Set("mono", word.IsName);
             runs.Add(run);
         }
