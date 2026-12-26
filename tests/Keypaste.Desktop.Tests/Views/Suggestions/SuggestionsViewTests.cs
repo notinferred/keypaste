@@ -8,6 +8,7 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels.Suggestions;
+using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
@@ -109,12 +110,22 @@ public sealed class SuggestionsViewTests
     {
         using var fixture = new SuggestionsFixture(post: UiThread.Post);
         var fromAgents = button == "Activity log";
-        fixture.Computer.ClaudeCode(connected: fromAgents);
+        fixture.Computer.ClaudeCode(connected: false);
         await fixture.LookAsync();
         using var opened = Open(fixture, width);
-        fixture.Shell.Current = Destinations.Of(fromAgents ? DestinationKind.AgentActivity : DestinationKind.Suggestions);
+        using var agents = new AgentsSample();
+
+        if (fromAgents)
+        {
+            fixture.Shell.AgentsOf = _ => (agents, agents);
+            fixture.Shell.OpenAgent(AgentsSample.Claude);
+        }
+        else
+        {
+            fixture.Shell.Current = Destinations.Of(DestinationKind.Suggestions);
+        }
+
         await fixture.Shell.LookingForSuggestions;
-        await fixture.Shell.LookingForTools;
         WindowInput.Drain();
 
         var pressed = opened.Window.GetVisualDescendants().OfType<Button>().Single(one => one.IsEffectivelyVisible && ControlAutomationPeer.CreatePeerForElement(one).GetName() == button);

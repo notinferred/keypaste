@@ -1365,6 +1365,8 @@ public sealed class ItemEditTests
         shell.Settle();
         MakePlain(detail.EditorOf("API_TOKEN"));
         detail.SaveCommand.Press();
+        var asked = detail.EditorOf("API_TOKEN");
+        Assert.True(detail.Loosening is not null, $"editing {detail.IsEditing}, lines [{string.Join("; ", detail.SaveLines)}], opened {asked.OpenedType}, now {asked.Type}, changed {asked.TypeChanged}, problem {asked.ValueProblem()}, toasts [{string.Join("; ", shell.Shell.Toasts.Shown.Select(toast => toast.Message))}]");
         detail.Loosening!.Confirm.Press();
         shell.Settle();
         Assert.True(detail.IsConfirmingSave);

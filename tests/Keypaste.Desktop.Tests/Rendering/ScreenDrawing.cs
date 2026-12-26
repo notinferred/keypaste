@@ -39,6 +39,7 @@ using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels.Agents;
 using Keypaste.Desktop.Tests.ViewModels.Items;
+using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.Theme.Controls;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Items;
@@ -474,7 +475,7 @@ internal static partial class ScreenDrawing
             Assert.Equal(UnlockOutcome.Opened, acme.Session.TryUnlock(demo.Path, master.Value));
         }
 
-        using var shell = new ShellViewModel(vaults.InView.Session, demo.Home, vaults.InView.Authority, clipboard: new FakeClipboard(), clock: clock, picker: new FakeVaultFilePicker()) { Vaults = vaults };
+        using var shell = new ShellViewModel(vaults.InView.Session, demo.Home, vaults.InView.Authority, clipboard: new FakeClipboard(), clock: clock, picker: new FakeVaultFilePicker()) { Vaults = vaults, Tools = () => new FakeTools(Path.Combine(demo.Home, "computer")).Connector() };
         var window = new MainWindow { Width = _width * InterfaceZoom.Factor, Height = _height * InterfaceZoom.Factor };
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
         window.Show();
@@ -1172,6 +1173,11 @@ internal static partial class ScreenDrawing
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromHours(8), demo.Home);
         var allowing = new Allowing();
         using var authority = new AppAuthority(session, null, () => allowing);
+
+        using (var vault = ClaimedVault.Open(demo.Path, _master))
+        {
+            TempVault.Sees(vault, "claude-code", "zed");
+        }
 
         using (var master = TempVault.Secret(_master))
         {
@@ -2117,7 +2123,7 @@ internal static partial class ScreenDrawing
             ApproverActivity.None,
             [new ReleaseSeen("services/Mail", "claude-code", "always allowed", AppClock.Start.AddMinutes(-4))],
             AppClock.Start,
-            [new AgentReach("claude-code", (_, _) => ExposureReach.Entry)]);
+            [new AgentReach("claude-code", (_, _, _) => ExposureReach.Entry)]);
         items.Detail!.Apply(released);
 
         foreach (var row in items.Rows)
@@ -2797,7 +2803,8 @@ internal static partial class ScreenDrawing
         var clock = new ManualClock(AppClock.Start);
         using var shares = DemoShares(session.Unlocked!, clock);
         TestAccount.SignIn(demo.Home);
-        using var shell = new ShellViewModel(session, demo.Home, null, clipboard: new FakeClipboard(), clock: clock, picker: new FakeVaultFilePicker()) { ShareTransport = shares };
+        using var agents = new AgentsSample();
+        using var shell = new ShellViewModel(session, demo.Home, null, clipboard: new FakeClipboard(), clock: clock, picker: new FakeVaultFilePicker()) { ShareTransport = shares, AgentsOf = _ => (agents, agents) };
         var window = new MainWindow { Width = _width, Height = _height };
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
         window.Show();

@@ -52,6 +52,7 @@ public sealed class OneHomeJourneyTests
             using (var created = ClaimedVault.Create(vault, TempVault.Password))
             {
                 ProjectVariables.Set(created, "billing", "STRIPE_KEY", "sk-one-home");
+                TempVault.SeesInTheApp(created, _label);
                 created.Save();
             }
 

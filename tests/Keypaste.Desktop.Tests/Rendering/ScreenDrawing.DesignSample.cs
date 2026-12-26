@@ -1216,13 +1216,15 @@ internal static partial class ScreenDrawing
         return new SmartCondition(chosen, chosen == SmartRule.KindIs ? SmartKindChoice.All.Single(kind => kind.Label == value).Kind : value);
     }
 
+    private const string _drawnAgent = "Claude Code";
+
     /// <summary>
     /// Holds the drawn requests open until the frame is saved. The Agents page supplies the tool and field.
     /// A marked item on another page receives a request for a value it holds that agents are asked about, or, where it holds none, such as
     /// a project's <c>.env</c> with only its <c>PORT</c>, a request to save its password: keypaste refuses a request for an empty field and
     /// answers one for a plain field without asking.
     /// </summary>
-    private static CancellationTokenSource RequestsWaiting(AppAuthority authority, string vault, int count, IReadOnlyList<string> marked, string first, string? asker = null, string? field = null)
+    private static CancellationTokenSource RequestsWaiting(AppAuthority authority, string vault, int count, IReadOnlyList<string> marked, string first)
     {
         CancellationTokenSource stop = new();
 
@@ -1237,8 +1239,6 @@ internal static partial class ScreenDrawing
         // One connection carries one exchange at a time, so each waiting request comes over its own. The requests name the rows an
         // agent acted on, first to last, or the first row whose title no other row shares, since the one asked now marks its row as in use and puts it first under Recent.
         var named = marked.Count > 0 ? marked : [first];
-        var clientName = asker ?? "claude-code";
-        var label = asker ?? "Claude Code";
 
         for (var i = 0; i < count; i++)
         {
@@ -1247,13 +1247,13 @@ internal static partial class ScreenDrawing
             {
                 var connected = await ApproverClient.TryConnectAsync(serving.Endpoint, TimeSpan.FromSeconds(10), stop.Token).ConfigureAwait(false);
                 Assert.NotNull(connected);
-                Assert.True((await connected.AttachAsync(new AttachRequest(vault) { Client = new AttachClient(clientName, "1", label) }, stop.Token).ConfigureAwait(false))!.Attached);
+                Assert.True((await connected.AttachAsync(new AttachRequest(vault) { Client = new AttachClient("claude-code", "1", _drawnAgent) }, stop.Token).ConfigureAwait(false))!.Attached);
                 return connected;
             }).GetAwaiter().GetResult();
             stop.Token.Register(() => client.DisposeAsync().AsTask().GetAwaiter().GetResult());
             const string reason = "run the newsletter migration";
             string[] exposure = ["**"];
-            asked.Add((field ?? AskedField(authority.Session, entry)) is { } wanted
+            asked.Add(AskedField(authority.Session, entry) is { } wanted
                 ? Task.Run(() => client.RequestAsync(
                     new CredentialRequest
                     {
@@ -1261,8 +1261,8 @@ internal static partial class ScreenDrawing
                         Field = wanted,
                         Reason = reason,
                         Exposure = exposure,
-                        ClientName = clientName,
-                        ClientLabel = label,
+                        ClientName = "claude-code",
+                        ClientLabel = _drawnAgent,
                         Vault = vault,
                         Session = serving.Session,
                     },
@@ -1274,8 +1274,8 @@ internal static partial class ScreenDrawing
                         Field = SaveRequestRules.Password,
                         Reason = reason,
                         Exposure = exposure,
-                        ClientName = clientName,
-                        ClientLabel = label,
+                        ClientName = "claude-code",
+                        ClientLabel = _drawnAgent,
                         Vault = vault,
                         Session = serving.Session,
                     },
@@ -1603,6 +1603,12 @@ internal static partial class ScreenDrawing
             }
 
             vault.Save();
+
+            // An agent whose requests the drawing counts is connected in the vault.
+            if (places.Any(place => place.Place == Keypaste.Desktop.Resources.Strings.Agents && Count(place.Count) > 0))
+            {
+                TempVault.Sees(vault, _drawnAgent);
+            }
         }
 
         // When each kept value was kept, oldest first, as the sheet says it by the design's clock in this computer's time zone.

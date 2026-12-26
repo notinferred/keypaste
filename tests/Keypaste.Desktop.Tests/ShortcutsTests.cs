@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Xunit;
@@ -43,7 +44,8 @@ public sealed class ShortcutsTests : IDisposable
             Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_vault.Path_, master.Value));
         }
 
-        using var shell = new ShellViewModel(_session, _vault.Home, null, clock: new ManualClock(AppClock.Start), picker: new FakeVaultFilePicker());
+        using var agents = new AgentsSample();
+        using var shell = new ShellViewModel(_session, _vault.Home, null, clock: new ManualClock(AppClock.Start), picker: new FakeVaultFilePicker()) { AgentsOf = _ => (agents, agents) };
         var window = new Window();
         using var shortcuts = new Shortcuts(window, _session, () => null, () => shell);
         var reached = Reached(window);
@@ -101,7 +103,8 @@ public sealed class ShortcutsTests : IDisposable
             Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_vault.Path_, master.Value));
         }
 
-        using var shell = new ShellViewModel(_session, _vault.Home, null, clock: new ManualClock(AppClock.Start), picker: new FakeVaultFilePicker());
+        using var agents = new AgentsSample();
+        using var shell = new ShellViewModel(_session, _vault.Home, null, clock: new ManualClock(AppClock.Start), picker: new FakeVaultFilePicker()) { AgentsOf = _ => (agents, agents) };
         var window = new Window();
         var commands = new AppCommands(new AppCommandHost { Session = _session, Shell = () => shell, Unlock = () => null, Window = () => window }, mac);
         using var shortcuts = new Shortcuts(window, commands);

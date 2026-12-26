@@ -540,7 +540,7 @@ public sealed class ClosingTheMainWindowTests
 
         using var created = ClaimedVault.Create(vault, TempVault.Password);
         created.AddEntry(new VaultEntry { GroupPath = "env/ci", Title = "DEPLOY_KEY", Password = _sentinel });
-        TempVault.Sees(created, "f21");
+        TempVault.SeesInTheApp(created, "f21");
         created.Save();
 
         return vault;
@@ -553,7 +553,7 @@ public sealed class ClosingTheMainWindowTests
         using var key = new HardwareKey(new SoftwareYubiKey(_keySecret), 2);
         using var created = ClaimedVault.CreateWith(vault, TempVault.Password, null, key);
         created.AddEntry(new VaultEntry { GroupPath = "env/ci", Title = "DEPLOY_KEY", Password = _sentinel });
-        TempVault.Sees(created, "f21");
+        TempVault.SeesInTheApp(created, "f21");
         created.Save();
 
         return vault;

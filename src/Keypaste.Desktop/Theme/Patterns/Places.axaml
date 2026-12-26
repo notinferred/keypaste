@@ -150,7 +150,7 @@
     <Setter Property="Spacing" Value="{StaticResource KpAnsweredNoteGap}" />
   </Style>
   <Style Selector="StackPanel.note-words > TextBlock.note-title">
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
