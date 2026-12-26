@@ -1,0 +1,245 @@
+{
+ "candidate": "ac0d2d36bd2461e8b6fe64917f4083b84e7151a0",
+ "old": "71b33afd0e85361567c6e736a727913cfcf7e1ed",
+ "old_tests": [
+  "tests/Keypaste.Desktop.Tests/Session/WindowVaultLockTests.cs",
+  "tests/Keypaste.Desktop.Tests/ViewModels/Projects/TableOrderTests.cs",
+  "tests/Keypaste.Desktop.Tests/ViewModels/Projects/ProjectTableViewModelTests.cs",
+  "tests/Keypaste.Desktop.Tests/Views/Projects/ProjectTableTests.cs",
+  "tests/Keypaste.Desktop.Tests/Session/VaultAgentsTests.cs",
+  "tests/Keypaste.Desktop.Tests/Session/AppVaultSessionTests.cs",
+  "tests/Keypaste.Desktop.Tests/ViewModels/Suggestions/SuggestionsViewModelTests.cs",
+  "tests/Keypaste.Core.Tests/AccessIndexTests.cs",
+  "tests/Keypaste.Mcp.Tests/FindToolTests.cs"
+ ],
+ "groups": [
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ProjectOpeningTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ProjectTableViewModelTests",
+    "Keypaste.Desktop.Tests.Session.WindowVaultLockTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.TableOrderTests",
+    "Keypaste.Desktop.Tests.Session.VaultAgentsTests",
+    "Keypaste.Desktop.Tests.Session.AppVaultSessionTests",
+    "Keypaste.Desktop.Tests.ViewModels.Suggestions.SuggestionsViewModelTests"
+   ],
+   "trait": "",
+   "name": "ts-new"
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.ViewModels.Projects.EnvCopyTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ExistingSecretTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ImportCheckTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.NewProjectTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ProjectAgentsViewModelTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ProjectFilesViewModelTests",
+    "Keypaste.Desktop.Tests.Views.Projects.CopyAskSheetTests",
+    "Keypaste.Desktop.Tests.Views.Projects.CopyNoticeTests",
+    "Keypaste.Desktop.Tests.Views.Projects.DeleteProjectTests",
+    "Keypaste.Desktop.Tests.Views.Projects.EnvFilesOnScreenTests",
+    "Keypaste.Desktop.Tests.Views.Projects.EnvironmentChangesTests",
+    "Keypaste.Desktop.Tests.Views.Projects.IgnoredTagTests",
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectMoreTests",
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectSheetsTests",
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectSwitcherTests",
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectTableTests",
+    "Keypaste.Desktop.Tests.Views.Projects.ReadOnlyProjectTests",
+    "Keypaste.Desktop.Tests.Views.Projects.RenameProjectTests",
+    "Keypaste.Desktop.Tests.Views.Projects.TableSecretsTests",
+    "Keypaste.Desktop.Tests.Views.Projects.UndoNoticeTests"
+   ],
+   "trait": "",
+   "name": "ts-projects"
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.Session.AwayLockTests",
+    "Keypaste.Desktop.Tests.Session.LockBoundaryTests",
+    "Keypaste.Desktop.Tests.Session.LockDuringASaveTests",
+    "Keypaste.Desktop.Tests.Session.LockDuringUnlockTests",
+    "Keypaste.Desktop.Tests.Session.LockRequestTests",
+    "Keypaste.Desktop.Tests.Session.LockWhileASaveWaitsTests",
+    "Keypaste.Desktop.Tests.Session.SeenTypesAcrossLockTests",
+    "Keypaste.Desktop.Tests.Session.SaveNoticesTests",
+    "Keypaste.Desktop.Tests.Session.DroppedEditTests",
+    "Keypaste.Desktop.Tests.Session.ReplacedShellTests",
+    "Keypaste.Desktop.Tests.Session.OpenVaultsTests",
+    "Keypaste.Desktop.Tests.Session.ReadOnlyVaultSessionTests",
+    "Keypaste.Desktop.Tests.Session.SearchAcrossVaultsTests",
+    "Keypaste.Desktop.Tests.Session.SeveralVaultsWindowTests",
+    "Keypaste.Desktop.Tests.Session.VaultReadTests",
+    "Keypaste.Desktop.Tests.Session.VaultScreenJourneyTests",
+    "Keypaste.Desktop.Tests.Session.VaultUpgradeUnlockTests",
+    "Keypaste.Desktop.Tests.Session.WritingVaultsTests",
+    "Keypaste.Desktop.Tests.Session.ProjectsJourneyTests",
+    "Keypaste.Desktop.Tests.Session.KeepTypingTests",
+    "Keypaste.Desktop.Tests.Session.EnvThroughSessionTests",
+    "Keypaste.Desktop.Tests.Session.WriteThroughSessionTests",
+    "Keypaste.Desktop.Tests.Views.Shell.ReadOnlyVaultTests"
+   ],
+   "trait": "",
+   "name": "ts-session"
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.ViewModels.Shell.AccessStripViewModelTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.AppUpdatesTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.FoldersAndSmartGroupsTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.ImportWithTwoVaultsTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.MergeNoticeTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.ProjectVariablesTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.ShellImportTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.ShellStatusTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.ShellViewModelTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.SidebarCountsTests",
+    "Keypaste.Desktop.Tests.ViewModels.Agents.AgentToolsTests",
+    "Keypaste.Desktop.Tests.ViewModels.Agents.AgentsViewModelTests",
+    "Keypaste.Desktop.Tests.Views.Agents.AgentsViewTests"
+   ],
+   "trait": "",
+   "name": "ts-shell"
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ProjectOpeningTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ProjectTableViewModelTests",
+    "Keypaste.Desktop.Tests.Session.WindowVaultLockTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.TableOrderTests",
+    "Keypaste.Desktop.Tests.Session.VaultAgentsTests",
+    "Keypaste.Desktop.Tests.Session.AppVaultSessionTests",
+    "Keypaste.Desktop.Tests.ViewModels.Suggestions.SuggestionsViewModelTests"
+   ],
+   "trait": "",
+   "name": "ts-new-windows"
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.ViewModels.Projects.EnvCopyTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ExistingSecretTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ImportCheckTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.NewProjectTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ProjectAgentsViewModelTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ProjectFilesViewModelTests",
+    "Keypaste.Desktop.Tests.Views.Projects.CopyAskSheetTests",
+    "Keypaste.Desktop.Tests.Views.Projects.CopyNoticeTests",
+    "Keypaste.Desktop.Tests.Views.Projects.DeleteProjectTests",
+    "Keypaste.Desktop.Tests.Views.Projects.EnvFilesOnScreenTests",
+    "Keypaste.Desktop.Tests.Views.Projects.EnvironmentChangesTests",
+    "Keypaste.Desktop.Tests.Views.Projects.IgnoredTagTests",
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectMoreTests",
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectSheetsTests",
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectSwitcherTests",
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectTableTests",
+    "Keypaste.Desktop.Tests.Views.Projects.ReadOnlyProjectTests",
+    "Keypaste.Desktop.Tests.Views.Projects.RenameProjectTests",
+    "Keypaste.Desktop.Tests.Views.Projects.TableSecretsTests",
+    "Keypaste.Desktop.Tests.Views.Projects.UndoNoticeTests"
+   ],
+   "trait": "",
+   "name": "ts-projects-windows"
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.Session.AwayLockTests",
+    "Keypaste.Desktop.Tests.Session.LockBoundaryTests",
+    "Keypaste.Desktop.Tests.Session.LockDuringASaveTests",
+    "Keypaste.Desktop.Tests.Session.LockDuringUnlockTests",
+    "Keypaste.Desktop.Tests.Session.LockRequestTests",
+    "Keypaste.Desktop.Tests.Session.LockWhileASaveWaitsTests",
+    "Keypaste.Desktop.Tests.Session.SeenTypesAcrossLockTests",
+    "Keypaste.Desktop.Tests.Session.SaveNoticesTests",
+    "Keypaste.Desktop.Tests.Session.DroppedEditTests",
+    "Keypaste.Desktop.Tests.Session.ReplacedShellTests",
+    "Keypaste.Desktop.Tests.Session.OpenVaultsTests",
+    "Keypaste.Desktop.Tests.Session.ReadOnlyVaultSessionTests",
+    "Keypaste.Desktop.Tests.Session.SearchAcrossVaultsTests",
+    "Keypaste.Desktop.Tests.Session.SeveralVaultsWindowTests",
+    "Keypaste.Desktop.Tests.Session.VaultReadTests",
+    "Keypaste.Desktop.Tests.Session.VaultScreenJourneyTests",
+    "Keypaste.Desktop.Tests.Session.VaultUpgradeUnlockTests",
+    "Keypaste.Desktop.Tests.Session.WritingVaultsTests",
+    "Keypaste.Desktop.Tests.Session.ProjectsJourneyTests",
+    "Keypaste.Desktop.Tests.Session.KeepTypingTests",
+    "Keypaste.Desktop.Tests.Session.EnvThroughSessionTests",
+    "Keypaste.Desktop.Tests.Session.WriteThroughSessionTests",
+    "Keypaste.Desktop.Tests.Views.Shell.ReadOnlyVaultTests"
+   ],
+   "trait": "",
+   "name": "ts-session-windows"
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.ViewModels.Shell.AccessStripViewModelTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.AppUpdatesTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.FoldersAndSmartGroupsTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.ImportWithTwoVaultsTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.MergeNoticeTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.ProjectVariablesTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.ShellImportTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.ShellStatusTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.ShellViewModelTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.SidebarCountsTests",
+    "Keypaste.Desktop.Tests.ViewModels.Agents.AgentToolsTests",
+    "Keypaste.Desktop.Tests.ViewModels.Agents.AgentsViewModelTests",
+    "Keypaste.Desktop.Tests.Views.Agents.AgentsViewTests"
+   ],
+   "trait": "",
+   "name": "ts-shell-windows"
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectTableSpeedTests"
+   ],
+   "trait": "",
+   "name": "ts-speed"
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectTableSpeedTests"
+   ],
+   "trait": "",
+   "name": "ts-speed-windows"
+  },
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "classes": [],
+   "trait": "",
+   "name": "ts-format",
+   "format": true
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "old",
+   "classes": [
+    "Keypaste.Desktop.Tests.ViewModels.Projects.TableOrderTests",
+    "Keypaste.Desktop.Tests.Session.WindowVaultLockTests",
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectTableTests"
+   ],
+   "trait": "",
+   "name": "ts-prev-join",
+   "old": "133a4afc4a0fbaa14edb38223f0b77fc8b26da80"
+  }
+ ]
+}
