@@ -7,6 +7,11 @@ namespace Keypaste.Core.Requests;
 /// <param name="Reason">keypaste's own words.</param>
 public sealed record RulesChangeReply(bool Changed, string Reason)
 {
+    /// <summary>What is said of a change that wasn't made.</summary>
+    /// <param name="why">Why, as the end of a sentence.</param>
+    /// <returns>The words.</returns>
+    public static string NotChanged(string why) => $"not changed: {why}";
+
     /// <summary>Whether the owner recorded the change in its log.</summary>
     public bool Recorded { get; init; }
 

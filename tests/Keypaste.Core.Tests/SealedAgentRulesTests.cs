@@ -327,6 +327,21 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal((AuditMethod.NotConnected, SealedAgentRules.MissingText), (reply.Method, _rules.Ignored));
     }
 
+    /// <summary>A change a read-only vault can't count is refused with that reason alone, and nothing beside the vault changes.</summary>
+    [Fact]
+    public void A_read_only_vault_refuses_a_change_and_leaves_the_file_as_it_was()
+    {
+        Assert.True(_rules.TryChange(TestRules.Connected, out var problem), problem);
+        var before = File.ReadAllBytes(_file.Path);
+        using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, VaultPath);
+
+        Assert.False(_rules.TryChange(rules => rules.Letting(FieldType.Secret), out problem));
+
+        Assert.Equal("the vault file is read-only", problem);
+        Assert.Equal(before, File.ReadAllBytes(_file.Path));
+        Assert.Null(_rules.Ignored);
+    }
+
     /// <summary>The record is keypaste's own: an agent that sees every item neither finds it, lists it nor reads it.</summary>
     [Fact]
     public async Task No_agent_finds_lists_or_reads_the_record()

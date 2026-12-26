@@ -298,9 +298,12 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
         }
     }
 
+    // Asked before the tool is touched: one set up for a vault that can't keep the connection would get nothing there.
+    private string? WhyNotConnected => _repaired is null ? _access.WhyNotKept : null;
+
     // Connected in the vault as soon as the tool holds keypaste, whatever the check finds, since the check mends nothing.
     private async Task<string?> SetUpAsync(ToolPlan plan) =>
-        await plan.RunAsync() ?? (_repaired is null ? await ConnectInVaultAsync() : null) ?? await plan.CheckAsync();
+        WhyNotConnected ?? await plan.RunAsync() ?? (_repaired is null ? await ConnectInVaultAsync() : null) ?? await plan.CheckAsync();
 
     /// <summary>Copies the command or the lines, for the person to run or add.</summary>
     [RelayCommand]
@@ -321,5 +324,5 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
 
     // What is copied sets the tool up out of the app's sight, so what only keypaste can do comes first: the link the lines start, and connecting it in the vault.
     private async Task<string?> PrepareAsync(ToolPlan plan) =>
-        (_tool is null ? await plan.RunAsync() : null) ?? (_repaired is null ? await ConnectInVaultAsync() : null);
+        WhyNotConnected ?? (_tool is null ? await plan.RunAsync() : null) ?? (_repaired is null ? await ConnectInVaultAsync() : null);
 }

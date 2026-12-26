@@ -38,6 +38,9 @@ internal interface IAgentAccess : IAccessReader
     /// <summary>What an agent did today, or all of them for null, the latest first.</summary>
     IReadOnlyList<AgentDeed> Today(string? agent);
 
+    /// <summary>Why nothing can be kept in the vault now, in words for the person, or null while it can. Asked again each time, since a file can be marked read-only while it is open.</summary>
+    string? WhyNotKept { get; }
+
     /// <summary>Changes the sentences and keeps them.</summary>
     /// <param name="change">Makes the new sentences from those that decide at that moment, so one saved meanwhile isn't lost.</param>
     /// <returns>Null once they are kept, or why they aren't, in words for the person.</returns>

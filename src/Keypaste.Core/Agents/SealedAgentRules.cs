@@ -405,6 +405,11 @@ public sealed class SealedAgentRules(
 
     private bool StartOver(string? said, bool isMoved, out string problem)
     {
+        if (!CanCount(out problem))
+        {
+            return false;
+        }
+
         using var held = _file.Hold(out problem);
 
         if (held is null || !TrySettle(_vault(), out problem))
@@ -493,8 +498,20 @@ public sealed class SealedAgentRules(
         return true;
     }
 
+    // Each change is counted in the vault, so one that can't be saved is refused before any file beside it is touched.
+    private bool CanCount(out string problem)
+    {
+        problem = _vault()?.WriteBlock is { } block ? VaultWriteBlocks.Why(block) : string.Empty;
+        return problem.Length == 0;
+    }
+
     private bool TryWrite(Func<AgentRules, AgentRules> change, out string problem)
     {
+        if (!CanCount(out problem))
+        {
+            return false;
+        }
+
         using var held = _file.Hold(out problem);
 
         if (held is null || !TrySettle(_vault(), out problem))

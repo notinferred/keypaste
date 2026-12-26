@@ -152,6 +152,36 @@ public sealed class VaultAgentsTests
             new(AccessStatement.NewId(), who, actions, new AccessPlace { Vault = access.Vault }, null, answer);
     });
 
+    /// <summary>In a read-only vault every choice is refused once, with the reason; what was set holds, a yes on the card is for this time, and disconnecting still ends what a tool gets.</summary>
+    [Fact]
+    public Task A_read_only_vault_says_why_nothing_changes_and_still_lets_a_tool_go() => HeadlessSession.On(async () =>
+    {
+        const string Why = "Not changed: the vault file is read-only";
+        await using var app = await PromptedApp.StartAsync();
+        await using var bridge = await app.ConnectAsync();
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+        Assert.Null(await agents.ConnectAsync(_codex, access => access.With(Never(access, AccessActions.Use))));
+        Assert.Null(agents.WhyNotKept);
+
+        using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, app.Vault);
+
+        Assert.Equal(Why, agents.WhyNotKept);
+        Assert.Equal(Why, await agents.SaveAsync(access => access.With(Never(access, AccessActions.Read))));
+        Assert.Equal(Why, await agents.ConnectAsync("cursor", access => access.Sentences));
+        Assert.Empty(agents.RulesProblem);
+        Assert.DoesNotContain(agents.Agents, agent => agent.Name == "cursor");
+        Assert.Equal(AuditMethod.Blocked, (await RunAsync()).Method);
+
+        Assert.Null(await agents.DisconnectAsync(_codex));
+        Assert.DoesNotContain(agents.Agents, agent => agent.Name == _codex);
+        Assert.Equal(AuditMethod.NotConnected, (await RunAsync()).Method);
+        Assert.Empty(app.Windows);
+
+        async Task<RunReply> RunAsync() => (await bridge.ReleaseRunAsync(app.Run() with { ClientLabel = _codex }, Token))!;
+
+        AccessSentence Never(LinkedAccess access, AccessActions actions) => new(AccessStatement.NewId(), Who.Agent(_codex), actions, new AccessPlace { Vault = access.Vault }, null, AccessRule.Block);
+    });
+
     public static TheoryData<string> Tools => [.. McpClientCatalog.All.Select(client => client.Id), "My-Agent"];
 
     /// <summary>A Never set on a tool's page refuses the request that tool then sends, under the name keypaste sets it up with; one set up by hand has the name the person gave it.</summary>

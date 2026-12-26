@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.Input;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Linking;
@@ -554,6 +555,36 @@ public sealed class AgentsViewModelTests
             Assert.Equal(["My tool"], on.Connected);
             Assert.Null(screen.Sheet);
         }
+    }
+
+    /// <summary>A vault that can't keep the connection says so before the tool is touched, whether keypaste sets it up or the person copies what does; a repair keeps nothing in it.</summary>
+    [Fact]
+    public async Task A_vault_that_cannot_keep_the_connection_leaves_the_tool_as_it_was()
+    {
+        const string Why = "Not changed: the vault file is read-only";
+        using AgentsSample on = new() { WhyNotKept = Why };
+        FakeClipboard clipboard = new();
+        using ClipboardCountdown countdown = new(clipboard, on.Clock);
+        using AgentsViewModel screen = new(on, on, countdown, on.Clock, () => { });
+
+        foreach (var press in new Func<ConnectAgentViewModel, IAsyncRelayCommand>[] { sheet => sheet.ConnectCommand, sheet => sheet.CopyLinesCommand, sheet => sheet.CopyPromptCommand })
+        {
+            var sheet = Opened(screen, "Claude Code");
+            await press(sheet).ExecuteAsync(null);
+            Assert.Equal(Why, sheet.Problem);
+            Assert.Same(sheet, screen.Sheet);
+            sheet.CloseCommand.Execute(null);
+        }
+
+        Assert.Empty(on.Asked);
+        Assert.Empty(on.Connected);
+        Assert.Null(clipboard.Content);
+
+        using ConnectAgentViewModel repair = new(on, on, countdown, () => { }, new ConnectedAgent(AgentsSample.Claude, AgentsSample.Claude, AgentPresence.NotLoaded));
+        await repair.Looking;
+        await repair.ConnectCommand.ExecuteAsync(null);
+        Assert.Equal(["repair Claude Code"], on.Asked);
+        Assert.Empty(repair.Problem);
     }
 
     [Fact]

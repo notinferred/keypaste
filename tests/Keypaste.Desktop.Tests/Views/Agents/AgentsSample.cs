@@ -83,6 +83,8 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
 
     public MovedVault? Moved { get; set; }
 
+    public string? WhyNotKept { get; set; }
+
     /// <summary>What the person said of a vault that moved, in order.</summary>
     internal List<bool> SaidMoved { get; } = [];
 

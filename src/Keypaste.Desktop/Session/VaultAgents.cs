@@ -93,6 +93,9 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     /// <inheritdoc/>
     public int KeysNotSecret => _contents.KeysNotSecret;
 
+    /// <inheritdoc/>
+    public string? WhyNotKept => _authority.Session.Unlocked?.WriteBlock is { } block ? Sentence(RulesChangeReply.NotChanged(VaultWriteBlocks.Why(block))) : null;
+
     /// <summary>The tools found on this computer and what their own settings start for keypaste.</summary>
     internal IReadOnlyList<McpToolFinding> Tools
     {
@@ -133,7 +136,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     {
         var reply = _authority.SettleMove(isMoved);
         Refresh();
-        return new(reply.Changed ? null : reply.Reason);
+        return new(reply.Changed ? null : Sentence(reply.Reason));
     }
 
     /// <inheritdoc/>
@@ -191,8 +194,10 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
         });
 
         Refresh();
-        return refusal ?? (reply.Changed ? null : reply.Reason);
+        return refusal ?? (reply.Changed ? null : Sentence(reply.Reason));
     }
+
+    private static string Sentence(string said) => $"{char.ToUpperInvariant(said[0])}{said[1..]}";
 
     private LinkedAccess? Linked(AccessSentences sentences) => _authority.Session.Identity is { } identity
         ? _authority.Session.Read<LinkedAccess?>(vault => LinkedAccess.Read(vault, identity, sentences), null)
@@ -252,7 +257,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
         return string.Join(' ', new[]
         {
             !isConnected ? Strings.KeypasteIgnoresAndConnectsNone : keepsNevers ? Strings.KeypasteIgnoresItsAgentSettings : Strings.KeypasteIgnoresAndAsksAboutEverything,
-            $"{char.ToUpperInvariant(why[0])}{why[1..]}.",
+            $"{Sentence(why)}.",
             keepsNevers ? string.Empty : Strings.NeversInItAreGone,
             $"{SealedAgentRules.WayOut}.",
             isConnected ? string.Empty : Strings.ThenConnectYourToolsAgain,

@@ -685,7 +685,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <summary>Records a change to the agent rules that was not made, and says so.</summary>
     private RulesChangeReply RulesRefused(string agent, AuditMethod method, string reason, SessionLifetime lifetime)
     {
-        var said = $"not changed: {reason}";
+        var said = RulesChangeReply.NotChanged(reason);
         var recorded = _recorder.Recorded(RequestRecords.AccessChange(
             AuditClient.Of(AuditActor.Terminal, RequestRecords.RulesClient, CoreInfo.Version, null),
             agent,
@@ -758,7 +758,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             }
         }
 
-        said = changed ? "changed and sealed on this computer" : $"not changed: {said}";
+        said = changed ? "changed and sealed on this computer" : RulesChangeReply.NotChanged(said);
         var recorded = _recorder.Recorded(RequestRecords.AccessChange(
             AuditClient.Of(actor, surface, CoreInfo.Version, null),
             agent,
