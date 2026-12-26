@@ -166,6 +166,63 @@ public sealed class CopyByKeyTests
         Control Row(string title) => list.ContainerFromItem(entries.Rows.OfType<EntryRow>().Single(row => row.Title == title))!;
     });
 
+    /// <summary>With the search typed as fast as the keys come, letters added and taken back, Copy in the search and Return on the row it chose copy the password of the item the pane shows, never another's.</summary>
+    [Fact]
+    public Task Fast_typing_never_copies_another_items_password() => HeadlessSession.On(() =>
+    {
+        string[] titles = ["alpha", "alphabet", "alpine", "alto", "beta", "betamax", "alp backup", "malpractice"];
+        using var shell = new RenderedShell("keypaste-copy-fast-", vault =>
+        {
+            foreach (var title in titles)
+            {
+                vault.AddEntry(new VaultEntry { Title = title, Username = "alp user", Password = Password(title) });
+            }
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var search = shell.Named<TextBox>("TitleSearch");
+        var list = shell.Named<ListBox>("Rows");
+        entries.Selected = entries.Rows.Single(row => row.Title == "beta");
+        Chord(shell, PhysicalKey.F, _command);
+
+        // Every key before the window's own work runs, so nothing the rows or the pane do later has caught up when the choice is made.
+        foreach (var typed in new[] { "alphab", "alpi", "bet", "al", "malp", "alto", "alp" })
+        {
+            search.SelectAll();
+
+            foreach (var letter in typed)
+            {
+                shell.Window.KeyTextInput(letter.ToString());
+            }
+
+            shell.Window.KeyPressQwerty(PhysicalKey.Backspace, RawInputModifiers.None);
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Backspace, RawInputModifiers.None);
+            shell.Window.KeyTextInput(typed[^1].ToString());
+            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+
+            var chosen = entries.Selected!;
+            Assert.Contains(chosen, entries.Rows);
+            var before = shell.Clipboard.SetCount;
+            shell.Window.KeyPressQwerty(PhysicalKey.C, _command);
+            shell.Window.KeyReleaseQwerty(PhysicalKey.C, _command);
+            Copied(shell, before, $"Copy after typing {typed} copied nothing");
+            Assert.Equal((chosen.Title, Password(chosen.Title)), (entries.Detail?.Title, shell.Clipboard.Content));
+
+            // The row drawn as chosen is that item's, and Return on it copies the same one.
+            shell.Settle();
+            var row = Assert.IsType<ListBoxItem>(list.ContainerFromItem(entries.Selected!));
+            Assert.Equal((true, chosen.Title), (row.IsSelected, row.GetVisualDescendants().OfType<MatchText>().First().Whole));
+            row.Focus(NavigationMethod.Directional);
+            before = shell.Clipboard.SetCount;
+            Chord(shell, PhysicalKey.Enter, RawInputModifiers.None);
+            Copied(shell, before, $"Return after typing {typed} copied nothing");
+            Assert.Equal(Password(chosen.Title), shell.Clipboard.Content);
+            search.Focus();
+        }
+
+        static string Password(string title) => "SENTINEL-FAST-" + title;
+    });
+
     /// <summary>Return copies nothing from a row while Edit is open, with a modifier, or for an item with no password.</summary>
     [Fact]
     public Task Return_on_a_row_copies_nothing_it_should_not() => HeadlessSession.On(() =>
