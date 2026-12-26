@@ -204,6 +204,12 @@ internal static class CodexToolTables
                     // The blank line keypaste put before the table goes with it.
                     var first = at > 0 && lines[at - 1].Trim().Length == 0 ? at - 1 : at;
                     lines.RemoveRange(first, at + 2 - first);
+
+                    // A last line has no line ending, so what now ends the file loses the one it got when the table went after it.
+                    if (first > 0 && first == lines.Count)
+                    {
+                        lines[^1] = lines[^1].TrimEnd('\r');
+                    }
                 }
 
                 continue;
@@ -220,13 +226,16 @@ internal static class CodexToolTables
                 return false;
             }
 
+            // A file that ends without a line ending goes on doing so, and comes back as it was.
             if (lines[^1].Trim().Length > 0)
             {
-                lines[^1] = lines[^1].TrimEnd('\r') + ending;
-                lines.Add(string.Empty);
+                lines[^1] += ending;
+                lines.AddRange([ending, Header(tool) + ending, Approved]);
             }
-
-            lines.InsertRange(lines.Count - 1, [ending, Header(tool) + ending, Approved + ending]);
+            else
+            {
+                lines.InsertRange(lines.Count - 1, [ending, Header(tool) + ending, Approved + ending]);
+            }
         }
 
         edited = Encoding.UTF8.GetBytes(string.Join('\n', lines));

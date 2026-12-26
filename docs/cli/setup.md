@@ -56,7 +56,7 @@ On Windows, a tool installed with pnpm or yarn is refused.
 
 Many AI tools ask you before they use keypaste, and then keypaste asks you too. After connecting, `setup` offers to stop the AI tool's own question for `find` and `ask`, and shows what it would write; `--ask-once` chooses it without the question. `run`, `save` and `change` keep the AI tool's own question. `setup --remove` takes out what was written and nothing else.
 
-The app offers the same on the tool's page in Agents: its last row, such as Claude Code’s own question, says whether the tool's file holds these lines, and opens a sheet that adds them or takes them out.
+The app offers the same on the tool's page in Agents: its last row, such as Claude Code’s own question, says whether the tool's file holds these lines, and opens a sheet that adds them or takes them out. It looks only for the lines below: a tool you allowed to use keypaste in another way, such as by one rule for all of its tools, still shows as asking.
 
 keypaste still asks you. If you set an agent's reading in Agents to Without asking, though, no question is left: that agent then gets values without you being asked at all.
 
