@@ -1925,6 +1925,11 @@ internal sealed partial class App : Application, IDisposable
         {
             shell.UpgradeBackup = form?.UpgradeBackup;
 
+            if (form?.News is { } news)
+            {
+                shell.ShowToast(news, ToastTone.Information);
+            }
+
             if (form?.ToolsToMove is { } move)
             {
                 _ = shell.MoveToolsAsync(move.From, move.To);

@@ -282,7 +282,8 @@ public sealed class UnlockCreateTests : IDisposable
             Type(first, TempHome.Password, TempHome.Password);
             await first.CreateAsync();
 
-            Assert.Equal(UnlockViewModel.ChosenNotice, first.Notice);
+            Assert.Equal(UnlockViewModel.ChosenNotice, first.News);
+            Assert.Null(first.Notice);
         }
 
         Assert.Equal(_home.FreeVaultPath, ChosenVault.Read(_home.Path));
@@ -296,6 +297,7 @@ public sealed class UnlockCreateTests : IDisposable
         await model.CreateAsync();
 
         Assert.True(File.Exists(another));
+        Assert.Null(model.News);
         Assert.Null(model.Notice);
         Assert.Equal(_home.FreeVaultPath, ChosenVault.Read(_home.Path));
     }
