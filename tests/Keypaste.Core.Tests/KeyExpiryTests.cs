@@ -59,6 +59,7 @@ public sealed class KeyExpiryTests
     private static AskedKey Key(string name, string? expires) =>
         new(name, name, "00", "password", new RuledType(FieldType.Secret))
         {
+            IsOnlySecret = true,
             Expires = expires is null ? null : DateTimeOffset.Parse(expires, System.Globalization.CultureInfo.InvariantCulture),
         };
 
