@@ -15,7 +15,7 @@ namespace Keypaste.Desktop.Tests.Views.Shell;
 
 /// <summary>
 /// The sidebar's order as it is drawn: the vault's own places, a line, Projects and Folders, then a line over Security, Agents and Settings,
-/// which stay as the places above them scroll; the icon rail keeps the same order and lines.
+/// which stay as the places above them scroll; the icon rail keeps the same order and lines under its vault and a line of its own.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class SidebarOrderTests
@@ -42,6 +42,16 @@ public sealed class SidebarOrderTests
         var trash = Bounds(places.ContainerFromItem(shell.Shell.Place(ItemPlace.Trash))!);
         var projects = Bounds(places.ContainerFromItem(shell.Shell.Place(ItemPlace.Environments))!);
         var lines = side.GetVisualDescendants().OfType<Separator>().Where(line => line.IsEffectivelyVisible).Select(Bounds).OrderBy(line => line.Y).ToList();
+
+        if (pane == "Rail")
+        {
+            // The rail's own line, between its vault and the first place.
+            var first = Bounds(places.ContainerFromIndex(0)!);
+            Assert.True(lines[0].Y > Bounds(shell.Named<Button>("RailVault")).Bottom && lines[0].Bottom < first.Y);
+            Assert.Equal(lines[1].X, lines[0].X, 1);
+            Assert.Equal(lines[1].Width, lines[0].Width, 1);
+            lines.RemoveAt(0);
+        }
 
         Assert.Equal(2, lines.Count);
         // The design's 10, and in the sidebar the 1 between its rows.
