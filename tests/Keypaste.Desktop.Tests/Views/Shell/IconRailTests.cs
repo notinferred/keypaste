@@ -87,8 +87,8 @@ public sealed class IconRailTests
             Assert.Equal(icon, row.GetVisualDescendants().OfType<KpIcon>().Single().Icon);
         }
 
-        // The counts are hidden, and a project or folder gives way to its group's icon.
-        Assert.DoesNotContain(rail.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible);
+        // The counts are hidden, so the vault's letter is the rail's only text, and a project or folder gives way to its group's icon.
+        Assert.Equal("VaultInitial", Assert.Single(rail.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible).Name);
         Assert.Contains(shell.Shell.SidebarRows, row => row is ProjectRow);
         Assert.DoesNotContain(shell.Named<ListBox>("RailNav").GetVisualDescendants().OfType<ListBoxItem>(), row => row.DataContext is ProjectRow or FolderRow);
         Assert.True(Bounds(shell, FootRow(shell, DestinationKind.Settings)).Bottom > shell.Root.Bounds.Height - 24);

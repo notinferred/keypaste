@@ -864,6 +864,7 @@ internal static partial class ScreenDrawing
         Save(window, output, "50b-toasts-720");
         shell.Toasts.Shown.ToList().ForEach(toast => toast.CloseCommand.Press());
         Save(window, output, "50c-items-rail-720");
+        SaveMenu(window, "RailVault", output, "50c-rail-vault-menu");
 
         var agentsPlace = shell.FootPlaces.Single(place => place.Destination.Kind == DestinationKind.AgentActivity);
         foreach (var (state, live, refusing) in new[] { ("running", true, false), ("refusing", false, true), ("stopped", false, false) })

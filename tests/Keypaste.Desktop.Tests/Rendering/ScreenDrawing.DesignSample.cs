@@ -762,9 +762,7 @@ internal static partial class ScreenDrawing
                 if ((Opened() ?? (BackToList(window) ? Opened() : null)) is not { } opened)
                 {
                     window.Close();
-                    throw new UnseededException(shell.ShowsRail && lines.Contains(Keypaste.Desktop.Resources.Strings.CreateVaultLabel)
-                        ? "a narrow window's icon rail has no vault menu, so an open vault can't be chosen there"
-                        : $"its menu \"{lines[0]}\" is none the window's buttons open");
+                    throw new UnseededException($"its menu \"{lines[0]}\" is none the window's buttons open");
                 }
 
                 over.Add(opened);

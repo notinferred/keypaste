@@ -1046,6 +1046,7 @@ internal sealed partial class ShellViewModel
         }
 
         Count();
+        OnPropertyChanged(nameof(VaultMenuRows));
         OnPropertyChanged(nameof(SearchPlaceholder));
         NotifyNew();
         OnPropertyChanged(nameof(SelectedSidebarRow));

@@ -61,7 +61,7 @@ internal static class Menus
     internal static Control Presenter(PopupFlyoutBase menu) => Popup(menu).Child!;
 
     // Avalonia keeps a flyout's popup to itself; the rows a list makes are reached only through it.
-    private static TopLevel Drawn(MenuFlyout menu) => TopLevel.GetTopLevel(Popup(menu).Child)!;
+    internal static TopLevel Drawn(MenuFlyout menu) => TopLevel.GetTopLevel(Popup(menu).Child)!;
 
     private static Popup Popup(PopupFlyoutBase menu) =>
         (Popup)typeof(PopupFlyoutBase).GetProperty("Popup", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.GetValue(menu)!;
