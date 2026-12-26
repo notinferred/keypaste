@@ -1,6 +1,6 @@
 # How approvals work
 
-When an agent asks for a value, keypaste asks you. You keep the vault unlocked in the keypaste app, answer each request, and check the audit log for what was released. [Agents' rules](policy.md) decide which requests reach you; [Connect an AI tool](mcp-setup.md) covers connecting a tool.
+When an agent asks for a value, keypaste asks you. You keep the vault unlocked in the keypaste app, answer each request, and check the audit log for what was released. [Agents' settings](policy.md) decide which requests reach you; [Connect an AI tool](mcp-setup.md) covers connecting a tool.
 
 <a id="the-short-version"></a>
 
@@ -33,7 +33,7 @@ One card shows at a time. Every request that asks you waits its turn in one line
 
 <a id="approving-in-the-desktop-app"></a>
 
-A card opens over whatever you are doing, under keypaste's menu bar icon on a Mac, at the top right on Windows, clear of the notices Windows shows at the bottom right, and at the top right under the top bar on Linux, where the tray tells keypaste nothing about where its icon is. keypaste's own window stays where it is. The card's header says who asks and what, such as "claude-code wants a secret", then the item in monospace with its vault, what keypaste checked, and apart from it the agent's own words, marked not verified. The answers sit in one row: Deny, the one-time answer, such as Allow once, Run once or Save, and, where it is offered, Always allow. Under them one quiet line says what Always allow keeps and how long: until the vault locks by default, held in memory only and also ended by quitting or a change to that agent's rules, or until you remove it where Agents › Every agent says so ([agents' rules](policy.md#one-agents-own-rules)). Always allow is offered only to an agent with a name, and not past 128 answers, in a [protected stage](policy.md#protected-stages), for commands, linked sets, saves or links. To block a field type, use the agent's page in Agents.
+A card opens over whatever you are doing, under keypaste's menu bar icon on a Mac, at the top right on Windows, clear of the notices Windows shows at the bottom right, and at the top right under the top bar on Linux, where the tray tells keypaste nothing about where its icon is. keypaste's own window stays where it is. The card's header says who asks and what, such as "claude-code wants a secret", then the item in monospace with its vault, what keypaste checked, and apart from it the agent's own words, marked not verified. The answers sit in one row: Deny, the one-time answer, such as Allow once, Run once or Save, and, where it is offered, Always allow. Under them one quiet line says what Always allow keeps and how long: until the vault locks by default, held in memory only and also ended by quitting or a change to that agent's rules, or until you remove it where Agents › Every agent says so ([agents' settings](policy.md#one-agents-own-rules)). Always allow is offered only to an agent with a name, and not past 128 answers, in a [protected stage](policy.md#protected-stages), for commands, linked sets, saves or links. To block a field type, use the agent's page in Agents.
 
 Where several requests wait, the card says which it is, such as "2 of 3", with arrows to step through the line. A request's 45 seconds start when its card first shows, so time spent waiting behind others never counts, and they keep running if you step away. A card arms again each time it shows. After an answer, the front of the line shows. An agent's card that runs out of time steps aside into [Waiting for you](desktop.md), where you can open it again for an hour. A card that can't be answered later, or whose agent gives up, stays and says "Expired, nothing was given" until you choose Dismiss or press Escape; locking takes it down. While it waits, the agent's bridge and the `keypaste` command wait as long as the cards ahead of the request and its own could take, so a request far back in the line isn't cut off.
 
@@ -76,7 +76,7 @@ When an agent's run needs a variable two items in its stage hold with different 
 
 ### Runs
 
-An agent's `run` tool asks for a project's variables, or the values its references name, once you turn run on ([agents' rules](policy.md#running-commands)).
+An agent's `run` tool asks for a project's variables, or the values its references name, as [its settings](policy.md#running-commands) say.
 
 The prompt names the project, variable names, source items, command, directory and the agent's reason, never a value. A run is asked every time, with Deny and Allow once only. Refusing it refuses the same run for a minute. Approve only a command you understand ([THREATS](../THREATS.md) T-30, T-34, T-35).
 
@@ -86,11 +86,11 @@ The desktop app starts no program itself.
 
 A refusal tells the agent not to retry, and that field is refused for a minute without asking. Changing that type's rule ends the wait. A timeout allows a retry, and an answer you give within the hour counts for the agent's next identical request ([the tools](mcp.md#when-the-agent-doesnt-wait)). Denying a value keypaste doesn't hold also holds back that agent's next request for any such value for a minute.
 
-To stop an agent that keeps asking, block the field type, such as `keypaste agents set <agent> secret=block`, or turn its commands off with `keypaste agents set <agent> --run off`.
+To stop an agent that keeps asking, set what it asks for to Never on its page in Agents, or disconnect it there or with `keypaste agents rm <agent>`.
 
 ## Requests that don't reach you
 
-[Agents' rules](policy.md) and Always allows and Always blocks release or refuse some requests without asking. Nobody reads the reason of a release without asking; the audit log keeps it ([THREATS](../THREATS.md) T-12).
+[Agents' settings](policy.md) and Always allows and Always blocks release or refuse some requests without asking. Nobody reads the reason of a release without asking; the audit log keeps it ([THREATS](../THREATS.md) T-12).
 
 When keypaste isn't running, a request opens the keypaste installed with the bridge, at its unlock, and then waits there. If keypaste doesn't open within 45 seconds, the request is denied, and the agent is told keypaste did not open. When the vault is open in no app, every request is denied, and the agent is told to ask you to open keypaste. When the app has the vault locked, the request waits up to 45 seconds in Waiting to unlock and goes on once you unlock it. Otherwise it is refused, recorded once, and the agent is told to ask again once the vault is unlocked. A listing or search across several vaults answers at once if one is unlocked, and only puts a row up on the locked one.
 

@@ -18,7 +18,7 @@ Unreleased: every request that asks you waits in one line of at most twelve, thr
 
 ### Agent rules
 
-Each field type is Ask, Allow or Block, for every agent or one, in every vault or one, and in every project or one: text, URLs, emails, dates and checkboxes are given and logged by default, secrets and the rest asked, and a private key, a passkey or a one-time code's setup key blocked; the rules file counts only while your vault seals it, and only you, in the app, can loosen a rule.
+Each place, from everything down to one item, answers Asks, Without asking or Never, for all agents or for one. Until you set anything every request asks, and a private key, a passkey or a one-time code's setup key is never read into a conversation. The settings count only while your vault seals them, and only you, in the app, can change them.
 
 New in 1.1.0: rules by field type, in place of rules by category and the usernames switch.
 

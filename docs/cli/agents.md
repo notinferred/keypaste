@@ -1,6 +1,6 @@
 # keypaste agents
 
-Disconnects an agent from every vault on this computer, or starts a vault's agent rules over. What each agent may see and do is seen and changed in the app, under Agents. What each rule does is in [Agents' rules](../policy.md).
+Disconnects an agent from every vault on this computer, or starts a vault's agent rules over. What each agent may see and do is seen and changed in the app, under Agents. What each rule does is in [Agents' settings](../policy.md).
 
 ## Synopsis
 

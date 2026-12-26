@@ -101,11 +101,11 @@ public sealed class AccessSentencesFileTests : IDisposable
         var earlier = File.ReadAllBytes(_file.Path);
         Directory.CreateDirectory(_file.EarlierPath);
 
-        Assert.False(_rules.TryChange(rules => rules.Connecting("cursor"), out var problem));
+        Assert.False(_rules.TryChange(rules => rules.Connecting("gemini-cli"), out var problem));
 
         Assert.Contains("could not be kept", problem, StringComparison.Ordinal);
         Assert.Equal(earlier, File.ReadAllBytes(_file.Path));
-        Assert.False(Read(ignored: null).Knows("cursor"));
+        Assert.False(Read(ignored: null).Knows("gemini-cli"));
     }
 
     /// <summary>The number a yes was written under is read with it and can't be changed under the seal, so a later keypaste knows what the yes was given for.</summary>

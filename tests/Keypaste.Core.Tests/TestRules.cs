@@ -55,10 +55,10 @@ internal static class TestRules
         rules.Saying(actions, answer, type is { } kind ? new RuledType(kind) : null, place, agent);
 
     /// <summary>The rules with one more sentence about a place in one open vault, by the ID that vault has in them.</summary>
-    internal static AgentRules SayingIn(this AgentRules rules, Vault vault, AccessActions actions, AccessRule answer, AccessPlace place, string? agent = null)
+    internal static AgentRules SayingIn(this AgentRules rules, Vault vault, AccessActions actions, AccessRule answer, AccessPlace place, string? agent = null, FieldType? type = null)
     {
         var linked = LinkedAccess.Read(vault, VaultIdentity.Of(Path.GetDirectoryName(vault.Path)!, vault.Path), rules.Sentences);
-        return rules with { Sentences = linked.With(new AccessSentence(AccessStatement.NewId(), Who.Asking(agent), actions, place with { Vault = linked.Vault }, null, answer)) };
+        return rules with { Sentences = linked.With(new AccessSentence(AccessStatement.NewId(), Who.Asking(agent), actions, place with { Vault = linked.Vault }, type is { } kind ? new RuledType(kind) : null, answer)) };
     }
 
     /// <summary>Keeps a change to a vault's rules in the home the vault is in, sealed as the app seals them.</summary>

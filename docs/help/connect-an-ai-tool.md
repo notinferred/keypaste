@@ -10,14 +10,16 @@ Let an AI tool such as Claude Code, Codex or Cursor ask keypaste for a key, and 
 ## Connect it
 
 1. Click **Agents** at the left of keypaste's window, then click **+** (Connect an AI tool…).
-2. Tick your tool. You can tick several to connect them at once.
-3. keypaste shows the lines it will add to each tool's settings and the file they go in, or the command it will run. With several tools ticked, each has a row naming what keypaste changes; click **Show lines** to read its exact lines or command. If you have more than one vault, choose which ones it can reach: **All vaults**, which includes vaults you add later, or **Only these**, and tick them.
-4. Click **Connect**, which names your tool, such as **Connect Cursor**, or says how many you ticked.
-5. If keypaste says to restart the tool, quit it and open it again.
+2. Pick your tool and click **Continue**. For one that isn't listed, pick **Another** and give it a name.
+3. keypaste shows the command it will run, or the lines it will add and the file they go in.
+4. Click **Run it for me**. For a tool you named yourself, copy the lines into its MCP settings.
+5. Start a new session in the tool, or restart it. Until it first asks, Agents says **Not loaded yet**.
+
+A tool that is already set up but has not been used with this vault says so. One click connects it here. If the vault is read-only, make its file writable first.
 
 ![The Connect an AI tool sheet listing the tools found on this computer](images/connect-ai-tool.png)
 
-To change which vaults a connected tool reaches, choose it in **Agents**, click **Change…** beside **Vaults**, choose again and click **Save**.
+To choose what the tool may use without asking, or never, choose it in **Agents** ([Set what each agent gets](../developers/set-what-each-agent-gets.md)).
 
 ## Answer its first request
 
@@ -31,8 +33,8 @@ By default **Always allow** lasts until the vault locks. It also ends when keypa
 
 ## If it doesn't work
 
-- **Your tool isn't listed.** Open **Set it up by hand** and add what it shows to your tool's MCP settings. The tool then starts the `keypaste` command, so on a Mac or Linux link the command first in **Settings › General**.
-- **keypaste says the tool's command doesn't start.** The tool is on this computer but its installation is broken. Reinstall it, then tick it again.
+- **Your tool isn't listed.** Pick **Another**, name it, and add what keypaste shows to your tool's MCP settings. The tool then starts the `keypaste` command, so on a Mac or Linux link the command first in **Settings › General**.
+- **keypaste says the tool's command doesn't start.** The tool is on this computer but its installation is broken. Reinstall it, then connect it again.
 - **The tool says keypaste is locked or not running.** Every request is refused while your vault is locked. Unlock it in keypaste and ask again.
 - **The tool says it can't reach the keypaste app.** Quit keypaste, open it again and unlock your vault, then ask again. If it still can't, restart the tool.
 - **The tool doesn't see keypaste.** Restart the tool, then start a new conversation in it.

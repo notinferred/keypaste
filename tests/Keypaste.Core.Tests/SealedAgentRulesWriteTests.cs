@@ -208,7 +208,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     [Fact]
     public void An_older_vault_copy_ignores_newer_rules_and_leaves_them()
     {
-        Change(_rules, rules => rules.Connecting(_agent));
+        Change(_rules, rules => rules.Connecting(_agent).Letting(FieldType.Note, _agent));
         var older = File.ReadAllBytes(VaultPath);
         Change(_rules, rules => rules.Connecting(_other));
         var newer = File.ReadAllBytes(VaultPath);
@@ -235,7 +235,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     [Fact]
     public void Types_seen_never_start_an_edited_file_over()
     {
-        Change(_rules, rules => rules.Connecting(_agent));
+        Change(_rules, rules => rules.Connecting(_agent).Letting(FieldType.Note, _agent));
         Assert.True(_file.TryReadFile(out var read, out _));
         Assert.True(_file.TryWrite(read.Rules.Letting(FieldType.Secret), read.Seal, out var problem), problem);
 
@@ -332,7 +332,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     private void LeavesIgnoredRules(Vault vault, string? kept, string reason)
     {
         var rules = Over(vault);
-        Assert.False(Read(rules).Knows(_agent));
+        Assert.Equal(AccessRule.Ask, Read(rules).Answers(FieldType.Note, _agent));
         Assert.Equal(reason, rules.Ignored);
 
         _ = vault.Types.Effective("0b1c", "token", FieldType.Secret);
@@ -341,7 +341,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
 
         Assert.StartsWith(reason, problem, StringComparison.Ordinal);
         Assert.Equal(kept, File.Exists(_file.Path) ? File.ReadAllText(_file.Path) : null);
-        Assert.False(Read(rules).Knows(_agent));
+        Assert.Equal(AccessRule.Ask, Read(rules).Answers(FieldType.Note, _agent));
         Assert.Equal(reason, rules.Ignored);
     }
 

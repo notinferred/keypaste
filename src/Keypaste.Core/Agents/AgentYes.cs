@@ -161,7 +161,7 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
         var places = yes.Ask.Places;
         return yes.Size switch
         {
-            YesSize.Key => [.. yes.Ask.Keys.Select(key => (new AccessPlace { Vault = vault, Item = key.Item, Field = key.Field }, key.Kind.NamedOnly ? key.Kind : (RuledType?)null))],
+            YesSize.Key => [.. yes.Ask.Keys.Select(key => (new AccessPlace { Vault = vault, Item = key.Item, Field = key.Field }, NamesKind(key) ? key.Kind : (RuledType?)null))],
             YesSize.Environment => [.. places.Select(at => (new AccessPlace { Vault = vault, Project = at.ProjectId, Stage = at.EnvironmentId, Names = new ProjectNames(at.Project, at.Environment) }, (RuledType?)null))],
             YesSize.Project => [(new AccessPlace { Vault = vault, Project = places[0].ProjectId, Names = new ProjectNames(places[0].Project, null) }, null)],
             YesSize.Projects => [(new AccessPlace { Vault = vault, Stages = StageKind.Any }, null)],
@@ -170,6 +170,9 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
             _ => [(new AccessPlace { Vault = vault, InSight = true }, null)],
         };
     }
+
+    // An item's current code and a field of its own called totp are asked for by one name.
+    private static bool NamesKind(AskedKey key) => key.Kind.NamedOnly || key.Field is { IsAttachment: false, Name: CredentialFields.Totp };
 
     private static bool IsInside(AgentYes yes, AskedPlace place, LinkedAccess access) => yes.Size switch
     {

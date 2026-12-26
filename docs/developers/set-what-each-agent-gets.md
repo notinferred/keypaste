@@ -1,84 +1,46 @@
 # Set what each agent gets
 
-You'll have an agent that never gets your notes, may ask to run commands, and gets your secrets without asking.
+You'll have an agent that uses a project's development keys without asking, asks about production, and never sees one item's value.
 
 ## Prerequisites
 
-- An AI tool [connected](../mcp-setup.md), such as Claude Code, whose agent is named `claude-code`.
-- The vault unlocked in the keypaste app. With the vault open in no app, turning run on is refused, and a change that gives less makes keypaste ask about every value until you [start the rules over](../cli/agents.md) in the app.
+- An AI tool [connected](../mcp-setup.md), such as Claude Code.
+- The vault unlocked in the keypaste app. Settings are seen and changed there only.
 
-## 1. See the current rules
+## 1. Open its page
 
-```sh
-keypaste agents
-```
+In Agents, choose Claude Code. With one agent connected, its page holds every setting. With several, All agents holds what they share, and an agent's page holds what is only for it.
 
-```
-  TYPE                  EVERY AGENT  GIVES
-  text                  allow        the value
-  …
-  secret                ask          the value
-  note                  ask          the value
-  …
-  otp                   ask          current code only
-  setup-key             block        the value
-  private-key           block        the value
-  passkey               block        the value
-  hosts and references  hidden
-  run commands          off
+Until you change anything, every request asks, and private keys, passkeys and setup keys are never read into the conversation.
 
-  AGENT        RUN
-  claude-code  off, as every agent
-```
+## 2. Let it use development keys
 
-Every agent's rules come first, and an agent follows them until it has its own. Until you change them, text, URLs, emails, dates and checkboxes are given and logged; secrets, notes, files, certificates and a one-time code's current code are asked; a setup key, a private key and a passkey are blocked.
+1. Under **Can use**, press **Development**. On an agent's page beside others, choose **Add an override**, then **A project or item…**, and pick the environment instead.
+2. Choose **Without asking**.
 
-## 2. Block a type for one agent
+The row says **Without asking, until lock**. Choose **Until I remove it** to keep it longer. Each use is in the [audit log](../audit-log.md).
 
-```sh
-keypaste agents set claude-code note=block
-```
+## 3. Refuse one item
 
-```
-  ✓ claude-code · note=block set; sealed by the keypaste app
-```
+1. Choose **Add a project or item**, find the item and tick it.
+2. Set the answer to **Never** and press **Add**.
 
-The types are `text`, `url`, `email`, `date`, `checkbox`, `secret`, `note`, `file`, `certificate`, `otp`, `setup-key`, `private-key` and `passkey`, each `ask`, `block` or `every` to remove the agent's own rule.
+Commands that need its values are refused, and nothing asks you. A setting for an item wins over one for its project.
 
-## 3. Let it ask to run commands
+## 4. Check what happened
+
+The agent's page lists what it did **Today**, and **Security › Activity log** lists every request with its answer, never a value.
+
+## 5. Take it back
+
+Press the row again and choose **Asks**, or **Remove**. To end everything an agent may do, choose **Disconnect…** on its page, or from a terminal:
 
 ```sh
-keypaste agents set claude-code --run on
-```
-
-The app asks you to confirm it, since it gives the agent more.
-
-```
-  ✓ claude-code · run on; each run is still asked; sealed by the keypaste app
-```
-
-To let every agent ask to run commands, turn on May run commands in Agents › Every agent, or run `keypaste agents set --every --run on`, which the app asks you to confirm.
-
-## 4. Allow a type without asking
-
-A terminal can't prove a person agreed, so an Allow is made in the app:
-
-1. In Agents, choose Claude Code.
-2. Under When Claude Code asks, choose Per type….
-3. Set Secrets to Allow without asking, and confirm.
-
-A protected stage such as `prod` is still asked every time.
-
-## 5. Undo an Always allow
-
-`keypaste agents` lists each Always allow an agent has kept, with a key:
-
-```sh
-keypaste agents forget claude-code 54380d03ad11
+keypaste agents rm claude-code
 ```
 
 ## Next steps
 
-- [Agents' rules](../policy.md): protected stages and where settings are kept
+- [Agents' settings](../policy.md): which setting decides, and where they are kept
 - [How approvals work](how-approvals-work.md)
 - [Sandbox your AI tool](sandbox-your-ai-tool.md)

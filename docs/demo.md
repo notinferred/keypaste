@@ -155,6 +155,6 @@ For a minute, the same request is refused without asking you.
 - keypaste cannot tell whether the agent's reason is true.
 - Claude's behavior varies, so one recording says nothing about future runs.
 - The app keeps the vault unlocked until you lock it, quit, or it locks itself after the idle time Settings sets.
-- A field type you allowed for every agent is not asked about ([agents' rules](policy.md)).
+- What you set to Without asking isn't asked about ([agents' settings](policy.md)).
 
 `scripts/verify-demo.sh` checks this page's terminal output against the real CLI and bridge on Linux, macOS and Windows. The app's prompt is checked by `scripts/verify-approval-e2e.sh`, and Claude's half only by running the demo.

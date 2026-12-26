@@ -16,7 +16,7 @@ Connecting AI tools, using your vault's variables in projects, and the reference
 
 ## Agents
 
-- [Set what each agent gets](set-what-each-agent-gets.md): block, ask or allow each field type, and let an agent run commands.
+- [Set what each agent gets](set-what-each-agent-gets.md): let an agent use a place without asking, refuse one item, and take it back.
 - [Sandbox your AI tool](sandbox-your-ai-tool.md): stop an agent's shell commands from reaching around keypaste.
 
 ## Reference
@@ -26,7 +26,7 @@ Connecting AI tools, using your vault's variables in projects, and the reference
 - [keypaste setup](../cli/setup.md): connect AI tools, each tool's entry, and troubleshooting.
 - [keypaste share](../cli/share.md): make, list, revoke and open share links.
 - [keypaste agents](../cli/agents.md): disconnect an agent, or start a vault's agent rules over.
-- [Agents' rules](../policy.md): Every agent, each field type, and protected stages.
+- [Agents' settings](../policy.md): what each agent may see and use, which setting decides, and where they are kept.
 - [The bridge and its tools](../mcp.md): what `keypaste mcp` reaches and the tools an agent calls.
 - [kp:// references](../references.md): name a value without holding it.
 - [The audit log](../audit-log.md): reading, checking and archiving the log, and what a line holds.

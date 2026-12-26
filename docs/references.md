@@ -37,5 +37,5 @@ A field whose whole value is a reference gives the value of the field it names, 
 
 ## Where references go
 
-- An agent's `run` tool takes references in its `env` ([The bridge and its tools](mcp.md#running-a-command-with-secrets---allow-run)). A project's variable is named with its stage, so the prompt you answer says which.
+- An agent's `run` tool takes references in its `env` ([The bridge and its tools](mcp.md#running-a-command-with-secrets)). A project's variable is named with its stage, so the prompt you answer says which.
 - `keypaste share` takes a reference in place of an item, and shares the field it names ([Share links](share-links.md)). A project's variable is named with its stage, so a link always shares the value you meant.

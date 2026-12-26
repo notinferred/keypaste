@@ -1,11 +1,15 @@
+using System.Text.RegularExpressions;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Agents;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -77,8 +81,49 @@ public sealed class VaultAgentsTests
         var left = agents.Current.Sentences.Access.Where(sentence => sentence.Who == who).ToList();
         Assert.Equal([AccessRule.Block], left.Select(sentence => sentence.Answer));
 
+        Assert.Null(await agents.ConnectAsync(_codex, access => access.Sentences));
+        Assert.DoesNotContain(agents.Current.Sentences.Access, sentence => sentence.Answer == AccessRule.Allow && !sentence.IsDefault);
+
         AccessSentence Answer(LinkedAccess access, AccessActions actions, AccessRule answer) =>
             new(AccessStatement.NewId(), who, actions, new AccessPlace { Vault = access.Vault }, null, answer);
+    });
+
+    public static TheoryData<string> Tools => [.. McpClientCatalog.All.Select(client => client.Id), "My-Agent"];
+
+    /// <summary>A Never set on a tool's page refuses the request that tool then sends, under the name keypaste sets it up with; one set up by hand has the name the person gave it.</summary>
+    [Theory]
+    [MemberData(nameof(Tools))]
+    public Task A_Never_set_on_the_page_refuses_that_tools_request(string name) => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+        using AgentTools tools = new(app.Authority.Session, new FakeTools(Path.Combine(app.Home, "computer")).Connector(), () => { });
+        var label = Regex.Match(tools.PlanByHand(name).Plan!.Lines, "--client-label[\"',\\s]+([\\w-]+)").Groups[1].Value;
+        Assert.Null(await agents.ConnectAsync(name, access => access.Sentences));
+
+        using AgentsViewModel screen = new(agents, tools, null, app.Clock, () => { });
+        screen.OpenAgent(name);
+        screen.Page!.AddPlaceCommand.Execute(null);
+        var sheet = screen.AddPlaces!;
+
+        foreach (var row in sheet.Rows.Where(row => row.Name.StartsWith("ci ", StringComparison.Ordinal)).ToList())
+        {
+            row.Toggle();
+        }
+
+        sheet.Answer.Choices.Single(choice => choice.Label == "Never").Command!.Execute(null);
+        sheet.AddCommand.Execute(null);
+        Assert.Null(screen.Sheet);
+        Assert.Empty(screen.Problem);
+        Assert.All(screen.Page.Own, row => Assert.EndsWith(": Never", row.Spoken, StringComparison.Ordinal));
+        Assert.NotEmpty(screen.Page.Own);
+
+        await using var bridge = await app.ConnectAsync();
+        var reply = await bridge.ReleaseRunAsync(app.Run() with { ClientLabel = label }, Token);
+
+        Assert.Equal(AuditMethod.Blocked, reply!.Method);
+        Assert.Empty(reply.Set.Variables);
+        Assert.Empty(app.Windows);
     });
 
     /// <summary>A vault at another path asks which it is, naming where it was while keypaste still lists that, and the answer settles what its agents may do.</summary>

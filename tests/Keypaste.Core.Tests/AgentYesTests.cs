@@ -203,6 +203,20 @@ public sealed class AgentYesTests : IDisposable
         Assert.Empty(YesTerms.Of(terms.Yes with { Size = YesSize.Environment }, _vault, _now).Still);
     }
 
+    /// <summary>An item's current code and a field of its own called <c>totp</c> are asked for by one name, and a yes for one is none for the other.</summary>
+    [Theory]
+    [InlineData(FieldType.OneTimeCode, FieldType.Secret)]
+    [InlineData(FieldType.Secret, FieldType.OneTimeCode)]
+    public void AYesForTheCode_IsNoneForAFieldOfThatName(FieldType given, FieldType other)
+    {
+        _vault.Keep(YesTerms.Of(AgentYes.First(Asking(given), _vault, _now)!, _vault, _now));
+
+        Assert.Equal(AccessRule.Allow, Asking(given).Decide(_vault.Current, _now).Answer);
+        Assert.Equal(AccessRule.Ask, Asking(other).Decide(_vault.Current, _now).Answer);
+
+        AgentAsk Asking(FieldType type) => Ask(AskedFor.Read) with { In = null, Keys = [_cloudflare with { Field = CredentialFields.Totp, Kind = new RuledType(type) }] };
+    }
+
     /// <summary>An agent without a name is held to what all agents are, so a lasting yes for it would be everyone's.</summary>
     [Fact]
     public void AnAgentWithoutAName_IsOfferedNoLastingYes()

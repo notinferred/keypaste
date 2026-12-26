@@ -11,8 +11,8 @@ An AI tool's configuration passes these; you do not run the bridge yourself.
 | `--vault <path>` | A vault to ask, once for each vault this agent may reach. Or `KEYPASTE_VAULT` ([below](#which-vault-the-bridge-reaches)). |
 | `--all-vaults` | Every vault of this computer's local account, in place of `--vault`; the app's Connect registers it by default. |
 | `--expose <glob>` | What this agent can see at most ([below](#what-the-agent-can-see)). Neither `setup` nor Connect writes it: what an agent with a `--client-label` sees is set in the app's Agents. It limits only one without. |
-| `--client-label <name>` | The agent's name, which `setup` and Connect write as the tool's id: its [agents' rules](policy.md) follow it, and the audit log uses it. Only a bridge with a name is offered Always allow, which lasts until the vault locks unless Agents › Every agent says until removed, and may run commands. |
-| `--allow-run` | Offers the `run` tool ([below](#running-a-command-with-secrets---allow-run)). |
+| `--client-label <name>` | The agent's name, which `setup` and Connect write as the tool's id: its [settings](policy.md) follow it, and the audit log uses it. Only a bridge with a name is offered Always allow and may run commands. |
+| `--allow-run` | Does nothing since 1.1.0 and is accepted so that earlier setups keep working: `run` is always offered. |
 | `--audit-log <path>` | Where the bridge records a call it refuses itself or that the app didn't answer. The app records the calls it answers in its own log. |
 | `--approver <name>` | Which pipe to ask the app on instead of the vault's own. Or `KEYPASTE_APPROVER`. 1.0.0's `setup` wrote it, and the bridge keeps accepting it. |
 
@@ -33,7 +33,7 @@ A key file goes to the app, never to the bridge.
 
 ## What the agent can see
 
-An agent with a `--client-label`, as `setup` and Connect register, sees what Can see in the app's Agents lets it: the title, group, tags and website of each item. Each value it asks for is decided by its [agents' rules](policy.md), which by default ask you for a secret.
+An agent with a `--client-label`, as `setup` and Connect register, sees what Can see in the app's Agents lets it: the title, group, tags and website of each item. Each value it asks for is decided by its [agents' settings](policy.md), which by default ask you for a secret.
 
 An agent without one sees what all agents may, and `--expose` can limit it to less:
 
@@ -57,7 +57,7 @@ An agent without one sees what all agents may, and `--expose` can limit it to le
 | `ask` | Asks for one to four values by the `ids` from `find`. One by itself follows the agents' rules; two to four are one question, all or none ([Approvals](approvals.md#linked-sets), T-56). A project's key without a value is one you type, and the agent learns only that it was saved ([below](#a-value-keypaste-doesnt-hold), T-77). An attachment is asked for by itself, up to 5 MiB. |
 | `save` | Asks you to save a secret for a project's key or an item's field. You type it or press Generate, and the agent never sees it; with `value`, the agent hands over one it already holds ([below](#a-value-the-agent-hands-over), T-54, T-79). |
 | `change` | Asks to move an item to Trash, mark it expired or delete one the agent created; marks an item `needs-update` without asking ([Approvals](approvals.md#item-changes), T-57). |
-| `run` | Runs a command with secrets, with `--allow-run` ([below](#running-a-command-with-secrets---allow-run)). |
+| `run` | Runs a command with secrets ([below](#running-a-command-with-secrets)). |
 
 An id says what it names: `kp://<project>/<environment>/<KEY>` for a project's key, `k2_…#<field>` for an item's field and `k2_…#attachment/<name>` for an attachment. An item's `k2_…` stays its own through a rename or a move, and two items of one name have two. A name with a slip or two in it is answered with the closest names the agent can see, and nobody is asked.
 
@@ -116,9 +116,9 @@ The call waits for your answer, and a stage another stage could fill asks twice,
 
 A saved field records who supplied it and when, never the value; the item's Details shows "Supplied by claude-code on 6 Dec 2026; rotate it" until the value changes, here or in another app. The audit line has `origin` `supplied by claude-code; a model has seen it`. The agent is told where the value was saved and, for a project's variable, its `kp://<project>/<KEY>?id=<ID>` reference; the result never holds the value. An agent never sends a value you typed to it this way: a value a model has seen belongs rotated ([THREATS](../THREATS.md) T-79).
 
-## Running a command with secrets (`--allow-run`)
+## Running a command with secrets
 
-With `--allow-run` the bridge offers `run`. An agent runs nothing until run is on for it, on its page or Every agent's in Agents, or with `keypaste agents set <agent> --run on`, and every run is asked ([Approvals](approvals.md#runs)).
+The bridge offers `run` to every agent with a name. A run asks as the [setting](policy.md#running-commands) for its keys says, and is refused where one of them is Never ([Approvals](approvals.md#runs)).
 
 `run` takes a `command` (never through a shell), an absolute `directory`, a `project` with its stage as `environment` (`dev` when left out), and `keys` for only some of its variables, or `env`, which gives each variable an id from `find`, a `reason`, and an optional `timeout` in seconds (default 120, at most 600). It returns the exit code and the end of each stream, with each value replaced by `[keypaste:NAME]`. A file variable, a project item's attachment named like a variable, reaches the command as a path to its content, served from memory until the command ends ([desktop guide](desktop.md#give-a-program-a-projects-variables)); the rule for files decides it. That replacement is not a boundary: a command can reveal a value another way ([THREATS](../THREATS.md) T-35).
 

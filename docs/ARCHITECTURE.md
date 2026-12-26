@@ -89,7 +89,7 @@ The [desktop guide](desktop.md) describes what the person sees.
 | `ask` | `AskTool` | Asks for one to four values, or for one the person types |
 | `save` | `SaveTool` | Asks to save a value the person enters, or one the agent holds |
 | `change` | `ChangeTool` | Asks to trash, expire or delete an item, or marks it `needs-update` |
-| `run` | `RunTool` | Runs one command with values in its environment, with `--allow-run` |
+| `run` | `RunTool` | Runs one command with values in its environment |
 
 `RetiredTools` answers a call to a tool of 1.0 with the one that replaced it, and does nothing else.
 
@@ -186,7 +186,7 @@ Paths are in `src/Keypaste.Core/`.
 | Approval and release | `Approval/` |
 | The pipe protocol and caller identity: the wire version, kind names, words and limits every frame reads (`ApproverWire.cs`), the frames (`ApproverJsonContext.cs`) and the codec above them (`ApproverProtocol*.cs`) | `Ipc/`, `Approval/RequesterIdentity.cs` |
 | Which app has a vault open, sessions, owner endpoints; starting the app installed beside a requester (`ClosedApp.cs`) | `Ownership/` |
-| Agent rules (`agents/<vault>.toml`): rules by field type, for Every agent or one agent, this vault and a project (`TypeRule.cs`, `AgentRules.cs`), with the sentences below in sections of their own (`AccessSentenceSections.cs`) under the same seal, count and lock (`AgentRulesFile.cs`, `SealedAgentRules.cs`) | `Agents/` |
+| Agent rules (`agents/<vault>.toml`): the connected agents, the field types this computer knows and the sentences below (`AgentRules.cs`, `AccessSentenceSections.cs`), under one seal, count and lock (`AgentRulesFile.cs`, `SealedAgentRules.cs`). What 1.0.0 to 1.0.2 wrote is read by `Upgrades/EarlierRulesFile.cs` and turned into sentences by `AccessConversion.cs` | `Agents/` |
 | Access sentences, which will replace those rules and decide nothing yet: what one says, naming a vault, project, stage and item by ID (`AccessSentence.cs`, `AccessSentences.cs`), what those IDs mean in the open vault now (`AccessMap.cs`), which one decides, and what waits for the person, such as a file that may be a copy or another vault, or a refusal for a project or folder found nowhere (`LinkedAccess.cs`), and what the rules by category that keypaste 1.0.2 sealed leave behind (`AccessConversion.cs`, which reads `Upgrades/EarlierRules.cs`). A request and a suggested setting are each one value (`AgentAsk.cs`, `AgentSuggestion.cs`), from which a card's words (`AskWords.cs`), what Always allow would keep (`AgentYes.cs`) and its rows and line in Activity (`YesWords.cs`) are made; an agent's page asks the same engine for its rows (`AgentAccessPage.cs`). A vault is known by its path and its root group, so a copy put exactly where the original was counts as the original. A stage read under a production name once stays production, whatever it is called later, until the person takes it out; one renamed before this computer ever read it goes by its new name (`AccessSentences.Stages`). | `Agents/` |
 | Where keypaste keeps a machine's state (`KEYPASTE_HOME`, each file's name and path) and the one name every process gives a vault, from which its pipes are named (`VaultIdentity.cs`), and a path as every front end writes it, the home folder as `~` (`HomeFolder.cs`) | `Home/` |
 | Audit log, the tool names its lines carry (`AuditTools.cs`), what the items and projects its lines hold by ID are called now (`AuditNames.cs`), and every write under `~/.keypaste` | `Audit/`, `Ownership/AuditSigning.cs`, `HomeFiles.cs` |
