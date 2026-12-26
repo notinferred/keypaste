@@ -272,15 +272,15 @@ An attachment of a project's item named like a variable, such as `SSH_KEY`, is a
 
 ## Answer an agent's request
 
-When an agent asks, a card shows who is asking and what, the item, what keypaste checked and, apart from it, the agent's own words, marked not verified. The answers sit in one row.
+When an agent asks, a card says who is asking, puts the request as a question with the keys it is about, and shows the agent's own reason apart from it. Details holds the rest.
 
 | Answer | What it does |
 |---|---|
 | Deny | Refuses; works at once, as does `Escape`, except for a second on a card that takes the place of one that closed by itself |
-| Allow once | Releases this one value. Other cards name their own one-time answer, such as Run once, Save or Pair |
-| Always allow | For an agent with a name: keeps allowing that field to that agent. By default it lasts until the vault locks, held in memory only, and also ends when keypaste quits or any of that agent's rules changes; where Agents › Every agent makes it last until you remove it, it lasts until you remove it on the agent's page |
+| Allow once | Releases this one value. Other cards name their own answer, such as Save, Move it or Pair |
+| Always allow | For an agent with a name: opens a second step that shows what the yes covers and until when, and keeps nothing before you confirm there |
 
-One quiet line under the answers says what Always allow keeps and how long; Every agent's Always allow lasts chooses Until the vault locks, the default, or Until I remove it, and a change applies only to answers given afterwards. Answers kept before keypaste 1.0.1 stay until you remove them.
+What you allowed is on the agent's page in Agents, where you can change or remove it. It lasts until keypaste locks unless you chose another end.
 
 While an agent holds an Always allow that lasts until the vault locks, a strip at the window's foot says so, such as "Claude Code has access until lock", with Review, which opens the agent in Agents, and End, which ends those answers at once. End leaves the agent's saved rules, which last until you remove them; when it has some, the strip counts them, such as "+ 2 saved rules", beside Review. With several agents the strip says how many and Review opens Agents.
 
@@ -288,7 +288,7 @@ A request's card appears without taking the keyboard, so what you type stays in 
 
 Several waiting requests show one card at a time, saying which it is, such as "2 of 3", with arrows to step through them; each request's 45 seconds start when its card first shows. An agent's card that runs out of time steps aside into Waiting for you.
 
-Waiting for you, at the top of Agents, lists the requests you haven't answered, the oldest first, each with what is asked, who asks and how long ago. The number on Agents in the sidebar counts them with any card on screen. Choosing one opens its card again in front of any other, with when it was asked and what follows an allow: a save or a change to an item is made at once, and a value or a command is given when the agent asks again. A request waits for an hour, at most twelve wait, three from each agent, and locking the vault ends them. A card that can't be answered later, such as a browser's, or whose agent gave up, says "Expired, nothing was given" until you dismiss it.
+Waiting for you, at the top of Agents, lists the requests you haven't answered, the oldest first, each with what is asked, who asks and how long ago. The number on Agents in the sidebar counts them with any card on screen. Choosing one opens its card again in front of any other, with when it was asked and what follows an allow: a save or a change to an item is made at once, and a value or a command is given when the agent asks again. A request waits for an hour, at most twelve wait, three from each agent, and locking the vault ends them. When the agent itself stops waiting, its card closes and Activity says so. A card that can't be answered later, such as a browser's, says "Expired, nothing was given" until you dismiss it.
 
 After you allow an agent's save, a notice where the card was says it is saved, and goes after four seconds. One that couldn't be saved says why and stays until you choose Dismiss or Open keypaste. A notice never takes the keyboard and stands clear of a card on screen.
 

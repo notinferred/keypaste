@@ -38,7 +38,7 @@ Settings follow the name an agent's tool was set up with, never the name the age
 |---|---|
 | Use, read, add and change | Asks. Using a project's environment asks once. |
 | Read a private key, a passkey or a one-time code's setup key | Never |
-| Read a key you marked not secret | Without asking, unless you set Asks or Never for reading it |
+| Read a key you marked not secret | Without asking, except where reading values is Never, or where you added Asks for a project, an environment, an item, a key or one tool |
 | Names | Every item's title, folder, tags and website |
 
 What an agent gets follows the field's type: a one-time code gives its current code only, and a file is one attachment, by name, at most 5 MiB.

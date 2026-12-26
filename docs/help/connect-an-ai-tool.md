@@ -25,9 +25,9 @@ To choose what the tool may use without asking, or never, choose it in **Agents*
 
 1. Leave keypaste running with your vault unlocked, and ask your AI tool to do something that needs a key.
 2. keypaste shows which tool is asking, for which item, and the reason the tool gave.
-3. Click **Deny** to send nothing, **Allow once** to send this one value, or **Always allow** to keep sending that field to that tool without asking. A line under the answers says how long Always allow lasts.
+3. Click **Deny** to give nothing, **Allow once** for this one time, or **Always allow** to choose what the tool may use without asking and until when.
 
-By default **Always allow** lasts until the vault locks. It also ends when keypaste quits or you change that tool's rules, and you can remove it sooner from the tool's page in **Agents**. To make it last until you remove it instead, choose Until I remove it under Always allow lasts in **Agents › Every agent**. **Security › Activity log** lists every request and its answer, never the value.
+**Always allow** lasts until keypaste locks unless you choose another end, and you can remove it sooner on the tool's page in **Agents**. **Security › Activity log** lists every request and its answer, never the value.
 
 ![keypaste asking whether to give Claude Code a key, with Deny, Allow once and Always allow](images/agent-request.png)
 
