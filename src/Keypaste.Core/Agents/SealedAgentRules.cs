@@ -663,15 +663,15 @@ public sealed class SealedAgentRules(
     }
 
     /// <summary>
-    /// How many settings of an earlier keypaste's file gave something without asking and don't any more, read before
-    /// <see cref="TryRewriteEarlierForm"/> writes the file again; 0 for a file whose seal does not hold, whose rules are ignored whole anyway.
+    /// What an earlier keypaste's file gave without asking and doesn't any more, and whether it has Blocks that stay, read before
+    /// <see cref="TryRewriteEarlierForm"/> writes the file again; nothing for a file whose seal does not hold, whose rules are ignored whole anyway.
     /// </summary>
-    /// <returns>The count.</returns>
-    public int PendingReset()
+    /// <returns>How many of its settings are reset, and whether Blocks stay.</returns>
+    public (int Reset, bool KeepsBlocks) PendingReset()
     {
         var open = _vault();
         SettleIfFree(open);
-        return Earlier(open)?.Earlier?.Reset ?? 0;
+        return Earlier(open)?.Earlier is { } earlier ? (earlier.Reset, earlier.HasBlocks) : default;
     }
 
     /// <inheritdoc/>

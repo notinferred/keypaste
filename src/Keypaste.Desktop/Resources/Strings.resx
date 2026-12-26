@@ -839,8 +839,9 @@
   <data name="FieldsGotAType" xml:space="preserve"><value>{0} fields got a type: check the guesses.</value></data>
   <data name="VariablesBecameItemsOne" xml:space="preserve"><value>1 project variable became an item of its own.</value></data>
   <data name="VariablesBecameItems" xml:space="preserve"><value>{0} project variables became items of their own.</value></data>
-  <data name="AgentRulesWereResetOne" xml:space="preserve"><value>1 agent rule was reset.</value></data>
-  <data name="AgentRulesWereReset" xml:space="preserve"><value>{0} agent rules were reset.</value></data>
+  <data name="AgentPermissionsWereResetOne" xml:space="preserve"><value>1 agent permission was reset.</value></data>
+  <data name="AgentPermissionsWereReset" xml:space="preserve"><value>{0} agent permissions were reset.</value></data>
+  <data name="YourBlocksStayed" xml:space="preserve"><value>Your Blocks stayed, as Never.</value></data>
   <data name="MergedAnotherSave" xml:space="preserve"><value>Merged another program's save.</value></data>
   <data name="MergedAnotherSaveOfValue" xml:space="preserve"><value>Merged another program's save of {0}.</value></data>
   <data name="OlderCopyIsInHistory" xml:space="preserve"><value>{0}'s older copy is in its History.</value></data>

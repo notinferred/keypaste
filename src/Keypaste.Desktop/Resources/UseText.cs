@@ -912,7 +912,7 @@ internal static class UseText
 
     /// <summary>
     /// What the app says after a vault's one-time upgrade: that other devices need updating, then a line for each thing it changed; when only this
-    /// computer's agent rules were reset, that alone. Null when nothing was.
+    /// computer's agent rules were reset, that alone. Blocks are named only beside what was reset, since on their own nothing changed for them. Null when nothing was.
     /// </summary>
     internal static string? Upgraded(UnlockUpgrade upgrade)
     {
@@ -930,7 +930,8 @@ internal static class UseText
 
         if (upgrade.RulesReset > 0)
         {
-            lines.Add(Plural(upgrade.RulesReset, Strings.AgentRulesWereResetOne, Strings.AgentRulesWereReset));
+            var reset = Plural(upgrade.RulesReset, Strings.AgentPermissionsWereResetOne, Strings.AgentPermissionsWereReset);
+            lines.Add(upgrade.KeepsBlocks ? $"{reset} {Strings.YourBlocksStayed}" : reset);
         }
 
         return lines.Count == 0 ? null : string.Join('\n', lines);

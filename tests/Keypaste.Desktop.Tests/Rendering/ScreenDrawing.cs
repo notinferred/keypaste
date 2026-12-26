@@ -3380,7 +3380,7 @@ internal static partial class ScreenDrawing
             : default;
 
     // A wait or an error a frame cannot hold still by running it: drawn from the state its view reads.
-    private static void SetDrawnState(object model, string property, object? value) =>
+    internal static void SetDrawnState(object model, string property, object? value) =>
         model.GetType().GetProperty(property, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(model, value);
 
     private static string Slug(string title) => title.ToLowerInvariant().Replace(' ', '-');

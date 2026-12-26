@@ -56,4 +56,7 @@ internal sealed record EarlierRules(IReadOnlyList<EarlierRule> Rules, IReadOnlyL
 {
     /// <summary>How many of its Allows, Always allows and picks gave something without asking, which nothing does from now on until the person says so again. Not a Block, which stays, nor the username, which 1.0.2 wrote as shown with nothing set.</summary>
     internal int Reset { get; init; }
+
+    /// <summary>Whether it blocks anything, which stays as a Never.</summary>
+    internal bool HasBlocks => Rules.Any(rule => rule.Rule == AccessRule.Block) || Answers.Any(answer => answer.Rule == AccessRule.Block);
 }

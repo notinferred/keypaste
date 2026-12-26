@@ -1739,7 +1739,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         ProjectUpkeep.Attach(opened);
 
         var rules = RulesOf(opened, claim.Vault);
-        var rulesReset = (rules as Core.Agents.SealedAgentRules)?.PendingReset() ?? 0;
+        var (rulesReset, keepsBlocks) = (rules as Core.Agents.SealedAgentRules)?.PendingReset() ?? default;
 
         // Reads this computer's field type records and sees every field once, so each path decides a field by the stricter of its types.
         _ = rules.TryRead(out _, out _);
@@ -1814,7 +1814,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 _lifetime = new SessionLifetime();
                 _siteIcons = siteIcons;
                 _ownerMerge = null;
-                _upgrade = new UnlockUpgrade(upgraded, rulesReset);
+                _upgrade = new UnlockUpgrade(upgraded, rulesReset, keepsBlocks);
                 ForgetRefusal();
                 _warned = false;
                 MarkActivity();

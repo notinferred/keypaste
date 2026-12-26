@@ -77,9 +77,9 @@ public static class Strings
     public static string AgentCouldNeverGetNowAsksValue => Manager.GetString("AgentCouldNeverGetNowAsksValue", CultureInfo.CurrentUICulture)!;
     public static string AgentCouldNeverGetNowGetsValue => Manager.GetString("AgentCouldNeverGetNowGetsValue", CultureInfo.CurrentUICulture)!;
     public static string AgentHadToAskNowGetsValue => Manager.GetString("AgentHadToAskNowGetsValue", CultureInfo.CurrentUICulture)!;
+    public static string AgentPermissionsWereReset => Manager.GetString("AgentPermissionsWereReset", CultureInfo.CurrentUICulture)!;
+    public static string AgentPermissionsWereResetOne => Manager.GetString("AgentPermissionsWereResetOne", CultureInfo.CurrentUICulture)!;
     public static string AgentRules => Manager.GetString("AgentRules", CultureInfo.CurrentUICulture)!;
-    public static string AgentRulesWereReset => Manager.GetString("AgentRulesWereReset", CultureInfo.CurrentUICulture)!;
-    public static string AgentRulesWereResetOne => Manager.GetString("AgentRulesWereResetOne", CultureInfo.CurrentUICulture)!;
     public static string AgentUsedItValue => Manager.GetString("AgentUsedItValue", CultureInfo.CurrentUICulture)!;
     public static string AgentWaitsValue => Manager.GetString("AgentWaitsValue", CultureInfo.CurrentUICulture)!;
     public static string Agents => Manager.GetString("Agents", CultureInfo.CurrentUICulture)!;
@@ -1900,6 +1900,7 @@ public static class Strings
     public static string YouRemoveItInSettingsApps => Manager.GetString("YouRemoveItInSettingsApps", CultureInfo.CurrentUICulture)!;
     public static string YouRunValue => Manager.GetString("YouRunValue", CultureInfo.CurrentUICulture)!;
     public static string YourAccountMakesShareLinks => Manager.GetString("YourAccountMakesShareLinks", CultureInfo.CurrentUICulture)!;
+    public static string YourBlocksStayed => Manager.GetString("YourBlocksStayed", CultureInfo.CurrentUICulture)!;
     public static string YourBrowser => Manager.GetString("YourBrowser", CultureInfo.CurrentUICulture)!;
     public static string YourComputerAsksForAnAdministratorsPassword => Manager.GetString("YourComputerAsksForAnAdministratorsPassword", CultureInfo.CurrentUICulture)!;
     public static string YourHardwareKeyAsksForATouchWhenItSaves => Manager.GetString("YourHardwareKeyAsksForATouchWhenItSaves", CultureInfo.CurrentUICulture)!;

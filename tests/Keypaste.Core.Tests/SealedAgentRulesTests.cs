@@ -830,7 +830,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         File.WriteAllText(_file.Path, $"{earlier}\n[[seal]]\nmac = \"{seal}\"\n");
         SealedAgentRulesWriteTests.AsAnEarlierKeypasteCounts(_vault, _file, isFirst: true);
 
-        Assert.Equal(2, _rules.PendingReset());
+        Assert.Equal((2, true), _rules.PendingReset());
         Assert.True(_rules.TryRead(out var before, out _));
         Assert.Null(_rules.Ignored);
         Assert.Contains(before.Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Who.Name: _agent, Place.Field.Name: "notes" });
@@ -843,7 +843,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Contains("format = 2", rewritten, StringComparison.Ordinal);
         Assert.True(SealedAgentRulesWriteTests.HoldsKeptSeal(_vault));
         Assert.Equal(rewritten, File.ReadAllText(_file.Path));
-        Assert.Equal(0, _rules.PendingReset());
+        Assert.Equal((0, false), _rules.PendingReset());
         Assert.True(_rules.TryRead(out var after, out _));
         Assert.Equal(before, TestRules.WithoutConnections(after));
         Assert.Null(_rules.Ignored);

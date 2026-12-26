@@ -5,8 +5,10 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Upgrades;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.Tests.Views.Cards;
@@ -125,6 +127,7 @@ public sealed class AgentScreensExport
             on.Row("Read values into the conversation").PressCommand.Execute(null);
             on.ScrollTo(200);
         });
+        Screen("kept-blocks-after-upgrade", AfterUpgrade(), on => on.Notice(UseText.Upgraded(new UnlockUpgrade(new VaultUpgradeReport(3, 2, null), 2, KeepsBlocks: true))!));
         Screen("kept-blocks-wider-allow", KeptBlocks(withAllow: true), _ => { });
         Screen("AA2-agent-page-project-choices", Excepted(), on => on.OpenMenu("keypaste-services, all environments"));
         Screen("AA2-agent-page-reading-open", Marked(), on =>
@@ -195,6 +198,20 @@ public sealed class AgentScreensExport
 
         void Say(AccessActions actions, AccessPlace at, AccessRule answer) =>
             on.Access.Keep(on.Access.Current.With(new AccessSentence(AccessStatement.NewId(), Who.Agent(AgentsSample.Claude), actions, at, null, answer)));
+    }
+
+    // What a person who blocked passwords and project variables for every agent in keypaste 1.0.2 finds at the first unlock, as the conversion writes them.
+    private static AgentsSample AfterUpgrade()
+    {
+        var on = new AgentsSample().WithThree();
+        AccessPlace vault = new() { Vault = on.Access.Current.Vault };
+
+        foreach (var fields in new[] { FieldGroup.Passwords, FieldGroup.ProjectKeys })
+        {
+            on.Access.Keep(on.Access.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read | AccessActions.Use | AccessActions.Make, vault with { Fields = fields }, null, AccessRule.Block)));
+        }
+
+        return on;
     }
 
     // A vault at another path than its rules were made for.
@@ -419,6 +436,12 @@ public sealed class AgentScreensExport
         {
             Screen.Page!.ChangeWhenCommand.Execute(null);
             Screen.When!.Tiles[tile].IsTaken = true;
+        }
+
+        internal void Notice(string words)
+        {
+            ScreenDrawing.SetDrawnState(app.Shell, nameof(app.Shell.Notice), words);
+            app.Shell.UpgradeBackup = "vault.kept.kdbx";
         }
 
         internal void ScrollTo(double top)

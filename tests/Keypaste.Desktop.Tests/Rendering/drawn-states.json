@@ -10593,7 +10593,7 @@
      "lines": [
       "14 fields got a type: check the guesses.",
       "5 project variables became items of their own.",
-      "3 agent rules were reset."
+      "3 agent permissions were reset."
      ],
      "action": "Show backup"
     }
