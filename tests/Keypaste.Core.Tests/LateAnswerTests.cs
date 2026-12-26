@@ -376,7 +376,7 @@ public sealed class LateAnswerTests : IDisposable
         Assert.Equal(AuditMethod.TimedOut, (await asked).Method);
 
         _clock.Advance(OpenQuestion.KeptFor + TimeSpan.FromMinutes(5));
-        Assert.Single(_gate.Open);
+        Assert.False(card.Task.IsCompleted);
         card.TrySetResult(ApprovalAnswer.ApprovedOnce);
 
         await Eventually.HoldsAsync(() => _vault.Find(_github)!.Password == _typed, _patience, "the value was not saved");
@@ -764,12 +764,21 @@ public sealed class LateAnswerTests : IDisposable
         return reply;
     }
 
+    // The agent is told as the card's time ends, which can be a moment before the question is on the person's list.
     private async Task<T> UnansweredAsync<T>(Func<Task<T>> ask)
     {
+        var before = _gate.Open;
         var asking = ask();
         await _person.NextAsync();
         _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultWindowSeconds));
-        return await asking;
+        var reply = await asking;
+
+        if (_gate.KeepsUnanswered)
+        {
+            await Eventually.HoldsAsync(() => _gate.Open.Any(question => !before.Contains(question)), _patience, "the question never reached the list");
+        }
+
+        return reply;
     }
 
     private async Task AnsweredLaterAsync(ApprovalAnswer answer)
