@@ -196,7 +196,7 @@ public sealed class StateChecks(StateChecks.Inputs inputs) : IClassFixture<State
         List<string> spoken = [];
         window.Focus();
         WindowInput.Drain();
-        using var start = window.CaptureRenderedFrame()!;
+        using var start = WithoutARing(window);
         var before = Pixels(start, null);
         byte[]? spare = null;
 
@@ -277,6 +277,25 @@ public sealed class StateChecks(StateChecks.Inputs inputs) : IClassFixture<State
             _ => false,
         })
         : null;
+
+    /// <summary>The window as it starts, without the ring of a control that has the keyboard already, as an open card's first one does, so that ring counts as drawn when Tab comes to it.</summary>
+    private static WriteableBitmap WithoutARing(Window window)
+    {
+        const string Ring = ":focus-visible";
+        var held = (window.FocusManager?.GetFocusedElement() as Control)?.Classes as IPseudoClasses;
+        var drawn = held?.Remove(Ring) ?? false;
+        WindowInput.Drain();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
+        var frame = window.CaptureRenderedFrame()!;
+
+        if (drawn)
+        {
+            held!.Add(Ring);
+            WindowInput.Drain();
+        }
+
+        return frame;
+    }
 
     private static bool DrawsFocus(Window window, Control focused, Rect box, byte[] before, byte[] after, WriteableBitmap frame)
     {
