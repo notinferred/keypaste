@@ -2215,11 +2215,19 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 session.QuickUnlockChanged += OnSetUpChanged;
                 session.Locked += ForgetRecentSearches;
                 session.Changes.Changed += OnCanChange;
+
+                if (OtherAuthorityOf(session) is { } authority)
+                {
+                    authority.RulesChanged += OnSetUpChanged;
+                }
             }
 
             _followed[session] = watch is null ? null : new FollowedWatch(session, watch, () => Post(() => ShowWatched(watch)));
         }
     }
+
+    // The shell's own is followed for as long as it lives.
+    private AppAuthority? OtherAuthorityOf(AppVaultSession session) => AuthorityOf(session) is { } authority && !ReferenceEquals(authority, Authority) ? authority : null;
 
     private void Unfollow(AppVaultSession session)
     {
@@ -2231,6 +2239,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         session.QuickUnlockChanged -= OnSetUpChanged;
         session.Locked -= ForgetRecentSearches;
         session.Changes.Changed -= OnCanChange;
+
+        if (OtherAuthorityOf(session) is { } authority)
+        {
+            authority.RulesChanged -= OnSetUpChanged;
+        }
+
         _recentSearches.Remove(session);
 
         if (_followed.Remove(session, out var watch))
@@ -2769,6 +2783,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         Recommendations.Check();
         AccessStrip.Refresh();
+        ListSuggestions();
     });
 
     private void OnAlwaysAllowNotKept(object? sender, string why) => Post(() => ShowToast($"Always allow wasn't kept, so keypaste asks you again next time: {why}.", ToastTone.Warning));

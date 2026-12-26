@@ -25,6 +25,7 @@ internal sealed partial class ShellViewModel
     private bool _quickUnlockCanBeOffered;
     private bool _browserFound;
     private IReadOnlyList<McpToolFinding> _toolsFound = [];
+    private AppVaultSession? _suggestedFor;
 
     /// <summary>What the person hid, which the app holds for its whole run; one of the shell's own where the app passes none.</summary>
     internal HiddenSuggestions HiddenSuggestions { get; init; }
@@ -108,7 +109,17 @@ internal sealed partial class ShellViewModel
     {
         if (!_disposed && _looked)
         {
+            _suggestedFor = VaultForScreens.Session;
             Suggestions.List([.. new[] { QuickUnlockSuggestion(), BrowserSuggestion(), AIToolSuggestion(), ImportSuggestion(), NoteKeysSuggestion() }.OfType<Suggestion>()]);
+        }
+    }
+
+    // Posted, since a list left empty takes the person to All items, which a move still under way would undo.
+    private void SuggestForVaultInView()
+    {
+        if (_looked && !ReferenceEquals(_suggestedFor, VaultForScreens.Session))
+        {
+            Post(ListSuggestions);
         }
     }
 
@@ -156,7 +167,7 @@ internal sealed partial class ShellViewModel
             : null;
 
     private Suggestion? AIToolSuggestion() =>
-        AuthorityOf(VaultForScreens.Session) is not null && _toolsFound.FirstOrDefault(found => found.Presence.State == McpToolState.NotConnected)?.Tool is { } tool
+        AuthorityOf(VaultForScreens.Session) is { } authority && ToolToConnect(authority) is { } tool
             ? new Suggestion(
                 SetUpKind.AITool,
                 "shield",
@@ -169,6 +180,16 @@ internal sealed partial class ShellViewModel
                     (Content as AgentsViewModel)?.OpenConnect(tool.Id);
                 }))
             : null;
+
+    // A tool's own settings can lack keypaste where the vault has it connected, as when keypaste reads them in another home folder.
+    private McpClient? ToolToConnect(AppAuthority authority)
+    {
+        List<McpClient> tools = [.. _toolsFound.Where(found => found.Presence.State == McpToolState.NotConnected).Select(found => found.Tool)];
+
+        return tools.Count > 0 && authority.TryRules(out var rules, out _)
+            ? tools.Find(tool => !rules.Agents.Any(agent => string.Equals(agent.Name, tool.Id, StringComparison.Ordinal)))
+            : tools.FirstOrDefault();
+    }
 
     private Suggestion? ImportSuggestion() =>
         _picker is not null && VaultForScreens is { IsLocked: false, CanChange: true } vault && vault.SearchableCount < FewItems

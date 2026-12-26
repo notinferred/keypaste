@@ -314,7 +314,7 @@ Suggestions lists what isn't set up yet and can be on this computer. It is first
 
 - **Unlock with Touch ID**, or Windows Hello: Turn on asks for it once. Listed for the vault in view until you turn it on or off there, where keypaste can ask for a fingerprint or Windows Hello. If you turned it off in Settings, it isn't suggested.
 - **Fill logins in your browser:** Connect opens Settings › Browser. Listed while a browser the extension runs in is installed and none is connected.
-- **Let an AI tool ask for secrets:** names the first tool found on this computer that isn't connected, and Connect opens its part of the Connect sheet. keypaste finds tools by looking at files, and starts none until you press Connect.
+- **Let an AI tool ask for secrets:** names the first tool found on this computer that is connected neither in its own settings nor in the vault in view, and Connect opens its part of the Connect sheet. keypaste finds tools by looking at files, and starts none until you press Connect.
 - **Bring in your passwords:** Import opens the import sheet. Listed while the vault in view holds fewer than five items, counting projects' variables and not Trash.
 - **Keys left in notes:** Review opens Security on the first of them. It counts the notes Security lists and you haven't dismissed there.
 

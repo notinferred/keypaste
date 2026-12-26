@@ -89,13 +89,15 @@ internal sealed class SuggestionsFixture : IDisposable
 
     /// <summary>A shell as the app composes it, with its first look finished.</summary>
     /// <param name="hidden">What the person hid in this run, or null for keypaste opened again.</param>
-    internal ShellViewModel Compose(HiddenSuggestions? hidden = null)
+    /// <param name="vaults">The open vaults, where a test has more than this one.</param>
+    internal ShellViewModel Compose(HiddenSuggestions? hidden = null, OpenVaults? vaults = null)
     {
         Shell?.Dispose();
         var preferences = new DesktopPreferences(Home);
         Shell = new ShellViewModel(Session, Home, Authority, clipboard: new FakeClipboard(), clock: new ManualClock(AppClock.Start), post: _post, preferences: preferences, picker: new FakeVaultFilePicker())
         {
             BrowserHosts = _browsers.Setup,
+            Vaults = vaults,
             Tools = () => Computer.Connector(),
             HiddenSuggestions = hidden ?? new HiddenSuggestions(preferences),
         };
@@ -120,6 +122,10 @@ internal sealed class SuggestionsFixture : IDisposable
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, Session.TryUnlock(_vault.Path_, master.Value));
     }
+
+    /// <summary>Connects a tool in the vault alone, or ends that, and leaves the tool's own settings as they are.</summary>
+    internal void ConnectInVault(string tool, bool connected = true) =>
+        Assert.True(Authority.ChangeRules(tool, rules => connected ? rules.Connecting(tool) : rules.Disconnecting(tool)).Changed);
 
     internal void Pair()
     {

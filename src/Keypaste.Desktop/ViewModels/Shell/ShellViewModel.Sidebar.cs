@@ -881,6 +881,7 @@ internal sealed partial class ShellViewModel
     /// <summary>Replaces the sidebar's rows when they differ, keeping the list from writing back the row it had.</summary>
     private void RebuildSidebar()
     {
+        SuggestForVaultInView();
         SearchBar.Placeholder = SearchPlaceholder;
         var rows = SidebarOf();
 
