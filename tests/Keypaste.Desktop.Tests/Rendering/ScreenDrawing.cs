@@ -1172,9 +1172,7 @@ internal static partial class ScreenDrawing
         await AskAsync(claude, serving, demo.Path, "claude-code", ItemPath(_apiHome), "DATABASE_URL");
         await AskAsync(claude, serving, demo.Path, "claude-code", ItemPath(_apiHome), "STRIPE_SECRET_KEY");
         clock.Advance(TimeSpan.FromMinutes(18));
-        await AskAsync(zed, serving, demo.Path, "zed", Allowing.HeldEntry, "NEXT_PUBLIC_API");
-        var waiting = AskAsync(zed, serving, demo.Path, "zed", Allowing.HeldEntry, Allowing.HeldField);
-        await WaitUntilAsync(() => authority.Activity.Waiting.Count == 1);
+        await AskAsync(zed, serving, demo.Path, "zed", ItemPath(ProjectVariables.Home("acme-web")), "NEXT_PUBLIC_API");
 
         // Claude Code was connected before All vaults, so its registration pins two vaults, which its Vaults row names.
         var tools = new FakeTools(Path.Combine(demo.Home, "computer"))
@@ -1329,24 +1327,14 @@ internal static partial class ScreenDrawing
         Assert.True(reply?.Value is not null, $"{label} asked for {entry} › {field} and got {reply?.ToString() ?? "no reply"}: {reply?.Reason}");
     }
 
-    /// <summary>Allows every request but one, which it leaves waiting until the session ends.</summary>
+    /// <summary>Allows every request.</summary>
     private sealed class Allowing : IApprovalChannel
     {
-        internal static readonly string HeldEntry = ItemPath(ProjectVariables.Home("acme-web"));
-        internal const string HeldField = "VERCEL_TOKEN";
-
         /// <summary>Whether a prompt that offers Always allow is answered with it.</summary>
         internal bool AlwaysAllows { get; set; }
 
-        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
-        {
-            if (question.Ask.Keys is [{ Field.Key: HeldField } key] && $"{key.Folder}/{key.Title}" == HeldEntry)
-            {
-                await Task.Delay(Timeout.Infinite, cancellationToken);
-            }
-
-            return AlwaysAllows && question.CanKeep && question.Ask.Lasting != Core.Agents.AccessActions.None ? AgentCardSample.AlwaysAllow(question) : new CardAnswer(ApprovalAnswer.ApprovedOnce);
-        }
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) =>
+            new(AlwaysAllows && question.CanKeep && question.Ask.Lasting != Core.Agents.AccessActions.None ? AgentCardSample.AlwaysAllow(question) : new CardAnswer(ApprovalAnswer.ApprovedOnce));
     }
 
     /// <summary>
