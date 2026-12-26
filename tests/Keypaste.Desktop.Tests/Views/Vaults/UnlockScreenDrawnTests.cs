@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
@@ -335,6 +336,60 @@ public sealed class UnlockScreenDrawnTests
         Assert.False(Named<Button>(window, "Unlock").IsEffectivelyVisible);
     });
 
+    /// <summary>Each set of links the foot shows, on the lock screen and on the vault screen.</summary>
+    [Fact]
+    public Task The_foot_has_a_dot_between_each_two_links_it_shows_and_none_at_an_end() => HeadlessSession.On(async () =>
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        var bare = Path.Combine(fixture.Home, "bare.kdbx");
+        File.Copy(fixture.Path_, bare);
+
+        using (var vault = ClaimedVault.Open(fixture.Path_, TempVault.Password))
+        {
+            vault.AddEntry(new VaultEntry { Title = "second", Password = "another-secret" });
+            vault.Save();
+        }
+
+        Assert.NotEmpty(VaultBackups.List(fixture.Path_));
+
+        using (var first = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { }))
+        {
+            var window = Show(first);
+            Assert.True(first.IsCreating);
+            Assert.Equal("Open a file… · Terms of use", FootOf(window));
+
+            await first.CancelCreateAsync();
+            Assert.True(first.Offer(bare));
+            WindowInput.Drain();
+            Assert.Equal("Terms of use", FootOf(window));
+
+            Assert.True(first.Offer(fixture.Path_));
+            WindowInput.Drain();
+            Assert.Equal("Restore a backup… · Terms of use", FootOf(window));
+
+            first.StartRestoreCommand.Execute(null);
+            WindowInput.Drain();
+            Assert.Equal("Terms of use", FootOf(window));
+
+            first.CloseRestoreCommand.Execute(null);
+            WindowInput.Drain();
+            Assert.Equal("Restore a backup… · Terms of use", FootOf(window));
+            window.Close();
+        }
+
+        fixture.RememberSelf();
+        var picker = new FakeVaultFilePicker { NewPath = Path.Combine(fixture.Home, "new.kdbx") };
+        using var locked = new UnlockViewModel(session, fixture.Home, picker, () => { });
+        var lockScreen = Show(locked);
+        Assert.Equal("Open another vault… · Create a vault… · Restore a backup…", FootOf(lockScreen));
+
+        await locked.StartCreateAsync();
+        WindowInput.Drain();
+        Assert.True(locked.IsCreating);
+        Assert.Equal("Open another vault… · Create a vault…", FootOf(lockScreen));
+    });
+
     [Fact]
     public Task Leaving_the_unlock_screen_fades_it_out_over_the_window_in_220_ms_taking_no_input_until_it_is_let_go() => HeadlessSession.On(() =>
     {
@@ -525,6 +580,9 @@ public sealed class UnlockScreenDrawnTests
         Eventually.Holds(() => { WindowInput.Drain(); return model.HasMessage; }, TimeSpan.FromSeconds(10), "Return with a key file did not try it");
         Assert.Equal(asked, keys.Asked);
     });
+
+    private static string FootOf(Window window) =>
+        string.Concat(Named<LinkRow>(window, "LockFoot").Children.Where(part => part.IsVisible).Select(part => part is Button link ? link.Content as string : ((TextBlock)part).Text));
 
     private static Color ColorOf(string key)
     {
