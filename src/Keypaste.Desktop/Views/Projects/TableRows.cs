@@ -65,11 +65,15 @@ internal sealed class TableRows(TableGrid grid) : Panel
 
         if (table?.NewKey is { } adding)
         {
-            if (!ReferenceEquals(_newKey?.DataContext, adding) || _newKey.Lacks(table.Shown))
+            if (_newKey is null || !ReferenceEquals(_newKey.DataContext, adding))
             {
                 Remove(_newKey);
                 _newKey = new TableNewKey(this, table, adding);
                 Children.Insert(0, _newKey);
+            }
+            else
+            {
+                _newKey.Show(table.Shown);
             }
         }
         else if (_newKey is not null)

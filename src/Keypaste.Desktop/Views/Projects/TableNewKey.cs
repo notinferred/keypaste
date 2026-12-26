@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Controls;
@@ -24,11 +25,11 @@ internal sealed class TableNewKey : Panel
     private readonly NewKeyRow _key;
     private readonly TextBox _name;
     private readonly Border _names;
-    private readonly List<(string Environment, SecretEditor Editor, TableValueView Follows, Border Cell)> _values = [];
+    private List<(string Environment, SecretField Field, SecretEditor Editor, TableValueView Follows, Border Cell)> _values = [];
     private readonly Border _foot;
     private readonly Border _ring = new() { Classes = { "table-new-ring" }, IsHitTestVisible = false, ZIndex = 2 };
     private readonly CheckBox _same = new() { Name = "NewKeySame", Content = Strings.SameInAll };
-    private string? _typedIn;
+    private SecretField? _typedIn;
     private readonly TextBlock _said = new() { Name = "NewKeyNote" };
 
     internal TableNewKey(TableRows rows, ProjectTableViewModel table, NewKeyRow key)
@@ -54,36 +55,66 @@ internal sealed class TableNewKey : Panel
         _names = new Border { Classes = { "table-name" }, ZIndex = 1, Child = new Border { Classes = { "name-ground" }, Child = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Classes = { "table-name-line" }, Children = { new KpIcon { Icon = "plus" }, _name } } } };
         Children.Add(_names);
 
-        foreach (var environment in table.Shown)
-        {
-            var editor = new SecretEditor { Classes = { "table-input" }, AcceptsReturn = true, DrawsLines = true, ShowsWhileInFront = true };
-            var follows = new TableValueView { IsVisible = false };
-            var cell = new Border { Classes = { "table-new-value" }, Child = new Border { Classes = { "new-value-ground" }, Child = new Panel { Children = { editor, follows } } } };
-            editor.GotFocus += (_, _) => _typedIn = environment;
-            _values.Add((environment, editor, follows, cell));
-            Children.Add(cell);
-        }
-
         _foot = Foot();
         Children.Add(_foot);
         Children.Add(_ring);
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        Show(table.Shown);
+    }
+
+    /// <summary>Gives each environment in view its box, in their order. A box stays with its value, so one being typed in keeps the keyboard.</summary>
+    internal void Show(IReadOnlyList<string> shown)
+    {
+        var before = _values;
+        _values = [.. shown.Select(environment => before.Find(value => ReferenceEquals(value.Field, _key.Values[environment])) is { Cell: not null } kept ? kept with { Environment = environment } : Box(environment))];
+
+        foreach (var gone in before.Where(value => !_values.Exists(kept => kept.Cell == value.Cell)))
+        {
+            gone.Field.PropertyChanged -= OnChanged;
+            gone.Editor.Sink = null;
+            Children.Remove(gone.Cell);
+        }
+
+        for (var at = 0; at < _values.Count; at++)
+        {
+            // After the name, which is the first.
+            var place = at + 1;
+            var held = Children.IndexOf(_values[at].Cell);
+
+            if (held < 0)
+            {
+                Children.Insert(place, _values[at].Cell);
+            }
+            else if (held != place)
+            {
+                Children.Move(held, place);
+            }
+        }
+
         Say();
     }
 
-    /// <summary>Whether an environment has come into view that it has no value for.</summary>
-    internal bool Lacks(IReadOnlyList<string> shown) => shown.Except(_values.Select(value => value.Environment), StringComparer.Ordinal).Any();
+    private (string Environment, SecretField Field, SecretEditor Editor, TableValueView Follows, Border Cell) Box(string environment)
+    {
+        var field = _key.Values[environment];
+        var editor = new SecretEditor { Classes = { "table-input" }, AcceptsReturn = true, DrawsLines = true, ShowsWhileInFront = true };
+        var follows = new TableValueView { IsVisible = false };
+        editor.GotFocus += (_, _) => _typedIn = field;
+
+        if (this.IsAttachedToVisualTree())
+        {
+            field.PropertyChanged += OnChanged;
+        }
+
+        return (environment, field, editor, follows, new Border { Classes = { "table-new-value" }, Child = new Border { Classes = { "new-value-ground" }, Child = new Panel { Children = { editor, follows } } } });
+    }
 
     private Border Foot()
     {
         var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto,Auto"), Classes = { "table-new-foot-line" }, Children = { _said } };
 
-        if (_key.OffersSame)
-        {
-            _same.IsCheckedChanged += (_, _) => _key.IsSame = _same.IsChecked == true;
-            Put(_same, 1);
-        }
-
+        _same.IsCheckedChanged += (_, _) => _key.IsSame = _same.IsChecked == true;
+        Put(_same, 1);
         Put(new Button { Name = "NewKeyGenerate", Classes = { "ghost" }, Content = new StackPanel { Classes = { "icon-words" }, Children = { new KpIcon { Icon = "wand-2", Classes = { "small" } }, new TextBlock { Text = Strings.Generate } } }, Command = new RelayCommand(Generate) }, 2);
         Put(new Button { Name = "NewKeyFromLogin", Classes = { "ghost" }, Content = new StackPanel { Classes = { "icon-words" }, Children = { new KpIcon { Icon = "key", Classes = { "small" } }, new TextBlock { Text = Strings.FromALogin } } }, Command = new RelayCommand(TakeFromLogin) }, 3);
         Put(new Button { Name = "NewKeyCancel", Classes = { "ghost" }, Content = Strings.Cancel, Command = _table.CancelNewKeyCommand }, 4);
@@ -121,7 +152,7 @@ internal sealed class TableNewKey : Panel
     // For the value the keyboard was last in, or the first.
     private void Generate()
     {
-        if ((_typedIn ?? _key.First) is { } environment)
+        if ((_values.Find(value => value.Field == _typedIn).Environment ?? _key.First) is { } environment)
         {
             _table.GenerateForNewKey(environment);
         }
@@ -167,9 +198,9 @@ internal sealed class TableNewKey : Panel
         base.OnAttachedToVisualTree(e);
         _key.PropertyChanged += OnChanged;
 
-        foreach (var value in _key.Values.Values)
+        foreach (var (_, field, _, _, _) in _values)
         {
-            value.PropertyChanged += OnChanged;
+            field.PropertyChanged += OnChanged;
         }
 
         Dispatcher.UIThread.Post(() =>
@@ -190,12 +221,12 @@ internal sealed class TableNewKey : Panel
     {
         _key.PropertyChanged -= OnChanged;
 
-        foreach (var value in _key.Values.Values)
+        foreach (var (_, field, _, _, _) in _values)
         {
-            value.PropertyChanged -= OnChanged;
+            field.PropertyChanged -= OnChanged;
         }
 
-        foreach (var (_, editor, _, _) in _values)
+        foreach (var (_, _, editor, _, _) in _values)
         {
             editor.Sink = null;
         }
@@ -212,6 +243,7 @@ internal sealed class TableNewKey : Panel
             _name.Text = _key.Name;
         }
 
+        _same.IsVisible = _key.OffersSame;
         _same.IsChecked = _key.IsSame;
         _said.Text = _key.Problem ?? Strings.OrPasteAWholeEnv;
         _said.Classes.Set("danger", _key.HasProblem);
@@ -219,7 +251,7 @@ internal sealed class TableNewKey : Panel
 
         for (var at = 0; at < _values.Count; at++)
         {
-            var (environment, editor, following, _) = _values[at];
+            var (environment, _, editor, following, _) = _values[at];
             var value = _key.ValueFor(environment);
             var shown = EntryNameSanitizer.Sanitize(environment).Text;
             AutomationProperties.SetName(editor, _key.Name.Length > 0 ? UseText.KeyIn(EntryNameSanitizer.Sanitize(_key.Name).Text, shown) : UseText.ValueIn(shown));

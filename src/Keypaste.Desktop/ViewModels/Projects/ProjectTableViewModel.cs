@@ -292,8 +292,11 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     private bool _readsAfterSaving;
     private TaskCompletionSource? _held;
 
-    /// <summary>Puts reading and saving the table off while the project or an environment is renamed or taken out, until <see cref="LetGo"/>, since a read between the write and its answer finds a name gone that what is typed still has, and a save would write under it.</summary>
+    /// <summary>Puts reading the table and writing it off while the project or an environment is renamed or taken out, until <see cref="LetGo"/>, since a read between the write and its answer finds a name gone that what is typed still has, and a save would write under it.</summary>
     internal void Hold() => _held ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    // Ends when no rename or removal is being written, so what is written next goes under the name there is then.
+    private Task RenamedAsync() => _held?.Task ?? Task.CompletedTask;
 
     internal void LetGo()
     {
@@ -457,6 +460,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
             return;
         }
 
+        NewKey?.Show(Shown);
         ReadLoosening();
         var query = Query.Trim();
         Rows = [.. _keys.Where(key => Matches(key, query) && Fits(key))];
