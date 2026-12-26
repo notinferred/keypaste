@@ -14,8 +14,33 @@ namespace Keypaste.Desktop.Tests.Views.Items;
 [Trait("Level", "UI")]
 public sealed class ReadOnlyTypeTests
 {
+    /// <summary>In a vault that is read-only already neither control is on, so the card itself holds the keyboard and Escape closes it.</summary>
     [Fact]
-    public Task The_keyboard_goes_from_the_switch_to_the_card() => HeadlessSession.On(() =>
+    public Task Opened_in_a_read_only_vault_the_card_holds_the_keyboard() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-type-opened-read-only-");
+        using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, shell.Session.VaultPath!);
+        shell.Session.Changes.Look();
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        shell.Settle();
+        var row = ItemEditTests.FieldRowOf(shell, "API_TOKEN");
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        Assert.IsType<EntryFieldRow>(row.DataContext).TypePopoverCommand.Execute(null);
+        shell.Settle();
+
+        Assert.False(shell.Named<Button>("TypePopoverType").IsEffectivelyEnabled);
+        Assert.True(shell.Named<Border>("TypePopover").IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+
+        shell.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        shell.Settle();
+        Assert.Null(entries.Detail!.TypePopover);
+        Assert.True(row.IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+    });
+
+    [Fact]
+    public Task The_keyboard_goes_from_the_switch_to_the_next_control_that_is_on() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-type-read-only-", vault =>
         {
@@ -41,8 +66,9 @@ public sealed class ReadOnlyTypeTests
         Assert.True(detail.IsReadOnlyVault);
         Assert.False(hidden.IsEffectivelyEnabled);
         Assert.NotNull(detail.TypePopover);
-        Assert.False(shell.Named<Button>("TypePopoverType").IsEffectivelyEnabled);
-        Assert.True(shell.Named<Border>("TypePopover").IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+        var type = shell.Named<Button>("TypePopoverType");
+        Assert.True(type.IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+        Assert.Contains(":focus-visible", type.Classes);
 
         shell.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         shell.Window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);

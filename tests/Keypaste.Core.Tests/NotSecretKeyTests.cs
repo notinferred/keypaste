@@ -315,7 +315,7 @@ public sealed class NotSecretKeyTests : IDisposable
 
         Assert.Equal([AccessRule.Ask], Given(known));
         Assert.Equal([given], Given(confirmed));
-        Assert.Equal([AccessRule.Allow], Given(asks));
+        Assert.Equal([given], Given(asks));
     }
 
     /// <summary>A mark is on the key, so one environment holding a kind that never shows stays hidden while the others show.</summary>

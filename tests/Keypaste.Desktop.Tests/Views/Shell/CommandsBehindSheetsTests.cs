@@ -47,12 +47,12 @@ public sealed class CommandsBehindSheetsTests
     [MemberData(nameof(Keys))]
     public Task Item_type_question_keeps_the_keys_from_the_item_behind(PhysicalKey key) => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-type-keys-");
+        using var shell = new RenderedShell("keypaste-type-keys-", RenderedShell.AddPrivateKey);
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         items.Selected = items.Rows.Single(row => row.Title == "github");
         shell.Settle();
         var detail = items.Detail!;
-        detail.Fields.Single(row => row.Name == "API_TOKEN").TypePopoverCommand!.Execute(null);
+        detail.Fields.Single(row => row.Name == RenderedShell.PrivateKeyField).TypePopoverCommand!.Execute(null);
         var asText = detail.TypePopover!.Menu.Options.Single(option => option.Type == FieldType.Text);
         asText.Command.Execute(asText);
         shell.Settle();

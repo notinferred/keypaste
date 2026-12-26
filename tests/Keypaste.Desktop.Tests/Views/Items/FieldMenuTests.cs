@@ -350,7 +350,7 @@ public sealed class FieldMenuTests
     /// <summary>However a key closes Type, its field has the keyboard with its ring; a click outside leaves it without one.</summary>
     [Theory]
     [InlineData("a type", "Region")]
-    [InlineData("a type, then Cancel", "RESEND_API_KEY")]
+    [InlineData("a type, then Cancel", "Deploy key")]
     [InlineData("Starts hidden", "Runbook")]
     [InlineData("a click outside", "RESEND_API_KEY")]
     public Task Type_opened_with_keys_leaves_the_ring_on_its_field(string closing, string label) => HeadlessSession.On(() =>
@@ -358,7 +358,7 @@ public sealed class FieldMenuTests
         using var shell = new RenderedShell("keypaste-field-menu-rules-close-", vault =>
         {
             Seed(vault);
-            vault.SetFields(new EntryName(string.Empty, "box"), [new FieldWrite("Runbook", "Restart it.", Protect: false, Type: FieldType.Note)]);
+            vault.SetFields(new EntryName(string.Empty, "box"), [new FieldWrite("Runbook", "Restart it.", Protect: false, Type: FieldType.Note), new FieldWrite("Deploy key", RenderedShell.FieldValue, Type: FieldType.PrivateKey)]);
         });
         var detail = Open(shell).Detail!;
         OpenTypeWithKeys(shell, Row(shell, label));

@@ -256,8 +256,8 @@ public sealed class MergeTests
         var count = KeePassXcCli.Export(file.Path_).Descendants("Entry")
             .Single(entry => KeePassXcVault.StringValue(entry, "Title")?.StartsWith(SealedAgentRules.KeyTitle + "-", StringComparison.Ordinal) == true
                 && entry.Parent?.Name.LocalName == "Group");
-        Assert.Equal("2", KeePassXcVault.StringValue(count, SealedAgentRules.CountField));
-        Assert.Contains("1", count.Element("History")!.Elements("Entry").Select(version => KeePassXcVault.StringValue(version, SealedAgentRules.CountField)));
+        Assert.Equal("3", KeePassXcVault.StringValue(count, SealedAgentRules.CountField));
+        Assert.Contains("2", count.Element("History")!.Elements("Entry").Select(version => KeePassXcVault.StringValue(version, SealedAgentRules.CountField)));
         Assert.Equal(["kpxc-user"], KeePassXcCli.Show(file.Path_, "work/github", "UserName"));
     }
 
@@ -404,6 +404,7 @@ public sealed class MergeTests
                 Rules = Rules,
                 Audit = () => _log.Log,
             });
+            Assert.True(Rules.TryChange(TestRules.Connected, out var problem), problem);
         }
 
         internal SealedAgentRules Rules { get; }

@@ -275,6 +275,12 @@ internal sealed class RenderedShell : IDisposable
         return editor;
     }
 
+    /// <summary>Gives the shown login a private key, the one type under which an agent gets less than under Text.</summary>
+    internal static void AddPrivateKey(Vault vault) =>
+        Assert.True(vault.AddField(new EntryName(string.Empty, "github"), new FieldWrite(PrivateKeyField, FieldValue, Type: FieldType.PrivateKey)));
+
+    internal const string PrivateKeyField = "Deploy key";
+
     internal T Show<T>(DestinationKind kind)
     {
         Shell.Current = Destinations.All.Single(d => d.Kind == kind);

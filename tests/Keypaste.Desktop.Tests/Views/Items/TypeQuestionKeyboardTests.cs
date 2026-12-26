@@ -20,7 +20,7 @@ public sealed class TypeQuestionKeyboardTests
     [InlineData(PhysicalKey.Enter)]
     public Task Escape_and_Return_keep_the_type(PhysicalKey key) => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-type-question-");
+        using var shell = new RenderedShell("keypaste-type-question-", RenderedShell.AddPrivateKey);
         var detail = Ask(shell);
         var cancel = shell.Named<Button>("CancelLoosening");
         Assert.True(cancel.IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
@@ -36,21 +36,21 @@ public sealed class TypeQuestionKeyboardTests
         Press(shell, key);
 
         Assert.False(detail.ShowsLoosening);
-        Assert.Equal(FieldType.Secret, detail.Fields.Single(row => row.Name == "API_TOKEN").Type);
+        Assert.Equal(FieldType.PrivateKey, detail.Fields.Single(row => row.Name == RenderedShell.PrivateKeyField).Type);
         AssertOnTheField(shell);
     });
 
     [Fact]
     public Task Confirming_gives_the_keyboard_to_the_field_once_it_is_saved() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-type-question-");
+        using var shell = new RenderedShell("keypaste-type-question-", RenderedShell.AddPrivateKey);
         var detail = Ask(shell);
         Press(shell, PhysicalKey.Tab);
         Assert.True(shell.Named<Button>("ConfirmLoosening").IsFocused);
         Press(shell, PhysicalKey.Enter);
 
         Assert.False(detail.ShowsLoosening);
-        Assert.Equal(FieldType.Text, detail.Fields.Single(row => row.Name == "API_TOKEN").Type);
+        Assert.Equal(FieldType.Text, detail.Fields.Single(row => row.Name == RenderedShell.PrivateKeyField).Type);
         AssertOnTheField(shell);
     });
 
@@ -60,7 +60,7 @@ public sealed class TypeQuestionKeyboardTests
     [InlineData(false)]
     public Task A_card_in_front_keeps_the_keyboard(bool closes) => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-type-question-");
+        using var shell = new RenderedShell("keypaste-type-question-", RenderedShell.AddPrivateKey);
         var typedInCard = new TextBox();
         var card = new Window { Width = 200, Height = 100, Content = typedInCard };
         var detail = Ask(shell, closes ? null : OpenCard);
@@ -105,7 +105,7 @@ public sealed class TypeQuestionKeyboardTests
         var row = Row(shell);
         var action = row.GetVisualDescendants().OfType<Button>().First(button => button.IsEffectivelyVisible && button.Focusable);
         Assert.True(action.Focus(NavigationMethod.Tab));
-        detail.Fields.Single(field => field.Name == "API_TOKEN").TypePopoverCommand!.Execute(null);
+        detail.Fields.Single(field => field.Name == RenderedShell.PrivateKeyField).TypePopoverCommand!.Execute(null);
         shell.Settle();
         var asText = detail.TypePopover!.Menu.Options.Single(option => option.Type == FieldType.Text);
         justBefore?.Invoke();
@@ -116,7 +116,7 @@ public sealed class TypeQuestionKeyboardTests
     }
 
     private static FieldRow Row(RenderedShell shell) =>
-        shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(row => row is { DataContext: EntryFieldRow { Name: "API_TOKEN" }, IsEffectivelyVisible: true });
+        shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(row => row is { DataContext: EntryFieldRow { Name: RenderedShell.PrivateKeyField }, IsEffectivelyVisible: true });
 
     private static void AssertOnTheField(RenderedShell shell) =>
         Assert.True(Row(shell).IsKeyboardFocusWithin, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");

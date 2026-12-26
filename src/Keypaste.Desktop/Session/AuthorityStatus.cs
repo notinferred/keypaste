@@ -16,7 +16,7 @@ internal abstract record AuthorityStatus
     /// <param name="Owner">That process, as its claim names it.</param>
     internal sealed record HeldBy(VaultOwner Owner) : AuthorityStatus
     {
-        /// <summary>The owner as Agent Activity says it.</summary>
+        /// <summary>The owner as Agents says it.</summary>
         internal string Sentence => $"{Holder[..^1]}, so agents can't reach it here.";
 
         /// <summary>The owner as the unlock screen says it, which speaks of no agent.</summary>
