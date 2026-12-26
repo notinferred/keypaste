@@ -7,7 +7,7 @@ namespace Keypaste.Core.Tests;
 [Trait("Level", "Integration")]
 public sealed class AgentRowsThirdTests : IDisposable
 {
-    private const AccessActions Ruled = AccessActions.Read | AccessActions.Use;
+    private const AccessActions _ruled = AccessActions.Read | AccessActions.Use;
     private static readonly Who _claude = Who.Agent("Claude Code");
     private static readonly DateTimeOffset _now = new(2026, 12, 24, 14, 20, 0, TimeSpan.Zero);
     private static readonly RuledType _secret = new(FieldType.Secret);
@@ -77,7 +77,7 @@ public sealed class AgentRowsThirdTests : IDisposable
     {
         if (start == 0)
         {
-            Say(Who.AllAgents, Ruled, In("dev", true), null, AccessRule.Ask);
+            Say(Who.AllAgents, _ruled, In("dev", true), null, AccessRule.Ask);
             Give(AskedFor.Command, "dev");
         }
         else
@@ -112,7 +112,7 @@ public sealed class AgentRowsThirdTests : IDisposable
     public void AnAnswerForReading_LeavesUsingAsItWas()
     {
         _vault.Keep(Page().See(SeenChoice.Everything)(_vault.Current));
-        Say(Who.AllAgents, Ruled, Vault with { Item = _login.Item }, _secret, AccessRule.Ask);
+        Say(Who.AllAgents, _ruled, Vault with { Item = _login.Item }, _secret, AccessRule.Ask);
         Change(Page().Answer(Page().CanUse()[^2], AccessRule.Block, null));
         var before = Get(AccessActions.Commands, "login");
         Change(Page().Answer(Page().Doing(AccessActions.Read)[0], AccessRule.Block, null));

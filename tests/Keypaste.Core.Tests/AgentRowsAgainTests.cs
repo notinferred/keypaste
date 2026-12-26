@@ -7,7 +7,7 @@ namespace Keypaste.Core.Tests;
 [Trait("Level", "Integration")]
 public sealed class AgentRowsAgainTests : IDisposable
 {
-    private const AccessActions Ruled = AccessActions.Read | AccessActions.Use;
+    private const AccessActions _ruled = AccessActions.Read | AccessActions.Use;
     private static readonly Who _claude = Who.Agent("Claude Code");
     private static readonly DateTimeOffset _now = new(2026, 12, 24, 14, 20, 0, TimeSpan.Zero);
     private static readonly RuledType _secret = new(FieldType.Secret);
@@ -111,7 +111,7 @@ public sealed class AgentRowsAgainTests : IDisposable
     [Fact]
     public void ARowForOneField_NamesIt()
     {
-        Say(_claude, Ruled, Vault with { Item = _login.Item, Field = RequestSubject.OfField("username") }, null, AccessRule.Block);
+        Say(_claude, _ruled, Vault with { Item = _login.Item, Field = RequestSubject.OfField("username") }, null, AccessRule.Block);
         Assert.Equal(AccessRule.Ask, Get(AccessActions.Commands, "login"));
         Assert.Contains("username", Word.Join(Page().CanUse()[0].Name), StringComparison.OrdinalIgnoreCase);
     }
@@ -161,7 +161,7 @@ public sealed class AgentRowsAgainTests : IDisposable
     {
         _vault.Keep(Page().See(SeenChoice.Everything)(_vault.Current));
         AccessPlace[] places = [In("dev"), In("dev", true), Vault with { Stages = StageKind.Development }, Vault with { InSight = true }, Vault, Vault with { Item = _dev.Item }, AccessPlace.Everywhere];
-        AccessActions[] sets = [AccessActions.Use, AccessActions.Use | AccessActions.Make, Ruled, AccessActions.Commands, AccessActions.Read];
+        AccessActions[] sets = [AccessActions.Use, AccessActions.Use | AccessActions.Make, _ruled, AccessActions.Commands, AccessActions.Read];
         AccessRule[] rules = [AccessRule.Allow, AccessRule.Ask, AccessRule.Block];
         Random random = new(4);
         Dictionary<string, int> wrong = [];
@@ -291,7 +291,7 @@ public sealed class AgentRowsAgainTests : IDisposable
         switch (random.Next(5))
         {
             case 0:
-                Say(random.Next(2) == 0 ? _claude : Who.AllAgents, Ruled, random.Next(2) == 0 ? Vault : at == "login" ? Vault with { Item = _login.Item } : In(at, true), random.Next(2) == 0 ? _secret : null, answer == AccessRule.Allow ? AccessRule.Ask : answer);
+                Say(random.Next(2) == 0 ? _claude : Who.AllAgents, _ruled, random.Next(2) == 0 ? Vault : at == "login" ? Vault with { Item = _login.Item } : In(at, true), random.Next(2) == 0 ? _secret : null, answer == AccessRule.Allow ? AccessRule.Ask : answer);
                 return "carried over " + answer;
             case 1:
                 Change(Page(isAlone).Add(at == "login" ? Vault with { Item = _login.Item } : In(at), answer, null));

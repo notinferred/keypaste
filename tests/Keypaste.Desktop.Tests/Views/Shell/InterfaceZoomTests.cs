@@ -1,9 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
-using Avalonia;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;

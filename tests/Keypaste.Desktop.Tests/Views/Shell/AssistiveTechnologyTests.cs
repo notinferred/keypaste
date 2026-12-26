@@ -1,5 +1,5 @@
-using Avalonia.Automation.Peers;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;

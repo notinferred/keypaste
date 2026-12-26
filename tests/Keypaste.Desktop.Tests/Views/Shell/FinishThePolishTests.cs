@@ -1,10 +1,10 @@
 using System.Globalization;
+using Avalonia;
 using Avalonia.Automation;
-using Avalonia.Controls.Primitives;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Avalonia;
 using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Tests;

@@ -203,7 +203,7 @@ internal abstract class PromptWindow : Window
         var wasGiven = _isGiven;
         (_isGiven, _isLate) = (true, false);
         _handOver?.Dispose();
-        _handOver = Clock.CreateTimer(_ => Dispatcher.UIThread.Post(EndHandOver), null, KeyboardHold.Settled, Timeout.InfiniteTimeSpan);
+        _handOver = Clock.CreateTimer(_ => UiThread.Post(EndHandOver), null, KeyboardHold.Settled, Timeout.InfiniteTimeSpan);
 
         // One the system had put in front already isn't activated again, which would arm it.
         if (!wasGiven && IsActive && DataContext is PromptViewModel prompt)
@@ -433,7 +433,7 @@ internal abstract class PromptWindow : Window
         var arming = prompt.Arming;
         _rearming?.Dispose();
         _rearming = Clock.CreateTimer(
-            _ => Dispatcher.UIThread.Post(() =>
+            _ => UiThread.Post(() =>
             {
                 if (TakesKeys)
                 {
