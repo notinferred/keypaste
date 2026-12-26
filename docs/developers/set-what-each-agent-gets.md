@@ -20,6 +20,8 @@ Until you change anything, every request asks, and private keys, passkeys and se
 
 The row says **Without asking, until lock**. Choose **Until I remove it** to keep it longer. Each use is in the [audit log](../audit-log.md).
 
+A key linked to another item, such as a login, still asks every time. To end that, set the linked item to **Without asking** as well.
+
 ## 3. Refuse one item
 
 1. Choose **Add a project or item**, find the item and tick it.

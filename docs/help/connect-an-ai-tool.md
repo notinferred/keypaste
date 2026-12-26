@@ -29,6 +29,8 @@ To choose what the tool may use without asking, or never, choose it in **Agents*
 
 **Always allow** lasts until keypaste locks unless you choose another end, and you can remove it sooner on the tool's page in **Agents**. **Security › Activity log** lists every request and its answer, never the value.
 
+A key linked to another item asks every time, even after you allow its project. To end that, set the linked item to **Without asking** in **Agents** too.
+
 ![keypaste asking whether to give Claude Code a key, with Deny, Allow once and Always allow](images/agent-request-dark.png)
 
 ## If it doesn't work

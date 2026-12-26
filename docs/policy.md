@@ -29,7 +29,7 @@ A setting says who asks, what for, where, and the answer. **All agents**, at the
 - An agent's own setting wins over All agents', except that a Never for all agents holds unless the agent's own setting is for the same place or one inside it.
 - Of two for the same place, the stricter wins.
 - A tool set up without a name follows All agents, but asks each time where All agents says Without asking. Only a key you marked not secret needs no answer.
-- A value that links to another item's field is decided for both, and the stricter answer holds.
+- A value that links to another item's field is decided for both, and the stricter answer holds. So a linked key asks every time, even where its project is set to Without asking, until the linked item is set to Without asking too.
 
 Settings follow the name an agent's tool was set up with, never the name the agent calls itself. They cover what is added to a place later, such as a key you put in a project afterwards.
 
