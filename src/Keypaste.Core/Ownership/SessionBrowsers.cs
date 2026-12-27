@@ -1110,7 +1110,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 
             if (vault.Holds(lookup, request.Uuid, out var read))
             {
-                return vault.ReleaseOwn(lookup, read, new Fill(request.Uuid, parts, continuing, top), pairing, browser, waiting);
+                return vault.ReleaseOwn(lookup, read, new Fill(request.Uuid, parts, continuing, top) { EmailOnly = request.EmailOnly }, pairing, browser, waiting);
             }
         }
 
@@ -1118,7 +1118,11 @@ public sealed class SessionBrowsers : IBrowserRequests
     }
 
     /// <summary>What a release fills: the item, the parts the page shows, the fill it continues if it does, and the tab's origin when the page is a frame of another.</summary>
-    private sealed record Fill(string Uuid, LoginParts Parts, ContinuedFill? Continuing, WebOrigin? Top);
+    private sealed record Fill(string Uuid, LoginParts Parts, ContinuedFill? Continuing, WebOrigin? Top)
+    {
+        /// <summary>Whether the page's name box asks only for an email.</summary>
+        public bool EmailOnly { get; init; }
+    }
 
     /// <summary>The fill a continued request continues, when one for this pairing and item is armed, unlapsed, on this page's site and has the parts it asks for left.</summary>
     private bool TryContinuing(BrowserPairing pairing, string uuid, WebOrigin page, LoginParts parts, [NotNullWhen(true)] out ContinuedFill? continuing, out string why)
@@ -1735,7 +1739,7 @@ public sealed class SessionBrowsers : IBrowserRequests
         }
 
         var now = _clock.GetUtcNow();
-        var next = Next(pairing, item.Name, lookup, fill, now);
+        var next = Next(pairing, item, lookup, fill, now);
 
         if (fill.Continuing is { } continuing && !_pairings.TryTake(continuing, next))
         {
@@ -2569,8 +2573,9 @@ public sealed class SessionBrowsers : IBrowserRequests
         }
 
         var now = _clock.GetUtcNow();
-        var next = Next(pairing, item.Name, lookup, fill, now);
-        var released = new BrowserLogin(wantsUsername ? login.Username.Value! : string.Empty, wantsPassword ? login.Password.Value! : string.Empty, login.Entry.Title, item.Name.Uuid!);
+        var next = Next(pairing, item, lookup, fill, now);
+        var email = wantsUsername && fill.EmailOnly ? LoginEmail.InPlaceOfUsername(login) : null;
+        var released = new BrowserLogin(wantsUsername ? email ?? login.Username.Value! : string.Empty, wantsPassword ? login.Password.Value! : string.Empty, login.Entry.Title, item.Name.Uuid!);
         var reply = new BrowserFillReply(BrowserOutcome.Done, string.Empty)
         {
             Logins = [released],
@@ -2603,7 +2608,7 @@ public sealed class SessionBrowsers : IBrowserRequests
         _pairings.Used(pairing.Id, now);
         _narrate?.Invoke($"filled a login on {origin} for {pairing.Id}");
 
-        var parts = fill.Parts == (LoginParts.Username | LoginParts.Password) ? string.Empty : $", its {ContinuedFill.Described(fill.Parts)}";
+        var parts = email is null && fill.Parts == (LoginParts.Username | LoginParts.Password) ? string.Empty : $", its {ContinuedFill.Described(fill.Parts, email is not null)}";
         var (method, reason) = Granted(fill, "the person picked it in the page's list", parts);
         return _recorder.Recorded(reply, [FillLine(browser, pairing.Id, item.Name, origin, AuditDecision.Granted, method, reason)]);
     }
@@ -2611,33 +2616,20 @@ public sealed class SessionBrowsers : IBrowserRequests
     /// <summary>
     /// What the next click on keypaste's key icon or fill shortcut may still fill of the item after this fill, within
     /// <see cref="ContinuedFill.Window"/> from now: the parts left of the fill it continues, or of the whole login after a pick, less
-    /// those filled now, and the one-time code only while the item may hold one; null when nothing is left or the page has no site.
+    /// those filled now, and the one-time code only while the item may hold one, as the page's list marks it; null when nothing is left or the page has no site.
     /// </summary>
-    private ContinuedFill? Next(BrowserPairing pairing, EntryName item, LoginLookup lookup, Fill fill, DateTimeOffset now)
+    private static ContinuedFill? Next(BrowserPairing pairing, BrowserItem item, LoginLookup lookup, Fill fill, DateTimeOffset now)
     {
         var left = (fill.Continuing?.Left ?? LoginParts.All) & ~fill.Parts;
 
-        if (left.HasFlag(LoginParts.Totp) && !MayHoldCode(item))
+        if (left.HasFlag(LoginParts.Totp) && !item.MayHoldCode)
         {
             left &= ~LoginParts.Totp;
         }
 
         return left != LoginParts.None && lookup.Page.Site is { } site
-            ? new ContinuedFill(pairing.Id, item.Uuid!, fill.Continuing?.PickedOn ?? lookup.Page, site, left, now + ContinuedFill.Window)
+            ? new ContinuedFill(pairing.Id, item.Name.Uuid!, fill.Continuing?.PickedOn ?? lookup.Page, site, left, now + ContinuedFill.Window)
             : null;
-    }
-
-    /// <summary>Whether the item may hold a one-time code, judged without reading its seed; a code fill that finds none is refused then.</summary>
-    private bool MayHoldCode(EntryName item)
-    {
-        try
-        {
-            return _unlockedFor(_lifetime) is { } vault && vault.MayHoldTotp(item);
-        }
-        catch (VaultException)
-        {
-            return false;
-        }
     }
 
     /// <summary>How a granted fill is logged: picked, with <paramref name="picked"/>, or continuing the person's pick, naming where it was picked; with the parts filled and the page a frame is in.</summary>

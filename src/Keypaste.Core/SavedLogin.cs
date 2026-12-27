@@ -7,6 +7,9 @@ namespace Keypaste.Core;
 /// <remarks><see cref="ToString"/> names the item's UUID and never a value.</remarks>
 internal sealed record SavedLogin(VaultEntry Entry, PlaceholderFill Username, PlaceholderFill Password)
 {
+    /// <summary>What its Email fields hold as stored, named so in any case, less any whose type lets no value leave.</summary>
+    public IReadOnlyList<string> Emails { get; init; } = [];
+
     /// <summary>The item's UUID.</summary>
     /// <returns>Never a value.</returns>
     public override string ToString() => Entry.Uuid ?? string.Empty;

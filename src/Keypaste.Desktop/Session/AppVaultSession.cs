@@ -2349,6 +2349,25 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         return written;
     }
 
+    /// <summary>Raised, on the thread that wrote it, once a change asked for outside the window, by a browser, an agent or a terminal, is saved.</summary>
+    internal event EventHandler? WrittenFromOutside;
+
+    /// <summary>Writes a change asked for outside the window, as <see cref="WriteFor{T}"/> does for a connection, and tells the window once it is saved.</summary>
+    /// <param name="lifetime">The unlock the change was asked under.</param>
+    /// <param name="edit">The change, answering whether it changed anything.</param>
+    /// <returns>What happened.</returns>
+    internal WriteResult<bool> WriteFromOutside(SessionLifetime lifetime, Func<Vault, bool> edit)
+    {
+        var written = WriteFor(lifetime, edit, changed => changed);
+
+        if (written.Outcome == WriteOutcome.Saved)
+        {
+            WrittenFromOutside?.Invoke(this, EventArgs.Empty);
+        }
+
+        return written;
+    }
+
     private WriteResult<T> WriteAndLook<T>(SessionLifetime lifetime, Func<Vault, T> edit, Func<T, bool> changed, bool lockApart)
     {
         var written = WriteMerging(lifetime, edit, changed, lockApart);

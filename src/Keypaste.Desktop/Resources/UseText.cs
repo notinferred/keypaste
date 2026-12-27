@@ -360,6 +360,9 @@ internal static class UseText
                 : string.Format(CultureInfo.CurrentCulture, Strings.ShareOpenedNotSignedInOnValue, PersonTime.DayMonth(open.At.ToLocalTime().DateTime)))];
     }
 
+    /// <summary>"Checked 14:32 · 2 links couldn't be checked", when only some of the links answered a check.</summary>
+    internal static string CheckedButNot(int links, string at) => Plural(links, Strings.CheckedAtValueButNotNLinksOne, Strings.CheckedAtValueButNotNLinks, at);
+
     /// <summary>"It expires in 6 days.", rounded down so it never claims more time than is left, as the link's page says it.</summary>
     internal static string ShareExpiresIn(TimeSpan left) => string.Format(CultureInfo.CurrentCulture, Strings.ShareExpiresInValue, ShareTimeLeft(left));
 

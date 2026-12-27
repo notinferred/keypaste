@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Selection;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -652,6 +653,8 @@ internal sealed partial class EntriesView : UserControl
         if (_entries is not null)
         {
             _entries.PropertyChanged -= OnEntriesChanged;
+            _entries.Rereading -= HoldRows;
+            _entries.Reread -= GiveRowsBack;
         }
 
         _entries = DataContext as EntriesViewModel;
@@ -660,6 +663,8 @@ internal sealed partial class EntriesView : UserControl
         if (_entries is not null)
         {
             _entries.PropertyChanged += OnEntriesChanged;
+            _entries.Rereading += HoldRows;
+            _entries.Reread += GiveRowsBack;
         }
 
         WatchDetail();
@@ -863,6 +868,71 @@ internal sealed partial class EntriesView : UserControl
                 },
                 DispatcherPriority.Loaded);
         }
+    }
+
+    private (HeldKeyboard? Keyboard, object? Row, IReadOnlyList<EntryRow> Chosen) _heldRows = (null, null, []);
+
+    private void HoldRows()
+    {
+        var held = HeldKeyboard.In(_rows);
+        _heldRows = (held, held?.Control.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext, _entries is { HasSeveralChosen: true } several ? several.Chosen : []);
+    }
+
+    /// <summary>
+    /// A change from elsewhere drew the list again: several chosen rows are chosen again at once, but for those the vault no longer lists, and the
+    /// keyboard goes back to its row once that is drawn, unless something else took it or the person has chosen another row by then.
+    /// </summary>
+    private void GiveRowsBack()
+    {
+        var (keyboard, row, chosen) = _heldRows;
+        _heldRows = (null, null, []);
+
+        // The open item first, so it stays the one the pane shows.
+        if (_entries?.ListSelection is EntryRow open && !ReferenceEquals(_rows.SelectedItem, open))
+        {
+            _rows.SelectedItem = open;
+        }
+
+        if (chosen.Count > 0)
+        {
+            var kept = chosen.Select(item => (item.Uuid, item.Vault)).ToHashSet();
+
+            using (_rows.Selection.BatchUpdate())
+            {
+                for (var index = 0; index < _rows.ItemCount; index++)
+                {
+                    if (_rows.Items[index] is EntryRow item && kept.Contains((item.Uuid, item.Vault)))
+                    {
+                        _rows.Selection.Select(index);
+                    }
+                }
+            }
+        }
+
+        if (keyboard is null || row is null)
+        {
+            return;
+        }
+
+        var left = ChosenNow();
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                var at = _rows.Items.IndexOf(_rows.Items.FirstOrDefault(listed => (listed, row) switch
+                {
+                    (EntryRow item, EntryRow was) => item.IsSameItem(was),
+                    (ListSection heading, ListSection was) => heading.Key == was.Key,
+                    _ => false,
+                }));
+
+                if (at >= 0 && ChosenNow().SetEquals(left))
+                {
+                    keyboard.GiveTo(_rows.ContainerFromIndex(at) ?? _rows);
+                }
+            },
+            DispatcherPriority.Background);
+
+        HashSet<(string, object?)> ChosenNow() => [.. _rows.Selection.SelectedItems.OfType<EntryRow>().Select(item => (item.Uuid, (object?)item.Vault))];
     }
 
     /// <summary>A search's results come in over 120 ms, as DESIGN's motion has them; a fade, which reduced motion keeps.</summary>

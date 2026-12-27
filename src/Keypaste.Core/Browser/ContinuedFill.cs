@@ -43,14 +43,14 @@ internal sealed record ContinuedFill(string Pairing, string Uuid, WebOrigin Pick
         _ => LoginParts.Username | LoginParts.Password,
     };
 
-    /// <summary>The parts in keypaste's words, as <c>username and password</c>.</summary>
-    internal static string Described(LoginParts parts)
+    /// <summary>The parts in keypaste's words, as <c>username and password</c>, or <c>email and password</c> when the email went in the username's place.</summary>
+    internal static string Described(LoginParts parts, bool email = false)
     {
         List<string> named = [];
 
         if (parts.HasFlag(LoginParts.Username))
         {
-            named.Add("username");
+            named.Add(email ? "email" : "username");
         }
 
         if (parts.HasFlag(LoginParts.Password))

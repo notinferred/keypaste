@@ -723,7 +723,8 @@ internal sealed class SessionHost : IDisposable
 
                     // A terminal's edit, once the person allows it in the prompt window, is saved
                     // through this session, never on a later unlock's vault.
-                    WriteEdit = (asked, edit) => Saved(session.WriteFor(asked, edit, changed => changed)),
+                    // An agent's save or change and a browser's go the same way.
+                    WriteEdit = (asked, edit) => Saved(session.WriteFromOutside(asked, edit)),
                     Edited = edited,
                     SaveEnded = saveEnded,
                     Unexpected = unexpected,

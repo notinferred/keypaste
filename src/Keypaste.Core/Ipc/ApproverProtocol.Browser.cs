@@ -160,7 +160,8 @@ public static partial class ApproverProtocol
             || !TryString(root, "url", out var url)
             || !TrySubmitUrl(root)
             || !TryTopUrl(root)
-            || !TryAsksTrust(root, out var asksTrust))
+            || !TryAsksTrust(root, out var asksTrust)
+            || root.TryGetProperty("email_only", out _))
         {
             return false;
         }
@@ -192,7 +193,8 @@ public static partial class ApproverProtocol
             || !TrySubmitUrl(root)
             || !TryTopUrl(root)
             || !TryFill(root, out var fill)
-            || !TryContinued(root, out var continued))
+            || !TryContinued(root, out var continued)
+            || !TryEmailOnly(root, fill, continued, out var emailOnly))
         {
             return false;
         }
@@ -203,6 +205,7 @@ public static partial class ApproverProtocol
             TopUrl = Optional(root, "top_url"),
             Fill = fill,
             Continued = continued,
+            EmailOnly = emailOnly,
             Vault = vault,
             Session = session,
         };
@@ -417,6 +420,15 @@ public static partial class ApproverProtocol
         continued = false;
 
         return !root.TryGetProperty("continued", out _) || TryBoolean(root, "continued", out continued);
+    }
+
+    /// <summary>Whether a pick's fill is for a box that asks only for an email; refused with any fill that may not say so.</summary>
+    private static bool TryEmailOnly(JsonElement root, BrowserFill fill, bool continued, out bool emailOnly)
+    {
+        emailOnly = false;
+
+        return !root.TryGetProperty("email_only", out _)
+            || (TryBoolean(root, "email_only", out emailOnly) && (!emailOnly || BrowserReleaseRequest.MayBeEmailOnly(fill, continued)));
     }
 
     /// <summary>Whether a listed login has a one-time code: false when the row leaves it out.</summary>

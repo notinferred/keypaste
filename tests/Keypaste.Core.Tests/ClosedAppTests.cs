@@ -348,6 +348,22 @@ public sealed class ClosedAppTests : IDisposable
     }
 
     [Fact]
+    public async Task A_socket_a_crashed_app_left_at_the_unlock_is_no_app_so_the_request_waits_for_the_one_started()
+    {
+        using var left = new LeftSocket(_name);
+        using var app = new FakeAppStarter(() => null);
+
+        var waiting = Closed(app, TimeProvider.System).StartAsync([_name], "agent:" + _name, _vault.Path, Token);
+        Assert.False(waiting.IsCompleted, "the socket left behind was taken for the app that was started");
+        Assert.Equal(1, app.Starts);
+
+        using (Listen())
+        {
+            Assert.Equal((ClosedAppOutcome.Appeared, string.Empty), await waiting.WaitAsync(_wait, Token));
+        }
+    }
+
+    [Fact]
     public async Task A_look_while_the_app_takes_its_claim_never_makes_the_claim_fail()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows looks only at the pipe, never at the claim");

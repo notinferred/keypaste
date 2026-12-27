@@ -9,6 +9,7 @@ using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Requests;
@@ -734,6 +735,36 @@ public sealed class BrowserUnlockCardTests
         Assert.Equal(login.Title, Assert.IsType<EntriesViewModel>(running.Shell.Content).Detail!.Title);
     });
 
+    /// <summary>Edit in the browser's "Login saved" opens the login just saved over the browser, wherever keypaste's window is.</summary>
+    [Theory]
+    [InlineData(MainWindow.Behind, false)]
+    [InlineData(MainWindow.Behind, true)]
+    [InlineData(MainWindow.Hidden, false)]
+    [InlineData(MainWindow.NotStarted, false)]
+    public Task A_login_a_browser_just_saved_opens_from_its_Edit(MainWindow window, bool isMinimized) => With(window, async running =>
+    {
+        await Running.UnlockAsync(running.Form);
+        await Until(() => running.Root is ShellView);
+
+        if (isMinimized)
+        {
+            running.Main.WindowState = WindowState.Minimized;
+        }
+
+        await using var link = await running.LinkAsync();
+        var saved = await link.SaveLoginAsync(running.Save("https://shop.example/login"), Token);
+        Assert.Equal((BrowserOutcome.Done, BrowserWritten.Saved), (saved?.Outcome, saved?.Written));
+        var raised = running.Raised;
+
+        var shown = await link.ShowAsync(running.ShowSaved("https://shop.example/login", saved!.Uuid!), Token);
+
+        Assert.Equal((BrowserOutcome.Done, string.Empty), (shown?.Outcome, shown?.Reason));
+        Assert.Equal(raised + 1, running.Raised);
+        Assert.True(running.Main.IsVisible);
+        Assert.False(running.Main.IsActive, "the window took the keyboard from the browser");
+        Assert.Equal("dana", Assert.IsType<EntriesViewModel>(running.Shell.Content).Detail!.Username);
+    });
+
     /// <summary>The browser hears it is not shown while the person's own unsaved work asks first, and once the vault no longer holds it.</summary>
     [Fact]
     public Task A_login_a_browser_asks_to_see_is_not_called_shown_when_it_is_not() => With(MainWindow.Behind, async running =>
@@ -1056,6 +1087,26 @@ public sealed class BrowserUnlockCardTests
             Assert.True(answer.IsCompletedSuccessfully);
             return answer.GetAwaiter().GetResult();
         }
+
+        private string _session = string.Empty;
+
+        /// <summary>A paired browser's connection to the open vault.</summary>
+        internal async Task<BrowserLink> LinkAsync()
+        {
+            var session = App.Authority!.Session;
+            var vault = new PairingVault(session.Unlocked!, edit => SessionHost.Saved(session.WriteFor(session.Lifetime!, edit, changed => changed)));
+            Assert.True(App.Vaults!.Pairings.File.TryAdd([vault], "laptop", BrowserIdentity.ChromeWebStore, _key, Clock.GetUtcNow(), out var problem), problem);
+
+            var link = await BrowserLink.TryConnectAsync(Assert.IsType<AuthorityStatus.Serving>(App.Authority.Status).Endpoint, TimeSpan.FromSeconds(10), Token);
+            Assert.NotNull(link);
+            _session = (await link.AttachAsync(new AttachRequest(Vault) { Browser = BrowserIdentity.ChromeWebStore.Caller }, Token))!.Session!;
+            Assert.Equal(BrowserOutcome.Done, (await link.CheckAsync(new BrowserCheckRequest("laptop", _key) { Vault = Vault, Session = _session }, Token))?.Outcome);
+            return link;
+        }
+
+        internal BrowserSaveRequest Save(string url) => new("laptop", _key, url, BrowserWrite.Automatic) { Username = "dana", Password = "pw-one", Vault = Vault, Session = _session };
+
+        internal BrowserShowRequest ShowSaved(string url, string uuid) => new(BrowserShow.Login) { Url = url, Uuid = uuid, Vault = Vault, Session = _session };
 
         internal async Task<UnlockCardWindow> ArmedCardAsync()
         {

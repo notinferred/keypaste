@@ -1071,7 +1071,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             })];
     }
 
-    /// <summary>Reads the vault again after a merge, a terminal's edit or an undo, and the open item too, which <see cref="Reload"/> leaves to the pane that made the change; a draft or an edit holds this off until its form closes.</summary>
+    /// <summary>Reads the vault again after a merge, a browser's, an agent's or a terminal's change, or an undo, and the open item too, which <see cref="Reload"/> leaves to the pane that made the change; a draft or an edit holds this off until its form closes.</summary>
     /// <remarks>A renamed item already has a new pane, and a removed one none.</remarks>
     internal void ShowChangeFromElsewhere()
     {
@@ -1083,6 +1083,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         _changeHeldOff = false;
         EndReveals?.Invoke();
+        Rereading?.Invoke();
 
         var open = Detail;
         Reload();
@@ -1091,7 +1092,15 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         {
             open.ReadAgain();
         }
+
+        Reread?.Invoke();
     }
+
+    /// <summary>Raised before the rows are replaced by a change from elsewhere, which would leave the keyboard on nothing and choose one item of several.</summary>
+    internal event Action? Rereading;
+
+    /// <summary>Raised once they are replaced, before the person can choose anything in them.</summary>
+    internal event Action? Reread;
 
     /// <summary>Shows an item an undo changed or put back, its open pane too, whose rows still hold what the change left; a form open by then stays, and the change shows once it closes.</summary>
     private void ShowPutBack(EntryName name, AppVaultSession vault)
@@ -1324,6 +1333,12 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>Opens an item the shell was asked to show, whether or not the list lists it; a name the vault no longer holds changes nothing.</summary>
     internal void ShowItem(EntryName name, AppVaultSession vault)
     {
+        // The item may have come while an open edit, which this leaves, held the list back.
+        if (_changeHeldOff)
+        {
+            ReadRows();
+        }
+
         if (_all.Any(row => row.Is(name) && SameVault(row, vault)))
         {
             SelectIfListed(name, vault);

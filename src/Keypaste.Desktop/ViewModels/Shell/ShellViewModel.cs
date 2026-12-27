@@ -2226,6 +2226,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 session.WritingChanged += OnWritingChanged;
                 session.Merged += OnMerged;
                 session.Edited += OnEdited;
+                session.WrittenFromOutside += OnWrittenFromOutside;
                 session.QuickUnlockChanged += OnSetUpChanged;
                 session.Locked += ForgetRecentSearches;
                 session.Changes.Changed += OnCanChange;
@@ -2250,6 +2251,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         session.WritingChanged -= OnWritingChanged;
         session.Merged -= OnMerged;
         session.Edited -= OnEdited;
+        session.WrittenFromOutside -= OnWrittenFromOutside;
         session.QuickUnlockChanged -= OnSetUpChanged;
         session.Locked -= ForgetRecentSearches;
         session.Changes.Changed -= OnCanChange;
@@ -2788,10 +2790,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     });
 
-    /// <summary>
-    /// Says a change you allowed from a terminal is saved, and shows it on the screen open now, unless
-    /// you are editing the item there, whose form is left as it is.
-    /// </summary>
     /// <summary>A rule changed in this app may give agents a guessed field without asking, or stop giving one, so Security checks again.</summary>
     private void OnRulesChanged(object? sender, EventArgs e) => Post(() =>
     {
@@ -2839,12 +2837,17 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     private void OnTerminalEdited(object? sender, EditDone done) => Post(() =>
+        ShowDone($"Saved keypaste {TerminalEdit.VerbOf(done.Action)} for {EntryNameSanitizer.SanitizePath(done.Item).Text}"));
+
+    private void OnWrittenFromOutside(object? sender, EventArgs e) => Post(() =>
     {
-        ShowDone($"Saved keypaste {TerminalEdit.VerbOf(done.Action)} for {EntryNameSanitizer.SanitizePath(done.Item).Text}");
-        ShowChangeInView();
+        if (sender is AppVaultSession session && ReadsVault(session))
+        {
+            ShowChangeInView();
+        }
     });
 
-    /// <summary>Shows a change made outside the screen in view on it: a terminal's edit, or an Undo pressed after its project was left.</summary>
+    /// <summary>Shows a change made outside the screen in view on it: a browser's, an agent's or a terminal's, or an Undo pressed after its project was left.</summary>
     private void ShowChangeInView()
     {
         switch (Content)

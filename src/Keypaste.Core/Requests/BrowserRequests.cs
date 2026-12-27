@@ -176,11 +176,14 @@ public static class BrowserFeatures
     /// </summary>
     public const string NeverSites = "never-sites";
 
+    /// <summary>A pick's fill may say that the page's name box asks only for an email (<see cref="BrowserReleaseRequest.EmailOnly"/>).</summary>
+    public const string FillEmail = "fill-email";
+
     /// <summary>The most features an attachment is told.</summary>
     public const int MaximumCount = 16;
 
     /// <summary>Every feature this owner decides.</summary>
-    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, Generator, Saves, Email, Codes, HasCode, NeverSites];
+    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, Generator, Saves, Email, Codes, HasCode, NeverSites, FillEmail];
 }
 
 /// <summary>Asks the vault's owner to fill the one login the person picked in a page's list, under the one pairing the relay checked.</summary>
@@ -202,16 +205,25 @@ public sealed record BrowserReleaseRequest(string Pairing, string Identification
     /// <summary>Whether this fill continues the last one, as the extension kept it for its tab, with no list and no pick of its own.</summary>
     public bool Continued { get; init; }
 
+    /// <summary>Whether the page's name box asks only for an email, so the login's saved email may go there in its username's place; only with a pick (<see cref="MayBeEmailOnly"/>).</summary>
+    public bool EmailOnly { get; init; }
+
     /// <summary>The vault this connection attached to.</summary>
     public string Vault { get; init; } = string.Empty;
 
     /// <summary>The session this connection attached to.</summary>
     public string Session { get; init; } = string.Empty;
 
+    /// <summary>Whether a fill may ask for an email: the person's own pick, on a page that shows a name box.</summary>
+    /// <param name="fill">The parts the page shows.</param>
+    /// <param name="continued">Whether it continues the last fill, with no pick of its own.</param>
+    /// <returns><see langword="true"/> when <see cref="EmailOnly"/> may be asked.</returns>
+    public static bool MayBeEmailOnly(BrowserFill fill, bool continued) => !continued && fill != BrowserFill.Password;
+
     /// <summary>A description with the key left out.</summary>
     /// <returns>The pairing, the page and the item.</returns>
     public override string ToString() =>
-        $"BrowserReleaseRequest {{ Pairing = {Pairing}, Url = {Url}, SubmitUrl = {SubmitUrl}, TopUrl = {TopUrl}, Uuid = {Uuid}, Fill = {Fill}, Continued = {Continued} }}";
+        $"BrowserReleaseRequest {{ Pairing = {Pairing}, Url = {Url}, SubmitUrl = {SubmitUrl}, TopUrl = {TopUrl}, Uuid = {Uuid}, Fill = {Fill}, Continued = {Continued}, EmailOnly = {EmailOnly} }}";
 }
 
 /// <summary>What a person asked keypaste to show from a page's list.</summary>
@@ -326,8 +338,8 @@ public sealed record BrowserNeverSitesReply(BrowserOutcome Outcome, string Reaso
     public override string ToString() => $"BrowserNeverSitesReply {{ Outcome = {Outcome}, Count = {Sites.Count} }}";
 }
 
-/// <summary>One login released to a browser: of an item's username and password those the page shows, its title and its UUID, and nothing else of it.</summary>
-/// <param name="Login">The item's username, or empty when the page shows no username field.</param>
+/// <summary>One login released to a browser: of an item's username and password those the page shows, with its email in the username's place where the page asks only for one, its title and its UUID, and nothing else of it.</summary>
+/// <param name="Login">The item's username, or its email in that one's place, or empty when the page shows no username field.</param>
 /// <param name="Password">The item's password, or empty when the page shows no password field.</param>
 /// <param name="Name">The item's title.</param>
 /// <param name="Uuid">The item's UUID, as KeePassXC writes one.</param>

@@ -528,6 +528,8 @@
   <data name="WhatKeypasteSends" xml:space="preserve"><value>What keypaste sends.</value></data>
   <data name="ViewTheReportValue" xml:space="preserve"><value>View the report {0}</value></data>
   <data name="RevokeEllipsis" xml:space="preserve"><value>Revoke…</value></data>
+  <data name="CheckedAtValueButNotNLinks" xml:space="preserve"><value>Checked {1} · {0} links couldn't be checked</value></data>
+  <data name="CheckedAtValueButNotNLinksOne" xml:space="preserve"><value>Checked {1} · {0} link couldn't be checked</value></data>
   <data name="NotCheckedYet" xml:space="preserve"><value>Not checked yet</value></data>
   <data name="NoLinksYet" xml:space="preserve"><value>No links yet</value></data>
   <data name="ChooseShareInAnItemsMenuToMakeOne" xml:space="preserve"><value>Choose Share… in an item&apos;s ⋯ menu to make one.</value></data>

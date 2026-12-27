@@ -254,6 +254,27 @@ public sealed class ApproverBrowserProtocolTests
     }
 
     [Fact]
+    public void Only_the_pick_of_one_login_may_say_that_the_page_asks_for_an_email()
+    {
+        var pick = new BrowserReleaseRequest("laptop", _key, "https://github.com/", "0123456789abcdef0123456789abcdef") { EmailOnly = true, Vault = "/v.kdbx", Session = "s" };
+
+        foreach (var asked in new[] { pick, pick with { Fill = BrowserFill.Username } })
+        {
+            Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(asked), out BrowserReleaseRequest? decoded));
+            Assert.Equal(asked, decoded);
+        }
+
+        // Any other fill is the frame it always was.
+        Assert.DoesNotContain("email_only", System.Text.Encoding.UTF8.GetString(ApproverProtocol.Encode(pick with { EmailOnly = false })), StringComparison.Ordinal);
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(pick with { Fill = BrowserFill.Password }), out BrowserReleaseRequest? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(pick with { Continued = true }), out BrowserReleaseRequest? _));
+
+        var list = """{"kind":"browser-list","vault":"/v.kdbx","session":"s","pairing":"laptop","identification_key":"k","url":"https://github.com/"}""";
+        Assert.True(ApproverProtocol.TryDecode(ApproverFrame.Versioned(list), out BrowserListRequest? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverFrame.Versioned(list.Replace("}", ""","email_only":true}""", StringComparison.Ordinal)), out BrowserListRequest? _));
+    }
+
+    [Fact]
     public void A_fill_reply_round_trips_where_it_continues_and_an_older_owner_s_none()
     {
         var login = new BrowserLogin("ada", string.Empty, "GitHub", "0123456789abcdef0123456789abcdef");

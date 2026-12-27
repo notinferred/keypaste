@@ -542,8 +542,8 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // The passphrase can change while the terms are asked, and Try again comes here too. One wiped since would leave the link without any.
-        if (!PassphraseFits)
+        // The sheet can close or its passphrase change while the terms are asked, and Try again comes here too.
+        if (_closed || !PassphraseFits)
         {
             return;
         }
@@ -563,8 +563,8 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         var request = new ShareRequest(entry, contents, TtlOf(_ttl), Views, passphrase, null);
         var outcome = await _service.CreateAsync(vault, request, CancellationToken.None).ConfigureAwait(true);
 
-        // A lock closed this sheet and the clipboard while the link was saved; Shared links lists it after the unlock.
-        if (unlock is not { IsLive: true })
+        // Closed while the link was made, by the person or by a lock that closed the clipboard too: a link that was made is in Shared links.
+        if (_closed || unlock is not { IsLive: true })
         {
             return;
         }
@@ -797,9 +797,11 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
             return false;
         }
 
-        CheckedText = answers.Count > 0 && answers.Values.All(answer => answer.Status == "unknown")
-            ? "Couldn't check the links"
-            : $"Checked {PersonTime.Clock(_session.Clock.GetLocalNow())}";
+        var failed = answers.Values.Count(answer => answer.Status == "unknown");
+        var at = PersonTime.Clock(_session.Clock.GetLocalNow());
+        CheckedText = failed == 0 ? $"Checked {at}"
+            : failed == answers.Count ? "Couldn't check the links"
+            : UseText.CheckedButNot(failed, at);
         Learn(answers);
         return true;
     }

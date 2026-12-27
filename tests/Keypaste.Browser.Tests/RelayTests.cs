@@ -321,6 +321,48 @@ public sealed class RelayTests
     }
 
     [Fact]
+    public async Task A_press_to_unlock_lets_the_app_come_in_front_once_before_it_hears_of_the_request_T7()
+    {
+        await using var rig = await RelayRig.KeyedAsync(owner: false);
+        var key = Key();
+        var unlocks = new BrowserUnlocks(Paired(rig, key), new WaitingToUnlock(TimeProvider.System), TimeProvider.System);
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var app = BrowserUnlockEndpoint.Listen(rig.UnlockName, rig.Identity, unlocks, _ =>
+        {
+            rig.Steps.Enqueue("held");
+            held.TrySetResult();
+        }, _ => { });
+
+        var asking = rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+        await held.Task.WaitAsync(_wait, Token);
+        rig.Owner.Listen();
+        unlocks.Waiting.Unlocked(rig.VaultPath);
+        await asking.WaitAsync(_wait, Token);
+
+        // The relay asked how the unlock stands meanwhile, which passes nothing.
+        Assert.Equal(["passed", "held"], rig.Steps);
+    }
+
+    [Fact]
+    public async Task A_request_nobody_pressed_to_unlock_for_never_lets_the_app_come_in_front_T7()
+    {
+        await using var rig = await RelayRig.KeyedAsync(owner: false);
+        var key = Key();
+        var unlocks = new BrowserUnlocks(Paired(rig, key), new WaitingToUnlock(TimeProvider.System), TimeProvider.System);
+        using var app = BrowserUnlockEndpoint.Listen(rig.UnlockName, rig.Identity, unlocks, _ => rig.Steps.Enqueue("held"), _ => { });
+        using var locked = LockedAppEndpoint.Listen(rig.LockedAppName, rig.Identity, new WaitingToUnlock(TimeProvider.System), _ => { }, _ => { });
+
+        await rig.Browser.RequestAsync("get-databasehash", null, Token);
+        await rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: false, Token);
+
+        Assert.Empty(rig.Steps);
+
+        await rig.Browser.RequestAsync("get-databasehash", null, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+
+        Assert.Equal(["passed"], rig.Steps);
+    }
+
+    [Fact]
     public async Task With_keypaste_closed_a_click_that_asks_to_unlock_starts_the_app_beside_the_relay_once_and_finishes_once_unlocked_S0008c()
     {
         var key = Key();
@@ -346,6 +388,33 @@ public sealed class RelayTests
         Assert.Null(list.ErrorCode);
         Assert.Equal("GitHub", (string?)list.Message!["entries"]![0]!["name"]);
         Assert.Equal(1, app.Starts);
+    }
+
+    [Fact]
+    public async Task After_keypaste_was_ended_by_force_a_click_waits_for_the_app_it_starts_and_finishes_once_unlocked()
+    {
+        var key = Key();
+        var held = new TaskCompletionSource<BrowserUnlockHeld>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var app = new FakeAppStarter(() => null);
+        await using var rig = await RelayRig.KeyedAsync(app, owner: false);
+        using var left = new LeftSocket(rig.UnlockName);
+        rig.Owner.ListReply = new BrowserListReply(BrowserOutcome.Done, string.Empty) { Site = "github.com", Names = [new BrowserLoginName("0123456789abcdef0123456789abcdef", "GitHub", "ada")] };
+
+        var asking = rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+        await Eventually.HoldsAsync(() => app.Starts == 1, _wait, "the app was not started");
+
+        // As long as a real app takes to open, which outlasts every try at the socket left behind.
+        await Task.Delay(TimeSpan.FromSeconds(1), Token);
+        Assert.False(asking.IsCompleted, "the page was answered before the started app listened");
+        var unlocks = new BrowserUnlocks(Paired(rig, key), new WaitingToUnlock(TimeProvider.System), TimeProvider.System);
+        using var opened = BrowserUnlockEndpoint.Listen(rig.UnlockName, rig.Identity, unlocks, shown => held.TrySetResult(shown), _ => { });
+        await held.Task.WaitAsync(_wait, Token);
+        rig.Owner.Listen();
+        unlocks.Waiting.Unlocked(rig.VaultPath);
+        var list = await asking.WaitAsync(_wait, Token);
+
+        Assert.Null(list.ErrorCode);
+        Assert.Equal("GitHub", (string?)list.Message!["entries"]![0]!["name"]);
     }
 
     [Fact]
@@ -1710,6 +1779,45 @@ public sealed class RelayTests
 
         Assert.Equal("6", answer.ErrorCode);
         Assert.Equal(asked, rig.Owner.Asked.Count);
+    }
+
+    [Theory]
+    [InlineData("get-login", "true", null, null, true, null)]
+    [InlineData("get-login", "true", "username", null, true, null)]
+    [InlineData("get-login", "true", "password", null, true, "6")]
+    [InlineData("get-login", "true", "username", "true", true, "6")]
+    [InlineData("get-login", "false", null, null, true, "6")]
+    [InlineData("get-login", "true", null, null, false, "6")]
+    [InlineData("get-logins", "true", null, null, true, "6")]
+    [InlineData("get-totp", "true", null, null, true, "6")]
+    [InlineData("has-code", "true", null, null, true, "6")]
+    public async Task That_a_page_asks_for_an_email_reaches_the_owner_only_with_the_pick_of_one_login(string action, string value, string? fill, string? continued, bool decides, string? error)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = decides ? BrowserFeatures.All : [.. BrowserFeatures.All.Where(feature => feature != BrowserFeatures.FillEmail)];
+        rig.Owner.FillReply = new BrowserFillReply(BrowserOutcome.Done, string.Empty) { Logins = [new BrowserLogin("dana@mail.example", "s3cret", "Shop", "0123456789abcdef0123456789abcdef")] };
+        await CheckAsync(rig, Key());
+        var asked = rig.Owner.Asked.Count;
+        var fields = new JsonObject { ["url"] = "https://shop.example/", ["uuid"] = "0123456789abcdef0123456789abcdef", ["emailOnly"] = value };
+
+        foreach (var (member, given) in new[] { ("fill", fill), ("continued", continued) })
+        {
+            if (given is not null)
+            {
+                fields[member] = given;
+            }
+        }
+
+        var answer = await rig.Browser.RequestAsync(action, fields, Token);
+
+        Assert.Equal(error, answer.ErrorCode);
+        Assert.Equal(error is null ? asked + 1 : asked, rig.Owner.Asked.Count);
+
+        if (error is null)
+        {
+            Assert.True(Assert.IsType<BrowserReleaseRequest>(rig.Owner.Asked[^1]).EmailOnly);
+            Assert.Equal("dana@mail.example", (string?)answer.Message!["entries"]![0]!["login"]);
+        }
     }
 
     [Fact]
