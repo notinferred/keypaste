@@ -158,7 +158,7 @@ internal static class McpAudit
     /// <para>
     /// <b>It waits, because a tool call can overtake the handshake.</b> A client that writes <c>initialize</c>,
     /// <c>notifications/initialized</c> and a tool call in one go — which is legal, and which
-    /// <c>verify-approval-e2e.sh</c> and <c>verify-policy-e2e.sh</c> both do — was being refused as
+    /// <c>verify-log-chain.sh</c> does — was being refused as
     /// though it had never introduced itself, because nothing orders the tool call after the
     /// handler that publishes <c>ClientInfo</c>; this has been observed on macOS NativeAOT builds.
     /// </para>

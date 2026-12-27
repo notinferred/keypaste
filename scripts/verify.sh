@@ -378,18 +378,18 @@ test_backend() {
   test_cultures
 }
 # One process drives one headless UI thread, so Desktop.Tests runs as processes split by the times its test reports measure
-# (scripts/slowest-tests.sh): the screen renderer, the rest of rendering, the views, everything else and, on Linux alone, the
-# state checks. The rendering ones are the desktop-screens profile's and the others desktop-app's.
+# (scripts/slowest-tests.sh): the screen renderer, the rest of rendering, the item views, the other views, everything else and,
+# on Linux alone, the state checks. The rendering ones are the desktop-screens profile's and the others desktop-app's.
 # A trailing * takes the folders under a namespace too, whose tests would otherwise all fall to everything else.
 # No shard runs ScreenExport, which only writes files for export-screenshots.py and skips without its folder.
-# Four is the most the 3-core macOS runner takes before the shards slow each other more than they gain.
+item_views='Keypaste.Desktop.Tests.Views.Items*'
 app_test_shards=(
   "--filter-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer"
   "--filter-namespace Keypaste.Desktop.Tests.Rendering* --filter-not-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer Keypaste.Desktop.Tests.Rendering.StateChecks Keypaste.Desktop.Tests.Rendering.ScreenExport"
-  "--filter-namespace Keypaste.Desktop.Tests.Views*"
+  "--filter-namespace Keypaste.Desktop.Tests.Views* --filter-not-namespace $item_views"
   "--filter-not-namespace Keypaste.Desktop.Tests.Rendering* Keypaste.Desktop.Tests.Views*"
 )
-app_test_shard_names=(ScreenRenderer 'other rendering' views 'everything else')
+app_test_shard_names=(ScreenRenderer 'other rendering' 'other views' 'everything else')
 app_test_shard_parts=(screens screens app app)
 # StateChecks is marked Needs=LinuxOnly, so elsewhere its process would find no test to run.
 if [ "$(uname -s)" = Linux ]; then
@@ -411,14 +411,25 @@ test_desktop() {
       --filter-trait Needs=Alone --minimum-expected-tests "$app_tests_alone" --fail-skips on "${test_options[@]}" || code=$?
   fi
   mkdir -p artifacts/test-logs
+  # Four processes are the most the 3-core macOS runner takes before they slow each other more than they gain, so its one
+  # run of every shard keeps the views in one process.
+  local shards=("${app_test_shards[@]}") names=("${app_test_shard_names[@]}") parts=("${app_test_shard_parts[@]}")
+  if [ -z "$part" ] && [ "$(uname -s)" = Darwin ]; then
+    shards[2]="--filter-namespace Keypaste.Desktop.Tests.Views*"
+    names[2]=views
+  else
+    shards+=("--filter-namespace $item_views")
+    names+=('item views')
+    parts+=(app)
+  fi
   # Needs=LinuxOnly marks tests that draw the same on every system, which only Linux runs.
   local elsewhere=(--filter-not-trait Needs=Alone)
   if [ "$(uname -s)" != Linux ]; then elsewhere+=(Needs=LinuxOnly); fi
-  for i in "${!app_test_shards[@]}"; do
-    [ -z "$part" ] || [ "${app_test_shard_parts[$i]}" = "$part" ] || continue
-    read -r -a shard <<<"${app_test_shards[$i]}"
+  for i in "${!shards[@]}"; do
+    [ -z "$part" ] || [ "${parts[$i]}" = "$part" ] || continue
+    read -r -a shard <<<"${shards[$i]}"
     # Run directly: under dotnet test the test program starts no hang-dump controller, so --hangdump never fires.
-    run_tests "test Desktop.Tests shard $i (${app_test_shard_names[$i]})" dotnet artifacts/bin/Keypaste.Desktop.Tests/release/Keypaste.Desktop.Tests.dll \
+    run_tests "test Desktop.Tests shard $i (${names[$i]})" dotnet artifacts/bin/Keypaste.Desktop.Tests/release/Keypaste.Desktop.Tests.dll \
       "${shard[@]}" "${elsewhere[@]}" --hangdump --hangdump-timeout 20m --hangdump-type mini --results-directory "$PWD/artifacts/test-logs/app-$i" \
       --report-xunit-trx --report-xunit-trx-filename "app-$i.trx" \
       >"artifacts/test-logs/app-$i.log" 2>&1 &

@@ -133,7 +133,21 @@ public sealed class ProjectEnvFileJourneyTests
             Assert.Equal(1, project.Table.ChangeCount);
             Assert.DoesNotContain(value, File.ReadAllText(env), StringComparison.Ordinal);
             Press(main, Named<Button>(main, "SaveChanges"));
-            await Until(() => !project.Table.HasChanges && File.ReadAllText(env).Contains(value, StringComparison.Ordinal), () => "the file did not follow the change");
+            await Until(() => !project.Table.HasChanges && EnvIfReadable()?.Contains(value, StringComparison.Ordinal) == true, () => "the file did not follow the change");
+        }
+
+        // On Windows the file is missing or in use for a moment as keypaste replaces it, and a read that didn't share it would stop the replacement.
+        string? EnvIfReadable()
+        {
+            try
+            {
+                using var reader = new StreamReader(new FileStream(env, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+                return reader.ReadToEnd();
+            }
+            catch (IOException)
+            {
+                return null;
+            }
         }
 
         void AssertFile(string environment, params string[] lines)

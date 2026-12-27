@@ -172,7 +172,7 @@ public sealed class LocalUseTests
         app.WaitForOutput("^screen shell");
         app.Send($"copy {_entry}");
         app.WaitForOutput("^clipboard set");
-        Eventually.Holds(() => File.ReadAllLines(log).Any(line => line.StartsWith("request ", StringComparison.Ordinal)), RunningProcess.Wait, "the item's website was never asked for");
+        trap.WaitForConnection("the item's website was never asked for");
 
         using (var bridge = McpBridge.Start(workspace))
         {
@@ -284,6 +284,9 @@ public sealed class LocalUseTests
             var address = new IPAddress(bytes.AsSpan(start, length));
             return (bytes[0] << 8 | bytes[1]) == Port && IPAddress.IsLoopback(address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address);
         }
+
+        /// <summary>Waits until a connection has been accepted and read; a request is in the app's record before its connection is here.</summary>
+        internal void WaitForConnection(string never) => Eventually.Holds(() => !_seen.IsEmpty, RunningProcess.Wait, never);
 
         /// <summary>The first line of every connection made so far, once each has been read.</summary>
         internal IReadOnlyList<string> Settled()

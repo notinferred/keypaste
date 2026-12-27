@@ -215,7 +215,7 @@ jobs:
       matrix:
         os: ${{ fromJSON(needs.plan.outputs.every_runner == 'true' && '["ubuntu-24.04","windows-2025"]' || '["ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -472,9 +472,11 @@ jobs:
           persist-credentials: false
           submodules: true
 
+      # The format job writes Linux's packages and the backend's Windows job writes Windows', so this one writes only where
+      # neither does: a second writer packs the whole cache, minutes on Windows, for an entry it finds taken.
       - uses: ./.github/actions/setup
         with:
-          nuget-cache: save
+          nuget-cache: ${{ runner.os == 'Windows' && needs.plan.outputs.backend != 'true' && 'save' || 'restore' }}
           native-libraries: save
 
       - name: Restore, build and test desktop and consistency, but the drawn screens
@@ -605,9 +607,10 @@ jobs:
           persist-credentials: false
           submodules: true
 
+      # The macos job writes the packages wherever the plan runs it.
       - uses: ./.github/actions/setup
         with:
-          nuget-cache: save
+          nuget-cache: ${{ needs.plan.outputs.backend != 'true' && 'save' || 'restore' }}
           native-libraries: save
 
       - name: Install GNU timeout

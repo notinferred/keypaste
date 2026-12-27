@@ -152,7 +152,7 @@ public sealed class TrashLookAlikeTests : IDisposable
 
         var acting = restores ? trash.RestoreCommand.ExecuteAsync(null) : trash.ConfirmPurgeCommand.ExecuteAsync(null);
         var locking = Task.Run(() => context.Session.Lock(VaultLockReason.Manual), TestContext.Current.CancellationToken);
-        await Task.Delay(500, TestContext.Current.CancellationToken);
+        await Eventually.HoldsAsync(() => !context.Session.IsUnlocked, TimeSpan.FromSeconds(10), "the lock never closed the vault");
         gate.Set();
         await first;
         await acting;

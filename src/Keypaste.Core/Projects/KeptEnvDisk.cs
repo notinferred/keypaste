@@ -41,7 +41,8 @@ public enum KeptEnvDiskProblem
 
 /// <summary>
 /// Reads and writes a project folder's <c>.env</c>: each write is made ready in a folder of its own beside the file, which Git never
-/// takes, and changes places with the file in one step, so that what came out can be checked and put back.
+/// takes, and changes places with the file, so that what came out can be checked and put back. macOS and Linux exchange the two in one
+/// step; Windows moves the old one out and then the new one in, so for a moment the file is missing or in use.
 /// </summary>
 internal static class KeptEnvDisk
 {
