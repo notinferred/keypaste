@@ -44,7 +44,6 @@ public sealed class LostProjectTagCheckTests : IDisposable
         Assert.Equal(vault.EntryUuid(_stripe), lost.EntryUuid);
         Assert.Equal("env:billing:prod", lost.Tag);
         Assert.Equal(("billing", "prod"), (lost.Project, lost.Environment));
-        Assert.True(lost.Protects);
         Assert.Equal(_first, lost.LostUtc);
     }
 
@@ -77,7 +76,7 @@ public sealed class LostProjectTagCheckTests : IDisposable
         EditElsewhere("Stripe", _first, entry => entry.Tags = []);
         ForeignEdit.InFile(VaultPath, _master, database =>
         {
-            var entry = database.RootGroup.GetEntries(true).Single();
+            var entry = database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == "Stripe");
             entry.History.GetAt(entry.History.UCount - 1).CustomData.Set(mark, "1");
         });
 
@@ -93,7 +92,7 @@ public sealed class LostProjectTagCheckTests : IDisposable
         Seed("env:billing", "kept");
         ForeignEdit.InFile(VaultPath, _master, database =>
         {
-            var entry = database.RootGroup.GetEntries(true).Single();
+            var entry = database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == "Stripe");
             entry.CustomData.Set("acaf.agent-created", $"{entry.Uuid.ToHexString()} claude-code");
         });
 

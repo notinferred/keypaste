@@ -34,10 +34,15 @@ public sealed class UseTextTests
         ["Plural.count"] = "the helper itself, whose forms its callers give; each sentence built on it is walked as its own method",
         ["NotKeypastesCounted.count"] = "said only past the few files a line names, so never of one",
         ["SavedRulesNeedLength.needed"] = "said only of a password too short for its rules, whose length is at least 8, so never of one",
-        ["SaveCounts.added"] = "a button's count after its verb: Add 1",
-        ["SaveCounts.replaced"] = "a button's count after its verb: Replace 1",
+        ["EnvironmentsShown.shown"] = "the noun counts all the environments, not those shown: 1 of 3 environments",
+        ["EnvironmentsShown.all"] = "never one: said only while some of the environments are hidden",
+        ["Plus.count"] = "the number alone, where a cell has no room for its noun: +1",
+        ["CountMissing.count"] = "an adjective after the number, the same for every count: 1 missing, 2 missing",
+        ["OnItems.count"] = "never one: said only of a key held by several items",
+        ["More.count"] = "never one: a list names three keys in full, so at least two are left out",
         ["AndMore.count"] = "the lines left out, with no noun after the number: and 1 more, and 2 more; said only when some are left out",
-        ["ConnectTools.count"] = "never one: a single tool's button names it instead, Connect Cursor",
+        ["SomeOf.some"] = "the ones ticked of a total, with no noun after either number: 1 of 7",
+        ["SomeOf.all"] = "the total itself, with no noun after it: 1 of 1",
         ["FolderNamedMoreThanOnce.count"] = "never one: said only of a folder path the vault holds more than once",
         ["VaultsOpen.count"] = "a count before open, a word that is the same for every count: 1 open, 2 open",
     };
@@ -107,13 +112,16 @@ public sealed class UseTextTests
 
     /// <summary>The notice after an upgrade has a line for each thing it changed and none for what it didn't; rules reset alone are the notice.</summary>
     [Theory]
-    [InlineData(14, 5, 3, "Vault upgraded. Update keypaste on your other devices.\n14 fields got a type: check the guesses.\n5 project variables became items of their own.\n3 agent rules were reset.")]
-    [InlineData(1, 1, 1, "Vault upgraded. Update keypaste on your other devices.\n1 field got a type: check the guess.\n1 project variable became an item of its own.\n1 agent rule was reset.")]
+    [InlineData(14, 5, 3, "Vault upgraded. Update keypaste on your other devices.\n14 fields got a type: check the guesses.\n5 project variables became items of their own.\n3 agent permissions were reset.")]
+    [InlineData(1, 1, 1, "Vault upgraded. Update keypaste on your other devices.\n1 field got a type: check the guess.\n1 project variable became an item of its own.\n1 agent permission was reset.")]
     [InlineData(0, 0, 0, "Vault upgraded. Update keypaste on your other devices.")]
-    [InlineData(null, 0, 2, "2 agent rules were reset.")]
+    [InlineData(null, 0, 2, "2 agent permissions were reset.")]
+    [InlineData(null, 0, 2, "2 agent permissions were reset. Your Blocks stayed, as Never.", true)]
+    [InlineData(null, 0, 1, "1 agent permission was reset. Your Blocks stayed, as Never.", true)]
+    [InlineData(null, 0, 0, null, true)]
     [InlineData(null, 0, 0, null)]
-    public void An_upgrade_is_told_in_a_line_for_each_change(int? fields, int variables, int rules, string? said) =>
-        Assert.Equal(said, UseText.Upgraded(new UnlockUpgrade(fields is { } typed ? new VaultUpgradeReport(typed, variables, null) : null, rules)));
+    public void An_upgrade_is_told_in_a_line_for_each_change(int? fields, int variables, int rules, string? said, bool blocks = false) =>
+        Assert.Equal(said, UseText.Upgraded(new UnlockUpgrade(fields is { } typed ? new VaultUpgradeReport(typed, variables, null) : null, rules, blocks)));
 
     [Fact]
     public void Every_count_sentence_is_walked()

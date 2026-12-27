@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -65,9 +66,9 @@ internal class RevealedValue : Control
     internal static readonly StyledProperty<FontFamily?> ShownFontFamilyProperty =
         AvaloniaProperty.Register<RevealedValue, FontFamily?>(nameof(ShownFontFamily));
 
-    /// <summary>The size to draw at: a masked value stays at 14px or larger.</summary>
+    /// <summary>The size to draw at: a masked value stays at 14px or larger. Until a style sets it, it is the platform's own text size, as text of size 0 can't be measured.</summary>
     internal static readonly StyledProperty<double> FontSizeProperty =
-        AvaloniaProperty.Register<RevealedValue, double>(nameof(FontSize));
+        AvaloniaProperty.Register<RevealedValue, double>(nameof(FontSize), TextElement.FontSizeProperty.GetDefaultValue(typeof(TextBlock)));
 
     /// <summary>Optional type size for the revealed text, leaving the mask at its own size.</summary>
     internal static readonly StyledProperty<double?> ShownFontSizeProperty =

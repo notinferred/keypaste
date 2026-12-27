@@ -23,8 +23,45 @@ public abstract record McpSetupStep
 public sealed record McpClientCommand(McpClientProgram Program, string Shown, IReadOnlyList<string> Arguments, bool MayFail) : McpSetupStep
 {
     /// <inheritdoc/>
-    /// <remarks>The command as a person would type it, each argument that needs it quoted.</remarks>
+    /// <remarks>The command as a person would type it, each argument that needs it quoted as <see cref="TypedCommand"/> does.</remarks>
     public override string Display => Quoted([Shown, .. Arguments]);
+
+    /// <summary>Gets <see cref="Display"/> over several lines, each option after the first starting its own.</summary>
+    /// <remarks>Selected and pasted it is still one command, except on Windows, whose terminals have no way in common to carry a line on.</remarks>
+    public string DisplayOverLines
+    {
+        get
+        {
+            var asTyped = CanBePasted;
+            List<List<string>> lines = [[Shown]];
+            var hasOption = false;
+
+            foreach (var argument in Arguments)
+            {
+                if (argument.StartsWith("--", StringComparison.Ordinal))
+                {
+                    if (hasOption)
+                    {
+                        lines.Add([]);
+                    }
+
+                    hasOption = true;
+                }
+
+                lines[^1].Add(argument);
+            }
+
+            return string.Join(
+                Platform == McpClientPlatform.Windows ? "\n  " : " \\\n  ",
+                lines.Select(words => asTyped ? Quoted(words) : string.Join(' ', words.Select(Quote))));
+        }
+    }
+
+    /// <summary>Gets whose terminals <see cref="Display"/> is quoted for.</summary>
+    public McpClientPlatform Platform { get; init; } = McpClientMachine.CurrentPlatform;
+
+    /// <summary>Gets whether <see cref="Display"/>, pasted into a terminal, runs exactly this command.</summary>
+    public bool CanBePasted => TypedCommand.TryWrite([Shown, .. Arguments], Platform, out _);
 
     /// <summary>Gets the whole argv the runner is given, the resolved program first.</summary>
     public IReadOnlyList<string> Started => [Program.FileName, .. Program.Prefix, .. Arguments];
@@ -32,7 +69,9 @@ public sealed record McpClientCommand(McpClientProgram Program, string Shown, IR
     /// <summary>Gets <see cref="Started"/> quoted as <see cref="Display"/> is.</summary>
     public string StartedDisplay => Quoted(Started);
 
-    private static string Quoted(IEnumerable<string> words) => string.Join(' ', words.Select(Quote));
+    // Words no terminal line can carry are quoted to be read, not pasted.
+    private string Quoted(IReadOnlyList<string> words) =>
+        TypedCommand.TryWrite(words, Platform, out var line) ? line : string.Join(' ', words.Select(Quote));
 
     private static string Quote(string value) =>
         value.Length > 0 && !value.Any(c => char.IsWhiteSpace(c) || c is '"' or '\'')
@@ -105,6 +144,18 @@ public sealed record McpSetupPlan(McpClient Client, McpSetupAction Action, IRead
     /// <summary>Gets whether this is a removal from a client that holds no keypaste entry.</summary>
     public bool IsNotConnected => Action == McpSetupAction.Remove && Steps.Count == 0;
 
+    /// <summary>This plan, also stopping the client's own question before <c>find</c> and <c>ask</c>; only for a person who chose that.</summary>
+    /// <param name="question">What the client's detection holds.</param>
+    public McpSetupPlan Stopping(McpOwnQuestion question)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+
+        return Steps.Any(step => step is McpOwnQuestionEdit) ? this : this with { Steps = [.. Steps, question.Edit(stops: true)] };
+    }
+
+    /// <summary>This plan without the removal of an earlier entry, for a client whose configuration was read and holds none.</summary>
+    public McpSetupPlan WithoutClearing() => this with { Steps = [.. Steps.Where(step => step is not McpClientCommand { MayFail: true })] };
+
     /// <summary>Gets the plan as the person reads it before confirming: one line per step.</summary>
     public string Display => IsNotConnected ? NothingToRemove : string.Join('\n', Steps.Select(step => step.Display));
 }
@@ -120,7 +171,14 @@ public sealed record McpClientDetection(
     bool Found,
     McpClientProgram? Program,
     string? ConfigPath,
-    string? Problem);
+    string? Problem)
+{
+    /// <summary>Gets where the client's own question before <c>find</c> and <c>ask</c> can be stopped; null where that isn't offered.</summary>
+    public McpOwnQuestion? OwnQuestion { get; init; }
+
+    /// <summary>Gets whether the client also has keypaste's extension, which brings the same tools as the entry keypaste writes.</summary>
+    public bool HasExtension { get; init; }
+}
 
 /// <summary>What running a plan did.</summary>
 public enum McpSetupStatus
@@ -149,6 +207,9 @@ public sealed record McpSetupResult(McpSetupStatus Status, string? Said, string?
 {
     /// <summary>Gets whether an earlier keypaste entry was removed before a later step failed, so the tool now holds none.</summary>
     public bool Removed { get; init; }
+
+    /// <summary>Gets why the client's own question was left as it was although the connection was made or removed, or null.</summary>
+    public string? OwnQuestionProblem { get; init; }
 }
 
 /// <summary>
@@ -172,15 +233,12 @@ public static class McpClientSetup
 
     private const string _exposeOption = "--expose";
 
-    /// <summary>What a bridge started with no <c>--expose</c> reaches.</summary>
-    private const string _defaultExposure = "tag:env:*";
-
     /// <summary>
-    /// The narrower <c>--expose</c> a tool's registration holds now, which connecting it again replaces with
-    /// <see cref="McpServerRegistration.WideExposure"/>; null when it reaches every item or its launch was not read.
+    /// The <c>--expose</c> a tool's registration holds now that names less than every item, which connecting it again leaves out; null when it
+    /// holds none or its launch was not read.
     /// </summary>
     /// <param name="launch">What the tool's keypaste entry starts now, or null.</param>
-    /// <returns>Its globs as a person types them, or the bridge's default for a <c>keypaste mcp</c> started with none.</returns>
+    /// <returns>Its globs as a person types them.</returns>
     public static string? NarrowerExposure(McpEntryLaunch? launch)
     {
         if (launch is null)
@@ -203,20 +261,14 @@ public static class McpClientSetup
             }
         }
 
-        if (globs.Count == 0)
-        {
-            return arguments.Contains("mcp", StringComparer.Ordinal) ? _defaultExposure : null;
-        }
-
-        return globs.Contains(McpServerRegistration.WideExposure, StringComparer.Ordinal) ? null : string.Join(' ', globs);
+        return globs.Count == 0 || globs.Contains(EntryExposure.DoubleStar, StringComparer.Ordinal) ? null : string.Join(' ', globs);
     }
 
-    /// <summary>What connecting a tool again tells the person when its registration's <c>--expose</c> is narrower than every item.</summary>
+    /// <summary>What connecting a tool again tells the person when its registration names less than every item.</summary>
     /// <param name="narrower">From <see cref="NarrowerExposure"/>.</param>
     /// <returns>One sentence, keypaste's words, without a full stop.</returns>
     public static string ExposureReplaced(string narrower) =>
-        $"this tool's narrower --expose {narrower} is replaced with {McpServerRegistration.WideExposure}, so its agent will see every item's title, group, tags and website; "
-        + "use Block on Every agent to keep kinds of values from it";
+        $"this tool's --expose {narrower} goes; what its agent can see is set in the keypaste app's Agents";
 
     /// <summary>Whether <paramref name="client"/> is installed on <paramref name="machine"/>, and how to reach it.</summary>
     /// <remarks>
@@ -255,7 +307,7 @@ public static class McpClientSetup
                 return problem is null ? absent : absent with { Found = true, Problem = problem };
             }
 
-            return absent with { Found = true, Program = program };
+            return absent with { Found = true, Program = program, OwnQuestion = McpOwnQuestion.Read(client, machine) };
         }
 
         if (client.Configuration is not { } location || !IsInstalled(client, location, machine))
@@ -269,7 +321,7 @@ public static class McpClientSetup
             ? $"{moved} is set, so {client.DisplayName} may keep its configuration where keypaste does not look"
             : path is null ? $"keypaste cannot tell where {client.DisplayName} keeps its configuration" : null;
 
-        return cannot is null ? absent with { Found = true, ConfigPath = path } : absent with { Found = true, Problem = cannot };
+        return cannot is null ? absent with { Found = true, ConfigPath = path, HasExtension = McpExtension.IsInstalled(client, path!) } : absent with { Found = true, Problem = cannot };
     }
 
     /// <summary>The plan that registers <paramref name="registration"/> with a client <see cref="Detect"/> found.</summary>
@@ -310,12 +362,18 @@ public static class McpClientSetup
 
         if (detection.Program is { } program)
         {
-            steps.Add(new McpClientCommand(program, client.Executable!, client.RemoveArguments(), MayFail: true));
-            steps.Add(new McpClientCommand(program, client.Executable!, client.AddArguments(registration), MayFail: false));
+            steps.Add(new McpClientCommand(program, client.Executable!, client.RemoveArguments(), MayFail: true) { Platform = detection.Platform });
+            steps.Add(new McpClientCommand(program, client.Executable!, client.AddArguments(registration), MayFail: false) { Platform = detection.Platform });
         }
         else
         {
             steps.Add(Edit(client, detection.ConfigPath!, registration.FileEntry(client.TypedEntry)));
+        }
+
+        // Codex's own removal takes everything under its entry, so what the person chose before is written again after the add.
+        if (detection.OwnQuestion is { Format: McpOwnQuestionFormat.ToolTables, IsStopped: true } stopped)
+        {
+            steps.Add(stopped.Edit(stops: true));
         }
 
         plan = new McpSetupPlan(client, McpSetupAction.Connect, steps);
@@ -339,16 +397,19 @@ public static class McpClientSetup
             throw new ArgumentException(unreachable, nameof(detection));
         }
 
+        // Before the entry goes: what is left of Codex's tables without it is an entry that starts nothing.
+        List<McpSetupStep> steps = detection.OwnQuestion is { IsStopped: true } stopped ? [stopped.Edit(stops: false)] : [];
+
         if (reading.Presence == McpEntryPresence.Absent)
         {
-            return new McpSetupPlan(client, McpSetupAction.Remove, []);
+            return new McpSetupPlan(client, McpSetupAction.Remove, steps);
         }
 
         McpSetupStep step = detection.Program is { } program
-            ? new McpClientCommand(program, client.Executable!, client.RemoveArguments(), MayFail: false)
+            ? new McpClientCommand(program, client.Executable!, client.RemoveArguments(), MayFail: false) { Platform = detection.Platform }
             : Edit(client, detection.ConfigPath!, entry: null);
 
-        return new McpSetupPlan(client, McpSetupAction.Remove, [step]);
+        return new McpSetupPlan(client, McpSetupAction.Remove, [.. steps, step]);
     }
 
     /// <summary>Runs exactly the plan's steps, in order, stopping at the first that fails.</summary>
@@ -364,6 +425,7 @@ public static class McpClientSetup
         }
 
         string? backup = null;
+        string? ownQuestion = null;
         var removed = false;
 
         foreach (var step in plan.Steps)
@@ -396,6 +458,10 @@ public static class McpClientSetup
 
                     break;
 
+                case McpOwnQuestionEdit question:
+                    ownQuestion = question.Apply().Problem;
+                    break;
+
                 case McpConfigEdit edit:
                     var outcome = McpConfigFile.Apply(edit);
                     backup ??= outcome.Backup;
@@ -414,7 +480,7 @@ public static class McpClientSetup
             }
         }
 
-        return new McpSetupResult(McpSetupStatus.Done, Said: null, backup);
+        return new McpSetupResult(McpSetupStatus.Done, Said: null, backup) { OwnQuestionProblem = ownQuestion };
     }
 
     /// <summary>Makes the link a client is registered through, and checks it starts this copy afterwards.</summary>

@@ -9,7 +9,7 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// A linked set is asked about whole, every time, and released whole or not at all: each field is still decided by its category, an
-/// item must be the anchor or one find_access links to it, and nothing is read until the person allowed it once (SECURITY.md law 2).
+/// item must be the anchor or one find links to it, and nothing is read until the person allowed it once (SECURITY.md law 2).
 /// </summary>
 [Trait("Level", "Unit")]
 public sealed class ApproverHandlerSetTests
@@ -29,6 +29,19 @@ public sealed class ApproverHandlerSetTests
     };
 
     [Fact]
+    public async Task AFieldAnItemLacks_RefusesTheSetUnasked()
+    {
+        using var fixture = new ApproverFixture();
+        fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        fixture.Source.Lacks.Add("notes");
+
+        var reply = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new(_bank, "notes")), "conn-1", Token);
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (reply.Decision, reply.Method));
+        Assert.Equal(0, fixture.Channel.Asked);
+    }
+
+    [Fact]
     public async Task AnAllowedSet_ReleasesEveryField_InTheOrderAsked_AfterOnePrompt()
     {
         using var fixture = new ApproverFixture();
@@ -39,14 +52,12 @@ public sealed class ApproverHandlerSetTests
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (reply.Decision, reply.Method));
         Assert.Equal([(_stripe, "password"), (_bank, "username"), (_stripe, "url")], reply.Fields.Select(field => (field.Entry, field.Field)));
         Assert.All(reply.Fields, field => Assert.Equal(ApproverFixture.Sentinel, field.Value));
-        Assert.Equal(1, fixture.Channel.SetsAsked);
         Assert.Equal(1, fixture.Channel.Asked);
         Assert.Equal(3, fixture.Source.Reads);
 
-        var prompt = fixture.Channel.LastSetPrompt!;
-        Assert.Equal([(_stripe, "password"), (_bank, "username"), (_stripe, "url")], prompt.Fields.Select(field => (field.Entry, field.Field)));
-        Assert.Equal("deploy billing to staging", prompt.Reason);
-        Assert.Equal(ApproverFixture.Agent, prompt.Label);
+        var asked = fixture.Channel.LastAsk!;
+        Assert.Equal((AskedFor.Read, "deploy billing to staging", ApproverFixture.Agent), (asked.For, asked.Reason, asked.Agent));
+        Assert.Equal([("STRIPE_KEY", "password"), ("bank", "username"), ("STRIPE_KEY", "url")], asked.Keys.Select(key => (key.Title, key.Field.Name)));
     }
 
     /// <summary>A set is never released by a rule alone: with every field's category Allow, the person is still asked.</summary>
@@ -54,27 +65,13 @@ public sealed class ApproverHandlerSetTests
     public async Task EveryFieldAllowed_StillAsksThePerson()
     {
         using var fixture = new ApproverFixture();
-        fixture.Rules.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Secret);
 
         var refused = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (refused.Decision, refused.Method));
-        Assert.Equal(1, fixture.Channel.SetsAsked);
+        Assert.Equal(1, fixture.Channel.Asked);
         Assert.Equal(0, fixture.Source.Reads);
-    }
-
-    [Fact]
-    public async Task ASetHoldingAProtectedEnvironment_IsAskedUnderAnAllow()
-    {
-        using var fixture = new ApproverFixture();
-        fixture.Rules.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
-        fixture.Source.Protected.Add(new EntryName("env/dev", "STRIPE_KEY"));
-        fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-
-        var reply = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
-
-        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (reply.Decision, reply.Method));
-        Assert.Equal(1, fixture.Channel.SetsAsked);
     }
 
     [Fact]
@@ -90,11 +87,12 @@ public sealed class ApproverHandlerSetTests
         Assert.Equal([_stripe, _bank], reply.Entries);
 
         // The person's no holds back a set naming either field, and the single request for one, without asking again.
+        fixture.Clock.Advance(TimeSpan.FromSeconds(20));
         var again = await fixture.Handler.RequestSetAsync(Set(new(_bank, "password"), new(_stripe, "username")), "conn-1", Token);
         var single = await fixture.Handler.RequestAsync(new CredentialRequest { Entry = _bank, Field = "password", Reason = "r", Exposure = ["**"], ClientLabel = ApproverFixture.Agent }, "conn-1", Token);
 
-        Assert.Equal(AuditMethod.Cooldown, again.Method);
-        Assert.Equal(AuditMethod.Cooldown, single.Method);
+        Assert.Equal((AuditMethod.Cooldown, ApproverFixture.RefusedLately), (again.Method, again.Reason));
+        Assert.Equal((AuditMethod.Cooldown, ApproverFixture.RefusedLately), (single.Method, single.Reason));
         Assert.Equal(1, fixture.Channel.Asked);
     }
 
@@ -104,12 +102,13 @@ public sealed class ApproverHandlerSetTests
     {
         using var fixture = new ApproverFixture();
         fixture.Channel.Answer = ApprovalAnswer.AlwaysAllowed;
+        var before = fixture.Rules.Rules;
 
         var reply = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
 
         Assert.Equal(AuditDecision.Denied, reply.Decision);
         Assert.Equal(0, fixture.Source.Reads);
-        Assert.Empty(fixture.Rules.Rules.Answers);
+        Assert.Equal(before, fixture.Rules.Rules);
     }
 
     [Fact]
@@ -117,7 +116,7 @@ public sealed class ApproverHandlerSetTests
     {
         using var fixture = new ApproverFixture();
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        fixture.Rules.Rules = AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Block);
+        fixture.Rules.Rules = TestRules.Open.Saying(FieldType.Note, AccessRule.Block);
 
         var reply = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new(_bank, "notes")), "conn-1", Token);
 
@@ -148,11 +147,13 @@ public sealed class ApproverHandlerSetTests
         using var fixture = new ApproverFixture();
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
 
-        var hidden = await fixture.Handler.RequestSetAsync(Set() with { Exposure = ["env/**"] }, "conn-1", Token);
+        fixture.Rules.Rules = TestRules.Open.Viewing("env/**");
+        var hidden = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
+        fixture.Rules.Rules = TestRules.Open;
         var missing = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new("personal/nothing", "password")), "conn-1", Token);
 
         Assert.Equal(AuditMethod.OutOfScope, hidden.Method);
-        Assert.Equal("the item is outside what this agent can see through this bridge", hidden.Reason);
+        Assert.Equal("the item is outside what this agent can see", hidden.Reason);
         Assert.Equal(AuditMethod.OutOfScope, missing.Method);
         Assert.Equal(0, fixture.Channel.Asked);
     }
@@ -163,10 +164,12 @@ public sealed class ApproverHandlerSetTests
         using var fixture = new ApproverFixture();
         fixture.Source.Tagged[new EntryName("personal", "bank")] = ["env:billing:dev"];
 
-        var reply = await fixture.Handler.RequestSetAsync(Set() with { Exposure = ["env/**", "tag:env:billing"] }, "conn-1", Token);
+        fixture.Rules.Rules = TestRules.Open.Viewing("env/**", EntryExposure.DefaultGlob);
+
+        var reply = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
 
         Assert.Equal(AuditMethod.OutOfScope, reply.Method);
-        Assert.Contains("environment tag", reply.Reason, StringComparison.Ordinal);
+        Assert.Contains("sees only some of the item's fields", reply.Reason, StringComparison.Ordinal);
         Assert.Equal(0, fixture.Channel.Asked);
     }
 
@@ -179,7 +182,7 @@ public sealed class ApproverHandlerSetTests
         var reply = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new("ops/jenkins", "password")), "conn-1", Token);
 
         Assert.Equal(AuditMethod.OutOfScope, reply.Method);
-        Assert.Equal("ops/jenkins is not linked to env/dev/STRIPE_KEY, the set's first item, as find_access links items", reply.Reason);
+        Assert.Equal("ops/jenkins is not linked to env/dev/STRIPE_KEY, the set's first item, as find links items", reply.Reason);
         Assert.Equal(0, fixture.Channel.Asked);
     }
 
@@ -213,14 +216,14 @@ public sealed class ApproverHandlerSetTests
         new SetItem("ops/db", "password"),
         new SetItem("ops/cache", "password"));
 
-    /// <summary>A shared account links two items only while Settings show agents usernames, as a search shows the link.</summary>
+    /// <summary>A shared account links two items only while the agent may read usernames without asking, as a search shows the link.</summary>
     [Fact]
-    public async Task AnItemLinkedByAccount_IsAsked_OnlyWhileUsernamesAreShown()
+    public async Task AnItemLinkedByAccount_IsAsked_OnlyWhileTheAgentReadsUsernamesUnasked()
     {
         using var fixture = new ApproverFixture();
         fixture.Source.Added.Add(Item("ops", "db", "https://db.example.org", username: "deploy"));
         fixture.Source.Added.Add(Item("ops", "cache", "https://cache.example.net", username: "deploy"));
-        fixture.Rules.Rules = AgentRules.Defaults.Ruling(FieldType.Text, AccessRule.Ask);
+        fixture.Rules.Rules = TestRules.Open.Saying(FieldType.Text, AccessRule.Ask);
         var set = Set(new("ops/db", "password"), new("ops/cache", "password"));
 
         var hidden = await fixture.Handler.RequestSetAsync(set, "conn-1", Token);
@@ -228,16 +231,16 @@ public sealed class ApproverHandlerSetTests
         Assert.Equal(AuditMethod.OutOfScope, hidden.Method);
         Assert.Equal(0, fixture.Channel.Asked);
 
-        fixture.Rules.Rules = AgentRules.Defaults;
+        fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Text);
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         var shown = await fixture.Handler.RequestSetAsync(set, "conn-1", Token);
 
         Assert.Equal(AuditDecision.Granted, shown.Decision);
     }
 
-    /// <summary>A reference links two items only while Settings show agents hosts and references, as a search shows the link.</summary>
+    /// <summary>A reference links two items only while the agent may read the field holding it without asking, as a search shows the link.</summary>
     [Fact]
-    public async Task AnItemLinkedByReference_IsAsked_OnlyWhileReferencesAreShown()
+    public async Task AnItemLinkedByReference_IsAsked_OnlyWhileTheAgentReadsTheFieldUnasked()
     {
         using var fixture = new ApproverFixture();
         var target = Item("ops", "root", "https://root.example.org", uuid: "0123456789ABCDEF0123456789ABCDEF");
@@ -249,7 +252,7 @@ public sealed class ApproverHandlerSetTests
 
         Assert.Equal(AuditMethod.OutOfScope, hidden.Method);
 
-        fixture.Rules.Rules = AgentRules.Defaults with { ShowsLinkedHosts = true };
+        fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Note);
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         var shown = await fixture.Handler.RequestSetAsync(set, "conn-1", Token);
 
@@ -324,7 +327,7 @@ public sealed class ApproverHandlerSetTests
         using var fixture = new ApproverFixture();
 
         var attachment = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new(_bank, CredentialFields.Attachment)), "conn-1", Token);
-        var twice = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new(EntryHandle.For(new EntryName("env/dev", "STRIPE_KEY")), "password")), "conn-1", Token);
+        var twice = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new(TestItems.HandleOf(new EntryName("env/dev", "STRIPE_KEY")), "password")), "conn-1", Token);
 
         Assert.Equal(AuditMethod.InvalidRequest, attachment.Method);
         Assert.Equal(AuditMethod.InvalidRequest, twice.Method);
@@ -340,7 +343,7 @@ public sealed class ApproverHandlerSetTests
         var reply = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new("work/github", "password")), "conn-1", Token);
 
         Assert.Equal(AuditMethod.OutOfScope, reply.Method);
-        Assert.Contains("handle", reply.Reason, StringComparison.Ordinal);
+        Assert.Contains("outside what this agent can see", reply.Reason, StringComparison.Ordinal);
         Assert.Equal(0, fixture.Channel.Asked);
     }
 
@@ -365,7 +368,7 @@ public sealed class ApproverHandlerSetTests
         var reply = await fixture.Handler.RequestSetAsync(Set(anchor, linked), "conn-1", Token);
 
         Assert.Equal(AuditDecision.Granted, reply.Decision);
-        Assert.Equal(1, fixture.Channel.SetsAsked);
+        Assert.Equal(1, fixture.Channel.Asked);
     }
 
     private static IndexedEntry Item(string group, string title, string url, string? username = null, string? uuid = null) =>

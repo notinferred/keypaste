@@ -101,6 +101,27 @@ public sealed class VaultIndexTests : IDisposable
     }
 
     [Fact]
+    public void A_field_that_holds_nothing_is_listed_as_that()
+    {
+        using var vault = ClaimedVault.Create(Path.Combine(_directory, "empty.kdbx"), _master);
+        var name = new EntryName("Ops", "Database");
+        vault.AddEntry(new VaultEntry { Title = name.Title, GroupPath = name.GroupPath, Password = "pw" });
+        vault.SetFields(name, [new FieldWrite("DATABASE_URL", "postgres://x"), new FieldWrite("SPARE_TOKEN", string.Empty, Protect: true), new FieldWrite("Region", string.Empty)]);
+        vault.Save();
+
+        var before = Assert.Single(Index(vault, showsUsername: true)).Listing;
+        Assert.Equal(["password", "DATABASE_URL"], before.Fields);
+        Assert.Equal(["Region", "SPARE_TOKEN"], before.WithoutValue);
+
+        vault.SetFields(name, [new FieldWrite("SPARE_TOKEN", "held now", Protect: true)]);
+        vault.Save();
+
+        var after = Assert.Single(Index(vault, showsUsername: true)).Listing;
+        Assert.Equal(["password", "DATABASE_URL", "SPARE_TOKEN"], after.Fields);
+        Assert.Equal(["Region"], after.WithoutValue);
+    }
+
+    [Fact]
     public void Keypastes_own_groups_and_the_bin_are_left_out()
     {
         using var vault = Saved(
@@ -120,13 +141,13 @@ public sealed class VaultIndexTests : IDisposable
         using var vault = Saved(new VaultEntry { Title = "GitHub", GroupPath = "Web", Password = "pw" });
         vault.AddEntry(new VaultEntry { Title = "Unsaved", GroupPath = "Web", Password = "pw" });
 
-        Assert.NotEqual(SavedRead.Current, vault.ReadSavedIndex(showsUsername: true, showsLinkedHosts: false, out var index));
+        Assert.NotEqual(SavedRead.Current, vault.ReadSavedIndex((_, field) => field == "username", out var index));
         Assert.Null(index);
     }
 
     private static IReadOnlyList<IndexedEntry> Index(Vault vault, bool showsUsername, bool showsLinkedHosts = false)
     {
-        Assert.Equal(SavedRead.Current, vault.ReadSavedIndex(showsUsername, showsLinkedHosts, out var index));
+        Assert.Equal(SavedRead.Current, vault.ReadSavedIndex((_, field) => field == "username" ? showsUsername : showsLinkedHosts, out var index));
         return index!;
     }
 

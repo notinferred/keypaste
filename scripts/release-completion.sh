@@ -73,10 +73,10 @@ bytes_of() { wc -c < "$1" | tr -d '[:space:]'; }
 # the two cannot drift into disagreeing about the same release.
 # component, rid and name, tab separated, so a caller can drive a per-rid check without writing a
 # package extension of its own, which release.yml may not do (verify-release-matrix.sh's msi rule).
-# The corresponding source and SHA256SUMS belong to the release rather than to either component and
+# The corresponding source, the Claude Desktop extension and SHA256SUMS belong to the release rather than to either component and
 # ride with whichever one publishes the archives.
 expected_pairs() {
-  local version="$1" mode="${2:-published}" component publishes rows
+  local version="$1" mode="${2:-published}" component publishes extension rows
   # Staging requires every target offered for this tag. A published version keeps the packages it shipped.
   # shellcheck disable=SC2016 # the jq program names its own $variables
   component="$(jqr -L "$LIB" -ce --arg v "$version" --arg c "$COMPONENT" --arg mode "$mode" '
@@ -84,6 +84,7 @@ expected_pairs() {
     if $mode == "staged" then staged_component($c; $v) else release_component($c; $v) end
   ' "$DEFINITION")" || die "cannot resolve $COMPONENT $version in $DEFINITION"
   publishes="$(jqr '.publishes // empty' <<< "$component")"
+  extension="$(jqr '.desktop_extension == true' <<< "$component")"
   case "$publishes" in
     archives)
       # shellcheck disable=SC2016 # the jq program names its own $variables
@@ -103,6 +104,10 @@ expected_pairs() {
         printf '%s\n' "$rows" | sed 's/$/.sha256/'
         printf '%s\t-\tkeypaste-%s-source.tar.gz\n'        "$COMPONENT" "$version"
         printf '%s\t-\tkeypaste-%s-source.tar.gz.sha256\n' "$COMPONENT" "$version"
+        if [ "$extension" = true ]; then
+          printf '%s\t-\tkeypaste-%s.mcpb\n'               "$COMPONENT" "$version"
+          printf '%s\t-\tkeypaste-%s.mcpb.sha256\n'        "$COMPONENT" "$version"
+        fi
         printf '%s\t-\tSHA256SUMS\n'                       "$COMPONENT"
       } | sed '/^$/d' ;;
     packages)

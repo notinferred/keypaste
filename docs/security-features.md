@@ -8,19 +8,19 @@ An agent gets a value only when you, or a rule you set, say so. Each feature bel
 
 ### Approval prompts
 
-A request waits for your answer in keypaste's own window, which opens with nothing focused (Return and Space do nothing until you click or Tab, and Escape denies) and boxes the agent's reason as its words; an Always allow ends when the vault locks, by default, and moving, expiring or deleting an item, and a terminal's edits, are asked every time.
+A request waits for your answer in keypaste's own window, which opens with nothing focused (Return and Space do nothing until you click or Tab, and Escape denies) and boxes the agent's reason as its words; an Always allow ends when the vault locks, by default, and a terminal's edits are asked every time.
 
 New in 1.0.1: opening with nothing focused, and an Always allow that ends at the lock.
 
-Unreleased: every request that asks you waits in one line of at most twelve, three per asker, one card at a time, and each card's time starts when it first shows; the shell hook never waits.
+Unreleased: every request that asks you waits in one line of at most twelve, three per asker, one card at a time, and each card's time starts when it first shows.
 
 **Limits →** A sanitized reason can still persuade, and twelve items can mean twelve cards in a row: [T-2](../THREATS.md#t-2--prompt-injection-through-the-agents-stated-reason), [T-11](../THREATS.md#t-11--prompt-fatigue-and-clicking-yes-to-make-it-stop), [T-14](../THREATS.md#t-14--an-allow-is-a-standing-grant-to-anything-that-can-reach-the-owner), [T-43](../THREATS.md#t-43--a-terminal-asks-the-owner-to-change-the-vault), [T-57](../THREATS.md#t-57--an-agent-changes-an-item), [T-73](../THREATS.md#t-73--another-bridge-under-the-same-label-gets-an-always-allow-within-the-unlock).
 
 ### Agent rules
 
-Each field type is Ask, Allow or Block, for every agent or one, in every vault or one, and in every project or one: text, URLs, emails, dates and checkboxes are given and logged by default, secrets and the rest asked, and a private key, a passkey or a one-time code's setup key blocked; the rules file counts only while your vault seals it, and only you, in the app, can loosen a rule.
+Each place, from everything down to one item, answers Asks, Without asking or Never, for all agents or for one. Until you set anything every request asks, and a private key, a passkey or a one-time code's setup key is never read into a conversation. The settings count only while your vault seals them, and only you, in the app, can change them.
 
-New in 1.1.0: rules by field type, in place of rules by category and the usernames switch.
+New in 1.1.0: settings for places, in place of rules by category and the usernames switch.
 
 **Limits →** Agent names aren't verified, so an Allow serves anything using that name: [T-3](../THREATS.md#t-3--confused-deputy-a-malicious-or-impersonating-client), [T-12](../THREATS.md#t-12--a-standing-approval-used-under-a-reason-nobody-read), [T-13](../THREATS.md#t-13--an-allow-covers-a-kind-of-value-not-the-values-you-pictured), [T-15](../THREATS.md#t-15--agent-rules-are-a-file-any-program-of-the-persons-can-write), [T-36](../THREATS.md#t-36--an-agents-settings-bind-only-the-bridge-that-names-them), [T-41](../THREATS.md#t-41--an-agent-asks-for-more-access), [T-63](../THREATS.md#t-63--all-vaults-reaches-vaults-added-later).
 
@@ -32,13 +32,13 @@ Agents search titles, groups, tags and websites and see each field's name and ty
 
 ### One field per release
 
-A release carries one field, in the form its type allows, such as a one-time code's current code only, or a linked set of up to four that you allowed whole; a reference gives its source's value under its source's type and rule.
+A release carries one field, in the form its type allows, such as a one-time code's current code only, or a linked set of up to four that you allowed whole; a reference gives its source's value only as far as the settings for both allow.
 
 **Limits →** A variable holding `{PASSWORD}` carries that password under its own name: [T-8](../THREATS.md#t-8--only-the-requested-field-leaves-and-only-on-one-path), [T-53](../THREATS.md#t-53--what-two-items-of-one-name-did-is-recorded-under-the-name-they-share), [T-56](../THREATS.md#t-56--a-linked-set-rides-one-approval).
 
 ### Values stay out of the chat
 
-A value the agent lacks you type in keypaste, never in the conversation, and it goes into one command (Use once) or your vault without the agent seeing it, while a key the agent hands over is shown to you masked before you save it and marked as supplied by that agent.
+A value the agent lacks you type in keypaste, never in the conversation, and it goes into your vault without the agent seeing it, while a key the agent hands over is saved only as you allow and marked as supplied by that agent.
 
 New in 1.0.1.
 
@@ -48,29 +48,21 @@ New in 1.0.1.
 
 ### Protected stages
 
-A stage named `prod`, `production`, `prod-…` or `production-…` is asked every time, whatever the rules say, never load into a shell, and never share values with another stage.
+A stage named `prod`, `production`, `prod-…` or `production-…` asks as any other until you set it apart, has a row of its own in Agents, and never shares values with another stage.
 
 **Limits →** A stage is protected only by its name: [T-38](../THREATS.md#t-38--one-secret-shared-by-two-stages), [T-66](../THREATS.md#t-66--copy-as-env-puts-a-whole-stage-on-the-clipboard), [T-78](../THREATS.md#t-78--a-value-reused-across-stages).
 
 ### References, not values
 
-`.env.keypaste` holds `kp://` references, so it can be committed, and moving a `.env` into keypaste is checked first.
+A `kp://` reference names a value and never holds it, and importing a `.env` is checked first.
 
 **Limits →** Deleting `.env` doesn't remove it from git history or backups: [T-64](../THREATS.md#t-64--moving-a-folders-env-into-keypaste-could-lose-or-leave-its-values).
 
-### Sealed project files
+### Commands with your keys
 
-A folder's `.env.keypaste` is used only while your vault's seal holds and only once you chose Allow this folder on this computer, and a changed file is shown to you before you seal it again.
+An agent's run puts values into one command's environment, once you allow it or as you set for those keys, and scrubs them from its output.
 
-New in 1.0.1.
-
-**Limits →** Anyone who ever held the vault can seal a file until you rotate the seal key: [T-31](../THREATS.md#t-31--a-committed-reference-file-chooses-what-a-run-injects), [T-75](../THREATS.md#t-75--a-former-holder-of-the-vault-keeps-the-seal-key), [T-76](../THREATS.md#t-76--a-sealed-file-copied-to-another-folder).
-
-### Runs asked every time
-
-`keypaste run` and an agent's run put values into one command's environment after you allow it and scrub them from its output, and the shell hook loads a stage only into a terminal you allowed, until the vault locks.
-
-**Limits →** An approved command can still leak a value its scrubber misses: [T-30](../THREATS.md#t-30--a-run-asks-the-session-for-a-whole-stages-values), [T-34](../THREATS.md#t-34--a-runs-request-is-the-runners-claim), [T-35](../THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach), [T-42](../THREATS.md#t-42--a-launch-pass-is-a-bearer-for-one-run), [T-65](../THREATS.md#t-65--a-terminal-allowed-to-load-a-stage-keeps-loading-it).
+**Limits →** An approved command can still leak a value its scrubber misses: [T-30](../THREATS.md#t-30--a-run-asks-the-session-for-a-whole-stages-values), [T-34](../THREATS.md#t-34--a-runs-request-is-the-runners-claim), [T-35](../THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach).
 
 ## Your vault
 

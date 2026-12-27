@@ -8,7 +8,6 @@ using CommunityToolkit.Mvvm.Input;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Internal;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Terms;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
@@ -18,6 +17,8 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Views.Agents;
+using Keypaste.Desktop.Tests.Views.Cards;
+using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
@@ -32,9 +33,9 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
-/// What the app shows and a screen reader says holds item, stage, project, allowance, what an agent
+/// What the app shows and a screen reader says holds item, stage, environment, project, allowance, what an agent
 /// can see, KeePass database, AI tool, always allow, rule, category and one-time code, never the words those replaced.
-/// A program's own environment, the variables it runs with, keeps that word. Nothing says what a key does, such as "Esc closes":
+/// Nothing says what a key does, such as "Esc closes":
 /// the keys work and menus show their shortcuts, but a sentence about a key only takes room.
 /// </summary>
 /// <remarks>
@@ -46,9 +47,9 @@ namespace Keypaste.Desktop.Tests.Session;
 public sealed partial class PlainWordsTests
 {
     // Screens never say "trust" (DL-8); an answer names how long it lasts instead.
-    // "In session" is an agent's live state, a word of DICTIONARY's own (GL-081); "session" stays retired everywhere else.
+    // "In session" is an agent's live state, a word of DICTIONARY's own (GL-081), and "start a new Claude Code session" names the tool's; "session" stays retired everywhere else.
     // "KDBX 4", with its version, is the choice a person picks in KeePassXC; the format alone stays "KeePass database".
-    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|(?<!in )sessions?|(?!(?-i:KDBX) [0-9])kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|always answers?|agent settings|agent access|per kind|each kind's default|(?<!its )environments?(?! variables?)|(?-i:T?OTP\b)|2fa\b|kept answers?|trust\w*)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|(?<!in |start a new [\w ]+ )sessions?|(?!(?-i:KDBX) [0-9])kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|always answers?|agent settings|agent access|per kind|each kind's default|(?-i:T?OTP\b)|2fa\b|kept answers?|trust\w*)", RegexOptions.IgnoreCase)]
     private static partial Regex Retired();
 
     // A key as a sentence's subject, "Return unlocks" or "Esc to close", or "press Esc"; "Enter the password" and "Return to the list" are verbs.
@@ -159,15 +160,18 @@ public sealed partial class PlainWordsTests
         said.AddRange(Shown(shell.Window, "a project"));
 
         var project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
-        project.Environments[0].AddEntry.Press();
+        project.Table.AddKey(null);
         RenderedShell.Drain();
-        said.AddRange(Shown(shell.Window, "a project's add-item form"));
+        said.AddRange(Shown(shell.Window, "a project's new key"));
 
-        project.CancelAddEntryCommand.Press();
-        project.ShowKeysCommand.Press();
-        project.BeginAddProfileCommand.Press();
+        project.Table.CancelNewKey();
+        project.ShowPage(ProjectPage.Here);
         RenderedShell.Drain();
-        said.AddRange(Shown(shell.Window, "a project's stage form"));
+        said.AddRange(Shown(shell.Window, "a project on this computer"));
+
+        project.ShowPage(ProjectPage.Agents);
+        RenderedShell.Drain();
+        said.AddRange(Shown(shell.Window, "what agents can read of a project"));
 
         foreach (var (name, window) in Prompts())
         {
@@ -181,41 +185,48 @@ public sealed partial class PlainWordsTests
         Assert.Empty(Offending(said));
     });
 
-    /// <summary>Agents in every state it can be in, then with every Settings open and each kind of Connect pane, before and after its action.</summary>
+    /// <summary>Agents with none connected and with several, each page, and each sheet it opens, a tool's before and after it is connected.</summary>
     [Fact]
     public Task Agents_HoldsNoneOfTheRetiredWords() => HeadlessSession.On(async () =>
     {
         var said = new List<(string Where, string Text)>();
-        var state = 0;
-        await AgentsFirstLevelTests.EveryStateAsync(window => said.AddRange(Shown(window, $"Agents, state {++state}")));
+        using var on = new AgentsSample("shopfront") { Question = AgentsSample.OwnQuestion };
+        using RenderedShell app = new();
+        app.Shell.AgentsOf = _ => (on, on);
+        app.Show<AgentsViewModel>(DestinationKind.AgentActivity);
+        Say("none connected");
 
-        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync();
-        await agents.RequestAsync("password");
-        var model = agents.Model;
+        on.WithThree().WithDeeds();
+        app.Show<EntriesViewModel>(DestinationKind.Entries);
+        var screen = app.Show<AgentsViewModel>(DestinationKind.AgentActivity);
+        Say("all agents");
 
-        foreach (var row in model.Rows.Where(row => row.HasSettings).ToList())
+        foreach (var row in screen.Agents.ToList())
         {
-            model.Choose(row);
-            agents.Settle();
-            said.AddRange(Shown(agents.Window, $"Agents, {row.Key}'s settings"));
+            screen.Open(row);
+            Say($"{row.Name}'s page");
+            screen.Repair(row.Agent);
+            Say($"{row.Name}'s repair");
+            screen.Disconnect(row.Agent);
+            Say($"{row.Name}'s removal");
+            screen.Sheet!.CloseCommand.Execute(null);
         }
 
-        foreach (var (open, key) in new (IRelayCommand Open, string Key)[] { (model.ConnectCommand, "cursor"), (model.DisconnectCommand, "gemini-cli") })
-        {
-            var target = model.Rows.Single(row => row.Key == key);
-            Assert.True(open.CanExecute(target), key);
-            open.Press(target);
-            await model.Opening.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-            agents.Settle();
-            said.AddRange(Shown(agents.Window, $"Agents, {key}'s pane"));
-        }
-
-        await model.Connection!.ConfirmCommand.PressAsync();
-        await model.Looking.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-        agents.Settle();
-        said.AddRange(Shown(agents.Window, "Agents, after Connect"));
+        screen.OpenConnect(null);
+        Say("which tool");
+        screen.OpenConnect("gemini-cli");
+        await screen.Connect!.Looking;
+        Say("a tool's plan");
+        await screen.Connect.ConnectCommand.ExecuteAsync(null);
+        Say("a tool set up");
 
         Assert.Empty(Offending(said));
+
+        void Say(string state)
+        {
+            RenderedShell.Drain();
+            said.AddRange(Shown(app.Window, $"Agents, {state}"));
+        }
     });
 
     /// <summary>
@@ -432,47 +443,21 @@ public sealed partial class PlainWordsTests
 
     internal static IEnumerable<(string Name, Window Window)> Prompts()
     {
-        var preview = new EnvPreview("billing", ["STRIPE_KEY"]);
-        var env = EnvReleasePrompt.For(preview, ["npm", "test"], "/home/maya/billing");
+        using AgentCardSample on = new();
 
-        yield return ("the env prompt", new EnvApprovalWindow(new EnvApprovalViewModel(env)));
-        yield return ("the shell prompt", new ShellApprovalWindow(new ShellApprovalViewModel(ShellLoadPrompt.For(preview, "/home/maya/billing", "zsh (pid 4242)", "Terminal"))));
-        yield return ("the shell prompt in an editor", new ShellApprovalWindow(new ShellApprovalViewModel(ShellLoadPrompt.For(preview, "/home/maya/billing", "zsh (pid 4242)", "Cursor"))));
-        yield return ("the folder's first use", new FolderAllowWindow(new FolderAllowViewModel(FolderAllowPrompt.For("/home/maya/billing", "billing", "k7f3amnb", "dev", null, "/home/maya"))));
-        yield return ("a copied folder file", new FolderAllowWindow(new FolderAllowViewModel(FolderAllowPrompt.For("/home/maya/Downloads/billing", "billing", "k7f3amnb", "dev", "/home/maya/billing", "/home/maya"))));
-        yield return ("a changed folder file", new FileSealWindow(new FileSealViewModel(FileSealPrompt.For(
-            "/home/maya/billing", "billing", "[billing id=p4qz9kab]\nSTRIPE_KEY=kp://billing/STRIPE_KEY\nLOG_LEVEL=debug", "# keypaste-seal: 1 k7f3amnb AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-            "[billing id=p4qz9kab]\nSTRIPE_KEY=kp://billing/STRIPE_KEY", DateTimeOffset.UnixEpoch, "/home/maya"))));
-        yield return ("an unsealed folder file", new FileSealWindow(new FileSealViewModel(FileSealPrompt.For(
-            "/home/maya/billing", "billing", "[billing id=p4qz9kab]\nSTRIPE_KEY=kp://billing/STRIPE_KEY", null, null, null, "/home/maya"))));
-
-        var run = new RunPrompt
+#pragma warning disable CA2000 // Each window disposes of its view model as it closes.
+        foreach (var (name, ask) in new[]
         {
-            Client = "claude-code",
-            Label = "work laptop",
-            Reason = "Run the tests against the dev account.",
-            ReasonWasTruncated = false,
-            ReasonWasAltered = false,
-            Program = "/usr/local/bin/npm",
-            Command = "npm test",
-            Directory = "/home/maya/billing",
-            Project = "billing",
-            Profile = "dev",
-            Variables = [new("STRIPE_KEY", "env/billing/.env", "STRIPE_KEY")],
-        };
-
-        yield return ("the run prompt", new RunApprovalWindow(new RunApprovalViewModel(run)));
-        yield return ("the linked set prompt", new SetApprovalWindow(new SetApprovalViewModel(SetPrompt.For(
-            "claude-code",
-            "work laptop",
-            [(new EntryName("env/billing", ".env"), "STRIPE_KEY"), (new EntryName("env/billing", "webhook"), "password")],
-            "Rotate the webhook secret."))));
-
-        var timed = ApprovalPrompt.For("claude-code", new EntryName("env/billing", ".env"), "STRIPE_KEY", "Run the tests against the dev account.", "work laptop");
-
-        yield return ("the credential prompt", new ApprovalWindow(new ApprovalViewModel(timed)));
-        yield return ("the credential prompt, from an unnamed agent", new ApprovalWindow(new ApprovalViewModel(
-            ApprovalPrompt.For("claude-code", new EntryName("env/billing", ".env.prod"), "STRIPE_KEY", "Check the live account.", null))));
+            ("an agent's command", on.Migrate()),
+            ("an agent's read", on.ReadSite()),
+            ("an agent's missing key", on.AddWebhook()),
+            ("an agent's save", on.Save()),
+            ("an agent's move to Trash", on.Trash()),
+        })
+        {
+            yield return (name, new AgentCardWindow(new AgentCardViewModel(ask, on.Access, on.Clock)));
+        }
+#pragma warning restore CA2000
 
         yield return ("a terminal's edit", new TerminalEditWindow(new TerminalEditViewModel(new TerminalEditPrompt
         {
@@ -480,12 +465,6 @@ public sealed partial class PlainWordsTests
             Item = "env/billing/.env",
             Changes = ["Adds STRIPE_KEY to billing/dev on env/billing/.env with the value the terminal sent."],
         })));
-        yield return ("an agent's change to an item", new ItemChangeWindow(new ItemChangeViewModel(ItemChangePrompt.For(
-            "claude-code",
-            "work laptop",
-            new EntryName("env/billing", "webhook"),
-            new ItemChange(ItemChangeKind.MoveToTrash, null),
-            "The webhook was removed from the dashboard."))));
         yield return ("a browser's pairing", new PairingWindow(new PairingViewModel(new PairingPrompt
         {
             Identity = Core.Browser.BrowserIdentity.ChromeWebStore,
@@ -573,10 +552,10 @@ public sealed partial class PlainWordsTests
         }
     }
 
-    /// <summary>A plan is the commands a tool runs and an install link encodes them, so neither is prose.</summary>
+    /// <summary>A plan is the commands a tool runs, so it is no prose.</summary>
     private static string Prose(TextBlock block) => block.Name switch
     {
-        "ConnectPlan" or "InstallLink" => string.Empty,
+        "PlanLines" => string.Empty,
         _ => block.Text ?? string.Empty,
     };
 

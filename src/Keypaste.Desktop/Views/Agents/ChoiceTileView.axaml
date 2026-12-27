@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.ChoiceTileView"
+             x:DataType="vm:ChoiceTile">
+  <RadioButton Classes="choice-tile" Classes.tool="{Binding IsTool}" GroupName="{Binding Group}" IsChecked="{Binding IsTaken, Mode=TwoWay}" IsEnabled="{Binding CanTake}"
+               AutomationProperties.Name="{Binding Spoken}">
+    <StackPanel>
+      <ctl:KpIcon Classes.plain="{Binding !HasMark}" Icon="{Binding Icon}" Mark="{Binding Mark}" />
+      <TextBlock Classes="words" Text="{Binding Name}" />
+      <TextBlock Classes="small" Text="{Binding Small}" IsVisible="{Binding HasSmall}" />
+    </StackPanel>
+  </RadioButton>
+</UserControl>

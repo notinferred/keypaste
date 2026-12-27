@@ -17,8 +17,6 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        PwGroup group = EnsureGroup(entry.GroupPath);
-
         PwEntry pwEntry = NewEntry();
         SetField(pwEntry, PwDefs.TitleField, entry.Title);
         SetField(pwEntry, PwDefs.UserNameField, entry.Username);
@@ -27,7 +25,8 @@ internal sealed partial class KeePassInterop
         SetField(pwEntry, PwDefs.NotesField, entry.Notes);
         KeepKind(pwEntry, entry.Kind);
 
-        group.AddEntry(pwEntry, true);
+        RefuseUnstorable(pwEntry);
+        EnsureGroup(entry.GroupPath).AddEntry(pwEntry, true);
     }
 
     /// <summary>
@@ -87,6 +86,8 @@ internal sealed partial class KeePassInterop
             AddTagTo(pwEntry, tag);
         }
 
+        RefuseUnstorable(pwEntry);
+        FollowTags(pwEntry, new Projects.IdentifiedItem(pwEntry.Uuid.ToHexString(), [], null));
         (destination ?? EnsureGroup(entry.GroupPath)).AddEntry(pwEntry, true);
     }
 
@@ -107,6 +108,11 @@ internal sealed partial class KeePassInterop
         }
 
         PwEntry pwEntry = found.Entry;
+
+        foreach (var (field, value) in ((string, string)[])[(PwDefs.TitleField, entry.Title), (PwDefs.UserNameField, entry.Username), (PwDefs.PasswordField, entry.Password), (PwDefs.UrlField, entry.Url), (PwDefs.NotesField, entry.Notes)])
+        {
+            RefuseUnstorable(field, new ProtectedString(false, value));
+        }
 
         // Mutated in place: re-adding mints a new UUID and drops what keypaste does not model (law 14).
         KeepRevision(pwEntry);
@@ -156,10 +162,12 @@ internal sealed partial class KeePassInterop
         if (!RecyclesItems)
         {
             Forget(found.Group, found.Entry);
+            RecordPick(found.Entry);
             return DeletionOutcome.DeletedPermanently;
         }
 
         recycled = Recycle(found.Group, found.Entry);
+        RecordPick(found.Entry);
         return DeletionOutcome.Recycled;
     }
 
@@ -645,6 +653,7 @@ internal sealed partial class KeePassInterop
 
         PruneLayout(entry);
         PruneHiddenNotes(entry);
+        PruneFormerNames(entry);
         Touch(entry);
         entry.LastAccessTime = accessed;
         entry.UsageCount = used;

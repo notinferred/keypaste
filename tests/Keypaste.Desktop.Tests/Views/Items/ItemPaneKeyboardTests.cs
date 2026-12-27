@@ -68,22 +68,13 @@ public sealed class ItemPaneKeyboardTests
         Assert.Equal(Resources.Strings.MoreForValue.Replace("{0}", "API_TOKEN", StringComparison.Ordinal), Spoken(In("EditedFieldMenu")));
     });
 
-    /// <summary>A row on the pane, an item's field or a stage's variable, is lit wherever the pointer is on it, the space between its name and its
+    /// <summary>A row on the pane is lit wherever the pointer is on it, the space between its name and its
     /// value too, and lights and outlines itself 12 past each side in the selected row's corners, with nothing cutting the ends off.</summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task A_row_lights_across_its_empty_space_and_takes_one_line_from_the_keyboard(bool variable) => HeadlessSession.On(() =>
+    [Fact]
+    public Task A_row_lights_across_its_empty_space_and_takes_one_line_from_the_keyboard() => HeadlessSession.On(() =>
     {
-        using var shell = variable ? new RenderedShell("keypaste-row-look-") : Open();
-        if (variable)
-        {
-            shell.OpenProject();
-        }
-
-        var row = variable
-            ? shell.Window.GetVisualDescendants().OfType<FieldRow>().First(field => field.Classes.Contains("variable-row"))
-            : Row(shell, "Username");
+        using var shell = Open();
+        var row = Row(shell, "Username");
         var fill = row.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "Fill" && part.TemplatedParent == row);
         var hover = row.FindResource(row.ActualThemeVariant, "KpFillHover");
         WindowInput.Leave(shell.Window);

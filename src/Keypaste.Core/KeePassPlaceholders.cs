@@ -76,11 +76,11 @@ public static partial class KeePassPlaceholders
     // KeePass 2 finds each by this text alone, with no closing brace needed, and takes {C:…} out first, so one can hide another.
     private static readonly string[] _acting =
     [
-        "{CMD:", "{CLIPBOARD}", "{CLIPBOARD-SET:", "{C:", "{NEWPASSWORD}", "{NEWPASSWORD:", "{HMACOTP}",
-        "{PICKCHARS}", "{PICKCHARS:", "{PICKPASSWORDCHARS", "{PICKFIELD}",
+        "{CMD:", "{CLIPBOARD-SET:", "{C:", "{NEWPASSWORD}", "{NEWPASSWORD:", "{HMACOTP}",
+        "{PICKCHARS}", "{PICKCHARS:", "{PICKPASSWORDCHARS", "{PICKFIELD}", "{CLIPBOARD}",
     ];
 
-    // KeePass 2 fills these in too.
+    // KeePass 2 fills these in too, but they are ordinary text in a program's settings.
     private static readonly string[] _surrounding =
     [
         "{BASE}", "{BASE:", "{PASSWORD_ENC}",
@@ -111,25 +111,30 @@ public static partial class KeePassPlaceholders
         return Scan(value).Any(token => token.Placeholder is not null);
     }
 
-    /// <summary>
-    /// Whether text from outside would be read as something other than itself once it is a field's value: a reference, or text holding a
-    /// placeholder, filled in or not, one <see cref="Acts"/> names or KeePass 2 <see cref="FillsFromAround"/> included, or a character the vault's format can't hold. A text wholly wrapped in KeePassXC's escape is judged by the text it gives.
-    /// </summary>
+    /// <summary>Whether a text from an agent or a page isn't taken as a value of its own: one <see cref="LeadsElsewhere"/> refuses from anyone but the person, or one KeePass 2 <see cref="FillsFromAround"/>.</summary>
     /// <param name="value">The value.</param>
-    /// <returns><see langword="true"/> when only the person's own edit may write it.</returns>
-    internal static bool StandsForAnotherValue(string value)
+    /// <returns><see langword="true"/> when only the person may write it; the browser's saves ask this, the full question.</returns>
+    internal static bool StandsForAnotherValue(string value) => LeadsElsewhere(value) || FillsFromAround(value);
+
+    /// <summary>Whether a text from anyone but the person, a <c>.env</c> included, isn't taken as a value: a whole reference, a placeholder of the item's own anywhere in it, one <see cref="Acts"/> names, or a character the vault's format can't hold.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns><see langword="true"/> for <c>{REF:…}</c>, a whole <c>kp://</c> reference and <c>{PASSWORD}</c>; <see langword="false"/> for braces that name nothing, such as JSON.</returns>
+    /// <remarks>
+    /// A text the format can't hold whole is refused as it is, whatever it says without those characters. An escape is judged by the text
+    /// it gives, because that text can be saved as a value in turn, such as in another stage.
+    /// </remarks>
+    internal static bool LeadsElsewhere(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
 
-        var given = Escaped(value) ? "{" + value[_escapeOpen.Length..^_escapeClose.Length] + "}" : value;
-
-        return !Internal.KeePassInterop.CanHold(value) || Acts(value) || FillsFromAround(value) || FieldReferences.IsReference(given) || HoldsPlaceholder(given);
+        return !Internal.KeePassInterop.CanHold(value) || Acts(value)
+            || FieldReferences.IsReference(value) || HoldsPlaceholder(Escaped(value) ? Unescaped(value) : value);
     }
 
-    /// <summary>Whether a text holds a placeholder KeePass 2 carries out where the text is copied or typed, such as <c>{CMD:…}</c>, which runs a command line, <c>{NEWPASSWORD}</c>, which replaces the item's password, or <c>{CLIPBOARD}</c>, which puts in the clipboard's text.</summary>
+    /// <summary>Whether a text holds a placeholder that, where the text is copied or typed, KeePass 2 carries out, such as <c>{CMD:…}</c>, which runs a command line, or fills in with what the person last copied, <c>{CLIPBOARD}</c>.</summary>
     /// <param name="text">The text.</param>
     /// <returns><see langword="true"/> wherever in the text it sits, KeePassXC's escape included, which KeePass 2 doesn't read.</returns>
-    /// <remarks>keypaste carries none out, and a value a person saved with one leaves as its text.</remarks>
+    /// <remarks>keypaste carries out and fills in none, and a value a person saved with one leaves as its text.</remarks>
     internal static bool Acts(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -139,7 +144,7 @@ public static partial class KeePassPlaceholders
 
     /// <summary>Whether KeePass 2 fills in part of a text from around the item where the text is copied or typed: its folder, the vault's file, a program's path or an environment variable, such as <c>{GROUP}</c> or <c>%API_KEY%</c>.</summary>
     /// <param name="text">The text.</param>
-    /// <returns><see langword="true"/> for text a page can't save.</returns>
+    /// <returns><see langword="true"/> for text an agent or a page can't save; in a <c>.env</c> it is a setting, taken as written.</returns>
     internal static bool FillsFromAround(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -361,6 +366,9 @@ public static partial class KeePassPlaceholders
     /// <summary>Whether a text is wholly KeePassXC's escape, starting <c>\{</c> and ending <c>\}</c>.</summary>
     private static bool Escaped(string text) =>
         text.StartsWith(_escapeOpen, StringComparison.Ordinal) && text.EndsWith(_escapeClose, StringComparison.Ordinal);
+
+    /// <summary>The text a wholly escaped one gives: itself, with <c>\{</c> and <c>\}</c> made braces.</summary>
+    private static string Unescaped(string text) => "{" + (text.Length > 4 ? text[2..^2] : string.Empty) + "}";
 
     /// <summary>Where the braces opening at <paramref name="open"/> close when KeePassXC's pattern matches them and their inside is wholly an escape; null when not.</summary>
     private static int? EscapeInside(string text, int open, MatchedBraces matched) =>

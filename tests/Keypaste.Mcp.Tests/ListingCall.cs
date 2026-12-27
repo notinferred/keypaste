@@ -8,14 +8,14 @@ using ModelContextProtocol.Protocol;
 namespace Keypaste.Mcp.Tests;
 
 /// <summary>
-/// One call to <c>list_entry_names</c>, and what it came back with when it did not come back with a
+/// One call to <c>find</c> for an overview, and what it came back with when it did not come back with a
 /// listing.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>This exists because of a one-off CI failure.</b> On 2026-09-11
 /// <see cref="ListingSizeTests.AVaultTooBigForOneReply_StillListsTheNamesThatFit"/> failed once on
-/// <c>windows-2025</c> reading <c>StructuredContent</c> on a result that had none, and threw a
+/// <c>windows-2025</c> reading a listing on a result that had none, and threw a
 /// sentence of its own before anything read the text the tool had actually returned. Eight refusals
 /// reach that shape; the audit method cannot separate three of them and the sentence can, so the one
 /// fact worth having was discarded by the assertion that tripped over it.
@@ -23,8 +23,7 @@ namespace Keypaste.Mcp.Tests;
 /// <para>
 /// <b>There is no constructor a caller can reach, and <see cref="ReadAsync"/> names the tool
 /// itself.</b> That is what keeps <see cref="Report"/> off the credential path: a
-/// <c>request_credential</c> result carries a live value in both its text and its structured content
-/// (SECURITY.md law 5), and a diagnostic that quotes a result's text must be unable to receive
+/// <c>ask</c> result carries a live value in its text (SECURITY.md law 5), and a diagnostic that quotes a result's text must be unable to receive
 /// one. A helper taking a <see cref="CallToolResult"/> would be one argument away from printing a
 /// credential into a run log, and a comment saying not to would not survive the first overload.
 /// </para>
@@ -35,9 +34,8 @@ internal sealed class ListingCall
     /// <remarks>
     /// Every refusal this path returns is shorter than this, so a refusal is quoted whole — which is
     /// what the two <c>Failed</c> causes are told apart by, since both are filed as
-    /// <c>no-approver</c>. A rendered listing is seventy-six kilobytes of names and is identifiable
-    /// from its first line, so cutting it costs nothing. Raise this if a refusal ever outgrows it;
-    /// <see cref="ListingSizeTests.AListingThatCameBackWithoutStructuredContent_SaysWhatCameBackInstead"/>
+    /// <c>no-approver</c>. An overview is identifiable from its first line, so cutting it costs nothing. Raise this if a refusal ever outgrows it;
+    /// <see cref="ListingSizeTests.AnAnswerThatIsNotAnOverview_SaysWhatCameBackInstead"/>
     /// asserts a whole constant, so it goes red rather than quiet.
     /// </remarks>
     private const int _quoted = 600;
@@ -68,7 +66,7 @@ internal sealed class ListingCall
         // Timed apart from the test, so a slow listing shows whether its time went inside the call or
         // around it.
         var started = Stopwatch.GetTimestamp();
-        var result = await client.CallToolAsync(ToolText.ListToolName, cancellationToken: cancellationToken);
+        var result = await client.CallToolAsync(ToolText.FindToolName, cancellationToken: cancellationToken);
         var elapsed = Stopwatch.GetElapsedTime(started);
 
         return new ListingCall(result, harness, elapsed);
@@ -81,10 +79,21 @@ internal sealed class ListingCall
     internal string Text =>
         string.Concat(_result.Content.OfType<TextContentBlock>().Select(block => block.Text));
 
-    /// <summary>The structured payload, or an exception saying what arrived instead of one.</summary>
-    internal JsonElement Structured =>
-        _result.StructuredContent
-        ?? throw new InvalidOperationException($"the listing had no structured content. {Report()}");
+    /// <summary>The overview, or an exception saying what arrived instead of one.</summary>
+    internal JsonElement Overview
+    {
+        get
+        {
+            try
+            {
+                return Answers.JsonOf(_result);
+            }
+            catch (JsonException)
+            {
+                throw new InvalidOperationException($"the answer was not an overview. {Report()}");
+            }
+        }
+    }
 
     /// <summary>What this call came back with, short enough to read in a run log.</summary>
     /// <remarks>

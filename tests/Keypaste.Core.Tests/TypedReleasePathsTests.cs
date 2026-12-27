@@ -84,9 +84,9 @@ public sealed class TypedReleasePathsTests : IDisposable
     [Fact]
     public void A_reference_follows_its_fields_type()
     {
-        Assert.True(EnvReferenceFile.TryParse("A=kp:///deploy#GITHUB_2FA\nB=kp:///deploy#DEPLOY_KEY\n"u8, out var document));
+        var document = ReferenceDocuments.Of("A=kp:///deploy#GITHUB_2FA\nB=kp:///deploy#DEPLOY_KEY\n");
         var both = EnvReferenceResolution.Resolve(_vault, document, _clock);
-        Assert.True(EnvReferenceFile.TryParse("A=kp:///deploy#GITHUB_2FA\n"u8, out var codeOnly));
+        var codeOnly = ReferenceDocuments.Of("A=kp:///deploy#GITHUB_2FA\n");
         var code = EnvReferenceResolution.Resolve(_vault, codeOnly, _clock);
         var resolved = both;
 
@@ -146,15 +146,10 @@ public sealed class TypedReleasePathsTests : IDisposable
         Assert.Equal(_code, spec!.Code(_at09).Value);
     }
 
-    /// <summary>The person's own terminal gets a one-time code's current code and nothing of a Private key without a rule naming it.</summary>
+    /// <summary>The person's own terminal gets a one-time code's current code and nothing of a Private key.</summary>
     [Fact]
     public void A_terminal_gets_a_current_code_and_nothing_of_a_private_key()
     {
-        var path = Path.Combine(_directory, "vault.kdbx");
-
-        Assert.Equal(ReleaseForm.CurrentCode, FieldRelease.ForTerminal(_vault, _directory, path, _vault.TypeOfCustom(_item, "GITHUB_2FA")));
-        Assert.Equal(ReleaseForm.Never, FieldRelease.ForTerminal(_vault, _directory, path, _vault.TypeOfCustom(_item, "DEPLOY_KEY")));
-        Assert.Equal(ReleaseForm.Value, FieldRelease.ForTerminal(_vault, _directory, path, _vault.TypeOfCustom(_item, "REGION")));
         Assert.True(FieldRelease.TryGive(FieldType.OneTimeCode, "GITHUB_2FA", _setupKey, _at09, out var given, out _));
         Assert.Equal(_code, given);
         Assert.False(FieldRelease.TryGive(FieldType.PrivateKey, "DEPLOY_KEY", _privateKey, _at09, out _, out var refusal));

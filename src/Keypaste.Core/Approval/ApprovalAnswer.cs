@@ -48,4 +48,7 @@ public enum ApprovalAnswer
 
     /// <summary>A human allowed this request with Always allow: this agent gets this item's field, or the item they picked, without asking from now on.</summary>
     AlwaysAllowed = 9,
+
+    /// <summary>The person is being asked, and the agent chose not to wait for them: its next identical request collects what they say.</summary>
+    AskedOnly = 10,
 }

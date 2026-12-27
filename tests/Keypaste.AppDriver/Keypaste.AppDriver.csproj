@@ -24,6 +24,8 @@
     <!-- Every vault these open or create for writing takes a claim of its own. -->
     <Compile Include="../Keypaste.Core.Tests/ClaimedVault.cs" Link="ClaimedVault.cs" />
     <Compile Include="../Keypaste.Core.Tests/CheapKeyDerivation.cs" Link="CheapKeyDerivation.cs" />
+    <!-- The time desk's cards and requests keep. -->
+    <Compile Include="../Keypaste.Core.Tests/ManualClock.cs" Link="ManualClock.cs" />
   </ItemGroup>
 
 </Project>

@@ -4,23 +4,23 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Requests;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.Views.Cards;
 
 namespace Keypaste.Desktop.Prompts;
 
 /// <summary>
-/// Asks the person at this desktop, in a prompt window of its own, whether an agent may have one
-/// field or a <c>keypaste run --session</c> may have a project's variables, and
-/// whether a change that gives an agent more may take effect; and tells them, in a window of its own,
-/// when the change Always allow asked for did not.
+/// Asks the person at this desktop, on a card in a window of its own, whether an agent may do what it asks,
+/// whether a browser may pair, and whatever else waits for their answer.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The gate owns the deadline, the cooldown and one prompt at a time; this only puts the prompt on
 /// screen, counts down the gate's window on it and reports the answer. Anything but a press of an
-/// allow, Always allow among them where the prompt offers it, is a denial: Deny, Escape, closing the window,
+/// allow is a denial: Deny, Escape, closing the window,
 /// and every withdrawal, whether the gate's window ran out, the bridge hung up or the vault locked.
 /// </para>
 /// <para>
@@ -34,7 +34,7 @@ namespace Keypaste.Desktop.Prompts;
 /// <param name="answerWindow">The gate's window, which the countdown shows.</param>
 /// <param name="unexpected">Keeps a report of a window that could not be shown, at the site it names, or null.</param>
 /// <param name="notices">What may also post a notification as a prompt appears, or null to post none.</param>
-/// <param name="clipboard">Where a save prompt's value is pasted from, or null for none.</param>
+/// <param name="clipboard">Where a value the person types is pasted from, or null for none.</param>
 /// <param name="screen">What this channel shares with the other open vaults' channels, or null for a screen of its own.</param>
 /// <param name="vault">The vault's name each prompt shows, or null while it need not name one.</param>
 internal sealed class WindowApprovalChannel(
@@ -58,161 +58,34 @@ internal sealed class WindowApprovalChannel(
     /// <summary>Raised on the UI thread once a prompt window, or a notice, is on screen.</summary>
     internal event EventHandler<Window>? Shown;
 
-    public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+    public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(prompt);
-
-        var request = new ApprovalViewModel(prompt);
-        return ShowAsync(request, () => new ApprovalWindow(request), cancellationToken);
-    }
-
-    /// <summary>Asks the person to pick which of the items a request names the agent gets, in a prompt window of its own.</summary>
-    public async ValueTask<ItemPick> AskToPickAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(prompt);
-
-        var request = new ItemPickViewModel(prompt);
-        var answer = await ShowAsync(request, () => new ItemPickWindow(request), cancellationToken).ConfigureAwait(false);
-
-        return new ItemPick(answer, answer is ApprovalAnswer.ApprovedOnce or ApprovalAnswer.AlwaysAllowed ? request.PickedIndex : null);
-    }
-
-    /// <summary>Asks the person to enter and save a value an agent named the place of, in a prompt window of its own.</summary>
-    public async ValueTask<SaveAnswer> AskToSaveAsync(SavePrompt prompt, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(prompt);
+        ArgumentNullException.ThrowIfNull(question);
 
         // Disposed in the finally below, on the UI thread, where the window it is bound to lives; CA2000 cannot see that handoff.
 #pragma warning disable CA2000
-        var request = new SaveValueViewModel(prompt, clipboard?.Invoke() ?? Clipboard.NoClipboard.Instance, _clock);
+        var request = new AgentCardViewModel(question.Ask, question.Access, _clock, clipboard?.Invoke(), question.OtherValue, question.CanKeep);
 #pragma warning restore CA2000
+
+        if (CardOutlook.Current is { } outlook)
+        {
+            outlook.CountsNoTime = !request.HasTimer;
+            request.Began = () => outlook.IsBegun = true;
+        }
 
         try
         {
-            var answer = await ShowAsync(request, () => new SaveValueWindow(request), cancellationToken).ConfigureAwait(false);
-            return new SaveAnswer(answer, answer == ApprovalAnswer.ApprovedOnce ? request.Composed() : null);
+            var answer = await ShowAsync(request, () => new AgentCardWindow(request), cancellationToken).ConfigureAwait(false);
+
+            // Read once the person answered, as a value typed on a card that went away is nobody's.
+            return answer is ApprovalAnswer.ApprovedOnce or ApprovalAnswer.AlwaysAllowed
+                ? new CardAnswer(answer) { Picked = request.Picked?.Key, Terms = request.Terms, Value = request.Composed() }
+                : new CardAnswer(answer);
         }
         finally
         {
             DisposeOnUiThread(request);
         }
-    }
-
-    /// <summary>Asks the person to type a value nobody holds and choose what becomes of it, in a prompt window of its own.</summary>
-    public async ValueTask<ValueAnswer> AskForValueAsync(ValuePrompt prompt, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(prompt);
-
-        // Disposed in the finally below, on the UI thread, where the window it is bound to lives; CA2000 cannot see that handoff.
-#pragma warning disable CA2000
-        var request = new ValuePromptViewModel(prompt, clipboard?.Invoke() ?? Clipboard.NoClipboard.Instance, _clock);
-#pragma warning restore CA2000
-
-        try
-        {
-            var answer = await ShowAsync(request, () => new ValuePromptWindow(request), cancellationToken).ConfigureAwait(false);
-            return answer == ApprovalAnswer.ApprovedOnce
-                ? new ValueAnswer(answer, request.Action, request.Composed(), request.Target)
-                : ValueAnswer.Refused(answer);
-        }
-        finally
-        {
-            DisposeOnUiThread(request);
-        }
-    }
-
-    /// <summary>Offers another stage's value, Enter another value the primary and reuse a click at the left, in a prompt window of its own.</summary>
-    public async ValueTask<StageReuseAnswer> AskAsync(StageReuseOffer offer, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(offer);
-
-        var request = new StageReuseViewModel(offer);
-        var answer = await ShowAsync(request, () => new StageReuseWindow(request), cancellationToken).ConfigureAwait(false);
-
-        return answer == ApprovalAnswer.ApprovedOnce ? new StageReuseAnswer(answer, request.Choice) : new StageReuseAnswer(answer, StageReuseChoice.Deny);
-    }
-
-    /// <summary>Shows a value an agent hands over, masked with Reveal, and asks where to save it, in a prompt window of its own.</summary>
-    public async ValueTask<SuppliedAnswer> AskAsync(SuppliedValuePrompt prompt, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(prompt);
-
-        var request = new SuppliedValueViewModel(prompt);
-        var answer = await ShowAsync(request, () => new SuppliedValueWindow(request), cancellationToken).ConfigureAwait(false);
-
-        return answer == ApprovalAnswer.ApprovedOnce ? new SuppliedAnswer(answer, request.Target, request.ConfirmsReplace) : new SuppliedAnswer(answer, null, false);
-    }
-
-    /// <summary>Asks which item answers for a variable two items in a stage hold, in a prompt window of its own.</summary>
-    public async ValueTask<ClashAnswer> AskAsync(ClashPrompt prompt, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(prompt);
-
-        var request = new ClashPickerViewModel(prompt);
-        var answer = await ShowAsync(request, () => new ClashPickerWindow(request), cancellationToken).ConfigureAwait(false);
-
-        return answer == ApprovalAnswer.ApprovedOnce ? new ClashAnswer(answer, request.Pick) : new ClashAnswer(answer, null);
-    }
-
-    /// <summary>Asks the person to allow an agent's change to an item once or deny it, in a prompt window of its own.</summary>
-    public ValueTask<ApprovalAnswer> AskAsync(ItemChangePrompt prompt, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(prompt);
-
-        var request = new ItemChangeViewModel(prompt);
-        return ShowAsync(request, () => new ItemChangeWindow(request), cancellationToken);
-    }
-
-    public ValueTask<ApprovalAnswer> AskAsync(EnvReleasePrompt prompt, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(prompt);
-
-        var request = new EnvApprovalViewModel(prompt);
-        return ShowAsync(request, () => new EnvApprovalWindow(request), cancellationToken);
-    }
-
-    /// <summary>Asks the person whether a terminal may load a project's stage, Deny or Allow in this terminal, in a prompt window of its own.</summary>
-    public ValueTask<ApprovalAnswer> AskAsync(ShellLoadPrompt prompt, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(prompt);
-
-        var request = new ShellApprovalViewModel(prompt);
-        return ShowAsync(request, () => new ShellApprovalWindow(request), cancellationToken);
-    }
-
-    /// <summary>Asks the person whether a folder uses the project its sealed file names, Deny or Allow this folder, in a prompt window of its own.</summary>
-    public ValueTask<ApprovalAnswer> AskAsync(FolderAllowPrompt prompt, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(prompt);
-
-        var request = new FolderAllowViewModel(prompt);
-        return ShowAsync(request, () => new FolderAllowWindow(request), cancellationToken);
-    }
-
-    /// <summary>Asks the person whether to seal a changed or unsealed file again, Not now or Seal again, in a prompt window of its own.</summary>
-    public ValueTask<ApprovalAnswer> AskAsync(FileSealPrompt prompt, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(prompt);
-
-        var request = new FileSealViewModel(prompt);
-        return ShowAsync(request, () => new FileSealWindow(request), cancellationToken);
-    }
-
-    /// <summary>Asks the person to allow an agent's linked set once or deny it, in a prompt window of its own.</summary>
-    public ValueTask<ApprovalAnswer> AskAsync(SetPrompt prompt, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(prompt);
-
-        var request = new SetApprovalViewModel(prompt);
-        return ShowAsync(request, () => new SetApprovalWindow(request), cancellationToken);
-    }
-
-    public ValueTask<ApprovalAnswer> AskAsync(RunPrompt prompt, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(prompt);
-
-        var request = new RunApprovalViewModel(prompt);
-        return ShowAsync(request, () => new RunApprovalWindow(request), cancellationToken);
     }
 
     public ValueTask<ApprovalAnswer> AskAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken)
@@ -263,7 +136,10 @@ internal sealed class WindowApprovalChannel(
         RaisedNotice? raised = null;
         var started = _clock.GetTimestamp();
         var asked = _clock.GetLocalNow();
-        var withdrawals = Withdrawals.Current;
+        var outlook = CardOutlook.Current;
+
+        // A card no call waits on doesn't follow the agent's own call, which is over before it.
+        var withdrawals = outlook?.FollowsCall != false ? Withdrawals.Current : [];
         var entry = PromptTurns.Asking;
         var held = false;
 
@@ -280,8 +156,8 @@ internal sealed class WindowApprovalChannel(
             shown?.Close();
         }
 
-        // An end nobody chose, its time run out or its asker gone, leaves the card up saying so until the person dismisses
-        // it; a lock or a reload takes it down with the vault.
+        // An end nobody chose, its asker gone or its time run out on a question that ends with it, leaves the card up
+        // saying so until the person dismisses it; a lock or a reload takes it down with the vault.
         void Expire()
         {
             if (window is null)
@@ -297,6 +173,13 @@ internal sealed class WindowApprovalChannel(
 
             if (request.IsExpired)
             {
+                return;
+            }
+
+            // A lock can empty the line between the card being held and this.
+            if (entry is not null && _screen.Turns?.PlaceOf(entry).Place == 0)
+            {
+                TakeDown();
                 return;
             }
 
@@ -327,13 +210,21 @@ internal sealed class WindowApprovalChannel(
             }
 
             // Expired: its time ran out, or whoever asked gave up. Any other withdrawal, a lock, a reload or a quit, is the owner's.
-            var expired = !Withdrawals.ByOwner
-                && (Remaining() <= _expiryTolerance || withdrawals.Any(token => token.IsCancellationRequested));
+            // One whose time ran out and whose question stays open steps aside into the list instead, since nothing has ended.
+            var gaveUp = withdrawals.Any(token => token.IsCancellationRequested);
+            var expired = !Withdrawals.ByOwner && (gaveUp || (Remaining() <= _expiryTolerance && outlook?.StaysOpen != true));
+
+            if (expired && !request.StaysOnceEnded)
+            {
+                expired = false;
+            }
 
             if (expired && entry is not null && _screen.Turns is { } line)
             {
-                line.Hold(entry);
+                expired = line.Hold(entry);
             }
+
+            request.WasWithdrawn = true;
 
             // Before the answer, so the card is held before anything waiting on the answer takes it down.
             OnUiThread(expired ? Expire : TakeDown);
@@ -344,6 +235,15 @@ internal sealed class WindowApprovalChannel(
             _ => UiThread.Post(() => request.Tick(Remaining())), null, _tick, _tick);
 
         request.Vault = vault?.Invoke();
+
+        if (outlook is { Question.Ask: { } asks } && (outlook.Reopened is not null || outlook.AgentAsksAgain))
+        {
+            request.NobodyWaits(
+                outlook.Reopened is { } again ? WaitingWords.Asked(UseText.AgoInWords(again.Asked, _clock.GetUtcNow())) : string.Empty,
+                WaitingWords.Afterwards(asks, request.Agent, outlook.AgentAsksAgain));
+        }
+
+        request.AnswerKeys = _screen.LeavesKeyboard() ? _screen.AnswerKeys() : null;
         Interlocked.Increment(ref _screen.Queued);
 
         UiThread.Post(() =>
@@ -360,7 +260,9 @@ internal sealed class WindowApprovalChannel(
             try
             {
                 request.Tick(Remaining());
-                window = create();
+                var leaves = _screen.LeavesKeyboard();
+                window = leaves ? _screen.Keyboard.Create(create) : create();
+                window.LeavesKeyboard = leaves;
 
                 // Before the card shows, because showing it can give keypaste the focus that decides whether this is in the background.
                 var earned = notices?.Earned() == true;
@@ -371,7 +273,7 @@ internal sealed class WindowApprovalChannel(
                     _ = _screen.ArmAsync(request, shown, cancellationToken);
                 };
                 shown.Deactivated += (_, _) => request.Disarm();
-                _screen.Add(new Showing(request, shown, entry, cancellationToken));
+                _screen.Add(new Showing(request, shown, entry, cancellationToken) { IsAskedFor = outlook?.Reopened is not null });
                 Shown?.Invoke(this, shown);
 
                 if (earned)
@@ -423,6 +325,10 @@ internal sealed class WindowApprovalChannel(
         }
     }
 
-    /// <summary>A card, its window, the token that withdraws it, and its place in the waiting line, or null when it has none.</summary>
-    internal sealed record Showing(PromptViewModel Request, PromptWindow Window, PromptTurns.Entry? Entry, CancellationToken Withdrawn);
+    /// <summary>A card, its window, the token that withdraws it, and its place in the waiting line, or null for one shown as it comes.</summary>
+    internal sealed record Showing(PromptViewModel Request, PromptWindow Window, PromptTurns.Entry? Entry, CancellationToken Withdrawn)
+    {
+        /// <summary>Whether the person asked for it themselves, from the list, and it hasn't been shown for that yet.</summary>
+        internal bool IsAskedFor { get; set; }
+    }
 }

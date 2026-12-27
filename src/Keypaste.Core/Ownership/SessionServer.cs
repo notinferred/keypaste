@@ -1,3 +1,4 @@
+using Keypaste.Core.Activity;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -6,6 +7,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
 using Keypaste.Core.Requests;
+using Keypaste.Core.Settings;
 
 namespace Keypaste.Core.Ownership;
 
@@ -15,7 +17,7 @@ public sealed record SessionServerOptions
     /// <summary>The vault served.</summary>
     public required VaultIdentity Vault { get; init; }
 
-    /// <summary>The unlock this serves, which owns the launch passes and forgets them when it ends.</summary>
+    /// <summary>The unlock this serves.</summary>
     public required SessionLifetime Lifetime { get; init; }
 
     /// <summary>The owner's live lifetime now, which a request must belong to.</summary>
@@ -45,15 +47,6 @@ public sealed record SessionServerOptions
     /// <summary>The rules every agent's request is decided by, this vault's file under the keypaste home.</summary>
     public required IAgentRules Rules { get; init; }
 
-    /// <summary>The folders this computer allowed to use the vault's projects, or null to refuse every folder's file.</summary>
-    public Projects.FolderAllowances? Folders { get; init; }
-
-    /// <summary>Saves an edit to the vault under this owner's claim, as a seal key the person's Seal makes needs, taking back what it does not save as <see cref="WriteEdit"/> does, or null.</summary>
-    public Func<Func<Vault, bool>, Agents.AgentSave>? SaveVault { get; init; }
-
-    /// <summary>The other vaults this process holds unlocked, read now, where a folder's project ID may be found instead; null for none.</summary>
-    public Func<IReadOnlyList<UnlockedVault>>? OtherVaults { get; init; }
-
     /// <summary>Opens the audit log the owner records each request it answers in, or returns null when it cannot, which refuses the request before anybody is asked.</summary>
     public required Func<AuditLog?> Audit { get; init; }
 
@@ -62,6 +55,9 @@ public sealed record SessionServerOptions
 
     /// <summary>How many days the person keeps the agent log for, as <c>app.toml</c> says, read each time the owner compacts it.</summary>
     public Func<int> KeepLogDays { get; init; } = () => AuditRetention.DefaultDays;
+
+    /// <summary>How many days before it expires a card says a key does, as Settings reminds of it, read as each card is made.</summary>
+    public Func<int> ExpiryReminderDays { get; init; } = () => AppSettings.DefaultExpiryReminderDays;
 
     /// <summary>Whether Offline mode is on, read at each check of a pairing, since an extension told to look for an update asks its browser's store.</summary>
     public Func<bool> IsOffline { get; init; } = () => false;
@@ -93,6 +89,9 @@ public sealed record SessionServerOptions
 
     /// <summary>Told of each terminal's edit once it is saved, or null.</summary>
     public Action<EditDone>? Edited { get; init; }
+
+    /// <summary>Told how each save the person allowed for an agent ended, on the thread that made it, or null; it must not throw.</summary>
+    public Action<SaveEnd>? SaveEnded { get; init; }
 
     /// <summary>Makes the share service a terminal's <c>share</c> and <c>share revoke</c> go through, saving through the save it is given; null when this owner makes and ends no share links.</summary>
     public Func<Func<Action<Vault>, string?>, ShareService>? Shares { get; init; }
@@ -132,6 +131,9 @@ public sealed class SessionServer : IDisposable
     /// <summary>What answers each request.</summary>
     public SessionAuthority Authority { get; }
 
+    /// <summary>Where the person is asked, which also keeps the questions nobody answered (<see cref="ApprovalGate.Open"/>).</summary>
+    public ApprovalGate Gate => _gate;
+
     /// <summary>What the check of the audit log at unlock against the line the vault saw at its last save found, or null while it runs.</summary>
     public AuditAnchorCheck? AuditAnchorCheck => _signing.AnchorCheck;
 
@@ -154,10 +156,6 @@ public sealed class SessionServer : IDisposable
 
         var lifetime = options.Lifetime;
 
-#pragma warning disable CA2000 // The lifetime owns them and zeroes them when it ends.
-        var launches = lifetime.Own(new LaunchPasses(options.Clock));
-#pragma warning restore CA2000
-
         var gate = new ApprovalGate(options.Channel, options.Clock, options.Limits, options.Turns);
 
         var signing = new AuditSigning(options.Audit, () => options.UnlockedFor(lifetime), options.Vault, options.AuditPath, lifetime.Id);
@@ -177,18 +175,22 @@ public sealed class SessionServer : IDisposable
         try
         {
             var handler = new ApproverHandler(
-                new VaultCredentialSource(() => options.UnlockedFor(lifetime), options.Clock),
+                new VaultCredentialSource(() => options.UnlockedFor(lifetime), options.Clock, options.Vault),
                 new VaultEntryNameLister(() => options.UnlockedFor(lifetime)),
                 gate,
                 options.Rules,
-                options.Narrate);
+                options.Narrate)
+            {
+                ExpiryReminderDays = options.ExpiryReminderDays,
+                ReleasedBefore = () => options.AuditPath is { } log && AuditReader.TryRead(log, out var lines, out _, out _) ? EntryActivity.Fold(lines, options.Vault.Key) : new AuditReleases(),
+            };
 
             var editor = options.WriteEdit is { } write
                 ? new SessionEditor(gate, options.UnlockedFor, write, options.Clock, options.Narrate, options.Edited)
                 : null;
 
             var saver = options.WriteEdit is { } save
-                ? new SessionSaver(gate, options.UnlockedFor, save, options.Clock, options.Narrate)
+                ? new SessionSaver(gate, options.UnlockedFor, save, options.Clock, options.Narrate, options.SaveEnded)
                 : null;
 
             var changer = options.WriteEdit is { } change
@@ -196,7 +198,7 @@ public sealed class SessionServer : IDisposable
                 : null;
 
             var values = options.WriteEdit is { } typed
-                ? new SessionValues(gate, typed, options.Clock, options.Narrate)
+                ? new SessionValues(gate, typed, options.Narrate)
                 : null;
 
             var browsers = options.BrowserPairings is { } pairings && options.WriteEdit is { } pair
@@ -208,13 +210,7 @@ public sealed class SessionServer : IDisposable
                 options.CurrentLifetime,
                 handler,
                 signing.Watched,
-                new SessionEnvironments(gate, options.UnlockedFor, options.Clock, options.Narrate, launches)
-                {
-                    Folders = options.Folders,
-                    Save = options.SaveVault,
-                    Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                    OtherVaults = options.OtherVaults,
-                },
+                new SessionEnvironments(gate, options.UnlockedFor, options.Clock, options.Narrate),
                 options.LockNow,
                 options.Clock,
                 editor,
@@ -254,7 +250,7 @@ public sealed class SessionServer : IDisposable
     {
         var recorder = new RequestRecorder(audit);
 
-        if (!options.Rules.TryRewriteEarlierForm(() => recorder.Opens, out _))
+        if (!options.Rules.TryRewriteEarlierForm(() => recorder.Opens, Used, out _))
         {
             return;
         }
@@ -268,13 +264,16 @@ public sealed class SessionServer : IDisposable
             RewroteEarlierFormReason,
             session,
             options.Vault.Key));
+
+        IReadOnlyList<EarlierAgent> Used() =>
+            options.AuditPath is { } path && AuditReader.TryRead(path, out var lines, out _, out _) ? EarlierAgents.In(lines, options.Vault.Key) : [];
     }
 
     /// <summary>What the line for rewriting a rules file an earlier keypaste wrote says.</summary>
     internal const string RewroteEarlierFormReason =
-        "keypaste wrote this computer's agent rules again in its own form, with its format version: rules by field type, leaving out rules by "
-        + "category, the usernames switch and every remembered answer but an Always block, which an earlier keypaste kept and this one no longer reads, "
-        + "and the sites where a browser filled a login; each agent's run that was off follows Every agent, whose run is off";
+        "keypaste wrote this vault's agent rules again in its own form, with its format version: each Block an earlier keypaste kept is a Never, what "
+        + "it allowed asks, and the agents that used this vault are connected in it, seeing no more than they were set up to; the sites where a browser "
+        + "filled a login and the usernames switch are left out";
 
     /// <summary>Builds what answers agents for one unlock and binds its endpoint.</summary>
     /// <param name="pipeName">The vault's endpoint, as <see cref="ApproverEndpoint"/> names it.</param>

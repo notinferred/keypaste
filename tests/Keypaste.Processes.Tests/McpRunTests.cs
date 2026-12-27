@@ -7,8 +7,8 @@ namespace Keypaste.Processes.Tests;
 /// <summary>
 /// The built run tool end to end, across real processes: tests/Keypaste.AppDriver holds the vault as the app does and draws its
 /// prompt windows, which a person answers, and
-/// keypaste mcp --allow-run starts the command with the approved value in its environment and returns its output scrubbed. An agent's
-/// commands are off until keypaste agents set turns them on through the owner, once the person allows it there, which seals the change, and every run is then asked.
+/// keypaste mcp starts the command with the approved value in its environment and returns its output scrubbed. An agent's
+/// commands get nothing until the person connects it in the vault, which seals the change, and every run is then asked.
 /// </summary>
 /// <remarks>The run's rules and its scrubbing are Mcp.Tests' and Core.Tests' run tool tests, in one process.</remarks>
 [Trait("Level", "Process")]
@@ -20,7 +20,7 @@ public sealed class McpRunTests
     private const string _secret = _core + "\"q'x\\y$z\né%40end";
 
     [Fact]
-    public void A_run_is_refused_while_the_agents_commands_are_off_and_once_the_owner_seals_them_on_each_is_asked_and_scrubbed()
+    public void A_run_is_refused_until_the_agent_is_connected_in_the_vault_and_then_each_is_asked_and_scrubbed()
     {
         using var workspace = new Workspace();
         var project = Path.Combine(Path.GetDirectoryName(workspace.Vault)!, "project");
@@ -34,28 +34,22 @@ public sealed class McpRunTests
         environment["KEYPASTE_APPROVER"] = pipe;
         using var app = HeldApp.Hold(workspace.Vault, environment);
         var session = app.Session;
-        var offMarker = Path.Combine(project, "run-off-ran");
+        var earlyMarker = Path.Combine(project, "early-run-ran");
         var deniedMarker = Path.Combine(project, "denied-run-ran");
 
         using (var bridge = Bridge(workspace, pipe))
         {
-            Assert.True(McpBridge.IsError(bridge.Call("run", Run(project, ["sh", "-c", $"printf ran > \"{offMarker}\""]))));
+            Assert.True(McpBridge.IsError(bridge.Call("run", Run(project, ["sh", "-c", $"printf ran > \"{earlyMarker}\""]))));
             Assert.Equal(0, bridge.Close());
         }
 
-        Assert.False(File.Exists(offMarker), "a run started while the agent's commands are off");
+        Assert.False(File.Exists(earlyMarker), "a run started before its agent was connected in the vault");
         Assert.Equal(0, Prompts(app));
 
-        using (var agents = RunningProcess.Start(Built.Keypaste, workspace.Environment, "agents", "set", "ci-probe", "--run", "on", "--vault", workspace.Vault, "--approver", pipe))
-        {
-            agents.CloseInput();
-            app.WaitFor("^edit-prompt command=");
-            app.Send("allow");
-            Assert.Equal(0, agents.WaitForExit());
-            Assert.Contains(agents.Error, line => line.Contains("sealed by the keypaste app", StringComparison.Ordinal));
-        }
+        app.ConnectHere();
 
-        JsonElement printed, again, spliced, denied;
+        RunAnswer printed, again, spliced;
+        JsonElement denied;
         using (var bridge = Bridge(workspace, pipe))
         {
             string[] prints = ["sh", "-c", "printf %s \"$DEPLOY_KEY\"; printf %s \"$DEPLOY_KEY\" >&2; exit 3"];
@@ -67,12 +61,12 @@ public sealed class McpRunTests
             Assert.Equal(0, bridge.Close());
         }
 
-        Assert.Equal((3, "[keypaste:DEPLOY_KEY]", "[keypaste:DEPLOY_KEY]"), Streams(printed));
-        Assert.Equal(3, again.GetProperty("exit_code").GetInt32());
+        Assert.Equal((3, "[keypaste:DEPLOY_KEY]", "[keypaste:DEPLOY_KEY]"), (printed.Exit, printed.Stdout, printed.Stderr));
+        Assert.Equal(3, again.Exit);
         Assert.Equal(4, Prompts(app));
-        Assert.Equal(["DATABASE_URL"], spliced.GetProperty("injected").EnumerateArray().Select(key => key.GetString()));
-        Assert.Equal(("[keypaste:DATABASE_URL]", "[keypaste:DATABASE_URL]"), (spliced.GetProperty("stdout").GetString(), spliced.GetProperty("stderr").GetString()));
-        Assert.True(McpBridge.IsError(denied));
+        Assert.Equal(["DATABASE_URL"], spliced.Used);
+        Assert.Equal(("[keypaste:DATABASE_URL]", "[keypaste:DATABASE_URL]"), (spliced.Stdout, spliced.Stderr));
+        Assert.Contains("denied this request", denied.ToString(), StringComparison.Ordinal);
         Assert.False(File.Exists(deniedMarker), "the denied run started its command");
 
         Assert.DoesNotContain(_core, Workspace.Text(workspace.BridgeLog), StringComparison.Ordinal);
@@ -82,8 +76,8 @@ public sealed class McpRunTests
         Assert.Single(logged, line => line.GetProperty("tool").GetString() == "audit_unlocked" && line.GetProperty("session").GetString() == session);
         var lines = logged.Where(line => line.GetProperty("tool").GetString() != "audit_unlocked").ToList();
         Assert.Equal(6, lines.Count);
-        Assert.Equal(("run", "denied", "run-off", session), (lines[0].GetProperty("tool").GetString(), lines[0].GetProperty("decision").GetString(), lines[0].GetProperty("method").GetString(), lines[0].GetProperty("session").GetString()));
-        Assert.Equal(("access_change", "granted", "prompt", "ci-probe"), (lines[1].GetProperty("tool").GetString(), lines[1].GetProperty("decision").GetString(), lines[1].GetProperty("method").GetString(), lines[1].GetProperty("args").GetProperty("agent").GetString()));
+        Assert.Equal(("run", "denied", session), (lines[0].GetProperty("tool").GetString(), lines[0].GetProperty("decision").GetString(), lines[0].GetProperty("session").GetString()));
+        Assert.Equal(("access_change", "granted", "ci-probe"), (lines[1].GetProperty("tool").GetString(), lines[1].GetProperty("decision").GetString(), lines[1].GetProperty("args").GetProperty("agent").GetString()));
         foreach (var run in lines.Skip(2))
         {
             Assert.Equal(("run", session, 16), (run.GetProperty("tool").GetString(), run.GetProperty("session").GetString(), run.GetProperty("vault").GetString()!.Length));
@@ -98,7 +92,37 @@ public sealed class McpRunTests
         Assert.Equal(("denied", "prompt"), (lines[5].GetProperty("decision").GetString(), lines[5].GetProperty("method").GetString()));
     }
 
-    private static void EnvSet(Workspace workspace, string assignment, params string[] options)
+    /// <summary>A bridge without a name starts no command and asks nobody; its tool is told that the person connects it in keypaste.</summary>
+    [Fact]
+    public void A_tool_without_a_name_runs_no_command_and_is_told_to_be_connected()
+    {
+        using var workspace = new Workspace();
+        var project = Path.Combine(Path.GetDirectoryName(workspace.Vault)!, "project");
+        Directory.CreateDirectory(project);
+        EnvSet(workspace, $"DEPLOY_KEY={_core}");
+        var pipe = $"keypaste-run-e2e-{Environment.ProcessId}-{Guid.NewGuid():n}"[..40];
+        var environment = workspace.Environment;
+        environment["KEYPASTE_APPROVER"] = pipe;
+        using var app = HeldApp.Hold(workspace.Vault, environment);
+        app.ConnectHere();
+        var marker = Path.Combine(project, "unnamed-run-ran");
+
+        using (var bridge = McpBridge.Start(workspace, exposure: null, label: null, vault: null, "--approver", pipe))
+        {
+            var refused = bridge.Call("run", Run(project, ["sh", "-c", $"printf ran > \"{marker}\""]));
+
+            Assert.True(McpBridge.IsError(refused));
+            Assert.Contains("Ask the person to connect it in keypaste, under Agents.", McpBridge.Text(refused), StringComparison.Ordinal);
+            Assert.Equal(0, bridge.Close());
+        }
+
+        Assert.False(File.Exists(marker), "a tool without a name started a command");
+        Assert.Equal(0, Prompts(app));
+        var logged = Assert.Single(Workspace.Lines(workspace.OwnerLog), line => line.GetProperty("tool").GetString() == "run");
+        Assert.Equal(("denied", "run-off"), (logged.GetProperty("decision").GetString(), logged.GetProperty("method").GetString()));
+    }
+
+    internal static void EnvSet(Workspace workspace, string assignment, params string[] options)
     {
         using var set = RunningProcess.Start(Built.Keypaste, workspace.Environment, ["project", "set", "ci", assignment, .. options, "--vault", workspace.Vault]);
         set.Send(Workspace.Master);
@@ -107,9 +131,9 @@ public sealed class McpRunTests
     }
 
     private static McpBridge Bridge(Workspace workspace, string pipe) =>
-        McpBridge.Start(workspace, exposure: null, label: "ci-probe", vault: null, "--approver", pipe, "--allow-run");
+        McpBridge.Start(workspace, exposure: null, label: "ci-probe", vault: null, "--approver", pipe);
 
-    private static JsonObject Run(string directory, string[] command, string[]? keys = null)
+    internal static JsonObject Run(string directory, string[] command, string[]? keys = null)
     {
         var arguments = new JsonObject
         {
@@ -127,7 +151,7 @@ public sealed class McpRunTests
     }
 
     // #66: a refusal's words name no cause, so a failure quotes the owner's line, whose reason does, and the app's errors.
-    private static JsonElement Result(JsonElement reply, Workspace workspace, HeldApp app)
+    internal static RunAnswer Result(JsonElement reply, Workspace workspace, HeldApp app)
     {
         if (McpBridge.IsError(reply))
         {
@@ -137,20 +161,32 @@ public sealed class McpRunTests
                 $"the app's standard error:\n{string.Join('\n', app.Driver.Error)}");
         }
 
-        return reply.GetProperty("result").GetProperty("structuredContent");
+        return RunAnswer.Read(McpBridge.Text(reply));
     }
 
-    private static (int, string?, string?) Streams(JsonElement result) =>
-        (result.GetProperty("exit_code").GetInt32(), result.GetProperty("stdout").GetString(), result.GetProperty("stderr").GetString());
-
-    private static int Prompts(HeldApp app) => app.Driver.Output.Count(line => line.StartsWith("run-prompt ", StringComparison.Ordinal));
+    private static int Prompts(HeldApp app) => app.Driver.Output.Count(line => line.StartsWith("agent-card client=", StringComparison.Ordinal));
 
     /// <summary>Sends a run, answers the <paramref name="nth"/> run prompt the app draws for it, and returns the bridge's reply.</summary>
-    private static JsonElement Answered(HeldApp app, McpBridge bridge, JsonObject run, string answer, int nth)
+    internal static JsonElement Answered(HeldApp app, McpBridge bridge, JsonObject run, string answer, int nth)
     {
         var asked = bridge.Send("run", run);
-        app.WaitFor("^run-prompt ", nth);
+        app.WaitFor("^agent-card client=", nth);
         app.Send(answer);
         return bridge.Reply(asked);
+    }
+}
+
+/// <summary>What a run's answer says: how it ended and what it used on its first line, then what the command printed.</summary>
+internal sealed record RunAnswer(int Exit, string[] Used, string Stdout, string Stderr)
+{
+    private const string _stderr = "\n--- stderr ---\n";
+
+    internal static RunAnswer Read(string text)
+    {
+        var lines = text.Split('\n', 3);
+        var said = JsonElement.Parse(lines[0]);
+        var printed = lines[2].Split(_stderr);
+
+        return new(said.GetProperty("exit").GetInt32(), [.. said.GetProperty("used").EnumerateArray().Select(name => name.GetString()!)], printed[0], printed is [_, var stderr] ? stderr : string.Empty);
     }
 }

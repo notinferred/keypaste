@@ -51,8 +51,7 @@ public sealed class ConcurrentRequestsTests
     private static Dictionary<string, object?> Credential(string entry) =>
         new()
         {
-            ["entry"] = entry,
-            ["field"] = "password",
+            ["ids"] = new[] { entry + "#password" },
             ["reason"] = "deploy the billing service to staging",
         };
 
@@ -94,7 +93,7 @@ public sealed class ConcurrentRequestsTests
         Eventually.HoldsAsync(() => approver.Received.Count >= count, _promptly, () => $"only {approver.Received.Count} of {count} requests reached the owner.");
 
     private static Task<CallToolResult> Call(ModelContextProtocol.Client.McpClient client, string entry) =>
-        client.CallToolAsync(ToolText.CredentialToolName, Credential(entry), cancellationToken: Token).AsTask();
+        client.CallToolAsync(ToolText.AskToolName, Credential(entry), cancellationToken: Token).AsTask();
 
     /// <summary>A second request while a prompt is open goes to the owner on a lane of its own, which queues it, and both are answered.</summary>
     [Fact]
@@ -132,7 +131,7 @@ public sealed class ConcurrentRequestsTests
         await HoldingAsync(approver);
 
         var listing = await PromptlyAsync(
-            client.CallToolAsync(ToolText.ListToolName, cancellationToken: Token).AsTask(),
+            client.CallToolAsync(ToolText.FindToolName, cancellationToken: Token).AsTask(),
             "the listing waited for the prompt");
 
         Assert.False(listing.IsError);
@@ -163,7 +162,7 @@ public sealed class ConcurrentRequestsTests
             var refusal = await PromptlyAsync(Call(client, $"env/dev/SPAM{attempt}"), $"refusal {attempt} was held up in the bridge");
 
             Assert.True(refusal.IsError);
-            Assert.Contains("BUSY", TextOf(refusal), StringComparison.Ordinal);
+            Assert.Equal(ToolText.Busy, TextOf(refusal));
         }
 
         Assert.Equal(3, MethodsOf(harness).Count(method => method == "busy"));

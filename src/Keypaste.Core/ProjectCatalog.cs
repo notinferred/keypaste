@@ -19,8 +19,7 @@ public sealed record ProjectListing(string Name, IReadOnlyList<ProjectEnvironmen
 /// <param name="Entry">The entry carrying it.</param>
 /// <param name="Tag">The tag.</param>
 /// <param name="Problem">Why it adds the entry to no project.</param>
-/// <param name="Protects">Whether it still makes the entry's releases ask live (<see cref="ProjectTag.Protects"/>).</param>
-public sealed record ProjectTagProblem(EntryName Entry, string Tag, string Problem, bool Protects);
+public sealed record ProjectTagProblem(EntryName Entry, string Tag, string Problem);
 
 /// <summary>One environment an entry's own tags put it in.</summary>
 /// <param name="Project">The project.</param>
@@ -29,18 +28,6 @@ public sealed record ProjectMembership(string Project, string Environment)
 {
     /// <inheritdoc/>
     public override string ToString() => $"{Project}/{Environment}";
-
-    /// <summary>How a screen showing <paramref name="openProject"/> names this environment: by its own name when it is that project's, else as <c>project/environment</c>.</summary>
-    /// <param name="openProject">The project on screen.</param>
-    /// <returns>The name, sanitized for display.</returns>
-    public string ShownFrom(string openProject)
-    {
-        ArgumentNullException.ThrowIfNull(openProject);
-
-        return string.Equals(Project, openProject, StringComparison.Ordinal)
-            ? EntryNameSanitizer.Sanitize(Environment).Text
-            : EntryNameSanitizer.SanitizePath(ToString()).Text;
-    }
 }
 
 /// <summary>
@@ -135,28 +122,6 @@ public sealed class ProjectCatalog
         ];
     }
 
-    /// <summary>
-    /// Each project tag that puts an entry of an open vault in an environment, once each and in ordinal order, as
-    /// <see cref="Read(Vault)"/> counts membership but read from the entries' tags alone, so no value is read.
-    /// </summary>
-    /// <param name="vault">The vault.</param>
-    /// <returns>Tags such as <c>env:billing</c> and <c>env:billing:prod</c>.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="vault"/> is null.</exception>
-    public static IReadOnlyList<string> MemberTags(Vault vault)
-    {
-        ArgumentNullException.ThrowIfNull(vault);
-
-        return
-        [
-            .. vault.ReadTags()
-                .Where(entry => !ReservedGroups.IsReserved(entry.Name.GroupPath))
-                .SelectMany(entry => entry.Tags)
-                .Where(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member)
-                .Distinct(StringComparer.Ordinal)
-                .Order(StringComparer.Ordinal),
-        ];
-    }
-
     /// <summary>Reads the projects an open vault holds.</summary>
     /// <param name="vault">The vault.</param>
     /// <returns>Its projects and the tags it ignored.</returns>
@@ -189,7 +154,7 @@ public sealed class ProjectCatalog
             {
                 if (tag.Kind == ProjectTagKind.Malformed)
                 {
-                    problems.Add(new ProjectTagProblem(name, tag.Tag, tag.Problem, tag.Protects));
+                    problems.Add(new ProjectTagProblem(name, tag.Tag, tag.Problem));
                 }
                 else if (tag.Kind == ProjectTagKind.Member)
                 {

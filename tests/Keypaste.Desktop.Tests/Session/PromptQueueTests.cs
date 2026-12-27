@@ -1,12 +1,12 @@
 using Avalonia.Controls;
 using Avalonia.VisualTree;
-using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Cards;
 using Xunit;
 
@@ -102,7 +102,7 @@ public sealed class PromptQueueTests
             await first.WaitAsync(_wait, Token);
             await Until(() => line.Shown.Count == 2 && line.Shown[1].IsVisible);
 
-            Assert.Equal("Denies in 0:45", Card(line.Shown[1]).DeniesIn);
+            Assert.Equal("Joins the waiting list in 0:45", Card(line.Shown[1]).DeniesIn);
             Card(line.Shown[1]).Escape();
             await second.WaitAsync(_wait, Token);
         });
@@ -113,7 +113,7 @@ public sealed class PromptQueueTests
         HeadlessSession.On(async () =>
         {
             await using var line = Line.Start();
-            var first = line.Ask("FIRST");
+            var first = line.AskEdit();
             await Until(() => line.Shown.Count == 1);
             var second = line.Ask("SECOND", "agent\0cursor");
             await Until(() => Card(line.Shown[0]).HasPlace);
@@ -136,13 +136,51 @@ public sealed class PromptQueueTests
             await second.WaitAsync(_wait, Token);
         });
 
+    /// <summary>An agent's card closes once its request ended, and a press meant for it answers nothing on the card that takes its place.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task An_agents_card_closes_when_its_request_ends(bool agentGaveUp) =>
+        HeadlessSession.On(async () =>
+        {
+            await using var line = Line.Start();
+            using var agent = new CancellationTokenSource();
+            var first = line.Ask("FIRST", calls: agent.Token);
+            await Until(() => line.Shown.Count == 1);
+            var second = line.Ask("SECOND", "agent\0cursor");
+            await Until(() => Card(line.Shown[0]).HasPlace);
+
+            if (agentGaveUp)
+            {
+                await agent.CancelAsync();
+            }
+            else
+            {
+                line.Clock.Advance(ApprovalLimits.Default.Window);
+            }
+
+            Assert.Equal(agentGaveUp ? ApprovalAnswer.Cancelled : ApprovalAnswer.TimedOut, await first.WaitAsync(_wait, Token));
+            await Until(() => line.Shown.Count == 2 && line.Shown[1].IsVisible && !line.Shown[0].IsVisible);
+            var next = Card(line.Shown[1]);
+            line.Clock.Advance(PromptViewModel.ArmingDelay - TimeSpan.FromMilliseconds(1));
+            next.AllowOnceCommand.Execute(null);
+            next.DenyCommand.Execute(null);
+            next.Escape();
+            Assert.False(next.IsArmed);
+            Assert.False(next.IsAnswered);
+
+            line.Clock.Advance(TimeSpan.FromMilliseconds(1));
+            next.Escape();
+            Assert.Equal(ApprovalAnswer.Denied, await second.WaitAsync(_wait, Token));
+        });
+
     /// <summary>A lock takes an expired card down with the requests still asking.</summary>
     [Fact]
     public Task A_lock_takes_an_expired_card_down() =>
         HeadlessSession.On(async () =>
         {
             await using var line = Line.Start();
-            var first = line.Ask("FIRST");
+            var first = line.AskEdit();
             await Until(() => line.Shown.Count == 1);
 
             line.Clock.Advance(ApprovalLimits.Default.Window);
@@ -153,17 +191,60 @@ public sealed class PromptQueueTests
             await Until(() => !line.Shown[0].IsVisible && line.Turns.Current is null);
         });
 
-    /// <summary>A lock closes every kind of card a value can be typed or shown on, still asking or expired, so none is left holding one.</summary>
+    /// <summary>A lock leaves no card, whether a request's time ran out just before it or just after, and nothing can answer the request any more.</summary>
     [Theory]
-    [InlineData("save", false)]
-    [InlineData("save", true)]
-    [InlineData("value", false)]
-    [InlineData("value", true)]
-    [InlineData("supplied", false)]
-    [InlineData("supplied", true)]
-    [InlineData("clash", false)]
-    [InlineData("clash", true)]
-    public Task A_lock_closes_every_card_that_can_hold_a_value(string kind, bool expired) =>
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_lock_leaves_no_card_in_either_order(bool lockFirst) =>
+        HeadlessSession.On(async () =>
+        {
+            await using var line = Line.Start();
+            using var owner = new CancellationTokenSource();
+            Withdrawals.AddOwner(owner.Token);
+            var asked = line.Ask("FIRST");
+            await Until(() => line.Shown.Count == 1);
+            var card = Card(line.Shown[0]);
+
+            if (lockFirst)
+            {
+                Lock();
+            }
+            else
+            {
+                // The moment the card is held, before its request has ended.
+                line.Turns.Changed += (_, _) =>
+                {
+                    if (!owner.IsCancellationRequested && line.Turns.Requests == 0)
+                    {
+                        Lock();
+                    }
+                };
+            }
+
+            line.Clock.Advance(ApprovalLimits.Default.Window);
+            Assert.NotEqual(ApprovalAnswer.ApprovedOnce, await asked.WaitAsync(_wait, Token));
+            await Until(() => !line.Shown[0].IsVisible);
+            WindowInput.Drain();
+
+            Assert.True(owner.IsCancellationRequested);
+            Assert.Null(line.Turns.Current);
+            Assert.False(card.IsExpired);
+            Assert.False(card.AllowOnceCommand.CanExecute(null));
+
+            void Lock()
+            {
+                owner.Cancel();
+                line.Turns.DismissHeld();
+            }
+        });
+
+    /// <summary>A lock closes every kind of card a value can be typed on, or that stays up once its time ran out, so none is left holding one.</summary>
+    [Theory]
+    [InlineData("typed", false)]
+    [InlineData("typed", true)]
+    [InlineData("terminal", false)]
+    [InlineData("terminal", true)]
+    public Task A_lock_closes_every_card_that_can_hold_a_value(string kind, bool isLate) =>
         HeadlessSession.On(async () =>
         {
             await using var line = Line.Start();
@@ -175,23 +256,32 @@ public sealed class PromptQueueTests
             var closed = false;
             window.Closed += (_, _) => closed = true;
 
-            if (expired)
+            if (Card(window) is AgentCardViewModel { Value: { } value })
+            {
+                value.Replace("made-up-value");
+            }
+
+            if (isLate)
             {
                 line.Clock.Advance(ApprovalLimits.Default.Window);
-                await asked.WaitAsync(_wait, Token);
-                await Until(() => Card(window).IsExpired);
+
+                // The begun card still asks past its time; the terminal's has ended and stays up to say so.
+                if (kind == "terminal")
+                {
+                    await asked.WaitAsync(_wait, Token);
+                }
+
+                WindowInput.Drain();
                 Assert.True(window.IsVisible);
             }
 
-            // What a lock does: it withdraws what still asks, then takes the expired cards down.
+            // What a lock does: it withdraws what still asks, then takes down the cards that stayed up.
             await vault.CancelAsync();
             line.Turns.DismissHeld();
 
             await Until(() => closed);
             await asked.WaitAsync(_wait, Token);
         });
-
-    private static ApprovalPrompt Prompt(string entry) => ApprovalPrompt.For("claude-code", new EntryName("env/dev", entry), "password", "deploy");
 
     private static PromptViewModel Card(Window window) => (PromptViewModel)window.DataContext!;
 
@@ -207,6 +297,7 @@ public sealed class PromptQueueTests
     {
         private readonly ApprovalGate _gate;
         private readonly List<Task> _asked = [];
+        private readonly AgentCardSample _on = new();
 
         private Line()
         {
@@ -225,24 +316,33 @@ public sealed class PromptQueueTests
 
         internal static Line Start() => new();
 
-        /// <summary>Asks with one of the cards a value can be typed or shown on, for a vault whose lock cancels <paramref name="vault"/>.</summary>
+        internal async Task<ApprovalAnswer> Ask(string entry, string asker = "agent\0claude-code", CancellationToken? calls = null) =>
+            (await Kept(_gate.AskAsync([$"{entry}|password"], _on.Question(_on.Migrate()), calls ?? Token, asker).AsTask())).Answer;
+
+        /// <summary>Asks for a terminal's change, whose card stays up once its time ran out.</summary>
+        internal Task<ApprovalAnswer> AskEdit(CancellationToken? vault = null) =>
+            Kept(_gate.AskAsync(["edit"], new TerminalEditPrompt { Command = "keypaste set", Item = "work/github", Changes = ["Replaces its password."] }, vault ?? Token).AsTask());
+
+        /// <summary>Asks with a card that can hold a value past its time, for a vault whose lock cancels <paramref name="vault"/>.</summary>
         internal Task AskHolding(string kind, CancellationToken vault)
         {
             Withdrawals.AddOwner(vault);
-            Task asking = kind switch
+
+            if (kind != "typed")
             {
-                "save" => _gate.AskSavingAsync(kind, SavePrompt.For("Claude Code", "claude-code", "work/stripe", "STRIPE_KEY", "the new key"), vault).AsTask(),
-                "value" => _gate.AskForValueAsync(kind, ValuePromptTests.AgentPrompt(), vault).AsTask(),
-                "supplied" => _gate.AskAsync(kind, SuppliedValuePromptTests.Prompt(), vault).AsTask(),
-                _ => _gate.AskAsync(kind, ClashPickerTests.AgentPrompt(), vault).AsTask(),
-            };
-            _asked.Add(asking);
-            return asking;
+                return AskEdit(vault);
+            }
+
+            // As the app asks for an agent, which is what lets a begun card outlast its time.
+            _gate.KeepsUnanswered = true;
+            LateAsk.Current = new LateAsk("one", finishes: false, kind, "deploy") { Call = Deadline.Starting(Clock, ApprovalLimits.Default.Window) };
+            var asked = _gate.AskAsync([kind], _on.Question(_on.AddWebhook()), vault, "agent\0claude-code").AsTask();
+            LateAsk.Current = null;
+            return Kept(asked);
         }
 
-        internal Task<ApprovalAnswer> Ask(string entry, string asker = "agent\0claude-code")
+        private Task<T> Kept<T>(Task<T> asking)
         {
-            var asking = _gate.AskAsync($"{entry}|password", Prompt(entry), Token, asker).AsTask();
             _asked.Add(asking);
             return asking;
         }
@@ -256,6 +356,7 @@ public sealed class PromptQueueTests
 
             await Task.WhenAll(_asked).WaitAsync(_wait, Token);
             _gate.Dispose();
+            _on.Dispose();
         }
     }
 }

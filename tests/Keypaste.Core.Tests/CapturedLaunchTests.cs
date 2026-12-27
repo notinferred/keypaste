@@ -128,31 +128,35 @@ public sealed class CapturedLaunchTests : IDisposable
     public async Task Timeout_KillsTheTree_AndSaysTimedOut()
     {
         var pidFile = Path.Combine(_directory, "pid");
+        var startedByIt = Path.Combine(_directory, "started-pid");
         var clock = Stopwatch.StartNew();
 
         var result = await CapturedLaunch.RunAsync(
-            Reporter(null, "--pid-file", pidFile, "--sleep", "60"), CaptureLimits.Default, TimeSpan.FromSeconds(2), Token);
+            Reporter(null, "--pid-file", pidFile, "--spawn", startedByIt, "--sleep", "60"), CaptureLimits.Default, TimeSpan.FromSeconds(10), Token);
 
         Assert.True(result.TimedOut);
         Assert.Null(result.ExitCode);
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), $"the run took {clock.Elapsed}");
         AssertGone(ReadPid(pidFile));
+        AssertGone(ReadPid(startedByIt));
     }
 
     [Fact]
-    public async Task Cancellation_KillsTheChild_ThenThrows()
+    public async Task Cancellation_KillsTheTree_ThenThrows()
     {
         var pidFile = Path.Combine(_directory, "pid");
+        var startedByIt = Path.Combine(_directory, "started-pid");
         using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(Token);
 
-        var running = CapturedLaunch.RunAsync(Reporter(null, "--pid-file", pidFile, "--sleep", "60"), CaptureLimits.Default, _generous, giveUp.Token);
+        var running = CapturedLaunch.RunAsync(Reporter(null, "--pid-file", pidFile, "--spawn", startedByIt, "--sleep", "60"), CaptureLimits.Default, _generous, giveUp.Token);
 
-        await Eventually.HoldsAsync(() => File.Exists(pidFile) && new FileInfo(pidFile).Length > 0, TimeSpan.FromSeconds(30), "the child never started");
+        await Eventually.HoldsAsync(() => File.Exists(startedByIt), TimeSpan.FromSeconds(30), "the child never started what it starts");
 
         await giveUp.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
         AssertGone(ReadPid(pidFile));
+        AssertGone(ReadPid(startedByIt));
     }
 
     [Fact]
@@ -187,6 +191,20 @@ public sealed class CapturedLaunchTests : IDisposable
         }
 
         AssertGone(sleeper);
+    }
+
+    [Fact]
+    public async Task OnWindows_ABatchFile_RunsWithItsArguments()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "cmd.exe runs .cmd files on Windows");
+
+        File.WriteAllText(Path.Combine(_directory, "tool.cmd"), "@echo ran %*");
+        Assert.True(RunProgram.TryResolve("tool", _directory, _directory, ".COM;.EXE;.BAT;.CMD", out var program, out var error), error);
+
+        var result = await CapturedLaunch.RunAsync(new ChildStart(program, ["start", "--port=1"], Environment(), _directory), CaptureLimits.Default, _generous, Token);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal("ran start --port=1", Text(result.Stdout).Trim());
     }
 
     private static int ReadPid(string path) => int.Parse(File.ReadAllText(path), CultureInfo.InvariantCulture);

@@ -1,0 +1,388 @@
+using System.Text.RegularExpressions;
+using Keypaste.Core;
+using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
+using Keypaste.Core.Audit;
+using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
+using Keypaste.Core.Recent;
+using Keypaste.Core.Requests;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Agents;
+using Xunit;
+using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
+
+namespace Keypaste.Desktop.Tests.Session;
+
+/// <summary>A tool set up on this computer gets nothing from a vault it isn't connected in, and one press connects it there.</summary>
+[Trait("Level", "Integration")]
+public sealed class VaultAgentsTests
+{
+    private const string _codex = "codex";
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public Task A_tool_set_up_here_sees_no_name_until_it_is_connected_in_the_vault_and_none_once_disconnected() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        await using var bridge = await app.ConnectAsync();
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action())
+        {
+            Tools = [SetUp("mcp", "--all-vaults", "--client-label", _codex)],
+        };
+
+        Assert.Equal([_codex], agents.NotConnectedHere);
+        Assert.Empty(await NamesAsync());
+
+        var before = agents.Current.Sentences;
+        Assert.Null(await agents.ConnectAsync(_codex, access => access.Sentences));
+        Assert.Empty(agents.NotConnectedHere);
+        Assert.Equal(before.Access, agents.Current.Sentences.Access);
+        Assert.NotEmpty(await NamesAsync());
+
+        Assert.Null(await agents.DisconnectAsync(_codex));
+        Assert.Equal([_codex], agents.NotConnectedHere);
+        Assert.Empty(await NamesAsync());
+
+        async Task<IReadOnlyList<ListedEntry>> NamesAsync() =>
+            (await bridge.ListAsync(new NamesRequest([]) { ClientLabel = _codex, Vault = app.Vault, Session = app.SessionId, Waits = false }, Token))!.Names;
+    });
+
+    /// <summary>A lock can land at any step of reading a vault's agents, and what was read by then is told.</summary>
+    [Fact]
+    public Task A_lock_while_agents_are_read_leaves_the_reading_whole() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        var log = Path.Combine(app.Home, "audit.jsonl");
+        var asked = 0;
+
+        // The time is asked for once the vault's access has been read.
+        using VaultAgents agents = new(app.Authority, log, new ClockThatTells(() =>
+        {
+            asked++;
+            app.Authority.Session.Lock(VaultLockReason.Idle);
+        }), action => action());
+
+        Assert.NotEqual(0, asked);
+        Assert.False(app.Authority.Session.IsUnlocked);
+        Assert.Single(agents.Agents);
+    });
+
+    /// <summary>An agent's page asks again for what other sentences reach, which a lock can come before.</summary>
+    [Fact]
+    public Task Agents_read_before_a_lock_still_answer_what_other_sentences_reach() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+        var reach = agents.Read(agents.Current.Sentences);
+        app.Authority.Session.Lock(VaultLockReason.Idle);
+
+        Assert.Equal(reach.Sentences, agents.Read(agents.Current.Sentences).Sentences);
+    });
+
+    private sealed class ClockThatTells(Action asked) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow()
+        {
+            asked();
+            return base.GetUtcNow();
+        }
+    }
+
+    /// <summary>With the rules' file gone, a connected agent asks and the note says which Nevers went with it; with no agent known, it says to connect them again.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_vault_whose_rules_are_gone_says_what_its_agents_get_and_that_its_nevers_are_gone(bool isKnown) => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+        Assert.Null(await agents.ConnectAsync(_codex, access => access.With(new AccessSentence(AccessStatement.NewId(), Who.Agent(_codex), AccessActions.Use, new AccessPlace { Vault = access.Vault }, null, AccessRule.Block))));
+        Assert.Empty(agents.RulesProblem);
+
+        File.Delete(AgentRulesFile.For(app.Home, VaultIdentity.Of(app.Home, app.Vault)).Path);
+
+        if (!isKnown)
+        {
+            File.Delete(Path.Combine(Path.GetDirectoryName(KeypasteHome.HomeIdPath(app.Home))!, "agent-connections.json"));
+        }
+
+        agents.Refresh();
+
+        Assert.Equal(isKnown, agents.Agents.Any(agent => agent.Name == _codex));
+        Assert.Equal(isKnown, agents.Agents.Count > 0);
+        Assert.StartsWith(isKnown ? Strings.KeypasteIgnoresAndAsksAboutEverything : Strings.KeypasteIgnoresAndConnectsNone, agents.RulesProblem, StringComparison.Ordinal);
+        Assert.Contains(Strings.NeversInItAreGone, agents.RulesProblem, StringComparison.Ordinal);
+        Assert.Equal(!isKnown, agents.RulesProblem.EndsWith(Strings.ThenConnectYourToolsAgain, StringComparison.Ordinal));
+    });
+
+    /// <summary>Under an older copy of the vault the Nevers of its newer rules hold, so none is said to be gone.</summary>
+    [Fact]
+    public async Task An_older_copy_of_the_vault_says_it_asks_and_keeps_its_nevers()
+    {
+        using var fixture = new TempVault();
+        var older = fixture.Path_ + ".older";
+#pragma warning disable CA2000
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, TimeProvider.System, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
+#pragma warning restore CA2000
+        Unlock();
+
+        using (var first = Agents())
+        {
+            Assert.Null(await first.ConnectAsync(_codex, access => access.Sentences));
+            File.Copy(fixture.Path_, older);
+            Assert.Null(await first.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), Who.Agent(_codex), AccessActions.Use, new AccessPlace { Vault = access.Vault }, null, AccessRule.Block))));
+        }
+
+        await authority.Session.LockAsync(VaultLockReason.Manual);
+        File.Copy(older, fixture.Path_, overwrite: true);
+        Unlock();
+
+        using var agents = Agents();
+        Assert.StartsWith(Strings.KeypasteIgnoresItsAgentSettings, agents.RulesProblem, StringComparison.Ordinal);
+        Assert.DoesNotContain(Strings.NeversInItAreGone, agents.RulesProblem, StringComparison.Ordinal);
+        Assert.Contains(agents.Current.Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Actions: AccessActions.Use });
+
+        VaultAgents Agents() => new(authority, Path.Combine(fixture.Home, "audit.jsonl"), TimeProvider.System, action => action());
+
+        void Unlock()
+        {
+            using var master = TempVault.Secret(TempVault.Password);
+            Assert.Equal(UnlockOutcome.Opened, authority.Session.TryUnlock(fixture.Path_, master.Value));
+        }
+    }
+
+    [Fact]
+    public Task A_tool_that_reaches_another_vault_or_asks_under_another_name_still_has_to_be_set_up() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+        agents.Tools = [SetUp("mcp", "--vault", Path.Combine(app.Home, "other.kdbx"), "--client-label", _codex)];
+        Assert.Empty(agents.NotConnectedHere);
+        agents.Tools = [SetUp("mcp", "--all-vaults", "--client-label", "mine")];
+        Assert.Empty(agents.NotConnectedHere);
+        agents.Tools = [SetUp("mcp", "--vault", app.Vault, "--client-label", _codex)];
+        Assert.Equal([_codex], agents.NotConnectedHere);
+    });
+
+    [Fact]
+    public Task Disconnecting_ends_what_it_may_do_without_asking_and_keeps_what_it_never_may() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+        var who = Who.Agent(_codex);
+        Assert.Null(await agents.ConnectAsync(_codex, access => access.Sentences));
+        Assert.Null(await agents.SaveAsync(access => access.With(Answer(access, AccessActions.Use, AccessRule.Allow))));
+        Assert.Null(await agents.SaveAsync(access => access.With(Answer(access, AccessActions.Read, AccessRule.Block))));
+
+        var connections = Path.Combine(Path.GetDirectoryName(KeypasteHome.HomeIdPath(app.Home))!, "agent-connections.json");
+        var connected = await File.ReadAllTextAsync(connections, Token);
+
+        Assert.Null(await agents.DisconnectAsync(_codex));
+        Assert.NotEqual(connected, await File.ReadAllTextAsync(connections, Token));
+
+        var left = agents.Current.Sentences.Access.Where(sentence => sentence.Who == who).ToList();
+        Assert.Equal([AccessRule.Block], left.Select(sentence => sentence.Answer));
+
+        Assert.Null(await agents.ConnectAsync(_codex, access => access.Sentences));
+        Assert.DoesNotContain(agents.Current.Sentences.Access, sentence => sentence.Answer == AccessRule.Allow && !sentence.IsDefault);
+
+        AccessSentence Answer(LinkedAccess access, AccessActions actions, AccessRule answer) =>
+            new(AccessStatement.NewId(), who, actions, new AccessPlace { Vault = access.Vault }, null, answer);
+    });
+
+    /// <summary>In a read-only vault every choice is refused once, with the reason; what was set holds, a yes on the card is for this time, and disconnecting still ends what a tool gets.</summary>
+    [Fact]
+    public Task A_read_only_vault_says_why_nothing_changes_and_still_lets_a_tool_go() => HeadlessSession.On(async () =>
+    {
+        const string Why = "Not changed: the vault file is read-only";
+        await using var app = await PromptedApp.StartAsync();
+        await using var bridge = await app.ConnectAsync();
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+        Assert.Null(await agents.ConnectAsync(_codex, access => access.With(Never(access, AccessActions.Use))));
+        Assert.Null(agents.WhyNotKept);
+
+        using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, app.Vault);
+
+        Assert.Equal(Why, agents.WhyNotKept);
+        Assert.Equal(Why, await agents.SaveAsync(access => access.With(Never(access, AccessActions.Read))));
+        Assert.Equal(Why, await agents.ConnectAsync("cursor", access => access.Sentences));
+        Assert.Empty(agents.RulesProblem);
+        Assert.DoesNotContain(agents.Agents, agent => agent.Name == "cursor");
+        Assert.Equal(AuditMethod.Blocked, (await RunAsync()).Method);
+
+        Assert.Null(await agents.DisconnectAsync(_codex));
+        Assert.DoesNotContain(agents.Agents, agent => agent.Name == _codex);
+        Assert.Equal(AuditMethod.NotConnected, (await RunAsync()).Method);
+        Assert.Empty(app.Windows);
+
+        async Task<RunReply> RunAsync() => (await bridge.ReleaseRunAsync(app.Run() with { ClientLabel = _codex }, Token))!;
+
+        AccessSentence Never(LinkedAccess access, AccessActions actions) => new(AccessStatement.NewId(), Who.Agent(_codex), actions, new AccessPlace { Vault = access.Vault }, null, AccessRule.Block);
+    });
+
+    public static TheoryData<string> Tools => [.. McpClientCatalog.All.Select(client => client.Id), "My-Agent"];
+
+    /// <summary>A Never set on a tool's page refuses the request that tool then sends, under the name keypaste sets it up with; one set up by hand has the name the person gave it.</summary>
+    [Theory]
+    [MemberData(nameof(Tools))]
+    public Task A_Never_set_on_the_page_refuses_that_tools_request(string name) => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+        using AgentTools tools = new(app.Authority.Session, new FakeTools(Path.Combine(app.Home, "computer")).Connector(), () => { });
+        var label = Regex.Match(tools.PlanByHand(name).Plan!.Lines, "--client-label[\"',\\s]+([\\w-]+)").Groups[1].Value;
+        Assert.Null(await agents.ConnectAsync(name, access => access.Sentences));
+
+        using AgentsViewModel screen = new(agents, tools, null, app.Clock, () => { });
+        screen.OpenAgent(name);
+        screen.Page!.AddPlaceCommand.Execute(null);
+        var sheet = screen.AddPlaces!;
+
+        var places = sheet.Rows.Where(row => row.Name.StartsWith("ci ", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(places);
+
+        foreach (var row in places)
+        {
+            row.Toggle();
+        }
+
+        sheet.Answer.Choices.Single(choice => choice.Label == "Never").Command!.Execute(null);
+        sheet.AddCommand.Execute(null);
+        Assert.Null(screen.Sheet);
+        Assert.Empty(screen.Problem);
+        Assert.Equal(places.Count, screen.Page.Own.Count(row => row.Spoken.EndsWith(": Never", StringComparison.Ordinal)));
+
+        await using var bridge = await app.ConnectAsync();
+        var reply = await bridge.ReleaseRunAsync(app.Run() with { ClientLabel = label }, Token);
+
+        Assert.Equal(AuditMethod.Blocked, reply!.Method);
+        Assert.Empty(reply.Set.Variables);
+        Assert.Empty(app.Windows);
+    });
+
+    /// <summary>A vault at another path asks which it is, naming where it was while keypaste still lists that, and the answer settles what its agents may do.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task A_vault_at_another_path_asks_whether_it_moved_and_keeps_what_the_answer_says(bool isMoved, bool isListed)
+    {
+        using var fixture = new TempVault();
+        var now = Path.Combine(Directory.CreateDirectory(Path.Combine(fixture.Home, "elsewhere")).FullName, Path.GetFileName(fixture.Path_));
+#pragma warning disable CA2000
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, TimeProvider.System, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
+#pragma warning restore CA2000
+        Unlock(fixture.Path_);
+
+        using (var first = Agents())
+        {
+            Assert.Null(first.Moved);
+            Assert.Null(await first.ConnectAsync(_codex, access => access.With(new AccessSentence(AccessStatement.NewId(), Who.Agent(_codex), AccessActions.Use, new AccessPlace { Vault = access.Vault }, null, AccessRule.Allow))));
+        }
+
+        await authority.Session.LockAsync(VaultLockReason.Manual);
+        File.Copy(fixture.Path_, now);
+        RecentVaults.Save(KeypasteHome.RecentPath(fixture.Home), isListed ? RecentVaults.Remember([], fixture.Path_, DateTimeOffset.UtcNow, null) : []);
+        Unlock(now);
+
+        using var agents = Agents();
+        Assert.Equal(new MovedVault(Path.GetFileNameWithoutExtension(now), isListed ? fixture.Path_ : null, now), agents.Moved);
+        Assert.Empty(Allowed());
+
+        Assert.Null(await agents.SettleMoveAsync(isMoved));
+        Assert.Null(agents.Moved);
+        Assert.Empty(agents.RulesProblem);
+        Assert.Equal(isMoved ? 1 : 0, Allowed().Count);
+        Assert.Null(await agents.SaveAsync(access => access.Sentences));
+
+        VaultAgents Agents() => new(authority, Path.Combine(fixture.Home, "audit.jsonl"), TimeProvider.System, action => action());
+
+        List<AccessSentence> Allowed() => [.. agents.Current.Sentences.Access.Where(sentence => sentence is { Answer: AccessRule.Allow, Actions: AccessActions.Use })];
+
+        void Unlock(string path)
+        {
+            using var master = TempVault.Secret(TempVault.Password);
+            Assert.Equal(UnlockOutcome.Opened, authority.Session.TryUnlock(path, master.Value));
+        }
+    }
+
+    /// <summary>What an agent did today says "Not answered" once a request nobody answered has ended, and nothing of it while it waits.</summary>
+    [Fact]
+    public Task A_request_nobody_answered_is_told_once_it_has_ended() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+        await UnansweredAsync(app);
+        agents.Refresh();
+        Assert.Empty(Says(agents));
+
+        app.Clock.Advance(OpenQuestion.KeptFor);
+        agents.Refresh();
+        Assert.Equal(["Not answered DEPLOY_KEY"], Says(agents));
+    });
+
+    [Fact]
+    public Task A_request_the_person_allowed_late_is_told_only_as_what_it_gave() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+        await UnansweredAsync(app);
+        var opened = app.Unanswered.All[0].OpenAsync();
+        var again = await app.PromptAsync(2);
+        await app.ArmAsync();
+        Click(again, "AllowOnce");
+        await opened.WaitAsync(Token);
+        Assert.NotNull((await app.Ask())!.Value);
+        agents.Refresh();
+        Assert.Equal(["Read DEPLOY_KEY"], Says(agents));
+
+        app.Clock.Advance(OpenQuestion.KeptFor);
+        agents.Refresh();
+        Assert.Equal(["Read DEPLOY_KEY"], Says(agents));
+    });
+
+    [Theory]
+    [InlineData(false, "Denied DEPLOY_KEY")]
+    [InlineData(true, "Refused DEPLOY_KEY")]
+    public Task Only_a_no_or_a_rule_is_told_as_one(bool isRule, string says) => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+
+        if (isRule)
+        {
+            Assert.Null(await agents.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, new AccessPlace { Vault = access.Vault }, null, AccessRule.Block))));
+            await app.Ask();
+        }
+        else
+        {
+            var asked = app.Ask();
+            Click(await app.PromptAsync(), "Deny");
+            await asked;
+        }
+
+        agents.Refresh();
+        Assert.Equal([says], Says(agents));
+    });
+
+    private static List<string> Says(VaultAgents agents) => [.. agents.Today(null).Select(deed => Word.Join(deed.Words))];
+
+    private static async Task UnansweredAsync(PromptedApp app)
+    {
+        var asked = app.Ask();
+        var card = await app.PromptAsync();
+        app.Clock.Advance(ApprovalLimits.Default.Window);
+        await asked;
+        await PromptedApp.WithdrawnAsync(card);
+    }
+
+    private static McpToolFinding SetUp(params string[] arguments) => new(
+        McpClientCatalog.Find(_codex)!,
+        new McpClientDetection(McpClientMachine.CurrentPlatform, Found: true, Program: null, ConfigPath: null, Problem: null),
+        new McpEntryReading(McpEntryPresence.Present, "config.toml", Reason: null) { Launch = new McpEntryLaunch("keypaste", arguments) });
+}

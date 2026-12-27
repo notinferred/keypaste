@@ -61,18 +61,28 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     /// </summary>
     public IReadOnlyList<EnvAttachment> Files { get; init; } = [];
 
-    /// <summary>Its unprotected <see cref="KnownPlainFields"/> with their values, read only when a project tag names the entry: no variable, only what a placeholder may fill in from.</summary>
+    /// <summary>Its fields <see cref="KnownPlainFields.FillsIn"/> accepts with their values, read only when a project tag names the entry: no variable, only what a placeholder may fill in from.</summary>
     public IReadOnlyList<KeyValuePair<string, string>> PlainFields { get; init; } = [];
+
+    /// <summary>The names of <see cref="PlainFields"/> that are hidden, as a project's value is, so a run's output is scrubbed of them.</summary>
+    internal IReadOnlySet<string> HiddenPlainFields { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>What a placeholder in one of its values may fill in from.</summary>
     /// <remarks>A placeholder never fills in a reference's source here: a run is decided by the items its variables name, so a value reaching another item through a placeholder is refused.</remarks>
-    internal PlaceholderFields Placeholders => PlaceholderFields.Of(Entry, Fields, FieldNames, FieldTypes, PlainFields);
+    internal PlaceholderFields Placeholders => PlaceholderFields.Of(Entry, Fields, FieldNames, FieldTypes, PlainFields, hidden: HiddenPlainFields);
 
     /// <summary>Each of its fields whose whole value is a reference, by name, followed to its source; read only when a project tag names the entry.</summary>
     internal IReadOnlyDictionary<string, FollowedReference> References { get; init; } = new Dictionary<string, FollowedReference>(StringComparer.Ordinal);
 
     /// <summary>The type that decides each of its custom fields (<see cref="Keypaste.Core.FieldTypes.OfCustom"/>), read without reading a value.</summary>
     public IReadOnlyDictionary<string, FieldType> FieldTypes { get; init; } = new Dictionary<string, FieldType>(StringComparer.Ordinal);
+
+    /// <summary>The names of its values that show: their keys are marked "not secret" and the file doesn't protect them. Read only when a project tag names the entry.</summary>
+    internal IReadOnlySet<string> NotSecret { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>Whether one of its values shows, because the person marked its key "not secret".</summary>
+    /// <param name="field">The field's name.</param>
+    internal bool IsNotSecret(string field) => NotSecret.Contains(field) && EnvConvention.IsVariableField(field, Name.Title);
 
     /// <summary>The type that decides one of its custom fields: <see cref="FieldType.Secret"/> for one with none known.</summary>
     /// <param name="field">The field's name.</param>

@@ -89,6 +89,12 @@ public static class VaultNameRules
             }
         }
 
+        if (!Internal.KeePassInterop.CanHold(name))
+        {
+            error = $"the {noun} {Requests.SaveRequestRules.Unstorable}";
+            return false;
+        }
+
         if (name.Trim().Length != name.Length)
         {
             error = $"the {noun} cannot begin or end with whitespace";

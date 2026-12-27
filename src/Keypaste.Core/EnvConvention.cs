@@ -140,6 +140,18 @@ public static class EnvConvention
         return IsAnyVariableName(numbered) ? numbered : null;
     }
 
+    private const string _environmentHolder = " environment";
+
+    /// <summary>The title of the empty item that holds open an environment with no value yet, since only an item's tag says an environment exists.</summary>
+    /// <param name="environment">The environment.</param>
+    /// <returns>The title, which no variable can have.</returns>
+    internal static string EnvironmentHolder(string environment) => environment + _environmentHolder;
+
+    /// <summary>Whether a title is one <see cref="EnvironmentHolder"/> gives.</summary>
+    /// <param name="title">The item's title.</param>
+    /// <returns><see langword="true"/> for a holder's title.</returns>
+    internal static bool IsEnvironmentHolder(string title) => title.EndsWith(_environmentHolder, StringComparison.Ordinal);
+
     /// <summary>Whether a variable name is one keypaste is willing to create.</summary>
     /// <param name="key">The variable name to check.</param>
     /// <param name="error">A message naming the problem, or empty when the name is valid.</param>

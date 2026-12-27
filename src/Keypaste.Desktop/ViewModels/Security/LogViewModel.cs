@@ -49,7 +49,7 @@ internal sealed partial class LogViewModel : ObservableObject
     private readonly Func<AuditAnchor?>? _anchor;
     private readonly Action? _acknowledge;
     private readonly Action<Action>? _post;
-    private readonly Func<AuditEntry, bool>? _letAskAgain;
+    private readonly Func<IReadOnlyList<AuditEntry>, AuditNames>? _names;
     private int _reads;
     private bool _acknowledged;
 
@@ -80,7 +80,7 @@ internal sealed partial class LogViewModel : ObservableObject
     /// Given the vault that sealed the log, answers with its name when this app's cleanup refuses for want of it unlocked, empty when its
     /// name is not known here, or null when it is unlocked here; the screen shows the answer when it comes.
     /// </param>
-    /// <param name="letAskAgain">Ends the denial a refused-unasked line names, answering whether one was held, or null when nothing answers for the vault.</param>
+    /// <param name="names">Reads what the items and projects lines hold by ID are called now, or null to show each line's own names.</param>
     internal LogViewModel(
         string? home,
         TimeProvider? clock = null,
@@ -91,7 +91,7 @@ internal sealed partial class LogViewModel : ObservableObject
         Action? acknowledge = null,
         Action<Action>? post = null,
         Func<string, Task<string?>>? cleanupWaitsOn = null,
-        Func<AuditEntry, bool>? letAskAgain = null)
+        Func<IReadOnlyList<AuditEntry>, AuditNames>? names = null)
     {
         ConnectCommand = new RelayCommand(() => connect?.Invoke(), () => connect is not null);
         _path = KeypasteHome.AuditPath(home);
@@ -101,7 +101,7 @@ internal sealed partial class LogViewModel : ObservableObject
         _cleanupWaitsOn = cleanupWaitsOn;
         _anchor = anchor;
         _acknowledge = acknowledge;
-        _letAskAgain = letAskAgain;
+        _names = names;
         _post = post;
         _allItems = new(LogFilter.All, null, Strings.AllItems, string.Empty, choice => Item = choice);
         WhoChoices =
@@ -199,33 +199,7 @@ internal sealed partial class LogViewModel : ObservableObject
 
     /// <summary>The line opened to its detail, or null.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OffersAskAgain))]
     internal partial LogRow? Chosen { get; set; }
-
-    partial void OnChosenChanged(LogRow? value) => AskAgainSaid = string.Empty;
-
-    /// <summary>Whether the chosen line is a request for a value refused unasked because the person denied its name, which Let it ask again ends.</summary>
-    internal bool OffersAskAgain =>
-        _letAskAgain is not null && AskAgainSaid.Length == 0 && Chosen is { IsRefusedName: true };
-
-    /// <summary>What Let it ask again came to, under the chosen line; empty until it is pressed.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OffersAskAgain))]
-    internal partial string AskAgainSaid { get; private set; } = string.Empty;
-
-    /// <summary>Let it ask again: the requester the chosen line names is asked again for its name, rather than refused until the vault locks.</summary>
-    [RelayCommand]
-    private void LetAskAgain()
-    {
-        if (_letAskAgain is not { } letAskAgain || Chosen?.Source is not { } line)
-        {
-            return;
-        }
-
-        AskAgainSaid = letAskAgain(line)
-            ? $"keypaste asks you again the next time {line.Field} is requested."
-            : "Nothing to let ask again: the vault has locked since, which ended the refusal, or it was already let ask again.";
-    }
 
     /// <summary>The records the filter keeps, newest first.</summary>
     internal IReadOnlyList<LogRow> Rows => _rows;
@@ -397,7 +371,8 @@ internal sealed partial class LogViewModel : ObservableObject
         var read = ++_reads;
         OnPropertyChanged(nameof(IsReading));
 
-        _all = NewestFirst([.. _history.Entries.Select(entry => LogRow.From(entry, !_history.Unverified.Contains(entry.Line), _clock, _history.Edited.Contains(entry.Line), _history.Unsigned.Contains(entry.Line), _history.AfterUncleanStop.Contains(entry.Line)))]);
+        var names = _names?.Invoke(_history.Entries);
+        _all = NewestFirst([.. _history.Entries.Select(entry => LogRow.From(entry, !_history.Unverified.Contains(entry.Line), _clock, _history.Edited.Contains(entry.Line), _history.Unsigned.Contains(entry.Line), _history.AfterUncleanStop.Contains(entry.Line), names))]);
         ItemChoices = [_allItems, .. _all.SelectMany(row => row.Items).Distinct(StringComparer.Ordinal).Order(StringComparer.CurrentCulture).Select(item => new LogChoice(LogFilter.All, item, item, $"{item} only", choice => Item = choice))];
         _item = ItemChoices.FirstOrDefault(option => option.Item == _item.Item) ?? _allItems;
         OnPropertyChanged(nameof(Item));

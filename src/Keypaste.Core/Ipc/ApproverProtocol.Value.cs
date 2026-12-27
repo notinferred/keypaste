@@ -62,7 +62,6 @@ public static partial class ApproverProtocol
             && TryString(root, "field", out var field)
             && TryString(root, "reason", out var reason)
             && TryStrings(root, "exposure", out var exposure)
-            && TryOptionalBoolean(root, "allow_run", out var allowRun)
                 ? new ValueRequest
                 {
                     Project = project,
@@ -76,7 +75,7 @@ public static partial class ApproverProtocol
                     ClientName = Optional(root, "client"),
                     ClientVersion = Optional(root, "client_version"),
                     ClientLabel = Optional(root, "client_label"),
-                    AllowRun = allowRun,
+                    Waits = Waits(root),
                     Vault = vault,
                     Session = session,
                 }

@@ -59,7 +59,7 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
         _clock = clock;
         _period = period;
         IsItemsOwn = read is null;
-        AgentsGet = IsItemsOwn ? owner.AgentsGetLine(Core.FieldType.OneTimeCode, null) : null;
+        AgentsGet = IsItemsOwn ? owner.AgentsGetLine(Core.CredentialFields.Totp, Core.FieldType.OneTimeCode, null) : null;
         _read = read ?? owner.ReadTotpCode;
         _label = label ?? Resources.Strings.TOTP;
         _fieldSource = fieldSource;

@@ -49,10 +49,20 @@ public static class EnvImport
             return EnvWritePlan.Refused(project, profile, invalid);
         }
 
-        if (document.Variables.FirstOrDefault(v => v.Value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal)) is { } reference)
+        if (document.Variables.Select(v => Unstorable(v.Key, v.Value)).FirstOrDefault(refusal => refusal is not null) is { } unstorable)
         {
-            return EnvWritePlan.Refused(project, profile,
-                $"{reference.Key} holds a {KpReferences.Scheme} reference: this is a reference file ({EnvReferenceFile.FileName}); use it with `run --env-file`, not import");
+            return EnvWritePlan.Refused(project, profile, unstorable);
+        }
+
+        if (document.Variables.Select(v => KpReference(v.Key, v.Value)).FirstOrDefault(refusal => refusal is not null) is { } reference)
+        {
+            return EnvWritePlan.Refused(project, profile, reference);
+        }
+
+        // The terminal's card names what a placeholder fills in from the variable's own item, so those are the person's to approve there.
+        if (document.Variables.FirstOrDefault(v => FieldReferences.TryTarget(v.Value, out _) || KeePassPlaceholders.Acts(v.Value)) is { } linked)
+        {
+            return EnvWritePlan.Refused(project, profile, LinkRefusal(linked.Key, linked.Value)!);
         }
 
         if (Collision(document.Variables) is { } collision)
@@ -62,7 +72,7 @@ public static class EnvImport
 
         List<KeyValuePair<string, string>> variables = [.. document.Variables.Select(variable => KeyValuePair.Create(variable.Key, variable.Value))];
         var links = link ? store.LinkOffers(project, variables) : new Dictionary<string, EntryReference>(StringComparer.Ordinal);
-        return store.Plan(project, profile, Linked(variables, links), entry, TypesOf(links, null));
+        return store.Plan(project, profile, Linked(variables, links), entry, links.Keys.ToDictionary(key => key, _ => FieldType.Reference, StringComparer.Ordinal));
     }
 
     /// <summary>
@@ -155,140 +165,36 @@ public static class EnvImport
         || name.EndsWith(".env", StringComparison.OrdinalIgnoreCase)
         || name.StartsWith(".env.", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Why a value read from a file or a paste isn't taken, or null when it is: the vault can't store its text as it is, or stored, it
+    /// would make another KeePass app do something or give another field's value, and only the person links a variable to a field, in keypaste.
+    /// </summary>
+    internal static string? LinkRefusal(string key, string value) => Unstorable(key, value) ?? KpReference(key, value)
+        ?? (KeePassPlaceholders.Acts(value) ? $"{key} {Requests.SaveRequestRules.Acts}"
+        : KeePassPlaceholders.LeadsElsewhere(value) ? $"{key} holds text that names another field rather than a value; link {key} to that field in keypaste instead" : null);
+
+    /// <summary>The variables of a file or a paste that aren't taken, by name, each with its lines and why.</summary>
+    /// <param name="document">What was read.</param>
+    /// <returns>One for each variable whose value isn't taken as it was read, or wouldn't be with the text cut from it as a comment.</returns>
+    public static IReadOnlyDictionary<string, DotEnvProblem> Refused(DotEnvDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        return document.Variables.Zip(document.Spans)
+            .Select(read => (read.First.Key, read.Second, Why: LinkRefusal(read.First.Key, read.First.Value) ?? (read.First.Whole is { } whole ? LinkRefusal(read.First.Key, whole) : null)))
+            .Where(read => read.Why is not null)
+            .ToDictionary(read => read.Key, read => new DotEnvProblem(read.Second.Line, read.Why!) { LastLine = read.Second.LastLine }, StringComparer.Ordinal);
+    }
+
+    private static string? KpReference(string key, string value) => value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal)
+        ? $"{key} holds a {KpReferences.Scheme} reference, which names where a value lives rather than a value" : null;
+
+    private static string? Unstorable(string key, string value) =>
+        Internal.KeePassInterop.CanHold(value) ? null : $"{key} {Requests.SaveRequestRules.Unstorable}";
+
     /// <summary>The variables with each linked one's value replaced by its reference.</summary>
     private static List<KeyValuePair<string, string>> Linked(IEnumerable<KeyValuePair<string, string>> variables, IReadOnlyDictionary<string, EntryReference> links) =>
         [.. variables.Select(variable => links.TryGetValue(variable.Key, out var reference) ? KeyValuePair.Create(variable.Key, FieldReferences.To(reference.Entry, reference.Field)) : variable)];
-
-    /// <summary>Each variable typed as the person chose, and each linked one as a reference whatever was chosen.</summary>
-    private static Dictionary<string, FieldType> TypesOf(IReadOnlyDictionary<string, EntryReference> links, IReadOnlyDictionary<string, FieldType>? chosen)
-    {
-        Dictionary<string, FieldType> types = chosen is null ? new(StringComparer.Ordinal) : new(chosen, StringComparer.Ordinal);
-
-        foreach (var key in links.Keys)
-        {
-            types[key] = FieldType.Reference;
-        }
-
-        return types;
-    }
-
-    /// <summary>
-    /// Plans saving pasted text, a whole <c>.env</c> or one <c>NAME=value</c>, into one stage of a project, judging each line
-    /// on its own: new, replaces, unchanged or refused, by name only.
-    /// </summary>
-    /// <param name="store">The project's vault.</param>
-    /// <param name="project">The project name.</param>
-    /// <param name="stage">The stage's name.</param>
-    /// <param name="text">The pasted text, read from the clipboard into memory the caller clears; nothing here keeps it.</param>
-    /// <param name="choices">What the person chose for its lines; null for every line as it is.</param>
-    /// <returns>Each line's row, and the write of the rows nothing refused and nobody left out.</returns>
-    /// <remarks>
-    /// A paste with a line the reader cannot read saves nothing, since the lines after it may not be what they look like.
-    /// A <c>kp://</c> reference, and two names differing only in case, are refused by row; the vault's own refusals are
-    /// <see cref="EnvStore.Plan"/>'s. Every new variable gets its own item, typed by <see cref="FieldTypeGuesser"/>, and a linked one
-    /// is a <see cref="FieldType.Reference"/>.
-    /// </remarks>
-    /// <exception cref="ObjectDisposedException">The vault has been disposed.</exception>
-    public static EnvPastePlan PlanText(EnvStore store, string project, string stage, ReadOnlySpan<char> text, EnvImportChoices? choices = null)
-    {
-        ArgumentNullException.ThrowIfNull(store);
-        ArgumentNullException.ThrowIfNull(project);
-        ArgumentNullException.ThrowIfNull(stage);
-
-        choices ??= EnvImportChoices.None;
-
-        if (!ProjectTag.TryFor(project, stage, out _, out var invalid))
-        {
-            return Refused(project, stage, [], [], invalid);
-        }
-
-        // The parser takes a string, as every .env read does; SecretBuffer's remarks state what that costs.
-        if (!DotEnv.TryParse(new string(text), out var document))
-        {
-            return Refused(
-                project,
-                stage,
-                [.. document.Problems.Select(problem => new EnvPasteRow(string.Empty, problem.Line, EnvPasteChange.Refused, problem.Message))],
-                document.Notes,
-                $"{string.Join("; ", document.Problems.Select(problem => problem.Message))}; nothing was saved");
-        }
-
-        if (document.Variables.Count == 0)
-        {
-            return Refused(project, stage, [], document.Notes, "the paste holds no NAME=value line");
-        }
-
-        Dictionary<string, string> refusals = new(StringComparer.Ordinal);
-        var cases = document.Variables.GroupBy(variable => variable.Key, StringComparer.OrdinalIgnoreCase).Where(same => same.Count() > 1);
-
-        foreach (var same in cases)
-        {
-            foreach (var variable in same)
-            {
-                refusals[variable.Key] = $"the paste sets both {string.Join(" and ", same.Select(other => $"'{other.Key}'"))}, which differ only in case";
-            }
-        }
-
-        foreach (var variable in document.Variables.Where(variable => variable.Value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal)))
-        {
-            refusals.TryAdd(variable.Key, $"{variable.Key} holds a {KpReferences.Scheme} reference, which names where a value lives rather than a value");
-        }
-
-        List<KeyValuePair<string, string>> kept = [.. document.Variables.Where(variable => !refusals.ContainsKey(variable.Key)).Select(variable => KeyValuePair.Create(variable.Key, variable.Value))];
-        var offers = store.LinkOffers(project, kept);
-        var links = offers.Where(offer => choices.Linked.Contains(offer.Key)).ToDictionary(StringComparer.Ordinal);
-        var types = TypesOf(links, choices.Types);
-        var write = store.PlanEach(project, stage, Linked(kept, links), types, out var vaultRefusals);
-
-        foreach (var (key, reason) in vaultRefusals)
-        {
-            refusals.TryAdd(key, reason);
-        }
-
-        var notes = document.Notes.ToLookup(note => note.Key, note => note.Kind, StringComparer.Ordinal);
-        List<EnvPasteRow> rows = [];
-
-        foreach (var variable in document.Variables)
-        {
-            if (refusals.TryGetValue(variable.Key, out var reason) || write.For(variable.Key) is not { } key)
-            {
-                rows.Add(new EnvPasteRow(variable.Key, variable.Line, EnvPasteChange.Refused, reason ?? write.Refusal ?? string.Empty) { Notes = [.. notes[variable.Key]] });
-                continue;
-            }
-
-            rows.Add(new EnvPasteRow(variable.Key, variable.Line, Pasted(key.Change), string.Empty)
-            {
-                AlsoIn = key.AlsoIn,
-                Entry = key.Entry,
-                IsOwnItem = key.IsOwnItem,
-                Type = key.Type,
-                TypeGuessed = key.TypeGuessed,
-                HeldType = key.HeldType,
-                LinkTo = offers.GetValueOrDefault(variable.Key),
-                IsLinked = links.ContainsKey(variable.Key),
-                IsLeftOut = choices.LeftOut.Contains(variable.Key),
-                Notes = [.. notes[variable.Key]],
-            });
-        }
-
-        if (rows.Any(row => row.IsLeftOut))
-        {
-            // Every row above is judged whether or not it is left out, so what one would do still shows; only the write goes without it.
-            write = store.PlanEach(project, stage, Linked(kept.Where(variable => !choices.LeftOut.Contains(variable.Key)), links), types, out _);
-        }
-
-        return new EnvPastePlan(rows, document.Notes, write, write.Refusal) { CommentLines = document.CommentLines };
-    }
-
-    private static EnvPasteChange Pasted(EnvWriteChange change) => change switch
-    {
-        EnvWriteChange.New => EnvPasteChange.New,
-        EnvWriteChange.Replaces => EnvPasteChange.Replaces,
-        _ => EnvPasteChange.Unchanged,
-    };
-
-    private static EnvPastePlan Refused(string project, string stage, IReadOnlyList<EnvPasteRow> rows, IReadOnlyList<DotEnvNote> notes, string refusal) =>
-        new(rows, notes, EnvWritePlan.Refused(project, stage, refusal), refusal);
 
     /// <summary>Finds a pair of names in the file that differ only in case.</summary>
     /// <remarks>

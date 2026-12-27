@@ -103,4 +103,18 @@ public static class ItemChangeRules
         change = new ItemChange(named, day);
         return null;
     }
+
+    /// <summary>A change the person is asked about, as its line in the log says it.</summary>
+    /// <param name="change">The change.</param>
+    /// <param name="item">The item, sanitized.</param>
+    /// <returns>The words.</returns>
+    /// <exception cref="ArgumentException">The change is made without asking.</exception>
+    internal static string Says(ItemChange change, string item) => change.Kind switch
+    {
+        ItemChangeKind.MoveToTrash => $"Move {item} to Trash",
+        ItemChangeKind.MarkExpired when change.Expires is { } day => $"Mark {item} as expired on {day.ToString(DayFormat, CultureInfo.InvariantCulture)}",
+        ItemChangeKind.MarkExpired => $"Mark {item} as expired now",
+        ItemChangeKind.Delete => $"Delete {item} for good",
+        _ => throw new ArgumentException($"{change.Kind} is made without asking, so no person is shown it.", nameof(change)),
+    };
 }

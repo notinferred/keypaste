@@ -377,20 +377,35 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     /// <summary>
     /// The project environments an entry's own tags put it in, each saying whether an agent gets its variables
-    /// only once a person answers, by this computer's rules.
+    /// only once a person answers, by what is set on this computer.
     /// </summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="entry">The entry.</param>
     /// <returns>The environments, empty for an entry in no project, or null when no entry answers to the name.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     internal IReadOnlyList<EntryEnvironment>? ReadEnvironments(Vault vault, EntryName entry) =>
-        EntryEnvironment.Read(vault, entry, RulesOf(vault), Clock);
+        EntryEnvironment.Read(vault, entry, RulesOf(vault).TryRead(out var rules, out _) ? ReadAccess(vault) : null, rules ?? Core.Agents.AgentRules.Defaults, Clock);
 
     /// <summary>This computer's agent rules for the open vault, read only; the defaults when none can be read, since agents are then refused every value.</summary>
     /// <param name="vault">The open vault, whose record seals them.</param>
     /// <returns>The rules.</returns>
     internal Core.Agents.AgentRules ReadAgentRules(Vault vault) =>
         RulesOf(vault).TryRead(out var rules, out _) ? rules : Core.Agents.AgentRules.Defaults;
+
+    /// <summary>What is set for agents in the open vault, read against its items; null when keypaste can't say which vault it is.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <returns>It.</returns>
+    internal Core.Agents.LinkedAccess? ReadAccess(Vault vault) =>
+        Identity is { } identity ? Core.Agents.LinkedAccess.Read(vault, identity, ReadAgentRules(vault).Sentences) : null;
+
+    /// <summary>The items agents may do more with once they are out of environments.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="leaving">Each item and the tags it loses.</param>
+    /// <returns>Those items.</returns>
+    internal IReadOnlyList<EntryName> LooserOnceOut(Vault vault, IReadOnlyList<ProjectTagged> leaving) =>
+        leaving.Count > 0 && ReadAccess(vault) is { } access
+            ? [.. leaving.Where(item => Core.Agents.AgentGain.IsByLeaving(access, vault, item, Clock.GetUtcNow())).Select(item => item.Entry)]
+            : [];
 
     private Core.Agents.IAgentRules RulesOf(Vault vault) => RulesOf(vault, Identity);
 
@@ -435,7 +450,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             edit => SessionHost.Saved(lifetime is null ? Write(edit, changed => changed) : WriteFor(lifetime, edit, changed => changed, lockApart: false)),
             Core.Agents.AgentRulesFile.Shared(_home));
 
-        if (!rules.TryChange(held => typed.Aggregate(held, (each, field) => each.Confirming(new Core.Agents.ConfirmedType(item, field.Field, field.Type))), out var problem))
+        if (!rules.TryRecord(held => typed.Aggregate(held, (each, field) => each.Confirming(new Core.Agents.ConfirmedType(item, field.Field, field.Type))), out var problem))
         {
             return TypesUnrecorded(problem);
         }
@@ -505,27 +520,24 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
-    /// <summary>The folders this computer allowed to use the open vault's projects, read and written through this session, or null while locked.</summary>
-    /// <param name="vault">The vault borrowed for the read the caller is in.</param>
-    /// <returns>The allows.</returns>
-    internal Core.Projects.FolderAllowances? FoldersOf(Vault vault) =>
-        Identity is { } identity && LifetimeNow() is { } lifetime
-            ? Core.Projects.FolderAllowances.For(_home, identity, () => vault, SavesFolders(lifetime), FoldersNotKept(lifetime, identity))
+    /// <summary>The project folders whose <c>.env</c> this unlock's vault keeps up to date, or null while locked. The answer ends with the unlock.</summary>
+    internal Core.Projects.KeptEnvFiles? EnvFiles()
+    {
+        return Identity is { } identity && LifetimeNow() is { } lifetime
+            ? new Core.Projects.KeptEnvFiles(
+                _home, identity, () => UnlockedFor(lifetime), SavesFolders(lifetime), Append, new Core.Processes.SystemProcessRunner(), _clock,
+                Core.Audit.AuditClient.Of(Core.Audit.AuditActor.Person, SessionHost.Surface, CoreInfo.Version, null), lifetime.Id)
             : null;
 
-    /// <summary>A change to a folder choice belongs only to the unlock where the person chose it.</summary>
-    internal Core.Projects.FolderAllowances? FoldersFor(SessionLifetime lifetime) =>
-        Identity is { } identity && UnlockedFor(lifetime) is not null
-            ? Core.Projects.FolderAllowances.For(_home, identity, () => UnlockedFor(lifetime), SavesFolders(lifetime), FoldersNotKept(lifetime, identity))
-            : null;
+        bool Append(Core.Audit.AuditRecord record)
+        {
+            using var log = Core.Audit.AuditLog.TryOpen(KeypasteHome.AuditPath(_home), _clock, out var opened, out _) ? opened : null;
+            return log is not null && log.TryAppend(record, out _);
+        }
+    }
 
-    // The allows say what a lock loses once for a change, which can take two saves.
     private Func<Func<Vault, bool>, Core.Agents.AgentSave> SavesFolders(SessionLifetime lifetime) =>
         edit => SessionHost.Saved(WriteFor(lifetime, edit, changed => changed, lockApart: false, DroppedEdit.Nothing));
-
-    /// <summary>Names the allowed folders in the notice after a lock that lost a change to them.</summary>
-    internal Action FoldersNotKept(SessionLifetime lifetime, VaultIdentity identity) =>
-        () => SayNotSaved(lifetime, DroppedEdit.Of(identity, Resources.Strings.AllowedFolders));
 
     /// <summary>The open vault's identity, or <see langword="null"/> when locked.</summary>
     internal VaultIdentity? Identity
@@ -695,18 +707,49 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
+    private VaultRead ReadUnder(SessionLifetime? lifetime)
+    {
+        lock (_gate)
+        {
+            return lifetime is not null && ReferenceEquals(lifetime, _lifetime) ? Read() : VaultRead.Locked;
+        }
+    }
+
     /// <summary>Reads the open vault once, borrowing it as <see cref="Read()"/> does.</summary>
     /// <typeparam name="T">What the read answers.</typeparam>
     /// <param name="read">The read, whose answer must not keep the vault or read it later.</param>
-    /// <param name="locked">The answer while locked.</param>
+    /// <param name="locked">The answer while locked, and where a lock closed the copy before the read was done with it.</param>
     /// <returns>What <paramref name="read"/> answered, or <paramref name="locked"/>.</returns>
-    internal T Read<T>(Func<Vault, T> read, T locked)
+    internal T Read<T>(Func<Vault, T> read, T locked) => Answer(Read(), read, locked);
+
+    /// <summary>Reads as <see cref="Read{T}"/> does, but only the vault <paramref name="lifetime"/> unlocked, never one opened since.</summary>
+    /// <typeparam name="T">What the read answers.</typeparam>
+    /// <param name="lifetime">The unlock the read belongs to.</param>
+    /// <param name="read">The read, whose answer must not keep the vault or read it later.</param>
+    /// <param name="locked">The answer once that unlock has ended.</param>
+    /// <returns>What <paramref name="read"/> answered, or <paramref name="locked"/>.</returns>
+    internal T ReadFor<T>(SessionLifetime? lifetime, Func<Vault, T> read, T locked) => Answer(ReadUnder(lifetime), read, locked);
+
+    private static T Answer<T>(VaultRead borrowed, Func<Vault, T> read, T locked)
     {
         ArgumentNullException.ThrowIfNull(read);
 
-        using var borrowed = Read();
+        using (borrowed)
+        {
+            if (borrowed.Vault is not { } vault)
+            {
+                return locked;
+            }
 
-        return borrowed.Vault is { } vault ? read(vault) : locked;
+            try
+            {
+                return read(vault);
+            }
+            catch (Exception e) when (e is ObjectDisposedException or VaultException && vault.IsClosed)
+            {
+                return locked;
+            }
+        }
     }
 
     /// <summary>The file the open vault came from, or <see langword="null"/> when locked.</summary>
@@ -1727,7 +1770,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         ProjectUpkeep.Attach(opened);
 
         var rules = RulesOf(opened, claim.Vault);
-        var rulesReset = (rules as Core.Agents.SealedAgentRules)?.PendingReset() ?? 0;
+        var (rulesReset, keepsBlocks) = (rules as Core.Agents.SealedAgentRules)?.PendingReset() ?? default;
 
         // Reads this computer's field type records and sees every field once, so each path decides a field by the stricter of its types.
         _ = rules.TryRead(out _, out _);
@@ -1802,7 +1845,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 _lifetime = new SessionLifetime();
                 _siteIcons = siteIcons;
                 _ownerMerge = null;
-                _upgrade = new UnlockUpgrade(upgraded, rulesReset);
+                _upgrade = new UnlockUpgrade(upgraded, rulesReset, keepsBlocks);
                 ForgetRefusal();
                 _warned = false;
                 MarkActivity();
@@ -2160,12 +2203,31 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <returns>What happened.</returns>
     /// <remarks>
     /// Writes started here run one at a time in the order they were started, so a later change never lands before an earlier one. Each belongs
-    /// to the unlock it was asked in: one still waiting when the vault locks is refused, never run on a later unlock's vault.
+    /// to the unlock it was asked in: one still waiting when the vault locks is refused, never run on a later unlock's vault. One asked while
+    /// the vault is locked is answered at once, so the window knows as it asks that the change is still its own to report.
     /// </remarks>
-    internal Task<WriteResult<T>> WriteAsync<T>(Func<Vault, T> edit, Func<T, bool> changed, DroppedEdit? about = null)
+    internal Task<WriteResult<T>> WriteAsync<T>(Func<Vault, T> edit, Func<T, bool> changed, DroppedEdit? about = null) =>
+        WriteForAsync(LifetimeNow(), edit, changed, about);
+
+    /// <summary>Writes as <see cref="WriteAsync{T}"/> does, but only to the vault <paramref name="lifetime"/> unlocked, never to one opened since.</summary>
+    /// <typeparam name="T">What the edit returns.</typeparam>
+    /// <param name="lifetime">The unlock the change was made under.</param>
+    /// <param name="edit">The edit, given the open vault.</param>
+    /// <param name="changed">Whether what <paramref name="edit"/> returned is a change to save.</param>
+    /// <param name="about">What the notice after a lock names when the lock loses this change; the vault when null.</param>
+    /// <returns>What happened.</returns>
+    internal async Task<WriteResult<T>> WriteForAsync<T>(SessionLifetime? lifetime, Func<Vault, T> edit, Func<T, bool> changed, DroppedEdit? about = null)
     {
-        var lifetime = LifetimeNow();
-        return WritingAsync(() => WriteUnder(lifetime, edit, changed, about));
+        if (lifetime is null || UnlockedFor(lifetime) is null)
+        {
+            return new WriteResult<T>(WriteOutcome.Locked);
+        }
+
+        var written = await WritingAsync(() => WriteAndLook(lifetime, edit, changed, lockApart: false)).ConfigureAwait(true);
+
+        // Asked as the window learns of it, since a lock between the save's end and now found the window still waiting for the save to say.
+        SayIfNotSaved(written.Outcome, lifetime, about);
+        return written;
     }
 
     /// <summary>
@@ -2272,15 +2334,29 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     {
         ArgumentNullException.ThrowIfNull(lifetime);
 
-        var written = WriteMerging(lifetime, edit, changed, lockApart);
-        LookAfter(written.Outcome);
+        var written = WriteAndLook(lifetime, edit, changed, lockApart);
 
-        if (!lockApart && written.Outcome is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
+        if (!lockApart)
         {
-            SayNotSaved(lifetime, about);
+            SayIfNotSaved(written.Outcome, lifetime, about);
         }
 
         return written;
+    }
+
+    private WriteResult<T> WriteAndLook<T>(SessionLifetime lifetime, Func<Vault, T> edit, Func<T, bool> changed, bool lockApart)
+    {
+        var written = WriteMerging(lifetime, edit, changed, lockApart);
+        LookAfter(written.Outcome);
+        return written;
+    }
+
+    private void SayIfNotSaved(WriteOutcome written, SessionLifetime lifetime, DroppedEdit? about)
+    {
+        if (written is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
+        {
+            SayNotSaved(lifetime, about);
+        }
     }
 
     // A save that failed, or landed while the screens say it can't, knows more than the last look at the file.
@@ -2297,7 +2373,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <param name="about">What the notice names; the vault when null.</param>
     internal void SayNotSaved(SessionLifetime? lifetime, DroppedEdit? about)
     {
-        if (lifetime is { IsLive: false } && !ReferenceEquals(about, DroppedEdit.Nothing) && (about ?? _lockedVault) is { } lost)
+        // By the vault, which a lock detaches before it ends the lifetime: a write is refused from then on.
+        if (lifetime is not null && UnlockedFor(lifetime) is null && !ReferenceEquals(about, DroppedEdit.Nothing) && (about ?? _lockedVault) is { } lost)
         {
             NotSavedAtLock?.Invoke(this, lost);
         }

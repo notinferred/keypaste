@@ -56,8 +56,7 @@ public sealed class TotpReleaseTests : IDisposable
         Assert.Equal(_codeAt09, reply.Value);
         Assert.Equal("api/GitHub", reply.Entry);
 
-        var prompt = approver.Channel.LastPrompt!;
-        Assert.Equal(CredentialFields.Totp, prompt.Field);
+        Assert.Equal(CredentialFields.Totp, Assert.Single(approver.Channel.LastAsk!.Keys).Field.Name);
     }
 
     [Fact]
@@ -99,7 +98,7 @@ public sealed class TotpReleaseTests : IDisposable
     [Fact]
     public async Task An_allowed_TOTP_category_releases_the_code_unasked_for_its_seconds()
     {
-        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldType.OneTimeCode));
+        using var approver = new Approver(_vault, TestRules.Open.Letting(FieldType.OneTimeCode));
 
         var reply = await approver.Handler.RequestAsync(Request(_github), "conn-1", Token);
 
@@ -140,7 +139,7 @@ public sealed class TotpReleaseTests : IDisposable
     }
 
     [Fact]
-    public async Task An_item_with_no_TOTP_is_refused_after_the_yes_with_nothing_released()
+    public async Task An_item_with_no_TOTP_is_refused_without_asking()
     {
         using var approver = new Approver(_vault);
         approver.Channel.Answer = ApprovalAnswer.ApprovedOnce;
@@ -148,8 +147,9 @@ public sealed class TotpReleaseTests : IDisposable
         var reply = await approver.Handler.RequestAsync(Request(_plain), "conn-1", Token);
 
         Assert.Equal(AuditDecision.Denied, reply.Decision);
-        Assert.Equal(AuditMethod.Failed, reply.Method);
-        Assert.Equal("the item has no one-time code keypaste can compute", reply.Reason);
+        Assert.Equal(AuditMethod.InvalidRequest, reply.Method);
+        Assert.StartsWith("the item has no value in that field", reply.Reason, StringComparison.Ordinal);
+        Assert.Equal(0, approver.Channel.Asked);
         Assert.Null(reply.Value);
     }
 
@@ -248,7 +248,7 @@ public sealed class TotpReleaseTests : IDisposable
     {
         internal Approver(Vault vault, AgentRules? rules = null)
         {
-            Rules.Rules = rules ?? AgentRules.Defaults;
+            Rules.Rules = rules ?? TestRules.Open;
             Gate = new ApprovalGate(Channel, Clock, ApprovalLimits.Default);
             Handler = new ApproverHandler(
                 new VaultCredentialSource(() => vault, Clock),

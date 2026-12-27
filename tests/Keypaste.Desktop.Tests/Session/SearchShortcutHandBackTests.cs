@@ -481,7 +481,7 @@ public sealed class SearchShortcutHandBackTests
                 Assert.True(created.SetTotp(_github, _seed));
                 // A favorite, so the empty search lists it among top items, which no use has made yet.
                 Assert.True(created.AddTag(_github, Favorites.Tag));
-                TempVault.Sees(created, "f21");
+                TempVault.SeesInTheApp(created, "f21");
                 created.Save();
             }
 

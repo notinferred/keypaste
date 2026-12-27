@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -196,7 +197,7 @@ public sealed class StateChecks(StateChecks.Inputs inputs) : IClassFixture<State
         List<string> spoken = [];
         window.Focus();
         WindowInput.Drain();
-        using var start = window.CaptureRenderedFrame()!;
+        using var start = WithoutARing(window);
         var before = Pixels(start, null);
         byte[]? spare = null;
 
@@ -277,6 +278,26 @@ public sealed class StateChecks(StateChecks.Inputs inputs) : IClassFixture<State
             _ => false,
         })
         : null;
+
+    /// <summary>The window as it starts, without the ring of a control that has the keyboard already, as an open card's first one does, so that ring counts as drawn when Tab comes to it.</summary>
+    private static WriteableBitmap WithoutARing(Window window)
+    {
+        var held = window.FocusManager?.GetFocusedElement() as Visual;
+        var rings = window.GetVisualDescendants().OfType<AdornerLayer>().SelectMany(layer => layer.Children)
+            .Where(ring => held is not null && ReferenceEquals(AdornerLayer.GetAdornedElement(ring), held) && ring.IsVisible).ToList();
+        Show(false);
+        var frame = window.CaptureRenderedFrame()!;
+        Show(true);
+        return frame;
+
+        void Show(bool visible)
+        {
+            rings.ForEach(ring => ring.IsVisible = visible);
+            WindowInput.Drain();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
+            WindowInput.Drain();
+        }
+    }
 
     private static bool DrawsFocus(Window window, Control focused, Rect box, byte[] before, byte[] after, WriteableBitmap frame)
     {

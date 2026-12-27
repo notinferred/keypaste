@@ -28,8 +28,12 @@
     <Compile Include="../Keypaste.Core.Tests/PublisherMetadata.cs" Link="PublisherMetadata.cs" />
     <!-- Every vault these tests create takes a token Argon2 cost, so the suite does not pay the production cost per vault. -->
     <Compile Include="../Keypaste.Core.Tests/CheapKeyDerivation.cs" Link="CheapKeyDerivation.cs" />
+    <!-- A folder that is a git repository. -->
+    <Compile Include="../Keypaste.Core.Tests/GitFolder.cs" Link="GitFolder.cs" />
     <!-- A project's variables written as env set writes them, for fixtures. -->
     <Compile Include="../Keypaste.Core.Tests/ProjectVariables.cs" Link="ProjectVariables.cs" />
+    <!-- A copied reference read back as an agent's run reads it. -->
+    <Compile Include="../Keypaste.Core.Tests/ReferenceDocuments.cs" Link="ReferenceDocuments.cs" />
     <!-- The same software YubiKey the core's hardware-key tests prove against KeePassXC's vectors. -->
     <Compile Include="../Keypaste.Core.Tests/HardwareKeys/SoftwareYubiKey.cs" Link="HardwareKeys/SoftwareYubiKey.cs" />
     <!-- The core's hand-moved clock and /v1/share fake, so the app is tested against the same ones. -->
@@ -55,6 +59,9 @@
   <ItemGroup>
     <!-- Every vault these open or create for writing takes a claim of its own. -->
     <Compile Include="../Keypaste.Core.Tests/ClaimedVault.cs" Link="ClaimedVault.cs" />
+    <!-- A made-up vault with projects, answered by the engine that will decide what agents get. -->
+    <Compile Include="../Keypaste.Core.Tests/AccessVault.cs" Link="AccessVault.cs" />
+    <Compile Include="../Keypaste.Core.Tests/TestRules.cs" Link="TestRules.cs" />
     <!-- A person's read-only mark on a vault, put on and taken off as the core's tests do. -->
     <Compile Include="../Keypaste.Core.Tests/ReadOnlyMark.cs" Link="ReadOnlyMark.cs" />
     <!-- The vault keypaste 1.0.2 wrote, for the upgrade it gets on its first open. -->

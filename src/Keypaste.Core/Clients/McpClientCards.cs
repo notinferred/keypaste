@@ -22,7 +22,6 @@ public enum ClientStatus
 /// <param name="Status">Whether it is attached now.</param>
 /// <param name="Connections">How many of its bridges are attached now.</param>
 /// <param name="LastSeen">When it last asked for anything, or null when never.</param>
-/// <param name="Run">Whether this computer lets it ask to run commands.</param>
 public sealed record McpClientCard(
     string Key,
     string Name,
@@ -30,8 +29,7 @@ public sealed record McpClientCard(
     string Kind,
     ClientStatus Status,
     int Connections,
-    DateTimeOffset? LastSeen,
-    bool Run)
+    DateTimeOffset? LastSeen)
 {
     /// <summary>The catalogue's tool this card is, when its key is a tool's id.</summary>
     public McpClient? Tool { get; init; }
@@ -51,8 +49,9 @@ public sealed record McpClientCard(
 
 /// <summary>One bridge of a client attached now.</summary>
 /// <param name="Folder">The folder it says it runs in, or null; display only (T-3).</param>
-/// <param name="LastRequestAt">When it last asked for anything.</param>
-public sealed record McpClientSession(string? Folder, DateTimeOffset LastRequestAt);
+/// <param name="LastRequestAt">When it last asked for anything, or attached when <paramref name="HasAsked"/> is false.</param>
+/// <param name="HasAsked">Whether it has asked for anything; without, the AI tool only has keypaste loaded.</param>
+public sealed record McpClientSession(string? Folder, DateTimeOffset LastRequestAt, bool HasAsked);
 
 /// <summary>
 /// The agents and AI tools of one vault: the agents attached now, those its audit lines name and those
@@ -71,6 +70,9 @@ public static class McpClientCards
     public const string EveryOtherAgent = "Every other agent";
 
     private static readonly HashSet<string> _bridgeTools = new([AuditTools.List, AuditTools.Find, AuditTools.Credential, AuditTools.Set, AuditTools.Save, AuditTools.Value, AuditTools.ItemChange, AuditTools.Run], StringComparer.Ordinal);
+
+    /// <summary>Whether a line is of something an agent asked through a bridge; a run from a terminal, the shell hook or a token names a client but has none.</summary>
+    internal static bool IsFromABridge(AuditEntry line) => _bridgeTools.Contains(line.Tool);
 
     /// <summary>Builds the cards: each agent, each tool found on this computer, and every other agent.</summary>
     /// <param name="connected">The clients attached to the live session.</param>
@@ -122,15 +124,15 @@ public static class McpClientCards
             draft.Connections++;
             draft.Sessions.Add(new McpClientSession(
                 client.Folder is { Length: > 0 } folder ? EntryNameSanitizer.SanitizePath(folder, maximumLength: AttachClient.MaximumLength).Text : null,
-                client.LastRequestAt));
+                client.LastRequestAt,
+                client.HasAsked));
 
             draft.Seen(client.LastRequestAt);
         }
 
         foreach (var entry in audit)
         {
-            // A run from a terminal, the shell hook or a token names a client but has no bridge.
-            if (!_bridgeTools.Contains(entry.Tool)
+            if (!IsFromABridge(entry)
                 || entry.Actor != AuditActor.Agent
                 || !string.Equals(entry.Vault, vaultKey, StringComparison.Ordinal)
                 || entry.At is not { } at
@@ -165,8 +167,7 @@ public static class McpClientCards
                 StdioKind,
                 draft.Connections > 0 ? ClientStatus.Connected : ClientStatus.Idle,
                 draft.Connections,
-                draft.LastSeen,
-                rules.Runs(draft.Label))
+                draft.LastSeen)
             {
                 Sessions = draft.Sessions,
                 Launch = draft.Finding?.Reading?.Launch,

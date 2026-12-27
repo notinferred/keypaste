@@ -7,7 +7,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
 /// Over a drawn frame: a field someone types in or chooses from has a visible label above it, or before it in its row, or in its own row,
-/// a field row's or a grid's, as the field's linked name.
+/// a field row's or a grid's, as the field's linked name, or is linked to the question of the card it answers.
 /// </summary>
 internal static class LabelledFields
 {
@@ -19,7 +19,7 @@ internal static class LabelledFields
     {
         var shown = window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible).ToList();
         // A form's label, or a field row's own, which takes the row's body size rather than the label class's.
-        var labels = shown.OfType<TextBlock>().Where(text => (text.Classes.Contains("label") || text is { Name: "Label", TemplatedParent: FieldRow }) && !string.IsNullOrEmpty(text.Text)).ToList();
+        var labels = shown.OfType<TextBlock>().Where(text => (text.Classes.Contains("label") || IsCardsQuestion(text) || text is { Name: "Label", TemplatedParent: FieldRow }) && !string.IsNullOrEmpty(text.Text)).ToList();
 
         foreach (var field in shown.Where(AsksForAValue))
         {
@@ -40,7 +40,7 @@ internal static class LabelledFields
 
             var bounds = new Rect(edged.Bounds.Size).TransformToAABB(edge);
 
-            if (!labels.Exists(label => IsAbove(label, field, bounds, window) || IsBeside(label, field, bounds, window) || IsLinked(label, field)))
+            if (!labels.Exists(label => IsLinked(label, field) || (!IsCardsQuestion(label) && (IsAbove(label, field, bounds, window) || IsBeside(label, field, bounds, window)))))
             {
                 yield return $"the field {Automation(field)} has no label above it or beside it";
             }
@@ -85,10 +85,13 @@ internal static class LabelledFields
 
     // A label in the field's own row, a field row's or a grid's, that is the field's name, as a boxed table's row names the choice at its end past a description: the
     // field is labelled by it (LabeledBy) or takes its words as its accessible name, so what is read for the field is what is shown beside it.
+    // A card's question says what its field asks for, as "Add STRIPE_KEY", and only a field labelled by it is.
     private static bool IsLinked(TextBlock label, Control field) =>
-        SharesARow(label, field)
+        (SharesARow(label, field) || IsCardsQuestion(label))
         && (ReferenceEquals(Avalonia.Automation.AutomationProperties.GetLabeledBy(field), label)
             || (label.Text is { Length: > 0 } words && string.Equals(Avalonia.Automation.AutomationProperties.GetName(field), words, StringComparison.Ordinal)));
+
+    private static bool IsCardsQuestion(TextBlock text) => text.Classes.Contains("agent-card-question");
 
     // One field row, or one row of a grid that holds both, as a slider's label, the slider and its number.
     private static bool SharesARow(TextBlock label, Control field) =>

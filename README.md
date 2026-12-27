@@ -19,7 +19,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="keypaste is released under the AGPL-3.0 license."></a>
 </p>
 
-<p align="center"><img src="docs/demo/keypaste-demo.gif" width="720" alt="./deploy.sh stops because STRIPE_KEY is not set. An agent asks keypaste for it; in the app's prompt you type the value and choose Use once, then let the agent run ./deploy.sh once with it. keypaste keeps nothing."></p>
+<p align="center"><img src="docs/demo/keypaste-demo.gif" width="720" alt="./deploy.sh stops because STRIPE_KEY is not set. An agent asks keypaste for it; on keypaste's card you type the value and choose Save, and on the next card you let the agent run ./deploy.sh once with it. The agent never sees the value."></p>
 
 ## Introduction
 
@@ -43,22 +43,20 @@ Your secrets stay in a file you own, readable by any KeePass app.
 - **[Logins in your browser](docs/browser-fill.md)**: keypaste's extension for [Chrome](https://chromewebstore.google.com/detail/keypaste/kabnajpeogcbndlfgibmhiichfkgpdla), [Edge](https://microsoftedge.microsoft.com/addons/detail/fnecgepocmpbfaplbgmoolfkaphlbfpc) and [Firefox](https://addons.mozilla.org/firefox/addon/keypaste/) fills the login you pick.
 - **Set up for you**: the app connects browser fill in each browser where the extension is installed.
 
-### Projects without `.env` files
+### Projects
 
-A project's variables are fields on items tagged for that project, so a value lives once in your vault and no plaintext `.env` is written.
+A project's variables are fields on items tagged for that project, so a value lives once in your vault.
 
-- **[Run a command](docs/cli/run.md)**: `keypaste run -- npm start` gives a project's values to that one command.
-- **[Load as you `cd`](docs/cli/hook.md)**: the shell hook loads a project's values when you enter its folder.
-- **[A sealed link per folder](docs/references.md)**: `.env.keypaste` names the folder's project and holds no value; it is safe to commit, and nothing in it is used unless its seal holds.
 - **Stages**: dev, staging and production values for each variable, with the stage chosen per command.
+- **[Write a `.env`](docs/cli/project.md)**: `keypaste project export demo --reveal` writes a stage's values to the `.env` your program loads.
 - **[Import a `.env`](docs/cli/project.md)**: move an existing file into keypaste, and undo it within 7 days.
 
 ### AI agents ask, you answer
 
 - **[Connect your AI tools](docs/mcp.md)**: Claude Code, Codex, Cursor, Claude Desktop, VS Code, Gemini CLI and Devin, from the app or `keypaste setup`.
-- **[One value per request](docs/approvals.md)**: an agent asks for one value at a time, and keypaste asks you, unless a rule you set already answers. Each field type is Ask, Allow or Block, for every agent or for one.
+- **[One value per request](docs/approvals.md)**: an agent asks for one value at a time, and keypaste asks you, unless a setting of yours already answers. Each project, environment or item answers Without asking, Asks or Never, for all agents or for one.
 - **Allow until you lock**: Always allow lasts until the vault locks, unless you choose until you remove it.
-- **Values the agent never sees**: a value the vault lacks you type in keypaste, not the chat, and keypaste puts it into one command or your vault without returning it to the agent.
+- **Values the agent never sees**: a value the vault lacks you type in keypaste, not the chat, and keypaste saves it in your vault without returning it to the agent.
 - **[A local log](docs/audit-log.md)**: every request, allowed or refused, is recorded before keypaste answers, and `keypaste log verify` shows that no line was changed.
 
 What an agent is given goes to that AI tool and its model's provider. A run hands a project's values to one command, not to the agent, and keypaste doesn't follow the command afterwards: it can print or send them, a run is no sandbox, and locking stops only future releases. [Running agents safely](docs/safe-agents.md) sets up your tool's sandbox, and [Security features](docs/security-features.md) says what each safeguard gives you and where it stops.
@@ -77,11 +75,11 @@ What an agent is given goes to that AI tool and its model's provider. A run hand
 
 1. Open keypaste and create a vault, or open a KeePass file you already use.
 2. Put the `keypaste` command on your `PATH` from Settings › General › keypaste in a terminal.
-3. Keep a value for a project, then run a command with it. While the app has the vault open, it asks you before the run gets anything:
+3. Keep a value for a project, then write the project's `.env`:
 
    ```sh
    keypaste project set demo STRIPE_KEY
-   keypaste run demo -- npm start
+   keypaste project export demo --reveal
    ```
 
 4. In **Agents**, click **+** (Connect an AI tool…), or run `keypaste setup`. Leave the app open with the vault unlocked: it answers your agents.

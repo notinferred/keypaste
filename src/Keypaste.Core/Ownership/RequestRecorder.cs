@@ -10,10 +10,11 @@ namespace Keypaste.Core.Ownership;
 /// point them elsewhere (THREATS.md T-14, T-30, T-32). A release whose line cannot be written is refused
 /// and nothing in it is sent, and a listing that names anything is a release here (T-6). A refusal is
 /// answered whether its line was written or not, since it releases nothing, and its reply says which.
-/// A line written while answering a connection names the program on it (<see cref="PipeCaller"/>).
+/// A line written while answering a connection names the program on it (<see cref="PipeCaller"/>) and the request it answers (<see cref="AuditRequest"/>).
 /// </remarks>
 /// <param name="audit">Opens the owner's log, asked before each request is decided and again when it is answered; a null answer refuses the request.</param>
-internal sealed class RequestRecorder(Func<AuditLog?> audit)
+/// <param name="vault">The open vault, whose IDs a line gives the project it names; null for an owner whose lines name none.</param>
+internal sealed class RequestRecorder(Func<AuditLog?> audit, Func<Vault?>? vault = null)
 {
     /// <summary>Why a request is refused, before anybody is asked, while the owner's log will not open.</summary>
     internal const string Unopened = "the audit log could not be opened";
@@ -100,15 +101,6 @@ internal sealed class RequestRecorder(Func<AuditLog?> audit)
             Session = reply.Session,
         };
 
-    /// <summary>A run's env reply once its line is written; a release whose line cannot be written becomes a refusal.</summary>
-    /// <param name="reply">The reply as it will leave.</param>
-    /// <param name="record">Its line.</param>
-    /// <returns>The reply to send.</returns>
-    internal EnvReply Recorded(EnvReply reply, AuditRecord record) =>
-        TryAppend(record) || reply.Set.Outcome != EnvOutcome.Resolved
-            ? reply
-            : new EnvReply(EnvResolved.Refused(reply.Set.Project, EnvOutcome.Unreadable, profile: reply.Set.Profile), _unrecorded);
-
     /// <summary>A terminal's edit once its line is written, saying whether it was.</summary>
     /// <param name="reply">The reply as it will leave.</param>
     /// <param name="record">Its line.</param>
@@ -161,11 +153,32 @@ internal sealed class RequestRecorder(Func<AuditLog?> audit)
     /// <returns>Whether it was written.</returns>
     internal bool Recorded(AuditRecord record) => TryAppend(record);
 
+    private AuditPlace Identified(AuditPlace place)
+    {
+        try
+        {
+            return vault?.Invoke() is { } open ? place.IdentifiedIn(open) : place;
+        }
+        catch (ObjectDisposedException)
+        {
+            // The vault locked meanwhile, and the line is still owed.
+            return place;
+        }
+    }
+
+    private AuditRecord Attributed(AuditRecord record) => record with
+    {
+        Caller = record.Caller ?? PipeCaller.Current,
+        Request = record.Request ?? AuditRequest.Current,
+        // Another vault's project may share its name with one here.
+        Args = record is { ReleasedFrom: null, Args.Place: { } place } ? record.Args with { Place = Identified(place) } : record.Args,
+    };
+
     private bool TryAppendAll(IReadOnlyList<AuditRecord> records)
     {
         try
         {
-            return audit() is { } log && log.TryAppendAll([.. records.Select(record => record with { Caller = record.Caller ?? PipeCaller.Current })], out _);
+            return audit() is { } log && log.TryAppendAll([.. records.Select(Attributed)], out _);
         }
         catch (ObjectDisposedException)
         {
@@ -178,7 +191,7 @@ internal sealed class RequestRecorder(Func<AuditLog?> audit)
     {
         try
         {
-            return audit() is { } log && log.TryAppend(record with { Caller = record.Caller ?? PipeCaller.Current }, out _);
+            return audit() is { } log && log.TryAppend(Attributed(record), out _);
         }
         catch (ObjectDisposedException)
         {

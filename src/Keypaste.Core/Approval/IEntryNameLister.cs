@@ -23,26 +23,24 @@ namespace Keypaste.Core.Approval;
 public interface IEntryNameLister
 {
     /// <summary>The entries inside an exposure, each with the fields its reach covers.</summary>
-    /// <param name="exposure">What may be named.</param>
+    /// <param name="sight">What may be named.</param>
     /// <param name="names">The raw, unsanitized entries. Sanitizing belongs to whoever renders them.</param>
     /// <param name="failure">Why there are none, when there are none.</param>
     /// <returns><see langword="true"/> when the vault could be read, even if nothing matched.</returns>
     bool TryList(
-        EntryExposure exposure,
+        IAgentSight sight,
         [NotNullWhen(true)] out IReadOnlyList<ListedEntry>? names,
         out CredentialFailure failure);
 
     /// <summary>The entries inside an exposure as a search reads them, each as its reach shows it.</summary>
-    /// <param name="exposure">What may be named.</param>
-    /// <param name="showsUsername">Whether Settings shows agents each item's username.</param>
-    /// <param name="showsLinkedHosts">Whether Settings shows agents hosts and references.</param>
+    /// <param name="sight">What may be named.</param>
+    /// <param name="shows">Whether a field's value may be read into the search: a username, a host or a reference.</param>
     /// <param name="index">The raw, unsanitized entries, as <see cref="AccessIndex.Admitted"/> admits them.</param>
     /// <param name="failure">Why there are none, when there are none.</param>
     /// <returns><see langword="true"/> when the vault could be read, even if nothing matched.</returns>
     bool TryIndex(
-        EntryExposure exposure,
-        bool showsUsername,
-        bool showsLinkedHosts,
+        IAgentSight sight,
+        Func<EntryName, string, bool> shows,
         [NotNullWhen(true)] out IReadOnlyList<IndexedEntry>? index,
         out CredentialFailure failure);
 }
@@ -58,11 +56,11 @@ public sealed class VaultEntryNameLister(Func<Vault?> unlockedVault) : IEntryNam
 
     /// <inheritdoc/>
     public bool TryList(
-        EntryExposure exposure,
+        IAgentSight sight,
         [NotNullWhen(true)] out IReadOnlyList<ListedEntry>? names,
         out CredentialFailure failure)
     {
-        ArgumentNullException.ThrowIfNull(exposure);
+        ArgumentNullException.ThrowIfNull(sight);
 
         names = null;
 
@@ -87,7 +85,7 @@ public sealed class VaultEntryNameLister(Func<Vault?> unlockedVault) : IEntryNam
 
             foreach (var entry in entries)
             {
-                var reach = exposure.Reach(entry.Name, entry.Tags);
+                var reach = sight.Reach(entry.Name, entry.Tags);
 
                 if (reach == ExposureReach.None)
                 {
@@ -119,13 +117,12 @@ public sealed class VaultEntryNameLister(Func<Vault?> unlockedVault) : IEntryNam
 
     /// <inheritdoc/>
     public bool TryIndex(
-        EntryExposure exposure,
-        bool showsUsername,
-        bool showsLinkedHosts,
+        IAgentSight sight,
+        Func<EntryName, string, bool> shows,
         [NotNullWhen(true)] out IReadOnlyList<IndexedEntry>? index,
         out CredentialFailure failure)
     {
-        ArgumentNullException.ThrowIfNull(exposure);
+        ArgumentNullException.ThrowIfNull(sight);
 
         index = null;
 
@@ -137,7 +134,7 @@ public sealed class VaultEntryNameLister(Func<Vault?> unlockedVault) : IEntryNam
 
         try
         {
-            var state = vault.ReadSavedIndex(showsUsername, showsLinkedHosts, out var entries);
+            var state = vault.ReadSavedIndex(shows, out var entries);
 
             if (entries is null)
             {
@@ -145,7 +142,7 @@ public sealed class VaultEntryNameLister(Func<Vault?> unlockedVault) : IEntryNam
                 return false;
             }
 
-            index = AccessIndex.Admitted(entries, exposure);
+            index = AccessIndex.Admitted(entries, sight);
         }
         catch (Exception)
         {

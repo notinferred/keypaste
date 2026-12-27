@@ -20,5 +20,5 @@ public static class ProjectUpkeep
         ImportRecords.ForgetExpired(vault.ReadImports(), vault.Now, vault.ForgetImport);
 
     private static void MatchRecordsBack(VaultUpkeep vault) =>
-        ProjectRecords.Repair(vault.ReadProjectRecords(), vault.ReadEnvEntries, vault.WriteProjectRecord);
+        vault.SettleProjects();
 }

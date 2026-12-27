@@ -2,7 +2,6 @@ using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
-using Keypaste.Desktop.ViewModels.Projects;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 
@@ -14,7 +13,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <remarks>
 /// <para>
 /// <b>A hidden value is not a property of this object.</b> <see cref="Reveal"/> reads it out of the open vault at the moment it is revealed,
-/// as <see cref="EnvVariableRow"/> does, and the mask is a fixed width so nothing is read to draw it. Only a field whose type shows it in the
+/// as <see cref="Projects.TableCell"/> does, and the mask is a fixed width so nothing is read to draw it. Only a field whose type shows it in the
 /// clear holds its value in <see cref="Value"/>. A private key or a certificate is read once, to say what identifies it, and only that is kept.
 /// </para>
 /// <para>
@@ -81,7 +80,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
 
         HeldAs = owner.HeldTypeOf(field.Name) is { } held && FieldTypes.Strictness(held) > FieldTypes.Strictness(Type) ? held : null;
         // A reference that leads nowhere gives agents nothing, and its own words say why.
-        AgentsGet = Reference is { Source: null } ? null : owner.AgentsGetLine(Type, Reference?.Shown);
+        AgentsGet = Reference is { Source: null } ? null : owner.AgentsGetLine(Name, Type, Reference?.Shown);
 
         CopyValueCommand = new AsyncRelayCommand(CopyAsync, () => Copies);
         OpenCommand = new AsyncRelayCommand(() => Owner.OpenFieldAsync(this), () => Type == FieldType.Url);
@@ -92,7 +91,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
         ConfirmTypeCommand = Owner.Changes.Command(() => Owner.ConfirmFieldTypeAsync(this), () => HeldAs is not null && !IsReadOnly);
         GenerateCommand = Owner.Changes.Command(() => Owner.GenerateField(this), () => CanGenerate);
         RemoveCommand = Owner.Changes.Command(() => Owner.BeginRemoveField(this), () => !IsReadOnly);
-        TypeAndRulesCommand = new RelayCommand(() => Owner.OpenTypeAndRules(this));
+        TypePopoverCommand = new RelayCommand(() => Owner.OpenTypePopover(this));
 
         if (Type == FieldType.PrivateKey)
         {
@@ -313,7 +312,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
 
     internal override bool RemoveFrom(Vault vault, EntryName item) => vault.RemoveField(item, Name);
 
-    internal override RelayCommand TypeAndRulesCommand { get; }
+    internal override RelayCommand TypePopoverCommand { get; }
 
     /// <inheritdoc/>
     public string? Reveal() => Type switch

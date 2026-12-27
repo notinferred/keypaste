@@ -7,12 +7,12 @@ using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
 
-/// <summary>Sets one variable: <c>keypaste project set [project] &lt;KEY&gt;[=value] [--stage &lt;stage&gt;] [--entry &lt;entry&gt;] [--type &lt;type&gt;] [--value-file &lt;file&gt;]</c>.</summary>
+/// <summary>Sets one variable: <c>keypaste project set &lt;project&gt; &lt;KEY&gt;[=value] [--stage &lt;stage&gt;] [--entry &lt;entry&gt;] [--type &lt;type&gt;] [--value-file &lt;file&gt;]</c>.</summary>
 /// <remarks>
 /// <para>
 /// An existing variable is written where it lives; a new one becomes its own item in <c>env/&lt;project&gt;</c>, titled with its
 /// name and tagged into the stage, or a field of the item <c>--entry</c> names. <c>--type</c> names its type; without it a new
-/// variable's type is guessed and an existing one keeps its own.
+/// variable is a Secret, or the private key, one-time code or reference its value is, and an existing one keeps its own.
 /// </para>
 /// <para>
 /// With a bare <c>KEY</c> the value is read the way every other secret is — hidden, or one line of
@@ -28,12 +28,12 @@ namespace Keypaste.Cli.Commands;
 /// </remarks>
 internal static class ProjectSetCommand
 {
-    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one this folder's sealed .env.keypaste names");
-    private static readonly Argument<string?> _assignment = Syntax.Optional("KEY[=value]", "the variable, and its value unless you are asked for it");
+    private static readonly Argument<string> _project = Syntax.Operand("project", "the project");
+    private static readonly Argument<string> _assignment = Syntax.Operand("KEY[=value]", "the variable, and its value unless you are asked for it");
     private static readonly Option<string> _type = Syntax.Value(
         "--type",
         "<type>",
-        $"the variable's type: {string.Join(", ", FieldTypes.All.Where(type => EnvStore.IsSettableType(type.Type, out _)).Select(type => type.Token))}; guessed for a new variable when not given");
+        $"the variable's type: {string.Join(", ", FieldTypes.All.Where(type => EnvStore.IsSettableType(type.Type, out _)).Select(type => type.Token))}; secret for a new variable when not given, unless its value is a private key or a one-time code");
 
     internal static CliVerb Command { get; } = new("set", "set a variable, prompting for the value", Execute)
     {
@@ -48,22 +48,14 @@ internal static class ProjectSetCommand
             return ExitCode.UsageError;
         }
 
-        if (!ProjectCommand.TryStage(line, out var named, out var stageError))
+        if (!ProjectCommand.TryStage(line, out var profile, out var stageError))
         {
             context.Refuse($"keypaste project set: {stageError}");
             return ExitCode.UsageError;
         }
 
-        // The project is the first operand only when both are given.
-        var (namedProject, assignment) = line.GetValue(_assignment) is { } second
-            ? (line.GetValue(_project), second)
-            : (null, line.GetValue(_project));
-
-        if (assignment is null)
-        {
-            context.Refuse("keypaste project set: expected KEY[=value]");
-            return ExitCode.UsageError;
-        }
+        var project = line.GetValue(_project)!;
+        var assignment = line.GetValue(_assignment)!;
 
         // Split on the first '=' only, so a value containing one survives intact.
         var equals = assignment.IndexOf('=');
@@ -99,12 +91,6 @@ internal static class ProjectSetCommand
             return ExitCode.UsageError;
         }
 
-        if (!ProjectCommand.TryProject(context, namedProject, out var project, out var folderFile, out var projectError))
-        {
-            context.Refuse($"keypaste project set: {projectError}");
-            return ExitCode.UsageError;
-        }
-
         FieldType? type = null;
 
         if (line.GetValue(_type) is { } token)
@@ -132,7 +118,6 @@ internal static class ProjectSetCommand
             return unread;
         }
 
-        var profile = named;
         var readsValue = inlineValue is null && recipe is null && fromFile is null;
 
         var edit = new EnvSetKey(project, profile, key, line.GetValue(CliOptions.Entry), null, type);
@@ -146,14 +131,14 @@ internal static class ProjectSetCommand
             return edit with { Value = NewSecret.Of(value) };
         }
 
-        // Said here because the guess is made where the vault is, and `run` then refuses the whole project.
-        int Say(EditDone done, string into, string detail, CliContext asked)
+        // Said here because the guess is made where the vault is, and an agent's run then refuses the whole project.
+        int Say(EditDone done, CliContext asked)
         {
-            var exit = Done(done, into, profile, recipe, detail, asked);
+            var exit = Done(done, project, profile, recipe, asked);
 
             if (guessesPrivateKey && done.Keys[0].Change == EnvWriteChange.New)
             {
-                asked.Stderr.WriteLine($"note: {key} holds a private key, so it is typed private-key and keypaste run refuses the project. If a command needs it, set it again with --type secret.");
+                asked.Stderr.WriteLine($"note: {key} holds a private key, so it is typed private-key and never leaves the vault for a program. If one needs it, set it again with --type secret.");
             }
 
             return exit;
@@ -197,26 +182,16 @@ internal static class ProjectSetCommand
             return Given(new string(secret.Value));
         }
 
-        var folder = string.Empty;
         var route = new OwnerRoute(
             "project set",
             Read,
-            (done, asked) => EditJson.Write(asked, json, done, Say(done, done.Project ?? project, ProjectCommand.FolderDetail(asked, folderFile, done.Project ?? project, profile), asked), done.Project ?? project, profile))
+            (done, asked) => EditJson.Write(asked, json, done, Say(done, asked), project, profile))
         {
-            Folder = folderFile,
             ForMoreInput = readsValue ? ValueFile.ForSeveralLines : null,
         };
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
         {
-            if (!ProjectCommand.TryVerified(context, path, vault, folderFile, project, out project, out var unverified))
-            {
-                context.Refuse($"keypaste project set: {unverified}");
-                return ExitCode.UsageError;
-            }
-
-            edit = edit with { Project = project };
-            folder = ProjectCommand.FolderDetail(context, folderFile, project, profile);
             var check = TerminalEdits.Check(vault, edit, EditLines.Scene(context));
             if (check.Refusal is { } refused)
             {
@@ -244,12 +219,12 @@ internal static class ProjectSetCommand
                 vault.Save();
             }
 
-            return EditJson.Write(context, json, result.Done, Say(result.Done, project, folder, context), project, profile);
+            return EditJson.Write(context, json, result.Done, Say(result.Done, context), project, profile);
         });
     }
 
     /// <summary>Says which item the variable is on, and whether that item was created, never the value.</summary>
-    internal static int Done(EditDone done, string project, string profile, SecretRecipe? recipe, string folder, CliContext context)
+    internal static int Done(EditDone done, string project, string profile, SecretRecipe? recipe, CliContext context)
     {
         var written = done.Keys[0];
         var where = EntryName.Shown(written.Entry);
@@ -263,7 +238,7 @@ internal static class ProjectSetCommand
             EnvWriteChange.New when done.CreatesItem => $"Set {written.Key} on {where}, created and tagged {ProjectTagFor(project, profile)}{generated}",
             EnvWriteChange.New => $"Set {written.Key} on {where}{generated}",
             _ => $"Updated {written.Key} on {where} (previous value kept in item history){generated}",
-        } + folder);
+        });
 
         return ExitCode.Success;
     }

@@ -1249,7 +1249,7 @@ public sealed class ItemEditTests
         SwappedSecret.DeleteThenType(shell.Window);
 
         Assert.True(added.TakesSecret);
-        Assert.True(added.Value.Holds("Qghp_0123456789abcdefghijABCD"), "the key after the swap landed elsewhere in the token");
+        Assert.True(added.Value.Holds("Qghp_abcdefghijklmnopqrstuvwxyz"), "the key after the swap landed elsewhere in the token");
     });
 
     /// <summary>The box's own menu takes the keyboard only for a moment, so the value is still being typed.</summary>
@@ -1627,7 +1627,7 @@ public sealed class ItemEditTests
 
         MakePlain(token);
         detail.SaveCommand.Press();
-        detail.Loosening!.Confirm.Press();
+        Assert.Null(detail.Loosening);
         shell.Settle();
         Assert.True(detail.IsConfirmingSave);
         detail.SaveCommand.Press();
@@ -1671,11 +1671,11 @@ public sealed class ItemEditTests
     [InlineData(true)]
     public Task A_new_type_change_needs_its_own_confirmation_in_the_same_edit(bool reuseName) => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell(seed: vault => vault.SetFields(_github, [new FieldWrite("Second", "example", Type: FieldType.Secret)]));
+        using var shell = new RenderedShell(seed: vault => vault.SetFields(_github, [new FieldWrite("First", "example", Type: FieldType.PrivateKey), new FieldWrite("Second", "example", Type: FieldType.PrivateKey)]));
         var detail = OpenGithub(shell).Detail!;
         detail.EditCommand.Press();
         shell.Settle();
-        MakePlain(detail.EditorOf("API_TOKEN"));
+        MakePlain(detail.EditorOf("First"));
         detail.SaveCommand.Press();
         detail.Loosening!.Confirm.Press();
         shell.Settle();
@@ -1684,8 +1684,8 @@ public sealed class ItemEditTests
         var second = detail.EditorOf("Second");
         if (reuseName)
         {
-            detail.EditorOf("API_TOKEN").RemoveCommand.Press();
-            second.Name = "API_TOKEN";
+            detail.EditorOf("First").RemoveCommand.Press();
+            second.Name = "First";
         }
 
         MakePlain(second);

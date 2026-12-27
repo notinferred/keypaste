@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Keypaste.Core.Agents;
 
 namespace Keypaste.Core.Approval;
 
@@ -22,6 +23,13 @@ namespace Keypaste.Core.Approval;
 /// </remarks>
 public interface ICredentialSource
 {
+    /// <summary>Finds what sentences mean in the open vault now.</summary>
+    /// <param name="sentences">The sentences.</param>
+    /// <param name="linked">What decides by them, or null.</param>
+    /// <param name="failure">Why not.</param>
+    /// <returns>Whether the vault could be read.</returns>
+    bool TryLink(Agents.AccessSentences sentences, [NotNullWhen(true)] out Agents.LinkedAccess? linked, out CredentialFailure failure);
+
     /// <summary>An entry's UUID as hex, which a line names it by.</summary>
     /// <param name="name">The entry.</param>
     /// <returns>The UUID, or null when it cannot be read, so no row covers it and none is offered.</returns>
@@ -43,6 +51,39 @@ public interface ICredentialSource
     /// <param name="field">The custom field's name.</param>
     /// <returns>The stored type, or null when it keeps none or cannot be read, which counts as a Secret.</returns>
     FieldType? StoredType(EntryName name, string field) => null;
+
+    /// <summary>Whether the person marked the project's key a custom field holds "not secret", and the field shows (<see cref="Projects.NotSecretKeys"/>).</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The custom field's name.</param>
+    /// <returns>False when it has no mark, no mark shows it, or it cannot be read.</returns>
+    bool IsNotSecret(EntryName name, string field) => false;
+
+    /// <summary>Whether a marked key a custom field holds waits for the person on this computer, which knew one of its values as a stricter type.</summary>
+    /// <param name="rules">What this computer recorded.</param>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The custom field's name.</param>
+    /// <returns>True when it waits, or cannot be read.</returns>
+    bool MarkWaits(Agents.AgentRules rules, EntryName name, string field) => false;
+
+    /// <summary>The strictest type among the fields of the same entry a field's value fills in, so an address built from a hidden value is decided as that value is.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The field as a request names it, or a custom field's name.</param>
+    /// <returns>Null when it fills in none.</returns>
+    FieldType? FilledType(EntryName name, string field) => null;
+
+    /// <summary>The entry's own fields a field's value fills in, by the names a request gives them, each with its type.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The field as a request names it, or a custom field's name.</param>
+    /// <returns>None when it fills in none, or can't be read, which the read after it then refuses.</returns>
+    IReadOnlyList<(string Field, FieldType Type)> FilledFields(EntryName name, string field) => [];
+
+    /// <summary>What a card says of an entry besides its name.</summary>
+    /// <param name="name">The entry.</param>
+    /// <returns>The facts; an entry that can't be read has none, so its card names the field.</returns>
+    ItemFacts Facts(EntryName name) => ItemFacts.None;
+
+    /// <summary>Whether what the person says of an agent can be kept, which a vault opened to read only can't.</summary>
+    bool KeepsRules => true;
 
     /// <summary>The type that decides a custom field on a path no agent rule decides: never looser than this computer recorded for it.</summary>
     /// <param name="name">The entry.</param>
@@ -81,29 +122,51 @@ public interface ICredentialSource
     /// <returns><see langword="true"/> when exactly one entry answers to the argument.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="entryArgument"/> is null.</exception>
     /// <remarks>
-    /// Handles are tried first and an exact path match is the fallback, because an entry may
-    /// legitimately be <em>titled</em> something handle-shaped (<see cref="EntryHandle.Classify"/>).
-    /// An argument matching more than one entry is <see cref="CredentialFailure.Ambiguous"/>.
+    /// An argument shaped like a handle (<see cref="EntryHandle.Classify"/>) is only ever tried as one, so an item titled
+    /// like a handle is never reached by that title. An argument matching more than one entry is
+    /// <see cref="CredentialFailure.Ambiguous"/>. A name read from a vault carries its
+    /// UUID, so what follows reaches that entry and never another of its name.
     /// </remarks>
     bool TryResolve(
         string entryArgument,
         [NotNullWhen(true)] out EntryName? name,
         out CredentialFailure failure);
 
-    /// <summary>Every item an agent's <c>entry</c> argument names, by the rule <see cref="TryResolve"/> applies, for the person to pick one.</summary>
+    /// <summary>Every item an agent's path names, by the rule <see cref="TryResolve"/> applies, for the person to pick one; a handle offers no pick.</summary>
     /// <param name="entryArgument">The argument exactly as it arrived, handle or path.</param>
     /// <param name="items">The items, each carrying its UUID, in the vault's order.</param>
     /// <param name="failure">Why none could be read.</param>
-    /// <returns><see langword="true"/> when the vault could be read.</returns>
-    /// <remarks>
-    /// Each item's username and URL are for the person picking, who sees them on Items too, and never for the agent.
-    /// Nothing here reads a field the agent asked for.
-    /// </remarks>
-    bool TryChoose(string entryArgument, out IReadOnlyList<AnsweringItem> items, out CredentialFailure failure)
+    /// <returns><see langword="true"/> when the vault could be read and the argument is a path.</returns>
+    /// <remarks>Nothing here reads a field the agent asked for.</remarks>
+    bool TryChoose(string entryArgument, out IReadOnlyList<EntryName> items, out CredentialFailure failure)
     {
         items = [];
         failure = CredentialFailure.Ambiguous;
         return false;
+    }
+
+    /// <summary>The items an ambiguous path names that an agent sees at all, so what it is told never shows that another is there.</summary>
+    /// <param name="entryArgument">The argument <see cref="TryResolve"/> found ambiguous.</param>
+    /// <param name="sight">What the agent's bridge exposes.</param>
+    /// <returns>The items' names, each carrying its UUID; empty when the agent sees none or the argument is no path.</returns>
+    IReadOnlyList<EntryName> Seen(string entryArgument, IAgentSight sight)
+    {
+        ArgumentNullException.ThrowIfNull(sight);
+
+        return TryChoose(entryArgument, out var items, out _)
+            ? [.. items.Select(item => item).Where(name => sight.Reach(name, Tags(name)) != ExposureReach.None)]
+            : [];
+    }
+
+    /// <summary>Whether an entry holds something in a field, read without its value, so a request for one it lacks or left empty is refused before a person is asked.</summary>
+    /// <param name="name">The entry, as <see cref="TryResolve"/> or <see cref="TryChoose"/> returned it.</param>
+    /// <param name="field">The field as the request names it.</param>
+    /// <param name="fields">The fields a listing names for the entry, when it lacks this one; otherwise empty.</param>
+    /// <returns><see langword="false"/> only when the entry was read and lacks the field; a vault that can't be read is left for the read to refuse.</returns>
+    bool Holds(EntryName name, string field, out IReadOnlyList<string> fields)
+    {
+        fields = [];
+        return true;
     }
 
     /// <summary>Reads one field of one entry, with the entry's own placeholders filled in, or computes its current TOTP code.</summary>
@@ -137,18 +200,6 @@ public interface ICredentialSource
         out CredentialFailure failure,
         out string unfilled);
 
-    /// <summary>Whether the entry is in a protected environment, whose every release is asked about live.</summary>
-    /// <param name="name">The entry, as returned by <see cref="TryResolve"/>.</param>
-    /// <returns><see langword="true"/> for an entry in a protected environment.</returns>
-    /// <remarks>The entry's own tags decide; its path never does.</remarks>
-    bool RequiresLiveApproval(EntryName name);
-
-    /// <summary>The agent the person typed this field's value for in keypaste's prompt, which that agent is asked about every time, or null.</summary>
-    /// <param name="name">The entry, as returned by <see cref="TryResolve"/>.</param>
-    /// <param name="field">The field asked for.</param>
-    /// <returns>The mark, or null when nobody typed it at an agent's request or its value has changed since.</returns>
-    TypedMark? TypedFor(EntryName name, string field) => null;
-
     /// <summary>Reads one attachment of one entry as base64, for a release a person or a rule allowed.</summary>
     /// <param name="name">The entry, as <see cref="TryRead"/> takes it.</param>
     /// <param name="attachment">The attachment's name, exactly as the item holds it.</param>
@@ -167,4 +218,14 @@ public interface ICredentialSource
     /// <param name="name">The entry, as returned by <see cref="TryResolve"/>.</param>
     /// <returns>Its tags, or none when they cannot be read, so a tag reaches nothing it cannot be shown to carry.</returns>
     IReadOnlyList<string> Tags(EntryName name);
+}
+
+/// <summary>What a card says of an entry besides its name, never a value.</summary>
+/// <param name="Expires">When it expires or expired, or null for one with no such date.</param>
+/// <param name="Secrets">The fields and files it holds that aren't shown, by the names a request gives them.</param>
+/// <param name="Version">What tells whether it was saved again since.</param>
+public sealed record ItemFacts(DateTimeOffset? Expires, IReadOnlyList<RequestSubject> Secrets, string Version)
+{
+    /// <summary>Those of an entry that can't be read.</summary>
+    public static ItemFacts None { get; } = new(null, [], string.Empty);
 }

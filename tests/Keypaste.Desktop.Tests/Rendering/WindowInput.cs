@@ -33,6 +33,22 @@ internal static class WindowInput
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Draws until what asked for the window's next frame has run, which one drawing leaves waiting where the last is still on its way.</summary>
+    internal static void NextFrame(TopLevel window)
+    {
+        var hasRun = false;
+        window.RequestAnimationFrame(_ => hasRun = true);
+        Eventually.Holds(
+            () =>
+            {
+                DrawnFrame.AssertDrawn(window);
+                Dispatcher.UIThread.RunJobs();
+                return hasRun;
+            },
+            TimeSpan.FromSeconds(30),
+            () => "the window drew no next frame");
+    }
+
     /// <summary>Keeps the caret of <paramref name="field"/> from blinking, so a frame drawn late still has it. A text box is held before it has the keyboard.</summary>
     internal static void HoldCaret(Control field)
     {

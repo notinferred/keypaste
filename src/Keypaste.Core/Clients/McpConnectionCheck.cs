@@ -5,10 +5,10 @@ using System.Text.Json;
 namespace Keypaste.Core.Clients;
 
 /// <summary>An entry the bridge listed, as the check can ask for it.</summary>
-/// <param name="Handle">The bridge's opaque handle, which is what the request names.</param>
-/// <param name="Name">The group path and title as the bridge sanitized them, for a person to read.</param>
-/// <param name="Field">The field the check asks for: <c>password</c> when the listing names it, otherwise the first field it names.</param>
-public sealed record McpListedEntry(string Handle, string Name, string Field);
+/// <param name="Id">The id the request names: a project's key, or an item's handle and field.</param>
+/// <param name="Name">What the bridge calls it, sanitized, for a person to read.</param>
+/// <param name="Field">The field the check asks for: <c>password</c> when the item has one, otherwise the first it names, or the project's key.</param>
+public sealed record McpListedEntry(string Id, string Name, string Field);
 
 /// <summary>What the bridge's listing returned.</summary>
 /// <param name="Entries">The exposed entries, empty when the listing was refused or failed.</param>
@@ -172,21 +172,27 @@ public sealed class McpConnectionCheck : IAsyncDisposable
                 _initialized = true;
             }
 
-            var listed = await CallToolAsync("list_entry_names", _ => { }, deadline.Token).ConfigureAwait(false);
-            using (listed)
+            var (overview, refusal) = await FindAsync(_ => { }, deadline.Token).ConfigureAwait(false);
+
+            if (overview is null)
             {
-                if (Failure(listed) is { } failed)
+                return new McpCheckListing([], refusal);
+            }
+
+            using (overview)
+            {
+                // An agent that sees only projects is shown no item of its own to ask for, so the check asks for a project's key.
+                if (Items(overview.RootElement) is { Count: > 0 } items || FirstProject(overview.RootElement) is not { } project)
                 {
-                    return new McpCheckListing([], failed);
+                    return new McpCheckListing(Items(overview.RootElement), Problem: null);
                 }
 
-                var result = listed.Document!.RootElement.GetProperty("result");
-                if (IsError(result))
-                {
-                    return new McpCheckListing([], ToolText(result));
-                }
+                var (keys, unread) = await FindAsync(writer => writer.WriteString("project", project), deadline.Token).ConfigureAwait(false);
 
-                return new McpCheckListing(Entries(result), Problem: null);
+                using (keys)
+                {
+                    return keys is null ? new McpCheckListing([], unread) : new McpCheckListing(Keys(keys.RootElement, project), Problem: null);
+                }
             }
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -211,11 +217,12 @@ public sealed class McpConnectionCheck : IAsyncDisposable
         try
         {
             var reply = await CallToolAsync(
-                "request_credential",
+                "ask",
                 writer =>
                 {
-                    writer.WriteString("entry", entry.Handle);
-                    writer.WriteString("field", entry.Field);
+                    writer.WriteStartArray("ids");
+                    writer.WriteStringValue(entry.Id);
+                    writer.WriteEndArray();
                     writer.WriteString("reason", Reason);
                 },
                 deadline.Token).ConfigureAwait(false);
@@ -227,12 +234,14 @@ public sealed class McpConnectionCheck : IAsyncDisposable
                     return new McpCheckAnswer(McpCheckOutcome.Failed, failed);
                 }
 
-                // Only the flag, and on a refusal its words: a grant's text and structured content
-                // hold the value, and neither is turned into a string.
+                // Only what the answer says of itself, and on a refusal its words: any other answer's text could hold the value,
+                // so it is never turned into a string.
                 var result = reply.Document!.RootElement.GetProperty("result");
-                return IsError(result)
-                    ? new McpCheckAnswer(McpCheckOutcome.Denied, ToolText(result))
-                    : new McpCheckAnswer(McpCheckOutcome.Granted, string.Empty);
+                var status = result.TryGetProperty("_meta", out var meta) ? Text(meta, McpCheckStatus.Key) : string.Empty;
+
+                return status == McpCheckStatus.Allowed ? new McpCheckAnswer(McpCheckOutcome.Granted, string.Empty)
+                    : status == McpCheckStatus.Denied || IsError(result) ? new McpCheckAnswer(McpCheckOutcome.Denied, ToolText(result))
+                    : new McpCheckAnswer(McpCheckOutcome.Failed, "keypaste mcp answered without saying whether it was allowed");
             }
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -458,7 +467,11 @@ public sealed class McpConnectionCheck : IAsyncDisposable
         result.TryGetProperty("isError", out var flag) && flag.ValueKind == JsonValueKind.True;
 
     /// <summary>The first line of a refusal's text. Only ever called on a result that released nothing.</summary>
-    private static string ToolText(JsonElement result)
+    private static string ToolText(JsonElement result) =>
+        FirstLine(Said(result)) is { Length: > 0 } said ? said : "keypaste mcp refused without saying why";
+
+    /// <summary>An answer's text. Only ever called on a lookup or a refusal, which hold no value.</summary>
+    private static string Said(JsonElement result)
     {
         if (result.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.Array)
         {
@@ -466,48 +479,82 @@ public sealed class McpConnectionCheck : IAsyncDisposable
             {
                 if (block.TryGetProperty("text", out var text) && text.ValueKind == JsonValueKind.String)
                 {
-                    return FirstLine(text.GetString());
+                    return text.GetString() ?? string.Empty;
                 }
             }
         }
 
-        return "keypaste mcp refused without saying why";
+        return string.Empty;
     }
 
-    private static List<McpListedEntry> Entries(JsonElement result)
+    /// <summary>One lookup's answer, which is JSON in its text, or why there is none.</summary>
+    private async Task<(JsonDocument? Answer, string? Problem)> FindAsync(Action<Utf8JsonWriter> arguments, CancellationToken cancellationToken)
+    {
+        using var reply = await CallToolAsync("find", arguments, cancellationToken).ConfigureAwait(false);
+
+        if (Failure(reply) is { } failed)
+        {
+            return (null, failed);
+        }
+
+        var result = reply.Document!.RootElement.GetProperty("result");
+
+        if (IsError(result))
+        {
+            return (null, ToolText(result));
+        }
+
+        try
+        {
+            return (JsonDocument.Parse(Said(result)), null);
+        }
+        catch (JsonException)
+        {
+            // Words in place of names: there is nothing this agent can see.
+            return (JsonDocument.Parse("{}"), null);
+        }
+    }
+
+    private static List<McpListedEntry> Items(JsonElement overview)
     {
         List<McpListedEntry> entries = [];
 
-        if (result.TryGetProperty("structuredContent", out var structured)
-            && structured.TryGetProperty("entries", out var listed)
-            && listed.ValueKind == JsonValueKind.Array)
+        foreach (var item in Elements(overview, "items"))
         {
-            foreach (var entry in listed.EnumerateArray())
+            var (id, name) = (Text(item, "id"), Text(item, "name"));
+            var fields = Strings(item, "fields");
+
+            // An item with no field has nothing the check could ask for.
+            if (id.Length > 0 && name.Length > 0 && fields.Count > 0)
             {
-                var handle = Text(entry, "handle");
-                var name = Text(entry, "name");
-                if (handle.Length == 0 || name.Length == 0)
-                {
-                    continue;
-                }
-
-                // An entry listed with no field has nothing the check could ask for; each field is {name, type, release}.
-                var fields = entry.TryGetProperty("fields", out var named) && named.ValueKind == JsonValueKind.Array
-                    ? named.EnumerateArray().Where(field => field.ValueKind == JsonValueKind.Object).Select(field => Text(field, "name")).Where(name => name.Length > 0).ToList()
-                    : [];
-                var field = fields.Contains("password") ? "password" : fields.FirstOrDefault();
-                if (field is null)
-                {
-                    continue;
-                }
-
-                var group = Text(entry, "group");
-                entries.Add(new McpListedEntry(handle, group.Length == 0 ? name : group + "/" + name, field));
+                var field = fields.Contains("password") ? "password" : fields[0];
+                entries.Add(new McpListedEntry($"{id}#{field}", name, field));
             }
         }
 
         return entries;
     }
+
+    private static string? FirstProject(JsonElement overview) =>
+        Elements(overview, "projects").Select(project => Text(project, "name")).FirstOrDefault(name => name.Length > 0);
+
+    private static List<McpListedEntry> Keys(JsonElement found, string project) =>
+        [
+            .. from environment in Elements(found, "environments")
+               from key in Strings(environment, "keys")
+               let name = Text(environment, "name")
+               select new McpListedEntry(KpReferences.For(project, name, key), $"{project}/{name}/{key}", key),
+        ];
+
+    private static IEnumerable<JsonElement> Elements(JsonElement element, string property) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var listed) && listed.ValueKind == JsonValueKind.Array
+            ? listed.EnumerateArray().Where(each => each.ValueKind == JsonValueKind.Object)
+            : [];
+
+    private static List<string> Strings(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var listed) && listed.ValueKind == JsonValueKind.Array
+            ? [.. listed.EnumerateArray().Where(each => each.ValueKind == JsonValueKind.String).Select(each => each.GetString()!)]
+            : [];
 
     private static string Text(JsonElement element, string property) =>
         element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String

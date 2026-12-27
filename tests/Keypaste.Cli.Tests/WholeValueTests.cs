@@ -589,7 +589,7 @@ public sealed class WholeValueTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task A_variable_guessed_a_private_key_says_run_refuses_it(bool appOpen)
+    public async Task A_variable_guessed_a_private_key_says_it_never_leaves_for_a_program(bool appOpen)
     {
         const string says = "--type secret";
         var file = FileOf(Key());
@@ -675,19 +675,6 @@ public sealed class WholeValueTests : IDisposable
 
         Assert.Contains("stdin held more lines than this command reads", _harness.Err, StringComparison.Ordinal);
         Assert.False(File.Exists(made));
-    }
-
-    /// <summary><c>keypaste run</c> reads the master password's line alone and leaves the rest of its input to the command.</summary>
-    [Fact]
-    public void Run_leaves_the_rest_of_its_input_to_the_command()
-    {
-        using var stdin = new MemoryStream(Encoding.UTF8.GetBytes(_master + "\n" + Key()));
-        Pipe(stdin);
-
-        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "shop", "--vault", _harness.VaultPath, "--", "cat"));
-
-        using var rest = new StreamReader(stdin);
-        Assert.Equal(Key(), rest.ReadToEnd());
     }
 
     /// <summary>The one buffer a file's bytes pass through is zeroed, whether they become the value or are refused.</summary>

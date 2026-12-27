@@ -13,9 +13,9 @@ You do this once for each browser.
 
 1. keypaste sets your browser up by itself within 30 seconds of the extension being added. To check, open **Settings › Browser**: under **Browsers**, your browser shows **On**. If it shows **Off**, turn on its switch.
 2. In your browser, click the keypaste icon in the toolbar, then click **Pair this browser…**. The extension shows a code.
-3. keypaste asks, for example, "Pair Chrome with keypaste?" with a code. If it matches the extension's code, click **Pair**. If it doesn't, click **Deny**.
+3. keypaste asks, for example, "Chrome wants to pair", with a code. If it matches the extension's code, click **Pair**. If it doesn't, click **Deny**.
 
-![The extension showing its pairing code beside keypaste asking to pair Chrome](images/pair-browser.png)
+![keypaste asking to pair Chrome, with the code to compare, Deny and Pair](images/pair-browser-dark.png)
 
 ## Fill a login
 

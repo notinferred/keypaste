@@ -9,16 +9,16 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Online;
 using Keypaste.Core.Tests;
-using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels.Items;
+using Keypaste.Desktop.Tests.ViewModels.Projects;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Security;
@@ -76,14 +76,12 @@ public sealed class SecretsUntoldTests
         ["a share's passphrase"] = (kept => Received(kept, "correct horse battery staple now"), ["ReceiveShareView.ReceivePassphrase"]),
         ["a share received"] = (kept => Received(kept, null), ["ReceiveShareView.ReceivedSecret"]),
         ["import a vault"] = (Importing, ["KdbxImportView.ImportPassword"]),
-        ["a new variable"] = (kept => InShell(kept, shell => shell.OpenNewVariable()), ["EnvSetsView.NewVariableValue"]),
-        ["replace a variable"] = (kept => InField(kept, "ReplacementEnvValue"), ["EnvSetsView.ReplacementEnvValue"]),
-        ["a project"] = (kept => InShell(kept, shell => shell.OpenProject()), ["EnvSetsView.RevealedValue[]"]),
+        ["a new key"] = (kept => InShell(kept, shell => shell.OpenProject().Table.AddKey("NEW_SECRET")), ["TableNewKey.SecretEditor[table-input]"]),
+        ["a project's value being typed"] = (kept => InShell(kept, shell => shell.OpenEditor("CellEditor")), ["TableEditor.CellEditor"]),
+        ["a project"] = (kept => InShell(kept, shell => shell.OpenProject()), ["TableCellView.RevealedValue[]"]),
+        ["a project's changes"] = (kept => InShell(kept, Changes), ["TableValueView.RevealedValue[]"]),
         ["unlock card"] = (UnlockCard, ["UnlockCardWindow.Password"]),
-        ["a value the vault lacks"] = (kept => Card(kept, new ValuePromptWindow(new ValuePromptViewModel(ValuePromptTests.AgentPrompt(), NoClipboard.Instance, new ManualClock(AppClock.Start)))), ["ValuePromptWindow.ValueInput"]),
-        ["a value to save"] = (kept => Card(kept, new SaveValueWindow(new SaveValueViewModel(SavePrompt.For("Claude Code", "claude-code", "work/stripe", "STRIPE_KEY", "the new key") with { Creates = true }, NoClipboard.Instance, new ManualClock(AppClock.Start)))), ["SaveValueWindow.ValueInput"]),
-        ["a value an agent supplies"] = (kept => Card(kept, new SuppliedValueWindow(new SuppliedValueViewModel(SuppliedValuePromptTests.Prompt()))), ["SuppliedValueWindow.RevealedText"]),
-        ["two items that differ"] = (kept => Card(kept, new ClashPickerWindow(new ClashPickerViewModel(ClashPickerTests.AgentPrompt()))), ["ClashPickerWindow.OptionValue"]),
+        ["a value an agent asks to add"] = (AgentCard, ["AgentCardWindow.ValueInput"]),
     };
 #pragma warning restore CA2000
 
@@ -126,6 +124,9 @@ public sealed class SecretsUntoldTests
             Typed(window, box, declared, kept.TakesKeys);
         }
 
+        // Typing can draw a value anew, as a project's cell does.
+        shown = SecretControls.DrawnIn(window, SecretControls.IsRevealed);
+        Assert.Empty(_places[place].Draws.Except(boxes.Concat(shown).Select(drawn => drawn.Declared.Key)));
         Revealed(window, shown);
     });
 
@@ -182,8 +183,9 @@ public sealed class SecretsUntoldTests
     [InlineData("edit an item", "EntriesView.DraftNotes", "help")]
     [InlineData("edit a card", "EntriesView.TemplateFieldValue", "tooltip")]
     [InlineData("unlock", "UnlockForm.Password", "status")]
-    [InlineData("a value the vault lacks", "ValuePromptWindow.ValueInput", "text")]
+    [InlineData("a value an agent asks to add", "AgentCardWindow.ValueInput", "text")]
     [InlineData("import a vault", "KdbxImportView.ImportPassword", "value")]
+    [InlineData("a project's value being typed", "TableEditor.CellEditor", "name")]
     public Task A_typed_secret_put_where_assistive_technology_looks_is_found(string place, string key, string where) => HeadlessSession.On(async () =>
     {
         using var kept = new Kept();
@@ -201,7 +203,6 @@ public sealed class SecretsUntoldTests
     [Theory]
     [InlineData("an item")]
     [InlineData("a deleted item")]
-    [InlineData("a value an agent supplies")]
     public Task A_shown_secret_drawn_as_ordinary_text_is_found(string place) => HeadlessSession.On(async () =>
     {
         using var kept = new Kept();
@@ -437,6 +438,15 @@ public sealed class SecretsUntoldTests
         trash.Selected = trash.Rows.Single();
     });
 
+    private static void Changes(RenderedShell shell)
+    {
+        var table = shell.OpenProject().Table;
+        table.Type("STRIPE_KEY", "dev", _stored);
+        table.ShowsChanges = true;
+        RenderedShell.Drain();
+        table.RevealChanges();
+    }
+
     private static async Task<TopLevel> Sharing(Kept kept, SharePassphraseChoice passphrase)
     {
         var (shell, _) = Item(kept, service: kept.Keep(new FakeShareServer { Now = AppClock.Start }));
@@ -499,6 +509,12 @@ public sealed class SecretsUntoldTests
         var model = kept.Keep(new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { }));
         kept.TakesKeys = () => clock.Advance(UnlockCardWindow.ArmingDelay);
         return Card(kept, new UnlockCardWindow(model, clock));
+    }
+
+    private static Task<TopLevel> AgentCard(Kept kept)
+    {
+        var on = kept.Keep(new AgentCardSample());
+        return Card(kept, new AgentCardWindow(on.Card(on.AddWebhook())));
     }
 
     private static Task<TopLevel> Card(Kept kept, Window window)

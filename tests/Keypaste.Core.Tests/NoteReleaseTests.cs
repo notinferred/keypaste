@@ -39,9 +39,9 @@ public sealed class NoteReleaseTests : IDisposable
 
         foreach (var (field, value) in new[] { ("notes", _own), (_custom, _value) })
         {
-            Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, value, 1), await AskAsync(vault, _item, field, AgentRules.Defaults));
-            Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, value, 0), await AskAsync(vault, _item, field, AgentRules.Defaults.Allowing(FieldType.Note)));
-            Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, value, 1), await AskAsync(vault, _item, field, AgentRules.Defaults.Allowing(FieldType.Text)));
+            Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, value, 1), await AskAsync(vault, _item, field, TestRules.Open));
+            Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, value, 0), await AskAsync(vault, _item, field, TestRules.Open.Letting(FieldType.Note)));
+            Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, value, 1), await AskAsync(vault, _item, field, TestRules.Open.Letting(FieldType.Text)));
         }
     }
 
@@ -72,7 +72,7 @@ public sealed class NoteReleaseTests : IDisposable
         foreach (var field in new[] { "Recovery", "Steps", "Plan" })
         {
             var value = vault.ReadField(_router, field)!;
-            Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, value, 1), await AskAsync(vault, _router, field, AgentRules.Defaults));
+            Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, value, 1), await AskAsync(vault, _router, field, TestRules.Open));
             Assert.Contains(new ShareField(field, value, FieldType.Note), shared);
         }
     }

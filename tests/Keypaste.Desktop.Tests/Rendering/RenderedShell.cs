@@ -5,7 +5,6 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -16,7 +15,9 @@ using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
+using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels.Items;
+using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.Tests.Views.Items;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
@@ -24,6 +25,7 @@ using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Projects;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
 using Xunit;
@@ -66,8 +68,9 @@ internal sealed class RenderedShell : IDisposable
     private OpenVaults? _vaults;
     private ShellViewModel? _shell;
     private UnlockViewModel? _unlock;
+    private AgentsSample? _agents;
 
-    internal RenderedShell(string directoryPrefix = "keypaste-drawn-", Action<Vault>? seed = null, string fileName = "vault.kdbx", string? secondVault = null, Func<ComputerRemovalViewModel?>? computerRemoval = null, FakeVaultFilePicker? picker = null, Func<DesktopPreferences, SiteIcons>? siteIcons = null, Action<Vault>? seedSecond = null, HttpMessageHandler? shareTransport = null)
+    internal RenderedShell(string directoryPrefix = "keypaste-drawn-", Action<Vault>? seed = null, string fileName = "vault.kdbx", string? secondVault = null, Func<ComputerRemovalViewModel?>? computerRemoval = null, FakeVaultFilePicker? picker = null, Func<DesktopPreferences, SiteIcons>? siteIcons = null, Action<Vault>? seedSecond = null, HttpMessageHandler? shareTransport = null, bool keepsFiles = false, Action<string>? written = null)
     {
         _directory = Directory.CreateTempSubdirectory(directoryPrefix).FullName;
         var path = Path.Combine(_directory, fileName);
@@ -82,12 +85,14 @@ internal sealed class RenderedShell : IDisposable
             vault.Save();
         }
 
+        written?.Invoke(path);
+
         // The unlock screen this vault was opened from remembers it, so the lock screen offers it again.
         Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(_directory), [new Core.Recent.RecentVault(path, AppClock.Start)]);
 
         // One preferences for the session, the shell and the shortcut, as the app composes them, so a choice in Settings reaches each.
         var preferences = new DesktopPreferences(_directory);
-        Session = secondVault is null ? new AppVaultSession(CheapKeyDerivation.Policy, SessionClock) { Internet = preferences.Internet } : new AppVaultSession(CheapKeyDerivation.Policy, SessionClock, home: _directory) { Internet = preferences.Internet };
+        Session = new AppVaultSession(CheapKeyDerivation.Policy, SessionClock, home: _directory) { Internet = preferences.Internet };
         var second = secondVault is null ? null : OpenSecond(secondVault, seedSecond);
 
         using (var master = TempVault.Secret(Master))
@@ -109,7 +114,7 @@ internal sealed class RenderedShell : IDisposable
         system.Taken.Add(GlobalChord.Default(OperatingSystem.IsMacOS()));
         _search = new SearchShortcut(system, preferences, () => { });
 #pragma warning restore CA2000
-        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: Clock, preferences: preferences, picker: picker) { Crashes = _crashes, Vaults = _vaults, GlobalSearch = _search, ComputerRemoval = computerRemoval ?? (() => null), SiteIcons = siteIcons?.Invoke(preferences), ShareTransport = shareTransport };
+        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: Clock, preferences: preferences, picker: picker) { Crashes = _crashes, Vaults = _vaults, ProjectFiles = keepsFiles ? null : Files, GlobalSearch = _search, ComputerRemoval = computerRemoval ?? (() => null), SiteIcons = siteIcons?.Invoke(preferences), ShareTransport = shareTransport, AgentsOf = _ => (_agents ??= new AgentsSample(), _agents) };
         _shortcuts = App.Bind(Window, Session, () => _unlock, () => _shell);
         Root.Content = new ShellView { DataContext = _shell, Commands = _shortcuts.Commands };
         Session.Locked += OnLocked;
@@ -160,6 +165,9 @@ internal sealed class RenderedShell : IDisposable
 
     /// <summary>Every secret in the vault, for a frame that should hold none of them.</summary>
     internal static IReadOnlyList<string> Secrets { get; } = [Current, Superseded, EnvValue, FieldValue, PlainFieldValue];
+
+    /// <summary>The project folders' files the window shows, unless it keeps real ones.</summary>
+    internal MadeUpProjectFiles Files { get; } = new();
 
     internal string Home => _directory;
 
@@ -221,11 +229,6 @@ internal sealed class RenderedShell : IDisposable
                 NewItemForm.Open(Show<EntriesViewModel>(DestinationKind.Entries), template: ItemTemplate.ApiKey);
                 break;
 
-            case "ReplacementEnvValue":
-                var replacing = OpenProject();
-                replacing.BeginReplace(replacing.Variables.Single(row => row.Key == "STRIPE_KEY"));
-                break;
-
             default:
                 throw new ArgumentOutOfRangeException(nameof(name), name, "no such field in the shell");
         }
@@ -234,17 +237,22 @@ internal sealed class RenderedShell : IDisposable
         return Named<MaskedInput>(name);
     }
 
-    /// <summary>Opens a project's add row, as Add a variable does, and returns its Value.</summary>
-    internal SecretEditor OpenNewVariable()
+    /// <summary>Opens a cell of the open project's table to type in, as a click on it does, and returns its editor.</summary>
+    internal SecretEditor OpenCell(ProjectTableViewModel table, string key, string environment)
     {
-        OpenProject().Paste.FocusCommand.Execute(null);
+        table.BeginEdit(table.Find(key)![environment]);
         Drain();
-        return Named<SecretEditor>("NewVariableValue");
+        return Named<SecretEditor>("CellEditor");
     }
 
-    /// <summary>Opens github and edits its stored secret <paramref name="name"/> in place, as a click on its row does, and returns its editor.</summary>
+    /// <summary>Opens github and edits its stored secret <paramref name="name"/> in place, as a click on its row does, or a project's value, and returns its editor.</summary>
     internal SecretEditor OpenEditor(string name)
     {
+        if (name == "CellEditor")
+        {
+            return OpenCell(OpenProject().Table, "STRIPE_KEY", "dev");
+        }
+
         var entries = Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         Drain();
@@ -267,17 +275,11 @@ internal sealed class RenderedShell : IDisposable
         return editor;
     }
 
-    /// <summary>Lets one agent have every Secret without asking, by this computer's rules for the vault, which only a session with a home keeps.</summary>
-    internal void LetHaveSecrets(string agent)
-    {
-        var rules = new SealedAgentRules(
-            AgentRulesFile.For(_directory, Session.Identity!),
-            () => Session.Unlocked,
-            edit => SessionHost.Saved(Session.Write(edit, changed => changed)));
-        var scope = new TypeRule(new RuledType(FieldType.Secret), agent, ThisVault: false, Project: null, AccessRule.Allow);
+    /// <summary>Gives the shown login a private key, the one type under which an agent gets less than under Text.</summary>
+    internal static void AddPrivateKey(Vault vault) =>
+        Assert.True(vault.AddField(new EntryName(string.Empty, "github"), new FieldWrite(PrivateKeyField, FieldValue, Type: FieldType.PrivateKey)));
 
-        Assert.True(rules.TryChange(held => held.Setting(scope, AccessRule.Allow, confirmed: true), out var problem), problem);
-    }
+    internal const string PrivateKeyField = "Deploy key";
 
     internal T Show<T>(DestinationKind kind)
     {
@@ -328,6 +330,13 @@ internal sealed class RenderedShell : IDisposable
     /// <summary>What shows and hides <paramref name="cell"/> on purpose, which every cell has: its eye. Failing here means a value cannot be reached.</summary>
     internal RevealButton ToggleOf(RevealedValue cell)
     {
+        // A project's cell builds its eye for the pointer or the keyboard in it.
+        if (cell.FindAncestorOfType<TableCellView>() is { } inTable)
+        {
+            inTable.Focus();
+            Drain();
+        }
+
         var toggles = Window.GetVisualDescendants().OfType<RevealButton>()
             .Where(toggle => toggle.IsEffectivelyVisible && (ReferenceEquals(toggle.Target, cell) || (toggle.Target is null && ReferenceEquals(toggle.TargetSource, cell.Source))));
         return Assert.Single(toggles);
@@ -373,6 +382,7 @@ internal sealed class RenderedShell : IDisposable
 
     public void Dispose()
     {
+        _agents?.Dispose();
         Session.Locked -= OnLocked;
         _shortcuts.Dispose();
         _shell?.Dispose();
@@ -440,7 +450,7 @@ internal sealed class RenderedShell : IDisposable
 
     internal EnvProjectViewModel OpenProject(string name = "billing")
     {
-        // Environments shows its list beside the environment, so its values get room for a whole long mask only in a wide window.
+        // An environment's column has room for a whole long mask only in a wide window.
         Window.Width = 1400;
         var env = Show<EnvSetsViewModel>(DestinationKind.EnvSets);
         env.OpenCommand.Press(name);
@@ -453,7 +463,7 @@ internal sealed class RenderedShell : IDisposable
     {
         OpenProject();
 
-        return Window.GetVisualDescendants().OfType<RevealedValue>().Single(cell => cell.DataContext is EnvVariableRow);
+        return Window.GetVisualDescendants().OfType<RevealedValue>().Single(cell => cell.Source is TableCell);
     }
 
     /// <summary>The one line the app says after the unlock about an edit the last lock dropped, read as the app reads it before the shell goes.</summary>

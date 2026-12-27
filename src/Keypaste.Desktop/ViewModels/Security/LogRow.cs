@@ -51,9 +51,6 @@ internal sealed record LogRow
     /// <summary>Where the record falls: its time, or 0 when it has none, then its line in the file.</summary>
     internal (long Ticks, int Line) Order => (Source.At?.UtcTicks ?? 0, Source.Line);
 
-    /// <summary>Whether this is a request for a value refused unasked because the person denied its name, which Let it ask again ends.</summary>
-    internal bool IsRefusedName => Source is { Tool: AuditTools.Value, Method: "name-denied", Requester.Length: > 0 };
-
     /// <summary>The day and the local time to the minute, <c>Today 09:38</c> or <c>10 Dec 18:30</c>; the second is in <see cref="When"/>.</summary>
     internal string Time { get; private init; } = string.Empty;
 
@@ -174,10 +171,13 @@ internal sealed record LogRow
     /// <summary>What a screen reader says for the row in the list.</summary>
     public override string ToString() => RowName;
 
-    internal static LogRow From(AuditEntry entry, bool verified, TimeProvider clock, bool edited = false, bool unsigned = false, bool afterUncleanStop = false)
+    internal static LogRow From(AuditEntry entry, bool verified, TimeProvider clock, bool edited = false, bool unsigned = false, bool afterUncleanStop = false, AuditNames? names = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(clock);
+
+        var source = entry;
+        entry = names?.Now(entry) ?? entry;
 
         var (secrets, where) = Place(entry);
         var (result, tone) = Outcome(entry);
@@ -194,7 +194,7 @@ internal sealed record LogRow
             result = entry.At is { } created && Lifetime(expires - created) is { } lifetime ? lifetime : Strings.Shared;
         }
 
-        return new LogRow(entry)
+        return new LogRow(source)
         {
             Time = local is { } shown ? $"{DayWords(shown.Date, today)} {PersonTime.Clock(shown)}" : Strings.LogDayUndated,
             Date = local?.Date,
@@ -247,7 +247,7 @@ internal sealed record LogRow
         // A value an agent had the person save, by the field it changed and the item it is in, as a use names both (211; SECURITY law 3).
         if (single && Is(entry.Tool, AuditTools.Save) && entry.Granted && entry.Field.Length > 0)
         {
-            return ("Changed", entry.Field, " in ", Title(entry.Entry));
+            return (entry.Reason.EndsWith(RequestRecords.InPlaceOfAnother, StringComparison.Ordinal) ? "Replaced" : "Changed", entry.Field, " in ", Title(entry.Entry));
         }
 
         if (single && Is(entry.Tool, AuditTools.Browser) && Is(entry.Field, "fill") && entry.Granted)
@@ -327,6 +327,14 @@ internal sealed record LogRow
             AuditTools.ItemExists => "Asked from a terminal whether it exists",
             AuditTools.WaitForUnlock => "Waited for the unlock",
             AuditTools.KindChange => "Changed an item's kind",
+            AuditTools.EnvFile => entry.Field switch
+            {
+                "write" => entry.Granted ? "Updated a folder's .env" : "Couldn't update a folder's .env",
+                "remove" => entry.Granted ? "Removed a folder's .env" : "Couldn't remove a folder's .env",
+                "take" => "Took changes from a folder's .env",
+                "on" => "Turned on a folder's .env",
+                _ => "Turned off a folder's .env",
+            },
             "browser" => entry.Field switch
             {
                 "check" => "Checked its pairing",
@@ -428,6 +436,7 @@ internal sealed record LogRow
             return entry.Method switch
             {
                 "timed-out" => ("No answer", LogTone.Muted),
+                "cancelled" when Is(entry.Reason, ApprovalAnswers.StoppedWaiting) => ("Agent stopped waiting", LogTone.Muted),
                 "unchanged" => ("Unchanged", LogTone.Muted),
                 // Refused without a prompt: the person denied the same name earlier in this unlock (DESIGN screen 8A).
                 "name-denied" => ("Refused unasked · until the vault locks", LogTone.Muted),
@@ -441,7 +450,8 @@ internal sealed record LogRow
             "prompt" when entry.Actor == AuditActor.Hook => ("Allowed in this terminal", LogTone.Ok),
             "shell-grant" => ("Loaded again in that terminal", LogTone.Ok),
             "prompt" when Is(entry.Tool, AuditTools.Save) => ("Approved by you", LogTone.Ok),
-            "prompt" when entry.Reason is UntilLockedAnswers.ApprovedUntilLocked or UntilLockedAnswers.PickedUntilLocked => (AllowedUntilLock, LogTone.Ok),
+            "prompt" when entry.Reason.StartsWith(ApproverHandler.KeptForLater, StringComparison.Ordinal) => (Strings.AlwaysAllowed, LogTone.Ok),
+            "prompt" when entry.Reason is ApproverHandler.ApprovedUntilLocked or ApproverHandler.PickedUntilLocked || entry.Reason.StartsWith(ApproverHandler.KeptUntilLocked, StringComparison.Ordinal) => (AllowedUntilLock, LogTone.Ok),
             "prompt" => (entry.GrantedSeconds is > 0 and var seconds ? $"Allowed for {Lifetime(TimeSpan.FromSeconds(seconds))}" : Strings.AllowedOnce, LogTone.Ok),
             "always-allowed" => (Strings.AlwaysAllowed, LogTone.Ok),
             "until-locked" => (AllowedUntilLock, LogTone.Ok),
@@ -455,6 +465,7 @@ internal sealed record LogRow
             "pressed" => (entry.Reason.EndsWith(RequestRecords.OpenTerminalPressed, StringComparison.Ordinal) ? "You pressed Open terminal" : "You pressed Run", LogTone.Ok),
             "continued" => ("Continued your pick", LogTone.Ok),
             "merged" => ("Merged", LogTone.Muted),
+            "env-file" => ("Turned on by you", LogTone.Ok),
             "token" => (Strings.TokenResult, LogTone.Info),
             "share-created" => (Strings.Shared, LogTone.Muted),
             "share-revoked" => ("Revoked", LogTone.Muted),

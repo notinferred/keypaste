@@ -9,7 +9,6 @@ using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Xunit;
@@ -179,14 +178,15 @@ public sealed class SessionOwnershipTests
         using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
 #pragma warning restore CA2000
         Unlock(authority.Session, fixture.Path_, TempVault.Password);
-        using var agents = new AgentActivityViewModel(authority, fixture.Home, clock);
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var dot = shell.FootPlaces.Single(item => item.HasDot);
 
         Assert.False(File.Exists(log));
         Assert.Null(authority.LastAuditFailure);
-        Assert.Empty(agents.AuditRefusal);
         Assert.Equal((true, false), (dot.DotLive, dot.DotDanger));
+
+        using VaultAgents agents = new(authority, log, clock, action => action());
+        Assert.Null(agents.Refusal);
 
         Directory.CreateDirectory(log);
         var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
@@ -198,25 +198,25 @@ public sealed class SessionOwnershipTests
         Assert.NotNull(refused);
         Assert.False(refused.Recorded);
 
-        agents.Refresh();
         clock.Advance(TimeSpan.FromSeconds(1));
 
         var failure = authority.LastAuditFailure;
         Assert.NotNull(failure);
-        Assert.Equal(AgentActivityViewModel.Unrecorded(failure), agents.AuditRefusal);
         Assert.Equal("the audit log won't open", shell.AgentsDetail);
         Assert.Equal((false, true), (dot.DotLive, dot.DotDanger));
+        agents.Refresh();
+        Assert.Equal(new AgentsRefusal(IsLog: true, failure), agents.Refusal);
 
         Directory.Delete(log);
         var listed = await client.ListAsync(Listing(fixture.Path_, attached), Token);
         Assert.NotNull(listed);
         Assert.True(listed.Recorded);
 
-        agents.Refresh();
         clock.Advance(TimeSpan.FromSeconds(1));
 
         Assert.Null(authority.LastAuditFailure);
-        Assert.Empty(agents.AuditRefusal);
+        agents.Refresh();
+        Assert.Null(agents.Refusal);
         Assert.StartsWith("Agents · Answering agents", dot.RailTip, StringComparison.Ordinal);
         Assert.Equal((true, false), (dot.DotLive, dot.DotDanger));
     }
@@ -331,12 +331,10 @@ public sealed class SessionOwnershipTests
         using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
 #pragma warning restore CA2000
         Unlock(authority.Session, fixture.Path_, TempVault.Password);
-        using var agents = new AgentActivityViewModel(authority, fixture.Home, clock);
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var dot = shell.FootPlaces.Single(item => item.HasDot);
 
         await ListedRequestAsync(authority, fixture.Path_);
-        agents.Refresh();
         clock.Advance(TimeSpan.FromSeconds(1));
         Assert.Null(authority.LastAuditFailure);
         Assert.Empty(shell.Toasts.Shown);
@@ -353,24 +351,21 @@ public sealed class SessionOwnershipTests
                 Assert.DoesNotContain(fixture.Home, shown.Message, StringComparison.Ordinal);
             }
 
-            agents.Refresh();
             clock.Advance(TimeSpan.FromSeconds(1));
 
             var failure = authority.LastAuditFailure;
             Assert.NotNull(failure);
             Assert.Contains("locked by another keypaste process", failure, StringComparison.Ordinal);
-            Assert.Contains(failure, agents.AuditRefusal, StringComparison.Ordinal);
-            Assert.Contains("can't write its audit log", agents.AuditRefusal, StringComparison.Ordinal);
+            using VaultAgents agents = new(authority, KeypasteHome.AuditPath(fixture.Home), clock, action => action());
+            Assert.Equal(new AgentsRefusal(IsLog: true, failure), agents.Refusal);
             Assert.Equal("the audit log can't be written", shell.AgentsDetail);
             Assert.Equal((false, true), (dot.DotLive, dot.DotDanger));
         }
 
         await ListedRequestAsync(authority, fixture.Path_);
-        agents.Refresh();
         clock.Advance(TimeSpan.FromSeconds(1));
 
         Assert.Null(authority.LastAuditFailure);
-        Assert.Empty(agents.AuditRefusal);
         Assert.StartsWith("Agents · Answering agents", dot.RailTip, StringComparison.Ordinal);
         Assert.Equal((true, false), (dot.DotLive, dot.DotDanger));
     }
@@ -470,6 +465,7 @@ public sealed class SessionOwnershipTests
 
         session.Unlocked!.AddEntry(new VaultEntry { GroupPath = "env/dev", Title = "STRIPE_KEY", Password = "entry-secret" });
         session.Unlocked.Save();
+        TempVault.Sees(session.Unlocked, home.Path, [TempVault.Agent]);
 
         using var host = new SessionHost(session, approverOverride: null, () => new NobodyToAsk());
         Assert.NotNull(host.Endpoint);

@@ -1,5 +1,4 @@
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Clients;
 using Keypaste.Desktop.Resources;
 
@@ -10,22 +9,22 @@ namespace Keypaste.Desktop.ViewModels.Shell;
 /// Review, and End for one agent's.
 /// </summary>
 /// <remarks>
-/// It reads only the answers kept in memory until the lock. End ends those for its agent at once; a saved rule outlasts the lock and
-/// is removed only on the agent's page, so the strip counts it beside Review instead.
+/// It counts only what ends at the lock. End ends that for its agent at once; a rule that outlasts the lock is removed only on the
+/// agent's page, so the strip counts it beside Review instead.
 /// </remarks>
 internal sealed partial class AccessStripViewModel : ObservableObject
 {
-    private readonly Func<IReadOnlyList<UntilLockedAnswer>> _held;
+    private readonly Func<IReadOnlyList<string>> _held;
     private readonly Func<string, int> _savedRules;
-    private readonly Func<string, int> _end;
+    private readonly Action<string> _end;
     private readonly Action<string?> _review;
     private string? _agent;
 
-    /// <param name="held">Every agent's answers held until the vault locks; none while it is locked.</param>
+    /// <param name="held">The agents allowed something until the vault locks; none while it is locked.</param>
     /// <param name="savedRules">How many Always allows one agent has saved as rules.</param>
     /// <param name="end">Ends one agent's answers held until the vault locks.</param>
     /// <param name="review">Opens Agents on one agent, or on the list when given null.</param>
-    internal AccessStripViewModel(Func<IReadOnlyList<UntilLockedAnswer>> held, Func<string, int> savedRules, Func<string, int> end, Action<string?> review)
+    internal AccessStripViewModel(Func<IReadOnlyList<string>> held, Func<string, int> savedRules, Action<string> end, Action<string?> review)
     {
         _held = held;
         _savedRules = savedRules;
@@ -56,7 +55,7 @@ internal sealed partial class AccessStripViewModel : ObservableObject
     /// <summary>Reads who holds access again.</summary>
     internal void Refresh()
     {
-        var agents = _held().Select(answer => answer.Agent).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        var agents = _held();
         _agent = agents.Count == 1 ? agents[0] : null;
         var saved = _agent is null ? 0 : _savedRules(_agent);
 

@@ -176,6 +176,32 @@
       </Style>
     </ControlTheme>
 
+    <!-- A row that is ticked: the tick says what is chosen, so the row the keyboard is on takes no fill of its own. -->
+    <ControlTheme x:Key="TickRow" TargetType="ListBoxItem" BasedOn="{StaticResource LineRow}">
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Spoken}" />
+      <Setter Property="AutomationProperties.ItemStatus" Value="{ReflectionBinding Status}" />
+      <Setter Property="ctl:ListRow.IsHeading" Value="{ReflectionBinding IsHeading}" />
+      <Style Selector="^:selected:not(:pointerover) /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+      </Style>
+    </ControlTheme>
+    <!-- A place whose tick takes all of it and whose name lists what it holds, as a row of the sidebar. -->
+    <ControlTheme x:Key="TickPlaceRow" TargetType="ListBoxItem" BasedOn="{StaticResource LineRow}">
+      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Spoken}" />
+      <Setter Property="AutomationProperties.ItemStatus" Value="{ReflectionBinding Status}" />
+      <Setter Property="ctl:ListRow.IsHeading" Value="{ReflectionBinding IsHeading}" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Padding" Value="{StaticResource KpSeenPlacePad}" />
+      <Setter Property="MinHeight" Value="{DynamicResource KpNavHeight}" />
+      <Style Selector="^.heading">
+        <Setter Property="Padding" Value="{StaticResource KpSeenHeadingPad}" />
+      </Style>
+      <Style Selector="^.heading:nth-child(1)">
+        <Setter Property="Padding" Value="{StaticResource KpSeenFirstHeadingPad}" />
+      </Style>
+    </ControlTheme>
+
     <ControlTheme x:Key="PlaceRow" TargetType="ListBoxItem" BasedOn="{StaticResource LineRow}">
       <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
       <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
@@ -238,15 +264,6 @@
       <Setter Property="Height" Value="{StaticResource KpOptionRowHeight}" />
     </ControlTheme>
 
-    <ControlTheme x:Key="RadioRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Spoken}" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-      <Setter Property="Margin" Value="0" />
-      <Setter Property="Padding" Value="{StaticResource KpRadioRowPad}" />
-      <Setter Property="MinHeight" Value="{StaticResource KpRadioRowHeight}" />
-    </ControlTheme>
-
     <ControlTheme x:Key="{x:Type ListBox}" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
       <Style Selector="^">
         <Setter Property="Background" Value="Transparent" />
@@ -255,11 +272,14 @@
       <Style Selector="^.claim-options">
         <Setter Property="ItemContainerTheme" Value="{StaticResource OptionRow}" />
       </Style>
-      <Style Selector="^.claim-choices">
-        <Setter Property="ItemContainerTheme" Value="{StaticResource RadioRow}" />
-      </Style>
       <Style Selector="^.line-rows">
         <Setter Property="ItemContainerTheme" Value="{StaticResource LineRow}" />
+      </Style>
+      <Style Selector="^.tick-rows">
+        <Setter Property="ItemContainerTheme" Value="{StaticResource TickRow}" />
+      </Style>
+      <Style Selector="^.tick-places">
+        <Setter Property="ItemContainerTheme" Value="{StaticResource TickPlaceRow}" />
       </Style>
       <Style Selector="^.history">
         <Setter Property="ItemContainerTheme" Value="{StaticResource VersionRow}" />

@@ -1,4 +1,3 @@
-using System.Text;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -84,7 +83,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
 
         Assert.Equal(AuditDecision.Granted, reply.Decision);
         Assert.Equal(_apiKey, reply.Value);
-        Assert.Equal("OPENAI_API_KEY", approver.Channel.LastPrompt!.Field);
+        Assert.Equal("OPENAI_API_KEY", approver.Channel.LastAsk!.Keys[0].Field.Name);
         Assert.Equal("api/OpenAI", reply.Entry);
     }
 
@@ -107,7 +106,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
     [Fact]
     public async Task AnAllowedCategory_ReleasesTheField_WithNobodyAsked()
     {
-        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldType.Secret));
+        using var approver = new Approver(_vault, TestRules.Open.Letting(FieldType.Secret));
         approver.Channel.Answer = ApprovalAnswer.Denied;
 
         var released = await approver.Handler.RequestAsync(Request("OPENAI_API_KEY"), "conn-1", Token);
@@ -121,7 +120,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
     [Fact]
     public async Task AnAllowedCategory_ReleasesACustomFieldOfAnyName()
     {
-        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldType.Secret));
+        using var approver = new Approver(_vault, TestRules.Open.Letting(FieldType.Secret));
 
         var released = await approver.Handler.RequestAsync(Request("Recovery codes"), "conn-1", Token);
 
@@ -207,14 +206,14 @@ public sealed class CustomFieldReleaseTests : IDisposable
         Assert.Equal(AuditMethod.Prompt, again.Method);
         Assert.Equal(_databaseUrlFilled, again.Value);
         Assert.Equal(2, approver.Channel.Asked);
-        Assert.Equal("DATABASE_URL", approver.Channel.LastPrompt!.Field);
+        Assert.Equal("DATABASE_URL", approver.Channel.LastAsk!.Keys[0].Field.Name);
     }
 
     [Fact]
     public async Task AnAllowedRelease_IsFilledIn()
     {
         Plant("DATABASE_URL", _databaseUrl);
-        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldType.Secret));
+        using var approver = new Approver(_vault, TestRules.Open.Letting(FieldType.Secret));
 
         var released = await approver.Handler.RequestAsync(Request("DATABASE_URL"), "conn-1", Token);
 
@@ -291,11 +290,6 @@ public sealed class CustomFieldReleaseTests : IDisposable
         Assert.False(KpReferences.TryParse("kp:///api/OpenAI#Recovery%20codes", out _, out var error));
         Assert.Equal($"'Recovery%20codes' is not a field; use {CredentialFields.Rule}", error);
         Assert.False(KpReferences.TryParse("kp:///api/OpenAI#otp", out _, out _));
-
-        var refused = Resolve("CODES=kp:///api/OpenAI#Recovery%20codes\n");
-        Assert.Equal(EnvOutcome.Invalid, refused.Outcome);
-        Assert.Empty(refused.Variables);
-        AssertNoSentinel(refused.Refusal + string.Concat(refused.Problems.Select(problem => problem.Reason)));
     }
 
     [Fact]
@@ -355,7 +349,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
 
     private EnvResolved Resolve(string text)
     {
-        _ = EnvReferenceFile.TryParse(Encoding.UTF8.GetBytes(text), out var document);
+        var document = ReferenceDocuments.Of(text);
         return EnvReferenceResolution.Resolve(_vault, document, new ManualClock());
     }
 
@@ -401,7 +395,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
     {
         internal Approver(Vault vault, AgentRules? rules = null)
         {
-            Rules.Rules = rules ?? AgentRules.Defaults;
+            Rules.Rules = rules ?? TestRules.Open;
             Gate = new ApprovalGate(Channel, Clock, ApprovalLimits.Default);
             Handler = new ApproverHandler(
                 new VaultCredentialSource(() => vault),

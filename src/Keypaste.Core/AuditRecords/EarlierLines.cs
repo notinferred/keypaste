@@ -1,6 +1,4 @@
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ownership;
 
 namespace Keypaste.Core.AuditRecords;
 
@@ -24,8 +22,8 @@ internal static class EarlierLines
         AuditTools.KindChange => AuditActor.Person,
         AuditTools.Merge or AuditTools.Removed or AuditTools.Compaction => AuditActor.Keypaste,
         AuditTools.WaitForUnlock => line.Name == RequestRecords.TerminalWaiter ? AuditActor.Terminal : AuditActor.Agent,
-        AuditTools.Value => line.Requester == RequestRecords.RequesterKind(ValueRequester.Run) ? AuditActor.Terminal
-            : line.Requester == RequestRecords.RequesterKind(ValueRequester.Hook) ? AuditActor.Hook
+        AuditTools.Value => line.Requester == RequestRecords.RunRequester ? AuditActor.Terminal
+            : line.Requester == RequestRecords.HookRequester ? AuditActor.Hook
             : AuditActor.Agent,
         AuditTools.AccessChange => Changed(line),
         AuditTools.Run => Ran(line),
@@ -52,7 +50,11 @@ internal static class EarlierLines
     /// <param name="label">The line's client label.</param>
     /// <returns>The agent's name, or empty when the line names none.</returns>
     internal static string AgentOf(string tool, string label) =>
-        tool == AuditTools.AccessChange && label is not (SessionAuthority.RunnerClient or RequestRecords.AnyShellHook) ? label : string.Empty;
+        tool == AuditTools.AccessChange && label is not (RequestRecords.Runner or RequestRecords.AnyShellHook) ? label : string.Empty;
+
+    // An Always allow until the vault locks that the person ended, rather than keypaste at a lock or a change of rules.
+    private static bool EndedByThePerson(string because) =>
+        because.StartsWith("the person forgot it on the agent's page", StringComparison.Ordinal) || because.StartsWith("the person ended this agent's access until the vault locks", StringComparison.Ordinal);
 
     // No agent can change the rules, so the name on such a line is keypaste's own.
     private static AuditActor? Changed(AuditEntry line) => line.Name switch
@@ -60,7 +62,7 @@ internal static class EarlierLines
         RequestRecords.RulesClient => AuditActor.Terminal,
         _ when line.Name.StartsWith("keypaste clients", StringComparison.Ordinal) => AuditActor.Terminal,
         "keypaste app" => AuditActor.Person,
-        "keypaste" when Is(line.Method, AuditMethod.UntilLockedEnded) => UntilLockedAnswers.EndedByThePerson(line.Reason) ? AuditActor.Person : AuditActor.Keypaste,
+        "keypaste" when Is(line.Method, AuditMethod.UntilLockedEnded) => EndedByThePerson(line.Reason) ? AuditActor.Person : AuditActor.Keypaste,
 
         // Let it ask again names the variable it is about; writing the rules file again in a new form names nothing.
         "keypaste" => line.Entry.Length > 0 ? AuditActor.Person : AuditActor.Keypaste,
@@ -97,7 +99,7 @@ internal static class EarlierLines
     private static bool IsOwnProgram(AuditEntry line) =>
         line.Label.Length == 0
         && (line.Name.StartsWith(RequestRecords.ShellHookClient, StringComparison.Ordinal)
-            || line.Name is SessionAuthority.RunnerClient or RequestRecords.SessionRunner or "keypaste run --token" or "keypaste app" or "keypaste");
+            || line.Name is RequestRecords.Runner or RequestRecords.SessionRunner or "keypaste run --token" or "keypaste app" or "keypaste");
 
     private static bool Is(string word, AuditMethod method) => string.Equals(word, AuditLog.Wire(method), StringComparison.Ordinal);
 }

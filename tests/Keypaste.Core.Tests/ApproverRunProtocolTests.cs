@@ -110,8 +110,6 @@ public sealed class ApproverRunProtocolTests
 
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new RunReply(set, AuditMethod.Prompt, "ok")), out RunReply? decoded));
         Assert.Equal([true, false], decoded.Set.Variables.Select(variable => variable.IsFile));
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new EnvReply(set, string.Empty)), out EnvReply? env));
-        Assert.Equal([true, false], env.Set.Variables.Select(variable => variable.IsFile));
         Assert.True(Decodes(released + "true}]}"));
         Assert.False(Decodes(released + "false}]}"));
         Assert.False(Decodes(released + "\"yes\"}]}"));

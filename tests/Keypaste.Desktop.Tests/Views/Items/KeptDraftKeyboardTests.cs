@@ -5,12 +5,11 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Cards;
@@ -146,7 +145,7 @@ public sealed class KeptDraftKeyboardTests
         OpenDialog(shell, dialog);
         shell.Settle();
         Task saving;
-        ApprovalWindow card;
+        AgentCardWindow card;
 
         using (new HeldSave(shell))
         {
@@ -203,7 +202,7 @@ public sealed class KeptDraftKeyboardTests
         shell.Shell.FolderPrompt!.ConfirmCommand.ExecuteAsync(null).Finish();
         shell.Settle();
         Assert.True(shell.Shell.HasDiscardPrompt);
-        ApprovalWindow card;
+        AgentCardWindow card;
         ReadOnlyMark mark;
 
         using (new HeldSave(shell))
@@ -355,9 +354,10 @@ public sealed class KeptDraftKeyboardTests
         ComeBackFrom(card, shell);
     }
 
-    private static ApprovalWindow CardInFront(RenderedShell shell)
+    private static AgentCardWindow CardInFront(RenderedShell shell)
     {
-        var card = new ApprovalWindow(new ApprovalViewModel(ApprovalPrompt.For("claude-code", new EntryName("billing", "STRIPE_KEY"), "password", "Needed to run the tests.", "claude-code")));
+        using var on = new AgentCardSample();
+        var card = new AgentCardWindow(on.Card(on.Migrate()));
         card.Show();
         WindowInput.PutInFront(card, shell.Window);
         return card;
@@ -369,7 +369,7 @@ public sealed class KeptDraftKeyboardTests
         Assert.False(held is Visual focused && HeldKeys.WindowOf(focused) == shell.Window, $"the window behind the card took the keyboard to {held}");
     }
 
-    private static void ComeBackFrom(ApprovalWindow card, RenderedShell shell)
+    private static void ComeBackFrom(AgentCardWindow card, RenderedShell shell)
     {
         card.Close();
         WindowInput.ActivateFromAnotherApp(shell.Window);

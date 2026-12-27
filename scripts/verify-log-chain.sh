@@ -60,12 +60,12 @@ run_server() {
   {
     printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
     printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-    printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_entry_names","arguments":{}}}'
+    printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"find","arguments":{}}}'
 
     local id=3
     local entry
     for entry in "$@"; do
-      printf '{"jsonrpc":"2.0","id":%s,"method":"tools/call","params":{"name":"request_credential","arguments":{"entry":"env/dev/%s","field":"password","reason":"ci probe"}}}\n' \
+      printf '{"jsonrpc":"2.0","id":%s,"method":"tools/call","params":{"name":"ask","arguments":{"ids":["env/dev/%s#password"],"reason":"ci probe"}}}\n' \
         "$id" "$entry"
       id=$((id + 1))
     done

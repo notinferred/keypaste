@@ -314,7 +314,7 @@ public sealed class SavedSiteIconsTests : IDisposable
         Assert.DoesNotContain(vault.ReadEntries(), entry => ReservedGroups.IsReserved(entry.GroupPath));
         Assert.Empty(vault.Search(ReservedGroups.SiteIconsKey));
         Assert.Empty(vault.Search(key));
-        Assert.Equal(SavedRead.Current, vault.ReadSavedIndex(showsUsername: true, showsLinkedHosts: true, out var index));
+        Assert.Equal(SavedRead.Current, vault.ReadSavedIndex((_, _) => true, out var index));
         Assert.DoesNotContain(index!, entry => ReservedGroups.IsReserved(entry.Listing.Name.GroupPath));
         Assert.Equal(SavedRead.Current, vault.ReadSavedBrowserItems(out var items));
         Assert.DoesNotContain(items!, item => ReservedGroups.IsReserved(item.Name.GroupPath));

@@ -346,22 +346,13 @@ public sealed class ItemAddMenuTests
     });
 
     /// <summary>A menu divider sits equally inside both edges of the pointed row's fill.</summary>
-    [Theory]
-    [InlineData("NewButton")]
-    [InlineData("ProjectMore")]
-    public Task The_menu_divider_is_inset_from_both_ends_of_the_rows(string button) => HeadlessSession.On(() =>
+    [Fact]
+    public Task The_menu_divider_is_inset_from_both_ends_of_the_rows() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-menu-insets-");
-        if (button == "ProjectMore")
-        {
-            shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
-        }
-        else
-        {
-            shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        }
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
 
-        var (menu, _) = shell.OpenMenu(button);
+        var (menu, _) = shell.OpenMenu("NewButton");
         var presenter = Menus.Presenter(menu);
         var fill = Menus.Rows(menu).First(row => row.Focusable).GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_LayoutRoot");
         var separator = presenter.GetVisualDescendants().OfType<Separator>().First(line => line.IsVisible);

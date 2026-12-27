@@ -29,6 +29,10 @@ internal sealed class KpIcon : Control
     internal static readonly StyledProperty<string?> IconProperty =
         AvaloniaProperty.Register<KpIcon, string?>(nameof(Icon));
 
+    /// <summary>A tool's or service's mark, such as <c>claude</c> (<c>Mark.claude</c> in <c>Theme/Icons/Marks.axaml</c>), filled; <see cref="Icon"/> draws where there is none.</summary>
+    internal static readonly StyledProperty<string?> MarkProperty =
+        AvaloniaProperty.Register<KpIcon, string?>(nameof(Mark));
+
     /// <summary>The drawn edge length in pixels: 14 in fields, 16 in lists, 20 in the sidebar.</summary>
     internal static readonly StyledProperty<double> SizeProperty =
         AvaloniaProperty.Register<KpIcon, double>(nameof(Size));
@@ -46,7 +50,7 @@ internal sealed class KpIcon : Control
 
     static KpIcon()
     {
-        AffectsRender<KpIcon>(DataProperty, IconProperty, SizeProperty, StrokeThicknessProperty, ForegroundProperty, IsFilledProperty);
+        AffectsRender<KpIcon>(DataProperty, IconProperty, MarkProperty, SizeProperty, StrokeThicknessProperty, ForegroundProperty, IsFilledProperty);
         AffectsMeasure<KpIcon>(SizeProperty);
         IconProperty.Changed.AddClassHandler<KpIcon>((icon, _) => icon.InvalidateMirrorTransform());
     }
@@ -61,6 +65,12 @@ internal sealed class KpIcon : Control
     {
         get => GetValue(IconProperty);
         set => SetValue(IconProperty, value);
+    }
+
+    internal string? Mark
+    {
+        get => GetValue(MarkProperty);
+        set => SetValue(MarkProperty, value);
     }
 
     internal double Size
@@ -96,7 +106,9 @@ internal sealed class KpIcon : Control
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        if ((Data ?? Named()) is not { } data || Foreground is not { } brush || Size <= 0)
+        var mark = Mark is { Length: > 0 } name && this.TryFindResource($"Mark.{name}", out var drawn) ? drawn as Geometry : null;
+
+        if ((mark ?? Data ?? Named()) is not { } data || Foreground is not { } brush || Size <= 0)
         {
             return;
         }
@@ -107,7 +119,7 @@ internal sealed class KpIcon : Control
 
         using (context.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(offset.X, offset.Y)))
         {
-            if (IsFilled)
+            if (IsFilled || mark is not null)
             {
                 using (context.PushClip(new Rect(0, 0, _grid, _grid)))
                 {

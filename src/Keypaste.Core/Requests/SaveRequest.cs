@@ -38,6 +38,9 @@ public sealed record SaveRequest
     /// <summary>The bridge's <c>--client-label</c>, or null.</summary>
     public string? ClientLabel { get; init; }
 
+    /// <summary>Whether the agent's call waits for the person. One that doesn't is told at once that they were asked, and collects the answer by asking again.</summary>
+    public bool Waits { get; init; } = true;
+
     /// <summary>The vault this connection attached to.</summary>
     public string Vault { get; init; } = string.Empty;
 
@@ -77,6 +80,21 @@ public sealed record SaveReply(AuditDecision Decision, AuditMethod Method, strin
 
     /// <summary>Where the value was saved, by path, or null when nothing was.</summary>
     public string? Where { get; init; }
+
+    /// <summary>The UUID as hex of the item that holds the value, for the audit line; never sent.</summary>
+    internal string? Item { get; init; }
+
+    /// <summary>What settled it where no person did, for the owner's line alone, or null.</summary>
+    internal AuditDecider? Decided { get; init; }
+
+    /// <summary>Whether the value took the place of one that was there, for the audit line; never sent.</summary>
+    internal bool Replaced { get; init; }
+
+    /// <summary>Whether it is another environment's value, which the person chose; never sent.</summary>
+    internal bool Reused { get; init; }
+
+    /// <summary>Whether the owner was told how it ended, or refused it themselves; never sent.</summary>
+    internal bool IsTold { get; init; }
 
     /// <summary>For a project's variable, the reference it is found by, with its ID; null otherwise.</summary>
     public string? Reference { get; init; }

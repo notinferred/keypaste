@@ -29,6 +29,8 @@
 #   select <text>                  selects the list item holding the text <text>; prints selected '<text>'
 #   select-nth <locator> <n>       selects the nth item of the list it names; prints selected item <n> of '<locator>'
 #   invoke <locator>               performs its default action, a button's press; prints invoked '<locator>'
+#   invoke-new <locator> <seconds> waits up to <seconds> for one not there yet and performs its default action as it
+#                                  appears; prints invoked '<locator>' within <n> ms of the last look without it
 #   toggle <locator>               flips a toggle button or check box; prints toggled '<locator>'
 #   check <locator> <on|off>       sets a check box or switch; prints '<locator>' is <on|off>
 #   checked <locator>              waits up to 30 s for a check box or switch; prints on or off, without changing it

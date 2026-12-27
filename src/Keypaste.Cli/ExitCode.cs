@@ -44,15 +44,6 @@ internal static class ExitCode
     /// <remarks>Its own code so Scoop and Homebrew's zap go on after it, and stop on anything else that was left.</remarks>
     internal const int ToolsLeft = 9;
 
-    /// <summary>
-    /// The command <c>run</c> was given exists but could not be executed. The shell convention,
-    /// used because scripts already branch on it.
-    /// </summary>
-    internal const int CommandNotExecutable = 126;
-
     /// <summary>Ctrl+C stopped the command. The shell convention, 128 and SIGINT's 2, used because scripts already branch on it.</summary>
     internal const int Interrupted = 130;
-
-    /// <summary>There is no such command. The shell convention, used because scripts already branch on it.</summary>
-    internal const int CommandNotFound = 127;
 }

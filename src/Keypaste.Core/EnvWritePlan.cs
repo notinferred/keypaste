@@ -42,6 +42,10 @@ public sealed record EnvKeyWrite(string Key, EnvWriteChange Change, EntryName En
     /// <summary>Whether <see cref="Type"/> is keypaste's guess, kept marked until the person confirms it.</summary>
     public bool TypeGuessed { get; init; }
 
+    /// <summary>Whether the write protects the value, which every one but a marked key's is (<see cref="Projects.NotSecretKeys"/>).</summary>
+    /// <remarks>Left out of equality, since it follows from the key's mark and <see cref="Type"/>.</remarks>
+    public bool IsProtected { get; init; } = true;
+
     /// <summary>The type the field has now, or null for a new variable.</summary>
     /// <remarks>Left out of equality: a write that keeps the type is the same write whatever that type is.</remarks>
     public FieldType? HeldType { get; init; }
@@ -111,9 +115,6 @@ public sealed class EnvWritePlan
 
     /// <summary>How many keys already hold the value.</summary>
     public int Unchanged => Keys.Count(key => key.Change == EnvWriteChange.Unchanged);
-
-    /// <summary>Whether it adds one new name that no other environment holds, and changes nothing else.</summary>
-    public bool AddsOneNameAlone => Keys is [{ Change: EnvWriteChange.New, AlsoIn.Count: 0 }];
 
     /// <summary>Whether applying would write anything.</summary>
     public bool WritesAnything => Refusal is null && Keys.Any(key => key.Change != EnvWriteChange.Unchanged);

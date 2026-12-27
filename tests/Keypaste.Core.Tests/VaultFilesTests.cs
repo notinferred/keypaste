@@ -104,4 +104,26 @@ public sealed class VaultFilesTests : IDisposable
         Assert.Equal(OperatingSystem.IsMacOS(), asked);
         Assert.Equal([1, 2, 3], File.ReadAllBytes(path));
     }
+
+    [Theory]
+    [InlineData(@"C:\vaults\a.kdbx", 0, @"C:\vaults\a.kdbx")]
+    [InlineData(@"C:\{230}", 0, @"C:\{230}")]
+    [InlineData(@"C:\{256}", 0, @"C:\{256}")]
+    [InlineData(@"C:\{257}", 0, @"\\?\C:\{257}")]
+    [InlineData(@"C:\{252}", 4, @"C:\{252}")]
+    [InlineData(@"C:\{253}", 4, @"\\?\C:\{253}")]
+    [InlineData(@"\\server\share\{300}", 0, @"\\?\UNC\server\share\{300}")]
+    [InlineData(@"\\server\share\a.kdbx", 0, @"\\server\share\a.kdbx")]
+    [InlineData(@"\\?\C:\{300}", 0, @"\\?\C:\{300}")]
+    [InlineData(@"\\?\UNC\server\share\{300}", 0, @"\\?\UNC\server\share\{300}")]
+    [InlineData(@"\\.\C:\{300}", 0, @"\\.\C:\{300}")]
+    public void A_direct_Windows_call_gets_the_long_form_only_past_its_short_length(string full, int room, string given) =>
+        Assert.Equal(Filled(given), VaultFiles.ForWindows(Filled(full), room));
+
+    // An attribute can't build a long text, so {300} stands for 300 letters.
+    private static string Filled(string path)
+    {
+        var open = path.IndexOf('{', StringComparison.Ordinal);
+        return open < 0 ? path : path[..open] + new string('v', int.Parse(path[(open + 1)..^1], System.Globalization.CultureInfo.InvariantCulture));
+    }
 }

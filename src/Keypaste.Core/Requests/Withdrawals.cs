@@ -25,6 +25,9 @@ public static class Withdrawals
     /// <summary>The calling flow's tokens, in the order they were added.</summary>
     public static IReadOnlyList<CancellationToken> Current => _current.Value ?? [];
 
+    /// <summary>The owner's own tokens among them, which a lock or a reload cancels.</summary>
+    internal static IReadOnlyList<CancellationToken> Owners => _owners.Value ?? [];
+
     /// <summary>Whether the owner, by a lock or a reload, has withdrawn the request the calling flow is answering.</summary>
     public static bool ByOwner => _owners.Value is { } owners && Array.Exists(owners, token => token.IsCancellationRequested);
 

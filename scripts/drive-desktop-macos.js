@@ -525,6 +525,21 @@ function act(pid, action, args) {
       }
       return `selected item ${wanted} of '${args[0]}'`;
     }
+    case 'invoke-new': {
+      if (present(pid, args[0])) throw new Refused(`'${args[0]}' was there already`);
+      const { matches, index } = locate(args[0]);
+      let unseen = Date.now();
+      const found = until(Number(args[1]), () => {
+        const began = Date.now();
+        const seen = search(pid, node => matches(node) && PRESSABLE.test(node.role), index);
+        if (!seen) unseen = began;
+        return seen;
+      }, 0.05);
+      if (!found) throw new Refused(`nothing named '${args[0]}' appeared within ${args[1]} s`);
+      const status = ax.press(found.node.element);
+      if (status !== 0) throw new Refused(`'${args[0]}' refused AXPress (${status})`);
+      return `invoked '${args[0]}' within ${Date.now() - unseen} ms of the last look without it`;
+    }
     case 'invoke-item':
     case 'invoke':
     case 'toggle': {

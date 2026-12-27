@@ -14,9 +14,10 @@ internal sealed class Toast : IDisposable
     private bool _waits;
     private bool _disposed;
 
-    internal Toast(string message, ToastTone tone, TimeProvider clock, Action<Action> post, Action<Toast> remove, ToastAction? offer = null, bool stays = false, bool waits = false)
+    internal Toast(string message, ToastTone tone, TimeProvider clock, Action<Action> post, Action<Toast> remove, ToastAction? offer = null, bool stays = false, bool waits = false, string? details = null)
     {
         Message = message;
+        Details = details;
         Tone = tone;
         Offer = offer;
         _clock = clock;
@@ -31,6 +32,9 @@ internal sealed class Toast : IDisposable
 
     internal string Message { get; }
 
+    /// <summary>A line under the message, or null.</summary>
+    internal string? Details { get; }
+
     internal ToastTone Tone { get; }
 
     private ToastAction? Offer { get; }
@@ -39,7 +43,10 @@ internal sealed class Toast : IDisposable
 
     internal string? OfferLabel => Offer?.Label;
 
-    internal (string Message, ToastTone Tone, ToastAction? Offer) Content => (Message, Tone, Offer);
+    internal (string Message, ToastTone Tone, ToastAction? Offer, string? Details) Content => (Message, Tone, Offer, Details);
+
+    /// <summary>Whether the offer was taken.</summary>
+    internal bool IsTaken { get; private set; }
 
     internal RelayCommand ActCommand { get; }
 
@@ -84,9 +91,11 @@ internal sealed class Toast : IDisposable
         {
             // A timer can have posted its callback before a hover or a repeat restarted the interval.
             var generation = ++_generation;
-            _timer = _clock.CreateTimer(_ => _post(() => Expire(generation)), null, ToastStack.DurationOf(Message), Timeout.InfiniteTimeSpan);
+            _timer = _clock.CreateTimer(_ => _post(() => Expire(generation)), null, Standing, Timeout.InfiniteTimeSpan);
         }
     }
+
+    private TimeSpan Standing => Offer?.Stands is { } least && least > ToastStack.DurationOf(Message) ? least : ToastStack.DurationOf(Message);
 
     public void Dispose()
     {
@@ -98,6 +107,7 @@ internal sealed class Toast : IDisposable
     {
         if (!_disposed && Offer is { } offer)
         {
+            IsTaken = true;
             _remove(this);
             offer.Run();
         }

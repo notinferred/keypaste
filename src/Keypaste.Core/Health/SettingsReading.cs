@@ -115,7 +115,7 @@ public sealed record SettingsReading(string Name, string Path, HealthFinding? Fi
 
         var said = problem.StartsWith(path + ": ", StringComparison.Ordinal) ? problem[(path.Length + 2)..] : problem;
         var place = LineOf(said) is { } line ? $"{line} of {path}" : path;
-        return Unparsed(name, $"{said}; agents are refused until it is fixed", path, $"fix {place}, or delete it to ask about every value again");
+        return Unparsed(name, $"{said}; agents are refused until it is fixed", path, $"fix {place}, or start the rules over: unlock the vault in the keypaste app and run `keypaste agents start-over`");
     }
 
     private static HealthFinding? RecentToml(string name, string path) =>

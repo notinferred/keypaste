@@ -1,6 +1,5 @@
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
 using Keypaste.Core.Requests;
 
@@ -15,8 +14,11 @@ namespace Keypaste.Core.AuditRecords;
 /// </remarks>
 public static class RequestRecords
 {
-    /// <summary>The client a <c>keypaste run --session</c> request is recorded under.</summary>
-    public const string SessionRunner = "keypaste run --session";
+    /// <summary>The client keypaste through 1.0.2 recorded a <c>keypaste run</c> on a line about more than its values under.</summary>
+    internal const string Runner = "keypaste run";
+
+    /// <summary>The client keypaste through 1.0.2 recorded a <c>keypaste run</c> the app answered under.</summary>
+    internal const string SessionRunner = "keypaste run --session";
 
     /// <summary>Who a change to this computer's agent rules from a terminal is recorded as made by.</summary>
     public const string RulesClient = "keypaste agents";
@@ -60,6 +62,7 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.List,
+            Request = AuditRequest.CurrentOrNew,
             Client = client,
             Decision = decision,
             Method = method,
@@ -83,7 +86,33 @@ public static class RequestRecords
         IReadOnlyList<string> exposure,
         string? session,
         string? vault) =>
-        Listing(client, AuditDecision.Granted, AuditMethod.Exposure, Invariant($"listed {count} item names"), exposure, session, vault);
+        Listing(client, AuditDecision.Granted, AuditMethod.Exposure, Invariant($"listed {count} item names"), exposure, session, vault) with { Shown = new AuditShown(count) };
+
+    /// <summary>The line for a listing that named entries, by the process that read them from the vault, which knows each one's ID.</summary>
+    /// <param name="client">Who asked.</param>
+    /// <param name="names">The entries as the reply carries them.</param>
+    /// <param name="exposure">The globs the asking bridge was configured to expose.</param>
+    /// <param name="session">The unlocked session that answered, or null.</param>
+    /// <param name="vault">The vault's identity key, or null when none was named.</param>
+    /// <param name="locates">Whether the bridge asked only to find which vault holds an item, so the agent is shown none of them.</param>
+    /// <returns>The record to append, listing the entries by ID and never by name.</returns>
+    public static AuditRecord Listed(
+        AuditClient client,
+        IReadOnlyList<ListedEntry> names,
+        IReadOnlyList<string> exposure,
+        string? session,
+        string? vault,
+        bool locates = false)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+
+        var items = AuditShown.Of(names);
+        var line = Listed(client, names.Count, exposure, session, vault);
+
+        return locates
+            ? line with { Reason = Invariant($"read {names.Count} item names to find which vault holds an item"), Shown = null, Located = items }
+            : line with { Shown = items };
+    }
 
     /// <summary>The line for an agent's search, naming what it searched for and never what it found.</summary>
     /// <param name="client">Who asked.</param>
@@ -113,6 +142,7 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.Find,
+            Request = AuditRequest.CurrentOrNew,
             Client = client,
             Args = AuditArgs.ForFind(query),
             Decision = decision,
@@ -131,7 +161,7 @@ public static class RequestRecords
     /// <param name="exposure">The globs the asking bridge was configured to expose.</param>
     /// <param name="session">The unlocked session that answered, or null.</param>
     /// <param name="vault">The vault's identity key, or null when none was named.</param>
-    /// <returns>The record to append.</returns>
+    /// <returns>The record to append, listing the items by ID where the names carry one, and never by name.</returns>
     public static AuditRecord Found(
         AuditClient client,
         AccessQuery query,
@@ -142,13 +172,27 @@ public static class RequestRecords
     {
         ArgumentNullException.ThrowIfNull(found);
 
-        var linked = found.SelectMany(item => item.Links).Select(link => link.Name)
-            .Except(found.Select(item => item.Entry.Listing.Name))
-            .Distinct()
-            .Count();
+        List<EntryName> names = [.. found.Select(item => item.Entry.Listing.Name)];
+        List<EntryName> links = [.. found.SelectMany(item => item.SentLinks).Select(link => link.Name)];
+        var linked = links.Except(names).Count();
 
-        return Finding(client, query, AuditDecision.Granted, AuditMethod.Exposure, Invariant($"found {Count(found.Count, "item")} and linked {linked} more"), exposure, session, vault);
+        return Finding(client, query, AuditDecision.Granted, AuditMethod.Exposure, Invariant($"found {Count(found.Count, "item")} and linked {linked} more"), exposure, session, vault) with
+        {
+            Shown = AuditShown.Of(names, links),
+        };
     }
+
+    /// <summary>The second line of a search of several vaults, saying which of the items one vault's owner sent are in the answer the agent gets.</summary>
+    /// <param name="search">The search's own line, whose request, client and query this one carries.</param>
+    /// <param name="items">The UUID of each item the answer names.</param>
+    /// <returns>The record to append.</returns>
+    internal static AuditRecord Answered(AuditRecord search, IReadOnlyList<string> items) =>
+        search with
+        {
+            Reason = Invariant($"the answer to the agent, the best of several vaults, names {Count(items.Count, "item")} of this search"),
+            Shown = null,
+            Answered = new AuditShown(items.Count) { Items = items },
+        };
 
     /// <summary>A credential line's reason, naming the attachment a request asked for, since the line's field says only <c>attachment</c>.</summary>
     /// <param name="attachment">The attachment's name, or null for a field.</param>
@@ -196,7 +240,7 @@ public static class RequestRecords
 
         var args = AuditArgs.ForCredentialRequest(entry, CredentialFields.IsRequestable(field) ? EntryNameSanitizer.Sanitize(field, CredentialFields.MaximumFieldLength).Text : null, statedReason);
 
-        // The agent is told to prefer a handle, so the argument is usually an opaque k1_… that
+        // The agent is told to prefer a handle, so the argument is usually an opaque k2_… that
         // answers nothing a reader of the log asks; the name it resolved to does.
         if (resolvedEntry is { Length: > 0 })
         {
@@ -211,6 +255,7 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.Credential,
+            Request = AuditRequest.CurrentOrNew,
             Client = client,
             Args = args,
             Decision = decision,
@@ -247,10 +292,12 @@ public static class RequestRecords
         ArgumentNullException.ThrowIfNull(asked);
         ArgumentNullException.ThrowIfNull(released);
 
+        var request = AuditRequest.CurrentOrNew;
+
         AuditRecord Line(SetField field, int index)
         {
             var line = Credential(client, asked[index].Entry, field.Field, statedReason, AuditDecision.Granted, AuditMethod.Prompt, reason, field.Entry, exposure, session, vault, field.Item, field.Typed);
-            return line with { Tool = AuditTools.Set, Args = line.Args with { Set = new AuditSet(set, index + 1, released.Count) } };
+            return line with { Tool = AuditTools.Set, Request = request, Args = line.Args with { Set = new AuditSet(set, index + 1, released.Count) } };
         }
 
         return [.. released.Select(Line)];
@@ -294,6 +341,9 @@ public static class RequestRecords
         };
     }
 
+    /// <summary>How the reason of a save's line ends when the value took the place of one that was there.</summary>
+    public const string InPlaceOfAnother = ", in place of the value that was there";
+
     /// <summary>The line for an agent's request to save a value, which names the place and, for a value the agent supplied, that origin; never the value.</summary>
     /// <param name="client">Who asked.</param>
     /// <param name="request">Where the value goes and why.</param>
@@ -310,7 +360,7 @@ public static class RequestRecords
         var record = Credential(client, request.Where, request.Named, request.Reason, decision, method, reason, request.Where, request.Exposure, session, vault);
 
         // A value the agent supplied is named as the agent's, never shown: a model has seen it.
-        return record with { Tool = AuditTools.Save, Origin = request.Supplied ? Approval.SuppliedValuePrompt.OriginOf(SuppliedBy(client)) : null };
+        return record with { Tool = AuditTools.Save, Origin = request.Supplied ? Approval.ValueChanges.OriginOf(SuppliedBy(client)) : null };
     }
 
     /// <summary>Who an agent-supplied value is recorded as coming from: the agent's label, else the name it gave, sanitized.</summary>
@@ -324,7 +374,7 @@ public static class RequestRecords
     }
 
     /// <summary>The line for a request for a value, which names the place and the variable, where the value came from, and never the value.</summary>
-    /// <param name="client">Who asked: the agent, <c>keypaste run</c> or the shell hook.</param>
+    /// <param name="client">The agent that asked.</param>
     /// <param name="where">The project and stage, or the item, as asked.</param>
     /// <param name="variable">The variable or field.</param>
     /// <param name="statedReason">The agent's words, hashed and excerpted as every reason is; empty for a run or the hook.</param>
@@ -333,7 +383,6 @@ public static class RequestRecords
     /// <param name="reason">keypaste's own sentence.</param>
     /// <param name="resolved">The item that holds it now, by path, or null.</param>
     /// <param name="origin">Where the value came from, such as <see cref="Approval.ValueRequestRules.TypedByThePerson"/>, or null when none was given.</param>
-    /// <param name="requester">Which kind of requester asked, recorded apart from any name it gave itself.</param>
     /// <param name="exposure">The asking bridge's globs.</param>
     /// <param name="session">The unlocked session that answered.</param>
     /// <param name="vault">The vault's identity key.</param>
@@ -348,7 +397,6 @@ public static class RequestRecords
         string reason,
         string? resolved,
         string? origin,
-        Approval.ValueRequester requester,
         IReadOnlyList<string> exposure,
         string? session,
         string? vault)
@@ -358,20 +406,19 @@ public static class RequestRecords
         {
             Tool = AuditTools.Value,
             Origin = origin,
-            Requester = RequesterKind(requester),
-            RequesterLabel = requester == Approval.ValueRequester.Agent && Agents.AgentNames.IsNamed(client.Label) ? client.Label : null,
+            Requester = AgentRequester,
+            RequesterLabel = Agents.AgentNames.IsNamed(client.Label) ? client.Label : null,
         };
     }
 
-    /// <summary>How a value line's <c>requester</c> names a kind of requester.</summary>
-    /// <param name="requester">The requester.</param>
-    /// <returns><c>agent</c>, <c>run</c> or <c>hook</c>.</returns>
-    public static string RequesterKind(Approval.ValueRequester requester) => requester switch
-    {
-        Approval.ValueRequester.Run => "run",
-        Approval.ValueRequester.Hook => "hook",
-        _ => "agent",
-    };
+    /// <summary>How a value line's <c>requester</c> names an agent, apart from any name it gave itself.</summary>
+    internal const string AgentRequester = "agent";
+
+    /// <summary>How a value line of keypaste through 1.0.2 names <c>keypaste run</c>.</summary>
+    internal const string RunRequester = "run";
+
+    /// <summary>How a value line of keypaste through 1.0.2 names the shell hook.</summary>
+    internal const string HookRequester = "hook";
 
     /// <summary>The line for an agent's request to change an item, which names the item and the change, and never a value.</summary>
     /// <param name="client">Who asked.</param>
@@ -389,7 +436,9 @@ public static class RequestRecords
         ArgumentNullException.ThrowIfNull(request);
 
         var record = Credential(client, request.Entry, request.Change, request.Reason, decision, method, reason, resolved, request.Exposure, session, vault, item);
-        return record with { Tool = AuditTools.ItemChange };
+
+        // Allowed on an item's change is only its needs-update tag, which keypaste lets every agent set whatever the rules say.
+        return record with { Tool = AuditTools.ItemChange, Decided = method == AuditMethod.Allowed ? AuditDecider.Default : null };
     }
 
     /// <summary>The line for an agent's request to run a command.</summary>
@@ -431,8 +480,9 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.Run,
+            Request = AuditRequest.CurrentOrNew,
             Client = client,
-            Args = AuditArgs.ForRun(group, asked.Reason),
+            Args = AuditArgs.ForRun(group, asked.Reason) with { Place = group is null ? null : new AuditPlace(asked.Project!, asked.Profile ?? EnvProfileNames.Default) },
             Decision = decision,
             Method = method,
             Reason = typed is { Length: > 0 } ? $"{reason} [{typed}]" : reason,
@@ -442,43 +492,6 @@ public static class RequestRecords
             Entries = entries,
             Command = shown.Length > AuditRecord.CommandLength ? shown[..(AuditRecord.CommandLength - 1)] + "…" : shown,
             CommandSha256 = asked.Command.Count == 0 ? null : AuditRecord.HashOf([program ?? asked.Command[0], .. asked.Command.Skip(1)]),
-        };
-    }
-
-    /// <summary>The line for an Always allow that lasted until the vault locks and ended.</summary>
-    /// <param name="byPerson">Whether the person ended it, rather than keypaste at a lock or a change of rules.</param>
-    /// <param name="agent">The agent it was given to, its bridge's label.</param>
-    /// <param name="entry">The item as every prompt shows it, or its UUID when no live item has it.</param>
-    /// <param name="field">What it released within the item.</param>
-    /// <param name="item">The item's UUID as hex.</param>
-    /// <param name="reason">Why it ended, and for a pick the name it answered. Trusted text.</param>
-    /// <param name="session">The unlocked session it was given in.</param>
-    /// <param name="vault">The vault's identity key.</param>
-    /// <returns>The record to append.</returns>
-    public static AuditRecord UntilLockedEnded(bool byPerson, string agent, string entry, string field, string item, string reason, string? session, string? vault)
-    {
-        ArgumentNullException.ThrowIfNull(agent);
-        ArgumentNullException.ThrowIfNull(entry);
-        ArgumentNullException.ThrowIfNull(field);
-        ArgumentNullException.ThrowIfNull(reason);
-
-        return new AuditRecord
-        {
-            Tool = AuditTools.AccessChange,
-            Client = AuditClient.Of(byPerson ? AuditActor.Person : AuditActor.Keypaste, "keypaste", CoreInfo.Version, null),
-            Args = new AuditArgs
-            {
-                Entry = EntryNameSanitizer.SanitizePath(entry, maximumLength: AuditArgs.EntryLength).Text,
-                EntryKind = EntryAddressKind.Path,
-                Field = EntryNameSanitizer.Sanitize(field, CredentialFields.MaximumFieldLength).Text,
-                Agent = Changed(agent),
-                Item = item,
-            },
-            Decision = AuditDecision.Granted,
-            Method = AuditMethod.UntilLockedEnded,
-            Reason = reason,
-            Session = session,
-            Vault = vault,
         };
     }
 
@@ -520,7 +533,7 @@ public static class RequestRecords
     }
 
     /// <summary>The line for the person's pick of which item answers for a variable in one stage, made in a run's prompt; never a value.</summary>
-    /// <param name="client">Who the run that needed it was: an agent, <c>keypaste run</c> or the shell hook.</param>
+    /// <param name="client">The agent whose run needed it.</param>
     /// <param name="where">The project and stage.</param>
     /// <param name="variable">The variable.</param>
     /// <param name="decision">Granted once the pick is kept.</param>
@@ -530,14 +543,17 @@ public static class RequestRecords
     /// <param name="session">The unlocked session.</param>
     /// <param name="vault">The vault's identity key.</param>
     /// <returns>The record to append.</returns>
-    public static AuditRecord Pick(AuditClient client, string where, string variable, AuditDecision decision, AuditMethod method, string reason, string? item, string? session, string? vault)
+    public static AuditRecord Pick(AuditClient client, AuditPlace where, string variable, AuditDecision decision, AuditMethod method, string reason, string? item, string? session, string? vault)
     {
-        var record = Credential(client, where, variable, string.Empty, decision, method, reason, item ?? where, [], session, vault);
-        return record with { Tool = AuditTools.Pick };
+        ArgumentNullException.ThrowIfNull(where);
+
+        var place = $"{where.Project}/{where.Stage}";
+        var record = Credential(client, place, variable, string.Empty, decision, method, reason, item ?? place, [], session, vault);
+        return record with { Tool = AuditTools.Pick, Args = item is null ? record.Args with { Place = where } : record.Args };
     }
 
-    /// <summary>The line for the person's pick of one of a clash's holders made outside a run's prompt, in a terminal or in Projects; never a value.</summary>
-    /// <param name="client">Where it was made: <c>keypaste run</c> or the app.</param>
+    /// <summary>The line for the person's pick of one of a clash's holders made outside a run's prompt, in Projects; never a value.</summary>
+    /// <param name="client">The app.</param>
     /// <param name="clash">The clash.</param>
     /// <param name="holder">The index of the holder picked.</param>
     /// <param name="madeIn">Where, in keypaste's words, such as <c>Projects</c>.</param>
@@ -549,44 +565,7 @@ public static class RequestRecords
         ArgumentNullException.ThrowIfNull(clash);
 
         var item = TerminalEdit.PathOf(clash.Holders[holder].Source.Entry);
-        return Pick(client, $"{clash.Project}/{clash.Stage}", clash.Key, AuditDecision.Granted, AuditMethod.Prompt, $"a person picked {item} to answer for {clash.Key} in this stage{PickedIn(madeIn)}", item, session, vault);
-    }
-
-    /// <summary>The line for the person's Let it ask again, which ends a denial of a name for a requester before the vault locks.</summary>
-    /// <param name="requester">Who may ask again: the agent's label, or the client's name.</param>
-    /// <param name="agent">The requester when it is an agent with a name, or null.</param>
-    /// <param name="where">The project and stage, or the item.</param>
-    /// <param name="variable">The variable or field.</param>
-    /// <param name="session">The unlocked session.</param>
-    /// <param name="vault">The vault's identity key.</param>
-    /// <returns>The record to append, naming no value.</returns>
-    public static AuditRecord LetAskAgain(string requester, string? agent, string where, string variable, string? session, string? vault)
-    {
-        ArgumentNullException.ThrowIfNull(requester);
-        ArgumentNullException.ThrowIfNull(where);
-        ArgumentNullException.ThrowIfNull(variable);
-
-        var shownWho = EntryNameSanitizer.Sanitize(requester).Text;
-        var shownName = EntryNameSanitizer.Sanitize(variable, CredentialFields.MaximumFieldLength).Text;
-
-        return AccessChange(
-            AuditClient.Of(AuditActor.Person, "keypaste", CoreInfo.Version, null),
-            agent,
-            string.Empty,
-            AuditDecision.Granted,
-            AuditMethod.RulesChanged,
-            $"the person let {shownWho} ask again for {shownName}, which they had denied until the vault locked",
-            session,
-            vault) with
-        {
-            Args = new AuditArgs
-            {
-                Entry = EntryNameSanitizer.SanitizePath(where, maximumLength: AuditArgs.EntryLength).Text,
-                EntryKind = EntryAddressKind.Path,
-                Field = shownName,
-                Agent = Changed(agent),
-            },
-        };
+        return Pick(client, new AuditPlace(clash.Project, clash.Stage), clash.Key, AuditDecision.Granted, AuditMethod.Prompt, $"a person picked {item} to answer for {clash.Key} in this stage{PickedIn(madeIn)}", item, session, vault);
     }
 
     /// <summary>The line for a person's change of an item's kind that moved fields from one fixed type to another.</summary>
@@ -668,15 +647,25 @@ public static class RequestRecords
             _ => (string.Empty, null, "an edit"),
         };
 
+        AuditPlace? place = edit switch
+        {
+            EnvSetKey env => new(env.Project, env.Environment),
+            EnvRemoveKey env => new(env.Project, env.Environment),
+            EnvPullFile pull => new(pull.Project, pull.Environment),
+            _ => null,
+        };
+
         return new AuditRecord
         {
             Tool = AuditTools.Edit,
+            Request = AuditRequest.CurrentOrNew,
             Client = client,
             Args = new AuditArgs
             {
                 Entry = EntryNameSanitizer.SanitizePath(target, maximumLength: AuditArgs.EntryLength).Text,
                 EntryKind = EntryAddressKind.Path,
                 Field = field is null ? null : EntryNameSanitizer.Sanitize(field).Text,
+                Place = place,
             },
             Decision = decision,
             Method = method,
@@ -709,6 +698,7 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.ItemExists,
+            Request = AuditRequest.CurrentOrNew,
             Client = client,
             Args = new AuditArgs
             {
@@ -783,6 +773,56 @@ public static class RequestRecords
             Entries = named,
         };
     }
+
+    /// <summary>The line for a project folder's <c>.env</c>, written before the act it tells of.</summary>
+    /// <param name="client">The app, for what the person pressed, or keypaste itself for an update it made by itself.</param>
+    /// <param name="act">What is done.</param>
+    /// <param name="done">Whether it is done; false for the line that says the one before it failed.</param>
+    /// <param name="file">The file's path.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="stage">The stage.</param>
+    /// <param name="names">The variables it is about.</param>
+    /// <param name="session">The unlocked session, or null.</param>
+    /// <param name="vault">The vault's identity key, or null.</param>
+    /// <returns>The record to append.</returns>
+    public static AuditRecord EnvFile(AuditClient client, EnvFileAct act, bool done, string file, string project, string stage, IReadOnlyList<string> names, string? session, string? vault)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(names);
+
+        var what = (act, done) switch
+        {
+            (EnvFileAct.On, true) => "keeps up to date",
+            (EnvFileAct.On, false) => "could not turn on",
+            (EnvFileAct.Off, true) => "no longer keeps",
+            (EnvFileAct.Off, false) => "could not turn off",
+            (EnvFileAct.Take, true) => "takes into the vault the changes made by hand to",
+            (EnvFileAct.Take, false) => "could not take into the vault the changes made by hand to",
+            (EnvFileAct.Remove, true) => "removes",
+            (EnvFileAct.Remove, false) => "could not remove",
+            (_, true) => "writes",
+            _ => "could not write",
+        };
+        // The log's words hold no backslash, and Windows takes a slash.
+        var shown = OperatingSystem.IsWindows() ? file.Replace('\\', '/') : file;
+        var about = names.Count == 0 ? string.Empty : $": {string.Join(", ", names)}";
+
+        return new AuditRecord
+        {
+            Tool = AuditTools.EnvFile,
+            Client = client,
+            Args = new AuditArgs { Field = act.ToString().ToLowerInvariant() },
+            Decision = done ? AuditDecision.Granted : AuditDecision.Denied,
+            Method = done ? AuditMethod.EnvFile : AuditMethod.Failed,
+            Reason = EntryNameSanitizer.SanitizeProse($"{what} {shown} for {project}/{stage}{about}", _envFileReasonLength).Text,
+            Session = session,
+            Vault = vault,
+        };
+    }
+
+    // Room for the path and some hundreds of names, well under a line's cap.
+    private const int _envFileReasonLength = 16 * 1024;
 
     /// <summary>The line for a browser's pairing or its check, naming the build and the pairing and never a key.</summary>
     /// <param name="identity">The KeePassXC-Browser build the browser named, written as the client's name by its extension ID.</param>
@@ -917,6 +957,7 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.WaitForUnlock,
+            Request = AuditRequest.CurrentOrNew,
             Client = AuditClient.Of(actor, actor == AuditActor.Terminal ? TerminalWaiter : null, null, requester),
             Args = new AuditArgs { Field = "unlock" },
             Decision = AuditDecision.Denied,
@@ -941,126 +982,15 @@ public static class RequestRecords
 
     private static string Count(int n, string noun) => n == 1 ? $"1 {noun}" : Invariant($"{n} {noun}s");
 
-    /// <summary>How the reason of a line written for Open terminal, pressed in the app, ends; Run's ends in <c>, pressed in the app</c>.</summary>
+    /// <summary>How the reason of a line keypaste through 1.0.2 wrote for Open terminal, pressed in the app, ends; Run's ends in <c>, pressed in the app</c>.</summary>
     public const string OpenTerminalPressed = ", Open terminal pressed in the app";
 
-    /// <summary>How the reason of a line for a run the person confirmed on its card in the app ends.</summary>
+    /// <summary>How the reason of a line keypaste through 1.0.2 wrote for a run the person confirmed on its card in the app ends.</summary>
     internal const string ConfirmedInApp = ", confirmed in the app";
 
-    /// <summary>The line for a <c>keypaste run --session</c> request.</summary>
-    /// <param name="project">The project asked for.</param>
-    /// <param name="profile">The profile asked for.</param>
-    /// <param name="method">How it was decided.</param>
-    /// <param name="reply">The owner's answer; a released set gives the line its entries and its count.</param>
-    /// <param name="session">The session the request named.</param>
-    /// <param name="vault">The vault's identity key.</param>
-    /// <param name="confirmedInApp">Whether the request carried the launch pass of a Run started in the app, which a release's reason then names: pressed, or confirmed on its card.</param>
-    /// <param name="opensTerminal">Whether what was pressed was Open terminal rather than Run, which a pressed release's reason ends in <see cref="OpenTerminalPressed"/> to say.</param>
-    /// <param name="releasedFrom">The identity key of the vault a folder's file released the set from when it is not <paramref name="vault"/>, or null.</param>
-    /// <returns>The record to append.</returns>
-    public static AuditRecord EnvRun(
-        string project,
-        string profile,
-        AuditMethod method,
-        EnvReply reply,
-        string? session,
-        string? vault,
-        bool confirmedInApp = false,
-        bool opensTerminal = false,
-        string? releasedFrom = null) =>
-        SetRun(
-            new AuditClient(confirmedInApp ? AuditActor.Person : AuditActor.Terminal, SessionRunner, CoreInfo.Version, null),
-            project,
-            profile,
-            method,
-            reply,
-            said => !confirmedInApp || reply.Set.Outcome != EnvOutcome.Resolved ? said
-                : method == AuditMethod.Pressed ? $"{said}{(opensTerminal ? OpenTerminalPressed : ", pressed in the app")}"
-                : said + ConfirmedInApp,
-            session,
-            vault,
-            releasedFrom);
-
-    /// <summary>What every shell hook's client starts with, before its shell.</summary>
-    public const string ShellHookClient = AnyShellHook + " ";
+    /// <summary>What the client of every line of keypaste through 1.0.2's shell hook starts with, before its shell.</summary>
+    internal const string ShellHookClient = AnyShellHook + " ";
 
     /// <summary>Who every terminal's shell hook is, when a line names no one shell.</summary>
     internal const string AnyShellHook = "keypaste hook";
-
-    /// <summary>Who a shell's load is recorded as asked by: <c>keypaste hook</c> and the shell's kind.</summary>
-    /// <param name="shell">The shell's kind.</param>
-    /// <returns>The client name.</returns>
-    public static string ShellHook(ShellKind shell) => $"{ShellHookClient}{shell.Wire()}";
-
-    /// <summary>The line for a shell hook's load of a project's stage.</summary>
-    /// <param name="shell">The shell's kind, which names the client.</param>
-    /// <param name="project">The project asked for.</param>
-    /// <param name="stage">The stage asked for.</param>
-    /// <param name="method">How it was decided: <see cref="AuditMethod.Prompt"/> for the person's answer, <see cref="AuditMethod.ShellGrant"/> for a load under it.</param>
-    /// <param name="reply">The owner's answer; a released set gives the line its entries and its count.</param>
-    /// <param name="into">Which shell, as keypaste read it, and the folder, which a release's reason ends in; null when no shell was found.</param>
-    /// <param name="session">The session the request named.</param>
-    /// <param name="vault">The vault's identity key.</param>
-    /// <param name="releasedFrom">The identity key of the vault a folder's file released the set from when it is not <paramref name="vault"/>, or null.</param>
-    /// <returns>The record to append.</returns>
-    public static AuditRecord ShellLoad(
-        ShellKind shell,
-        string project,
-        string stage,
-        AuditMethod method,
-        EnvReply reply,
-        string? into,
-        string? session,
-        string? vault,
-        string? releasedFrom = null) =>
-        SetRun(
-            new AuditClient(AuditActor.Hook, ShellHook(shell), CoreInfo.Version, null),
-            project,
-            stage,
-            method,
-            reply,
-            said => into is null ? said : $"{said}, {into}",
-            session,
-            vault,
-            releasedFrom);
-
-    private static AuditRecord SetRun(
-        AuditClient client,
-        string project,
-        string profile,
-        AuditMethod method,
-        EnvReply reply,
-        Func<string, string> reason,
-        string? session,
-        string? vault,
-        string? releasedFrom)
-    {
-        ArgumentNullException.ThrowIfNull(project);
-        ArgumentNullException.ThrowIfNull(profile);
-        ArgumentNullException.ThrowIfNull(reply);
-
-        var released = reply.Set.Outcome == EnvOutcome.Resolved;
-        var said = released
-            ? $"{reply.Set.Variables.Count} variable(s)"
-            : reply.Reason.Length > 0 ? reply.Reason : reply.Set.Refusal;
-
-        return new AuditRecord
-        {
-            Tool = AuditTools.Run,
-            Client = client,
-            Args = new AuditArgs
-            {
-                Entry = EntryNameSanitizer.SanitizePath(
-                    $"{EnvConvention.RootGroup}/{project}/{profile}",
-                    maximumLength: AuditArgs.EntryLength).Text,
-            },
-            Decision = released ? AuditDecision.Granted : AuditDecision.Denied,
-            Method = method,
-            Reason = reason(said),
-            Session = session,
-            Vault = vault,
-            ReleasedFrom = released && !string.Equals(releasedFrom, vault, StringComparison.Ordinal) ? releasedFrom : null,
-            Entries = released ? reply.Set.Entries.Select(EntryName.Shown).ToList() : null,
-        };
-    }
 }

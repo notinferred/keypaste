@@ -5,7 +5,6 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
-using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli;
 
@@ -17,12 +16,6 @@ internal sealed record OwnerRoute(string Verb, Func<CliContext, TerminalEdit?> R
 {
     /// <summary>The item whose existence decides what is read, and how to read it when it is new; null when <see cref="Read"/> always reads the edit.</summary>
     internal NewItemRead? WhenNew { get; init; }
-
-    /// <summary>
-    /// The folder's file that chose a project verb's project, sent whole for the holder to verify, so the edit names no project of its
-    /// own; null when the command line named the project.
-    /// </summary>
-    internal Commands.FolderProject? Folder { get; init; }
 
     /// <summary>What to do instead when standard input held more lines than the value the verb reads from it, as a sentence; null when it reads none.</summary>
     internal string? ForMoreInput { get; init; }
@@ -80,34 +73,6 @@ internal static class OwnerEdit
         return AskAsync(vaultPath, pipe, context, holder, route, refusal).GetAwaiter().GetResult();
     }
 
-    /// <summary>What a project verb says when the app holding the vault predates taking the project from a folder's file.</summary>
-    internal const string OlderApp = "the keypaste app is older than this command; update it, or name the project; nothing was sent";
-
-    /// <summary>The last release whose app took no folder's file with a project verb's edit.</summary>
-    private static readonly SemanticVersion _lastWithoutFolderFile = SemanticVersion.TryParse("1.0.0", out var version) ? version : default;
-
-    /// <summary>Whether the app holding the vault takes a folder's file in place of a project verb's project, judged by the version it reported.</summary>
-    /// <param name="owner">The version the app reported at attaching, or null from one older than that field.</param>
-    /// <param name="here">This keypaste's version.</param>
-    /// <remarks>
-    /// A build of this source before its release still carries the last release's version, as its app does, so an app no older than
-    /// this keypaste takes it; a version that can't be read is not refused here, and the app's own answer stands.
-    /// </remarks>
-    internal static bool TakesFolderFile(string? owner, string here)
-    {
-        if (owner is null)
-        {
-            return false;
-        }
-
-        if (!SemanticVersion.TryParse(owner, out var theirs) || theirs > _lastWithoutFolderFile)
-        {
-            return true;
-        }
-
-        return SemanticVersion.TryParse(here, out var mine) && theirs >= mine;
-    }
-
     /// <summary>What <c>share open --add</c> says when the app holding the vault predates taking a share link's item, before any view is used.</summary>
     internal const string OlderAppForShares = "the keypaste app is older than this command and can't add a share link's item; update it, or run `keypaste lock` and try again; no view was used";
 
@@ -123,13 +88,6 @@ internal static class OwnerEdit
         {
             context.Refuse($"keypaste: {attachment.Refusal ?? refusal}");
             return ExitCode.InternalError;
-        }
-
-        // An older app takes the edit's empty project as the name and refuses it in words that never say why.
-        if (route.Folder is not null && !TakesFolderFile(attachment.OwnerVersion, CoreInfo.Version))
-        {
-            context.Refuse($"keypaste {verb}: {OlderApp}");
-            return ExitCode.UsageError;
         }
 
         context.Stderr.WriteLine($"keypaste {verb}: {who} has this vault open; it will ask you to allow this change, and no master password is needed.");
@@ -164,18 +122,6 @@ internal static class OwnerEdit
         }
 
         var request = new EditRequest(edit) { Vault = vaultPath, Session = session };
-
-        // The holder takes the project from the file once it verifies the seal and the folder's Yes, never from the project line read here.
-        if (route.Folder is { } folder)
-        {
-            if (folder.Bytes.Length > ApproverWire.MaximumSealedFileBytes)
-            {
-                context.Refuse($"keypaste {verb}: {folder.Found.Path} is larger than the {ApproverWire.MaximumSealedFileBytes / 1024} KiB the keypaste app takes; name the project; nothing was sent");
-                return ExitCode.UsageError;
-            }
-
-            request = new EditRequest(edit.ForProject(string.Empty)) { Vault = vaultPath, Session = session, Folder = folder.Found.Folder, SealedFile = folder.Bytes };
-        }
 
         if (edit is AttachFile { Content: { } file } && await OwnerFile.SendAsync(client, file, request, context, holder, verb) is { } unsent)
         {

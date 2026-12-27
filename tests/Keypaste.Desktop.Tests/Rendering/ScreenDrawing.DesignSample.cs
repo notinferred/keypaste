@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
@@ -162,10 +163,6 @@ internal static partial class ScreenDrawing
                     {
                         DrawRemovalOverLock(id, output, width, scaling, check);
                     }
-                    else if (IsAgents(sample))
-                    {
-                        DrawAgentsSeeded(id, sample!, output, width, scaling, check);
-                    }
                     else if (IsSecurity(sample))
                     {
                         DrawSecuritySeeded(id, sample!, output, width, scaling, check);
@@ -173,10 +170,6 @@ internal static partial class ScreenDrawing
                     else if (IsNewProject(file, sample))
                     {
                         DrawNewProjectSeeded(id, sample!, output, width, scaling, check);
-                    }
-                    else if (IsProjects(file, sample))
-                    {
-                        DrawProjectsSeeded(id, sample!, output, width, scaling, check);
                     }
                     else if (IsTrash(sample))
                     {
@@ -225,7 +218,7 @@ internal static partial class ScreenDrawing
 
         if (IsAgents(sample))
         {
-            return AgentsUnseeded(sample!);
+            return "AgentScreensExport draws Agents";
         }
 
         if (IsRemovalOverLock(sample))
@@ -245,7 +238,7 @@ internal static partial class ScreenDrawing
 
         if (IsProjects(file, sample))
         {
-            return ProjectsUnseeded(id, sample!);
+            return "it draws a project's list of environments, which the table replaced";
         }
 
         if (IsTrash(sample))
@@ -516,7 +509,7 @@ internal static partial class ScreenDrawing
         try
         {
             var path = Path.Combine(directory, (sample.Vault ?? "Personal") + ".kdbx");
-            FillFromSample(path, sample);
+            FillFromSample(path, directory, sample);
             steps?.Vault?.Invoke(path, sample);
 
             var clock = new ManualClock(_sampleNow);
@@ -1237,11 +1230,15 @@ internal static partial class ScreenDrawing
         return new SmartCondition(chosen, chosen == SmartRule.KindIs ? SmartKindChoice.All.Single(kind => kind.Label == value).Kind : value);
     }
 
+    private const string _drawnAgent = "Claude Code";
+
     /// <summary>
     /// Holds the drawn requests open until the frame is saved. The Agents page supplies the tool and field.
-    /// A marked item on another page receives a request for its password.
+    /// A marked item on another page receives a request for a value it holds that agents are asked about, or, where it holds none, such as
+    /// a project's <c>.env</c> with only its <c>PORT</c>, a request to save its password: keypaste refuses a request for an empty field and
+    /// answers one for a plain field without asking.
     /// </summary>
-    private static CancellationTokenSource RequestsWaiting(AppAuthority authority, string vault, int count, IReadOnlyList<string> marked, string first, string? asker = null, string field = "password")
+    private static CancellationTokenSource RequestsWaiting(AppAuthority authority, string vault, int count, IReadOnlyList<string> marked, string first)
     {
         CancellationTokenSource stop = new();
 
@@ -1251,13 +1248,11 @@ internal static partial class ScreenDrawing
         }
 
         var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
-        List<Task<CredentialReply?>> asked = [];
+        List<Task> asked = [];
 
         // One connection carries one exchange at a time, so each waiting request comes over its own. The requests name the rows an
         // agent acted on, first to last, or the first row whose title no other row shares, since the one asked now marks its row as in use and puts it first under Recent.
         var named = marked.Count > 0 ? marked : [first];
-        var clientName = asker ?? "claude-code";
-        var label = asker ?? "Claude Code";
 
         for (var i = 0; i < count; i++)
         {
@@ -1266,23 +1261,39 @@ internal static partial class ScreenDrawing
             {
                 var connected = await ApproverClient.TryConnectAsync(serving.Endpoint, TimeSpan.FromSeconds(10), stop.Token).ConfigureAwait(false);
                 Assert.NotNull(connected);
-                Assert.True((await connected.AttachAsync(new AttachRequest(vault) { Client = new AttachClient(clientName, "1", label) }, stop.Token).ConfigureAwait(false))!.Attached);
+                Assert.True((await connected.AttachAsync(new AttachRequest(vault) { Client = new AttachClient("claude-code", "1", _drawnAgent) }, stop.Token).ConfigureAwait(false))!.Attached);
                 return connected;
             }).GetAwaiter().GetResult();
             stop.Token.Register(() => client.DisposeAsync().AsTask().GetAwaiter().GetResult());
-            asked.Add(Task.Run(() => client.RequestAsync(
-                new CredentialRequest
-                {
-                    Entry = entry,
-                    Field = field,
-                    Reason = "run the newsletter migration",
-                    Exposure = ["**"],
-                    ClientName = clientName,
-                    ClientLabel = label,
-                    Vault = vault,
-                    Session = serving.Session,
-                },
-                stop.Token).AsTask()));
+            const string reason = "run the newsletter migration";
+            string[] exposure = ["**"];
+            asked.Add(AskedField(authority.Session, entry) is { } wanted
+                ? Task.Run(() => client.RequestAsync(
+                    new CredentialRequest
+                    {
+                        Entry = entry,
+                        Field = wanted,
+                        Reason = reason,
+                        Exposure = exposure,
+                        ClientName = "claude-code",
+                        ClientLabel = _drawnAgent,
+                        Vault = vault,
+                        Session = serving.Session,
+                    },
+                    stop.Token).AsTask())
+                : Task.Run(() => client.SaveAsync(
+                    new SaveRequest
+                    {
+                        Item = entry,
+                        Field = SaveRequestRules.Password,
+                        Reason = reason,
+                        Exposure = exposure,
+                        ClientName = "claude-code",
+                        ClientLabel = _drawnAgent,
+                        Vault = vault,
+                        Session = serving.Session,
+                    },
+                    stop.Token).AsTask()));
 
             // The first is the one asked now, so the rest come only once it waits, and each joins the line behind the one before.
             InLine(authority, asked, i + 1);
@@ -1291,9 +1302,41 @@ internal static partial class ScreenDrawing
         return stop;
     }
 
+    // A field with a value whose type is asked about by default, the password first; null when the item holds none. An item outside the list,
+    // such as one in Trash, is asked for its password.
+    private static string? AskedField(AppVaultSession session, string path)
+    {
+        using var read = session.Read();
+        var named = read.Vault!.ReadEntries().Where(entry => entry.Path == path).ToList();
+
+        if (named.Count == 0 || named.Any(entry => entry.Password.Length > 0))
+        {
+            return SaveRequestRules.Password;
+        }
+
+        foreach (var entry in named)
+        {
+            var name = new EntryName(entry.GroupPath, entry.Title) { Uuid = entry.Uuid };
+
+            if (read.Vault.Fields(name)?.FirstOrDefault(field => CredentialFields.IsAgentCustom(field.Name)
+                && FieldTypes.Of(FieldTypes.ShownAs(field, entry.Kind)).DefaultRule == AccessRule.Ask
+                && !read.Vault.IsFieldEmpty(name, field.Name)) is { } held)
+            {
+                return held.Name;
+            }
+
+            if (entry.Notes.Length > 0)
+            {
+                return "notes";
+            }
+        }
+
+        return null;
+    }
+
     // The session asks the person on the window's thread, so it runs while the request comes in; the gate asks one request at a time
     // and the rest wait their turn in the line.
-    private static void InLine(AppAuthority authority, List<Task<CredentialReply?>> asked, int count)
+    private static void InLine(AppAuthority authority, List<Task> asked, int count)
     {
         var until = DateTime.UtcNow.AddSeconds(10);
 
@@ -1303,16 +1346,16 @@ internal static partial class ScreenDrawing
             Thread.Sleep(20);
         }
 
-        Assert.True(authority.Activity.InLine == count, $"{authority.Activity.InLine} of {count} agent requests waited: " + string.Join("; ", asked.Where(task => task.IsCompleted).Select(task => task.Exception?.InnerException?.Message ?? "answered " + System.Text.Json.JsonSerializer.Serialize(((Task<CredentialReply?>)task).Result))));
+        Assert.True(authority.Activity.InLine == count, $"{authority.Activity.InLine} of {count} agent requests waited: " + string.Join("; ", asked.Where(task => task.IsCompleted).Select(task => task.Exception?.InnerException?.Message ?? "answered " + (task is Task<CredentialReply?> credential ? credential.Result?.Reason : ((Task<SaveReply?>)task).Result?.Reason))));
     }
 
     /// <summary>The person, who answers no request while a state is drawn.</summary>
     private sealed class HoldsEveryAsk : IApprovalChannel
     {
-        public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
         {
             await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
-            return ApprovalAnswer.Denied;
+            return new CardAnswer(ApprovalAnswer.Denied);
         }
     }
 
@@ -1388,16 +1431,16 @@ internal static partial class ScreenDrawing
         }
 
         var path = Path.Combine(home, "Work.kdbx");
-        FillFromSample(path, sample with { Vault = "Work", Sidebar = [.. sample.Sidebar!.Where(place => place.Section is null)], List = sample.List! with { Rows = sample.Others }, Item = null, Fields = null, Tables = sample.Tables?.Where(row => row.StartsWith("Changed | ", StringComparison.Ordinal)).ToList() });
+        FillFromSample(path, home, sample with { Vault = "Work", Sidebar = [.. sample.Sidebar!.Where(place => place.Section is null)], List = sample.List! with { Rows = sample.Others }, Item = null, Fields = null, Tables = sample.Tables?.Where(row => row.StartsWith("Changed | ", StringComparison.Ordinal)).ToList() });
         using var master = TempVault.Secret(_master);
         Assert.Equal(UnlockOutcome.Opened, vaults.Add(path).Session.TryUnlock(path, master.Value));
     }
 
     /// <summary>
-    /// Fills a vault with the drawn rows, the open item's fields, folders and any fields the drawn requests need.
+    /// Fills a vault with the drawn rows, the open item's fields, and folders.
     /// <see cref="ShowSampleCounts"/> supplies the counts for a larger vault without filling it with extra items.
     /// </summary>
-    private static void FillFromSample(string path, DrawnSample sample, params DrawnAgentRequest?[] requests)
+    private static void FillFromSample(string path, string home, DrawnSample sample)
     {
         var places = sample.Sidebar ?? [];
         // A sectioned place's list holds its sections, Agents' its AI tools, Security's its findings and a project's its stages, not items.
@@ -1555,14 +1598,6 @@ internal static partial class ScreenDrawing
                 order.AddRange(AddFindings(vault, sample));
             }
 
-            foreach (var requested in requests.OfType<DrawnAgentRequest>().GroupBy(request => request.Item, StringComparer.Ordinal))
-            {
-                var fields = requested.Select(request => request.Field).Distinct(StringComparer.Ordinal)
-                    .Select(name => new FieldWrite(name, "demo-" + name, Protect: true, Type: FieldType.Secret));
-                vault.CreateEntry(new VaultEntry { Title = requested.Key }, [.. fields], []);
-                order.Add(ItemKey(requested.Key, null));
-            }
-
             vault.WriteSmartGroups(SavedSearches(sample));
 
             StarOne(vault, sample);
@@ -1576,6 +1611,12 @@ internal static partial class ScreenDrawing
             }
 
             vault.Save();
+
+            // An agent whose requests the drawing counts is connected in the vault.
+            if (places.Any(place => place.Place == Keypaste.Desktop.Resources.Strings.Agents && Count(place.Count) > 0))
+            {
+                TempVault.Sees(vault, home, [_drawnAgent]);
+            }
         }
 
         // When each kept value was kept, oldest first, as the sheet says it by the design's clock in this computer's time zone.

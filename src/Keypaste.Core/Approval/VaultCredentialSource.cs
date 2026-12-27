@@ -1,4 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
+using Keypaste.Core.Agents;
+using Keypaste.Core.Home;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Totp;
 
 namespace Keypaste.Core.Approval;
@@ -26,7 +29,8 @@ namespace Keypaste.Core.Approval;
 /// The vault currently unlocked in this process, or <see langword="null"/> when none is.
 /// </param>
 /// <param name="clock">What a TOTP code is computed for; null is the system clock.</param>
-public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvider? clock = null) : ICredentialSource
+/// <param name="identity">The vault as its agent rules name it; without it, sentences kept for a vault hold here as for one that may be a copy.</param>
+public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvider? clock = null, VaultIdentity? identity = null) : ICredentialSource
 {
     private readonly Func<Vault?> _unlockedVault =
         unlockedVault ?? throw new ArgumentNullException(nameof(unlockedVault));
@@ -65,45 +69,34 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
     }
 
     /// <inheritdoc/>
-    /// <remarks>
-    /// Any of the entry's own tags, read from the open vault; a request it answers is
-    /// released only after a read of the saved file, which refuses a tag not yet saved. It fails
-    /// closed: with no vault, no single such entry or no way to read its tags, the answer is yes.
-    /// </remarks>
-    public bool RequiresLiveApproval(EntryName name)
+    public bool TryLink(AccessSentences sentences, [NotNullWhen(true)] out LinkedAccess? linked, out CredentialFailure failure)
     {
-        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(sentences);
+
+        linked = null;
 
         try
         {
-            return _unlockedVault()?.Tags(name) is not { } tags || EnvProfileNames.RequiresLiveApproval(tags);
-        }
-        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
-        {
+            if (_unlockedVault() is not { } vault)
+            {
+                failure = CredentialFailure.VaultLocked;
+                return false;
+            }
+
+            linked = LinkedAccess.Read(vault, identity ?? VaultIdentity.Of(Path.GetDirectoryName(vault.Path) ?? vault.Path, vault.Path), sentences);
+            failure = CredentialFailure.None;
             return true;
         }
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>Read from the open vault; with none, or no single such entry, nobody typed it.</remarks>
-    public TypedMark? TypedFor(EntryName name, string field)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(field);
-
-        try
+        catch (Exception problem) when (problem is VaultException or ObjectDisposedException or ArgumentException)
         {
-            return _unlockedVault()?.TypedFor(name, field);
-        }
-        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
-        {
-            return null;
+            failure = problem is ObjectDisposedException ? CredentialFailure.VaultLocked : CredentialFailure.Failed;
+            return false;
         }
     }
 
     /// <inheritdoc/>
     /// <remarks>
-    /// Read from the open vault, as <see cref="RequiresLiveApproval"/> reads them: a field is
+    /// Read from the open vault: a field is
     /// released only after a read of the saved file, which refuses a tag not yet saved.
     /// </remarks>
     public IReadOnlyList<string> Tags(EntryName name)
@@ -150,6 +143,99 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return false;
         }
     }
+
+    /// <inheritdoc/>
+    public bool IsNotSecret(EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        try
+        {
+            return _unlockedVault() is { } vault && vault.ShowsAsNotSecret(name, field);
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return false;
+        }
+    }
+
+    /// <inheritdoc/>
+    public bool MarkWaits(Agents.AgentRules rules, EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        try
+        {
+            return _unlockedVault()?.MarkWaits(rules, name, field) != false;
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return true;
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>What cannot be read counts as a Secret, so a doubt asks.</remarks>
+    public FieldType? FilledType(EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        try
+        {
+            return _unlockedVault()?.FilledType(name, field);
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return FieldType.Secret;
+        }
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<(string Field, FieldType Type)> FilledFields(EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        try
+        {
+            return _unlockedVault()?.FilledFields(name, field) ?? [];
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return [];
+        }
+    }
+
+    /// <inheritdoc/>
+    public ItemFacts Facts(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        try
+        {
+            if (_unlockedVault() is not { } vault || vault.Find(name) is not { } entry)
+            {
+                return ItemFacts.None;
+            }
+
+            List<RequestSubject> secrets = entry.Password.Length > 0 ? [SaveRequestRules.Password] : [];
+            secrets.AddRange(entry.Notes.Length > 0 ? ["notes"] : (IEnumerable<RequestSubject>)[]);
+            secrets.AddRange((vault.Fields(name) ?? []).Where(field => FieldTypes.Of(vault.TypeOfCustom(name, field.Name)).Group != FieldMenuGroup.CanBeShown && !vault.IsFieldEmpty(name, field.Name)).Select(field => RequestSubject.OfField(field.Name)));
+            secrets.AddRange((vault.Attachments(name) ?? []).Select(attachment => RequestSubject.OfAttachment(attachment.Name)));
+            return new ItemFacts(entry.Expires, secrets, vault.VersionOf(name) ?? string.Empty);
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return ItemFacts.None;
+        }
+    }
+
+    /// <inheritdoc/>
+    public bool KeepsRules => _unlockedVault() is { WriteBlock: null };
 
     /// <inheritdoc/>
     public FieldType? StoredType(EntryName name, string field)
@@ -235,44 +321,26 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return false;
         }
 
-        // Handles first, an exact path second. An entry can legitimately be titled something
-        // handle-shaped (EntryHandle.Classify says so), so a handle matching nothing must still be
-        // tried as a path or that entry becomes permanently unreachable.
-        if (EntryHandle.LooksLikeHandle(entryArgument))
-        {
-            var byHandle = Single(
-                entries,
-                entry => string.Equals(EntryHandle.For(EntryName.Of(entry)), entryArgument, StringComparison.Ordinal),
-                out failure);
-
-            if (byHandle is not null)
-            {
-                name = EntryName.Of(byHandle);
-                return true;
-            }
-
-            if (failure == CredentialFailure.Ambiguous)
-            {
-                return false;
-            }
-        }
-
-        var byPath = Single(
-            entries,
-            entry => string.Equals(entry.Path, entryArgument, StringComparison.Ordinal),
-            out failure);
-
-        if (byPath is null)
+        if (Single(entries, Naming(entryArgument), out failure) is not { } entry)
         {
             return false;
         }
 
-        name = EntryName.Of(byPath);
+        name = Named(entry);
         return true;
     }
 
+    /// <summary>What an <c>entry</c> argument names: one shaped like a handle is never tried as a path, which is text whoever edits the vault chooses.</summary>
+    private static Func<VaultEntry, bool> Naming(string entryArgument) =>
+        EntryHandle.Classify(entryArgument) == EntryAddressKind.Handle
+            ? entry => entry.Uuid is { } uuid && string.Equals(EntryHandle.OfUuid(uuid), entryArgument, StringComparison.Ordinal)
+            : entry => string.Equals(entry.Path, entryArgument, StringComparison.Ordinal);
+
+    /// <summary>An entry's name with its UUID, so what is decided and read next is that item and never another of its name.</summary>
+    private static EntryName Named(VaultEntry entry) => EntryName.Of(entry) with { Uuid = entry.Uuid };
+
     /// <inheritdoc/>
-    public bool TryChoose(string entryArgument, out IReadOnlyList<AnsweringItem> items, out CredentialFailure failure)
+    public bool TryChoose(string entryArgument, out IReadOnlyList<EntryName> items, out CredentialFailure failure)
     {
         ArgumentNullException.ThrowIfNull(entryArgument);
 
@@ -283,17 +351,57 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return false;
         }
 
-        List<VaultEntry> named = EntryHandle.LooksLikeHandle(entryArgument)
-            ? [.. entries.Where(entry => string.Equals(EntryHandle.For(EntryName.Of(entry)), entryArgument, StringComparison.Ordinal))]
-            : [];
-
-        if (named.Count == 0)
+        // A handle stands for one item, so two answering to it is a damaged file and no choice to put to a person (law 7).
+        if (EntryHandle.Classify(entryArgument) == EntryAddressKind.Handle)
         {
-            named = [.. entries.Where(entry => string.Equals(entry.Path, entryArgument, StringComparison.Ordinal))];
+            failure = CredentialFailure.Ambiguous;
+            return false;
         }
 
-        items = [.. named.Where(entry => entry.Uuid is not null).Select(entry => new AnsweringItem(EntryName.Of(entry) with { Uuid = entry.Uuid }, entry.Username, entry.Url))];
+        items = [.. entries.Where(Naming(entryArgument)).Where(entry => entry.Uuid is not null).Select(Named)];
         return true;
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>A field a listing leaves out because its type never leaves is held, so its refusal stays the rules' to give.</remarks>
+    public bool Holds(EntryName name, string field, out IReadOnlyList<string> fields)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        fields = [];
+
+        try
+        {
+            if (_unlockedVault() is not { } vault)
+            {
+                return true;
+            }
+
+            vault.ReadSavedIndex((_, _) => false, out var index);
+            var listed = index?.FirstOrDefault(entry => entry.Listing.Name.IsSameItem(name))?.Listing;
+
+            if (listed is null)
+            {
+                return true;
+            }
+
+            var custom = vault.Fields(name)?.Any(held => string.Equals(held.Name, field, StringComparison.Ordinal)) == true;
+
+            // A listing leaves out a custom field whose type never leaves, which the item still holds.
+            if (custom ? !vault.IsFieldEmpty(name, field) : listed.Fields.Contains(field, StringComparer.Ordinal))
+            {
+                return true;
+            }
+
+            fields = [.. listed.Fields.Where(other => !string.Equals(other, field, StringComparison.Ordinal))];
+            return false;
+        }
+        catch (Exception)
+        {
+            // Whatever the vault throws, the read after this one refuses it with its own reason (law 7).
+            return true;
+        }
     }
 
     /// <inheritdoc/>
@@ -324,8 +432,8 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
 
         // Looked up by name rather than carried over from TryResolve, because the vault can be
         // edited while the human is deciding, and the entry they approved is the one identified by
-        // name — not a position in a list read before they answered. One the person picked from several
-        // is the item with its UUID, and only while it still has the name they saw.
+        // name — not a position in a list read before they answered. A name carrying a UUID is that item
+        // alone, and only while it still has the name they saw.
         var entry = Single(
             entries,
             candidate => string.Equals(candidate.GroupPath, name.GroupPath, StringComparison.Ordinal)

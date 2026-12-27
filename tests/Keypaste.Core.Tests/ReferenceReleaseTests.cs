@@ -2,6 +2,7 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AutoType;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
@@ -83,6 +84,8 @@ public sealed class ReferenceReleaseTests : IDisposable
             [
                 new FieldWrite("CHAIN", FieldReferences.To(demo, "STRIPE_KEY"), Protect: false),
                 new FieldWrite("BY_TITLE", "{REF:P@T:Stripe}", Protect: false),
+                new FieldWrite("BY_PATH", "kp:///work/Stripe#Secret%20key", Protect: false),
+                new FieldWrite("THROUGH_PATH", FieldReferences.To(demo, "BY_PATH"), Protect: false),
                 new FieldWrite("LOOP_A", FieldReferences.To(demo, "LOOP_B"), Protect: false),
                 new FieldWrite("LOOP_B", FieldReferences.To(demo, "LOOP_A"), Protect: false),
             ]));
@@ -133,7 +136,7 @@ public sealed class ReferenceReleaseTests : IDisposable
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, _password), (reply.Decision, reply.Method, reply.Value));
         Assert.Equal(1, _channel.Asked);
-        Assert.Equal(("demo", "password → work/Stripe › password"), (_channel.LastPrompt!.ItemTitle, _channel.LastPrompt.Field));
+        Assert.Equal([("demo", "password"), ("Stripe", "password")], _channel.LastAsk!.Keys.Select(key => (key.Title, key.Field.Name)));
         var line = _log.Lines()[^1];
         Assert.Equal("work/demo", line.GetProperty("args").GetProperty("entry").GetString());
         Assert.Equal("password", line.GetProperty("args").GetProperty("field").GetString());
@@ -149,7 +152,7 @@ public sealed class ReferenceReleaseTests : IDisposable
         var chained = await RequestAsync("work/demo", "CHAIN");
 
         Assert.Equal((_secretKey, _secretKey), (reply.Value, chained.Value));
-        Assert.Equal("CHAIN → work/Stripe › Secret key", _channel.LastPrompt!.Field);
+        Assert.Equal([("demo", "CHAIN"), ("demo", "STRIPE_KEY"), ("Stripe", "Secret key")], _channel.LastAsk!.Keys.Select(key => (key.Title, key.Field.Name)));
         Assert.All(_log.Lines()[^2..], line => Assert.EndsWith("[reference to work/Stripe › Secret key; secret: the value]", line.GetProperty("reason").GetString(), StringComparison.Ordinal));
     }
 
@@ -158,10 +161,11 @@ public sealed class ReferenceReleaseTests : IDisposable
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
+        _rules.Rules = TestRules.Open.Letting(FieldType.Text);
         var region = await RequestAsync("work/demo", "REGION");
         var code = await RequestAsync("work/demo", "CODE");
         var signing = await RequestAsync("work/demo", "SIGNING");
-        _rules.Rules = AgentRules.Defaults.Ruling(FieldType.Secret, AccessRule.Block);
+        _rules.Rules = TestRules.Open.Saying(FieldType.Secret, AccessRule.Block);
         var blocked = await RequestAsync("work/demo", "STRIPE_KEY");
 
         Assert.Equal((AuditMethod.Allowed, "eu-west-1"), (region.Method, region.Value));
@@ -178,6 +182,8 @@ public sealed class ReferenceReleaseTests : IDisposable
     [InlineData("MISSING", "is a reference to an item the vault no longer has")]
     [InlineData("LOOP_A", "is a reference that leads back to itself")]
     [InlineData("BY_TITLE", "is a reference keypaste doesn't follow")]
+    [InlineData("BY_PATH", "is a reference keypaste doesn't follow")]
+    [InlineData("THROUGH_PATH", "is a reference keypaste doesn't follow")]
     public async Task A_reference_that_leads_nowhere_is_refused_unasked_and_never_released_as_its_text(string field, string why)
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
@@ -206,11 +212,12 @@ public sealed class ReferenceReleaseTests : IDisposable
     }
 
     [Fact]
-    public async Task The_bridge_must_reach_the_source_too()
+    public async Task The_agent_must_see_the_source_too()
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
-        var reply = await RequestAsync("work/demo", "STRIPE_KEY", ["work/demo"]);
+        _rules.Rules = TestRules.Open.Viewing("work/demo");
+        var reply = await RequestAsync("work/demo", "STRIPE_KEY");
 
         Assert.Equal((AuditMethod.OutOfScope, null), (reply.Method, reply.Value));
         Assert.Equal(0, _channel.Asked);
@@ -243,6 +250,103 @@ public sealed class ReferenceReleaseTests : IDisposable
         Assert.Contains("private key", login.Password.Refusal, StringComparison.Ordinal);
         Assert.Contains("its password holds a reference to work/Stripe › DEPLOY_KEY", plan.Refusal, StringComparison.Ordinal);
         Assert.Empty(plan.Steps);
+    }
+
+    /// <summary>A text that names an item by path alone, as keypaste 1.0.2 kept one, neither gives that item's value nor leaves as its text.</summary>
+    [Fact]
+    public async Task A_reference_without_its_items_ID_gives_nothing_to_a_run_a_share_auto_type_or_a_browser()
+    {
+        const string text = "kp:///work/Stripe#password";
+        var earlier = new EntryName("work", "earlier");
+        _vault.AddEntry(new VaultEntry { GroupPath = earlier.GroupPath, Title = earlier.Title, Username = "me", Password = text });
+        Assert.True(_vault.SetFields(earlier, [new FieldWrite("API_KEY", text)]));
+        Assert.True(_vault.AddTag(earlier, "env:earlier:dev"));
+        _vault.Save();
+
+        var run = EnvResolution.Resolve(_vault, "earlier", "dev", _clock);
+        var named = Resolve("KEY=kp:///work/earlier#API_KEY\n");
+        Assert.Equal(SavedRead.Current, _vault.ReadSavedLogin(_vault.EntryUuid(earlier)!, out var login));
+        using var plan = _vault.PlanAutoType(earlier, string.Empty, _clock)!;
+
+        Assert.NotEqual(EnvOutcome.Resolved, run.Outcome);
+        Assert.Contains("doesn't follow", Assert.Single(run.Problems).Reason, StringComparison.Ordinal);
+        Assert.Contains("doesn't follow", Assert.Single(named.Problems).Reason, StringComparison.Ordinal);
+        Assert.Empty(run.Variables);
+        Assert.Empty(named.Variables);
+        Assert.Null(login!.Password.Value);
+        Assert.Contains("doesn't follow", login.Password.Refusal, StringComparison.Ordinal);
+        Assert.Contains("doesn't follow", plan.Refusal, StringComparison.Ordinal);
+        Assert.Empty(plan.Steps);
+        Assert.All(["password", "API_KEY"], field => Assert.Contains("doesn't follow", ShareService.Unshareable(_vault, earlier, ShareContents.OfWord(field)), StringComparison.Ordinal));
+
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        foreach (var field in new[] { "password", "API_KEY" })
+        {
+            var reply = await RequestAsync("work/earlier", field);
+            Assert.Equal((AuditMethod.Unfillable, null), (reply.Method, reply.Value));
+        }
+
+        Assert.Equal(0, _channel.Asked);
+    }
+
+    /// <summary>
+    /// The vault's format leaves some control characters out of a value it keeps as plain text. A text is judged as it would read back, one
+    /// that would change isn't taken as plain text, and a protected value comes back as it was given.
+    /// </summary>
+    [Theory]
+    [InlineData("{RE\u0001F:P@I:<id>}")]
+    [InlineData("kp:/\u0001//work/Stripe?id=<id>#password")]
+    public void A_text_that_would_read_back_as_a_reference_is_judged_as_one_and_never_becomes_one(string written)
+    {
+        var value = written.Replace("<id>", _vault.EntryUuid(_stripe), StringComparison.Ordinal);
+
+        Assert.False(FieldReferences.IsReference(value));
+        Assert.True(KeePassPlaceholders.StandsForAnotherValue(value));
+
+        Assert.True(_vault.SetFields(_demo, [new FieldWrite("KEPT", value, Protect: true)]));
+        _vault.Save();
+        Assert.Equal(value, Kept("KEPT"));
+
+        Assert.Throws<VaultException>(() => _vault.SetFields(_demo, [new FieldWrite("PLAIN", value, Protect: false)]));
+        _vault.Save();
+        Assert.Null(Kept("PLAIN"));
+
+        string? Kept(string field)
+        {
+            using var reopened = Vault.OpenReadOnly(VaultPath, EnvStoreTests.MasterPassword);
+            return reopened.ReadField(_demo, field);
+        }
+    }
+
+    /// <summary>What Copy reference puts on the clipboard works wherever a person may paste a reference: a field, a project's variable, a share and a run.</summary>
+    [Fact]
+    public void A_copied_reference_works_in_a_field_a_variable_a_share_and_a_run()
+    {
+        var copied = KpReferences.ForEntry(_stripe with { Uuid = _vault.EntryUuid(_stripe) })!;
+        SetFields field = new(_demo, [new FieldWrite("PASTED", copied)]);
+
+        Assert.True(field.TryValidate(out var reason), reason);
+        Assert.True(_vault.SetFields(_demo, field.Fields));
+        Assert.Null(new EnvStore(_vault).Set("pasted", "dev", "API_KEY", copied).Refusal);
+        _vault.Save();
+
+        Assert.Equal(_password, _vault.FollowReference(_demo, "PASTED")!.Value);
+        Assert.Equal(_password, Assert.Single(EnvResolution.Resolve(_vault, "pasted", "dev", _clock).Variables).Value);
+        Assert.Equal(_stripe, ShareTarget.Resolve(_vault, copied, out _));
+        Assert.Equal(_password, Assert.Single(Resolve($"KEY={copied}\n").Variables).Value);
+    }
+
+    [Theory]
+    [InlineData("kp:///work/Stripe#STRIPE_KEY")]
+    [InlineData("kp://acme-api/dev/STRIPE_KEY")]
+    public void An_edit_or_a_project_variable_given_a_reference_without_its_items_ID_is_refused(string text)
+    {
+        Assert.False(new SetFields(_demo, [new FieldWrite("LINK", text)]).TryValidate(out var reason));
+        Assert.Contains("without its item's ID", reason, StringComparison.Ordinal);
+
+        var plan = new EnvStore(_vault).Plan("acme-api", "dev", [new("LINK", text)]);
+        Assert.Contains("without its item's ID", plan.Refusal, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -310,7 +414,7 @@ public sealed class ReferenceReleaseTests : IDisposable
     public async Task A_placeholder_reaching_another_item_through_a_reference_is_refused_to_agents_and_runs(string field)
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _rules.Rules = AgentRules.Defaults.WithRun(_agent, run: true);
+        _rules.Rules = TestRules.Open;
 
         var reply = await RequestAsync("work/acme-api variables", field, ["work/acme-api variables"]);
         var run = await RunAsync([field]);
@@ -328,7 +432,7 @@ public sealed class ReferenceReleaseTests : IDisposable
     public async Task An_agents_run_is_decided_by_each_source_and_its_line_names_both_fields()
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _rules.Rules = AgentRules.Defaults.WithRun(_agent, run: true);
+        _rules.Rules = TestRules.Open;
 
         var run = await RunAsync(["STRIPE_KEY", "STRIPE_CODE"]);
         var signing = await RunAsync(["SIGNING_KEY"]);
@@ -338,10 +442,84 @@ public sealed class ReferenceReleaseTests : IDisposable
         var reason = _log.Lines().Single(line => line.GetProperty("decision").GetString() == "granted").GetProperty("reason").GetString();
         Assert.Contains("STRIPE_KEY → work/Stripe › Secret key secret: the value", reason, StringComparison.Ordinal);
         Assert.Contains("STRIPE_CODE → work/Stripe › GITHUB_2FA one-time code: current code only", reason, StringComparison.Ordinal);
-        Assert.Equal(["work/Stripe › Secret key", "work/Stripe › GITHUB_2FA"], _channel.LastRunPrompt!.Variables.Select(variable => variable.Source));
+        Assert.Equal([("STRIPE_KEY", "STRIPE_KEY"), ("Secret key", "Secret key"), ("STRIPE_CODE", "STRIPE_CODE"), ("GITHUB_2FA", "GITHUB_2FA")], _channel.LastAsk!.Keys.Select(key => (key.Name, key.Field.Name)));
         Assert.Contains("reference to work/Stripe › DEPLOY_KEY, which is a private key", signing.Reason, StringComparison.Ordinal);
         Assert.Empty(signing.Set.Variables);
         Assert.Equal(1, _channel.Asked);
+    }
+
+    /// <summary>What is said of an environment holds for a variable whose value is a reference, whatever is said of its source.</summary>
+    [Theory]
+    [InlineData(AccessRule.Block, AuditMethod.Blocked, 0)]
+    [InlineData(AccessRule.Ask, AuditMethod.Prompt, 1)]
+    public async Task What_is_said_of_an_environment_holds_for_a_variable_that_is_a_reference(AccessRule said, AuditMethod expected, int asked)
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _rules.Rules = TestRules.Open
+            .Saying(AccessActions.Read | AccessActions.Use, AccessRule.Allow)
+            .Saying(AccessActions.Read | AccessActions.Use, said, new AccessPlace { Stages = StageKind.Development }, agent: _agent);
+
+        var run = await RunAsync(["STRIPE_KEY"]);
+        var askedByRun = _channel.Asked;
+        var read = await RequestAsync("work/acme-api variables", "STRIPE_KEY");
+
+        Assert.Equal((expected, asked), (run.Method, askedByRun));
+        Assert.Equal((expected, asked * 2), (read.Method, _channel.Asked));
+    }
+
+    /// <summary>
+    /// What is said of an environment is no yes for an item outside it, so a run with a key that links to one asks each time, whichever of its
+    /// other keys it uses, and offers no Always allow. A run without that key doesn't ask, nor any once the linked field is said to need no question.
+    /// </summary>
+    [Fact]
+    public async Task A_yes_for_an_environment_still_asks_about_a_key_that_links_out_of_it()
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        Assert.True(_vault.SetFields(_variables, [new FieldWrite("PLAIN_KEY", "plain", Protect: true, FieldType.Secret)]));
+        _vault.Save();
+        _rules.Rules = TestRules.Open.Saying(AccessActions.Use, AccessRule.Allow, new AccessPlace { Stages = StageKind.Development }, agent: _agent);
+
+        var plain = await RunAsync(["PLAIN_KEY"]);
+        var askedByPlain = _channel.Asked;
+        var first = await RunAsync(["PLAIN_KEY", "STRIPE_KEY"]);
+        var second = await RunAsync(["PLAIN_KEY", "STRIPE_KEY"]);
+
+        Assert.Equal((AuditMethod.Allowed, 0), (plain.Method, askedByPlain));
+        Assert.Equal((AuditMethod.Prompt, AuditMethod.Prompt, 2), (first.Method, second.Method, _channel.Asked));
+        Assert.Empty(AgentYes.Sizes(_channel.LastAsk!, _channel.Questions[^1].Access, _clock.GetUtcNow()));
+
+        _rules.Rules = _rules.Rules.SayingIn(_vault, AccessActions.Use, AccessRule.Allow, new AccessPlace { Item = _vault.EntryUuid(_stripe)!.ToLowerInvariant(), Field = "Secret key" }, _agent);
+
+        Assert.Equal((AuditMethod.Allowed, 2), ((await RunAsync(["PLAIN_KEY", "STRIPE_KEY"])).Method, _channel.Asked));
+    }
+
+    /// <summary>A reference to a reference is decided as each of them, so a never on the one in between holds.</summary>
+    [Fact]
+    public async Task What_is_said_of_a_reference_holds_for_one_that_leads_through_it()
+    {
+        _rules.Rules = TestRules.Open
+            .SayingIn(_vault, AccessActions.Read, AccessRule.Allow, new AccessPlace())
+            .SayingIn(_vault, AccessActions.Read, AccessRule.Block, new AccessPlace { Item = _vault.EntryUuid(_demo)!.ToLowerInvariant(), Field = "STRIPE_KEY" });
+
+        var through = await RequestAsync("work/demo", "CHAIN");
+        var beside = await RequestAsync("work/demo", "password");
+
+        Assert.Equal((AuditMethod.Blocked, null), (through.Method, through.Value));
+        Assert.Equal((AuditMethod.Allowed, _password), (beside.Method, beside.Value));
+        Assert.Equal(0, _channel.Asked);
+    }
+
+    /// <summary>A yes to a field that is a reference gives several items' fields, so it is for this one time.</summary>
+    [Fact]
+    public async Task A_yes_to_a_reference_is_for_one_time()
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        var first = await RequestAsync("work/demo", "CHAIN");
+        var again = await RequestAsync("work/demo", "CHAIN");
+
+        Assert.Equal((_secretKey, _secretKey, 2), (first.Value, again.Value, _channel.Asked));
+        Assert.All(_channel.Questions, question => Assert.Empty(AgentYes.Sizes(question.Ask, question.Access, _clock.GetUtcNow())));
     }
 
     private async ValueTask<RunReply> RunAsync(IReadOnlyList<string> keys)
@@ -382,17 +560,14 @@ public sealed class ReferenceReleaseTests : IDisposable
         var stripe = _stripe with { Uuid = _vault.EntryUuid(_stripe) };
         var link = new EntryName("work", "Links");
         _vault.AddEntry(new VaultEntry { GroupPath = link.GroupPath, Title = link.Title });
-        _vault.AddEntry(new VaultEntry { GroupPath = "twins", Title = "Twin" });
-        _vault.AddEntry(new VaultEntry { GroupPath = "twins", Title = "Twin" });
         var own = link with { Uuid = _vault.EntryUuid(link) };
         List<FieldWrite> links =
         [
             new("GONE", _missing),
-            new("GONE_BY_NAME", "kp:///work/Closed#API_KEY"),
             new("NO_FIELD", FieldReferences.To(stripe, "Old key")),
             new("THROUGH", FieldReferences.To(own, "NO_FIELD")),
             new("LOOP", FieldReferences.To(own, "LOOP")),
-            new("TWINS", "kp:///twins/Twin#API_KEY"),
+            new("BY_PATH", "kp:///work/Stripe#Secret%20key"),
             new("SEARCH", "{REF:P@T:Stripe}"),
             new("WORKS", FieldReferences.To(stripe, "Secret key")),
         ];
@@ -402,19 +577,18 @@ public sealed class ReferenceReleaseTests : IDisposable
 
         FollowedReference Follow(string field) => _vault.FollowReference(link, field)!;
 
-        Assert.Equal((ReferenceProblem.ItemGone, new ReferenceTarget("00000000000000000000000000000000", null, "password")), (Follow("GONE").Problem, Follow("GONE").Missing));
-        Assert.Equal((ReferenceProblem.ItemGone, new ReferenceTarget(null, new EntryName("work", "Closed"), "API_KEY")), (Follow("GONE_BY_NAME").Problem, Follow("GONE_BY_NAME").Missing));
+        Assert.Equal((ReferenceProblem.ItemGone, new ReferenceTarget("00000000000000000000000000000000", "password")), (Follow("GONE").Problem, Follow("GONE").Missing));
         Assert.All(["NO_FIELD", "THROUGH"], field =>
-            Assert.Equal((ReferenceProblem.FieldGone, new ReferenceTarget(stripe.Uuid, null, "Old key"), stripe), (Follow(field).Problem, Follow(field).Missing, Follow(field).Lacking)));
+            Assert.Equal((ReferenceProblem.FieldGone, new ReferenceTarget(stripe.Uuid!, "Old key"), stripe), (Follow(field).Problem, Follow(field).Missing, Follow(field).Lacking)));
         Assert.Equal(
-            [ReferenceProblem.Loop, ReferenceProblem.SeveralItems, ReferenceProblem.NotFollowed, ReferenceProblem.TooLong, ReferenceProblem.None],
-            new[] { "LOOP", "TWINS", "SEARCH", "STEP_0", "WORKS" }.Select(field => Follow(field).Problem));
-        Assert.All(["LOOP", "TWINS", "SEARCH", "STEP_0", "WORKS"], field => Assert.Null(Follow(field).Missing));
+            [ReferenceProblem.Loop, ReferenceProblem.NotFollowed, ReferenceProblem.NotFollowed, ReferenceProblem.TooLong, ReferenceProblem.None],
+            new[] { "LOOP", "BY_PATH", "SEARCH", "STEP_0", "WORKS" }.Select(field => Follow(field).Problem));
+        Assert.All(["LOOP", "BY_PATH", "SEARCH", "STEP_0", "WORKS"], field => Assert.Null(Follow(field).Missing));
     }
 
     private EnvResolved Resolve(string text)
     {
-        Assert.True(EnvReferenceFile.TryParse(System.Text.Encoding.UTF8.GetBytes(text), out var document));
+        var document = ReferenceDocuments.Of(text);
         return EnvReferenceResolution.Resolve(_vault, document, _clock);
     }
 

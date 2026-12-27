@@ -143,21 +143,6 @@ internal sealed class StorageProviderPicker(TopLevel top) : IVaultFilePicker
     private async Task<IStorageFolder?> StartIn(string? folder) =>
         folder is not null && System.IO.Directory.Exists(folder) ? await top.StorageProvider.TryGetFolderFromPathAsync(folder).ConfigureAwait(true) : null;
 
-    public async Task<string?> PickReferenceFileAsync(string suggestedName, string? directory)
-    {
-        var start = directory is null ? null : await top.StorageProvider.TryGetFolderFromPathAsync(directory).ConfigureAwait(true);
-
-        var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
-            Title = Strings.ExportEnvKeypaste,
-            SuggestedFileName = suggestedName,
-            SuggestedStartLocation = start,
-            ShowOverwritePrompt = true,
-        }).ConfigureAwait(true);
-
-        return file?.TryGetLocalPath();
-    }
-
     public async Task<string?> PickAttachmentAsync()
     {
         // No type filter: an attachment can be any file.

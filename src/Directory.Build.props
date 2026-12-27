@@ -4,12 +4,12 @@
 
   <!-- The architecture rules the compiler holds: each project's BannedSymbols.txt and the shared lists named here. -->
   <PropertyGroup>
-    <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Core'">NoNetwork;OneUpperCase</KeypasteBans>
+    <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Core'">NoNetwork;OneUpperCase;NoVaultPath</KeypasteBans>
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Infrastructure'">OneUpperCase</KeypasteBans>
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Desktop'">NoKeePassLib;NoNetwork;NoFileWrites</KeypasteBans>
-    <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Cli'">NoKeePassLib;NoNetwork;NoCrashReports;NoFileWrites</KeypasteBans>
-    <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Mcp'">NoKeePassLib;NoNetwork;NoCrashReports;NoVault;NoFileWrites</KeypasteBans>
-    <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Browser'">NoKeePassLib;NoNetwork;NoCrashReports;NoVault;NoFileWrites</KeypasteBans>
+    <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Cli'">NoKeePassLib;NoNetwork;NoCrashReports;NoFileWrites;NoVaultPath</KeypasteBans>
+    <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Mcp'">NoKeePassLib;NoNetwork;NoCrashReports;NoVault;NoFileWrites;NoVaultPath</KeypasteBans>
+    <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Browser'">NoKeePassLib;NoNetwork;NoCrashReports;NoVault;NoFileWrites;NoVaultPath</KeypasteBans>
   </PropertyGroup>
 
   <!-- Infrastructure is a submodule; the product owns its lock file. -->

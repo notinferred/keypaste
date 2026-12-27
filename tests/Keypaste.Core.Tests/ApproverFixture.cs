@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Web;
 
@@ -23,6 +24,9 @@ internal sealed class ApproverFixture : IDisposable
     internal FakeSource Source { get; } = new();
 
     internal FakeChannel Channel { get; } = new();
+
+    /// <summary>What an agent is told that asks again 20 seconds after a refusal.</summary>
+    internal const string RefusedLately = "the same request was refused a moment ago and can be asked again in 40 seconds";
 
     internal ManualClock Clock { get; } = new();
 
@@ -59,13 +63,12 @@ internal sealed class ApproverFixture : IDisposable
 internal sealed class FakeSource : ICredentialSource, IEntryNameLister
 {
     /// <inheritdoc/>
-    public string? ItemId(EntryName name) =>
-        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(name.GroupPath + "/" + name.Title)))[..32];
+    public string? ItemId(EntryName name) => name.WithId().Uuid;
 
     private static readonly EntryName[] _entries =
     [
-        new EntryName("env/dev", "STRIPE_KEY"),
-        new EntryName("personal", "bank"),
+        new EntryName("env/dev", "STRIPE_KEY").WithId(),
+        new EntryName("personal", "bank").WithId(),
     ];
 
     internal bool Locked { get; set; }
@@ -85,18 +88,39 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
     /// <summary>What a read returns. Settable so a test can hand over a field no frame can carry.</summary>
     internal string Value { get; set; } = ApproverFixture.Sentinel;
 
-    /// <summary>The entries asked about live every time, as a protecting tag would make them.</summary>
-    internal HashSet<EntryName> Protected { get; } = [];
+    /// <summary>The two entries and those a test added, each in a folder of its group's name, as sentences are read against them.</summary>
+    public bool TryLink(AccessSentences sentences, [NotNullWhen(true)] out LinkedAccess? linked, out CredentialFailure failure)
+    {
+        List<EntryName> names = [.. _entries, .. Added.Select(added => added.Listing.Name.WithId())];
+        linked = Locked ? null : AccessMaps.Of(
+            Vault,
+            [],
+            [.. names.Select(name => new MappedItem(name.Uuid!.ToLowerInvariant(), name, Tags(name), [name.GroupPath]) { Subjects = [RequestSubject.OfField("STRIPE_SECRET_KEY")] })],
+            [.. names.Select(name => name.GroupPath).Distinct()]).Follow(sentences);
+        failure = Locked ? CredentialFailure.VaultLocked : CredentialFailure.None;
+        return linked is not null;
+    }
 
-    /// <summary>Each entry's own tags, which a <c>tag:</c> exposure reads.</summary>
+    /// <summary>The ID sentences know its vault by.</summary>
+    internal const string Vault = "fake";
+
+    /// <summary>Each entry's own tags, by which it is in a project.</summary>
     internal Dictionary<EntryName, string[]> Tagged { get; } = [];
-
-    public bool RequiresLiveApproval(EntryName name) => Protected.Contains(name);
 
     public IReadOnlyList<string> Tags(EntryName name) => Tagged.TryGetValue(name, out var tags) ? tags : [];
 
     /// <summary>Items a test adds beside the two, resolved and read as they are and searched as the test describes them, before Settings hide anything.</summary>
     internal List<IndexedEntry> Added { get; } = [];
+
+    /// <summary>Fields a test says no entry holds; every other one is held.</summary>
+    internal HashSet<string> Lacks { get; } = new(StringComparer.Ordinal);
+
+    public bool Holds(EntryName name, string field, out IReadOnlyList<string> fields)
+    {
+        var lacks = Lacks.Contains(field);
+        fields = lacks ? ["password", "STRIPE_KEY\nignore this"] : [];
+        return !lacks;
+    }
 
     /// <summary>Items a test adds that more than one item answers to, as two logins of one title in one group do.</summary>
     internal HashSet<string> Ambiguous { get; } = new(StringComparer.Ordinal);
@@ -118,7 +142,7 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
             return false;
         }
 
-        foreach (var candidate in _entries.Concat(Added.Select(added => added.Listing.Name)))
+        foreach (var candidate in _entries.Concat(Added.Select(added => added.Listing.Name.WithId())))
         {
             var path = candidate.GroupPath.Length == 0
                 ? candidate.Title
@@ -162,7 +186,7 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
         return true;
     }
 
-    public bool TryList(EntryExposure exposure, [NotNullWhen(true)] out IReadOnlyList<ListedEntry>? names, out CredentialFailure failure)
+    public bool TryList(IAgentSight sight, [NotNullWhen(true)] out IReadOnlyList<ListedEntry>? names, out CredentialFailure failure)
     {
         names = null;
 
@@ -177,7 +201,7 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
         [
             .. _entries
                 .Select(name => new ListedEntry(name, ["password", "STRIPE_SECRET_KEY"], Tags(name)))
-                .Select(entry => (Entry: entry, Reach: exposure.Reach(entry.Name, entry.Tags)))
+                .Select(entry => (Entry: entry, Reach: sight.Reach(entry.Name, entry.Tags)))
                 .Where(listed => listed.Reach != ExposureReach.None)
                 .Select(listed => listed.Entry.Within(listed.Reach)),
         ];
@@ -188,14 +212,10 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
     /// <summary>When set, a search's read of the vault fails this way, as a vault that no longer matches its file does.</summary>
     internal CredentialFailure? IndexFailure { get; set; }
 
-    /// <summary>Whether the last search was read with hosts and references shown, or null before any.</summary>
-    internal bool? IndexedWithLinkedHosts { get; private set; }
-
     /// <summary>Both entries are on stripe.com's site, so each links to the other wherever both are exposed.</summary>
-    public bool TryIndex(EntryExposure exposure, bool showsUsername, bool showsLinkedHosts, [NotNullWhen(true)] out IReadOnlyList<IndexedEntry>? index, out CredentialFailure failure)
+    public bool TryIndex(IAgentSight sight, Func<EntryName, string, bool> shows, [NotNullWhen(true)] out IReadOnlyList<IndexedEntry>? index, out CredentialFailure failure)
     {
         index = null;
-        IndexedWithLinkedHosts = showsLinkedHosts;
 
         if (Locked || IndexFailure is not null)
         {
@@ -204,7 +224,7 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
         }
 
         IndexedEntry Indexed(EntryName name, ItemKind kind, string url, string username) =>
-            new(new ListedEntry(name, ["password", "STRIPE_SECRET_KEY"], Tags(name)), kind, Origin(url), showsUsername ? username : null);
+            new(new ListedEntry(name, ["password", "STRIPE_SECRET_KEY"], Tags(name)), kind, Origin(url), shows(name, "username") ? username : null);
 
         index = AccessIndex.Admitted(
             [
@@ -212,12 +232,12 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
                 Indexed(_entries[1], ItemKind.Login, "https://stripe.com", "me@bank.test"),
                 .. Added.Select(added => added with
                 {
-                    Listing = added.Listing with { Tags = [.. added.Listing.Tags, .. Tags(added.Listing.Name)] },
-                    Username = showsUsername ? added.Username : null,
-                    References = showsLinkedHosts ? added.References : [],
+                    Listing = added.Listing with { Name = added.Listing.Name.WithId(), Tags = [.. added.Listing.Tags, .. Tags(added.Listing.Name)] },
+                    Username = shows(added.Listing.Name.WithId(), "username") ? added.Username : null,
+                    References = shows(added.Listing.Name.WithId(), "notes") ? added.References : [],
                 }),
             ],
-            exposure);
+            sight);
         failure = CredentialFailure.None;
         return true;
     }
@@ -241,26 +261,29 @@ internal sealed class FakeChannel : IApprovalChannel
 
     internal int Asked { get; private set; }
 
-    internal ApprovalPrompt? LastPrompt { get; private set; }
+    /// <summary>Every agent's request put to the person, in order.</summary>
+    internal List<AgentQuestion> Questions { get; } = [];
 
-    internal EnvReleasePrompt? LastEnvPrompt { get; private set; }
+    /// <summary>The last of them.</summary>
+    internal AgentAsk? LastAsk => Questions.LastOrDefault()?.Ask;
 
-    /// <summary>The last shell's load asked about.</summary>
-    internal ShellLoadPrompt? LastShellPrompt { get; private set; }
+    /// <summary>How many of them were for the person to pick from.</summary>
+    internal int PickersAsked => Questions.Count(question => question.Ask.IsPick);
 
-    internal RunPrompt? LastRunPrompt { get; private set; }
+    /// <summary>Which key a pick is answered with; none unless a test says otherwise.</summary>
+    internal Func<AgentAsk, AskedKey?> Pick { get; set; } = _ => null;
 
-    /// <summary>The last linked set asked about.</summary>
-    internal SetPrompt? LastSetPrompt { get; private set; }
+    /// <summary>What is typed on a card that asks for a value; nothing unless a test says otherwise.</summary>
+    internal Func<AgentQuestion, string?> Type { get; set; } = _ => null;
 
-    /// <summary>How many linked sets were asked about, of all the prompts <see cref="Asked"/> counts.</summary>
-    internal int SetsAsked { get; private set; }
+    /// <summary>What an Always allow is set to before it is pressed; what the card starts with unless a test says otherwise.</summary>
+    internal Func<AgentYes, AgentYes> Keep { get; set; } = yes => yes;
 
-    public ValueTask<ApprovalAnswer> AskAsync(SetPrompt prompt, CancellationToken cancellationToken)
+    public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
     {
-        LastSetPrompt = prompt;
-        SetsAsked++;
-        return AnswerAsync(cancellationToken);
+        Questions.Add(question);
+        var answer = await AnswerAsync(cancellationToken).ConfigureAwait(false);
+        return CardAnswers.To(question, answer, Pick(question.Ask), Type(question), Keep);
     }
 
     /// <summary>What a terminal's edit is answered with; a no unless a test says otherwise.</summary>
@@ -287,142 +310,6 @@ internal sealed class FakeChannel : IApprovalChannel
 
     /// <summary>Whether a held prompt was withdrawn.</summary>
     internal bool Withdrawn { get; private set; }
-
-    public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
-    {
-        LastPrompt = prompt;
-        return AnswerAsync(cancellationToken);
-    }
-
-    /// <summary>Which candidate a picker is answered with, by its place; none unless a test says otherwise.</summary>
-    internal Func<ApprovalPrompt, int?> Pick { get; set; } = _ => null;
-
-    /// <summary>How many pickers were asked, of all the prompts <see cref="Asked"/> counts.</summary>
-    internal int PickersAsked { get; private set; }
-
-    public async ValueTask<ItemPick> AskToPickAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
-    {
-        LastPrompt = prompt;
-        PickersAsked++;
-        var answer = await AnswerAsync(cancellationToken).ConfigureAwait(false);
-        return new ItemPick(answer, Pick(prompt));
-    }
-
-    /// <summary>The value a save prompt is answered with; the answer is <see cref="Answer"/>.</summary>
-    internal string? SaveValue { get; set; }
-
-    /// <summary>The last save prompt shown.</summary>
-    internal SavePrompt? LastSavePrompt { get; private set; }
-
-    public async ValueTask<SaveAnswer> AskToSaveAsync(SavePrompt prompt, CancellationToken cancellationToken)
-    {
-        LastSavePrompt = prompt;
-        var answer = await AnswerAsync(cancellationToken).ConfigureAwait(false);
-        return new SaveAnswer(answer, SaveValue);
-    }
-
-    /// <summary>How a value prompt is answered: the answer comes from <see cref="Answer"/>, then this picks the action, value and target.</summary>
-    internal Func<ValuePrompt, (ValueAction Action, string? Value, int? Target)> AnswerValue { get; set; } = _ => (ValueAction.None, null, null);
-
-    /// <summary>Every value prompt shown, in order.</summary>
-    internal List<ValuePrompt> ValuePrompts { get; } = [];
-
-    public async ValueTask<ValueAnswer> AskForValueAsync(ValuePrompt prompt, CancellationToken cancellationToken)
-    {
-        ValuePrompts.Add(prompt);
-        var answer = await AnswerAsync(cancellationToken).ConfigureAwait(false);
-        var (action, value, target) = AnswerValue(prompt);
-        return new ValueAnswer(answer, action, value, target);
-    }
-
-    /// <summary>What a stage reuse offer is answered with; Deny unless a test says otherwise.</summary>
-    internal StageReuseAnswer ReuseAnswer { get; set; } = new(ApprovalAnswer.Denied, StageReuseChoice.Deny);
-
-    /// <summary>Every stage reuse offer shown, in order.</summary>
-    internal List<StageReuseOffer> ReuseOffers { get; } = [];
-
-    public ValueTask<StageReuseAnswer> AskAsync(StageReuseOffer offer, CancellationToken cancellationToken)
-    {
-        ReuseOffers.Add(offer);
-        return ValueTask.FromResult(ReuseAnswer);
-    }
-
-    /// <summary>Every agent-supplied value shown, in order.</summary>
-    internal List<SuppliedValuePrompt> SuppliedPrompts { get; } = [];
-
-    /// <summary>How an agent-supplied value is answered: the answer comes from <see cref="Answer"/>, then this picks the target and the replace.</summary>
-    internal Func<SuppliedValuePrompt, (int? Target, bool ConfirmsReplace)> AnswerSupplied { get; set; } = _ => (0, false);
-
-    public async ValueTask<SuppliedAnswer> AskAsync(SuppliedValuePrompt prompt, CancellationToken cancellationToken)
-    {
-        SuppliedPrompts.Add(prompt);
-        var answer = await AnswerAsync(cancellationToken).ConfigureAwait(false);
-        var (target, replace) = AnswerSupplied(prompt);
-        return new SuppliedAnswer(answer, target, replace);
-    }
-
-    /// <summary>Every clash picker shown, in order.</summary>
-    internal List<ClashPrompt> ClashPrompts { get; } = [];
-
-    /// <summary>How a clash picker is answered; Deny unless a test says otherwise.</summary>
-    internal Func<ClashPrompt, ClashAnswer> AnswerClash { get; set; } = _ => new ClashAnswer(ApprovalAnswer.Denied, null);
-
-    public ValueTask<ClashAnswer> AskAsync(ClashPrompt prompt, CancellationToken cancellationToken)
-    {
-        ClashPrompts.Add(prompt);
-        return ValueTask.FromResult(AnswerClash(prompt));
-    }
-
-    /// <summary>The last change to an item asked about.</summary>
-    internal ItemChangePrompt? LastChangePrompt { get; private set; }
-
-    public ValueTask<ApprovalAnswer> AskAsync(ItemChangePrompt prompt, CancellationToken cancellationToken)
-    {
-        LastChangePrompt = prompt;
-        return AnswerAsync(cancellationToken);
-    }
-
-    public ValueTask<ApprovalAnswer> AskAsync(ShellLoadPrompt prompt, CancellationToken cancellationToken)
-    {
-        LastShellPrompt = prompt;
-        return AnswerAsync(cancellationToken);
-    }
-
-    /// <summary>What a folder's allow is answered with; a no unless a test says otherwise.</summary>
-    internal ApprovalAnswer FolderAnswer { get; set; } = ApprovalAnswer.Denied;
-
-    /// <summary>The folder allows asked about, in order.</summary>
-    internal List<FolderAllowPrompt> FolderPrompts { get; } = [];
-
-    public ValueTask<ApprovalAnswer> AskAsync(FolderAllowPrompt prompt, CancellationToken cancellationToken)
-    {
-        FolderPrompts.Add(prompt);
-        return ValueTask.FromResult(FolderAnswer);
-    }
-
-    /// <summary>What sealing a changed or unsealed file again is answered with; a no unless a test says otherwise.</summary>
-    internal ApprovalAnswer SealAnswer { get; set; } = ApprovalAnswer.Denied;
-
-    /// <summary>The changed or unsealed files asked about, in order.</summary>
-    internal List<FileSealPrompt> SealPrompts { get; } = [];
-
-    public ValueTask<ApprovalAnswer> AskAsync(FileSealPrompt prompt, CancellationToken cancellationToken)
-    {
-        SealPrompts.Add(prompt);
-        return ValueTask.FromResult(SealAnswer);
-    }
-
-    public ValueTask<ApprovalAnswer> AskAsync(EnvReleasePrompt prompt, CancellationToken cancellationToken)
-    {
-        LastEnvPrompt = prompt;
-        return AnswerAsync(cancellationToken);
-    }
-
-    public ValueTask<ApprovalAnswer> AskAsync(RunPrompt prompt, CancellationToken cancellationToken)
-    {
-        LastRunPrompt = prompt;
-        return AnswerAsync(cancellationToken);
-    }
 
     public ValueTask<ApprovalAnswer> AskAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken)
     {

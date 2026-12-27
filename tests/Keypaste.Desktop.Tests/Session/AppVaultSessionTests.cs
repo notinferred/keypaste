@@ -329,6 +329,27 @@ public sealed class AppVaultSessionTests
         Assert.Equal(0, locks);
     }
 
+    /// <summary>A lock closes the copy under a read that takes too long, which then answers as for a locked vault.</summary>
+    [Fact]
+    public void A_read_the_lock_closed_the_copy_under_answers_as_locked()
+    {
+        using var fixture = new TempVault();
+        var clock = new ManualClock(AppClock.Start);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock);
+        Unlock(session, fixture.Path_, TempVault.Password);
+
+        var read = session.Read<int?>(
+            vault =>
+            {
+                session.Lock(VaultLockReason.Manual);
+                clock.Advance(VaultReads.FinishWithin);
+                return vault.ReadEntries().Count;
+            },
+            null);
+
+        Assert.Null(read);
+    }
+
     [Fact]
     public void Opening_a_second_vault_closes_the_first_and_says_so()
     {

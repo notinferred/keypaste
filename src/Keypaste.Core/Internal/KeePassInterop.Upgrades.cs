@@ -25,23 +25,70 @@ internal sealed partial class KeePassInterop
 
     /// <summary>
     /// Converts, in memory, every shape an earlier format or another program wrote into the current one and writes the current format
-    /// version: retired type tokens and kind names, untyped fields, variables leaving home items with the records and references naming them.
+    /// version: retired type tokens and kind names, untyped fields, variables leaving home items with the records and references naming them, and an ID for each project, stage and tagged item. It protects every value of a project, so a copy to be merged reads as the vault does.
     /// </summary>
+    /// <param name="into">The vault this copy is to be merged into, or null (<see cref="SplitHomeItems"/>).</param>
     /// <returns>What changed.</returns>
-    internal VaultShapeChanges ConvertShapes()
+    /// <remarks>
+    /// Nothing here is a person's edit, so nothing here is dated now, which would make an old copy's names, notes and records the later ones
+    /// in a merge: every group keeps its times, the vault's own only a second later so the version reaches another copy.
+    /// </remarks>
+    internal VaultShapeChanges ConvertShapes(KeePassInterop? into = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        List<(PwGroup Group, DateTime Changed, DateTime Used)> times = GroupsOf(_database).ConvertAll(group => (group, group.LastModificationTime, group.LastAccessTime));
         var earlier = (FormatVersion ?? 0) < VaultFormat.Current;
+        var adopted = AdoptUpgradeBin();
+        var seeds = earlier ? ReadProjectIdSeeds() : null;
         var renamed = RenameRetiredTokens();
         var kinds = RenameFormerKinds();
         var typed = GuessUntypedFields();
-        var moved = SplitHomeItems(out var retired);
-        Projects.ProjectRecords.FollowSplit(ReadProjectRecords(), moved, WriteProjectRecord);
-        var references = FollowSplitReferences(moved);
+        var split = SplitHomeItems(into);
+        List<SplitVariable> followed = [.. split.Moved, .. split.Settled];
+        Projects.ProjectRecords.FollowSplit(ReadProjectRecords(), followed, WriteConvertedRecord);
+        var references = FollowSplitReferences(followed);
+
+        if (seeds is not null)
+        {
+            GiveProjectIds(seeds);
+        }
+
+        ProtectProjectValues();
         WriteFormatVersion();
 
-        return new VaultShapeChanges(earlier, renamed, typed, moved.Count, retired, references) { KindsRenamed = kinds, Moved = moved };
+        foreach (var (group, changed, used) in times)
+        {
+            group.LastModificationTime = changed;
+            group.LastAccessTime = used;
+        }
+
+        if (earlier)
+        {
+            _database.RootGroup.LastModificationTime = After([_database.RootGroup.LastModificationTime]);
+        }
+
+        return new VaultShapeChanges(earlier, renamed, typed, split.Moved.Count, split.Retired, references) { KindsRenamed = kinds, Moved = split.Moved, EnvRecorded = split.Recorded, TrashAdopted = adopted };
+    }
+
+    /// <summary>Writes a project's record as the upgrade does (<see cref="WriteProjectRecord"/>), one it changes dated a second after the version before.</summary>
+    private bool WriteConvertedRecord(Guid? entry, string title, IReadOnlyDictionary<string, string> fields)
+    {
+        PwEntry? kept = entry is { } id ? _database.RootGroup.FindEntry(ToPwUuid(id), true) : null;
+        DateTime? before = kept?.LastModificationTime;
+
+        if (!WriteProjectRecord(entry, title, fields))
+        {
+            return false;
+        }
+
+        if (kept is not null && before is { } changed)
+        {
+            kept.LastModificationTime = changed;
+            MarkConverted(kept);
+        }
+
+        return true;
     }
 
     /// <summary>Whether the vault holds a shape only an earlier format wrote: a retired field-type token, in any entry or revision, or a home item holding a variable.</summary>
@@ -152,7 +199,7 @@ internal sealed partial class KeePassInterop
 
     /// <summary>
     /// Gives every custom field without a type, on every live item outside keypaste's own records and the Trash, the type its kind fixes
-    /// or else a guess, safe-first and marked guessed, in custom data alone.
+    /// or else the one keypaste last kept for it (<see cref="DecidedOf"/>) or a guess, safe-first and marked guessed, in custom data alone.
     /// </summary>
     /// <returns>How many fields were typed.</returns>
     internal int GuessUntypedFields()
@@ -165,7 +212,9 @@ internal sealed partial class KeePassInterop
         {
             List<EntryField> fields = FieldsOf(entry);
 
-            if (fields.TrueForAll(field => field.Type is not null))
+            HashSet<string> unmarked = GuessesLeftUnmarked(entry);
+
+            if (unmarked.Count == 0 && fields.TrueForAll(field => field.Type is not null))
             {
                 continue;
             }
@@ -175,16 +224,15 @@ internal sealed partial class KeePassInterop
 
             foreach (EntryField field in fields)
             {
-                if (field.Type is not null)
+                if (field.Type is not null && !unmarked.Contains(field.Name))
                 {
                     layout.Add(LayoutOf(field));
                     continue;
                 }
 
-                ProtectedString held = entry.Strings.Get(field.Name)!;
                 layout.Add(FieldTypes.OfKindField(kind, field.Name) is { } fixedType
                     ? new LayoutField(field.Name, fixedType, false)
-                    : new LayoutField(field.Name, FieldTypeGuesser.Guess(field.Name, held.ReadString(), held.IsProtected), true));
+                    : DecidedOf(entry, field.Name));
                 typed++;
             }
 
@@ -195,125 +243,8 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>
-    /// Gives each variable that leaves an item in a project's own folder (<see cref="Splittable"/>), most often a home item
-    /// (<see cref="Upgrades.HomeItems"/>), an item of its own, as a new variable is written: in the home item's
-    /// folder, titled with its name or the first free <c> (n)</c> after it, its value in a field of the same name, typed (the type it kept, or a
-    /// guess marked guessed) and tagged as the home item is. A variable whose value holds a placeholder stays, with every variable it names,
-    /// since a placeholder fills in from its own item, and a variable its stage already has on an item of its own goes into that item, its older
-    /// value kept as a revision. A protected value keeps its protection and a hidden note stays hidden. A home item left holding nothing else
-    /// goes to the Trash whole, or, with the Trash off, stays where it is, out of its stages and retitled; one holding more keeps that, its moved
-    /// variables removed in a revision.
-    /// </summary>
-    /// <param name="retired">How many home items went to the Trash or out of their stages.</param>
-    /// <returns>Each variable moved, from its home item to its own.</returns>
-    internal IReadOnlyList<SplitVariable> SplitHomeItems(out int retired)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        retired = 0;
-        List<SplitVariable> moved = [];
-
-        foreach (var (group, home, project) in FindHomeItems())
-        {
-            var groupPath = EnvConvention.GroupPath(project);
-            var homeName = new EntryName(groupPath, home.Strings.ReadSafe(PwDefs.TitleField)) { Uuid = home.Uuid.ToHexString() };
-            List<EntryField> variables = Splittable(home, (FormatVersion ?? 0) < VaultFormat.Current);
-
-            List<string> tags = TagsOf(home);
-            HashSet<string> stages = [.. tags.Where(tag => ProjectTag.Read(tag) is { Kind: ProjectTagKind.Member } member && member.Project == project)];
-
-            foreach (EntryField variable in variables)
-            {
-                ProtectedString held = home.Strings.Get(variable.Name)!;
-                HiddenNotes hidden = new(variable.IsMarkedHidden ? [variable.Name] : [], HiddenNotesOf(home).Unread);
-                (FieldType type, bool guessed) = variable.Type is { } kept
-                    ? (kept, variable.IsTypeGuessed)
-                    : (FieldTypeGuesser.Guess(variable.Name, held.ReadString(), held.IsProtected), true);
-
-                // A value protected since it was typed as one shown in the clear, as KeePassXC can, stays protected, as a guessed Secret.
-                if (held.IsProtected && FieldTypes.Of(type).Group == FieldMenuGroup.CanBeShown)
-                {
-                    (type, guessed) = (FieldType.Secret, true);
-                }
-
-                var protect = held.IsProtected || type == FieldType.Note || FieldTypes.Of(type).StartsHidden;
-
-                // A 1.0.2 peer that wrote a variable the stage already has on its own item: the item takes the newer value, the older kept as a revision.
-                if (OwnItemOf(group, home, variable.Name, stages) is { } existing)
-                {
-                    if (!string.Equals(existing.Strings.Get(variable.Name)!.ReadString(), held.ReadString(), StringComparison.Ordinal))
-                    {
-                        KeepRevision(existing);
-                        existing.Strings.Set(variable.Name, held.WithProtection(protect || existing.Strings.Get(variable.Name)!.IsProtected));
-                        WriteHiddenNotes(existing, HiddenNotesOf(existing).With(hidden));
-                        MarkEdited(existing);
-                    }
-
-                    moved.Add(new SplitVariable(homeName, variable.Name, new EntryName(groupPath, existing.Strings.ReadSafe(PwDefs.TitleField)) { Uuid = existing.Uuid.ToHexString() }));
-                    continue;
-                }
-
-                PwEntry own = NewEntry();
-                SetField(own, PwDefs.TitleField, FreeTitle(group, variable.Name));
-                SetField(own, PwDefs.UserNameField, string.Empty);
-                SetField(own, PwDefs.PasswordField, string.Empty);
-                SetField(own, PwDefs.UrlField, string.Empty);
-                SetField(own, PwDefs.NotesField, string.Empty);
-                own.Strings.Set(variable.Name, held.WithProtection(protect));
-                StoreLayout(own, [new LayoutField(variable.Name, type, guessed)]);
-                WriteHiddenNotes(own, hidden);
-
-                foreach (string tag in tags)
-                {
-                    _ = AddTagTo(own, tag);
-                }
-
-                group.AddEntry(own, true);
-                moved.Add(new SplitVariable(homeName, variable.Name, new EntryName(groupPath, own.Strings.ReadSafe(PwDefs.TitleField)) { Uuid = own.Uuid.ToHexString() }));
-            }
-
-            if (HoldsMore(home, variables))
-            {
-                KeepRevision(home);
-
-                foreach (EntryField variable in variables)
-                {
-                    home.Strings.Remove(variable.Name);
-                }
-
-                PruneLayout(home);
-                MarkEdited(home);
-                continue;
-            }
-
-            retired++;
-
-            // With the Trash off, the item stays where it is, out of every stage and retitled, so nothing is deleted.
-            if (!RecyclesItems)
-            {
-                KeepRevision(home);
-                SetField(home, PwDefs.TitleField, FreeTitle(group, HomeItems.Retired(home.Strings.ReadSafe(PwDefs.TitleField))));
-
-                foreach (string tag in stages)
-                {
-                    _ = RemoveTagFrom(home, tag);
-                }
-
-                MarkEdited(home);
-                continue;
-            }
-
-            group.Entries.Remove(home);
-            home.PreviousParentGroup = group.Uuid;
-            MoveInto(EnsureBin(), home);
-        }
-
-        return moved;
-    }
-
-    /// <summary>
     /// Points every whole-value <c>kp:///</c> reference to a moved variable at its own item, in every live item's custom fields, each changed
-    /// item keeping a revision.
+    /// item keeping a revision and dated one second later, so two copies upgraded apart change it alike.
     /// </summary>
     /// <param name="moved">The variables moved.</param>
     /// <returns>How many references were rewritten.</returns>
@@ -339,7 +270,7 @@ internal sealed partial class KeePassInterop
                 if (FieldReferences.TryTarget(held.ReadString(), out var target)
                     && moved.FirstOrDefault(variable => variable.Moves(target)) is { } variable)
                 {
-                    changes.Add((field.Name, new ProtectedString(held.IsProtected, FieldReferences.To(variable.Own, variable.Field))));
+                    changes.Add((field.Name, new ProtectedString(held.IsProtected, FieldReferences.To(variable.Own, variable.OwnField))));
                 }
             }
 
@@ -355,7 +286,7 @@ internal sealed partial class KeePassInterop
                 entry.Strings.Set(name, value);
             }
 
-            MarkEdited(entry);
+            MarkConverted(entry);
             rewritten += changes.Count;
         }
 
@@ -364,12 +295,12 @@ internal sealed partial class KeePassInterop
 
     /// <summary>
     /// Every item in a project's own folder, tagged into it, holding a variable that can leave it (<see cref="Splittable"/>), with its group
-    /// and its project, in traversal order.
+    /// and its project, the earliest created first, so a title two of them would take goes to the same one in every copy.
     /// </summary>
     private List<(PwGroup Group, PwEntry Entry, string Project)> FindHomeItems()
     {
         var earlier = (FormatVersion ?? 0) < VaultFormat.Current;
-        List<(PwGroup, PwEntry, string)> found = [];
+        List<(PwGroup Group, PwEntry Entry, string Project)> found = [];
 
         foreach (PwGroup env in _database.RootGroup.Groups.Where(group => string.Equals(group.Name, EnvConvention.RootGroup, StringComparison.Ordinal)))
         {
@@ -386,7 +317,13 @@ internal sealed partial class KeePassInterop
             }
         }
 
-        return found;
+        return
+        [
+            .. found.OrderBy(home => Second(home.Entry.CreationTime))
+                .ThenBy(home => home.Entry.Strings.ReadSafe(PwDefs.TitleField).Length)
+                .ThenBy(home => home.Entry.Strings.ReadSafe(PwDefs.TitleField), StringComparer.Ordinal)
+                .ThenBy(home => home.Entry.Uuid.ToHexString(), StringComparer.Ordinal),
+        ];
     }
 
     /// <summary>
@@ -402,6 +339,13 @@ internal sealed partial class KeePassInterop
             : earlier
                 ? FieldsOf(home).FindAll(field => HomeItems.IsVariable(field.Name) && !EnvConvention.IsVariableField(field.Name, title))
                 : [];
+
+        return WithoutPlaceholders(home, variables);
+    }
+
+    /// <summary>The variables less each whose value holds a placeholder, which fills in from its own item, and every one it names.</summary>
+    private static List<EntryField> WithoutPlaceholders(PwEntry home, List<EntryField> variables)
+    {
         HashSet<string> staying = new(StringComparer.Ordinal);
 
         foreach (EntryField variable in variables)
@@ -432,9 +376,9 @@ internal sealed partial class KeePassInterop
         return title;
     }
 
-    /// <summary>The item in the group, other than the home item, that already holds the variable as its own and is in every one of the home item's stages, or null.</summary>
-    private static PwEntry? OwnItemOf(PwGroup group, PwEntry home, string name, HashSet<string> stages) =>
-        group.Entries.FirstOrDefault(entry => !ReferenceEquals(entry, home)
+    /// <summary>Each item in the group, other than the home item, that holds the variable as its own and is in every one of the home item's stages.</summary>
+    private static IEnumerable<PwEntry> OwnItemsOf(PwGroup group, PwUuid home, string name, HashSet<string> stages) =>
+        group.Entries.Where(entry => !entry.Uuid.Equals(home)
             && entry.Strings.Exists(name)
             && EnvConvention.IsVariableField(name, entry.Strings.ReadSafe(PwDefs.TitleField))
             && !HomeItems.IsHomeTitle(entry.Strings.ReadSafe(PwDefs.TitleField))
@@ -448,7 +392,8 @@ internal sealed partial class KeePassInterop
     /// <summary>Every live item outside keypaste's own records and the Trash.</summary>
     private IEnumerable<PwEntry> LiveEntries()
     {
+        PwGroup? bin = Bin();
         return _database.RootGroup.GetEntries(true).Where(entry =>
-            entry.ParentGroup is { } group && !IsInBin(group) && !ReservedGroups.IsReserved(PathOf(group) ?? string.Empty));
+            entry.ParentGroup is { } group && !IsRecycled(entry, bin) && !ReservedGroups.IsReserved(PathOf(group) ?? string.Empty));
     }
 }

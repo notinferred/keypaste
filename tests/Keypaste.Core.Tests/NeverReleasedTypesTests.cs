@@ -1,4 +1,3 @@
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Requests;
@@ -59,7 +58,7 @@ public sealed class NeverReleasedTypesTests : IDisposable
     [InlineData("WEBAUTHN")]
     public async Task An_approved_request_and_custom_fields_allowed_release_nothing(string field)
     {
-        foreach (var rules in new[] { AgentRules.Defaults, AgentRules.Defaults.Allowing(FieldType.Secret) })
+        foreach (var rules in new[] { TestRules.Open, TestRules.Open.Letting(FieldType.Secret) })
         {
             var channel = new FakeChannel { Answer = ApprovalAnswer.ApprovedOnce };
             using var gate = new ApprovalGate(channel, new ManualClock(), ApprovalLimits.Default);

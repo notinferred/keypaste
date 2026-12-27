@@ -36,6 +36,9 @@ public sealed partial record RequestSubject(string Name, bool IsAttachment)
             : OfField(key);
     }
 
+    /// <summary>Whether it is a custom field or an attachment, and not a request's own word.</summary>
+    internal bool IsCustom => IsAttachment || !CredentialFields.IsRequestWord(Name);
+
     /// <summary>Whether this is a field whose name is spelled as an attachment's <see cref="Key"/>.</summary>
     internal bool LooksLikeAttachment => !IsAttachment && Name.StartsWith(_attachmentPrefix, StringComparison.Ordinal);
 

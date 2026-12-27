@@ -1,3 +1,5 @@
+using Keypaste.Core;
+
 namespace Keypaste.Desktop.ViewModels.Shell;
 
 /// <summary>The dialog over the window that names a new folder, renames one, or asks before deleting one with what it holds.</summary>
@@ -27,6 +29,9 @@ internal sealed partial class FolderPrompt : ObservableObject
 
     /// <summary>The folder renamed or deleted; empty for a new one.</summary>
     internal string GroupPath { get; }
+
+    /// <summary>The folders a deletion takes and how many items each held as the question counted them; none for a name.</summary>
+    internal IReadOnlyList<VaultFolder> Going { get; init; } = [];
 
     /// <summary>What the dialog asks, in its title.</summary>
     internal required string Heading { get; init; }

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Keypaste.Core;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
@@ -40,6 +41,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private readonly TimeProvider _clock;
     private readonly Action<Action>? _post;
     private readonly ITimer? _statusTimer;
+
+    // What the Agents page last opened reads and changes; the page ends its own as it closes.
+    private VaultAgents? _agentAccess;
+    private AgentTools? _agentTools;
+
     private VaultFileWatch? _ownWatch;
     private readonly Dictionary<AppVaultSession, FollowedWatch?> _followed = [];
     private AppVaultSession? _statusSession;
@@ -58,6 +64,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private string _agentsDetail = string.Empty;
     private string? _reloadFailure;
     private readonly Dictionary<AppVaultSession, DateTimeOffset> _updatedAt = [];
+
+    // The vaults changed since the sidebar last counted them. A save marks its own on the thread pool.
+    private readonly ConcurrentDictionary<AppVaultSession, byte> _uncounted = [];
     private readonly AppUpdates? _updates;
     private bool _noticeStays;
     private readonly Action<string, string?, int?>? _openInPlace;
@@ -69,7 +78,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private bool _contentSpansVaults;
     private VaultSection? _settingsVault;
     private PlaceSection? _openingSettingsSection;
-    private VaultSection? _agentsVault;
     private VaultSection? _securityVault;
 
     internal ShellViewModel(
@@ -149,7 +157,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             authority.TerminalEdited += OnTerminalEdited;
             authority.RulesChanged += OnRulesChanged;
-            authority.UntilLockedChanged += OnUntilLockedChanged;
+            authority.AlwaysAllowNotKept += OnAlwaysAllowNotKept;
             authority.PairingsChanged += OnSetUpChanged;
         }
 
@@ -158,9 +166,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Suggestions.Listed += (_, _) => PlaceSuggestions();
 
         AccessStrip = new AccessStripViewModel(
-            () => Authority?.UntilLockedHeld() ?? [],
-            SavedRulesOf,
-            agent => Authority?.EndUntilLocked(agent) ?? 0,
+            () => Rules is { } rules ? Core.Agents.AccessUntilLock.Holders(rules) : [],
+            agent => Rules is { } rules ? Core.Agents.AccessUntilLock.KeptBeyond(rules, agent, _clock.GetUtcNow()) : 0,
+            EndAccess,
             ReviewAccess);
         AccessStrip.PropertyChanged += OnAccessStripChanged;
 
@@ -193,6 +201,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         _statusTimer = _clock.CreateTimer(_ => Post(OnStatusTick), null, _statusTick, _statusTick);
     }
+
+    /// <summary>The .env files kept in projects' folders on this computer, in place of the open vault's own; null shows those.</summary>
+    internal IProjectFiles? ProjectFiles { get; init; }
 
     /// <summary>
     /// What the restore that opened this vault did, what a merge of another program's save carried and named, or where a save left
@@ -752,41 +763,23 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     internal void ShowDone(string message) => ShowToast(message, ToastTone.Success);
 
-    /// <summary>
-    /// After a run command is copied, offers to link the <c>keypaste</c> it runs while a terminal can't find one: nothing
-    /// is at the link's path and no other copy is on <c>PATH</c>. Windows needs no link, since its installer puts
-    /// <c>keypaste</c> on <c>PATH</c>.
-    /// </summary>
-    internal void OfferCliLink()
-    {
-        if (_disposed || CliLink?.Read() is not { NeedsLink: true })
-        {
-            return;
-        }
-
-        Toasts.Show(Resources.Strings.RunCommandCopiedButATerminalCantFindKeypaste, ToastTone.Information, new ToastAction(Resources.Strings.LinkTheKeypasteCommandEllipsis, LinkCli));
-    }
-
-    /// <summary>Settings' Link the keypaste command, pressed on its General section so its outcome shows there.</summary>
-    private void LinkCli()
-    {
-        OpenSettings(SettingsSectionChoice.General);
-        (Content as SettingsViewModel)?.LinkCliCommand.Execute(null);
-    }
-
     internal void ShowToast(string message, ToastTone tone) => ShowToast(message, tone, null);
 
-    internal void ShowToast(string message, ToastTone tone, ToastAction? offer)
+    internal void ShowToast(string message, ToastTone tone, ToastAction? offer, string? details = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
 
         if (_disposed)
         {
+            offer?.Gone?.Invoke();
             return;
         }
 
-        Toasts.Show(message, tone, offer);
+        Toasts.Show(message, tone, offer, details);
     }
+
+    /// <summary>Takes a notice down with what it offers, on the window's thread: a vault's lock asks from its own.</summary>
+    private void WithdrawOffer(ToastAction offer) => Post(() => Toasts.Withdraw(offer));
 
     private void ShowSavedCopy(string message, AppVaultSession session)
     {
@@ -809,7 +802,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void MoveTo(Destination destination)
+    private void MoveTo(Destination destination, AppVaultSession? agentsOf = null)
     {
         if (SetProperty(ref _current, destination, nameof(Current)))
         {
@@ -832,7 +825,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 ForgetEmptyFavorites();
             }
 
-            Show(destination);
+            Show(destination, agentsOf);
             OnPropertyChanged(nameof(SelectedSidebarRow));
         }
     }
@@ -878,7 +871,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void CloseDiscardPrompt()
     {
         _discard = null;
+        _saveDraft = null;
         _keep = null;
+        OffersSave = false;
         DiscardPrompt = null;
     }
 
@@ -888,6 +883,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// </summary>
     private void Leave(Action go, Action? keep = null)
     {
+        if (AsksBeforeDroppingTable(go, keep))
+        {
+            return;
+        }
+
         if (Content is IHoldsDraft { UnsavedDraft: { } draft })
         {
             AskDiscard(
@@ -928,6 +928,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         if (EditDroppedByLock is { } dropped)
         {
             Keep(dropped);
+        }
+
+        if (TableDroppedByLock is { } changes)
+        {
+            Keep(changes);
         }
 
         Toasts.KeepReportsFrom(UnlockedSections.Select(section => section.Session.Identity?.Key));
@@ -1139,16 +1144,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         return named;
     }
 
-    /// <summary>Ends the denial an Activity line names in whichever open vault's unlock wrote it, as Let it ask again does.</summary>
-    private bool LetAskAgain(Core.Audit.AuditEntry line)
-    {
-        List<AppVaultSession> open = Vaults is { } vaults ? [.. vaults.All.Select(vault => vault.Session)] : [_session];
-
-        return open.Select(AuthorityOf).Any(authority => authority?.LetAskAgain(line.Session, line.Requester, line.RequesterLabel, line.Entry, line.Field) == true);
-    }
-
     /// <summary>Builds the current destination's content; nothing once disposed, which a save that ends after the lock still gets to.</summary>
-    private void Show(Destination destination)
+    private void Show(Destination destination, AppVaultSession? agentsOf = null)
     {
         if (_disposed)
         {
@@ -1176,9 +1173,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Content = destination.Kind switch
         {
             // The audit log is machine state, which is why `keypaste log` reads it without a vault.
-            DestinationKind.Log => new LogViewModel(Home, _clock, Clipboard, ConnectAnAITool, CheckpointKey, () => _session.AuditAnchorAtUnlock, Authority is { } owner ? owner.AcknowledgeAuditAnchor : null, _post, CleanupWaitsOn, LetAskAgain),
+            DestinationKind.Log => new LogViewModel(Home, _clock, Clipboard, ConnectAnAITool, CheckpointKey, () => _session.AuditAnchorAtUnlock, Authority is { } owner ? owner.AcknowledgeAuditAnchor : null, _post, CleanupWaitsOn, lines => Authority?.NamesNow(lines) ?? Core.Audit.AuditNames.None),
             DestinationKind.Settings => Settings(),
-            DestinationKind.AgentActivity => Activity(),
+            DestinationKind.AgentActivity => AgentsScreen(agentsOf ?? VaultForScreens.Session),
             DestinationKind.Entries => ItemsScreen(),
             DestinationKind.EnvSets => new EnvSetsViewModel(
                 itemsVault,
@@ -1189,12 +1186,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 new ProjectConnections
                 {
                     GeneratorPreferences = Preferences,
-                    RunCommandCopied = OfferCliLink,
-                    ShellHookNeedsLink = () => CliLink?.Read() is { NeedsLink: true },
-                    TerminalGrantsOf = (project, stage) => ShellGrantsOf(itemsVault, project, stage),
-                    AskDiscard = AskDiscard,
-                    OfferUndo = (said, undo) => ShowToast(said, ToastTone.Success, undo),
                     ChangedElsewhere = ShowChangeInView,
+                    Files = ProjectFiles ?? new KeptProjectFiles(OpenOf(itemsVault)?.EnvFiles),
+                    Say = (said, details, undo) => ShowToast(said, ToastTone.Success, undo, details),
+                    Withdraw = WithdrawOffer,
+                    Warn = (said, details, settles) => ShowToast(said, ToastTone.Warning, settles, details),
                 }),
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Clipboard, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
@@ -1236,8 +1232,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 return [_itemsVault.Session];
             case SettingsViewModel or SharingViewModel:
                 return [_settingsVault?.Session ?? _session];
-            case AgentActivityViewModel:
-                return [_agentsVault?.Session ?? _session];
+            case AgentsViewModel:
+                return [VaultForScreens.Session];
             case RecommendationsViewModel check:
                 return [check.Session, .. check.AlsoShown.Select(other => other.Session)];
             default:
@@ -1450,7 +1446,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         var home = VaultForItems;
         var others = OthersListed(home);
         var inView = ReferenceEquals(home.Session, _session);
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title, namesVault: _itemsVault.IsLocked) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, OpenAgents = OpenAgents, WidenSearch = () => UnlockedSections.Count > 1 ? () => SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults) : null, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = Toasts.Withdraw, SavedCopy = ShowSavedCopy, KeepUntilSaved = KeepUntilSaved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title, namesVault: _itemsVault.IsLocked) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, WidenSearch = () => UnlockedSections.Count > 1 ? () => SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults) : null, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = WithdrawOffer, SavedCopy = ShowSavedCopy, KeepUntilSaved = KeepUntilSaved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;
@@ -1470,33 +1466,47 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private IReadOnlyList<AppVaultSession> OthersUnlocked(VaultSection home) => [.. UnlockedSections.Where(vault => vault != home).Select(vault => vault.Session)];
 
-    /// <summary>Shows Agents with one agent's settings open on its row.</summary>
+    /// <summary>Shows Agents with one agent's page open.</summary>
     /// <param name="agent">The agent's name.</param>
-    internal void OpenAgentSettings(string agent) => Leave(() =>
+    internal void OpenAgent(string agent) => Leave(() =>
     {
         MoveTo(Destinations.Of(DestinationKind.AgentActivity));
-        (Content as AgentActivityViewModel)?.OpenSettings(agent);
+        (Content as AgentsViewModel)?.OpenAgent(agent);
     });
 
-    /// <summary>Opens Agents on the rules of <paramref name="session"/>'s vault.</summary>
-    private void OpenAgents(AppVaultSession session) => Leave(() =>
+    /// <summary>One vault's Agents, since each vault keeps its own agents' rules; nothing where it locked meanwhile, which builds the screen again.</summary>
+    private AgentsViewModel? AgentsScreen(AppVaultSession session)
     {
-        _agentsVault = SectionOf(session);
-        MoveTo(Destinations.Of(DestinationKind.AgentActivity));
-    });
-
-    /// <summary>Agents, on the vault in view or the one its picker chose, since each vault keeps its own agents' rules.</summary>
-    private AgentActivityViewModel Activity()
-    {
-        var vault = Chosen(_agentsVault, VaultForScreens);
-        _agentsVault = vault;
-        var authority = AuthorityOf(vault.Session);
-
-        return new(authority, Home, _clock, _post, authority is null ? null : Tools(), ShowToast, () => Current = Destinations.Of(DestinationKind.Log), Clipboard, _web)
+        if (AgentsOf is { } source)
         {
-            Found = TakeToolsFound,
-            VaultChoices = authority is null ? [] : VaultChoices(withAll: false),
-            ShowVault = choice => ShowAnother(choice, chosen => _agentsVault = chosen, null),
+            var (from, by) = source(session);
+            return Page(from, by, null);
+        }
+
+        var authority = AuthorityOf(session) ?? throw new InvalidOperationException("nothing here answers agents for the vault in view");
+        var access = _agentAccess = new VaultAgents(authority, KeypasteHome.AuditPath(Home), _clock, Post) { Tools = _toolsFound };
+
+        if (!access.IsReadable)
+        {
+            access.Dispose();
+            return null;
+        }
+
+        var connector = Tools() ?? throw new InvalidOperationException("nothing here finds or connects AI tools");
+        var tools = _agentTools = new AgentTools(session, connector, () => LookForTools(access, connector));
+        LookForTools(access, connector);
+        return Page(access, tools, () =>
+        {
+            access.Dispose();
+            tools.Dispose();
+        });
+
+        AgentsViewModel Page(IAgentAccess from, IAgentTools by, Action? closed) => new(from, by, Clipboard, _clock, () => Current = Destinations.Of(DestinationKind.Log))
+        {
+            WaitingForYou = _waitingForYou,
+            Closed = closed,
+            Lock = () => VaultForScreens is { } vault ? LockAloneAsync(vault) : Task.CompletedTask,
+            ShowLogFile = () => _web?.ShowFileAsync(KeypasteHome.AuditPath(Home)) ?? Task.CompletedTask,
         };
     }
 
@@ -1553,8 +1563,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Lists the requests waiting for a locked vault on its form in the list's room, and keeps its field asleep as the unlock screen's; null lists none.</summary>
     internal Action<UnlockViewModel>? FollowLockedForm { get; init; }
 
-    /// <summary>What Agents finds and connects AI tools through each time it opens; none looks for no tools.</summary>
+    /// <summary>What Agents finds and connects AI tools through each time it opens.</summary>
     internal Func<ClientConnector?> Tools { get; init; } = () => null;
+
+    /// <summary>What Agents reads and changes a vault's agents and tools by, or null for the authority serving that vault and <see cref="Tools"/>.</summary>
+    internal Func<AppVaultSession, (IAgentAccess Access, IAgentTools Tools)>? AgentsOf { get; set; }
 
     /// <summary>Help › Uninstall keypaste…, made each time it is asked for; none offers no removal.</summary>
     internal Func<ComputerRemovalViewModel?> ComputerRemoval { get; init; } = () => null;
@@ -1978,7 +1991,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         void Review(string project) => Leave(() =>
         {
             ShowProject(project, vault);
-            (Content as EnvSetsViewModel)?.OpenProject?.Paste.ImportFrom(item, session);
+            (Content as EnvSetsViewModel)?.OpenProject?.CheckItem(item);
         });
     }
 
@@ -1999,11 +2012,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (Content is EnvSetsViewModel { OpenProject: { } open } && string.Equals(open.Name, stage.Project, StringComparison.Ordinal))
         {
-            open.SelectedProfile = stage.Environment;
+            open.Table.ShowOnly(stage.Environment);
         }
     });
 
-    private void ShowProject(string project, VaultSection? vault = null)
+    private void ShowProject(string project, VaultSection? vault = null, ProjectTableViewModel? table = null)
     {
         if (vault is not null && vault != _itemsVault)
         {
@@ -2015,7 +2028,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (Content is EnvSetsViewModel env)
         {
-            env.OpenCommand.Press(project);
+            if (table is null)
+            {
+                env.OpenCommand.Press(project);
+            }
+            else
+            {
+                env.TakeOver(table);
+            }
         }
 
         OnPropertyChanged(nameof(SelectedSidebarRow));
@@ -2085,7 +2105,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             var activity = Authority!.Activity;
             // Every request waiting for the person: the one asked now and those behind it in the line, the count its cards' "n of N" gives.
-            var waiting = activity.InLine;
+            // Beside those, the ones nobody answered in time, unless their card is up again and so already in the line.
+            var waiting = activity.InLine + (_waitingForYou?.Rows.Count(row => !row.IsUp) ?? 0);
             var clients = Core.Clients.McpClientCards.Count(Authority.Clients);
 
             AgentsRefusing = Authority.LastAuditFailure is not null;
@@ -2118,6 +2139,32 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         };
         SetCount(DestinationKind.AgentActivity, 0);
         AgentsRow.Waiting = 0;
+    }
+
+    private WaitingForYouViewModel? _waitingForYou;
+
+    /// <summary>The requests nobody answered in time, which Agents lists and its row counts, or null where none is kept.</summary>
+    internal UnansweredRequests? Unanswered
+    {
+        get;
+        init
+        {
+            field = value;
+
+            if (value is null)
+            {
+                return;
+            }
+
+            _waitingForYou = new WaitingForYouViewModel(value, _clock, _post);
+            _waitingForYou.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(WaitingForYouViewModel.Count))
+                {
+                    ReadAuthority();
+                }
+            };
+        }
     }
 
     private NavItem AgentsRow => FootPlaces.Single(item => item.Destination.Kind == DestinationKind.AgentActivity);
@@ -2182,11 +2229,19 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 session.QuickUnlockChanged += OnSetUpChanged;
                 session.Locked += ForgetRecentSearches;
                 session.Changes.Changed += OnCanChange;
+
+                if (OtherAuthorityOf(session) is { } authority)
+                {
+                    authority.RulesChanged += OnSetUpChanged;
+                }
             }
 
             _followed[session] = watch is null ? null : new FollowedWatch(session, watch, () => Post(() => ShowWatched(watch)));
         }
     }
+
+    // The shell's own is followed for as long as it lives.
+    private AppAuthority? OtherAuthorityOf(AppVaultSession session) => AuthorityOf(session) is { } authority && !ReferenceEquals(authority, Authority) ? authority : null;
 
     private void Unfollow(AppVaultSession session)
     {
@@ -2198,6 +2253,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         session.QuickUnlockChanged -= OnSetUpChanged;
         session.Locked -= ForgetRecentSearches;
         session.Changes.Changed -= OnCanChange;
+
+        if (OtherAuthorityOf(session) is { } authority)
+        {
+            authority.RulesChanged -= OnSetUpChanged;
+        }
+
         _recentSearches.Remove(session);
 
         if (_followed.Remove(session, out var watch))
@@ -2206,6 +2267,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         _updatedAt.Remove(session);
+        _uncounted.TryRemove(session, out _);
     }
 
     /// <summary>One vault's watch and what shows its changes. It asks the file on the watch's own thread, and a slow drive can answer after the shell is replaced, so it holds the shell only until <see cref="Stop"/>.</summary>
@@ -2387,7 +2449,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void ConnectAnAITool()
     {
         Current = Destinations.Of(DestinationKind.AgentActivity);
-        (Content as AgentActivityViewModel)?.StartConnect();
+        (Content as AgentsViewModel)?.OpenConnect(null);
     }
 
     private void ShowSaving()
@@ -2398,7 +2460,15 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         VaultChanged = null;
     }
 
-    private void OnWritingChanged(object? sender, EventArgs e) => Post(ReadVaultStatus);
+    private void OnWritingChanged(object? sender, EventArgs e) => Post(() =>
+    {
+        if (sender is AppVaultSession session)
+        {
+            CountChanged(session);
+        }
+
+        ReadVaultStatus();
+    });
 
     private void ShowMerging()
     {
@@ -2412,6 +2482,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         if (sender is AppVaultSession session)
         {
+            if (merged.Merged)
+            {
+                _uncounted[session] = 0;
+            }
+
             Post(() => ShowMerged(session, merged));
         }
     }
@@ -2468,7 +2543,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 SaySaveNotices(merged.LeftBehind, merged.Unflushed);
             }
 
-            Count();
+            CountChanged(session);
 
             switch (shown ? Content : null)
             {
@@ -2699,12 +2774,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         if (sender is AppVaultSession session)
         {
-            // Whoever made the change, and whether or not the screen reads again: a form open on it holds that off.
-            if (Content is EnvSetsViewModel { OpenProject.ShowsAnItemThatNoLongerAnswers: true })
-            {
-                VaultMoved?.Invoke();
-            }
-
             _updatedAt.Remove(session);
             ReadVaultStatus();
 
@@ -2728,9 +2797,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         Recommendations.Check();
         AccessStrip.Refresh();
+        ListSuggestions();
     });
 
-    private void OnUntilLockedChanged(object? sender, EventArgs e) => Post(AccessStrip.Refresh);
+    private void OnAlwaysAllowNotKept(object? sender, string why) => Post(() => ShowToast($"Always allow wasn't kept, so keypaste asks you again next time: {why}.", ToastTone.Warning));
 
     // Agents carries the agent mark while the strip says an agent holds access.
     private void OnAccessStripChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -2744,11 +2814,16 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>The access strip at the window's foot: agents holding an Always allow until the vault locks.</summary>
     internal AccessStripViewModel AccessStrip { get; }
 
-    /// <summary>How many Always allows an agent has saved as rules, which outlast the lock and the strip's End.</summary>
-    private int SavedRulesOf(string agent) =>
-        Authority is { } authority && authority.TryRules(out var rules, out _)
-            ? rules.AnswersOf(agent).Count(answer => answer.Rule == Core.Agents.AccessRule.Allow)
-            : 0;
+    private Core.Agents.AgentRules? Rules => Authority is { } authority && authority.TryRules(out var rules, out _) ? rules : null;
+
+    /// <summary>The strip's End, which says so when nothing ended.</summary>
+    private void EndAccess(string agent)
+    {
+        if (Authority?.ChangeRules(agent, rules => Core.Agents.AccessUntilLock.Ended(rules, agent)) is { Changed: false } kept)
+        {
+            ShowToast(kept.Reason, ToastTone.Warning);
+        }
+    }
 
     /// <summary>The strip's Review: Agents on the one agent holding access, or Agents when several do.</summary>
     private void ReviewAccess(string? agent)
@@ -2759,7 +2834,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
         else
         {
-            OpenAgentSettings(agent);
+            OpenAgent(agent);
         }
     }
 
@@ -2784,18 +2859,42 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void OnEdited(object? sender, VaultEdit edit) => Post(() =>
+    private void OnEdited(object? sender, VaultEdit edit)
     {
         if (sender is not AppVaultSession session)
         {
             return;
         }
 
-        _updatedAt.Remove(session);
-        _finderIsStale = true;
+        // Marked before the window's thread looks, so an edit made as a save ends is counted by that end or by its own turn.
+        _uncounted[session] = 0;
+        Post(() =>
+        {
+            _updatedAt.Remove(session);
+            _finderIsStale = true;
+
+            if (CountChanged(session))
+            {
+                ReadVaultStatus();
+            }
+        });
+    }
+
+    /// <summary>
+    /// Counts a vault changed since its last count, unless a save of it is still being made: a count reads the whole vault on the window's
+    /// thread and a save can hold hundreds of edits, so the end of the last save under way counts them all at once.
+    /// </summary>
+    /// <returns>Whether it was counted.</returns>
+    private bool CountChanged(AppVaultSession session)
+    {
+        if (session.IsWriting || !_uncounted.TryRemove(session, out _))
+        {
+            return false;
+        }
+
         Count(session);
-        ReadVaultStatus();
-    });
+        return true;
+    }
 
     /// <summary>Runs <paramref name="action"/> on the window's thread, unless the shell is disposed by then: what it built would outlive the lock.</summary>
     private void Post(Action action) => PostEvenDisposed(() =>
@@ -2890,6 +2989,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _looking.Cancel();
         _looking.Dispose();
         Removal?.Dispose();
+        _waitingForYou?.Dispose();
+        _agentAccess?.Dispose();
+        _agentTools?.Dispose();
         _session.Locked -= ForgetRecentSearches;
         _session.LockingSoon -= OnLockingSoon;
         _session.WaitingForTouch -= OnWaitingForTouch;
@@ -2906,7 +3008,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             Authority.TerminalEdited -= OnTerminalEdited;
             Authority.RulesChanged -= OnRulesChanged;
-            Authority.UntilLockedChanged -= OnUntilLockedChanged;
+            Authority.AlwaysAllowNotKept -= OnAlwaysAllowNotKept;
             Authority.PairingsChanged -= OnSetUpChanged;
         }
 

@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 using Keypaste.Core;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recommendations;
@@ -150,22 +151,15 @@ public sealed class ReadOnlyVaultTests
     {
         var project = shell.OpenProject();
         var screen = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
-        var variable = project.Variables.Single();
-        var stage = project.Columns.Single(column => column.Name == "prod");
         return (
         [
-            ("New project", screen.BeginAddCommand, null), ("Add a stage", project.BeginAddProfileCommand, null), ("Rename", project.BeginRenameCommand, null), ("Delete", project.BeginDeleteCommand, null), ("Rename a stage", stage.Rename!, null), ("Remove a stage", stage.Remove!, null),
-            ("Add a variable", project.Paste.FocusCommand, null), ("Paste", project.Paste.PasteCommand, null), ("Replace", variable.ReplaceCommand, null), ("Remove", variable.RemoveCommand, null), ("Add an item", project.BeginAddEntryToStageCommand, null),
+            ("New project", screen.BeginAddCommand, null), ("Rename", project.BeginRenameCommand, null), ("Delete", project.BeginDeleteCommand, null),
+            ("Import", project.ImportFileCommand, null), ("New key", project.Table.AddKeyCommand, null), ("Remove key", project.Table.RemoveKeyCommand, null),
+            ("Clear", project.Table.ClearCommand, null), ("Generate", project.Table.GenerateCommand, null), ("Paste", project.Table.PasteCommand, null),
+            ("New environment", project.Table.NameEnvironmentCommand, null), ("Link a folder", project.Files.LinkCommand, null),
+            .. project.Table.EnvironmentMenu("prod").Skip(1).Select(choice => (choice.Words, (ICommand)choice.Run, (object?)null)),
         ],
-        [("Copy a value", variable.CopyValueCommand, null), ("Copy as .env", project.Copy.CopyDotEnvCommand, null), ("Export references", project.Copy.ExportReferencesCommand, null)]);
-    });
-
-    [Fact]
-    public Task A_broken_links_Link_and_Restore_go_off_and_come_back() => BothWays(DestinationKind.EnvSets, shell =>
-    {
-        var project = shell.OpenProject("linked");
-        var broken = project.Rows.Single(row => row.Key == "LOST").Broken!;
-        return ([("Link", broken.Link, null), ("Restore", broken.Restore!, null)], []);
+        [("Copy a value", project.Table.CopyCommand, null)]);
     });
 
     [Fact]
@@ -741,6 +735,72 @@ public sealed class ReadOnlyVaultTests
         }
     });
 
+    /// <summary>A file marked once a field was replaced or deleted refuses its undo, whether or not the app has seen the mark yet: the field and the file stay as they are, and Undo works once the mark is off.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public Task A_field_is_not_put_back_once_the_file_is_marked(bool replaced, bool noticed) => HeadlessSession.On(() =>
+    {
+        FakeVaultFilePicker picker = new();
+        using var shell = Shell(picker);
+        var entries = shell.Shell.EntriesInView!;
+        var (item, field) = replaced ? (_certificate, "Private key") : (_item, "Token");
+        var found = Held();
+
+        if (replaced)
+        {
+            picker.KeyFilePath = Path.Combine(Path.GetDirectoryName(shell.Session.VaultPath!)!, "chosen.pem");
+            File.WriteAllText(picker.KeyFilePath, DemoKeys.Pem("EC P-256"));
+            Finish(SelectCertificate(shell).Fields.Single(row => row.Name == field).ImportKeyCommand!);
+        }
+        else
+        {
+            Select(shell);
+            PressDeleteOnToken(shell);
+            shell.Tap(shell.Named<Button>("ConfirmDeleteField"));
+            shell.Settle();
+        }
+
+        var left = Held();
+        Assert.NotEqual(found, left);
+        Assert.True(entries.UndoCommand.CanExecute(null));
+        var written = File.ReadAllBytes(shell.Session.VaultPath!);
+
+        using (var mark = ReadOnlyMark.Put(ReadOnlyMark.File, shell.Session.VaultPath!))
+        {
+            if (noticed)
+            {
+                Look(shell);
+                Assert.False(entries.UndoCommand.CanExecute(null));
+            }
+            else
+            {
+                Finish(entries.UndoCommand);
+                Assert.Equal("Couldn't save: the vault file is read-only.", entries.Error);
+            }
+
+            Assert.Equal(left, Held());
+            Assert.Equal(written, File.ReadAllBytes(shell.Session.VaultPath!));
+            Assert.False(shell.Session.HasUnsaved);
+        }
+
+        Look(shell);
+        Finish(entries.UndoCommand);
+        Assert.Equal(found, Held());
+
+        string? Held() => shell.Session.Read(vault => vault.ReadField(item, field), null);
+
+        void Finish(IAsyncRelayCommand command)
+        {
+            Assert.True(command.CanExecute(null));
+            command.Press();
+            Assert.True(RenderedShell.RunUntil(command.ExecutionTask!, TimeSpan.FromSeconds(30)));
+            shell.Settle();
+        }
+    });
+
     /// <summary>A deletion refused before the window could show it as running still leaves the question open, with the keyboard on Cancel.</summary>
     [Fact]
     public Task A_deletion_refused_at_once_gives_the_keyboard_to_Cancel() => HeadlessSession.On(() =>
@@ -843,7 +903,6 @@ public sealed class ReadOnlyVaultTests
         Assert.True(vault.SetFields(_certificate, [new FieldWrite("Certificate", FieldScreensExport.DemoCertificate(_certificate.Title, DateTimeOffset.UtcNow.AddDays(30), _certificate.Title), Type: FieldType.Certificate), new FieldWrite("Private key", DemoKeys.Pem("RSA"), Type: FieldType.PrivateKey)]));
         vault.AddEntry(new VaultEntry { Title = "gone", Password = "p" });
         var gone = new EntryName(string.Empty, "gone");
-        ProjectVariables.Set(vault, "linked", "LOST", FieldReferences.To(gone with { Uuid = vault.EntryUuid(gone) }, "password"));
         vault.RemoveEntry(gone);
         ProjectVariables.Set(vault, "billing", "prod", "STRIPE_KEY", "live");
     }, picker: picker ?? new FakeVaultFilePicker());

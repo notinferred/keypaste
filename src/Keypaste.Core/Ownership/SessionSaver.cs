@@ -1,19 +1,21 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Clients;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Ownership;
 
 /// <summary>
-/// Puts an agent's request to save a value to the person, who enters the value, and saves it at the place the agent named
-/// in the owner's own unlocked vault, under the owner's claim, marked as typed for that agent. The agent learns only whether it was saved.
+/// Saves a value at the place an agent named, in the owner's own unlocked vault and under the owner's claim: one the person types for it,
+/// marked as typed for that agent, or one the agent sends, marked as supplied by it. The agent learns only whether it was saved.
 /// </summary>
 /// <remarks>
 /// The place is checked before anyone is asked, and only where the agent's bridge can see it, and checked again before it is
 /// written, so a vault that changed meanwhile saves nothing. A refused request holds the same place back for a
-/// minute (THREATS.md T-11); a value is written only while the unlock it was asked under is live, its line is written before the
+/// minute (THREATS.md T-11). Where the person lets the agent save without asking, a value that is there is still never replaced by that: it
+/// is asked about, one that appeared meanwhile too (THREATS.md T-79). A value is written only while the unlock it was asked under is live, its line is written before the
 /// vault is saved, and one whose line or save fails is taken back out of the open vault.
 /// </remarks>
 public sealed partial class SessionSaver
@@ -23,19 +25,22 @@ public sealed partial class SessionSaver
     private readonly Func<SessionLifetime, Func<Vault, bool>, AgentSave> _write;
     private readonly TimeProvider _clock;
     private readonly Action<string>? _narrate;
+    private readonly Action<SaveEnd>? _ended;
 
     internal SessionSaver(
         ApprovalGate gate,
         Func<SessionLifetime, Vault?> unlockedFor,
         Func<SessionLifetime, Func<Vault, bool>, AgentSave> write,
         TimeProvider clock,
-        Action<string>? narrate)
+        Action<string>? narrate,
+        Action<SaveEnd>? ended = null)
     {
         _gate = gate;
         _unlockedFor = unlockedFor;
         _write = write;
         _clock = clock;
         _narrate = narrate;
+        _ended = ended;
     }
 
     /// <summary>Decides one request: checks the place, asks the person for the value, then writes and saves it.</summary>
@@ -44,24 +49,27 @@ public sealed partial class SessionSaver
     /// <param name="lifetime">The unlock it was asked under.</param>
     /// <param name="record">Writes the line of a save about to be made, answering whether it was written.</param>
     /// <param name="waiting">The lifetime's <see cref="SessionLifetime.Waiting"/> as the request began.</param>
+    /// <param name="decider">Says what the agent may do, read again each time.</param>
     /// <param name="cancellationToken">Withdraws the question when the agent stops waiting, the vault is locked or it is reloaded.</param>
+    /// <param name="offer">Another environment's value the person may use for one they are asked to type, or null.</param>
+    /// <param name="cooldownKey">What a refusal holds back for a minute, or null for the same key at the same place alone.</param>
+    /// <param name="allowed">What the person allowed, when they answered and the request is decided from the start again; it counts only while it is the same question.</param>
     /// <returns>Whether it was saved, and whether its line is already written.</returns>
     internal async ValueTask<SaveReply> DecideAsync(
         SaveRequest request,
         string connectionId,
         SessionLifetime lifetime,
+        ApproverHandler decider,
         Func<SaveReply, bool> record,
         CancellationToken waiting,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        OtherValue? offer = null,
+        string? cooldownKey = null,
+        PersonsYes? allowed = null)
     {
         if (SaveRequestRules.Check(request) is { } problem)
         {
             return Refused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
-        }
-
-        if (!EntryExposure.TryCreate(request.Exposure, out var exposure, out _))
-        {
-            return Refused(AuditMethod.Failed, "this bridge's --expose is not usable");
         }
 
         if (_unlockedFor(lifetime) is not { } vault)
@@ -84,6 +92,11 @@ public sealed partial class SessionSaver
                 return Refused(AuditMethod.Failed, "the vault's file could not be read to compare");
         }
 
+        if (!decider.TryAccess(request.ClientLabel, request.Exposure, out var access, out var unread))
+        {
+            return Refused(unread.Method, unread.Reason);
+        }
+
         var scene = new EditScene(_clock.GetUtcNow());
         SaveCheck check;
 
@@ -93,114 +106,203 @@ public sealed partial class SessionSaver
         }
         catch (VaultException failure)
         {
-            return Refused(AuditMethod.InvalidRequest, failure.Message);
+            return Unsavable(failure.Message);
         }
 
         if (check.Refusal is { } refusal)
         {
-            return Refused(AuditMethod.InvalidRequest, SessionEditor.Said(refusal));
+            return check.IsOfTheRequest ? Refused(AuditMethod.InvalidRequest, SessionEditor.Said(refusal)) : Unsavable(SessionEditor.Said(refusal));
         }
+
+        // Why the vault can't take it names what is there, so an agent that can't see all of that is told nothing of it (T-4).
+        SaveReply Unsavable(string why) => Refused(SeesPlace(vault, request, access) ? AuditMethod.InvalidRequest : AuditMethod.OutOfScope, why);
 
         // The same check a request for the value would meet, on the item that will hold it, so an agent cannot plant a value
         // where it could not see one, nor learn by asking that a place it cannot see exists.
-        if (check.Holder is not { } holder || !EntryExposure.Permits(exposure.Reach(holder, check.HolderTags), request.Named))
+        if (check.Holder is not { } holder || !access.Permits(holder, check.HolderTags, request.Named))
         {
-            return Refused(AuditMethod.OutOfScope, "the place is outside what this agent can see through this bridge");
+            return Refused(AuditMethod.OutOfScope, "the place is outside what this agent can see");
+        }
+
+        if (check.Creates && SaveRequestRules.NameRefusal(holder) is { } named)
+        {
+            return Refused(AuditMethod.InvalidRequest, named);
+        }
+
+        // Whether it replaces a value is what the vault holds, whatever the agent says or leaves out.
+        var asked = request.Supplied ? AskedFor.Save : AskedFor.Add;
+        var item = check.Creates ? holder with { Uuid = null } : holder;
+        var place = request.ForProject ? access.Linked.PlaceNamed(request.Project, request.Environment) : null;
+        var decided = decider.Decide(access, asked, item, RequestSubject.OfField(request.Named), place, check.Replaces);
+
+        if (decided.Rule == AccessRule.Block)
+        {
+            return Refused(AuditMethod.Blocked, ApproverHandler.Blocked(decided)) with { Decided = AuditDecider.Of(decided) };
         }
 
         var where = request.ForProject ? request.Where : TerminalEdit.PathOf(holder);
+        var client = ConnectedClient.Named(request.ClientLabel, request.ClientName);
+        var question = decider.Question(access, asked, [decider.KeysOf(access, item, request.Named, decided, place)[0]], new Requester(request.ClientName, request.ClientLabel, request.Reason));
+        question = question with { Ask = question.Ask with { KeyHasValue = check.Replaces, IssuedBy = KnownServices.OfVariable(request.Named), AlsoIn = check.Replaces ? null : offer?.Environment }, OtherValue = check.Replaces ? null : offer?.Read };
 
-        if (request.Supplied)
+        var isAllowed = allowed is not null && allowed.Question.IsSame(question);
+        var isAsked = isAllowed || !request.Supplied || check.Replaces || decided.Rule != AccessRule.Allow;
+
+        SaveReply Ended(SaveReply reply, string? problem)
         {
-            return await DecideSuppliedAsync(request, connectionId, lifetime, record, vault, check, holder, exposure, scene, waiting, cancellationToken).ConfigureAwait(false);
+            _ended?.Invoke(new SaveEnd(
+                client,
+                EntryNameSanitizer.Sanitize(request.Named).Text,
+                EntryNameSanitizer.Sanitize(request.ForProject ? $"{request.Project} {request.Environment}" : holder.Title).Text,
+                problem,
+                !lifetime.IsLive,
+                request.ForProject)
+            {
+                Folder = !request.ForProject && question.Ask.Keys[0].HasNamesake ? EntryNameSanitizer.SanitizePath(holder.GroupPath).Text : null,
+            });
+            return reply with { IsTold = true };
         }
-        var prompt = SavePrompt.For(request.ClientName, request.ClientLabel, where, request.Named, request.Reason) with
-        {
-            ForProject = request.ForProject,
-            Creates = check.Creates,
-            Replaces = check.Replaces,
-        };
-        var said = await _gate.AskSavingAsync($"save\0{where}\0{request.Named}", prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
 
-        if (!lifetime.IsLive || waiting.IsCancellationRequested)
+        if (isAsked && !isAllowed)
         {
-            return Withdrawn(lifetime);
-        }
+            string[] cooldownKeys = [cooldownKey ?? $"save\0{where}\0{request.Named}"];
+            var said = await _gate.AskAsync(cooldownKeys, question, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
 
-        if (said is not { Answer: ApprovalAnswer.ApprovedOnce, Value: { Length: > 0 } value })
-        {
+            if (!lifetime.IsLive || waiting.IsCancellationRequested)
+            {
+                return said.Allows ? Ended(Withdrawn(lifetime), SaveEnd.Withdrawn(lifetime, waiting)) : Withdrawn(lifetime);
+            }
+
+            if (said.Allows)
+            {
+                // From the start again, by the rules and the vault as they are now.
+                var ended = await DecideAsync(request, connectionId, lifetime, decider, record, waiting, cancellationToken, offer, cooldownKey, new PersonsYes(question, said)).ConfigureAwait(false);
+                return ended.IsTold ? ended : Ended(ended, ended.Reason);
+            }
+
             var why = said.Answer switch
             {
-                ApprovalAnswer.Denied => "a person did not save a value there",
-                ApprovalAnswer.Cooldown => "the same request was refused a moment ago",
+                ApprovalAnswer.Denied => request.Supplied ? "a person did not save the value the agent supplied" : "a person did not save a value there",
+                ApprovalAnswer.Cooldown => _gate.RefusedLately(cooldownKeys),
                 ApprovalAnswer.TimedOut => "nobody answered inside the window",
                 ApprovalAnswer.Busy => "another prompt was already waiting for an answer",
-                ApprovalAnswer.Cancelled => "the agent gave up before anybody answered",
-                ApprovalAnswer.NoChannel => "there was nowhere to ask a person to enter a value",
+                ApprovalAnswer.Cancelled => ApprovalAnswers.StoppedWaiting,
+                ApprovalAnswer.NoChannel => "there was nowhere to ask a person",
                 _ => "asking a person went wrong",
             };
 
-            _narrate?.Invoke($"saved nothing at {prompt.Where} for {prompt.Client}: {why}");
-            return Refused(said.Answer.ToAuditMethod(), why);
+            _narrate?.Invoke($"saved nothing at {where} for {client}: {why}");
+            return Refused(said.Answer.ToAuditMethod(), why) with { IsTold = true };
         }
 
         if (cancellationToken.IsCancellationRequested || !lifetime.TryCommitAfter(waiting))
         {
-            return Withdrawn(lifetime);
+            return Ended(Withdrawn(lifetime), SaveEnd.Withdrawn(lifetime, waiting));
         }
 
-        EditResult? result = null;
-        string? unmarked = null;
-        var made = new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person entered a value and the vault holds it; the agent was not given it") { Where = where };
+        var value = request.Value ?? allowed?.Answer.TakeValue() ?? string.Empty;
+        var isOutdated = false;
+        string? unsaved = null;
+        var made = !isAsked ? new SaveReply(AuditDecision.Granted, AuditMethod.Allowed, $"saved without asking, marked as supplied by the agent: the person {SettingWords.Decided(decided)}") { Decided = AuditDecider.Of(decided) }
+            : request.Supplied ? new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, $"{decider.Kept(allowed!).Approved}, and the value the agent supplied is saved, marked as supplied by it; it was not sent back")
+            : new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person entered a value and the vault holds it; the agent was not given it");
+        made = made with { Where = where, Replaced = check.Replaces };
+
         var written = LoggedWrite.Run(
             _write,
             lifetime,
             open =>
             {
-                if ((result = ValueSaves.Apply(open, request, check, value, scene)).Done is null)
-                {
-                    return false;
-                }
-
-                // Unmarked, the value would be released to the agent unasked under a rule, so it is not written at all (T-77).
                 try
                 {
-                    open.MarkTypedFor(holder, request.Named, new TypedMark(AgentNames.IsNamed(request.ClientLabel) ? request.ClientLabel : string.Empty, prompt.Client, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime)));
+                    // What is there by now is what the person was asked about, or it is asked about.
+                    if (isOutdated = ValueSaves.HasChangedSince(open, request, check, scene) || ValueSaves.Check(open, request, scene).Replaces != check.Replaces)
+                    {
+                        return false;
+                    }
+
+                    if (ValueSaves.Apply(open, request, check, value, scene).Refusal is { } refused)
+                    {
+                        unsaved = SessionEditor.Said(refused);
+                        return false;
+                    }
+
+                    // Unmarked, the value would be taken for the person's own, so it is not written at all (T-77).
+                    TypedMark mark = new(AgentNames.IsNamed(request.ClientLabel) ? request.ClientLabel : string.Empty, client, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
+
+                    if (request.Supplied)
+                    {
+                        open.MarkSuppliedBy(holder, request.Named, mark);
+                    }
+                    else if (question.OtherValue is { } other && string.Equals(other(), value, StringComparison.Ordinal))
+                    {
+                        made = made with { Reused = true, Reason = "a person chose another environment's value for this one, which the vault now holds; the agent was not given it" };
+                    }
+                    else
+                    {
+                        open.MarkTypedFor(holder, request.Named, mark);
+                    }
+
+                    made = made with
+                    {
+                        Where = TerminalEdit.PathOf(holder),
+                        Reference = request.ForProject ? SessionValues.ReferenceOf(open, request.Project, request.Key, TerminalEdit.PathOf(holder)) : null,
+                        Item = open.EntryUuid(holder),
+                    };
                     return true;
                 }
                 catch (VaultException failure)
                 {
-                    unmarked = failure.Message;
+                    unsaved = failure.Message;
                     return false;
                 }
             },
             () => record(made));
 
-        if (written.Late && result?.Refusal is { } late)
+        if (isOutdated)
         {
-            return Refused(AuditMethod.VaultChanged, $"a person entered a value, and then: {SessionEditor.Said(late)}");
+            return await DecideAsync(request, connectionId, lifetime, decider, record, waiting, cancellationToken, offer, cooldownKey).ConfigureAwait(false);
         }
 
-        if (unmarked is not null)
+        if (unsaved is not null || written.Late)
         {
-            return Refused(AuditMethod.VaultChanged, $"a person entered a value, and then it could not be marked as typed for this agent, so it was not saved: {unmarked}");
+            unsaved ??= "the vault changed meanwhile";
+            return Ended(Refused(AuditMethod.VaultChanged, isAsked ? $"a person allowed the save, and then: {unsaved}" : $"it wasn't saved: {unsaved}"), unsaved);
         }
 
         if (written.Unrecorded)
         {
-            _narrate?.Invoke($"saved nothing at {prompt.Where}: {LoggedWrite.Unrecorded}");
-            return Refused(AuditMethod.Failed, LoggedWrite.Unrecorded);
+            _narrate?.Invoke($"saved nothing at {where}: {LoggedWrite.Unrecorded}");
+            return Ended(Refused(AuditMethod.Failed, LoggedWrite.Unrecorded), LoggedWrite.Unrecorded);
         }
 
         if (!written.Made)
         {
-            _narrate?.Invoke($"saved nothing at {prompt.Where}: {written.SaveReason}");
-            var after = written.Recorded ? "a person entered a value, and it was recorded and then not saved, so it was not made" : "a person entered a value, and the vault was not saved";
-            return Refused(written.SaveMethod, $"{after}: {written.SaveReason}");
+            _narrate?.Invoke($"saved nothing at {where}: {written.SaveReason}");
+            var allowedBy = isAsked ? "a person allowed the save" : "the value was to be saved without asking";
+            var after = written.Recorded ? $"{allowedBy}, and it was recorded and then not saved, so it was not made" : $"{allowedBy}, and the vault was not saved";
+            return Ended(Refused(written.SaveMethod, $"{after}: {written.SaveReason}"), written.SaveReason);
         }
 
-        _narrate?.Invoke($"saved {prompt.Field} at {prompt.Where} for {prompt.Client}; the agent was not given it");
-        return made with { Recorded = true };
+        _narrate?.Invoke(request.Supplied ? $"saved {EntryNameSanitizer.Sanitize(request.Named).Text} from {client} at {made.Where}, marked as supplied by it" : $"saved {EntryNameSanitizer.Sanitize(request.Named).Text} at {where} for {client}; the agent was not given it");
+        return Ended(made with { Recorded = true }, null);
+    }
+
+    /// <summary>Whether the agent can see every item a save at the request's place could concern: the ones holding the variable, or the item named.</summary>
+    private static bool SeesPlace(Vault vault, SaveRequest request, AgentAccess sight)
+    {
+        List<EntryName> places = request.ForProject
+            ? [.. EnvResolution.SourcesOf(vault, request.Project, request.Environment).Where(source => string.Equals(source.Key, request.Key, StringComparison.OrdinalIgnoreCase)).Select(source => source.Entry)]
+            : [EntryName.Parse(request.Item)];
+
+        if (places.Count == 0)
+        {
+            places.Add(new EnvStore(vault).NewItemFor(request.Project, request.Key));
+        }
+
+        // A path several items share says no one item's tags, so only the path itself can put it within reach.
+        var shared = SessionValues.SharedNames(vault);
+        return places.TrueForAll(place => sight.Permits(place, shared.Contains(place) ? [] : vault.Tags(place) ?? [], request.Named));
     }
 
     private static SaveReply Withdrawn(SessionLifetime lifetime) =>
@@ -210,3 +312,8 @@ public sealed partial class SessionSaver
 
     private static SaveReply Refused(AuditMethod method, string reason) => new(AuditDecision.Denied, method, reason);
 }
+
+/// <summary>Another environment's value for a key that is asked for in one that has none.</summary>
+/// <param name="Environment">The environment that has it.</param>
+/// <param name="Read">Reads it once the person asks for it, or null when it is gone.</param>
+internal sealed record OtherValue(string Environment, Func<string?> Read);

@@ -3,13 +3,14 @@ using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Items;
-using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
 
+// Drawing a Settings page changes this process's HOME, which a vault's identity is made from, so no other test runs beside these.
+[Collection(nameof(HomeChanged))]
 [Trait("Level", "UI")]
 public sealed class NoticeSampleTests
 {
@@ -185,37 +186,6 @@ public sealed class NoticeSampleTests
         Assert.True(checkedFrame);
     });
 
-    [Fact]
-    public Task The_folder_notice_comes_from_an_actual_discovery_and_leaves_access_in_place() => HeadlessSession.On(() =>
-    {
-        var sample = new DrawnSample(
-            Vault: "Example",
-            Sidebar: [new("All items", null, "1", false, false), new("Demo", "Projects", "1", false, true)],
-            List: new("Demo", null, null, null, [new("dev", null, null, false, true, false)]),
-            Item: new("dev", "Demo", null, null),
-            Fields: [new("EXISTING", "sample", false, true, false, false)],
-            Tables: null, Menus: null, Search: null, Strip: "Demo has access until lock",
-            Toast: new("file", UseText.FoundDotEnv(3, "dev"), null, Strings.MoveIntoKeypasteLabel));
-        var checkedFrame = false;
-        var missing = ScreenDrawing.DrawSamples([("discovery", "app-additions-2026-12-17/screens/A72-import-env.html", sample)],
-            ScreenDrawing.NoExport, ScreenDrawing.DrawingWidth, 1, (window, _) =>
-            {
-                var root = Assert.IsType<ShellView>(window.FindControl<ContentControl>("Root")!.Content);
-                var shell = Assert.IsType<ShellViewModel>(root.DataContext);
-                var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
-                Assert.True(shell.AccessStrip.IsShown);
-                var report = Assert.Single(window.GetVisualDescendants().OfType<ToastBox>(), box => box.IsEffectivelyVisible);
-                Assert.Equal(UseText.FoundDotEnv(3, "dev"), report.Message);
-                Assert.Same(project.Folder.BeginMoveCommand, report.ActionCommand);
-                Assert.True(project.Folder.ChooseFileCommand.CanExecute(null));
-                Assert.False(project.Folder.IsReviewingMove);
-                Assert.Equal(3, project.Folder.Scan!.NotInStage.Count);
-                checkedFrame = true;
-            });
-        Assert.Empty(missing);
-        Assert.True(checkedFrame);
-    });
-
     private static DrawnSample Items() => new(
         Vault: "Demo",
         Sidebar: [new("All items", null, "1", false, true), new("Logins", "Folders", "1", false, false)],
@@ -241,3 +211,6 @@ public sealed class NoticeSampleTests
             check(window, Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(root.Content).DataContext));
         });
 }
+
+[CollectionDefinition(nameof(HomeChanged), DisableParallelization = true)]
+public sealed class HomeChanged;

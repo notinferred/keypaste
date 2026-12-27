@@ -1,3 +1,4 @@
+using KeePassLib;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
@@ -20,17 +21,24 @@ internal sealed class SuppliedValueOwner : IDisposable
     private readonly SessionLifetime _lifetime = new("session-one");
     private readonly SessionAuthority _authority;
 
-    internal SuppliedValueOwner()
+    /// <param name="arrange">Changes the vault's file before it is opened, for what keypaste doesn't make itself, or null.</param>
+    internal SuppliedValueOwner(Action<PwDatabase>? arrange = null)
     {
         Vault = ClaimedVault.Create(VaultPath, Master);
         Vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "github", Password = "old-password" });
         Vault.Save();
+
+        if (arrange is not null)
+        {
+            Vault.Dispose();
+            ForeignEdit.InFile(VaultPath, Master, arrange);
+            Vault = ClaimedVault.Open(VaultPath, Master);
+        }
+
         Log = new OwnerLog(_directory);
         Gate = new ApprovalGate(Channel, Clock, ApprovalLimits.Default);
-        Rules.Rules = AgentRules.Defaults
-            .Allowing(FieldType.Secret)
-            .Allowing(FieldType.Secret)
-            .Allowing(FieldType.Secret);
+        Rules.Rules = TestRules.Open
+            .Letting(FieldType.Secret);
         _authority = new SessionAuthority(
             VaultIdentity.Of(_directory, VaultPath),
             () => _lifetime,
@@ -54,16 +62,19 @@ internal sealed class SuppliedValueOwner : IDisposable
 
     internal string VaultPath => Path.Combine(_directory, "vault.kdbx");
 
+    /// <summary>Run once, as a save is about to be written, for what happens after it was decided.</summary>
+    internal Action? BeforeWrite { get; set; }
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    /// <summary>Sends a request as claude-code, attached under this owner's live unlock.</summary>
-    internal async Task<SaveReply> SaveAsync(SaveRequest request)
+    /// <summary>Sends a request as claude-code unless another label is given, null for none, attached under this owner's live unlock.</summary>
+    internal async Task<SaveReply> SaveAsync(SaveRequest request, string? label = "claude-code")
     {
         var connection = $"conn-{Guid.NewGuid():N}";
-        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", "claude-code") }, connection, Token);
+        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", label) }, connection, Token);
         Assert.True(attached.Attached, attached.Reason);
 
-        return await _authority.SaveAsync(request with { ClientName = "Claude Code", ClientLabel = "claude-code", Vault = VaultPath, Session = attached.Session! }, connection, Token);
+        return await _authority.SaveAsync(request with { ClientName = "Claude Code", ClientLabel = label, Vault = VaultPath, Session = attached.Session! }, connection, Token);
     }
 
     /// <summary>Reads the vault as its file holds it.</summary>
@@ -89,6 +100,9 @@ internal sealed class SuppliedValueOwner : IDisposable
             return new AgentSave(AgentSaveOutcome.Locked, "the vault is locked");
         }
 
+        var before = BeforeWrite;
+        BeforeWrite = null;
+        before?.Invoke();
         return OwnersWrite.To(Vault, apply);
     }
 }

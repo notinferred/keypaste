@@ -16,6 +16,9 @@ public sealed record EntryField(string Name, bool IsProtected, bool IsReadOnly)
     /// <summary>Whether keypaste guessed <see cref="Type"/> and the person has not yet confirmed it.</summary>
     public bool IsTypeGuessed { get; init; }
 
+    /// <summary>Whether it is a <see cref="KnownPlainFields"/> name that is hidden only as a value of its project is, so an address built in the same item still fills it in.</summary>
+    internal bool FillsThoughHidden { get; init; }
+
     /// <summary>Whether the person hid this note on screen; it says nothing of what an agent, a command or a browser gets.</summary>
     public bool IsMarkedHidden { get; init; }
 

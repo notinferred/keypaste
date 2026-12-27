@@ -17,6 +17,7 @@
       "declared_not_packaged": {},
       "archive_pattern": "keypaste-{version}-{rid}.{ext}",
       "publishes": "archives",
+      "desktop_extension": true,
       "origin": "https://dl.keypaste.com/v{version}/",
       "workflow": ".github/workflows/release.yml",
       "provenance": {

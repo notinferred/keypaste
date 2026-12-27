@@ -10,7 +10,7 @@ namespace Keypaste.Cli.Tests;
 /// <remarks>
 /// <para>
 /// The point of the reach tests is not that twelve verbs each parse a flag. It is that adding a
-/// keyfile to a vault must not silently take that vault away from <c>keypaste run</c> — the env
+/// keyfile to a vault must not silently take that vault away from <c>keypaste project</c> — the env
 /// journey — while leaving it open in the app. A verb that
 /// quietly lost the option would fail nothing else in this suite.
 /// </para>
@@ -39,9 +39,7 @@ public sealed class KeyfileOptionTests
     {
         get
         {
-            // Whole command lines, with the two paths marked, because where the options may go is
-            // part of what is being asserted: `run` splits at `--` and anything after it belongs to
-            // the child, so a keyfile written there would never reach keypaste at all.
+            // Whole command lines, with the two paths marked.
             TheoryData<string[]> verbs = [];
             verbs.Add(["ls", _vault, _keyfile]);
             verbs.Add(["ls", "demo", _vault, _keyfile]);
@@ -59,7 +57,6 @@ public sealed class KeyfileOptionTests
             verbs.Add(["project", "set", "demo", "KEY=value", _vault, _keyfile]);
             verbs.Add(["project", "rm", "demo", "TOKEN", "--yes", _vault, _keyfile]);
             verbs.Add(["project", "export", "demo", "--dotenv", "--stdout", "--yes", _vault, _keyfile]);
-            verbs.Add(["run", "demo", _vault, _keyfile, "--", "true"]);
             verbs.Add(["unlock-methods", "--password", _vault, _keyfile]);
             return verbs;
         }
@@ -219,8 +216,7 @@ public sealed class KeyfileOptionTests
     // ---------------------------------------------------------------------------------------
 
     /// <summary>
-    /// On stderr, and never on stdout. <c>keypaste get</c> gets piped into other programs and
-    /// <c>keypaste run</c> hands stdout to a child, so a sentence about key material on stdout is
+    /// On stderr, and never on stdout. <c>keypaste get</c> gets piped into other programs, so a sentence about key material on stdout is
     /// somebody's script breaking — the rule the backup-directory notice already follows.
     /// </summary>
     [Fact]
@@ -240,17 +236,4 @@ public sealed class KeyfileOptionTests
         Assert.DoesNotContain("opens only while that file stays", harness.Out, StringComparison.Ordinal);
     }
 
-    // ---------------------------------------------------------------------------------------
-    // What the help says
-    // ---------------------------------------------------------------------------------------
-
-    [Fact]
-    public void The_run_usage_names_the_keyfile_option()
-    {
-        using var harness = new CliHarness();
-
-        harness.Run("run", "--help");
-
-        Assert.Contains("--keyfile <path>", harness.Out, StringComparison.Ordinal);
-    }
 }

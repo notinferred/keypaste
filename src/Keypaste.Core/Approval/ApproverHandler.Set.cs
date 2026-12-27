@@ -8,6 +8,10 @@ namespace Keypaste.Core.Approval;
 // A linked set: fields of one item and of the items find_access links to it, asked about whole and released whole or not at all.
 public sealed partial class ApproverHandler
 {
+    private const string _outside = "the item is outside what this agent can see";
+
+    private const string _onlyPart = "this agent sees only some of the item's fields, and not this one";
+
     /// <summary>Decides an agent's linked set, always asking a person, and releases every field or none.</summary>
     /// <param name="request">What the agent asked for, its anchor first.</param>
     /// <param name="connectionId">Who is asking.</param>
@@ -23,20 +27,23 @@ public sealed partial class ApproverHandler
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(connectionId);
 
+        List<string> items = [];
+        var reply = await DecideSetAsync(request, connectionId, items, allowed: null, cancellationToken).ConfigureAwait(false);
+
+        return reply with { Items = items };
+    }
+
+    /// <summary>Decides a set as <see cref="RequestSetAsync"/> does, adding each item it resolves to <paramref name="items"/> by its UUID.</summary>
+    private async ValueTask<SetReply> DecideSetAsync(SetRequest request, string connectionId, List<string> items, PersonsYes? allowed, CancellationToken cancellationToken)
+    {
         if (SetRequestRules.Check(request.Items, request.Reason) is { } problem)
         {
             return SetRefused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}", []);
         }
 
-        if (!EntryExposure.TryCreate(request.Exposure, out var exposure, out var globError))
+        if (!TryAccess(request.ClientLabel, request.Exposure, out var sight, out var unread))
         {
-            return SetRefused(AuditMethod.Failed, $"this bridge's --expose is not usable: {globError}", []);
-        }
-
-        if (!_rules.TryRead(out var rules, out var unusable))
-        {
-            _narrate?.Invoke($"refused a set: {Unusable(unusable)}");
-            return SetRefused(AuditMethod.Failed, Unusable(unusable), []);
+            return SetRefused(unread.Method, unread.Reason, []);
         }
 
         List<(EntryName Entry, string Field)> asked = [];
@@ -46,14 +53,34 @@ public sealed partial class ApproverHandler
         {
             if (!_source.TryResolve(item.Entry, out var name, out var failure))
             {
-                return failure == CredentialFailure.Ambiguous
-                    ? SetRefused(AuditMethod.OutOfScope, "more than one item answers to a name in the set; a set names each item by its handle", shown)
-                    : ForSet(Unresolved(failure), shown);
+                if (failure != CredentialFailure.Ambiguous)
+                {
+                    return ForSet(Unresolved(failure), shown);
+                }
+
+                switch (_source.Seen(item.Entry, sight))
+                {
+                    case [var only]:
+                        name = only;
+                        break;
+                    case []:
+                        return SetRefused(AuditMethod.OutOfScope, _outside, shown);
+                    default:
+                        return SetRefused(
+                            AuditMethod.InvalidRequest,
+                            "more than one item answers to a path in the set; search with find and name each item by the id it gives",
+                            shown);
+                }
             }
 
             shown.Add(EntryName.Shown(name));
 
-            if (Within(exposure, name, item.Field) is { } outside)
+            if (_source.ItemId(name) is { } id && !items.Contains(id, StringComparer.Ordinal))
+            {
+                items.Add(id);
+            }
+
+            if (Within(sight, name, item.Field) is { } outside)
             {
                 return SetRefused(AuditMethod.OutOfScope, outside, shown);
             }
@@ -61,66 +88,75 @@ public sealed partial class ApproverHandler
             asked.Add((name, item.Field));
         }
 
-        if (asked.Distinct().Count() != asked.Count)
+        if (asked.DistinctBy(field => (EntryHandle.For(field.Entry), field.Field)).Count() != asked.Count)
         {
             return SetRefused(AuditMethod.InvalidRequest, "the request's items must name each field once", shown);
         }
 
-        if (Unlinked(exposure, rules, asked, shown) is { } unlinked)
+        if (Unlinked(sight, asked, shown) is { } unlinked)
         {
             return unlinked;
         }
 
-        var agent = Named(request.ClientLabel);
         List<DecidedRule> decisions = [];
 
         foreach (var (entry, field) in asked)
         {
-            var decided = Decide(rules, agent, entry, field);
+            var decided = Decide(sight, AskedFor.Read, entry, field);
 
             if (decided.Rule == AccessRule.Block)
             {
                 var blocked = $"the set asks for the {field} of {EntryName.Shown(entry)}, and {Blocked(decided)}";
                 _narrate?.Invoke($"refused a set: {blocked}");
-                return SetRefused(AuditMethod.Blocked, blocked, shown);
+                return SetRefused(AuditMethod.Blocked, blocked, shown) with { Decided = AuditDecider.Of(decided) };
+            }
+
+            if (Lacking(sight, [entry], field) is { } lacking)
+            {
+                return SetRefused(AuditMethod.InvalidRequest, $"{EntryName.Shown(entry)}: {lacking}", shown);
             }
 
             decisions.Add(decided);
         }
 
-        List<string> cooldownKeys = [.. asked.Select(field => ApprovalGate.FieldKey(EntryHandle.For(field.Entry), field.Field)).Distinct(StringComparer.Ordinal)];
+        List<string> cooldownKeys = [.. asked.Select(field => CooldownKey(field.Entry, field.Field)).Distinct(StringComparer.Ordinal)];
+
+        // Every value of a set is asked for each time, so its card offers nothing to keep.
+        var question = Question(sight, AskedFor.Read, [.. asked.Zip(decisions).SelectMany(each => KeysOf(sight, each.First.Entry, each.First.Field, each.Second))], new Requester(request.ClientName, request.ClientLabel, request.Reason)) with { CanKeep = false };
+        var client = question.Ask.Agent;
+
+        if (allowed is not null && allowed.Question.IsSame(question))
+        {
+            return Withdrawn(shown[0], cancellationToken) is { } withdrawn ? ForSet(withdrawn, shown) : Released(asked, decisions, cooldownKeys, shown, client);
+        }
 
         if (cooldownKeys.Any(_gate.IsInCooldown))
         {
-            _narrate?.Invoke($"refused a set: {Explain(ApprovalAnswer.Cooldown)}");
-            return SetRefused(AuditMethod.Cooldown, Explain(ApprovalAnswer.Cooldown), shown);
+            var why = _gate.RefusedLately(cooldownKeys);
+            _narrate?.Invoke($"refused a set: {why}");
+            return SetRefused(AuditMethod.Cooldown, why, shown);
         }
 
-        var prompt = SetPrompt.For(request.ClientName, request.ClientLabel, asked, request.Reason) with { Typed = [.. decisions.Select(decided => decided.Named)] };
-        var answer = await _gate.AskAsync(cooldownKeys, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
-        var client = prompt.Label ?? prompt.Client;
+        var answer = await _gate.AskAsync(cooldownKeys, question, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
 
-        if (!answer.Releases())
+        if (!answer.Allows)
         {
-            _narrate?.Invoke($"refused a set of {asked.Count} fields for {client}: {Explain(answer)}");
-            return SetRefused(answer.ToAuditMethod(), Explain(answer), shown);
+            var why = Explain(answer.Answer, cooldownKeys);
+            _narrate?.Invoke($"refused a set of {asked.Count} fields for {client}: {why}");
+            return SetRefused(answer.Answer.ToAuditMethod(), why, shown);
         }
 
-        if (Withdrawn(shown[0], cancellationToken) is { } withdrawn)
-        {
-            return ForSet(withdrawn, shown);
-        }
-
-        return Released(asked, decisions, cooldownKeys, shown, client);
+        // From the start again, by the rules and the vault as they are now.
+        return await DecideSetAsync(request, connectionId, items, new PersonsYes(question, answer), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Why the bridge does not let the agent name this field of this item, or null when it does.</summary>
-    private string? Within(EntryExposure exposure, EntryName name, string field)
+    private string? Within(AgentAccess sight, EntryName name, string field)
     {
-        var reach = exposure.Reach(name, _source.Tags(name));
+        var reach = sight.Reach(name, _source.Tags(name));
 
-        return reach == ExposureReach.None ? "the item is outside what this agent can see through this bridge"
-            : !EntryExposure.Permits(reach, field) ? "this agent reaches the item through an environment tag, which lets it see only the item's environment variables"
+        return reach == ExposureReach.None ? _outside
+            : !sight.Permits(name, _source.Tags(name), field) ? _onlyPart
             : null;
     }
 
@@ -128,9 +164,9 @@ public sealed partial class ApproverHandler
     /// Refuses a set naming an item that is neither its anchor nor one a search that found the anchor links to it, among the items the
     /// exposure admits and under the Settings that decide what a search shows; null when every item is one of those.
     /// </summary>
-    private SetReply? Unlinked(EntryExposure exposure, AgentRules rules, List<(EntryName Entry, string Field)> asked, List<string> shown)
+    private SetReply? Unlinked(AgentAccess sight, List<(EntryName Entry, string Field)> asked, List<string> shown)
     {
-        if (!_lister.TryIndex(exposure, rules.Shows(null, FieldType.Text), rules.ShowsLinkedHosts, out var index, out var failure))
+        if (!_lister.TryIndex(sight, Shown(sight), out var index, out var failure))
         {
             return IsStale(failure)
                 ? SetRefused(AuditMethod.VaultChanged, Stale(failure, "a set"), shown)
@@ -138,20 +174,20 @@ public sealed partial class ApproverHandler
         }
 
         var anchor = asked[0].Entry;
-        var admitted = AccessIndex.Admitted(index, exposure);
+        var admitted = AccessIndex.Admitted(index, sight);
 
-        if (admitted.FirstOrDefault(entry => entry.Listing.Name.Equals(anchor)) is not { } indexed)
+        if (admitted.FirstOrDefault(entry => entry.Listing.Name.IsSameItem(anchor)) is not { } indexed)
         {
-            return SetRefused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge", shown);
+            return SetRefused(AuditMethod.OutOfScope, _outside, shown);
         }
 
         var links = AccessIndex.LinksOf(indexed, admitted);
 
         foreach (var (entry, _) in asked)
         {
-            if (!entry.Equals(anchor) && !links.Any(link => link.Name.Equals(entry)))
+            if (!entry.IsSameItem(anchor) && !links.Any(link => link.Name.IsSameItem(entry)))
             {
-                var reason = $"{EntryName.Shown(entry)} is not linked to {shown[0]}, the set's first item, as find_access links items";
+                var reason = $"{EntryName.Shown(entry)} is not linked to {shown[0]}, the set's first item, as find links items";
                 _narrate?.Invoke($"refused a set: {reason}");
                 return SetRefused(AuditMethod.OutOfScope, reason, shown);
             }
@@ -172,7 +208,7 @@ public sealed partial class ApproverHandler
             for (var index = 0; index < asked.Count; index++)
             {
                 var (entry, field) = asked[index];
-                var key = ApprovalGate.FieldKey(EntryHandle.For(entry), field);
+                var key = CooldownKey(entry, field);
 
                 if (Retyped(entry, field, decisions[index], shown[index]) is { } retyped)
                 {

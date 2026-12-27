@@ -445,6 +445,9 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         Changed();
     }
 
+    /// <summary>Pastes from the clipboard of the screen it is shown on next.</summary>
+    internal void MoveTo(ClipboardCountdown next) => clipboard = next;
+
     /// <summary>What to tell the person about a paste, or empty when it added what was on the clipboard.</summary>
     /// <remarks>Shared with the master-password fields, which paste through their own forms.</remarks>
     internal static string NoteFor(PasteOutcome outcome) => outcome switch
@@ -459,6 +462,13 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     /// <summary>Reads the whole current value for a caller that needs a string, such as a vault write or a draft Copy.</summary>
     /// <remarks>The returned string cannot be wiped. See <see cref="SecretBuffer"/>.</remarks>
     internal string Compose() => _disposed ? string.Empty : new string(_buffer.Value);
+
+    /// <summary>Reads the value for a write to the vault, which a cleared field refuses, since its empty value would take the place of a real one.</summary>
+    internal string ComposeForWrite()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return Compose();
+    }
 
     /// <inheritdoc/>
     public void Dispose()

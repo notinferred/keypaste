@@ -119,64 +119,16 @@ public static class FieldRelease
     };
 
     /// <summary>
-    /// What a field of this type gives the person's own terminal, which opened the vault itself: its type's release form, or its value where
-    /// a rule for Every agent naming the type, which only the app sets with a confirmation, gives more than nothing.
+    /// What a field whose whole value is a reference gives the person's own terminal: its source's value as the source's type releases it, the
+    /// source's own placeholders filled in, or a one-time code's current code; never the reference's text.
     /// </summary>
-    /// <param name="vault">The vault the terminal opened.</param>
-    /// <param name="keypasteHome">The <c>KEYPASTE_HOME</c> override, or null.</param>
-    /// <param name="vaultPath">The vault's file.</param>
-    /// <param name="type">The field's type.</param>
-    /// <returns>The release form; a rule file that cannot be read or whose seal does not hold loosens nothing (law 7).</returns>
-    public static ReleaseForm ForTerminal(Vault vault, string? keypasteHome, string vaultPath, FieldType type)
-    {
-        ArgumentNullException.ThrowIfNull(vault);
-        ArgumentNullException.ThrowIfNull(vaultPath);
-
-        var release = FieldTypes.Of(type).Release;
-
-        if (release == ReleaseForm.Value)
-        {
-            return release;
-        }
-
-        var rules = Terminal(vault, keypasteHome, vaultPath);
-
-        return rules.TryRead(out var read, out _) && rules.Ignored is null && read.Decide(null, null, string.Empty, type, []) is { Target.NamedOnly: true, Rule: not Agents.AccessRule.Block } loosened
-            ? loosened.Release
-            : release;
-    }
-
-    /// <summary>
-    /// What a field whose whole value is a reference gives the person's own terminal: its source's value as <see cref="ForTerminal(Vault, string?, string, FieldType)"/>
-    /// releases the source's type, the source's own placeholders filled in, or a one-time code's current code; never the reference's text.
-    /// </summary>
-    /// <param name="vault">The vault the terminal opened.</param>
-    /// <param name="keypasteHome">The <c>KEYPASTE_HOME</c> override, or null.</param>
-    /// <param name="vaultPath">The vault's file.</param>
     /// <param name="followed">Where the reference led.</param>
     /// <param name="now">The moment a current code is computed for.</param>
     /// <param name="refusal">Why it gives nothing, completing a sentence that names the referring field, otherwise empty.</param>
     /// <returns>What it gives, or null.</returns>
-    public static string? ForTerminal(Vault vault, string? keypasteHome, string vaultPath, FollowedReference followed, DateTimeOffset now, out string refusal)
+    public static string? ForTerminal(FollowedReference followed, DateTimeOffset now, out string refusal)
     {
-        ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(followed);
-
-        if (followed.Refusal is { } why)
-        {
-            refusal = why;
-            return null;
-        }
-
-        var type = followed.Type;
-        var release = ForTerminal(vault, keypasteHome, vaultPath, type);
-
-        // A setup key, a Private key or a Passkey a confirmed rule loosens leaves as stored, as it does when asked for directly.
-        if (release == ReleaseForm.Value && FieldTypes.Of(type).Release != ReleaseForm.Value)
-        {
-            refusal = string.Empty;
-            return followed.Value;
-        }
 
         var fill = EnvResolution.Through(followed, now);
         refusal = fill.Refusal ?? string.Empty;

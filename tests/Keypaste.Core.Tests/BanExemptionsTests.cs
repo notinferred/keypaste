@@ -47,7 +47,6 @@ public sealed class BanExemptionsTests
         ["src/Keypaste.Desktop/Platform/PlatformWebLauncher.cs"] = 1,
         ["src/Keypaste.Desktop/Session/SessionHost.cs"] = 1,
         ["src/Keypaste.Desktop/SiteIcons.cs"] = 1,
-        ["src/Keypaste.Desktop/ViewModels/Agents/ConnectClientViewModel.cs"] = 1,
         ["src/Keypaste.Desktop/ViewModels/Items/EntryAttachmentRow.cs"] = 1,
         ["src/Keypaste.Desktop/ViewModels/Items/EntryAttachmentsViewModel.cs"] = 9,
         ["src/Keypaste.Desktop/ViewModels/Items/EntryDetailViewModel.cs"] = 1,
@@ -74,6 +73,17 @@ public sealed class BanExemptionsTests
             Assert.Matches($@"'{project}'"">[^<]*\bNoVault\b", props);
             Assert.DoesNotContain(Exemptions(Sources()).Keys, path => path.StartsWith($"src/{project}/", StringComparison.Ordinal));
         }
+    }
+
+    /// <summary>Logs and answers to agents are written outside the app's own code, which alone shows the person where a vault is.</summary>
+    [Fact]
+    public void Only_the_app_reads_a_known_vaults_path()
+    {
+        var root = VendoredWordList.RepoRoot();
+        var props = File.ReadAllText(Path.Combine(root, "src", "Directory.Build.props"));
+
+        Assert.StartsWith("P:Keypaste.Core.Agents.KnownVault.Path;", File.ReadAllText(Path.Combine(root, "src", "BannedSymbols.NoVaultPath.txt")), StringComparison.Ordinal);
+        Assert.All(new[] { "Keypaste.Core", "Keypaste.Cli", "Keypaste.Mcp", "Keypaste.Browser" }, project => Assert.Matches($@"'{project}'"">[^<]*\bNoVaultPath\b", props));
     }
 
     [Fact]

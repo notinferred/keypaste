@@ -1,3 +1,4 @@
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
@@ -70,30 +71,12 @@ public sealed class ItemPickerTests : IDisposable
     {
         var reply = await AskAsync("services/Mail");
 
-        var prompt = Assert.IsType<ApprovalPrompt>(_fixture.Channel.LastPrompt);
-        Assert.Equal(1, _fixture.Channel.PickersAsked);
-        Assert.Equal("services/Mail", prompt.Entry);
-        Assert.Equal(["alice", "bob"], prompt.Candidates.Select(candidate => candidate.Username));
-        Assert.Equal(["https://mail.example.com", string.Empty], prompt.Candidates.Select(candidate => candidate.Url));
-        Assert.All(prompt.Candidates, candidate => Assert.Equal(("Mail", "services"), (candidate.Title, candidate.Group)));
-        Assert.Equal([Uuid("alice"), Uuid("bob")], prompt.Candidates.Select(candidate => candidate.Item));
+        var asked = Assert.Single(_fixture.Channel.Questions).Ask;
+        Assert.Equal(AskedFor.PickToRead, asked.For);
+        Assert.All(asked.Keys, key => Assert.Equal(("Mail", "services", RequestSubject.OfField("password")), (key.Title, key.Where, key.Field)));
+        Assert.Equal([Uuid("alice"), Uuid("bob")], asked.Keys.Select(key => key.Item));
         Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (reply.Decision, reply.Method));
         Assert.Null(reply.Value);
-        Assert.DoesNotContain("-password", prompt.ToString(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task A_protected_item_is_marked_on_the_picker_which_then_offers_no_always_answer()
-    {
-        var alice = _vault.ReadEntries().Single(entry => entry.Username == "alice");
-        _vault.AddTag(new EntryName(alice.GroupPath, alice.Title) { Uuid = alice.Uuid }, "env:billing:prod");
-        _vault.Save();
-
-        await AskAsync("services/Mail");
-
-        var prompt = Assert.IsType<ApprovalPrompt>(_fixture.Channel.LastPrompt);
-        Assert.Equal([("alice", true), ("bob", false)], prompt.Candidates.Select(candidate => (candidate.Username, candidate.Protected)));
-        Assert.False(prompt.OffersAlways);
     }
 
     [Theory]
@@ -102,7 +85,7 @@ public sealed class ItemPickerTests : IDisposable
     public async Task The_picked_items_field_alone_is_released_and_its_line_names_that_item(string username)
     {
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _fixture.Channel.Pick = prompt => prompt.Candidates.ToList().FindIndex(candidate => candidate.Username == username);
+        _fixture.Channel.Pick = ask => ask.Keys.Single(key => key.Item == Uuid(username));
 
         var reply = await AskAsync("services/Mail");
         var line = Assert.Single(_log.Lines());
@@ -124,7 +107,7 @@ public sealed class ItemPickerTests : IDisposable
         var unpicked = await AskAsync("services/Mail");
 
         _fixture.Clock.Advance(ApprovalLimits.Default.DenialCooldown);
-        _fixture.Channel.Pick = _ => 2;
+        _fixture.Channel.Pick = ask => ask.Keys[0] with { Item = Uuid("carol") };
         var outside = await AskAsync("services/Mail");
 
         Assert.All([unpicked, outside], reply => Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (reply.Decision, reply.Method, reply.Value)));
@@ -135,7 +118,7 @@ public sealed class ItemPickerTests : IDisposable
     public async Task A_lock_while_the_person_picks_releases_nothing()
     {
         _fixture.Channel.Hold = true;
-        _fixture.Channel.Pick = _ => 0;
+        _fixture.Channel.Pick = ask => ask.Keys[0];
 
         var asking = AskAsync("services/Mail");
         await _fixture.Channel.Waiting.WaitAsync(TimeSpan.FromSeconds(10), Token);
@@ -157,13 +140,65 @@ public sealed class ItemPickerTests : IDisposable
         var line = Assert.Single(_log.Lines());
 
         Assert.Equal(0, _fixture.Channel.PickersAsked);
-        Assert.Empty(_fixture.Channel.LastPrompt!.Candidates);
         Assert.Equal("carol-password", reply.Value);
         Assert.Equal("a person approved this one request [secret: the value]", line.GetProperty("reason").GetString());
         Assert.Equal(Uuid("carol"), line.GetProperty("args").GetProperty("item").GetString());
     }
 
-    private async Task<CredentialReply> AskAsync(string entry)
+    /// <summary>A person was asked for a field the item doesn't have, allowed it, and the agent got a failure.</summary>
+    [Theory]
+    [InlineData("services/Forum", "API_TOKEN", "password, username")]
+    [InlineData("services/Forum", "url", "password, username")]
+    [InlineData("services/Forum", "totp", "password, username")]
+    [InlineData("services/Mail", "API_TOKEN", "password, username, url")]
+    public async Task A_field_no_item_holds_is_refused_unasked_and_names_those_there_are(string entry, string field, string holds)
+    {
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        var reply = await AskAsync(entry, field);
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal($"the item has no value in that field; it has {holds}", reply.Reason);
+        Assert.Equal(0, _fixture.Channel.Asked);
+        Assert.Equal("denied", Assert.Single(_log.Lines()).GetProperty("decision").GetString());
+    }
+
+    [Fact]
+    public async Task A_field_one_of_two_items_holds_is_still_the_person_s_to_give()
+    {
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        _fixture.Channel.Pick = ask => ask.Keys[0];
+
+        var reply = await AskAsync("services/Mail", "url");
+
+        Assert.Equal((AuditDecision.Granted, "https://mail.example.com"), (reply.Decision, reply.Value));
+        Assert.Equal(1, _fixture.Channel.PickersAsked);
+        Assert.Equal([Uuid("alice")], _fixture.Channel.LastAsk!.Keys.Select(key => key.Item));
+        Assert.Equal(Uuid("alice"), Assert.Single(_log.Lines()).GetProperty("args").GetProperty("item").GetString());
+    }
+
+    [Fact]
+    public async Task An_empty_field_is_refused_unasked_and_a_blocked_one_says_nothing_of_whether_it_is_there()
+    {
+        Assert.True(_vault.SetFields(new EntryName("services", "Forum"), [new FieldWrite("EMPTY_KEY", string.Empty), new FieldWrite("API_KEY", "SENTINEL")]));
+        _vault.Save();
+
+        var empty = await AskAsync("services/Forum", "EMPTY_KEY");
+        _fixture.Rules.Rules = TestRules.Open.Saying(FieldType.Secret, AccessRule.Block);
+        var held = await AskAsync("services/Forum", "API_KEY");
+        var missing = await AskAsync("services/Forum", "API_TOKEN");
+        var several = await AskAsync("services/Mail");
+
+        Assert.Equal((AuditMethod.InvalidRequest, "the item has no value in that field; it has password, username, API_KEY"), (empty.Method, empty.Reason));
+        Assert.Equal((AuditMethod.Blocked, held.Reason), (missing.Method, missing.Reason));
+        Assert.Equal(AuditMethod.Blocked, held.Method);
+        Assert.Equal((AuditMethod.Blocked, $"every item answering to that name is refused; for the first, {held.Reason}"), (several.Method, several.Reason));
+        Assert.Equal([false, true, true, true], _log.Lines().Select(line => line.TryGetProperty("decided", out var decided) && decided.GetProperty("by").GetString() == "rule"));
+        Assert.Equal(0, _fixture.Channel.Asked);
+    }
+
+    private async Task<CredentialReply> AskAsync(string entry, string field = "password")
     {
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath), _connection, Token);
 
@@ -171,7 +206,7 @@ public sealed class ItemPickerTests : IDisposable
             new CredentialRequest
             {
                 Entry = entry,
-                Field = "password",
+                Field = field,
                 Reason = "send the weekly report",
                 Exposure = ["services/**"],
                 ClientName = "claude-code",
