@@ -28,7 +28,7 @@ keypaste set Work/server --field 'Deploy key' --value-file deploy.pem
 keypaste project set shop TLS_CERT --value-file tls.crt
 ```
 
-A private key gets the type `private-key`, which keypaste never gives to a command, so an agent's run of the project is refused while a variable holds one; `project set` says so. When the command needs the key, add `--type secret`.
+A private key gets the type `private-key`, which keypaste never gives to a command: an agent's run of the project goes without it and says so, one that asks for it by name is refused, and `project set` tells you. When the command needs the key, add `--type secret`.
 
 - A file of one line gives that line without the line break it ends with, as a token file does. A file of several lines is kept exactly, `CRLF` and its last line break included, since programs that read a key file need it there. One line followed by blank lines counts as several lines, so its line breaks are kept.
 - The file is UTF-8 text of at most 32 KiB. A byte order mark at its start is left out of the value. A file that is empty or blank, holds other control characters than tabs and line breaks, or isn't UTF-8 is refused; `set --attach` takes any file.

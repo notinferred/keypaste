@@ -315,7 +315,7 @@ Custom data is KDBX's place for an app's own key-value data, which other apps ke
 | `keypaste.agent-created` | Entry | The agent whose approved save created the item, so only that agent may ask to delete it for good. |
 | `keypaste.hidden-notes` | Entry | Which notes the person hid on screen, a JSON list of field names in which `Notes` is the item's own. Absent when none is. Nothing else hides a note, not the file's protection of it. A field `keypaste.fields` marks as guessed to be a `note` is hidden until the person confirms the type, unless its name is one of the set's plain fields above and the file doesn't protect it. |
 | `keypaste.former-names` | Entry | The names each custom field had before the person renamed it in keypaste, the latest first, as `{"API_KEY":["TOKEN"]}`, so what the person refused an agent under an old name stays refused. Restoring a version or merging two copies joins what each kept, so the names stay in the file after the versions that held them are trimmed. One keypaste can't read is kept as it is, and until then a refusal for one field of the item asks for its others. Absent when none was renamed. |
-| `keypaste.typed-for` | Entry | For each field whose value the person typed and saved at an agent's request, that agent, the day and a keyed hash of the value that tells only whether it changed, so that agent is asked every time it asks for the field until the value changes. Never the value. |
+| `keypaste.typed-for` | Entry | For each field whose value the person typed and saved at an agent's request, that agent, the day and a keyed hash of the value that tells only whether it changed. Kept with the value; 1.1.0 decides nothing by it. Never the value. |
 | `keypaste.supplied-by` | Entry | For each field whose value an agent handed over and the person saved, that agent and the day and a keyed hash of the value that tells only whether it changed, as `keypaste.typed-for` holds them, so Details says who supplied it and to rotate it until the value changes. Never the value. |
 | `keypaste.kept-by-merge` | History version | A version a merge kept, so history trimming keeps it until the entry's next edit. |
 | `keypaste.save-count` | Root group | A count of keypaste's saves, so an older copy put back is noticed. Kept on the root group, not the database, because KeePassLib dates the database's custom data, which would alone raise the file to 4.1. |
@@ -362,7 +362,7 @@ An item is a member of a stage while the tag and the link agree, the project isn
 | `expires-within-days` | Days | It expires within that many days, or has expired. |
 | `search-finds` | Search words | The search finds it by its names. |
 
-Smart groups are new after 1.0.0, which does not read them. A keypaste that meets a rule it does not know skips the group holding it, without an error, and lists the rest; it does not keep that group when it next writes smart groups or merges two copies of the file.
+Smart groups are new after 1.0.0, which does not read them. A keypaste that meets a rule it does not know lists the rest without an error. When it writes smart groups or merges two copies of the file, that group and any other part of the record it does not know keep their meaning, though not always the same bytes. If it can read none of the record, it leaves it alone and refuses changes to smart groups, and a conflicted copy is merged only when no smart group of either side would be lost.
 
 keypaste 1.0.0 wrote `acaf.agent-created` and `KEYPASTE_KEPT_BY_MERGE`; keypaste still reads both and writes the new names.
 

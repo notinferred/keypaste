@@ -167,6 +167,7 @@ internal sealed partial class KeePassInterop
         private readonly List<MergeKeptItem> _kept = [];
         private readonly List<(PwGroup Group, string LostName)> _renamed = [];
         private readonly List<string> _replacedSmartGroups = [];
+        private readonly List<string> _unkeptSmartGroups = [];
 
         private readonly List<MergeRemovedItem> _removed = [];
         private readonly List<MergeSmartGroup> _smartGroupOutcomes = [];
@@ -265,6 +266,7 @@ internal sealed partial class KeePassInterop
                 Places = [.. PlacesReported()],
                 SmartGroups = [.. _smartGroupOutcomes],
                 ReplacedSmartGroups = [.. _replacedSmartGroups],
+                UnkeptSmartGroups = [.. _unkeptSmartGroups],
             };
         }
 
@@ -276,6 +278,22 @@ internal sealed partial class KeePassInterop
         {
             var mine = ReadSmartGroups(_mine.RootGroup.CustomData.Get(SmartGroups.CustomDataKey));
             var theirs = ReadSmartGroups(_theirSmartGroups);
+
+            // A conflicted copy's record this keypaste can't read comes in whole where the vault has none; with one there the copy is not merged at all.
+            if (_sharedUntil is not null && string.IsNullOrWhiteSpace(_theirSmartGroups) && !SmartGroups.IsReadable(_mine.RootGroup.CustomData.Get(SmartGroups.CustomDataKey)))
+            {
+                _result.RootGroup.CustomData.Set(SmartGroups.CustomDataKey, _mine.RootGroup.CustomData.Get(SmartGroups.CustomDataKey));
+                return;
+            }
+
+            // The file's record in such a shape stays whole, and what the open copy changed is named as not kept.
+            if (!SmartGroups.IsReadable(_theirSmartGroups))
+            {
+                _unkeptSmartGroups.AddRange(SmartGroups.Changed(ReadSmartGroups(_base.SmartGroups), mine));
+                _result.RootGroup.CustomData.Set(SmartGroups.CustomDataKey, _theirSmartGroups);
+                return;
+            }
+
             var merged = _sharedUntil is { } shared
                 ? SmartGroups.MergeForked(
                     mine,
@@ -286,13 +304,13 @@ internal sealed partial class KeePassInterop
                     _smartGroupOutcomes)
                 : SmartGroups.Merge(ReadSmartGroups(_base.SmartGroups), mine, theirs, _replacedSmartGroups);
 
-            if (merged.Count == 0)
+            if (SmartGroups.Rewrite(merged, _theirSmartGroups) is { } written)
             {
-                _result.RootGroup.CustomData.Remove(SmartGroups.CustomDataKey);
+                _result.RootGroup.CustomData.Set(SmartGroups.CustomDataKey, written);
             }
             else
             {
-                _result.RootGroup.CustomData.Set(SmartGroups.CustomDataKey, SmartGroups.Write(merged));
+                _result.RootGroup.CustomData.Remove(SmartGroups.CustomDataKey);
             }
         }
 
@@ -451,7 +469,7 @@ internal sealed partial class KeePassInterop
         }
 
         /// <summary>A copy an earlier keypaste wrote names a kind as that one did, which would read as no group at all.</summary>
-        private static IReadOnlyList<SmartGroup> ReadSmartGroups(string? stored) => SmartGroups.Read(KindNameUpgrade.RewriteSmartGroups(stored) ?? stored);
+        private static IReadOnlyList<SmartGroup> ReadSmartGroups(string? stored) => SmartGroups.ReadAll(KindNameUpgrade.RewriteSmartGroups(stored) ?? stored);
 
         /// <summary>
         /// Settles where an item or a folder a forked copy has elsewhere goes, and names it. The later place wins, but a move never buries it
@@ -1300,10 +1318,11 @@ internal sealed partial class KeePassInterop
                 }
             }
 
-            var theirSmartGroups = ReadSmartGroups(_theirSmartGroups);
+            var compared = new SmartGroups.Comparison();
+            var theirSmartGroups = ReadSmartGroups(_theirSmartGroups).ToDictionary(group => group.Id, StringComparer.Ordinal);
             foreach (SmartGroup group in ReadSmartGroups(_mine.RootGroup.CustomData.Get(SmartGroups.CustomDataKey)))
             {
-                if (group.Changed is { } changed && theirSmartGroups.Any(other => other.Equals(group) && other.Changed == changed))
+                if (group.Changed is { } changed && theirSmartGroups.TryGetValue(group.Id, out var other) && other.Changed == changed && compared.Same(other, group))
                 {
                     shared = Math.Max(shared, Second(changed.UtcDateTime));
                 }

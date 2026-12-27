@@ -36,7 +36,8 @@ public sealed record FolderIdentity(ulong Device, ulong Number, DateTime? Born)
         return OperatingSystem.IsLinux() ? OnLinux(folder) : new FolderIdentity(0, 0, Directory.GetCreationTimeUtc(folder));
     }
 
-    private static FolderIdentity? OnLinux(string folder)
+    /// <summary>Which folder or file is at a path on Linux, a link there not followed, or null when the system could not say.</summary>
+    internal static FolderIdentity? OnLinux(string folder)
     {
         var status = new byte[_statusBytes];
 

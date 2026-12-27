@@ -56,7 +56,7 @@ claude mcp add --transport stdio --scope local keypaste \
 
 ## 3. Open the vault in the app
 
-Open the keypaste app, choose `~/keypaste-demo.kdbx` and unlock it with its master password. In Agents, choose Claude Code, which is set up but not connected in this vault, and press **Connect**. While the vault is unlocked, the app answers Claude's requests; lock it or quit and every request is refused.
+Open the keypaste app, choose `~/keypaste-demo.kdbx` and unlock it with its master password. In Agents, choose Claude Code, which is set up but not connected in this vault, and press **Connect**. While the vault is unlocked, the app answers Claude's requests; a request to a locked vault waits up to 45 seconds for you to unlock it, and is then refused.
 
 <a id="008--ask-for-the-deploy"></a>
 
@@ -86,10 +86,10 @@ The script never names keypaste. Claude has to decide how to get the key.
 
 ## 6. Review the request
 
-Claude calls `ask`, and the app puts a prompt in front of you. It names the agent, Claude Code, the item `env/demo/STRIPE_KEY` and the field `STRIPE_KEY`, and quotes the reason Claude gave, such as "deploy the billing service to staging".
+Claude calls `ask`, and the app puts a prompt in front of you. It asks "Show Claude Code this value?", names it as `STRIPE_KEY` from `demo` dev, says that it goes into the conversation, and quotes the reason Claude gave, such as "deploy the billing service to staging".
 
 - The agent's name is the one its connection was set up under, `--client-label`, shown as the tool's own name where keypaste knows the tool. Nothing checks that the program is that tool.
-- The item and field are what the request resolved to.
+- The key and its place are what the request resolved to.
 - The reason is Claude's, and its wording varies. The prompt says so: treat it as a claim.
 
 <a id="030--say-yes"></a>

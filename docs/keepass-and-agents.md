@@ -22,7 +22,7 @@ A coding agent that needs a credential often asks you to paste it into the chat,
 
 **You decide each value.** The agent's [settings](policy.md) say for each place whether it asks, gets the value without asking or never gets it. Until you set anything every value asks, and reading a private key or a passkey is Never. Silence for 45 seconds denies ([Approvals](approvals.md)).
 
-The app asks in a window of its own: it names the agent, the item, its group and the field, and shows the agent's reason as the agent's claim, not keypaste's. You choose Deny, Allow once or Always allow.
+The app asks in a window of its own: it names the agent, the value it asks for and where that is kept, and shows the agent's reason as the agent's claim, not keypaste's. You choose Deny, Allow once or Always allow.
 
 **Every call is logged.** Each goes to a local, hash-chained audit log before the answer, without the value. If the log cannot be written, the call is refused.
 

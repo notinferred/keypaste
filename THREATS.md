@@ -197,7 +197,7 @@ Unreleased: while another program's save to a vault waits to be reloaded or merg
 
 **Threat.** An agent, or a prompt injected into it, asks for values the vault does not hold, so the person types a secret where the agent can read it (OWASP's agentic top ten, ASI09, human-agent trust exploitation), names a variable that sounds routine to collect a real credential, or asks again and again until a tired person answers.
 
-**Mitigation.** A value is typed or generated only in keypaste's own prompt, never in the conversation, and never reaches the agent: it is saved in the vault, and the agent is told only that, with a reference. The prompt names the key, the project and stage and that the agent isn't shown the value, and sets the agent's words apart as its own; nothing in it is filled in by the agent; it opens with nothing focused, and Return answers nothing until the person clicks or Tabs to a control. Where another stage has the key its value is offered, never production's and never for production, and nothing is offered under another name. Replacing a value opens the same prompt with an empty field, Replace off until it is filled; a Never on saving or replacing refuses it, and the old value goes to the item's history. The agent's reply never says whether another stage held one. One prompt at a time, 45 seconds, and a refusal holds that agent's next request for a missing value back for 60 seconds whatever it names. Each request, answer and save is logged, never the value.
+**Mitigation.** A value is typed or generated only in keypaste's own prompt, never in the conversation: it is saved in the vault, and the agent is told only that, with a reference. A later request for it is decided as for any key. The prompt names the key, the project and stage and that the agent isn't shown the value, and sets the agent's words apart as its own; nothing in it is filled in by the agent; it opens with nothing focused, and Return answers nothing until the person clicks or Tabs to a control. Where another stage has the key its value is offered, never production's and never for production, and nothing is offered under another name. Replacing a value opens the same prompt with an empty field, Replace off until it is filled; a Never on saving or replacing refuses it, and the old value goes to the item's history. The agent's reply never says whether another stage held one. One prompt at a time, 45 seconds, and a refusal holds that agent's next request for a missing value back for 60 seconds whatever it names. Each request, answer and save is logged, never the value.
 
 **Limit.** A person who believes the agent can still type a real secret into Save, and the agent's later request for it is decided as for any key, so a rule or an Always allow for its stage releases it unasked. An agent can ask once a minute for each name it invents, and an unnamed bridge's refusals are held per connection.
 
@@ -235,7 +235,7 @@ Unreleased: while another program's save to a vault waits to be reloaded or merg
 
 **Mitigation.** A search reaches only the bridge's `--expose`, applied to every item and both ends of every link, and a reply shows at most 5 items and counts the rest it reaches; the owner sends a bridge at most 25 at once. The count covers every item the bridge reaches and no other. A handle is a digest of the item's UUID, which itself never leaves the owner; a request shaped like a handle is never read as a path, so an item titled like one can't take another's place, and one from an earlier version, made from the name, is refused. A set or a change naming a path that several items share counts only those the agent reaches. What keypaste says of the results comes before any text from the vault. A variable without a value is named, with that said. An origin is the Website's scheme, host and port, never its path. Hosts and references is off by default, a referenced value is never read, and every search is recorded (T-6).
 
-**Limit.** Under `--expose "**"`, repeated searches can name every host, username and shared project, and with hosts and references on, every `Host` field and reference. Reading references decrypts every field of each item into the approver's memory.
+**Limit.** Repeated searches by an agent that sees every item can name every website and shared project, and where it reads without asking, every username, and the site in the `Host` field of an item without a Website. Its tools don't show which items reference each other, but a program that speaks to the approver as a bridge is sent that too. Looking for references decrypts each field it may read that way into the approver's memory.
 
 **Status.** 1.0.0.
 
@@ -417,7 +417,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Threat.** A same-user process sets the system clock back so a grant that ends after a length of time keeps releasing past its end, or forward to end the person's grants early.
 
-**Mitigation.** An Always allow ends at the vault's lock and at quit unless the person picks another end (T-14, T-73). One end is a time, the next 18:00, read from the system clock, so a clock set back lengthens it, or makes it hold again after it ended, until the person removes it. Each release is logged.
+**Mitigation.** An Always allow ends at the vault's lock and at quit unless the person picks another end (T-14, T-73). One end is a time, the next 18:00 at least an hour away, read from the system clock, so a clock set back lengthens it, or makes it hold again after it ended, until the person removes it. Each release is logged.
 
 **Limit.** Until a grant ends, a same-user process can use it, so its length bounds reuse, not copies already made.
 
@@ -425,13 +425,13 @@ A variable two items in a stage hold with different values is not refused outrig
 
 ### T-85 — An agent forces a deliberate choice
 
-**Threat.** An agent, or a prompt injected into it, gets the person to loosen a default that guards against a web page or an injected instruction, such as confirming an Allow, making an Always allow last until removed, turning run on or unhiding a kind of value, by pressing, wearing the person down or drawing the choice as routine.
+**Threat.** An agent, or a prompt injected into it, gets the person to loosen a default that guards against a web page or an injected instruction, such as setting a place to Without asking, choosing Don't ask, giving an Always allow a longer end or showing it every item's name, by pressing, wearing the person down or drawing the choice as routine.
 
-**Mitigation.** An Allow, and showing usernames or hosts, take a confirmation in the app; a terminal change that gives an agent more holds until allowed there (T-41). No tool lets an agent change its rules. The prompt opens with nothing focused and answers only a deliberate click (T-2, T-11), and every rules change is logged.
+**Mitigation.** Only the person, in the app, gives an agent more; no tool and no command does (T-41). An Always allow takes a second step that shows what it covers, for which agents and until when. On an agent's page the change is made in a menu or a sheet that names the place and the answer. A yes given either way ends at the vault's lock unless the person picks another end; Don't ask, under When it asks, lasts until they change it. The prompt opens with nothing focused and answers only a deliberate click or key (T-2, T-11). Each rules change is logged once it is made; one the log can't take still holds.
 
-**Limit.** A persuaded person has made the choice. Making an Always allow last until removed and turning run on apply at once without a confirmation; a confirmation for every deliberate choice is planned. A same-user process that drives the app's window as the person does is outside protection (assumption 1).
+**Limit.** A persuaded person has made the choice. On an agent's page nothing asks a second time: an answer chosen in a menu applies at once, and one in a sheet when it is saved. A same-user process that drives the app's window as the person does is outside protection (assumption 1).
 
-**Status.** An Allow's confirmation 1.0.0; the held terminal change 1.0.1.
+**Status.** 1.0.0; the second step, and no command that gives an agent more, unreleased.
 
 **Protected by.** [Agent rules](docs/security-features.md#agent-rules).
 
@@ -553,7 +553,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Mitigation.** The app takes an exclusive claim on the vault it unlocks, and a second claim is refused, naming the process that has the vault open. The app runs once per user, and a path handed to it only selects what the unlock screen offers, shown in full. While the app has the vault open, writing verbs are refused or sent to the app (T-43).
 
-**Limit.** A same-user process can put a file named like the person's vault on the unlock screen; the full path is the only protection. KeePassXC takes no claim, so its save in the milliseconds before keypaste's rename is overwritten; other saves are detected and merged.
+**Limit.** A same-user process can put a file named like the person's vault on the unlock screen; the full path is the only protection. KeePassXC takes no claim. keypaste reads the file again before it replaces it, then compares its identity, size and time once more, so a save that arrives until then is detected and merged; a version another program puts in place in the instant between that comparison and the rename is lost, and keypaste doesn't notice. In tests on Linux and macOS, that happened to a few in a thousand replacements timed to fall within a save. Where Windows makes the save a transaction, it holds the file's name by then and another program's replacement is refused. A vault's file that can't be read is not replaced, since nothing says whether it changed and no copy of it can be kept first.
 
 **Status.** 1.0.0; `v0.3.0` has no claim.
 

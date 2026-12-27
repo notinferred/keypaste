@@ -1,3 +1,4 @@
+using Keypaste.Core.Internal;
 using Keypaste.Core.Ownership;
 
 namespace Keypaste.Core;
@@ -69,7 +70,7 @@ public readonly record struct KdbxHeader
         ArgumentException.ThrowIfNullOrEmpty(path);
 
         Span<byte> prefix = stackalloc byte[12];
-        using (FileStream stream = Internal.VaultFiles.OpenRead(path))
+        using (FileStream stream = VaultFiles.OpenRead(path))
         {
             if (stream.ReadAtLeast(prefix, prefix.Length, throwOnEndOfStream: false) < prefix.Length)
             {
@@ -106,7 +107,7 @@ public readonly record struct KdbxHeader
 
         try
         {
-            using var file = Internal.VaultFiles.OpenRead(path);
+            using var file = VaultFiles.OpenRead(path);
             file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -115,6 +116,94 @@ public readonly record struct KdbxHeader
         }
 
         return Of(start) is { } header && (header.FormatMajorVersion < 4 || (header.FormatMajorVersion == 4 && header.FormatMinorVersion == 0));
+    }
+
+    /// <summary>Whether the file at <paramref name="path"/> can be read and holds a whole KDBX 4 vault, as far as shows without its key.</summary>
+    /// <param name="path">Path of the file to inspect.</param>
+    /// <returns><see langword="true"/> when its header is the one its stored hash was made of and its blocks reach exactly to its end.</returns>
+    /// <remarks>
+    /// Damage inside a block's data doesn't show, since only the vault's key can check it. A file in an older format says nothing of
+    /// its end, so it never counts as whole.
+    /// </remarks>
+    internal static bool IsWhole(string path)
+    {
+        const int Hash = 32;
+        const int MostHeader = 16 * 1024 * 1024;
+        const int MostFields = 1000;
+        const int MostBlocks = 64 * 1024;
+
+        try
+        {
+            using var file = VaultFiles.OpenRegular(path);
+            var length = RandomAccess.GetLength(file);
+            long at = 0;
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var start = Next(12);
+            hash.AppendData(start);
+
+            if (Of(start) is not { FormatMajorVersion: 4 })
+            {
+                return false;
+            }
+
+            // Each field is one byte of what it is and four of its length, then its data; the field of type 0 ends the header.
+            byte[] field;
+            var fields = 0;
+
+            do
+            {
+                field = Next(5);
+                hash.AppendData(field);
+                var size = BinaryPrimitives.ReadInt32LittleEndian(field.AsSpan(1));
+
+                if (size < 0 || at + size > Math.Min(length, MostHeader) || ++fields > MostFields)
+                {
+                    return false;
+                }
+
+                hash.AppendData(Next(size));
+            }
+            while (field[0] != 0);
+
+            if (!Next(Hash).AsSpan().SequenceEqual(hash.GetHashAndReset()))
+            {
+                return false;
+            }
+
+            // The header's HMAC, then blocks of an HMAC, a length and as many bytes, the last of length zero.
+            at += Hash;
+
+            for (var block = 0; block < MostBlocks; block++)
+            {
+                at += Hash;
+                var size = BinaryPrimitives.ReadInt32LittleEndian(Next(4));
+
+                if (size == 0)
+                {
+                    return at == length;
+                }
+
+                if (size < 0 || at + size > length)
+                {
+                    return false;
+                }
+
+                at += size;
+            }
+
+            byte[] Next(int count)
+            {
+                var bytes = VaultFiles.ReadAt(file, at, count);
+                at += count;
+                return bytes;
+            }
+
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Whether the file at <paramref name="path"/> carries the KDBX signature.</summary>

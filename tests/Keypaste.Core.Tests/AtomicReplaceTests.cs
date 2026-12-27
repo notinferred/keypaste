@@ -50,6 +50,18 @@ public sealed class AtomicReplaceTests : IDisposable
     }
 
     [Fact]
+    public void A_transaction_told_never_to_write_in_place_leaves_a_file_that_arrives_alone()
+    {
+        var path = Path.Combine(_directory, "arrives.kdbx");
+        using var transaction = new FileTransactionEx(IOConnectionInfo.FromPath(path), true) { NeverInPlace = true };
+        File.WriteAllBytes(path, [1, 2, 3]);
+
+        Assert.Throws<FileNotFoundException>(transaction.OpenWrite);
+
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(path));
+    }
+
+    [Fact]
     public void A_transaction_handed_a_symbolic_link_writes_through_it_and_keeps_the_link()
     {
         var target = Path.Combine(_directory, "vault.kdbx");

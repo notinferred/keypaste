@@ -86,7 +86,7 @@ A browser may ask for 20 passwords in 10 minutes. Next extension: passwords you 
 
 ## What is logged
 
-A fill is a line in the [audit log](audit-log.md) with the page's origin, written before the login leaves keypaste, as `picked`, or `continued` for the part left of a sign-in split across pages, naming the page it was picked on and the frame's page when it was in a frame. So are a code fill, a sign-in frame you trusted, refused or removed, a generated password, and each save, update, draft, removed draft and undo, each written before the vault is saved, a new login saved by itself as `saved-unasked`; a write whose line can't be written isn't made. Activity, in Agents, lists your browser's fills and pairings as you, in that browser. Its lookups, which list a page's logins by title and release no password, are folded into one line per pairing per day after 30 days.
+A fill is a line in the [audit log](audit-log.md) with the page's origin, written before the login leaves keypaste, as `picked`, or `continued` for the part left of a sign-in split across pages, naming the page it was picked on and the frame's page when it was in a frame. So are a code fill, a sign-in frame you trusted, refused or removed, a generated password, and each save, update, draft, removed draft and undo, each written before the vault is saved, a new login saved by itself as `saved-unasked`; a write whose line can't be written isn't made. The Activity log, in Security, lists your browser's fills and pairings as you, in that browser. Its lookups, which list a page's logins by title and release no password, are folded into one line per pairing per day after 30 days.
 
 ## Limits
 

@@ -23,7 +23,7 @@
 
 ## Introduction
 
-keypaste is a password manager for your logins, API keys and project values. They live in one KeePass (KDBX) file on your computer, with no account, and KeePassXC opens the same file. One app fills your logins in the browser, hands a project's values to the commands you run, sends an item through a link that opens a set number of times, and answers the AI agents you connect.
+keypaste is a password manager for your logins, API keys and project values. They live in one KeePass (KDBX) file on your computer, with no account, and KeePassXC opens the same file. One app fills your logins in the browser, writes a project's values to the `.env` your program loads, sends an item through a link that opens a set number of times, and answers the AI agents you connect.
 
 ## Features
 
@@ -47,16 +47,16 @@ Your secrets stay in a file you own, readable by any KeePass app.
 
 A project's variables are fields on items tagged for that project, so a value lives once in your vault.
 
-- **Stages**: dev, staging and production values for each variable, with the stage chosen per command.
+- **Stages**: dev, staging and production values for each variable, side by side in one table.
 - **[Write a `.env`](docs/cli/project.md)**: `keypaste project export demo --reveal` writes a stage's values to the `.env` your program loads.
-- **[Import a `.env`](docs/cli/project.md)**: move an existing file into keypaste, and undo it within 7 days.
+- **[Import a `.env`](docs/cli/project.md)**: bring an existing file's values into keypaste, checked before anything is saved, and choose whether the file stays.
 
 ### AI agents ask, you answer
 
 - **[Connect your AI tools](docs/mcp.md)**: Claude Code, Codex, Cursor, Claude Desktop, VS Code, Gemini CLI and Devin, from the app or `keypaste setup`.
-- **[One value per request](docs/approvals.md)**: an agent asks for one value at a time, and keypaste asks you, unless a setting of yours already answers. Each project, environment or item answers Without asking, Asks or Never, for all agents or for one.
-- **Allow until you lock**: Always allow lasts until the vault locks, unless you choose until you remove it.
-- **Values the agent never sees**: a value the vault lacks you type in keypaste, not the chat, and keypaste saves it in your vault without returning it to the agent.
+- **[You answer each request](docs/approvals.md)**: an agent asks for a value by name, and keypaste asks you, unless a setting of yours already answers. Each project, environment or item answers Without asking, Asks or Never, for all agents or for one.
+- **Allow until you lock**: Always allow lasts until the vault locks, unless you choose another end.
+- **Values kept out of the chat**: a value the vault lacks you type in keypaste, which saves it in your vault. The agent isn't given it, but can use it or ask for it later, under your settings.
 - **[A local log](docs/audit-log.md)**: every request, allowed or refused, is recorded before keypaste answers, and `keypaste log verify` shows that no line was changed.
 
 What an agent is given goes to that AI tool and its model's provider. A run hands a project's values to one command, not to the agent, and keypaste doesn't follow the command afterwards: it can print or send them, a run is no sandbox, and locking stops only future releases. [Running agents safely](docs/safe-agents.md) sets up your tool's sandbox, and [Security features](docs/security-features.md) says what each safeguard gives you and where it stops.

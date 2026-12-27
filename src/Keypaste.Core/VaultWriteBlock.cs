@@ -89,6 +89,7 @@ public sealed class VaultNotSavedException : VaultException
     {
         VaultNotSavedException known => known.Why,
         ObjectDisposedException => "the vault was locked",
+        UnreadableVaultFileException => "the vault's file can't be read, so keypaste can't tell whether another program changed it",
         IOException full when KeePassInterop.IsFullDisk(full) => "the disk is full",
         PathTooLongException => "the vault's path is too long for this system; give the file a shorter name or move it to a folder with a shorter path",
         DirectoryNotFoundException or FileNotFoundException => "the vault's folder is no longer there",

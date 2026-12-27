@@ -44,7 +44,7 @@ internal static class KindNameUpgrade
 
             return changed ? Encoding.UTF8.GetString(buffer.WrittenSpan) : null;
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
             return null;
         }

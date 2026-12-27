@@ -568,6 +568,46 @@ public sealed class VaultRestoreTests : IDisposable
         Assert.Empty(Staged(path));
     }
 
+    /// <summary>A file that arrives once the restore has read the old one is seen by its last look, whichever one thing tells the two apart.</summary>
+    [Theory]
+    [InlineData(Differs.InIdentity)]
+    [InlineData(Differs.InSize)]
+    [InlineData(Differs.InTime)]
+    public void AVaultReplacedAfterTheRestoreReadIt_IsNotReplaced(Differs differs)
+    {
+        var path = SeededVault("before");
+        Edit(path, "after");
+        byte[]? theirs = null;
+
+        Assert.Throws<VaultChangedOnDiskException>(() => ClaimedVault.Restore(
+            VaultBackups.Inspect(path, VaultBackups.List(path)[0], _master),
+            beforeReplacing: null,
+            waitBetweenAttempts: null,
+            beforeLastLook: () => theirs ??= ReplacedFile.Put(path, differs)));
+
+        Assert.Equal(theirs, File.ReadAllBytes(path));
+        Assert.Empty(Staged(path));
+    }
+
+    /// <summary>With no vault at the path, one that arrives just before the restore's rename stays.</summary>
+    [Fact]
+    public void AVaultThatAppearedAfterTheRestoreLooked_IsNotReplaced()
+    {
+        var path = SeededVault("before");
+        Edit(path, "after");
+        File.Delete(path);
+        var theirs = "somebody put a file back at the last moment"u8.ToArray();
+
+        Assert.Throws<VaultChangedOnDiskException>(() => ClaimedVault.Restore(
+            VaultBackups.Inspect(path, VaultBackups.List(path)[0], _master),
+            beforeReplacing: null,
+            waitBetweenAttempts: _ => { },
+            beforeLastLook: () => File.WriteAllBytes(path, theirs)));
+
+        Assert.Equal(theirs, File.ReadAllBytes(path));
+        Assert.Empty(Staged(path));
+    }
+
     [Fact]
     public void AVaultThatAppearedDuringTheRestore_IsNotReplaced()
     {

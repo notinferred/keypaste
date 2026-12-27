@@ -2,34 +2,34 @@
 
 What each AI agent may see and use in a vault, and whether you're asked first. You see and change it in the app, under Agents. [Set what each agent gets](developers/set-what-each-agent-gets.md) walks through it.
 
-An agent gets nothing from a vault until its tool is connected there, which one press on Agents does. A vault opened later shows a tool that is set up on this computer, and connects it the same way.
+An agent gets nothing from a vault until its tool is connected there, which one press on Agents does. Only a tool set up by hand without a name needs no connecting ([below](#which-setting-decides)). A vault opened later shows a tool that is set up on this computer, and connects it the same way.
 
 ## What you can set
 
-A setting says who asks, what for, where, and the answer. **All agents**, at the top of Agents once there is more than one, holds what every agent follows. An agent's own page holds only what differs for it.
+A setting says who asks, what for, where, and the answer. **All agents**, at the top of Agents once there is more than one, holds what every agent follows. An agent's own page holds only what differs for it. While only one agent is connected, its page sets what all agents follow, so an agent you connect later gets the same.
 
 | Answer | What it does |
 |---|---|
 | Asks | Puts each request to you ([How approvals work](developers/how-approvals-work.md)). |
-| Without asking | Gives it and records it in the [audit log](audit-log.md). It ends when the vault locks, unless you choose Until I remove it. |
+| Without asking | Gives it and records it in the [audit log](audit-log.md). It ends when the vault locks, unless you choose another end: 18:00, today or tomorrow as the choice says, or Until I remove it. |
 | Never | Refuses without asking, until you remove it. |
 
 | Row | What it covers |
 |---|---|
-| Can use | Commands and web requests that use the keys of a place: a project's environment, an item, all development or production keys, or everything else |
+| Can use | Commands that use the keys of a place: a project's environment, an item, all development or production keys, or everything else |
 | Can see | Which names an agent is shown, never a secret value |
-| Read values into the conversation | Giving the agent the value itself, which then reaches its AI provider |
+| Read values into the conversation | Giving the agent the value itself, which then reaches its AI provider. Private keys, passkeys and setup keys have a row of their own, and a yes for reading in general never releases them |
 | Values in one request | How many values an agent may ask for at once, from one at a time to six; four until you change it. Several at once always ask, on one card that names each |
-| Add and change items | Saving keys the agent was given, making new secrets, changing items, moving them to Trash, and deleting forever |
+| Add and change items | Saving keys the agent was given, moving items to Trash, and deleting forever an item the agent itself created. Replacing a value and marking an item expired never go without asking |
 
-**When it asks** sets the first row for every key at once: Every time, Per project, which asks once for each project's environment, You pick, or Don't ask.
+**When it asks** sets the first row for every key at once: Every time, Per project, You pick, or Don't ask. What you set for one project, folder or item stays, and so does the answer for private keys. Per project is what holds at first: a command asks until you choose Always allow on its card, which then covers what its second step shows, usually that environment's keys. Don't ask lasts until you change it.
 
 ## Which setting decides
 
 - A setting for a more exact place wins over a wider one: an item over its project, a project over everything.
 - An agent's own setting wins over All agents', except that a Never for all agents holds unless the agent's own setting is for the same place or one inside it.
 - Of two for the same place, the stricter wins.
-- A tool set up without a name follows All agents, but asks each time where All agents says Without asking. Only reading a key you marked not secret, and tagging an item `needs-update`, need no answer. It never gets more than four values in one request.
+- A tool set up without a name follows All agents in every vault it reaches, but asks each time where All agents says Without asking. Only reading a key you marked not secret, and tagging an item `needs-update`, need no answer. It never gets more than four values in one request.
 - A value that links to another item's field is decided for both, and the stricter answer holds. So a linked key asks every time, even where its project is set to Without asking, until the linked item is set to Without asking too.
 
 Settings follow the name an agent's tool was set up with, never the name the agent calls itself. They cover what is added to a place later, such as a key you put in a project afterwards.
@@ -38,9 +38,10 @@ Settings follow the name an agent's tool was set up with, never the name the age
 
 | What | Answer |
 |---|---|
-| Use, read, add and change | Asks. Using a project's environment asks once. |
+| Use, read, add and change | Asks |
 | Read a private key, a passkey or a one-time code's setup key | Never |
 | Read a key you marked not secret | Without asking, except where reading values is Never, or where you added Asks for a project, an environment, an item, a key or one tool |
+| Tag an item `needs-update`, or take the tag off | Without asking, except where Move to Trash is Never |
 | Names | The title, folder, tags and website of the items in your projects. Other items aren't shown until you add them under Can see |
 
 What an agent gets follows the field's type: a one-time code gives its current code only, and a file is one attachment, by name, at most 5 MiB.
@@ -73,7 +74,7 @@ A vault you mark read-only keeps the settings it has. A tool can't be connected 
 
 ## From 1.0.2
 
-The first time this keypaste opens a vault, it turns each Block of an earlier version into a Never at least as wide. What an earlier version gave without asking isn't carried over: it asks again. The earlier file is kept as `~/.keypaste/agents/old/<vault>.before-1.1.0.toml`. An earlier keypaste refuses the new form, and follows its own file again once you put that copy back in its place. This keypaste doesn't, once it has written its own.
+The first time this keypaste opens a vault, it turns each Block of an earlier version into a Never at least as wide. What an earlier version gave without asking isn't carried over: it asks again. An agent that got something from the vault before, by this computer's audit log, is connected in it already. The earlier file is kept as `~/.keypaste/agents/old/<vault>.before-1.1.0.toml`. An earlier keypaste refuses the new form, and follows its own file again once you put that copy back in its place. This keypaste doesn't, once it has written its own.
 
 ## Limits
 

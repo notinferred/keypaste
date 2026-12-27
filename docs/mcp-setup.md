@@ -1,6 +1,6 @@
 # Connect an AI tool
 
-Your AI tools will start keypaste's bridge, `keypaste mcp`, and ask your vault for one value at a time, which you approve.
+Your AI tools will start keypaste's bridge, `keypaste mcp`, and ask your vault for values, which you, or a setting you chose, answer.
 
 ## Prerequisites
 
@@ -43,7 +43,7 @@ A tool that was already open loads keypaste after the step its line names, such 
 
 ## 3. Open the vault in the app
 
-Open the keypaste app and unlock the vault. In Agents, choose the tool you set up and press Connect: this vault shows it nothing until then, and so does each other vault you want it to use. The app is what answers agents: with the vault open in no app, every request is refused, and the agent is told to ask you to open keypaste to answer.
+Open the keypaste app and unlock the vault. In Agents, choose the tool you set up and press Connect: this vault shows it nothing until then, and so does each other vault you want it to use. The app is what answers agents: a request to a locked vault waits up to 45 seconds for you to unlock it, and one made with keypaste closed first opens the app, if the command came with it.
 
 ## 4. Check it
 

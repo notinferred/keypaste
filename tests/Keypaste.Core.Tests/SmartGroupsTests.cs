@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -209,6 +210,266 @@ public sealed class SmartGroupsTests : IDisposable
 
         using var emptied = ClaimedVault.Open(path, _master);
         Assert.Empty(emptied.ReadSmartGroups());
+    }
+
+    /// <summary>Two copies that each add one near the limit merge to more than it, and a later edit of one group still writes them all.</summary>
+    [Fact]
+    public void Groups_two_copies_added_past_the_limit_all_stay_through_a_later_edit()
+    {
+        var path = Path.Combine(_directory, "limit.kdbx");
+        SmartGroup[] shared = [.. Enumerable.Range(1, SmartGroups.MaximumGroups - 1).Select(at => SmartGroups.New($"shared {at}", [new(SmartRule.TagIs, "work")]))];
+        var (mine, theirs) = (SmartGroups.New("mine", [new(SmartRule.TagIs, "mine")]), SmartGroups.New("theirs", [new(SmartRule.TagIs, "theirs")]));
+        Save(path, shared, create: true);
+        using var open = ClaimedVault.Open(path, _master);
+        Save(path, [.. shared, theirs]);
+        open.WriteSmartGroups([.. shared, mine]);
+
+        using var merged = open.MergeAnotherSave().Copy!;
+        SmartGroup[] all = [.. shared, theirs, mine];
+        Assert.Equal(all, merged.ReadSmartGroups());
+
+        all[0] = all[0] with { Name = "renamed" };
+        merged.WriteSmartGroups(all);
+        merged.Save();
+
+        using var reopened = ClaimedVault.Open(path, _master);
+        Assert.Equal(all, reopened.ReadSmartGroups());
+        Assert.Throws<VaultException>(() => reopened.WriteSmartGroups([.. all, SmartGroups.New("one more", [new(SmartRule.TagIs, "x")])]));
+        reopened.WriteSmartGroups(all[1..]);
+        Assert.Equal(all[1..], reopened.ReadSmartGroups());
+    }
+
+    /// <summary>A record a later keypaste wrote: parts of its own on the record, a group and a condition, and groups this one can't read.</summary>
+    private const string _later = """
+        {"version":2,"colors":["red"],"groups":[
+        {"id":"starred","name":"Starred","conditions":[{"rule":"is-starred","value":""}],"icon":"star"},
+        {"id":"work","name":"Work","color":"red","conditions":[{"rule":"tag-is","value":"work","deep":true},{"rule":"title-contains","value":"git"}]},
+        {"id":"starred","name":"Starred again","conditions":[{"rule":"is-starred","value":""}]},
+        {"name":"Without an id","any":[1,2]},
+        "a word",
+        {"id":"home","name":"Home","conditions":[{"rule":"tag-is","value":"home"}]}]}
+        """;
+
+    /// <summary>Changing one group leaves every other part of the record as it was, whether or not this keypaste can read it.</summary>
+    [Fact]
+    public void An_edit_of_one_group_leaves_what_this_keypaste_cannot_read_as_it_was()
+    {
+        var path = Later();
+
+        using (var vault = ClaimedVault.Open(path, _master))
+        {
+            var groups = vault.ReadSmartGroups();
+            Assert.Equal(["work", "home"], groups.Select(group => group.Id));
+            vault.WriteSmartGroups([groups[0] with { Name = "Work, renamed", Conditions = [groups[0].Conditions[0]] }, groups[1]]);
+            vault.Save();
+        }
+
+        var (before, after) = (Json(_later), Json(Record(path)));
+        Assert.Equal(2, after.GetProperty("version").GetInt32());
+        Assert.Equal("red", after.GetProperty("colors")[0].GetString());
+        var (was, now) = (before.GetProperty("groups"), after.GetProperty("groups"));
+        Assert.Equal(was.GetArrayLength(), now.GetArrayLength());
+        Assert.All([0, 2, 3, 4, 5], at => Assert.True(JsonElement.DeepEquals(was[at], now[at]), now[at].GetRawText()));
+        Assert.Equal(("Work, renamed", "red"), (now[1].GetProperty("name").GetString(), now[1].GetProperty("color").GetString()));
+        Assert.True(JsonElement.DeepEquals(was[1].GetProperty("conditions")[0], Assert.Single(now[1].GetProperty("conditions").EnumerateArray())));
+
+        using var emptied = ClaimedVault.Open(path, _master);
+        emptied.WriteSmartGroups([]);
+        emptied.Save();
+        Assert.Equal(4, Json(Record(path)).GetProperty("groups").GetArrayLength());
+    }
+
+    /// <summary>A merge takes and keeps a group this keypaste can't read by the same rules as one it can.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_merge_keeps_what_this_keypaste_cannot_read(bool sharedBefore)
+    {
+        var path = Later();
+
+        if (!sharedBefore)
+        {
+            ForeignEdit.InFile(path, _master, database => database.RootGroup.CustomData.Set(SmartGroups.CustomDataKey, SmartGroups.Write([SmartGroups.Read(_later)[0]])));
+        }
+
+        using var open = ClaimedVault.Open(path, _master);
+        open.WriteSmartGroups([.. open.ReadSmartGroups(), SmartGroups.New("mine", [new(SmartRule.TagIs, "mine")])]);
+
+        // The other program's save: the later record without its first group, which only the copy that shared it before saw go.
+        ForeignEdit.InFile(path, _master, database => database.RootGroup.CustomData.Set(
+            SmartGroups.CustomDataKey, _later.Replace("""{"id":"starred","name":"Starred","conditions":[{"rule":"is-starred","value":""}],"icon":"star"},""", string.Empty, StringComparison.Ordinal)));
+
+        using var merged = open.MergeAnotherSave().Copy!;
+        Assert.Equal(["Work", "Home", "mine"], merged.ReadSmartGroups().Select(group => group.Name));
+
+        var groups = Json(Record(path)).GetProperty("groups").EnumerateArray().ToList();
+        Assert.Equal(["Work", "Starred again", "Without an id", null, "Home", "mine"], groups.Select(group => group.ValueKind == JsonValueKind.Object ? group.GetProperty("name").GetString() : null));
+        Assert.Equal("red", groups[0].GetProperty("color").GetString());
+    }
+
+    /// <summary>A conflicted copy's group this keypaste can't read comes in with the copy, and the vault's own stays.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_conflicted_copy_keeps_what_this_keypaste_cannot_read_of_both(bool inVault)
+    {
+        var path = Later();
+        var copy = Path.Combine(_directory, "copy.kdbx");
+        File.Copy(path, copy);
+        ForeignEdit.InFile(inVault ? copy : path, _master, database => database.RootGroup.CustomData.Remove(SmartGroups.CustomDataKey));
+
+        using (var open = ClaimedVault.Open(path, _master))
+        {
+            Assert.Equal(VaultMergeSaveOutcome.Saved, open.MergeConflictedCopy(copy, save: true).Outcome);
+        }
+
+        var kept = Json(Record(path)).GetProperty("groups").EnumerateArray().ToList();
+        Assert.Equal(6, kept.Count);
+        Assert.Contains(kept, group => JsonElement.DeepEquals(group, Json(_later).GetProperty("groups")[0]));
+    }
+
+    /// <summary>A record in another shape altogether is left alone: a write is refused, and a merge keeps the file's and names what it left out.</summary>
+    [Fact]
+    public void A_record_in_another_shape_is_never_replaced()
+    {
+        const string another = """{"version":3,"searches":{"work":"tag:work"}}""";
+        var path = Path.Combine(_directory, "another.kdbx");
+        Save(path, [], create: true);
+        using var open = ClaimedVault.Open(path, _master);
+        open.WriteSmartGroups([SmartGroups.New("mine", [new(SmartRule.TagIs, "mine")])]);
+        ForeignEdit.InFile(path, _master, database => database.RootGroup.CustomData.Set(SmartGroups.CustomDataKey, another));
+
+        var result = open.MergeAnotherSave();
+        using var merged = result.Copy!;
+
+        Assert.Equal(["mine"], result.Report!.UnkeptSmartGroups);
+        Assert.Empty(result.Report.ReplacedSmartGroups);
+        Assert.Empty(merged.ReadSmartGroups());
+        Assert.Throws<VaultException>(() => merged.WriteSmartGroups([SmartGroups.New("mine", [new(SmartRule.TagIs, "mine")])]));
+        Assert.Equal(another, Record(path));
+    }
+
+    /// <summary>A conflicted copy is not merged, nor put away as merged, when that would lose saved searches this keypaste can't read or those beside them.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_conflicted_copy_whose_saved_searches_would_be_lost_stays_where_it_is(bool copyIsLater)
+    {
+        const string another = """{"version":3,"searches":{"work":"tag:work"}}""";
+        var path = Path.Combine(_directory, "vault.kdbx");
+        Save(path, [SmartGroups.New("mine", [new(SmartRule.TagIs, "mine")])], create: true);
+        var copy = Path.Combine(_directory, "vault (conflicted copy).kdbx");
+        File.Copy(path, copy);
+        ForeignEdit.InFile(copyIsLater ? copy : path, _master, database => database.RootGroup.CustomData.Set(SmartGroups.CustomDataKey, another));
+        var before = File.ReadAllBytes(path);
+        using var open = ClaimedVault.Open(path, _master);
+
+        foreach (var save in new[] { false, true })
+        {
+            var result = open.MergeConflictedCopy(copy, save);
+            Assert.Equal(VaultMergeSaveOutcome.SavedSearchesUnread, result.Outcome);
+            Assert.Contains("Update keypaste", result.Reason, StringComparison.Ordinal);
+        }
+
+        Assert.True(File.Exists(copy));
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    /// <summary>A vault without saved searches takes a conflicted copy's whole record, whether or not this keypaste can read it.</summary>
+    [Fact]
+    public void A_vault_without_saved_searches_takes_a_record_it_cannot_read()
+    {
+        const string another = """{"version":3,"searches":{"work":"tag:work"}}""";
+        var path = Path.Combine(_directory, "vault.kdbx");
+        Save(path, [], create: true);
+        var copy = Path.Combine(_directory, "vault (conflicted copy).kdbx");
+        File.Copy(path, copy);
+        ForeignEdit.InFile(copy, _master, database => database.RootGroup.CustomData.Set(SmartGroups.CustomDataKey, another));
+        using var open = ClaimedVault.Open(path, _master);
+
+        Assert.Equal(VaultMergeSaveOutcome.Saved, open.MergeConflictedCopy(copy, save: true).Outcome);
+
+        Assert.Equal(another, Record(path));
+    }
+
+    /// <summary>A record with half a surrogate pair in it, which is no text, is one this keypaste can't read: reading, writing and merging leave it whole.</summary>
+    [Theory]
+    [InlineData("""{"groups":[{"id":"a","name":"n","conditions":[{"rule":"tag-is","value":"x"}],"x":"\ud800"}]}""")]
+    [InlineData("""{"groups":[{"id":"a","name":"\ud800","conditions":[{"rule":"tag-is","value":"x"}]}]}""")]
+    [InlineData("""{"groups":[{"id":"a","rules":"\ud800"}]}""")]
+    [InlineData("""{"theme":"\ud800","groups":[]}""")]
+    [InlineData("""{"groups":[],"\ud800":1}""")]
+    public void A_record_with_a_broken_escape_is_left_whole(string broken)
+    {
+        var path = Path.Combine(_directory, "broken.kdbx");
+        Save(path, [], create: true);
+        ForeignEdit.InFile(path, _master, database => database.RootGroup.CustomData.Set(SmartGroups.CustomDataKey, broken));
+        using var open = ClaimedVault.Open(path, _master);
+
+        Assert.Empty(open.ReadSmartGroups());
+        Assert.Throws<VaultException>(() => open.WriteSmartGroups([SmartGroups.New("mine", [new(SmartRule.TagIs, "mine")])]));
+        ForeignEdit.InFile(path, _master, database => database.Name = "renamed");
+        open.AddEntry(new VaultEntry { Title = "mine", Password = "p" });
+        using var merged = open.MergeAnotherSave().Copy!;
+
+        Assert.NotNull(merged.Find("mine"));
+        Assert.Equal(broken, Record(path));
+    }
+
+    /// <summary>A date a newer keypaste wrote in another way stays on a group nobody changes here.</summary>
+    [Fact]
+    public void A_date_this_keypaste_cannot_read_stays()
+    {
+        const string dated = """{"groups":[{"id":"a","name":"n","conditions":[{"rule":"tag-is","value":"x"}],"changed":1700000000}]}""";
+
+        Assert.True(JsonElement.DeepEquals(Json(dated), Json(SmartGroups.Rewrite(SmartGroups.ReadAll(dated), dated)!)));
+    }
+
+    /// <summary>Merging two copies costs in proportion to their saved searches, four times as many no more than some six times the memory.</summary>
+    [Fact]
+    public void Merging_many_saved_searches_costs_in_proportion()
+    {
+        long Cost(int count)
+        {
+            var path = Path.Combine(_directory, $"many-{count}.kdbx");
+            Save(path, [], create: true);
+            var copy = Path.Combine(_directory, $"many-{count} (conflicted copy).kdbx");
+            File.Copy(path, copy);
+
+            foreach (var (file, side) in new[] { (path, "v"), (copy, "c") })
+            {
+                var groups = Enumerable.Range(0, count).Select(at => $$"""{"id":"{{side}}{{at}}","name":"n","changed":"2026-01-01T00:00:00Z","conditions":[{"rule":"tag-is","value":"x"}]}""");
+                ForeignEdit.InFile(file, _master, database => database.RootGroup.CustomData.Set(SmartGroups.CustomDataKey, $$"""{"groups":[{{string.Join(',', groups)}}]}"""));
+            }
+
+            using var open = ClaimedVault.Open(path, _master);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.Equal(VaultMergeSaveOutcome.Unchanged, open.MergeConflictedCopy(copy, save: false).Outcome);
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        _ = Cost(10);
+        var (few, many) = (Cost(200), Cost(800));
+        Assert.True(many < few * 6, $"{few} bytes for 200 and {many} for 800");
+    }
+
+    private string Later()
+    {
+        var path = Path.Combine(_directory, "later.kdbx");
+        Save(path, [], create: true);
+        ForeignEdit.InFile(path, _master, database => database.RootGroup.CustomData.Set(SmartGroups.CustomDataKey, _later));
+        return path;
+    }
+
+    private static string Record(string path) => ForeignEdit.Read(path, _master, database => database.RootGroup.CustomData.Get(SmartGroups.CustomDataKey));
+
+    private static JsonElement Json(string text) => JsonElement.Parse(text);
+
+    private static void Save(string path, IReadOnlyList<SmartGroup> groups, bool create = false)
+    {
+        using var vault = create ? ClaimedVault.Create(path, _master) : ClaimedVault.Open(path, _master);
+        vault.WriteSmartGroups(groups);
+        vault.Save();
     }
 
     [Fact]
