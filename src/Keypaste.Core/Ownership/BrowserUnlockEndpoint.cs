@@ -1,3 +1,4 @@
+using System.IO.Pipes;
 using System.Text.Json.Nodes;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
@@ -76,8 +77,9 @@ public sealed class BrowserUnlockEndpoint : IDisposable
     /// <param name="name">From <see cref="NameFor"/>.</param>
     /// <param name="ask">The request.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <param name="connected">Told of the connection before the request is sent; null for none.</param>
     /// <returns>The token it is held under and empty, or null and why not; null and empty when no app answered.</returns>
-    public static async Task<(string? Token, string Refusal)> AskAsync(string name, BrowserUnlockAsk ask, CancellationToken cancellationToken)
+    public static async Task<(string? Token, string Refusal)> AskAsync(string name, BrowserUnlockAsk ask, CancellationToken cancellationToken, Action<NamedPipeClientStream>? connected = null)
     {
         ArgumentNullException.ThrowIfNull(ask);
 
@@ -93,7 +95,8 @@ public sealed class BrowserUnlockEndpoint : IDisposable
                 ["url"] = ask.Url,
                 ["action"] = ask.Action,
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            connected).ConfigureAwait(false);
 
         return reply?["token"] is JsonValue token && token.TryGetValue<string>(out var held) && held.Length > 0
             ? (held, string.Empty)
@@ -193,6 +196,6 @@ public sealed class BrowserUnlockEndpoint : IDisposable
         }
     }
 
-    private static Task<JsonObject?> ExchangeAsync(string name, TimeSpan connectBound, JsonObject request, CancellationToken cancellationToken) =>
-        EndpointLines.ExchangeAsync(name, connectBound, _lineBound + _lineBound, request, cancellationToken);
+    private static Task<JsonObject?> ExchangeAsync(string name, TimeSpan connectBound, JsonObject request, CancellationToken cancellationToken, Action<NamedPipeClientStream>? connected = null) =>
+        EndpointLines.ExchangeAsync(name, connectBound, _lineBound + _lineBound, request, cancellationToken, connected: connected);
 }

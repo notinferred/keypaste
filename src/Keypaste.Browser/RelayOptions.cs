@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.IO.Pipes;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
@@ -30,6 +31,9 @@ internal sealed record RelayOptions(BrowserIdentity Identity, Func<IReadOnlyList
 {
     /// <summary>Starts the app installed with the relay when the person's click, in a paired browser or one not paired yet, finds keypaste closed; null starts nothing, as a command installed alone.</summary>
     internal ClosedApp? ClosedApp { get; init; }
+
+    /// <summary>Lets the locked app at the other end of a connection come in front with its unlock, since the person pressed for it in the browser, which has the keyboard.</summary>
+    internal Action<NamedPipeClientStream> PassForeground { get; init; } = ForegroundRight.PassTo;
 
     /// <summary>The clock the relay's own waits run on: its polls for an unlock, their deadline and its bound on an owner's answer; each pipe's connect is timed by the system.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;

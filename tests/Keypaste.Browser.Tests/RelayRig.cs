@@ -43,7 +43,11 @@ internal sealed class RelayRig : IAsyncDisposable
 
         List<RelayVault> vaults = [.. new[] { "vault" }.Concat(others).Select(Vault)];
         Vaults = vaults;
-        Options = new RelayOptions(BrowserIdentity.ChromeWebStore, () => HasVaults ? vaults : []) { ClosedApp = app is null ? null : new ClosedApp(app, _home, StartClock) };
+        Options = new RelayOptions(BrowserIdentity.ChromeWebStore, () => HasVaults ? vaults : [])
+        {
+            ClosedApp = app is null ? null : new ClosedApp(app, _home, StartClock),
+            PassForeground = pipe => Steps.Enqueue(pipe.IsConnected ? "passed" : "passed unconnected"),
+        };
         Owner = new FakeOwner(vaults[0].PipeName);
 
         if (owner)
@@ -98,6 +102,9 @@ internal sealed class RelayRig : IAsyncDisposable
 
     /// <summary>The clock starts of a closed app are limited and waited on.</summary>
     internal StillClock StartClock { get; } = new();
+
+    /// <summary>Each time the relay let the app come in front, <c>passed</c>, with what a test adds, in order.</summary>
+    internal ConcurrentQueue<string> Steps { get; } = new();
 
     /// <summary>What the relay wrote to standard error.</summary>
     internal StringWriter Error { get; } = new();

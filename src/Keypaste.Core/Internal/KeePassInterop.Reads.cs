@@ -257,8 +257,8 @@ internal sealed partial class KeePassInterop
         return indexed;
     }
 
-    /// <summary>A live entry outside the recycle bin and keypaste's own groups by its UUID, as its fields and its own placeholders' fields, or null when there is none.</summary>
-    internal (VaultEntry Entry, PlaceholderFields Fields)? ReadLiveByUuid(string uuidHex)
+    /// <summary>A live entry outside the recycle bin and keypaste's own groups by its UUID, as its fields, its own placeholders' fields and what its Email fields may give, or null when there is none.</summary>
+    internal (VaultEntry Entry, PlaceholderFields Fields, IReadOnlyList<string> Emails)? ReadLiveByUuid(string uuidHex)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -272,7 +272,7 @@ internal sealed partial class KeePassInterop
         }
 
         // Only browser fill reads an item this way, at the person's own pick, so a placeholder may fill in a reference's source.
-        return (Read(entry, groupPath), PlaceholderFieldsOf(entry, groupPath, follow: true));
+        return (Read(entry, groupPath), PlaceholderFieldsOf(entry, groupPath, follow: true), ReleasableEmailsOf(entry));
     }
 
     /// <summary>Every live entry with its own tags, and the variable fields of each one a project tag names, by the traversal <see cref="Collect"/> uses.</summary>

@@ -35,17 +35,25 @@ public static class VaultConnection
     /// <returns>False where nothing listens, a socket a crashed app left included, or the app can't be reached.</returns>
     public static async ValueTask<bool> LockedAppAnswersAsync(string home, string vaultPath, CancellationToken cancellationToken)
     {
-        var name = LockedAppEndpoint.NameFor(VaultIdentity.Of(home, vaultPath));
+        var (answers, _) = await AnswersAsync(LockedAppEndpoint.NameFor(VaultIdentity.Of(home, vaultPath)), cancellationToken).ConfigureAwait(false);
+        return answers;
+    }
 
+    /// <summary>Whether an app takes connections on one of its locked vaults' endpoints, asked once.</summary>
+    /// <param name="name">The endpoint.</param>
+    /// <param name="cancellationToken">Cancels the attempt.</param>
+    /// <returns>Whether it does, false for a socket a crashed app left; and whether an app is there that this process can't reach.</returns>
+    internal static async ValueTask<(bool Answers, bool OutOfReach)> AnswersAsync(string name, CancellationToken cancellationToken)
+    {
         // A Windows pipe ends with its app, so one that is there is listened on, and a connect would only take an instance from a request.
         if (OperatingSystem.IsWindows() || !ApproverEndpoint.MayListen(name))
         {
-            return ApproverEndpoint.MayListen(name);
+            return (ApproverEndpoint.MayListen(name), false);
         }
 
         // One try: a listening socket takes the connection at once, and a dead one refuses it.
-        var (connected, _) = await ApproverClient.ConnectPipeAsync(name, TimeSpan.Zero, cancellationToken).ConfigureAwait(false);
+        var (connected, outOfReach) = await ApproverClient.ConnectPipeAsync(name, TimeSpan.Zero, cancellationToken).ConfigureAwait(false);
         await using var pipe = connected;
-        return pipe is not null;
+        return (pipe is not null, outOfReach);
     }
 }

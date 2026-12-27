@@ -36,6 +36,106 @@ public sealed partial class SessionBrowsersTests
         Assert.Equal(0, _fixture.Channel.Asked);
     }
 
+    /// <summary>The email goes only where the page asks only for one, the username is none itself and the Email field holds one address and nothing else.</summary>
+    [Theory]
+    [InlineData("dana", "dana@mail.example", "dana@mail.example")]
+    [InlineData("", "dana@mail.example", "dana@mail.example")]
+    [InlineData("dana@work.example", "dana@mail.example", "dana@work.example")]
+    [InlineData("dana", null, "dana")]
+    [InlineData("dana", "", "dana")]
+    [InlineData("dana", "not an address", "dana")]
+    [InlineData("dana", "{USERNAME}@mail.example", "dana")]
+    [InlineData("dana", "{REF:U@I:00000000000000000000000000000000}", "dana")]
+    [InlineData("dana", "{CMD:/echo dana@mail.example/}", "dana")]
+    [InlineData("dana", "kp:///web/Bank#email", "dana")]
+    public async Task A_box_that_asks_only_for_an_email_gets_the_login_s_email_or_else_its_username(string username, string? email, string filled)
+    {
+        var shop = AddLogin("web", "Shop", username, "s3cret", "https://shop.example");
+        var name = _vault.EntryNameOf(shop.ToUpperInvariant())!;
+
+        if (email is not null)
+        {
+            _vault.SetFieldsUnchecked(name, [new FieldWrite("email", email)]);
+            _vault.Save();
+        }
+
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var listed = await link.ListAsync(List("https://shop.example/"), Token);
+        var asked = await link.ReleaseAsync(Release("https://shop.example/", shop) with { EmailOnly = true }, Token);
+        var line = _log.Lines()[^1].GetProperty("reason").GetString();
+        var plain = await link.ReleaseAsync(Release("https://shop.example/", shop), Token);
+
+        Assert.Equal((filled, "s3cret"), (Assert.Single(asked!.Logins).Login, asked.Logins[0].Password));
+        Assert.Equal(username, Assert.Single(plain!.Logins).Login);
+        Assert.Equal(username, Assert.Single(listed!.Names).Username);
+        Assert.Equal(
+            filled == username ? "the person picked it in the page's list, on https://shop.example:443" : "the person picked it in the page's list, its email and password, on https://shop.example:443",
+            line);
+
+        if (filled != username)
+        {
+            Assert.DoesNotContain(filled, Encoding.UTF8.GetString(ApproverProtocol.Encode(listed)), StringComparison.Ordinal);
+            Assert.DoesNotContain(filled, _log.Text(), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task A_page_with_only_an_email_box_gets_the_email_and_the_password_still_follows()
+    {
+        var shop = AddLogin("web", "Shop", "dana", "s3cret", "https://shop.example");
+        _vault.SetFields(_vault.EntryNameOf(shop.ToUpperInvariant())!, [new FieldWrite("Email", "dana@mail.example")]);
+        _vault.Save();
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var email = await link.ReleaseAsync(Release("https://shop.example/", shop) with { Fill = BrowserFill.Username, EmailOnly = true }, Token);
+        var line = _log.Lines()[^1].GetProperty("reason").GetString();
+        var password = await link.ReleaseAsync(Release("https://shop.example/next", shop) with { Fill = BrowserFill.Password, Continued = true }, Token);
+
+        Assert.Equal(("dana@mail.example", string.Empty), (Assert.Single(email!.Logins).Login, email.Logins[0].Password));
+        Assert.Equal("the person picked it in the page's list, its email, on https://shop.example:443", line);
+        Assert.Equal((string.Empty, "s3cret"), (Assert.Single(password!.Logins).Login, password.Logins[0].Password));
+    }
+
+    [Fact]
+    public async Task An_email_is_filled_as_the_vault_holds_it_at_the_pick_and_never_one_of_several()
+    {
+        var shop = AddLogin("web", "Shop", "dana", "s3cret", "https://shop.example");
+        var name = _vault.EntryNameOf(shop.ToUpperInvariant())!;
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        async Task<string> FilledWith(params FieldWrite[] fields)
+        {
+            _vault.SetFieldsUnchecked(name, fields);
+            _vault.Save();
+            var reply = await link.ReleaseAsync(Release("https://shop.example/", shop) with { EmailOnly = true }, Token);
+            return Assert.Single(reply!.Logins).Login;
+        }
+
+        Assert.Equal("dana", await FilledWith(new FieldWrite("Recovery email", "other@mail.example", Type: FieldType.Email)));
+        Assert.Equal("dana@mail.example", await FilledWith(new FieldWrite("Email", "dana@mail.example")));
+        Assert.Equal("new@mail.example", await FilledWith(new FieldWrite("Email", "new@mail.example")));
+        Assert.Equal("dana", await FilledWith(new FieldWrite("EMAIL", "dana@mail.example")));
+        Assert.Equal("new@mail.example", await FilledWith(new FieldWrite("EMAIL", "New@mail.example"), new FieldWrite("Email", "new@mail.example")), ignoreCase: true);
+        Assert.Equal("dana", await FilledWith(new FieldWrite("EMAIL", "new@mail.example"), new FieldWrite("email", "{PASSWORD}")));
+    }
+
+    [Fact]
+    public async Task An_email_field_whose_type_lets_nothing_leave_gives_no_email()
+    {
+        var shop = AddLogin("web", "Shop", "dana", "s3cret", "https://shop.example");
+        _vault.SetFieldsUnchecked(_vault.EntryNameOf(shop.ToUpperInvariant())!, [new FieldWrite("Email", "dana@mail.example", true, FieldType.PrivateKey)]);
+        _vault.Save();
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var reply = await link.ReleaseAsync(Release("https://shop.example/", shop) with { EmailOnly = true }, Token);
+
+        Assert.Equal("dana", Assert.Single(reply!.Logins).Login);
+    }
+
     [Fact]
     public async Task A_password_only_page_gets_the_password_alone_and_an_item_with_no_username_still_fills_it()
     {
@@ -175,6 +275,32 @@ public sealed partial class SessionBrowsersTests
             lines[0].GetProperty("reason").GetString());
         Assert.Equal(("code", "denied", "out-of-scope"), Field(lines[1]));
         Assert.Contains("nothing filled in this browser", lines[1].GetProperty("reason").GetString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Site code", _base32Secret, FieldType.OneTimeCode, true)]
+    [InlineData("Site code", _base32Secret, FieldType.Secret, false)]
+    [InlineData("Site code", "", FieldType.OneTimeCode, false)]
+    public async Task The_next_click_fills_a_code_kept_in_a_field_of_that_type_where_the_list_marks_one(string field, string value, FieldType type, bool has)
+    {
+        var shop = AddLogin("web", "Shop", "dana", "pw", "https://shop.example");
+        var name = _vault.EntryNameOf(shop.ToUpperInvariant())!;
+        _vault.SetFields(name, [new FieldWrite(field, value, true, type)]);
+        _vault.Save();
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var listed = await link.ListAsync(List("https://shop.example/login"), Token);
+        var login = await link.ReleaseAsync(Release("https://shop.example/login", shop), Token);
+        var code = await link.CodeAsync(Code("https://shop.example/verify", shop) with { Continued = true }, Token);
+
+        Assert.Equal(has, Assert.Single(listed!.Names).HasCode);
+        Assert.Equal(has ? ("shop.example", 120) : (string.Empty, 0), (login!.ContinueSite, login.ContinueSeconds));
+        Assert.Equal(has ? BrowserOutcome.Done : BrowserOutcome.Refused, code!.Outcome);
+
+        using var spec = _vault.ReadTotp(name, out _);
+        Assert.Equal(spec?.Code(_fixture.Clock).Value ?? string.Empty, code.Code);
+        Assert.DoesNotContain(_base32Secret, _log.Text(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -535,6 +661,6 @@ public sealed partial class SessionBrowsersTests
 
         var attached = await link.AttachAsync(new AttachRequest(VaultPath) { Browser = BrowserIdentity.ChromeWebStore.Caller }, Token);
 
-        Assert.Equal([BrowserFeatures.Fill, BrowserFeatures.Continued, BrowserFeatures.Frames, BrowserFeatures.Version, BrowserFeatures.Generator, BrowserFeatures.Saves, BrowserFeatures.Email, BrowserFeatures.Codes, BrowserFeatures.HasCode, BrowserFeatures.NeverSites], attached!.BrowserFeatures);
+        Assert.Equal([BrowserFeatures.Fill, BrowserFeatures.Continued, BrowserFeatures.Frames, BrowserFeatures.Version, BrowserFeatures.Generator, BrowserFeatures.Saves, BrowserFeatures.Email, BrowserFeatures.Codes, BrowserFeatures.HasCode, BrowserFeatures.NeverSites, BrowserFeatures.FillEmail], attached!.BrowserFeatures);
     }
 }

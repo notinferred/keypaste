@@ -689,6 +689,9 @@ internal sealed class BrowserReleaseRequestFrame(BrowserReleaseRequest request)
     public string? TopUrl => request.TopUrl;
     public int Fill => (int)request.Fill;
     public bool Continued => request.Continued;
+
+    // Written only when true, so every other fill is the frame it always was.
+    public bool? EmailOnly => request.EmailOnly ? true : null;
 }
 
 internal sealed class BrowserShowRequestFrame(BrowserShowRequest request)

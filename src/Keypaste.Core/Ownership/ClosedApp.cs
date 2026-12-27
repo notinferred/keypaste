@@ -1,6 +1,5 @@
 using System.Globalization;
 using Keypaste.Core.Install;
-using Keypaste.Core.Ipc;
 
 namespace Keypaste.Core.Ownership;
 
@@ -111,7 +110,7 @@ public sealed class ClosedApp
 
         while (true)
         {
-            if (endpoints.Any(ApproverEndpoint.MayListen))
+            if (await AppearedAsync(endpoints, cancellationToken).ConfigureAwait(false))
             {
                 return (ClosedAppOutcome.Appeared, string.Empty);
             }
@@ -143,6 +142,20 @@ public sealed class ClosedApp
 
             await Task.Delay(Poll, _clock, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>Whether the app is there on one of the endpoints; the file an app ended by force left on macOS and Linux is no app, so the wait goes on until the started one listens.</summary>
+    private static async ValueTask<bool> AppearedAsync(IReadOnlyList<string> endpoints, CancellationToken cancellationToken)
+    {
+        foreach (var endpoint in endpoints)
+        {
+            if (await VaultConnection.AnswersAsync(endpoint, cancellationToken).ConfigureAwait(false) is not (false, false))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Starts the app, unless one runs or a start is under way, and returns at once.</summary>

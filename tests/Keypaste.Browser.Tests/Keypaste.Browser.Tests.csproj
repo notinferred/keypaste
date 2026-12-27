@@ -14,6 +14,7 @@
   <ItemGroup>
     <Compile Include="../Keypaste.Core.Tests/FakeAppStarter.cs" Link="FakeAppStarter.cs" />
     <Compile Include="../Keypaste.Core.Tests/Eventually.cs" Link="Eventually.cs" />
+    <Compile Include="../Keypaste.Core.Tests/LeftSocket.cs" Link="LeftSocket.cs" />
   </ItemGroup>
 
   <ItemGroup>

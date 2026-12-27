@@ -168,6 +168,20 @@ internal sealed partial class KeePassInterop
         return true;
     }
 
+    /// <summary>What an entry's Email fields hold, less any whose type lets no value leave as stored.</summary>
+    private static IReadOnlyList<string> ReleasableEmailsOf(PwEntry entry)
+    {
+        List<LayoutField> layout = StoredLayout(entry);
+
+        return
+        [
+            .. entry.Strings
+                .Where(field => IsEmailField(field.Key)
+                    && !layout.Exists(kept => string.Equals(kept.Name, field.Key, StringComparison.Ordinal) && kept.Type is { } type && FieldTypes.Of(type).Release != ReleaseForm.Value))
+                .Select(field => field.Value.ReadString()),
+        ];
+    }
+
     private static bool IsEmailField(string name) => string.Equals(name, KindFieldNames.Email, StringComparison.OrdinalIgnoreCase);
 
     private static FieldWrite EmailField(string email) => new(KindFieldNames.Email, email, Protect: false, FieldType.Email);

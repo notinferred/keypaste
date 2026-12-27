@@ -250,6 +250,8 @@ public static class Strings
     public static string CheckStatus => Manager.GetString("CheckStatus", CultureInfo.CurrentUICulture)!;
     public static string CheckThisBackup => Manager.GetString("CheckThisBackup", CultureInfo.CurrentUICulture)!;
     public static string Checked => Manager.GetString("Checked", CultureInfo.CurrentUICulture)!;
+    public static string CheckedAtValueButNotNLinks => Manager.GetString("CheckedAtValueButNotNLinks", CultureInfo.CurrentUICulture)!;
+    public static string CheckedAtValueButNotNLinksOne => Manager.GetString("CheckedAtValueButNotNLinksOne", CultureInfo.CurrentUICulture)!;
     public static string CheckedOnThisComputerNothingChangesUntilYouChoose => Manager.GetString("CheckedOnThisComputerNothingChangesUntilYouChoose", CultureInfo.CurrentUICulture)!;
     public static string CheckingEllipsis => Manager.GetString("CheckingEllipsis", CultureInfo.CurrentUICulture)!;
     public static string CheckingForUpdates => Manager.GetString("CheckingForUpdates", CultureInfo.CurrentUICulture)!;

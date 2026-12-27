@@ -183,6 +183,12 @@ internal sealed class Relay : IAsyncDisposable
                 : Error(action, ExtensionError.CannotDecryptMessage);
         }
 
+        // Only the pick of one login may say that the page asks for an email, so no list or other request ever carries it.
+        if (inner.ContainsKey("emailOnly") && action != GetLogin)
+        {
+            return Error(action, ExtensionError.ActionCancelledOrDenied);
+        }
+
         var knock = outer.GetValueOrDefault("triggerUnlock") == True;
 
         return action switch
@@ -462,6 +468,7 @@ internal sealed class Relay : IAsyncDisposable
             _ => null,
         };
         var continued = inner.GetValueOrDefault("continued") == True;
+        var emailOnly = inner.GetValueOrDefault("emailOnly");
 
         if (fill is not { } parts)
         {
@@ -476,7 +483,8 @@ internal sealed class Relay : IAsyncDisposable
         }
 
         if ((inner.ContainsKey("fill") && !Decides(BrowserFeatures.Fill))
-            || (continued && !Decides(BrowserFeatures.Continued)))
+            || (continued && !Decides(BrowserFeatures.Continued))
+            || (emailOnly is not null && (emailOnly != True || !Decides(BrowserFeatures.FillEmail) || !BrowserReleaseRequest.MayBeEmailOnly(parts, continued))))
         {
             return Error(GetLogin, ExtensionError.ActionCancelledOrDenied);
         }
@@ -487,6 +495,7 @@ internal sealed class Relay : IAsyncDisposable
             TopUrl = page.TopUrl,
             Fill = parts,
             Continued = continued,
+            EmailOnly = emailOnly is not null,
             Vault = VaultPath,
             Session = page.Session,
         };
@@ -1093,7 +1102,7 @@ internal sealed class Relay : IAsyncDisposable
     {
         foreach (var vault in _options.Vaults())
         {
-            var (token, refusal) = await BrowserUnlockEndpoint.AskAsync(vault.UnlockName, ask, stop).ConfigureAwait(false);
+            var (token, refusal) = await BrowserUnlockEndpoint.AskAsync(vault.UnlockName, ask, stop, _options.PassForeground).ConfigureAwait(false);
 
             if (token is not null)
             {
@@ -1118,7 +1127,7 @@ internal sealed class Relay : IAsyncDisposable
     {
         foreach (var vault in vaults)
         {
-            var (token, refusal) = await LockedAppEndpoint.WaitAsync(vault.LockedAppName, UnlockWaitKind.Agent, _options.Identity.Browser, "unlock keypaste", stop).ConfigureAwait(false);
+            var (token, refusal) = await LockedAppEndpoint.WaitAsync(vault.LockedAppName, UnlockWaitKind.Agent, _options.Identity.Browser, "unlock keypaste", stop, connected: _options.PassForeground).ConfigureAwait(false);
 
             if (token is not null || refusal.Length > 0)
             {
@@ -1380,8 +1389,8 @@ internal sealed class Relay : IAsyncDisposable
     }
 
     /// <summary>
-    /// The one login as KeePassXC lists logins, with only its username, title, password and UUID, never its group, a one-time code
-    /// or another field; then where and for how long the next click may continue it.
+    /// The one login as KeePassXC lists logins, with only its username, or its email in that one's place, title, password and UUID,
+    /// never its group, a one-time code or another field; then where and for how long the next click may continue it.
     /// </summary>
     private static void WriteFill(Utf8JsonWriter writer, BrowserFillReply reply, BrowserLogin login, string pairing)
     {

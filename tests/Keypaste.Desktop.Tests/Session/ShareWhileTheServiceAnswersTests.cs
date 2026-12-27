@@ -5,6 +5,7 @@ using Keypaste.Core.Online;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
@@ -57,6 +58,61 @@ public sealed class ShareWhileTheServiceAnswersTests : IDisposable
         Assert.Null(sheet.Link);
         Assert.Equal(0, clipboard.SetCount);
         Assert.Empty(InTheFile());
+    }
+
+    /// <summary>A sheet still open copies its link and holds its passphrase; one the person closed copies and holds nothing, and its link is recorded all the same.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Only_a_sheet_still_open_takes_the_link_it_asked_for(bool closes)
+    {
+        using var session = Opened();
+        var clipboard = new Clipboard.FakeClipboard();
+        using var shell = Shell(session, clipboard);
+        var sheet = shell.Share!;
+        sheet.PassphraseChoice = SharePassphraseChoice.Generated;
+        var (acting, answer) = await AskedAsync(() => CreatedAsync(sheet));
+
+        if (closes)
+        {
+            sheet.CancelCommand.Execute(null);
+            Assert.Null(shell.Share);
+        }
+
+        clipboard.ReplaceExternally("copied since");
+        answer();
+        await acting.WaitAsync(_wait, Token);
+
+        Assert.Equal(Assert.Single(_server.Shares).Key, Assert.Single(InTheFile()).Id);
+        Assert.Null(sheet.Error);
+        Assert.Equal(closes ? "copied since" : sheet.Link, clipboard.Content);
+        Assert.Equal(closes, sheet.Link is null);
+        Assert.Equal(!closes, sheet.MadePassphrase.HasValue);
+        Assert.False(sheet.Passphrase.HasValue);
+    }
+
+    /// <summary>A refusal that comes after the person closed the sheet changes nothing in it.</summary>
+    [Fact]
+    public async Task A_refusal_answered_after_its_sheet_closed_says_nothing_in_it()
+    {
+        using var session = Opened();
+        using var shell = Shell(session, new Clipboard.FakeClipboard());
+        var sheet = shell.Share!;
+        _server.Answer = _ => FakeShareServer.Json(System.Net.HttpStatusCode.TooManyRequests, "{\"error\":\"quota\"}");
+        var (acting, answer) = await AskedAsync(() => CreatedAsync(sheet));
+
+        sheet.CancelCommand.Execute(null);
+        answer();
+        await acting.WaitAsync(_wait, Token);
+
+        Assert.Null(sheet.Error);
+        Assert.False(sheet.IsUnavailable);
+    }
+
+    private static async Task<bool> CreatedAsync(SharingViewModel sheet)
+    {
+        await sheet.CreateCommand.ExecuteAsync(null);
+        return true;
     }
 
     /// <summary>A link ended as the vault locks no longer opens; its record stays in the file, which the lock says was not changed.</summary>

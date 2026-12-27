@@ -111,15 +111,19 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.Equal([(name, "the-one-shared")], payload.Fields.Select(field => (field.Name, field.Value)));
     }
 
-    /// <summary>A sheet closed while the terms are asked has wiped its passphrase, so agreeing then makes no link rather than one that opens without it.</summary>
-    [Fact]
-    public async Task A_sheet_closed_while_the_terms_are_asked_makes_no_link()
+    /// <summary>Agreeing to the terms after the sheet closed makes, sends and records no link, with a passphrase chosen or none.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_sheet_closed_while_the_terms_are_asked_makes_no_link(bool passphrase)
     {
         var answer = new TaskCompletionSource<bool>();
         var terms = new TermsGate(new DesktopPreferences(_vault.Home)) { Ask = (_, _, _) => answer.Task };
         var sheet = Sheet(_stripe, terms);
         await Until(() => sheet.FieldChoices.Count > 0);
-        sheet.PassphraseChoice = SharePassphraseChoice.Generated;
+        sheet.PassphraseChoice = passphrase ? SharePassphraseChoice.Generated : SharePassphraseChoice.None;
+        var asked = 0;
+        _server.OnRequest = _ => asked++;
         var making = sheet.CreateCommand.PressAsync();
 
         sheet.Dispose();
@@ -127,6 +131,9 @@ public sealed class SharingViewModelTests : IDisposable
         await making;
 
         Assert.Empty(_server.Shares);
+        Assert.Equal(0, asked);
+        Assert.Empty(new ShareStore(_session.Unlocked!).List());
+        Assert.Null(sheet.Error);
     }
 
     /// <summary>While Try again makes the link, Create and Return make no second one.</summary>
@@ -881,6 +888,37 @@ public sealed class SharingViewModelTests : IDisposable
 
         Assert.Equal("Couldn't check the links", screen.CheckedText);
         Assert.Equal(["Opened or revoked", "Status unknown"], screen.Rows.Select(row => row.State).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>Checked alone is said only once every link answered.</summary>
+    [Fact]
+    public async Task A_check_some_links_did_not_answer_says_how_many()
+    {
+        using var screen = On(_server);
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+        await screen.CreateCommand.PressAsync();
+        await screen.CreateCommand.PressAsync();
+        var checkedAt = screen.CheckedText;
+        Assert.DoesNotContain("couldn't", checkedAt, StringComparison.Ordinal);
+        var failing = _server.Shares.Keys.Take(1).ToList();
+        _server.Answer = request => failing.Exists(id => request.RequestUri!.AbsolutePath.Contains(id, StringComparison.Ordinal)) ? FakeShareServer.Json(HttpStatusCode.TooManyRequests, "{}") : null;
+
+        await screen.RefreshCommand.PressAsync();
+        Assert.Equal(checkedAt + " · 1 link couldn't be checked", screen.CheckedText);
+        Assert.Equal(1, screen.Rows.Count(row => row.State == "Status unknown"));
+
+        failing.Add(_server.Shares.Keys.Last());
+        await screen.RefreshCommand.PressAsync();
+        Assert.Equal(checkedAt + " · 2 links couldn't be checked", screen.CheckedText);
+
+        failing.AddRange(_server.Shares.Keys);
+        await screen.RefreshCommand.PressAsync();
+        Assert.Equal("Couldn't check the links", screen.CheckedText);
+
+        failing.Clear();
+        await screen.RefreshCommand.PressAsync();
+        Assert.Equal(checkedAt, screen.CheckedText);
     }
 
     [Theory]

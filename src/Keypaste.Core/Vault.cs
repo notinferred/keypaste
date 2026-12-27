@@ -3321,7 +3321,10 @@ public sealed class Vault : IDisposable
                 login = new SavedLogin(
                     found.Entry,
                     LoginPart(name, "username", found.Entry.Username, found.Fields),
-                    LoginPart(name, "password", found.Entry.Password, found.Fields));
+                    LoginPart(name, "password", found.Entry.Password, found.Fields))
+                {
+                    Emails = found.Emails,
+                };
             }
 
             return SavedRead.Current;
