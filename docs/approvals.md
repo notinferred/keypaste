@@ -62,7 +62,7 @@ A `change` asks to move an item to Trash, mark it expired, or delete it for good
 
 ### Values keypaste doesn't hold
 
-An agent's `ask` for a project's key without a value opens "Add STRIPE_KEY", where you type the value, or let Generate make one, and choose Save or Not now ([the tools](mcp.md#a-value-keypaste-doesnt-hold)). It opens with nothing focused, and Tab goes to the value field first. The agent is never shown the value. Where another environment has one, its value is offered too, but never production's and never for production.
+An agent's `ask` for a project's key without a value opens "Add STRIPE_KEY", where you type the value, or let Generate make one, and choose Save or Not now ([the tools](mcp.md#a-value-keypaste-doesnt-hold)). It opens with nothing focused, and Tab goes to the value field first. The agent isn't given the value, and asks for it like any other key's. Where another environment has one, its value is offered too, but never production's and never for production.
 
 ### A value an agent hands over
 
@@ -96,7 +96,7 @@ When keypaste isn't running, a request opens the keypaste installed with the bri
 
 ## The audit log
 
-The app writes one line to `~/.keypaste/audit.jsonl` for every call it answers, before it replies, and refuses a call whose line cannot be written. keypaste never writes a value to a line, but a line can hold text an agent wrote: the first 200 characters of its stated reason, and a run's command. Either could contain a secret the agent put there, so treat the log as sensitive. `keypaste log` reads it, and the app shows it as Activity, in Agents. [The audit log](audit-log.md) covers checking, keeping and archiving it, and every field and `method` a line can hold.
+The app writes one line to `~/.keypaste/audit.jsonl` for every call it answers, before it replies, and refuses a call whose line cannot be written. keypaste never writes a value to a line, but a line can hold text an agent wrote: the first 200 characters of its stated reason, and a run's command. Either could contain a secret the agent put there, so treat the log as sensitive. `keypaste log` reads it, and the app shows it in Security, as the Activity log. [The audit log](audit-log.md) covers checking, keeping and archiving it, and every field and `method` a line can hold.
 
 <a id="the-honest-limits"></a>
 

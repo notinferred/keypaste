@@ -2573,6 +2573,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             return written;
         }
 
+        // Every change to saved searches is saved as it is made, so one the merge left out is this edit.
+        if (edited && merging.Result?.Report is { UnkeptSmartGroups.Count: > 0 })
+        {
+            return written with { Outcome = WriteOutcome.Failed, Reason = SmartGroups.CannotRead, Merged = true };
+        }
+
         // The open vault held the edit, so the merged copy's save wrote it; an edit that never changed the vault was not written.
         return edited
             ? written with { Outcome = WriteOutcome.Saved }

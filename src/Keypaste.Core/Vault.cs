@@ -729,6 +729,11 @@ public sealed class Vault : IDisposable
             using var fileOpen = Merging(file);
             copy.ConvertUnsaved(file);
 
+            if (!SmartGroups.CanMerge(copy._interop.ReadRootData(SmartGroups.CustomDataKey), file._interop.ReadRootData(SmartGroups.CustomDataKey)))
+            {
+                return new VaultMergeSave(VaultMergeSaveOutcome.SavedSearchesUnread, "The copy and the vault keep different saved searches, and this keypaste can't read those of one. Update keypaste, then merge the copy.");
+            }
+
             // A test holds this save as it holds the open copy's.
             file._interop.WhileWriting = _interop.WhileWriting;
             var merged = copy.MergeInto(file, out var report, forked: true);
@@ -747,7 +752,7 @@ public sealed class Vault : IDisposable
 
             if (report!.TookFromOpenCopy)
             {
-                file.Commit(file.HasFileChangedSinceOpen, null, KeePassInterop.SaveAttempts, backUp: true, applyFloor: false);
+                file.Commit(file.IsAnotherFile, null, KeePassInterop.SaveAttempts, backUp: true, applyFloor: false);
             }
 
             VaultBackups.Archive(Path, copyPath);
@@ -904,7 +909,7 @@ public sealed class Vault : IDisposable
                 }
 
                 file.Commit(
-                    file.HasFileChangedSinceOpen, waitBetweenAttempts, KeePassInterop.SaveAttempts, duringAttempt, backUp: true, applyFloor: false);
+                    file.IsAnotherFile, waitBetweenAttempts, KeePassInterop.SaveAttempts, duringAttempt, backUp: true, applyFloor: false);
 
                 handedOver = true;
                 var outcome = report.TookFromOpenCopy ? VaultMergeSaveOutcome.Saved : VaultMergeSaveOutcome.Updated;
@@ -3881,17 +3886,12 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>Replaces the smart groups the vault keeps. Call <see cref="Save"/> to persist them.</summary>
-    /// <param name="groups">Every group the vault is to keep, in order; none removes keypaste's record of them.</param>
-    /// <exception cref="VaultException">A group is refused (<see cref="SmartGroups.IsValid"/>), two share an id, or there are more than <see cref="SmartGroups.MaximumGroups"/>. Nothing is changed.</exception>
+    /// <param name="groups">Every group of <see cref="ReadSmartGroups"/> the vault is to keep, in order. One this keypaste can't read stays as it is.</param>
+    /// <exception cref="VaultException">A group is refused (<see cref="SmartGroups.IsValid"/>), two share an id, one is added past <see cref="SmartGroups.MaximumGroups"/>, or the vault keeps them in a shape this keypaste does not read. Nothing is changed.</exception>
     public void WriteSmartGroups(IReadOnlyList<SmartGroup> groups)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(groups);
-
-        if (groups.Count > SmartGroups.MaximumGroups)
-        {
-            throw Refused($"a vault keeps at most {SmartGroups.MaximumGroups} smart groups");
-        }
 
         foreach (var group in groups)
         {
@@ -3910,9 +3910,31 @@ public sealed class Vault : IDisposable
         var now = Clock.GetUtcNow();
         Change(() =>
         {
-            var stored = SmartGroups.Read(_interop.ReadRootData(SmartGroups.CustomDataKey)).ToDictionary(group => group.Id, StringComparer.Ordinal);
-            IReadOnlyList<SmartGroup> dated = [.. groups.Select(group => group with { Changed = stored.TryGetValue(group.Id, out var kept) && kept.Equals(group) ? kept.Changed : now })];
-            _interop.WriteRootData(SmartGroups.CustomDataKey, dated.Count == 0 ? null : SmartGroups.Write(dated));
+            var record = _interop.ReadRootData(SmartGroups.CustomDataKey);
+
+            if (!SmartGroups.IsReadable(record))
+            {
+                throw new VaultException(SmartGroups.CannotRead);
+            }
+
+            var all = SmartGroups.ReadAll(record);
+            var stored = all.Where(group => !group.IsUnread).ToDictionary(group => group.Id, StringComparer.Ordinal);
+
+            if (groups.Count > Math.Max(SmartGroups.MaximumGroups, stored.Count))
+            {
+                throw Refused($"a vault keeps at most {SmartGroups.MaximumGroups} smart groups");
+            }
+
+            List<SmartGroup> written = [.. groups.Select(group => stored.TryGetValue(group.Id, out var kept)
+                ? group with { Changed = kept.Equals(group) ? kept.Changed : now, Stored = kept.Stored }
+                : group with { Changed = now, Stored = null })];
+
+            foreach (var (at, unread) in all.Index().Where(group => group.Item.IsUnread))
+            {
+                written.Insert(Math.Min(at, written.Count), unread);
+            }
+
+            _interop.WriteRootData(SmartGroups.CustomDataKey, SmartGroups.Rewrite(written, record));
         });
     }
 
@@ -5070,26 +5092,45 @@ public sealed class Vault : IDisposable
     /// <summary>Whether something else has written to <see cref="Path"/> since this vault read
     /// it.</summary>
     /// <remarks>
-    /// A detector, not a lock: a write landing between this call and the one that follows it is still
-    /// lost, and closing that window needs a file lock KDBX does not define.
-    /// <see langword="false"/> for a vault from <see cref="Create(VaultClaim, string, ReadOnlySpan{char})"/> that has never been saved and for
-    /// a file that could not be read at all — see <see cref="SourceSnapshot.Digest"/>, and KeePassInterop.Save for
-    /// the transient-failure absorption that depends on it.
-    /// On Windows a file another process holds open for writing cannot be read, so a save racing a
-    /// concurrent writer narrowly is not detected here. <b>The retry is not what saves that case;
-    /// on its own it would lose it.</b> The replace fails, and a retry that merely outlasted the
-    /// other writer would then revert it; what makes the race survivable is that
-    /// <see cref="Internal.KeePassInterop.Save"/> asks this question again across every wait and
-    /// immediately before each rename, leaving only a writer that commits between that last read
-    /// and the rename.
+    /// <see langword="false"/> for a vault from <see cref="Create(VaultClaim, string, ReadOnlySpan{char})"/> that has never been saved, and for
+    /// a file that is gone or could not be read, of which nothing can be said. A save asks for itself rather than resting on this answer: it
+    /// takes a file it can't read for a failed attempt, waits a moment and tries again, and gives up, leaving the file alone, when that doesn't pass.
+    /// A detector, not a lock, which KDBX does not define: a save reads the file again across every wait and before its rename, and
+    /// looks at it once more after that read, so what stays open is a writer that commits between that last look and the rename.
     /// </remarks>
     public bool HasFileChangedSinceOpen()
     {
+        try
+        {
+            return IsAnotherFile(null, null);
+        }
+        catch (UnreadableVaultFileException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary><see cref="HasFileChangedSinceOpen"/> as a save asks it, a <see cref="KeePassInterop.ChangeCheck"/>.</summary>
+    /// <exception cref="UnreadableVaultFileException">The file is there and cannot be read.</exception>
+    /// <exception cref="FileNotFoundException">The file about to be replaced is gone, so one that arrives now would be replaced unseen.</exception>
+    private bool IsAnotherFile(string? replacing, Action? beforeLastLook)
+    {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return _stamp is { } stamp
-            && SourceSnapshot.Digest(Path) is { } current
-            && !stamp.AsSpan().SequenceEqual(current);
+        try
+        {
+            if (_stamp is { } stamp)
+            {
+                return !VaultFiles.StillHolds(replacing ?? Path, stamp, beforeLastLook);
+            }
+        }
+        catch (Exception ex) when (replacing is null && ex is (FileNotFoundException or DirectoryNotFoundException))
+        {
+            // Nothing there to lose, so the save writes a first file, which replaces none that arrives.
+        }
+
+        beforeLastLook?.Invoke();
+        return false;
     }
 
     /// <summary>Writes the vault to <see cref="Path"/>, encrypted, unless something else wrote
@@ -5109,11 +5150,14 @@ public sealed class Vault : IDisposable
         // The check is handed to the retry loop, not just made before it. The name a save contends
         // for is most often held by another process saving this same vault, so a retry that waits
         // that out and then writes reverts it — see KeePassInterop.Save.
-        Commit(HasFileChangedSinceOpen, null, KeePassInterop.SaveAttempts, backUp: !_backedUp);
+        Commit(IsAnotherFile, null, KeePassInterop.SaveAttempts, backUp: !_backedUp);
     }
 
     /// <summary>Changes the bytes a save produced, so a test can stand in for a writer that made a bad file.</summary>
     internal Func<byte[], byte[]>? AfterSerializing { set => _interop.AfterSerializing = value; }
+
+    /// <summary>Called once a save has read the file it is about to replace and before its last look at it, so a test can replace the file there.</summary>
+    internal Action? BeforeLastLook { set => _interop.BeforeLastLook = value; }
 
     /// <summary>Called with the file a save writes, before its flush, so a test can fail the write as a full disk does.</summary>
     internal Action<string>? WhileWriting { set => _interop.WhileWriting = value; }
@@ -5238,7 +5282,7 @@ public sealed class Vault : IDisposable
         _lastKept = null;
         try
         {
-            Commit(HasFileChangedSinceOpen, null, KeePassInterop.SaveAttempts, duringAttempt,
+            Commit(IsAnotherFile, null, KeePassInterop.SaveAttempts, duringAttempt,
                 backUp: true, applyFloor: false, keyChange: pending);
         }
         catch (VaultException ex) when (!pending.Committed && _lastKept is { } copy
@@ -5518,11 +5562,11 @@ public sealed class Vault : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         ThrowIfRekeyed();
 
-        Commit(HasFileChangedSinceOpen, waitBetweenAttempts, attempts, duringAttempt, backUp: !_backedUp, afterReplacing: afterReplacing);
+        Commit(IsAnotherFile, waitBetweenAttempts, attempts, duringAttempt, backUp: !_backedUp, afterReplacing: afterReplacing);
     }
 
     private void Commit(
-        Func<bool>? hasChangedOnDisk,
+        KeePassInterop.ChangeCheck? hasChangedOnDisk,
         Action<int>? waitBetweenAttempts,
         int attempts,
         Action<int>? duringAttempt = null,
@@ -5557,7 +5601,7 @@ public sealed class Vault : IDisposable
 
         try
         {
-            if (hasChangedOnDisk is not null && clock.Check(hasChangedOnDisk))
+            if (hasChangedOnDisk is not null && clock.Check(HasFileChangedSinceOpen))
             {
                 throw new VaultChangedOnDiskException();
             }

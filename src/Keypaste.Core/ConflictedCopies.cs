@@ -158,7 +158,8 @@ public sealed class ConflictedCopies
         }
 
         var review = vault.MergeConflictedCopy(path, save: false);
-        var isCopy = review is { Outcome: VaultMergeSaveOutcome.Unchanged, Report.TookFromOpenCopy: true };
+        // One left out for its saved searches is still a copy with something in it, and choosing it says why it can't be merged yet.
+        var isCopy = review is { Outcome: VaultMergeSaveOutcome.Unchanged, Report.TookFromOpenCopy: true } or { Outcome: VaultMergeSaveOutcome.SavedSearchesUnread };
         _verdicts[path] = new Verdict(file.Length, file.LastWriteTimeUtc, vaultDigest, isCopy);
         return isCopy;
     }

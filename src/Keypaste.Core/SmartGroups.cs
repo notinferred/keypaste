@@ -69,6 +69,12 @@ public sealed record SmartGroup(string Id, string Name, IReadOnlyList<SmartCondi
     /// <summary>When it was last saved changed, which decides a merge where two copies changed it; null for one written before keypaste kept it.</summary>
     /// <remarks>Not part of what makes two groups the same: it says when, not what.</remarks>
     public DateTimeOffset? Changed { get; init; }
+
+    /// <summary>What the vault holds for it, whose parts this keypaste doesn't know are written back with the meaning they had; null for one not read from a vault.</summary>
+    internal JsonElement? Stored { get; init; }
+
+    /// <summary>Whether this keypaste can't read it, as when a newer one gave it a rule of its own: it is never listed, and is kept and merged whole.</summary>
+    internal bool IsUnread { get; init; }
 }
 
 /// <summary>One item as a smart group's conditions read it: names, dates, whether it has a one-time code or an attachment, and what its page shows unmasked, never a hidden value.</summary>
@@ -105,8 +111,11 @@ public static class SmartGroups
     /// <summary>The root group's custom-data key holding the vault's smart groups as JSON.</summary>
     public const string CustomDataKey = "keypaste.smart-groups";
 
-    /// <summary>The most smart groups one vault keeps.</summary>
+    /// <summary>The most smart groups one vault keeps by adding to them; a merge of two copies can hold more, and all of them stay.</summary>
     public const int MaximumGroups = 100;
+
+    /// <summary>What a change is refused with when the vault keeps its smart groups in a shape this keypaste does not read.</summary>
+    public const string CannotRead = "This keypaste can't read this vault's saved searches. Update keypaste to change them.";
 
     /// <summary>The most conditions one group has.</summary>
     public const int MaximumConditions = 10;
@@ -267,88 +276,248 @@ public static class SmartGroups
     {
         ArgumentNullException.ThrowIfNull(groups);
 
+        return Json(writer =>
+        {
+            writer.WriteStartObject();
+            writer.WriteNumber("version", 1);
+            writer.WritePropertyName("groups");
+            WriteAll(writer, groups);
+            writer.WriteEndObject();
+        });
+    }
+
+    /// <summary>The record with these groups in place of its own, and what else it holds with the meaning it had, though not always the same bytes.</summary>
+    /// <param name="groups">The groups, those this keypaste can't read among them.</param>
+    /// <param name="stored">The record as the vault keeps it, in a shape <see cref="IsReadable"/> takes, or null for none.</param>
+    /// <returns>The JSON, or null when nothing is left to keep.</returns>
+    internal static string? Rewrite(IReadOnlyList<SmartGroup> groups, string? stored)
+    {
+        using var document = Parse(stored);
+
+        if (groups.Count == 0 && (document is null || document.RootElement.EnumerateObject().All(property => property.Name is "version" or "groups")))
+        {
+            return null;
+        }
+
+        return document is null ? Write(groups) : Json(writer =>
+        {
+            writer.WriteStartObject();
+
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                if (property.Name == "groups")
+                {
+                    writer.WritePropertyName(property.Name);
+                    WriteAll(writer, groups);
+                }
+                else
+                {
+                    property.WriteTo(writer);
+                }
+            }
+
+            writer.WriteEndObject();
+        });
+    }
+
+    private static string Json(Action<Utf8JsonWriter> write)
+    {
         using var buffer = new MemoryStream();
 
         using (var writer = new Utf8JsonWriter(buffer))
         {
-            writer.WriteStartObject();
-            writer.WriteNumber("version", 1);
-            writer.WriteStartArray("groups");
-
-            foreach (var group in groups)
-            {
-                writer.WriteStartObject();
-                writer.WriteString("id", group.Id);
-                writer.WriteString("name", group.Name);
-
-                if (group.Changed is { } changed)
-                {
-                    writer.WriteString("changed", changed.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
-                }
-
-                writer.WriteStartArray("conditions");
-
-                foreach (var condition in group.Conditions)
-                {
-                    writer.WriteStartObject();
-                    writer.WriteString("rule", RuleName(condition.Rule));
-                    writer.WriteString("value", condition.Value);
-                    writer.WriteEndObject();
-                }
-
-                writer.WriteEndArray();
-                writer.WriteEndObject();
-            }
-
-            writer.WriteEndArray();
-            writer.WriteEndObject();
+            write(writer);
         }
 
         return Encoding.UTF8.GetString(buffer.ToArray());
     }
 
-    /// <summary>The groups a vault keeps, skipping any that another program or a newer keypaste wrote in a shape this one does not keep.</summary>
+    private static void WriteAll(Utf8JsonWriter writer, IReadOnlyList<SmartGroup> groups)
+    {
+        writer.WriteStartArray();
+
+        foreach (var group in groups)
+        {
+            Write(writer, group);
+        }
+
+        writer.WriteEndArray();
+    }
+
+    private static void Write(Utf8JsonWriter writer, SmartGroup group)
+    {
+        if (group is { IsUnread: true, Stored: { } whole })
+        {
+            whole.WriteTo(writer);
+            return;
+        }
+
+        writer.WriteStartObject();
+        writer.WriteString("id", group.Id);
+        writer.WriteString("name", group.Name);
+
+        if (group.Changed is { } changed)
+        {
+            writer.WriteString("changed", changed.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+        }
+
+        writer.WriteStartArray("conditions");
+        var kept = group.Stored?.GetProperty("conditions").EnumerateArray().ToList() ?? [];
+
+        foreach (var condition in group.Conditions)
+        {
+            // One still as the vault holds it goes back with whatever else a newer keypaste gave it.
+            if (kept.FindIndex(stored => ConditionOf(stored) == condition) is var at and >= 0)
+            {
+                kept[at].WriteTo(writer);
+                kept.RemoveAt(at);
+                continue;
+            }
+
+            writer.WriteStartObject();
+            writer.WriteString("rule", RuleName(condition.Rule));
+            writer.WriteString("value", condition.Value);
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
+
+        if (group.Stored is { } stored)
+        {
+            // A date this keypaste can't read stays until a change here gives the group one of its own.
+            var unreadDate = group.Changed is null && ChangedOf(stored) is null;
+
+            foreach (var property in stored.EnumerateObject().Where(property => property.Name is not ("id" or "name" or "conditions") && (property.Name != "changed" || unreadDate)))
+            {
+                property.WriteTo(writer);
+            }
+        }
+
+        writer.WriteEndObject();
+    }
+
+    /// <summary>The groups a vault keeps, skipping any that another program or a newer keypaste wrote in a shape this one does not read.</summary>
     /// <param name="json">The custom data's value, or null when the vault keeps none.</param>
-    /// <returns>The valid groups, each id once, at most <see cref="MaximumGroups"/>.</returns>
-    public static IReadOnlyList<SmartGroup> Read(string? json)
+    /// <returns>The valid groups, each id once.</returns>
+    public static IReadOnlyList<SmartGroup> Read(string? json) => [.. ReadAll(json).Where(group => !group.IsUnread)];
+
+    /// <summary><see cref="Read"/> with the groups this keypaste can't read in their places, so that writing or merging the list keeps them.</summary>
+    /// <param name="json">The custom data's value, or null when the vault keeps none.</param>
+    /// <returns>Every group, each id once; one without an id of its own, or that repeats one, goes by its whole text.</returns>
+    internal static IReadOnlyList<SmartGroup> ReadAll(string? json)
+    {
+        using var document = Parse(json);
+
+        if (document is null)
+        {
+            return [];
+        }
+
+        HashSet<string> ids = new(StringComparer.Ordinal);
+        List<JsonElement> elements = [.. document.RootElement.GetProperty("groups").EnumerateArray().Select(element => element.Clone())];
+
+        // The readable ones take their ids first, so one that can't be read never hides one that can.
+        List<SmartGroup?> groups = [.. elements.Select(element => GroupOf(element) is { } group && IsValid(group, out _) && ids.Add(group.Id) ? group with { Stored = element } : null)];
+
+        for (var at = 0; at < groups.Count; at++)
+        {
+            groups[at] ??= Unread(elements[at], ids);
+        }
+
+        return [.. groups.OfType<SmartGroup>()];
+    }
+
+    /// <summary>A group this keypaste can't read, or null when an equal one is listed already.</summary>
+    private static SmartGroup? Unread(JsonElement element, HashSet<string> ids)
+    {
+        var isObject = element.ValueKind == JsonValueKind.Object;
+        var id = isObject ? Text(element, "id") : null;
+        var name = isObject ? Text(element, "name") : null;
+        var key = id is { Length: > 0 } && ids.Add(id) ? id : element.GetRawText();
+
+        return key != id && !ids.Add(key) ? null : new SmartGroup(key, name ?? id ?? string.Empty, [])
+        {
+            Changed = isObject ? ChangedOf(element) : null,
+            Stored = element,
+            IsUnread = true,
+        };
+    }
+
+    /// <summary>Whether the vault keeps no record of smart groups or one this keypaste can read and write back.</summary>
+    /// <param name="json">The custom data's value, or null when the vault keeps none.</param>
+    /// <returns><see langword="false"/> for a record in another shape, which nothing here may replace.</returns>
+    internal static bool IsReadable(string? json)
+    {
+        using var document = Parse(json);
+
+        return document is not null || string.IsNullOrWhiteSpace(json);
+    }
+
+    /// <summary>The record when it is an object listing groups, or null.</summary>
+    private static JsonDocument? Parse(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))
         {
-            return [];
+            return null;
         }
 
         try
         {
-            using var document = JsonDocument.Parse(json);
+            var document = JsonDocument.Parse(json);
 
-            if (document.RootElement.ValueKind != JsonValueKind.Object
-                || !document.RootElement.TryGetProperty("groups", out var listed)
-                || listed.ValueKind != JsonValueKind.Array)
+            if (IsText(document.RootElement)
+                && document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("groups", out var listed)
+                && listed.ValueKind == JsonValueKind.Array)
             {
-                return [];
+                return document;
             }
 
-            List<SmartGroup> groups = [];
-            HashSet<string> ids = new(StringComparer.Ordinal);
-
-            foreach (var element in listed.EnumerateArray())
-            {
-                if (GroupOf(element) is { } group && IsValid(group, out _) && ids.Add(group.Id))
-                {
-                    groups.Add(group);
-                }
-
-                if (groups.Count == MaximumGroups)
-                {
-                    break;
-                }
-            }
-
-            return groups;
+            document.Dispose();
         }
         catch (JsonException)
         {
-            return [];
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether every name and string in it is text, which a broken escape such as half a surrogate pair is not and which reading or writing one throws at.</summary>
+    private static bool IsText(JsonElement element)
+    {
+        try
+        {
+            Read(element);
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+
+        static void Read(JsonElement element)
+        {
+            switch (element.ValueKind)
+            {
+                case JsonValueKind.Object:
+                    foreach (var property in element.EnumerateObject())
+                    {
+                        _ = property.Name;
+                        Read(property.Value);
+                    }
+
+                    break;
+                case JsonValueKind.Array:
+                    foreach (var item in element.EnumerateArray())
+                    {
+                        Read(item);
+                    }
+
+                    break;
+                case JsonValueKind.String:
+                    _ = element.GetString();
+                    break;
+            }
         }
     }
 
@@ -367,19 +536,59 @@ public static class SmartGroups
 
         foreach (var condition in conditions.EnumerateArray())
         {
-            if (condition.ValueKind != JsonValueKind.Object || RuleOf(Text(condition, "rule")) is not { } rule || Text(condition, "value") is not { } value)
+            if (ConditionOf(condition) is not { } known)
             {
                 return null;
             }
 
-            read.Add(new SmartCondition(rule, value));
+            read.Add(known);
         }
 
-        return new SmartGroup(id, name, read)
-        {
-            Changed = DateTimeOffset.TryParse(Text(element, "changed"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var changed) ? changed : null,
-        };
+        return new SmartGroup(id, name, read) { Changed = ChangedOf(element) };
     }
+
+    private static SmartCondition? ConditionOf(JsonElement element) =>
+        element.ValueKind == JsonValueKind.Object && RuleOf(Text(element, "rule")) is { } rule && Text(element, "value") is { } value ? new SmartCondition(rule, value) : null;
+
+    private static DateTimeOffset? ChangedOf(JsonElement element) =>
+        DateTimeOffset.TryParse(Text(element, "changed"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var changed) ? changed : null;
+
+    /// <summary>Compares groups by what a vault holds for them, which it writes out once for each group however often that one is compared.</summary>
+    internal sealed class Comparison
+    {
+        private readonly Dictionary<SmartGroup, JsonElement> _undated = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>Whether two copies hold the same group, what this keypaste doesn't know of it included, whenever each last changed it.</summary>
+        internal bool Same(SmartGroup? one, SmartGroup? other) =>
+            one is null || other is null ? one is null && other is null : JsonElement.DeepEquals(Undated(one), Undated(other));
+
+        private JsonElement Undated(SmartGroup group)
+        {
+            if (!_undated.TryGetValue(group, out var undated))
+            {
+                undated = JsonElement.Parse(Json(writer => Write(writer, group with { Changed = null })));
+                _undated.Add(group, undated);
+            }
+
+            return undated;
+        }
+    }
+
+    /// <summary>The names of the groups that were added, changed or deleted between two reads of one copy.</summary>
+    internal static IEnumerable<string> Changed(IReadOnlyList<SmartGroup> before, IReadOnlyList<SmartGroup> after)
+    {
+        var compared = new Comparison();
+        var was = before.ToDictionary(group => group.Id, StringComparer.Ordinal);
+        var ids = after.Select(group => group.Id).ToHashSet(StringComparer.Ordinal);
+
+        return after.Where(group => !compared.Same(was.GetValueOrDefault(group.Id), group)).Concat(before.Where(group => !ids.Contains(group.Id))).Select(group => group.Name);
+    }
+
+    /// <summary>Whether a conflicted copy's record can go into the vault's without losing any of either.</summary>
+    /// <param name="copy">The copy's record, or null for none.</param>
+    /// <param name="vault">The vault's record, or null for none.</param>
+    internal static bool CanMerge(string? copy, string? vault) =>
+        string.IsNullOrWhiteSpace(copy) || string.IsNullOrWhiteSpace(vault) || string.Equals(copy, vault, StringComparison.Ordinal) || (IsReadable(copy) && IsReadable(vault));
 
     /// <summary>
     /// Merges two copies' smart groups one by one, from what both last shared: a group only one copy added, changed or deleted takes that
@@ -395,6 +604,7 @@ public static class SmartGroups
         var before = shared.ToDictionary(group => group.Id, StringComparer.Ordinal);
         var mineById = mine.ToDictionary(group => group.Id, StringComparer.Ordinal);
         var theirsById = theirs.ToDictionary(group => group.Id, StringComparer.Ordinal);
+        var compared = new Comparison();
         List<SmartGroup> merged = [];
 
         foreach (var id in theirs.Select(group => group.Id).Concat(mine.Select(group => group.Id).Where(id => !theirsById.ContainsKey(id))))
@@ -405,12 +615,12 @@ public static class SmartGroups
 
             var kept = (my, their) switch
             {
-                ({ } both, { } other) when both.Equals(other) => other,
-                ({ } changed, { } other) when Equals(other, known) => changed,
-                ({ }, { } other) when known is not null && Equals(my, known) => other,
+                ({ } both, { } other) when compared.Same(both, other) => other,
+                ({ } changed, { } other) when compared.Same(other, known) => changed,
+                ({ }, { } other) when compared.Same(my, known) => other,
                 ({ } changed, { } other) => Later(changed, other, replaced),
-                ({ } only, null) => known is not null && only.Equals(known) ? null : only,
-                (null, { } only) => known is not null && only.Equals(known) ? null : only,
+                ({ } only, null) => compared.Same(only, known) ? null : only,
+                (null, { } only) => compared.Same(only, known) ? null : only,
                 _ => null,
             };
 
@@ -445,13 +655,14 @@ public static class SmartGroups
     {
         var mineById = mine.ToDictionary(group => group.Id, StringComparer.Ordinal);
         var theirIds = theirs.Select(group => group.Id).ToHashSet(StringComparer.Ordinal);
+        var compared = new Comparison();
         List<SmartGroup> merged = [];
 
         foreach (var their in theirs)
         {
             if (mineById.TryGetValue(their.Id, out var my))
             {
-                merged.Add(my.Equals(their) ? their : Later(my, their, replaced));
+                merged.Add(compared.Same(my, their) ? their : Later(my, their, replaced));
             }
             else
             {

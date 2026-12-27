@@ -86,8 +86,8 @@ public sealed class SourceSnapshot
     /// <b>A file that cannot be read is not a change.</b> "This holds something else now" is a
     /// claim about a file that exists and can be inspected. A file that is missing, locked, or on a
     /// directory that momentarily went away is a different answer, and callers separate the two:
-    /// <see cref="Vault.HasFileChangedSinceOpen"/> absorbs it as a transient write problem
-    /// and <see cref="DeleteIfUnchanged"/> keeps the file.
+    /// <see cref="Vault.HasFileChangedSinceOpen"/> says nothing changed, a save that must know tries again
+    /// and then refuses, and <see cref="DeleteIfUnchanged"/> keeps the file.
     /// </para>
     /// </remarks>
     public static byte[]? Digest(string path)

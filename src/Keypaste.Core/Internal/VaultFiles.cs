@@ -21,6 +21,11 @@ internal static class VaultFiles
     private const uint _renameExchange = 0x2;
     private const int _atCurrentDirectory = -100;
     private const int _invalidArgument = 22;
+    private const uint _deviceAttribute = 0x2;
+    private const uint _numberAttribute = 0x2000000;
+    private const int _reads = 3;
+    private const int _nonBlockingMac = 0x4 | 0x1000000;
+    private const int _nonBlockingLinux = 0x800 | 0x80000;
     private const int _windowsShortPath = 260;
     private const int _windowsLongestName = 255;
     private const int _windowsInvalidName = 123;
@@ -36,6 +41,68 @@ internal static class VaultFiles
     internal static FileStream OpenRead(string path) =>
         new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
+    /// <summary><see cref="OpenRead"/> for a path another program may have put anything at: a FIFO or a device, whose open or read could wait forever, is refused.</summary>
+    /// <exception cref="IOException">The file could not be opened, or is no file with bytes in it.</exception>
+    internal static SafeFileHandle OpenRegular(string path)
+    {
+        SafeFileHandle opened;
+
+        if (OperatingSystem.IsWindows())
+        {
+            opened = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        }
+        else
+        {
+            // .NET opens without O_NONBLOCK, which is what keeps a FIFO with no writer from holding this thread.
+            var descriptor = Open(System.Text.Encoding.UTF8.GetBytes(path + '\0'), OperatingSystem.IsMacOS() ? _nonBlockingMac : _nonBlockingLinux);
+
+            if (descriptor < 0)
+            {
+                throw new IOException($"'{path}' could not be opened.", Marshal.GetLastPInvokeError());
+            }
+
+            opened = new SafeFileHandle(descriptor, ownsHandle: true);
+        }
+
+        try
+        {
+            if (opened.Type == FileHandleType.RegularFile && RandomAccess.GetLength(opened) > 0)
+            {
+                return opened;
+            }
+        }
+        catch (NotSupportedException)
+        {
+        }
+
+        opened.Dispose();
+        throw new IOException($"'{path}' is not a file with bytes in it.");
+    }
+
+    /// <summary>Reads exactly <paramref name="count"/> bytes at a position of a file <see cref="OpenRegular"/> opened.</summary>
+    /// <exception cref="IOException">The file could not be read, or ends before them.</exception>
+    internal static byte[] ReadAt(SafeFileHandle file, long position, int count)
+    {
+        var bytes = new byte[count];
+
+        for (var read = 0; read < count;)
+        {
+            // .NET reads a handle opened with O_NONBLOCK as a pipe, from where it last stood and not from a position.
+            var got = OperatingSystem.IsWindows()
+                ? RandomAccess.Read(file, bytes.AsSpan(read), position + read)
+                : (int)ReadAtPosition(file, ref bytes[read], (nuint)(count - read), position + read);
+
+            read += got switch
+            {
+                > 0 => got,
+                0 => throw new EndOfStreamException(),
+                _ => throw new IOException("The file could not be read.", Marshal.GetLastPInvokeError()),
+            };
+        }
+
+        return bytes;
+    }
+
     /// <summary>Reads a whole vault file as <see cref="OpenRead"/> opens it.</summary>
     /// <exception cref="IOException">The file could not be read.</exception>
     internal static byte[] ReadAllBytes(string path)
@@ -44,6 +111,129 @@ internal static class VaultFiles
         using var bytes = new MemoryStream(stream.CanSeek ? (int)Math.Min(stream.Length, int.MaxValue) : 0);
         stream.CopyTo(bytes);
         return bytes.ToArray();
+    }
+
+    /// <summary>Whether a file still holds what keypaste last read or wrote there, asked just before a rename replaces it.</summary>
+    /// <param name="path">The file, or a link to it.</param>
+    /// <param name="digest">The SHA-256 of what it held.</param>
+    /// <param name="beforeLastLook">Called after the file is read and before it is looked at again; a throw ends the question.</param>
+    /// <remarks>
+    /// Reading takes long enough for another program to put a new file at the path, which a reader of the old one never sees. So the
+    /// file's identity, size and last-write time are taken before it is read and once more at the end, and it is read again if any of
+    /// them moved. The reads are bounded, and a file that still moved at the last one counts as another.
+    /// </remarks>
+    /// <exception cref="FileNotFoundException">No file is there.</exception>
+    /// <exception cref="DirectoryNotFoundException">Its folder is not there.</exception>
+    /// <exception cref="UnreadableVaultFileException">The file is there and cannot be read, which says nothing of what it holds.</exception>
+    internal static bool StillHolds(string path, ReadOnlySpan<byte> digest, Action? beforeLastLook = null) => StillHolds(path, digest, beforeLastLook, Sighting.Of);
+
+    /// <summary><see cref="StillHolds(string, ReadOnlySpan{byte}, Action?)"/> with the look given, so a test can stand in for a file system.</summary>
+    internal static bool StillHolds(string path, ReadOnlySpan<byte> digest, Action? beforeLastLook, Func<string, Sighting?> look)
+    {
+        for (var read = 1; ; read++)
+        {
+            var before = look(path);
+
+            if (!CryptographicOperations.FixedTimeEquals(Digest(path), digest))
+            {
+                return false;
+            }
+
+            beforeLastLook?.Invoke();
+
+            var after = look(path);
+
+            if (after == before)
+            {
+                return true;
+            }
+
+            if (after is null)
+            {
+                throw new FileNotFoundException(null, path);
+            }
+
+            if (read == _reads)
+            {
+                // No more reads. Two looks in a row that number the file differently are a file system that never answers the same twice,
+                // whose files only their size and time tell apart; anywhere else another number is another file.
+                return look(path) is { } again
+                    && (again.Device, again.Number) != (after.Value.Device, after.Value.Number)
+                    && (before?.Length, before?.WrittenAt) == (after.Value.Length, after.Value.WrittenAt)
+                    && (again.Length, again.WrittenAt) == (after.Value.Length, after.Value.WrittenAt);
+            }
+        }
+    }
+
+    private static byte[] Digest(string path)
+    {
+        try
+        {
+            using var stream = OpenRead(path);
+            return SHA256.HashData(stream);
+        }
+        catch (Exception ex) when (ex is not (FileNotFoundException or DirectoryNotFoundException) && ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            throw new UnreadableVaultFileException(ex);
+        }
+    }
+
+    /// <summary>What tells the file at a path from another put in its place, without reading it.</summary>
+    /// <param name="Device">The volume it is on, or 0 where the system does not say.</param>
+    /// <param name="Number">Its number on that volume, or 0 where the system does not say, which leaves the size and time to decide.</param>
+    /// <param name="Length">Its size.</param>
+    /// <param name="WrittenAt">When it was last written.</param>
+    internal readonly record struct Sighting(ulong Device, ulong Number, long Length, DateTime WrittenAt)
+    {
+        /// <summary>The file at a path, through a link, or null when none can be seen there.</summary>
+        internal static Sighting? Of(string path)
+        {
+            try
+            {
+                var target = WriteTarget(path);
+                var file = new FileInfo(target);
+
+                if (!file.Exists)
+                {
+                    return null;
+                }
+
+                var (device, number) = IdentityOf(target);
+                return new Sighting(device, number, file.Length, file.LastWriteTimeUtc);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                return null;
+            }
+        }
+    }
+
+    private static (ulong Device, ulong Number) IdentityOf(string path)
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            return Projects.FolderIdentity.OnLinux(path) is { } on ? (on.Device, on.Number) : default;
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            // The answer is its length, the device and then the number in two halves.
+            var asked = new AttributeList { Count = 5, Common = _deviceAttribute | _numberAttribute };
+            var answer = new uint[4];
+            return GetAttributeList(System.Text.Encoding.UTF8.GetBytes(path + '\0'), ref asked, answer, sizeof(uint) * 4, 0) == 0 && answer[0] == sizeof(uint) * 4
+                ? (answer[1], answer[2] | ((ulong)answer[3] << 32))
+                : default;
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            // BY_HANDLE_FILE_INFORMATION holds the volume's serial number at 28 bytes and the file's number in the last eight, its high half first.
+            using var file = OpenRead(path);
+            var answer = new uint[13];
+            return GetFileInformationByHandle(file.SafeFileHandle, answer) ? (answer[7], ((ulong)answer[11] << 32) | answer[12]) : default;
+        }
+
+        return default;
     }
 
     /// <summary>Copies <paramref name="source"/> to a new owner-only file at <paramref name="destination"/>, flushed to disk.</summary>
@@ -365,12 +555,34 @@ internal static class VaultFiles
         };
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AttributeList
+    {
+        public ushort Count;
+        public ushort Reserved;
+        public uint Common;
+        public uint Volume;
+        public uint Directory;
+        public uint File;
+        public uint Fork;
+    }
+
+    [DllImport("libc", EntryPoint = "getattrlist", ExactSpelling = true, SetLastError = true)]
+    private static extern int GetAttributeList(byte[] nulTerminatedPath, ref AttributeList attributes, [Out] uint[] buffer, nuint size, nuint options);
+
+    [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandle", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetFileInformationByHandle(SafeFileHandle file, [Out] uint[] information);
+
     [DllImport("kernel32.dll", EntryPoint = "MoveFileExW", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool MoveFileEx(string existingFileName, string newFileName, uint flags);
 
     [DllImport("libc", EntryPoint = "open", ExactSpelling = true, SetLastError = true)]
     private static extern int Open(byte[] nulTerminatedPath, int flags);
+
+    [DllImport("libc", EntryPoint = "pread", ExactSpelling = true, SetLastError = true)]
+    private static extern nint ReadAtPosition(SafeFileHandle file, ref byte buffer, nuint count, long position);
 
     [DllImport("libc", EntryPoint = "fsync", ExactSpelling = true, SetLastError = true)]
     private static extern int Fsync(int descriptor);
@@ -388,3 +600,6 @@ internal static class VaultFiles
     [DllImport("libc", EntryPoint = "close", ExactSpelling = true, SetLastError = true)]
     private static extern int Close(int descriptor);
 }
+
+/// <summary>Raised for a vault's file that is there and cannot be read, which a retry may get past.</summary>
+internal sealed class UnreadableVaultFileException(Exception innerException) : IOException(innerException.Message, innerException);

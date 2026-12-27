@@ -32,6 +32,9 @@ internal sealed partial class KeePassInterop
     /// <summary>Called with the file a save writes, after its bytes and before its flush, so a test can fail the write as a full disk does.</summary>
     internal Action<string>? WhileWriting { get; set; }
 
+    /// <summary>Called once a save has read the file it is about to replace and before its last look at it, so a test can replace the file there.</summary>
+    internal Action? BeforeLastLook { get; set; }
+
     /// <summary>What one save produced: the bytes, and what they hold as the vault held it while they were made.</summary>
     private sealed record Produced(byte[] Bytes, HashSet<PwUuid> Entries, long? SaveCount);
 
@@ -225,12 +228,12 @@ internal sealed partial class KeePassInterop
     /// <summary>Replaces the vault, or the file its link points to, with <paramref name="bytes"/>, flushed to disk before the rename that commits them.</summary>
     /// <remarks>
     /// <paramref name="hasChangedOnDisk"/> is asked last, after the flush and immediately before the rename, and
-    /// a change it reports discards the written file and leaves the vault as the other program saved it. A vault
+    /// a change it reports, or a file it can't read, discards the written file and leaves the vault as the other program saved it. A vault
     /// with no file yet is created by <see cref="WriteFirstFile"/>, whose rename refuses a file that arrived meanwhile.
     /// </remarks>
     /// <exception cref="VaultChangedOnDiskException">Something else wrote to the vault; nothing was replaced.</exception>
     /// <exception cref="VaultNotSavedException">The file was marked read-only meanwhile; nothing was replaced.</exception>
-    private void Replace(byte[] bytes, Func<bool>? hasChangedOnDisk)
+    private void Replace(byte[] bytes, ChangeCheck? hasChangedOnDisk)
     {
         // Resolved on every save, since a link can be pointed elsewhere while the vault is open.
         var target = VaultFiles.WriteTarget(_database.IOConnectionInfo.Path);
@@ -244,11 +247,11 @@ internal sealed partial class KeePassInterop
         // KeePassLib hands its paths straight to Windows. Given the long form it writes beside the vault, not through Transactional NTFS, and renames in one step.
         var replaced = OperatingSystem.IsWindows() ? VaultFiles.ForWindows(Path.GetFullPath(target), StrandedTemporarySuffix.Length) : target;
 
-        using (FileTransactionEx transaction = new(LocalFile(replaced), _database.UseFileTransactions))
+        // A vault that went since the question above fails this attempt, and the next writes a first file, which replaces none.
+        using (FileTransactionEx transaction = new(LocalFile(replaced), _database.UseFileTransactions) { NeverInPlace = true })
         {
             var written = VaultFiles.Naming(replaced + StrandedTemporarySuffix, _ => (FileStream)transaction.OpenWrite());
             var writtenTo = written.Name;
-            var inPlace = string.Equals(writtenTo, Path.GetFullPath(replaced), StringComparison.Ordinal);
 
             try
             {
@@ -260,7 +263,7 @@ internal sealed partial class KeePassInterop
                     VaultFiles.Flush(written);
                 }
             }
-            catch when (!inPlace)
+            catch
             {
                 // KeePassLib removes only a Transactional NTFS temporary, and a half-written one on a full disk holds space the next attempt needs.
                 VaultFiles.Discard(writtenTo);
@@ -268,29 +271,57 @@ internal sealed partial class KeePassInterop
             }
 
             // Closed while this wrote, as when a lock's wait ran out: the file may belong to another unlock by now.
-            if (!inPlace && _disposed)
+            if (_disposed)
             {
                 VaultFiles.Discard(writtenTo);
                 throw new ObjectDisposedException(nameof(Vault));
             }
 
-            if (!inPlace && hasChangedOnDisk is not null && hasChangedOnDisk())
+            try
+            {
+                // KeePassLib looks directly before it replaces the vault.
+                transaction.CommitWrite(() =>
+                {
+                    if (hasChangedOnDisk is null)
+                    {
+                        RefuseMarked();
+                    }
+                    else if (hasChangedOnDisk(target, RefuseMovedOrMarked))
+                    {
+                        throw new VaultChangedOnDiskException();
+                    }
+                });
+            }
+            catch
             {
                 VaultFiles.Discard(writtenTo);
-                throw new VaultChangedOnDiskException();
+                throw;
             }
-
-            // Asked again here, since the rename needs only the folder's permission and would replace a file marked while this wrote.
-            if (!inPlace && ReadOnlyMarks.Of(target) is { } marked)
-            {
-                VaultFiles.Discard(writtenTo);
-                throw new VaultNotSavedException(marked);
-            }
-
-            transaction.CommitWrite();
         }
 
         LastSaveFlushedItsFolder = VaultFiles.SyncDirectory(Path.GetDirectoryName(Path.GetFullPath(target))!);
+
+        // The file looked at is the one replaced, so a link pointed at another meanwhile leaves this one alone.
+        void RefuseMovedOrMarked()
+        {
+            RefuseMarked();
+
+            if (VaultFiles.WriteTarget(_database.IOConnectionInfo.Path) != target)
+            {
+                throw new VaultChangedOnDiskException();
+            }
+        }
+
+        // Asked again here, since the rename needs only the folder's permission and would replace a file marked while this wrote.
+        void RefuseMarked()
+        {
+            BeforeLastLook?.Invoke();
+
+            if (ReadOnlyMarks.Of(target) is { } marked)
+            {
+                throw new VaultNotSavedException(marked);
+            }
+        }
     }
 
     /// <summary>Writes a vault's first file beside its path, flushed, and renames it into place, so a crash leaves no partial vault there.</summary>
@@ -345,11 +376,16 @@ internal sealed partial class KeePassInterop
     /// </remarks>
     internal const string StrandedTemporarySuffix = ".tmp";
 
+    /// <summary>Whether the vault's file holds another program's version.</summary>
+    /// <param name="replacing">The file the save is about to replace, which has to be there and readable or the check throws; null to ask before an attempt, of a vault that may be gone.</param>
+    /// <param name="beforeLastLook">Called between reading the file and the last look at it.</param>
+    internal delegate bool ChangeCheck(string? replacing, Action? beforeLastLook);
+
     /// <summary>Writes the vault to its backing file.</summary>
     /// <param name="hasChangedOnDisk">
     /// Asked as each attempt after a wait begins and again immediately before each rename, and the save
-    /// is abandoned if it answers true. Null for a caller that has already been told to overwrite
-    /// whatever is there.
+    /// is abandoned if it answers true; a throw is a failed attempt, retried like any other. Null for a caller that has already been
+    /// told to overwrite whatever is there.
     /// </param>
     /// <param name="waitBetweenAttempts">
     /// Stands in for the wait, so a test can resolve a real conflict at the one moment that makes
@@ -386,9 +422,9 @@ internal sealed partial class KeePassInterop
     /// Key derivation and encryption are nearly all of a save, so they run before the first attempt,
     /// hold no gate, and every retry writes the same bytes. An attempt re-reads the file as it begins
     /// and asks again after its flush, immediately before the rename, so another program's save that
-    /// lands while keypaste derives keys or writes is refused rather than overwritten. What remains is
-    /// a writer that commits between that last read and the rename, a few milliseconds: a detector,
-    /// not a lock, since KDBX defines no file lock and KeePassXC takes none.
+    /// lands while keypaste derives keys, writes or reads is refused rather than overwritten. What remains is
+    /// a writer that commits between the last look at the file (<see cref="VaultFiles.StillHolds(string, ReadOnlySpan{byte}, Action?)"/>)
+    /// and the rename that follows it at once: a detector, not a lock, since KDBX defines no file lock and KeePassXC takes none.
     /// </para>
     /// <para>
     /// Retrying is otherwise safe because the commit is one replacing move: Transactional NTFS where
@@ -424,7 +460,7 @@ internal sealed partial class KeePassInterop
     /// <param name="asWritten">Called under <paramref name="state"/> as the bytes are kept, so the caller reads the vault as they hold it.</param>
     internal byte[] Save(
         Lock state,
-        Func<bool>? hasChangedOnDisk,
+        ChangeCheck? hasChangedOnDisk,
         Action<int>? waitBetweenAttempts,
         SaveClock clock,
         int attempts = SaveAttempts,
@@ -510,7 +546,7 @@ internal sealed partial class KeePassInterop
     /// </remarks>
     private bool TryAttempt(
         byte[] bytes,
-        Func<bool>? hasChangedOnDisk,
+        ChangeCheck? hasChangedOnDisk,
         SaveClock clock,
         int attempt,
         int attempts,
@@ -523,7 +559,7 @@ internal sealed partial class KeePassInterop
 
         try
         {
-            if (hasChangedOnDisk is not null && (gated || attempt > 1) && clock.Reread(hasChangedOnDisk))
+            if (hasChangedOnDisk is not null && (gated || attempt > 1) && clock.Reread(() => hasChangedOnDisk(null, null)))
             {
                 throw new VaultChangedOnDiskException();
             }

@@ -31,6 +31,38 @@ public sealed class WriteThroughSessionTests
         Assert.Contains("MINE", TitlesOnDisk(fixture));
     }
 
+    /// <summary>A saved search that the merge of another program's save had to leave out is not told saved, and what else is changed still is.</summary>
+    [Fact]
+    public void A_saved_search_a_merge_could_not_keep_is_not_told_saved()
+    {
+        const string another = """{"version":3,"searches":{"work":"tag:work"}}""";
+        using var fixture = new TempVault();
+#pragma warning disable CA2000 // The authority owns the session, as it does at launch.
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home), null, () => new NobodyToAsk());
+#pragma warning restore CA2000
+        var session = authority.Session;
+        Unlock(session, fixture);
+
+        void AnotherShape() => ForeignEdit.InFile(fixture.Path_, TempVault.Password, database => database.RootGroup.CustomData.Set(SmartGroups.CustomDataKey, another));
+
+        AnotherShape();
+        var search = session.Write(
+            vault =>
+            {
+                vault.WriteSmartGroups([SmartGroups.New("mine", [new(SmartRule.TagIs, "mine")])]);
+                return true;
+            },
+            changed => changed);
+
+        Assert.Equal(WriteOutcome.Failed, search.Outcome);
+        Assert.Equal("This keypaste can't read this vault's saved searches. Update keypaste to change them.", search.Problem("try again"));
+        Assert.Equal(another, ForeignEdit.Read(fixture.Path_, TempVault.Password, database => database.RootGroup.CustomData.Get(SmartGroups.CustomDataKey)));
+
+        AnotherShape();
+        Assert.Equal(WriteOutcome.Saved, session.Write(vault => Add(vault, "MINE"), added => added).Outcome);
+        Assert.Contains("MINE", TitlesOnDisk(fixture));
+    }
+
     /// <summary>A save derives the vault's key for a second or more at a strong setting, so the window's writes leave its thread free and say they are saving (D.6).</summary>
     [Fact]
     public async Task A_write_from_the_window_runs_off_its_thread_and_is_saving_until_it_returns()

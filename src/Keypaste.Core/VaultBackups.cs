@@ -25,7 +25,7 @@ public enum VaultBackupOutcome
     Written,
 
     /// <summary>
-    /// Nothing was written, because a backup newer than <see cref="VaultBackups.Floor"/> is
+    /// Nothing was written, because a whole backup newer than <see cref="VaultBackups.Floor"/> is
     /// already there.
     /// </summary>
     SkippedRecent,
@@ -305,7 +305,8 @@ public static class VaultBackups
 
         Sweep(directory);
 
-        if (applyFloor && List(vaultPath) is [{ TakenAt: var newest }, ..]
+        // The newest that shows no damage: one that is empty, cut short or unreadable is no copy of the vault.
+        if (applyFloor && List(vaultPath).FirstOrDefault(backup => KdbxHeader.IsWhole(backup.Path)) is { TakenAt: var newest }
             && newest <= now && now - newest < Floor)
         {
             // Strictly `newest <= now` first. A stamp in the future — a clock moved back, or a vault
@@ -451,7 +452,7 @@ public static class VaultBackups
     /// turn the rename into a copy over the live vault, which a kill could leave half written.
     /// </para>
     /// </remarks>
-    public static VaultRestoreReport Restore(VaultClaim claim, VaultBackupSummary validated) => Restore(claim, validated, null, null);
+    public static VaultRestoreReport Restore(VaultClaim claim, VaultBackupSummary validated) => Restore(claim, validated, beforeReplacing: null, waitBetweenAttempts: null);
 
     /// <param name="claim">This process's claim on the vault.</param>
     /// <param name="validated">What <see cref="Inspect"/> returned for the backup.</param>
@@ -461,20 +462,21 @@ public static class VaultBackups
     /// </param>
     /// <param name="waitBetweenAttempts">Called instead of sleeping between rename attempts.</param>
     /// <param name="clock">What dates the copy of the vault the restore replaces; the system's clock when null.</param>
+    /// <param name="beforeLastLook">Called once the restore has read the vault it is about to replace and before its last look at it.</param>
     internal static VaultRestoreReport Restore(
-        VaultClaim claim, VaultBackupSummary validated, Action<string>? beforeReplacing, Action<int>? waitBetweenAttempts, TimeProvider? clock = null)
+        VaultClaim claim, VaultBackupSummary validated, Action<string>? beforeReplacing, Action<int>? waitBetweenAttempts, TimeProvider? clock = null, Action? beforeLastLook = null)
     {
         ArgumentNullException.ThrowIfNull(claim);
         ArgumentNullException.ThrowIfNull(validated);
         claim.CheckHolds(validated.VaultPath, nameof(claim));
 
-        var restored = KeePassInterop.WhileNoSaveReplaces(() => Replace(validated, beforeReplacing, waitBetweenAttempts, clock ?? TimeProvider.System));
+        var restored = KeePassInterop.WhileNoSaveReplaces(() => Replace(validated, beforeReplacing, waitBetweenAttempts, clock ?? TimeProvider.System, beforeLastLook));
         claim.RememberSaveCount(validated.SaveCount);
         return restored;
     }
 
     private static VaultRestoreReport Replace(
-        VaultBackupSummary validated, Action<string>? beforeReplacing, Action<int>? waitBetweenAttempts, TimeProvider clock)
+        VaultBackupSummary validated, Action<string>? beforeReplacing, Action<int>? waitBetweenAttempts, TimeProvider clock, Action? beforeLastLook)
     {
         var vaultPath = validated.VaultPath;
         var target = WriteTarget(vaultPath);
@@ -504,7 +506,7 @@ public static class VaultBackups
 
             beforeReplacing?.Invoke(staged);
 
-            var flushed = MoveIntoPlace(staged, target, live, waitBetweenAttempts);
+            var flushed = MoveIntoPlace(staged, target, live, waitBetweenAttempts, beforeLastLook);
 
             return new VaultRestoreReport(backup, preserved, alreadyKeptAs) { Unflushed = !flushed };
         }
@@ -633,13 +635,13 @@ public static class VaultBackups
     /// there was none is a change too.
     /// </remarks>
     private static bool MoveIntoPlace(
-        string staged, string vaultPath, (bool Exists, byte[]? Digest) observed, Action<int>? waitBetweenAttempts)
+        string staged, string vaultPath, (bool Exists, byte[]? Digest) observed, Action<int>? waitBetweenAttempts, Action? beforeLastLook)
     {
         Exception? refusal = null;
         var flushed = false;
 
         if (!Retrying(outcome => outcome is { Exception: null, Result: false } && (refusal is null || MayClear(refusal)), waitBetweenAttempts)
-            .Execute(() => TryMove(staged, vaultPath, observed, out refusal, out flushed)))
+            .Execute(() => TryMove(staged, vaultPath, observed, beforeLastLook, out refusal, out flushed)))
         {
             throw NotRestored(refusal is null ? "the vault file could not be read" : VaultNotSavedException.WhyOf(refusal), refusal);
         }
@@ -649,29 +651,35 @@ public static class VaultBackups
 
     /// <summary>One rename; false with the reason it was refused, or with none while the vault cannot be read.</summary>
     private static bool TryMove(
-        string staged, string vaultPath, (bool Exists, byte[]? Digest) observed, out Exception? refusal, out bool flushed)
+        string staged, string vaultPath, (bool Exists, byte[]? Digest) observed, Action? beforeLastLook, out Exception? refusal, out bool flushed)
     {
         refusal = null;
         flushed = false;
-        var now = Observe(vaultPath);
 
-        if (now is (true, null))
+        try
+        {
+            if (observed.Digest is { } known ? !VaultFiles.StillHolds(vaultPath, known, Refuse) : File.Exists(vaultPath))
+            {
+                throw Changed();
+            }
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            throw Changed();
+        }
+        catch (UnreadableVaultFileException)
         {
             return false;
         }
 
-        if (now.Exists != observed.Exists
-            || (now.Digest is { } digest && !CryptographicOperations.FixedTimeEquals(digest, observed.Digest!)))
+        if (!observed.Exists)
         {
-            throw new VaultChangedOnDiskException(
-                "The vault file changed while the backup was being restored, so it was not replaced.");
+            Refuse();
         }
-
-        RefuseReadOnly(vaultPath);
 
         try
         {
-            flushed = VaultFiles.Move(staged, vaultPath, overwrite: true);
+            flushed = VaultFiles.Move(staged, vaultPath, overwrite: observed.Exists);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
@@ -679,6 +687,14 @@ public static class VaultBackups
             refusal = ex;
             return false;
         }
+
+        void Refuse()
+        {
+            beforeLastLook?.Invoke();
+            RefuseReadOnly(vaultPath);
+        }
+
+        static VaultChangedOnDiskException Changed() => new("The vault file changed while the backup was being restored, so it was not replaced.");
     }
 
     /// <summary>Whether waiting could change the answer: a held name can come free, a missing one cannot.</summary>
@@ -811,7 +827,7 @@ public static class VaultBackups
     private static string NotKept(Exception ex) =>
         $"Couldn't keep a copy of the vault first, so nothing was changed: {VaultNotSavedException.WhyOf(ex)}.";
 
-    /// <summary>Drops every backup <see cref="Keeps"/> does not keep.</summary>
+    /// <summary>Drops every backup <see cref="Keeps"/> does not keep, but the newest that is whole.</summary>
     /// <remarks>
     /// Runs only after a new backup is complete and named. Dropping one is deleting a directory
     /// entry and nothing more: the bytes stay on the storage until it reuses them, which SECURITY.md
@@ -823,7 +839,10 @@ public static class VaultBackups
         var backups = List(vaultPath);
         var kept = Keeps(backups, now);
 
-        foreach (var backup in backups.Where(backup => !kept.Contains(backup)))
+        // Damaged copies can be the newest, so the newest that shows no damage stays whatever the rotation says.
+        var whole = backups.FirstOrDefault(backup => KdbxHeader.IsWhole(backup.Path));
+
+        foreach (var backup in backups.Where(backup => backup != whole && !kept.Contains(backup)))
         {
             try
             {

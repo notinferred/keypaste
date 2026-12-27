@@ -9,7 +9,7 @@ You'll have an agent that uses a project's development keys without asking, asks
 
 ## 1. Open its page
 
-In Agents, choose Claude Code. With one agent connected, its page holds every setting. With several, All agents holds what they share, and an agent's page holds what is only for it.
+In Agents, choose Claude Code. With one agent connected, its page holds every setting, and an agent you connect later follows them too. With several, All agents holds what they share, and an agent's page holds what is only for it.
 
 Until you change anything, every request asks, and private keys, passkeys and setup keys are never read into the conversation.
 

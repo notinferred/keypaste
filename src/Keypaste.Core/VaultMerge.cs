@@ -51,6 +51,9 @@ public enum VaultMergeSaveOutcome
 
     /// <summary>The session ended before the merged copy was in its place, so nothing is served from it.</summary>
     Locked = 11,
+
+    /// <summary>A conflicted copy and the vault keep different saved searches and this keypaste can't read those of one, so the copy is left where it is.</summary>
+    SavedSearchesUnread = 12,
 }
 
 /// <summary>What a merge of another program's save with the open vault gave, or why it gave no merged copy.</summary>
@@ -92,6 +95,7 @@ public sealed record VaultMergeSave(VaultMergeSaveOutcome Outcome, string Reason
         VaultMergeSaveOutcome.Unreadable => "the file could not be read, as while a program is still writing it; keypaste tries again when it changes",
         VaultMergeSaveOutcome.ChangedAgain => "the file kept changing while keypaste merged it; keypaste tries again when it changes",
         VaultMergeSaveOutcome.KeyRefused => "the password or key you unlocked with no longer opens the file",
+        VaultMergeSaveOutcome.SavedSearchesUnread => "it and your vault keep different saved searches, and a newer keypaste wrote some of them; update keypaste, then merge it",
         _ => $"the merged vault could not be saved: {reason?.TrimEnd('.')}",
     };
 }
@@ -128,6 +132,9 @@ public sealed record VaultMergeReport(
 
     /// <summary>The name of each smart group's version both copies changed and the later replaced, which nothing keeps.</summary>
     public IReadOnlyList<string> ReplacedSmartGroups { get; init; } = [];
+
+    /// <summary>The name of each smart group the open copy added, changed or deleted, which the merged copy leaves out because the file keeps them in a shape this keypaste can't read.</summary>
+    public IReadOnlyList<string> UnkeptSmartGroups { get; init; } = [];
 }
 
 /// <summary>An item both copies changed.</summary>

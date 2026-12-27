@@ -221,6 +221,165 @@ public sealed class VaultBackupTests : IDisposable
         Assert.Equal("second", Read(newest));
     }
 
+    /// <summary>A recent backup spares the next save its own only while it can be restored.</summary>
+    [Theory]
+    [InlineData("empty")]
+    [InlineData("cut short")]
+    [InlineData("ends in zeros")]
+    [InlineData("another file")]
+    [InlineData("header damaged")]
+    [InlineData("cut in its header")]
+    [InlineData("last byte cut")]
+    [InlineData("bytes after its end")]
+    [InlineData("older format cut")]
+    [InlineData("unreadable")]
+    public void ARecentBackupThatCannotBeRestored_IsNoReasonToSkipOne(string state)
+    {
+        var path = SeededVault("before");
+        Edit(path, "second");
+        var damaged = Assert.Single(VaultBackups.List(path)).Path;
+        var bytes = File.ReadAllBytes(damaged);
+
+        switch (state)
+        {
+            case "empty": File.WriteAllBytes(damaged, []); break;
+            case "cut short": File.WriteAllBytes(damaged, bytes[..(bytes.Length / 2)]); break;
+            case "ends in zeros": File.WriteAllBytes(damaged, [.. bytes[..(bytes.Length / 2)], .. new byte[bytes.Length / 2]]); break;
+            case "header damaged": bytes[40] ^= 0xFF; File.WriteAllBytes(damaged, bytes); break;
+            case "cut in its header": File.WriteAllBytes(damaged, bytes[..12]); break;
+            case "last byte cut": File.WriteAllBytes(damaged, bytes[..^1]); break;
+            case "bytes after its end": File.WriteAllBytes(damaged, [.. bytes, 1, 2]); break;
+            case "older format cut": (bytes[8], bytes[10]) = (1, 3); File.WriteAllBytes(damaged, bytes[..(bytes.Length / 2)]); break;
+            case "another file": File.WriteAllText(damaged, "not a vault, and longer than the header one starts with"); break;
+            default:
+                if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
+                {
+                    Assert.Skip("This account can read every file it owns.");
+                    return;
+                }
+
+                File.SetUnixFileMode(damaged, UnixFileMode.None);
+                break;
+        }
+
+        Edit(path, "third");
+
+        var backups = VaultBackups.List(path);
+        Assert.Equal(2, backups.Count);
+        var added = Assert.Single(backups, backup => backup.Path != damaged);
+
+        using (var kept = ClaimedVault.Open(added.Path, MasterPassword))
+        {
+            Assert.Equal("second", Read(kept));
+        }
+
+        // The one just taken is whole, so the next save within the time still takes none.
+        Edit(path, "fourth");
+        Assert.Equal(2, VaultBackups.List(path).Count);
+    }
+
+    /// <summary>However a backup is cut short, it doesn't count as whole; one a save made does.</summary>
+    [Fact]
+    public void ABackupCutAtAnyLength_IsNotWhole()
+    {
+        var path = SeededVault("before");
+        var bytes = File.ReadAllBytes(path);
+        var cut = path + ".cut";
+        Assert.True(KdbxHeader.IsWhole(path));
+
+        for (var length = 0; length < bytes.Length; length++)
+        {
+            File.WriteAllBytes(cut, bytes[..length]);
+            Assert.False(KdbxHeader.IsWhole(cut), $"cut to {length} of {bytes.Length} bytes");
+        }
+    }
+
+    /// <summary>A vault of any size counts as whole, one of several blocks too, and spares the next save its own backup.</summary>
+    [Theory]
+    [InlineData(20_000)]
+    [InlineData(3_000_000)]
+    public void ALargeRecentBackup_SparesTheNextSaveItsOwn(int size)
+    {
+        var path = SeededVault("before");
+
+        using (var vault = ClaimedVault.Open(path, MasterPassword))
+        {
+            using var content = new MemoryStream(System.Security.Cryptography.RandomNumberGenerator.GetBytes(size));
+            var entry = vault.ReadEntries()[0];
+            Assert.True(vault.AddAttachment(new EntryName(entry.GroupPath, entry.Title), "file.bin", content, out _));
+            vault.Save();
+        }
+
+        foreach (var backup in VaultBackups.List(path))
+        {
+            File.Delete(backup.Path);
+        }
+
+        Edit(path, "second");
+        Assert.True(KdbxHeader.IsWhole(path));
+        Assert.True(new FileInfo(Assert.Single(VaultBackups.List(path)).Path).Length > size);
+        Edit(path, "third");
+
+        Assert.Single(VaultBackups.List(path));
+    }
+
+    /// <summary>A planted file of endless empty header fields is given up on after a thousand, a header no program writes, so asking costs a save no time.</summary>
+    [Fact]
+    public void AHeaderOfEndlessFields_IsNotWhole()
+    {
+        var path = SeededVault("before");
+        byte[] start = [.. File.ReadAllBytes(path)[..12], .. Enumerable.Repeat<byte[]>([1, 0, 0, 0, 0], 2000).SelectMany(field => field), 0, 0, 0, 0, 0];
+        File.WriteAllBytes(path, [.. start, .. System.Security.Cryptography.SHA256.HashData(start), .. new byte[32 + 36]]);
+
+        Assert.False(KdbxHeader.IsWhole(path));
+    }
+
+    /// <summary>A pipe or a device where a backup was is no backup, and asking doesn't wait for one to write.</summary>
+    [Fact]
+    public async Task APipeOrADevice_IsNoWholeBackup()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Windows has no named pipe at a file path.");
+        }
+
+        var pipe = Path.Combine(Directory.CreateTempSubdirectory("keypaste-pipe-").FullName, "vault.kdbx");
+
+        using (var made = System.Diagnostics.Process.Start("mkfifo", [pipe]))
+        {
+            await made.WaitForExitAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(0, made.ExitCode);
+        }
+
+        foreach (var path in new[] { pipe, "/dev/zero", "/dev/null" })
+        {
+            var token = TestContext.Current.CancellationToken;
+            Assert.False(await Task.Run(() => KdbxHeader.IsWhole(path), token).WaitAsync(TimeSpan.FromSeconds(10), token));
+        }
+
+        Directory.Delete(Path.GetDirectoryName(pipe)!, recursive: true);
+    }
+
+    /// <summary>The rotation never takes the last backup that shows no damage, however many damaged ones are newer.</summary>
+    [Fact]
+    public void Pruning_KeepsTheNewestWholeBackup()
+    {
+        var path = SeededVault("before");
+        Edit(path, "second");
+        var whole = Assert.Single(VaultBackups.List(path)).Path;
+        var now = DateTimeOffset.UtcNow;
+        var damaged = File.ReadAllBytes(whole)[..100];
+
+        for (var copy = 1; copy <= 6; copy++)
+        {
+            File.WriteAllBytes(path, damaged);
+            VaultBackups.Preserve(path, now.AddMinutes(copy), applyFloor: false, out _, out _);
+        }
+
+        Assert.Contains(VaultBackups.List(path), backup => backup.Path == whole);
+        Assert.Equal(VaultBackups.Retained + 1, VaultBackups.List(path).Count);
+    }
+
     [Fact]
     public void ABackupStampedInTheFuture_CountsAsDue()
     {
