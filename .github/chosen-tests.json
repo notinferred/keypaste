@@ -1,0 +1,43 @@
+{
+ "candidate": "f3d445e798b8f76a61a47575f0dff37876b2b760",
+ "old": "ec3a086b16aa5a6658e9a1a2abb34f5df1e47a68",
+ "old_tests": [],
+ "groups": [
+  {
+   "project": "tests/Keypaste.Browser.Tests",
+   "code": "candidate",
+   "system": "ubuntu-24.04",
+   "classes": [],
+   "trait": "Level=Rules",
+   "name": "1-browser",
+   "repeat": 1
+  },
+  {
+   "project": "tests/Keypaste.Cli.Tests",
+   "code": "candidate",
+   "system": "ubuntu-24.04",
+   "classes": [],
+   "trait": "Level=Rules",
+   "name": "2-cli",
+   "repeat": 1
+  },
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "system": "ubuntu-24.04",
+   "classes": [],
+   "trait": "Level=Rules",
+   "name": "3-core",
+   "repeat": 1
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "system": "ubuntu-24.04",
+   "classes": [],
+   "trait": "Level=Rules",
+   "name": "4-desktop",
+   "repeat": 1
+  }
+ ]
+}
