@@ -551,11 +551,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Whether the item's history will keep the value a deletion takes, which the vault's limits may not let it.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RemovedFieldFate))]
+    [NotifyPropertyChangedFor(nameof(RemovedFieldFate), nameof(RemoveTotpPrompt))]
     internal partial bool KeepsRemovedField { get; private set; } = true;
 
     /// <summary>What becomes of the value, under the question.</summary>
     internal string RemovedFieldFate => KeepsRemovedField ? Strings.ItStaysInTheItemsHistory : Strings.ItIsGoneForGood;
+
+    /// <summary>What removing the one-time code asks, and what becomes of its setup.</summary>
+    internal string RemoveTotpPrompt => KeepsRemovedField ? Strings.RemoveTheOneTimeCodeFromThisItem : Strings.RemoveTheOneTimeCodeForGood;
 
     /// <summary>The stages of projects that read the field, which its deletion leaves without a value; empty for none.</summary>
     [ObservableProperty]
@@ -1129,6 +1132,20 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             RemovingField = row;
             Report(null);
         });
+
+    private void ReadWhetherHistoryKeeps()
+    {
+        using var read = _session.Read();
+
+        try
+        {
+            KeepsRemovedField = read.Vault?.KeepsNextRevision(Name) ?? true;
+        }
+        catch (VaultException e)
+        {
+            Report(e.Message);
+        }
+    }
 
     private void ReadWhatRemovingTakes(ItemField row)
     {
@@ -2048,7 +2065,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         var name = Name;
         var path = _entryPath;
-        var write = await SavingAsync(WriteInThisUnlockAsync(vault => EntryRotation.Rotate(vault, name, SecretRecipe.Default), outcome => outcome == RotateOutcome.Rotated)).ConfigureAwait(true);
+        ReplacedVersions? replaced = null;
+        var write = await SavingAsync(WriteInThisUnlockAsync(
+            vault =>
+            {
+                replaced = ReplacedVersions.Of(vault, name);
+                return EntryRotation.Rotate(vault, name, SecretRecipe.Default);
+            },
+            outcome => outcome == RotateOutcome.Rotated)).ConfigureAwait(true);
         var problem = write.Outcome == WriteOutcome.NothingToSave
             ? $"'{path}' could not be rotated here. Generate a new password in its edit form instead."
             : write.Problem("make your change again");
@@ -2058,6 +2082,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             Report(problem);
             return;
+        }
+
+        if (_session.HasLost(replaced))
+        {
+            TellHistoryLost();
         }
 
         if (_disposed)
@@ -2170,6 +2199,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Report(null);
         return true;
     }
+
+    /// <summary>Says once, in the floating notice, that an edit left no earlier version, even when the pane closed meanwhile.</summary>
+    internal void TellHistoryLost(int items = 1) => Tell?.Invoke(HistoryWords.NotKeptBy(items), false);
 
     private Task<WriteResult<T>> WriteInThisUnlockAsync<T>(Func<Vault, T> edit, Func<T, bool> changed)
     {
@@ -2304,12 +2336,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         var shown = row.DisplayName;
         var saidKept = KeepsRemovedField;
         var kept = true;
+        ReplacedVersions? replaced = null;
         Func<Vault, bool>? undo = null;
 
         var removed = await WriteAsync(
             (vault, name) =>
             {
                 kept = vault.KeepsNextRevision(name);
+                replaced = ReplacedVersions.Of(vault, name);
                 return (kept || !saidKept) && ChangeField(vault, name, row.StoredName!, kept, () => row.RemoveFrom(vault, name), out undo);
             },
             $"{shown} is no longer on this item.").ConfigureAwait(true);
@@ -2318,7 +2352,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             RemovingField = null;
 
-            OfferUndo?.Invoke(UseText.FieldDeleted(shown, kept), shown, undo, true);
+            OfferUndo?.Invoke(UseText.FieldDeleted(shown, !_session.HasLost(replaced)), shown, undo, true);
         }
         else if (saidKept && !kept)
         {
@@ -2342,6 +2376,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         RemovingField = null;
         CloseTotpForms();
+        ReadWhetherHistoryKeeps();
         IsRemovingTotp = true;
         Report(null);
     }
@@ -2459,9 +2494,23 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private async Task ConfirmRemoveTotpAsync()
     {
-        if (await WriteAsync((vault, name) => vault.RemoveTotp(name), "This item has no one-time code keypaste can remove.").ConfigureAwait(true))
+        var saidKept = KeepsRemovedField;
+        ReplacedVersions? replaced = null;
+
+        if (await WriteAsync(
+            (vault, name) =>
+            {
+                replaced = ReplacedVersions.Of(vault, name);
+                return vault.RemoveTotp(name);
+            },
+            "This item has no one-time code keypaste can remove.").ConfigureAwait(true))
         {
             IsRemovingTotp = false;
+        }
+
+        if (saidKept && _session.HasLost(replaced))
+        {
+            TellHistoryLost();
         }
     }
 
@@ -2824,9 +2873,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         var lifetime = _unlock;
         string? typesUnrecorded = null;
+        ReplacedVersions? replaced = null;
 
         ItemEditResult Apply(Vault vault)
         {
+            replaced = ReplacedVersions.Of(vault, [name, .. others.Select(other => other.Name)]);
             var result = vault.EditItem(name, edit);
 
             // The other users on the server follow in the same save, each its own revision.
@@ -2894,6 +2945,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             }
 
             return;
+        }
+
+        if (write.Outcome == WriteOutcome.Saved && _session.HasLost(replaced))
+        {
+            TellHistoryLost(1 + others.Count);
         }
 
         if (_disposed)

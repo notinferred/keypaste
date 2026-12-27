@@ -45,6 +45,26 @@ public sealed class SaveNoticesTests
     });
 
     [Fact]
+    public Task A_save_that_left_no_earlier_version_says_so_and_stays_until_it_is_dismissed() => HeadlessSession.On(() =>
+    {
+        var notices = Notices();
+        notices.Tell(_saved with { HistoryDropped = true });
+        WindowInput.Drain();
+
+        var window = notices.Shown!;
+        Assert.Equal(("Saved PAYMENTS_KEY", "in shopfront dev", Core.HistoryWords.NotKept), (Text(window, "TitleText"), Detail(window), Text(window, "HistoryNote")));
+        Assert.Equal($"Saved PAYMENTS_KEY in shopfront dev. {Core.HistoryWords.NotKept}", ((SaveNoticeViewModel)window.DataContext!).Spoken);
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        WindowInput.Drain();
+        Assert.Same(window, notices.Shown);
+
+        Assert.True(window.FindControl<Button>("Dismiss")!.IsEffectivelyVisible);
+        ((SaveNoticeViewModel)window.DataContext!).DismissCommand.Execute(null);
+        WindowInput.Drain();
+        Assert.Null(notices.Shown);
+    });
+
+    [Fact]
     public Task A_save_that_failed_stays_with_its_reason_and_the_next_waits_for_it() => HeadlessSession.On(() =>
     {
         var notices = Notices();

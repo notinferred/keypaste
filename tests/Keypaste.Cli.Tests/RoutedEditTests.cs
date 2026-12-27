@@ -194,84 +194,99 @@ public sealed class RoutedEditTests : IDisposable
     }
 
     /// <summary>
-    /// Details for an item the holder does not have ask for its password, once piped and twice typed, and the person is
-    /// asked once: the holder answers that the item is not there before anyone is asked, and the password goes with the
-    /// details as one edit.
+    /// Details typed at a keyboard ask for a new item's password in the same words whether or not the item is there, before the
+    /// person is asked once; a new item takes it, and one already there keeps its own, as the card and the command say.
     /// </summary>
-    [Fact]
-    public async Task Details_for_a_new_item_ask_for_its_password_and_the_person_once()
+    [Theory]
+    [InlineData("Work/new", "new-routed-password")]
+    [InlineData("Work/github", "gh-before")]
+    public async Task Details_typed_ask_for_a_new_items_password_whichever_it_is(string item, string password)
     {
-        string[] asked = ["Value: ", "Confirm value: "];
-
         await using (var owner = Owner(ApprovalAnswer.ApprovedOnce))
         {
             using (Hold(OwnerKind.DesktopApp))
             {
                 _harness.Prompt.Interactive = true;
                 _harness.Prompt.Enqueue("new-routed-password", "new-routed-password");
-                _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/new", "--username", "alex", "--vault", _harness.VaultPath));
+                _harness.AssertExit(ExitCode.Success, _harness.Run("set", item, "--username", "alex", "--vault", _harness.VaultPath));
             }
 
-            Assert.Equal(asked, _harness.Prompt.PromptsSeen);
+            Assert.Equal(["Password if it is new, or Return for none: ", "Confirm value: "], _harness.Prompt.PromptsSeen);
             Assert.Equal(1, owner.Channel.EditsAsked);
-            Assert.Contains("Creates Work/new with the username 'alex' and the password the terminal sent.", owner.Channel.LastEdit!.Changes);
-            Assert.DoesNotContain(owner.Channel.LastEdit.Changes, change => change.Contains("new-routed-password", StringComparison.Ordinal));
+            Assert.DoesNotContain(owner.Channel.LastEdit!.Changes, change => change.Contains("new-routed-password", StringComparison.Ordinal));
+            var row = Assert.Single(AuditRows(owner));
+            Assert.Equal(("terminal_edit", "granted", "prompt"), (row.Item1, row.Item2, row.Item3));
+            Assert.DoesNotContain(owner.AuditLines(), line => line.Contains("new-routed-password", StringComparison.Ordinal));
         }
 
         using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
-        var entry = vault.Find(new EntryName("Work", "new"))!;
-        Assert.Equal(("alex", "new-routed-password"), (entry.Username, entry.Password));
-        Assert.Contains("keypaste set: 'Work/new' is a new item, so it needs a password too; --generate makes one", _harness.Err, StringComparison.Ordinal);
-        Assert.Contains("  ✓ created Work/new", _harness.Err, StringComparison.Ordinal);
+        var entry = vault.Find(EntryName.Parse(item))!;
+        Assert.Equal(("alex", password), (entry.Username, entry.Password));
+        Assert.Equal(item == "Work/github", _harness.Err.Contains("note: the password you typed was for a new item, so Work/github keeps its own.", StringComparison.Ordinal));
         Assert.DoesNotContain("new-routed-password", _harness.Out + _harness.Err, StringComparison.Ordinal);
     }
 
-    /// <summary>
-    /// Details for a new item ask the holder whether it exists, which it answers unasked, and then put the one change to the person:
-    /// the CLI says it asks once, and the log holds the lookup and the item made.
-    /// </summary>
-    [Fact]
-    public async Task Details_for_a_new_item_look_it_up_then_ask_once_and_log_both()
+    /// <summary>What the terminal shows and exits with is the same whether or not what it names is there, however the person's answer is missing.</summary>
+    [Theory]
+    [InlineData("set Work/absent --username alex", "set Work/github --username alex", true)]
+    [InlineData("set Work/absent --username alex", "set Work/github --username alex", false)]
+    [InlineData("rm Work/absent --yes", "rm Work/github --yes", false)]
+    [InlineData("rm Work/github --field ABSENT", "rm Work/github --field KEY", false)]
+    [InlineData("project rm absent DEPLOY_KEY --yes", "project rm ci DEPLOY_KEY --yes", false)]
+    [InlineData("project rm ci ABSENT --yes", "project rm ci DEPLOY_KEY --yes", false)]
+    public async Task Until_it_is_allowed_a_command_ends_the_same_whether_or_not_it_is_there(string missing, string there, bool typed)
     {
-        await using (var owner = Owner(ApprovalAnswer.ApprovedOnce))
+        foreach (var answer in new[] { ApprovalAnswer.Denied, ApprovalAnswer.TimedOut, ApprovalAnswer.Busy, ApprovalAnswer.Cooldown })
         {
-            using (Hold(OwnerKind.DesktopApp))
+            List<(int Exit, string Said, string Asked)> seen = [];
+
+            foreach (var command in new[] { missing, there })
             {
-                _harness.Prompt.Interactive = true;
-                _harness.Prompt.Enqueue("new-routed-password", "new-routed-password");
-                _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/new", "--username", "alex", "--vault", _harness.VaultPath));
+                await using var owner = Owner(answer);
+                using var held = Hold(OwnerKind.DesktopApp);
+                _harness.ResetOutput();
+                _harness.Prompt.PromptsSeen.Clear();
+                _harness.Prompt.Interactive = typed;
+
+                if (typed)
+                {
+                    _harness.Prompt.Enqueue(string.Empty);
+                }
+
+                var exit = _harness.Run([.. command.Split(' '), "--vault", _harness.VaultPath]);
+                Assert.Equal(1, owner.Channel.EditsAsked);
+                seen.Add((exit, _harness.Out + _harness.Err, string.Join('|', _harness.Prompt.PromptsSeen)));
             }
 
-            Assert.Single(_harness.Err.Split('\n'), line => line.StartsWith("asking ", StringComparison.Ordinal));
-            Assert.Equal(1, owner.Channel.EditsAsked);
-            Assert.Equal(
-                [
-                    ("item_exists", "granted", "looked-up", "a terminal asked whether the item exists: it does not"),
-                    ("terminal_edit", "granted", "prompt", "keypaste set creates the item with its username and password"),
-                ],
-                AuditRows(owner));
-            Assert.DoesNotContain(owner.AuditLines(), line => line.Contains("new-routed-password", StringComparison.Ordinal));
+            Assert.NotEqual(ExitCode.Success, seen[0].Exit);
+            Assert.Equal(seen[1], seen[0]);
         }
     }
 
-    /// <summary>Details for an item the holder has look it up, then send only the details and say it asks once.</summary>
-    [Fact]
-    public async Task Details_for_an_item_the_holder_has_look_it_up_then_ask_once()
+    /// <summary>A new item's details without a password make nothing: the person is asked once whether to tell the terminal, which then says what to add.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Details_for_a_new_item_without_a_password_say_what_to_add(bool typed)
     {
+        var before = File.ReadAllBytes(_harness.VaultPath);
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
         using (Hold(OwnerKind.DesktopApp))
         {
-            _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/github", "--username", "alex", "--vault", _harness.VaultPath));
+            _harness.Prompt.Interactive = typed;
+
+            if (typed)
+            {
+                _harness.Prompt.Enqueue(string.Empty);
+            }
+
+            _harness.AssertExit(ExitCode.NotFound, _harness.Run("set", "Work/new", "--username", "alex", "--vault", _harness.VaultPath));
         }
 
-        Assert.Single(_harness.Err.Split('\n'), line => line.StartsWith("asking ", StringComparison.Ordinal));
-        Assert.Equal(
-            [
-                ("item_exists", "granted", "looked-up", "a terminal asked whether the item exists: it does"),
-                ("terminal_edit", "granted", "prompt", "keypaste set sets the item's username"),
-            ],
-            AuditRows(owner));
+        Assert.Equal(1, owner.Channel.EditsAsked);
+        Assert.Contains("keypaste set: no item 'Work/new' yet; creating it needs its password, which --password asks for and --generate makes", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
     }
 
     private static List<(string?, string?, string?, string?)> AuditRows(UnlockedOwner owner) =>
@@ -302,32 +317,6 @@ public sealed class RoutedEditTests : IDisposable
         var entry = vault.Find(new EntryName("Work", "github"))!;
         Assert.Equal(("alex", "gh-before"), (entry.Username, entry.Password));
         Assert.DoesNotContain("is a new item", _harness.Err, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// A holder older than the lookup closes it unanswered, and such a holder can't make the change either, so details stop
-    /// there: no value is asked for, nothing is sent, and the verb says to update it or make the change in the app.
-    /// </summary>
-    [Fact]
-    public async Task A_holder_older_than_the_lookup_stops_details_before_any_value()
-    {
-        var before = File.ReadAllBytes(_harness.VaultPath);
-        await using var older = new OlderOwner(_pipe);
-
-        using (Hold(OwnerKind.DesktopApp))
-        {
-            _harness.Prompt.Enqueue("older-routed-password");
-            _harness.AssertExit(ExitCode.UsageError, _harness.Run("set", "Work/github", "--url", "https://new.example", "--vault", _harness.VaultPath));
-        }
-
-        Assert.Equal(0, older.EditsReceived);
-        Assert.DoesNotContain(_harness.Prompt.PromptsSeen, prompt => prompt.Length > 0);
-        var named = new VaultOwner(OwnerKind.DesktopApp, Environment.ProcessId, _harness.VaultPath).Describe();
-        Assert.Contains(
-            $"keypaste set: {named} closed the connection without saying whether the item exists, as a version older than this keypaste does, and such a version can't make this change. Update it, or make the change in the app; nothing was sent.",
-            _harness.Err,
-            StringComparison.Ordinal);
-        Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
     }
 
     /// <summary>
@@ -363,13 +352,16 @@ public sealed class RoutedEditTests : IDisposable
         Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
     }
 
-    /// <summary>A lookup of a path two items answer to is refused and recorded, and the verb says so without asking for a value.</summary>
-    [Fact]
-    public async Task Details_for_a_path_two_items_answer_to_are_refused_before_any_value()
+    /// <summary>A path two items have, or a title a new item can't take, is put to the person once, and the terminal then hears it in the verb's own words.</summary>
+    [Theory]
+    [InlineData("Work/twice", ExitCode.InternalError, "keypaste set: 'twice' in 'Work' names 2 items.")]
+    [InlineData("Work/new ", ExitCode.UsageError, "keypaste set: The item title cannot begin or end with whitespace.")]
+    public async Task A_name_the_vault_refuses_is_asked_once_and_then_said(string item, int exit, string said)
     {
         using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
         {
-            vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "github", Password = "gh-other" });
+            vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "twice", Password = "one" });
+            vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "twice", Password = "two" });
             vault.Save();
         }
 
@@ -377,60 +369,14 @@ public sealed class RoutedEditTests : IDisposable
 
         using (Hold(OwnerKind.DesktopApp))
         {
-            _harness.Prompt.Enqueue("duplicate-routed-password");
-            _harness.AssertExit(ExitCode.InternalError, _harness.Run("set", "Work/github", "--username", "alex", "--vault", _harness.VaultPath));
+            _harness.Prompt.Enqueue("refused-routed-password");
+            _harness.AssertExit(exit, _harness.Run("set", item, "--vault", _harness.VaultPath));
         }
 
-        Assert.Contains("keypaste set: 'github' in 'Work' names 2 items.", _harness.Err, StringComparison.Ordinal);
-        Assert.DoesNotContain("closed the connection", _harness.Err, StringComparison.Ordinal);
-        Assert.DoesNotContain(_harness.Prompt.PromptsSeen, prompt => prompt.Length > 0);
-        Assert.Equal(0, owner.Channel.EditsAsked);
-        var row = Assert.Single(AuditRows(owner));
-        Assert.Equal(("item_exists", "denied", "invalid-request"), (row.Item1, row.Item2, row.Item3));
-        Assert.Contains("names 2 items", row.Item4, StringComparison.Ordinal);
-    }
-
-    /// <summary>A new item's title the vault would refuse is refused once the holder says the item is not there, before its password is asked for.</summary>
-    [Fact]
-    public async Task Details_for_a_new_item_with_a_refused_title_ask_for_no_value()
-    {
-        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
-
-        using (Hold(OwnerKind.DesktopApp))
-        {
-            _harness.Prompt.Enqueue("refused-routed-password");
-            _harness.AssertExit(ExitCode.UsageError, _harness.Run("set", "Work/new ", "--username", "alex", "--vault", _harness.VaultPath));
-        }
-
-        Assert.Contains("keypaste set: The item title cannot begin or end with whitespace.", _harness.Err, StringComparison.Ordinal);
-        Assert.DoesNotContain(_harness.Prompt.PromptsSeen, prompt => prompt.Length > 0);
-        Assert.Equal(0, owner.Channel.EditsAsked);
-    }
-
-    /// <summary>
-    /// A password for a new item whose title the vault would refuse is not asked for: the holder is asked whether the item
-    /// is there first, as for details alone (D.1).
-    /// </summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_password_for_a_new_item_with_a_refused_title_is_not_asked_for(bool withDetails)
-    {
-        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
-        string[] arguments = withDetails
-            ? ["set", "Work/new ", "--username", "alex", "--password", "--vault", _harness.VaultPath]
-            : ["set", "Work/new ", "--vault", _harness.VaultPath];
-
-        using (Hold(OwnerKind.DesktopApp))
-        {
-            _harness.Prompt.Enqueue("refused-routed-password");
-            _harness.Prompt.Enqueue("refused-routed-password");
-            _harness.AssertExit(ExitCode.UsageError, _harness.Run(arguments));
-        }
-
-        Assert.Contains("keypaste set: The item title cannot begin or end with whitespace.", _harness.Err, StringComparison.Ordinal);
-        Assert.DoesNotContain(_harness.Prompt.PromptsSeen, prompt => prompt.Length > 0);
-        Assert.Equal(0, owner.Channel.EditsAsked);
+        Assert.Contains(said, _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(1, owner.Channel.EditsAsked);
+        Assert.StartsWith("Nothing changes.", owner.Channel.LastEdit!.Changes[^1], StringComparison.Ordinal);
+        Assert.DoesNotContain("refused-routed-password", _harness.Out + _harness.Err + string.Join(' ', owner.Channel.LastEdit.Changes), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -505,8 +451,8 @@ public sealed class RoutedEditTests : IDisposable
             _harness.AssertExit(ExitCode.NotFound, _harness.Run("rm", "Work/absent", "--field", "KEY", "--vault", _harness.VaultPath));
         }
 
-        Assert.Contains("keypaste rm: no item 'Work/absent'", _harness.Err, StringComparison.Ordinal);
-        Assert.Equal(0, owner.Channel.EditsAsked);
+        Assert.Contains("keypaste rm: no item 'Work/absent'. keypaste ls lists the items", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(1, owner.Channel.EditsAsked);
     }
 
     [Fact]

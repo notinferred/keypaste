@@ -561,9 +561,8 @@ public sealed class ApproverListener : IDisposable
                     CryptographicOperations.ZeroMemory(part.Data);
                 }
 
-            case ApproverMessageKind.ItemExists when ApproverProtocol.TryDecode(frame, out ItemExistsRequest? lookup):
-                return ApproverProtocol.Encode(
-                    await _handler.ItemExistsAsync(lookup, connectionId, cancellationToken).ConfigureAwait(false));
+            case ApproverMessageKind.ItemExists:
+                return ApproverProtocol.EncodeNoLookup();
 
             case ApproverMessageKind.BrowserPair when ApproverProtocol.TryDecode(frame, out BrowserPairRequest? pair):
                 return ApproverProtocol.Encode(

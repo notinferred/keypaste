@@ -105,18 +105,11 @@ internal sealed class RequestRecorder(Func<AuditLog?> audit, Func<Vault?>? vault
     /// <param name="reply">The reply as it will leave.</param>
     /// <param name="record">Its line.</param>
     /// <returns>The reply to send.</returns>
-    /// <remarks>An edit releases nothing, and the owner asks whether the log <see cref="Opens"/> before it decides one.</remarks>
+    /// <remarks>An answer that says something of what the vault holds is refused when its line cannot be written, as a value is.</remarks>
     internal EditReply Recorded(EditReply reply, AuditRecord record) =>
-        reply with { Recorded = TryAppend(record) };
-
-    /// <summary>A terminal's item lookup once its line is written; an answer whose line cannot be written is not given.</summary>
-    /// <param name="reply">The reply as it will leave.</param>
-    /// <param name="record">Its line.</param>
-    /// <returns>The reply to send, saying whether it was recorded.</returns>
-    internal ItemExistsReply Recorded(ItemExistsReply reply, AuditRecord record) =>
         TryAppend(record) ? reply with { Recorded = true }
-        : reply.Exists is null ? reply with { Recorded = false }
-        : new ItemExistsReply(null, AuditMethod.Failed, _unrecorded);
+        : reply.TellsOfVault ? new EditReply(AuditDecision.Denied, AuditMethod.Failed, _unrecorded)
+        : reply with { Recorded = false };
 
     /// <summary>A save request's reply, saying whether its line was appended.</summary>
     internal SaveReply Recorded(SaveReply reply, AuditRecord record) =>

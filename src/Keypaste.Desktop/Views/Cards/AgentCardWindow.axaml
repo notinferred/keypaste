@@ -143,24 +143,36 @@
           </ctl:BoxedTable>
         </StackPanel>
 
-        <ScrollViewer Name="Details" Classes="agent-card-details" IsVisible="{Binding ShowsDetails}" Focusable="True" AutomationProperties.Name="Details">
+        <ScrollViewer Name="Details" Classes="agent-card-details" Classes.several="{Binding ReadsSeveral}" IsVisible="{Binding ShowsDetails}" Focusable="True" AutomationProperties.Name="Details">
           <ctl:BoxedTable Classes="may-table">
             <ItemsControl ItemsSource="{Binding Words.Facts}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="core:AskFact">
                   <Border Classes="may-line">
-                    <Grid Classes="may-fact alone" ColumnDefinitions="Auto,*">
-                      <TextBlock Classes="may-name" Classes.mono="{Binding IsKey}" Text="{Binding Label}" />
-                      <WrapPanel Grid.Column="1" Classes="may-values">
+                    <Panel>
+                      <ctl:TwoEnds Classes="agent-card-key" IsVisible="{Binding IsKey}">
+                        <TextBlock Classes="may-name mono" Text="{Binding Label}" />
                         <ctl:WordsText Classes="may-value" SetsNamesApart="True" Words="{Binding Text}" />
-                      </WrapPanel>
-                    </Grid>
+                      </ctl:TwoEnds>
+                      <Grid Classes="may-fact alone" ColumnDefinitions="Auto,*" IsVisible="{Binding !IsKey}">
+                        <TextBlock Classes="may-name" Text="{Binding Label}" />
+                        <WrapPanel Grid.Column="1" Classes="may-values">
+                          <ctl:WordsText Classes="may-value" SetsNamesApart="True" Words="{Binding Text}" />
+                        </WrapPanel>
+                      </Grid>
+                    </Panel>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ctl:BoxedTable>
         </ScrollViewer>
+        <Panel IsVisible="{Binding ShowsDetails}">
+          <StackPanel Name="MoreBelow" Classes="claim-note below" IsVisible="False">
+            <ctl:KpIcon Classes="claim-muted" Icon="chevron-down" />
+            <TextBlock Classes="claim-line" Text="{Binding MoreBelow}" />
+          </StackPanel>
+        </Panel>
 
         <StackPanel IsVisible="{Binding IsAsking}">
           <StackPanel Name="Warning" Classes="claim-note warn" Classes.below="{Binding ShowsDetails}" IsVisible="{Binding HasWarning}">

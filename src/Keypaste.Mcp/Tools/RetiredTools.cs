@@ -17,7 +17,7 @@ internal static class RetiredTools
         [AuditTools.Find] = "Call find with text or project.",
         [AuditTools.Credential] = "Call ask with ids from find and a reason.",
         ["request_attachment"] = "Call ask with ids such as k2_…#attachment/name and a reason.",
-        [AuditTools.Set] = "Call ask with two to four ids from find and a reason.",
+        [AuditTools.Set] = "Call ask with all their ids from find and a reason.",
         [AuditTools.Value] = "Call ask with ids such as kp://project/environment/KEY and a reason.",
         [AuditTools.Save] = "Call save with project, environment and key, or item and field, and a reason.",
         [AuditTools.ItemChange] = "Call change with id, do and a reason.",

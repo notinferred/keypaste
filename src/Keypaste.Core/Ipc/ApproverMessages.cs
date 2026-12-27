@@ -55,7 +55,7 @@ public enum ApproverMessageKind
     /// <summary>A browser's request to bring keypaste forward, made only on a browser's attachment.</summary>
     BrowserShow = 25,
 
-    /// <summary>A terminal's question whether an item it names exists, answered without asking anybody and recorded.</summary>
+    /// <summary>The question of a 1.0.1 or 1.0.2 command line whether an item exists, refused unread (<see cref="ApproverProtocol.EncodeNoLookup"/>).</summary>
     ItemExists = 28,
 
     /// <summary>A browser's request for a new password at the person's click, made only on a browser's attachment.</summary>

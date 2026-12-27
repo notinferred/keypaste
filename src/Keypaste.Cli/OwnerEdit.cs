@@ -14,20 +14,12 @@ namespace Keypaste.Cli;
 /// <param name="Done">Prints what the edit did, as the verb does when it saves the vault itself.</param>
 internal sealed record OwnerRoute(string Verb, Func<CliContext, TerminalEdit?> Read, Func<EditDone, CliContext, int> Done)
 {
-    /// <summary>The item whose existence decides what is read, and how to read it when it is new; null when <see cref="Read"/> always reads the edit.</summary>
-    internal NewItemRead? WhenNew { get; init; }
-
     /// <summary>What to do instead when standard input held more lines than the value the verb reads from it, as a sentence; null when it reads none.</summary>
     internal string? ForMoreInput { get; init; }
 
     /// <summary>What the verb says, given who holds the vault, when the holder ends the connection instead of answering; null for <see cref="OwnerEdit.ClosedUnanswered"/>.</summary>
     internal Func<string, string>? Closed { get; init; }
 }
-
-/// <summary>How a verb reads an edit for an item that may be new, which needs values an edit of one already there does not.</summary>
-/// <param name="Item">The item the holder is asked about.</param>
-/// <param name="Read">Reads the new item's edit once the holder said it is not there.</param>
-internal sealed record NewItemRead(EntryName Item, Func<CliContext, TerminalEdit?> Read);
 
 /// <summary>
 /// Sends a verb's edit to the app with the vault open, which asks the person and
@@ -37,7 +29,7 @@ internal sealed record NewItemRead(EntryName Item, Func<CliContext, TerminalEdit
 /// <para>
 /// Nothing here opens the vault or reads a master password: the edit carries only the values it writes,
 /// and a recipe in place of a value it generates. The holder checks it with the same code the verb runs
-/// on a vault it opened itself, so a refusal reads as the verb's own.
+/// on a vault it opened itself, so a refusal reads as the verb's own, and says what the vault holds only once the person allows it.
 /// </para>
 /// <para>
 /// With nothing answering on the pipe, the verb refuses the held vault rather than editing it.
@@ -92,25 +84,7 @@ internal static class OwnerEdit
 
         context.Stderr.WriteLine($"keypaste {verb}: {who} has this vault open; it will ask you to allow this change, and no master password is needed.");
 
-        TerminalEdit? edit;
-
-        if (route.WhenNew is { } whenNew)
-        {
-            var (exists, stopped) = await LookUpAsync(pipe, vaultPath, whenNew.Item, context, holder, verb, refusal);
-
-            if (exists is not { } there)
-            {
-                return stopped;
-            }
-
-            edit = there ? route.Read(context) : whenNew.Read(context);
-        }
-        else
-        {
-            edit = route.Read(context);
-        }
-
-        if (edit is null)
+        if (route.Read(context) is not { } edit)
         {
             return ExitCode.UsageError;
         }
@@ -181,52 +155,6 @@ internal static class OwnerEdit
 
         context.Refuse($"keypaste {verb}: not saved: {reason}");
         return EditLines.IsRefusal(reply.Method) ? ExitCode.Refused : ExitCode.InternalError;
-    }
-
-    /// <summary>
-    /// Asks the holder whether an item exists, on a connection of its own, so a holder that predates the question and closes
-    /// it leaves the edit's connection open; says why when there is no answer, before anything is read.
-    /// </summary>
-    /// <returns>Whether the item exists, or null and the verb's exit code when it is not known.</returns>
-    /// <remarks>A holder that predates the question can't take the edit either, so the verb stops rather than read a value it can't send.</remarks>
-    private static async Task<(bool? Exists, int Exit)> LookUpAsync(
-        string pipe, string vaultPath, EntryName item, CliContext context, VaultOwner holder, string verb, string refusal)
-    {
-        using var asking = new CancellationTokenSource(_attachBound);
-
-        // A vault another program saved is looked in once it is reloaded, which the holder says as the lookup starts to wait.
-        LineWaits.Extend(asking);
-        await using var attachment = await SessionPipe.AttachAsync(pipe, vaultPath, context, asking.Token);
-
-        if (attachment is not { Client: { } client, Session: { } session })
-        {
-            context.Refuse($"keypaste: {attachment.Refusal ?? refusal}");
-            return (null, ExitCode.InternalError);
-        }
-
-        var lookup = await client.ItemExistsAsync(new ItemExistsRequest(item) { Vault = vaultPath, Session = session }, asking.Token);
-
-        if (lookup is null && asking.IsCancellationRequested)
-        {
-            context.Refuse($"keypaste {verb}: {holder.Describe()} did not answer in time; nothing was sent");
-            return (null, ExitCode.InternalError);
-        }
-
-        if (lookup is null)
-        {
-            var instead = holder.Kind == OwnerKind.DesktopApp ? "make the change in the app" : "stop it and run this again";
-            context.Refuse(
-                $"keypaste {verb}: {holder.Describe()} closed the connection without saying whether the item exists, as a version older than this keypaste does, and such a version can't make this change. Update it, or {instead}; nothing was sent.");
-            return (null, ExitCode.UsageError);
-        }
-
-        if (lookup.Exists is null)
-        {
-            context.Refuse($"keypaste {verb}: {EntryNameSanitizer.SanitizeProse(lookup.Reason, 1024).Text}");
-            return (null, lookup.Refusal is { } kind ? EditLines.ExitOf(kind) : ExitCode.InternalError);
-        }
-
-        return (lookup.Exists, ExitCode.Success);
     }
 
     /// <summary>Sends one edit and waits for the person's answer, saying why when none came.</summary>

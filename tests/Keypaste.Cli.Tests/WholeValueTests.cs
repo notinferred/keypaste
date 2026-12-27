@@ -448,7 +448,8 @@ public sealed class WholeValueTests : IDisposable
             _harness.AssertExit(ExitCode.UsageError, exit);
             Assert.Contains(says, _harness.Err, StringComparison.Ordinal);
             Assert.DoesNotContain("first-part", _harness.Err, StringComparison.Ordinal);
-            Assert.Empty(asked);
+            Assert.DoesNotContain(asked, said => said.Contains("first-part", StringComparison.Ordinal));
+            Assert.Equal(appOpen, asked.Any(said => said.Contains(says, StringComparison.Ordinal)));
         }
 
         Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
@@ -507,7 +508,7 @@ public sealed class WholeValueTests : IDisposable
         var (exit, asked) = await RunAsync(appOpen, piped, "set", "Work/new", "--username", "alex");
 
         _harness.AssertExit(ExitCode.UsageError, exit);
-        Assert.Contains("'Work/new' is a new item", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains(appOpen ? "nothing was sent" : "'Work/new' is a new item", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("--password", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(asked);
         Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));

@@ -307,6 +307,12 @@ public sealed record SightSentence(string Id, Who Who, AccessPlace Place, Sight 
 /// <param name="When">When.</param>
 public sealed record SuggestSentence(string Id, Who Who, SuggestWhen When);
 
+/// <summary>How many values one agent, or all of them, may ask for in one request.</summary>
+/// <param name="Id">Its ID.</param>
+/// <param name="Who">Who it is for.</param>
+/// <param name="Most">How many, from one to <see cref="Requests.SetRequestRules.MaximumFields"/>.</param>
+public sealed record TogetherSentence(string Id, Who Who, int Most);
+
 /// <summary>One stage of a project a key is used in.</summary>
 /// <param name="Project">The project.</param>
 /// <param name="Stage">The stage.</param>

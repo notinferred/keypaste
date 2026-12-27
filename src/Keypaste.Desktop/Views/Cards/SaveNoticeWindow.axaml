@@ -25,7 +25,7 @@
   </Window.Styles>
 
   <!-- How a save the person allowed ended, where its card was. It never takes the keyboard: one that worked goes by itself, and one that
-       didn't stays with its reason until it is dismissed. -->
+       didn't, or that left the item no earlier version, stays until it is dismissed. -->
   <Border Classes="claim agent">
     <Panel>
       <TextBlock Classes="live" ctl:Announcer.Says="{Binding Spoken}" />
@@ -44,9 +44,10 @@
           <StackPanel Grid.Column="1">
             <TextBlock Name="TitleText" Classes="save-end-title" Text="{Binding Title}" />
             <ctl:WordsText x:Name="DetailText" Classes="save-end-detail" Words="{Binding Detail}" />
+            <TextBlock Name="HistoryNote" Classes="save-end-detail" IsVisible="{Binding HistoryNote, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding HistoryNote}" />
           </StackPanel>
         </Grid>
-        <UniformGrid Classes="claim-answers save-end-answers" IsVisible="{Binding Failed}">
+        <UniformGrid Classes="claim-answers save-end-answers" IsVisible="{Binding Stays}">
           <Button Name="Dismiss" Classes="answer secondary" Content="{x:Static res:Strings.Dismiss}" Command="{Binding DismissCommand}" />
           <Button Name="OpenKeypaste" Classes="answer primary" Content="{x:Static res:Strings.OpenKeypaste}" Command="{Binding OpenKeypasteCommand}" />
         </UniformGrid>

@@ -18,6 +18,9 @@ public enum EditRefusalKind
 /// <param name="Reason">The sentence, as the CLI prints it after <c>keypaste &lt;verb&gt;: </c>.</param>
 public sealed record EditRefusal(EditRefusalKind Kind, string Reason)
 {
+    /// <summary>Whether the reason says the project it names is in the vault, so its line may carry the project's ID.</summary>
+    internal bool TellsProject { get; init; }
+
     /// <summary>Lines printed after the reason, unprefixed.</summary>
     public IReadOnlyList<string> Then { get; init; } = [];
 }
@@ -110,8 +113,13 @@ public sealed record EditDone(EditAction Action, EditOutcome Outcome, string Ite
     /// <summary>How many bytes an attachment written now holds; null for any other edit.</summary>
     public long? Size { get; init; }
 
-    /// <summary>Whether the vault's history limits dropped the revision that keeps the item as it was before an attachment's change.</summary>
+    /// <summary>Whether the vault's history limits dropped what an item was before this edit; false from an app older than this for an edit that is not of an attachment.</summary>
     public bool HistoryDropped { get; init; }
+
+    /// <summary>What to say once after the edit when <see cref="HistoryDropped"/>, or null.</summary>
+    public string? HistoryNote => HistoryDropped
+        ? HistoryWords.NotKeptBy(Keys.Where(key => key is { Change: not EnvWriteChange.Unchanged, CreatesItem: false }).Select(key => key.Entry).Distinct().Count())
+        : null;
 
     /// <summary>The link a share made and the passphrase it generated, for the terminal that asked alone; null for any other edit.</summary>
     public ShareHandover? Handover { get; init; }
@@ -161,6 +169,9 @@ public sealed record EditPreview(EditAction Action, string Item, IReadOnlyList<s
     /// <summary>The item a variable is on.</summary>
     public EntryName? Entry { get; init; }
 
+    /// <summary>The permanent ID of each item and share link in the vault that this change writes, reads or links to, which the edit is held to once allowed; a field or variable filled from another item is named before that ID.</summary>
+    internal IReadOnlyList<string> Items { get; init; } = [];
+
     /// <summary>The variables an <c>project set</c> or <c>project import</c> writes; it holds values and never leaves the process.</summary>
     public EnvWritePlan? Plan { get; init; }
 
@@ -170,13 +181,14 @@ public sealed record EditPreview(EditAction Action, string Item, IReadOnlyList<s
     /// <summary>The tag change's own sentences, in the order the CLI prints them.</summary>
     public IReadOnlyList<string> TagSentences { get; init; } = [];
 
-    /// <summary>Whether <paramref name="other"/> shows a person the same change.</summary>
+    /// <summary>Whether <paramref name="other"/> shows a person the same change to the same items.</summary>
     /// <param name="other">The preview to compare.</param>
-    /// <returns>True when the item and every sentence match.</returns>
+    /// <returns>True when the item, every sentence and every permanent ID match.</returns>
     public bool Shows(EditPreview other) =>
         other is not null
         && other.Action == Action
         && string.Equals(other.Item, Item, StringComparison.Ordinal)
+        && other.Items.SequenceEqual(Items, StringComparer.Ordinal)
         && other.Changes.SequenceEqual(Changes, StringComparer.Ordinal);
 }
 
@@ -191,6 +203,9 @@ public sealed record EditCheck
 
     /// <summary>What the vault already holds, when nothing needs writing.</summary>
     public EditDone? Unchanged { get; init; }
+
+    /// <summary>Why nothing needs writing, in sentences that name every item <see cref="Unchanged"/> does.</summary>
+    public IReadOnlyList<string> AlreadySo { get; init; } = [];
 }
 
 /// <summary>An edit applied, or refused at the last moment.</summary>
@@ -201,6 +216,23 @@ public sealed record EditResult
 
     /// <summary>What was changed.</summary>
     public EditDone? Done { get; init; }
+
+    /// <summary>What <see cref="Done"/>'s edit replaced, for <see cref="DoneIn"/>.</summary>
+    internal ReplacedVersions? Replaced { get; init; }
+
+    /// <summary><see cref="Done"/> as the saved vault bears it out, since a save that merged another program's change may have dropped what the edit replaced.</summary>
+    /// <param name="saved">The vault open after the save, or null when it locked since.</param>
+    internal EditDone? DoneIn(Vault? saved)
+    {
+        try
+        {
+            return Done is { } done && Replaced is { } replaced && saved is not null ? done with { HistoryDropped = replaced.AreLostFrom(saved) } : Done;
+        }
+        catch (ObjectDisposedException)
+        {
+            return Done;
+        }
+    }
 }
 
 /// <summary>What an edit is checked against besides the vault.</summary>

@@ -417,6 +417,15 @@ public sealed class CopyableValueTests
         shell.Window.KeyPressQwerty(PhysicalKey.F, command);
         shell.Window.KeyReleaseQwerty(PhysicalKey.F, command);
         WindowInput.Type(shell.Window, sameItem ? "github" : "other");
+        shell.Settle();
+        var search = shell.Shell.SearchBar;
+
+        for (var tries = 0; tries < search.Suggestions.Count && search.Suggestions.SingleOrDefault(row => row.IsActive)?.Item is null; tries++)
+        {
+            shell.Window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+            shell.Window.KeyReleaseQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        }
+
         shell.Window.KeyPressQwerty(PhysicalKey.Enter, command);
         shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, command);
         shell.Settle();

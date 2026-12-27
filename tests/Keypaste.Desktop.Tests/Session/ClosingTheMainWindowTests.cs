@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Home;
@@ -17,6 +18,7 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
@@ -245,10 +247,12 @@ public sealed class ClosingTheMainWindowTests
             var prompt = await PromptAsync(lifetime);
             Assert.True(prompt.IsVisible);
             Assert.False(reply.IsCompleted);
+            await Until(() => app.Tray.Icon!.ToolTipText == "keypaste, 1 request waiting");
 
             Item(app, AppTray.LockHeader).Command!.Press();
 
             await AssertRefusedAsLocked(reply);
+            await Until(() => app.Tray.Icon!.ToolTipText == "keypaste");
             await Until(() => !prompt.IsVisible);
             Assert.False(app.Authority.Session.IsUnlocked);
             await Until(() => main.FindControl<ContentControl>("Root")!.Content is UnlockView);
@@ -261,6 +265,90 @@ public sealed class ClosingTheMainWindowTests
             Item(app, AppTray.QuitHeader).Command!.Press();
             Assert.True(requested, "Quit on the tray menu did not ask the app to quit");
         });
+
+    /// <summary>
+    /// The tray hears by itself of a request nobody answered, opened again and expired, and counts it once throughout; a browser's and a
+    /// terminal's count too, since each needs the person, and no words there say whose they are.
+    /// </summary>
+    [Fact]
+    public Task The_tray_counts_every_request_that_waits_for_the_person_until_it_ends() =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            Attach(lifetime);
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(fixture, stays: true) };
+            app.Launch(lifetime);
+            var icon = app.Tray!.Icon!;
+            var clock = new ManualClock();
+            using var gate = new ApprovalGate(new UnansweredChannel(), clock, ApprovalLimits.Default, app.Vaults!.Turns);
+            using var unlock = new SessionLifetime();
+            app.Unanswered!.Follow(gate, unlock, () => null);
+
+            LateAsk.Current = new LateAsk("one", finishes: false, "KEY", "deploy") { AgentWaits = true, Call = Deadline.Starting(clock, ApprovalLimits.Default.Window) };
+            using AgentCardSample on = new();
+            var asked = gate.AskAsync(["KEY|password"], on.Question(on.Migrate()), TestContext.Current.CancellationToken, "agent\0claude-code").AsTask();
+            LateAsk.Current = null;
+            await Until(() => icon.ToolTipText == "keypaste, 1 request waiting");
+
+            clock.Advance(ApprovalLimits.Default.Window);
+            await asked;
+            await Until(() => app.Unanswered.Aside == 1 && app.Vaults.Turns.Requests == 0);
+            Assert.Equal("keypaste, 1 request waiting", icon.ToolTipText);
+
+            var again = app.Unanswered.All.Single().OpenAsync();
+            await Until(() => app.Vaults.Turns.Requests == 1);
+            Assert.Equal((0, "keypaste, 1 request waiting"), (app.Unanswered.Aside, icon.ToolTipText));
+            clock.Advance(ApprovalLimits.Default.Window);
+            Assert.False(await again);
+            await Until(() => app.Unanswered.Aside == 1);
+
+            clock.Advance(OpenQuestion.KeptFor);
+            await Until(() => icon.ToolTipText == "keypaste");
+
+            Func<CancellationToken, Task>[] others =
+            [
+                token => gate.AskAsync([ApprovalGate.AskedForMore], () => new TerminalEditPrompt { Command = "keypaste set", Item = "work/github", Changes = ["The password changes."] }, token).AsTask(),
+                token => gate.AskAsync(new PairingPrompt { Identity = Core.Browser.BrowserIdentity.ChromeWebStore, Code = "472 913", SuggestedName = "Chrome", TakenNames = [] }, token).AsTask(),
+            ];
+
+            foreach (var ask in others)
+            {
+                using var stop = new CancellationTokenSource();
+                var asking = ask(stop.Token);
+                await Until(() => icon.ToolTipText == "keypaste, 1 request waiting");
+                var said = app.Tray.Menu.Items.OfType<NativeMenuItem>().First().Header!;
+                Assert.EndsWith("1 request waiting", said, StringComparison.Ordinal);
+                Assert.DoesNotContain("agent", said + icon.ToolTipText, StringComparison.OrdinalIgnoreCase);
+                await stop.CancelAsync();
+                await asking;
+                await Until(() => icon.ToolTipText == "keypaste");
+            }
+
+            app.Unanswered.Leave(gate);
+        });
+
+    // Shows every card and answers none, taking each down when it is withdrawn.
+    private sealed class UnansweredChannel : IApprovalChannel
+    {
+        public async ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) => new(await NeverAsync(cancellationToken));
+
+        async ValueTask<ApprovalAnswer> IApprovalChannel.AskAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken) => await NeverAsync(cancellationToken);
+
+        async ValueTask<PairingAnswer> IApprovalChannel.AskAsync(PairingPrompt prompt, CancellationToken cancellationToken)
+        {
+            await NeverAsync(cancellationToken);
+            return PairingAnswer.NoChannel;
+        }
+
+        private static async Task<ApprovalAnswer> NeverAsync(CancellationToken cancellationToken)
+        {
+            var withdrawn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await using var registration = cancellationToken.Register(() => withdrawn.TrySetResult());
+            await withdrawn.Task;
+            return ApprovalAnswer.TimedOut;
+        }
+    }
 
     /// <summary>
     /// Minimizing never hides the window, with a prompt waiting or none, even for someone whose app.toml from an earlier version asked to

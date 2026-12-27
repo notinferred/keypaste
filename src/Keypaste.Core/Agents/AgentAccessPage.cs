@@ -1,3 +1,5 @@
+using Keypaste.Core.Requests;
+
 namespace Keypaste.Core.Agents;
 
 /// <summary>
@@ -39,13 +41,19 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
     public IReadOnlyList<AccessRow> Overrides() => [.. new[] { AccessActions.Use, AccessActions.Read }.Concat(Changes).SelectMany(Rows.Own)];
 
     /// <summary>How many things this agent has that all agents don't.</summary>
-    public int OverrideCount => Overrides().Count + (HasOwnSight ? 1 : 0) + (OffersSuggesting && HasOwnSuggest ? 1 : 0);
+    public int OverrideCount => Overrides().Count + (HasOwnSight ? 1 : 0) + (HasOwnTogether ? 1 : 0) + (OffersSuggesting && HasOwnSuggest ? 1 : 0);
 
     /// <summary>Whether what it can see is set for it alone.</summary>
     public bool HasOwnSight => reader.Current.Sentences.Seen.Any(sentence => !sentence.IsDefault && !sentence.HasEnded && sentence.Who == who && IsHere(sentence.Place));
 
     /// <summary>Whether when it may suggest a setting is set for it alone.</summary>
     public bool HasOwnSuggest => reader.Current.Sentences.Suggestions.Any(sentence => sentence.Who == who);
+
+    /// <summary>How many values it may ask for in one request.</summary>
+    public int MostTogether => reader.Current.Sentences.MostTogether(who);
+
+    /// <summary>Whether how many values it may ask for in one request is set for it alone.</summary>
+    public bool HasOwnTogether => reader.Current.Sentences.Together.Any(sentence => sentence.Who == who);
 
     /// <summary>When it asks, by what the rows for everything say.</summary>
     /// <returns>Which of the four.</returns>
@@ -173,6 +181,24 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
         var target = HasOwnSuggest ? who : Writer;
         return access.Sentences with { Suggestions = [.. access.Sentences.Suggestions.Where(sentence => sentence.Who != target), new SuggestSentence(AccessStatement.NewId(), target, when)] };
     };
+
+    /// <summary>The sentences once it may ask for that many values in one request.</summary>
+    /// <param name="most">How many.</param>
+    /// <returns>The change.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">It is none, or more than a card shows.</exception>
+    public Func<LinkedAccess, AccessSentences> AskTogether(int most)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(most, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(most, SetRequestRules.MaximumFields);
+        var target = HasOwnTogether ? who : Writer;
+        return access => !CanChange ? access.Sentences
+            : access.Sentences with { Together = [.. access.Sentences.Together.Where(sentence => sentence.Who != target), new TogetherSentence(AccessStatement.NewId(), target, most)] };
+    }
+
+    /// <summary>The sentences once how many values this agent may ask for in one request goes by all agents again.</summary>
+    /// <returns>The change.</returns>
+    public Func<LinkedAccess, AccessSentences> FollowTogether() => access =>
+        access.Sentences with { Together = [.. access.Sentences.Together.Where(sentence => sentence.Who != who)] };
 
     /// <summary>The sentences once it can see that and nothing else.</summary>
     /// <param name="seen">What it is to see.</param>

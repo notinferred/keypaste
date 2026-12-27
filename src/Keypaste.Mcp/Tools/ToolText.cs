@@ -45,7 +45,7 @@ internal static class ToolText
         """;
 
     internal const string AskDescription = """
-        Asks the person for one to four values to read here, by id. A project key without one is typed by them and saved, unseen by you. Never print, commit or repeat a value. A file is k2_…#attachment/name.
+        Asks the person for one to four values to read here, by id, more if allowed. They type a missing project key, saved unseen by you. Never print, commit or repeat a value. A file is k2_…#attachment/name.
         """;
 
     internal const string SaveDescription = """
@@ -83,6 +83,8 @@ internal static class ToolText
         $"{key.Project}/{key.Profile} has no single value for {key.Key}, so nobody was asked. Ask for {KpReferences.For(key.Project, key.Profile, key.Key)} by itself.";
 
     internal const string NotTogether = "No visible match for at least one of these, or they aren't linked by a project or site. Nobody was asked. Ask for them one at a time.";
+
+    internal const string ManyUnanswered = "Failed. Nothing was given: keypaste didn't answer. If it's older than this connection it takes four at most, so ask for fewer.";
 
     // Why nothing was given.
 

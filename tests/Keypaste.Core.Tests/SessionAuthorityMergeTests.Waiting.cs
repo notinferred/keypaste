@@ -227,6 +227,54 @@ public sealed partial class SessionAuthorityMergeTests
         }
     }
 
+    /// <summary>An agent holds its places under its label, or its bridge where it has none, whatever each request calls it.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(ApproverFixture.Agent)]
+    public async Task ANameThatChangesWithEachRequest_HoldsNoMorePlaces(string? label)
+    {
+        _settings.Rules = TestRules.Open.Letting(FieldType.Secret);
+        await using var owner = Owner.Start(this);
+        List<ApproverClient> clients = [];
+        InFile(database => Edit(database, _github, _theirs));
+
+        async Task<Task<CredentialReply?>> AskAsync(string name, string bridge)
+        {
+            var client = await owner.AttachAsync(bridge);
+            clients.Add(client);
+            return client.RequestAsync(Request(_github) with { ClientLabel = label, ClientName = name }, Token).AsTask();
+        }
+
+        try
+        {
+            List<Task<CredentialReply?>> held = [];
+
+            for (var i = 0; i < WaitingToUnlock.MostPerRequester; i++)
+            {
+                held.Add(await AskAsync($"tool-{i}", "one"));
+                await owner.HoldsAsync(i + 1);
+            }
+
+            var over = await (await AskAsync("one-more", "one")).WaitAsync(_wait, Token);
+            Assert.Equal((AuditDecision.Denied, AuditMethod.Busy), (over!.Decision, over.Method));
+            Assert.StartsWith("this requester already has as many requests waiting", over.Reason, StringComparison.Ordinal);
+
+            if (label is null)
+            {
+                // Another agent that calls itself the same has places of its own.
+                held.Add(await AskAsync("tool-0", "two"));
+                await owner.HoldsAsync(WaitingToUnlock.MostPerRequester + 1);
+            }
+        }
+        finally
+        {
+            foreach (var client in clients)
+            {
+                await client.DisposeAsync();
+            }
+        }
+    }
+
     /// <summary>Another program's save that lands once a request is being decided sends it back to the line, and refuses and records nothing.</summary>
     [Fact]
     public async Task ASaveLandingWhileARequestIsDecided_HoldsIt_ThenItIsDecidedAgain()
@@ -486,7 +534,6 @@ public sealed partial class SessionAuthorityMergeTests
     [InlineData("value")]
     [InlineData("agent-run")]
     [InlineData("terminal-edit")]
-    [InlineData("terminal-lookup")]
     public async Task EveryWayIn_WaitsForTheReload(string way)
     {
         const string connection = "way-in";
@@ -524,7 +571,6 @@ public sealed partial class SessionAuthorityMergeTests
                 reply => reply.Method),
             "terminal-edit" => Method(
                 authority.EditAsync(new EditRequest(new RemoveItem("work/github")) { Vault = VaultPath, Session = "session-one" }, connection, Token), reply => reply.Method),
-            "terminal-lookup" => Method(authority.ItemExistsAsync(new ItemExistsRequest(_github) { Vault = VaultPath, Session = "session-one" }, connection, Token), reply => reply.Method),
             _ => throw new ArgumentOutOfRangeException(nameof(way), way, null),
         };
 

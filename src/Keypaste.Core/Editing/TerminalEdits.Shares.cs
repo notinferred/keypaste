@@ -76,7 +76,10 @@ public static partial class TerminalEdits
         return Ready(new EditPreview(
             EditAction.RevokeShare,
             Shown(info.What),
-            [$"Ends the share link {Name(ShortId(info.Id))} to the {Name(info.Field)} of {Shown(info.What)}{to}, so it no longer opens, and forgets it."]));
+            [$"Ends the share link {Name(ShortId(info.Id))} to the {Name(info.Field)} of {Shown(info.What)}{to}, so it no longer opens, and forgets it."])
+        {
+            Items = [info.Id],
+        });
     }
 
     private static EditCheck CheckForgetExpired(Vault vault, EditScene scene)
@@ -85,7 +88,7 @@ public static partial class TerminalEdits
 
         if (expired.Count == 0)
         {
-            return new EditCheck { Unchanged = new EditDone(EditAction.ForgetExpiredShares, EditOutcome.Unchanged, string.Empty) };
+            return new EditCheck { Unchanged = new EditDone(EditAction.ForgetExpiredShares, EditOutcome.Unchanged, string.Empty), AlreadySo = ["No share link has expired."] };
         }
 
         return Ready(new EditPreview(
@@ -94,7 +97,10 @@ public static partial class TerminalEdits
             [
                 $"Forgets {Count(expired.Count, "share link")} past {(expired.Count == 1 ? "its" : "their")} expiry, which no longer open{(expired.Count == 1 ? "s" : string.Empty)}:",
                 .. expired.Select(info => $"{Name(ShortId(info.Id))}, the {Name(info.Field)} of {Shown(info.What)}"),
-            ]));
+            ])
+        {
+            Items = [.. expired.Select(info => info.Id)],
+        });
     }
 
     private static EditResult ApplyForgetExpired(Vault vault, EditScene scene)
@@ -143,7 +149,8 @@ public static partial class TerminalEdits
                 },
             ])
         {
-            Entry = item,
+            Entry = item with { Uuid = vault.EntryUuid(item) },
+            Items = ShareService.ReadThrough(vault, item, contents),
         });
     }
 

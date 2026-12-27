@@ -47,8 +47,9 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var arguments = new ToolArguments(request.Params?.Arguments);
-        var (initialized, client) = await McpAudit.CallerAsync(request, options, cancellationToken).ConfigureAwait(false);
+        var arguments = new ToolArguments(request);
+        var (initialized, client, declared) = await McpAudit.CallerAsync(request, options, cancellationToken).ConfigureAwait(false);
+        McpAudit.Calling = declared;
         var query = new AccessQuery(arguments.Text("text"), Project: arguments.Text("project"));
         var (vault, after) = (arguments.Text("vault"), arguments.Text("after"));
 
@@ -69,7 +70,7 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
 
         if (arguments.Malformed is { } malformed)
         {
-            return Invalid(malformed, "must be a string");
+            return Invalid(malformed, arguments.Problem("must be a string"));
         }
 
         foreach (var (name, value, bound) in new[] { ("text", query.Text, AccessQuery.MaximumPartLength), ("project", query.Project, AccessQuery.MaximumPartLength), ("vault", vault, AccessQuery.MaximumPartLength), ("after", after, FoundPage.MaximumAfterLength) })

@@ -147,6 +147,8 @@ public static class BridgeEntry
             ToolCollection = [],
         };
 
+        serverOptions.Filters.Message.IncomingFilters.Add(ReadableRequests.Filter);
+
         // Registered explicitly rather than by scanning the assembly: these are the whole surface.
         serverOptions.ToolCollection.Add(new FindTool(vaults, listing ?? vaults, options, audit));
         serverOptions.ToolCollection.Add(new RunTool(options, vaults, audit));

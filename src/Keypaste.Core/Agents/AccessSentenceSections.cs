@@ -1,11 +1,12 @@
 using System.Globalization;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Core.Agents;
 
 /// <summary>
 /// The sentences' sections of a vault's rules file: each <c>[[vault]]</c> they were read in, each <c>[[stage]]</c> that is or was production,
-/// what agents may do (<c>[[access]]</c>), see (<c>[[sight]]</c>) and suggest (<c>[[suggest]]</c>), the rest of a never's item
+/// what agents may do (<c>[[access]]</c>), see (<c>[[sight]]</c>), suggest (<c>[[suggest]]</c>) and ask for in one request (<c>[[together]]</c>), the rest of a never's item
 /// (<c>[[others]]</c>), and the defaults the person replaced (<c>[[without]]</c>). The defaults themselves aren't written, since they are
 /// keypaste's, nor is a vault's path, which is read back empty.
 /// </summary>
@@ -26,10 +27,12 @@ internal sealed class AccessSentenceSections
     private const string _access = "access";
     private const string _sight = "sight";
     private const string _suggest = "suggest";
+    private const string _together = "together";
     private const string _others = "others";
     private const string _without = "without";
     private const string _id = "id";
     private const string _yes = "yes";
+    private const string _most = "most";
     private const string _atLock = "lock";
 
     // How many names one [[others]] holds, and their length together, so its line stays within a line's.
@@ -57,11 +60,12 @@ internal sealed class AccessSentenceSections
     private readonly List<AccessSentence> _said = [];
     private readonly List<SightSentence> _seen = [];
     private readonly List<SuggestSentence> _suggestions = [];
+    private readonly List<TogetherSentence> _togethers = [];
     private readonly HashSet<string> _replaced = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<RequestSubject>> _otherFields = new(StringComparer.Ordinal);
 
     /// <summary>Whether a section of the file is one of these.</summary>
-    internal static bool Has(string section) => section is _vault or _stage or _access or _sight or _suggest or _others or _without;
+    internal static bool Has(string section) => section is _vault or _stage or _access or _sight or _suggest or _together or _others or _without;
 
     /// <summary>Writes the sentences' sections, none for the defaults alone.</summary>
     /// <exception cref="ArgumentException">A name is longer than a line may be.</exception>
@@ -110,6 +114,11 @@ internal sealed class AccessSentenceSections
         {
             Who(Open(writer, _suggest, suggest.Id), suggest.Who).Text("when", Word(_whens, suggest.When));
         }
+
+        foreach (var together in sentences.Together)
+        {
+            Who(Open(writer, _together, together.Id), together.Who).Number(_most, together.Most);
+        }
     }
 
     /// <summary>Takes one section of a file.</summary>
@@ -148,6 +157,10 @@ internal sealed class AccessSentenceSections
                 _seen.Add(Completed(new SightSentence(id, Asker(section), Place(section), section.OneOf("sight", _sights) ?? section.Wrong<Sight>()), section));
                 section.Refuse(_seen[^1].Place.InSight);
                 break;
+            case _together:
+                _togethers.Add(new TogetherSentence(id, Asker(section), section.Number(_most, 1, SetRequestRules.MaximumFields)));
+                section.Refuse(_togethers[^1].Who == Agents.Who.Terminals);
+                break;
             default:
                 _suggestions.Add(new SuggestSentence(id, Asker(section), section.OneOf("when", _whens) ?? section.Wrong<SuggestWhen>()));
                 break;
@@ -162,15 +175,15 @@ internal sealed class AccessSentenceSections
         var defaults = AccessSentences.Defaults;
         List<AccessSentence> access = [.. defaults.Access.Where(sentence => !_replaced.Contains(sentence.Id)), .. _said.Select(With)];
         List<SightSentence> seen = [.. defaults.Seen.Where(sentence => !_replaced.Contains(sentence.Id)), .. _seen.Select(With)];
-        List<string> ids = [.. access.Select(sentence => sentence.Id), .. seen.Select(sentence => sentence.Id), .. _suggestions.Select(sentence => sentence.Id)];
+        List<string> ids = [.. access.Select(sentence => sentence.Id), .. seen.Select(sentence => sentence.Id), .. _suggestions.Select(sentence => sentence.Id), .. _togethers.Select(sentence => sentence.Id)];
 
-        return _said.Count + _seen.Count + _suggestions.Count > Maximum
+        return _said.Count + _seen.Count + _suggestions.Count + _togethers.Count > Maximum
             || ids.Distinct(StringComparer.Ordinal).Count() != ids.Count
             || _vaults.DistinctBy(known => known.Id, StringComparer.Ordinal).Count() != _vaults.Count
             || _otherFields.Keys.Except(_said.Select(sentence => sentence.Id).Concat(_seen.Select(sentence => sentence.Id)), StringComparer.Ordinal).Any()
             || _replaced.Except(defaults.Access.Select(sentence => sentence.Id).Concat(defaults.Seen.Select(sentence => sentence.Id)), StringComparer.Ordinal).Any()
             ? null
-            : new AccessSentences(access, seen, _suggestions) { Vaults = _vaults, Stages = _stages };
+            : new AccessSentences(access, seen, _suggestions) { Together = _togethers, Vaults = _vaults, Stages = _stages };
 
         T With<T>(T sentence)
             where T : AccessStatement => _otherFields.TryGetValue(sentence.Id, out var others) ? sentence with { OtherFields = others } : sentence;
@@ -372,6 +385,18 @@ internal sealed class AccessSentenceSections
             var text = pair.Value.Kind == TomlValueKind.Text ? Unescaped(pair.Value.Text) : null;
             Refuse(text is null);
             return text;
+        }
+
+        internal int Number(string key, int least, int most)
+        {
+            _asked.Add(key);
+
+            if (table.TryGet(key, out var pair) && pair.Value.Kind == TomlValueKind.Number && pair.Value.Number >= least && pair.Value.Number <= most)
+            {
+                return pair.Value.Number;
+            }
+
+            return Wrong<int>();
         }
 
         internal string Needed(string key) => Text(key) ?? Wrong<string>() ?? string.Empty;

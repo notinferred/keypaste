@@ -16,7 +16,10 @@ public static partial class TerminalEdits
                 ? Ready(new EditPreview(
                     EditAction.Attach,
                     Shown(TerminalEdit.PathOf(attach.Name)),
-                    [$"Creates {Shown(TerminalEdit.PathOf(attach.Name))} holding the file the terminal sent as the attachment {named}, {size}."]))
+                    [$"Creates {Shown(TerminalEdit.PathOf(attach.Name))} holding the file the terminal sent as the attachment {named}, {size}."])
+                {
+                    Creates = true,
+                })
                 : Refused(EditRefusalKind.Invalid, refused);
         }
 
@@ -26,7 +29,7 @@ public static partial class TerminalEdits
             EditAction.Attach,
             item,
             [Holds(vault, EntryName.Of(entry), attach.Attachment)
-                ? $"Replaces the attachment {named} on {item} with the file the terminal sent, {size}; what it held stays in history."
+                ? $"Replaces the attachment {named} on {item} with the file the terminal sent, {size}; {Fate(vault, EntryName.Of(entry), "what it held stays in history")}."
                 : $"Adds the file the terminal sent to {item} as the attachment {named}, {size}."]));
     }
 
@@ -39,14 +42,13 @@ public static partial class TerminalEdits
         var on = EntryName.Of(entry);
         var replacing = Holds(vault, on, attach.Attachment);
         bool written;
-        bool kept;
 
         try
         {
             using var content = new MemoryStream(attach.Content!, writable: false);
             written = replacing
-                ? vault.ReplaceAttachment(on, attach.Attachment, content, out kept)
-                : vault.AddAttachment(on, attach.Attachment, content, out kept);
+                ? vault.ReplaceAttachment(on, attach.Attachment, content, out _)
+                : vault.AddAttachment(on, attach.Attachment, content, out _);
         }
         catch (VaultException refused)
         {
@@ -58,7 +60,6 @@ public static partial class TerminalEdits
             {
                 Names = [attach.Attachment],
                 Size = attach.Size,
-                HistoryDropped = !kept,
             })
             : Refuse(EditRefusalKind.NotFound, $"no item '{Shown(TerminalEdit.PathOf(attach.Name))}'");
     }
@@ -97,15 +98,15 @@ public static partial class TerminalEdits
         return Ready(new EditPreview(
             EditAction.RemoveAttachment,
             Shown(entry.Path),
-            [$"Removes the attachment {Name(remove.Attachment)} from {Shown(entry.Path)}; it stays in history."]));
+            [$"Removes the attachment {Name(remove.Attachment)} from {Shown(entry.Path)}; {Fate(vault, EntryName.Of(entry), "it stays in history")}."]));
     }
 
     private static EditResult ApplyRemoveAttachment(Vault vault, RemoveAttachment remove)
     {
         var entry = vault.Find(remove.Item)!;
 
-        return vault.RemoveAttachment(EntryName.Of(entry), remove.Attachment, out var kept)
-            ? Done(new EditDone(EditAction.RemoveAttachment, EditOutcome.AttachmentRemoved, entry.Path) { Names = [remove.Attachment], HistoryDropped = !kept })
+        return vault.RemoveAttachment(EntryName.Of(entry), remove.Attachment, out _)
+            ? Done(new EditDone(EditAction.RemoveAttachment, EditOutcome.AttachmentRemoved, entry.Path) { Names = [remove.Attachment] })
             : Refuse(EditRefusalKind.NotFound, NoAttachment(entry.Path, remove.Attachment));
     }
 

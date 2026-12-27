@@ -179,8 +179,8 @@ public sealed class AskToolTests
 
     public static TheoryData<string[], string> Malformed => new()
     {
-        { [], "1 to 4" },
-        { [.. Enumerable.Range(0, 5).Select(index => $"env/dev/STRIPE_KEY#F{index}")], "1 to 4" },
+        { [], "1 to 6" },
+        { [.. Enumerable.Range(0, SetRequestRules.MaximumFields + 1).Select(index => $"env/dev/STRIPE_KEY#F{index}")], "1 to 6" },
         { ["env/dev/STRIPE_KEY#attachment/a.pem", "env/dev/STRIPE_KEY#password"], "attachment by itself" },
         { ["env/dev/STRIPE_KEY#password", "env/dev/STRIPE_KEY#password"], "once" },
         { ["#password"], "ids from find" },
@@ -271,6 +271,39 @@ public sealed class AskToolTests
 
         Assert.True(result.IsError);
         Assert.Equal(("not asked", Reason), (JsonOf(result).GetProperty("status").GetString(), JsonOf(result).GetProperty("why").GetString()));
+    }
+
+    /// <summary>The app says how many an agent may ask for, so the bridge sends what any setting could allow and tells the agent the number it is refused with.</summary>
+    [Fact]
+    public async Task More_than_the_default_is_the_apps_to_decide_and_its_number_reaches_the_agent()
+    {
+        await using var harness = new McpHarness();
+        harness.Approver.SetAnswer = new SetReply { Decision = AuditDecision.Denied, Method = AuditMethod.InvalidRequest, Reason = SetRequestRules.TooMany(5, 4) };
+        harness.Approver.Start();
+        var client = await harness.StartAsync();
+
+        var result = await AskAsync(client, [.. Enumerable.Range(0, 5).Select(index => $"{_stripe}#F{index}")]);
+
+        Assert.True(result.IsError);
+        Assert.Equal(5, Assert.Single(harness.Approver.SetsReceived).Items.Count);
+        Assert.Equal(("not asked", "this agent may ask for at most 4 values at once, and this request names 5; ask for fewer"), (JsonOf(result).GetProperty("status").GetString(), JsonOf(result).GetProperty("why").GetString()));
+        Assert.Empty(harness.AuditLines());
+    }
+
+    /// <summary>An app from before the setting drops a request for more than it can read, which gives nothing, is recorded, and tells the agent what works.</summary>
+    [Fact]
+    public async Task An_app_that_cannot_read_so_many_gives_nothing_and_the_agent_is_told_what_works()
+    {
+        await using var harness = new McpHarness();
+        harness.Approver.DropsSetsOver = SetRequestRules.DefaultFields;
+        harness.Approver.Start();
+        var client = await harness.StartAsync();
+
+        var result = await AskAsync(client, [.. Enumerable.Range(0, 5).Select(index => $"{_stripe}#F{index}")]);
+
+        Assert.True(result.IsError);
+        Assert.Equal(ToolText.ManyUnanswered, TextOf(result));
+        Assert.Single(harness.AuditLines());
     }
 
     [Fact]

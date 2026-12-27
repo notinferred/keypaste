@@ -12,9 +12,11 @@ namespace Keypaste.Core.Ownership;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The edit is checked against the vault before anyone is asked and again before it is written, by the
+/// The edit is checked against the vault as its card comes up and again before it is written, by the
 /// same code the CLI runs on a vault it opens itself, and a change other than the one shown is refused.
-/// The person sees names, never a value.
+/// The items are held to their permanent IDs, so an item that took a shown one's path meanwhile is never written.
+/// An edit that can't be made is put to the person too, so a terminal learns what the vault holds only from
+/// their answer. The person sees names, never a value.
 /// </para>
 /// <para>
 /// Any program can type a terminal command, so a refused or unanswered edit holds back the next one, and
@@ -87,53 +89,28 @@ public sealed partial class SessionEditor
             return unsaveable;
         }
 
-        var scene = new EditScene(_clock.GetUtcNow());
         TerminalEdit made;
-        EditCheck check;
 
         try
         {
             made = TerminalEdits.Generate(edit);
-            check = TerminalEdits.Check(vault, made, scene);
         }
-        catch (Exception failure) when (failure is VaultException or ArgumentException)
+        catch (ArgumentException failure)
         {
-            return Refused(AuditMethod.InvalidRequest, failure.Message, EditRefusalKind.Conflict);
+            return Refused(AuditMethod.InvalidRequest, failure.Message, EditRefusalKind.Invalid);
         }
 
-        if (check.Refusal is { } refusal)
-        {
-            return Refused(AuditMethod.InvalidRequest, Said(refusal), refusal.Kind);
-        }
-
-        if (check.Unchanged is { } unchanged)
-        {
-            return new EditReply(AuditDecision.Denied, AuditMethod.Unchanged, "the vault already holds this; nothing was written") { Done = unchanged };
-        }
-
-        var preview = check.Preview!;
-        var prompt = TerminalEditPrompt.For(edit, preview);
-        var answer = await _gate.AskAsync([ApprovalGate.AskedForMore], prompt, cancellationToken).ConfigureAwait(false);
+        var asking = new Asking(this, made, lifetime);
+        var (isAllowed, method, why) = await ConfirmAsync(edit.Subject, asking.Prompt, "make the change where the vault is unlocked", cancellationToken).ConfigureAwait(false);
 
         if (!lifetime.IsLive || waiting.IsCancellationRequested)
         {
             return Withdrawn(lifetime);
         }
 
-        if (!answer.Releases())
+        if (!isAllowed)
         {
-            var why = answer switch
-            {
-                ApprovalAnswer.Denied => "a person refused this change",
-                ApprovalAnswer.Cooldown => _gate.CoolingDown("make the change where the vault is unlocked"),
-                ApprovalAnswer.TimedOut => "nobody answered inside the window",
-                ApprovalAnswer.Busy => "another prompt is waiting for an answer; try again once it is answered",
-                ApprovalAnswer.Cancelled => "the request was withdrawn before anybody answered",
-                _ => "the prompt could not be shown, so nobody was asked",
-            };
-
-            _narrate?.Invoke($"did not change {prompt.Item}: {why}");
-            return Refused(answer.ToAuditMethod(), why);
+            return Refused(method, why);
         }
 
         if (cancellationToken.IsCancellationRequested)
@@ -141,17 +118,23 @@ public sealed partial class SessionEditor
             return Refused(AuditMethod.Cancelled, "the request was withdrawn before anything was written");
         }
 
+        if (asking.Told() is { } told)
+        {
+            return told;
+        }
+
         if (!lifetime.TryCommitAfter(waiting))
         {
             return Withdrawn(lifetime);
         }
 
+        var shown = asking.Preview!.Item;
         EditResult? result = null;
         const string allowed = "a person allowed it, and the vault holds it";
         var written = LoggedWrite.Run(
             _write,
             lifetime,
-            open => (result = TerminalEdits.Apply(open, made, scene, preview)).Done is { Outcome: not EditOutcome.Unchanged },
+            open => (result = TerminalEdits.Apply(open, made, asking.Scene, asking.Preview)).Done is { Outcome: not EditOutcome.Unchanged },
             () => record(new EditReply(AuditDecision.Granted, AuditMethod.Prompt, allowed) { Done = result?.Done }));
 
         if (result?.Refusal is { } late)
@@ -161,33 +144,31 @@ public sealed partial class SessionEditor
 
         if (written.Unrecorded)
         {
-            _narrate?.Invoke($"did not change {prompt.Item}: {LoggedWrite.Unrecorded}");
+            _narrate?.Invoke($"did not change {shown}: {LoggedWrite.Unrecorded}");
             return Refused(AuditMethod.Failed, LoggedWrite.Unrecorded);
         }
 
-        if (written.Late && result?.Done is { Outcome: EditOutcome.Unchanged } held)
+        if (!written.Made || result?.DoneIn(_unlockedFor(lifetime)) is not { } done)
         {
-            return new EditReply(AuditDecision.Denied, AuditMethod.Unchanged, "the vault came to hold this while a person was asked; nothing was written") { Done = held };
-        }
-
-        if (!written.Made || result?.Done is not { } done)
-        {
-            _narrate?.Invoke($"did not change {prompt.Item}: {written.SaveReason}");
+            _narrate?.Invoke($"did not change {shown}: {written.SaveReason}");
             var after = written.Recorded ? "a person allowed it, and it was recorded and then not saved, so it was not made" : "a person allowed it, and the vault was not saved";
             return Refused(written.SaveMethod, $"{after}: {written.SaveReason}");
         }
 
-        _narrate?.Invoke($"changed {prompt.Item} for keypaste {edit.Verb}");
+        _narrate?.Invoke($"changed {shown} for keypaste {edit.Verb}");
         _edited?.Invoke(done);
 
         return new EditReply(AuditDecision.Granted, AuditMethod.Prompt, allowed) { Done = done, Recorded = true };
     }
 
-    /// <summary>Puts a terminal's change that gives agents more to the person, under the same slot and cooldown as an edit, and says why when it was not allowed.</summary>
-    /// <param name="prompt">What changes, as an edit's prompt says it.</param>
+    /// <summary>Puts a terminal's request to the person, under the same slot and cooldown as every other, and says why when it was not allowed.</summary>
+    /// <param name="subject">What the terminal named, as it typed it.</param>
+    /// <param name="prompt">Reads what the person is shown once its turn has come; null withdraws the request.</param>
+    /// <param name="otherwise">What the person can do instead while a refusal holds it back.</param>
     /// <param name="cancellationToken">Withdraws the question when the terminal stops waiting or the vault is locked.</param>
-    /// <returns>Whether the person allowed it, and keypaste's words for why not.</returns>
-    internal async ValueTask<(bool Allowed, AuditMethod Method, string Reason)> ConfirmAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken)
+    /// <returns>Whether the person allowed it, and keypaste's words for why not, which say nothing of what the vault holds.</returns>
+    internal async ValueTask<(bool Allowed, AuditMethod Method, string Reason)> ConfirmAsync(
+        string subject, Func<TerminalEditPrompt?> prompt, string otherwise, CancellationToken cancellationToken)
     {
         var answer = await _gate.AskAsync([ApprovalGate.AskedForMore], prompt, cancellationToken).ConfigureAwait(false);
 
@@ -199,42 +180,34 @@ public sealed partial class SessionEditor
         var why = answer switch
         {
             ApprovalAnswer.Denied => "a person refused this change",
-            ApprovalAnswer.Cooldown => _gate.CoolingDown("make the change in the keypaste app"),
+            ApprovalAnswer.Cooldown => _gate.CoolingDown(otherwise),
             ApprovalAnswer.TimedOut => "nobody answered inside the window",
             ApprovalAnswer.Busy => "another prompt is waiting for an answer; try again once it is answered",
             ApprovalAnswer.Cancelled => "the request was withdrawn before anybody answered",
             _ => "the prompt could not be shown, so nobody was asked",
         };
 
-        _narrate?.Invoke($"did not change {prompt.Item}: {why}");
+        _narrate?.Invoke($"did not change {EntryNameSanitizer.SanitizePath(subject).Text}: {why}");
         return (false, answer.ToAuditMethod(), why);
     }
 
-    /// <summary>Says whether the open vault holds an item at a path a terminal named, asking nobody.</summary>
-    /// <param name="name">The item, as the terminal typed it.</param>
-    /// <param name="lifetime">The unlock it was asked under.</param>
-    /// <returns>Whether it exists, or why that is not said: a name no edit could write, one that names several items, or a locked vault.</returns>
-    internal ItemExistsReply Exists(EntryName name, SessionLifetime lifetime)
+    /// <summary>What the terminal gets once the person lets it be told that nothing can change, with what to do next.</summary>
+    private static string Said(TerminalEdit edit, EditRefusal refusal)
     {
-        if (!TerminalEdit.TryName(name, out var invalid))
-        {
-            return new ItemExistsReply(null, AuditMethod.InvalidRequest, invalid) { Refusal = EditRefusalKind.Invalid };
-        }
+        const string Items = "keypaste ls lists the items, and keypaste show one item's fields and attachments.";
+        const string Projects = "keypaste project ls lists the projects, and keypaste project show one project's stages and variables.";
 
-        if (_unlockedFor(lifetime) is not { } vault)
+        var next = (refusal.Kind, edit) switch
         {
-            return new ItemExistsReply(null, AuditMethod.VaultLocked, "the vault is locked");
-        }
+            (not EditRefusalKind.NotFound, _) or (_, SetDetails) => null,
+            (_, SetFields) => "Create it with keypaste set first, or find its name with keypaste ls.",
+            (_, EnvRemoveKey { Entry: null }) => Projects,
+            (_, EnvRemoveKey) => $"{Projects} {Items}",
+            (_, RevokeShare) => "keypaste share ls lists the links.",
+            _ => Items,
+        };
 
-        try
-        {
-            return new ItemExistsReply(vault.Find(name) is not null, AuditMethod.LookedUp, string.Empty);
-        }
-        catch (VaultException several)
-        {
-            // Refused as an edit naming it is, so the lookup is recorded and answered rather than ending the connection.
-            return new ItemExistsReply(null, AuditMethod.InvalidRequest, several.Message) { Refusal = EditRefusalKind.Conflict };
-        }
+        return next is null ? Said(refusal) : $"{Said(refusal).TrimEnd('.')}. {next}";
     }
 
     /// <summary>The refusal of an edit a lock, a reload or a merge withdrew before it was saved.</summary>
@@ -245,8 +218,61 @@ public sealed partial class SessionEditor
             : Refused(AuditMethod.VaultLocked, Agents.AgentSave.LockedFirst.Reason);
 
     internal static string Said(EditRefusal refusal) =>
-        refusal.Then.Count == 0 ? refusal.Reason : $"{refusal.Reason}. {string.Join(" ", refusal.Then)}";
+        refusal.Then.Count == 0 ? refusal.Reason
+        : refusal.Reason[^1] == ':' ? $"{refusal.Reason} {string.Join(", ", refusal.Then)}"
+        : $"{refusal.Reason}. {string.Join(" ", refusal.Then)}";
 
     private static EditReply Refused(AuditMethod method, string reason, EditRefusalKind? refusal = null) =>
         new(AuditDecision.Denied, method, reason) { Refusal = refusal };
+
+    /// <summary>One edit put to the person, checked against the vault only as its turn comes.</summary>
+    /// <remarks>Until then nothing about it has been read, so an answer given without the person can't depend on what the vault holds (THREATS.md T-43).</remarks>
+    private sealed class Asking(SessionEditor editor, TerminalEdit edit, SessionLifetime lifetime)
+    {
+        private EditCheck _check = new();
+
+        /// <summary>When the edit was checked, which it is written by too.</summary>
+        internal EditScene Scene { get; private set; } = new(default(DateTimeOffset));
+
+        /// <summary>The change the person was shown, or null when nothing would change.</summary>
+        internal EditPreview? Preview => _check.Preview;
+
+        /// <summary>Checks the edit and says what the person is asked, or null once the vault is locked or replaced.</summary>
+        internal TerminalEditPrompt? Prompt()
+        {
+            Scene = new EditScene(editor._clock.GetUtcNow());
+
+            try
+            {
+                if (editor._unlockedFor(lifetime) is not { } vault)
+                {
+                    return null;
+                }
+
+                _check = TerminalEdits.Check(vault, edit, Scene);
+            }
+            catch (Exception failure) when (failure is VaultException or ArgumentException)
+            {
+                _check = new EditCheck { Refusal = new EditRefusal(EditRefusalKind.Conflict, failure.Message) };
+            }
+            catch (ObjectDisposedException)
+            {
+                return null;
+            }
+
+            return TerminalEditPrompt.For(edit, _check);
+        }
+
+        /// <summary>What the terminal is told when nothing can change, which the person has allowed; null when there is a change to make.</summary>
+        internal EditReply? Told() => _check switch
+        {
+            { Refusal: { } refusal } => Refused(AuditMethod.Unchanged, Said(edit, WholeNames.Refusal(refusal)), refusal.Kind) with { TellsProject = refusal.TellsProject },
+            { Unchanged: { } held } => new EditReply(AuditDecision.Denied, AuditMethod.Unchanged, $"{string.Join(" ", _check.AlreadySo)} Nothing was written.")
+            {
+                Done = held,
+                TellsProject = held.Action == EditAction.EnvTag || held.Keys.Count > 0,
+            },
+            _ => null,
+        };
+    }
 }

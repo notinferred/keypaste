@@ -468,6 +468,160 @@ public sealed partial class SessionBrowsersTests
         Assert.DoesNotContain("s3cret", _log.Text(), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// After an update merged with another program's change, an undo puts back exactly what the update replaced where the login is still
+    /// what the browser wrote, and otherwise changes nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("Password", -1, true)]
+    [InlineData("Password", 1, false)]
+    [InlineData("Notes", -1, false)]
+    [InlineData("Notes", 1, false)]
+    public async Task An_undo_after_a_merged_update_puts_back_what_it_replaced_or_changes_nothing(string field, int minutes, bool isUndone)
+    {
+        var github = AddLogin("web", "GitHub", "dana", "old-s3cret", "https://github.com");
+        EntryName name = new("web", "GitHub");
+        _isMerging = true;
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        _duringWrite = () => ForeignEdit.Apply(VaultPath, _master, "GitHub", DateTime.UtcNow.AddMinutes(minutes), entry => entry.Strings.Set(field, new KeePassLib.Security.ProtectedString(true, "theirs")));
+        await link.SaveLoginAsync(Write("https://github.com/settings", BrowserWrite.Update, "dana", "new-s3cret") with { Uuid = github }, Token);
+        var merged = _vault.Find(name)!;
+        var versions = _vault.ReadHistory(name)!.Count;
+
+        var undone = await link.SaveLoginAsync(Write("https://github.com/settings", BrowserWrite.Undo) with { Uuid = github }, Token);
+
+        Assert.Equal(isUndone ? BrowserOutcome.Done : BrowserOutcome.Refused, undone?.Outcome);
+        Assert.Equal(isUndone ? ("old-s3cret", string.Empty) : (merged.Password, merged.Notes), (_vault.Find(name)!.Password, _vault.Find(name)!.Notes));
+        Assert.Equal(isUndone ? versions + 1 : versions, _vault.ReadHistory(name)!.Count);
+        Assert.Contains(_vault.ReadHistory(name)!.Select(version => version.Fields).Append(_vault.Find(name)!), held => (field == "Notes" ? held.Notes : held.Password) == "theirs");
+    }
+
+    /// <summary>
+    /// Another program saved the login while the undo did: where its password stayed on top, the reply and the log say so, and where it
+    /// changed something else, the undo put the password back beside that.
+    /// </summary>
+    [Theory]
+    [InlineData("Password", false)]
+    [InlineData("Notes", true)]
+    public async Task An_undo_whose_save_merges_a_later_change_says_undone_only_where_the_password_came_back(string field, bool isUndone)
+    {
+        var github = AddLogin("web", "GitHub", "dana", "old-s3cret", "https://github.com");
+        EntryName name = new("web", "GitHub");
+        _isMerging = true;
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        await link.SaveLoginAsync(Write("https://github.com/settings", BrowserWrite.Update, "dana", "new-s3cret") with { Uuid = github }, Token);
+        var before = _log.Lines().Count;
+        _duringWrite = () => ForeignEdit.Apply(VaultPath, _master, "GitHub", DateTime.UtcNow.AddMinutes(1), entry => entry.Strings.Set(field, new KeePassLib.Security.ProtectedString(true, "theirs")));
+
+        var undone = await link.SaveLoginAsync(Write("https://github.com/settings", BrowserWrite.Undo) with { Uuid = github }, Token);
+
+        Assert.Equal(isUndone ? "old-s3cret" : "theirs", _vault.Find(name)!.Password);
+        Assert.Equal(isUndone ? BrowserOutcome.Done : BrowserOutcome.Refused, undone?.Outcome);
+        var last = _log.Lines().Skip(before).Last();
+        Assert.Equal(isUndone ? ("undo", "granted", "answered") : ("undo", "denied", "vault-changed"), Field(last));
+
+        if (!isUndone)
+        {
+            const string said = "another program changed the login while Undo saved, and its version stayed; its history in keypaste has the one Undo put back";
+            Assert.Equal((said, $"{said}, on https://github.com:443"), (undone!.Reason, last.GetProperty("reason").GetString()));
+            Assert.Contains(_vault.ReadHistory(name)!, version => version.Index == 0 && version.Fields.Password == "old-s3cret");
+        }
+    }
+
+    /// <summary>After a merge with KeePassXC's save, history has the replaced version whole and without its custom data, and an undo puts back the whole one.</summary>
+    [Fact]
+    public async Task An_undo_puts_back_the_replaced_version_with_its_settings()
+    {
+        const string setting = "keypaste.browser-any-page";
+        var github = AddLogin("web", "GitHub", "dana", "old-s3cret", "https://github.com");
+        ForeignEdit.InFile(VaultPath, _master, database => Item(database).CustomData.Set(setting, "true"));
+        Reload();
+        _isMerging = true;
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        _duringWrite = () => ForeignEdit.Apply(VaultPath, _master, "GitHub", DateTime.UtcNow.AddMinutes(-1), entry =>
+        {
+            KeePassXcModel.Wipe(entry.History.GetAt(entry.History.UCount - 1));
+            entry.CustomData.Remove(setting);
+            entry.Strings.Set("Password", new KeePassLib.Security.ProtectedString(true, "theirs"));
+        });
+        await link.SaveLoginAsync(Write("https://github.com/settings", BrowserWrite.Update, "dana", "new-s3cret") with { Uuid = github }, Token);
+
+        var undone = await link.SaveLoginAsync(Write("https://github.com/settings", BrowserWrite.Undo) with { Uuid = github }, Token);
+
+        Assert.Equal((BrowserOutcome.Done, "old-s3cret"), (undone?.Outcome, _vault.Find(new EntryName("web", "GitHub"))!.Password));
+        Assert.Equal("true", ForeignEdit.Read(VaultPath, _master, database => Item(database).CustomData.Get(setting)));
+
+        static KeePassLib.PwEntry Item(KeePassLib.PwDatabase database) => database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe("Title") == "GitHub");
+    }
+
+    /// <summary>A pairing removed while its update was being saved leaves nothing behind for an undo.</summary>
+    [Fact]
+    public async Task What_an_undo_needs_is_not_kept_once_its_pairing_went_during_the_update()
+    {
+        var github = AddLogin("web", "GitHub", "dana", "old-s3cret", "https://github.com");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var removed = false;
+        _duringWrite = () => removed = owner.Browsers.Remove("laptop").Removed;
+
+        await link.SaveLoginAsync(Write("https://github.com/settings", BrowserWrite.Update, "dana", "new-s3cret") with { Uuid = github }, Token);
+
+        Assert.True(removed);
+        Assert.Equal("new-s3cret", _vault.Find(new EntryName("web", "GitHub"))!.Password);
+        Assert.Null(owner.Pairings.TakeLastWrite("laptop", "https://github.com:443", github, _fixture.Clock.GetUtcNow()));
+    }
+
+    /// <summary>The merge kept the other program's version in the only place history has, so what the update replaced is gone and nothing is put back.</summary>
+    [Fact]
+    public async Task An_undo_whose_replaced_version_history_lost_changes_nothing()
+    {
+        ForeignEdit.InFile(VaultPath, _master, database => database.HistoryMaxItems = 1);
+        Reload();
+        var github = AddLogin("web", "GitHub", "dana", "old-s3cret", "https://github.com");
+        _isMerging = true;
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        _duringWrite = () => ForeignEdit.Apply(VaultPath, _master, "GitHub", DateTime.UtcNow.AddMinutes(-1), entry => entry.Strings.Set("Password", new KeePassLib.Security.ProtectedString(true, "theirs")));
+        await link.SaveLoginAsync(Write("https://github.com/settings", BrowserWrite.Update, "dana", "new-s3cret") with { Uuid = github }, Token);
+
+        var undone = await link.SaveLoginAsync(Write("https://github.com/settings", BrowserWrite.Undo) with { Uuid = github }, Token);
+
+        Assert.Equal((BrowserOutcome.Refused, "nothing this browser saved on this site lately is left to undo"), (undone!.Outcome, undone.Reason));
+        Assert.Equal("new-s3cret", _vault.Find(new EntryName("web", "GitHub"))!.Password);
+    }
+
+    /// <summary>What an undo would need is let go of as its vault locks, as its pairing goes and once its time is over, whoever asks.</summary>
+    [Theory]
+    [InlineData("lock")]
+    [InlineData("pairing")]
+    [InlineData("time")]
+    public async Task What_an_undo_needs_is_kept_no_longer_than_the_undo(string end)
+    {
+        var github = AddLogin("web", "GitHub", "dana", "old-s3cret", "https://github.com");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        await link.SaveLoginAsync(Write("https://github.com/settings", BrowserWrite.Update, "dana", "new-s3cret") with { Uuid = github }, Token);
+        var at = _fixture.Clock.GetUtcNow();
+
+        switch (end)
+        {
+            case "lock":
+                _lifetime.End();
+                break;
+            case "pairing":
+                Assert.True(owner.Browsers.Remove("laptop").Removed);
+                break;
+            default:
+                _fixture.Clock.Advance(OwnerPairings.RecentWindow);
+                break;
+        }
+
+        Assert.Null(owner.Pairings.TakeLastWrite("laptop", "https://github.com:443", github, at));
+    }
+
     [Fact]
     public async Task Undo_after_a_save_moves_the_new_login_to_trash()
     {
@@ -527,6 +681,86 @@ public sealed partial class SessionBrowsersTests
         Assert.Equal("new-s3cret", reopened.Find(reopened.EntryNameOf(work.ToUpperInvariant())!)!.Password);
         Assert.Equal("one-s3cret", reopened.ReadEntries().Single(entry => entry.Title == "GitHub").Password);
         Assert.Equal(("update", "granted", "prompt"), Field(Assert.Single(_log.Lines().Skip(before))));
+    }
+
+    /// <summary>The line, written before the save decides, says nothing of history, for the login a page's site matches and for the one chosen in keypaste.</summary>
+    [Theory]
+    [InlineData(BrowserWrite.Update, false)]
+    [InlineData(BrowserWrite.Update, true)]
+    [InlineData(BrowserWrite.Choose, false)]
+    [InlineData(BrowserWrite.Choose, true)]
+    public async Task An_update_s_line_says_nothing_of_history(BrowserWrite write, bool isTooLarge)
+    {
+        var github = AddLogin("web", "GitHub", "dana", "one-s3cret", "https://github.com");
+
+        if (isTooLarge)
+        {
+            TooLargeForHistory.Make(_vault, new EntryName("web", "GitHub"));
+            _vault.Save();
+        }
+
+        _fixture.Channel.AnswerLoginChoice = _ => new LoginChoiceAnswer(ApprovalAnswer.ApprovedOnce, LoginChoiceAction.Update, github);
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var before = _log.Lines().Count;
+
+        var reply = await link.SaveLoginAsync(Write("https://github.com/settings", write, "dana", "new-s3cret") with { Uuid = write == BrowserWrite.Update ? github : string.Empty }, Token);
+
+        Assert.Equal((BrowserOutcome.Done, BrowserWritten.Updated), (reply?.Outcome, reply?.Written));
+        using var reopened = ClaimedVault.Open(VaultPath, _master);
+        Assert.Equal(!isTooLarge, reopened.ReadHistory(new EntryName("web", "GitHub"))!.Any(version => version.Fields.Password == "one-s3cret"));
+        var line = Assert.Single(_log.Lines().Skip(before)).GetProperty("reason").GetString()!;
+        Assert.StartsWith("updated the login's password", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("history", line, StringComparison.Ordinal);
+    }
+
+    /// <summary>The line is written before the save, so it promises no history that a merge with another program's change may drop.</summary>
+    [Fact]
+    public async Task An_update_merged_with_another_program_s_change_promises_no_history_it_lost()
+    {
+        ForeignEdit.InFile(VaultPath, _master, database => database.HistoryMaxItems = 1);
+        Reload();
+        var github = AddLogin("web", "GitHub", "dana", "one-s3cret", "https://github.com");
+        _isMerging = true;
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var before = _log.Lines().Count;
+        _duringWrite = () => ForeignEdit.Apply(VaultPath, _master, "GitHub", DateTime.UtcNow.AddMinutes(1), entry => entry.Strings.Set("Notes", new KeePassLib.Security.ProtectedString(false, "theirs")));
+
+        var reply = await link.SaveLoginAsync(Write("https://github.com/settings", BrowserWrite.Update, "dana", "new-s3cret") with { Uuid = github }, Token);
+
+        Assert.Equal((BrowserOutcome.Done, BrowserWritten.Updated), (reply?.Outcome, reply?.Written));
+        Assert.DoesNotContain(_vault.ReadHistory(new EntryName("web", "GitHub"))!, version => version.Fields.Password == "one-s3cret" && version.Fields.Notes.Length == 0);
+        Assert.DoesNotContain("history", Assert.Single(_log.Lines().Skip(before)).GetProperty("reason").GetString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>An undo refused for a later change points to history only while it holds what the browser replaced and what it wrote.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_undo_refused_for_a_later_change_points_to_history_only_where_it_has_each_version(bool isTooLarge)
+    {
+        var github = AddLogin("web", "GitHub", "dana", "one-s3cret", "https://github.com");
+        EntryName name = new("web", "GitHub");
+
+        if (isTooLarge)
+        {
+            TooLargeForHistory.Make(_vault, name);
+            _vault.Save();
+        }
+
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        await link.SaveLoginAsync(Write("https://github.com/settings", BrowserWrite.Update, "dana", "new-s3cret") with { Uuid = github }, Token);
+        Assert.True(_vault.SetFields(name, [new FieldWrite("Region", "eu")]));
+        _vault.Save();
+
+        var refused = await link.SaveLoginAsync(Write("https://github.com/settings", BrowserWrite.Undo) with { Uuid = github }, Token);
+
+        Assert.Equal(BrowserOutcome.Refused, refused?.Outcome);
+        Assert.Equal(
+            "the login changed since it was saved from the page, so Undo would lose that change" + (isTooLarge ? string.Empty : "; its history in keypaste still has each version"),
+            refused?.Reason);
     }
 
     [Fact]

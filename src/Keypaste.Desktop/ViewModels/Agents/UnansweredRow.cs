@@ -26,9 +26,6 @@ internal sealed partial class UnansweredRow : ObservableObject
 
     internal UnansweredRequest Request { get; }
 
-    /// <summary>Whether its card is up again, where the waiting line counts it.</summary>
-    internal bool IsUp { get; private set; }
-
     /// <summary>What it asks, its names apart.</summary>
     internal IReadOnlyList<Word> Words { get; }
 
@@ -54,22 +51,13 @@ internal sealed partial class UnansweredRow : ObservableObject
 
     private async Task OpenAsync()
     {
-        if (IsUp)
+        if (Request.IsUp)
         {
             _bringForward?.Invoke();
             return;
         }
 
-        IsUp = true;
-
-        try
-        {
-            await Request.OpenAsync();
-        }
-        finally
-        {
-            IsUp = false;
-        }
+        await Request.OpenAsync();
     }
 
     /// <summary>Counts how long ago it was asked, to <paramref name="now"/>.</summary>

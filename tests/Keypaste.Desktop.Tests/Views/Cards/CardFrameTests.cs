@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core.Approval;
@@ -284,12 +286,12 @@ public sealed class CardFrameTests
         }
     });
 
-    /// <summary>A headline longer than 48 characters is cut to 47 and an ellipsis, so no name a requester gives moves the answers (THREATS T-2).</summary>
+    /// <summary>A headline longer than 48 characters is cut to 47 and an ellipsis, so no name a requester gives moves the answers (THREATS T-2); a terminal's card alone wraps its item, to three lines.</summary>
     [Fact]
     public Task A_headline_past_48_characters_is_cut_to_48() => HeadlessSession.On(() =>
     {
-        var model = new TerminalEditViewModel(Edit() with { Item = new string('K', 60) });
-        var window = Shown(new TerminalEditWindow(model));
+        var model = new FrameTrustViewModel(Frame() with { Frame = new string('K', 60) });
+        var window = Shown(new FrameTrustWindow(model));
 
         Assert.Equal(PromptViewModel.HeadlineLength, 48);
         Assert.Equal(new string('K', 47) + "\u2026", model.HeadlineShown);
@@ -313,8 +315,49 @@ public sealed class CardFrameTests
         Assert.Equal(TextWrapping.Wrap, text.TextWrapping);
         Assert.True(text.TextLayout.TextLines.Count > 2, "the reason did not wrap onto more lines than the box shows");
         Assert.True(scroller.Extent.Height > scroller.Viewport.Height + 1, "the reason's box grew with its words, or showed them all");
-        Assert.False(scroller.AllowAutoHide, "the scroll bar hides, so nothing shows the words run on");
-        Assert.Contains(scroller.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>(), bar => bar.Orientation == Avalonia.Layout.Orientation.Vertical && bar.IsEffectivelyVisible && !bar.AllowAutoHide);
+        AssertShowsTheAppsBar(scroller, barsHide: true);
         window.Close();
     });
+
+    /// <summary>Each box of a card that scrolls has the app's own bar, wide only where the system keeps bars in view, always drawn and clear of the words.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_box_that_scrolls_shows_the_apps_bar_beside_its_words(bool barsHide) => HeadlessSession.On(() =>
+    {
+        var app = (App)Application.Current!;
+        app.ScrollBarsAutoHide = barsHide;
+
+        try
+        {
+            using AgentCardSample on = new();
+            var card = on.Card(on.ReadLong(6, 60) with { Reason = string.Join(' ', Enumerable.Repeat("Apply migration 0042 before the launch.", 9)) });
+            card.DetailsOpen = true;
+            var agent = Shown(new AgentCardWindow(card));
+            var edit = Shown(new TerminalEditWindow(new TerminalEditViewModel(Edit() with { Changes = [.. Enumerable.Repeat(Edit().Changes[0], 4)] })));
+
+            AssertShowsTheAppsBar(agent.FindControl<ScrollViewer>("Said")!, barsHide);
+            AssertShowsTheAppsBar(agent.FindControl<ScrollViewer>("Details")!, barsHide);
+            AssertShowsTheAppsBar(edit.FindControl<ItemsControl>("ChangesList")!.FindAncestorOfType<ScrollViewer>()!, barsHide);
+            agent.Close();
+            edit.Close();
+        }
+        finally
+        {
+            app.ScrollBarsAutoHide = true;
+        }
+    });
+
+    private static void AssertShowsTheAppsBar(ScrollViewer box, bool barsHide)
+    {
+        Assert.True(box.Extent.Height > box.Viewport.Height + 1, "nothing runs past the box");
+        var bar = box.GetVisualDescendants().OfType<ScrollBar>().Single(bar => bar.Orientation == Orientation.Vertical);
+        Assert.Equal((barsHide, !barsHide), (bar.AllowAutoHide, bar.IsExpanded));
+        Assert.True(bar.IsEffectivelyVisible && bar.Opacity == 1, "nothing shows the words run on");
+        var thumb = bar.GetVisualDescendants().OfType<Thumb>().Single();
+        Assert.True(thumb.IsEffectivelyVisible && thumb.Opacity == 1 && thumb.Bounds is { Width: > 0, Height: > 0 }, "the bar's thumb isn't drawn");
+        var left = bar.TranslatePoint(default, box)!.Value.X;
+        Assert.All(box.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible), text =>
+            Assert.True(text.TranslatePoint(new Point(text.Bounds.Width, 0), box)!.Value.X <= left, $"the bar covers {text.Text}"));
+    }
 }

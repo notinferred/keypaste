@@ -118,6 +118,18 @@ internal sealed class AgentCardSample : IDisposable
 
     internal AgentAsk ReadThree() => Ask(AskedFor.Read, "I need them to write the test.", Shop, string.Empty, In("shopfront", "dev", "SITE_URL"), In("shopfront", "dev", "MAIL_FROM"), In("shopfront", "dev", "PAYMENTS_ID"));
 
+    /// <summary>Several values of one environment to read.</summary>
+    internal AgentAsk ReadSeveral(int count) => ReadThree() with { Keys = [.. new[] { "DATABASE_URL", "STRIPE_SECRET_KEY", "MAIL_FROM", "PAYMENTS_ID", "SESSION_SECRET", "SITE_URL" }.Take(count).Select(name => In("shopfront", "dev", name))] };
+
+    /// <summary>Several values whose names are as long as said and differ only in their last letter, in a project whose name is as long as said.</summary>
+    internal AgentAsk ReadLong(int count, int name, int project = 9) => ReadThree() with
+    {
+        Keys = [.. Enumerable.Range(0, count).Select(index => In(Long("shopfront-", project), "dev", Long("CUSTOMER_PAYMENTS_WEBHOOK_", name - 1) + (char)('A' + index)))],
+        In = Access.Place(Long("shopfront-", project), "dev"),
+    };
+
+    private static string Long(string words, int length) => string.Concat(Enumerable.Repeat(words, (length / words.Length) + 1))[..length];
+
     /// <summary>A command with keys from the same environment of two projects.</summary>
     internal AgentAsk Digest() => Ask(AskedFor.Command, "Send the weekly digest.", null, "npm run digest", In("shopfront", "dev", "PAYMENTS_KEY"), In("newsletter", "dev", "MAIL_TOKEN"));
 

@@ -135,6 +135,11 @@
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
+  <!-- A headline that wraps to three lines, on a card whose box holds the whole name when it is cut. -->
+  <Style Selector="TextBlock.claim-headline.wraps">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="MaxLines" Value="3" />
+  </Style>
   <!-- The headline with the line under it, as cards that ask about one item or run draw them; that line's icon before its words. -->
   <Style Selector="StackPanel.claim-title">
     <Setter Property="Spacing" Value="{StaticResource KpCardTitleGap}" />
@@ -246,10 +251,12 @@
   </Style>
 
 
-  <!-- The app's scroll bars hide or stay as the system says, set on each bar (Lists.axaml), which outranks what its scroll viewer says;
-       a card's boxes that run past their height keep their own bars in view, so these set the bars themselves. -->
-  <Style Selector="ctl|BoxedTable.claim-changes > ScrollViewer /template/ ScrollBar">
-    <Setter Property="AllowAutoHide" Value="False" />
+  <!-- A card's boxes that run past their height show the app's own scroll bar (Lists.axaml), thin until the pointer is on it and never
+       gone, in a strip beside what scrolls, so it covers no word. -->
+  <Style Selector="ctl|BoxedTable.claim-changes > ScrollViewer /template/ ScrollContentPresenter#PART_ContentPresenter,
+                   ScrollViewer.agent-card-said /template/ ScrollContentPresenter#PART_ContentPresenter,
+                   ScrollViewer.agent-card-details /template/ ScrollContentPresenter#PART_ContentPresenter">
+    <Setter Property="Grid.ColumnSpan" Value="1" />
   </Style>
 
   <!-- A run's command and what it can read, on the grouped ground. -->
@@ -291,17 +298,16 @@
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
-  <!-- What an edit changes, as the design draws a diff: on the table's ground inside its line, a line each, in a box of fixed height
-       that scrolls with its scroll bar in view, so no edit moves the answers (THREATS T-2). -->
+  <!-- What an edit changes, as the design draws a diff: on the table's ground inside its line, a line each, in a box as tall as
+       its text up to six lines, which then scrolls with its scroll bar in view. -->
   <Style Selector="ctl|BoxedTable.claim-changes">
-    <Setter Property="Height" Value="{StaticResource KpCardChangesHeight}" />
+    <Setter Property="MaxHeight" Value="{StaticResource KpCardChangesMaxHeight}" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
     <Setter Property="Padding" Value="{StaticResource KpCardChangesPad}" />
   </Style>
   <Style Selector="ctl|BoxedTable.claim-changes > ScrollViewer">
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
     <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
-    <Setter Property="AllowAutoHide" Value="False" />
   </Style>
   <Style Selector="TextBlock.change">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />

@@ -242,30 +242,22 @@ public sealed class ApproverEditProtocolTests
         Assert.Equal((AuditDecision.Denied, AuditMethod.Failed), (future.Decision, future.Method));
     }
 
-    /// <summary>A lookup has its own word, names the item and its attachment only, and an answer comes only with looked-up.</summary>
+    /// <summary>A password only a new item takes travels apart from an edit's value, so an app from before it never replaces an item's password with it.</summary>
     [Fact]
-    public void An_item_lookup_round_trips_under_its_own_word()
+    public void A_password_for_a_new_item_only_is_never_sent_as_the_value()
     {
-        var frame = ApproverProtocol.Encode(new ItemExistsRequest(_name) { Vault = "/vault.kdbx", Session = "session-one" });
+        var frame = ApproverProtocol.Encode(Request(new SetDetails(_name, "alex", null, null, null) { PasswordIfNew = NewSecret.Of(_sentinel) }));
 
-        Assert.Equal(ApproverMessageKind.ItemExists, ApproverProtocol.KindOf(frame));
-        Assert.Equal(
-            """{"v":3,"kind":"item-exists","vault":"/vault.kdbx","session":"session-one","group":"work","title":"github"}""",
-            Encoding.UTF8.GetString(frame));
-        Assert.True(ApproverProtocol.TryDecode(frame, out ItemExistsRequest? decoded));
-        Assert.Equal((_name, "/vault.kdbx", "session-one"), (decoded.Name, decoded.Vault, decoded.Session));
-        Assert.False(ApproverProtocol.TryDecode(frame, out EditRequest? _));
-
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new ItemExistsReply(false, AuditMethod.LookedUp, string.Empty) { Recorded = true }), out ItemExistsReply? answered));
-        Assert.Equal((false, AuditMethod.LookedUp, true), (answered.Exists, answered.Method, answered.Recorded));
-
-        var refused = ApproverFrame.Versioned("""{"kind":"item-exists","exists":true,"method":0,"reason":"the vault is locked"}""");
-        Assert.True(ApproverProtocol.TryDecode(refused, out ItemExistsReply? locked));
-        Assert.Equal((null, AuditMethod.VaultLocked), (locked.Exists, locked.Method));
-
-        var several = ApproverProtocol.Encode(new ItemExistsReply(null, AuditMethod.InvalidRequest, "names 2 items") { Refusal = EditRefusalKind.Conflict });
-        Assert.True(ApproverProtocol.TryDecode(several, out ItemExistsReply? conflict));
-        Assert.Equal((null, AuditMethod.InvalidRequest, EditRefusalKind.Conflict), (conflict.Exists, conflict.Method, conflict.Refusal));
+        using var sent = System.Text.Json.JsonDocument.Parse(frame);
+        Assert.False(sent.RootElement.TryGetProperty("value", out _));
+        Assert.Equal(_sentinel, sent.RootElement.GetProperty("value_if_new").GetString());
+        Assert.True(ApproverProtocol.TryDecode(frame, out EditRequest? decoded));
+        var details = Assert.IsType<SetDetails>(decoded.Edit);
+        Assert.Null(details.Password);
+        Assert.Equal(_sentinel, details.PasswordIfNew!.Text);
+        Assert.DoesNotContain(_sentinel, details.ToString(), StringComparison.Ordinal);
+        Assert.False((details with { Password = NewSecret.Of("other") }).TryValidate(out _));
+        Assert.False((details with { PasswordIfNew = NewSecret.Generated(SecretRecipe.Default) }).TryValidate(out _));
     }
 
     /// <summary>An attach edit names the file by length and SHA-256 and never carries its bytes, which go ahead of it in parts.</summary>

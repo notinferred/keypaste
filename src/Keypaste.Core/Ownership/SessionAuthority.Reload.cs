@@ -1,3 +1,4 @@
+using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
@@ -18,13 +19,15 @@ public sealed partial class SessionAuthority
     /// <summary>The line requests wait in while the vault waits to be reloaded; an owner shares the one its locked vaults' requests wait in.</summary>
     public WaitingToUnlock Line { get; init; }
 
-    /// <summary>Who waits for a reload: the kind and the name its place in the line is counted under.</summary>
-    private readonly record struct Requester(UnlockWaitKind Kind, string Name)
+    /// <summary>Who waits for a reload: the kind, the name shown, and what its places are counted under where that isn't the name.</summary>
+    private readonly record struct Requester(UnlockWaitKind Kind, string Name, string? CountedAs = null)
     {
         internal static Requester Terminal => new(UnlockWaitKind.Terminal, _terminalRequester);
-
-        internal static Requester Agent(string? label, string? name) => new(UnlockWaitKind.Agent, ConnectedClient.Named(label, name));
     }
+
+    // An agent can call itself something else in each request, so without a label its places are counted by its bridge or connection.
+    private Requester AgentOn(string connectionId, string? label, string? name) =>
+        new(UnlockWaitKind.Agent, ConnectedClient.Named(label, name), AgentNames.IsNamed(label) ? null : AskedBy(connectionId));
 
     /// <summary>
     /// Judges a request once no other program's save waits to be reloaded, and again after a reload that came while it was judged.
@@ -98,7 +101,7 @@ public sealed partial class SessionAuthority
             return null;
         }
 
-        if (Line.TryAddForReload(requester.Kind, requester.Name, _vault, until, out var full) is not { Reload.Task: { } ended } held)
+        if (Line.TryAddForReload(requester.Kind, requester.Name, _vault, until, out var full, requester.CountedAs) is not { Reload.Task: { } ended } held)
         {
             return (AuditMethod.Busy, full);
         }

@@ -59,6 +59,14 @@ public sealed class AgentScreensExport
         Cards("M12-cards", on => [("Use a file", on.Card(on.UseFile())), ("Two projects", on.Card(on.Digest())), ("Mark as expired", on.Card(on.Expire()))]);
         Cards("M14-card-details", on => [("Changes how programs start", on.Card(on.Build())), ("Details", Detailed(on.Card(on.Build()))), ("One key found twice", on.Card(on.PickOne()))]);
         Cards("M16-more-cards-shown", on => [("Several values", on.Card(on.ReadThree())), ("A file", on.Card(on.ReadFile())), ("Expired on a date", on.Card(on.ExpireOn()))]);
+        Cards("M16-more-cards-most", on => [("Four values", on.Card(on.ReadSeveral(4))), ("As many as can be allowed at once", on.Card(on.ReadSeveral(6)))]);
+        Cards("long-values", on => [("40 characters", on.Card(on.ReadLong(6, 40))), ("50 characters", on.Card(on.ReadLong(6, 50))), ("60 characters", on.Card(on.ReadLong(6, 60)))]);
+        InterfaceZoom.Set(200);
+        Cards("long-values-200", on => [("Six ordinary names", on.Card(on.ReadSeveral(6)))], height: 1450);
+        Cards("long-values-200-long", on => [("60 characters", on.Card(on.ReadLong(6, 60, 60)))], height: 1450);
+        InterfaceZoom.Set(100);
+        Cards("long-values-places", on => [("Alike in their first 80", on.Card(on.ReadLong(6, 81))), ("A 60-character project", on.Card(on.ReadLong(6, 20, 60))), ("Two values", on.Card(on.ReadLong(2, 40)))]);
+        Cards("long-values-reason", on => [("A long reason", on.Card(on.ReadLong(6, 50) with { Reason = string.Join(' ', Enumerable.Repeat("Apply migration 0042 before the launch.", 9)) }))]);
         Cards("M16-more-cards-projects", on => [("Two environments", on.Card(on.DigestBoth())), ("Three projects", on.Card(on.Report())), ("Always allow for two", Step(on.Card(on.Digest())))]);
         Cards("M16-more-cards-long", on => [("Two long names", on.Card(on.DigestLong())), ("Always allow", Step(on.Card(on.DigestLong()))), ("One long name", Step(on.Card(on.LongNames())))], menuOf: 2);
         Cards("exact-uses", on => [("Another name", on.Card(on.BuildAs())), ("Always allow", Step(on.Card(on.BuildAs()), 0)), ("Outside a project", on.Card(on.Charge()))]);
@@ -140,6 +148,7 @@ public sealed class AgentScreensExport
         Screen("M15-agents-refused-log", Refused(new AgentsRefusal(IsLog: true, null)), _ => { });
         Screen("AA2-agent-page-not-loaded", Claude(AgentPresence.NotLoaded), _ => { });
         Screen("AA2-agent-page-can-see", Claude(), on => on.OpenMenu("Can see"));
+        Screen("AA2-agent-page-values-in-one-request", Claude(), on => on.OpenMenu("Values in one request"));
         Screen("AA2-agent-page-can-see-all-items", Claude(), on =>
         {
             Kept(on, "Projects…", picker => picker.Tiles[0].IsTaken = true);
@@ -363,11 +372,11 @@ public sealed class AgentScreensExport
     }
 
     // Each card's own window stands where the drawing places the card, over a frame of the drawing's size.
-    private void Cards(string name, Func<AgentCardSample, (string Caption, AgentCardViewModel Card)[]> cards, int? menuOf = null)
+    private void Cards(string name, Func<AgentCardSample, (string Caption, AgentCardViewModel Card)[]> cards, int? menuOf = null, int height = 800)
     {
         using AgentCardSample on = new();
         Canvas captions = new();
-        Window desk = new() { Width = 1280, Height = 800, Background = new SolidColorBrush(Color.Parse("#0e0e12")), Content = captions, WindowDecorations = WindowDecorations.None };
+        Window desk = new() { Width = 1280, Height = height, Background = new SolidColorBrush(Color.Parse("#0e0e12")), Content = captions, WindowDecorations = WindowDecorations.None };
         List<TopLevel> windows = [];
         desk.Show();
         desk.SetRenderScaling(_scale);

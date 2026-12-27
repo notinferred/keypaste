@@ -31,7 +31,7 @@ public sealed class AgentsViewModelTests
         Assert.Equal(
             ["keypaste-services dev: Without asking, until lock", "Development: Asks once", "Production: Asks once", "Everything else: Asks", "Private keys and passkeys: Asks"],
             page.Uses.Select(row => row.Spoken));
-        Assert.Equal(["Can see: All projects", UseText.WithParts("Read values into the conversation: Asks, except private keys, passkeys and setup keys", show: false), UseText.WithParts("Add and change items: Asks", show: false)], page.Others.Select(row => row.Spoken));
+        Assert.Equal(["Can see: All projects", UseText.WithParts("Read values into the conversation: Asks, except private keys, passkeys and setup keys", show: false), "Values in one request: Up to 4", UseText.WithParts("Add and change items: Asks", show: false)], page.Others.Select(row => row.Spoken));
         Assert.True(page.ShowsToday);
         Assert.Equal(["2 min ago", "8 min ago", "9:38"], page.Today.Select(row => row.When));
     }
@@ -193,6 +193,27 @@ public sealed class AgentsViewModelTests
         screen.When.SaveCommand.Execute(null);
         Assert.Null(screen.Sheet);
         Assert.Same(kept, on.Current.Sentences);
+    }
+
+    [Fact]
+    public void How_many_values_it_may_ask_for_at_once_is_a_menu_of_what_a_card_can_show()
+    {
+        using AgentsSample on = new();
+        on.WithClaude();
+        using var screen = Screen(on);
+        var row = screen.Page!.Others.Single(each => each.Words.Key == "together");
+
+        Assert.Equal(["Several at once always ask you", "One at a time", "Up to 2", "Up to 3", "Up to 4", "Up to 5", "Up to 6"], row.Choices.Select(choice => choice.Label));
+        Assert.Equal("Up to 4", row.Choices.Single(choice => choice.IsChosen).Label);
+
+        Choose(row, "One at a time");
+        Assert.Equal(("One at a time", 1), (row.Value, on.Current.Sentences.MostTogether(Who.Agent(AgentsSample.Claude))));
+        Choose(row, "Up to 6");
+        Assert.Equal(6, on.Current.Sentences.MostTogether(Who.AllAgents));
+
+        on.SaveProblem = "not kept";
+        Choose(row, "Up to 2");
+        Assert.Equal((6, "Up to 6"), (on.Current.Sentences.MostTogether(Who.AllAgents), row.Value));
     }
 
     [Fact]
@@ -935,6 +956,29 @@ public sealed class AgentsViewModelTests
         Choose(screen.Page!.Own[0], Strings.FollowAllAgents);
         Assert.False(screen.Page.HasOwn);
         Assert.Equal("Recently seen", screen.Agents[1].State);
+    }
+
+    [Fact]
+    public void How_many_values_at_once_can_be_one_agents_own_and_follow_all_agents_again()
+    {
+        using AgentsSample on = new();
+        on.WithThree();
+        using var screen = Screen(on);
+        screen.Open(screen.Agents[1]);
+        Add().Command!.Execute(null);
+        Assert.Equal("Values in one request: Up to 4", Assert.Single(screen.Page!.Own).Spoken);
+        Assert.Equal(1, screen.Agents[1].Overrides);
+        Assert.DoesNotContain(screen.Page.OverrideChoices, choice => choice.Label == "How many values at once");
+
+        Choose(screen.Page.Own[0], "Up to 2");
+        Assert.Equal((2, 4), (on.Current.Sentences.MostTogether(_cursor), on.Current.Sentences.MostTogether(Who.Agent(AgentsSample.Claude))));
+
+        Choose(screen.Page.Own[0], Strings.FollowAllAgents);
+        Assert.False(screen.Page.HasOwn);
+        Assert.Equal(4, on.Current.Sentences.MostTogether(_cursor));
+        Assert.NotNull(Add());
+
+        AgentSettingChoice Add() => screen.Page!.OverrideChoices.Single(choice => choice.Label == "How many values at once");
     }
 
     [Fact]

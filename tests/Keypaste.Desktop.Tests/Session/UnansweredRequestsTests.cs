@@ -103,7 +103,23 @@ public sealed class UnansweredRequestsTests
 
         Assert.False(((PromptViewModel)app.Windows[1].DataContext!).IsExpired);
         Assert.Same(row, Assert.Single(list.Rows));
-        Assert.False(row.IsUp);
+        Assert.False(row.Request.IsUp);
+    });
+
+    /// <summary>Its hour counts by the wall clock too, as after a sleep, so it is over before the timer that removes it runs.</summary>
+    [Fact]
+    public Task Past_its_hour_it_is_neither_listed_nor_counted_before_its_timer_runs() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        await LeftUnansweredAsync(app, app.Ask());
+        await PromptedApp.UntilAsync(() => app.Unanswered.Aside == 1);
+
+        // Short of the idle lock, which the wall clock runs out as well and would end the request by itself.
+        app.Authority.Session.IdleTimeout = TimeSpan.FromHours(8);
+        app.Clock.AdvanceWallOnly(OpenQuestion.KeptFor + TimeSpan.FromMinutes(1));
+
+        Assert.True(app.Authority.Session.IsUnlocked);
+        Assert.Equal((0, 0), (app.Unanswered.Aside, app.Unanswered.All.Count));
     });
 
     [Fact]
@@ -212,6 +228,7 @@ public sealed class UnansweredRequestsTests
 
         var opened = app.Unanswered.All[0].OpenAsync();
         await app.PromptAsync(2);
+        Assert.Equal((1, 0), (app.Turns.Requests, app.Unanswered.Aside));
         Click(app.Windows[1], "Deny");
         await opened.WaitAsync(_wait, Token);
         app.Clock.Advance(TimeSpan.FromSeconds(1));

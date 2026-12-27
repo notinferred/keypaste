@@ -331,9 +331,9 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         Assert.NotNull(clipboard.Content);
     }
 
-    /// <summary>⌘Return with nothing chosen copies the first item, but not one that became first as a vault went; typing again starts afresh.</summary>
+    /// <summary>⌘Return with nothing highlighted copies nothing, whichever item is first and however it became so.</summary>
     [Fact]
-    public async Task The_first_item_is_copied_only_in_the_search_it_was_first_in()
+    public async Task The_first_item_is_not_copied_unless_it_is_chosen()
     {
         var clipboard = new FakeClipboard();
         using var shell = Shell(favorites: false, third: false, clipboard);
@@ -342,12 +342,14 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         bar.Text = "acme";
         Assert.Equal("example-acme", bar.Suggestions.First(row => row.Kind == SuggestionKind.Item).Text);
         bar.Text = "example";
-        var first = bar.Suggestions.First(row => row.Kind == SuggestionKind.Item).Text;
+        await bar.ReturnAsync(command: true);
+        Assert.Null(clipboard.Content);
         Leave(shell, close: false);
         await bar.ReturnAsync(command: true);
-        Assert.Equal(first != "example-acme", clipboard.Content is not null);
+        Assert.Null(clipboard.Content);
 
         bar.Text = "exampl";
+        PickOn(bar, "example");
         await bar.ReturnAsync(command: true);
         Assert.NotNull(clipboard.Content);
     }
@@ -394,7 +396,7 @@ public sealed class SearchAcrossVaultsTests : IDisposable
             clipboard.Plant("someone else's");
             await bar.ReturnAsync(command: true);
             Assert.True(
-                clipboard.Content == "someone else's" || (chosen is null ? !done.Any(did => did.StartsWith("move", StringComparison.Ordinal)) : clipboard.Content == passwords.GetValueOrDefault(chosen.Text, "hidden-" + chosen.Text)),
+                clipboard.Content == "someone else's" || (chosen is not null && clipboard.Content == passwords.GetValueOrDefault(chosen.Text, "hidden-" + chosen.Text)),
                 $"{chosen?.Text ?? "nothing"} chosen, another copied: {string.Join(", ", done)}");
             Tick();
         }
@@ -590,6 +592,12 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         bar.IsFocused = true;
         bar.Start(handsBack);
         bar.Text = "example-a";
+
+        if (!handsBack)
+        {
+            PickOn(bar, "example-acme");
+        }
+
         await bar.ReturnAsync(command: true);
         Assert.Equal("hidden-acme", clipboard.Content);
     }

@@ -158,6 +158,11 @@ internal sealed partial class ShellViewModel : ISearchBarHost
     /// <summary>The saved searches of the vault in view, which the search field's menu lists while it holds the keyboard.</summary>
     internal IReadOnlyList<SmartGroupRow> SavedSearches => _itemsVault.IsLocked ? [] : SavedSearchRows([_itemsVault]);
 
+    IReadOnlyList<(ProjectRow Project, IReadOnlyList<string> Environments)> ISearchBarHost.Projects(SearchScope scope) =>
+    [
+        .. VaultsIn(scope).SelectMany(vault => (vault.Projects ?? []).Select(project => (new ProjectRow(vault, project.Name), (IReadOnlyList<string>)[.. project.Environments.Select(environment => environment.Name)]))),
+    ];
+
     IReadOnlyList<(string Tag, int Count)> ISearchBarHost.Tags(SearchScope scope) =>
     [
         .. VaultsIn(scope)
@@ -260,6 +265,12 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         {
             case EntryRow item:
                 OpenEntry(item.Name, item.Vault ?? _session);
+                break;
+            case ProjectRow project:
+                OnProjectOf(project);
+                break;
+            case ProjectStage stage:
+                OnProjectOf(stage.Project, project => project.Table.ShowOnly(stage.Environment));
                 break;
             default:
                 Search = string.Empty;

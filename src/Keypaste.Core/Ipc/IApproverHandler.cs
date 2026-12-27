@@ -128,14 +128,6 @@ public interface IApproverHandler
     ValueTask<AttachmentPartReply> AddAttachmentPartAsync(AttachmentPartRequest request, string connectionId, CancellationToken cancellationToken) =>
         ValueTask.FromResult(new AttachmentPartReply(false, 0, TakesNoTerminalEdits));
 
-    /// <summary>Says whether an item a terminal named exists, asking nobody.</summary>
-    /// <param name="request">The item, and the attachment it is asked under.</param>
-    /// <param name="connectionId">Who is asking.</param>
-    /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
-    /// <returns>Whether it exists. A handler that takes no edits refuses.</returns>
-    ValueTask<ItemExistsReply> ItemExistsAsync(ItemExistsRequest request, string connectionId, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(new ItemExistsReply(null, Audit.AuditMethod.NoSession, TakesNoTerminalEdits));
-
     /// <summary>Asks the person to save a value an agent named the place of, which the agent never receives.</summary>
     /// <param name="request">Where the value goes and why.</param>
     /// <param name="connectionId">Who is asking.</param>

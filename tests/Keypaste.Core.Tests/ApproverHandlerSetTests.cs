@@ -60,6 +60,92 @@ public sealed class ApproverHandlerSetTests
         Assert.Equal([("STRIPE_KEY", "password"), ("bank", "username"), ("STRIPE_KEY", "url")], asked.Keys.Select(key => (key.Title, key.Field.Name)));
     }
 
+    private static readonly string[] _fields = ["password", "username", "url", "notes"];
+
+    /// <summary>As many values as asked for, over the fixture's two items.</summary>
+    private static SetRequest SetOf(int count) => Set([.. Enumerable.Range(0, count).Select(at => new SetItem(at < _fields.Length ? _stripe : _bank, _fields[at % _fields.Length]))]);
+
+    private static AgentRules Together(params (Who Who, int Most)[] said) => TestRules.Open with
+    {
+        Sentences = TestRules.Open.Sentences with { Together = [.. said.Select((each, at) => new TogetherSentence($"t{at}", each.Who, each.Most))] },
+    };
+
+    /// <summary>One more than the person lets an agent ask for is refused before anybody is asked or anything is read, and says how many it may; that many are asked about.</summary>
+    [Theory]
+    [InlineData(null, null, 4)]
+    [InlineData(6, null, 6)]
+    [InlineData(2, null, 2)]
+    [InlineData(2, 5, 5)]
+    [InlineData(6, 3, 3)]
+    public async Task HowManyValuesAnAgentMayAskFor_IsThePersonsNumber(int? all, int? own, int most)
+    {
+        using var fixture = new ApproverFixture();
+        fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        fixture.Rules.Rules = Together([.. all is { } every ? [(Who.AllAgents, every)] : (IEnumerable<(Who, int)>)[], .. own is { } mine ? [(Who.Agent(ApproverFixture.Agent), mine)] : (IEnumerable<(Who, int)>)[]]);
+
+        if (most < SetRequestRules.MaximumFields)
+        {
+            var over = await fixture.Handler.RequestSetAsync(SetOf(most + 1), "conn-1", Token);
+            Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (over.Decision, over.Method));
+            Assert.Equal($"this agent may ask for at most {most} values at once, and this request names {most + 1}; ask for fewer", over.Reason);
+            Assert.Equal((0, 0), (fixture.Channel.Asked, fixture.Source.Reads));
+        }
+
+        var reply = await fixture.Handler.RequestSetAsync(SetOf(most), "conn-1", Token);
+        Assert.Equal((AuditDecision.Granted, most, 1), (reply.Decision, reply.Fields.Count, fixture.Channel.Asked));
+        Assert.Equal(most, fixture.Channel.LastAsk!.Keys.Count);
+    }
+
+    [Fact]
+    public async Task OneAtATime_RefusesEverySet()
+    {
+        using var fixture = new ApproverFixture();
+        fixture.Rules.Rules = Together((Who.AllAgents, 1));
+
+        var reply = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
+
+        Assert.Equal((AuditMethod.InvalidRequest, "this agent may ask for one value at a time; ask for each by itself", 0), (reply.Method, reply.Reason, fixture.Channel.Asked));
+    }
+
+    /// <summary>An agent without a name is no one the person raised a number for, so theirs for all agents only ever lowers its own.</summary>
+    [Theory]
+    [InlineData(6, 4)]
+    [InlineData(3, 3)]
+    public async Task AnAgentWithoutAName_NeverGetsMoreThanTheDefault(int all, int most)
+    {
+        using var fixture = new ApproverFixture();
+        fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        fixture.Rules.Rules = Together((Who.AllAgents, all));
+
+        Assert.Equal(AuditMethod.InvalidRequest, (await fixture.Handler.RequestSetAsync(SetOf(most + 1) with { ClientLabel = null }, "conn-1", Token)).Method);
+        Assert.Equal(0, fixture.Channel.Asked);
+        Assert.Equal(AuditDecision.Granted, (await fixture.Handler.RequestSetAsync(SetOf(most) with { ClientLabel = null }, "conn-1", Token)).Decision);
+    }
+
+    [Fact]
+    public async Task RulesThatCannotBeRead_RefuseEverySet()
+    {
+        using var fixture = new ApproverFixture();
+        fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        fixture.Rules.Unreadable = "the rules can't be read";
+
+        Assert.Equal(AuditDecision.Denied, (await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token)).Decision);
+        Assert.Equal((0, 0), (fixture.Channel.Asked, fixture.Source.Reads));
+    }
+
+    /// <summary>A number lowered while the card was open holds for its yes too.</summary>
+    [Fact]
+    public async Task ANumberLoweredWhileTheCardIsOpen_RefusesItsYes()
+    {
+        using var fixture = new ApproverFixture();
+        fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        fixture.Channel.WhileAsking = () => fixture.Rules.Rules = Together((Who.AllAgents, 2));
+
+        var reply = await fixture.Handler.RequestSetAsync(SetOf(3), "conn-1", Token);
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest, 0), (reply.Decision, reply.Method, fixture.Source.Reads));
+    }
+
     /// <summary>A set is never released by a rule alone: with every field's category Allow, the person is still asked.</summary>
     [Fact]
     public async Task EveryFieldAllowed_StillAsksThePerson()

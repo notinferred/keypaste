@@ -500,7 +500,7 @@ public enum BrowserWritten
     /// <summary>A new login was saved, or a draft made one.</summary>
     Saved = 1,
 
-    /// <summary>A login's password was updated, the old one kept in its history.</summary>
+    /// <summary>A login's password was updated, the old one kept where the history limits allow.</summary>
     Updated = 2,
 
     /// <summary>A draft login was kept.</summary>

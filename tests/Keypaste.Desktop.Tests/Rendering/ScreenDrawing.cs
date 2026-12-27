@@ -2247,6 +2247,21 @@ internal static partial class ScreenDrawing
             })),
             output,
             "304-edit");
+        DrawWindow(
+            new TerminalEditWindow(new TerminalEditViewModel(new TerminalEditPrompt
+            {
+                Command = "keypaste set",
+                Item = "Work/Fastly",
+                Changes = ["Creates Work/Fastly with the username 'alex' and the password the terminal sent."],
+            })),
+            output,
+            "304-new");
+        DrawWindow(
+            new TerminalEditWindow(new TerminalEditViewModel(TerminalEditPrompt.For(
+                new RemoveItem("Work/Fastly"),
+                new EditCheck { Refusal = new EditRefusal(EditRefusalKind.NotFound, "no item 'Work/Fastly'") }))),
+            output,
+            "304-not-found");
         var frame = new FrameTrustViewModel(new FrameTrustPrompt
         {
             Identity = Core.Browser.BrowserIdentity.ChromeWebStore,

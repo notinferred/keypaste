@@ -23,14 +23,14 @@ public sealed partial class ApprovalGate
     /// </summary>
     public bool KeepsUnanswered { get; set; }
 
-    /// <summary>The questions still waiting for the person, the oldest first.</summary>
+    /// <summary>The questions still waiting for the person, the oldest first; one past its time is gone from it before the timer that ends it runs.</summary>
     public IReadOnlyList<OpenQuestion> Open
     {
         get
         {
             lock (_openLock)
             {
-                return [.. _open.Where(question => !question.IsAskedForAgent && !question.Answered.Task.IsCompleted && !question.Ended.IsCancellationRequested)];
+                return [.. _open.Where(question => !question.IsAskedForAgent && !question.Answered.Task.IsCompleted && !question.Ended.IsCancellationRequested && !question.HasExpired(_clock))];
             }
         }
     }

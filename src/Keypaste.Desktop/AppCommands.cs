@@ -15,6 +15,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -107,6 +108,7 @@ internal sealed class AppCommands : IShellMenus
     private readonly IReadOnlyList<AppMenuEntry> _trashMenu;
     private readonly IReadOnlyList<AppMenuEntry> _revisionMenu;
     private readonly IReadOnlyList<AppMenuEntry> _vaultMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _projectMenu;
     private readonly IReadOnlyList<AppMenuEntry> _agentMenu;
     private readonly IReadOnlyList<AppCommand> _fieldActions;
     private readonly IReadOnlyList<AppCommand> _fieldKey;
@@ -354,8 +356,8 @@ internal sealed class AppCommands : IShellMenus
         var copyEnvironment = new AppCommand(Strings.CopyAsDotEnv, [], () => EnvironmentInView() is not null, () => _ = Project()?.Copy.CopyAsync(EnvironmentInView()!)) { Icon = "copy" };
         var removeKey = new AppCommand(Strings.RemoveKey, [], () => Cell() is { Row.IsRemoved: false } && Project()?.Table.RemoveKeyCommand.CanExecute(null) == true, () => Project()?.Table.RemoveKeyCommand.Execute(Cell()?.Row)) { Icon = "trash", IsDestructive = true };
         var pasteDotEnv = Routed(Strings.PasteDotEnvLabel, Project, project => project.Table.PasteCommand) with { Icon = "clipboard-check" };
-        var renameProject = Routed(Strings.RenameProjectLabel, Project, project => project.BeginRenameCommand) with { Icon = "pencil" };
-        var deleteProject = Routed(Strings.DeleteProjectLabel, Project, project => project.BeginDeleteCommand) with { Icon = "trash", IsDestructive = true };
+        var renameProject = OfProject(Strings.RenameProjectLabel, project => project.BeginRenameCommand) with { Icon = "pencil" };
+        var deleteProject = OfProject(Strings.DeleteProjectLabel, project => project.BeginDeleteCommand) with { Icon = "trash", IsDestructive = true };
         var importIntoProject = Routed(Strings.ImportEnvLabel, Project, project => project.ImportFileCommand) with { Icon = "file-input" };
         var repair = OnAgent(Strings.RepairLabel, (agents, agent) => agents.Repair(agent)) with { Icon = "refresh-cw" };
         var disconnect = OnAgent(Strings.DisconnectLabel, (agents, agent) => agents.Disconnect(agent)) with { Icon = "log-out", IsDestructive = true };
@@ -416,6 +418,7 @@ internal sealed class AppCommands : IShellMenus
             _line,
             new AppCommand(Strings.DeleteSmartGroup, [], () => Unmodal() is not null && Target<SmartGroupRow>() is { Vault.CanChange: true }, () => ForgetIn(shell => shell.DeleteSmartGroupAsync(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group))) { Icon = "trash", IsDestructive = true },
         ];
+        _projectMenu = [renameProject, deleteProject];
         _agentMenu = [repair, _line, disconnect];
         // Copy, Reveal and Edit do what their keys do on the row, so the keys shown are the ones that work there. Copy name shows none: ⇧⌘C copies the username.
         _fieldActions =
@@ -441,7 +444,7 @@ internal sealed class AppCommands : IShellMenus
         // Edit has Delete, so the item menu leaves it out. What acts on one row sits in its own submenu.
         var item = new AppMenuGroup(Strings.ItemMenu,
         [
-            copyUsername, copyPassword, copyTotp, copyUrl, copyReference, openUrl, _line,
+            FromSearch(copyUsername, SearchCopy.Username), FromSearch(copyPassword, SearchCopy.Password), FromSearch(copyTotp, SearchCopy.OneTimeCode), copyUrl, copyReference, openUrl, _line,
             editFields, changeKind, duplicate, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line,
             addField, addAttachment,
             FolderOfOnlyItem(Strings.Field, copyField, generateField, pasteKey, importKey, typePopover, _line, removeField),
@@ -539,7 +542,28 @@ internal sealed class AppCommands : IShellMenus
     // While the search the shortcut opened hands back, its chosen item answers ⇧⌘C and ⌘T rather than the open item.
     private bool SearchHandsBack() => Unmodal()?.SearchBar.HandsBack == true;
 
-    // The search with nothing selected has nothing of its own to copy, so Copy there copies the chosen item's password, as outside a field.
+    // The search while its suggestions are open, whose highlighted item is the one a copy means rather than the one open in the pane.
+    private SearchBarViewModel? OpenSearch() => Unmodal()?.SearchBar is { IsDropdownOpen: true } search ? search : null;
+
+    // A copy from the menu bar or its key; a row's own context menu still copies from that row.
+    private AppCommand FromSearch(AppCommand copy, SearchCopy what) => copy with
+    {
+        CanRun = () => OpenSearch() is { } search ? search.CanCopyChosen : copy.CanRun(),
+        ChordCanRun = () => OpenSearch() is { } search ? search.CanCopyChosen : (copy.ChordCanRun ?? copy.CanRun)(),
+        Run = () =>
+        {
+            if (OpenSearch() is { } search)
+            {
+                _ = search.CopyChosenAsync(what);
+            }
+            else
+            {
+                copy.Run();
+            }
+        },
+    };
+
+    // The search with nothing selected has nothing of its own to copy, so Copy there copies the item highlighted in its open suggestions, or else the chosen item's password, as outside a field.
     private bool SearchHoldsNoSelection() => Focus() is TextBox { Name: ShellView.SearchName } search && search.SelectionStart == search.SelectionEnd;
 
     private TextBox? TextToCopy() => SearchHoldsNoSelection() ? null : Text();
@@ -702,7 +726,7 @@ internal sealed class AppCommands : IShellMenus
         SelectedText() is not null
         || KeptValue() is not null
         || FocusedPlainValue() is { Text.Length: > 0 }
-        || (TextToCopy() is { } field ? text && field.CanCopy : ChosenPassword()?.CanExecute(null) == true);
+        || (TextToCopy() is { } field ? text && field.CanCopy : OpenSearch() is { } search ? search.CanCopyChosen : ChosenPassword()?.CanExecute(null) == true);
 
     // Protected rows handle their own keys.
     private AsyncRelayCommand? ChosenPassword() =>
@@ -735,6 +759,10 @@ internal sealed class AppCommands : IShellMenus
         else if (TextToCopy() is { } field)
         {
             field.Copy();
+        }
+        else if (OpenSearch() is { } search)
+        {
+            _ = search.CopyChosenAsync(SearchCopy.Password);
         }
         else
         {
@@ -788,7 +816,7 @@ internal sealed class AppCommands : IShellMenus
 
     /// <summary>Whether <paramref name="row"/> is a kind of row that has a context menu.</summary>
     internal static bool HasContextMenu(object? row) =>
-        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or VaultRow or FolderRow or SmartGroupRow or AgentListRow or EntryFieldRow or BuiltInField { ShowsValue: true } or EntryAttachmentRow
+        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or VaultRow or FolderRow or SmartGroupRow or ProjectRow { IsRenaming: false } or AgentListRow or EntryFieldRow or BuiltInField { ShowsValue: true } or EntryAttachmentRow
             or SharingRow or CrashReportRow
             or RecommendationRow or LostTagRow or PasswordRow or ReminderRow or PairingItem or BrowserHostRow;
 
@@ -831,6 +859,8 @@ internal sealed class AppCommands : IShellMenus
                 return Bound(_folderMenu, row);
             case SmartGroupRow:
                 return Bound(_smartGroupMenu, row);
+            case ProjectRow { IsRenaming: false } project:
+                return [CopyEnvironmentOf(shell, project), _line, .. Bound(_projectMenu, row)];
             case AgentListRow when Agents() is not null:
                 return Bound(_agentMenu, row);
             case EntryFieldRow or BuiltInField { ShowsValue: true } when Items() is not null:
@@ -968,6 +998,38 @@ internal sealed class AppCommands : IShellMenus
         (AgentsViewModel Agents, ConnectedAgent Agent)? Its() =>
             Agents() is { Sheet: null } agents && (Target<AgentListRow>()?.Agent ?? agents.Page?.Agent) is { } agent ? (agents, agent) : null;
     }
+
+    // On the project of the sidebar row the menu is on, wherever the person is; else on the one in view.
+    private AppCommand OfProject(string header, Func<EnvProjectViewModel, ICommand> command) => new(
+        header,
+        [],
+        () => _context is ProjectRow row ? row.Vault.CanChange && Unmodal()?.Holds(row) == true : Project() is { } project && command(project).CanExecute(null),
+        () =>
+        {
+            if (_context is ProjectRow row)
+            {
+                Unmodal()?.OnProjectOf(row, project => command(project).Press());
+            }
+            else if (Project() is { } project)
+            {
+                command(project).Press();
+            }
+        });
+
+    // Copy as .env, with the environments of the row's project, as its page's own menu lists them.
+    private AppSubmenu CopyEnvironmentOf(ShellViewModel shell, ProjectRow row) => new(
+        Strings.CopyAsDotEnv,
+        () =>
+        [
+            .. shell.EnvironmentsOf(row).Select(environment => new AppCommand(
+                Core.EntryNameSanitizer.Sanitize(environment).Text,
+                [],
+                () => Unmodal()?.Holds(row) == true,
+                () => Unmodal()?.OnProjectOf(row, project => _ = project.Copy.CopyAsync(environment)))),
+        ])
+    {
+        Icon = "copy",
+    };
 
     private SettingsViewModel? Settings() => Unmodal()?.Content as SettingsViewModel;
 

@@ -32,7 +32,7 @@ Some cards offer no Always allow:
 
 - replacing a value, and expiring, trashing or deleting an item
 - a value you type for a key keypaste doesn't hold
-- two to four values at once
+- several values at once
 
 ## The record
 

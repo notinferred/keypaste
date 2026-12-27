@@ -1,4 +1,3 @@
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Online;
@@ -46,14 +45,8 @@ public sealed partial class SessionEditor
             return unsaveable;
         }
 
-        var check = TerminalEdits.Check(vault, edit, new EditScene(_clock.GetUtcNow()));
-
-        if (check.Refusal is { } refusal)
-        {
-            return Refused(AuditMethod.InvalidRequest, Said(refusal), refusal.Kind);
-        }
-
-        var (allowed, method, why) = await ConfirmAsync(TerminalEditPrompt.For(edit, check.Preview!), cancellationToken).ConfigureAwait(false);
+        var asking = new Asking(this, edit, lifetime);
+        var (allowed, method, why) = await ConfirmAsync(edit.Subject, asking.Prompt, "make the change in the keypaste app", cancellationToken).ConfigureAwait(false);
 
         if (!lifetime.IsLive || waiting.IsCancellationRequested)
         {
@@ -65,9 +58,19 @@ public sealed partial class SessionEditor
             return Refused(method, why);
         }
 
+        if (asking.Told() is { } told)
+        {
+            return told;
+        }
+
         if (!lifetime.TryCommitAfter(waiting))
         {
             return Withdrawn(lifetime);
+        }
+
+        if (!TerminalEdits.IsAsShown(vault, edit, asking.Scene, asking.Preview!))
+        {
+            return Refused(AuditMethod.VaultChanged, $"a person allowed it, and then: {TerminalEdits.ChangedWhileAsked}", EditRefusalKind.Conflict);
         }
 
         if (!record(new EditReply(AuditDecision.Granted, AuditMethod.Prompt, "a person allowed it")))
@@ -75,9 +78,10 @@ public sealed partial class SessionEditor
             return Refused(AuditMethod.Failed, LoggedWrite.Unrecorded);
         }
 
+        // By their permanent IDs from here on, whatever is renamed meanwhile.
         var reply = edit is CreateShare create
-            ? await CreateAsync(lifetime, shares, vault, create, check.Preview!.Entry!, terminal).ConfigureAwait(false)
-            : await RevokeAsync(ServiceFor(lifetime, shares), vault, (RevokeShare)edit).ConfigureAwait(false);
+            ? await CreateAsync(lifetime, shares, vault, create, asking.Preview!.Entry!, terminal).ConfigureAwait(false)
+            : await RevokeAsync(ServiceFor(lifetime, shares), vault, new RevokeShare(asking.Preview!.Items[0])).ConfigureAwait(false);
 
         if (reply.Done is { } done)
         {

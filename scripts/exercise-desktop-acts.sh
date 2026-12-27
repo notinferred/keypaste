@@ -157,10 +157,17 @@ evidence_field() {
   got="$(fact_of "$1" field field_sha256)"
   want="$(fact_of "$1" setup value1_sha256)"
   if ! measured "$saved"; then contradict 'Return kept the new field and the vault file did not change'
+  elif unread "$got"; then :
   elif [ -z "$got" ] || [ "$got" = absent ]; then contradict "the vault, read through the CLI, holds no $FIELD on $ENTRY_FIELD"
   elif [ "$got" != "$want" ]; then contradict "the CLI reads a $FIELD whose SHA-256 is $got, not the typed value's $want"
   else pass "the CLI reads the value typed into the item's pane from $ENTRY_FIELD's $FIELD field"
   fi
+}
+
+# unread <what the CLI read>: whether the CLI could not read, which leaves the act unreached and never contradicts it.
+unread() {
+  [[ $1 == *unread* ]] || return 1
+  result=unreached why="the CLI could not read the vault: ${1#unread: }"
 }
 
 evidence_notes_flag() {
@@ -170,6 +177,7 @@ evidence_notes_flag() {
   want="$(fact_of "$1" setup note_sha256)"
   notes="$(fact_of "$1" notes-flag notes_hold_line)"
   if ! measured "$moved"; then contradict 'Move to a field completed and the vault file did not change'
+  elif unread "$got"; then :
   elif [ "$got" != "$want" ]; then contradict "after the move the CLI reads ${got:-no} $NOTE_KEY on $ENTRY_NOTES, not the note's value ($want)"
   elif [ "$notes" = true ]; then contradict "the notes still hold the $NOTE_KEY= line after the move"
   elif [ "$notes" != false ]; then result=unreached; why="KeePassXC could not read the notes after the move: $notes"
@@ -199,6 +207,7 @@ evidence_edit_rerun() {
   old="$(fact_of "$1" setup value1_sha256)"
   new="$(fact_of "$1" setup value2_sha256)"
   if ! measured "$replaced"; then contradict "Return kept the edit and the vault file did not change"
+  elif unread "$stored"; then :
   elif [ "$stored" != "$new" ]; then contradict "after the edit was kept the CLI reads a $FIELD whose SHA-256 is ${stored:-nothing}, not the new value's"
   elif [ "$got" = "$old" ]; then contradict 'the next run'\''s child still received the old value'
   elif [ "$got" != "$new" ]; then contradict "the next run's child received a $FIELD whose SHA-256 is ${got:-nothing}, not the new value's"
@@ -231,6 +240,7 @@ evidence_approve_deny() {
   elif [ "$(fact_of "$d" approve-deny early_invoke)" != 'open none' ]; then
     contradict "an invoke on Allow once within $early ms of the card appearing answered it: the card and the audit log read '$(fact_of "$d" approve-deny early_invoke)', not 'open none'"
   elif [ "$(fact_of "$d" approve-deny allow_error)" != false ]; then contradict 'the request allowed once came back as an error'
+  elif unread "$expected"; then :
   elif [ "$allowed" != "$expected" ]; then contradict "the client received a value whose SHA-256 is ${allowed:-none}, not the field's $expected"
   elif [ "$(fact_of "$d" approve-deny allow_audit)" != granted/prompt ]; then
     contradict "the audit log records the allowed request as $(fact_of "$d" approve-deny allow_audit), not granted/prompt"
@@ -254,7 +264,8 @@ evidence_restore() {
   before="$(fact_of "$d" restore fingerprint_before)"
   after="$(fact_of "$d" restore fingerprint_after)"
   match="$(fact_of "$d" restore backup_match)"
-  if [ "$revision" != "$(fact_of "$d" setup value1_sha256)" ]; then
+  if unread "$revision" || unread "$before" || unread "$after"; then :
+  elif [ "$revision" != "$(fact_of "$d" setup value1_sha256)" ]; then
     contradict "after the revision was restored the CLI reads a $FIELD whose SHA-256 is ${revision:-nothing}, not the earlier value's"
   elif [ "$(fact_of "$d" restore deleted_listed)" != false ]; then contradict "$ENTRY_SCRATCH was still listed outside the Trash once deleted"
   elif [ "$(fact_of "$d" restore restored_listed)" != true ]; then contradict "$ENTRY_SCRATCH, restored from Trash, is not listed where it was"
@@ -568,15 +579,33 @@ deny_left_card() {
 
 # --- the vault through the CLI --------------------------------------------------------------------
 
-# field_hash <item> <field> [vault] [password]: the SHA-256 of the field's value as the CLI reads it, or absent.
+# field_hash <item> <field> [vault] [password]: the SHA-256 of the field's value as the CLI reads it, absent when the CLI says
+# the item or the field isn't there, or unread: and its words when it could not read.
 field_hash() {
-  local value
-  if value="$(printf '%s\n' "${4:-$PASSWORD}" | "$KP" get "$1" --field "$2" --reveal --vault "${3:-$VAULT_NATIVE}" 2> /dev/null | tr -d "$CR")" \
-    && [ -n "$value" ]; then
+  local value said code=0
+  said="$(mktemp)"
+  value="$(printf '%s\n' "${4:-$PASSWORD}" | "$KP" get "$1" --field "$2" --reveal --vault "${3:-$VAULT_NATIVE}" 2> "$said" | tr -d "$CR")" || code=$?
+  if [ "$code" = 0 ] && [ -n "$value" ]; then
     sha256_text "$value"
-  else
+  elif [ "$code" = 0 ] || grep -E "has no field '|: no item '" "$said" > /dev/null; then
     echo absent
+  else
+    echo "unread: $(tr -d "$CR" < "$said" | tail -n 1)"
   fi
+  rm -f "$said"
+}
+
+# field_appears <item> <field> [seconds]: field_hash once the field is there, or what it last said after the seconds, 30 unless given.
+field_appears() {
+  local read end
+  end=$((SECONDS + ${3:-30}))
+  while :; do
+    read="$(field_hash "$1" "$2")"
+    case "$read" in absent | unread:*) ;; *) break ;; esac
+    [ "$SECONDS" -lt "$end" ] || break
+    sleep 0.5
+  done
+  printf '%s\n' "$read"
 }
 
 # listed <item> [vault]: whether the CLI lists the item outside the recycle bin.
@@ -1146,7 +1175,8 @@ act_notes_flag() {
   # A row whose notes hold one key is headed by the key.
   attempt flagged drive find "$NOTE_KEY" || return 1
   saved moved_ms move drive invoke "id:MoveToFields:$ENTRY_NOTES" || return 1
-  fact field_sha256 "$(field_hash "$ENTRY_NOTES" "$NOTE_KEY")"
+  # The first change of the file may be a save the app still had waiting, so the move is over only once the field is there.
+  fact field_sha256 "$(field_appears "$ENTRY_NOTES" "$NOTE_KEY")"
   fact notes_hold_line "$(notes_hold_line)"
 }
 
@@ -1586,6 +1616,13 @@ selftest() {
   set_fact notes-kept notes-flag notes_hold_line true
   passing notes-unread
   set_fact notes-unread notes-flag notes_hold_line 'unread: no such entry'
+  passing field-unread
+  set_fact field-unread notes-flag field_sha256 'unread: keypaste get: the vault is locked'
+  set_fact field-unread edit-rerun field_sha256 'unread: keypaste get: the vault is locked'
+  passing field-absent
+  set_fact field-absent notes-flag field_sha256 absent
+  passing backup-unread
+  set_fact backup-unread restore fingerprint_after 'field=unread: keypaste get: the vault is locked scratch=true note=c3'
   passing child-unset
   set_fact child-unset project-run child_field_sha256 unset
   passing refusal-ignored
@@ -1668,6 +1705,10 @@ selftest() {
   expect field-unsaved field contradiction 'did not change'
   expect notes-kept notes-flag contradiction 'still hold'
   expect notes-unread notes-flag unreached 'could not read'
+  expect field-unread notes-flag unreached 'the vault is locked'
+  expect field-unread edit-rerun unreached 'the vault is locked'
+  expect field-absent notes-flag contradiction 'reads absent'
+  expect backup-unread restore unreached 'could not read'
   expect child-unset project-run contradiction 'without ACTS_TOKEN'
   expect child-unset edit-rerun unreached
   expect refusal-ignored project-run contradiction 'refused started its child'
@@ -1702,6 +1743,35 @@ selftest() {
   expect aes-kdf first-run pass
   expect skipped project-run unreached 'never attempted'
   expect skipped edit-rerun unreached 'project-run did not pass'
+
+  # A CLI that answers from a file: one answer a line, exit code, then words, the last one again and again.
+  cat > "$work/kp" <<'STUB'
+#!/usr/bin/env bash
+cat > /dev/null
+IFS=' ' read -r code words < "$0.says"
+if [ "$(wc -l < "$0.says")" -gt 1 ]; then tail -n +2 "$0.says" > "$0.next" && mv "$0.next" "$0.says"; fi
+if [ "$code" = 0 ]; then printf '%s\n' "$words"; else printf '%s\n' "$words" >&2; fi
+exit "$code"
+STUB
+  chmod +x "$work/kp"
+  # reads <what it must say> <command and arguments> with the answers on stdin.
+  reads() {
+    local want="$1" got
+    shift
+    cat > "$work/kp.says"
+    cases=$((cases + 1))
+    got="$(KP="$work/kp" PASSWORD=pw VAULT_NATIVE=vault "$@")"
+    [ "$got" = "$want" ] || { failures=$((failures + 1)); echo "  $*: got '$got', wanted '$want'" >&2; }
+  }
+  local missing="3 keypaste get: 'notes' has no field 'KEY'" locked='4 keypaste get: wrong master password'
+  reads "$(sha256_text moved)" field_hash notes KEY <<< '0 moved'
+  reads absent field_hash notes KEY <<< "$missing"
+  reads absent field_hash notes KEY <<< "3 keypaste get: no item 'notes'"
+  reads 'unread: keypaste get: wrong master password' field_hash notes KEY <<< "$locked"
+  reads 'unread: no vault at vault' field_hash notes KEY <<< '3 no vault at vault'
+  reads "$(sha256_text moved)" field_appears notes KEY <<< "$missing"$'\n'"$locked"$'\n''0 moved'
+  reads absent field_appears notes KEY 1 <<< "$missing"
+  reads 'unread: keypaste get: wrong master password' field_appears notes KEY 1 <<< "$locked"
 
   expect_run all-pass accepted
   expect_run person accepted

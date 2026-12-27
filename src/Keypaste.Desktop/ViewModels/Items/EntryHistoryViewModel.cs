@@ -138,8 +138,14 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
     internal bool ShowsEmptyNote => IsOpen && _read && Rows.Count == 0;
 
     /// <summary>What the note says when the entry has no earlier values.</summary>
-    internal string EmptyNote =>
-        $"No earlier values yet. When you change {_owner.DisplayTitle}, the value it replaces is kept here.";
+    internal string EmptyNote => KeepsNext
+        ? $"No earlier values yet. When you change {_owner.DisplayTitle}, the value it replaces is kept here."
+        : HistoryWords.WontKeepSentence;
+
+    /// <summary>Whether the item's next change, a restore included, keeps the version it has now.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyNote))]
+    internal partial bool KeepsNext { get; private set; } = true;
 
     /// <summary>Which revision is revealed, named by its time. Never by its value.</summary>
     internal string RevealedWhen => Revealed?.When ?? string.Empty;
@@ -192,6 +198,7 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         {
             revisions = vault.ReadHistory(_owner.Name);
             versions = vault.ReadVersions(_owner.Name);
+            KeepsNext = vault.KeepsNextRevision(_owner.Name);
         }
         catch (VaultException e)
         {
@@ -338,7 +345,14 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         // The revision's own title: restoring one from before a rename renames the entry back.
         var restored = new EntryName(_owner.GroupPath, row.Title) { Uuid = _owner.Name.Uuid };
         var owner = _owner.Name;
-        var write = await _session.WriteAsync(vault => TryRestore(vault, owner, row, confirmed), attempt => attempt.Outcome == RevisionRestore.Restored, DroppedEdit.Of(_session.Identity, owner)).ConfigureAwait(true);
+        ReplacedVersions? replaced = null;
+        var write = await _session.WriteAsync(
+            vault =>
+            {
+                replaced = ReplacedVersions.Of(vault, owner);
+                return TryRestore(vault, owner, row, confirmed);
+            },
+            attempt => attempt.Outcome == RevisionRestore.Restored, DroppedEdit.Of(_session.Identity, owner)).ConfigureAwait(true);
 
         if (write.Problem("restore this again") is { } problem)
         {
@@ -371,6 +385,11 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         Revealed = null;
         Selected = null;
         _owner.Report(null);
+
+        if (_session.HasLost(replaced))
+        {
+            _owner.TellHistoryLost();
+        }
 
         // Last, because the screen answers a restored title by rebuilding this pane, which disposes
         // the object this call is running on.

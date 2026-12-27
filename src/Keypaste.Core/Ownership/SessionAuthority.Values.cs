@@ -59,7 +59,7 @@ public sealed partial class SessionAuthority
 
         return await FinishedLaterAsync(
             connectionId,
-            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, Waits = true }),
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, Waits = true }),
             request.Reason,
             request.Waits,
             DecidedAsync,
@@ -83,7 +83,7 @@ public sealed partial class SessionAuthority
             }
 
             var decided = await JudgedAsync(
-                Requester.Agent(request.ClientLabel, request.ClientName),
+                AgentOn(connectionId, request.ClientLabel, request.ClientName),
                 lifetime,
                 Refused,
                 reply => reply is { Method: AuditMethod.VaultChanged, Recorded: false },
@@ -168,7 +168,7 @@ public sealed partial class SessionAuthority
                 return Refused(AuditMethod.VaultChanged, "it was given a value meanwhile; ask for it again");
             }
 
-            LateAsk.Current = Late(connectionId, finishes: false, Hashed(ApproverProtocol.Encode(held with { Session = string.Empty, Reason = string.Empty })), request.Reason, request.Waits);
+            LateAsk.Current = Late(connectionId, finishes: false, Hashed(ApproverProtocol.Encode(held with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null })), request.Reason, request.Waits);
             var released = await RequestThroughAsync(
                 held,
                 connectionId,

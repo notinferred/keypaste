@@ -610,6 +610,8 @@ public static class RequestRecords
     /// <param name="session">The unlocked session that answered, or null.</param>
     /// <param name="vault">The vault's identity key, or null when none was named.</param>
     /// <param name="created">Whether the edit made the item, which a set's own values cannot say.</param>
+    /// <param name="isTold">Whether nothing changed and the person let the terminal be told why.</param>
+    /// <param name="tellsProject">Whether what the terminal was told says the project named is in the vault.</param>
     /// <returns>The record to append.</returns>
     public static AuditRecord Edit(
         AuditClient client,
@@ -618,10 +620,14 @@ public static class RequestRecords
         AuditMethod method,
         string? session,
         string? vault,
-        bool created = false)
+        bool created = false,
+        bool isTold = false,
+        bool tellsProject = false)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(edit);
+
+        edit = edit is SetDetails either ? either.Settled(created) : edit;
 
         var (target, field, summary) = edit switch
         {
@@ -647,7 +653,8 @@ public static class RequestRecords
             _ => (string.Empty, null, "an edit"),
         };
 
-        AuditPlace? place = edit switch
+        // A place gets its IDs only when the vault holds it, so a line any program can read carries them only when the answer said so.
+        AuditPlace? place = decision != AuditDecision.Granted && !tellsProject ? null : edit switch
         {
             EnvSetKey env => new(env.Project, env.Environment),
             EnvRemoveKey env => new(env.Project, env.Environment),
@@ -669,45 +676,7 @@ public static class RequestRecords
             },
             Decision = decision,
             Method = method,
-            Reason = EntryNameSanitizer.SanitizeProse($"keypaste {edit.Verb} {summary}", AuditArgs.ReasonExcerptLength).Text,
-            Session = session,
-            Vault = vault,
-        };
-    }
-
-    /// <summary>The line for a terminal's question whether an item exists.</summary>
-    /// <param name="client">Who asked: <c>keypaste</c> in a terminal.</param>
-    /// <param name="name">The item the terminal named, kept as it typed it.</param>
-    /// <param name="reply">The answer, or why there was none.</param>
-    /// <param name="session">The unlocked session that answered, or null.</param>
-    /// <param name="vault">The vault's identity key, or null when none was named.</param>
-    /// <returns>The record to append: granted and <see cref="AuditMethod.LookedUp"/> for an answer, which releases nothing else.</returns>
-    public static AuditRecord ItemLookup(AuditClient client, EntryName name, ItemExistsReply reply, string? session, string? vault)
-    {
-        ArgumentNullException.ThrowIfNull(client);
-        ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(reply);
-
-        var said = reply.Exists switch
-        {
-            true => "it does",
-            false => "it does not",
-            null => $"not answered: {reply.Reason}",
-        };
-
-        return new AuditRecord
-        {
-            Tool = AuditTools.ItemExists,
-            Request = AuditRequest.CurrentOrNew,
-            Client = client,
-            Args = new AuditArgs
-            {
-                Entry = EntryNameSanitizer.SanitizePath(TerminalEdit.PathOf(name), maximumLength: AuditArgs.EntryLength).Text,
-                EntryKind = EntryAddressKind.Path,
-            },
-            Decision = reply.Exists is null ? AuditDecision.Denied : AuditDecision.Granted,
-            Method = reply.Method,
-            Reason = EntryNameSanitizer.SanitizeProse($"a terminal asked whether the item exists: {said}", AuditArgs.ReasonExcerptLength).Text,
+            Reason = EntryNameSanitizer.SanitizeProse($"{(isTold ? "nothing changed, and the terminal was told why: " : string.Empty)}keypaste {edit.Verb} {summary}", AuditArgs.ReasonExcerptLength).Text,
             Session = session,
             Vault = vault,
         };

@@ -276,7 +276,7 @@ public sealed class RoutedAttachmentTests : IDisposable
     [Theory]
     [InlineData("rm", "Work/absent", "keypaste rm: no item 'Work/absent'")]
     [InlineData("rm", "Work/github", "keypaste rm: 'Work/github' has no attachment 'notes.txt'")]
-    public async Task A_missing_item_or_attachment_is_refused_by_the_app_in_the_verbs_words(string verb, string item, string said)
+    public async Task A_missing_item_or_attachment_is_said_in_the_verbs_words_once_allowed(string verb, string item, string said)
     {
         var before = File.ReadAllBytes(_harness.VaultPath);
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
@@ -286,7 +286,7 @@ public sealed class RoutedAttachmentTests : IDisposable
             verb == "set" ? Run("set", item, "--attach", Written("notes.txt", [1])) : Run("rm", item, "--attachment", "notes.txt"));
 
         Assert.Contains(said, _harness.Err, StringComparison.Ordinal);
-        Assert.Equal(0, owner.Channel.EditsAsked);
+        Assert.Equal(1, owner.Channel.EditsAsked);
         Assert.Equal(0, owner.StagedFiles);
         Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
     }

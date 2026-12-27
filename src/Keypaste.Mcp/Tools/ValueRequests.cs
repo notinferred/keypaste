@@ -140,7 +140,7 @@ internal sealed class KeyAsk(Asker asker, KeyAddress address, EnvReference key, 
         RequestRecords.Value(asker.Client, Asked.Where, Asked.Named, Reason, verdict.Decision, verdict.Method, verdict.Reason, null, null, asker.Exposure, verdict.Session, vaultKey);
 }
 
-/// <summary>Two to four values asked for on one card, which the person allows whole or denies whole.</summary>
+/// <summary>Several values asked for on one card, which the person allows whole or denies whole.</summary>
 internal sealed class SetAsk(Asker asker, IReadOnlyList<KeyAddress> addresses, string reason) : ReadRequest(reason)
 {
     // A project's key stands under its reference until the vault is chosen and says which item holds it.
@@ -183,7 +183,10 @@ internal sealed class SetAsk(Asker asker, IReadOnlyList<KeyAddress> addresses, s
 
         if (Unanswered(route, outcome, refusal, reply is null ? null : (reply.Recorded, reply.Session), keepsLate: false, cancellationToken) is { } unanswered)
         {
-            return unanswered;
+            // An app from before the person could allow more than the default drops such a request unread.
+            return outcome == ApproverOutcome.Failed && reply is null && unanswered.Method == AuditMethod.Failed && _items.Count > SetRequestRules.DefaultFields
+                ? unanswered with { Refusal = ToolText.ManyUnanswered }
+                : unanswered;
         }
 
         if (reply!.Decision != AuditDecision.Granted)

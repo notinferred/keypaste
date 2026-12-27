@@ -295,10 +295,10 @@
   <x:Double x:Key="KpCardFactGap">8</x:Double>
   <x:Double x:Key="KpCardFactRowGap">5</x:Double>
   <x:Double x:Key="KpCardFactLabelWidth">72</x:Double>
-  <!-- An edit's changes: two lines at the diff's 1.6 line height inside its padding and line. -->
+  <!-- An edit's changes: as many as six lines at the diff's 1.6 line height inside its padding. -->
   <x:Double x:Key="KpCardChangeLineHeight">20</x:Double>
   <Thickness x:Key="KpCardChangesPad">10,8</Thickness>
-  <x:Double x:Key="KpCardChangesHeight">58</x:Double>
+  <x:Double x:Key="KpCardChangesMaxHeight">136</x:Double>
   <x:Double x:Key="KpCardIconGap">6</x:Double>
   <x:Double x:Key="KpCardOptionsMaxHeight">170</x:Double>
   <Thickness x:Key="KpCardOptionPad">10,0</Thickness>
@@ -347,7 +347,10 @@
   <x:Double x:Key="KpAgentCardOptionSmallMostWidth">180</x:Double>
   <x:Double x:Key="KpAgentCardEntryHeight">34</x:Double>
   <x:Double x:Key="KpAgentCardDetailsMostHeight">218</x:Double>
+  <!-- Six values and the agent, a row of 48 each, which leaves the card inside a screen 720 high and its task bar. -->
+  <x:Double x:Key="KpAgentCardSeveralMostHeight">336</x:Double>
   <Thickness x:Key="KpAgentCardDetailsNameMargin">0,0,12,0</Thickness>
+  <Thickness x:Key="KpAgentCardKeyPad">14,6,14,6</Thickness>
   <Thickness x:Key="KpAgentCardNoteMargin">0,6,0,0</Thickness>
   <x:Double x:Key="KpAgentCardMenuWidth">270</x:Double>
   <x:Double x:Key="KpAgentCardMenuTextMostWidth">290</x:Double>
@@ -1377,4 +1380,11 @@
   <x:Double x:Key="KpAgentsDash">2</x:Double>
   <Thickness x:Key="KpAgentsRing">2</Thickness>
   <Thickness x:Key="KpAgentsCellPad">14,0</Thickness>
+  <!-- The tray's mark while requests wait: the part of the mark's own box the bundled tray images fill, and in its units the radius of the number's
+       disc, which touches the box's right and bottom, the gap cut around it, and the text of one digit and of 9+. -->
+  <Rect x:Key="KpTrayMarkBox">0.863,1.376,32.273,32.273</Rect>
+  <x:Double x:Key="KpTrayDiscRadius">8.2</x:Double>
+  <x:Double x:Key="KpTrayDiscGap">1.5</x:Double>
+  <x:Double x:Key="KpTrayDigitText">13.5</x:Double>
+  <x:Double x:Key="KpTrayMoreText">10.5</x:Double>
 </ResourceDictionary>

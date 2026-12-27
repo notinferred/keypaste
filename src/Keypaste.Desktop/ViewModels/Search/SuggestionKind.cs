@@ -7,6 +7,10 @@ internal enum SuggestionKind
     Item,
     Folder,
     SmartGroup,
+    Project,
+
+    /// <summary>One environment of a project.</summary>
+    Environment,
     Tag,
     Website,
     Search,

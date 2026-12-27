@@ -29,7 +29,7 @@ internal sealed partial class KeePassInterop
         Dictionary<PwUuid, BaseEntry> entries = new();
         foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
         {
-            entries[entry.Uuid] = new BaseEntry(entry.ParentGroup.Uuid, entry.LocationChanged, digests.Of(entry), IsRecycled(entry, bin), digests.OfHistoryCopy(entry));
+            entries[entry.Uuid] = new BaseEntry(entry.ParentGroup.Uuid, entry.LocationChanged, digests.Of(entry), IsRecycled(entry, bin), digests.OfHistoryCopy(entry), [.. entry.History.Where(version => version.IsKeptVersion).Select(digests.Of)]);
         }
 
         return new MergeBase(key, groups, entries, Deletions(_database), _database.RootGroup.CustomData.Get(SmartGroups.CustomDataKey));
@@ -126,8 +126,8 @@ internal sealed partial class KeePassInterop
     /// <param name="Recycled">Whether it was in the recycle bin.</param>
     internal abstract record BaseRecord(PwUuid Parent, DateTime LocationChanged, byte[] Digest, bool Recycled);
 
-    /// <summary>One entry as the base keeps it, with its digest as the version KeePassXC would keep of it.</summary>
-    internal sealed record BaseEntry(PwUuid Parent, DateTime LocationChanged, byte[] Digest, bool Recycled, byte[] HistoryCopyDigest)
+    /// <summary>One entry as the base keeps it, with its digest as the version KeePassXC would keep of it and those of the versions a merge had kept in its history.</summary>
+    internal sealed record BaseEntry(PwUuid Parent, DateTime LocationChanged, byte[] Digest, bool Recycled, byte[] HistoryCopyDigest, IReadOnlyList<byte[]> Kept)
         : BaseRecord(Parent, LocationChanged, Digest, Recycled);
 
     /// <summary>One group as the base keeps it, with when it was last changed, which an edit of an item in it dates too, and its digest without that date or what viewing it changes.</summary>
@@ -703,7 +703,27 @@ internal sealed partial class KeePassInterop
             HiddenNotes? hiddenNotes = equal || byTime || (onlyTheirs && !followsMine) ? MergedHiddenNotes(mine, theirs) : null;
             FormerNames? formerNames = byTime ? FormerNamesOf(mine).With(FormerNamesOf(theirs)) : null;
 
-            // Each of this copy's versions the file lacks goes after the last version both hold that came before it, so one the file trimmed stays earliest.
+            // A merge's mark lasts until the item's next edit, in either copy: this one's took it off, and the file's has the base's version in its history.
+            bool Spent(byte[] digest) => known is not null && known.Kept.Any(kept => Same(kept, digest))
+                && (followsMine || !mine.History.Any(version => version.IsKeptVersion && Same(DigestOfVersion(version), digest)));
+
+            for (int position = 0; position < theirCount; position++)
+            {
+                if (history[position].Kept && Spent(history[position].Digest))
+                {
+                    Unmark(history[position].Entry);
+                    history[position] = history[position] with { Kept = false };
+                }
+            }
+
+            // Each of this copy's versions the file lacks goes after the last version both hold that came before it, so one the file trimmed
+            // stays earliest. The version the merge displaces is later than all the file kept, though it is in this copy's history already.
+            // With no version in both, only their dates tell which was written last, each copy's own order kept, and what replaced this
+            // copy's current version is later than all of its history.
+            bool apart = !mine.History.Any(version => HeldIn(history, DigestOfVersion(version)));
+            byte[] myCopy = _digests.OfHistoryCopy(mine);
+            PwEntry? replacedMine = apart ? history.Find(held => Same(HistoryCopyDigestOfVersion(held.Entry), myCopy))?.Entry : null;
+            PwEntry? theirLast = history.LastOrDefault()?.Entry;
             int at = 0;
             foreach (PwEntry version in mine.History)
             {
@@ -715,13 +735,25 @@ internal sealed partial class KeePassInterop
                     at = shared + 1;
                     KeepLaterLinks(history[shared].Entry, version);
                 }
-                else if (Hold(history, version, copy: true, kept: false, at))
+                else
                 {
+                    at = displaced is not null && Same(digest, DigestOfVersion(displaced)) ? history.Count
+                        : apart ? Math.Max(at, ByDate(history, version, replacedMine))
+                        : at;
+                    Hold(history, version, copy: true, kept: false, at);
+
+                    if (Spent(digest))
+                    {
+                        Unmark(history[at].Entry);
+                        history[at] = history[at] with { Kept = false };
+                    }
+
                     at++;
                 }
             }
 
-            bool displacedHeld = displaced is not null && Hold(history, displaced, copy: false, kept: true);
+            int afterItsOwn = mineCurrent ? history.FindIndex(held => ReferenceEquals(held.Entry, theirLast)) + 1 : at;
+            bool displacedHeld = displaced is not null && Hold(history, displaced, copy: false, kept: true, apart ? Math.Max(afterItsOwn, ByDate(history, displaced, null)) : null);
 
             if (combination is not null)
             {
@@ -1454,6 +1486,19 @@ internal sealed partial class KeePassInterop
             return true;
         }
 
+        private static void Unmark(PwEntry version)
+        {
+            version.CustomData.Remove(PwEntry.KeptVersionKey);
+            version.CustomData.Remove(PwEntry.LegacyKeptVersionKey);
+        }
+
+        /// <summary>Where a version goes by its date: after the last one dated no later, and before <paramref name="end"/> when given.</summary>
+        private static int ByDate(List<HistoryVersion> history, PwEntry version, PwEntry? end)
+        {
+            int before = end is null ? history.Count : history.FindIndex(held => ReferenceEquals(held.Entry, end));
+            return history.Take(before).ToList().FindLastIndex(held => Second(held.Entry.LastModificationTime) <= Second(version.LastModificationTime)) + 1;
+        }
+
         /// <summary>Gives a version both copies keep the later of the links either kept with it, since KeePassXC 2.7 keeps none and they tell a later reader what the item was in.</summary>
         private static void KeepLaterLinks(PwEntry held, PwEntry version)
         {
@@ -1493,7 +1538,7 @@ internal sealed partial class KeePassInterop
         /// <remarks>
         /// Position is history's order, as the list reads it: the file's versions as the file holds them, this copy's versions the file
         /// lacks each after the last version both hold before it, then the version the merge displaced, so a version stamped by a clock
-        /// that was behind keeps its place.
+        /// that was behind keeps its place. Two histories with no version in both are joined by date instead.
         /// </remarks>
         private void SetHistory(PwEntry entry, List<HistoryVersion> history)
         {

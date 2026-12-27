@@ -431,20 +431,6 @@ public sealed class ApproverClient : IAsyncDisposable
         return ApproverProtocol.Decoded<AttachmentPartReply>(frame, ApproverProtocol.TryDecode);
     }
 
-    /// <summary>Asks the owner whether an item exists, which it answers without asking anybody.</summary>
-    /// <param name="request">The item, and the attachment it is asked under.</param>
-    /// <param name="cancellationToken">Cancels the exchange.</param>
-    /// <returns>The reply, or null when the owner could not be reached or understood, as one that predates the question closes it.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
-    public async ValueTask<ItemExistsReply?> ItemExistsAsync(ItemExistsRequest request, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
-
-        return ApproverProtocol.Decoded<ItemExistsReply>(frame, ApproverProtocol.TryDecode);
-    }
-
     /// <summary>Asks for the secrets an agent's run would inject.</summary>
     /// <param name="request">The program, command, directory, variables and reason.</param>
     /// <param name="cancellationToken">Withdraws the request once it was sent; its reply is still returned.</param>

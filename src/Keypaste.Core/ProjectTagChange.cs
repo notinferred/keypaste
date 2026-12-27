@@ -162,8 +162,8 @@ public sealed record ProjectTagChange(EntryName Entry, IReadOnlyList<string> Tag
 
     private List<string> Sentences()
     {
-        var entry = EntryName.Shown(Entry);
-        var tags = string.Join(", ", Tags.Select(tag => EntryNameSanitizer.Sanitize(tag).Text));
+        var entry = WholeNames.Item(Entry);
+        var tags = string.Join(", ", Tags.Select(WholeNames.Name));
 
         if (Read.Kind == ProjectTagKind.Malformed)
         {
@@ -176,7 +176,7 @@ public sealed record ProjectTagChange(EntryName Entry, IReadOnlyList<string> Tag
             ];
         }
 
-        var environment = EntryNameSanitizer.SanitizePath(Environment!).Text;
+        var environment = WholeNames.Path(Environment!);
 
         if (!Moves)
         {

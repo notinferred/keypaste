@@ -8,7 +8,8 @@ namespace Keypaste.Desktop;
 
 /// <summary>
 /// The icon in the macOS menu bar or the Windows and Linux tray, and its menu as DESIGN draws it: a status row saying what is
-/// unlocked, then Open keypaste, Generate password and Lock, then Settings…, then Quit keypaste.
+/// unlocked and how many requests wait for an answer, then Open keypaste, Generate password and Lock, then Settings…, then Quit keypaste.
+/// While requests wait the icon carries their number, and its tooltip says it; neither ever names one.
 /// </summary>
 internal sealed class AppTray : IDisposable
 {
@@ -24,11 +25,13 @@ internal sealed class AppTray : IDisposable
     private readonly Application _application;
     private readonly Func<bool> _canLock;
     private readonly Func<string> _status;
+    private readonly Func<int> _waiting;
     private readonly NativeMenuItem _state;
     private readonly NativeMenuItem _open;
     private readonly NativeMenuItem _lock;
     private TrayIcon? _icon;
     private bool _darkInk;
+    private int _shown;
 
     /// <param name="application">The application the icon is listed on.</param>
     /// <param name="open">Brings the window forward.</param>
@@ -38,7 +41,8 @@ internal sealed class AppTray : IDisposable
     /// <param name="settings">Opens Settings.</param>
     /// <param name="quit">Quits keypaste.</param>
     /// <param name="status">The status row's words: what is unlocked, or that everything is locked.</param>
-    internal AppTray(Application application, Action open, Action generate, Action lockNow, Func<bool> canLock, Action settings, Action quit, Func<string> status)
+    /// <param name="waiting">How many requests wait for the person's answer.</param>
+    internal AppTray(Application application, Action open, Action generate, Action lockNow, Func<bool> canLock, Action settings, Action quit, Func<string> status, Func<int> waiting)
     {
         ArgumentNullException.ThrowIfNull(application);
         ArgumentNullException.ThrowIfNull(open);
@@ -48,10 +52,12 @@ internal sealed class AppTray : IDisposable
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(quit);
         ArgumentNullException.ThrowIfNull(status);
+        ArgumentNullException.ThrowIfNull(waiting);
 
         _application = application;
         _canLock = canLock;
         _status = status;
+        _waiting = waiting;
 
         // The shortcuts are the app's own, shown as hints; the menu bar's Command is the Mac's, Control elsewhere.
         var command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
@@ -100,8 +106,8 @@ internal sealed class AppTray : IDisposable
         {
             _icon = new TrayIcon
             {
-                Icon = Image(_darkInk),
-                ToolTipText = "keypaste",
+                Icon = Image(),
+                ToolTipText = Says(),
                 Menu = Menu,
             };
 
@@ -141,29 +147,46 @@ internal sealed class AppTray : IDisposable
 
             if (_icon is not null)
             {
-                _icon.Icon = Image(value);
+                _icon.Icon = Image();
             }
         }
     }
 
-    /// <summary>The unboxed mark: a template the menu bar inks on macOS, else the light or dark ink, an ICO of each size on Windows.</summary>
-    private static WindowIcon Image(bool darkInk)
+    /// <summary>The unboxed mark: a template the menu bar inks on macOS, else the light or dark ink, an ICO of each size on Windows; with the number that waits in its corner, if any.</summary>
+    private WindowIcon Image()
     {
-        var ink = darkInk ? "dark" : "light";
-        using var image = AssetLoader.Open(new Uri(
+        var ink = _darkInk ? "dark" : "light";
+        using var image = _shown > 0 ? AppTrayBadge.Image(_darkInk, _shown) : AssetLoader.Open(new Uri(
             OperatingSystem.IsMacOS() ? "avares://keypaste-app/Assets/keypaste-menu-bar.png"
             : OperatingSystem.IsWindows() ? $"avares://keypaste-app/Assets/keypaste-tray-{ink}.ico"
             : $"avares://keypaste-app/Assets/keypaste-tray-{ink}.png"));
-#pragma warning disable RS0030 // The app's own bundled tray mark, never bytes from a vault.
+#pragma warning disable RS0030 // The app's own tray mark, bundled or drawn here, never bytes from a vault.
         return new WindowIcon(image);
 #pragma warning restore RS0030
     }
 
-    /// <summary>Lock is offered only while a vault is open, and the status row says what is unlocked.</summary>
+    // What a pointer resting on the icon sees and a screen reader says of it.
+    private string Says() => _shown > 0 ? UseText.TrayWaiting(_shown) : "keypaste";
+
+    /// <summary>Lock is offered only while a vault is open; the status row says what is unlocked, and it and the icon how many requests wait.</summary>
     internal void Refresh()
     {
+        var waiting = _waiting();
         _lock.IsEnabled = _canLock();
-        _state.Header = _status();
+        _state.Header = waiting > 0 ? $"{_status()} · {UseText.RequestsWaiting(waiting)}" : _status();
+
+        if (_shown == waiting)
+        {
+            return;
+        }
+
+        _shown = waiting;
+
+        if (_icon is not null)
+        {
+            _icon.Icon = Image();
+            _icon.ToolTipText = Says();
+        }
     }
 
     public void Dispose()

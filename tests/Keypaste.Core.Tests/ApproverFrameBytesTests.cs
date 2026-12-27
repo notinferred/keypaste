@@ -276,6 +276,8 @@ public sealed class ApproverFrameBytesTests
                 new FieldWrite("Region", "us-east-1", Type: FieldType.Text, TypeGuessed: true),
                 new FieldWrite("Owner", null),
             ]))),
+        new("EditRequestFrame.set-details-if-new", typeof(EditRequestFrame), () => Edit(
+            new SetDetails(_github, "octocat", null, null, null) { PasswordIfNew = NewSecret.Of("fake-password-3") })),
         new("EditRequestFrame.set-details", typeof(EditRequestFrame), () => Edit(new SetDetails(
             _github,
             "octocat",
@@ -349,12 +351,7 @@ public sealed class ApproverFrameBytesTests
         new("EditReplyFrame.refused", typeof(EditReplyFrame), () => ApproverProtocol.Encode(
             new EditReply(AuditDecision.Denied, AuditMethod.InvalidRequest, "the item already exists") { Recorded = true, Refusal = EditRefusalKind.Conflict })),
 
-        new("ItemExistsRequestFrame", typeof(ItemExistsRequestFrame), () => ApproverProtocol.Encode(
-            new ItemExistsRequest(_github) { Vault = _vault, Session = _session })),
-        new("ItemExistsReplyFrame", typeof(ItemExistsReplyFrame), () => ApproverProtocol.Encode(
-            new ItemExistsReply(true, AuditMethod.Automatic, string.Empty) { Recorded = true })),
-        new("ItemExistsReplyFrame.refused", typeof(ItemExistsReplyFrame), () => ApproverProtocol.Encode(
-            new ItemExistsReply(null, AuditMethod.InvalidRequest, "the item's group is not spelled as the vault stores it") { Recorded = true, Refusal = EditRefusalKind.Invalid })),
+        new("ItemExistsReplyFrame", typeof(ItemExistsReplyFrame), ApproverProtocol.EncodeNoLookup),
 
         new("BrowserPairRequestFrame", typeof(BrowserPairRequestFrame), () => ApproverProtocol.Encode(
             new BrowserPairRequest(_identificationKey) { Vault = _vault, Session = _session })),

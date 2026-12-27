@@ -20,8 +20,9 @@ namespace Keypaste.Cli.Commands;
 /// <c>--username</c>, <c>--url</c> and <c>--notes</c> create the item or set those of the one there, in one edit with
 /// one revision; with <c>--password</c>, which asks for it, or <c>--generate</c> the same edit sets the password too.
 /// A new item is never made without a password, so on one that is not there yet they ask for it as plain <c>set</c>
-/// does. They are not secrets, so they are flags. <c>--password</c> alone is plain <c>set</c>, so a script may always
-/// write it.
+/// does. While the app has the vault, only the person's answer there says whether the item is new, so they ask for a
+/// password that only a new item takes, which Return leaves out. They are not secrets, so they are flags.
+/// <c>--password</c> alone is plain <c>set</c>, so a script may always write it.
 /// </para>
 /// <para>
 /// <c>--field</c>, once or several times, sets custom fields of an item that already exists instead. A new field takes
@@ -41,9 +42,6 @@ internal static class SetCommand
     /// <summary>What a value prompt says when it read nothing, in DESIGN's words, with what to do.</summary>
     internal const string NoValueGiven = "No value given. Type it at the prompt or pipe it in.";
 
-    /// <summary>What an attachment write says when the vault's history limits dropped the revision it made.</summary>
-    private const string _notKept = "too large for this vault's history to keep the item as it was";
-
     private static readonly Argument<string> _item = Syntax.Operand("item", "the item's name, after its group as in work/github if you like");
     private static readonly Option<string> _username = Syntax.Value("--username", "name", "set its username");
     private static readonly Option<string> _url = Syntax.Value("--url", "url", "set its website");
@@ -58,7 +56,7 @@ internal static class SetCommand
         "set",
         "create an item, or change its password or any other part\n\n"
             + "creates the item, or replaces the password of the one already there; the old password stays in its "
-            + "history. the password is asked for, read as one line from stdin, or generated, and never printed; --value-file "
+            + "history where the vault's limits keep it. the password is asked for, read as one line from stdin, or generated, and never printed; --value-file "
             + "takes it, or one --field's value, whole from a file, such as a key of several lines. --username, --url "
             + "and --notes set those; a new item asks for its password too, or with input piped needs --password or --generate, and one already there only with --password. "
             + "--generate makes the password instead, and changes the vault only; change the password at the site or "
@@ -199,16 +197,43 @@ internal static class SetCommand
         }
 
         var asksWhenNew = details && !askPassword && password is null;
-        var readsPassword = fields.Length == 0 && password is null && (!details || askPassword);
+        var gaveIfNew = false;
 
-        // A title only an item already there may have is looked up first, so a new one is refused before its password is read.
-        var mustExist = readsPassword && !Vault.IsCreatable(name, out _);
-        var whenNew = new NewItemRead(name, asked => Creatable(asked) ? ReadNewItem(asked) : null);
-        var readsValue = fromFile is null && recipe is null && (readsPassword || asksWhenNew || fields.Length > 0);
-        var route = new OwnerRoute("set", Read, (done, asked) => EditJson.Write(asked, json, done, Done(done, recipe, asked)))
+        // Asked for whichever the item is, since only the person's answer in the app tells the terminal whether it is new.
+        TerminalEdit? ReadForApp(CliContext asked)
         {
-            WhenNew = asksWhenNew || mustExist ? whenNew : null,
-            ForMoreInput = readsValue ? ValueFile.ForSeveralLines : null,
+            if (!asksWhenNew || !asked.Prompt.IsInteractive)
+            {
+                return Read(asked);
+            }
+
+            asked.Stderr.WriteLine("keypaste set: a new item needs a password too; an item already there keeps its own");
+            using var typed = ReadValue(asked, "Password if it is new, or Return for none: ", canBeNone: true);
+
+            if (typed is null)
+            {
+                return null;
+            }
+
+            gaveIfNew = typed.Value.Length > 0;
+            return gaveIfNew ? new SetDetails(name, username, url, notes, null) { PasswordIfNew = NewSecret.Of(new string(typed.Value)) } : named;
+        }
+
+        var readsPassword = fields.Length == 0 && password is null && (!details || askPassword);
+        var readsValue = fromFile is null && recipe is null && (readsPassword || asksWhenNew || fields.Length > 0);
+        var route = new OwnerRoute("set", ReadForApp, (done, asked) =>
+        {
+            var exit = Done(done, recipe, asked);
+
+            if (gaveIfNew && done.Outcome != EditOutcome.Created)
+            {
+                asked.Stderr.WriteLine($"note: the password you typed was for a new item, so {EditLines.Shown(done.Item)} keeps its own.");
+            }
+
+            return EditJson.Write(asked, json, done, exit);
+        })
+        {
+            ForMoreInput = asksWhenNew ? $"Add --password to pipe a password. {ValueFile.ForSeveralLines}" : readsValue ? ValueFile.ForSeveralLines : null,
         };
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
@@ -256,9 +281,9 @@ internal static class SetCommand
         var exit = done.Outcome switch
         {
             EditOutcome.Created => EditLines.Done(context, $"created {item}", generated),
-            EditOutcome.FieldsSet => EditLines.Done(context, $"set {string.Join(", ", done.Names.Select(EditLines.Named))} on {item}", "the item's earlier state stays in history"),
-            _ when done.Action == EditAction.SetDetails => EditLines.Done(context, $"set {Parts(done.Names)} on {item}", generated, "the item's earlier state stays in history"),
-            _ => EditLines.Done(context, $"updated {item}", generated, "the old value stays in history"),
+            EditOutcome.FieldsSet => EditLines.Done(context, $"set {string.Join(", ", done.Names.Select(EditLines.Named))} on {item}", EditLines.Kept(done, "the item's earlier state stays in history")),
+            _ when done.Action == EditAction.SetDetails => EditLines.Done(context, $"set {Parts(done.Names)} on {item}", generated, EditLines.Kept(done, "the item's earlier state stays in history")),
+            _ => EditLines.Done(context, $"updated {item}", generated, EditLines.Kept(done, "the old value stays in history")),
         };
 
         // KeePassXC would make this item, so keypaste does, and says what it costs: from here on nothing can address
@@ -383,7 +408,7 @@ internal static class SetCommand
     }
 
     /// <summary>Reads the value from a hidden prompt, twice when a person is typing, or once from stdin.</summary>
-    private static SecretBuffer? ReadValue(CliContext context, string prompt = "Value: ", string confirm = "Confirm value: ")
+    private static SecretBuffer? ReadValue(CliContext context, string prompt = "Value: ", string confirm = "Confirm value: ", bool canBeNone = false)
     {
         if (!WholeInput.TryRead(context, "set", prompt, ValueFile.ForSeveralLines, out var first))
         {
@@ -396,7 +421,7 @@ internal static class SetCommand
             return null;
         }
 
-        if (!context.Prompt.IsInteractive)
+        if (!context.Prompt.IsInteractive || (canBeNone && first.Value.Length == 0))
         {
             return first;
         }
@@ -493,9 +518,9 @@ internal static class SetCommand
 
         return done.Outcome switch
         {
-            EditOutcome.AttachmentReplaced => EditLines.Done(context, $"replaced {shown} on {EditLines.Shown(done.Item)}", size, done.HistoryDropped ? _notKept : "what it held stays in history"),
+            EditOutcome.AttachmentReplaced => EditLines.Done(context, $"replaced {shown} on {EditLines.Shown(done.Item)}", size, EditLines.Kept(done, "what it held stays in history")),
             EditOutcome.Created => EditLines.Done(context, $"created {EditLines.Shown(done.Item)} holding {shown}", size),
-            _ => EditLines.Done(context, $"attached {shown} to {EditLines.Shown(done.Item)}", size, done.HistoryDropped ? _notKept : null),
+            _ => EditLines.Done(context, $"attached {shown} to {EditLines.Shown(done.Item)}", size),
         };
     }
 

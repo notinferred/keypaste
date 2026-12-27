@@ -32,7 +32,7 @@ Agents search titles, groups, tags and websites and see each field's name and ty
 
 ### One field per release
 
-A release carries one field, in the form its type allows, such as a one-time code's current code only, or a linked set of up to four that you allowed whole; a reference gives its source's value only as far as the settings for both allow.
+A release carries one field, in the form its type allows, such as a one-time code's current code only, or a linked set that you allowed whole, up to four unless you change it, at most six; a reference gives its source's value only as far as the settings for both allow.
 
 **Limits →** A variable holding `{PASSWORD}` carries that password under its own name: [T-8](../THREATS.md#t-8--only-the-requested-field-leaves-and-only-on-one-path), [T-53](../THREATS.md#t-53--what-two-items-of-one-name-did-is-recorded-under-the-name-they-share), [T-56](../THREATS.md#t-56--a-linked-set-rides-one-approval).
 

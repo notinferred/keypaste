@@ -46,6 +46,9 @@ public sealed class AgentAccess : IAgentSight
 
     internal AgentRules Rules { get; }
 
+    /// <summary>How many values it may ask for in one request: never more than the default for an agent without a name, nor while the rules the person set can't be followed.</summary>
+    internal int MostTogether => Math.Min(Linked.Sentences.MostTogether(Who), Who.Name is null || Rules.AsksUnlessBlocked ? SetRequestRules.DefaultFields : SetRequestRules.MaximumFields);
+
     /// <summary>Whether the person connected it in this vault; an agent without a name counts as all agents do.</summary>
     internal bool IsConnected { get; }
 

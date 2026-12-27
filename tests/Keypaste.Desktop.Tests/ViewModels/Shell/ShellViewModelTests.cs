@@ -383,7 +383,7 @@ public sealed class ShellViewModelTests : IDisposable
         using var shell = Shell();
 
         Assert.Equal("2", ((PlaceRow)shell.Place(ItemPlace.All)).Count);
-        Assert.Equal([new ProjectRow("billing")], shell.Projects);
+        Assert.Equal([new ProjectRow(shell.VaultInView, "billing")], shell.Projects);
     }
 
     /// <summary>
@@ -419,7 +419,7 @@ public sealed class ShellViewModelTests : IDisposable
 
         using var shell = new ShellViewModel(session, fixture.Home, authority: null, clock: _clock);
 
-        Assert.Equal([new ProjectRow("acme"), new ProjectRow("shop")], shell.Projects);
+        Assert.Equal([new ProjectRow(shell.VaultInView, "acme"), new ProjectRow(shell.VaultInView, "shop")], shell.Projects);
 
         shell.SelectedSidebarRow = shell.ProjectRowNamed("acme");
         var env = Assert.IsType<EnvSetsViewModel>(shell.Content);

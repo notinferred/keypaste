@@ -158,7 +158,8 @@ public static class ValueSaves
             vault.MarkAgentCreated(created, request.ClientLabel);
         }
 
-        return result;
+        // An item made here in two edits had no version before them.
+        return now.Creates ? result with { Done = result.Done! with { HistoryDropped = false }, Replaced = null } : result;
     }
 
     /// <summary>The edits that save a value at the request's place, in order.</summary>

@@ -399,6 +399,12 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
             return;
         }
 
+        // A project opened from elsewhere, such as its sidebar row, takes the form's place; one with something typed was asked about first.
+        if (IsAdding)
+        {
+            CancelAdd();
+        }
+
         EnvProjectViewModel? opened = null;
         OpenProject = opened = new EnvProjectViewModel(
             _session,

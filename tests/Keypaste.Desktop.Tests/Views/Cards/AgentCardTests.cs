@@ -7,8 +7,10 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
@@ -519,6 +521,84 @@ public sealed class AgentCardTests
 
         Rect PlaceOf(Control control) => new(control.TranslatePoint(default, row)!.Value, control.Bounds.Size);
     }
+
+    /// <summary>What decides the most values a person can let an agent ask for at once: each is on the card without scrolling, and the card fits a screen of 1280 by 720 with a task bar.</summary>
+    [Theory]
+    [InlineData(3)]
+    [InlineData(SetRequestRules.DefaultFields)]
+    [InlineData(SetRequestRules.MaximumFields)]
+    public Task Every_value_one_yes_gives_is_seen_without_scrolling(int count) => Shown(on => on.ReadSeveral(count), (on, card, window, _) =>
+    {
+        card.DetailsOpen = true;
+        WindowInput.Drain();
+        var details = Named<ScrollViewer>(window, "Details");
+        Assert.True(details.Extent.Height <= details.Viewport.Height, $"{details.Extent.Height} of values in {details.Viewport.Height}");
+        Assert.InRange(window.Bounds.Height, 1, 672);
+        Assert.False(Named<Control>(window, "MoreBelow").IsVisible);
+        var shown = ShownText.Runs(window);
+        Assert.All(on.ReadSeveral(count).Keys, key => Assert.Contains(key.Title, shown));
+    });
+
+    /// <summary>However long the names are, each is whole on the card with its place, and one below the edge is said to be there; the answers stay open.</summary>
+    [Theory]
+    [InlineData(2, 40, 9, 100)]
+    [InlineData(4, 40, 9, 100)]
+    [InlineData(6, 40, 9, 100)]
+    [InlineData(6, 50, 9, 100)]
+    [InlineData(6, 60, 9, 100)]
+    [InlineData(6, 81, 9, 100)]
+    [InlineData(6, 20, 30, 100)]
+    [InlineData(6, 20, 60, 100)]
+    [InlineData(6, 60, 60, 100)]
+    [InlineData(6, 12, 9, 200)]
+    [InlineData(6, 60, 60, 200)]
+    public Task A_long_name_is_whole_and_what_is_below_the_edge_is_said(int count, int name, int project, int percent) => HeadlessSession.On(() =>
+    {
+        InterfaceZoom.Set(percent);
+
+        try
+        {
+            using AgentCardSample on = new();
+            var card = on.Card(on.ReadLong(count, name, project));
+            card.DetailsOpen = true;
+            Shown(card, (window, _) =>
+            {
+                var details = Named<ScrollViewer>(window, "Details");
+                var rows = details.GetVisualDescendants().OfType<TwoEnds>().Where(row => row.IsEffectivelyVisible).ToList();
+                Assert.Equal(card.Ask.Keys.Select(key => key.Title), rows.Select(row => ((TextBlock)row.Children[0]).Text));
+
+                foreach (var row in rows)
+                {
+                    var texts = row.Children.Cast<TextBlock>().ToList();
+                    Assert.All(texts, text =>
+                    {
+                        var at = text.TranslatePoint(default, details)!.Value;
+                        Assert.True(at.X >= 0 && at.X + text.Bounds.Width <= details.Viewport.Width + 0.5, $"{text.Text}: {at.X} and {text.Bounds.Width} in {details.Viewport.Width}");
+                        Assert.True(text.Bounds.Bottom <= row.Bounds.Height + 0.5, $"{text.Bounds.Bottom} in {row.Bounds.Height}");
+                        Assert.DoesNotContain(text.TextLayout.TextLines, line => line.HasCollapsed || line.WidthIncludingTrailingWhitespace > text.Bounds.Width + 8);
+                        Assert.True(text.TextLayout.Height <= text.Bounds.Height + 0.5);
+                    });
+                    Assert.False(texts[0].Bounds.Intersects(texts[1].Bounds));
+                }
+
+                var isBelow = details.Extent.Height > details.Viewport.Height + 0.5;
+                Assert.True(!isBelow || name > 40 || project > 9, $"{details.Extent.Height} in {details.Viewport.Height}");
+                var more = Named<Control>(window, "MoreBelow");
+                Assert.Equal(isBelow, more.IsEffectivelyVisible);
+                Assert.Equal(isBelow, ShownText.Runs(window).Contains($"{count} values asked for. Scroll to see the rest."));
+                Assert.Contains($"these {count} values?", card.Question, StringComparison.Ordinal);
+                Assert.True(Named<Button>(window, "AllowOnce").IsEffectivelyVisible);
+            });
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+    });
+
+    /// <summary>More than the card's two lines name opens Details by itself, so the names it leaves out are in view before any answer.</summary>
+    [Fact]
+    public Task The_most_values_at_once_open_Details() => Shown(on => on.ReadSeveral(SetRequestRules.MaximumFields), (_, card, _, _) => Assert.True(card.ShowsDetails));
 
     [Fact]
     public Task Keys_from_three_projects_open_Details_with_each_ones_place_and_offer_no_Always_allow() => Shown(on => on.Report(), (_, card, window, _) =>

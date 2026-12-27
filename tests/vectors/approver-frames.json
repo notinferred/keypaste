@@ -169,6 +169,10 @@
       "frame": "{\"v\":3,\"kind\":\"edit\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"action\":\"set-details\",\"group\":\"Work/Cloud\",\"title\":\"GitHub\",\"username\":\"octocat\",\"url\":\"https://github.com/login\",\"notes\":\"rotated yearly\",\"generate\":{\"kind\":\"custom-characters\",\"length\":24,\"alphabet\":15,\"no_lookalikes\":true,\"symbols\":\"!@#\",\"exclude\":\"0O\",\"min_digits\":2,\"min_symbols\":1,\"max_repeating\":2,\"max_sequential\":3}}"
     },
     {
+      "name": "EditRequestFrame.set-details-if-new",
+      "frame": "{\"v\":3,\"kind\":\"edit\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"action\":\"set-details\",\"group\":\"Work/Cloud\",\"title\":\"GitHub\",\"username\":\"octocat\",\"value_if_new\":\"fake-password-3\"}"
+    },
+    {
       "name": "EditRequestFrame.rm",
       "frame": "{\"v\":3,\"kind\":\"edit\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"action\":\"rm\",\"item\":\"Work/Cloud/GitHub\"}"
     },
@@ -245,16 +249,8 @@
       "frame": "{\"v\":3,\"kind\":\"edit\",\"decision\":\"denied\",\"method\":3,\"reason\":\"the item already exists\",\"recorded\":true,\"refusal\":\"conflict\"}"
     },
     {
-      "name": "ItemExistsRequestFrame",
-      "frame": "{\"v\":3,\"kind\":\"item-exists\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"group\":\"Work/Cloud\",\"title\":\"GitHub\"}"
-    },
-    {
       "name": "ItemExistsReplyFrame",
-      "frame": "{\"v\":3,\"kind\":\"item-exists\",\"exists\":true,\"method\":23,\"reason\":\"\",\"recorded\":true}"
-    },
-    {
-      "name": "ItemExistsReplyFrame.refused",
-      "frame": "{\"v\":3,\"kind\":\"item-exists\",\"method\":3,\"reason\":\"the item\\u0027s group is not spelled as the vault stores it\",\"recorded\":true,\"refusal\":\"invalid\"}"
+      "frame": "{\"v\":3,\"kind\":\"item-exists\",\"method\":3,\"reason\":\"this keypaste command is older than the app, which now asks you before it says whether an item exists; update the command and run it again. Nothing was changed\",\"refusal\":\"invalid\"}"
     },
     {
       "name": "BrowserPairRequestFrame",

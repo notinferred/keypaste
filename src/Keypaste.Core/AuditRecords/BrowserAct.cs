@@ -26,7 +26,7 @@ public enum BrowserAct
     /// <summary>A new login saved from a page, or a draft made one.</summary>
     Save = 7,
 
-    /// <summary>A login's password updated from a page, the old one kept in its history.</summary>
+    /// <summary>A login's password updated from a page, the old one kept where the history limits allow.</summary>
     Update = 8,
 
     /// <summary>A draft login kept when a generated password was filled on a sign-up page.</summary>

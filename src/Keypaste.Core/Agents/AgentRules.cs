@@ -1,3 +1,4 @@
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Agents;
 
@@ -242,7 +243,7 @@ public sealed record AgentRules
     }
 
     /// <summary>
-    /// These rules with an agent no longer connected in the vault: what it may do without asking and what it was shown end, and what refuses it or hides something from it stays. The last
+    /// These rules with an agent no longer connected in the vault: what it may do without asking, what it was shown and more values at once than it would get without its own number end, and what refuses it or hides something from it stays. The last
     /// agent takes what all agents may do without asking, and were shown, with it, since the only agent's page sets that.
     /// </summary>
     /// <param name="name">Its label.</param>
@@ -251,6 +252,10 @@ public sealed record AgentRules
     {
         var isLast = _agents.All(agent => Same(agent.Name, name));
 
+        // Without its own number it gets all agents', or the default once theirs goes with the last agent.
+        var most = Sentences.MostTogether(Who.AllAgents);
+        most = isLast ? Math.Min(most, SetRequestRules.DefaultFields) : most;
+
         return this with
         {
             Agents = [.. _agents.Where(agent => !Same(agent.Name, name))],
@@ -258,6 +263,7 @@ public sealed record AgentRules
             {
                 Access = [.. Sentences.Access.Where(sentence => sentence.Answer != AccessRule.Allow || !IsIts(sentence.Who))],
                 Seen = [.. Sentences.Seen.Where(sentence => sentence.IsDefault || sentence.Sight != Sight.Shown || !IsIts(sentence.Who))],
+                Together = [.. Sentences.Together.Where(sentence => sentence.Most <= most || !IsIts(sentence.Who))],
             },
         };
 

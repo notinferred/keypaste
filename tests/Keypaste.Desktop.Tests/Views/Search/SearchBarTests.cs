@@ -1345,6 +1345,7 @@ public sealed class SearchBarTests
 
         Find(shell);
         WindowInput.Type(shell.Window, "netf");
+        Key(shell, PhysicalKey.ArrowDown);
         Key(shell, PhysicalKey.Enter, _command);
         await Session.ClosingTheMainWindowTests.Until(() => shell.Clipboard.Content is not null);
 

@@ -19,6 +19,7 @@ A setting says who asks, what for, where, and the answer. **All agents**, at the
 | Can use | Commands and web requests that use the keys of a place: a project's environment, an item, all development or production keys, or everything else |
 | Can see | Which names an agent is shown, never a secret value |
 | Read values into the conversation | Giving the agent the value itself, which then reaches its AI provider |
+| Values in one request | How many values an agent may ask for at once, from one at a time to six; four until you change it. Several at once always ask, on one card that names each |
 | Add and change items | Saving keys the agent was given, making new secrets, changing items, moving them to Trash, and deleting forever |
 
 **When it asks** sets the first row for every key at once: Every time, Per project, which asks once for each project's environment, You pick, or Don't ask.
@@ -28,7 +29,7 @@ A setting says who asks, what for, where, and the answer. **All agents**, at the
 - A setting for a more exact place wins over a wider one: an item over its project, a project over everything.
 - An agent's own setting wins over All agents', except that a Never for all agents holds unless the agent's own setting is for the same place or one inside it.
 - Of two for the same place, the stricter wins.
-- A tool set up without a name follows All agents, but asks each time where All agents says Without asking. Only reading a key you marked not secret, and tagging an item `needs-update`, need no answer.
+- A tool set up without a name follows All agents, but asks each time where All agents says Without asking. Only reading a key you marked not secret, and tagging an item `needs-update`, need no answer. It never gets more than four values in one request.
 - A value that links to another item's field is decided for both, and the stricter answer holds. So a linked key asks every time, even where its project is set to Without asking, until the linked item is set to Without asking too.
 
 Settings follow the name an agent's tool was set up with, never the name the agent calls itself. They cover what is added to a place later, such as a key you put in a project afterwards.
@@ -56,7 +57,7 @@ Every connected agent is offered `run`, which puts values in one command's envir
 
 ## Disconnecting
 
-Disconnect… on an agent's page shows the command or lines that take keypaste out of the tool, and removes them for you if you like. What the agent could use without asking ends in every vault, also in one that is locked now, and it is shown nothing until you connect it there again. What you set to Never stays. [`keypaste agents rm`](cli/agents.md) does the same from a terminal, and leaves the tool's own configuration as it is.
+Disconnect… on an agent's page shows the command or lines that take keypaste out of the tool, and removes them for you if you like. What the agent could use without asking, and a number of values in one request higher than all agents', end in every vault, also in one that is locked now, and it is shown nothing until you connect it there again. What you set to Never stays. [`keypaste agents rm`](cli/agents.md) does the same from a terminal, and leaves the tool's own configuration as it is.
 
 ## Where they are kept
 

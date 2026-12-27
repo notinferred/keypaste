@@ -3,7 +3,9 @@ using Keypaste.Desktop.ViewModels.Projects;
 namespace Keypaste.Desktop.ViewModels.Shell;
 
 /// <summary>A project in the sidebar, beneath its vault's Environments while that is in view.</summary>
-internal sealed record ProjectRow(string Name)
+/// <param name="Vault">The vault the project is in.</param>
+/// <param name="Name">The project's name, as the vault holds it.</param>
+internal sealed record ProjectRow(VaultSection Vault, string Name)
 {
     /// <summary>The project while its new name is typed in this row, or null.</summary>
     internal EnvProjectViewModel? Renaming { get; init; }

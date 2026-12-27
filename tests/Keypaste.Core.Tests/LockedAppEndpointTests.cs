@@ -435,6 +435,33 @@ public sealed class LockedAppEndpointTests : IDisposable
         Assert.False(await LockedAppEndpoint.LockAsync(_name, Token));
     }
 
+    /// <summary>A bridge without a label says which it is, so an agent that calls itself something else each time holds no more places.</summary>
+    [Fact]
+    public void AnAgentsPlacesAreCountedUnderItsBridge_WhateverItCallsItself()
+    {
+        JsonObject Ask(string from, string name, string? bridge)
+        {
+            JsonObject line = new() { ["kind"] = "wait", ["from"] = from, ["requester"] = name, ["asked"] = "a value" };
+
+            if (bridge is not null)
+            {
+                line["bridge"] = bridge;
+            }
+
+            return LockedAppEndpoint.Answer(line, _vault, _waiting);
+        }
+
+        for (var i = 0; i < WaitingToUnlock.MostPerRequester; i++)
+        {
+            Assert.NotNull(Ask("agent", $"tool-{i}", "one")["token"]);
+        }
+
+        Assert.NotNull(Ask("agent", "one-more", "one")["refusal"]);
+        Assert.NotNull(Ask("agent", "tool-0", "two")["token"]);
+        Assert.NotNull(Ask("agent", "one-more", null)["token"]);
+        Assert.Equal(["tool-0", "tool-1", "tool-2", "tool-0", "one-more"], _waiting.Waiting.Select(row => row.Requester));
+    }
+
     [Theory]
     [InlineData("terminal", "item names", true)]
     [InlineData("agent", "a value", true)]

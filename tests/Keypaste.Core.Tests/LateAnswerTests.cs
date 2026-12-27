@@ -32,7 +32,10 @@ public sealed class LateAnswerTests : IDisposable
     private readonly AwayChannel _person = new();
     private readonly FakeAgentRules _rules = new();
     private readonly ApprovalGate _gate;
-    private readonly Vault _vault;
+    private Vault _vault;
+    private Action? _duringWrite;
+    private Action? _beforeSaved;
+    private int _writing;
     private readonly OwnerLog _log;
     private readonly SessionLifetime _lifetime = new("session-one");
     private readonly SessionAuthority _authority;
@@ -60,9 +63,9 @@ public sealed class LateAnswerTests : IDisposable
             () => _log.Log,
             new SessionEnvironments(_gate, Unlocked, _clock, null),
             clock: _clock,
-            saver: new SessionSaver(_gate, Unlocked, (_, apply) => OwnersWrite.To(_vault, apply, _fails), _clock, narrate: null, ended: _ends.Enqueue),
-            changer: new SessionItemChanger(_gate, Unlocked, (_, apply) => OwnersWrite.To(_vault, apply, null), _clock, narrate: null),
-            values: new SessionValues(_gate, (_, apply) => OwnersWrite.To(_vault, apply, null), narrate: null));
+            saver: new SessionSaver(_gate, Unlocked, (_, apply) => Written(apply, change => _duringWrite is null ? OwnersWrite.To(_vault, change, _fails) : Merging(change)), _clock, narrate: null, ended: _ends.Enqueue),
+            changer: new SessionItemChanger(_gate, Unlocked, (_, apply) => Written(apply, change => OwnersWrite.To(_vault, change, null)), _clock, narrate: null),
+            values: new SessionValues(_gate, (_, apply) => Written(apply, change => OwnersWrite.To(_vault, change, null)), narrate: null));
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -71,6 +74,8 @@ public sealed class LateAnswerTests : IDisposable
 
     public void Dispose()
     {
+        // A value is seen in the open vault before its file is written, so a test can end while a save it made goes on.
+        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref _writing) == 0, _patience), "a save never ended");
         _gate.Dispose();
         _person.Dispose();
         _lifetime.Dispose();
@@ -108,6 +113,71 @@ public sealed class LateAnswerTests : IDisposable
         (await _person.NextAsync()).TrySetResult(ApprovalAnswer.ApprovedOnce);
 
         Assert.Equal("second-password", (await asked).Value);
+    }
+
+    /// <summary>An agent can call itself something else with each request, which makes the request no other one; its line has the name it gave.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("claude-code")]
+    public async Task A_late_yes_is_collected_whatever_name_the_request_gives(string? label)
+    {
+        await UnansweredAsync(() => AskAsync("deploy", name: "first-tool", label: label));
+        await AnsweredLaterAsync(ApprovalAnswer.ApprovedOnce);
+
+        Assert.Equal(AuditDecision.Granted, (await AskAsync("deploy", name: "second-tool", label: label).WaitAsync(_patience, Token)).Decision);
+        Assert.Equal(["first-tool", "second-tool"], _log.Lines().Select(line => line.GetProperty("client").GetProperty("name").GetString()));
+    }
+
+    /// <summary>A variable that has a value is given as its field is, and collected whatever name the request gives.</summary>
+    [Fact]
+    public async Task A_late_yes_to_a_variable_is_collected_whatever_name_the_request_gives()
+    {
+        Assert.Equal(AuditMethod.TimedOut, (await UnansweredAsync(() => AskVariableAsync("first-tool", "1.0"))).Method);
+        await AnsweredLaterAsync(ApprovalAnswer.ApprovedOnce);
+
+        var collected = await AskVariableAsync("second-tool", "2.0").WaitAsync(_patience, Token);
+
+        Assert.Equal((AuditDecision.Granted, "postgres"), (collected.Decision, collected.Value));
+        Assert.Equal(["first-tool", "second-tool"], _log.Lines().Select(line => line.GetProperty("client").GetProperty("name").GetString()));
+
+        async Task<ValueReply> AskVariableAsync(string name, string version)
+        {
+            await AttachedAsync(_connection);
+
+            return await _authority.RequestValueAsync(
+                new ValueRequest { Project = "acme", Stage = "dev", Variable = "DATABASE_URL", Reason = "verify", Exposure = ["**"], ClientName = name, ClientVersion = version, ClientLabel = "claude-code", Vault = VaultPath, Session = _session },
+                _connection,
+                Token);
+        }
+    }
+
+    /// <summary>A test that ends as soon as it sees a value waits for its save, whose folder it deletes.</summary>
+    [Fact]
+    public async Task The_folder_stays_until_a_save_has_ended()
+    {
+        TaskCompletionSource saving = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using ManualResetEventSlim goesOn = new();
+        var other = new LateAnswerTests
+        {
+            _beforeSaved = () =>
+            {
+                saving.TrySetResult();
+                goesOn.Wait(_patience);
+            },
+        };
+        await other.UnansweredAsync(() => other.SaveAsync());
+        var answered = Task.Run(() => other.AnsweredLaterAsync(ApprovalAnswer.ApprovedOnce), Token);
+        await saving.Task.WaitAsync(_patience, Token);
+
+        var ending = Task.Run(other.Dispose, Token);
+        await Task.WhenAny(ending, Task.Delay(TimeSpan.FromMilliseconds(300), Token));
+        var hasEnded = ending.IsCompleted;
+        var isThere = File.Exists(other.VaultPath);
+        goesOn.Set();
+        await Task.WhenAll(answered, ending);
+
+        Assert.Equal((false, true), (hasEnded, isThere));
+        Assert.False(Directory.Exists(other._directory));
     }
 
     [Fact]
@@ -751,6 +821,56 @@ public sealed class LateAnswerTests : IDisposable
         Assert.DoesNotContain(_typed, end.ToString(), StringComparison.Ordinal);
     }
 
+    /// <summary>A value an agent supplies goes over the one the item held, and the owner's notice knows whether history still has that one.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_owner_is_told_when_a_save_left_no_earlier_version(bool isTooLarge)
+    {
+        if (isTooLarge)
+        {
+            TooLargeForHistory.Make(_vault, _github);
+            _vault.Save();
+        }
+
+        var asked = SaveAsync(_supplied);
+        (await _person.NextAsync()).TrySetResult(ApprovalAnswer.ApprovedOnce);
+        await asked;
+
+        Assert.Equal((true, isTooLarge), (Assert.Single(_ends).Saved, Assert.Single(_ends).HistoryDropped));
+        Assert.Equal(!isTooLarge, _vault.ReadHistory(_github)!.Any(version => version.Fields.Password == "first-password"));
+    }
+
+    /// <summary>The save merged another program's change, whose version took the only place history has.</summary>
+    [Fact]
+    public async Task The_owner_is_told_when_a_merged_save_lost_the_version_it_replaced()
+    {
+        ForeignEdit.InFile(VaultPath, _master, database => database.HistoryMaxItems = 1);
+        Swap(_vault.Reload());
+        _duringWrite = () => ForeignEdit.Apply(VaultPath, _master, _github.Title, DateTime.UtcNow.AddMinutes(1), entry => entry.Strings.Set("Notes", new KeePassLib.Security.ProtectedString(false, "theirs")));
+
+        var asked = SaveAsync(_supplied);
+        (await _person.NextAsync()).TrySetResult(ApprovalAnswer.ApprovedOnce);
+        await asked;
+
+        Assert.Equal((true, true), (Assert.Single(_ends).Saved, Assert.Single(_ends).HistoryDropped));
+        Assert.DoesNotContain(_vault.ReadHistory(_github)!, version => version.Fields is { Password: "first-password", Notes: "" });
+    }
+
+    /// <summary>A new item had no version before the save, even where the vault keeps no history and the item is made in two steps.</summary>
+    [Fact]
+    public async Task A_save_that_makes_its_item_replaces_nothing()
+    {
+        ForeignEdit.InFile(VaultPath, _master, database => database.HistoryMaxItems = 0);
+        Swap(_vault.Reload());
+
+        var asked = SaveAsync(_supplied, item: "work/new", field: "API_KEY");
+        (await _person.NextAsync()).TrySetResult(ApprovalAnswer.ApprovedOnce);
+        await asked;
+
+        Assert.Equal((true, false), (Assert.Single(_ends).Saved, Assert.Single(_ends).HistoryDropped));
+    }
+
     /// <summary>With another item of its title in the vault, the card and the owner's notice know the folder of the one saved to.</summary>
     [Theory]
     [InlineData("personal", "github", "work")]
@@ -778,6 +898,9 @@ public sealed class LateAnswerTests : IDisposable
         await Eventually.HoldsAsync(() => !_ends.IsEmpty, TimeSpan.FromSeconds(10), "the owner was not told");
 
         Assert.Equal("the disk is full", Assert.Single(_ends).Problem);
+
+        // The owner is told before the save's line is written, and the agent only after it.
+        await EventuallyAsync(() => SaveAsync(waits: false), reply => reply.Method != AuditMethod.TimedOut);
     }
 
     [Fact]
@@ -849,7 +972,7 @@ public sealed class LateAnswerTests : IDisposable
         _session = attached.Session!;
     }
 
-    private async Task<CredentialReply> AskAsync(string reason, string field = "password", string connection = _connection, string? bridge = null, bool waits = true, bool attaches = true, CancellationToken? token = null)
+    private async Task<CredentialReply> AskAsync(string reason, string field = "password", string connection = _connection, string? bridge = null, bool waits = true, bool attaches = true, CancellationToken? token = null, string name = "Claude Code", string? label = "claude-code")
     {
         if (attaches)
         {
@@ -857,17 +980,49 @@ public sealed class LateAnswerTests : IDisposable
         }
 
         return await _authority.RequestAsync(
-            new CredentialRequest { Entry = "work/github", Field = field, Reason = reason, Waits = waits, Exposure = ["**"], ClientName = "Claude Code", ClientLabel = "claude-code", Vault = VaultPath, Session = _session },
+            new CredentialRequest { Entry = "work/github", Field = field, Reason = reason, Waits = waits, Exposure = ["**"], ClientName = name, ClientLabel = label, Vault = VaultPath, Session = _session },
             connection,
             token ?? Token);
     }
 
-    private async Task<SaveReply> SaveAsync(string? value = null, bool waits = true)
+    private AgentSave Written(Func<Vault, bool> apply, Func<Func<Vault, bool>, AgentSave> write)
+    {
+        Interlocked.Increment(ref _writing);
+
+        try
+        {
+            return write(open =>
+            {
+                var isChanged = apply(open);
+                _beforeSaved?.Invoke();
+                return isChanged;
+            });
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _writing);
+        }
+    }
+
+    private AgentSave Merging(Func<Vault, bool> apply)
+    {
+        _duringWrite?.Invoke();
+        return OwnersWrite.Merging(_vault, apply, Swap);
+    }
+
+    private void Swap(Vault other)
+    {
+        var replaced = _vault;
+        _vault = other;
+        replaced.Dispose();
+    }
+
+    private async Task<SaveReply> SaveAsync(string? value = null, bool waits = true, string item = "work/github", string field = "password")
     {
         await AttachedAsync(_connection);
 
         return await _authority.SaveAsync(
-            new SaveRequest { Item = "work/github", Field = "password", Value = value, Waits = waits, Reason = "rotate", Exposure = ["**"], ClientName = "Claude Code", ClientLabel = "claude-code", Vault = VaultPath, Session = _session },
+            new SaveRequest { Item = item, Field = field, Value = value, Waits = waits, Reason = "rotate", Exposure = ["**"], ClientName = "Claude Code", ClientLabel = "claude-code", Vault = VaultPath, Session = _session },
             _connection,
             Token);
     }

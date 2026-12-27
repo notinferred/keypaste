@@ -73,14 +73,14 @@ public sealed class PromptTurns
         }
     }
 
-    /// <summary>How many requests the line holds, the one asked now and those behind it, leaving out cards held after their request ended.</summary>
+    /// <summary>How many requests the line holds, the one asked now and those behind it, leaving out cards held after their request ended or whose owner withdrew it, as a lock does.</summary>
     public int Requests
     {
         get
         {
             lock (_lock)
             {
-                return _line.Count(entry => !entry.IsHeld);
+                return _line.Count(entry => !entry.IsHeld && !entry.IsWithdrawnByOwner);
             }
         }
     }

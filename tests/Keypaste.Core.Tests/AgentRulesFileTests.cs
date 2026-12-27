@@ -186,6 +186,30 @@ public sealed class AgentRulesFileTests : IDisposable
         Assert.Equal([never], first.Disconnecting("cursor").Sentences.Access);
     }
 
+    /// <summary>A number that lets an agent ask for more than it would get without it ends with its connection, and one that holds it to fewer stays.</summary>
+    [Fact]
+    public void Disconnecting_ends_a_looser_number_of_values_at_once_and_keeps_a_stricter_one()
+    {
+        static AgentRules Rules(params (Who Who, int Most)[] said) => AgentRules.Defaults.Connecting("codex").Connecting("cursor") with
+        {
+            Sentences = AccessSentences.Defaults with { Together = [.. said.Select((each, at) => new TogetherSentence($"t{at}", each.Who, each.Most))] },
+        };
+
+        var (codex, cursor) = (Who.Agent("codex"), Who.Agent("cursor"));
+        Assert.Equal(4, Rules((codex, 6)).Disconnecting("codex").Sentences.MostTogether(codex));
+        Assert.Equal(2, Rules((codex, 2)).Disconnecting("codex").Sentences.MostTogether(codex));
+        Assert.Equal(2, Rules((codex, 4), (Who.AllAgents, 2)).Disconnecting("codex").Sentences.MostTogether(codex));
+
+        // One held to fewer than all agents keeps its own number, and no agent gets more by going and coming back.
+        Assert.Equal(5, Rules((Who.AllAgents, 6), (codex, 5)).Disconnecting("codex").Connecting("codex").Sentences.MostTogether(codex));
+        Assert.Equal(3, Rules((Who.AllAgents, 3), (codex, 6)).Disconnecting("codex").Sentences.MostTogether(codex));
+
+        // All agents' number goes with the last agent, as what they may do without asking does.
+        var first = Rules((Who.AllAgents, 6), (cursor, 5)).Disconnecting("codex");
+        Assert.Equal((6, 5), (first.Sentences.MostTogether(codex), first.Sentences.MostTogether(cursor)));
+        Assert.Empty(first.Disconnecting("cursor").Sentences.Together);
+    }
+
     [Fact]
     public void Only_an_agents_name_is_connected() =>
         Assert.Throws<ArgumentException>(() => AgentRules.Defaults.Connecting("*"));

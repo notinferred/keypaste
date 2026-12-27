@@ -399,6 +399,106 @@ public sealed class VaultMergeTests : IDisposable
         Read(FilePath, database => Assert.Equal(["behind", "behind-again"], HistoryPasswords(Entry(database, "stripe"))));
     }
 
+    /// <summary>The version this copy's edit replaced is later than all the file kept, so at the limit the file's older one goes, though only another item changed there.</summary>
+    [Fact]
+    public void AMergeAtTheHistoryLimit_KeepsTheVersionJustReplaced_NotTheOneBeforeIt()
+    {
+        Seed(database => database.HistoryMaxItems = 1, "stripe", "github");
+        InFile(VaultPath, database => Edit(database, "stripe", _seeded.AddMinutes(1), entry => SetPassword(entry, "second")));
+        File.Copy(VaultPath, FilePath, overwrite: true);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
+        Assert.Equal([Value("stripe", 0)], open.ReadHistory(_stripe)!.Select(revision => revision.Fields.Password));
+        Update(open, "stripe", "third");
+        InFile(FilePath, database => Edit(database, "github", _later, entry => SetPassword(entry, "theirs")));
+
+        Merge(open);
+
+        Read(FilePath, database =>
+        {
+            Assert.Equal("third", Password(Entry(database, "stripe")));
+            Assert.Equal(["second"], HistoryPasswords(Entry(database, "stripe")));
+        });
+    }
+
+    /// <summary>A version a merge kept is spared only until the item's next edit, whichever copy made it, so the version that edit replaced takes its place.</summary>
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    [InlineData(2, false)]
+    public void AVersionAMergeKept_IsSparedNoMore_OnceEitherCopyEditedTheItem(int limit, bool here)
+    {
+        Seed(database => database.HistoryMaxItems = limit, "stripe", "github");
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
+        Update(open, "stripe", "mine");
+        InFile(VaultPath, database => Edit(database, "stripe", _seeded.AddMinutes(1), entry => SetPassword(entry, "theirs")));
+        using var merged = open.MergeAnotherSave().Copy!;
+        Assert.Equal(("mine", "theirs"), (merged.Find(_stripe)!.Password, merged.ReadHistory(_stripe)![0].Fields.Password));
+
+        if (here)
+        {
+            Update(merged, "stripe", "last");
+        }
+        else
+        {
+            Update(merged, "github", "last");
+        }
+
+        InFile(VaultPath, database =>
+        {
+            if (here)
+            {
+                Edit(database, "github", _later, entry => SetPassword(entry, "other"));
+                return;
+            }
+
+            // As KeePassXC edits: the marks stay, and the earliest version goes at the limit whatever marks it.
+            KeePassXcModel.Edit(Entry(database, "stripe"), _later, keepsCustomData: true, entry => SetPassword(entry, "last"));
+
+            while (Entry(database, "stripe").History.UCount > limit)
+            {
+                Entry(database, "stripe").History.RemoveAt(0);
+            }
+        });
+        using var last = merged.MergeAnotherSave().Copy!;
+
+        Assert.Equal("last", last.Find(_stripe)!.Password);
+        Assert.Equal(limit == 1 ? ["mine"] : ["mine", "theirs"], last.ReadHistory(_stripe)!.Select(revision => revision.Fields.Password));
+    }
+
+    /// <summary>A file put back as it was many edits ago shares no version with this copy, whose versions are the later ones, so the file's go first.</summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(10)]
+    public void AnOlderFilePutBack_LeavesTheNewestVersionsInHistory(int limit)
+    {
+        Seed(database => database.HistoryMaxItems = limit, "stripe");
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
+        Save(1, limit + 1);
+        var earlier = File.ReadAllBytes(VaultPath);
+        Save(limit + 2, (2 * limit) + 2);
+        File.WriteAllBytes(VaultPath, earlier);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        Update(open, "stripe", "last");
+
+        using var merged = open.MergeAnotherSave().Copy!;
+
+        Assert.Equal("last", merged.Find(_stripe)!.Password);
+        Assert.Equal(
+            [.. Enumerable.Range(0, limit - 1).Select(back => $"{(2 * limit) + 2 - back}"), $"{limit + 1}"],
+            merged.ReadHistory(_stripe)!.Select(revision => revision.Fields.Password));
+
+        void Save(int first, int last)
+        {
+            for (var value = first; value <= last; value++)
+            {
+                _clock.Advance(TimeSpan.FromMinutes(1));
+                Update(open, "stripe", $"{value}");
+                open.Save();
+            }
+        }
+    }
+
     [Fact]
     public void HistoryVersionsSharingASecond_AreAllKept()
     {

@@ -244,7 +244,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
 
         IReadOnlyList<object> shown =
         [
-            .. linked.Sentences.Access, .. linked.Sentences.Seen, .. linked.Sentences.Suggestions, .. linked.MayBe,
+            .. linked.Sentences.Access, .. linked.Sentences.Seen, .. linked.Sentences.Suggestions, .. linked.Sentences.Together, .. linked.MayBe,
             RulesProblem, Refusal ?? (object)string.Empty, Moved ?? (object)string.Empty, .. Agents, .. NotConnectedHere, .. _contents.Places, _contents.Items.Count, _contents.Folders.Count, _contents.KeysNotSecret, _position.Line,
         ];
         (var before, _shown) = (_shown, shown);

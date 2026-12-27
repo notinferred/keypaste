@@ -715,6 +715,11 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
+    /// <summary>Whether the open vault lost a version a saved edit replaced, a save that merged another program's change included.</summary>
+    /// <param name="replaced">What the edit replaced, or null when it never ran.</param>
+    /// <returns>True when one is lost; false while locked, when nobody is told.</returns>
+    internal bool HasLost(ReplacedVersions? replaced) => replaced is not null && Read(replaced.AreLostFrom, locked: false);
+
     /// <summary>Reads the open vault once, borrowing it as <see cref="Read()"/> does.</summary>
     /// <typeparam name="T">What the read answers.</typeparam>
     /// <param name="read">The read, whose answer must not keep the vault or read it later.</param>

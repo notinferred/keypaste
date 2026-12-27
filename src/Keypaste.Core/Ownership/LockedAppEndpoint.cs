@@ -153,12 +153,13 @@ public sealed class LockedAppEndpoint : IDisposable
     /// <param name="name">The locked vault's endpoint.</param>
     /// <param name="requester">The agent's name.</param>
     /// <param name="cancellationToken">Ends delivery if the lookup is cancelled.</param>
+    /// <param name="bridge">What tells an agent without a label apart, or null for one the name tells apart.</param>
     /// <returns>The notice to withdraw if the lookup is cancelled, or null if the app held nothing.</returns>
-    public static async Task<LookupNotice?> NotifyLookupAsync(string name, string requester, CancellationToken cancellationToken)
+    public static async Task<LookupNotice?> NotifyLookupAsync(string name, string requester, CancellationToken cancellationToken, string? bridge = null)
     {
         var reference = AgentWaitReceipts.NewReference();
         var sent = false;
-        var (token, refusal, receipts) = await WaitAsync(name, UnlockWaitKind.Agent, requester, "item names", reference, cancellationToken, () => sent = true, notice: true).ConfigureAwait(false);
+        var (token, refusal, receipts) = await WaitAsync(name, UnlockWaitKind.Agent, requester, "item names", reference, cancellationToken, () => sent = true, notice: true, bridge: bridge).ConfigureAwait(false);
         if (token is null)
         {
             return sent && refusal.Length == 0 ? new LookupNotice(name, reference, null, byReference: true) : null;
@@ -169,7 +170,7 @@ public sealed class LockedAppEndpoint : IDisposable
         return state is UnlockWaitState.Gone or UnlockWaitState.Unlocked ? null : new LookupNotice(name, token, receipts, byReference: false);
     }
 
-    internal static async Task<(string? Token, string Refusal, string? Receipts)> WaitAsync(string name, UnlockWaitKind kind, string requester, string asked, string? reference, CancellationToken cancellationToken, Action? sent = null, bool notice = false, Action? outOfReach = null)
+    internal static async Task<(string? Token, string Refusal, string? Receipts)> WaitAsync(string name, UnlockWaitKind kind, string requester, string asked, string? reference, CancellationToken cancellationToken, Action? sent = null, bool notice = false, Action? outOfReach = null, string? bridge = null)
     {
         ArgumentNullException.ThrowIfNull(requester);
         ArgumentNullException.ThrowIfNull(asked);
@@ -181,6 +182,11 @@ public sealed class LockedAppEndpoint : IDisposable
             ["requester"] = Capped(requester, WaitingToUnlock.LongestRequester),
             ["asked"] = Capped(asked, WaitingToUnlock.LongestAsked),
         };
+
+        if (bridge is not null)
+        {
+            request["bridge"] = bridge;
+        }
 
         if (reference is not null)
         {
@@ -346,7 +352,9 @@ public sealed class LockedAppEndpoint : IDisposable
                 bool Reserve(UnlockWait request) => listener is null
                     || reference is not null && (receipts = waiting.AgentReceipts.Follow(request, listener, reference)) is not null;
 
-                if (waiting.TryAdd(kind, requester, vault, asked, null, out var refusal, Reserve, notice) is not { } held)
+                var bridge = kind == UnlockWaitKind.Agent && Text("bridge") is { Length: > 0 and <= WaitingToUnlock.LongestRequester } sent ? SessionAuthority.OfBridge(sent) : null;
+
+                if (waiting.TryAdd(kind, requester, vault, asked, null, out var refusal, Reserve, notice, countedAs: bridge) is not { } held)
                 {
                     return new JsonObject { ["refusal"] = refusal };
                 }

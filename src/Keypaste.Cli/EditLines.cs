@@ -65,6 +65,13 @@ internal static class EditLines
         return ExitCode.Success;
     }
 
+    /// <summary>What a done line says history keeps, or null when the edit left no earlier version, which <see cref="Output.EditJson"/> says instead.</summary>
+    internal static string? Kept(EditDone done, string kept) => done.HistoryDropped ? null : kept;
+
+    /// <summary>What a question says becomes of the value it takes: <paramref name="kept"/>, unless the vault's history limits won't keep it.</summary>
+    internal static string Fate(Vault vault, EntryName item, string kept) =>
+        vault.KeepsNextRevision(item) ? kept : HistoryWords.WontKeepSentence;
+
     /// <summary>An item's path as a terminal may print it.</summary>
     internal static string Shown(string path) => EntryNameSanitizer.SanitizePath(path).Text;
 
