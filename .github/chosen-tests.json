@@ -1,0 +1,71 @@
+{
+ "candidate": "f3d445e798b8f76a61a47575f0dff37876b2b760",
+ "old": "ec3a086b16aa5a6658e9a1a2abb34f5df1e47a68",
+ "old_tests": [],
+ "groups": [
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "system": "ubuntu-24.04",
+   "classes": [
+    "Keypaste.Desktop.Tests.Views.Shell.FolderChangesTests",
+    "Keypaste.Desktop.Tests.Views.Shell.FoldersInTheWindowTests",
+    "Keypaste.Desktop.Tests.Views.Shell.IconRailTests",
+    "Keypaste.Desktop.Tests.Views.Shell.InteractionRulesTests",
+    "Keypaste.Desktop.Tests.Views.Shell.InterfaceZoomTests",
+    "Keypaste.Desktop.Tests.Views.Shell.ItemAddMenuTests",
+    "Keypaste.Desktop.Tests.Views.Shell.KeepUnsavedWorkTests",
+    "Keypaste.Desktop.Tests.Views.Shell.LargeWindowTests",
+    "Keypaste.Desktop.Tests.Views.Shell.LightDismissTests",
+    "Keypaste.Desktop.Tests.Views.Shell.PaneWidthsTests",
+    "Keypaste.Desktop.Tests.Views.Shell.PlaceSectionsKeyboardTests",
+    "Keypaste.Desktop.Tests.Views.Shell.RailVaultTests",
+    "Keypaste.Desktop.Tests.Views.Shell.ReadOnlyVaultTests",
+    "Keypaste.Desktop.Tests.Views.Shell.ReturnPressesThePrimaryTests",
+    "Keypaste.Desktop.Tests.Views.Shell.SayWhatIsHappeningTests",
+    "Keypaste.Desktop.Tests.Views.Shell.SharedMeasuresTests",
+    "Keypaste.Desktop.Tests.Views.Shell.SheetBackdropTests",
+    "Keypaste.Desktop.Tests.Views.Shell.ShellAnnouncementsTests",
+    "Keypaste.Desktop.Tests.Views.Shell.SidebarAddTests",
+    "Keypaste.Desktop.Tests.Views.Shell.SidebarOrderTests",
+    "Keypaste.Desktop.Tests.Views.Shell.SidebarTreeKeyboardTests",
+    "Keypaste.Desktop.Tests.Views.Shell.TargetSizeTests",
+    "Keypaste.Desktop.Tests.Views.Shell.TitleBarZoomTests",
+    "Keypaste.Desktop.Tests.Views.Shell.ToastHitTests",
+    "Keypaste.Desktop.Tests.Views.Shell.WindowsCaptionButtonsTests",
+    "Keypaste.Desktop.Tests.Views.Suggestions.SuggestionsViewTests",
+    "Keypaste.Desktop.Tests.Views.Vaults.CreateVaultFlowTests",
+    "Keypaste.Desktop.Tests.Views.Vaults.LockScreenTreeTests",
+    "Keypaste.Desktop.Tests.Views.Vaults.UnlockFocusTests",
+    "Keypaste.Desktop.Tests.Views.Vaults.UnlockFormTests",
+    "Keypaste.Desktop.Tests.Views.Vaults.UnlockOpenShortcutTests",
+    "Keypaste.Desktop.Tests.Views.Vaults.UnlockScreenDrawnTests"
+   ],
+   "trait": "",
+   "name": "1-desktop",
+   "repeat": 1
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "system": "ubuntu-24.04",
+   "classes": [
+    "Keypaste.Desktop.Tests.Rendering.ScreenRenderer"
+   ],
+   "trait": "",
+   "name": "2-desktop",
+   "repeat": 1
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "system": "ubuntu-24.04",
+   "classes": [
+    "Keypaste.Desktop.Tests.Rendering.StateChecks"
+   ],
+   "trait": "",
+   "name": "3-desktop",
+   "repeat": 1
+  }
+ ]
+}
