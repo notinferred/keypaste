@@ -48,7 +48,8 @@ namespace Keypaste.AppDriver;
 /// The line <c>reports on</c> turns crash reports on and agrees to the terms, as Settings' switch and its Agree do, printing
 /// <c>reports on</c>;
 /// <c>unlock &lt;vault&gt;</c> types <c>KEYPASTE_DRIVER_PASSWORD</c> on the unlock screen and presses Unlock;
-/// <c>unlock-card</c> does the same on the unlock card, whose form is its own;
+/// <c>unlock-card</c> does the same on the unlock card, whose form is its own.
+/// <c>close window</c> closes the main window as the person would.
 /// <c>copy &lt;title&gt;</c> copies that item's password from Items; <c>lock</c> locks; <c>crash &lt;text&gt;</c>
 /// throws on the UI thread an exception whose message and inner exception's message hold the text; and
 /// <c>unobserved &lt;text&gt;</c> drops a task that failed with that text and collects it, printing <c>collected</c>.
@@ -167,6 +168,9 @@ internal static class AppLaunch
                 {
                     case ["ping"]:
                         Dispatcher.UIThread.Invoke(() => Console.Out.WriteLine("pong"), DispatcherPriority.Background);
+                        break;
+                    case ["close", "window"]:
+                        Dispatcher.UIThread.Invoke(() => window.Close());
                         break;
                     case ["press", "unlock"]:
                         Act(() => PressUnlockAsync(app));

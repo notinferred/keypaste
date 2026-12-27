@@ -989,7 +989,7 @@ public sealed class BrowserUnlockCardTests
             HandedPath = window == MainWindow.NotStarted ? fixture.Path_ : null,
         };
         running.App = app;
-        app.Launch(lifetime, background: window == MainWindow.Hidden, forRequest: window == MainWindow.NotStarted);
+        app.Launch(lifetime, forRequest: window == MainWindow.NotStarted);
         lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
         if (window is MainWindow.InUse or MainWindow.Behind)

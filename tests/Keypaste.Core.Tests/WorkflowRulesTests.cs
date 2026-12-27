@@ -336,7 +336,9 @@ public sealed class WorkflowRulesTests
                 // VendoredWordList, GenerateCommandTests, CommonPasswordsTests, PublicSuffixListTests and PasswordRulesTests read the vendored data.
                 "third_party/eff-large-wordlist/", "third_party/seclists-common-passwords/", "third_party/publicsuffix/",
                 "third_party/apple-password-rules/",
-                // ShareCryptoTests and CrashReportShapeTests read the shared vectors.
+                // ExtensionVersionsTests reads both manifests and KeePassPlaceholdersTests compares the two copies of the refusal cases.
+                "extension/",
+                // ShareCryptoTests, CrashReportShapeTests and KeePassPlaceholdersTests read the shared vectors.
                 "tests/vectors/",
                 // PlatformUpdateTests reads the release definition.
                 "release-targets.json",

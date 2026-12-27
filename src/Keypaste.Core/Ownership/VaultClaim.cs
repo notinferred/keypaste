@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Keypaste.Core.Home;
+using Keypaste.Core.Internal;
 
 namespace Keypaste.Core.Ownership;
 
@@ -109,6 +110,18 @@ public sealed class VaultClaim : IDisposable
         OwnerKind kind,
         [NotNullWhen(true)] out VaultClaim? claim,
         [NotNullWhen(false)] out string? refusal,
+        out VaultOwner? holder) =>
+        TryAcquire(home, vaultPath, kind, ClaimHold.Take, HomeFiles.Create, out claim, out refusal, out holder);
+
+    /// <summary><see cref="TryAcquire(string, string, OwnerKind, out VaultClaim?, out string?, out VaultOwner?)"/> with its two files' opening given, so a test can have the system refuse one.</summary>
+    internal static bool TryAcquire(
+        string home,
+        string vaultPath,
+        OwnerKind kind,
+        Func<string, ClaimHold> takeLock,
+        Func<string, FileStream> createOwner,
+        [NotNullWhen(true)] out VaultClaim? claim,
+        [NotNullWhen(false)] out string? refusal,
         out VaultOwner? holder)
     {
         claim = null;
@@ -134,9 +147,9 @@ public sealed class VaultClaim : IDisposable
 
             try
             {
-                held = ClaimHold.Take(lockPath);
+                held = takeLock(lockPath);
             }
-            catch (IOException) when (File.Exists(lockPath))
+            catch (IOException ex) when (ClaimHold.IsHeldElsewhere(ex))
             {
                 holder = Holder(ownerPath);
                 refusal = $"this vault is already unlocked in {holder?.Describe() ?? VaultOwner.Unknown}. Lock it there first.";
@@ -145,7 +158,7 @@ public sealed class VaultClaim : IDisposable
 
             var owner = new VaultOwner(kind, Environment.ProcessId, vault.Path);
 
-            using (var stream = HomeFiles.Create(ownerPath))
+            using (var stream = createOwner(ownerPath))
             using (var writer = new StreamWriter(stream))
             {
                 writer.Write(Describe(owner));
@@ -154,6 +167,11 @@ public sealed class VaultClaim : IDisposable
             claim = new VaultClaim(held, ownerPath, home, vault, owner);
             held = null;
             return true;
+        }
+        catch (IOException ex) when (KeePassInterop.IsFullDisk(ex))
+        {
+            refusal = "the disk with keypaste's folder is full, so keypaste couldn't open the vault. Nothing was changed. Free some space, then try again.";
+            return false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

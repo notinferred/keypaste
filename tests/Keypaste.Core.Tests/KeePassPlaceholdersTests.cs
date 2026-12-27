@@ -21,7 +21,17 @@ public sealed class KeePassPlaceholdersTests
         ("Recovery codes", _recovery),
         ("EMPTY_KEY", string.Empty));
 
-    /// <summary>The browser extension's tests read the same list, so its check and this one can't drift apart.</summary>
+    /// <summary>The extension runs its tests on its own, so it carries a copy of the cases both checks use.</summary>
+    [Fact]
+    public void The_pinned_extension_tests_the_same_values_as_keypaste()
+    {
+        var root = VendoredWordList.RepoRoot();
+        using var app = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tests", "vectors", "refused-values.json")));
+        using var extension = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "extension", "tests", "refused-values.json")));
+
+        Assert.True(JsonElement.DeepEquals(app.RootElement, extension.RootElement), "tests/vectors/refused-values.json differs from extension/tests/refused-values.json");
+    }
+
     [Theory]
     [InlineData("refused", true)]
     [InlineData("allowed", false)]

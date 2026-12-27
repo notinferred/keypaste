@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Keypaste.Core.Internal;
 using Xunit;
 
@@ -10,6 +11,40 @@ public sealed class VaultFilesTests : IDisposable
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-vault-files-tests-").FullName;
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    /// <summary>A drive that numbers no files still has its temporaries removed, by name, and one known to be another program's stays.</summary>
+    [Fact]
+    public void An_unfinished_file_goes_on_a_drive_that_numbers_none_and_anothers_stays()
+    {
+        var path = Path.Combine(_directory, "vault.kdbx.tmp");
+        File.WriteAllBytes(path, [1]);
+        var seen = VaultFiles.Sighting.Of(path)!.Value;
+
+        VaultFiles.Discard(path, own: null);
+        VaultFiles.Discard(path, seen with { Number = seen.Number + 1 });
+        Assert.True(File.Exists(path));
+
+        VaultFiles.Discard(path, seen with { Number = 0 });
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public void A_new_file_cut_short_while_it_is_written_is_refused()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Windows lets no other program write to it.");
+        }
+
+        var path = Path.Combine(_directory, "vault.kdbx.tmp");
+
+        Assert.Throws<IOException>(() => VaultFiles.WriteNew(path, new byte[100_000], file =>
+        {
+            using var cut = Process.Start("/bin/sh", ["-c", ": > \"$0\"", file]);
+            cut.WaitForExit();
+            Assert.Equal(0, cut.ExitCode);
+        }));
+    }
 
     [Fact]
     public void A_copy_holds_the_same_bytes_in_a_new_file_only_its_owner_reads()

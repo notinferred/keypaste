@@ -47,9 +47,10 @@
                       <TextBlock Name="OpenAtLoginNote" Classes="cell muted" Text="{Binding OpenAtLoginNote}" ToolTip.Tip="{Binding OpenAtLoginNote}" IsVisible="{Binding HasOpenAtLoginNote}" />
                       <ctl:FieldRow.Actions>
                         <ToggleSwitch Name="OpenAtLogin"
+                                      IsEnabled="{Binding CanChangeLogin}"
                                       AutomationProperties.Name="{x:Static res:Strings.OpenAtLogin}"
-                                      AutomationProperties.HelpText="{x:Static res:Strings.StartsLockedWithNoWindow}"
-                                      ToolTip.Tip="{x:Static res:Strings.StartsLockedWithNoWindow}"
+                                      AutomationProperties.HelpText="{x:Static res:Strings.KeypasteOpensLockedAtLogin}"
+                                      ToolTip.Tip="{x:Static res:Strings.KeypasteOpensLockedAtLogin}"
                                       IsChecked="{Binding OpenAtLogin}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>

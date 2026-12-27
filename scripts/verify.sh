@@ -11,7 +11,7 @@ Usage: bash scripts/verify.sh [--from <profile>] [--list]
        bash scripts/verify.sh test <class or project>... [--list]
        bash scripts/verify.sh plan [--base <rev>] [--paths <file>]
 
-With no profile, runs every profile but compat, tools, aot and extension: workflows and scripts beside the dotnet
+With no profile, runs every profile but compat, tools, aot, extension and extension-browsers: workflows and scripts beside the dotnet
 profiles, which run in sequence. A failed run names every failed profile, prints their held
 output and the command that resumes; --from <profile> resumes at that profile, in the order
 workflows, scripts, format, backend, integration, desktop, desktop-gates. Each profile's
@@ -78,6 +78,8 @@ aot            Publish the CLI with NativeAOT for this machine, after the libarg
 extension      Build the browser extension, lint it and run its own tests, then load both builds in real browsers and fill
                logins with them. Linux only, with Node; Playwright installs its browsers' system packages. Never run
                without being named.
+extension-browsers  Build, lint, load, pair and fill as extension does. CI runs the extension's own Playwright tests
+               separately in parts. Linux only, with the same prerequisites as extension.
 plan           Print which areas the change can affect, one key=true|false line each, as scripts/plan.sh decides from
                scripts/plan-areas.txt: by default against the merge-base with origin/main, or with the origin/release/*
                branch the branch came from. CI's jobs run by it. Never run without being named.
@@ -136,7 +138,7 @@ while [ "$#" -gt 0 ]; do
       shift
       exec bash scripts/plan.sh "$@"
       ;;
-    format|backend|desktop|desktop-app|desktop-screens|desktop-gates|scripts|workflows|integration|compat|tools|compile|prepush|cultures-full|scaled|test|aot|extension)
+    format|backend|desktop|desktop-app|desktop-screens|desktop-gates|scripts|workflows|integration|compat|tools|compile|prepush|cultures-full|scaled|test|aot|extension|extension-browsers)
       [ -z "$profile" ] || bad_usage 'choose one profile'
       profile="$1"
       ;;
@@ -1179,14 +1181,24 @@ in_extension() {
 build_extension() {
   in_extension npm ci --no-audit --no-fund && in_extension node build.js && sha256sum artifacts/extension/*.zip
 }
-profile_extension() {
+prepare_extension() {
   timed 'extension build' run build_extension
   timed 'extension lint' run in_extension npm run lint
-  timed 'playwright browsers' run in_extension npx playwright install --with-deps chromium firefox
-  # Upstream's config retries in CI; a retry would hide an intermittent failure, so none runs.
-  timed 'extension tests' run in_extension npx playwright test --retries=0
+  timed 'playwright browsers' run in_extension npx playwright install --with-deps "$@"
+}
+check_extension_browsers() {
   timed verify-extension-load run bash scripts/verify-extension-load.sh
   timed verify-browser-fill run bash scripts/verify-browser-fill.sh
+}
+profile_extension() {
+  prepare_extension chromium firefox
+  timed 'extension tests' run in_extension npx playwright test --retries=0
+  check_extension_browsers
+}
+profile_extension_browsers() {
+  # Both scripts fetch their own pinned Firefox ESR.
+  prepare_extension chromium
+  check_extension_browsers
 }
 
 planned=()
@@ -1250,7 +1262,7 @@ require_for() {
         command -v "${KPXC_CLI:-keepassxc-cli}" >/dev/null || { echo 'set KPXC_CLI to an installed keepassxc-cli' >&2; exit 1; }
       fi
       ;;
-    extension) require_tools dotnet git jq node npm npx sha256sum ;;
+    extension|extension-browsers) require_tools dotnet git jq node npm npx sha256sum ;;
     tools)
       require_tools dotnet git jq
       require_gnu_timeout

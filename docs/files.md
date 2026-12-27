@@ -34,6 +34,7 @@ Where keypaste keeps things on your computer, and the environment variables that
 | `never-save.json` | The sites where keypaste [never offers to save](browser-fill.md#4-codes-new-passwords-and-saving) and the day you chose each, in the clear, one list for every browser paired on this computer. No vault holds it. |
 | `never-save.json.lock` | Empty. Held while that list changes. |
 | `crash-reports/` | Reports waiting to be sent, only while Send crash reports is on, as it is until you turn it off. |
+| `open-at-login` | An empty file that keeps the app from adding itself to your login items again. All copies for your user account share this file in `~/.keypaste`, even with `KEYPASTE_HOME` set. The system keeps the switch itself. |
 | `uninstalled` | The time an uninstall finished, there until you next open keypaste or the uninstall takes the folder, so an AI tool, a terminal or a browser doesn't start keypaste meanwhile. |
 
 Uninstalling keypaste moves these files to the Trash, but for the parts you keep: the activity log is `audit.jsonl`, and your settings and agent rules are every other file here that keypaste keeps between runs. It deletes the sign-in, website icons, crash reports, locks and downloads whatever you keep, then the folder itself when it is `.keypaste` and nothing is left in it. A file keypaste doesn't know stays, and so does everything where keypaste can't remove itself ([Removing keypaste](desktop.md#removing-keypaste)).

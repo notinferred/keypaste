@@ -339,10 +339,11 @@ public static class VaultBackups
         var reserved = Path.Combine(
             directory,
             $".{Path.GetFileName(file)}.keypaste-{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8))}.tmp");
+        VaultFiles.Sighting? own = null;
 
         try
         {
-            VaultFiles.Copy(vaultPath, reserved);
+            own = VaultFiles.Copy(vaultPath, reserved);
 
             var kept = Name(directory, file, now, keepApart);
             // A backup lost to a power cut leaves the vault as it is; the save that follows reports its own folder.
@@ -353,7 +354,7 @@ public static class VaultBackups
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            VaultFiles.Discard(reserved);
+            VaultFiles.Discard(reserved, own);
 
             throw new VaultBackupException(
                 NotKept(ex), ex);
@@ -434,8 +435,8 @@ public static class VaultBackups
     /// <exception cref="VaultChangedOnDiskException">The vault changed during the restore, so it was not replaced.</exception>
     /// <remarks>
     /// <para>
-    /// <b>Any exception means the vault was not replaced.</b> The rename is the last act and nothing
-    /// follows it that can fail.
+    /// <b>Any exception means the backup is not at the vault's path.</b> The vault it found is there still, unless
+    /// <see cref="VaultRestoreException.IsVaultLeft"/> is false: then another program took the restored file or put its own there.
     /// </para>
     /// <para>
     /// The restored vault is the backup's bytes, so it opens with the password the backup was made
@@ -463,20 +464,21 @@ public static class VaultBackups
     /// <param name="waitBetweenAttempts">Called instead of sleeping between rename attempts.</param>
     /// <param name="clock">What dates the copy of the vault the restore replaces; the system's clock when null.</param>
     /// <param name="beforeLastLook">Called once the restore has read the vault it is about to replace and before its last look at it.</param>
+    /// <param name="afterReplacing">Called once the backup is at the vault's path and before the restore looks for it there.</param>
     internal static VaultRestoreReport Restore(
-        VaultClaim claim, VaultBackupSummary validated, Action<string>? beforeReplacing, Action<int>? waitBetweenAttempts, TimeProvider? clock = null, Action? beforeLastLook = null)
+        VaultClaim claim, VaultBackupSummary validated, Action<string>? beforeReplacing, Action<int>? waitBetweenAttempts, TimeProvider? clock = null, Action? beforeLastLook = null, Action? afterReplacing = null)
     {
         ArgumentNullException.ThrowIfNull(claim);
         ArgumentNullException.ThrowIfNull(validated);
         claim.CheckHolds(validated.VaultPath, nameof(claim));
 
-        var restored = KeePassInterop.WhileNoSaveReplaces(() => Replace(validated, beforeReplacing, waitBetweenAttempts, clock ?? TimeProvider.System, beforeLastLook));
+        var restored = KeePassInterop.WhileNoSaveReplaces(() => Replace(validated, beforeReplacing, waitBetweenAttempts, clock ?? TimeProvider.System, beforeLastLook, afterReplacing));
         claim.RememberSaveCount(validated.SaveCount);
         return restored;
     }
 
     private static VaultRestoreReport Replace(
-        VaultBackupSummary validated, Action<string>? beforeReplacing, Action<int>? waitBetweenAttempts, TimeProvider clock, Action? beforeLastLook)
+        VaultBackupSummary validated, Action<string>? beforeReplacing, Action<int>? waitBetweenAttempts, TimeProvider clock, Action? beforeLastLook, Action? afterReplacing)
     {
         var vaultPath = validated.VaultPath;
         var target = WriteTarget(vaultPath);
@@ -486,7 +488,10 @@ public static class VaultBackups
 
         var backup = Listed(vaultPath, validated.Backup.Path);
         var bytes = ReadValidated(backup, validated.Digest);
-        var staged = Stage(target, bytes);
+        VaultPlacement placement = new(target, bytes);
+        var staged = Stage(placement, Path.Combine(
+            Path.GetDirectoryName(target)!,
+            $".{Path.GetFileName(target)}.keypaste-restore-{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8))}.tmp"));
 
         try
         {
@@ -504,16 +509,15 @@ public static class VaultBackups
                 }
             }
 
-            beforeReplacing?.Invoke(staged);
+            beforeReplacing?.Invoke(staged.Path);
 
-            var flushed = MoveIntoPlace(staged, target, live, waitBetweenAttempts, beforeLastLook);
+            var flushed = MoveIntoPlace(ref staged, placement, live, waitBetweenAttempts, beforeLastLook, afterReplacing);
 
             return new VaultRestoreReport(backup, preserved, alreadyKeptAs) { Unflushed = !flushed };
         }
-        catch
+        finally
         {
-            VaultFiles.Discard(staged);
-            throw;
+            staged.Dispose();
         }
     }
 
@@ -573,16 +577,11 @@ public static class VaultBackups
     }
 
     /// <summary>Writes the bytes to a new owner-only file beside the vault.</summary>
-    private static string Stage(string vaultPath, byte[] bytes)
+    private static PendingFile Stage(VaultPlacement placement, string path)
     {
-        var staged = Path.Combine(
-            Path.GetDirectoryName(vaultPath)!,
-            $".{Path.GetFileName(vaultPath)}.keypaste-restore-{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8))}.tmp");
-
         try
         {
-            VaultFiles.WriteNew(staged, bytes);
-            return staged;
+            return placement.Write(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -628,79 +627,164 @@ public static class VaultBackups
         return null;
     }
 
-    /// <summary>Renames the staged file onto the vault, which must still be what was observed, and says whether the rename is on disk.</summary>
+    /// <summary>Renames the staged file onto the vault, which must still be what was observed, looks that it is there, and says whether the rename is on disk.</summary>
     /// <remarks>
     /// The vault is looked at again before every attempt, the way a save does: a wait is where
     /// another writer lands, and the bytes replaced must be the bytes kept. A vault that appears where
-    /// there was none is a change too.
+    /// there was none is a change too. A backup another program took from the vault's path is put there again, as often as
+    /// <see cref="VaultPlacement"/> says, and one that is there after a failure is restored.
     /// </remarks>
     private static bool MoveIntoPlace(
-        string staged, string vaultPath, (bool Exists, byte[]? Digest) observed, Action<int>? waitBetweenAttempts, Action? beforeLastLook)
+        ref PendingFile staged, VaultPlacement placement, (bool Exists, byte[]? Digest) observed, Action<int>? waitBetweenAttempts, Action? beforeLastLook, Action? afterReplacing)
     {
+        var target = placement.Path;
+        var found = observed;
         Exception? refusal = null;
         var flushed = false;
+        var pending = staged;
 
-        if (!Retrying(outcome => outcome is { Exception: null, Result: false } && (refusal is null || MayClear(refusal)), waitBetweenAttempts)
-            .Execute(() => TryMove(staged, vaultPath, observed, beforeLastLook, out refusal, out flushed)))
+        try
         {
-            throw NotRestored(refusal is null ? "the vault file could not be read" : VaultNotSavedException.WhyOf(refusal), refusal);
+            if (!Retrying(outcome => outcome is { Exception: null, Result: false } && !placement.IsTakenEachTime && (refusal is null || MayClear(refusal)), waitBetweenAttempts).Execute(TryMove))
+            {
+                throw NotRestored(refusal is null or UnreadableVaultFileException ? "the vault file could not be read" : VaultNotSavedException.WhyOf(refusal), refusal);
+            }
+        }
+        catch (Exception ex) when (ex is VaultRestoreException or VaultChangedOnDiskException && placement.WasPut)
+        {
+            if (!placement.IsThereAfterAll())
+            {
+                if (Told(ex) is { } told)
+                {
+                    throw told;
+                }
+
+                throw;
+            }
+
+            flushed = VaultFiles.SyncDirectory(Path.GetDirectoryName(target)!);
+        }
+        finally
+        {
+            staged = pending;
         }
 
         return flushed;
-    }
 
-    /// <summary>One rename; false with the reason it was refused, or with none while the vault cannot be read.</summary>
-    private static bool TryMove(
-        string staged, string vaultPath, (bool Exists, byte[]? Digest) observed, Action? beforeLastLook, out Exception? refusal, out bool flushed)
-    {
-        refusal = null;
-        flushed = false;
-
-        try
+        // One attempt; false with the reason it was refused, or with none while the vault cannot be read.
+        bool TryMove()
         {
-            if (observed.Digest is { } known ? !VaultFiles.StillHolds(vaultPath, known, Refuse) : File.Exists(vaultPath))
+            refusal = null;
+
+            try
             {
-                throw Changed();
+                if (placement.IsThere())
+                {
+                    return true;
+                }
+
+                if (observed.Digest is { } known ? !VaultFiles.StillHolds(target, known, Refuse) : File.Exists(target))
+                {
+                    throw Changed();
+                }
             }
-        }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-        {
-            throw Changed();
-        }
-        catch (UnreadableVaultFileException)
-        {
-            return false;
-        }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                if (!placement.WasPut)
+                {
+                    throw Changed();
+                }
 
-        if (!observed.Exists)
-        {
-            Refuse();
-        }
+                observed = (false, null);
+            }
+            catch (UnreadableVaultFileException)
+            {
+                return false;
+            }
 
-        try
-        {
-            flushed = VaultFiles.Move(staged, vaultPath, overwrite: observed.Exists);
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            refusal = ex;
-            return false;
+            if (!observed.Exists)
+            {
+                Refuse();
+            }
+
+            try
+            {
+                var own = pending.Own;
+                flushed = placement.Put(pending, target, overwrite: observed.Exists);
+                afterReplacing?.Invoke();
+                placement.Look(target, own);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                // A rename can report an error after moving the file. Look before waiting or staging another copy.
+                if (placement.IsThereAfterAll())
+                {
+                    flushed = VaultFiles.SyncDirectory(Path.GetDirectoryName(target)!);
+                    return true;
+                }
+
+                refusal = ex;
+
+                if (ex is FileNotFoundException && !placement.IsTakenEachTime)
+                {
+                    // The staged file is at the vault's path no more, or was taken before it got there, so it is written anew.
+                    pending.Dispose();
+                    pending = Stage(placement, pending.Path);
+                    observed = ex is TakenVaultFileException ? (false, null) : observed;
+                }
+
+                return false;
+            }
         }
 
         void Refuse()
         {
             beforeLastLook?.Invoke();
-            RefuseReadOnly(vaultPath);
+            RefuseReadOnly(target);
+        }
+
+        // What a restore whose file may have been at the path is told as, by what is there now; null while the vault it found is.
+        VaultRestoreException? Told(Exception failure)
+        {
+            var where = $"The backups are in '{DirectoryFor(target)}'.";
+
+            if ((found.Exists || placement.WasThere) && VaultFiles.IsGone(target))
+            {
+                var why = failure.InnerException is null or FileNotFoundException ? "" : $"{VaultNotSavedException.WhyOf(failure.InnerException)}, and ";
+                return new($"Couldn't restore: {why}another program moved or deleted the vault's file. {where}", failure) { IsVaultLeft = false };
+            }
+
+            if (!placement.WasPut)
+            {
+                return null;
+            }
+
+            try
+            {
+                // Read even where the rename was told as refused: it may have been made, so an unreadable file is no vault left as it was.
+                var there = VaultFiles.Digest(target);
+                return !placement.WasThere || (found.Digest is { } before && CryptographicOperations.FixedTimeEquals(there, before))
+                    ? null
+                    : new($"Couldn't restore: another program saved the vault meanwhile, so that program's version is there now. {where}", failure) { IsVaultLeft = false };
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException && !placement.WasThere)
+            {
+                return null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return new($"Couldn't restore: the vault's file can't be read, so keypaste can't tell whether the backup is there. {where}", failure) { IsVaultLeft = false };
+            }
         }
 
         static VaultChangedOnDiskException Changed() => new("The vault file changed while the backup was being restored, so it was not replaced.");
     }
 
-    /// <summary>Whether waiting could change the answer: a held name can come free, a missing one cannot.</summary>
+    /// <summary>Whether waiting could change the answer: a held name can come free and a taken file is written anew, a missing folder stays missing.</summary>
     private static bool MayClear(Exception ex) => ex
         is UnauthorizedAccessException
-        or (IOException and not FileNotFoundException and not DirectoryNotFoundException and not PathTooLongException);
+        or (IOException and not DirectoryNotFoundException and not PathTooLongException);
 
     /// <summary>Removes staged files a killed restore left beside the vault.</summary>
     /// <remarks>
@@ -722,7 +806,7 @@ public static class VaultBackups
 
         foreach (var path in stale)
         {
-            VaultFiles.Discard(path);
+            VaultFiles.DiscardStale(path);
         }
     }
 
@@ -902,10 +986,8 @@ public static class VaultBackups
 
     /// <summary>Removes temporaries a killed process left in the backup directory.</summary>
     /// <remarks>
-    /// Opened at one exact path with <see cref="FileShare.None"/> and
-    /// <see cref="FileOptions.DeleteOnClose"/> rather than deleted by name, which is the save's
-    /// discipline: a temporary another process is still writing refuses us, and a refusal is where
-    /// this stops. Best effort throughout — failing to tidy up must never fail a backup.
+    /// A temporary another process is still writing refuses an exclusive open, and stays. Failing to tidy up
+    /// must never fail a backup.
     /// </remarks>
     private static void Sweep(string directory)
     {
@@ -926,7 +1008,7 @@ public static class VaultBackups
 
         foreach (var path in stale)
         {
-            VaultFiles.Discard(path);
+            VaultFiles.DiscardStale(path);
         }
     }
 }

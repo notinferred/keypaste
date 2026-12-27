@@ -22,7 +22,7 @@ using static Keypaste.Desktop.Tests.Session.JourneyDriver;
 namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
-/// Each start keeps the terminal's link and Open at login current once, before the app runs, a start the running app takes
+/// Each start keeps the terminal's link and an AppImage's Open at login current once, before the app runs, a start the running app takes
 /// included, though a request's start only once it holds the claim; Settings links it from the button the install exercise presses,
 /// and nothing offers it before then: a first vault opens with no terminal step.
 /// </summary>
@@ -45,7 +45,7 @@ public sealed class TerminalLinkJourneyTests
         Assert.Equal(1, link.KeepCurrents);
     }
 
-    // S-0007: Open at login named a Mac bundle since moved, so it started nothing and Settings read it as off.
+    // A moved AppImage must be followed even when a running copy takes this start.
     [Fact]
     public void A_start_keeps_Open_at_login_current_once_before_the_app_runs()
     {

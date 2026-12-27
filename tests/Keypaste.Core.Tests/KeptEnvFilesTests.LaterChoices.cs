@@ -126,7 +126,7 @@ public sealed partial class KeptEnvFilesTests
         Assert.Contains("\"reader\":77", Choices, StringComparison.Ordinal);
 
         Assert.True(_files.SetReader(_folder.Path_, ".env", KeptEnvReader.Literal).Done);
-        Assert.DoesNotContain("77", Choices, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"reader\":77", Choices, StringComparison.Ordinal);
     }
 
     private void Write(string choices)

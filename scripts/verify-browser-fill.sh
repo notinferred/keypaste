@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Keypaste fills a login in real browsers, with keypaste's extension as built. tests/Keypaste.AppDriver holds a vault of
-# logins and answers its pairing prompt; every browser pairs, then visits pages a local HTTPS server serves under test names, and the
-# page's fields and the owner's log must show what keypaste's matching rules allow, and record the generated passwords, saves,
-# updates, undos and one-time codes the extension asks for (extension/tests/fill-in-browsers.js).
+# logins and answers its pairing prompt. Each browser visits pages served locally under test names. The page's fields and
+# the activity log must agree on which logins filled. The log also records passwords applied, saves, updates, undos and
+# one-time codes (extension/tests/fill-in-browsers.js).
 #
 # Usage: verify-browser-fill.sh, on Linux, after `node extension/build.js` and `npx playwright install chromium` in extension/:
 #          Playwright's Chromium, pinned by extension/package-lock.json, and Edge, Firefox ESR, LibreWolf and geckodriver pinned below.
@@ -192,28 +192,27 @@ MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=
   -addext "subjectAltName=${san%,}" -keyout "$(native "$work/key.pem")" -out "$(native "$work/cert.pem")" 2>"$work/openssl.log" \
   || { cat "$work/openssl.log" >&2; die "openssl made no certificate"; }
 
-step "Make the vault"
-root="$work/root"
-mkdir -p "$root/home" "$root/config" "$root/keypaste-home"
-vault="$root/vault.kdbx"
-printf '%s\n%s\n' "$MASTER" "$MASTER" | KEYPASTE_HOME="$root/keypaste-home" "$cli" init "$vault" >/dev/null
+# Never save on this site now applies to every paired browser. Each run needs its own list and vault.
+for browser in "${browsers[@]}"; do
+  name="${browser%%:*}"
+  step "Make a vault and fill in $name"
+  root="$work/$name-root"
+  mkdir -p "$root/home" "$root/config" "$root/keypaste-home"
+  vault="$root/vault.kdbx"
+  printf '%s\n%s\n' "$MASTER" "$MASTER" | KEYPASTE_HOME="$root/keypaste-home" "$cli" init "$vault" >/dev/null
 
-given=()
-for browser in "${browsers[@]}"; do given+=("${browser%%:*}:$(native "${browser#*:}")"); done
+  node -e '
+    const fs = require("node:fs");
+    const [ out, root, driver, keypaste, vault, real, geckodriver, cert, key, chromiumBuild, edgeBuild, firefoxBuild, chromeId, edgeId, name, executable ] = process.argv.slice(1);
+    fs.writeFileSync(out, JSON.stringify({
+      root, driver, keypaste, vault, real: real === "true", geckodriver, cert, key, chromiumBuild, edgeBuild, firefoxBuild, chromeId, edgeId,
+      browsers: [ { name, executable } ],
+    }, null, 2));
+  ' "$root/settings.json" "$(native "$root")" "$driver" "$cli" "$(native "$vault")" "$branded" "$(native "$geckodriver")" \
+    "$(native "$work/cert.pem")" "$(native "$work/key.pem")" "$(native "$PWD/artifacts/extension/chromium")" \
+    "$(native "$work/edge-build")" "$(native "$PWD/artifacts/extension/firefox")" "$chrome_id" "$edge_id" "$name" "$(native "${browser#*:}")"
 
-# The settings fill-in-browsers.js reads: where everything is, and each browser's program.
-node -e '
-  const fs = require("node:fs");
-  const [ out, root, driver, keypaste, vault, real, geckodriver, cert, key, chromiumBuild, edgeBuild, firefoxBuild, chromeId, edgeId, ...browsers ] = process.argv.slice(1);
-  fs.writeFileSync(out, JSON.stringify({
-    root, driver, keypaste, vault, real: real === "true", geckodriver, cert, key, chromiumBuild, edgeBuild, firefoxBuild, chromeId, edgeId,
-    browsers: browsers.map((given) => ({ name: given.slice(0, given.indexOf(":")), executable: given.slice(given.indexOf(":") + 1) })),
-  }, null, 2));
-' "$work/settings.json" "$(native "$root")" "$driver" "$cli" "$(native "$vault")" "$branded" "$(native "$geckodriver")" \
-  "$(native "$work/cert.pem")" "$(native "$work/key.pem")" "$(native "$PWD/artifacts/extension/chromium")" \
-  "$(native "$work/edge-build")" "$(native "$PWD/artifacts/extension/firefox")" "$chrome_id" "$edge_id" "${given[@]}"
-
-step "Fill in each browser"
-KEYPASTE_DRIVER_PASSWORD="$MASTER" node extension/tests/fill-in-browsers.js "$(native "$work/settings.json")"
+  KEYPASTE_DRIVER_PASSWORD="$MASTER" node extension/tests/fill-in-browsers.js "$(native "$root/settings.json")"
+done
 
 echo "every browser filled and refused as keypaste's rules say"

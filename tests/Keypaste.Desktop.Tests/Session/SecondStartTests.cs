@@ -42,8 +42,7 @@ public sealed class SecondStartTests
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim };
-            app.Launch(lifetime, background: true);
-            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+            ClosingTheMainWindowTests.LaunchAndCloseToTray(app, lifetime);
             Assert.False(app.Main!.IsVisible);
 
             using var stderr = new StringWriter();
@@ -65,8 +64,7 @@ public sealed class SecondStartTests
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim };
-            app.Launch(lifetime, background: true);
-            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+            ClosingTheMainWindowTests.LaunchAndCloseToTray(app, lifetime);
             var other = Path.Combine(home.Path, "other.kdbx");
 
             using (var vault = ClaimedVault.Create(other, "its password"))
@@ -93,15 +91,14 @@ public sealed class SecondStartTests
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim };
-            app.Launch(lifetime, background: true);
-            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+            ClosingTheMainWindowTests.LaunchAndCloseToTray(app, lifetime);
 
             using var stderr = new StringWriter();
             Assert.Equal(0, Program.Run(["--background"], home.Path, null, NoSecondApp, stderr, _wait));
 
             WindowInput.Drain();
             Assert.False(app.Main!.IsVisible, "a start at login showed the running app's window");
-            Assert.Null(lifetime.MainWindow);
+            Assert.Same(app.Main, lifetime.MainWindow);
             Assert.Equal(0, claim.Requests);
 
             // The running app was listening all along: a person's start still reaches it, the first request it hears.
@@ -120,8 +117,7 @@ public sealed class SecondStartTests
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim };
-            app.Launch(lifetime, background: true);
-            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+            ClosingTheMainWindowTests.LaunchAndCloseToTray(app, lifetime);
 
             using var stderr = new StringWriter();
             Assert.Equal(0, Program.Run([InstalledApp.StartFlag, Path.Combine(home.Path, "vault.kdbx")], home.Path, null, NoSecondApp, stderr, _wait));
@@ -141,8 +137,7 @@ public sealed class SecondStartTests
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim };
-            app.Launch(lifetime, background: true);
-            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+            ClosingTheMainWindowTests.LaunchAndCloseToTray(app, lifetime);
 
             app.Tray!.Menu.Items.OfType<NativeMenuItem>().Single(item => item.Header == AppTray.QuitHeader).Command!.Press();
 

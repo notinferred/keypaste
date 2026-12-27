@@ -26,9 +26,21 @@ internal sealed class ClaimHold : IDisposable
     private const short _exclusive = 1;
     private const short _unlocked = 2;
 
+    // What .NET's error carries when another handle holds the file: Windows' sharing and lock violations, EAGAIN elsewhere.
+    private const int _sharingViolation = 32;
+    private const int _lockViolation = 33;
+    private const int _againLinux = 11;
+    private const int _againMac = 35;
+
     private readonly FileStream _held;
 
     private ClaimHold(FileStream held) => _held = held;
+
+    /// <summary>Whether taking a lock failed because another handle holds it, rather than for any other reason, such as a full disk.</summary>
+    internal static bool IsHeldElsewhere(IOException refused) =>
+        OperatingSystem.IsWindows()
+            ? (refused.HResult & 0xFFFF) is _sharingViolation or _lockViolation
+            : refused.HResult == (OperatingSystem.IsMacOS() ? _againMac : _againLinux);
 
     /// <summary>Holds a claim file, created owner-only if it is new.</summary>
     /// <param name="path">The claim file.</param>

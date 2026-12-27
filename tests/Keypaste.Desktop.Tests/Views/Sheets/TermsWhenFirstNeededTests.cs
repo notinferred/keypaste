@@ -152,7 +152,7 @@ public sealed class TermsWhenFirstNeededTests
     }
 
     [Fact]
-    public Task A_start_at_login_and_the_window_it_then_opens_ask_for_no_terms_and_send_nothing() => HeadlessSession.On(() =>
+    public Task A_start_at_login_opens_the_window_without_asking_for_terms_or_sending_anything() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         File.WriteAllText(Toml(fixture.Home), "[[settings]]\nstay_in_tray = 1\n");
@@ -162,16 +162,13 @@ public sealed class TermsWhenFirstNeededTests
         crashes.Start();
         using var lifetime = Lifetime();
         using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences, Crashes = crashes };
-        app.Launch(lifetime, background: true);
+        app.Launch(lifetime, atLogin: true);
         lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+        lifetime.MainWindow!.Show();
         RenderedShell.Drain();
 
-        Assert.DoesNotContain(lifetime.Windows, window => window.IsVisible);
-
-        app.OpenWindow();
-        RenderedShell.Drain();
-
-        Assert.IsType<UnlockView>(lifetime.MainWindow!.FindControl<ContentControl>("Root")!.Content);
+        Assert.True(lifetime.MainWindow.IsVisible);
+        Assert.IsType<UnlockView>(lifetime.MainWindow.FindControl<ContentControl>("Root")!.Content);
         Assert.DoesNotContain(lifetime.Windows, window => window is TermsAgreementWindow);
         Assert.Equal(written, File.ReadAllText(Toml(fixture.Home)));
     });

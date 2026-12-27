@@ -1,6 +1,5 @@
 extern alias KeePass;
 
-using System.ComponentModel;
 using System.Globalization;
 using KeePass::KeePassLib;
 using KeePass::KeePassLib.Keys;
@@ -23,6 +22,9 @@ internal sealed partial class KeePassInterop
     /// <summary>Whether the last save's rename reached the disk with its folder; false when the system would not flush the folder.</summary>
     internal bool LastSaveFlushedItsFolder { get; private set; } = true;
 
+    /// <summary>The digest of a first save that may be at the path but could not be read back, for the next save's change check.</summary>
+    internal byte[]? UnconfirmedFirstSave { get; private set; }
+
     private static long? SaveCountOf(PwDatabase database) =>
         long.TryParse(database.RootGroup.CustomData.Get(_saveCountKey), NumberStyles.None, CultureInfo.InvariantCulture, out var count) ? count : null;
 
@@ -34,6 +36,12 @@ internal sealed partial class KeePassInterop
 
     /// <summary>Called once a save has read the file it is about to replace and before its last look at it, so a test can replace the file there.</summary>
     internal Action? BeforeLastLook { get; set; }
+
+    /// <summary>Called once a save has written its file and before it replaces the vault, so a test can open the file there.</summary>
+    internal Action? WhenWritten { get; set; }
+
+    /// <summary>Called once a save has put its file at the vault's path and before it looks for it there, so a test can take it.</summary>
+    internal Action? AfterReplacing { get; set; }
 
     /// <summary>What one save produced: the bytes, and what they hold as the vault held it while they were made.</summary>
     private sealed record Produced(byte[] Bytes, HashSet<PwUuid> Entries, long? SaveCount);
@@ -225,88 +233,167 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    /// <summary>Replaces the vault, or the file its link points to, with <paramref name="bytes"/>, flushed to disk before the rename that commits them.</summary>
+    /// <summary>Puts a save's bytes at the vault's path, or at the file its link points to, flushed to disk before the step that commits them, and looks that they are there.</summary>
     /// <remarks>
-    /// <paramref name="hasChangedOnDisk"/> is asked last, after the flush and immediately before the rename, and
+    /// <paramref name="hasChangedOnDisk"/> is asked last, after the flush and immediately before the vault is replaced, and
     /// a change it reports, or a file it can't read, discards the written file and leaves the vault as the other program saved it. A vault
-    /// with no file yet is created by <see cref="WriteFirstFile"/>, whose rename refuses a file that arrived meanwhile.
+    /// with no file, or whose file went meanwhile, gets one by a rename that refuses a file that arrives.
     /// </remarks>
-    /// <exception cref="VaultChangedOnDiskException">Something else wrote to the vault; nothing was replaced.</exception>
+    /// <param name="placement">The bytes, and what the attempts before this one found.</param>
+    /// <param name="hasChangedOnDisk">Whether the vault's file is another program's, or null to replace whatever is there once a copy of it is kept.</param>
+    /// <param name="copies">What was kept of the version there.</param>
+    /// <param name="gated">Whether the attempt found a file to replace, and so holds the gate and kept its copy.</param>
+    /// <exception cref="VaultChangedOnDiskException">Something else wrote to the vault, before it was replaced or after.</exception>
     /// <exception cref="VaultNotSavedException">The file was marked read-only meanwhile; nothing was replaced.</exception>
-    private void Replace(byte[] bytes, ChangeCheck? hasChangedOnDisk)
+    /// <exception cref="TakenVaultFileException">Another program took the file from the vault's path. The next attempt writes it again.</exception>
+    private void Replace(VaultPlacement placement, ChangeCheck? hasChangedOnDisk, Copies copies, bool gated)
     {
         // Resolved on every save, since a link can be pointed elsewhere while the vault is open.
-        var target = VaultFiles.WriteTarget(_database.IOConnectionInfo.Path);
+        var target = VaultFiles.WriteTarget(placement.Path);
+        var exists = File.Exists(target);
+        VaultFiles.Sighting? own = null;
 
-        if (!File.Exists(target))
+        if (exists && !gated)
         {
-            LastSaveFlushedItsFolder = WriteFirstFile(target, bytes);
-            return;
+            throw new ArrivedVaultFileException();
         }
 
-        // KeePassLib hands its paths straight to Windows. Given the long form it writes beside the vault, not through Transactional NTFS, and renames in one step.
-        var replaced = OperatingSystem.IsWindows() ? VaultFiles.ForWindows(Path.GetFullPath(target), StrandedTemporarySuffix.Length) : target;
-
-        // A vault that went since the question above fails this attempt, and the next writes a first file, which replaces none.
-        using (FileTransactionEx transaction = new(LocalFile(replaced), _database.UseFileTransactions) { NeverInPlace = true })
+        if (exists)
         {
-            var written = VaultFiles.Naming(replaced + StrandedTemporarySuffix, _ => (FileStream)transaction.OpenWrite());
+            // Permissions can change while a save waits. Only a missing file leaves the last attempt's properties in force.
+            placement.Properties = KeptProperties.Of(target);
+        }
+
+        if (!exists || !OperatingSystem.IsWindows() || !TryTransaction())
+        {
+            Rename();
+        }
+
+        AfterReplacing?.Invoke();
+        placement.Look(target, own);
+
+        // Replaces the vault as a Windows transaction, and says whether that was done. One Windows refused, as while another program has its file open, leaves the vault
+        // as it was and nothing of its own, so the same bytes then fit beside the vault.
+        bool TryTransaction()
+        {
+            // KeePassLib hands its paths straight to Windows. Given the long form it makes no transaction.
+            var replaced = VaultFiles.ForWindows(Path.GetFullPath(target), StrandedTemporarySuffix.Length);
+            using FileTransactionEx transaction = new(LocalFile(replaced), _database.UseFileTransactions);
+
+            if (!transaction.IsTransactedMove)
+            {
+                return false;
+            }
+
+            var writtenTo = WriteThrough(transaction);
+
+            try
+            {
+                own = own?.AfterWriting(writtenTo);
+                Written();
+
+                if (!transaction.CommitTransaction(() =>
+                {
+                    LastLook();
+                    placement.Putting();
+                }))
+                {
+                    return false;
+                }
+
+                LastSaveFlushedItsFolder = true;
+                return true;
+            }
+            catch
+            {
+                VaultFiles.Discard(writtenTo, own);
+                throw;
+            }
+        }
+
+        // Written beside the vault, where a new file has the folder's own access rules.
+        void Rename()
+        {
+            var beside = target + StrandedTemporarySuffix;
+
+            if (!exists)
+            {
+                // One a crash left there goes first, unless another handle holds it.
+                VaultFiles.DiscardStale(beside);
+            }
+
+            using var pending = placement.Write(beside, WhileWriting);
+            own = pending.Own;
+            Written();
+
+            if (exists)
+            {
+                LastLook();
+            }
+
+            try
+            {
+                LastSaveFlushedItsFolder = placement.Put(pending, target, overwrite: exists);
+            }
+            catch (Exception ex) when (!exists && ex is IOException or UnauthorizedAccessException && File.Exists(target))
+            {
+                throw hasChangedOnDisk is null ? new ArrivedVaultFileException() : new VaultChangedOnDiskException();
+            }
+        }
+
+        string WriteThrough(FileTransactionEx transaction)
+        {
+            var written = (FileStream)transaction.OpenWrite();
             var writtenTo = written.Name;
 
             try
             {
                 using (written)
                 {
-                    written.Write(bytes);
-                    VaultFiles.KeepMode(written, target);
+                    own = VaultFiles.Sighting.Of(writtenTo);
+                    written.Write(placement.Bytes);
                     WhileWriting?.Invoke(writtenTo);
                     VaultFiles.Flush(written);
                 }
             }
             catch
             {
-                // KeePassLib removes only a Transactional NTFS temporary, and a half-written one on a full disk holds space the next attempt needs.
-                VaultFiles.Discard(writtenTo);
+                // A half-written one on a full disk holds space the next attempt needs.
+                VaultFiles.Discard(writtenTo, own);
                 throw;
             }
 
-            // Closed while this wrote, as when a lock's wait ran out: the file may belong to another unlock by now.
-            if (_disposed)
-            {
-                VaultFiles.Discard(writtenTo);
-                throw new ObjectDisposedException(nameof(Vault));
-            }
-
-            try
-            {
-                // KeePassLib looks directly before it replaces the vault.
-                transaction.CommitWrite(() =>
-                {
-                    if (hasChangedOnDisk is null)
-                    {
-                        RefuseMarked();
-                    }
-                    else if (hasChangedOnDisk(target, RefuseMovedOrMarked))
-                    {
-                        throw new VaultChangedOnDiskException();
-                    }
-                });
-            }
-            catch
-            {
-                VaultFiles.Discard(writtenTo);
-                throw;
-            }
+            return writtenTo;
         }
 
-        LastSaveFlushedItsFolder = VaultFiles.SyncDirectory(Path.GetDirectoryName(Path.GetFullPath(target))!);
+        void Written()
+        {
+            // Closed while this wrote, as when a lock's wait ran out: the file may belong to another unlock by now.
+            ObjectDisposedException.ThrowIf(_disposed, typeof(Vault));
+            WhenWritten?.Invoke();
+        }
+
+        void LastLook()
+        {
+            if (hasChangedOnDisk is not null)
+            {
+                if (hasChangedOnDisk(target, RefuseMovedOrMarked))
+                {
+                    throw new VaultChangedOnDiskException();
+                }
+            }
+            else if (!copies.Hold(target, RefuseMarked))
+            {
+                throw new ArrivedVaultFileException();
+            }
+        }
 
         // The file looked at is the one replaced, so a link pointed at another meanwhile leaves this one alone.
         void RefuseMovedOrMarked()
         {
             RefuseMarked();
 
-            if (VaultFiles.WriteTarget(_database.IOConnectionInfo.Path) != target)
+            if (VaultFiles.WriteTarget(placement.Path) != target)
             {
                 throw new VaultChangedOnDiskException();
             }
@@ -321,37 +408,6 @@ internal sealed partial class KeePassInterop
             {
                 throw new VaultNotSavedException(marked);
             }
-        }
-    }
-
-    /// <summary>Writes a vault's first file beside its path, flushed, and renames it into place, so a crash leaves no partial vault there.</summary>
-    /// <remarks>
-    /// Not through KeePassLib, which writes a file that does not exist yet straight to its name because a temporary in
-    /// another folder would give it that folder's permissions; this one is in the vault's own folder. One a crash left is
-    /// removed first, unless another handle holds it.
-    /// </remarks>
-    /// <returns>Whether the rename reached the disk with its folder.</returns>
-    /// <exception cref="VaultChangedOnDiskException">A file arrived at the path first; it was not replaced.</exception>
-    private bool WriteFirstFile(string target, byte[] bytes)
-    {
-        var temporary = target + StrandedTemporarySuffix;
-        VaultFiles.Discard(temporary);
-        VaultFiles.WriteNew(temporary, bytes, WhileWriting);
-
-        try
-        {
-            return VaultFiles.Move(temporary, target, overwrite: false);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            VaultFiles.Discard(temporary);
-
-            if (File.Exists(target))
-            {
-                throw new VaultChangedOnDiskException();
-            }
-
-            throw;
         }
     }
 
@@ -428,9 +484,13 @@ internal sealed partial class KeePassInterop
     /// </para>
     /// <para>
     /// Retrying is otherwise safe because the commit is one replacing move: Transactional NTFS where
-    /// it works, and a single rename over the vault everywhere else (<c>KEYPASTE_ATOMIC_REPLACE</c>). A
-    /// failed commit leaves the original file untouched, so a second attempt starts from the same place
-    /// as the first, and a save that never succeeds reports exactly what it reported before.
+    /// it works, and a single rename over the vault everywhere else (<see cref="PendingFile"/>). Even a rename
+    /// reported as refused may have put the file there, so the next attempt looks for it first.
+    /// </para>
+    /// <para>
+    /// <b>A replacement is looked at before it is told.</b> Another program can take the new file, or keep it from being read, as soon as it
+    /// is there. A taken one is written again, as often as <see cref="VaultPlacement"/> says. Whatever an attempt fails on, a vault that then
+    /// holds this save's own bytes is saved, and one that is gone is told so.
     /// </para>
     /// <para>
     /// <b>The retry schedule bounds the sleeps and nothing else.</b> A caller waits for the
@@ -440,8 +500,9 @@ internal sealed partial class KeePassInterop
     /// </para>
     /// </remarks>
     /// <exception cref="VaultChangedOnDiskException">
-    /// Something else wrote to the vault after its caller last checked it. Nothing was replaced.
+    /// Something else wrote to the vault after its caller last checked it, and that version is there.
     /// </exception>
+    /// <exception cref="VaultNotSavedException">The bytes are not at the path, or that can't be told.</exception>
     /// <returns>The SHA-256 of the bytes that replaced the vault.</returns>
     /// <param name="clock">Receives this save's timing; the caller publishes it.</param>
     /// <param name="attempts">
@@ -450,10 +511,12 @@ internal sealed partial class KeePassInterop
     /// </param>
     /// <param name="duringAttempt">Called inside each attempt before it writes; null outside a test.</param>
     /// <param name="beforeReplacing">
-    /// Called once, on the attempt that is about to replace an existing vault, after the re-read has
-    /// passed and while the gate is held. Preserves the bytes being replaced; a throw from it
-    /// abandons the save. Null when the caller has already taken its backup, or has none to take.
+    /// Called on the attempt that is about to replace an existing vault, after the re-read has
+    /// passed and while the gate is held. Preserves the bytes being replaced and returns the copy's path, or null when it kept none; a
+    /// throw from it abandons the save. Called once, and with no <paramref name="hasChangedOnDisk"/> again for each other version that
+    /// arrives. Null when the caller has already taken its backup, or has none to take.
     /// </param>
+    /// <param name="hadFile">Whether the vault was read from or saved to its path before, so nothing there now is a file that went.</param>
     /// <param name="keyChange">A key change this save commits, verifying the bytes before they replace the vault; null for an ordinary save.</param>
     /// <param name="state">The vault's lock, which every edit takes, held while the bytes are made.</param>
     /// <param name="version">Read under <paramref name="state"/>: a number every edit of the vault raises, so bytes made while one landed are made again.</param>
@@ -465,11 +528,14 @@ internal sealed partial class KeePassInterop
         SaveClock clock,
         int attempts = SaveAttempts,
         Action<int>? duringAttempt = null,
-        Action<string>? beforeReplacing = null,
+        Func<string, string?>? beforeReplacing = null,
         KeyChange? keyChange = null,
         Func<long>? version = null,
-        Action? asWritten = null)
+        Action? asWritten = null,
+        bool hadFile = false)
     {
+        // Read before the question, since closing the vault forgets where it is.
+        var path = _database.IOConnectionInfo.Path;
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         if (_readOnly)
@@ -495,14 +561,18 @@ internal sealed partial class KeePassInterop
         {
             var wait = waitBetweenAttempts ?? (attempt => SleepAfter(attempt, Clock));
             var attempt = 0;
+            var placement = clock.Stamp(() => new VaultPlacement(path, bytes));
+            keyChange?.Placement = placement;
+            var copies = new Copies(beforeReplacing);
             Retries.OnThisThread(attempts, outcome => outcome is { Exception: null, Result: false }, retry => clock.Wait(() => wait(retry)))
-                .Execute(() => TryAttempt(bytes, hasChangedOnDisk, clock, ++attempt, attempts, duringAttempt, ref beforeReplacing));
+                .Execute(() => TryAttempt(placement, hasChangedOnDisk, clock, ++attempt, attempts, duringAttempt, copies, hadFile));
 
+            UnconfirmedFirstSave = null;
             _entriesOnDisk = produced.Entries;
             _saveCount = produced.SaveCount;
             keyChange?.Committed = true;
             _database.Modified = false;
-            return clock.Stamp(() => SHA256.HashData(bytes));
+            return placement.Digest;
         }
         finally
         {
@@ -510,8 +580,73 @@ internal sealed partial class KeePassInterop
         }
     }
 
+    /// <summary>What one save keeps of the versions it replaces, across its attempts.</summary>
+    private sealed class Copies(Func<string, string?>? keep)
+    {
+        private bool _asked;
+        private byte[]? _kept;
+
+        /// <summary>Keeps a copy of the version about to be replaced: the first, and each other one when <paramref name="everyVersion"/>.</summary>
+        internal void Keep(string path, bool everyVersion)
+        {
+            if (keep is null || (_asked && !(everyVersion && (_kept is null || !VaultFiles.StillHolds(path, _kept)))))
+            {
+                return;
+            }
+
+            // Set before the call rather than after, so a backup is attempted once however many attempts follow. A throw abandons the save with the vault untouched.
+            _asked = true;
+            _kept = keep(path) is { } copy && everyVersion ? VaultFiles.Digest(copy) : null;
+        }
+
+        /// <summary>Whether the version about to be overwritten is the one the copy holds, asked just before the rename; true when the caller keeps none.</summary>
+        internal bool Hold(string path, Action beforeLastLook)
+        {
+            if (keep is not null)
+            {
+                return _kept is not null && VaultFiles.StillHolds(path, _kept, beforeLastLook);
+            }
+
+            beforeLastLook();
+            return true;
+        }
+    }
+
     // The cause is named, not merely kept as an inner exception nobody prints: the disk is full, the file is open in KeePassXC, permissions changed.
     private static VaultNotSavedException CouldNotSave(Exception ex) => new(VaultNotSavedException.WhyOf(ex), ex);
+
+    /// <summary>What a save that is given up is told as, by what is at the vault's path then and not only by what the last attempt failed on.</summary>
+    private VaultException Told(Exception failure, VaultPlacement placement, bool hadFile)
+    {
+        if ((hadFile || placement.WasThere) && VaultFiles.IsGone(placement.Path))
+        {
+            return VaultNotSavedException.Gone(failure, VaultBackups.List(placement.Path).Count > 0 ? VaultBackups.DirectoryFor(placement.Path) : null);
+        }
+
+        if (failure is UnreadableVaultFileException && placement.WasPut)
+        {
+            if (!hadFile)
+            {
+                UnconfirmedFirstSave = placement.Digest;
+            }
+
+            return new VaultNotSavedException("the vault's file can't be read, so keypaste can't tell whether it was saved", failure);
+        }
+
+        return failure as VaultException ?? CouldNotSave(failure);
+    }
+
+    /// <summary>Whether this save's own bytes are at the vault's path after an attempt that failed.</summary>
+    private bool IsSavedAfterAll(VaultPlacement placement)
+    {
+        if (!placement.IsThereAfterAll())
+        {
+            return false;
+        }
+
+        LastSaveFlushedItsFolder = VaultFiles.SyncDirectory(Path.GetDirectoryName(Path.GetFullPath(VaultFiles.WriteTarget(placement.Path)))!);
+        return true;
+    }
 
     /// <summary>Sleeps after a refused save attempt, <see cref="SaveRetryDelayMilliseconds"/> times its number, on <paramref name="clock"/>.</summary>
     internal static void SleepAfter(int attempt, TimeProvider clock)
@@ -538,77 +673,78 @@ internal sealed partial class KeePassInterop
     /// another save of this vault can commit during either, so the re-read follows the gate, and a
     /// save that would otherwise queue behind that commit and overwrite it is refused instead.
     /// </para>
-    /// <para>
-    /// <b>A stranded temporary is swept before the gate is released, on every way out.</b> Another
-    /// save's fallback move replaces <c>&lt;vault&gt;.tmp</c> and holds no handle between its two
-    /// hops, so a sweep outside the gate could delete that save's next bytes mid-move.
-    /// </para>
     /// </remarks>
     private bool TryAttempt(
-        byte[] bytes,
+        VaultPlacement placement,
         ChangeCheck? hasChangedOnDisk,
         SaveClock clock,
         int attempt,
         int attempts,
         Action<int>? duringAttempt,
-        ref Action<string>? beforeReplacing)
+        Copies copies,
+        bool hadFile)
     {
         clock.BeginAttempt();
-        var gated = EnterGateIfTransacting(clock);
-        var strandedATemporary = false;
+        var gated = EnterGateIfTransacting(clock, placement.Path);
 
         try
         {
+            // An earlier attempt's file that was away or unreadable for a moment is the save, not another version of the vault.
+            if (placement.IsThere())
+            {
+                return true;
+            }
+
             if (hasChangedOnDisk is not null && (gated || attempt > 1) && clock.Reread(() => hasChangedOnDisk(null, null)))
             {
                 throw new VaultChangedOnDiskException();
             }
 
-            if (gated && beforeReplacing is { } preserve)
+            if (gated)
             {
                 // Here and nowhere else. The gate is held, so no other save in this process can
                 // replace the vault between the copy and the write it is a backup of; the re-read
                 // above has just established that the bytes on disk are the ones this vault was
                 // opened from, so the copy is of a file keypaste is known to have read; and `gated`
                 // is false exactly when the file does not exist, so a first creation has nothing to
-                // preserve and never reaches this.
-                //
-                // Cleared before the call rather than after, so a backup is attempted once per save
-                // however many attempts follow. A throw abandons the save with the vault untouched.
-                beforeReplacing = null;
-                preserve(_database.IOConnectionInfo.Path);
-            }
+                // preserve and never reaches this. A caller that overwrites has no such check, so what is there
+                // is compared with the copy again before every rename.
+                copies.Keep(placement.Path, everyVersion: hasChangedOnDisk is null);
 
-            if (gated)
-            {
-                // By name, before KeePassLib opens it with truncation: a crash can leave it a hard link to the vault.
-                VaultFiles.Unlink(VaultFiles.WriteTarget(_database.IOConnectionInfo.Path) + StrandedTemporarySuffix);
+                // By name, since a crash can leave it a hard link to the vault.
+                VaultFiles.Unlink(VaultFiles.WriteTarget(placement.Path) + StrandedTemporarySuffix);
             }
 
             clock.Attempt(() =>
             {
                 duringAttempt?.Invoke(attempt);
-                Replace(bytes, hasChangedOnDisk);
+                Replace(placement, hasChangedOnDisk, copies, gated);
             });
             return true;
         }
-        catch (Exception ex) when (attempt < attempts && IsTransient(ex))
+        catch (Exception ex)
         {
-            strandedATemporary = StrandsATemporary(ex);
-            return false;
-        }
-        catch (Exception ex) when (ex is not VaultException)
-        {
-            strandedATemporary = StrandsATemporary(ex);
-            throw CouldNotSave(ex);
+            if (IsSavedAfterAll(placement))
+            {
+                return true;
+            }
+
+            if (attempt < attempts && IsTransient(ex) && !placement.IsTakenEachTime)
+            {
+                return false;
+            }
+
+            var told = Told(ex, placement, hadFile);
+
+            if (ReferenceEquals(told, ex))
+            {
+                throw;
+            }
+
+            throw told;
         }
         finally
         {
-            if (strandedATemporary)
-            {
-                SweepStrandedTemporary();
-            }
-
             if (gated)
             {
                 clock.ReleaseGate();
@@ -630,17 +766,17 @@ internal sealed partial class KeePassInterop
     /// <para>
     /// <b>Only an attempt over an existing file is gated.</b> KeePassLib transacts only when the
     /// vault file exists, so a first save, whose temporary beside the vault the vault's claim keeps to one
-    /// writer (<see cref="WriteFirstFile"/>), or one whose directory is gone never uses the private directory,
+    /// writer (<see cref="Replace"/>), or one whose directory is gone never uses the private directory,
     /// and queueing it behind other saves would only lengthen its wait. Gating an
     /// attempt that then does not transact is harmless. The residual is a vault file created
-    /// between this check and KeePassLib's own, whose attempt transacts ungated
+    /// between this check and the write, whose attempt is given up and made again with the gate
     /// (<c>TheVendoredSaveTransactsOnlyOverAnExistingFile</c> pins the rule this restates).
     /// </para>
     /// <para>Closing the vault ends the wait, and nothing else does: a save that has begun is not given up for waiting its turn.</para>
     /// </remarks>
-    private bool EnterGateIfTransacting(SaveClock clock)
+    private bool EnterGateIfTransacting(SaveClock clock, string path)
     {
-        if (!File.Exists(_database.IOConnectionInfo.Path))
+        if (!File.Exists(path))
         {
             return false;
         }
@@ -691,17 +827,6 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    /// <summary>ERROR_TRANSACTIONAL_CONFLICT.</summary>
-    /// <remarks>
-    /// Observed on Windows 10 Pro 19045 by a deliberate probe, on a non-transacted move onto the
-    /// destination name — which is the second hop of the fallback in
-    /// <c>FileTransactionEx.TxfMove</c> exactly. Observed again on <c>windows-2025</c> in ci run
-    /// 34602290950, where <c>VaultSaveUnderATransactedNameTests</c> asserted this number rather
-    /// than skipping — so the refusal is not particular to the Windows 10 floor after all. Both
-    /// are deliberate measurements; neither is a CI failure read backwards.
-    /// </remarks>
-    private const int _errorTransactionalConflict = 6800;
-
     /// <summary>
     /// Whether a failure is the kind that another attempt might get past.
     /// </summary>
@@ -711,18 +836,11 @@ internal sealed partial class KeePassInterop
     /// file raises the same types as a bad path or a wrong permission, which take the whole budget to
     /// be reported. A full disk fails on the first attempt: waiting does not free space.
     /// </para>
-    /// <para>
-    /// <b>A native failure is admitted by its code, never by <see cref="Win32Exception"/> as a
-    /// type.</b> The vendored fallback raises that one type for whatever the move failed with, so
-    /// admitting the type would admit a full disk and a bad path from the very same <c>throw</c>,
-    /// and both would then take the whole retry budget to say so.
-    /// </para>
     /// </remarks>
     private static bool IsTransient(Exception ex) => ex switch
     {
         IOException full when IsFullDisk(full) => false,
         IOException or UnauthorizedAccessException => true,
-        Win32Exception win32 => IsATransientMoveCode(win32.NativeErrorCode),
         _ => false,
     };
 
@@ -732,61 +850,4 @@ internal sealed partial class KeePassInterop
         OperatingSystem.IsWindows()
             ? ex.HResult is unchecked((int)0x80070070) or unchecked((int)0x80070027)
             : ex.HResult == 28 || ex.HResult == (OperatingSystem.IsLinux() ? 122 : 69);
-
-    /// <summary>Whether a native move failure is one another attempt might get past.</summary>
-    /// <remarks>
-    /// Each code here is a recorded observation, named with the platform whose probe produced it.
-    /// <b>A code seen only in a CI failure gets its own observation rather than joining this
-    /// list</b>: the retry budget already grew once on a number nobody had reproduced, and still
-    /// carries it.
-    /// </remarks>
-    private static bool IsATransientMoveCode(int code) => code switch
-    {
-        // Windows 10 Pro 19045 and windows-2025.
-        _errorTransactionalConflict => true,
-        _ => false,
-    };
-
-    /// <summary>
-    /// Whether this failure is the one raised only after the fallback move has already put the
-    /// vault's next bytes beside the vault.
-    /// </summary>
-    /// <remarks>
-    /// The fallback moves its temporary file onto the vault's drive first and onto the vault
-    /// second, so a refusal of the second hop leaves the first hop's file behind. A refusal of the
-    /// first hop leaves nothing, and reports a different code.
-    /// </remarks>
-    private static bool StrandsATemporary(Exception ex) =>
-        ex is Win32Exception win32 && IsATransientMoveCode(win32.NativeErrorCode);
-
-    /// <summary>Removes the file the fallback move stranded beside the vault, or beside the file its link points to.</summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Opened rather than deleted by name, and only ever this one name.</b> Another writer can
-    /// be on KeePassLib's non-transacted path — KeePass 2 with file transactions turned off is one
-    /// — where this same name is the live write target, held open across the whole encryption and
-    /// renamed onto the vault only after the vault itself has been deleted. Deleting it there
-    /// destroys a vault. Asking for <see cref="FileShare.None"/> makes that writer's own handle
-    /// refuse us, and a refusal is where this stops: a file somebody still has open is never
-    /// touched.
-    /// </para>
-    /// <para>
-    /// The window this does not close is that writer's close-then-rename, where the file is shut
-    /// and the vault already deleted, which is accepted rather than solved.
-    /// </para>
-    /// <para>
-    /// Best effort throughout. The caller is on its way to reporting why the save failed, and
-    /// failing to tidy up must never replace that message.
-    /// </para>
-    /// </remarks>
-    private void SweepStrandedTemporary()
-    {
-        try
-        {
-            VaultFiles.Discard(VaultFiles.WriteTarget(_database.IOConnectionInfo.Path) + StrandedTemporarySuffix);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
-    }
 }

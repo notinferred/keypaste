@@ -1,6 +1,6 @@
 # Third-party notices
 
-keypaste is distributed under AGPL-3.0-only and incorporates KeePassLib, BouncyCastle's Twofish, the Argon2 reference implementation, libsodium, the EFF long word list, SecLists' list of common passwords, Mozilla's Public Suffix List, Apple's password rules for sites and its list of sites that share a sign-in, the Gantari, JetBrains Mono, Instrument Sans and Fragment Mono typefaces, the notinferred icons library's interface icons and Lucide icons, and links Polly and System.CommandLine. Its desktop app also links Yubico's .NET SDK, and its Windows package the Windows SDK's .NET projection, and its tests carry one KeePassXC test database. Its browser extension is a separate GPL-3.0 program forked from KeePassXC-Browser, with its own components under [keypaste's browser extension](#keypastes-browser-extension). Every NuGet package a release carries, direct or indirect, is listed with its licence and copyright under [NuGet packages a release carries](#nuget-packages-a-release-carries).
+keypaste is distributed under AGPL-3.0-only and incorporates KeePassLib, BouncyCastle's Twofish, the Argon2 reference implementation, libsodium, the EFF long word list, SecLists' list of common passwords, Mozilla's Public Suffix List, Apple's password rules for sites and its list of sites that share a sign-in, the Gantari, JetBrains Mono and Fragment Mono typefaces and the notinferred icons library's interface icons, and links Polly and System.CommandLine. Its desktop app also links Yubico's .NET SDK, and its Windows package the Windows SDK's .NET projection, and its tests carry one KeePassXC test database. Its browser extension is a separate GPL-3.0 program forked from KeePassXC-Browser, with its own components under [keypaste's browser extension](#keypastes-browser-extension). Every NuGet package a release carries, direct or indirect, is listed with its licence and copyright under [NuGet packages a release carries](#nuget-packages-a-release-carries).
 
 ## KeePassLib
 
@@ -82,11 +82,6 @@ Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/
 
 The Regular, Medium and SemiBold faces of JetBrains Mono NL, the version without joined signs, from [release 2.304](https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304), the TrueType files in its `fonts/ttf/`, are embedded unmodified in the desktop app's `Assets/Fonts/`, with the licence beside them, and the app draws what a machine reads in them. The fonts remain under the OFL.
 
-## Instrument Sans
-
-Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans). Licensed under the SIL Open Font License, Version 1.1; the full text is in `extension/src/fonts/OFL-InstrumentSans.txt`.
-
-The Regular, Medium and SemiBold faces are embedded unmodified in the browser extension's `fonts/` for its pages. The fonts remain under the OFL.
 
 ## Fragment Mono
 
@@ -100,9 +95,6 @@ The [notinferred icons library](https://github.com/notinferred/icons)'s interfac
 
 The interface family is vendored as SVG at `third_party/notinferred-icons/`. [icons-to-axaml.py](scripts/icons-to-axaml.py) converts the ones the desktop app uses into path geometry in `src/Keypaste.Desktop/Theme/Icons/Icons.axaml`, and [macos-dmg-window.py](scripts/macos-dmg-window.py) draws the disk image window's arrow from one. The shapes are not otherwise modified.
 
-## Lucide
-
-Copyright (c) Lucide Contributors 2022; portions copyright (c) Cole Bemis 2013-2022 as part of Feather (MIT). Licensed under the ISC License. The browser extension inlines the Lucide icons it uses as SVG and carries the licence's full text on its options page.
 
 ## Polly
 
@@ -144,10 +136,14 @@ The desktop app's Windows target, which only its Windows package carries, refere
 
 ## keypaste's browser extension
 
-The browser extension in `extension/` is keypaste's modified version of [KeePassXC-Browser](https://github.com/keepassxreboot/keepassxc-browser) 1.10.4.1, copyright the KeePassXC Team and its contributors, licensed under the GNU General Public License version 3; the full text is in `extension/LICENSE`, and [UPSTREAM.md](extension/UPSTREAM.md) records the commit, the archive's SHA-256 and every modification. It is a separate program, distributed under GPL-3.0: it runs in the browser and reaches keypaste only through native messaging, never by linking, so this AGPL-3.0-only distribution does not contain it. Beside Lucide's icons and Instrument Sans, above, it carries three files from upstream unmodified:
+The browser extension in `extension/` is keypaste's modified version of [KeePassXC-Browser](https://github.com/keepassxreboot/keepassxc-browser) 1.10.4.1, copyright the KeePassXC Team and its contributors, licensed under the GNU General Public License version 3; the full text is in `extension/LICENSE`, and [UPSTREAM.md](extension/UPSTREAM.md) records the commit, the archive's SHA-256 and every modification. It is a separate program, distributed under GPL-3.0: it runs in the browser and reaches keypaste only through native messaging, never by linking, so this AGPL-3.0-only distribution does not contain it. It carries three files from upstream unmodified.
 
 - `background/nacl.min.js` and `background/nacl-util.min.js`, minified [TweetNaCl.js](https://github.com/dchest/tweetnacl-js) and [tweetnacl-util](https://github.com/dchest/tweetnacl-util-js), which their authors dedicate to the public domain under the Unlicense. The files carry no header naming a version or a licence, so the dedication is read from the upstream projects. They seal and open the NaCl boxes the extension exchanges with keypaste.
 - `common/browser-polyfill.min.js`, Mozilla's [webextension-polyfill](https://github.com/mozilla/webextension-polyfill) 0.12.0, licensed under the Mozilla Public License, Version 2.0, as the file's own header says; the text is at <https://mozilla.org/MPL/2.0/>. MPL-2.0 is a file-level licence and §3.3 permits distributing the file within the GPL-3.0 extension.
+
+The extension's own pages use Gantari and JetBrains Mono from `extension/src/fonts/`. Their SIL Open Font License 1.1 texts are in `extension/src/licences/gantari-OFL.txt` and `extension/src/licences/jetbrains-mono-OFL.txt`.
+
+The interface icons in `extension/third_party/notinferred-icons/` and the keypaste symbol in `extension/third_party/keypaste-brand/` are licensed under AGPL-3.0-only. The extension carries the licence in `extension/src/licences/AGPL-3.0.txt`.
 
 ## KeePassXC test database
 

@@ -30,7 +30,7 @@ public sealed class ComingForwardTests
     [InlineData(AppTray.SettingsHeader)]
     public Task The_icons_menu_brings_keypaste_forward(string item) => With((running, _) =>
     {
-        running.App.Launch(running.Lifetime, background: true);
+        ClosingTheMainWindowTests.LaunchAndCloseToTray(running.App, running.Lifetime);
         Assert.Equal(0, running.Came);
 
         ClosingTheMainWindowTests.Item(running.App, item).Command!.Press();
@@ -41,24 +41,30 @@ public sealed class ComingForwardTests
 
     /// <summary>On a Mac Open at login passes no flag, so only what the system says as the app runs tells a login from a person's open.</summary>
     [Theory]
-    [InlineData(nameof(StartedBy.Open), true, true, 1)]
-    [InlineData(nameof(StartedBy.Open), false, true, 1)]
-    [InlineData(nameof(StartedBy.Login), true, false, 0)]
-    [InlineData(nameof(StartedBy.Login), false, true, 0)]
-    [InlineData(nameof(StartedBy.Unknown), true, true, 0)]
-    public Task A_start_comes_forward_only_when_the_system_says_it_was_opened(string by, bool tray, bool shown, int came) => With(
+    [InlineData(nameof(StartedBy.Open), true, true)]
+    [InlineData(nameof(StartedBy.Open), false, true)]
+    [InlineData(nameof(StartedBy.Login), true, false)]
+    [InlineData(nameof(StartedBy.Login), false, false)]
+    [InlineData(nameof(StartedBy.Unknown), true, false)]
+    public Task A_start_comes_forward_only_when_the_system_says_it_was_opened(string by, bool tray, bool activate) => With(
         (running, _) =>
         {
             running.App.Launch(running.Lifetime);
             Assert.Null(running.Lifetime.MainWindow);
-            Assert.False(running.App.Main!.IsVisible);
+            var main = running.App.Main!;
+            Assert.False(main.IsVisible);
+            bool? askedForKeyboard = null;
+            main.Opened += (_, _) => askedForKeyboard = main.ShowActivated;
 
             running.Started!(Enum.Parse<StartedBy>(by));
             WindowInput.Drain();
-            Assert.Equal(shown, running.App.Main.IsVisible);
-            Assert.Equal(shown, running.Dock.Last());
-            Assert.Equal(came, running.Came);
-            Assert.True(running.App.Main.ShowActivated);
+            Assert.Same(main, running.Lifetime.MainWindow);
+            Assert.True(main.IsVisible);
+            Assert.True(running.Dock.Last());
+            Assert.False(running.App.Authority!.Session.IsUnlocked);
+            Assert.Equal(activate, askedForKeyboard);
+            Assert.Equal(activate ? 1 : 0, running.Came);
+            Assert.True(main.ShowActivated);
             return Task.CompletedTask;
         },
         tray);
@@ -79,7 +85,7 @@ public sealed class ComingForwardTests
     [Fact]
     public Task The_Docks_Open_vault_does() => With((running, _) =>
     {
-        running.App.Launch(running.Lifetime, background: true);
+        ClosingTheMainWindowTests.LaunchAndCloseToTray(running.App, running.Lifetime);
         running.App.Menus!.Dock.OfType<AppCommand>().Single(command => command.Header.StartsWith("Open vault", StringComparison.Ordinal)).Run();
         Assert.True(running.App.Main!.IsVisible);
         Assert.Equal(1, running.Came);
@@ -127,7 +133,7 @@ public sealed class ComingForwardTests
     [Fact]
     public Task A_second_start_brings_the_running_one_forward() => With(async (running, home) =>
     {
-        running.App.Launch(running.Lifetime, background: true);
+        ClosingTheMainWindowTests.LaunchAndCloseToTray(running.App, running.Lifetime);
         var starting = Task.Run(() => AppClaim.AskToShow(home, TimeSpan.FromSeconds(10), out _), TestContext.Current.CancellationToken);
         await ClosingTheMainWindowTests.Until(() => starting.IsCompleted);
         Assert.True(await starting);
@@ -140,7 +146,7 @@ public sealed class ComingForwardTests
     [InlineData(BrowserShow.Unlock)]
     public Task A_browsers_request_never_does(BrowserShow what) => With(async (running, _) =>
     {
-        running.App.Launch(running.Lifetime, background: true);
+        ClosingTheMainWindowTests.LaunchAndCloseToTray(running.App, running.Lifetime);
         var asked = running.App.Vaults!.Pairings.ShowAsync(what, "agents", NewLoginPage.None, "Chrome", TestContext.Current.CancellationToken);
         await ClosingTheMainWindowTests.Until(() => asked.IsCompleted);
         WindowInput.Drain();
@@ -163,7 +169,7 @@ public sealed class ComingForwardTests
     public Task Where_the_system_was_not_asked_its_message_opens_the_window() => With(
         (running, _) =>
         {
-            running.App.Launch(running.Lifetime, background: true);
+            ClosingTheMainWindowTests.LaunchAndCloseToTray(running.App, running.Lifetime);
             running.App.OpenWindowAtPersonsAct();
             running.App.Main!.Hide();
             running.App.OnActivated(null, new ActivatedEventArgs(ActivationKind.Reopen));
@@ -176,7 +182,7 @@ public sealed class ComingForwardTests
     [Fact]
     public Task A_refused_opening_waits_for_no_message() => With((running, _) =>
     {
-        running.App.Launch(running.Lifetime, background: true);
+        ClosingTheMainWindowTests.LaunchAndCloseToTray(running.App, running.Lifetime);
         running.App.OpenWindowAtPersonsAct();
         running.Refuse!();
         WindowInput.Drain();
@@ -188,7 +194,7 @@ public sealed class ComingForwardTests
 
     private static async Task<EntriesViewModel> NewLoginAsync(Running running, string home)
     {
-        running.App.Launch(running.Lifetime, background: true);
+        ClosingTheMainWindowTests.LaunchAndCloseToTray(running.App, running.Lifetime);
         var unlock = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(Root(running)).DataContext);
         Assert.True(unlock.Offer(Path.Combine(home, "agents.kdbx")));
 

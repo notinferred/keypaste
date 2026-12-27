@@ -141,8 +141,7 @@ public sealed class VaultBackupException : VaultException
 
 /// <summary>Raised when a backup could not be validated or put in the vault's place.</summary>
 /// <remarks>
-/// <b>The live vault was not replaced</b> when this is thrown. Replacing it is the last thing a
-/// restore does and nothing after it can fail, so any refusal leaves the file holding what it held. A
+/// <b>The live vault holds what it held</b> when this is thrown, unless <see cref="IsVaultLeft"/> is false. A
 /// copy of that file may already have been kept, which costs a backup slot and nothing else.
 /// </remarks>
 public sealed class VaultRestoreException : VaultException
@@ -166,4 +165,7 @@ public sealed class VaultRestoreException : VaultException
         : base(message, innerException)
     {
     }
+
+    /// <summary>Whether the vault the restore found is still at its path. False when another program took the restored file or put its own there, which the message says with where the backups are.</summary>
+    public bool IsVaultLeft { get; internal init; } = true;
 }
