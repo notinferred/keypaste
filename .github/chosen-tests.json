@@ -1,0 +1,68 @@
+{
+ "candidate": "f3d445e798b8f76a61a47575f0dff37876b2b760",
+ "old": "ec3a086b16aa5a6658e9a1a2abb34f5df1e47a68",
+ "old_tests": [],
+ "groups": [
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "system": "windows-2025",
+   "classes": [
+    "Keypaste.Core.Tests.VaultFilesSourceRulesTests",
+    "Keypaste.Core.Tests.VaultFilesTests",
+    "Keypaste.Core.Tests.VaultPlacementTests",
+    "Keypaste.Core.Tests.VaultRestoreTests",
+    "Keypaste.Core.Tests.VaultSaveTests",
+    "Keypaste.Core.Tests.VaultSaveUnderATransactedNameTests",
+    "Keypaste.Core.Tests.WorkflowRulesTests"
+   ],
+   "trait": "",
+   "name": "1-core-windows",
+   "repeat": 5
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "system": "windows-2025",
+   "classes": [
+    "Keypaste.Desktop.Tests.Session.BrowserTakenTests",
+    "Keypaste.Desktop.Tests.Session.BrowserUnlockCardTests",
+    "Keypaste.Desktop.Tests.Session.ClosingTheMainWindowTests",
+    "Keypaste.Desktop.Tests.Session.ComingForwardTests",
+    "Keypaste.Desktop.Tests.Session.LoginStartTests",
+    "Keypaste.Desktop.Tests.Session.SecondStartTests",
+    "Keypaste.Desktop.Tests.Session.TerminalLinkJourneyTests",
+    "Keypaste.Desktop.Tests.Session.WaitingListTests",
+    "Keypaste.Desktop.Tests.ViewModels.Settings.StartupSettingsScreenTests",
+    "Keypaste.Desktop.Tests.ViewModels.Sheets.ComputerRemovalViewModelTests"
+   ],
+   "trait": "",
+   "name": "2-desktop-windows",
+   "repeat": 5
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "system": "windows-2025",
+   "classes": [
+    "Keypaste.Desktop.Tests.ViewModels.Vaults.RestoreBackupTests",
+    "Keypaste.Desktop.Tests.Views.Sheets.TermsWhenFirstNeededTests",
+    "Keypaste.Desktop.Tests.Views.Shell.WindowLayoutTests"
+   ],
+   "trait": "",
+   "name": "3-desktop-windows",
+   "repeat": 5
+  },
+  {
+   "project": "tests/Keypaste.Processes.Tests",
+   "code": "candidate",
+   "system": "windows-2025",
+   "classes": [
+    "Keypaste.Processes.Tests.SessionLifecycleTests"
+   ],
+   "trait": "",
+   "name": "4-processes-windows",
+   "repeat": 5
+  }
+ ]
+}
