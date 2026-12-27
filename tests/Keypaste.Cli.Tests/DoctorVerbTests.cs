@@ -256,7 +256,7 @@ public sealed class DoctorVerbTests : IDisposable
 
         _harness.AssertExit(ExitCode.NeedsFixing, exit);
         Assert.Equal(
-            new Finding("owner", "owner", "fix", "the keypaste process with the vault open did not answer; it may be older than this keypaste", Where: null, _restart),
+            new Finding("owner", "owner", "fix", "the keypaste process with the vault open did not answer; it may be older than this keypaste", Where: null, $"update it, or {_restart} if you already did"),
             Owner(found));
     }
 

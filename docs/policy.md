@@ -6,7 +6,9 @@ An agent gets nothing from a vault until its tool is connected there, which one 
 
 ## What you can set
 
-A setting says who asks, what for, where, and the answer. **All agents**, at the top of Agents once there is more than one, holds what every agent follows. An agent's own page holds only what differs for it. While only one agent is connected, its page sets what all agents follow, so an agent you connect later gets the same.
+A setting says who asks, what for, where, and the answer. **All agents**, at the top of Agents once there is more than one, holds what every agent follows. An agent's own page holds only what differs for it. While only one agent is connected, its page sets what all agents follow.
+
+When you connect a tool and All agents gives more than a new tool gets, Connect lists it: what goes without asking, reading private keys, passkeys or setup keys, names outside your projects, and more than four values in one request. **Ask each time** is chosen at first. That tool then asks for everything, keys you marked not secret included, sees only your projects, and is refused what a new tool is, whatever All agents gives later. What is Never for all agents stays Never for it. **Same as your other tools** makes it follow All agents, now and later. Either way you can change it on the tool's page. With nothing more to give, Connect asks nothing, and the tool follows All agents. A tool you connect again after a disconnect keeps the asks and Nevers it had.
 
 | Answer | What it does |
 |---|---|

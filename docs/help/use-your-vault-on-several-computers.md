@@ -14,7 +14,7 @@ Keep one vault in step on each of your computers, through a file-sync service yo
 3. On each other computer, wait for the file to arrive, then open keypaste, click **Open a file…** at the foot of the window and choose it. If you've opened a vault on that computer before, click **Open another vault…** there, then **Open a vault…**. Unlock it with the same master password.
 4. If the vault needs a key file, copy the key file to each computer yourself, and keep it out of the sync folder.
 
-Changes saved on one computer appear on the others within about a minute of the file syncing. If two computers changed the same field, the newer change wins and the other stays in the item's history.
+Changes saved on one computer appear on the others within about a minute of the file syncing. If two computers changed the same field, the newer version of the item wins and the other goes to the item's history. If the times match to the second, keypaste picks the same version on both computers.
 
 Each computer keeps its own Touch ID or Windows Hello unlock, paired browsers, connected AI tools and the settings for each agent. They don't travel with the vault.
 

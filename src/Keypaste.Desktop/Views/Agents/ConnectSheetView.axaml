@@ -45,6 +45,24 @@
         </StackPanel>
       </StackPanel>
 
+      <StackPanel IsVisible="{Binding OffersMore}">
+        <TextBlock Name="MoreWords" Classes="sheet-load" Text="{Binding MoreWords}" ctl:Announcer.Says="{Binding MoreSpoken}" />
+        <ItemsControl Name="More" ItemsSource="{Binding More}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <TextBlock Classes="sheet-item" Text="{Binding}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl Name="MoreTiles" Classes="choice-tiles two tools" ItemsSource="{Binding MoreTiles}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ChoiceTile">
+              <agents:ChoiceTileView />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
       <TextBlock Classes="body danger sheet-load" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" />
     </StackPanel>
     </ScrollViewer>

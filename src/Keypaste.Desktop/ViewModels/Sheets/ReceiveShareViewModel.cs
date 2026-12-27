@@ -132,7 +132,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
 
     partial void OnLinkTextChanged(string value)
     {
-        if (AsksLink && ShareAddress.TryRead(value, out _))
+        if (AsksLink && (ShareAddress.TryRead(value, out _) || ShareAddress.IsNewer(value)))
         {
             Peeking = OpenPressedAsync();
         }
@@ -413,7 +413,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
             if (!ShareAddress.TryRead(LinkText, out var address))
             {
                 IsError = true;
-                Status = Resources.Strings.ThatIsNotAShareLink;
+                Status = ShareAddress.IsNewer(LinkText) ? SharingViewModel.Sentence(ShareAddress.NewerRule) : Resources.Strings.ThatIsNotAShareLink;
                 return Task.CompletedTask;
             }
 
@@ -569,12 +569,12 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
 
             default:
                 // A view that was used cannot be asked for again; one that may have been can, and the service says which.
-                Fail(opened.Message, retry: opened.Spent != ShareViewSpent.Yes || opened.ViewsLeft > 0);
+                Fail(opened.Message, retry: !opened.NeedsUpdate && (opened.Spent != ShareViewSpent.Yes || opened.ViewsLeft > 0), asksForNew: !opened.NeedsUpdate);
                 return;
         }
     }
 
-    private void Fail(string message, bool retry)
+    private void Fail(string message, bool retry, bool asksForNew = true)
     {
         _held = null;
         IsReady = false;
@@ -583,7 +583,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         IsError = true;
         CanRetry = retry;
         OffersOpen = retry;
-        Status = SharingViewModel.Sentence(message) + (retry ? string.Empty : " " + Resources.Strings.AskWhoeverSentItForANewLink);
+        Status = SharingViewModel.Sentence(message) + (retry || !asksForNew ? string.Empty : " " + Resources.Strings.AskWhoeverSentItForANewLink);
     }
 
     /// <summary>

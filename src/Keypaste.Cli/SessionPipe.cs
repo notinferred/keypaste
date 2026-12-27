@@ -71,7 +71,7 @@ internal static class SessionPipe
 
         return attached?.Refusal == AuditMethod.VaultLocked
             ? SessionAttachment.Nobody with { Answered = true }
-            : new SessionAttachment(null, null, attached?.Reason ?? "the keypaste app did not answer");
+            : new SessionAttachment(null, null, attached?.Reason ?? OlderSides.NoAnswer);
     }
 }
 

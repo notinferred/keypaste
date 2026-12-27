@@ -352,6 +352,11 @@ public sealed class LinkedAccess : IAccessReader
     internal IEnumerable<KeyStage> StagesOf(string item) =>
         _map.Find(item).SelectMany(_map.PlacesOf).Where(place => place.Membership == StageMembership.Member).Select(place => place.Named).Distinct();
 
+    /// <summary>The UUIDs of a folder's live items that are in a project, those in folders inside it included.</summary>
+    /// <param name="folder">Its UUID as hex.</param>
+    internal IEnumerable<string> InProjectsOf(string folder) =>
+        _map.Items.Where(item => item.Name is not null && item.Folders.Contains(folder, StringComparer.OrdinalIgnoreCase) && StagesOf(item.Id).Any()).Select(item => item.Id);
+
     /// <summary>Whether another live item has a title in the same environment, or anywhere where none is given.</summary>
     /// <param name="name">The item.</param>
     /// <param name="item">Its UUID as hex, or null for one not made yet.</param>

@@ -185,15 +185,21 @@ internal sealed partial class KeePassInterop
             return null;
         }
 
+        if (StaysUnder(RecordOf(ReadStored(entry), field.Name), type))
+        {
+            return null;
+        }
+
         return (type, !IsShownType(type) && (protect ?? (held.IsProtected || wasShown)), true);
     }
 
     private static bool IsShownType(FieldType type) => FieldTypes.Of(type).Group == FieldMenuGroup.CanBeShown;
 
-    /// <summary>The edit with the type and protection each guessed field it changes is decided to have (<see cref="Redecide"/>), unless it names a type.</summary>
+    /// <summary>The edit with the type and protection each guessed field it changes is decided to have (<see cref="Redecide"/>), unless it names a type, or names only the one a type this version doesn't know reads as.</summary>
     private static ItemEdit WithRedecided(PwEntry entry, List<EntryField> before, ItemEdit edit)
     {
-        List<FieldEdit> fields = [.. edit.Fields.Select(change =>
+        List<StoredField>? stored = ReadStored(entry);
+        List<FieldEdit> fields = [.. edit.Fields.Select(change => change is { KeepsUnknownType: true, From: { } from } && RecordOf(stored, from) is { } record && IsUnknownType(record) ? change with { Type = null } : change).Select(change =>
             change is { From: { } from, To: { } to, Type: null }
             && before.Find(field => string.Equals(field.Name, from, StringComparison.Ordinal)) is { } field
             && Redecide(entry, field, to, change.Value, change.Protect) is { } decided
@@ -228,7 +234,7 @@ internal sealed partial class KeePassInterop
 
         foreach (var (change, given) in edit.Fields.Zip(asked.Fields))
         {
-            if (change is { To: { } to, Value: not null, Type: { } type } && given.Type is null)
+            if (change is { To: { } to, Value: not null, Type: { } type } && given.Type != type)
             {
                 ledger.Redecided(item, to, type);
             }

@@ -31,7 +31,7 @@ public sealed record HandedLink(HandedLinkKind Kind, string Id, string Secret)
     public const string SharePrefix = "keypaste://share?link=";
 
     /// <summary>
-    /// Reads a link any web page or program could have sent: a sign-in link or a share link, exactly, or nothing. It is
+    /// Reads a link any web page or program could have sent: a sign-in link or a share link, one a later keypaste makes too, exactly, or nothing. It is
     /// untrusted input that can at most ask keypaste to confirm a sign-in this computer started, or to open a share in a
     /// sheet the person reads (THREATS T-29, T-62).
     /// </summary>
@@ -55,7 +55,7 @@ public sealed record HandedLink(HandedLinkKind Kind, string Id, string Secret)
             var carried = Uri.UnescapeDataString(encoded);
             if (carried.Any(c => char.IsControl(c) || char.IsWhiteSpace(c))
                 || !carried.StartsWith("http", StringComparison.OrdinalIgnoreCase)
-                || !ShareLink.TryParse(carried, out var id, out _))
+                || !ShareLink.TryParse(carried, out var id, out _, out _))
             {
                 return false;
             }

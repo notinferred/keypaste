@@ -1,5 +1,6 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
@@ -568,7 +569,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             }
         }
 
-        return (null, null, ApproverOutcome.Failed);
+        // An app that takes the connection twice and answers neither is most likely one from before versions answered each other.
+        return (null, cancellationToken.IsCancellationRequested ? null : AttachReply.Refused(AuditMethod.Failed, OlderSides.NoAnswer) with { Older = OlderSide.App }, ApproverOutcome.Failed);
     }
 
     private async ValueTask<(ApproverClient? Client, bool OutOfReach)> ConnectedAsync(Lane lane, CancellationToken cancellationToken)

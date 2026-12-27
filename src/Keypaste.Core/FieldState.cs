@@ -31,6 +31,9 @@ public sealed class FieldState
     /// <summary>The kind the item kept in the file, or null when it kept none and its kind was told from what it holds.</summary>
     internal string? KeptKind { get; }
 
-    /// <summary>The IDs project records gave the variable this field holds, which a deletion ends.</summary>
-    internal IReadOnlyList<string> VariableIds { get; init; } = [];
+    /// <summary>What this computer knew the field by, or null where nothing keeps that.</summary>
+    internal TypeLedger.KnownType? Known { get; init; }
+
+    /// <summary>What project records had for the variable this field holds, which a deletion ends.</summary>
+    internal IReadOnlyList<Projects.ProjectVariableId> Variables { get; init; } = [];
 }

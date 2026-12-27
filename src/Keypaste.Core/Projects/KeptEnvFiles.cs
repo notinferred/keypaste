@@ -554,9 +554,22 @@ public sealed partial class KeptEnvFiles(
             return new KeptEnvResult(false, "this vault doesn't keep the file, so keypaste doesn't remove it", state);
         }
 
+        if (_home.HomeId() is { } home && open() is { } held && KeptEnvChoices.MayHoldAny(held, home))
+        {
+            return new KeptEnvResult(false, $"a newer keypaste may still keep {Path.Combine(state.Folder, state.Name)}, in a form this version can't read; update keypaste to turn it off", state);
+        }
+
         if (!Log(person, EnvFileAct.Off, true, Path.Combine(state.Folder, state.Name), state.Project ?? _noProject, state.Stage ?? _noStage, []))
         {
             return new KeptEnvResult(false, Words(KeptEnvDiskProblem.NotLogged), state);
+        }
+
+        // A choice only a newer keypaste can read would turn the file on again there.
+        if (_home.HomeId() is { } id && open() is { } vault && KeptEnvChoices.HoldsUnread(vault, id, state.Folder, state.Name)
+            && save(changed => KeptEnvChoices.Write(changed, id, KeptEnvChoices.Read(changed, id), (state.Folder, state.Name))) is { Holds: false } refused)
+        {
+            LogFailure(true, person, EnvFileAct.Off, Path.Combine(state.Folder, state.Name), state.Project ?? _noProject, state.Stage ?? _noStage, []);
+            return new KeptEnvResult(false, refused.Reason, state);
         }
 
         var copies = ClearCopies(state.Folder, state.Name, Read()?.Key);
@@ -599,7 +612,7 @@ public sealed partial class KeptEnvFiles(
         var saved = save(vault =>
         {
             before = KeptEnvChoices.Read(vault, current.Home);
-            return KeptEnvChoices.Write(vault, current.Home, [.. before.Where(each => !each.IsAt(choice.Folder, choice.Name))]);
+            return KeptEnvChoices.Write(vault, current.Home, [.. before.Where(each => !each.IsAt(choice.Folder, choice.Name))], (choice.Folder, choice.Name));
         });
 
         if (!saved.Holds)

@@ -685,7 +685,8 @@ public static partial class ApproverProtocol
             // A hash is a SHA-256 in lowercase hex, and only an attachment carries one.
             var databaseHash = Optional(root, "database_hash");
 
-            // Optional so an owner before them still attaches, with none; bounded, and only an attachment carries them.
+            // Optional so an owner before them still attaches, with none; only an attachment carries them. A later owner may
+            // name more than this version knows, up to what a frame holds: those are read past.
             IReadOnlyList<string>? features = null;
             var featured = root.TryGetProperty("browser_features", out _);
 
@@ -693,7 +694,7 @@ public static partial class ApproverProtocol
                 || ownerVersion?.Length > AttachClient.MaximumLength
                 || (databaseHash is not null && (refused || databaseHash.Length != 64 || !databaseHash.All(char.IsAsciiHexDigitLower)))
                 || (featured && (refused || !TryStrings(root, "browser_features", out features)
-                    || features.Count > BrowserFeatures.MaximumCount || features.Any(feature => feature.Length is 0 or > AttachClient.MaximumLength))))
+                    || features.Any(feature => feature.Length is 0 or > AttachClient.MaximumLength))))
             {
                 return false;
             }
@@ -702,16 +703,91 @@ public static partial class ApproverProtocol
                 ? AttachReply.Refused(Enum.IsDefined((AuditMethod)method) ? (AuditMethod)method : AuditMethod.Failed, reason)
                 : AttachReply.To(session!);
             // Optional so an older owner still attaches, as taking none of the edits this list came with.
-            var edits = root.TryGetProperty("edits", out _) ? TryStrings(root, "edits", out var listed) && listed.Count <= EditWords.Count ? listed : null : null;
+            IReadOnlyList<string>? edits = null;
 
-            if (root.TryGetProperty("edits", out _) && edits is null)
+            if (root.TryGetProperty("edits", out _) && !TryStrings(root, "edits", out edits))
             {
                 return false;
             }
 
-            reply = answered with { OwnerVersion = ownerVersion, DatabaseHash = databaseHash, BrowserFeatures = features, Edits = edits };
+            reply = answered with
+            {
+                OwnerVersion = ownerVersion,
+                DatabaseHash = databaseHash,
+                BrowserFeatures = features is null ? null : [.. BrowserFeatures.All.Where(feature => features.Contains(feature, StringComparer.Ordinal))],
+                Edits = edits is null ? null : [.. edits.Where(edit => EditWords.Contains(edit, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal)],
+                Older = Optional(root, "older") switch { _olderApp => OlderSide.App, _olderCaller => OlderSide.Caller, _ => null },
+            };
 
             return true;
+        }
+    }
+
+    private const string _olderApp = "app";
+    private const string _olderCaller = "caller";
+
+    /// <summary>
+    /// The answer to a request to attach made in another wire version: a refusal under the caller's own version number, in the one shape
+    /// every version reads, saying which side is older. Nothing else is answered across versions, and nothing else of the frame is read
+    /// but what the caller calls itself.
+    /// </summary>
+    /// <param name="frame">The frame.</param>
+    /// <param name="nameOf">What an AI tool is called.</param>
+    /// <returns>The refusal's bytes, or null when the frame is no such request.</returns>
+    internal static byte[]? RefuseOtherVersion(ReadOnlySpan<byte> frame, Func<AttachClient, string> nameOf)
+    {
+        if (OtherVersionOf(frame) is not { } version || !TryParse(frame, out var document))
+        {
+            return null;
+        }
+
+        using (document)
+        {
+            var root = document.RootElement;
+
+            if (!TryString(root, "vault", out _))
+            {
+                return null;
+            }
+
+            var isOlder = version < ApproverWire.Version;
+            var (label, name) = (Bounded("client_label"), Bounded("client_name"));
+            var asks = new AttachRequest(string.Empty)
+            {
+                Client = label is null && name is null ? null : new AttachClient(name, null, label),
+                Browser = Bounded("browser"),
+            };
+
+            return JsonSerializer.SerializeToUtf8Bytes(
+                new AttachReplyFrame(AttachReply.Refused(AuditMethod.Failed, isOlder ? OlderSides.Caller(asks, nameOf) : OlderSides.App) with { Older = isOlder ? OlderSide.Caller : OlderSide.App }) { V = version },
+                Wire.AttachReplyFrame);
+
+            string? Bounded(string part) => Optional(root, part) is { Length: > 0 and <= AttachClient.MaximumLength } text ? text : null;
+        }
+    }
+
+    /// <summary>What an answer to attaching in another wire version comes to: a refusal saying which side is older.</summary>
+    /// <param name="frame">The frame.</param>
+    /// <param name="asked">The request it answers.</param>
+    /// <returns>The refusal, or null when the frame is no such answer.</returns>
+    internal static AttachReply? FromOtherVersion(ReadOnlySpan<byte> frame, AttachRequest asked) =>
+        OtherVersionOf(frame) is not { } version ? null
+        : version > ApproverWire.Version ? AttachReply.Refused(AuditMethod.Failed, OlderSides.Caller(asked, _ => "this AI tool")) with { Older = OlderSide.Caller }
+        : AttachReply.Refused(AuditMethod.Failed, OlderSides.App) with { Older = OlderSide.App };
+
+    /// <summary>The wire version of a frame about attaching, when it isn't this one's.</summary>
+    private static int? OtherVersionOf(ReadOnlySpan<byte> frame)
+    {
+        if (!TryParse(frame, out var document))
+        {
+            return null;
+        }
+
+        using (document)
+        {
+            var root = document.RootElement;
+            return TryString(root, "kind", out var kind) && string.Equals(kind, AttachKind, StringComparison.Ordinal)
+                && TryInteger(root, "v", out var version) && version > 0 && version != ApproverWire.Version ? version : null;
         }
     }
 

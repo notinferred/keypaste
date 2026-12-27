@@ -9,28 +9,33 @@ namespace Keypaste.Desktop.ViewModels.Agents;
 
 /// <summary>
 /// The sheet that connects an AI tool: pick it, see exactly what that changes, then let keypaste do it or copy it. Nothing runs or is
-/// written before that. What it can see and use starts as it is for every agent and is changed on its page, so nothing is asked here.
+/// written before that. Where the vault would give it more than a new tool gets, the sheet says what, and it asks each time unless the person
+/// picks the same as the others. The rest is changed on its page.
 /// It also repairs a connection, which takes keypaste out of the tool and adds it again and changes nothing the vault keeps.
 /// </summary>
 internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisposable
 {
     private const string _tileGroup = "tools";
+    private const string _moreGroup = "what it gets";
 
     private readonly IAgentAccess _access;
     private readonly IAgentTools _tools;
     private readonly ClipboardCountdown? _clipboard;
+    private readonly TimeProvider _clock;
     private readonly CancellationTokenSource _closed = new();
     private AgentTool? _tool;
     private readonly string? _repaired;
+    private bool _getsTheSame;
 
     /// <param name="access">What decides, and what there is to pick from.</param>
     /// <param name="tools">The tools.</param>
     /// <param name="clipboard">Where Copy puts what to type, or null for none.</param>
+    /// <param name="clock">Tells the time.</param>
     /// <param name="close">Closes the sheet.</param>
-    internal ConnectAgentViewModel(IAgentAccess access, IAgentTools tools, ClipboardCountdown? clipboard, Action close)
+    internal ConnectAgentViewModel(IAgentAccess access, IAgentTools tools, ClipboardCountdown? clipboard, TimeProvider clock, Action close)
         : base(Strings.ConnectAnAITool, close)
     {
-        (_access, _tools, _clipboard) = (access, tools, clipboard);
+        (_access, _tools, _clipboard, _clock) = (access, tools, clipboard, clock);
         Tiles =
         [
             .. tools.Tools.Select(tool =>
@@ -42,16 +47,18 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
         ];
 
         Tiles.First(tile => tile.CanTake).IsTaken = true;
+        _access.Changed += OnAccessChanged;
     }
 
     /// <summary>Repairs an agent's connection.</summary>
     /// <param name="access">What decides.</param>
     /// <param name="tools">The tools.</param>
     /// <param name="clipboard">Where Copy puts what to type, or null for none.</param>
+    /// <param name="clock">Tells the time.</param>
     /// <param name="close">Closes the sheet.</param>
     /// <param name="agent">The agent.</param>
-    internal ConnectAgentViewModel(IAgentAccess access, IAgentTools tools, ClipboardCountdown? clipboard, Action close, ConnectedAgent agent)
-        : this(access, tools, clipboard, close)
+    internal ConnectAgentViewModel(IAgentAccess access, IAgentTools tools, ClipboardCountdown? clipboard, TimeProvider clock, Action close, ConnectedAgent agent)
+        : this(access, tools, clipboard, clock, close)
     {
         _repaired = agent.Name;
 
@@ -106,6 +113,26 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
 
     /// <summary>Whether keypaste can run what is shown; the lines of a tool it doesn't know are its person's to add.</summary>
     internal bool Runs => ShowsChanges && _tool is not null;
+
+    /// <summary>What the tool would get here that a new one doesn't, a line each; none where it is as new, connected already, or its name isn't known yet.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OffersMore), nameof(MoreSpoken))]
+    internal partial IReadOnlyList<string> More { get; private set; } = [];
+
+    /// <summary>Whether there is a choice of what it gets.</summary>
+    internal bool OffersMore => More.Count > 0;
+
+    /// <summary>What stands over the lines.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MoreSpoken))]
+    internal partial string MoreWords { get; private set; } = string.Empty;
+
+    /// <summary>What a screen reader says as they show or change.</summary>
+    internal string MoreSpoken => OffersMore ? $"{MoreWords}\n{string.Join('\n', More)}" : string.Empty;
+
+    /// <summary>Asking each time, which is taken first, and the same as the others.</summary>
+    [ObservableProperty]
+    internal partial IReadOnlyList<ChoiceTile> MoreTiles { get; private set; } = [];
 
     /// <summary>The name its settings are kept under.</summary>
     [ObservableProperty]
@@ -169,6 +196,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     /// <inheritdoc/>
     public void Dispose()
     {
+        _access.Changed -= OnAccessChanged;
         _closed.Cancel();
         _closed.Dispose();
     }
@@ -189,6 +217,11 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
         else if (e.PropertyName is nameof(HasProblem))
         {
             OnPropertyChanged(nameof(IsLooking));
+            Weigh();
+        }
+        else if (e.PropertyName is nameof(Step) or nameof(Plan))
+        {
+            Weigh();
         }
     }
 
@@ -208,19 +241,91 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
         OnPropertyChanged(nameof(ConnectsHere));
         OnPropertyChanged(nameof(SetsUpNext));
         OnPropertyChanged(nameof(HereWords));
+        Weigh();
+    }
+
+    private void OnAccessChanged(object? sender, EventArgs e) => Weigh();
+
+    // What it would get can change while the sheet is open, and the same was picked for what was shown, so it then asks each time again.
+    private void Weigh()
+    {
+        var more = _repaired is null && (ConnectsHere || ShowsPlan) && !IsConnected ? MoreOf(_access.Current).Lines : [];
+        var words = more.Count == 0 ? string.Empty : UseText.WouldGet(ShownAs, FollowsOthers);
+
+        if (words == MoreWords && more.SequenceEqual(More, StringComparer.Ordinal))
+        {
+            return;
+        }
+
+        (_getsTheSame, MoreWords, More) = (false, words, more);
+        MoreTiles = more.Count == 0 ? [] :
+        [
+            new ChoiceTile("bell", Strings.AskEachTime, () => TakeMore(false)) { Group = _moreGroup, IsTaken = true },
+            new ChoiceTile("users", FollowsOthers ? Strings.SameAsYourOtherTools : Strings.SameAsAllAgents, () => TakeMore(true)) { Group = _moreGroup },
+        ];
+    }
+
+    private void TakeMore(bool isTheSame)
+    {
+        _getsTheSame = isTheSame;
+
+        foreach (var (index, tile) in MoreTiles.Index())
+        {
+            tile.IsTaken = index == (isTheSame ? 1 : 0);
+        }
+    }
+
+    // A name typed for another tool can be that of one connected already, which keeps what it has.
+    private bool IsConnected => _access.Agents.Any(agent => string.Equals(agent.Name, AgentName, StringComparison.Ordinal));
+
+    // Whether any other tool gets just what all agents get, so the same as they do is true of one.
+    private bool FollowsOthers => _access.Agents.Any(agent => AgentNames.IsNamed(agent.Name)
+        && new AgentAccessPage(_access.Current, Who.Agent(agent.Name), isAlone: false, _clock.GetLocalNow(), _ => null).OverrideCount == 0);
+
+    private (ConnectingAccess Access, IReadOnlyList<string> Lines) MoreOf(LinkedAccess access)
+    {
+        var now = _clock.GetLocalNow();
+        var titles = _access.Holds.Items.DistinctBy(item => item.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(item => item.Id, item => item.Title, StringComparer.OrdinalIgnoreCase);
+        ConnectingAccess more = new(access, Who.Agent(AgentName), now, titles.GetValueOrDefault);
+        return (more, !more.IsMore ? [] :
+        [
+            .. more.Rows.Select(row => UseText.Gets(row, now)),
+            .. more.ReadsMarked && _access.KeysNotSecret > 0 ? [UseText.ReadsMarked] : (IEnumerable<string>)[],
+            .. more.Sees is { } seen ? [$"{Strings.CanSee}: {(seen.Kind == SeenKind.Picked && _access.Holds.Shown(seen) is > 0 and var shown ? UseText.Items(shown) : seen.Words())}"] : (IEnumerable<string>)[],
+            .. more.MostTogether is { } most ? [$"{Strings.ValuesInOneRequest}: {UseText.ValuesAtOnce(most)}"] : (IEnumerable<string>)[],
+        ]);
     }
 
     /// <summary>Connects a tool that is set up already in this vault, and changes nothing else.</summary>
     [RelayCommand]
     private async Task ConnectHereAsync()
     {
-        if (ConnectsHere && await TryAsync(ConnectInVaultAsync))
+        if (ConnectsHere && await TryAsync(ConnectInVaultAs()))
         {
             CloseCommand.Execute(null);
         }
     }
 
-    private async Task<string?> ConnectInVaultAsync() => await _access.ConnectAsync(AgentName, access => access.Sentences);
+    // Taken as the button is pressed, so what changes while the tool is set up can't give it more than was shown then.
+    private Func<Task<string?>> ConnectInVaultAs()
+    {
+        if (_repaired is not null)
+        {
+            return () => Task.FromResult<string?>(null);
+        }
+
+        var (name, isConnected, shown, asks) = (AgentName, IsConnected, More, OffersMore && !_getsTheSame);
+        return async () => await _access.ConnectAsync(name, access =>
+        {
+            if (isConnected)
+            {
+                return access.Sentences;
+            }
+
+            var (more, lines) = MoreOf(access);
+            return asks ? more.AskEachTime() : lines.Except(shown, StringComparer.Ordinal).Any() ? null : access.Sentences;
+        });
+    }
 
     /// <summary>Goes on to what connecting changes.</summary>
     [RelayCommand]
@@ -284,7 +389,9 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
             return;
         }
 
-        if (!await TryAsync(() => SetUpAsync(plan)))
+        var connect = ConnectInVaultAs();
+
+        if (!await TryAsync(() => SetUpAsync(plan, connect)))
         {
             // What ran may have changed what is left to do, so it is worked out again before the next try.
             if (!_closed.IsCancellationRequested)
@@ -302,8 +409,8 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     private string? WhyNotConnected => _repaired is null ? _access.WhyNotKept : null;
 
     // Connected in the vault as soon as the tool holds keypaste, whatever the check finds, since the check mends nothing.
-    private async Task<string?> SetUpAsync(ToolPlan plan) =>
-        WhyNotConnected ?? await plan.RunAsync() ?? (_repaired is null ? await ConnectInVaultAsync() : null) ?? await plan.CheckAsync();
+    private async Task<string?> SetUpAsync(ToolPlan plan, Func<Task<string?>> connect) =>
+        WhyNotConnected ?? await plan.RunAsync() ?? await connect() ?? await plan.CheckAsync();
 
     /// <summary>Copies the command or the lines, for the person to run or add.</summary>
     [RelayCommand]
@@ -315,7 +422,9 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
 
     private async Task HandOverAsync(ToolPlan plan, string text)
     {
-        if (_clipboard is not null && await TryAsync(() => PrepareAsync(plan)))
+        var connect = ConnectInVaultAs();
+
+        if (_clipboard is not null && await TryAsync(() => PrepareAsync(plan, connect)))
         {
             await _clipboard.CopyPlainAsync(text, Strings.Copied);
             CloseCommand.Execute(null);
@@ -323,6 +432,6 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     }
 
     // What is copied sets the tool up out of the app's sight, so what only keypaste can do comes first: the link the lines start, and connecting it in the vault.
-    private async Task<string?> PrepareAsync(ToolPlan plan) =>
-        WhyNotConnected ?? (_tool is null ? await plan.RunAsync() : null) ?? (_repaired is null ? await ConnectInVaultAsync() : null);
+    private async Task<string?> PrepareAsync(ToolPlan plan, Func<Task<string?>> connect) =>
+        WhyNotConnected ?? (_tool is null ? await plan.RunAsync() : null) ?? await connect();
 }

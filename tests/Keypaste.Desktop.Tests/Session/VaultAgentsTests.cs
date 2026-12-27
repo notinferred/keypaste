@@ -5,6 +5,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
@@ -50,6 +51,121 @@ public sealed class VaultAgentsTests
 
         async Task<IReadOnlyList<ListedEntry>> NamesAsync() =>
             (await bridge.ListAsync(new NamesRequest([]) { ClientLabel = _codex, Vault = app.Vault, Session = app.SessionId, Waits = false }, Token))!.Names;
+    });
+
+    /// <summary>What the only tool may do without asking reaches a second one only once the person picks it, and one that asks each time still does after a lock and whatever all agents get later.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_second_tool_reads_without_asking_only_where_the_person_picks_the_same(bool isTheSame) => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action())
+        {
+            Tools = [SetUp("mcp", "--all-vaults", "--client-label", _codex)],
+        };
+        using AgentTools tools = new(app.Authority.Session, new FakeTools(Path.Combine(app.Home, "computer")).Connector(), () => { });
+        using AgentsViewModel screen = new(agents, tools, null, app.Clock, () => { });
+        AgentAccessPage alone = new(agents, Who.Agent(DesktopApprovalTests.Label), isAlone: true, app.Clock.GetUtcNow(), _ => null);
+        Assert.Null(await screen.SaveAsync(alone.Answer(alone.Doing(AccessActions.Read)[0], AccessRule.Allow, null)));
+        Assert.NotNull((await app.Ask())!.Value);
+
+        screen.OpenConnect(_codex);
+        var sheet = screen.Connect!;
+        Assert.True(sheet.ConnectsHere);
+        Assert.Equal(["Read values without asking: Everything it can see, until you remove it", "Can see: All items"], sheet.More);
+        Assert.True(sheet.MoreTiles[0].IsTaken);
+        await using var bridge = await app.ConnectAsync();
+        Assert.Equal((AuditMethod.NotConnected, null), Said(await AskAsync(bridge)));
+
+        if (isTheSame)
+        {
+            sheet.MoreTiles[1].IsTaken = true;
+        }
+
+        await sheet.ConnectHereCommand.ExecuteAsync(null);
+        Assert.Null(screen.Sheet);
+        Assert.Contains(agents.Agents, agent => agent.Name == _codex);
+        await ReadsAsync(bridge, 1);
+
+        // The first tool keeps what it had, and an unlock changes neither.
+        Assert.NotNull((await app.Ask())!.Value);
+        await app.Authority.Session.LockAsync(VaultLockReason.Manual);
+        await app.UnlockAgainAsync();
+        agents.Refresh();
+        Assert.Null(await agents.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, new AccessPlace { Vault = access.Vault }, null, AccessRule.Allow))));
+        await using var again = await app.ConnectAsync();
+        await ReadsAsync(again, 2);
+        Assert.NotNull((await app.Ask())!.Value);
+
+        async Task ReadsAsync(ApproverClient from, int cards)
+        {
+            var asked = AskAsync(from);
+
+            if (isTheSame)
+            {
+                Assert.NotNull((await asked)!.Value);
+                Assert.Empty(app.Windows);
+            }
+            else
+            {
+                Click(await app.PromptAsync(cards), "Deny");
+                Assert.Null((await asked)!.Value);
+
+                // A refusal holds the same value back from everyone for a minute.
+                await PromptedApp.AdvanceAsync(app.Clock, ApprovalLimits.Default.DenialCooldown);
+            }
+        }
+
+        Task<CredentialReply?> AskAsync(ApproverClient from) => from.RequestAsync(app.Credential() with { ClientLabel = _codex }, Token).AsTask();
+
+        static (AuditMethod, string?) Said(CredentialReply? reply) => (reply!.Method, reply.Value?.ToString());
+    });
+
+    /// <summary>A tool set up without a name needs no connecting, and is asked about where all agents aren't.</summary>
+    [Fact]
+    public Task A_tool_without_a_name_is_asked_about_whatever_all_agents_read() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        await using var bridge = await app.ConnectAsync();
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+        Assert.Null(await agents.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, new AccessPlace { Vault = access.Vault }, null, AccessRule.Allow))));
+        var asked = bridge.RequestAsync(app.Credential() with { ClientLabel = null }, Token).AsTask();
+        Click(await app.PromptAsync(), "Deny");
+        Assert.Null((await asked)!.Value);
+    });
+
+    /// <summary>A change that finds more than was shown connects nothing.</summary>
+    [Fact]
+    public Task A_tool_that_would_get_more_than_was_shown_is_not_connected() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        await using var bridge = await app.ConnectAsync();
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+        Assert.Equal(Strings.WhatItWouldGetHasChanged, await agents.ConnectAsync(_codex, _ => null));
+        Assert.DoesNotContain(agents.Agents, agent => agent.Name == _codex);
+        Assert.Equal(AuditMethod.NotConnected, (await bridge.RequestAsync(app.Credential() with { ClientLabel = _codex }, Token))!.Method);
+    });
+
+    /// <summary>While the vault's settings can't be used a tool is connected to nothing, so there is nothing to choose.</summary>
+    [Fact]
+    public Task A_vault_whose_rules_are_gone_connects_no_second_tool() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action())
+        {
+            Tools = [SetUp("mcp", "--all-vaults", "--client-label", _codex)],
+        };
+        Assert.Null(await agents.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, new AccessPlace { Vault = access.Vault }, null, AccessRule.Allow))));
+        File.Delete(AgentRulesFile.For(app.Home, VaultIdentity.Of(app.Home, app.Vault)).Path);
+        agents.Refresh();
+        using AgentTools tools = new(app.Authority.Session, new FakeTools(Path.Combine(app.Home, "computer")).Connector(), () => { });
+        using AgentsViewModel screen = new(agents, tools, null, app.Clock, () => { });
+        screen.OpenConnect(_codex);
+        Assert.False(screen.Connect!.OffersMore);
+        await screen.Connect.ConnectHereCommand.ExecuteAsync(null);
+        Assert.NotEmpty(screen.Connect!.Problem);
+        Assert.DoesNotContain(agents.Agents, agent => agent.Name == _codex);
     });
 
     /// <summary>A lock can land at any step of reading a vault's agents, and what was read by then is told.</summary>

@@ -120,6 +120,14 @@ internal sealed partial class KeePassInterop
             return _hmac.GetHashAndReset();
         }
 
+        /// <summary>A text's digest.</summary>
+        internal byte[] Of(string text)
+        {
+            _hmac.AppendData("text"u8);
+            Add(text);
+            return _hmac.GetHashAndReset();
+        }
+
         public void Dispose() => _hmac.Dispose();
 
         private byte[] DigestOf(ProtectedBinary content)

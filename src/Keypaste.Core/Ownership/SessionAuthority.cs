@@ -206,6 +206,13 @@ public sealed partial class SessionAuthority : IApproverHandler
     }
 
     /// <inheritdoc/>
+    public string NameOf(AttachClient client)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        return client.Label is { } label && McpClientCatalog.Find(label) is { } known ? known.DisplayName : AskWords.AgentName(client.Label ?? client.Name ?? string.Empty);
+    }
+
+    /// <inheritdoc/>
     public ValueTask<AttachReply> AttachAsync(AttachRequest request, string connectionId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

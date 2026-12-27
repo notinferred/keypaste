@@ -134,6 +134,11 @@ internal static class ToolText
 
     internal const string ApproverFailed = "Failed. Nothing was given.";
 
+    /// <summary>The answer when the app and this bridge are too far apart to talk.</summary>
+    internal static string Older(OlderSide older) => older == OlderSide.Caller
+        ? "Nothing was given: this AI tool still uses an older keypaste than the app. Ask the person to restart this tool, then ask again."
+        : "Nothing was given: the keypaste app is probably older than this tool's keypaste. Ask the person to update it, or to quit it and open it again if they already did, then ask again.";
+
     internal const string RunUnanswered = "Failed. Nothing was started: keypaste didn't answer. If it's older than this connection, ask the person to update it.";
 
     internal const string RunMismatched = "Failed. Nothing was started: keypaste answered with keys this command didn't ask for.";

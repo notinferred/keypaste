@@ -68,6 +68,7 @@ internal abstract class AgentRequest
 
         return reply is not null ? null : outcome switch
         {
+            ApproverOutcome.Refused or ApproverOutcome.Failed when refusal is { Refusal: { } method, Older: { } older } => new Verdict(method, refusal.Reason, ToolText.Older(older)),
             ApproverOutcome.Refused when refusal?.Refusal is { } method => new Verdict(method, refusal.Reason),
             ApproverOutcome.NoVault => new Verdict(AuditMethod.NoSession, "this server was started without a vault to ask about", ToolText.NoVault),
             ApproverOutcome.Failed => new Verdict(AuditMethod.Failed, "the approver could not be asked"),

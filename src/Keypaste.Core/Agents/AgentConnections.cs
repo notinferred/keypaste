@@ -16,6 +16,9 @@ namespace Keypaste.Core.Agents;
 /// </remarks>
 public sealed class AgentConnections
 {
+    /// <summary>The file's name in keypaste's home.</summary>
+    internal const string FileName = "agent-connections.json";
+
     private const int _maximumBytes = 1024 * 1024;
 
     private static readonly bool[] _either = [true, false];
@@ -34,7 +37,7 @@ public sealed class AgentConnections
 
     /// <summary>The file beside a home's identity.</summary>
     /// <param name="homeIdPath">Where the identity is.</param>
-    internal static AgentConnections Beside(string homeIdPath) => new(Path.Combine(Path.GetDirectoryName(homeIdPath)!, "agent-connections.json"));
+    internal static AgentConnections Beside(string homeIdPath) => new(Path.Combine(Path.GetDirectoryName(homeIdPath)!, FileName));
 
     /// <summary>These rules without the agents that were disconnected since the vault last had them, and what those could do.</summary>
     /// <param name="rules">The vault's rules.</param>
@@ -143,8 +146,9 @@ public sealed class AgentConnections
                 : file.Length <= _maximumBytes && JsonSerializer.Deserialize(File.ReadAllBytes(_path), AgentConnectionsJson.Default.DictionaryStringAgentConnection) is { } read && read.Values.All(each => each is { Id: not null }) ? read
                 : null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
+            // A text that is none, such as half a character, is the InvalidOperationException.
             return null;
         }
     }
@@ -162,9 +166,15 @@ public sealed class AgentConnections
         var read = Read() ?? new(StringComparer.Ordinal) { [_any] = new AgentConnection(NewId(), WasDisconnected: true) };
         change(read);
 
+        if (Written(read) is not { } written)
+        {
+            problem = $"{_path} would be too large to be read again";
+            return false;
+        }
+
         try
         {
-            HomeFiles.Replace(_path, JsonSerializer.SerializeToUtf8Bytes(read, AgentConnectionsJson.Default.DictionaryStringAgentConnection));
+            HomeFiles.Replace(_path, written);
             now = read;
             return true;
         }
@@ -174,12 +184,70 @@ public sealed class AgentConnections
             return false;
         }
     }
+
+    // A text that is none, such as half a character, is read and can't be written.
+    private static bool CanBeWritten(JsonElement part)
+    {
+        try
+        {
+            _ = JsonSerializer.SerializeToUtf8Bytes(part, AgentConnectionsJson.Default.JsonElement);
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or JsonException)
+        {
+            return false;
+        }
+    }
+
+    // What is read again, without a part that can't be written: past the most a file is read at, the largest of what a later keypaste added goes, so a disconnection never waits on it.
+    private static byte[]? Written(Dictionary<string, AgentConnection> held)
+    {
+        foreach (var each in held.Values)
+        {
+            (each.Later ?? []).Where(part => !CanBeWritten(part.Value)).Select(part => part.Key).ToList().ForEach(part => each.Later!.Remove(part));
+        }
+
+        while (true)
+        {
+            var written = JsonSerializer.SerializeToUtf8Bytes(held, AgentConnectionsJson.Default.DictionaryStringAgentConnection);
+            var over = written.Length - _maximumBytes;
+
+            if (over <= 0)
+            {
+                return written;
+            }
+
+            var added = held.Values.SelectMany(each => (each.Later ?? []).Select(part => (Connection: each, part.Key, Size: part.Value.GetRawText().Length))).OrderByDescending(part => part.Size).ToList();
+
+            if (added.Count == 0)
+            {
+                return null;
+            }
+
+            foreach (var (connection, key, size) in added)
+            {
+                connection.Later!.Remove(key);
+                over -= size;
+
+                if (over <= 0)
+                {
+                    break;
+                }
+            }
+        }
+    }
 }
 
 /// <summary>One agent's connection on this computer.</summary>
 /// <param name="Id">The ID.</param>
 /// <param name="WasDisconnected">Whether the person disconnected it once, so a vault that never held an ID for it doesn't count it as connected.</param>
-internal sealed record AgentConnection(string Id, bool WasDisconnected);
+internal sealed record AgentConnection(string Id, bool WasDisconnected)
+{
+    /// <summary>What a later keypaste added to it, never read here and written back. A new ID starts without it, as another connection.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Later { get; set; }
+}
 
 [JsonSerializable(typeof(Dictionary<string, AgentConnection>))]
+[JsonSerializable(typeof(JsonElement))]
 internal sealed partial class AgentConnectionsJson : JsonSerializerContext;

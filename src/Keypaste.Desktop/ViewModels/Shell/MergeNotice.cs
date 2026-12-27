@@ -78,10 +78,11 @@ internal static class MergeNotice
         var renamed = report.RenamedGroups.Select(folder => Said(Strings.ConflictedCopyFolderNameNotKept, EntryNameSanitizer.SanitizePath(folder.GroupPath).Text, Shown(folder.LostName)));
         var changed = report.Conflicts.Where(conflict => !conflict.OpenCopyCurrent).Select(conflict => conflict.Item).ToList();
         IEnumerable<string> conflicts = changed.Count == 0 ? [] : [Said(Strings.ConflictedCopyVersionOnlyInHistory, Items(changed))];
+        var leftOut = report.Conflicts.Where(conflict => conflict is { OpenCopyCurrent: true, LeftOut: true }).Select(conflict => Said(Strings.OlderCopyIsInHistory, EntryName.Shown(conflict.Item)));
         var searches = report.SmartGroups.GroupBy(search => search.Outcome).OrderBy(group => group.Key).Select(group => Said(OfSearches(group.Key), Names(group.Select(search => search.Name))));
         IEnumerable<string> replaced = report.ReplacedSmartGroups.Count == 0 ? [] : [Said(Strings.ConflictedCopySearchesReplaced, Names(report.ReplacedSmartGroups))];
 
-        return string.Join(' ', [.. kept, .. removed, .. places, .. renamed, .. conflicts, .. searches, .. replaced]);
+        return string.Join(' ', [.. kept, .. removed, .. places, .. renamed, .. conflicts, .. leftOut, .. searches, .. replaced]);
 
         static string Items(IEnumerable<EntryName> items) => UseText.Listed([.. items.Select(EntryName.Shown)]);
 

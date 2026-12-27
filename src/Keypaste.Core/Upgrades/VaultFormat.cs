@@ -9,6 +9,12 @@ namespace Keypaste.Core.Upgrades;
 public static class VaultFormat
 {
     /// <summary>The version this build writes: field types, Secret and Note, and project variables as their own items.</summary>
+    /// <remarks>
+    /// Anything this build would misread needs a higher number, which it refuses. That is a value it reads in another shape or meaning, and
+    /// anything that must hold more tightly than it would hold it, such as a field type stricter than a Secret, which is what an unknown
+    /// type counts as. What it can leave unread needs none: a new key under <c>keypaste.</c>, a new part of a record it knows, a new type no
+    /// stricter than a Secret or a new state of a link that may ask are kept as written and written back.
+    /// </remarks>
     public const int Current = 1;
 
     /// <summary>The root group's custom-data key holding the version, as a decimal number.</summary>

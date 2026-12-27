@@ -56,4 +56,4 @@ Other password managers offer agent access with their own approval and delivery 
 - The log records the release, not later use.
 - keypaste cannot verify the agent's reason.
 
-[SECURITY](../SECURITY.md) and [THREATS](../THREATS.md) state the guarantees and limits.
+[SECURITY](../SECURITY.md) and [THREATS](../THREATS.md) say how this version keeps the laws, and what it can't prevent.

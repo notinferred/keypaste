@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core.Agents;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.Views.Agents;
@@ -29,6 +30,11 @@ public sealed class AgentsViewTests
             ("changing", screen => screen.Page!.Others.Single(row => row.Words.Key == "changing").PressCommand.Execute(null)),
             ("tools", screen => screen.StartConnectCommand.Execute(null)),
             ("changes", screen => OpenConnect(screen)),
+            ("choice", screen =>
+            {
+                screen.Page!.Uses[0].Choices.Single(choice => choice.Label == "Without asking").Command!.Execute(null);
+                Assert.True(OpenConnect(screen, 1).OffersMore);
+            }),
             ("repair", screen => screen.Page!.RepairCommand.Execute(null)),
             ("disconnect", screen => screen.Page!.DisconnectCommand.Execute(null)),
             ("question", screen => screen.Page!.Others[^1].PressCommand.Execute(null)),
@@ -192,12 +198,133 @@ public sealed class AgentsViewTests
         Assert.False(screen.ShowsDetail);
     });
 
+    [Theory]
+    [InlineData(800, 100)]
+    [InlineData(720, 100)]
+    [InlineData(800, 200)]
+    public Task Picking_a_tool_shows_both_choices_without_taking_the_keyboard(int height, int zoom) => HeadlessSession.On(() =>
+    {
+        string[] projects = ["shopfront", "billing", "reports", "warehouse", "support"];
+        using var on = new AgentsSample(projects) { NotConnectedHere = ["cursor"] }.WithClaude();
+
+        foreach (var project in projects)
+        {
+            on.Keep(Who.AllAgents, "dev", AccessRule.Allow, project: project);
+        }
+
+        using var app = Shown(on, out var screen);
+        (app.Window.Width, app.Window.Height) = (1280, height);
+        InterfaceZoom.Set(zoom);
+
+        try
+        {
+            screen.StartConnectCommand.Execute(null);
+            RenderedShell.Drain();
+            var sheet = screen.Connect!;
+            var tools = app.Named<ItemsControl>("Tools");
+            var cursor = tools.GetVisualDescendants().OfType<RadioButton>().Single(tile => tile.DataContext is ChoiceTile { Name: "Cursor" });
+            Assert.False(sheet.OffersMore);
+            Assert.True(cursor.Focus(NavigationMethod.Tab));
+            Press(app, PhysicalKey.Space);
+
+            Assert.Equal(projects.Length, sheet.More.Count);
+            Assert.Same(cursor, Focused(app));
+            ChoiceInView(app);
+            var scroll = tools.FindAncestorOfType<ScrollViewer>()!;
+            Assert.True(scroll.Offset.Y > 0, $"the choice already fit in {scroll.Viewport} at the top");
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+    });
+
+    [Fact]
+    public Task The_sheet_leaves_the_scroll_alone_until_a_choice_appears_or_its_lines_change() => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample { NotConnectedHere = ["cursor"] }.WithClaude();
+        using var app = Shown(on, out var screen);
+        (app.Window.Width, app.Window.Height) = (1280, 520);
+        screen.OpenConnect("cursor");
+        RenderedShell.Drain();
+        var sheet = screen.Connect!;
+        var scroll = app.Named<ItemsControl>("Tools").FindAncestorOfType<ScrollViewer>()!;
+        Assert.True(sheet.ConnectsHere);
+        Assert.False(sheet.OffersMore);
+        Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
+        Assert.Equal(0, scroll.Offset.Y);
+
+        on.Keep(Who.AllAgents, "dev", AccessRule.Allow);
+        RenderedShell.Drain();
+        ChoiceInView(app);
+        scroll.Offset = default;
+        RenderedShell.Drain();
+        Assert.Equal(0, scroll.Offset.Y);
+
+        on.Keep(Who.AllAgents, "prod", AccessRule.Allow);
+        RenderedShell.Drain();
+        Assert.Equal(2, sheet.More.Count);
+        ChoiceInView(app);
+    });
+
+    /// <summary>The choice of what a second tool gets is made with the keys, its words are said as they show, and none is cut in a narrow window or at the largest text.</summary>
+    [Theory]
+    [InlineData(1280, 100)]
+    [InlineData(560, 100)]
+    [InlineData(1280, 200)]
+    public Task What_a_second_tool_gets_is_read_whole_and_chosen_with_the_keys(int width, int zoom) => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample { NotConnectedHere = ["cursor"] }.WithClaude().Keep(Who.AllAgents, "dev", AccessRule.Allow);
+        using var app = Shown(on, out var screen);
+        app.Window.Width = width;
+        InterfaceZoom.Set(zoom);
+
+        try
+        {
+            screen.OpenConnect("cursor");
+            RenderedShell.Drain();
+            var sheet = screen.Connect!;
+            Assert.Single(app.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && Announcer.GetSays(text) == sheet.MoreSpoken);
+            var tiles = ChoiceInView(app);
+            Assert.Equal(["Ask each time", "Same as your other tools"], tiles.Select(tile => AutomationProperties.GetName(tile)));
+            Assert.All(tiles.SelectMany(tile => tile.GetVisualDescendants().OfType<TextBlock>()), text => Assert.DoesNotContain(text.TextLayout.TextLines, line => line.HasCollapsed));
+            tiles[0].Focus(NavigationMethod.Tab);
+            Press(app, PhysicalKey.Tab);
+            Press(app, PhysicalKey.Space);
+            Assert.Same(tiles[1], Focused(app));
+            Assert.Equal((false, true), (sheet.MoreTiles[0].IsTaken, sheet.MoreTiles[1].IsTaken));
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+    });
+
+    private static List<RadioButton> ChoiceInView(RenderedShell app)
+    {
+        var choices = app.Named<ItemsControl>("MoreTiles");
+        var scroll = choices.FindAncestorOfType<ScrollViewer>()!;
+        var tiles = choices.GetVisualDescendants().OfType<RadioButton>().ToList();
+        Assert.Equal(2, tiles.Count);
+        Assert.All(tiles, Whole);
+        Whole(app.Named<ItemsControl>("More").GetVisualDescendants().OfType<TextBlock>().Last());
+        return tiles;
+
+        void Whole(Control control)
+        {
+            var bounds = new Rect(control.TranslatePoint(default, scroll)!.Value, control.Bounds.Size);
+            Assert.True(control.IsEffectivelyVisible && bounds.Width > 0 && bounds.Height > 0 && new Rect(scroll.Viewport).Contains(bounds),
+                $"{control.DataContext} at {bounds} is not wholly in {scroll.Viewport} at {scroll.Offset}");
+        }
+    }
+
     private static void OpenSee(AgentsViewModel screen, string choice) =>
         screen.Page!.Others.Concat(screen.Page.Uses).Single(row => Core.Agents.Word.Join(row.Name) == "Can see").Choices.Single(each => each.Label == choice).Command!.Execute(null);
 
-    private static ConnectAgentViewModel OpenConnect(AgentsViewModel screen)
+    private static ConnectAgentViewModel OpenConnect(AgentsViewModel screen, int tile = 0)
     {
         screen.StartConnectCommand.Execute(null);
+        screen.Connect!.Tiles[tile].IsTaken = true;
         screen.Connect!.ContinueCommand.Execute(null);
         return screen.Connect;
     }

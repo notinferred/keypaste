@@ -63,6 +63,9 @@ public sealed record ItemExpiry(DateTimeOffset? At);
 /// <param name="ShowsNote">Whether a note the person hid on screen is shown again; otherwise it stays as it is.</param>
 public sealed record FieldEdit(string? From, string? To, string? Value = null, bool? Protect = null, FieldType? Type = null, bool TypeGuessed = false, bool ShowsNote = false)
 {
+    /// <summary>Whether <see cref="Type"/> is only the one the field reads as, not one picked here, so a type this version doesn't know stays.</summary>
+    internal bool KeepsUnknownType { get; init; }
+
     /// <summary>The names only, so a log line or a debugger never shows the value.</summary>
     /// <returns>Such as <c>A → B</c>.</returns>
     public override string ToString() => $"{From ?? "(new)"} → {To ?? "(removed)"}";

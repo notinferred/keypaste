@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
@@ -52,6 +53,7 @@ public sealed partial class HomeContents
         KeypasteHome.BrowserHostsFileName,
         BrowserPairings.FileName,
         NeverSaveSites.FileName,
+        AgentConnections.FileName,
     ];
 
     // 1.0.0's list of project folders, a name another program's file can have too, so it counts only in keypaste's own folder.
@@ -66,6 +68,7 @@ public sealed partial class HomeContents
         KeypasteHome.BrowserHostsFileName + AuditLog.LockSuffix,
         BrowserPairings.FileName + AuditLog.LockSuffix,
         NeverSaveSites.FileName + AuditLog.LockSuffix,
+        AgentConnections.FileName + AuditLog.LockSuffix,
         KeypasteHome.AccountFileName + AuditLog.LockSuffix,
         KeypasteHome.PendingSignInsFileName + AuditLog.LockSuffix,
     ];
@@ -73,8 +76,9 @@ public sealed partial class HomeContents
     private static readonly (string Folder, HomeEntryKind Kind, Regex Name)[] _folders =
     [
         (KeypasteHome.AgentsDirectoryName, HomeEntryKind.Settings, VaultToml()),
-        ($"{KeypasteHome.AgentsDirectoryName}/{Agents.AgentRulesFile.AsideDirectoryName}", HomeEntryKind.Settings, OldVaultToml()),
+        ($"{KeypasteHome.AgentsDirectoryName}/{AgentRulesFile.AsideDirectoryName}", HomeEntryKind.Settings, OldVaultToml()),
         (KeypasteHome.FoldersDirectoryName, HomeEntryKind.Settings, VaultJson()),
+        (KeypasteHome.EnvFilesDirectoryName, HomeEntryKind.Settings, VaultJson()),
         (KeypasteHome.SaveCountsDirectoryName, HomeEntryKind.Settings, VaultKey()),
         (KeypasteHome.SiteIconsDirectoryName, HomeEntryKind.Delete, VaultKey()),
         (KeypasteHome.CrashReportsDirectoryName, HomeEntryKind.Delete, CrashFile()),

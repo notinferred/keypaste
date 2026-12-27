@@ -219,7 +219,7 @@ internal sealed class AttachRequestFrame(AttachRequest request)
 
 internal sealed class AttachReplyFrame(AttachReply reply)
 {
-    public int V { get; } = ApproverWire.Version;
+    public int V { get; init; } = ApproverWire.Version;
     public string Kind { get; } = ApproverWire.AttachKind;
     public string? Session => reply.Session;
     public int? Method => (int?)reply.Refusal;
@@ -228,6 +228,7 @@ internal sealed class AttachReplyFrame(AttachReply reply)
     public string? DatabaseHash => reply.DatabaseHash;
     public IReadOnlyList<string>? BrowserFeatures => reply.BrowserFeatures;
     public IReadOnlyList<string>? Edits => reply.Edits;
+    public string? Older => reply.Older switch { OlderSide.App => "app", OlderSide.Caller => "caller", _ => null };
 }
 
 internal sealed class CredentialRequestFrame(CredentialRequest request)

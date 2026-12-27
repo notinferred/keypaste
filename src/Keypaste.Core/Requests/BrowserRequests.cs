@@ -179,9 +179,6 @@ public static class BrowserFeatures
     /// <summary>A pick's fill may say that the page's name box asks only for an email (<see cref="BrowserReleaseRequest.EmailOnly"/>).</summary>
     public const string FillEmail = "fill-email";
 
-    /// <summary>The most features an attachment is told.</summary>
-    public const int MaximumCount = 16;
-
     /// <summary>Every feature this owner decides.</summary>
     public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, Generator, Saves, Email, Codes, HasCode, NeverSites, FillEmail];
 }

@@ -469,6 +469,7 @@ internal sealed partial class KeePassInterop
         List<LayoutField> layout = LayoutAfter(entry, before, edit);
         HiddenNotes hidden = HiddenNotesAfter(entry, edit);
         FormerNames former = FormerNamesOf(entry);
+        var records = RecordsBefore(entry, edit);
 
         if (!renames && !ChangesAnything(entry, edit) && SameLayout(before, layout))
         {
@@ -514,7 +515,7 @@ internal sealed partial class KeePassInterop
             entry.Strings.Set(key, value);
         }
 
-        StoreLayout(entry, layout);
+        StoreLayout(entry, layout, records);
         KeepFormerNames(entry, former, RenamesOf(edit));
         Follow(entry, asked, edit);
         WriteHiddenNotes(entry, hidden);

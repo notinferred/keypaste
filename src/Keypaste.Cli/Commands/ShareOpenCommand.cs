@@ -59,7 +59,7 @@ internal static class ShareOpenCommand
 
         if (!ShareAddress.TryRead(line.GetValue(_link)!, out var address))
         {
-            return Refuse(context, ShareAddress.LinkRule, ExitCode.UsageError);
+            return Refuse(context, ShareAddress.IsNewer(line.GetValue(_link)!) ? ShareAddress.NewerRule : ShareAddress.LinkRule, ExitCode.UsageError);
         }
 
         // Another host is asked only by name: a link alone could make keypaste reach anywhere and show what it serves.

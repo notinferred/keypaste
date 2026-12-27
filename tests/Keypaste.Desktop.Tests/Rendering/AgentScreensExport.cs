@@ -100,6 +100,46 @@ public sealed class AgentScreensExport
     });
 
     [Fact]
+    public Task What_a_second_tool_gets_is_drawn_to_files() => Draws(() =>
+    {
+        try
+        {
+            foreach (var (size, width, zoom) in new[] { ("1280", 1280, 100), ("720", 720, 100), ("200", 1280, 200) })
+            {
+                InterfaceZoom.Set(zoom);
+                Screen($"second-tool-one-{size}", One(), on => on.Screen.OpenConnect("cursor"), width);
+                Screen($"second-tool-several-{size}", Several(), on => on.Screen.OpenConnect("cursor"), width);
+                Screen($"second-tool-set-up-{size}", One(["claude-code"]), on => on.Screen.OpenConnect("cursor"), width);
+                Screen($"second-tool-one-{size}-scrolled", One(), on => on.ScrollSheetToEnd("cursor"), width);
+                Screen($"second-tool-several-{size}-scrolled", Several(), on => on.ScrollSheetToEnd("cursor"), width);
+                Screen($"second-tool-nothing-{size}", new AgentsSample { NotConnectedHere = ["cursor"] }.WithClaude(), on => on.Screen.OpenConnect("cursor"), width);
+            }
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+
+        static AgentsSample One(IReadOnlyList<string>? here = null)
+        {
+            var on = new AgentsSample { NotConnectedHere = here ?? ["cursor"] }.WithClaude();
+            on.Access.Keep(on.Access.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, new AccessPlace { Vault = on.Access.Current.Vault, InSight = true }, null, AccessRule.Allow)));
+            return on;
+        }
+
+        static AgentsSample Several()
+        {
+            var on = One();
+            on.Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock).KeysNotSecret = 2;
+            AgentAccessPage page = new(on.Access, Who.AllAgents, true, AgentsSample.Now, _ => null);
+            on.Access.Keep(page.Answer(page.Doing(AccessActions.Read)[1], AccessRule.Ask, null)(on.Access.Current));
+            on.Access.Keep(page.See(SeenChoice.Everything)(on.Access.Current));
+            on.Access.Keep(page.AskTogether(6)(on.Access.Current));
+            return on;
+        }
+    });
+
+    [Fact]
     public Task Repairing_and_disconnecting_a_tool_are_drawn_to_files() => Draws(() =>
     {
         Screen("AA1-connect-in-this-vault", new AgentsSample { NotConnectedHere = [AgentsSample.Claude] }, on => on.Connect());
@@ -457,6 +497,13 @@ public sealed class AgentScreensExport
         {
             WindowInput.Drain();
             app.Window.GetVisualDescendants().OfType<AgentPageView>().Single().FindAncestorOfType<ScrollViewer>()!.Offset = new Vector(0, top);
+        }
+
+        internal void ScrollSheetToEnd(string tool)
+        {
+            Screen.OpenConnect(tool);
+            WindowInput.Drain();
+            app.Window.GetVisualDescendants().OfType<ConnectSheetView>().Single().GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd();
         }
 
         internal AgentSettingRow Row(string name) => Screen.Page!.Uses.Concat(Screen.Page.Others).Single(row => Word.Join(row.Name) == name);

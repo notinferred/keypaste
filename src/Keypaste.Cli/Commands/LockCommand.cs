@@ -137,7 +137,7 @@ internal static class LockCommand
 
         context.Refuse((reply?.Reason ?? refusal) is { } reason
             ? $"keypaste lock: {Shown(reason)}"
-            : "keypaste lock: the keypaste app did not answer; it may be older than this keypaste");
+            : $"keypaste lock: {OlderSides.NoAnswer}");
         return ExitCode.InternalError;
     }
 

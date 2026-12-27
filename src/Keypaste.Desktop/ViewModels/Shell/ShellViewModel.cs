@@ -1812,6 +1812,16 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             {
                 OpenReceived(address);
             }
+            else
+            {
+                // One a later keypaste makes: the sheet says so, as it does of one pasted.
+                OpenReceived(null);
+
+                if (Received is { AsksLink: true } asking)
+                {
+                    asking.LinkText = link.Secret;
+                }
+            }
 
             return;
         }

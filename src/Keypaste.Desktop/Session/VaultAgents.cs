@@ -130,7 +130,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     public ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change) => new(Save(AgentNames.Any, change, connects: false));
 
     /// <inheritdoc/>
-    public ValueTask<string?> ConnectAsync(string agent, Func<LinkedAccess, AccessSentences> change) => new(Save(agent, change, connects: true));
+    public ValueTask<string?> ConnectAsync(string agent, Func<LinkedAccess, AccessSentences?> change) => new(Save(agent, change, connects: true));
 
     /// <inheritdoc/>
     public ValueTask<string?> SettleMoveAsync(bool isMoved)
@@ -173,7 +173,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
 
     private void OnRulesChanged(object? sender, EventArgs e) => _post(Refresh);
 
-    private string? Save(string agent, Func<LinkedAccess, AccessSentences> change, bool connects)
+    private string? Save(string agent, Func<LinkedAccess, AccessSentences?> change, bool connects)
     {
         string? refusal = null;
         var reply = _authority.ChangeRules(agent, rules =>
@@ -190,7 +190,14 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
                 return rules;
             }
 
-            var changed = rules with { Sentences = change(linked) };
+            if (change(linked) is not { } sentences)
+            {
+                refusal = Strings.WhatItWouldGetHasChanged;
+                return rules;
+            }
+
+            // Written together, so it is never connected without what was chosen for it.
+            var changed = rules with { Sentences = sentences };
             return connects ? changed.Connecting(agent) : changed;
         });
 
