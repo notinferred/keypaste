@@ -780,6 +780,196 @@ public sealed class VaultHistoryTests : IDisposable
         Assert.Equal((kind, "root"), (vault.Find(_production)!.Kind, vault.Find(_production)!.Username));
     }
 
+    /// <summary>KeePassXC keeps no custom data in the versions it writes, so one of them says nothing of the types the person chose, which stay the item's own.</summary>
+    [Fact]
+    public void RestoreRevision_KeepsTheChosenFieldTypes_OfAVersionKeptWithoutCustomData()
+    {
+        var path = NewVaultPath();
+
+        using (var vault = ClaimedVault.Create(path, MasterPassword))
+        {
+            vault.AddEntry(new VaultEntry { Title = "production", GroupPath = "servers", Password = "old" });
+            Assert.True(vault.SetFields(_production, [new FieldWrite("Console", "https://console.example/", Protect: false, Type: FieldType.Secret), new FieldWrite("Region", "eu", Protect: false, Type: FieldType.Text)]));
+            vault.Save();
+        }
+
+        ForeignEdit.Apply(path, MasterPassword, "production", DateTime.UtcNow.AddMinutes(1), entry =>
+        {
+            var kept = entry.History.GetAt(entry.History.UCount - 1);
+
+            foreach (var key in kept.CustomData.Select(item => item.Key).ToList())
+            {
+                kept.CustomData.Remove(key);
+            }
+
+            entry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, "new"));
+        });
+
+        using var reopened = ClaimedVault.Open(path, MasterPassword);
+        Assert.Equal("new", reopened.Find(_production)!.Password);
+        Assert.True(reopened.RestoreRevision(_production, 0));
+
+        Assert.Equal("old", reopened.Find(_production)!.Password);
+        Assert.Equal([("Console", FieldType.Secret), ("Region", FieldType.Text)], reopened.Fields(_production)!.Select(field => (field.Name, field.Type!.Value)));
+    }
+
+    /// <summary>
+    /// A field marked Secret stays one through a restore, whether the version holds no custom data, some but no types, or the type the field
+    /// had before, under its name then or now.
+    /// </summary>
+    [Theory]
+    [InlineData(null, "Host")]
+    [InlineData("keypaste.kind", "Host")]
+    [InlineData("Plugin.Setting", "Host")]
+    [InlineData("keypaste.fields", "Host")]
+    [InlineData("keypaste.fields", "Server")]
+    public void RestoreRevision_NeverShowsAFieldMarkedSecretSince(string? held, string name)
+    {
+        var path = NewVaultPath();
+
+        using (var made = ClaimedVault.Create(path, MasterPassword))
+        {
+            made.AddEntry(new VaultEntry { Title = "production", GroupPath = "servers", Password = "old" });
+            Assert.True(made.SetFields(_production, [new FieldWrite("Host", "https://host.example/", Protect: false, Type: FieldType.Text)]));
+            made.Save();
+        }
+
+        ForeignEdit.Apply(path, MasterPassword, "production", DateTime.UtcNow.AddMinutes(-1), entry =>
+        {
+            var kept = entry.History.GetAt(entry.History.UCount - 1);
+
+            if (held != "keypaste.fields")
+            {
+                KeePassXcModel.Wipe(kept);
+            }
+
+            if (held is "keypaste.kind" or "Plugin.Setting")
+            {
+                kept.CustomData.Set(held, held == "keypaste.kind" ? "login" : "1");
+            }
+
+            entry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, "new"));
+        });
+
+        using var vault = ClaimedVault.Open(path, MasterPassword);
+        Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_production, new ItemEdit { Fields = [new FieldEdit("Host", name, Protect: true, Type: FieldType.Secret)] }).Outcome);
+        var old = vault.ReadHistory(_production)!.First(version => version.Fields.Password == "old").Index;
+
+        Assert.True(vault.RestoreRevision(_production, old));
+
+        var field = Assert.Single(vault.Fields(_production)!);
+        Assert.Equal(("old", "Host", FieldType.Secret, true), (vault.Find(_production)!.Password, field.Name, field.Type, field.IsProtected));
+    }
+
+    /// <summary>A type given to another value since, or only guessed of it, says nothing of the version's value, whose own type comes back with it.</summary>
+    [Theory]
+    [InlineData(FieldType.Reference, "{REF:P@I:00112233445566778899AABBCCDDEEFF}", false)]
+    [InlineData(FieldType.OneTimeCode, "JBSWY3DPEHPK3PXP", false)]
+    [InlineData(FieldType.Note, "a note", false)]
+    [InlineData(FieldType.Certificate, "a certificate", false)]
+    [InlineData(FieldType.PrivateKey, "a key", false)]
+    [InlineData(FieldType.Secret, "s3cret", true)]
+    public void RestoreRevision_BringsBackTheVersionsType_WhereTheValueChangedWithTheType(FieldType since, string value, bool guessed)
+    {
+        using var vault = RetypedSince(FieldType.Text, "eu-west", since, value, guessed);
+
+        Assert.True(vault.RestoreRevision(_production, 1));
+
+        var field = Assert.Single(vault.Fields(_production)!);
+        Assert.Equal(("eu-west", FieldType.Text, false, false), (vault.ReadField(_production, "Region"), field.Type, field.IsTypeGuessed, field.IsProtected));
+    }
+
+    /// <summary>A type that hides the very value the version holds stays, so what was once stored as a shown type doesn't come back readable.</summary>
+    [Theory]
+    [InlineData(FieldType.Text, FieldType.OneTimeCode, false)]
+    [InlineData(FieldType.Text, FieldType.PrivateKey, false)]
+    [InlineData(FieldType.Text, FieldType.Secret, true)]
+    [InlineData(FieldType.Note, FieldType.Secret, false)]
+    public void RestoreRevision_KeepsATypeThatHides_WhereTheValueIsTheSame(FieldType then, FieldType since, bool guessed)
+    {
+        using var vault = RetypedSince(then, "JBSWY3DPEHPK3PXP", since, "JBSWY3DPEHPK3PXP", guessed);
+
+        Assert.True(vault.RestoreRevision(_production, 1));
+
+        var field = Assert.Single(vault.Fields(_production)!);
+        Assert.Equal(("JBSWY3DPEHPK3PXP", since, guessed, true), (vault.ReadField(_production, "Region"), field.Type, field.IsTypeGuessed, field.IsProtected));
+    }
+
+    /// <summary>An item whose field was typed and shown, then its password changed, then the field given another type and value; the first of these is the second newest version.</summary>
+    private Vault RetypedSince(FieldType then, string value, FieldType since, string newValue, bool guessed)
+    {
+        var vault = ClaimedVault.Create(NewVaultPath(), MasterPassword);
+        vault.AddEntry(new VaultEntry { Title = "production", GroupPath = "servers", Password = "old" });
+        Assert.True(vault.SetFields(_production, [new FieldWrite("Region", value, Protect: false, Type: then)]));
+        Assert.True(vault.UpdateEntry(_production, vault.Find(_production)! with { Password = "new" }));
+        Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_production, new ItemEdit { Fields = [new FieldEdit("Region", "Region", newValue, Protect: true, Type: since, TypeGuessed: guessed)] }).Outcome);
+        var now = Assert.Single(vault.Fields(_production)!);
+        Assert.Equal((since, guessed, true), (now.Type, now.IsTypeGuessed, now.IsProtected));
+        return vault;
+    }
+
+    /// <summary>A version kept without custom data says nothing of the item's settings, its kind among them, so they stay.</summary>
+    [Fact]
+    public void RestoreRevision_KeepsTheItemsSettings_OfAVersionKeptWithoutCustomData()
+    {
+        var path = NewVaultPath();
+
+        using (var made = ClaimedVault.Create(path, MasterPassword))
+        {
+            made.AddEntry(new VaultEntry { Title = "production", GroupPath = "servers", Password = "old" });
+            Assert.True(made.SetHiddenFromBrowsers(_production, true));
+            Assert.True(made.SetKind(_production, ItemKind.Server));
+            made.Save();
+        }
+
+        ForeignEdit.Apply(path, MasterPassword, "production", DateTime.UtcNow.AddMinutes(1), entry =>
+        {
+            KeePassXcModel.Wipe(entry.History.GetAt(entry.History.UCount - 1));
+            entry.CustomData.Set("Plugin.Setting", "1");
+            entry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, "new"));
+        });
+
+        using (var vault = ClaimedVault.Open(path, MasterPassword))
+        {
+            Assert.True(vault.RestoreRevision(_production, 0));
+            Assert.Equal(("old", ItemKind.Server, true), (vault.Find(_production)!.Password, vault.Find(_production)!.Kind, vault.ReadExclusions(_production)!.HiddenFromBrowsers));
+            vault.Save();
+        }
+
+        Assert.Equal("1", ForeignEdit.Read(path, MasterPassword, database => database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe("Title") == "production").CustomData.Get("Plugin.Setting")));
+    }
+
+    /// <summary>A version history has twice, whole and as KeePassXC keeps it, is found whole, though the other copy is the later in the list.</summary>
+    [Fact]
+    public void AReplacedVersion_IsFoundWhole_BeforeACopyKeptWithoutCustomData()
+    {
+        var path = NewVaultPath();
+        ReplacedVersions replaced;
+
+        using (var made = ClaimedVault.Create(path, MasterPassword))
+        {
+            made.AddEntry(new VaultEntry { Title = "production", GroupPath = "servers", Password = "old" });
+            Assert.True(made.SetHiddenFromBrowsers(_production, true));
+            made.Save();
+        }
+
+        using (var before = ClaimedVault.Open(path, MasterPassword))
+        {
+            replaced = ReplacedVersions.Of(before, _production);
+        }
+
+        ForeignEdit.Apply(path, MasterPassword, "production", DateTime.UtcNow.AddMinutes(1), entry =>
+        {
+            var copy = entry.History.GetAt(entry.History.UCount - 1).CloneDeep();
+            KeePassXcModel.Wipe(copy);
+            entry.History.Add(copy);
+            entry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, "new"));
+        });
+
+        using var vault = ClaimedVault.Open(path, MasterPassword);
+        Assert.Equal(1, replaced.RevisionIn(vault));
+    }
+
     /// <summary>
     /// A vault another KeePass application wrote, whose entry holds one version per time given, in
     /// that order: the passwords v0 onwards, the last current and the others its history.

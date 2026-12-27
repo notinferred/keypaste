@@ -512,8 +512,38 @@ public sealed class ApprovalGateTests
             Withdrawals.AddOwner(withdrawing.Token);
         }
 
-        Assert.Equal(ApprovalAnswer.Cancelled, await owned.AskAsync([ApprovalGate.AskedForMore], edit, withdrawing.Token));
+        Assert.Equal(ApprovalAnswer.Cancelled, await owned.AskAsync([ApprovalGate.AskedForMore], () => edit, withdrawing.Token));
         Assert.Equal(!byOwner, owned.IsInCooldown(ApprovalGate.AskedForMore));
+    }
+
+    /// <summary>A request its owner withdrew, as a lock does, waits for nobody, however long its card takes to come down.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARequestALockWithdrew_IsNotCounted_BeforeItsCardIsDown(bool byOwner)
+    {
+        var turns = new PromptTurns();
+        var channel = new ScriptedChannel(ApprovalAnswer.ApprovedOnce) { Park = true, IgnoreWithdrawal = true };
+        using var gate = new ApprovalGate(channel, new ManualClock(), ApprovalLimits.Default, turns);
+        using var withdrawing = new CancellationTokenSource();
+
+        if (byOwner)
+        {
+            Withdrawals.AddOwner(withdrawing.Token);
+        }
+
+        var asking = AskAsync(gate, "k", withdrawing.Token);
+        await channel.Entered.WaitAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(1, turns.Requests);
+
+        await withdrawing.CancelAsync();
+        Assert.True(channel.WasWithdrawn);
+        Assert.False(asking.IsCompleted);
+        Assert.Equal(byOwner ? 0 : 1, turns.Requests);
+
+        channel.Release();
+        Assert.Equal(ApprovalAnswer.Cancelled, await asking);
+        Assert.Equal(0, turns.Requests);
     }
 
     /// <summary>A channel that answers what it was told to, when it is told to.</summary>

@@ -18,7 +18,7 @@ public sealed partial class SessionAuthority
 
     /// <summary>Asks for a value the person may allow later. Only the answer is kept, so the value is read, logged and released when the agent asks again.</summary>
     /// <param name="connectionId">The connection it came on.</param>
-    /// <param name="request">The request's frame without its session or its reason, which tells an identical one.</param>
+    /// <param name="request">The request's frame without its session, its reason or the name its agent gives itself, which tells an identical one.</param>
     /// <param name="reason">The agent's reason.</param>
     /// <param name="waits">Whether the agent waits for the person now.</param>
     /// <param name="decide">Decides it.</param>
@@ -54,7 +54,7 @@ public sealed partial class SessionAuthority
     /// keypaste completes and records it, and the agent's next identical request is told how it ended.
     /// </summary>
     /// <param name="connectionId">The connection it came on.</param>
-    /// <param name="request">The request's frame without its session or its reason, which tells an identical one.</param>
+    /// <param name="request">The request's frame without its session, its reason or the name its agent gives itself, which tells an identical one.</param>
     /// <param name="reason">The agent's reason.</param>
     /// <param name="waits">Whether the agent waits for the person now.</param>
     /// <param name="decide">Decides, makes and records it.</param>
@@ -137,7 +137,7 @@ public sealed partial class SessionAuthority
         };
     }
 
-    private static string OfBridge(string bridge) => "bridge\0" + bridge;
+    internal static string OfBridge(string bridge) => "bridge\0" + bridge;
 
     private static string Hashed(byte[] request)
     {

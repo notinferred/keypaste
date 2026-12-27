@@ -29,6 +29,9 @@ public sealed record TerminalEditPrompt
     /// <summary>Whether allowing erases an item for good, because the vault has no recycle bin.</summary>
     public bool DeletesForGood { get; init; }
 
+    /// <summary>Whether nothing would change, so allowing only lets the terminal be told why.</summary>
+    public bool OnlyTells { get; init; }
+
     /// <summary>The prompt for one edit, from the preview the holder checked it into.</summary>
     /// <param name="edit">The edit.</param>
     /// <param name="preview">What it would do.</param>
@@ -46,4 +49,33 @@ public sealed record TerminalEditPrompt
             DeletesForGood = preview.Action == EditAction.Remove && !preview.Recycles,
         };
     }
+
+    /// <summary>The prompt for one edit as the holder checked it: what it would change, or why nothing can, which a terminal is told only if the person allows it.</summary>
+    /// <param name="edit">The edit.</param>
+    /// <param name="check">What the check found.</param>
+    /// <returns>A prompt safe for any channel to render.</returns>
+    public static TerminalEditPrompt For(TerminalEdit edit, EditCheck check)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        ArgumentNullException.ThrowIfNull(check);
+
+        if (check.Preview is { } preview)
+        {
+            return For(edit, preview);
+        }
+
+        IReadOnlyList<string> found = check.Refusal is { } refused && WholeNames.Refusal(refused) is var refusal
+            ? [$"{(refusal.Kind == EditRefusalKind.NotFound ? "Not found" : "This can't be done")}: {Sentence(refusal.Reason)}", .. refusal.Then]
+            : check.AlreadySo;
+
+        return new TerminalEditPrompt
+        {
+            Command = $"keypaste {edit.Verb}",
+            Item = WholeNames.Path(edit.Subject),
+            Changes = [.. found, "Nothing changes. Deny tells it nothing."],
+            OnlyTells = true,
+        };
+    }
+
+    private static string Sentence(string reason) => reason[^1] is '.' or ':' or '…' ? reason : $"{reason}.";
 }

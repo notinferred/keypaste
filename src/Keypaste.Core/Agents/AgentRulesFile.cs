@@ -619,7 +619,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             return false;
         }
 
-        if (rules.Sentences.Access.Count + rules.Sentences.Seen.Count + rules.Sentences.Suggestions.Count > AccessSentenceSections.Maximum)
+        if (rules.Sentences.Count > AccessSentenceSections.Maximum)
         {
             problem = $"keypaste keeps at most {AccessSentenceSections.Maximum} settings about agents in one vault; remove one first";
             return false;

@@ -2106,7 +2106,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             var activity = Authority!.Activity;
             // Every request waiting for the person: the one asked now and those behind it in the line, the count its cards' "n of N" gives.
             // Beside those, the ones nobody answered in time, unless their card is up again and so already in the line.
-            var waiting = activity.InLine + (_waitingForYou?.Rows.Count(row => !row.IsUp) ?? 0);
+            var waiting = activity.InLine + (Unanswered?.Aside ?? 0);
             var clients = Core.Clients.McpClientCards.Count(Authority.Clients);
 
             AgentsRefusing = Authority.LastAuditFailure is not null;

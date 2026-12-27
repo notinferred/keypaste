@@ -9,6 +9,7 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Search;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Items;
@@ -70,6 +71,91 @@ public sealed class CopyByKeyTests
         Assert.Null(shell.Commands.ForChord(Key.C, OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control));
         Chord(shell, PhysicalKey.C, _command);
         Assert.Equal(sets, shell.Clipboard.SetCount);
+    });
+
+    /// <summary>
+    /// With the search's suggestions open, each copy key and its menu item copies from the item highlighted there, never from the one open in the
+    /// pane; with a tag highlighted, or nothing, they copy nothing. Text selected in the search is still the field's to copy.
+    /// </summary>
+    [Theory]
+    [InlineData(PhysicalKey.C, RawInputModifiers.None, "Copy", "^SENTINEL-OTHER-PASSWORD-5e0a$")]
+    [InlineData(PhysicalKey.C, RawInputModifiers.Shift, "Copy username", "^other-user$")]
+    [InlineData(PhysicalKey.T, RawInputModifiers.None, "Copy the one-time code", "^[0-9]{8}$")]
+    [InlineData(null, RawInputModifiers.None, "Copy password", "^SENTINEL-OTHER-PASSWORD-5e0a$")]
+    public Task Over_open_suggestions_copy_takes_the_item_highlighted_there(PhysicalKey? key, RawInputModifiers modifiers, string menu, string copied) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-copy-suggested-", vault =>
+        {
+            Seed(vault);
+            var other = new EntryName(string.Empty, "other");
+            vault.AddEntry(new VaultEntry { Title = "other", Username = "other-user", Password = "SENTINEL-OTHER-PASSWORD-5e0a" });
+            // Eight digits, where the other item's code has six.
+            Assert.True(vault.SetTotp(other, "otpauth://totp/other?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&digits=8"));
+            Assert.True(vault.AddTag(other, "othertag"));
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.OfType<EntryRow>().Single(row => row.Title == "box");
+        shell.Settle();
+        Chord(shell, PhysicalKey.F, _command);
+        WindowInput.Type(shell.Window, "other");
+        RenderedShell.Drain();
+        var bar = shell.Shell.SearchBar;
+        var command = shell.Commands.Menus.SelectMany(group => group.Entries).OfType<AppCommand>().Single(each => each.Header == menu);
+
+        // Nothing highlighted, then the tag: the item open in the pane is not copied for want of one.
+        Assert.True(bar.IsDropdownOpen);
+        CopiesNothing();
+        Highlight(SuggestionKind.Tag);
+        CopiesNothing();
+
+        Highlight(SuggestionKind.Item);
+        Assert.Equal("box", entries.Detail?.Title);
+        Assert.True(command.CanRun(), menu + " is off over a highlighted item");
+
+        foreach (var press in key is null ? new Action[] { command.Run } : [Press, command.Run])
+        {
+            shell.Clipboard.Plant("someone else's");
+            var before = shell.Clipboard.SetCount;
+            press();
+            Copied(shell, before, menu + " copied nothing");
+            Assert.Matches(copied, shell.Clipboard.Content);
+        }
+
+        if (menu == "Copy")
+        {
+            shell.Named<TextBox>("TitleSearch").SelectAll();
+            Assert.True(bar.IsDropdownOpen);
+            var sets = shell.Clipboard.SetCount;
+            Assert.Null(shell.Commands.ForChord(Key.C, OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control));
+            Press();
+            Assert.Equal(sets, shell.Clipboard.SetCount);
+        }
+
+        void Highlight(SuggestionKind kind)
+        {
+            for (var tries = 0; tries < 12 && bar.Suggestions.FirstOrDefault(row => row.IsActive)?.Kind != kind; tries++)
+            {
+                Chord(shell, PhysicalKey.ArrowDown, RawInputModifiers.None);
+            }
+
+            Assert.Equal(kind, bar.Suggestions.Single(row => row.IsActive).Kind);
+        }
+
+        void Press() => Chord(shell, key!.Value, _command | modifiers);
+
+        void CopiesNothing()
+        {
+            Assert.False(command.CanRun(), menu + " is on with no item highlighted");
+
+            if (key is not null)
+            {
+                Press();
+            }
+
+            command.Run();
+            RenderedShell.Drain();
+            Assert.Equal(0, shell.Clipboard.SetCount);
+        }
     });
 
     /// <summary>Return on the chosen row copies its password once however long it is held, and says so on the row only while the row has the keyboard.</summary>

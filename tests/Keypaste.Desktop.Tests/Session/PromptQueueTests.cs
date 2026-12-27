@@ -321,7 +321,7 @@ public sealed class PromptQueueTests
 
         /// <summary>Asks for a terminal's change, whose card stays up once its time ran out.</summary>
         internal Task<ApprovalAnswer> AskEdit(CancellationToken? vault = null) =>
-            Kept(_gate.AskAsync(["edit"], new TerminalEditPrompt { Command = "keypaste set", Item = "work/github", Changes = ["Replaces its password."] }, vault ?? Token).AsTask());
+            Kept(_gate.AskAsync(["edit"], () => new TerminalEditPrompt { Command = "keypaste set", Item = "work/github", Changes = ["Replaces its password."] }, vault ?? Token).AsTask());
 
         /// <summary>Asks with a card that can hold a value past its time, for a vault whose lock cancels <paramref name="vault"/>.</summary>
         internal Task AskHolding(string kind, CancellationToken vault)

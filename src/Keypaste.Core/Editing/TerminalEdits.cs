@@ -16,6 +16,9 @@ public static partial class TerminalEdits
 {
     private const int _proseLength = 1024;
 
+    /// <summary>What the terminal is told when the edit would no longer make the change the card showed, to the items it showed.</summary>
+    internal const string ChangedWhileAsked = "an item is gone, was renamed or was replaced, or the change is no longer the one the card showed; nothing was written";
+
     /// <summary>The edit with every recipe it carries generated from, so it can be checked and made.</summary>
     /// <param name="edit">The edit.</param>
     /// <returns>The same edit, its secrets now values.</returns>
@@ -46,7 +49,7 @@ public static partial class TerminalEdits
         ArgumentNullException.ThrowIfNull(edit);
         ArgumentNullException.ThrowIfNull(scene);
 
-        return edit switch
+        var check = edit switch
         {
             AddItem add => CheckAdd(vault, add),
             SetPassword set => CheckSet(vault, set),
@@ -67,6 +70,29 @@ public static partial class TerminalEdits
             CreateShare create => CheckCreateShare(vault, create, scene),
             _ => throw new ArgumentException($"{edit} is not an edit keypaste makes", nameof(edit)),
         };
+
+        return check.Preview is { } preview
+            ? check with { Preview = preview with { Items = [.. preview.Items, .. Named(vault, edit, preview).Select(vault.EntryUuid).OfType<string>()] } }
+            : check;
+    }
+
+    /// <summary>Whether <paramref name="edit"/> would still make the change a person was shown, to the very items it was shown for.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="edit">The edit.</param>
+    /// <param name="scene">The scene it was shown under.</param>
+    /// <param name="shown">The preview the person allowed.</param>
+    /// <returns>False once an item it names is gone, was renamed or moved, or another has its path.</returns>
+    internal static bool IsAsShown(Vault vault, TerminalEdit edit, EditScene scene, EditPreview shown)
+    {
+        try
+        {
+            return Check(vault, edit, scene).Preview is { } now && shown.Shows(now);
+        }
+        catch (VaultException)
+        {
+            // A second item took the path meanwhile.
+            return false;
+        }
     }
 
     /// <summary>Makes <paramref name="edit"/> in <paramref name="vault"/>, checking it again first. Does not save.</summary>
@@ -86,6 +112,11 @@ public static partial class TerminalEdits
             throw new ArgumentException($"{edit} is missing a value", nameof(edit));
         }
 
+        if (shown is not null && !IsAsShown(vault, edit, scene, shown))
+        {
+            return Refuse(EditRefusalKind.Conflict, ChangedWhileAsked);
+        }
+
         var check = Check(vault, edit, scene);
 
         if (check.Refusal is { } refusal)
@@ -95,18 +126,11 @@ public static partial class TerminalEdits
 
         if (check.Unchanged is { } unchanged)
         {
-            return shown is null
-                ? new EditResult { Done = unchanged }
-                : Refuse(EditRefusalKind.Conflict, "the vault changed while you were asked; nothing was written");
+            return new EditResult { Done = unchanged };
         }
 
         var preview = check.Preview!;
-
-        if (shown is not null && !shown.Shows(preview))
-        {
-            return Refuse(EditRefusalKind.Conflict, "the vault changed while you were asked; nothing was written");
-        }
-
+        var replaced = ReplacedVersions.Of(vault, Changed(vault, edit, preview));
         var result = edit switch
         {
             AddItem add => ApplyAdd(vault, add, preview),
@@ -132,8 +156,35 @@ public static partial class TerminalEdits
             KeepGenerated(vault, item, secret);
         }
 
-        return result;
+        result = result with { Replaced = replaced };
+        return result with { Done = result.DoneIn(vault) };
     }
+
+    /// <summary>The items an edit changes and speaks of.</summary>
+    private static IEnumerable<EntryName> Changed(Vault vault, TerminalEdit edit, EditPreview preview) => edit switch
+    {
+        SetPassword set => [set.Name],
+        SetFields set => [set.Name],
+        SetDetails set => [set.Name],
+        RotatePassword rotate => [rotate.Name],
+        RemoveField remove => [EntryName.Of(vault.Find(remove.Item)!)],
+        EnvRemoveKey => [preview.Entry!],
+        EnvSetKey or EnvPullFile => preview.Plan!.Keys.Where(key => key.Change != EnvWriteChange.Unchanged).Select(key => key.Entry).Distinct(),
+        AttachFile attach => [attach.Name],
+        RemoveAttachment remove => [EntryName.Of(vault.Find(remove.Item)!)],
+        TagItem => [preview.Entry!],
+        _ => [],
+    };
+
+    /// <summary>The items already in the vault that a card about the edit shows, which are the only ones it may then write.</summary>
+    private static IEnumerable<EntryName> Named(Vault vault, TerminalEdit edit, EditPreview preview) => edit switch
+    {
+        SetPassword or SetDetails or AttachFile when preview.Creates => [],
+        EnvSetKey or EnvPullFile => (preview.Plan?.Keys ?? []).Where(key => !key.CreatesItem).Select(key => key.Entry).Distinct(),
+        RemoveItem remove => [EntryName.Of(vault.Find(remove.Item)!)],
+        CreateShare => [preview.Entry!],
+        _ => Changed(vault, edit, preview),
+    };
 
     /// <summary>The item and its password, when the edit sets a password it generated.</summary>
     private static (EntryName? Item, NewSecret? Secret) GeneratedPassword(TerminalEdit edit) => edit switch
@@ -231,7 +282,7 @@ public static partial class TerminalEdits
             [
                 existing is null
                     ? $"Creates {Shown(path)} with {password}."
-                    : $"Replaces the password of {Shown(path)} with {password}; the old one stays in its history.",
+                    : $"Replaces the password of {Shown(path)} with {password}; {Fate(vault, set.Name, "the old one stays in its history")}.",
                 .. Planting([new("Its new password", set.Password?.Text, "Password")], () => Held(vault, set.Name, [])),
                 .. SharedPath(path, sharesPath),
             ])
@@ -241,16 +292,18 @@ public static partial class TerminalEdits
         });
     }
 
-    private static EditCheck CheckDetails(Vault vault, SetDetails set)
+    private static EditCheck CheckDetails(Vault vault, SetDetails asked)
     {
-        var path = TerminalEdit.PathOf(set.Name);
+        var path = TerminalEdit.PathOf(asked.Name);
 
-        if (!TryPlace(vault, set.Name, out var existing, out var sharesPath, out var refused))
+        if (!TryPlace(vault, asked.Name, out var existing, out var sharesPath, out var refused))
         {
             return refused;
         }
 
-        // Never a new login without a password; keypaste set asks whether the item exists first, so it reads the password before sending.
+        var set = asked.Settled(isNew: existing is null);
+
+        // Never a new login without a password.
         if (existing is null && set.Password is null)
         {
             return Refused(EditRefusalKind.NotFound, $"no item '{Shown(path)}' yet; creating it needs its password, which --password asks for and --generate makes");
@@ -312,7 +365,12 @@ public static partial class TerminalEdits
                 changes.Add($"Replaces its password with {password}.");
             }
 
-            changes.Add("The item's earlier state stays in its history.");
+            if (asked.PasswordIfNew is not null)
+            {
+                changes.Add("Leaves its password as it is; the one the terminal sent was for a new item.");
+            }
+
+            changes.Add(vault.KeepsNextRevision(set.Name) ? "The item's earlier state stays in its history." : HistoryWords.WontKeepSentence);
         }
 
         changes.AddRange(Planting(
@@ -393,7 +451,7 @@ public static partial class TerminalEdits
         var names = Joined(set.Fields.Select(field => Shown(field.Name)).ToList());
         List<string> changes =
         [
-            $"Sets {names} on {Shown(path)} to values the terminal sent; the item's earlier state stays in its history.",
+            $"Sets {names} on {Shown(path)} to values the terminal sent; {Fate(vault, set.Name, "the item's earlier state stays in its history")}.",
             .. Planting(
                 [.. set.Fields.Select(field => new Written($"The new value of {Shown(field.Name)}", field.Value, field.Name))],
                 () => [.. current, .. added.Select(field => new EntryField(field.Name, IsProtected: FieldWrite.ProtectsNew(field.Type), IsReadOnly: false) { Type = field.Type })]),
@@ -440,7 +498,7 @@ public static partial class TerminalEdits
         return Ready(new EditPreview(
             EditAction.Rotate,
             Shown(path),
-            [$"Replaces the password of {Shown(path)} with a generated {rotate.Recipe.Describe("password")}; the old one stays in its history."]));
+            [$"Replaces the password of {Shown(path)} with a generated {rotate.Recipe.Describe("password")}; {Fate(vault, rotate.Name, "the old one stays in its history")}."]));
     }
 
     private static EditCheck CheckRemoveField(Vault vault, RemoveField remove)
@@ -460,7 +518,7 @@ public static partial class TerminalEdits
         return Ready(new EditPreview(
             EditAction.RemoveField,
             Shown(entry.Path),
-            [$"Removes the field {Shown(remove.Field)} from {Shown(entry.Path)}; its value stays in history."]));
+            [$"Removes the field {Shown(remove.Field)} from {Shown(entry.Path)}; {Fate(vault, EntryName.Of(entry), "its value stays in history")}."]));
     }
 
     private static EditCheck CheckEnvSet(Vault vault, EnvSetKey set)
@@ -502,6 +560,7 @@ public static partial class TerminalEdits
                     Keys = plan.Keys,
                     Entry = written.Entry,
                 },
+                AlreadySo = [$"{Name(set.Key)} already has this value on {On(written.Entry)}."],
             };
         }
 
@@ -510,13 +569,13 @@ public static partial class TerminalEdits
             return Refused(EditRefusalKind.Invalid, $"{Name(set.Key)} is typed {FieldTypes.Word(keeps)}, which keeps one line, and this value has several; --type note or --type secret keeps them; nothing was written");
         }
 
-        var on = EntryName.Shown(written.Entry);
+        var on = On(written.Entry);
         var described = set.Value.Describe("value");
         List<string> changes =
         [
             written.Change == EnvWriteChange.New
                 ? $"Adds {Name(set.Key)} to {where} on {on} with {described}."
-                : $"Replaces {Name(set.Key)} on {on} with {described}; the old value stays in the item's history.",
+                : $"Replaces {Name(set.Key)} on {on} with {described}; {Fate(vault, written.Entry, "the old value stays in the item's history")}.",
             .. Planting([new($"The new value of {Name(set.Key)}", value, written.Field)], () => Held(vault, written.Entry, [written.Field])),
         ];
 
@@ -563,9 +622,9 @@ public static partial class TerminalEdits
 
         if (listing.Outcome != EnvOutcome.Resolved)
         {
-            return Refused(EditRefusalKind.NotFound, listing.Outcome == EnvOutcome.NoProject
-                ? $"no project '{remove.Project}'"
-                : $"'{remove.Project}' has no '{remove.Environment}' stage");
+            return listing.Outcome == EnvOutcome.NoProject
+                ? Refused(EditRefusalKind.NotFound, $"no project '{remove.Project}'")
+                : RefusedIn(EditRefusalKind.NotFound, $"'{remove.Project}' has no '{remove.Environment}' stage");
         }
 
         var holding = listing.Sources
@@ -574,23 +633,23 @@ public static partial class TerminalEdits
 
         if (holding.Count == 0)
         {
-            return Refused(EditRefusalKind.NotFound, string.Equals(remove.Environment, EnvProfileNames.Default, StringComparison.Ordinal)
+            return RefusedIn(EditRefusalKind.NotFound, string.Equals(remove.Environment, EnvProfileNames.Default, StringComparison.Ordinal)
                 ? $"'{remove.Project}' has no variable '{remove.Key}'"
                 : $"'{remove.Project}' has no variable '{remove.Key}' in its '{remove.Environment}' stage");
         }
 
         if (holding.Count > 1)
         {
-            var entries = string.Join(", ", holding.Select(source => EntryName.Shown(source.Entry)).Order(StringComparer.Ordinal));
-            return Refused(EditRefusalKind.Conflict, $"{remove.Key} is on more than one item ({entries}); name the one to remove from with --entry");
+            var entries = string.Join(", ", holding.Select(source => On(source.Entry)).Order(StringComparer.Ordinal));
+            return RefusedIn(EditRefusalKind.Conflict, $"{remove.Key} is on more than one item ({entries}); name the one to remove from with --entry");
         }
 
-        var on = EntryName.Shown(holding[0].Entry);
+        var on = On(holding[0].Entry);
 
         return Ready(new EditPreview(
             EditAction.EnvRemove,
             on,
-            [$"Removes {Name(remove.Key)} from {on} in {Shown(remove.Project)}/{remove.Environment}; its value stays in the item's history, or in Trash with the item when it holds nothing else and its stage keeps another item."])
+            [$"Removes {Name(remove.Key)} from {on} in {Shown(remove.Project)}/{remove.Environment}; {Fate(vault, holding[0].Entry, "its value stays in the item's history")}, or it stays in Trash with the item when it holds nothing else and its stage keeps another item."])
         {
             Entry = holding[0].Entry,
         });
@@ -599,6 +658,7 @@ public static partial class TerminalEdits
     private static EditCheck CheckPull(Vault vault, EnvPullFile pull)
     {
         var text = pull.Text;
+        EntryName? from = null;
 
         if (pull.FromItem is { } source)
         {
@@ -609,10 +669,10 @@ public static partial class TerminalEdits
 
             if (!EnvImport.TryTextOf(vault, item!, out var held, out _))
             {
-                return Refused(EditRefusalKind.Invalid, $"{EntryName.Shown(item!)} holds no .env text in its notes or a .env attachment; nothing was imported");
+                return Refused(EditRefusalKind.Invalid, $"{On(item!)} holds no .env text in its notes or a .env attachment; nothing was imported");
             }
 
-            text = held;
+            (text, from) = (held, item);
         }
 
         if (!DotEnv.TryParse(text, out var document))
@@ -633,29 +693,34 @@ public static partial class TerminalEdits
         }
 
         var where = $"{pull.Project}/{pull.Environment}";
+        string[] origin = from is null ? [] : [$"Reads the variables from {On(from)}."];
 
         if (plan.Created.Count + plan.Updated.Count == 0)
         {
             return new EditCheck
             {
                 Unchanged = new EditDone(EditAction.EnvPull, EditOutcome.Unchanged, where) { Keys = plan.Keys },
+                AlreadySo = [.. origin, .. plan.Keys.Count == 0 ? ["The file holds no variables."] : AlreadyTheSame(plan)],
             };
         }
 
         List<string> changes =
         [
             Invariant($"Imports {Count(plan.Created.Count + plan.Updated.Count, "variable")} into {Shown(where)}: {plan.Created.Count} new, {plan.Updated.Count} updated, {plan.Unchanged} unchanged."),
+            .. origin,
             .. plan.ToWrite.SelectMany(writes => Planting(
-                [.. writes.Select(key => new Written($"On {EntryName.Shown(writes.Key)}, {Name(key.Key)}", plan.Value(key.Key), key.Field) { Item = "that item" })],
+                [.. writes.Select(key => new Written($"On {On(writes.Key)}, {Name(key.Key)}", plan.Value(key.Key), key.Field) { Item = "that item" })],
                 () => Held(vault, writes.Key, plan.FieldsOn(writes.Key)))),
         ];
+
+        changes.AddRange(AlreadyTheSame(plan));
 
         foreach (var written in plan.ToWriteByChange)
         {
             var keys = Joined(written.Select(key => Name(key.Key)).ToList());
             changes.Add(written.Key.Change == EnvWriteChange.New
-                ? $"New on {EntryName.Shown(written.Key.Entry)}: {keys}."
-                : $"Updated on {EntryName.Shown(written.Key.Entry)}: {keys}; the previous values stay in the item's history.");
+                ? $"New on {On(written.Key.Entry)}: {keys}."
+                : $"Updated on {On(written.Key.Entry)}: {keys}; {Fate(vault, written.Key.Entry, "the previous values stay in the item's history")}.");
         }
 
         if (plan.CreatesItems)
@@ -664,10 +729,11 @@ public static partial class TerminalEdits
         }
 
         var links = pull.Link ? EnvImport.LinkOffers(new EnvStore(vault), pull.Project, document) : new Dictionary<string, EntryReference>(StringComparer.Ordinal);
+        var linked = links.Where(link => plan.For(link.Key) is { Type: FieldType.Reference }).OrderBy(link => link.Key, StringComparer.Ordinal).ToList();
 
-        foreach (var (key, link) in links.Where(link => plan.For(link.Key) is { Type: FieldType.Reference }).OrderBy(link => link.Key, StringComparer.Ordinal))
+        foreach (var (key, link) in linked)
         {
-            changes.Add($"Links {Name(key)} to {EntryName.Shown(link.Entry)} › {Shown(link.Field)} rather than copying its value.");
+            changes.Add($"Links {Name(key)} to {On(link.Entry)} › {Shown(link.Field)} rather than copying its value.");
         }
 
         foreach (var typed in plan.Keys
@@ -678,8 +744,23 @@ public static partial class TerminalEdits
             changes.Add($"Types {Joined([.. typed.Select(key => Name(key.Key))])} {FieldTypes.Word(typed.Key.Type)}{(typed.Key.TypeGuessed ? ", guessed from the name and value" : string.Empty)}.");
         }
 
-        return Ready(new EditPreview(EditAction.EnvPull, Shown(where), changes) { Plan = plan });
+        return Ready(new EditPreview(EditAction.EnvPull, Shown(where), changes)
+        {
+            Plan = plan,
+            Items =
+            [
+                .. new[] { from is null ? null : vault.EntryUuid(from) }.OfType<string>(),
+                .. linked.Select(link => $"{link.Key}={link.Value.Entry.Uuid}#{link.Value.Field}"),
+            ],
+        });
     }
+
+    /// <summary>A sentence for each item whose variables an import would leave as they are.</summary>
+    private static List<string> AlreadyTheSame(EnvWritePlan plan) =>
+    [
+        .. plan.Keys.Where(key => key.Change == EnvWriteChange.Unchanged).GroupBy(key => key.Entry)
+            .Select(same => $"Already the same on {On(same.Key)}: {Joined([.. same.Select(key => Name(key.Key))])}."),
+    ];
 
     private static EditCheck CheckTag(Vault vault, TagItem change, EditScene scene)
     {
@@ -695,6 +776,7 @@ public static partial class TerminalEdits
             return Refused(EditRefusalKind.Invalid, $"{Shown(entry.Path)} is in keypaste's own group; it belongs to no project");
         }
 
+        _ = ProjectTag.TryFor(change.Project, change.Environment, out var tag, out _);
         var matching = (vault.Tags(name) ?? [])
             .Where(held => ProjectTag.Read(held) is { Kind: ProjectTagKind.Member } read
                 && string.Equals(read.Project, change.Project, StringComparison.Ordinal)
@@ -706,10 +788,10 @@ public static partial class TerminalEdits
             return new EditCheck
             {
                 Unchanged = new EditDone(change.Action, EditOutcome.Unchanged, entry.Path) { Entry = name },
+                AlreadySo = [$"{Shown(entry.Path)} {(change.Tagging ? "already has" : "doesn't have")} the tag {Name(change.Tagging ? matching[0] : tag)}."],
             };
         }
 
-        _ = ProjectTag.TryFor(change.Project, change.Environment, out var tag, out _);
         IReadOnlyList<string> changing = change.Tagging ? [tag] : matching;
 
         var preview = ProjectTagChange.Preview(vault, name, changing, change.Tagging)!;
@@ -760,8 +842,9 @@ public static partial class TerminalEdits
         });
     }
 
-    private static EditResult ApplyDetails(Vault vault, SetDetails set, EditPreview preview)
+    private static EditResult ApplyDetails(Vault vault, SetDetails asked, EditPreview preview)
     {
+        var set = asked.Settled(preview.Creates);
         var password = set.Password?.Text;
 
         if (preview.Creates)
@@ -917,7 +1000,7 @@ public static partial class TerminalEdits
 
         if (vault.Find(path) is not { } found)
         {
-            error = $"no item '{EntryNameSanitizer.SanitizePath(path).Text}'";
+            error = $"no item '{Shown(path)}'";
             return false;
         }
 
@@ -967,17 +1050,25 @@ public static partial class TerminalEdits
         return [.. held, .. written.Where(name => !held.Any(field => field.Name == name)).Select(name => new EntryField(name, IsProtected: true, IsReadOnly: false))];
     }
 
+    /// <summary>What an edit's preview says becomes of the item as it is: <paramref name="kept"/>, unless the vault's history limits won't keep it.</summary>
+    private static string Fate(Vault vault, EntryName item, string kept) => vault.KeepsNextRevision(item) ? kept : HistoryWords.WontKeep;
+
     private static EditCheck Ready(EditPreview preview) => new() { Preview = preview };
 
     private static EditCheck Refused(EditRefusalKind kind, string reason) => new() { Refusal = new EditRefusal(kind, reason) };
+
+    /// <summary>A refusal whose words say the project named is in the vault.</summary>
+    private static EditCheck RefusedIn(EditRefusalKind kind, string reason) => new() { Refusal = new EditRefusal(kind, reason) { TellsProject = true } };
 
     private static EditResult Refuse(EditRefusalKind kind, string reason) => new() { Refusal = new EditRefusal(kind, reason) };
 
     private static EditResult Done(EditDone done) => new() { Done = done };
 
-    private static string Shown(string path) => EntryNameSanitizer.SanitizePath(path).Text;
+    private static string Shown(string path) => WholeNames.Path(path);
 
-    private static string Name(string name) => EntryNameSanitizer.Sanitize(name).Text;
+    private static string On(EntryName item) => WholeNames.Item(item);
+
+    private static string Name(string name) => WholeNames.Name(name);
 
     private static string Prose(string text) => EntryNameSanitizer.SanitizeProse(text, _proseLength).Text;
 

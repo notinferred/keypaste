@@ -4,7 +4,7 @@ using ModelContextProtocol.Protocol;
 
 namespace Keypaste.Mcp.Tools;
 
-/// <summary>The tool an agent asks for values with: one key, one field or attachment, or up to four together on one card.</summary>
+/// <summary>The tool an agent asks for values with: one key, one field or attachment, or several together on one card.</summary>
 internal sealed class AskTool(ServerOptions options, BridgeVaults vaults, AuditLog audit) : RequestTool(options, vaults, audit)
 {
     /// <summary>The argument that names what is asked for.</summary>

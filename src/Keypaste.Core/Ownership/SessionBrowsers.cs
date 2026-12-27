@@ -78,7 +78,7 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     private readonly Dictionary<(string Pairing, string Origin), List<(string Id, string Vault, DateTimeOffset At)>> _generated = [];
     private readonly Dictionary<(string Pairing, string Origin), BrowserLastWrite> _lastWrites = [];
     private readonly List<HeldPassword> _held = [];
-    private ITimer? _heldExpiry;
+    private ITimer? _recentExpiry;
     private readonly Dictionary<string, List<DateTimeOffset>> _holds = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<DateTimeOffset>> _hasCodes = new(StringComparer.Ordinal);
 
@@ -432,20 +432,21 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
             }
 
             _held.Add(held);
-            ExpireHeld(clock);
+            ExpireRecent(clock);
         }
     }
 
-    // Lets go of what is due, and looks again when the oldest left will be.
-    private void ExpireHeld(TimeProvider clock)
+    // Lets go of the held passwords and last writes that are due, and looks again when the oldest left will be.
+    private void ExpireRecent(TimeProvider clock)
     {
         lock (_gate)
         {
             var now = clock.GetUtcNow();
             LetGo(old => now - old.At >= RecentWindow);
-            _heldExpiry?.Dispose();
-            _heldExpiry = _held.Count == 0 ? null
-                : clock.CreateTimer(_ => ExpireHeld(clock), null, _held.Min(old => old.At) + RecentWindow - now, Timeout.InfiniteTimeSpan);
+            ForgetWrites((_, write) => now - write.At >= RecentWindow);
+            _recentExpiry?.Dispose();
+            _recentExpiry = _held.Count + _lastWrites.Count == 0 ? null
+                : clock.CreateTimer(_ => ExpireRecent(clock), null, _held.Select(old => old.At).Concat(_lastWrites.Values.Select(write => write.At)).Min() + RecentWindow - now, Timeout.InfiniteTimeSpan);
         }
     }
 
@@ -466,12 +467,13 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
         }
     }
 
-    /// <summary>Clears every password held for a vault, as it locks.</summary>
+    /// <summary>Clears every password held for a vault and every write an undo there could take back, as it locks.</summary>
     internal void LetGoOf(string vault)
     {
         lock (_gate)
         {
             LetGo(held => held.Vault == vault);
+            ForgetWrites((_, write) => write.Vault == vault);
         }
     }
 
@@ -481,6 +483,15 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
         lock (_gate)
         {
             LetGo(held => held.Pairing == pairing);
+            ForgetWrites((of, _) => of == pairing);
+        }
+    }
+
+    private void ForgetWrites(Func<string, BrowserLastWrite, bool> gone)
+    {
+        foreach (var (key, _) in _lastWrites.Where(kept => gone(kept.Key.Pairing, kept.Value)).ToList())
+        {
+            _lastWrites.Remove(key);
         }
     }
 
@@ -521,11 +532,12 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     }
 
     /// <summary>Remembers the last save or update a pairing made on a page, which its undo takes back.</summary>
-    internal void Wrote(string pairing, string origin, BrowserLastWrite write)
+    internal void Wrote(string pairing, string origin, BrowserLastWrite write, TimeProvider clock)
     {
         lock (_gate)
         {
             _lastWrites[(pairing, origin)] = write;
+            ExpireRecent(clock);
         }
     }
 
@@ -566,11 +578,13 @@ internal sealed record HeldPassword(string Id, string Pairing, string Origin, st
 /// <summary>The last save or update a pairing made on a page, which its undo takes back.</summary>
 /// <param name="Uuid">The login written, as the vault prints its UUID.</param>
 /// <param name="Vault">The identity key of the vault holding it.</param>
-/// <param name="Created">Whether the write made the login, which an undo moves to Trash; otherwise an undo puts back the revision before it.</param>
+/// <param name="Created">Whether the write made the login, which an undo moves to Trash; otherwise an undo puts back what it replaced.</param>
 /// <param name="At">When it was written.</param>
 /// <param name="Modified">The login's last change as the write left it, which an undo finds again or refuses.</param>
 /// <param name="Revisions">How many revisions its history held as the write left it.</param>
-internal sealed record BrowserLastWrite(string Uuid, string Vault, bool Created, DateTimeOffset At, DateTimeOffset? Modified, int? Revisions);
+/// <param name="Written">The login as the browser wrote it, before a save merged another program's change into it.</param>
+/// <param name="Replaced">The login the write replaced, or null when the write made it.</param>
+internal sealed record BrowserLastWrite(string Uuid, string Vault, bool Created, DateTimeOffset At, DateTimeOffset? Modified, int? Revisions, ReplacedVersions Written, ReplacedVersions? Replaced);
 
 /// <summary>A pairing as Settings lists it.</summary>
 /// <param name="Pairing">What this computer records.</param>
@@ -2007,6 +2021,7 @@ public sealed class SessionBrowsers : IBrowserRequests
         }
 
         EntryName? added = null;
+        ReplacedVersions? wrote = null;
         var written = LoggedWrite.Run(
             _write,
             _lifetime,
@@ -2016,11 +2031,12 @@ public sealed class SessionBrowsers : IBrowserRequests
                     new VaultEntry { GroupPath = folder, Title = page.NewLogin.Title, Username = request.Username, Password = request.Password, Url = page.NewLogin.Website },
                     draft: false,
                     request.Email);
+                wrote = ReplacedVersions.Of(open, added);
                 return true;
             },
             () => _recorder.Recorded(ItemLine(page.Browser, page.Pairing.Id, BrowserAct.Save, added, page.Origin, AuditDecision.Granted, method, Answered(method, "saved a new login"))));
 
-        return Written(page, written, added, BrowserAct.Save, BrowserWritten.Saved, created: true);
+        return Written(page, written, added, BrowserAct.Save, BrowserWritten.Saved, created: true, wrote);
     }
 
     /// <summary>Updates the one login matching the page, which the bar named; refused when it is not the only one, or not that one.</summary>
@@ -2039,7 +2055,7 @@ public sealed class SessionBrowsers : IBrowserRequests
         var (owner, item) = matching[0];
 
         return IsItem(item, request.Uuid)
-            ? owner.Rewrite(page, item.Name, username: null, request.Password, BrowserAct.Update, AuditMethod.Answered, clearDraft: false, "updated the login's password, the old one kept in its history")
+            ? owner.Rewrite(page, item.Name, username: null, request.Password, BrowserAct.Update, AuditMethod.Answered, clearDraft: false, "updated the login's password")
             : RefuseWrite(page, BrowserAct.Update, AuditMethod.OutOfScope, "the login named is not the one that matches this page", null);
     }
 
@@ -2082,7 +2098,7 @@ public sealed class SessionBrowsers : IBrowserRequests
                 return SaveAnswered(page, request, AuditMethod.Prompt);
             case { Answer: ApprovalAnswer.ApprovedOnce, Action: LoginChoiceAction.Update, Uuid: { } uuid }
                 when matching.FirstOrDefault(match => IsItem(match.Item, uuid)) is { Owner: { } owner, Item: { } item }:
-                return owner.Rewrite(page, item.Name, username: null, request.Password, BrowserAct.Update, AuditMethod.Prompt, clearDraft: false, "updated the login's password the person chose in keypaste, the old one kept in its history");
+                return owner.Rewrite(page, item.Name, username: null, request.Password, BrowserAct.Update, AuditMethod.Prompt, clearDraft: false, "updated the login's password the person chose in keypaste");
             default:
                 var why = said.Answer switch
                 {
@@ -2175,11 +2191,13 @@ public sealed class SessionBrowsers : IBrowserRequests
         if (_pairings.TakeLastWrite(page.Pairing.Id, page.Origin, request.Uuid, _clock.GetUtcNow()) is not { } last
             || Serving().FirstOrDefault(vault => vault._vault.Key == last.Vault) is not { } owner)
         {
-            return RefuseWrite(page, BrowserAct.Undo, AuditMethod.OutOfScope, "nothing this browser saved on this site lately is left to undo", null);
+            return RefuseWrite(page, BrowserAct.Undo, AuditMethod.OutOfScope, _nothingToUndo, null);
         }
 
         return owner.UndoOwn(page, last);
     }
+
+    private const string _nothingToUndo = "nothing this browser saved on this site lately is left to undo";
 
     private BrowserSaveReply UndoOwn(BrowserPage page, BrowserLastWrite last)
     {
@@ -2193,10 +2211,10 @@ public sealed class SessionBrowsers : IBrowserRequests
             return RefuseWrite(page, BrowserAct.Undo, AuditMethod.VaultChanged, "the login is no longer in the vault", null);
         }
 
-        // Undo puts back what the browser's write replaced, so a change made since would be lost with it: the item's history keeps that instead.
-        if (StateOf(name) != (last.Modified, last.Revisions) || last.Modified is null)
+        // Undo puts back what the browser's write replaced, so a change made since, or merged with the write, would be lost with it: the item's history keeps that instead.
+        if (StateOf(name) != (last.Modified, last.Revisions) || last.Modified is null || !last.Written.AreCurrentIn(vault))
         {
-            return RefuseWrite(page, BrowserAct.Undo, AuditMethod.VaultChanged, "the login changed since it was saved from the page, so Undo would lose that change; its history in keypaste still has each version", name);
+            return RefuseWrite(page, BrowserAct.Undo, AuditMethod.VaultChanged, "the login changed since it was saved from the page, so Undo would lose that change" + (last.Written.AreLostFrom(vault) || last.Replaced?.AreLostFrom(vault) == true ? string.Empty : "; its history in keypaste still has each version"), name);
         }
 
         if (last.Created)
@@ -2204,13 +2222,62 @@ public sealed class SessionBrowsers : IBrowserRequests
             return Remove(page, name, BrowserAct.Undo, permanently: false, BrowserWritten.Undone, "moved the login it saved to Trash");
         }
 
+        if (last.Replaced?.RevisionIn(vault) is null)
+        {
+            return RefuseWrite(page, BrowserAct.Undo, AuditMethod.OutOfScope, _nothingToUndo, name);
+        }
+
+        VaultEntry? wrote = null;
+        VaultEntry? restored = null;
+        ReplacedVersions? version = null;
         var written = LoggedWrite.Run(
             _write,
             _lifetime,
-            open => open.ReadHistory(name) is [var newest, ..] && open.RestoreRevision(name, newest.Index),
+            open =>
+            {
+                if (!last.Written.AreCurrentIn(open) || last.Replaced.RevisionIn(open) is not { } index)
+                {
+                    return false;
+                }
+
+                wrote = open.Find(name);
+                var made = open.RestoreRevision(name, index);
+                restored = open.Find(name);
+                version = ReplacedVersions.Of(open, name);
+                return made;
+            },
             () => _recorder.Recorded(ItemLine(page.Browser, page.Pairing.Id, BrowserAct.Undo, name, page.Origin, AuditDecision.Granted, AuditMethod.Answered, "put back the login as it was before its update")));
 
+        // The save may have merged another program's change, whose login then stays current over the one put back.
+        if (written.Made && WhyNotBack(last.Uuid, wrote!, restored!, version!) is { } why)
+        {
+            return RefuseWrite(page, BrowserAct.Undo, AuditMethod.VaultChanged, why, name);
+        }
+
         return Written(page, written, name, BrowserAct.Undo, BrowserWritten.Undone, created: null);
+    }
+
+    /// <summary>
+    /// Why the saved login lacks the password an undo put back, or its username where the undo changed that too; null when it has them,
+    /// whatever else another program changed beside them, and when a lock leaves nobody to ask.
+    /// </summary>
+    private string? WhyNotBack(string uuid, VaultEntry wrote, VaultEntry restored, ReplacedVersions version)
+    {
+        try
+        {
+            if (_unlockedFor(_lifetime) is not { } saved
+                || (saved.EntryNameOf(uuid) is { } name && saved.Find(name) is { } now
+                    && now.Password == restored.Password && (now.Username == restored.Username || restored.Username == wrote.Username)))
+            {
+                return null;
+            }
+
+            return "another program changed the login while Undo saved, and its version stayed" + (version.AreLostFrom(saved) ? string.Empty : "; its history in keypaste has the one Undo put back");
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Writes a login's password, and its username when given, keeping it as it was in its history, and clears its draft mark when asked; <paramref name="only"/> says inside the write whether it still may, and <paramref name="email"/> is kept where the login has none.</summary>
@@ -2221,6 +2288,8 @@ public sealed class SessionBrowsers : IBrowserRequests
             return new BrowserSaveReply(BrowserOutcome.Locked, "the vault is locked");
         }
 
+        ReplacedVersions? replaced = null;
+        ReplacedVersions? wrote = null;
         var written = LoggedWrite.Run(
             _write,
             _lifetime,
@@ -2231,10 +2300,14 @@ public sealed class SessionBrowsers : IBrowserRequests
                     return false;
                 }
 
+                replaced = ReplacedVersions.Of(open, name);
                 var changed = open.UpdateEntry(name, entry with { Username = username ?? entry.Username, Password = password });
                 changed |= email is not null && open.AddEmailToLastEdit(name, email);
-                return (clearDraft && open.MarkBrowserDraft(name, on: false, keepRevision: !changed)) || changed;
+                changed |= clearDraft && open.MarkBrowserDraft(name, on: false, keepRevision: !changed);
+                wrote = ReplacedVersions.Of(open, name);
+                return changed;
             },
+            // Written before the save, whose merge decides whether history keeps the old one, so the line says nothing of history.
             () => _recorder.Recorded(ItemLine(page.Browser, page.Pairing.Id, act, name, page.Origin, AuditDecision.Granted, method, Answered(method, done))));
 
         if (written.Late)
@@ -2242,7 +2315,7 @@ public sealed class SessionBrowsers : IBrowserRequests
             return RefuseWrite(page, act, AuditMethod.VaultChanged, "the login changed or is no longer in the vault, or already holds that password", name);
         }
 
-        return Written(page, written, name, act, act == BrowserAct.Draft ? BrowserWritten.Drafted : act == BrowserAct.Update ? BrowserWritten.Updated : BrowserWritten.Saved, created: act == BrowserAct.Draft ? null : false);
+        return Written(page, written, name, act, act == BrowserAct.Draft ? BrowserWritten.Drafted : act == BrowserAct.Update ? BrowserWritten.Updated : BrowserWritten.Saved, created: act == BrowserAct.Draft ? null : false, wrote, replaced);
     }
 
     /// <summary>Moves a login to Trash, or deletes it for good, recording it first.</summary>
@@ -2266,7 +2339,7 @@ public sealed class SessionBrowsers : IBrowserRequests
     /// The reply to a write as far as it got, remembering a save or update an undo may take back: <paramref name="created"/> says
     /// whether the write made the login, or is null for a write no undo takes back.
     /// </summary>
-    private BrowserSaveReply Written(BrowserPage page, LoggedWrite.Outcome written, EntryName? name, BrowserAct act, BrowserWritten outcome, bool? created)
+    private BrowserSaveReply Written(BrowserPage page, LoggedWrite.Outcome written, EntryName? name, BrowserAct act, BrowserWritten outcome, bool? created, ReplacedVersions? wrote = null, ReplacedVersions? replaced = null)
     {
         if (written.Late || name is null)
         {
@@ -2287,10 +2360,21 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         var uuid = name.Uuid?.ToLowerInvariant() ?? string.Empty;
 
-        if (created is { } made && name.Uuid is { } held)
+        if (created is { } made && name.Uuid is { } held && wrote is not null)
         {
             var (modified, revisions) = StateOf(name);
-            _pairings.Wrote(page.Pairing.Id, page.Origin, new BrowserLastWrite(held, _vault.Key, made, _clock.GetUtcNow(), modified, revisions));
+            _pairings.Wrote(page.Pairing.Id, page.Origin, new BrowserLastWrite(held, _vault.Key, made, _clock.GetUtcNow(), modified, revisions, wrote, replaced), _clock);
+
+            // Its lock, or its pairing's removal, may have cleared the others while this one was still being written.
+            if (!_lifetime.IsLive)
+            {
+                _pairings.LetGoOf(_vault.Key);
+            }
+
+            if (!_pairings.File.Holds(page.Pairing))
+            {
+                _pairings.LetGoOfPairing(page.Pairing.Id);
+            }
         }
 
         _pairings.Used(page.Pairing.Id, _clock.GetUtcNow());

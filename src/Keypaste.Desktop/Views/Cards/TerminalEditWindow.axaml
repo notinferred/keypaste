@@ -20,31 +20,35 @@
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
   </Window.Styles>
 
-  <!-- A terminal's edit to the held vault, asked every time: no Always allow. The item as the headline, the command as a fact, and
-       what changes, never a value, in a box of fixed height that scrolls, so no edit moves the answers (THREATS.md T-2, T-43); a
-       line says any program could have sent it. Return presses the allow once armed, never Delete for good; Escape denies. -->
+  <!-- A terminal's edit to the held vault, asked every time: no Always allow. The item as the headline, on three lines at most, the
+       command as a fact, and what changes, never a value, in a box that grows to six lines, then scrolls and says there is more
+       (THREATS.md T-2, T-43). The box ends with the item's whole name when the headline is cut; a line says any program could have sent it. Return presses the allow once armed, never Delete for good; Escape denies. -->
 
   <Border Classes="claim" Classes.agent="{Binding AsksFromAgent}" Classes.arming="{Binding IsArming}">
     <Panel>
       <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
       <StackPanel Classes="claim-body">
         <views:PromptHead />
-        <TextBlock Name="TitleText" Classes="claim-headline" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
+        <TextBlock Name="TitleText" Classes="claim-headline wraps" Text="{Binding Headline}" IsVisible="{Binding HasHeadline}" />
         <Grid Classes="claim-fact" ColumnDefinitions="Auto,*">
           <TextBlock Classes="fact" Text="Command" />
           <TextBlock Grid.Column="1" Name="CommandText" Classes="mono one-line" Text="{Binding Command}" />
         </Grid>
         <ctl:BoxedTable Classes="claim-changes">
-          <ScrollViewer>
-            <ItemsControl Name="ChangesList" ItemsSource="{Binding Changes}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                  <TextBlock Classes="change" Text="{Binding}" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+          <ScrollViewer Name="ChangesScroll">
+            <StackPanel>
+              <ItemsControl Name="ChangesList" ItemsSource="{Binding Changes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Classes="change" Text="{Binding}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Name="WholeNameText" Classes="change" Text="{Binding WholeName}" IsVisible="False" />
+            </StackPanel>
           </ScrollViewer>
         </ctl:BoxedTable>
+        <TextBlock Name="MoreText" Classes="claim-line claim-muted" Text="There is more. Scroll or press Down to read it." IsVisible="False" />
         <Grid Name="WarningLine" Classes="claim-warning" ColumnDefinitions="Auto,*">
           <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" />
           <TextBlock Name="WarningText" Classes="claim-line" Text="{Binding Warning}" />

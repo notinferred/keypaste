@@ -59,7 +59,7 @@ internal static class ProjectRemoveCommand
 
             if (!assumeYes)
             {
-                var answer = context.Prompt.ReadLine($"Remove {key} from {check.Preview!.Item}? Its value stays in the item's history. [y/N] ");
+                var answer = context.Prompt.ReadLine($"Remove {key} from {check.Preview!.Item}? {EditLines.Fate(vault, check.Preview.Entry!, "Its value stays in the item's history.")} [y/N] ");
                 if (!EditLines.Confirmed(answer))
                 {
                     context.Refuse("Cancelled.");
@@ -78,10 +78,10 @@ internal static class ProjectRemoveCommand
         });
     }
 
-    /// <summary>Says which item the variable left, and that its value stays in that item's history.</summary>
+    /// <summary>Says which item the variable left, and where its value stays.</summary>
     internal static int Done(EditDone done, CliContext context)
     {
-        context.Stderr.WriteLine($"Removed {done.Names[0]} from {EntryName.Shown(done.Entry!)} (its value stays in the item's history, or in Trash with an item left holding nothing else)");
+        context.Stderr.WriteLine($"Removed {done.Names[0]} from {EntryName.Shown(done.Entry!)}{(done.HistoryDropped ? string.Empty : " (its value stays in the item's history, or in Trash with an item left holding nothing else)")}");
         return ExitCode.Success;
     }
 }

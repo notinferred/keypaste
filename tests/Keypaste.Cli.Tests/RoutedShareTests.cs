@@ -94,7 +94,7 @@ public sealed class RoutedShareTests : IDisposable
 
     /// <summary>
     /// At a terminal <c>item</c> and <c>login</c> are words for more than one field, so an item holding a field of that name is refused
-    /// before anyone is asked or a link is made, whichever process holds the vault, and the refusal says what the word means.
+    /// before a link is made, whichever process holds the vault, and by the app once the person lets the terminal be told, and the refusal says what the word means.
     /// </summary>
     [Theory]
     [InlineData("item", "the whole item", true)]
@@ -115,7 +115,9 @@ public sealed class RoutedShareTests : IDisposable
         {
             await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
             _harness.AssertExit(ExitCode.UsageError, Held(args));
-            Assert.Null(owner.Channel.LastEdit);
+            Assert.Equal(1, owner.Channel.EditsAsked);
+            Assert.StartsWith("Nothing changes.", owner.Channel.LastEdit!.Changes[^1], StringComparison.Ordinal);
+            Assert.DoesNotContain(owner.Channel.LastEdit.Changes, said => said.Contains("SENTINEL-NAMED-FIELD", StringComparison.Ordinal));
         }
         else
         {
@@ -282,14 +284,14 @@ public sealed class RoutedShareTests : IDisposable
     }
 
     [Fact]
-    public async Task Revoke_of_an_id_the_vault_does_not_record_exits_3_and_asks_nothing()
+    public async Task Revoke_of_an_id_the_vault_does_not_record_exits_3_once_allowed()
     {
         Made();
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
         _harness.AssertExit(ExitCode.NotFound, Held("revoke", "zzzzzzzz"));
 
-        Assert.Equal(0, owner.Channel.EditsAsked);
+        Assert.Equal(1, owner.Channel.EditsAsked);
         Assert.Contains("no share starts with 'zzzzzzzz'", _harness.Err, StringComparison.Ordinal);
     }
 
@@ -326,14 +328,14 @@ public sealed class RoutedShareTests : IDisposable
     }
 
     [Fact]
-    public async Task Revoke_expired_with_nothing_expired_asks_nobody()
+    public async Task Revoke_expired_with_nothing_expired_says_so_once_allowed()
     {
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
         _harness.AssertExit(ExitCode.Success, Held("revoke", "--expired"));
 
         Assert.Contains("nothing has expired", _harness.Err, StringComparison.Ordinal);
-        Assert.Equal(0, owner.Channel.EditsAsked);
+        Assert.Equal(1, owner.Channel.EditsAsked);
     }
 
     /// <summary>The app's log, the vault's record and the service's transcript as one text, to search for what must never be in them.</summary>
@@ -428,14 +430,14 @@ public sealed class RoutedShareTests : IDisposable
     }
 
     [Fact]
-    public async Task Share_of_a_field_the_item_lacks_is_refused_before_anyone_is_asked()
+    public async Task Share_of_a_field_the_item_lacks_is_refused_once_allowed()
     {
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
         _harness.AssertExit(ExitCode.NotFound, Held("Work/github", "--field", "url"));
 
         Assert.Contains("keypaste share: 'Work/github' has no url to share", _harness.Err, StringComparison.Ordinal);
-        Assert.Equal(0, owner.Channel.EditsAsked);
+        Assert.Equal(1, owner.Channel.EditsAsked);
         Assert.Empty(_server.Shares);
     }
 
@@ -767,13 +769,13 @@ public sealed class RoutedShareTests : IDisposable
     }
 
     [Fact]
-    public async Task Share_of_an_item_the_vault_does_not_hold_exits_3_and_asks_nothing()
+    public async Task Share_of_an_item_the_vault_does_not_hold_exits_3_once_allowed()
     {
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
         _harness.AssertExit(ExitCode.NotFound, Held("Work/nothing"));
 
-        Assert.Equal(0, owner.Channel.EditsAsked);
+        Assert.Equal(1, owner.Channel.EditsAsked);
         Assert.Contains("keypaste share: no item 'Work/nothing'", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Shares);
     }

@@ -995,9 +995,14 @@ public sealed partial class SessionBrowsersTests : IDisposable
 
     private void Reload()
     {
-        var reloaded = _vault.Reload();
-        _vault.Dispose();
-        _vault = reloaded;
+        Swap(_vault.Reload());
+    }
+
+    private void Swap(Vault other)
+    {
+        var replaced = _vault;
+        _vault = other;
+        replaced.Dispose();
     }
 
     private string Uuid(string title) => Lower(_vault.ReadEntries().First(entry => entry.Title == title).Uuid!);
@@ -1044,6 +1049,9 @@ public sealed partial class SessionBrowsersTests : IDisposable
         Assert.Equal(name, (await link.PairAsync(Pair(), Token))?.Pairing);
     }
 
+    /// <summary>Whether a write merges another program's save, as the app's does, rather than fail on it.</summary>
+    private bool _isMerging;
+
     private AgentSave Write(SessionLifetime asked, Func<Vault, bool> apply)
     {
         var during = _duringWrite;
@@ -1052,7 +1060,9 @@ public sealed partial class SessionBrowsersTests : IDisposable
 
         return _writeFailure is { } failure ? throw failure
         : _writeRefusal is { } refusal ? refusal
-        : !ReferenceEquals(asked, _lifetime) || !_lifetime.IsLive ? new AgentSave(AgentSaveOutcome.Locked, "the vault is locked") : OwnersWrite.To(_vault, apply);
+        : !ReferenceEquals(asked, _lifetime) || !_lifetime.IsLive ? new AgentSave(AgentSaveOutcome.Locked, "the vault is locked")
+        : _isMerging ? OwnersWrite.Merging(_vault, apply, Swap)
+        : OwnersWrite.To(_vault, apply);
     }
 
     /// <summary>An owner of the test's vault on its own pipe, pairing through <see cref="SessionBrowsers"/>.</summary>

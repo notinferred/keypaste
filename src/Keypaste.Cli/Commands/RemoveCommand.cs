@@ -19,12 +19,9 @@ namespace Keypaste.Cli.Commands;
 /// </remarks>
 internal static class RemoveCommand
 {
-    /// <summary>What an attachment removal says when the vault's history limits dropped the revision it made.</summary>
-    private const string _notKept = "too large for this vault's history to keep the item as it was";
-
     private static readonly Argument<string> _item = Syntax.Operand("item", "the item's name");
-    private static readonly Option<string> _field = Syntax.Value("--field", "name", "remove this custom field instead; its value stays in history");
-    private static readonly Option<string> _attachment = Syntax.Value("--attachment", "name", "remove this attachment instead; history keeps it");
+    private static readonly Option<string> _field = Syntax.Value("--field", "name", "remove this custom field instead; its value stays in history where the vault's limits keep it");
+    private static readonly Option<string> _attachment = Syntax.Value("--attachment", "name", "remove this attachment instead; it stays in history where the vault's limits keep it");
 
     internal static CliVerb Command { get; } = new("rm", "remove an item, or one of its fields or attachments", Execute)
     {
@@ -116,9 +113,9 @@ internal static class RemoveCommand
     /// <summary>Says what was removed and where it went, after the act, so a vault edited between the question and the answer cannot make it wrong.</summary>
     internal static int Done(EditDone done, CliContext context) => done.Outcome switch
     {
-        EditOutcome.FieldRemoved => EditLines.Done(context, $"removed {EditLines.Named(done.Names[0])} from {EditLines.Shown(done.Item)}", "its value stays in history"),
+        EditOutcome.FieldRemoved => EditLines.Done(context, $"removed {EditLines.Named(done.Names[0])} from {EditLines.Shown(done.Item)}", EditLines.Kept(done, "its value stays in history")),
         EditOutcome.Recycled => EditLines.Done(context, $"moved {EditLines.Shown(done.Item)} to the Trash"),
-        EditOutcome.AttachmentRemoved => EditLines.Done(context, $"removed {EditLines.Named(done.Names[0])} from {EditLines.Shown(done.Item)}", done.HistoryDropped ? _notKept : "it stays in history"),
+        EditOutcome.AttachmentRemoved => EditLines.Done(context, $"removed {EditLines.Named(done.Names[0])} from {EditLines.Shown(done.Item)}", EditLines.Kept(done, "it stays in history")),
         _ => EditLines.Done(context, $"removed {EditLines.Shown(done.Item)}", "this vault has no Trash"),
     };
 

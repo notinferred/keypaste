@@ -75,6 +75,7 @@ public sealed class PersonUseTests
         Assert.DoesNotContain(bar.Suggestions.OfType<SearchSuggestion>(), row => row.Kind == SuggestionKind.Item);
 
         bar.Text = "example";
+        bar.MoveActive(1);
         await bar.ReturnAsync(command: true);
 
         Assert.Equal(1UL, app.Session.Unlocked!.ReadUses().Values.Single().Count);

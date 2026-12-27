@@ -237,7 +237,7 @@ internal static class ProjectSetCommand
             EnvWriteChange.Unchanged => $"{where} already holds that value for {written.Key}; nothing was written",
             EnvWriteChange.New when done.CreatesItem => $"Set {written.Key} on {where}, created and tagged {ProjectTagFor(project, profile)}{generated}",
             EnvWriteChange.New => $"Set {written.Key} on {where}{generated}",
-            _ => $"Updated {written.Key} on {where} (previous value kept in item history){generated}",
+            _ => $"Updated {written.Key} on {where}{(done.HistoryDropped ? string.Empty : " (previous value kept in item history)")}{generated}",
         });
 
         return ExitCode.Success;

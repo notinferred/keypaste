@@ -66,6 +66,21 @@ public sealed class UnnamedAgentTests : IDisposable
         Assert.Equal(1, _fixture.Channel.Asked);
     }
 
+    /// <summary>What a tool calls itself is its own word: a connected agent's name in it gets nothing that agent has, and a yes to one name isn't kept for the next.</summary>
+    [Fact]
+    public async Task A_name_a_tool_gives_itself_brings_no_permission_and_leaves_none()
+    {
+        _fixture.Rules.Rules = TestRules.Open.Saying(AccessActions.Read, AccessRule.Allow, agent: ApproverFixture.Agent);
+        var named = await _fixture.Handler.RequestAsync(Bank([], ApproverFixture.Agent) with { ClientName = "anything" }, "conn-1", TestContext.Current.CancellationToken);
+        Assert.Equal((AuditDecision.Granted, 0), (named.Decision, _fixture.Channel.Asked));
+
+        foreach (var (name, asked) in new[] { ("first-tool", 1), (ApproverFixture.Agent, 2), ("first-tool", 3), (null, 4) })
+        {
+            var reply = await _fixture.Handler.RequestAsync(Bank([], null) with { ClientName = name }, "conn-2", TestContext.Current.CancellationToken);
+            Assert.Equal((AuditMethod.Prompt, asked), (reply.Method, _fixture.Channel.Asked));
+        }
+    }
+
     [Fact]
     public async Task Allowing_it_once_answers_that_request_alone()
     {

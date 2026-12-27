@@ -763,6 +763,24 @@ public sealed class TerminalEditsTests : IDisposable
         Assert.Empty(_vault.ReadHistory(absent)!);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Tagging_or_untagging_an_item_too_large_for_its_history_says_nothing_was_kept(bool tagging)
+    {
+        if (!tagging)
+        {
+            Apply(new TagItem("billing", "dev", "api/Stripe", Tagging: true));
+        }
+
+        TooLargeForHistory.Make(_vault, _stripe);
+
+        var done = Apply(new TagItem("billing", "dev", "api/Stripe", tagging)).Done!;
+
+        Assert.Empty(_vault.ReadHistory(_stripe)!);
+        Assert.Equal((tagging ? EditOutcome.Tagged : EditOutcome.Untagged, HistoryWords.NotKept), (done.Outcome, done.HistoryNote));
+    }
+
     [Fact]
     public void Removing_an_attachment_previews_it_and_keeps_it_in_history()
     {

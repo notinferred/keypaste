@@ -87,7 +87,7 @@ The [desktop guide](desktop.md) describes what the person sees.
 | MCP tool | Class in `Mcp/Tools/` | Does |
 |---|---|---|
 | `find` | `FindTool` | A project's keys, a search or an overview of what the bridge exposes, never a value |
-| `ask` | `AskTool` | Asks for one to four values, or for one the person types |
+| `ask` | `AskTool` | Asks for one or several values, or for one the person types |
 | `save` | `SaveTool` | Asks to save a value the person enters, or one the agent holds |
 | `change` | `ChangeTool` | Asks to trash, expire or delete an item, or marks it `needs-update` |
 | `run` | `RunTool` | Runs one command with values in its environment |

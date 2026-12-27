@@ -273,6 +273,9 @@ public sealed class BrowserPairings(string path)
                 && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(stored.KeyHash), Encoding.ASCII.GetBytes(presented)));
     }
 
+    /// <summary>Whether the file still holds this very pairing, not one paired again under its name.</summary>
+    internal bool Holds(BrowserPairing pairing) => Load(out var held) == Loaded.Read && held.Pairings.Any(stored => stored.Pairing == pairing);
+
     /// <summary>Whether every one of the vaults itself vouches for a pairing, so none needs to take it over.</summary>
     /// <param name="vaults">The unlocked vaults.</param>
     /// <param name="pairing">The pairing.</param>

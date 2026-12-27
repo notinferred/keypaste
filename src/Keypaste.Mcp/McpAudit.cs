@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using ModelContextProtocol.Protocol;
@@ -7,21 +10,21 @@ using Polly.Retry;
 
 namespace Keypaste.Mcp;
 
-/// <summary>Who is calling, from one read of the handshake.</summary>
+/// <summary>Who is calling, from the call itself or else from one read of the handshake.</summary>
 /// <param name="Initialized">Whether the <c>initialize</c> handshake has completed; a call is never answered otherwise.</param>
 /// <param name="Client">What can honestly be said about the caller, for the owner and the audit line.</param>
-internal readonly record struct Caller(bool Initialized, AuditClient Client);
+/// <param name="Declared">What the client called itself, as it said it, or null when it said nothing.</param>
+internal readonly record struct Caller(bool Initialized, AuditClient Client, Implementation? Declared);
 
 /// <summary>
 /// Reads who is calling from the protocol, for the owner and the audit line.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>This is the file an SDK major version changes.</b> Version 1 carries the client's identity in
-/// the <c>initialize</c> handshake, reachable as <see cref="McpServer.ClientInfo"/>; version 2
-/// removes that handshake and moves identity to per-request <c>_meta</c>, where clients only
-/// <em>should</em> send it. Keeping the read in one function is what makes that a contained edit
-/// instead of a hunt.
+/// <b>This is the file an SDK major version changes.</b> Version 1 of the SDK carries the client's identity in
+/// the <c>initialize</c> handshake, reachable as <see cref="McpServer.ClientInfo"/>. The specification of
+/// 2026-07-28 removes that handshake and has each request name its client in <c>_meta</c>, where clients only
+/// <em>should</em> send it, so a call's own name is read there and the handshake's stands in for one that gives none.
 /// </para>
 /// <para>
 /// It also means law 3's "every access is logged with who" survives identity becoming optional:
@@ -31,6 +34,17 @@ internal readonly record struct Caller(bool Initialized, AuditClient Client);
 /// </remarks>
 internal static class McpAudit
 {
+    /// <summary>The key of a request's <c>_meta</c> that names the client sending it.</summary>
+    internal const string ClientInfoKey = "io.modelcontextprotocol/clientInfo";
+
+    private static readonly AsyncLocal<Implementation?> _calling = new();
+
+    /// <summary>The client the call under way named, set where the call begins so every attachment made for it says that name; null outside a call.</summary>
+    internal static Implementation? Calling
+    {
+        set => _calling.Value = value;
+    }
+
     /// <summary>The reason this bridge records for a reply that says its owner did not record the request.</summary>
     internal const string Unrecorded = "the vault's owner did not record this request";
 
@@ -43,14 +57,14 @@ internal static class McpAudit
     };
 
     /// <summary>What this bridge tells the owner about its client when it attaches: display and counting only (THREATS.md T-3).</summary>
-    /// <param name="declared">What the client said in its handshake, or null before it has.</param>
+    /// <param name="declared">What the client said in its handshake, or null before it has; what the call under way said counts over it.</param>
     /// <param name="options">The server's configuration, for the raw label.</param>
     /// <returns>The identity, or null when there is nothing to say.</returns>
     internal static AttachClient? AttachIdentity(Implementation? declared, ServerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        var said = AuditClient.Of(AuditActor.Agent, declared?.Name, declared?.Version, null);
+        var said = AuditClient.Of(AuditActor.Agent, (_calling.Value ?? declared)?.Name, (_calling.Value ?? declared)?.Version, null);
 
         return said.Name is null && said.Version is null && options.ClientLabel is null
             ? null
@@ -149,7 +163,12 @@ internal static class McpAudit
     /// handler that publishes <c>ClientInfo</c>; this has been observed on macOS NativeAOT builds.
     /// </para>
     /// <para>
-    /// <b>The identity is read once, after the wait, and both answers come from that read</b>: the
+    /// <b>A name the call carries itself counts over the handshake's</b>, for that call alone. Either is the client's own
+    /// word, so it is shown and logged and decides nothing: what an agent may do goes by the label its setup line gave the
+    /// bridge, which no call can change, so another name brings no permission along and leaves none behind.
+    /// </para>
+    /// <para>
+    /// <b>The handshake's identity is read once, after the wait, and both answers come from that read</b>: the
     /// question "do we know who this is" and the answer "here is who this is" must not be able to
     /// disagree. Read before the wait, a client that named itself while its call waited was put to
     /// the owner and logged as an unnamed client. The protocol makes <c>clientInfo</c>
@@ -176,10 +195,20 @@ internal static class McpAudit
             TimeProvider.System,
             cancellationToken).ConfigureAwait(false);
 
-        var declared = request.Server?.ClientInfo;
+        var introduced = request.Server?.ClientInfo;
+        var declared = introduced is null ? null : OwnName(request.Params?.Meta) ?? introduced;
 
         return new Caller(
-            declared is not null,
-            AuditClient.Of(AuditActor.Agent, declared?.Name, declared?.Version, options.ClientLabel));
+            introduced is not null,
+            AuditClient.Of(AuditActor.Agent, declared?.Name, declared?.Version, options.ClientLabel),
+            declared);
     }
+
+    /// <summary>The client a request names in its own metadata, or null when it names none, as with one that isn't the name and version the specification asks for, or whose name has nothing to show.</summary>
+    private static Implementation? OwnName(JsonObject? meta) =>
+        meta?[ClientInfoKey] is JsonObject client && TextOf(client["name"]) is { } name && EntryNameSanitizer.Sanitize(name, AuditClient.MaximumTextLength).Text != EntryNameSanitizer.Placeholder && TextOf(client["version"]) is { } version
+            ? new Implementation { Name = name, Version = version }
+            : null;
+
+    private static string? TextOf(JsonNode? node) => node?.GetValueKind() == JsonValueKind.String ? node.GetValue<string>() : null;
 }

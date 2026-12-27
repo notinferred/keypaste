@@ -11,6 +11,7 @@ internal sealed class UnansweredRequests
 {
     private readonly Lock _gate = new();
     private readonly List<Served> _served = [];
+    private readonly HashSet<OpenQuestion> _up = [];
 
     /// <summary>Raised when <see cref="All"/> may have changed, on whichever thread changed it.</summary>
     internal event EventHandler? Changed;
@@ -34,9 +35,49 @@ internal sealed class UnansweredRequests
             return
             [
                 .. served.Where(each => each.Lifetime.IsLive)
-                    .SelectMany(each => each.Gate.Open.Select(question => new UnansweredRequest(each.Gate, question, served.Count > 1 ? each.Vault() : null)))
+                    .SelectMany(each => each.Gate.Open.Select(question => new UnansweredRequest(each.Gate, question, this, served.Count > 1 ? each.Vault() : null)))
                     .OrderBy(request => request.Question.Asked),
             ];
+        }
+    }
+
+    /// <summary>How many wait with no card up. Beside the requests in the line of cards, these are all that wait for the person's answer.</summary>
+    internal int Aside => All.Count(request => !request.IsUp);
+
+    internal bool IsUp(OpenQuestion question)
+    {
+        lock (_gate)
+        {
+            return _up.Contains(question);
+        }
+    }
+
+    /// <summary>Shows a request's card again, unless it is up.</summary>
+    /// <returns>Whether the person answered it.</returns>
+    internal async Task<bool> OpenAsync(UnansweredRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        lock (_gate)
+        {
+            if (!_up.Add(request.Question))
+            {
+                return false;
+            }
+        }
+
+        try
+        {
+            return await request.Gate.ReopenAsync(request.Question, CancellationToken.None).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                _up.Remove(request.Question);
+            }
+
+            Changed?.Invoke(this, EventArgs.Empty);
         }
     }
 

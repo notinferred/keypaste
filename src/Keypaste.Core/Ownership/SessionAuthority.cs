@@ -303,7 +303,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         var reply = request.Waits
             ? await JudgedAsync(
-                Requester.Agent(attachment?.Client?.Label, attachment?.Client?.Name),
+                AgentOn(connectionId, attachment?.Client?.Label, attachment?.Client?.Name),
                 lifetime,
                 Refused,
                 judged => judged.Refusal == AuditMethod.VaultChanged,
@@ -365,7 +365,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         var reply = request.Waits
             ? await JudgedAsync(
-                Requester.Agent(attachment?.Client?.Label, attachment?.Client?.Name),
+                AgentOn(connectionId, attachment?.Client?.Label, attachment?.Client?.Name),
                 lifetime,
                 Refused,
                 judged => judged.Refusal == AuditMethod.VaultChanged,
@@ -462,10 +462,10 @@ public sealed partial class SessionAuthority : IApproverHandler
         {
             (judged, seen) = await AnsweredLaterAsync(
                 connectionId,
-                ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, Waits = true }),
+                ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, Waits = true }),
                 request.Reason,
                 request.Waits,
-                () => JudgedAsync(new Requester(UnlockWaitKind.Agent, client), lifetime, CredentialRefused, reply => reply.Method == AuditMethod.VaultChanged, Judge, cancellationToken),
+                () => JudgedAsync(AgentOn(connectionId, request.ClientLabel, request.ClientName), lifetime, CredentialRefused, reply => reply.Method == AuditMethod.VaultChanged, Judge, cancellationToken),
                 CredentialRefused).ConfigureAwait(false);
         }
         else
@@ -540,11 +540,11 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         (var reply, seen) = await AnsweredLaterAsync(
             connectionId,
-            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, Waits = true }),
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, Waits = true }),
             request.Reason,
             request.Waits,
             () => JudgedAsync(
-                Requester.Agent(request.ClientLabel, request.ClientName),
+                AgentOn(connectionId, request.ClientLabel, request.ClientName),
                 lifetime,
                 (method, reason) => SetRefused(method, reason, []),
                 judged => judged.Method == AuditMethod.VaultChanged,
@@ -667,7 +667,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         try
         {
-            answer = await _editor.ConfirmAsync(prompt, withdrawn.Token).ConfigureAwait(false);
+            answer = await _editor.ConfirmAsync(prompt.Item, () => prompt, "make the change in the keypaste app", withdrawn.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -823,7 +823,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         var client = AuditClient.Of(AuditActor.Terminal, $"keypaste {request.Edit.Verb}", CoreInfo.Version, null);
 
         AuditRecord LineOf(EditReply reply) =>
-            RequestRecords.Edit(client, request.Edit, reply.Decision, reply.Method, request.Session, VaultNamed(request.Vault), reply.Done?.Outcome == EditOutcome.Created);
+            RequestRecords.Edit(client, request.Edit, reply.Decision, reply.Method, request.Session, VaultNamed(request.Vault), reply.Done?.Outcome == EditOutcome.Created, isTold: reply.Method == AuditMethod.Unchanged, tellsProject: reply.TellsProject);
 
         EditReply Answer(EditReply reply) => reply.Recorded ? reply : _recorder.Recorded(reply, LineOf(reply));
 
@@ -869,34 +869,6 @@ public sealed partial class SessionAuthority : IApproverHandler
 
     /// <inheritdoc/>
     /// <remarks>
-    /// Admitted as a terminal's edit is and answered without asking anybody, since it tells only whether a path the terminal
-    /// typed names an item, which an edit's own refusal would tell it too. Recorded as every request is, before the reply; an
-    /// answer whose line cannot be written is not given.
-    /// </remarks>
-    public async ValueTask<ItemExistsReply> ItemExistsAsync(ItemExistsRequest request, string connectionId, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(connectionId);
-
-        var reply = !TryAdmit(request.Vault, request.Session, connectionId, out var lifetime, out var refusal)
-            ? new ItemExistsReply(null, refusal.Method, refusal.Reason)
-            : _editor is null
-                ? new ItemExistsReply(null, AuditMethod.NoSession, IApproverHandler.TakesNoTerminalEdits)
-                : await JudgedAsync(
-                    Requester.Terminal,
-                    lifetime,
-                    (method, reason) => new ItemExistsReply(null, method, reason),
-                    _ => false,
-                    () => ValueTask.FromResult(_editor.Exists(request.Name, lifetime)),
-                    cancellationToken).ConfigureAwait(false);
-
-        var line = RequestRecords.ItemLookup(AuditClient.Of(AuditActor.Terminal, "keypaste", CoreInfo.Version, null), request.Name, reply, request.Session, VaultNamed(request.Vault));
-
-        return _recorder.Recorded(reply, line);
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
     /// Recorded under the client that asked, naming the place and never the value, as every agent request is. A save's line is
     /// written before the vault is saved, and a save that then fails writes a second line saying it was not made.
     /// </remarks>
@@ -927,7 +899,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         return await FinishedLaterAsync(
             connectionId,
-            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, Waits = true }),
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, Waits = true }),
             request.Reason,
             request.Waits,
             DecidedAsync,
@@ -951,7 +923,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             }
 
             var decided = await JudgedAsync(
-                Requester.Agent(request.ClientLabel, request.ClientName),
+                AgentOn(connectionId, request.ClientLabel, request.ClientName),
                 lifetime,
                 Refused,
                 reply => reply is { Method: AuditMethod.VaultChanged, Recorded: false },
@@ -999,7 +971,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         return await FinishedLaterAsync(
             connectionId,
-            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, Waits = true }),
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, Waits = true }),
             request.Reason,
             request.Waits,
             DecidedAsync,
@@ -1023,7 +995,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             }
 
             var decided = await JudgedAsync(
-                Requester.Agent(request.ClientLabel, request.ClientName),
+                AgentOn(connectionId, request.ClientLabel, request.ClientName),
                 lifetime,
                 Refused,
                 judged => judged is { Reply.Method: AuditMethod.VaultChanged, Recorded: false },
@@ -1165,11 +1137,11 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         (var decided, seen) = await AnsweredLaterAsync(
             connectionId,
-            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, Waits = true }),
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, Waits = true }),
             request.Reason,
             request.Waits,
             () => JudgedAsync(
-                new Requester(UnlockWaitKind.Agent, client),
+                AgentOn(connectionId, request.ClientLabel, request.ClientName),
                 admitted,
                 Unanswered,
                 reply => reply.Method == AuditMethod.VaultChanged,

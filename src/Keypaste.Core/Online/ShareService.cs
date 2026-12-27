@@ -474,10 +474,10 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
     {
         if (vault.Find(name) is not { } entry)
         {
-            return $"no item '{EntryNameSanitizer.SanitizePath(Path(name)).Text}'";
+            return $"no item '{WholeNames.Path(Path(name))}'";
         }
 
-        var what = EntryNameSanitizer.SanitizePath(Path(name)).Text;
+        var what = WholeNames.Path(Path(name));
         var fields = Select(vault, name, entry, contents, out var unfilled);
 
         return unfilled is { } refusal ? $"the {refusal.Field} of '{what}' {refusal.Reason}"
@@ -501,9 +501,19 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
         ArgumentNullException.ThrowIfNull(word);
 
         return word is ShareContents.WholeWord or ShareContents.LoginWord && (vault.Fields(name) ?? []).Any(held => string.Equals(held.Name, word, StringComparison.Ordinal))
-            ? $"'{EntryNameSanitizer.SanitizePath(Path(name)).Text}' has a field called {word}, and here {word} means {(word == ShareContents.WholeWord ? "the whole item" : "the username, password and URL")}; share either from the item in the app"
+            ? $"'{WholeNames.Path(Path(name))}' has a field called {word}, and here {word} means {(word == ShareContents.WholeWord ? "the whole item" : "the username, password and URL")}; share either from the item in the app"
             : null;
     }
+
+    /// <summary>Each field a share reads through a reference, with the permanent ID and field of every step to its source.</summary>
+    internal static IReadOnlyList<string> ReadThrough(Vault vault, EntryName name, ShareContents contents) =>
+    [
+        .. Named(vault.Fields(name) ?? [], contents)
+            .SelectMany(field => vault.FollowReference(name, field)?.Steps.Select(step => $"{field}={step.Item}#{step.Field}") ?? []),
+    ];
+
+    private static IEnumerable<string> Named(IReadOnlyList<EntryField> custom, ShareContents contents) =>
+        contents.IsWhole ? [.. ShareField.Standard, .. custom.Select(held => held.Name).Where(IsPickable)] : contents.Fields;
 
     private static string NothingToShare(string what, ShareContents contents) =>
         contents.Fields is [var one] ? $"'{what}' has no {one} to share"
@@ -519,11 +529,8 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
         unfilled = null;
         List<(string Name, string Value, FieldType Type)> chosen = [];
         var custom = vault.Fields(name) ?? [];
-        IEnumerable<string> names = contents.IsWhole
-            ? [.. ShareField.Standard, .. custom.Select(held => held.Name).Where(IsPickable)]
-            : contents.Fields;
 
-        foreach (var named in names)
+        foreach (var named in Named(custom, contents))
         {
             switch (named)
             {

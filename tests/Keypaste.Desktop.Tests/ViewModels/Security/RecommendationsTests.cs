@@ -322,6 +322,31 @@ public sealed class RecommendationsTests : IDisposable
         Assert.Single(vault.ReadHistory(_stripe)!);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Moving_keys_says_whether_the_notes_as_they_were_are_kept(bool isTooLarge)
+    {
+        var vault = _session.Unlocked!;
+
+        if (isTooLarge)
+        {
+            TooLargeForHistory.Make(vault, _stripe);
+            vault.Save();
+        }
+
+        using var shell = Shell();
+        await shell.Recommendations.Checking;
+
+        Assert.Single(shell.Recommendations.Rows).MoveCommand.Press();
+        await shell.Recommendations.Checking;
+
+        Assert.Equal(
+            $"Moved 3 keys from the notes of Stripe into protected fields. {(isTooLarge ? HistoryWords.NotKept : "The notes as they were stay in its history.")}",
+            shell.Said());
+        Assert.Equal(isTooLarge, vault.ReadHistory(_stripe)!.Count == 0);
+    }
+
     [Fact]
     public async Task Moving_into_a_stage_shows_what_it_brings_then_tags_the_item_in_the_same_revision()
     {
@@ -343,7 +368,7 @@ public sealed class RecommendationsTests : IDisposable
         row.ConfirmMoveToStageCommand.Press();
         await shell.Recommendations.Checking;
 
-        Assert.StartsWith("Moved 2 keys from the notes of Stripe into billing/staging.", shell.Said(), StringComparison.Ordinal);
+        Assert.Equal("Moved 2 keys from the notes of Stripe into billing/staging. The notes as they were stay in its history.", shell.Said());
         Assert.Equal(["env:billing:staging"], vault.Tags(_stripe));
         Assert.Equal("sk_test_1", vault.ReadField(_stripe, "STRIPE_SECRET_KEY"));
         Assert.Single(vault.ReadHistory(_stripe)!);

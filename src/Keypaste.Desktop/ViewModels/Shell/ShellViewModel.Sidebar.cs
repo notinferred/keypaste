@@ -834,7 +834,7 @@ internal sealed partial class ShellViewModel
         // A project just made holds nothing yet, so the vault doesn't list it; the sidebar does while it is open, after the vault's; so does one whose rename is being saved.
         if (_openProject is { } open && !_projects.Any(project => string.Equals(project.Name, open, StringComparison.Ordinal)))
         {
-            rows.Add(new ProjectRow(open) { Renaming = renaming });
+            rows.Add(new ProjectRow(vault, open) { Renaming = renaming });
         }
 
         if (vault.Folders.Count > 0)
@@ -967,7 +967,7 @@ internal sealed partial class ShellViewModel
             projects = listed;
         }
 
-        _projects = [.. projects.Select(project => new ProjectRow(project.Name))];
+        _projects = [.. projects.Select(project => new ProjectRow(_itemsVault, project.Name))];
         OnPropertyChanged(nameof(Projects));
         RebuildSidebar();
     }

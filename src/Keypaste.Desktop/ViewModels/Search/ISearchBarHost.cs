@@ -12,6 +12,9 @@ internal interface ISearchBarHost
     /// <summary>The folders and smart groups a scope holds, as the sidebar lists them.</summary>
     IReadOnlyList<object> Places(SearchScope scope);
 
+    /// <summary>The projects a scope's open vaults hold, each with its environments; none of a locked vault.</summary>
+    IReadOnlyList<(ProjectRow Project, IReadOnlyList<string> Environments)> Projects(SearchScope scope);
+
     /// <summary>The tags the items of a scope carry, each once in any case, with how many items carry it.</summary>
     IReadOnlyList<(string Tag, int Count)> Tags(SearchScope scope);
 
@@ -39,7 +42,7 @@ internal interface ISearchBarHost
     /// <summary>Runs a search in the list, and says how many items it found.</summary>
     int Run(string query, SearchScope scope);
 
-    /// <summary>Opens an item, a folder or a smart group.</summary>
+    /// <summary>Opens an item, a folder, a smart group, a project or one of its environments.</summary>
     void Open(object chosen);
 
     /// <summary>Copies an item's value through the window's clearing clipboard; whether it landed.</summary>

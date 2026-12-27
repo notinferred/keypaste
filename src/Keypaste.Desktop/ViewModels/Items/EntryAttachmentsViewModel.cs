@@ -289,17 +289,22 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
     private async Task AttachAsync(string path, string attachment, bool replacing)
     {
         var kept = true;
+        ReplacedVersions? before = null;
         WriteResult<bool> write;
 
         try
         {
             using var content = File.OpenRead(path);
             write = await _session.WriteAsync(
-                vault => replacing
+                vault =>
+                {
+                    before = ReplacedVersions.Of(vault, _item);
+                    return replacing
 #pragma warning disable RS0030 // Core reads the file the person chose into the item.
-                    ? vault.ReplaceAttachment(_item, attachment, content, out kept)
-                    : vault.AddAttachment(_item, attachment, content, out kept),
+                        ? vault.ReplaceAttachment(_item, attachment, content, out kept)
+                        : vault.AddAttachment(_item, attachment, content, out kept);
 #pragma warning restore RS0030
+                },
                 attached => attached,
                 DroppedEdit.Of(_session.Identity, _item)).ConfigureAwait(true);
         }
@@ -314,7 +319,8 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
             write,
             replacing ? $"{shown} is no longer on this item. Add it again." : "This item is no longer in this vault. Choose another.",
             replacing ? $"{shown} is replaced, and what it held is gone: {_notKept}" : $"{shown} is attached, but {_notKept}",
-            kept);
+            kept,
+            before);
     }
 
     [RelayCommand(CanExecute = nameof(IsRemoving))]
@@ -326,10 +332,18 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
         }
 
         var kept = true;
+        ReplacedVersions? before = null;
+        var write = await _session.WriteAsync(
+            vault =>
+            {
+                before = ReplacedVersions.Of(vault, _item);
 #pragma warning disable RS0030 // The removal the person confirmed.
-        var write = await _session.WriteAsync(vault => vault.RemoveAttachment(_item, row.Name, out kept), removed => removed, DroppedEdit.Of(_session.Identity, _item)).ConfigureAwait(true);
+                return vault.RemoveAttachment(_item, row.Name, out kept);
 #pragma warning restore RS0030
-        Finish(write, $"{row.DisplayName} is no longer on this item.", $"{row.DisplayName} is removed for good: {_notKept}", kept);
+            },
+            removed => removed,
+            DroppedEdit.Of(_session.Identity, _item)).ConfigureAwait(true);
+        Finish(write, $"{row.DisplayName} is no longer on this item.", $"{row.DisplayName} is removed for good: {_notKept}", kept, before);
     }
 
     /// <summary>Reads the attachments again after an edit, and says what went wrong or what history could not keep.</summary>
@@ -337,7 +351,8 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
     /// <param name="unchanged">What to say when it found nothing to change.</param>
     /// <param name="lost">What to say when the vault's history limits dropped the revision the edit made.</param>
     /// <param name="kept">Whether history kept that revision.</param>
-    private void Finish(WriteResult<bool> write, string unchanged, string lost, bool kept)
+    /// <param name="before">The item as it was, which a save that merged another program's change may have dropped since.</param>
+    private void Finish(WriteResult<bool> write, string unchanged, string lost, bool kept, ReplacedVersions? before)
     {
         var problem = write.Outcome == WriteOutcome.NothingToSave ? unchanged : write.Problem("make your change again");
 
@@ -354,6 +369,10 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
         if (!kept)
         {
             _tell(lost, false);
+        }
+        else if (_session.HasLost(before))
+        {
+            _tell(HistoryWords.NotKept, false);
         }
     }
 

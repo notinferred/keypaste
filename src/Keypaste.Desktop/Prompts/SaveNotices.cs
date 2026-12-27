@@ -31,8 +31,8 @@ internal sealed class SaveNotices(TimeProvider clock, SharedPromptScreen screen,
     {
         _next.Enqueue(end);
 
-        // One that says it worked makes way at once; one that failed waits to be dismissed.
-        if (Shown?.DataContext is not SaveNoticeViewModel { Failed: true })
+        // One that says it worked makes way at once; one with more to say waits to be dismissed.
+        if (Shown?.DataContext is not SaveNoticeViewModel { Stays: true })
         {
             ShowNext();
         }
@@ -74,7 +74,8 @@ internal sealed class SaveNotices(TimeProvider clock, SharedPromptScreen screen,
             }
         }
 
-        window = new SaveNoticeWindow(new SaveNoticeViewModel(end, Dismiss, openKeypaste));
+        SaveNoticeViewModel notice = new(end, Dismiss, openKeypaste);
+        window = new SaveNoticeWindow(notice);
         window.Closed += (_, _) => Dismiss();
         window.Resized += (_, _) => Place();
         Shown = window;
@@ -88,7 +89,7 @@ internal sealed class SaveNotices(TimeProvider clock, SharedPromptScreen screen,
         window.Show();
         Place();
 
-        if (end.Saved)
+        if (!notice.Stays)
         {
             _going = clock.CreateTimer(_ => UiThread.Post(Dismiss), null, SavedStays, Timeout.InfiniteTimeSpan);
         }

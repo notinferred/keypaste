@@ -301,7 +301,7 @@ internal sealed partial class SearchBarView : UserControl
 
     /// <summary>
     /// ↑ and ↓ move through the suggestions, or with the dropdown closed over a search's results, through the list; Return opens or
-    /// searches and ⌘↩ copies; Escape clears, then leaves; handing back, ⇧⌘C and ⌘T copy the username and code.
+    /// searches and ⌘↩ copies; Escape clears, then leaves. The other copy keys are the menus' own.
     /// </summary>
     private async void OnFieldKeyDown(object? sender, KeyEventArgs e)
     {
@@ -348,14 +348,6 @@ internal sealed partial class SearchBarView : UserControl
                     Leave();
                 }
 
-                return;
-            case Key.C when e.KeyModifiers == (command | KeyModifiers.Shift) && bar.HandsBack:
-                e.Handled = true;
-                await bar.CopyChosenAsync(SearchCopy.Username).ConfigureAwait(true);
-                return;
-            case Key.T when e.KeyModifiers == command && bar.HandsBack:
-                e.Handled = true;
-                await bar.CopyChosenAsync(SearchCopy.OneTimeCode).ConfigureAwait(true);
                 return;
         }
     }

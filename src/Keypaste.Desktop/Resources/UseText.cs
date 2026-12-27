@@ -855,6 +855,12 @@ internal static class UseText
     /// <summary>"2 open", how many vaults a search of all vaults covers.</summary>
     internal static string VaultsOpen(int count) => string.Format(CultureInfo.CurrentCulture, Strings.ValueOpen, count);
 
+    /// <summary>"2 requests waiting", the tray menu's count of those waiting for an answer.</summary>
+    internal static string RequestsWaiting(int count) => Plural(count, Strings.RequestsWaitingOne, Strings.RequestsWaiting);
+
+    /// <summary>"keypaste, 2 requests waiting", what the tray icon says of itself.</summary>
+    internal static string TrayWaiting(int count) => Plural(count, Strings.TrayRequestsWaitingOne, Strings.TrayRequestsWaiting);
+
     /// <summary>"1 project", "3 projects".</summary>
     internal static string Projects(int count) => Plural(count, Strings.ProjectCountOne, Strings.ProjectCount);
 
@@ -1254,7 +1260,7 @@ internal static class UseText
     internal static string FieldAdded(string field) => string.Format(CultureInfo.CurrentCulture, Strings.FieldAddedNotice, field);
 
     /// <summary>What the undo notice says once a key or a certificate is replaced.</summary>
-    internal static string FieldReplaced(string field) => string.Format(CultureInfo.CurrentCulture, Strings.FieldReplacedKeptInHistory, field);
+    internal static string FieldReplaced(string field, bool kept) => string.Format(CultureInfo.CurrentCulture, kept ? Strings.FieldReplacedKeptInHistory : Strings.FieldReplaced, field);
 
     /// <summary>What the undo notice says once a field is deleted.</summary>
     internal static string FieldDeleted(string field, bool kept) => string.Format(CultureInfo.CurrentCulture, kept ? Strings.FieldDeletedKeptInHistory : Strings.FieldDeleted, field);
@@ -1276,6 +1282,12 @@ internal static class UseText
 
     /// <summary>How many things are set for one agent alone.</summary>
     internal static string Overrides(int count) => Plural(count, Strings.OneOverride, Strings.ValueOverrides);
+
+    /// <summary>How many values an agent may ask for in one request: <c>One at a time</c>, <c>Up to 4</c>.</summary>
+    internal static string ValuesAtOnce(int most) => Plural(most, Strings.OneAtATime, Strings.UpToValue);
+
+    /// <summary>How many values a card is about, where not all of them are in view.</summary>
+    internal static string ValuesAskedFor(int asked) => Plural(asked, Strings.ValueAskedForScroll, Strings.ValuesAskedForScroll);
 
     /// <summary>How many of them are ticked: <c>2 of 3</c>.</summary>
     internal static string SomeOf(int some, int all) => string.Format(CultureInfo.CurrentCulture, Strings.XOfYLabel, Count(some), Count(all));

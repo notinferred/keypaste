@@ -241,11 +241,11 @@ public sealed class FieldsTests
     }
 
     /// <summary>
-    /// Restoring a revision KeePassXC made gives back the types that revision kept: KeePassXC 2.7.12 on macOS copies no custom data into
-    /// the revisions it makes, so every field reads untyped, while other builds copy it, and the types come back with values they still match.
+    /// Restoring a revision KeePassXC made leaves every field its type: KeePassXC 2.7.12 on macOS copies no custom data into the revisions it
+    /// makes, so the item's own types stay, while other builds copy it, and the revision's come back.
     /// </summary>
     [Fact]
-    public void Restoring_a_revision_KeePassXC_made_reads_every_field_untyped()
+    public void Restoring_a_revision_KeePassXC_made_leaves_every_field_its_type()
     {
         using var file = new KeePassXcVault();
         var item = new EntryName(string.Empty, "Typed");
@@ -258,19 +258,13 @@ public sealed class FieldsTests
         KeePassXcCli.Run("edit", file.Path_, "Typed", "--notes", "first");
         KeePassXcCli.Run("edit", file.Path_, "Typed", "--notes", "second");
 
-        var kept = System.Xml.Linq.Extensions.Elements(KeePassXcCli.Export(file.Path_).Descendants("History"), "Entry")
-            .Single(entry => KeePassXcVault.StringValue(entry, "Notes") == "first")
-            .Descendants("Key").Any(key => key.Value == "keypaste.fields");
-
         using var reopened = file.Open();
         var revision = reopened.ReadHistory(item)!.ToList().FindIndex(candidate => candidate.Fields.Notes == "first");
         Assert.True(revision >= 0, "KeePassXC kept no revision with the first notes");
         Assert.True(reopened.RestoreRevision(item, revision));
 
         Assert.Equal(
-            kept
-                ? [new EntryField("Zone", false, false) { Type = FieldType.Text }, new EntryField("API_KEY", true, false) { Type = FieldType.Secret }]
-                : [new EntryField("API_KEY", true, false), new EntryField("Zone", false, false)],
+            [new EntryField("Zone", false, false) { Type = FieldType.Text }, new EntryField("API_KEY", true, false) { Type = FieldType.Secret }],
             reopened.Fields(item));
     }
 

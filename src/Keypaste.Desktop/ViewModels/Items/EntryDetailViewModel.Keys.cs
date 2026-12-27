@@ -177,6 +177,7 @@ internal sealed partial class EntryDetailViewModel
         var held = !string.IsNullOrEmpty(old);
 
         var keeps = true;
+        ReplacedVersions? before = null;
         Func<Vault, bool>? undo = null;
 
         // Nothing asks before a replacement, so one that would lose the old value for good is left to Edit.
@@ -189,13 +190,14 @@ internal sealed partial class EntryDetailViewModel
                 }
 
                 keeps = vault.KeepsNextRevision(name);
+                before = ReplacedVersions.Of(vault, name);
                 return (keeps || !held) && ChangeField(vault, name, row.Name, keeps, () => vault.SetFields(name, [new FieldWrite(row.Name, value, Type: row.StoredType)]), out undo);
             },
             () => keeps ? null : $"This vault wouldn't keep the old {row.DisplayName} in the item's history, so nothing changed. To replace it for good, open Edit.").ConfigureAwait(true);
 
         if (replaced)
         {
-            var replacement = held ? UseText.FieldReplaced(row.DisplayName) : UseText.FieldAdded(row.DisplayName);
+            var replacement = held ? UseText.FieldReplaced(row.DisplayName, !_session.HasLost(before)) : UseText.FieldAdded(row.DisplayName);
             _replaced = (row.Name, replacement);
             ListedFactsChanged?.Invoke(Name);
             OfferUndo?.Invoke(replacement, row.DisplayName, undo, false);

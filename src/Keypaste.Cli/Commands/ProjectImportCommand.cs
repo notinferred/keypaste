@@ -279,8 +279,9 @@ internal static class ProjectImportCommand
 
         if (plan.Updated.Count > 0)
         {
+            var isKept = plan.Keys.Where(key => key.Change == EnvWriteChange.Replaces).Select(key => key.Entry).Distinct().All(vault.KeepsNextRevision);
             context.Stderr.WriteLine(
-                $"{Count(plan.Updated.Count, "variable")} will be updated; the previous values stay in the item history.");
+                $"{Count(plan.Updated.Count, "variable")} will be updated{(isKept ? "; the previous values stay in the item history" : string.Empty)}.");
         }
 
         if (!assumeYes)

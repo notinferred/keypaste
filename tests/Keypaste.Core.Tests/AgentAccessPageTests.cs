@@ -1,4 +1,5 @@
 using Keypaste.Core.Agents;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Upgrades;
 using Xunit;
 
@@ -268,6 +269,27 @@ public sealed class AgentAccessPageTests : IDisposable
 
         // No row says it until an agent can suggest one.
         Assert.Equal(0, Page(_cursor, isAlone: false).OverrideCount);
+    }
+
+    [Fact]
+    public void How_many_values_it_may_ask_for_at_once_is_kept_for_who_it_is_set_for_and_can_follow_all_agents_again()
+    {
+        _vault.Keep(Page(_cursor, isAlone: false).AskTogether(6)(_vault.Current));
+        _vault.Keep(Page(Who.AllAgents).AskTogether(2)(_vault.Current));
+        var page = Page(_cursor, isAlone: false);
+        Assert.Equal((6, true, 1), (page.MostTogether, page.HasOwnTogether, page.OverrideCount));
+        Assert.Equal((2, false, 0), (Page(isAlone: false).MostTogether, Page(isAlone: false).HasOwnTogether, Page(isAlone: false).OverrideCount));
+
+        _vault.Keep(page.AskTogether(3)(_vault.Current));
+        Assert.Equal(2, _vault.Current.Sentences.Together.Count);
+        _vault.Keep(page.FollowTogether()(_vault.Current));
+        Assert.Equal((2, 0), (page.MostTogether, page.OverrideCount));
+
+        // The only agent's page sets it for all agents.
+        _vault.Keep(Page().AskTogether(5)(_vault.Current));
+        Assert.Equal((Who.AllAgents, 5), (Assert.Single(_vault.Current.Sentences.Together).Who, Page(_cursor, isAlone: false).MostTogether));
+        Assert.Throws<ArgumentOutOfRangeException>(() => page.AskTogether(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => page.AskTogether(SetRequestRules.MaximumFields + 1));
     }
 
     [Fact]

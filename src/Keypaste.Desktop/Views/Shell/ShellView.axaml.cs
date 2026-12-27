@@ -67,7 +67,7 @@ internal sealed partial class ShellView : UserControl
         Cue = this.FindControl<DropCue>(nameof(Cue))!;
 
         var nav = this.FindControl<ListBox>("Nav")!;
-        nav.AddHandler(PointerPressedEvent, OnHeadingPressed, RoutingStrategies.Tunnel);
+        nav.AddHandler(PointerPressedEvent, OnNavPressed, RoutingStrategies.Tunnel);
         var rail = this.FindControl<ListBox>("RailNav")!;
         nav.ContainerPrepared += OnPlaceRowPrepared;
         rail.ContainerPrepared += OnPlaceRowPrepared;
@@ -382,16 +382,22 @@ internal sealed partial class ShellView : UserControl
     private static void OnRailRowPrepared(object? sender, ContainerPreparedEventArgs e) =>
         e.Container.Classes.Set("gap", e.Container.DataContext is SectionRow { HasDivider: false });
 
-    /// <summary>A label cannot be chosen, so a press on it selects nothing; a button beside it, Projects' +, takes its own press.</summary>
-    private static void OnHeadingPressed(object? sender, PointerPressedEventArgs e)
+    /// <summary>
+    /// A press that chooses no row: on a label, which can't be chosen, though a button beside it, Projects' +, takes its own press; and one
+    /// that asks for a project's menu, since choosing the row would leave the project in view before anything is picked.
+    /// </summary>
+    private void OnNavPressed(object? sender, PointerPressedEventArgs e)
     {
         if (e.Source is Visual source && source.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault() is { } row
-            && ListRow.GetIsHeading(row)
-            && !source.GetSelfAndVisualAncestors().OfType<Button>().Any())
+            && (ListRow.GetIsHeading(row) ? !source.GetSelfAndVisualAncestors().OfType<Button>().Any() : row.DataContext is ProjectRow { IsRenaming: false } && AsksForMenu(e)))
         {
             e.Handled = true;
         }
     }
+
+    // Control-click opens a menu on macOS alone.
+    private bool AsksForMenu(PointerPressedEventArgs e) =>
+        e.GetCurrentPoint(this).Properties is var pressed && (pressed.IsRightButtonPressed || (pressed.IsLeftButtonPressed && e.KeyModifiers == KeyModifiers.Control && Commands is { Mac: true }));
 
     /// <summary>Selection changes already navigate. A tap on the chosen row can still leave a search.</summary>
     private void OnPlaceTapped(object? sender, TappedEventArgs e)

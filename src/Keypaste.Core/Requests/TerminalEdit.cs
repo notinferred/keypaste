@@ -150,6 +150,29 @@ public abstract record TerminalEdit
     /// <summary>Whether every value the edit writes is present, which applying it needs.</summary>
     public abstract bool IsComplete { get; }
 
+    /// <summary>The item, or the project and environment, as the terminal typed it, so it says nothing of what the vault holds.</summary>
+    public string Subject => this switch
+    {
+        AddItem add => PathOf(add.Name),
+        SetPassword set => PathOf(set.Name),
+        SetFields set => PathOf(set.Name),
+        SetDetails set => PathOf(set.Name),
+        RotatePassword rotate => PathOf(rotate.Name),
+        AttachFile attach => PathOf(attach.Name),
+        RemoveItem remove => remove.Item,
+        RemoveField remove => remove.Item,
+        RemoveAttachment remove => remove.Item,
+        TagItem tag => tag.Item,
+        EnvSetKey env => $"{env.Project}/{env.Environment}",
+        EnvRemoveKey env => $"{env.Project}/{env.Environment}",
+        EnvPullFile pull => $"{pull.Project}/{pull.Environment}",
+        AddSharedItem add => add.Title ?? add.Payload.Title,
+        RevokeShare revoke => $"share {revoke.Id}",
+        ForgetExpiredShares => "expired share links",
+        CreateShare create => create.Item,
+        _ => string.Empty,
+    };
+
     /// <summary>The rules that need no vault, as the CLI applies them before it opens one.</summary>
     /// <param name="reason">Why the edit is refused, or empty.</param>
     /// <returns>Whether the edit may be checked against a vault.</returns>
@@ -329,6 +352,13 @@ public sealed record SetFields(EntryName Name, IReadOnlyList<FieldWrite> Fields)
 /// <param name="Password">Its new password, or null to leave it; a new item is refused without one.</param>
 public sealed record SetDetails(EntryName Name, string? Username, string? Url, string? Notes, NewSecret? Password) : TerminalEdit
 {
+    /// <summary>The password a new item takes, left unused on an item already there, since a terminal gives it without knowing which it is.</summary>
+    public NewSecret? PasswordIfNew { get; init; }
+
+    /// <summary>This edit once it is known whether the item is new, so it holds the one password it writes.</summary>
+    /// <param name="isNew">Whether the vault has no such item.</param>
+    internal SetDetails Settled(bool isNew) => this with { Password = Password ?? (isNew ? PasswordIfNew : null), PasswordIfNew = null };
+
     /// <inheritdoc/>
     public override EditAction Action => EditAction.SetDetails;
 
@@ -350,6 +380,12 @@ public sealed record SetDetails(EntryName Name, string? Username, string? Url, s
         if (Username is null && Url is null && Notes is null)
         {
             reason = "give the username, URL or notes to set";
+            return false;
+        }
+
+        if (PasswordIfNew is { } ifNew && (Password is not null || ifNew.Text is null))
+        {
+            reason = "a password for a new item only is typed, and is the only password given";
             return false;
         }
 

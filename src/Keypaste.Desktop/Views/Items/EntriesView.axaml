@@ -1140,7 +1140,7 @@
                       <StackPanel Classes="history-list">
                         <Grid Classes="history-heading" ColumnDefinitions="*,Auto">
                           <TextBlock x:Name="HistoryHeading" Classes="section-heading" Text="{Binding History.Heading}" />
-                          <TextBlock Grid.Column="1" Classes="section-heading" Text="{x:Static res:Strings.RestoringKeepsThisVersionToo}" />
+                          <TextBlock Grid.Column="1" Classes="section-heading" IsVisible="{Binding History.KeepsNext}" Text="{x:Static res:Strings.RestoringKeepsThisVersionToo}" />
                         </Grid>
 
                         <ctl:EmptyState x:Name="HistoryEmpty"
@@ -1507,7 +1507,7 @@
                   </ctl:Card>
                   <ctl:Card Classes="danger" IsVisible="{Binding IsRemovingTotp}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelRemoveTotpCommand}">
                     <StackPanel Classes="form-body">
-                      <TextBlock Text="{x:Static res:Strings.RemoveTheOneTimeCodeFromThisItem}" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding RemoveTotpPrompt}" TextWrapping="Wrap" />
                       <StackPanel Classes="form-buttons">
                         <Button x:Name="KeepTotp" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRemoveTotpCommand}" />
                         <Button x:Name="ConfirmRemoveTotp" Classes="danger" Content="{x:Static res:Strings.Remove}" Command="{Binding ConfirmRemoveTotpCommand}" />

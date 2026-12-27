@@ -46,6 +46,11 @@ public sealed partial class ApproverHandler
             return SetRefused(unread.Method, unread.Reason, []);
         }
 
+        if (request.Items.Count > sight.MostTogether)
+        {
+            return SetRefused(AuditMethod.InvalidRequest, SetRequestRules.TooMany(request.Items.Count, sight.MostTogether), []);
+        }
+
         List<(EntryName Entry, string Field)> asked = [];
         List<string> shown = [];
 

@@ -43,7 +43,6 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(WaitingFrame))]
 [JsonSerializable(typeof(EditRequestFrame))]
 [JsonSerializable(typeof(EditReplyFrame))]
-[JsonSerializable(typeof(ItemExistsRequestFrame))]
 [JsonSerializable(typeof(ItemExistsReplyFrame))]
 [JsonSerializable(typeof(BrowserPairRequestFrame))]
 [JsonSerializable(typeof(BrowserCheckRequestFrame))]
@@ -454,6 +453,9 @@ internal sealed class EditRequestFrame(EditRequest request)
     // A secret generated from a recipe goes as the recipe, so the holder generates it and no value crosses.
     public string? Value => SecretOf(_edit) is { Recipe: null, Text: { } text } ? text : null;
 
+    // Apart from the value, so an app from before it leaves an item's password alone rather than replacing it.
+    public string? ValueIfNew => (_edit as SetDetails)?.PasswordIfNew?.Text;
+
     public string? Attachment => _edit switch
     {
         AttachFile attach => attach.Attachment,
@@ -587,25 +589,13 @@ internal sealed class EditReplyFrame(EditReply reply, bool withKeys)
     public EditDoneFrame? Done => reply.Done is { } done ? new EditDoneFrame(done, withKeys) : null;
 }
 
-internal sealed class ItemExistsRequestFrame(ItemExistsRequest request)
+internal sealed class ItemExistsReplyFrame
 {
     public int V { get; } = ApproverWire.Version;
     public string Kind { get; } = ApproverWire.ItemExistsKind;
-    public string Vault => request.Vault;
-    public string Session => request.Session;
-    public string Group => request.Name.GroupPath;
-    public string Title => request.Name.Title;
-}
-
-internal sealed class ItemExistsReplyFrame(ItemExistsReply reply)
-{
-    public int V { get; } = ApproverWire.Version;
-    public string Kind { get; } = ApproverWire.ItemExistsKind;
-    public bool? Exists => reply.Exists;
-    public int Method => (int)reply.Method;
-    public string Reason => reply.Reason;
-    public bool Recorded => reply.Recorded;
-    public string? Refusal => reply.Refusal is { } kind ? ApproverWire.RefusalWord(kind) : null;
+    public int Method { get; } = (int)AuditMethod.InvalidRequest;
+    public string Reason { get; } = "this keypaste command is older than the app, which now asks you before it says whether an item exists; update the command and run it again. Nothing was changed";
+    public string Refusal { get; } = ApproverWire.RefusalWord(EditRefusalKind.Invalid);
 }
 
 internal sealed class EditDoneFrame(EditDone done, bool withKeys)

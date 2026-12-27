@@ -17,12 +17,12 @@ public sealed record AgentQuestion(AgentAsk Ask, IAccessReader Access)
     /// <summary>What tells whether an item it is about was saved again since, for what a card doesn't show.</summary>
     internal string Versions { get; init; } = string.Empty;
 
-    /// <summary>Whether another question is the same one, so an answer to this holds for it. The agent's reason, which it words anew, doesn't count.</summary>
+    /// <summary>Whether another question is the same one, so an answer to this holds for it. The agent's reason, which it words anew, and the name it gives itself, which it can change with each request, don't count.</summary>
     internal bool IsSame(AgentQuestion other) => string.Equals(Same, other.Same, StringComparison.Ordinal);
 
-    /// <summary>What the person was shown and which items it was about.</summary>
+    /// <summary>What the person was shown that a yes is for, and which items it was about.</summary>
     internal string Same => string.Join('\0', [
-        Ask.For.ToString(), Ask.Who.Name, Ask.Agent, Ask.What, Ask.Folder, Ask.Expires?.ToString("O", CultureInfo.InvariantCulture), Ask.KeyHasValue?.ToString(), Ask.AlsoIn, Versions,
+        Ask.For.ToString(), Ask.Who.Name, Ask.What, Ask.Folder, Ask.Expires?.ToString("O", CultureInfo.InvariantCulture), Ask.KeyHasValue?.ToString(), Ask.AlsoIn, Versions,
         .. Ask.Keys.SelectMany(key => new[]
         {
             key.Item, key.Field.Key, key.Name, key.Title, key.Kind.ToString(), key.Where, key.Folder, key.Expires?.ToString("O", CultureInfo.InvariantCulture), $"{Ask.PlaceOf(key)}",

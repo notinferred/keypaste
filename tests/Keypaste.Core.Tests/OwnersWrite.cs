@@ -5,6 +5,30 @@ namespace Keypaste.Core.Tests;
 /// <summary>The write a vault's owner gives <see cref="Keypaste.Core.Ownership.SessionServerOptions.WriteEdit"/>, over a vault only the test edits.</summary>
 internal static class OwnersWrite
 {
+    /// <summary>Makes a change and saves it, merging a save another program made meanwhile, as the app's write does.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="apply">The change, answering whether there is something to save.</param>
+    /// <param name="swap">Puts the merged copy in the open one's place.</param>
+    /// <returns>What happened.</returns>
+    internal static AgentSave Merging(Vault vault, Func<Vault, bool> apply, Action<Vault> swap)
+    {
+        if (!apply(vault))
+        {
+            return AgentSave.Unchanged;
+        }
+
+        try
+        {
+            vault.Save();
+        }
+        catch (VaultChangedOnDiskException)
+        {
+            swap(vault.MergeAnotherSave().Copy!);
+        }
+
+        return AgentSave.Saved;
+    }
+
     /// <summary>Makes a change and saves it, taking back whatever it did not save, as the app's write does.</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="apply">The change, answering whether there is something to save.</param>

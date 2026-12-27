@@ -46,14 +46,14 @@ internal sealed partial class SearchSuggestion : ObservableObject
 
     internal EntryRow? Item { get; }
 
-    /// <summary>The sidebar's row a folder or smart group suggestion opens.</summary>
+    /// <summary>What a folder, smart group, project or environment suggestion opens.</summary>
     internal object? Place { get; }
 
     /// <summary>Whether a line parts it from the rows above, as it begins a group of the menu.</summary>
     internal bool StartsGroup { get; set; }
 
-    /// <summary>Whether its words are a machine name, such as a project's variables, drawn in the monospace as Items' list draws them.</summary>
-    internal bool IsMono => Item?.IsMachineName == true;
+    /// <summary>Whether its words are a machine name, such as a project's and its variables', drawn in the monospace as Items' list draws them.</summary>
+    internal bool IsMono => Kind is SuggestionKind.Project or SuggestionKind.Environment || Item?.IsMachineName == true;
 
     /// <summary>The icon at its start: an item's kind, or what the row is.</summary>
     internal string Icon => Kind switch
@@ -62,6 +62,7 @@ internal sealed partial class SearchSuggestion : ObservableObject
         SuggestionKind.Recent => "clock",
         SuggestionKind.Folder => "folder",
         SuggestionKind.SmartGroup => "search",
+        SuggestionKind.Project or SuggestionKind.Environment => "box",
         SuggestionKind.Tag => "hash",
         SuggestionKind.Website => "globe",
         SuggestionKind.SaveSearch => "plus",
@@ -92,6 +93,7 @@ internal sealed partial class SearchSuggestion : ObservableObject
         ({ } item, _, { } earlier, _) => item.IsSameItem(earlier),
         (_, FolderRow folder, _, FolderRow earlier) => folder.Vault == earlier.Vault && string.Equals(folder.GroupPath, earlier.GroupPath, StringComparison.Ordinal),
         (_, SmartGroupRow smart, _, SmartGroupRow earlier) => smart.Vault == earlier.Vault && string.Equals(smart.Group.Id, earlier.Group.Id, StringComparison.Ordinal),
+        (_, ProjectRow or ProjectStage, _, _) => Place!.Equals(other.Place),
         _ => string.Equals(Text, other.Text, StringComparison.Ordinal),
     };
 

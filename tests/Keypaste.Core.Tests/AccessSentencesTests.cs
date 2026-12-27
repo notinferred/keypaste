@@ -318,6 +318,21 @@ public sealed class AccessSentencesTests
     }
 
     [Fact]
+    public void ValuesAtOnce_GoByTheAgentsOwnNumberThenAllAgentsThenFour_AndTheLowerOfTwo()
+    {
+        static AccessSentences Said(params (Who Who, int Most)[] said) => AccessSentences.Defaults with { Together = [.. said.Select((each, at) => new TogetherSentence($"t{at}", each.Who, each.Most))] };
+
+        Assert.Equal(4, Said().MostTogether(_claude));
+        Assert.Equal((6, 2, 2), (Said((_all, 2), (_claude, 6)).MostTogether(_claude), Said((_all, 2), (_claude, 6)).MostTogether(_codex), Said((_all, 2), (_claude, 6)).MostTogether(_all)));
+        Assert.Equal(3, Said((_claude, 5), (_claude, 3)).MostTogether(_claude));
+
+        // Rules that can't be used keep only what holds an agent to fewer.
+        var kept = AccessSentences.OnlyRefusing([Said((_all, 2), (_claude, 6))]);
+        Assert.Equal((2, 2), (kept.MostTogether(_claude), kept.MostTogether(_codex)));
+        Assert.Equal(4, AccessSentences.OnlyRefusing([Said((_all, 6))]).MostTogether(_codex));
+    }
+
+    [Fact]
     public void SuggestingASetting_GoesByTheAgentsOwnChoiceThenAllAgents()
     {
         var all = new SuggestSentence("all", _all, SuggestWhen.Never);

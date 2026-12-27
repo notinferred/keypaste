@@ -43,6 +43,7 @@ public sealed partial class SessionAuthorityMergeTests : IDisposable
     private readonly SessionLifetime _lifetime = new("session-one");
     private readonly FakeChannel _channel = new();
     private readonly FakeAgentRules _settings = new();
+    private Action? _duringWrite;
     private Vault _vault;
 
     public SessionAuthorityMergeTests()
@@ -204,6 +205,38 @@ public sealed partial class SessionAuthorityMergeTests : IDisposable
             Assert.Single(_log.Lines()).GetProperty("reason").GetString());
     }
 
+    /// <summary>
+    /// A terminal's edit whose save merged another program's change of the same item says whether the value it replaced is still in
+    /// history, where the merge keeps the other program's version past the vault's limit first.
+    /// </summary>
+    [Theory]
+    [InlineData(10, 1, true)]
+    [InlineData(2, 1, true)]
+    [InlineData(2, 2, false)]
+    [InlineData(1, 1, false)]
+    public async Task AnEditMergedWithAnotherProgramsChange_SaysWhetherHistoryKeptWhatItReplaced(int limit, int changes, bool isKept)
+    {
+        InFile(database => database.HistoryMaxItems = limit);
+        Swap(ClaimedVault.Open(VaultPath, _master, _clock));
+        _channel.EditAnswer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = Owner.Start(this);
+        await using var client = await owner.AttachAsync();
+
+        _duringWrite = () =>
+        {
+            foreach (var change in Enumerable.Range(1, changes))
+            {
+                InFile(database => Edit(database, _github, $"{_theirs}-{change}", _now.AddMinutes(change)));
+            }
+        };
+
+        var reply = await client.EditAsync(new EditRequest(new SetPassword(_github, NewSecret.Of(_mine))) { Vault = VaultPath, Session = "session-one" }, Token);
+
+        Assert.Equal(AuditDecision.Granted, reply!.Decision);
+        Assert.Equal(isKept, _vault.ReadHistory(_github)!.Any(version => version.Fields.Password == "github-0"));
+        Assert.Equal(isKept ? null : "The version this edit replaced wasn't kept: the item didn't fit this vault's history limits, which count attachments.", reply.Done!.HistoryNote);
+    }
+
     /// <summary>A second request made from inside the merge, which runs on a thread of its own, waiting before the merge goes on.</summary>
     private Task<CredentialReply?> HeldNow(Owner owner, ApproverClient client)
     {
@@ -234,13 +267,8 @@ public sealed partial class SessionAuthorityMergeTests : IDisposable
     /// <summary>Makes an edit an owner was asked for, and saves it.</summary>
     private AgentSave Write(Func<Vault, bool> edit)
     {
-        if (!edit(_vault))
-        {
-            return AgentSave.Unchanged;
-        }
-
-        _vault.Save();
-        return AgentSave.Saved;
+        _duringWrite?.Invoke();
+        return OwnersWrite.Merging(_vault, edit, merged => Swap(merged));
     }
 
     private void Update(EntryName name, string password) =>
@@ -322,11 +350,11 @@ public sealed partial class SessionAuthorityMergeTests : IDisposable
                 test.VaultPath);
         }
 
-        internal async Task<ApproverClient> AttachAsync()
+        internal async Task<ApproverClient> AttachAsync(string? bridge = null)
         {
             var client = await ApproverClient.TryConnectAsync(_served.PipeName, _wait, Token);
             Assert.NotNull(client);
-            Assert.True((await client.AttachAsync(new AttachRequest(_vault), Token))?.Attached);
+            Assert.True((await client.AttachAsync(new AttachRequest(_vault) { Bridge = bridge }, Token))?.Attached);
             return client;
         }
 

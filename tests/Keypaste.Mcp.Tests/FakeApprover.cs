@@ -122,6 +122,9 @@ internal sealed class FakeApprover : IAsyncDisposable
     /// <summary>What a linked set is answered with; a person's refusal unless a test says otherwise.</summary>
     internal SetReply SetAnswer { get; set; } = new() { Decision = AuditDecision.Denied, Method = AuditMethod.Prompt, Reason = "a person refused this request" };
 
+    /// <summary>The most values one request may name before the approver drops it unanswered, as an app does with a frame it can't read; null reads them all.</summary>
+    internal int? DropsSetsOver { get; set; }
+
     /// <summary>Every linked set that reached the approver, in the order it arrived.</summary>
     internal ConcurrentQueue<SetRequest> SetsReceived { get; } = [];
 
@@ -307,6 +310,11 @@ internal sealed class FakeApprover : IAsyncDisposable
 
         public ValueTask<SetReply> RequestSetAsync(SetRequest request, string connectionId, CancellationToken cancellationToken)
         {
+            if (request.Items.Count > approver.DropsSetsOver)
+            {
+                throw new InvalidOperationException("the frame is more than this app reads");
+            }
+
             approver.SetsReceived.Enqueue(request);
             return ValueTask.FromResult(approver.SetAnswer with { Session = approver.Session, Recorded = approver.Records });
         }

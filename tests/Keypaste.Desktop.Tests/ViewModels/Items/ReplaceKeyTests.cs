@@ -72,6 +72,23 @@ public sealed class ReplaceKeyTests : IDisposable
         Assert.Null(context.Entries.Error);
     }
 
+    /// <summary>The save merged another program's change, whose version took the only place history has, so the notice promises none.</summary>
+    [Fact]
+    public async Task A_replaced_key_the_merged_vault_no_longer_has_is_not_said_to_be_kept()
+    {
+        ForeignEdit.InFile(_temp.Path_, TempVault.Password, database => database.HistoryMaxItems = 1);
+        using var context = Open(merges: true);
+        var detail = context.Open(_ssh);
+        context.Clipboard.Plant(Pem(_new));
+        ForeignEdit.Apply(_temp.Path_, TempVault.Password, _ssh.Title, DateTime.UtcNow.AddMinutes(1), entry => entry.Strings.Set("Notes", new KeePassLib.Security.ProtectedString(false, "theirs")));
+
+        await Key(detail).PasteKeyCommand!.PressAsync();
+
+        Assert.Equal(Pem(_new) + "\n", context.Vault.ReadField(_ssh, "Private key"));
+        Assert.DoesNotContain(context.Vault.ReadHistory(_ssh)!, version => version.Fields.Notes == "ours" && context.Vault.ReadRevisionField(_ssh, version.Index, "Private key") == Pem(_old));
+        Assert.Equal("Private key replaced", context.Entries.Notice);
+    }
+
     [Fact]
     public async Task An_imported_key_leaves_nothing_of_its_file_in_the_vault()
     {

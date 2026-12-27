@@ -148,6 +148,8 @@ public sealed partial class SessionSaver
         var isAllowed = allowed is not null && allowed.Question.IsSame(question);
         var isAsked = isAllowed || !request.Supplied || check.Replaces || decided.Rule != AccessRule.Allow;
 
+        EditResult? applied = null;
+
         SaveReply Ended(SaveReply reply, string? problem)
         {
             _ended?.Invoke(new SaveEnd(
@@ -159,6 +161,7 @@ public sealed partial class SessionSaver
                 request.ForProject)
             {
                 Folder = !request.ForProject && question.Ask.Keys[0].HasNamesake ? EntryNameSanitizer.SanitizePath(holder.GroupPath).Text : null,
+                HistoryDropped = problem is null && applied?.DoneIn(_unlockedFor(lifetime))?.HistoryDropped == true,
             });
             return reply with { IsTold = true };
         }
@@ -221,7 +224,9 @@ public sealed partial class SessionSaver
                         return false;
                     }
 
-                    if (ValueSaves.Apply(open, request, check, value, scene).Refusal is { } refused)
+                    applied = ValueSaves.Apply(open, request, check, value, scene);
+
+                    if (applied.Refusal is { } refused)
                     {
                         unsaved = SessionEditor.Said(refused);
                         return false;

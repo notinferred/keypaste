@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Requests;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -121,6 +122,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         new(Strings.AProjectOrItemEllipsis, false, AddPlaceCommand),
         new(Strings.WhenItAsksEllipsis, false, ChangeWhenCommand),
         new(Strings.WhatItCanSeeEllipsis, false, new RelayCommand(() => OpenSeen(null))),
+        .. _page.HasOwnTogether ? [] : (IEnumerable<AgentSettingChoice>)[Choice(Strings.HowManyValuesAtOnce, false, _page.AskTogether(_page.MostTogether))],
     ];
 
     /// <summary>Reads everything again, keeping the rows that stay.</summary>
@@ -151,11 +153,12 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         }
 
         AgentSettingRow.Show(Uses, IsBesideAll ? [] : [.. _page.CanUse().Select(row => Said(row, row.Name))]);
-        AgentSettingRow.Show(Others, IsBesideAll ? [] : [Seen(), .. Reading(), .. Changing(), .. Suggesting(), .. OwnQuestion()]);
+        AgentSettingRow.Show(Others, IsBesideAll ? [] : [Seen(), .. Reading(), Together(), .. Changing(), .. Suggesting(), .. OwnQuestion()]);
         AgentSettingRow.Show(Own, !IsBesideAll ? [] :
         [
             .. _page.Overrides().Select(row => Said(row, row.Name)),
             .. _page.HasOwnSight ? [Seen()] : (IEnumerable<AgentSettingWords>)[],
+            .. _page.HasOwnTogether ? [Together()] : (IEnumerable<AgentSettingWords>)[],
             .. _page.HasOwnSuggest ? Suggesting() : [],
             .. OwnQuestion(),
         ]);
@@ -365,6 +368,16 @@ internal sealed partial class AgentPageViewModel : ObservableObject
             ],
         };
     }
+
+    private AgentSettingWords Together() => new("together", [new Word(Strings.ValuesInOneRequest)], UseText.ValuesAtOnce(_page.MostTogether))
+    {
+        Choices =
+        [
+            AgentSettingChoice.Heading(Strings.SeveralAtOnceAlwaysAsk),
+            .. Enumerable.Range(1, SetRequestRules.MaximumFields).Select(most => Choice(UseText.ValuesAtOnce(most), most == _page.MostTogether, _page.AskTogether(most))),
+            .. Following(_page.FollowTogether()),
+        ],
+    };
 
     private IEnumerable<AgentSettingWords> Suggesting() => AgentAccessPage.OffersSuggesting ? [Suggests()] : [];
 

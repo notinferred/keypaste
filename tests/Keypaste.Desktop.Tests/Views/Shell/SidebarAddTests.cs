@@ -354,7 +354,7 @@ public sealed class SidebarAddTests
 
         Assert.Equal("billing-api", projects.OpenProject?.Name);
         Assert.True(projects.OpenProject!.Table.IsEmpty);
-        Assert.Equal(new Keypaste.Desktop.ViewModels.Shell.ProjectRow("billing-api"), shell.Shell.SelectedSidebarRow);
+        Assert.Equal(new Keypaste.Desktop.ViewModels.Shell.ProjectRow(shell.Shell.VaultInView, "billing-api"), shell.Shell.SelectedSidebarRow);
         Assert.Equal("billing-api", shell.Shell.SelectedSidebarRow?.ToString());
     });
 }

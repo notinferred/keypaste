@@ -25,7 +25,7 @@ public static class AuditTools
     /// <summary>A person's change of an item's kind in the app that moved fields between categories of agents' rules.</summary>
     public const string KindChange = "kind_change";
 
-    /// <summary>A terminal's question whether an item it named exists, which the vault's holder answered without asking anybody.</summary>
+    /// <summary>A terminal's question whether an item it named exists, which 1.0.1 and 1.0.2 answered unasked; read in old lines, written no more.</summary>
     public const string ItemExists = "item_exists";
 
     /// <summary>Another program's save merged with the vault's holder's copy and saved by that holder.</summary>

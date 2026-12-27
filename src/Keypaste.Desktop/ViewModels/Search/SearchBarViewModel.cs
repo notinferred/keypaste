@@ -23,6 +23,7 @@ namespace Keypaste.Desktop.ViewModels.Search;
 internal sealed partial class SearchBarViewModel : ObservableObject
 {
     private const int _suggestionsTyping = 10;
+    private const int _environmentsTyping = 3;
     private const int _recentSearches = 3;
     private const int _topItems = 3;
 
@@ -49,13 +50,13 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     /// <summary>Who settled what Return acts on in the suggestions; only the person's own act moves it on from Gone.</summary>
     private enum ChoiceState
     {
-        /// <summary>A search nobody has chosen in, whose first item a copy takes.</summary>
+        /// <summary>A search nobody has chosen in.</summary>
         Untouched,
 
         /// <summary>The person moved to a suggestion.</summary>
         Picked,
 
-        /// <summary>What a copy would have taken left the suggestions or was never chosen, so none is taken until the person moves to one or searches anew.</summary>
+        /// <summary>What was chosen left the suggestions, so Return does nothing while handing back until the person moves to one or searches anew.</summary>
         Gone,
     }
 
@@ -485,11 +486,8 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         IsDropdownOpen = wasOpen && Suggestions.Count > 0;
     }
 
-    /// <summary>
-    /// What a copy from the search takes: the suggestion chosen, and handing back only that, since Return copies at once; otherwise ⌘Return
-    /// also takes the first item of a search nobody has chosen in. Null when that is no item.
-    /// </summary>
-    private SearchSuggestion? Copied => (Active ?? (HandsBack || _choice == ChoiceState.Gone ? null : FirstItem)) is { Item: not null } row ? row : null;
+    /// <summary>What a copy from the search takes: the item highlighted in the open dropdown, and otherwise nothing, since the person can't see which it would be.</summary>
+    private SearchSuggestion? Copied => IsDropdownOpen && Active is { Item: not null } row ? row : null;
 
     private SearchSuggestion? FirstItem => Suggestions.FirstOrDefault(row => row.Kind == SuggestionKind.Item);
 
@@ -576,7 +574,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     /// </summary>
     private void ReadSuggestions(Reading reading)
     {
-        var (chosen, copied) = (Active, Copied);
+        var chosen = Active;
         Suggestions = Suggest();
 
         if (reading == Reading.NewSearch)
@@ -586,34 +584,22 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             return;
         }
 
-        if ((chosen ?? copied) is not { } kept)
+        if (chosen is null)
         {
             if (reading == Reading.ChosenScope)
             {
                 ChooseFirstToCopy();
             }
-            else if (!HandsBack && FirstItem is not null)
-            {
-                // Handing back, nothing highlighted already means nothing copied, and Return still searches what is typed.
-                _choice = ChoiceState.Gone;
-            }
-
-            return;
         }
-
-        if (chosen is null ? Copied?.IsSameAs(kept) != true : !Suggestions.Any(row => row.IsSameAs(kept)))
+        else if (Suggestions.FirstOrDefault(row => row.IsSameAs(chosen)) is { } kept)
+        {
+            Activate(kept);
+        }
+        else
         {
             _choice = ChoiceState.Gone;
-
-            if (chosen is not null)
-            {
-                _said = null;
-                Announcement = UseText.ItemsSelected(0);
-            }
-        }
-        else if (chosen is not null)
-        {
-            Activate(Suggestions.First(row => row.IsSameAs(kept)));
+            _said = null;
+            Announcement = UseText.ItemsSelected(0);
         }
     }
 
@@ -643,7 +629,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     /// <summary>
     /// The dropdown's rows for what is typed: with nothing typed, Recent searches,
-    /// Last used and Saved searches, each under its heading; while typing, the folders, tags and websites the word fits, then the
+    /// Last used and Saved searches, each under its heading; while typing, the projects, folders, tags and websites the word fits, then the
     /// items found, then Search and Save this search; a line parts each group from the one above.
     /// </summary>
     private List<SearchSuggestion> Suggest()
@@ -696,14 +682,15 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     }
 
     /// <summary>
-    /// What typing suggests, best fit first: the items the whole text finds, by Core's score, and the folders, smart groups, tags and websites
+    /// What typing suggests, best fit first: the items the whole text finds, by Core's score, and the folders, smart groups, projects, tags and websites
     /// whose names hold the word being typed, scored by the same matcher as an item's title, since the name is what each of them is called;
     /// a word typed after <c>folder:</c>, <c>tag:</c> or <c>site:</c> suggests only that kind. A place ranks before an item it ties with,
-    /// since it holds several, and an item with a word found only inside it comes after all of them, as it does in the list.
+    /// since it holds several; an environment has to be named itself, with any other word in its project's name. An item with a word found only inside it comes after all of them, as it does in the list.
     /// </summary>
     private IEnumerable<SearchSuggestion> Suggested(string typed)
     {
         List<(SearchSuggestion Row, bool Inside, int Score, int Order)> ranked = [];
+        List<(SearchSuggestion Row, int Score)> named = [];
         var (_, term, word) = SearchQuery.Typing(Text);
         var words = SearchText.OfWords(word);
 
@@ -731,6 +718,23 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             }
         }
 
+        foreach (var (project, environments) in term is null ? _host.Projects(Scope) : [])
+        {
+            if (Fit(project.Name) is { } projectHit)
+            {
+                var shown = EntryNameSanitizer.Sanitize(project.Name).Text;
+                Rank(new SearchSuggestion(SuggestionKind.Project, shown, Kind(Strings.Project, project), place: project) { TextMarks = Marked(shown, project.Name, Spans(projectHit)) }, projectHit.Score, 1);
+            }
+
+            named.AddRange(environments.SelectMany(environment => Environment(project, environment)));
+        }
+
+        // Many projects share an environment's name, so the best few leave room for the rest; the project's name beside it reaches any.
+        foreach (var (row, score) in named.OrderByDescending(found => found.Score).Take(_environmentsTyping))
+        {
+            Rank(row, score, 1);
+        }
+
         foreach (var (tag, count) in term is null or SearchQuery.Tag ? _host.Tags(Scope) : [])
         {
             var shown = EntryNameSanitizer.Sanitize(tag).Text;
@@ -756,6 +760,30 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
 
         return ranked.OrderBy(row => row.Inside).ThenByDescending(row => row.Score).ThenBy(row => row.Order).Select(row => row.Row);
+    }
+
+    /// <summary>An environment the whole text names, with "shop staging" or "staging" alone; none where the text names only its project.</summary>
+    private IEnumerable<(SearchSuggestion Row, int Score)> Environment(ProjectRow project, string environment)
+    {
+        if (SearchMatcher.Match(SearchText.OfWords(Text), [new SearchName(SearchField.Title, environment), new SearchName(SearchField.Group, project.Name)]) is not { } hit
+            || !hit.Names.Any(name => name.Name.Field == SearchField.Title))
+        {
+            yield break;
+        }
+
+        var text = UseText.ProjectStage(new ProjectMembership(project.Name, environment));
+        var marks = hit.Names.SelectMany(name => Marked(text, name.Name.Text, name.Spans, fromEnd: name.Name.Field == SearchField.Title)).OrderBy(span => span.Start).ToList();
+        yield return (new SearchSuggestion(SuggestionKind.Environment, text, Kind(Strings.Environment, project), place: new ProjectStage(project, environment)) { TextMarks = marks }, hit.Score);
+    }
+
+    // What a project's row is, and whose where several vaults are searched, as two may hold projects of one name.
+    private string Kind(string kind, ProjectRow project) => Scope == SearchScope.AllVaults ? kind + UseText.DetailSeparator + project.Vault.Title : kind;
+
+    // Where the matches in a name lie in the words that show it, at their start or their end; none where showing it changed it.
+    private static IReadOnlyList<TextSpan> Marked(string text, string name, IReadOnlyList<TextSpan> spans, bool fromEnd = false)
+    {
+        var at = fromEnd ? text.Length - name.Length : 0;
+        return at >= 0 && string.CompareOrdinal(text, at, name, 0, name.Length) == 0 ? [.. spans.Select(span => span with { Start = span.Start + at })] : [];
     }
 
     /// <summary>An item as a suggestion while typing: its title with what matched, and on its second line its username, why else it matched and where it is.</summary>
@@ -866,23 +894,14 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         Say(rows[next]);
     }
 
-    /// <summary>Return: opens the item, folder or smart group chosen, searches for anything else, or with ⌘ copies an item's password; handing back, copies the chosen item's password.</summary>
+    /// <summary>Return: opens the item, folder or smart group chosen, searches for anything else, or with ⌘ copies the chosen item's password; handing back, copies the chosen item's password.</summary>
     internal async Task ReturnAsync(bool command)
     {
         var active = IsDropdownOpen ? Active : null;
 
-        if (HandsBack || command)
+        if ((HandsBack || command) && (await CopyChosenAsync(SearchCopy.Password).ConfigureAwait(true) || command || _choice == ChoiceState.Gone))
         {
-            if (Copied is { Item: { } item })
-            {
-                await CopyAsync(item, SearchCopy.Password).ConfigureAwait(true);
-                return;
-            }
-
-            if (command || _choice == ChoiceState.Gone)
-            {
-                return;
-            }
+            return;
         }
 
         if (active is not null)
@@ -895,10 +914,13 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
     }
 
-    /// <summary>⇧⌘C or ⌘T while handing back: the chosen item's username or one-time code.</summary>
+    /// <summary>Whether a copy has an item to take: the one highlighted in the open dropdown.</summary>
+    internal bool CanCopyChosen => Copied is not null;
+
+    /// <summary>Copies from the item highlighted in the open dropdown; false, copying nothing, where there is none.</summary>
     internal async Task<bool> CopyChosenAsync(SearchCopy what)
     {
-        if (!HandsBack || Copied is not { Item: { } item })
+        if (Copied is not { Item: { } item })
         {
             return false;
         }
@@ -948,11 +970,13 @@ internal sealed partial class SearchBarViewModel : ObservableObject
                 ForgetChoice();
                 _host.Open(suggestion.Item!);
                 break;
-            case SuggestionKind.Folder or SuggestionKind.SmartGroup:
+            case SuggestionKind.Folder or SuggestionKind.SmartGroup or SuggestionKind.Project or SuggestionKind.Environment:
                 IsDropdownOpen = false;
-                ForgetChoice();
+                HandsBack = false;
                 SetText(string.Empty);
                 Query = string.Empty;
+                // The search ended here, so what it suggested goes with it.
+                ReadSuggestions(Reading.NewSearch);
                 _host.Open(suggestion.Place!);
                 break;
             case SuggestionKind.Tag or SuggestionKind.Website:
@@ -1098,6 +1122,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             HandsBack = false;
             IsDropdownOpen = false;
             SetText(Query);
+            ReadSuggestions(Reading.NewSearch);
             _host.HandBackAfterSearch();
         }
     }

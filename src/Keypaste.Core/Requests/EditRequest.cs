@@ -35,4 +35,10 @@ public sealed record EditReply(AuditDecision Decision, AuditMethod Method, strin
 
     /// <summary>What was changed, or what the vault already held; null when nothing was decided.</summary>
     public EditDone? Done { get; init; }
+
+    /// <summary>Whether the answer says the project it names is in the vault; the owner's own, never sent.</summary>
+    internal bool TellsProject { get; init; }
+
+    /// <summary>Whether a refusal says something of what the vault holds, so it leaves only once its line is written.</summary>
+    internal bool TellsOfVault => Method is AuditMethod.Unchanged or AuditMethod.VaultChanged;
 }

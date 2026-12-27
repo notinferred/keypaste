@@ -5,10 +5,10 @@ using Keypaste.Core.Requests;
 
 namespace Keypaste.Cli.Output;
 
-/// <summary>What a write's <c>--json</c> prints on stdout: one object saying what was done, by name, never a value.</summary>
+/// <summary>What every write ends with: the note its history needs, and for <c>--json</c> one object on stdout saying what was done, by name, never a value.</summary>
 internal static class EditJson
 {
-    /// <summary>Prints the object for an edit that was made or found already made, when the line asked for <c>--json</c>.</summary>
+    /// <summary>Says on stderr when an edit left no earlier version, and prints the edit's object when the line asked for <c>--json</c>.</summary>
     /// <param name="context">Where it goes.</param>
     /// <param name="json">Whether the line asked for it.</param>
     /// <param name="done">What the edit did.</param>
@@ -18,6 +18,11 @@ internal static class EditJson
     /// <returns><paramref name="exit"/>.</returns>
     internal static int Write(CliContext context, bool json, EditDone done, int exit, string? project = null, string? stage = null)
     {
+        if (done.HistoryNote is { } note)
+        {
+            context.Stderr.WriteLine(note);
+        }
+
         if (!json || exit != ExitCode.Success)
         {
             return exit;

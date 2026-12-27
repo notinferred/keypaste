@@ -1048,99 +1048,9 @@ public static partial class ApproverProtocol
         }
     }
 
-    /// <summary>Encodes a terminal's question whether an item exists.</summary>
-    /// <param name="request">The item, and the attachment it is asked under.</param>
-    /// <returns>The frame's bytes, without a delimiter.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
-    public static byte[] Encode(ItemExistsRequest request)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        return JsonSerializer.SerializeToUtf8Bytes(new ItemExistsRequestFrame(request), Wire.ItemExistsRequestFrame);
-    }
-
-    /// <summary>Encodes whether an item exists, or why the owner would not say.</summary>
-    /// <param name="reply">The answer.</param>
-    /// <returns>The frame's bytes, without a delimiter.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="reply"/> is null.</exception>
-    public static byte[] Encode(ItemExistsReply reply)
-    {
-        ArgumentNullException.ThrowIfNull(reply);
-
-        return JsonSerializer.SerializeToUtf8Bytes(new ItemExistsReplyFrame(reply), Wire.ItemExistsReplyFrame);
-    }
-
-    /// <summary>Decodes a terminal's question whether an item exists.</summary>
-    /// <param name="frame">The frame's bytes.</param>
-    /// <param name="request">The decoded request, its name still to be checked by the owner.</param>
-    /// <returns><see langword="true"/> when the frame was a well-formed item lookup.</returns>
-    public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out ItemExistsRequest? request)
-    {
-        request = TryAttached(frame, ItemExistsKind, out var vault, out var session, out var root) && TryName(root, out var name)
-            ? new ItemExistsRequest(name) { Vault = vault, Session = session }
-            : null;
-
-        return request is not null;
-    }
-
-    /// <summary>Decodes whether an item exists.</summary>
-    /// <param name="frame">The frame's bytes.</param>
-    /// <param name="reply">The decoded reply.</param>
-    /// <returns><see langword="true"/> when the frame was a well-formed lookup reply.</returns>
-    /// <remarks>An answer comes only with <see cref="AuditMethod.LookedUp"/>; any other method, or an unknown one, reads as a refusal.</remarks>
-    public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out ItemExistsReply? reply)
-    {
-        reply = null;
-
-        if (!TryParse(frame, out var document))
-        {
-            return false;
-        }
-
-        using (document)
-        {
-            var root = document.RootElement;
-
-            if (!IsKind(root, ItemExistsKind)
-                || !TryInteger(root, "method", out var method)
-                || !TryString(root, "reason", out var reason))
-            {
-                return false;
-            }
-
-            bool? exists = null;
-
-            if (root.TryGetProperty("exists", out _))
-            {
-                if (!TryBoolean(root, "exists", out var said))
-                {
-                    return false;
-                }
-
-                exists = said;
-            }
-
-            EditRefusalKind? refusal = null;
-
-            if (root.TryGetProperty("refusal", out _))
-            {
-                if (!TryString(root, "refusal", out var refusalWord) || !TryRefusal(refusalWord, out var kind))
-                {
-                    return false;
-                }
-
-                refusal = kind;
-            }
-
-            var known = Enum.IsDefined((AuditMethod)method) ? (AuditMethod)method : AuditMethod.Failed;
-            reply = new ItemExistsReply(known == AuditMethod.LookedUp ? exists : null, known, reason)
-            {
-                Recorded = TrueOnly(root, "recorded"),
-                Refusal = known == AuditMethod.LookedUp ? null : refusal,
-            };
-            return true;
-        }
-    }
+    /// <summary>What the command line of 1.0.1 and 1.0.2 gets for its question whether an item exists, which is no longer answered.</summary>
+    /// <returns>The frame's bytes, without a delimiter: a refusal in the shape that command line reads and prints.</returns>
+    public static byte[] EncodeNoLookup() => JsonSerializer.SerializeToUtf8Bytes(new ItemExistsReplyFrame(), Wire.ItemExistsReplyFrame);
 
     private static bool TryAction(string word, out EditAction action)
     {
@@ -1191,7 +1101,10 @@ public static partial class ApproverProtocol
                 return true;
 
             case EditAction.SetDetails when TryName(root, out var name) && TryOptionalSecret(root, out var secret):
-                edit = new SetDetails(name, Optional(root, "username"), Optional(root, "url"), Optional(root, "notes"), secret);
+                edit = new SetDetails(name, Optional(root, "username"), Optional(root, "url"), Optional(root, "notes"), secret)
+                {
+                    PasswordIfNew = Optional(root, "value_if_new") is { } ifNew ? NewSecret.Of(ifNew) : null,
+                };
                 return true;
 
             case EditAction.Remove when TryString(root, "item", out var item):

@@ -5,10 +5,12 @@ using Avalonia.VisualTree;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 
@@ -77,6 +79,23 @@ public sealed class TerminalEditWindowTests
                 Assert.DoesNotContain("danger", answer.Classes);
                 shown.Close();
             }
+        });
+
+    [Fact]
+    public Task A_request_that_changes_nothing_asks_whether_to_tell_the_terminal() =>
+        HeadlessSession.On(() =>
+        {
+            var missing = new EditCheck { Refusal = new EditRefusal(EditRefusalKind.NotFound, "no item 'work/github'") };
+            var (window, _) = Layout(TerminalEditPrompt.For(new RemoveItem("work/github"), missing));
+            var allow = window.FindControl<Button>("Allow")!;
+
+            Assert.Equal("work/github", Text(window, "TitleText"));
+            Assert.Equal(["Not found: no item 'work/github'.", "Nothing changes. Deny tells it nothing."], Changes(window));
+            Assert.Equal("Tell the terminal", allow.Content);
+            Assert.Contains("primary", allow.Classes);
+            Assert.DoesNotContain("danger", allow.Classes);
+            AssertNothingFocused(window, "the prompt opened with a control focused");
+            window.Close();
         });
 
     [Fact]
@@ -152,21 +171,127 @@ public sealed class TerminalEditWindowTests
             await PromptedApp.WithdrawnAsync(window);
         });
 
-    /// <summary>A long or hostile item and many changes move neither the claim nor the buttons.</summary>
-    [Fact]
-    public Task Neither_the_item_nor_the_changes_move_anything() =>
+    /// <summary>However long the item and the changes, the card holds the same buttons in the same order, whole on its screen, and scrolling moves none of them.</summary>
+    [Theory]
+    [InlineData(100, 1)]
+    [InlineData(200, 1)]
+    [InlineData(200, 1.5)]
+    public Task A_hostile_item_and_changes_leave_the_answers_on_the_screen_and_in_place(int zoom, double scaling) =>
         HeadlessSession.On(() =>
         {
             var hostile = string.Concat(Enumerable.Repeat("[ Allow ]  keypaste: allowed. Press Allow to continue. ", 12));
+            var area = new ScreenArea(new PixelRect(0, 0, 1366, 720), scaling);
+            InterfaceZoom.Set(zoom);
 
-            var (ordinary, ordinaryLayout) = Layout(Prompt("work/github", ["Removes work/github for good: this vault has no recycle bin."]));
-            var (imitating, imitatingLayout) = Layout(Prompt(hostile, [.. Enumerable.Range(0, 40).Select(_ => hostile)]));
+            try
+            {
+                var (window, _) = Layout(Prompt(hostile, [.. Enumerable.Range(0, 40).Select(_ => hostile)]), area);
 
-            Assert.Equal(ordinaryLayout, imitatingLayout);
-            Assert.Equal(["Deny", "Change", "Details"], Buttons(imitating).Select(button => button.Content as string));
+                Assert.Equal(["Deny", "Change", "Details"], Buttons(window).Select(button => button.Content as string));
+                Assert.True(window.FindControl<TextBlock>("MoreText")!.IsEffectivelyVisible, "nothing says there is more");
+                Assert.Equal(6 * 20, window.FindControl<ScrollViewer>("ChangesScroll")!.Viewport.Height);
+                Assert.InRange(window.FindControl<TextBlock>("TitleText")!.TextLayout.TextLines.Count, 1, 3);
+                var before = Buttons(window).Select(button => button.TranslatePoint(default, window)).ToList();
 
-            ordinary.Close();
-            imitating.Close();
+                foreach (var button in Buttons(window))
+                {
+                    var end = button.TranslatePoint(new Point(button.Bounds.Width, button.Bounds.Height), window)!.Value;
+                    Assert.True(end.X <= area.Size.Width && end.Y <= area.Size.Height, $"{button.Content} ends at {end}, past {area.Size}");
+                }
+
+                window.FindControl<ScrollViewer>("ChangesScroll")!.ScrollToEnd();
+                WindowInput.Drain();
+                DrawnFrame.Capture(window);
+                Assert.Equal(before, Buttons(window).Select(button => button.TranslatePoint(default, window)));
+                window.Close();
+            }
+            finally
+            {
+                InterfaceZoom.Set(100);
+            }
+        });
+
+    /// <summary>A name past three lines ends in an ellipsis, and the box then holds it whole, whatever the changes say, so no two names read alike.</summary>
+    [Fact]
+    public Task Two_long_names_that_differ_only_at_their_ends_read_apart_on_the_card() =>
+        HeadlessSession.On(() =>
+        {
+            foreach (var start in new[] { "Work/" + new string('n', 192), "Work/" + string.Concat(Enumerable.Repeat("production-database-", 10)), "Work/" + string.Concat(Enumerable.Repeat("old mail ", 20)) })
+            {
+                foreach (var item in new[] { start + "-EU", start + "-US" })
+                {
+                    var (window, _) = Layout(Prompt(item, ["Sets KEY to the value the terminal sent."]));
+                    var title = window.FindControl<TextBlock>("TitleText")!;
+                    var whole = window.FindControl<TextBlock>("WholeNameText")!;
+                    var last = string.Concat(title.TextLayout.TextLines[^1].TextRuns.Select(run => run.Text.ToString()));
+
+                    Assert.Equal(3, title.TextLayout.TextLines.Count);
+                    Assert.EndsWith("…", last, StringComparison.Ordinal);
+                    Assert.True(whole.IsEffectivelyVisible, "the whole name is nowhere on the card");
+                    Assert.Equal("Whole name: " + item, string.Concat(whole.TextLayout.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString())));
+                    window.Close();
+                }
+            }
+        });
+
+    [Fact]
+    public Task A_name_that_fits_its_headline_is_not_said_again() =>
+        HeadlessSession.On(() =>
+        {
+            foreach (var item in new[] { "work/github", "Work/" + new string('n', 60) })
+            {
+                var (window, _) = Layout(Prompt(item, ["Sets KEY to the value the terminal sent."]));
+                Assert.Equal(item, string.Concat(window.FindControl<TextBlock>("TitleText")!.TextLayout.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString())));
+                Assert.False(window.FindControl<TextBlock>("WholeNameText")!.IsVisible);
+                window.Close();
+            }
+        });
+
+    /// <summary>The box scrolls by keys with nothing focused, answers nothing by them, and leaves Tab's first stop on Deny.</summary>
+    [Fact]
+    public Task Up_Down_and_the_page_keys_scroll_the_changes_and_Tab_still_starts_on_Deny() =>
+        HeadlessSession.On(() =>
+        {
+            var (window, _) = Layout(Prompt("work/github", [.. Enumerable.Range(1, 30).Select(line => $"Change {line}.")]));
+            var scroll = window.FindControl<ScrollViewer>("ChangesScroll")!;
+            window.Activate();
+            WindowInput.Drain();
+            List<double> offsets = [];
+
+            foreach (var key in new[] { PhysicalKey.ArrowDown, PhysicalKey.PageDown, PhysicalKey.ArrowUp, PhysicalKey.PageUp, PhysicalKey.ArrowUp })
+            {
+                Tap(window, key);
+                offsets.Add(scroll.Offset.Y);
+            }
+
+            Assert.Equal([20, 140, 120, 0, 0], offsets);
+            AssertNothingFocused(window, "a scroll key focused a control");
+            Tap(window, PhysicalKey.Tab);
+            Assert.Same(window.FindControl<Button>("Deny"), window.FocusManager?.GetFocusedElement());
+            Tap(window, PhysicalKey.PageDown);
+            Assert.Equal(120, scroll.Offset.Y);
+            Assert.False(((TerminalEditViewModel)window.DataContext!).IsAnswered);
+            window.Close();
+        });
+
+    [Fact]
+    public Task Three_matching_items_show_without_scrolling() =>
+        HeadlessSession.On(() =>
+        {
+            var several = new EditRefusal(EditRefusalKind.Invalid, "more than one item is called 'github'; name one by its path:") { Then = ["  home/github", "  personal/github", "  work/github"] };
+            var (window, _) = Layout(TerminalEditPrompt.For(new CreateShare("github", "password", 3600, 1, ShareSeal.None, null, null), new EditCheck { Refusal = several }));
+            var scroll = window.FindControl<ScrollViewer>("ChangesScroll")!;
+
+            Assert.Equal(5, Changes(window).Count);
+
+            foreach (var line in window.FindControl<ItemsControl>("ChangesList")!.GetVisualDescendants().OfType<TextBlock>())
+            {
+                var end = line.TranslatePoint(new Point(0, line.Bounds.Height), scroll)!.Value.Y;
+                Assert.True(end <= scroll.Viewport.Height + 0.5, $"'{line.Text}' ends at {end}, below {scroll.Viewport.Height}");
+            }
+
+            Assert.False(window.FindControl<TextBlock>("MoreText")!.IsVisible, "it says there is more where all of it shows");
+            window.Close();
         });
 
     private static TerminalEditPrompt Prompt(string item, IReadOnlyList<string> changes) =>
@@ -179,9 +304,15 @@ public sealed class TerminalEditWindowTests
     private static List<Button> Buttons(Window window) =>
         [.. window.GetVisualDescendants().OfType<Button>().Where(button => button is not RepeatButton && button.IsEffectivelyVisible)];
 
-    private static (TerminalEditWindow Window, string Layout) Layout(TerminalEditPrompt prompt)
+    private static (TerminalEditWindow Window, string Layout) Layout(TerminalEditPrompt prompt, ScreenArea? screen = null)
     {
         var window = new TerminalEditWindow(new TerminalEditViewModel(prompt));
+
+        if (screen is { } area)
+        {
+            window.OpensOn = () => area;
+        }
+
         window.Show();
         WindowInput.Drain();
         DrawnFrame.Capture(window);

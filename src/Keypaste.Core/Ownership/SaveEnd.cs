@@ -12,6 +12,9 @@ public sealed record SaveEnd(string Agent, string Field, string Where, string? P
     /// <summary>The item's folder where another item has its title, sanitized and empty at the top of the vault; null otherwise.</summary>
     public string? Folder { get; init; }
 
+    /// <summary>Whether the saved vault's history lacks what the item was before the save.</summary>
+    public bool HistoryDropped { get; init; }
+
     /// <summary>Whether the vault holds it.</summary>
     public bool Saved => Problem is null;
 

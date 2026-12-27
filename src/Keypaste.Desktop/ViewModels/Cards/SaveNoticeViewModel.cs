@@ -1,3 +1,4 @@
+using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Ownership;
@@ -47,8 +48,14 @@ internal sealed class SaveNoticeViewModel
 
     internal bool Failed => !Saved;
 
+    /// <summary>That the item kept no earlier version, or null.</summary>
+    internal string? HistoryNote => End.HistoryDropped ? HistoryWords.NotKept : null;
+
+    /// <summary>Whether it waits to be dismissed, since it says something the person can't find again.</summary>
+    internal bool Stays => Failed || End.HistoryDropped;
+
     /// <summary>What a screen reader is told, once.</summary>
-    internal string Spoken => Saved ? $"{Title} {Word.Join(Detail)}." : $"{Title}. {Word.Join(Detail)}";
+    internal string Spoken => Saved ? $"{Title} {Word.Join(Detail)}.{(HistoryNote is { } note ? $" {note}" : string.Empty)}" : $"{Title}. {Word.Join(Detail)}";
 
     internal RelayCommand DismissCommand { get; }
 

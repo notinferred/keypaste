@@ -2054,6 +2054,47 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>An item's version as it is now, or null when the item is not there.</summary>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal HeldVersion? VersionOf(EntryName name, byte[] key)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.VersionOf(name, key);
+        }
+    }
+
+    /// <summary>Whether the item is there and has that version neither as it is nor in its history.</summary>
+    internal bool Lacks(HeldVersion version, byte[] key)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.Lacks(version, key);
+        }
+    }
+
+    /// <summary>Whether the item is that version now.</summary>
+    internal bool IsCurrent(HeldVersion version, byte[] key)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.IsCurrent(version, key);
+        }
+    }
+
+    /// <summary>Where the item's history has that version, by <see cref="EntryRevision.Index"/>, or null when it doesn't.</summary>
+    internal int? RevisionOf(HeldVersion version, byte[] key)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.RevisionOf(version, key);
+        }
+    }
+
     /// <summary>Removes one custom field as an edit with one history revision. Call <see cref="Save"/> to persist it.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="field">The field's name, matched exactly.</param>

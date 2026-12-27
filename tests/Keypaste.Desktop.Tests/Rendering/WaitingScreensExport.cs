@@ -67,6 +67,7 @@ public sealed class WaitingScreensExport
 
         var end = new SaveEnd("claude-code", "PAYMENTS_KEY", "shopfront dev", InProject: true);
         Notice("6-saved", end);
+        Notice("6-saved-no-earlier-version", end with { HistoryDropped = true });
         Notice("6-not-saved", end with { Problem = "the vault file is read-only" });
         Notice("6-locked", end with { Problem = "the vault locked first", Locked = true });
         shell.Current = Destinations.Of(DestinationKind.Settings);

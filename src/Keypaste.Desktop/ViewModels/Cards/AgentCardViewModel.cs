@@ -218,6 +218,12 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>Whether the line about an expiry stands under Details or under the warning, and so needs room above it.</summary>
     internal bool HasNoteAbove => ShowsDetails || HasWarning;
 
+    /// <summary>Whether a yes gives the agent more than one value to read, so Details has room for each.</summary>
+    internal bool ReadsSeveral => Ask is { For: AskedFor.Read, Keys.Count: > 1 };
+
+    /// <summary>What stands under Details when not all of it is in view, with how many values a yes gives.</summary>
+    internal string MoreBelow => Ask.For == AskedFor.Read ? UseText.ValuesAskedFor(Ask.Keys.Count) : Strings.ScrollForTheRest;
+
     /// <summary>Whether Details shows: open, and not on the second step.</summary>
     internal bool ShowsDetails => HasDetails && DetailsOpen;
 

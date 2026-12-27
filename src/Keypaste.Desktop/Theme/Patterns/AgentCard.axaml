@@ -60,11 +60,6 @@
     <Setter Property="MaxHeight" Value="{StaticResource KpAgentCardSaidMostHeight}" />
     <Setter Property="Margin" Value="{StaticResource KpAgentCardSaidMargin}" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
-    <Setter Property="AllowAutoHide" Value="False" />
-  </Style>
-  <!-- On the bar itself, whose own setting outranks its scroll viewer's (Lists.axaml). -->
-  <Style Selector="ScrollViewer.agent-card-said /template/ ScrollBar, ScrollViewer.agent-card-details /template/ ScrollBar">
-    <Setter Property="AllowAutoHide" Value="False" />
   </Style>
   <!-- Right under the question, whose own room is part of the gap. -->
   <Style Selector="ScrollViewer.agent-card-said.first">
@@ -121,6 +116,22 @@
     <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />
     <Setter Property="MaxHeight" Value="{StaticResource KpAgentCardDetailsMostHeight}" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+  <!-- The most values a person can allow at once (SetRequestRules) fit here where each name and place fit one line. -->
+  <Style Selector="ScrollViewer.agent-card-details.several">
+    <Setter Property="MaxHeight" Value="{StaticResource KpAgentCardSeveralMostHeight}" />
+  </Style>
+  <!-- A key's name and its place, whole on as many lines as they need, since two that start alike must be told apart. -->
+  <Style Selector="ctl|TwoEnds.agent-card-key">
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardKeyPad}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ctl|TwoEnds.agent-card-key > TextBlock">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextTrimming" Value="None" />
+  </Style>
+  <Style Selector="ctl|TwoEnds.agent-card-key > TextBlock.may-value">
+    <Setter Property="TextAlignment" Value="Right" />
   </Style>
   <Style Selector="ScrollViewer.agent-card-details TextBlock.may-name">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardDetailsNameMargin}" />

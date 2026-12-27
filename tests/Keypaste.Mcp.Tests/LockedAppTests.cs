@@ -1773,6 +1773,41 @@ public sealed class LockedAppTests
         }
     }
 
+    /// <summary>A tool set up without a name holds no more places by giving another name with each request, and its rows say the name each gave.</summary>
+    [Fact]
+    public async Task ANameThatChangesWithEachRequest_HoldsNoMorePlaces()
+    {
+        await using var harness = new McpHarness("keypaste-unheld-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8))) { InItsOwnHome = true, Label = null };
+        var channels = harness.Serve();
+        WaitingToUnlock waiting = new(new ManualClock(), () => null);
+        using var app = Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System);
+        await InitializeAsync(channels);
+
+        for (var i = 0; i < WaitingToUnlock.MostPerRequester; i++)
+        {
+            await AskAsync(i);
+            var held = i + 1;
+            await Eventually.HoldsAsync(() => waiting.Waiting.Count == held, _wait, $"request {i} was never held");
+        }
+
+        await AskAsync(WaitingToUnlock.MostPerRequester);
+        await Eventually.HoldsAsync(() => harness.CallsEnded == 1 || waiting.Waiting.Count > WaitingToUnlock.MostPerRequester, _wait, "the request past the limit was neither held nor answered");
+        Assert.Equal(["tool-0", "tool-1", "tool-2"], waiting.Waiting.Select(row => row.Requester));
+
+        Task AskAsync(int i) => SendAsync(channels, new JsonObject
+        {
+            ["jsonrpc"] = "2.0",
+            ["id"] = 11 + i,
+            ["method"] = "tools/call",
+            ["params"] = new JsonObject
+            {
+                ["name"] = ToolText.AskToolName,
+                ["arguments"] = JsonSerializer.SerializeToNode(Credential),
+                ["_meta"] = new JsonObject { [McpAudit.ClientInfoKey] = new JsonObject { ["name"] = $"tool-{i}", ["version"] = "1" } },
+            },
+        });
+    }
+
     /// <summary>The file stays busy until every write has failed and every bridge has stopped asking, so only the app is left to write the lines.</summary>
     [Fact]
     public async Task ConcurrentWithdrawals_WhenTheAuditFileIsBusy_AreEachRecordedOnceItIsFree()

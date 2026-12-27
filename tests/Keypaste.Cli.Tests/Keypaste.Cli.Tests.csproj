@@ -50,6 +50,7 @@
   <ItemGroup>
     <!-- Every vault these open or create for writing takes a claim of its own. -->
     <Compile Include="../Keypaste.Core.Tests/ClaimedVault.cs" Link="ClaimedVault.cs" />
+    <Compile Include="../Keypaste.Core.Tests/TooLargeForHistory.cs" Link="TooLargeForHistory.cs" />
     <!-- A person's read-only mark on a vault, put on and taken off as the core's tests do. -->
     <Compile Include="../Keypaste.Core.Tests/ReadOnlyMark.cs" Link="ReadOnlyMark.cs" />
     <!-- Another KeePass program's edit, as the core's tests make one. -->

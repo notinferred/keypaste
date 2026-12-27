@@ -147,20 +147,21 @@ public sealed partial class ApprovalGate : IDisposable
 
     /// <summary>Asks a human to allow a terminal's edit, under the same window and slot, cooling down unanswered requests too.</summary>
     /// <param name="cooldownKeys">Each identity under which a refusal holds the next edit back.</param>
-    /// <param name="prompt">What the human is shown.</param>
+    /// <param name="prompt">Reads what the human is shown, called only once its turn has come; null withdraws the request.</param>
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
     /// <returns>The answer, which allows nothing unless <see cref="ApprovalAnswers.Releases"/> says otherwise.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="cooldownKeys"/> or <paramref name="prompt"/> is null.</exception>
-    /// <remarks>Any program can type a terminal command, so an edit nobody answered holds the next one back as a refusal does (THREATS.md T-11), unless the owner withdrew it by a lock or a reload.</remarks>
+    /// <remarks>A request refused as busy or cooling down never reads the vault, so neither its answer nor its time tells what the vault holds (THREATS.md T-43). Any program can type a terminal command, so an edit nobody answered holds the next one back as a refusal does (THREATS.md T-11), unless the owner withdrew it by a lock or a reload.</remarks>
     public ValueTask<ApprovalAnswer> AskAsync(
         IReadOnlyList<string> cooldownKeys,
-        TerminalEditPrompt prompt,
+        Func<TerminalEditPrompt?> prompt,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(cooldownKeys);
         ArgumentNullException.ThrowIfNull(prompt);
 
-        return AskPlainlyAsync(cooldownKeys, token => _channel.AskAsync(prompt, token), cancellationToken, coolUnanswered: true, asker: TerminalEdits, edit: prompt);
+        TerminalEditPrompt? shown = null;
+        return AskPlainlyAsync(cooldownKeys, token => _channel.AskAsync(shown!, token), cancellationToken, coolUnanswered: true, asker: TerminalEdits, edit: () => shown = prompt());
     }
 
     /// <summary>Asks a human to pair a browser whose code they compare, under the same window and slot as every other question.</summary>
@@ -254,7 +255,7 @@ public sealed partial class ApprovalGate : IDisposable
         bool coolUnanswered = false,
         string? asker = null,
         bool front = false,
-        TerminalEditPrompt? edit = null) =>
+        Func<TerminalEditPrompt?>? edit = null) =>
         (await AskThroughAsync(cooldownKeys, async token => Said(await ask(token).ConfigureAwait(false)), cancellationToken, coolUnanswered, asker, front, edit: edit).ConfigureAwait(false)).Answer;
 
     // Only an agent's request offers more than a yes for this once.
@@ -268,7 +269,7 @@ public sealed partial class ApprovalGate : IDisposable
         string? asker = null,
         bool front = false,
         AgentQuestion? question = null,
-        TerminalEditPrompt? edit = null)
+        Func<TerminalEditPrompt?>? edit = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -363,7 +364,14 @@ public sealed partial class ApprovalGate : IDisposable
 
             // The window starts on its turn, when its card is first shown, never while it waits.
             var deadline = Deadline.Starting(_clock, Limits.Window);
-            _asking = new Asking(question, edit, deadline, entry);
+            var change = edit?.Invoke();
+
+            if (edit is not null && change is null)
+            {
+                return new(ApprovalAnswer.Cancelled);
+            }
+
+            _asking = new Asking(question, change, deadline, entry);
 
             var outlook = new CardOutlook(question, () => late is not null && StaysOpen(asker!, earlier));
             var answer = await AskOnceAsync(token => PromptTurns.AskingAbout(entry, () => CardOutlook.Asking(outlook, () => ask(token))), deadline, entry, late is null ? null : outlook, cancellationToken).ConfigureAwait(false);

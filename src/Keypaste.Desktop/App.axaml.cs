@@ -262,7 +262,9 @@ internal sealed partial class App : Application, IDisposable
         _vaults.Locked += OnLocked;
         _vaults.NotSavedAtLock += OnNotSavedAtLock;
 
-        _session.Opened += (_, _) => UiThread.Post(() => _tray?.Refresh());
+        _session.Opened += (_, _) => RefreshTray();
+        turns.Changed += (_, _) => RefreshTray();
+        _unanswered.Changed += (_, _) => RefreshTray();
 
         InterfaceZoom.Set(_preferences.Current.ZoomPercent);
         InterfaceZoom.Changed += KeepWindowLayout;
@@ -358,7 +360,8 @@ internal sealed partial class App : Application, IDisposable
             () => _vaults?.CanLock == true,
             () => { OpenWindowAtPersonsAct(); _shell?.OpenSettings(SettingsSectionChoice.General); },
             Quit,
-            () => AppTray.Status(_vaults is { } vaults ? [.. vaults.Unlocked.Select(vault => Path.GetFileNameWithoutExtension(vaults.PathOf(vault.Session) ?? string.Empty))] : []));
+            () => AppTray.Status(_vaults is { } vaults ? [.. vaults.Unlocked.Select(vault => Path.GetFileNameWithoutExtension(vaults.PathOf(vault.Session) ?? string.Empty))] : []),
+            () => turns.Requests + _unanswered.Aside);
         _tray.Show(_preferences.StaysInTray);
         _ = FollowTrayInkAsync();
 
@@ -439,6 +442,9 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>The menu bar or tray icon <see cref="Launch"/> composed.</summary>
     internal AppTray? Tray => _tray;
+
+    /// <summary>The requests nobody answered in time, which the tray counts beside the line of cards.</summary>
+    internal UnansweredRequests? Unanswered => _unanswered;
 
     /// <summary>The requests waiting for a locked vault's unlock; none unless <see cref="Claim"/> is held, or after quitting.</summary>
     internal WaitingList? WaitingList => _waitingList;
@@ -2337,6 +2343,8 @@ internal sealed partial class App : Application, IDisposable
     }
 
     private void OnColorValuesChanged(object? sender, Avalonia.Platform.PlatformColorValues values) => _ = FollowTrayInkAsync();
+
+    private void RefreshTray() => UiThread.Post(() => _tray?.Refresh());
 
     private async Task FollowTrayInkAsync()
     {

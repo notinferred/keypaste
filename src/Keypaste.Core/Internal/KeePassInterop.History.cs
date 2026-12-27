@@ -76,7 +76,9 @@ internal sealed partial class KeePassInterop
     /// which is what <c>RestoreFromBackup</c> does, trimmed to the vault's history limits as <see cref="KeepRevision"/> trims.
     /// The entry is mutated in place, so it keeps its UUID, but <c>RestoreFromBackup</c> assigns the
     /// revision's strings, attachments, custom data, tags and auto-type: the entry becomes the revision
-    /// whole, as it does in KeePass and KeePassXC, and what it drops is in the revision just made. Since
+    /// whole, as it does in KeePass and KeePassXC, and what it drops is in the revision just made. A revision that says
+    /// nothing leaves the entry its own: all its settings where another program kept it without any custom data, and its field
+    /// types where it holds none; and a field marked Secret since stays one (<see cref="KeepTypes"/>). Since
     /// that puts back the revision's project tags, a front end first asks what <see cref="ProjectTagChange.Restoring"/>
     /// says whenever they differ from the entry's.
     /// </remarks>
@@ -107,8 +109,21 @@ internal sealed partial class KeePassInterop
 
         HiddenNotes hidden = HiddenNotesOf(pwEntry);
         FormerNames former = FormerNamesOf(pwEntry);
+        bool saysNoSettings = HoldsNoCustomData(pwEntry.History.GetAt(order[index]));
         pwEntry.RestoreFromBackup(order[index], null);
+        PwEntry replaced = pwEntry.History.GetAt(pwEntry.History.UCount - 1);
         TrimHistory(pwEntry);
+
+        if (saysNoSettings)
+        {
+            // The links to projects are settled below, and the types joined next.
+            foreach (KeyValuePair<string, string> item in replaced.CustomData.Where(item => item.Key is not (Projects.ItemIdentity.CustomDataKey or _fieldLayout)))
+            {
+                pwEntry.CustomData.Set(item.Key, item.Value);
+            }
+        }
+
+        KeepTypes(pwEntry, replaced, former);
 
         // A version KeePassXC kept holds no custom data, so a note hidden now stays hidden whatever the version says.
         WriteHiddenNotes(pwEntry, hidden.With(HiddenNotesOf(pwEntry)));
@@ -131,6 +146,51 @@ internal sealed partial class KeePassInterop
         // The restore assigned the revision's old times back.
         MarkEdited(pwEntry);
         return 1;
+    }
+
+    /// <summary>Whether a version was kept without its custom data, as KeePassXC keeps one, whatever a merge has written on it since.</summary>
+    private static bool HoldsNoCustomData(PwEntry version) =>
+        version.CustomData.All(item => item.Key is PwEntry.KeptVersionKey or PwEntry.LegacyKeptVersionKey or Projects.ItemIdentity.CustomDataKey);
+
+    /// <summary>
+    /// Gives a restored entry the types of <paramref name="replaced"/>, the entry as it was: all of them where the restored version holds
+    /// none, and otherwise a Secret somebody marked, and any other type that hides its field where the version holds the same value, under a
+    /// name the field had before too, with its protection. A type given to another value, or guessed of one, says nothing of the version's.
+    /// </summary>
+    private static void KeepTypes(PwEntry entry, PwEntry replaced, FormerNames former)
+    {
+        List<StoredField> own = ReadStored(replaced) ?? [];
+        List<StoredField>? restored = ReadStored(entry);
+        List<(StoredField Field, string Source)> hiding =
+        [
+            .. own.Select(field => (field, field.Name))
+                .Concat(own.SelectMany(field => former.Names.GetValueOrDefault(field.Name, []).Select(name => (field with { Name = name }, field.Name))))
+                .Where(pair => pair.Item1.Type is not null && !IsShown(pair.Item1) && IsHeld(entry, pair.Item1.Name))
+                .Where(pair => restored is null || IsMarkedSecret(pair.Item1) || (HoldsSameValue(pair.Item1.Name, pair.Item2) && !restored.Exists(field => field.Name == pair.Item1.Name && IsMarkedSecret(field))))
+                .DistinctBy(pair => pair.Item1.Name, StringComparer.Ordinal),
+        ];
+        List<StoredField> kept = [.. hiding.Select(pair => pair.Field), .. restored is null ? own.Where(field => !hiding.Exists(pair => pair.Field.Name == field.Name)) : []];
+
+        if (kept.Count == 0)
+        {
+            return;
+        }
+
+        List<StoredField> order = restored ?? own;
+        WriteStored(entry, [.. order.Select(field => kept.Find(type => type.Name == field.Name) is { Name: not null } type ? type : field), .. kept.Where(type => !order.Exists(field => field.Name == type.Name))]);
+        PruneLayout(entry);
+
+        foreach ((StoredField field, string source) in hiding)
+        {
+            if (replaced.Strings.Get(source) is { IsProtected: true } && entry.Strings.Get(field.Name) is { IsProtected: false } value)
+            {
+                entry.Strings.Set(field.Name, value.WithProtection(true));
+            }
+        }
+
+        static bool IsMarkedSecret(StoredField field) => field.Guessed != true && field.Type is { } token && FieldTypes.Read(token) is (FieldType.Secret, false);
+
+        bool HoldsSameValue(string name, string source) => replaced.Strings.Get(source) is { } value && entry.Strings.Get(name)!.Equals(value, false);
     }
 
     /// <summary>The raw history positions of one entry, newest first.</summary>
@@ -178,6 +238,67 @@ internal sealed partial class KeePassInterop
 
         return Locate(name) is { } found && BackUp(found.Entry.CloneDeep());
     }
+
+    /// <summary>The version the one entry with this name is now, or null when there is none.</summary>
+    /// <remarks>Its custom data is left out, since KeePassXC keeps none in the versions it writes.</remarks>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal HeldVersion? VersionOf(EntryName name, byte[] key)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (Locate(name) is not { } found)
+        {
+            return null;
+        }
+
+        using ContentDigests digests = new(key);
+        return new HeldVersion(found.Entry.Uuid.ToHexString(), digests.OfHistoryCopy(found.Entry));
+    }
+
+    /// <summary>Whether the entry is in the vault, Trash included, and is that version neither now nor in its history.</summary>
+    internal bool Lacks(HeldVersion version, byte[] key)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        List<PwEntry> entries = EntriesOf(version);
+
+        using ContentDigests digests = new(key);
+        return entries.Count > 0 && !entries.SelectMany(entry => entry.History.Append(entry)).Any(held => Is(held, version, digests));
+    }
+
+    /// <summary>Whether the one entry with the version's UUID is that version now.</summary>
+    internal bool IsCurrent(HeldVersion version, byte[] key)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using ContentDigests digests = new(key);
+        return EntriesOf(version) is [var entry] && Is(entry, version, digests);
+    }
+
+    /// <summary>The position in <see cref="ReadHistory"/>'s order of that version, whole rather than a copy kept without custom data where it has both, or null when the one entry with its UUID holds none.</summary>
+    internal int? RevisionOf(HeldVersion version, byte[] key)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (EntriesOf(version) is not [var entry])
+        {
+            return null;
+        }
+
+        using ContentDigests digests = new(key);
+        uint[] order = HistoryNewestFirst(entry);
+        List<int> held = [.. Enumerable.Range(0, order.Length).Where(index => Is(entry.History.GetAt(order[index]), version, digests))];
+        return held.Count == 0 ? null : held.OrderBy(index => HoldsNoCustomData(entry.History.GetAt(order[index]))).First();
+    }
+
+    // A file can hold one UUID twice, which the format forbids and opening does not refuse.
+    private List<PwEntry> EntriesOf(HeldVersion version)
+    {
+        PwUuid uuid = new(Convert.FromHexString(version.Uuid));
+        return [.. _database.RootGroup.GetEntries(true).Where(entry => entry.Uuid.Equals(uuid))];
+    }
+
+    private static bool Is(PwEntry entry, HeldVersion version, ContentDigests digests) => digests.OfHistoryCopy(entry).AsSpan().SequenceEqual(version.Digest);
 
     /// <summary>Keeps the entry as it is as its newest revision, then trims the history to the vault's limits (<see cref="TrimHistory"/>).</summary>
     private void KeepRevision(PwEntry entry)

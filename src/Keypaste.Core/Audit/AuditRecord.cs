@@ -126,7 +126,7 @@ public enum AuditMethod
     /// <summary>A change to an agent's settings, or to an item's kind, that gives agents nothing more, applied at once without asking.</summary>
     Narrowing = 25,
 
-    /// <summary>A terminal's edit asked for what the vault already held, so nothing was written and nobody was asked.</summary>
+    /// <summary>A terminal's edit that changed nothing, as the vault already held it or could not make it, which the person let the terminal be told; before 1.1.0, one the vault already held, answered unasked.</summary>
     Unchanged = 26,
 
     /// <summary>The request was authorized and the value asked for holds a KeePass placeholder keypaste does not fill in, so nothing was released.</summary>
@@ -199,7 +199,7 @@ public enum AuditMethod
     /// <summary>A shell's load whose asker the system did not show as keypaste started by that interactive shell, refused before anybody was asked.</summary>
     Unbound = 44,
 
-    /// <summary>A terminal was told whether an item it named exists, which released nothing else and was asked of nobody.</summary>
+    /// <summary>A terminal was told unasked whether an item it named exists, by 1.0.1 or 1.0.2; read in old lines, written no more.</summary>
     LookedUp = 45,
 
     /// <summary>A browser's password generated, or a login saved, updated, drafted, discarded or undone, on the person's click or answer in keypaste's bar in the page.</summary>

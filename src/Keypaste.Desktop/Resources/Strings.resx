@@ -453,6 +453,7 @@
   <data name="OptionalTheSetupKeyOrOtpauthLink" xml:space="preserve"><value>Optional: the setup key or otpauth:// link a site shows beside its QR code. Each code then shows on the item.</value></data>
   <data name="RemoveTheOneTimeCode" xml:space="preserve"><value>Remove the one-time code</value></data>
   <data name="RemoveTheOneTimeCodeFromThisItem" xml:space="preserve"><value>Remove the one-time code from this item? Its setup stays in the item's history.</value></data>
+  <data name="RemoveTheOneTimeCodeForGood" xml:space="preserve"><value>Remove the one-time code from this item? This vault keeps no earlier version of it, so its setup is gone for good.</value></data>
   <data name="ReplaceTheOneTimeCode" xml:space="preserve"><value>Replace the one-time code…</value></data>
   <data name="SetupKeyOrOtpauthLink" xml:space="preserve"><value>Setup key or otpauth:// link</value></data>
   <data name="SortThisList" xml:space="preserve"><value>Sort this list</value></data>
@@ -480,7 +481,7 @@
   <data name="MarkedValue" xml:space="preserve"><value>Marked {0}</value></data>
   <data name="NoProjectYetCreateOneInProjects" xml:space="preserve"><value>There's no project to move into yet. Make one in Projects, then try again.</value></data>
   <data name="ValueJoinsValueWithValue" xml:space="preserve"><value>{0} joins {1} with {2}.</value></data>
-  <data name="MovedValueIntoValue" xml:space="preserve"><value>Moved {0} from the notes of {1} into {2}. The notes as they were stay in its history.</value></data>
+  <data name="MovedValueIntoValue" xml:space="preserve"><value>Moved {0} from the notes of {1} into {2}.</value></data>
   <data name="ShowEachKey" xml:space="preserve"><value>Show each key</value></data>
   <data name="ShowEachKeyInValue" xml:space="preserve"><value>Show each key in {0}</value></data>
   <data name="StageLabel" xml:space="preserve"><value>Stage</value></data>
@@ -797,6 +798,10 @@
   <data name="FolderCountOne" xml:space="preserve"><value>{0} folder</value></data>
   <data name="SetCount" xml:space="preserve"><value>{0} sets</value></data>
   <data name="SetCountOne" xml:space="preserve"><value>{0} set</value></data>
+  <data name="RequestsWaiting" xml:space="preserve"><value>{0} requests waiting</value></data>
+  <data name="RequestsWaitingOne" xml:space="preserve"><value>{0} request waiting</value></data>
+  <data name="TrayRequestsWaiting" xml:space="preserve"><value>keypaste, {0} requests waiting</value></data>
+  <data name="TrayRequestsWaitingOne" xml:space="preserve"><value>keypaste, {0} request waiting</value></data>
   <data name="VaultsUnlocked" xml:space="preserve"><value>{0} vaults unlocked</value></data>
   <data name="VaultsUnlockedOne" xml:space="preserve"><value>{0} vault unlocked</value></data>
   <data name="BackupsKeptBeside" xml:space="preserve"><value>{0}, but {1} backups of it are kept beside it. Restore one to get the vault back.</value></data>
@@ -1213,6 +1218,7 @@
   <data name="ChooseACertificate" xml:space="preserve"><value>Choose a certificate</value></data>
   <data name="ReplaceTheCertificate" xml:space="preserve"><value>Replace the certificate…</value></data>
   <data name="FieldAddedNotice" xml:space="preserve"><value>{0} added</value></data>
+  <data name="FieldReplaced" xml:space="preserve"><value>{0} replaced</value></data>
   <data name="FieldReplacedKeptInHistory" xml:space="preserve"><value>{0} replaced · the old one is kept in History</value></data>
   <data name="CopyPublicKey" xml:space="preserve"><value>Copy public key</value></data>
   <data name="PublicKey" xml:space="preserve"><value>Public key</value></data>
@@ -1644,6 +1650,7 @@
   <data name="ShowAllKeys" xml:space="preserve"><value>Show all keys</value></data>
   <data name="FindAKey" xml:space="preserve"><value>Find a key</value></data>
   <data name="WhichKeysShow" xml:space="preserve"><value>Which keys show</value></data>
+  <data name="Environment" xml:space="preserve"><value>Environment</value></data>
   <data name="Environments" xml:space="preserve"><value>Environments</value></data>
   <data name="NewEnvironment" xml:space="preserve"><value>New environment</value></data>
   <data name="NewEnvironmentName" xml:space="preserve"><value>Name of the new environment</value></data>
@@ -1848,6 +1855,14 @@
   <data name="FollowAllAgents" xml:space="preserve"><value>Follow All agents</value></data>
   <data name="WhenIBringItUp" xml:space="preserve"><value>When I bring it up</value></data>
   <data name="Anytime" xml:space="preserve"><value>Anytime</value></data>
+  <data name="ValuesInOneRequest" xml:space="preserve"><value>Values in one request</value></data>
+  <data name="SeveralAtOnceAlwaysAsk" xml:space="preserve"><value>Several at once always ask you</value></data>
+  <data name="HowManyValuesAtOnce" xml:space="preserve"><value>How many values at once</value></data>
+  <data name="OneAtATime" xml:space="preserve"><value>One at a time</value></data>
+  <data name="UpToValue" xml:space="preserve"><value>Up to {0}</value></data>
+  <data name="ValueAskedForScroll" xml:space="preserve"><value>{0} value asked for. Scroll to see the rest.</value></data>
+  <data name="ValuesAskedForScroll" xml:space="preserve"><value>{0} values asked for. Scroll to see the rest.</value></data>
+  <data name="ScrollForTheRest" xml:space="preserve"><value>Scroll to see the rest.</value></data>
   <data name="NamesNeverValues" xml:space="preserve"><value>Names, never secret values</value></data>
   <data name="ProjectsEllipsis" xml:space="preserve"><value>Projects…</value></data>
   <data name="YouPickEllipsis" xml:space="preserve"><value>You pick…</value></data>

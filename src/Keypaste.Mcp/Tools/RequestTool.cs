@@ -40,8 +40,9 @@ internal abstract class RequestTool(ServerOptions options, BridgeVaults vaults, 
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var arguments = new ToolArguments(request.Params?.Arguments);
-        var (initialized, client) = await McpAudit.CallerAsync(request, options, cancellationToken).ConfigureAwait(false);
+        var arguments = new ToolArguments(request);
+        var (initialized, client, declared) = await McpAudit.CallerAsync(request, options, cancellationToken).ConfigureAwait(false);
+        McpAudit.Calling = declared;
         var vault = arguments.Text("vault") ?? string.Empty;
         var asker = new Asker(client, options) { Waits = arguments.Flag("wait") ?? true };
         var asked = Read(arguments, asker);
@@ -54,7 +55,7 @@ internal abstract class RequestTool(ServerOptions options, BridgeVaults vaults, 
         }
         else if (arguments.Malformed is { } malformed)
         {
-            verdict = Verdict.Invalid(malformed, "is not the type the tool's schema gives");
+            verdict = Verdict.Invalid(malformed, arguments.Problem("is not the type the tool's schema gives"));
         }
         else
         {

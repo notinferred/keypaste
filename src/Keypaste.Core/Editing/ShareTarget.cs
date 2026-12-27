@@ -84,7 +84,7 @@ public static class ShareTarget
                 return Refused(EditRefusalKind.NotFound, $"no item holds {Clean(env.ToString())}", out refusal);
 
             default:
-                var entries = string.Join(", ", holding.Select(source => EntryName.Shown(source.Entry)).Order(StringComparer.Ordinal));
+                var entries = string.Join(", ", holding.Select(source => WholeNames.Item(source.Entry)).Order(StringComparer.Ordinal));
                 return Refused(
                     EditRefusalKind.Invalid,
                     $"{Clean(env.ToString())} is on more than one item ({entries}); share it from one: keypaste share <item> --field {Clean(env.Key)}",
@@ -132,7 +132,7 @@ public static class ShareTarget
             default:
                 refusal = new EditRefusal(EditRefusalKind.Invalid, $"more than one item is called '{Clean(operand)}'; name one by its path:")
                 {
-                    Then = [.. titled.Select(entry => "  " + EntryNameSanitizer.SanitizePath(entry.Path).Text)],
+                    Then = [.. titled.Select(entry => "  " + WholeNames.Path(entry.Path))],
                 };
                 return null;
         }

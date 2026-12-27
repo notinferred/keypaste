@@ -7,7 +7,7 @@
       StackPanel.waiting-list    the list; waiting-head its label with the count beside it
       Button.waiting-row         one request, on two lines: what is asked, then who asks and when (waiting-line)
       Grid.save-end              how a save ended: its icon, then a title (save-end-title) over where it is or why it isn't (save-end-detail);
-                                 save-end-answers the buttons under one that failed
+                                 save-end-answers the buttons under one that stays
   -->
   <Style Selector="StackPanel.waiting-list">
     <Setter Property="Margin" Value="{StaticResource KpWaitingListMargin}" />

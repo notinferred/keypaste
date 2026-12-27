@@ -762,7 +762,14 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         var entry = row.Finding.Entry;
         var tag = row.Finding.Tag;
-        var write = await _session.WriteAsync(vault => vault.AddTag(entry, tag), added => added, DroppedEdit.Of(_session.Identity, entry)).ConfigureAwait(true);
+        ReplacedVersions? replaced = null;
+        var write = await _session.WriteAsync(
+            vault =>
+            {
+                replaced = ReplacedVersions.Of(vault, entry);
+                return vault.AddTag(entry, tag);
+            },
+            added => added, DroppedEdit.Of(_session.Identity, entry)).ConfigureAwait(true);
 
         if (write.Problem("restore the tag again") is { } problem)
         {
@@ -773,7 +780,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         Tell(
             write.Outcome == WriteOutcome.NothingToSave
                 ? $"{row.Entry} already has {row.Tag}."
-                : $"Put {row.Tag} back on {row.Entry}. The item as it was stays in its history.",
+                : $"Put {row.Tag} back on {row.Entry}. {(_session.HasLost(replaced) ? HistoryWords.NotKept : "The item as it was stays in its history.")}",
             write.Outcome == WriteOutcome.NothingToSave ? ToastTone.Information : ToastTone.Success);
         Check();
     }
@@ -790,7 +797,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         }
 
         var check = _check;
-        await WriteAsync(vault => vault.MoveNoteKeys(check, findings), findings.Count, stage: null).ConfigureAwait(true);
+        await WriteAsync(vault => vault.MoveNoteKeys(check, findings), findings, stage: null).ConfigureAwait(true);
     }
 
     /// <summary>Opens the choice of a project stage for an item's ticked keys, every stage of every project listed.</summary>
@@ -849,7 +856,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         try
         {
             var check = _check;
-            await WriteAsync(vault => vault.MoveNoteKeysInto(check, findings, stage.Project, stage.Environment), findings.Count, stage).ConfigureAwait(true);
+            await WriteAsync(vault => vault.MoveNoteKeysInto(check, findings, stage.Project, stage.Environment), findings, stage).ConfigureAwait(true);
         }
         catch (VaultException e)
         {
@@ -859,9 +866,16 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     private static string Shown(ProjectMembership stage) => EntryNameSanitizer.SanitizePath(stage.ToString()).Text;
 
-    private async Task WriteAsync(Func<Vault, NoteKeyMove> act, int keys, ProjectMembership? stage)
+    private async Task WriteAsync(Func<Vault, NoteKeyMove> act, IReadOnlyCollection<NoteKeyFinding> findings, ProjectMembership? stage)
     {
-        var write = await _session.WriteAsync(act, result => result.Moved).ConfigureAwait(true);
+        ReplacedVersions? replaced = null;
+        var write = await _session.WriteAsync(
+            vault =>
+            {
+                replaced = ReplacedVersions.Of(vault, findings.Select(finding => finding.Entry).Distinct());
+                return act(vault);
+            },
+            result => result.Moved).ConfigureAwait(true);
 
         if (write.Problem("move the keys again") is { } problem)
         {
@@ -883,7 +897,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             return;
         }
 
-        Tell(Moved(keys, move.Entries, stage), ToastTone.Success);
+        Tell(Moved(findings.Count, move.Entries, stage, _session.HasLost(replaced)), ToastTone.Success);
         Check();
     }
 
@@ -1246,18 +1260,20 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         return RecommendationDismissals.KeyOf(read.Vault);
     }
 
-    private string Moved(int keys, IReadOnlyList<EntryName> entries, ProjectMembership? stage)
+    private string Moved(int keys, IReadOnlyList<EntryName> entries, ProjectMembership? stage, bool isLost)
     {
         var what = UseText.Keys(keys);
+        var notes = isLost ? HistoryWords.NotKeptBy(entries.Count)
+            : entries.Count == 1 ? "The notes as they were stay in its history." : "The notes as they were stay in each item's history.";
 
         if (stage is not null)
         {
-            return UseText.MovedIntoStage(what, Named(entries[0]), Shown(stage));
+            return $"{UseText.MovedIntoStage(what, Named(entries[0]), Shown(stage))} {notes}";
         }
 
         return entries.Count == 1
-            ? $"Moved {what} from the notes of {Named(entries[0])} into protected fields. The notes as they were stay in its history."
-            : $"Moved {what} from the notes of {UseText.Items(entries.Count)} into protected fields. The notes as they were stay in each item's history.";
+            ? $"Moved {what} from the notes of {Named(entries[0])} into protected fields. {notes}"
+            : $"Moved {what} from the notes of {UseText.Items(entries.Count)} into protected fields. {notes}";
     }
 
     private string Refused(IReadOnlyList<NoteKeyRefusal> refusals)

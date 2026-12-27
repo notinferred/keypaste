@@ -1,5 +1,6 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -175,6 +176,7 @@ public sealed class AccessSentencesFileTests : IDisposable
             [.. AccessSentences.Defaults.Seen, .. Enum.GetValues<Sight>().Select(sight => new SightSentence($"s{sight}", Who.Agent("codex"), places[4], sight))],
             [.. Enum.GetValues<SuggestWhen>().Select(when => new SuggestSentence($"w{when}", Who.AllAgents, when))])
         {
+            Together = [new TogetherSentence("t1", Who.AllAgents, 1), new TogetherSentence("t2", Who.Agent("codex"), SetRequestRules.MaximumFields)],
             Vaults = [new KnownVault("v1", "0123456789abcdef", _item, "a path"), new KnownVault("v2", "k", "r", "another")],
             Stages = [new KnownStage("s", IsProduction: true), new KnownStage("t", IsProduction: false)],
         };
@@ -186,6 +188,7 @@ public sealed class AccessSentencesFileTests : IDisposable
         Assert.Equal(Order(written.Access).Select(sentence => sentence.OtherFields), Order(read.Access).Select(sentence => sentence.OtherFields));
         Assert.Equal(written.Seen, read.Seen);
         Assert.Equal(written.Suggestions, read.Suggestions);
+        Assert.Equal(written.Together, read.Together);
         Assert.Equal(written.Vaults.Select(known => (known.Id, known.Key, known.Root)), read.Vaults.Select(known => (known.Id, known.Key, known.Root)));
         Assert.Equal(written.Stages, read.Stages);
 
@@ -204,10 +207,30 @@ public sealed class AccessSentencesFileTests : IDisposable
     [InlineData("[[sight]]\nid = \"default-ask\"\nwho = \"all\"\nsight = \"never\"\n")]
     [InlineData("[[others]]\nid = \"none\"\nfields = [\"KEY\"]\n")]
     [InlineData("[[without]]\nid = \"none\"\n")]
+    [InlineData("[[together]]\nid = \"a\"\nwho = \"all\"\n")]
+    [InlineData("[[together]]\nid = \"a\"\nwho = \"all\"\nmost = 0\n")]
+    [InlineData("[[together]]\nid = \"a\"\nwho = \"all\"\nmost = 7\n")]
+    [InlineData("[[together]]\nid = \"a\"\nwho = \"all\"\nmost = \"4\"\n")]
+    [InlineData("[[together]]\nid = \"a\"\nwho = \"terminals\"\nmost = 4\n")]
     public void A_section_that_is_not_understood_refuses_the_file(string section)
     {
         File.WriteAllText(_file.Path, $"[[rules]]\nformat = 2\n\n{section}");
         Assert.False(_file.TryRead(out _, out _));
+    }
+
+    /// <summary>The control for what is refused above: a number in reach is read, and one raised by hand breaks the seal, so it never raises what an agent may ask for.</summary>
+    [Fact]
+    public void A_number_of_values_at_once_changed_by_hand_is_not_followed()
+    {
+        Change(rules => rules with { Sentences = AccessSentences.Defaults with { Together = [new TogetherSentence("t1", Who.AllAgents, 5)] } });
+        Assert.Equal(5, Read(ignored: null).Sentences.MostTogether(Who.AllAgents));
+
+        var written = File.ReadAllText(_file.Path);
+        Assert.Contains("\nmost = 5\n", written, StringComparison.Ordinal);
+        File.WriteAllText(_file.Path, written.Replace("\nmost = 5\n", "\nmost = 6\n", StringComparison.Ordinal));
+        Assert.True(_rules.TryRead(out var held, out var problem), problem);
+        Assert.NotNull(_rules.Ignored);
+        Assert.Equal(4, held.Sentences.MostTogether(Who.AllAgents));
     }
 
     /// <summary>More than the file holds is refused with a reason, and the sentences before stay.</summary>

@@ -73,6 +73,9 @@ public sealed record UnlockWait(string Token, UnlockWaitKind Kind, string Reques
     /// <summary>A browser's request, which carries what its unlock finishes; null for an agent's or a terminal's.</summary>
     public BrowserUnlockHeld? ForBrowser { get; init; }
 
+    /// <summary>What its place is counted under: its bridge or connection for an agent without a label, else <see cref="Requester"/>.</summary>
+    internal string CountedAs { get; init; } = Requester;
+
     /// <summary>A mixed lookup already has an answer. This row is informational unless the lookup is cancelled.</summary>
     internal bool IsNotice { get; init; }
 
@@ -114,7 +117,7 @@ public sealed record UnlockWaitEnded(UnlockWait Request, UnlockWaitEnd End);
 /// What a requester says of itself and of what it asked is untrusted text that goes on the unlock screen, so it is sanitized as an
 /// item's title is (THREATS.md T-1) and capped at <see cref="LongestRequester"/> and <see cref="LongestAsked"/>. A row asks nothing:
 /// it only says who waits, so a same-user program can at most put rows of its own words there, as many as
-/// <see cref="MostPerRequester"/> under one name and <see cref="MostWaiting"/> in all, past which it is refused as the prompt gate's
+/// <see cref="MostPerRequester"/> for one requester and <see cref="MostWaiting"/> in all, past which it is refused as the prompt gate's
 /// busy refuses.
 /// </para>
 /// <para>
@@ -134,7 +137,7 @@ public sealed class WaitingToUnlock
     /// <summary>The most requests waiting at once, for every vault.</summary>
     public const int MostWaiting = 12;
 
-    /// <summary>The most requests one requester, by kind and name, has waiting at once.</summary>
+    /// <summary>The most requests one requester, by kind and <see cref="UnlockWait.CountedAs"/>, has waiting at once.</summary>
     public const int MostPerRequester = 3;
 
     /// <summary>The longest requester's name shown.</summary>
@@ -244,9 +247,10 @@ public sealed class WaitingToUnlock
     /// <param name="vault">The vault that waits to be reloaded.</param>
     /// <param name="until">When it is let go, no later than <see cref="Expiry"/> from now.</param>
     /// <param name="refusal">keypaste's own words for why it was not held, or empty.</param>
+    /// <param name="countedAs">What its place is counted under, or null for its name.</param>
     /// <returns>The request held, whose <see cref="UnlockWait.Reload"/> says how its wait ends, or null.</returns>
-    internal UnlockWait? TryAddForReload(UnlockWaitKind kind, string requester, VaultIdentity vault, DateTimeOffset until, out string refusal) =>
-        TryAdd(kind, requester, vault, string.Empty, null, out refusal, reloadBy: until);
+    internal UnlockWait? TryAddForReload(UnlockWaitKind kind, string requester, VaultIdentity vault, DateTimeOffset until, out string refusal, string? countedAs = null) =>
+        TryAdd(kind, requester, vault, string.Empty, null, out refusal, reloadBy: until, countedAs: countedAs);
 
     /// <summary>Ends a request's wait for a reload; one that ended already keeps its outcome.</summary>
     /// <param name="request">The request <see cref="TryAddForReload"/> held.</param>
@@ -254,7 +258,7 @@ public sealed class WaitingToUnlock
     internal void EndForReload(UnlockWait request, UnlockWaitEnd end) => End(held => ReferenceEquals(held, request), end);
 
     /// <summary>Holds a browser's details or reserves a receipt for a bridge before admitting its request.</summary>
-    internal UnlockWait? TryAdd(UnlockWaitKind kind, string requester, VaultIdentity vault, string asked, BrowserUnlockHeld? forBrowser, out string refusal, Func<UnlockWait, bool>? reserve = null, bool notice = false, DateTimeOffset? reloadBy = null)
+    internal UnlockWait? TryAdd(UnlockWaitKind kind, string requester, VaultIdentity vault, string asked, BrowserUnlockHeld? forBrowser, out string refusal, Func<UnlockWait, bool>? reserve = null, bool notice = false, DateTimeOffset? reloadBy = null, string? countedAs = null)
     {
         ArgumentNullException.ThrowIfNull(requester);
         ArgumentNullException.ThrowIfNull(vault);
@@ -279,7 +283,7 @@ public sealed class WaitingToUnlock
                 return null;
             }
 
-            if (_waiting.Count(request => request.Kind == kind && string.Equals(request.Requester, name, StringComparison.Ordinal)) >= MostPerRequester)
+            if (_waiting.Count(request => request.Kind == kind && string.Equals(request.CountedAs, countedAs ?? name, StringComparison.Ordinal)) >= MostPerRequester)
             {
                 refusal = $"this requester already has as many requests waiting as keypaste holds for one; ask again once it is {(reloadBy is null ? "unlocked" : "reloaded")}";
                 return null;
@@ -290,6 +294,7 @@ public sealed class WaitingToUnlock
             var expires = reloadBy is { } by && by < now + Expiry ? by : now + Expiry;
             held = new UnlockWait(token, kind, name, vault.Path, vault.Key, what, expires)
             {
+                CountedAs = countedAs ?? name,
                 ForBrowser = forBrowser,
                 IsNotice = notice,
                 Reload = reloadBy is null ? null : new(TaskCreationOptions.RunContinuationsAsynchronously),

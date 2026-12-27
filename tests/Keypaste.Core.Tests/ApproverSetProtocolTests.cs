@@ -8,7 +8,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// The <c>set</c> frames: a linked set of two to four fields round-trips, anything outside its bounds is refused, and a reply carries
+/// The <c>set</c> frames: a linked set of two fields to the most the person can allow round-trips, anything outside its bounds is refused, and a reply carries
 /// every field or none, never a set cut short to fit.
 /// </summary>
 [Trait("Level", "Unit")]
@@ -117,7 +117,7 @@ public sealed class ApproverSetProtocolTests
         Assert.DoesNotContain("xxxx", Encoding.UTF8.GetString(frame), StringComparison.Ordinal);
     }
 
-    /// <summary>A grant must carry two to four fields, each with a value; a refusal must carry none.</summary>
+    /// <summary>A grant must carry two fields to the most the person can allow, each with a value; a refusal must carry none.</summary>
     /// <remarks>Each row is a grant of a and b, or a refusal of nothing, which decode, with one defect.</remarks>
     [Theory]
     [InlineData("""{"kind":"set","decision":"granted","method":1,"reason":"r","fields":[{"entry":"a","field":"p","value":"v","code_seconds":0}]}""")]
