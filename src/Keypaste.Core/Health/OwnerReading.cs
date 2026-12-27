@@ -111,7 +111,9 @@ public sealed record OwnerReading(OwnerAnswer Answer, OwnerKind? Kind, string? V
             { Attached: true } => Found(OwnerAnswer.Unlocked, reply.OwnerVersion, HealthStatus.Ok, $"{Holder(kind)} has the vault unlocked and answers", fix: null),
             { Refusal: AuditMethod.VaultLocked } => Found(OwnerAnswer.Locked, reply.OwnerVersion, HealthStatus.Note, $"{Holder(kind)} has the vault open, locked; agents are refused", "unlock it in the keypaste app"),
             { Refusal: AuditMethod.NoSession } => Found(OwnerAnswer.OtherVault, reply.OwnerVersion, HealthStatus.Fix, "the keypaste process that answered has a different vault open", elsewhere),
-            _ => Found(OwnerAnswer.NoAnswer, version: null, HealthStatus.Fix, $"{Holding(kind)} did not answer; it may be older than this keypaste", Restart),
+            { Older: OlderSide.Caller } => Found(OwnerAnswer.NoAnswer, version: null, HealthStatus.Fix, $"{Holding(kind)} is newer than this keypaste", "update this keypaste"),
+            { Older: OlderSide.App } => Found(OwnerAnswer.NoAnswer, version: null, HealthStatus.Fix, $"{Holding(kind)} is older than this keypaste", _updateOrRestart),
+            _ => Found(OwnerAnswer.NoAnswer, version: null, HealthStatus.Fix, $"{Holding(kind)} did not answer; it may be older than this keypaste", _updateOrRestart),
         };
 
         OwnerReading Found(OwnerAnswer answer, string? version, HealthStatus status, string says, string? fix) =>
@@ -130,6 +132,8 @@ public sealed record OwnerReading(OwnerAnswer Answer, OwnerKind? Kind, string? V
     internal static string ReachAgain(bool fromAdministrator) => fromAdministrator
         ? $"open a terminal that isn't run as administrator; if that doesn't help, {Restart}"
         : $"{Restart}; if that doesn't help, open a new terminal";
+
+    private const string _updateOrRestart = $"update it, or {Restart} if you already did";
 
     /// <summary>How to start the process with the vault open again.</summary>
     internal const string Restart = "quit the keypaste app and open it again";

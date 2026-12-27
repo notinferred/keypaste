@@ -498,6 +498,10 @@ public sealed class ApproverListener : IDisposable
                 return ApproverProtocol.Encode(
                     await _handler.AttachAsync(attach, connectionId, cancellationToken).ConfigureAwait(false));
 
+            // Another version's, which is refused in words its own version reads.
+            case ApproverMessageKind.Attach:
+                return ApproverProtocol.RefuseOtherVersion(frame, _handler.NameOf);
+
             case ApproverMessageKind.Names when ApproverProtocol.TryDecode(frame, out NamesRequest? names):
                 return ApproverProtocol.Encode(
                     await _handler.ListAsync(names, connectionId, cancellationToken).ConfigureAwait(false));

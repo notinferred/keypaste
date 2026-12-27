@@ -17,6 +17,8 @@ internal sealed partial class KeePassInterop
     // The same, for each field whose value an agent supplied and the person saved: that agent and the day, never the value (T-79).
     private const string _suppliedBy = "keypaste.supplied-by";
 
+    private static readonly string[] _markParts = ["agent", "client", "on", "check"];
+
     private const int _checkSaltBytes = 16;
     private const int _checkBytes = 16;
 
@@ -46,7 +48,7 @@ internal sealed partial class KeePassInterop
             return [];
         }
 
-        return [.. ReadFieldMarks(found.Entry, _suppliedBy)
+        return [.. ReadFieldMarks(found.Entry, _suppliedBy).Known
             .Where(held => Holds(found.Entry, held.Key, held.Value.Check))
             .OrderBy(held => held.Key, StringComparer.Ordinal)
             .Select(held => new FieldOrigin(held.Key, FieldOrigin.Supplied, held.Value.Mark.Agent.Length > 0 ? held.Value.Mark.Agent : held.Value.Mark.Client, held.Value.Mark.On))];
@@ -64,13 +66,13 @@ internal sealed partial class KeePassInterop
         var key = TypedKey(field);
         var check = CheckUnder(found.Entry, key, RandomNumberGenerator.GetBytes(_checkSaltBytes)) ?? throw new VaultException($"'{name.Title}' holds no {field}.");
         var marks = ReadFieldMarks(found.Entry, dataKey);
-        marks[key] = (mark, check);
+        marks.Known[key] = new FieldMark(mark, check);
         found.Entry.CustomData.Set(dataKey, WriteFieldMarks(marks));
     }
 
     /// <summary>Which of these fields, by their KeePass names, still hold the value their mark was made for.</summary>
     private static List<string> HoldingMarks(PwEntry entry, IReadOnlyList<string> names, string dataKey) =>
-        [.. ReadFieldMarks(entry, dataKey).Where(held => names.Contains(held.Key, StringComparer.Ordinal) && Holds(entry, held.Key, held.Value.Check)).Select(held => held.Key)];
+        [.. ReadFieldMarks(entry, dataKey).Known.Where(held => names.Contains(held.Key, StringComparer.Ordinal) && Holds(entry, held.Key, held.Value.Check)).Select(held => held.Key)];
 
     /// <summary>Binds these fields' marks, which held, to the values they hold now, each under its own salt, so two copies of a vault that renew one mark write the same.</summary>
     private static void RenewMarks(PwEntry entry, List<string> names, string dataKey)
@@ -84,8 +86,8 @@ internal sealed partial class KeePassInterop
 
         foreach (var name in names)
         {
-            var (mark, check) = marks[name];
-            marks[name] = (mark, CheckUnder(entry, name, Convert.FromBase64String(check.Split('.')[0]))!);
+            var held = marks.Known[name];
+            marks.Known[name] = held with { Check = CheckUnder(entry, name, Convert.FromBase64String(held.Check.Split('.')[0]))! };
         }
 
         entry.CustomData.Set(dataKey, WriteFieldMarks(marks));
@@ -99,7 +101,7 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return Locate(name) is { } found && ReadFieldMarks(found.Entry, dataKey).TryGetValue(TypedKey(field), out var held) && Holds(found.Entry, TypedKey(field), held.Check)
+        return Locate(name) is { } found && ReadFieldMarks(found.Entry, dataKey).Known.TryGetValue(TypedKey(field), out var held) && Holds(found.Entry, TypedKey(field), held.Check)
             ? held.Mark
             : null;
     }
@@ -154,40 +156,66 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    private static Dictionary<string, (TypedMark Mark, string Check)> ReadFieldMarks(PwEntry entry, string dataKey)
+    /// <summary>One field's mark, with the parts a later keypaste added to it (<see cref="LaterParts"/>).</summary>
+    private readonly record struct FieldMark(TypedMark Mark, string Check, string? Later = null);
+
+    /// <summary>An entry's marks of one kind.</summary>
+    /// <param name="Known">Each mark this version reads, by its field.</param>
+    /// <param name="Later">Every other member as it is stored (<see cref="LaterParts"/>): it names nobody here, and stays until its field is marked anew.</param>
+    private sealed record FieldMarks(Dictionary<string, FieldMark> Known, string? Later);
+
+    /// <summary>Reads an entry's marks, never failing: data that holds none, as another program may leave it, names nobody, and the next mark replaces it.</summary>
+    private static FieldMarks ReadFieldMarks(PwEntry entry, string dataKey)
     {
-        Dictionary<string, (TypedMark, string)> marks = new(StringComparer.Ordinal);
+        Dictionary<string, FieldMark> marks = new(StringComparer.Ordinal);
 
-        if (entry.CustomData.Get(dataKey) is not { Length: > 0 } text)
+        if (entry.CustomData.Get(dataKey) is { Length: > 0 } text)
         {
-            return marks;
-        }
-
-        try
-        {
-            using var document = JsonDocument.Parse(text);
-
-            foreach (var field in document.RootElement.EnumerateObject())
+            try
             {
-                if (field.Value.TryGetProperty("agent", out var agent) && agent.ValueKind == JsonValueKind.String
-                    && field.Value.TryGetProperty("client", out var client) && client.ValueKind == JsonValueKind.String
-                    && field.Value.TryGetProperty("on", out var on) && on.ValueKind == JsonValueKind.String
-                    && DateOnly.TryParseExact(on.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
-                    && field.Value.TryGetProperty("check", out var check) && check.ValueKind == JsonValueKind.String)
+                using var document = JsonDocument.Parse(text);
+
+                if (document.RootElement.ValueKind == JsonValueKind.Object)
                 {
-                    marks[field.Name] = (new TypedMark(agent.GetString()!, client.GetString()!, day), check.GetString()!);
+                    foreach (var field in document.RootElement.EnumerateObject())
+                    {
+                        if (LaterParts.NameOf(field) is { } name && MarkIn(field.Value) is { } mark)
+                        {
+                            marks[name] = mark;
+                        }
+                    }
+
+                    return new FieldMarks(marks, LaterParts.Of(document.RootElement, [.. marks.Keys]));
                 }
             }
-        }
-        catch (JsonException)
-        {
-            // A mark another program damaged names nobody; the fields it named are then decided as any other.
+            catch (JsonException)
+            {
+            }
         }
 
-        return marks;
+        return new FieldMarks(marks, null);
     }
 
-    private static string WriteFieldMarks(Dictionary<string, (TypedMark Mark, string Check)> marks)
+    private static FieldMark? MarkIn(JsonElement field)
+    {
+        try
+        {
+            return field.ValueKind == JsonValueKind.Object
+                && Text("agent") is { } agent && Text("client") is { } client && Text("check") is { } check
+                && DateOnly.TryParseExact(Text("on"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+                    ? new FieldMark(new TypedMark(agent, client, day), check, LaterParts.Of(field, _markParts))
+                    : null;
+        }
+        catch (InvalidOperationException)
+        {
+            // A text that is none, such as half a character.
+            return null;
+        }
+
+        string? Text(string part) => field.TryGetProperty(part, out var held) && held.ValueKind == JsonValueKind.String ? held.GetString() : null;
+    }
+
+    private static string WriteFieldMarks(FieldMarks marks)
     {
         var buffer = new ArrayBufferWriter<byte>();
 
@@ -195,16 +223,18 @@ internal sealed partial class KeePassInterop
         {
             writer.WriteStartObject();
 
-            foreach (var (field, (mark, check)) in marks.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            foreach (var (field, (mark, check, later)) in marks.Known.OrderBy(pair => pair.Key, StringComparer.Ordinal))
             {
                 writer.WriteStartObject(field);
                 writer.WriteString("agent", mark.Agent);
                 writer.WriteString("client", mark.Client);
                 writer.WriteString("on", mark.On.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
                 writer.WriteString("check", check);
+                LaterParts.Write(writer, later);
                 writer.WriteEndObject();
             }
 
+            LaterParts.Write(writer, marks.Known.Keys.Aggregate(marks.Later, LaterParts.Without));
             writer.WriteEndObject();
         }
 

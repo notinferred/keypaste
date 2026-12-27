@@ -12,6 +12,11 @@ namespace Keypaste.Core;
 /// </remarks>
 internal sealed class TypeLedger
 {
+    /// <summary>What a field was known by at one moment.</summary>
+    /// <param name="IsRead">Whether this computer's records had been read.</param>
+    /// <param name="Type">The type, or null for none.</param>
+    internal readonly record struct KnownType(bool IsRead, FieldType? Type);
+
     private readonly Lock _gate = new();
     private readonly Dictionary<string, FieldType> _seen = new(StringComparer.Ordinal);
     private readonly Dictionary<string, FieldType> _decided = new(StringComparer.Ordinal);
@@ -146,6 +151,61 @@ internal sealed class TypeLedger
             }
 
             _decided[key] = type;
+        }
+    }
+
+    /// <summary>What a field is known by now, for <see cref="PutBack"/> once a change of its value is undone.</summary>
+    /// <param name="item">The item's UUID as hex.</param>
+    /// <param name="field">The field's name.</param>
+    internal KnownType KnownOf(string item, string field)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(field);
+
+        lock (_gate)
+        {
+            return new KnownType(Loaded, Held(Agents.AgentRules.RecordKey(item, field)));
+        }
+    }
+
+    /// <summary>Makes a field known again as it was before a change that is undone, whatever was decided or written to the rules since.</summary>
+    /// <param name="item">The item's UUID as hex.</param>
+    /// <param name="field">The field's name.</param>
+    /// <param name="was">What it was known by then.</param>
+    /// <param name="stored">The type the vault stores for it again, which decides alone where nothing was known.</param>
+    internal void PutBack(string item, string field, KnownType was, FieldType stored)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(field);
+
+        var key = Agents.AgentRules.RecordKey(item, field);
+
+        lock (_gate)
+        {
+            _seen.Remove(key);
+            _decided.Remove(key);
+
+            if (!was.IsRead)
+            {
+                // The records may have known it as something stricter, so what they say holds.
+                Know(key, was.Type is { } seen ? FieldTypes.Stricter(stored, seen) : stored);
+                return;
+            }
+
+            var type = was.Type ?? stored;
+
+            if (!_recorded.TryGetValue(key, out var recorded))
+            {
+                Know(key, type);
+            }
+            else if (FieldTypes.Strictness(type) > FieldTypes.Strictness(recorded))
+            {
+                _seen[key] = type;
+            }
+            else if (type != FieldTypes.OfText(recorded))
+            {
+                _decided[key] = type;
+            }
         }
     }
 

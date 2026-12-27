@@ -1,4 +1,6 @@
 using System.Buffers.Text;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Keypaste.Core.Online;
@@ -201,7 +203,7 @@ public sealed class ShareCryptoTests
     [Fact]
     public void A_link_already_sealed_with_a_hidden_character_still_opens()
     {
-        const string envelope = """{"v":1,"alg":"A256GCM","kdf":{"name":"PBKDF2-SHA256","iterations":1,"salt":"AgICAgICAgICAgICAgICAg"},"iv":"AwMDAwMDAwMDAwMD","ct":"iODXqaYKW1H0cJA7ounzYFzimkbodMR6_x8_drRv2PcnkGCRf2xMg1R7c2lvn6i8Z6lBikEdmjrZx_zmcR6tmV5sADl51cJuR1xI0HreHRDECFIrZpYhMG_r1sTgBKqsEIWJ7l_PSUqcwwKz2iiTMYNFPSaekG1oYEsEd13lScEeGUFiod-ZhJxoqhyu6rXXFSs","check_iv":"BAQEBAQEBAQEBAQE","check":"NvmNcEtg96K7oR7cWp3iXA"}""";
+        const string envelope = """{"v":1,"alg":"A256GCM","kdf":{"name":"PBKDF2-SHA256","iterations":1,"salt":"AgICAgICAgICAgICAgICAg"},"iv":"AwMDAwMDAwMDAwMD","ct":"iODXqaYLW1H0cJA7ounzYFzimkbodMR6_x8_drRv2PcnkGCRf2xMg1R7c2lvn6i8Z6lBikEdmjrZx_zmcR6tmV5oCyZokps4Vl0Snj6TUxHEGWpmN5Bxbyz5wcWnHPXDDJXcsQqXEB3MtQml0iyRPZ5FXinRy-sY5ailqsnAPk986sMIZg","check_iv":"BAQEBAQEBAQEBAQE","check":"NvmNcEtg96K7oR7cWp3iXA"}""";
 
         Assert.True(ShareCrypto.TryOpen(envelope, "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE", "old\u00a0link\u00a0passphrase", out var payload, out var error), error);
         Assert.Equal("ada", Assert.Single(payload.Fields).Value);
@@ -224,8 +226,8 @@ public sealed class ShareCryptoTests
     }
 
     /// <summary>
-    /// The vector <c>tests/vectors/share-vector.json</c>, which keypaste.com's tests read too. Version 3 cases, which keypaste
-    /// seals now, must seal again to the same bytes and open with each field's type; version 1 and 2 cases, sealed before fields
+    /// The vector <c>tests/vectors/share-vector.json</c>, which keypaste.com's tests read too. Cases whose fields have types,
+    /// as keypaste seals now, must seal again to the same bytes and open with each field's type; those sealed before fields
     /// had types and still held by links that have not expired, must still open, each field typed by <see cref="ShareField.Untyped"/>.
     /// </summary>
     [Fact]
@@ -236,7 +238,7 @@ public sealed class ShareCryptoTests
 
         var cases = vector.RootElement.GetProperty("cases").EnumerateArray().ToList();
         Assert.Equal(6, cases.Count);
-        Assert.Equal([1, 1, 2, 2, 3, 3], cases.Select(sample => sample.GetProperty("payload_version").GetInt32()));
+        Assert.Equal([1, 1, 2, 2, 2, 2], cases.Select(sample => sample.GetProperty("payload_version").GetInt32()));
 
         foreach (var sample in cases)
         {
@@ -248,7 +250,7 @@ public sealed class ShareCryptoTests
             var envelope = sample.GetProperty("envelope").GetString()!;
             var key = sample.GetProperty("key").GetString()!;
 
-            if (version == ShareCrypto.PayloadVersion)
+            if (expected.GetProperty("fields")[0].TryGetProperty("type", out _))
             {
                 var resealed = ShareCrypto.Seal(
                     new SharePayload(payload.Title, [.. expected.GetProperty("fields").EnumerateArray().Select(Sealed)], created),
@@ -281,8 +283,8 @@ public sealed class ShareCryptoTests
             return version switch
             {
                 1 => ShareField.Untyped(name, value, isProtected: name == "password"),
-                2 => ShareField.Untyped(name, value, field.GetProperty("protected").GetBoolean()),
-                _ => ShareField.Declared(name, value, TypeOf(field)),
+                _ when field.TryGetProperty("type", out _) => ShareField.Declared(name, value, TypeOf(field)),
+                _ => ShareField.Untyped(name, value, field.GetProperty("protected").GetBoolean()),
             };
         }
     }
@@ -333,9 +335,31 @@ public sealed class ShareCryptoTests
         Assert.Equal(FieldType.Secret, ShareField.Declared("LINK", "sk-live-1", FieldType.Reference).Type);
     }
 
+    /// <summary>keypaste 1.0.2 takes payload version 2 alone, reads each field's name, value and whether it is protected, and masks a protected one; it never shows what this version masks.</summary>
+    [Fact]
+    public void A_link_of_every_type_reads_in_keypaste_102_with_everything_masked_here_protected()
+    {
+        List<ShareField> fields = [.. FieldTypes.All.Select(each => new ShareField(each.Token, $"value of {each.Token}", each.Type))];
+        var sealedShare = ShareCrypto.Seal(new SharePayload("t", fields, DateTimeOffset.UnixEpoch), string.Empty);
+
+        using var envelope = JsonDocument.Parse(sealedShare.Envelope);
+        var sealedBytes = Base64Url.DecodeFromChars(envelope.RootElement.GetProperty("ct").GetString()!);
+        var plaintext = new byte[sealedBytes.Length - ShareCrypto.TagBytes];
+        using (var aes = new AesGcm(HKDF.DeriveKey(HashAlgorithmName.SHA256, Base64Url.DecodeFromChars(sealedShare.Key), 32, info: Encoding.UTF8.GetBytes("keypaste share v1")), ShareCrypto.TagBytes))
+        {
+            aes.Decrypt(Base64Url.DecodeFromChars(envelope.RootElement.GetProperty("iv").GetString()!), sealedBytes.AsSpan(0, plaintext.Length), sealedBytes.AsSpan(plaintext.Length), plaintext, Encoding.UTF8.GetBytes("keypaste-share:v1:none"));
+        }
+
+        using var payload = JsonDocument.Parse(plaintext);
+        Assert.Equal(2, payload.RootElement.GetProperty("v").GetInt32());
+        Assert.Equal(
+            fields.Select(field => (field.Name, field.Value, field.Masked)),
+            payload.RootElement.GetProperty("fields").EnumerateArray().Select(field => (field.GetProperty("name").GetString()!, field.GetProperty("value").GetString()!, field.GetProperty("protected").GetBoolean())));
+    }
+
     /// <summary>A link sealed before fields had types opens with each guessed safe-first: the standard fields fixed, a protected custom field a secret, a plain one by its shape.</summary>
     [Fact]
-    public void A_version_2_link_opens_with_its_fields_guessed_safe_first()
+    public void A_link_without_types_opens_with_its_fields_guessed_safe_first()
     {
         var path = Path.Combine(VendoredWordList.RepoRoot(), "tests", "vectors", "share-vector.json");
         using var vector = JsonDocument.Parse(File.ReadAllText(path));

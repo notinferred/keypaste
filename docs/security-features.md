@@ -26,7 +26,7 @@ New in 1.1.0: settings for places, in place of rules by category and the usernam
 
 ### What agents see
 
-Agents search titles, groups, tags and websites and see each field's name and type, never a value, and item text is cleaned before an agent reads it.
+Agents search titles, groups, projects, stages, hosts and field names. A search can match and show a username only if the agent may read it without asking. Item text is cleaned before an agent reads it.
 
 **Limits →** Plain-language instructions in a title survive cleaning: [T-1](../THREATS.md#t-1--prompt-injection-through-item-names), [T-4](../THREATS.md#t-4--over-exposure-of-the-listing-surface), [T-55](../THREATS.md#t-55--a-search-maps-the-persons-infrastructure).
 

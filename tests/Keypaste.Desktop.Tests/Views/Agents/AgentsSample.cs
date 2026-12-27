@@ -2,6 +2,7 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Agents;
 using Xunit;
@@ -128,10 +129,15 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
         return new((string?)null);
     }
 
-    public ValueTask<string?> ConnectAsync(string agent, Func<LinkedAccess, AccessSentences> change)
+    public ValueTask<string?> ConnectAsync(string agent, Func<LinkedAccess, AccessSentences?> change)
     {
+        if (change(Current) is not { } sentences)
+        {
+            return new(Strings.WhatItWouldGetHasChanged);
+        }
+
         Connected.Add(agent);
-        return SaveAsync(change);
+        return SaveAsync(_ => sentences);
     }
 
     public bool HasUnnamed { get; set; }

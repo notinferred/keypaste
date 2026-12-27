@@ -161,6 +161,9 @@ public sealed record AttachReply(string? Session, AuditMethod? Refusal, string R
     /// </summary>
     public IReadOnlyList<string>? BrowserFeatures { get; init; }
 
+    /// <summary>For a refusal because the two speak different versions, which side is the older one; otherwise null.</summary>
+    public OlderSide? Older { get; init; }
+
     /// <summary>A connection attached to a session.</summary>
     /// <param name="session">The session's identifier.</param>
     /// <returns>The reply.</returns>

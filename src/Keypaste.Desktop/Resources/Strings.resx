@@ -1957,6 +1957,15 @@
   <data name="RepairToolValue" xml:space="preserve"><value>Repair {0}</value></data>
   <data name="ValueIsSetUpNotInThisVault" xml:space="preserve"><value>{0} is set up on this computer.
 This vault shows it nothing until you connect it.</value></data>
+  <data name="ValueWouldGetWhatOtherToolsGet" xml:space="preserve"><value>In this vault, {0} would get what your other tools get:</value></data>
+  <data name="ValueWouldGetWhatAllAgentsGet" xml:space="preserve"><value>In this vault, {0} would get what all agents get:</value></data>
+  <data name="ValueWithoutAskingForValue" xml:space="preserve"><value>{0} without asking: {1}</value></data>
+  <data name="ValueIfYouAllowItForValue" xml:space="preserve"><value>{0} if you allow it: {1}</value></data>
+  <data name="UseKeys" xml:space="preserve"><value>Use keys</value></data>
+  <data name="AskEachTime" xml:space="preserve"><value>Ask each time</value></data>
+  <data name="SameAsYourOtherTools" xml:space="preserve"><value>Same as your other tools</value></data>
+  <data name="SameAsAllAgents" xml:space="preserve"><value>Same as all agents</value></data>
+  <data name="WhatItWouldGetHasChanged" xml:space="preserve"><value>Not connected: what this tool would get has just changed. Look again, then connect it.</value></data>
   <data name="ValuesOwnQuestion" xml:space="preserve"><value>{0}’s own question</value></data>
   <data name="WhatItCanUseEndsInEveryVault" xml:space="preserve"><value>What it can use without asking ends, in every vault.
 What you set to Never stays.

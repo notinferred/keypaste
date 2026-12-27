@@ -23,7 +23,7 @@ namespace Keypaste.Cli.Commands;
 internal static class AgentsCommand
 {
     private const string _verb = "keypaste agents";
-    private const string _noAnswer = "the keypaste app did not answer; it may be older than this keypaste";
+    private const string _noAnswer = OlderSides.NoAnswer;
 
     private static readonly Argument<string> _agent = Syntax.Operand("agent", "the agent's name, as the app's Agents page shows it");
 

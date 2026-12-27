@@ -247,7 +247,7 @@ public sealed class ApproverClient : IAsyncDisposable
 
         var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
 
-        return ApproverProtocol.Decoded<AttachReply>(frame, ApproverProtocol.TryDecode);
+        return ApproverProtocol.Decoded<AttachReply>(frame, ApproverProtocol.TryDecode) ?? (frame is null ? null : ApproverProtocol.FromOtherVersion(frame, request));
     }
 
     /// <summary>Asks for the entry names an agent may be shown.</summary>

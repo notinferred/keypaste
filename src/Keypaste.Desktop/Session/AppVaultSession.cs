@@ -2282,7 +2282,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         try
         {
-            return await queued.ConfigureAwait(true);
+            // Always later, never at once, since a write that ended already would be over before its asker could show it as running.
+            return await queued.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.ForceYielding);
         }
         finally
         {

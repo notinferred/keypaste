@@ -27,8 +27,18 @@ public sealed record ShareAddress(Uri Endpoint, string Id, string Key)
     /// </summary>
     /// <param name="link">The link as given.</param>
     /// <param name="address">Where it points, on success.</param>
-    public static bool TryRead(string link, [NotNullWhen(true)] out ShareAddress? address)
+    public static bool TryRead(string link, [NotNullWhen(true)] out ShareAddress? address) => TryRead(link, out address, out var newer) && !newer;
+
+    /// <summary>Whether a link is one only a later keypaste opens, since it holds more than this version reads: told from the link alone, so no service is asked and no view is used.</summary>
+    /// <param name="link">The link as given.</param>
+    public static bool IsNewer(string link) => TryRead(link, out _, out var newer) && newer;
+
+    /// <summary>What a link a later keypaste made is told, as the end of a sentence.</summary>
+    public const string NewerRule = "this link was made by a newer keypaste; update keypaste to open it";
+
+    private static bool TryRead(string link, [NotNullWhen(true)] out ShareAddress? address, out bool newer)
     {
+        newer = false;
         ArgumentNullException.ThrowIfNull(link);
 
         address = null;
@@ -44,7 +54,7 @@ public sealed record ShareAddress(Uri Endpoint, string Id, string Key)
             text = handed.Secret;
         }
 
-        if (!ShareLink.TryParse(text, out var id, out var key)
+        if (!ShareLink.TryParse(text, out var id, out var key, out newer)
             || !Uri.TryCreate(text, UriKind.Absolute, out var uri)
             || uri.UserInfo.Length > 0
             || !ShareEndpoint.TryParseRecorded(uri.GetLeftPart(UriPartial.Authority), out var origin))
@@ -115,6 +125,9 @@ public sealed record ShareOpened(ShareOpenEnd End, SharePayload? Payload, int? V
 {
     /// <summary>When the service stops serving it, as its status said, or null.</summary>
     public DateTimeOffset? ExpiresAt { get; init; }
+
+    /// <summary>Whether only a later keypaste can read what it holds, so asking again here would only spend another view.</summary>
+    public bool NeedsUpdate { get; init; }
 
     /// <summary>Whether this ask spent a view.</summary>
     public ShareViewSpent Spent { get; init; }
@@ -289,6 +302,11 @@ public sealed class ShareOpener(ShareClient client, AccountStore? accounts = nul
                 : new ShareOpened(ShareOpenEnd.WrongPassphrase, null, left, WrongPassphraseMessage) { Spent = ShareViewSpent.Yes, SharedBy = held.SharedBy, Held = held };
         }
 
+        if (error == ShareCrypto.NewerPayload)
+        {
+            return new ShareOpened(ShareOpenEnd.Failed, null, left, left == 0 ? _newerAndLast : _newer) { Spent = ShareViewSpent.Yes, SharedBy = held.SharedBy, NeedsUpdate = true };
+        }
+
         return new ShareOpened(ShareOpenEnd.Failed, null, left, error + (left == 0 ? "; opening it used its last view, so the link won't open again" : "; opening it used one of its views"))
         { Spent = ShareViewSpent.Yes, SharedBy = held.SharedBy };
     }
@@ -301,6 +319,10 @@ public sealed class ShareOpener(ShareClient client, AccountStore? accounts = nul
 
     /// <summary>What a front end says when the passphrase does not open what an open fetched.</summary>
     public const string WrongPassphraseMessage = "that passphrase does not open this link; try it again, which uses no more views";
+
+    private const string _newer = "this link was made by a newer keypaste; update keypaste, then open it again, since opening it here used one of its views";
+
+    private const string _newerAndLast = "this link was made by a newer keypaste, and opening it here used its last view; update keypaste and ask its sender for a new link";
 
     private const string _noViewUsed = "; no view was used";
 

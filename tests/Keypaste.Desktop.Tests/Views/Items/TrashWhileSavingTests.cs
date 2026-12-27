@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Items;
@@ -223,8 +224,12 @@ public sealed class TrashWhileSavingTests
     });
 
     /// <summary>A key held down answers once: Return on a refused delete tries again, and Escape clears the search behind, only when pressed again.</summary>
-    [Fact]
-    public Task A_held_key_answers_once() => HeadlessSession.On(() =>
+    /// <param name="endsBeforeSeenFrom">The hold from which each save ends before the window's busy thread gets to wait for it; 3 for neither.</param>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public Task A_held_key_answers_once(int endsBeforeSeenFrom) => HeadlessSession.On(() =>
     {
         using var shell = WithTrash();
         shell.Shell.SearchBar.Text = "github";
@@ -232,7 +237,24 @@ public sealed class TrashWhileSavingTests
         var trash = Ask(shell, empties: false);
         var file = new FileInfo(shell.Session.VaultPath!) { IsReadOnly = true };
         var saves = 0;
+        var started = 0;
+        var hold = 1;
         trash.PropertyChanged += (_, e) => saves += e.PropertyName == nameof(TrashViewModel.IsErasing) && trash.IsErasing ? 1 : 0;
+        shell.Session.WritingChanged += (_, _) =>
+        {
+            if (!shell.Session.IsWriting)
+            {
+                return;
+            }
+
+            started++;
+
+            if (hold >= endsBeforeSeenFrom)
+            {
+                var save = (Task)typeof(AppVaultSession).GetField("_queuedWrites", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(shell.Session)!;
+                Assert.True(save.Wait(_timeout, TestContext.Current.CancellationToken));
+            }
+        };
 
         try
         {
@@ -243,8 +265,10 @@ public sealed class TrashWhileSavingTests
             Hold(PhysicalKey.Enter);
             Assert.True(trash.HasError);
             Assert.Equal(1, saves);
+            hold = 2;
             Hold(PhysicalKey.Enter);
             Assert.Equal(2, saves);
+            Assert.Equal(2, started);
         }
         finally
         {

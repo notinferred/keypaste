@@ -651,11 +651,112 @@ public sealed class AgentsViewModelTests
         Assert.Empty(on.Connected);
         Assert.Null(clipboard.Content);
 
-        using ConnectAgentViewModel repair = new(on, on, countdown, () => { }, new ConnectedAgent(AgentsSample.Claude, AgentsSample.Claude, AgentPresence.NotLoaded));
+        using ConnectAgentViewModel repair = new(on, on, countdown, on.Clock, () => { }, new ConnectedAgent(AgentsSample.Claude, AgentsSample.Claude, AgentPresence.NotLoaded));
         await repair.Looking;
         await repair.ConnectCommand.ExecuteAsync(null);
         Assert.Equal(["repair Claude Code"], on.Asked);
         Assert.Empty(repair.Problem);
+    }
+
+    /// <summary>However the second tool is connected, it asks each time unless the person picks the same, and nothing is kept before the press.</summary>
+    [Theory]
+    [InlineData("run", false)]
+    [InlineData("run", true)]
+    [InlineData("copy", false)]
+    [InlineData("copy", true)]
+    [InlineData("prompt", false)]
+    [InlineData("by hand", false)]
+    [InlineData("by hand", true)]
+    [InlineData("here", false)]
+    [InlineData("here", true)]
+    public async Task A_second_tool_is_offered_what_the_first_has_and_asks_until_the_same_is_picked(string way, bool isTheSame)
+    {
+        using AgentsSample on = new() { NotConnectedHere = way == "here" ? ["cursor"] : [], KeysNotSecret = 1 };
+        on.WithClaude().Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock);
+        FakeClipboard clipboard = new();
+        using ClipboardCountdown countdown = new(clipboard, on.Clock);
+        using AgentsViewModel screen = new(on, on, countdown, on.Clock, () => { });
+        screen.StartConnectCommand.Execute(null);
+        var sheet = screen.Connect!;
+        sheet.Tiles.Single(tile => tile.Name == (way switch { "by hand" => "Another", "prompt" => "Codex", _ => "Cursor" })).IsTaken = true;
+        var name = way switch { "by hand" => "my-helper", "prompt" => "codex", _ => "cursor" };
+
+        if (way != "here")
+        {
+            Assert.False(sheet.OffersMore);
+            sheet.ContinueCommand.Execute(null);
+        }
+
+        if (way == "by hand")
+        {
+            Assert.False(sheet.OffersMore);
+            sheet.Name = AgentsSample.Claude;
+            Assert.False(sheet.OffersMore);
+            sheet.Name = name;
+        }
+
+        Assert.Equal(["Use keys without asking: keypaste-services dev, until lock", "Read values without asking: Keys marked not secret"], sheet.More);
+        Assert.EndsWith("would get what your other tools get:", sheet.MoreWords, StringComparison.Ordinal);
+        Assert.Equal([("Ask each time", true), ("Same as your other tools", false)], sheet.MoreTiles.Select(tile => (tile.Name, tile.IsTaken)));
+        var before = on.Current.Sentences;
+
+        if (isTheSame)
+        {
+            sheet.MoreTiles[1].IsTaken = true;
+            Assert.False(sheet.MoreTiles[0].IsTaken);
+        }
+
+        Assert.Same(before, on.Current.Sentences);
+        await (way switch { "here" => sheet.ConnectHereCommand, "run" => sheet.ConnectCommand, "prompt" => sheet.CopyPromptCommand, _ => sheet.CopyLinesCommand }).ExecuteAsync(null);
+
+        Assert.Null(screen.Sheet);
+        Assert.Equal([name], on.Connected);
+        Assert.Equal(isTheSame ? AccessRule.Allow : AccessRule.Ask, Decided(Who.Agent(name)));
+        Assert.Equal(AccessRule.Allow, Decided(Who.Agent(AgentsSample.Claude)));
+        Assert.Equal(isTheSame, before.Access.SequenceEqual(on.Current.Sentences.Access));
+
+        AccessRule Decided(Who who) => new AgentAsk(who, who.Name!, AskedFor.Command, [on.Database]) { In = on.Access.Place(AgentsSample.Services, "dev"), What = "npm run migrate" }.Decide(on.Current, AgentsSample.Now).Answer;
+    }
+
+    /// <summary>The same was picked for what the sheet showed: more of it asks again, and more than was shown connects nothing.</summary>
+    [Fact]
+    public async Task What_changes_while_the_sheet_is_open_is_shown_and_never_given_untold()
+    {
+        using AgentsSample on = new() { NotConnectedHere = ["cursor"] };
+        on.WithClaude();
+        using var screen = Screen(on);
+        screen.OpenConnect("cursor");
+        var sheet = screen.Connect!;
+        Assert.False(sheet.OffersMore);
+
+        // Said without the screen being told, as a card's answer a moment before the press is.
+        on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, new AccessPlace { Vault = on.Current.Vault }, null, AccessRule.Allow)));
+        await sheet.ConnectHereCommand.ExecuteAsync(null);
+        Assert.Empty(on.Connected);
+        Assert.Equal(Strings.WhatItWouldGetHasChanged, sheet.Problem);
+        Assert.True(sheet.OffersMore);
+
+        sheet.MoreTiles[1].IsTaken = true;
+        on.Keep(Who.AllAgents, "dev", AccessRule.Allow);
+        Assert.Equal(2, sheet.More.Count);
+        Assert.True(sheet.MoreTiles[0].IsTaken);
+        await sheet.ConnectHereCommand.ExecuteAsync(null);
+        Assert.Equal(["cursor"], on.Connected);
+        Assert.False(new ConnectingAccess(on.Current, Who.Agent("cursor"), AgentsSample.Now, _ => null).IsMore);
+    }
+
+    /// <summary>No other tool may follow all agents, and then the choice says whose settings they are; a repair chooses nothing.</summary>
+    [Fact]
+    public async Task What_no_other_tool_gets_is_said_to_be_all_agents()
+    {
+        using AgentsSample on = new() { NotConnectedHere = ["cursor"] };
+        on.WithClaude().Keep(Who.AllAgents, "dev", AccessRule.Allow).Keep(Who.Agent(AgentsSample.Claude), "dev", AccessRule.Ask);
+        using var screen = Screen(on);
+        screen.OpenConnect("cursor");
+        Assert.Equal(("In this vault, Cursor would get what all agents get:", "Same as all agents"), (screen.Connect!.MoreWords, screen.Connect.MoreTiles[1].Name));
+        screen.Repair(on.Agents[0]);
+        await screen.Connect!.Looking;
+        Assert.False(screen.Connect.OffersMore);
     }
 
     [Fact]

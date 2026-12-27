@@ -1105,4 +1105,12 @@ public sealed class ShareVerbTests : IDisposable
         _cli.AssertExit(ExitCode.UsageError, Open("https://example.org/", "--reveal"));
         Assert.Contains(ShareAddress.LinkRule, _cli.Err, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Open_says_to_update_for_a_link_a_newer_keypaste_made_and_asks_no_service()
+    {
+        _cli.AssertExit(ExitCode.UsageError, Open($"https://share.keypaste.com/#{new string('A', 22)}.{new string('A', 43)}.3", "--reveal"));
+        Assert.Equal("keypaste share open: this link was made by a newer keypaste; update keypaste to open it", _cli.Err.Trim());
+        Assert.Empty(_server.Requests);
+    }
 }

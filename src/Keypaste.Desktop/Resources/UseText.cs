@@ -1316,6 +1316,26 @@ internal static class UseText
     /// <summary>What a vault does with a tool that is set up and not connected in it.</summary>
     internal static string IsSetUpNotHere(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ValueIsSetUpNotInThisVault, tool);
 
+    /// <summary>What stands over the lines of what a tool would get here.</summary>
+    /// <param name="tool">The tool.</param>
+    /// <param name="isAsOthers">Whether another tool gets the same.</param>
+    internal static string WouldGet(string tool, bool isAsOthers) => string.Format(CultureInfo.CurrentCulture, isAsOthers ? Strings.ValueWouldGetWhatOtherToolsGet : Strings.ValueWouldGetWhatAllAgentsGet, tool);
+
+    /// <summary>One thing a tool would get: <c>Use without asking: Development, until lock</c>.</summary>
+    /// <param name="row">What it may do there.</param>
+    /// <param name="now">The time, whose offset is the person's.</param>
+    internal static string Gets(AccessRow row, DateTimeOffset now)
+    {
+        // A page's first row for reading or a change is headed by what is done, and is about everything.
+        var place = Word.Join(row is { IsGeneral: true, Kinds.Count: 0 } && row.Actions != AccessActions.Use ? SettingWords.Place(row.Place) : row.Name);
+        var way = row.Answer == AccessRule.Allow ? Strings.ValueWithoutAskingForValue : Strings.ValueIfYouAllowItForValue;
+        var words = string.Format(CultureInfo.CurrentCulture, way, row.Actions == AccessActions.Use ? Strings.UseKeys : SettingWords.Action(row.Actions), place);
+        return string.Join(", ", new[] { words, row.Except, row.EndWords(now) }.Where(part => part.Length > 0));
+    }
+
+    /// <summary>That a tool reads keys marked not secret.</summary>
+    internal static string ReadsMarked => string.Format(CultureInfo.CurrentCulture, Strings.ValueWithoutAskingForValue, SettingWords.Action(AccessActions.Read), Strings.KeysMarkedNotSecret);
+
     /// <summary>The question a tool asks by itself.</summary>
     internal static string OwnQuestionOf(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ValuesOwnQuestion, tool);
 

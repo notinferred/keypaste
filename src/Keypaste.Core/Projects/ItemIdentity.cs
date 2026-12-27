@@ -23,6 +23,28 @@ internal enum LinkState
 /// <param name="State">What the link says.</param>
 internal sealed record ItemLink(string Project, string Stage, string Tag, LinkState State)
 {
+    private readonly LinkState _state = State;
+
+    /// <summary>What the link says. Said anew, it takes the place of a state a later keypaste wrote.</summary>
+    public LinkState State
+    {
+        get => _state;
+        init
+        {
+            _state = value;
+            UnknownState = null;
+        }
+    }
+
+    /// <summary>The state as a later keypaste wrote it, in JSON, while <see cref="State"/> is the <see cref="LinkState.Ask"/> one this version doesn't know reads as; otherwise null.</summary>
+    internal string? UnknownState { get; init; }
+
+    /// <summary>The link's other parts a later keypaste added (<see cref="LaterParts"/>).</summary>
+    internal string? Later { get; init; }
+
+    /// <summary>Whether another link says the same, two states this version doesn't know compared as written.</summary>
+    internal bool SaysAs(ItemLink other) => State == other.State && string.Equals(UnknownState, other.UnknownState, StringComparison.Ordinal);
+
     /// <summary>Whether another link is to the same stage by the same tag, whatever either says.</summary>
     internal bool IsAt(ItemLink other) =>
         string.Equals(Project, other.Project, StringComparison.Ordinal) && string.Equals(Stage, other.Stage, StringComparison.Ordinal) && string.Equals(Tag, other.Tag, StringComparison.Ordinal);
@@ -44,9 +66,12 @@ internal sealed record ItemIdentity(string Item, long Number, IReadOnlyList<Item
     /// <summary>The entry's custom data holding it.</summary>
     internal const string CustomDataKey = "keypaste.identity";
 
+    /// <summary>The parts of the whole a later keypaste added (<see cref="LaterParts"/>).</summary>
+    internal string? Later { get; init; }
+
     private static readonly (LinkState State, string Name)[] _states = [(LinkState.Member, "member"), (LinkState.Left, "left"), (LinkState.Ask, "ask")];
 
-    /// <summary>Reads the stored form. Text that is not one reads as links to nothing, and a state this version doesn't know as <see cref="LinkState.Ask"/>.</summary>
+    /// <summary>Reads the stored form. Text that is not one reads as links to nothing, and a state this version doesn't know as <see cref="LinkState.Ask"/>, kept as written with every other unknown part.</summary>
     /// <param name="stored">The stored value, or null when the entry keeps none.</param>
     /// <returns>The links, or null when the entry keeps none.</returns>
     internal static ItemIdentity? Read(string? stored)
@@ -79,15 +104,20 @@ internal sealed record ItemIdentity(string Item, long Number, IReadOnlyList<Item
                     {
                         var state = Text(link, "state");
                         var known = Array.FindIndex(_states, each => string.Equals(each.Name, state, StringComparison.Ordinal));
-                        links.Add(new ItemLink(Text(link, "project"), stage, Text(link, "tag"), known < 0 ? LinkState.Ask : _states[known].State));
+                        links.Add(new ItemLink(Text(link, "project"), stage, Text(link, "tag"), known < 0 ? LinkState.Ask : _states[known].State)
+                        {
+                            UnknownState = known < 0 && link.TryGetProperty("state", out var unknown) && unknown.GetRawText() is { Length: <= LaterParts.MaxLength } written ? written : null,
+                            Later = LaterParts.Of(link, "project", "stage", "tag", "state"),
+                        });
                     }
                 }
             }
 
-            return new ItemIdentity(Text(root, "item"), number, links);
+            return new ItemIdentity(Text(root, "item"), number, links) { Later = LaterParts.Of(root, "item", "n", "in") };
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
         {
+            // A text that is none, such as half a character, is the InvalidOperationException.
             return new ItemIdentity(string.Empty, 0, []);
         }
 
@@ -114,11 +144,23 @@ internal sealed record ItemIdentity(string Item, long Number, IReadOnlyList<Item
                 writer.WriteString("project", link.Project);
                 writer.WriteString("stage", link.Stage);
                 writer.WriteString("tag", link.Tag);
-                writer.WriteString("state", _states.First(each => each.State == link.State).Name);
+
+                if (link.UnknownState is { } unknown)
+                {
+                    writer.WritePropertyName("state");
+                    writer.WriteRawValue(unknown);
+                }
+                else
+                {
+                    writer.WriteString("state", _states.First(each => each.State == link.State).Name);
+                }
+
+                LaterParts.Write(writer, link.Later);
                 writer.WriteEndObject();
             }
 
             writer.WriteEndArray();
+            LaterParts.Write(writer, Later);
             writer.WriteEndObject();
         }
 
@@ -129,7 +171,7 @@ internal sealed record ItemIdentity(string Item, long Number, IReadOnlyList<Item
     /// The links of an item both copies of a vault hold, whichever is merged into which. The higher number wins where only one copy's
     /// links changed since <paramref name="shared"/>, and links equal but for undated ones are joined; a link the copies state
     /// differently asks. A number that went down where one copy descends from the other shows links another app put back or wiped, so
-    /// they ask too.
+    /// they ask too. What a later keypaste added to them is the merge's to join (<see cref="LaterHeld.Merged"/>).
     /// </summary>
     /// <param name="chosen">The item in the copy whose tags the merge took, as that copy held it.</param>
     /// <param name="other">The item in the other copy.</param>
@@ -164,7 +206,7 @@ internal sealed record ItemIdentity(string Item, long Number, IReadOnlyList<Item
             Number = number + 1,
             Links =
             [
-                .. mine.Links.Select(link => theirs.Links.FirstOrDefault(link.IsAt) is { } same && same.State != link.State && theirs.Number > shared ? link with { State = LinkState.Ask } : link),
+                .. mine.Links.Select(link => theirs.Links.FirstOrDefault(link.IsAt) is { } same ? JoinedLink(link, same, asks: theirs.Number > shared) : link),
                 .. theirs.Links.Where(link => !mine.Links.Any(link.IsAt)).Select(link => link with { State = LinkState.Left }),
             ],
         };
@@ -175,16 +217,20 @@ internal sealed record ItemIdentity(string Item, long Number, IReadOnlyList<Item
             return later with
             {
                 Item = chosen.Uuid,
-                Links = [.. links.Concat(later.Links.Where(link => !links.Any(link.IsAt))).Select(link => link with { State = link.Named is { } named && tagged.Contains(named) ? LinkState.Ask : LinkState.Left })],
+                Links = [.. links.Select(link => later.Links.FirstOrDefault(link.IsAt) is { } same ? JoinedLink(link, same, asks: false) : link).Concat(later.Links.Where(link => !links.Any(link.IsAt))).Select(link => link with { State = link.Named is { } named && tagged.Contains(named) ? LinkState.Ask : LinkState.Left })],
             };
         }
     }
+
+    /// <summary>One link as two copies hold it: it asks where they say different things and <paramref name="asks"/>.</summary>
+    private static ItemLink JoinedLink(ItemLink link, ItemLink same, bool asks) =>
+        link.SaysAs(same) || !asks ? link : link with { State = LinkState.Ask };
 
     private static ItemIdentity Joined(string item, ItemIdentity one, ItemIdentity other, long number) => new(
         string.Equals(one.Item, item, StringComparison.OrdinalIgnoreCase) ? other.Item : one.Item,
         number,
         [
-            .. one.Links.Select(link => other.Links.FirstOrDefault(link.IsAt) is { } same && same.State != link.State ? link with { State = LinkState.Ask } : link),
+            .. one.Links.Select(link => other.Links.FirstOrDefault(link.IsAt) is { } same ? JoinedLink(link, same, asks: true) : link),
             .. other.Links.Where(link => !one.Links.Any(link.IsAt)),
         ]);
 
@@ -263,7 +309,7 @@ internal sealed record IdentifiedItem(string Uuid, IReadOnlyList<string> Tags, I
                 .Select(same => (long?)same.Key).Min();
             return forked is not { } since
                 ? []
-                : [.. EarlierIdentities.Where(earlier => earlier.Number >= since).SelectMany(earlier => earlier.Links).Where(link => !held.Links.Any(link.IsAt)).Select(link => link with { State = LinkState.Left }).Distinct()];
+                : [.. EarlierIdentities.Where(earlier => earlier.Number >= since).SelectMany(earlier => earlier.Links).Where(link => !held.Links.Any(link.IsAt)).Select(link => link with { State = LinkState.Left }).DistinctBy(link => (link.Project, link.Stage, link.Tag))];
         }
     }
 }

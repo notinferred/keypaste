@@ -260,6 +260,11 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
             return new EntryNameListing(VaultAvailability.NoSession, [], ToolText.NoVault, true);
         }
 
+        if (reply is null && refusal is { Older: { } older })
+        {
+            return new EntryNameListing(VaultAvailability.Failed, [], ToolText.Older(older), true);
+        }
+
         if (outcome == ApproverOutcome.Refused)
         {
             return refusal?.Refusal == AuditMethod.VaultLocked

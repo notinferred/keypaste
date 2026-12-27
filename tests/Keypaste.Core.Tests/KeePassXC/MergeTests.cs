@@ -53,6 +53,39 @@ public sealed class MergeTests
         Assert.Null(Merge(open).LeftBehind);
     }
 
+    /// <summary>KeePassXC's edit keeps the version both copies share without its hidden data; the other copy still tells that it alone changed the type.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_type_a_later_keypaste_gave_stays_beside_KeePassXCs_edit_of_a_copy(bool editedCopyIsTheVault)
+    {
+        using var file = Seeded();
+
+        using (var vault = file.Open())
+        {
+            vault.SetFields(_stripe, [new FieldWrite("Phrase", "made up words", Type: FieldType.Secret)]);
+            vault.Save();
+        }
+
+        var copy = Path.Combine(file.Directory_, "vault (conflicted copy 2026-11-09 120000).kdbx");
+        File.Copy(file.Path_, copy);
+        var (edited, typed) = editedCopyIsTheVault ? (file.Path_, copy) : (copy, file.Path_);
+        ForeignEdit.Apply(typed, KeePassXcCli.Password, "stripe", DateTime.UtcNow.AddSeconds(2), entry =>
+            entry.CustomData.Set("keypaste.fields", entry.CustomData.Get("keypaste.fields").Replace("\"secret\"", "\"seed-phrase\"", StringComparison.Ordinal)));
+        KeePassXcCli.Run("edit", edited, "work/stripe", "-u", "kpxc-user");
+
+        using (var open = file.Open())
+        {
+            var merged = open.MergeConflictedCopy(copy, save: true);
+            merged.Copy?.Dispose();
+            Assert.Equal(VaultMergeSaveOutcome.Saved, merged.Outcome);
+        }
+
+        AssertReads(file, "work/stripe", "UserName", "kpxc-user");
+        Assert.Contains("\"seed-phrase\"", ForeignEdit.Read(file.Path_, KeePassXcCli.Password, database =>
+            database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe("Title") == "stripe").CustomData.Get("keypaste.fields")), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void KeePassXCs_save_keeps_the_count_of_keypastes_saves_and_the_merged_save_counts_on_from_it()
     {

@@ -72,6 +72,13 @@ public sealed class MergeNoticeTests
             MergeNotice.Saved(kept));
     }
 
+    /// <summary>A version that held more of a later keypaste's data than the merge took over is named, whichever side it was on.</summary>
+    [Theory]
+    [InlineData(true, "GitHub's older copy is in its History.")]
+    [InlineData(false, "Changed on both sides, so the copy's version is only in the history: GitHub.")]
+    public void A_merged_copy_names_an_item_whose_earlier_version_held_more_than_was_taken_over(bool copyIsCurrent, string said) =>
+        Assert.Equal(said, MergeNotice.DifferencesOfConflictedCopy(new VaultMergeReport(true, [new MergeConflict(new EntryName(string.Empty, "GitHub"), copyIsCurrent) { LeftOut = true }], [], [])));
+
     /// <summary>A smart group both copies changed is named in the notice, which stays, since the earlier version is lost.</summary>
     [Fact]
     public void A_smart_group_both_copies_changed_is_named_and_the_notice_stays()

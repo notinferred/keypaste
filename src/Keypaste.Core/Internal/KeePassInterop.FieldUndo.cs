@@ -22,14 +22,15 @@ internal sealed partial class KeePassInterop
         return Locate(name) is { Entry: var entry }
             ? new FieldState(field, Second(entry.LastModificationTime), DigestOfField(entry, field), FieldsOf(entry), HiddenNotesOf(entry).Names.Contains(field), entry.CustomData.Get(ItemKinds.CustomDataKey))
             {
-                VariableIds = ProjectRecords.VariableIdsOf(ReadProjectRecords(), entry.Uuid.ToHexString(), field),
+                Variables = ProjectRecords.VariablesOf(ReadProjectRecords(), entry.Uuid.ToHexString(), field),
+                Known = Ledger?.KnownOf(entry.Uuid.ToHexString(), field),
             }
             : null;
     }
 
     /// <summary>
-    /// Puts one field back as a change found it, from the revision that change kept: its value, its protection and, when the change took it
-    /// away, its type, its place in the order and its hiding. Everything else in the entry stays as it is now. One edit with one history revision.
+    /// Puts one field back as a change found it, from the revision that change kept: its value, its protection, the type that goes with the
+    /// value (<see cref="TakesThePlaceOf"/>) and, when the change took it away, its place in the order and its hiding. Everything else in the entry stays as it is now. One edit with one history revision.
     /// </summary>
     /// <param name="name">The entry.</param>
     /// <param name="found">The field as the change found it.</param>
@@ -64,8 +65,18 @@ internal sealed partial class KeePassInterop
         }
         else
         {
+            List<StoredField> now = ReadStored(entry) ?? [];
+            StoredField? then = RecordOf(ReadStored(kept), found.Field);
+            bool isAnotherValue = entry.Strings.Get(found.Field) is { } held && !held.Equals(value, false);
+            bool typeStays = !isAnotherValue && (RecordOf(now, found.Field) is not { Type: not null } given || TakesThePlaceOf(given, then, isForThisValue: true, kept));
             entry.Strings.Set(found.Field, value);
-            StoreLayout(entry, WithFieldBack(before, found));
+            StoreLayout(entry, WithFieldBack(before, found, typeStays), name => name == found.Field && !typeStays ? then : RecordOf(now, name) ?? (name == found.Field ? then : null));
+
+            if (!typeStays && found.Known is { } known && CustomField(found.Fields, found.Field) is { } field)
+            {
+                var type = FieldTypes.OfCustom(field.Name, KindOf(kept, found.KeptKind), TypeOrShape(kept, field), field.IsProtected);
+                Ledger?.PutBack(entry.Uuid.ToHexString(), found.Field, known, type);
+            }
         }
 
         if (found.IsHidden)
@@ -83,14 +94,20 @@ internal sealed partial class KeePassInterop
         return 1;
     }
 
-    /// <summary>The layout of the fields held now with this one in it: where it is, or, once gone, after the nearest field that came before it and is still there.</summary>
-    private static List<LayoutField> WithFieldBack(List<EntryField> now, FieldState found)
+    /// <summary>The layout of the fields held now with this one in it: where it is, or, once gone, after the nearest field that came before it and is still there; with the type it had then unless the one it has stays.</summary>
+    private static List<LayoutField> WithFieldBack(List<EntryField> now, FieldState found, bool typeStays)
     {
         List<LayoutField> layout = [.. now.Select(LayoutOf)];
         List<EntryField> then = [.. found.Fields];
         int place = then.FindIndex(field => string.Equals(field.Name, found.Field, StringComparison.Ordinal));
 
-        if (place >= 0 && !layout.Exists(field => string.Equals(field.Name, found.Field, StringComparison.Ordinal)))
+        int at = layout.FindIndex(field => string.Equals(field.Name, found.Field, StringComparison.Ordinal));
+
+        if (place >= 0 && at >= 0 && !typeStays)
+        {
+            layout[at] = LayoutOf(then[place]);
+        }
+        else if (place >= 0 && at < 0)
         {
             int after = then.Take(place).Select(field => layout.FindIndex(held => string.Equals(held.Name, field.Name, StringComparison.Ordinal))).LastOrDefault(index => index >= 0, -1);
             layout.Insert(after + 1, LayoutOf(then[place]));

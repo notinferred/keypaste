@@ -184,7 +184,7 @@ internal sealed class SetAsk(Asker asker, IReadOnlyList<KeyAddress> addresses, s
         if (Unanswered(route, outcome, refusal, reply is null ? null : (reply.Recorded, reply.Session), keepsLate: false, cancellationToken) is { } unanswered)
         {
             // An app from before the person could allow more than the default drops such a request unread.
-            return outcome == ApproverOutcome.Failed && reply is null && unanswered.Method == AuditMethod.Failed && _items.Count > SetRequestRules.DefaultFields
+            return outcome == ApproverOutcome.Failed && reply is null && unanswered is { Method: AuditMethod.Failed, Refusal: null } && _items.Count > SetRequestRules.DefaultFields
                 ? unanswered with { Refusal = ToolText.ManyUnanswered }
                 : unanswered;
         }

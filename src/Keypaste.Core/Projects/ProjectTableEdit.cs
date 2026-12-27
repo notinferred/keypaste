@@ -194,7 +194,7 @@ public static class ProjectTableEdit
             held = FieldType.Reference;
         }
 
-        Rewrite(vault, own, value, notSecret || held == FieldType.Reference ? NotSecretKeys.TypeFor(notSecret, key, value) : FieldTypes.KeepingLines(held, value), notSecret);
+        Rewrite(vault, own, value, notSecret || held == FieldType.Reference ? NotSecretKeys.TypeFor(notSecret, key, value) : FieldTypes.KeepingLines(held, value), notSecret, picksType: false);
     }
 
     private static void Use(Vault vault, string project, string key, string environment, ProjectLogin login)
@@ -215,14 +215,14 @@ public static class ProjectTableEdit
     private static EnvMember? OwnHolder(EnvSnapshot snapshot, string project, string key, string environment) =>
         HoldersOf(snapshot, project, key, environment) is [{ IsFile: false } only] && IsOwn(only.Entry, project, environment) ? only : null;
 
-    private static void Rewrite(Vault vault, EnvMember own, string value, FieldType type, bool notSecret)
+    private static void Rewrite(Vault vault, EnvMember own, string value, FieldType type, bool notSecret, bool picksType = true)
     {
         if (FieldReferences.Unkept(value) is { } unkept)
         {
             throw new VaultException($"{own.Key} {unkept}");
         }
 
-        Edited(vault.EditItem(own.Source.HeldBy, new ItemEdit { Fields = [new FieldEdit(own.Field, own.Field, value, NotSecretKeys.Protects(notSecret, type), type)] }));
+        Edited(vault.EditItem(own.Source.HeldBy, new ItemEdit { Fields = [new FieldEdit(own.Field, own.Field, value, NotSecretKeys.Protects(notSecret, type), type) { KeepsUnknownType = !picksType }] }));
     }
 
     private static void WriteLogin(Vault vault, ProjectLogin login, string value) => Edited(vault.EditItem(login.Item, login.Field switch

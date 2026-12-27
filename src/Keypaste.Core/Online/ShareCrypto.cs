@@ -70,9 +70,9 @@ public sealed record ShareField(string Name, string Value, FieldType Type)
 
 /// <summary>What a share link opens to: a title and the fields chosen, encrypted before it leaves.</summary>
 /// <remarks>
-/// Sealed as payload version 3, whose fields each carry their type and release form. Versions 1 and 2, sealed before fields had types,
-/// are read until their links expire, each field typed by <see cref="ShareField.Untyped"/>: version 2 said whether each field was
-/// protected, and version 1 protected only the password.
+/// Sealed as payload version 2, whose fields each say whether they are protected, which keypaste 1.0.1 and 1.0.2 read, and carry
+/// their type, which those leave unread. A field without a type, as versions 1 and 2 were sealed before fields had one, is typed by
+/// <see cref="ShareField.Untyped"/> until its link expires; version 1 protected only the password.
 /// </remarks>
 /// <param name="Title">The entry's title.</param>
 /// <param name="Fields">The shared fields, in order.</param>
@@ -129,9 +129,12 @@ public static class ShareCrypto
 
     private const string _kdfName = "PBKDF2-SHA256";
 
-    /// <summary>The payload version sealed: 3, whose fields each carry their type and release form.</summary>
+    /// <summary>Why a share that was decrypted, or its envelope, can't be read when a later keypaste made it.</summary>
+    internal const string NewerPayload = "a newer keypaste made this share";
+
+    /// <summary>The payload version sealed: 2, whose fields each say whether they are protected and carry their type.</summary>
     /// <remarks>The envelope stays version 1, so the share service, which reads only the envelope, keeps every link it holds.</remarks>
-    internal const int PayloadVersion = 3;
+    internal const int PayloadVersion = 2;
 
     /// <summary>Whether a payload fits in <see cref="MaximumPlaintextBytes"/>.</summary>
     public static bool Fits(SharePayload payload) => Size(payload) <= MaximumPlaintextBytes;
@@ -304,9 +307,9 @@ public static class ShareCrypto
                 plaintext,
                 Aad(parsed.Kdf));
 
-            if (!TryReadPayload(plaintext, out payload))
+            if (!TryReadPayload(plaintext, out payload, out var newer))
             {
-                error = "the share opened but does not hold a payload keypaste made";
+                error = newer ? NewerPayload : "the share opened but does not hold a payload keypaste made";
                 return false;
             }
 
@@ -426,8 +429,8 @@ public static class ShareCrypto
             json.WriteStartObject();
             json.WriteString("name", field.Name);
             json.WriteString("value", field.Value);
+            json.WriteBoolean("protected", field.Protected);
             json.WriteString("type", FieldTypes.Token(field.Type));
-            json.WriteString("release", FieldTypes.ReleaseToken(FieldTypes.Of(field.Type).Release));
             json.WriteEndObject();
         }
 
@@ -439,17 +442,20 @@ public static class ShareCrypto
         return buffer;
     }
 
-    private static bool TryReadPayload(byte[] plaintext, [NotNullWhen(true)] out SharePayload? payload)
+    private static bool TryReadPayload(byte[] plaintext, [NotNullWhen(true)] out SharePayload? payload, out bool newer)
     {
         payload = null;
+        newer = false;
 
         try
         {
             using var document = JsonDocument.Parse(plaintext);
             var root = document.RootElement;
 
+            newer = IsLaterThan(root, PayloadVersion);
+
             if (root.ValueKind != JsonValueKind.Object
-                || !root.TryGetProperty("v", out var version) || !version.TryGetInt32(out var v) || v is not (1 or 2 or PayloadVersion)
+                || !root.TryGetProperty("v", out var version) || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var v) || v is not (1 or PayloadVersion)
                 || !root.TryGetProperty("title", out var title) || title.ValueKind != JsonValueKind.String
                 || !root.TryGetProperty("fields", out var fields) || fields.ValueKind != JsonValueKind.Array
                 || !root.TryGetProperty("created", out var created) || created.ValueKind != JsonValueKind.String
@@ -468,14 +474,14 @@ public static class ShareCrypto
                     return false;
                 }
 
-                if (v == PayloadVersion)
+                if (v == PayloadVersion && field.TryGetProperty("type", out var token))
                 {
-                    // A type this build does not know counts as a Secret; its release form follows the type, so it is not read.
-                    if (!field.TryGetProperty("type", out var token) || token.ValueKind != JsonValueKind.String)
+                    if (token.ValueKind != JsonValueKind.String)
                     {
                         return false;
                     }
 
+                    // A type this build does not know counts as a Secret.
                     read.Add(ShareField.Declared(name.GetString()!, value.GetString()!, FieldTypes.TryParse(token.GetString(), out var type) ? type : FieldType.Secret));
                     continue;
                 }
@@ -500,8 +506,9 @@ public static class ShareCrypto
             payload = new SharePayload(title.GetString()!, read, when);
             return true;
         }
-        catch (Exception ex) when (ex is JsonException or FormatException)
+        catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException)
         {
+            // A text that is none, such as half a character, is the InvalidOperationException.
             return false;
         }
     }
@@ -547,6 +554,12 @@ public static class ShareCrypto
             using var document = JsonDocument.Parse(envelope);
             var root = document.RootElement;
 
+            if (IsLaterThan(root, 1))
+            {
+                error = NewerPayload;
+                return false;
+            }
+
             if (root.ValueKind != JsonValueKind.Object
                 || !root.TryGetProperty("v", out var version) || version.ValueKind != JsonValueKind.Number || version.GetInt32() != 1
                 || !root.TryGetProperty("alg", out var alg) || alg.ValueKind != JsonValueKind.String || alg.GetString() != "A256GCM"
@@ -574,6 +587,9 @@ public static class ShareCrypto
             return false;
         }
     }
+
+    private static bool IsLaterThan(JsonElement root, int known) =>
+        root.ValueKind == JsonValueKind.Object && root.TryGetProperty("v", out var version) && version.ValueKind == JsonValueKind.Number && version.GetDouble() > known;
 
     private static bool TryKdf(JsonElement root, out Kdf? kdf)
     {

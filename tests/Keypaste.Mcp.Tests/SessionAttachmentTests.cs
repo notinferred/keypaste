@@ -1,3 +1,5 @@
+using System.IO.Pipes;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
@@ -121,6 +123,62 @@ public sealed class SessionAttachmentTests
         Assert.Equal(ToolText.NoSession, listing.Reason);
         Assert.Empty(listing.Names);
         Assert.False(listing.Recorded);
+    }
+
+    /// <summary>The agent is told which side the person has to restart or update, not only that something failed.</summary>
+    [Theory]
+    [InlineData(OlderSide.Caller, "restart this tool")]
+    [InlineData(OlderSide.App, "update it, or to quit it and open it again")]
+    public async Task AnOwnerOfAnotherVersion_TellsTheAgentWhatToAskThePersonFor(OlderSide older, string asks)
+    {
+        await using var harness = new McpHarness();
+        harness.Approver.AttachRefusal = AttachReply.Refused(AuditMethod.Failed, "another version") with { Older = older };
+        harness.Approver.StartApproving();
+        var client = await harness.StartAsync("--expose", "env/**");
+
+        var asked = await client.CallToolAsync(ToolText.AskToolName, Credential(), cancellationToken: Token);
+        var (source, connection) = Source(harness.Approver);
+        await using var _ = connection;
+        var listing = await source.ListAsync(Token);
+
+        Assert.Contains(asks, TextOf(asked), StringComparison.Ordinal);
+        Assert.Equal(VaultAvailability.Failed, listing.Availability);
+        Assert.Contains(asks, listing.Reason, StringComparison.Ordinal);
+        Assert.Empty(harness.Approver.Received);
+    }
+
+    /// <summary>An app from before versions answered each other takes the connection and hangs up.</summary>
+    [Fact]
+    public async Task AnOwnerThatHangsUpOnAttaching_TellsTheAgentItIsProbablyOlder()
+    {
+        var name = "keypaste-bridge-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var hangingUp = HangUpAsync(name, stop.Token);
+        await using var connection = new ApproverConnection(name, "/vaults/any.kdbx");
+
+        var (reply, outcome, refusal) = await connection.ListAsync(new NamesRequest(["env/**"]), Token);
+        await stop.CancelAsync();
+        await hangingUp;
+
+        Assert.Null(reply);
+        Assert.Equal((ApproverOutcome.Failed, OlderSide.App, OlderSides.NoAnswer), (outcome, refusal!.Older, refusal.Reason));
+
+        static async Task HangUpAsync(string name, CancellationToken stop)
+        {
+            try
+            {
+                while (true)
+                {
+                    await using var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 4, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                    await pipe.WaitForConnectionAsync(stop);
+                    _ = await pipe.ReadAsync(new byte[256], stop);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // The test is over.
+            }
+        }
     }
 
     [Fact]

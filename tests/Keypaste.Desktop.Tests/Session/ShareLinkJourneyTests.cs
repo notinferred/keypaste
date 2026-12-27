@@ -1132,6 +1132,22 @@ public sealed class ShareLinkJourneyTests : IDisposable
         window.Close();
     });
 
+    /// <summary>The page hands over whatever link it was opened with, so one a newer keypaste made says what to do instead of nothing happening.</summary>
+    [Fact]
+    public Task A_handed_link_of_a_newer_keypaste_says_to_update_and_asks_no_service() => HeadlessSession.On(() =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        Assert.True(HandedLink.TryParse(HandedLink.SharePrefix + Uri.EscapeDataString(Plant(_sam) + ".3"), out var handed));
+
+        shell.TakeLink(handed);
+        WindowInput.Drain();
+
+        Assert.Equal("This link was made by a newer keypaste; update keypaste to open it.", Visible<TextBlock>(window, "ReceiveStatus").Text);
+        Assert.Empty(_server.Requests);
+        window.Close();
+    });
+
     [Fact]
     public Task File_Open_share_link_takes_a_pasted_link() => HeadlessSession.On(async () =>
     {
@@ -1149,6 +1165,12 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Press(window, Visible<Button>(window, "OpenReceived"));
         WindowInput.Drain();
         Assert.Equal(Resources.Strings.ThatIsNotAShareLink, Visible<TextBlock>(window, "ReceiveStatus").Text);
+
+        // One only a newer keypaste opens says so as it lands, and no service hears of it.
+        Visible<TextBox>(window, "ReceiveLink").Text = link + ".3";
+        WindowInput.Drain();
+        Assert.Equal("This link was made by a newer keypaste; update keypaste to open it.", Visible<TextBlock>(window, "ReceiveStatus").Text);
+        Assert.Empty(_server.Requests);
 
         // A whole link is read as it lands, which spends nothing; Open then spends the view.
         Visible<TextBox>(window, "ReceiveLink").Text = link;

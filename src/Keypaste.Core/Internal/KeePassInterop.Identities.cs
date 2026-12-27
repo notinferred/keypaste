@@ -260,12 +260,13 @@ internal sealed partial class KeePassInterop
                 continue;
             }
 
-            links.RemoveAll(link => string.Equals(places.KeyOf(link.Project), meant.Key, StringComparison.Ordinal)
+            var replaced = links.FindAll(link => string.Equals(places.KeyOf(link.Project), meant.Key, StringComparison.Ordinal)
                 && (link.Named == named || string.Equals(places.KeyOf(link.Stage), stage.Key, StringComparison.Ordinal)));
-            links.Add(new ItemLink(meant.Id, stage.Id, ProjectMemberships.TagFor(item, named), LinkState.Member));
+            links.RemoveAll(replaced.Contains);
+            links.Add(new ItemLink(meant.Id, stage.Id, ProjectMemberships.TagFor(item, named), LinkState.Member) { Later = replaced.Select(link => link.Later).Aggregate(default(string), LaterParts.Joined) });
         }
 
-        return new ItemIdentity(item.Uuid, NextNumber(item), links);
+        return new ItemIdentity(item.Uuid, NextNumber(item), links) { Later = item.Identity?.Later };
     }
 
     /// <summary>Gives each named project and stage without an ID one, a project's tagged items becoming its first members.</summary>

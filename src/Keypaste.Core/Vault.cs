@@ -2804,9 +2804,9 @@ public sealed class Vault : IDisposable
             {
                 var done = _interop.PutBackField(name, found, left) > 0;
 
-                if (done && found.VariableIds.Count > 0 && _interop.EntryUuid(name) is { } item)
+                if (done && found.Variables.Count > 0 && _interop.EntryUuid(name) is { } item)
                 {
-                    Projects.ProjectRecords.FollowFieldBack(_interop.ReadProjectRecords(), item, found.Field, found.VariableIds, _interop.WriteProjectRecord);
+                    Projects.ProjectRecords.FollowFieldBack(_interop.ReadProjectRecords(), item, found.Field, found.Variables, _interop.WriteProjectRecord);
                 }
 
                 return done;

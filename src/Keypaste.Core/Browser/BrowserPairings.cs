@@ -165,6 +165,12 @@ public sealed class BrowserPairings(string path)
 
     private static readonly TimeSpan _lockWait = TimeSpan.FromSeconds(5);
 
+    private const string _keptByNewer = "a newer keypaste keeps this computer's browser pairings, so this one can't read or change them; update keypaste";
+
+    private static readonly string[] _fileParts = ["v", "home", "pairings", "frames"];
+    private static readonly string[] _pairingParts = ["name", "identity", "created", "key", "seals"];
+    private static readonly string[] _frameParts = ["pairing", "top", "frame", "created", "key", "seals"];
+
     // A property named twice would leave the reader to pick one, and the writer may have meant the other.
     private static readonly JsonDocumentOptions _strict = new() { AllowDuplicateProperties = false };
 
@@ -184,7 +190,7 @@ public sealed class BrowserPairings(string path)
         {
             case Loaded.Read:
                 return held.Home;
-            case Loaded.Unreadable:
+            case Loaded.Unreadable or Loaded.Newer:
                 return null;
         }
 
@@ -195,9 +201,12 @@ public sealed class BrowserPairings(string path)
             return null;
         }
 
-        if (Load(out held) == Loaded.Read)
+        switch (Load(out held))
         {
-            return held.Home;
+            case Loaded.Read:
+                return held.Home;
+            case Loaded.Unreadable or Loaded.Newer:
+                return null;
         }
 
         var made = new Held(NewHome(), []);
@@ -233,7 +242,7 @@ public sealed class BrowserPairings(string path)
 
         pairing = null;
 
-        if (Load(out var held) == Loaded.Unreadable)
+        if (Load(out var held) is Loaded.Unreadable or Loaded.Newer)
         {
             return PairingCheck.Unreadable;
         }
@@ -613,16 +622,17 @@ public sealed class BrowserPairings(string path)
             return false;
         }
 
-        var held = Load(out var read) switch
+        var loaded = Load(out var read);
+        var held = loaded switch
         {
             Loaded.Read => read,
-            Loaded.Unreadable => null,
+            Loaded.Unreadable or Loaded.Newer => null,
             _ => new Held(NewHome(), []),
         };
 
         if (held is null)
         {
-            problem = $"{Path} could not be read";
+            problem = loaded == Loaded.Newer ? _keptByNewer : $"{Path} could not be read";
             return false;
         }
 
@@ -791,9 +801,10 @@ public sealed class BrowserPairings(string path)
         Missing,
         Garbled,
         Unreadable,
+        Newer,
     }
 
-    /// <summary>Reads the file; a file keypaste cannot parse is garbled, which a write replaces, since nothing in it can be proven.</summary>
+    /// <summary>Reads the file; a file keypaste cannot parse is garbled, which a write replaces, since nothing in it can be proven. One of a higher version is a newer keypaste's, whose pairings a write would lose.</summary>
     private Loaded Load(out Held held)
     {
         held = new Held(string.Empty, []);
@@ -817,6 +828,11 @@ public sealed class BrowserPairings(string path)
             using var document = JsonDocument.Parse(bytes, _strict);
             var root = document.RootElement;
 
+            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("v", out var named) && named.ValueKind == JsonValueKind.Number && named.GetDouble() > 1)
+            {
+                return Loaded.Newer;
+            }
+
             if (root.ValueKind != JsonValueKind.Object
                 || !root.TryGetProperty("v", out var version) || !version.TryGetInt32(out var v) || v != 1
                 || !root.TryGetProperty("home", out var home) || home.GetString() is not { Length: 32 } homeId || !homeId.All(char.IsAsciiHexDigitLower)
@@ -829,7 +845,7 @@ public sealed class BrowserPairings(string path)
             IReadOnlyList<StoredFrame> frames = root.TryGetProperty("frames", out var trusted) && trusted.ValueKind == JsonValueKind.Array
                 ? [.. trusted.EnumerateArray().Select(ReadFrame).OfType<StoredFrame>()]
                 : [];
-            held = new Held(homeId, [.. pairings.EnumerateArray().Select(Read).OfType<Stored>()]) { Frames = frames };
+            held = new Held(homeId, [.. pairings.EnumerateArray().Select(Read).OfType<Stored>()]) { Frames = frames, Later = LaterParts.Of(root, _fileParts) };
             return Loaded.Read;
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
@@ -864,7 +880,7 @@ public sealed class BrowserPairings(string path)
             return null;
         }
 
-        return new Stored(new BrowserPairing(id, identity, createdAt), hash, seals);
+        return new Stored(new BrowserPairing(id, identity, createdAt), hash, seals) { Later = LaterParts.Of(record, _pairingParts) };
     }
 
     /// <summary>One trusted frame, or null when it does not read back whole.</summary>
@@ -884,7 +900,7 @@ public sealed class BrowserPairings(string path)
                 return null;
             }
 
-            return new StoredFrame(new FrameTrust(pairing, top, frame, createdAt), hash, seals);
+            return new StoredFrame(new FrameTrust(pairing, top, frame, createdAt), hash, seals) { Later = LaterParts.Of(record, _frameParts) };
         }
         catch (InvalidOperationException)
         {
@@ -938,6 +954,7 @@ public sealed class BrowserPairings(string path)
                 json.WriteString("created", Timestamp(stored.Pairing.Created));
                 json.WriteString("key", stored.KeyHash);
                 WriteSeals(json, stored.Seals);
+                LaterParts.Write(json, stored.Later);
                 json.WriteEndObject();
             }
 
@@ -953,10 +970,12 @@ public sealed class BrowserPairings(string path)
                 json.WriteString("created", Timestamp(stored.Trust.Created));
                 json.WriteString("key", stored.KeyHash);
                 WriteSeals(json, stored.Seals);
+                LaterParts.Write(json, stored.Later);
                 json.WriteEndObject();
             }
 
             json.WriteEndArray();
+            LaterParts.Write(json, held.Later);
             json.WriteEndObject();
         }
 
@@ -997,11 +1016,20 @@ public sealed class BrowserPairings(string path)
     {
         /// <summary>The trusted frames as read.</summary>
         public IReadOnlyList<StoredFrame> Frames { get; init; } = [];
+
+        /// <summary>The file's other parts, as a later keypaste may add (<see cref="LaterParts"/>). No seal covers one, so none is trusted.</summary>
+        internal string? Later { get; init; }
     }
 
     /// <summary>A record: the pairing, its key's hash and each vault's seal by that vault's seal id.</summary>
-    private sealed record Stored(BrowserPairing Pairing, string KeyHash, Dictionary<string, string> Seals);
+    private sealed record Stored(BrowserPairing Pairing, string KeyHash, Dictionary<string, string> Seals)
+    {
+        internal string? Later { get; init; }
+    }
 
     /// <summary>A trusted frame: the trust, its pairing's key hash and each vault's seal by that vault's seal id.</summary>
-    private sealed record StoredFrame(FrameTrust Trust, string KeyHash, Dictionary<string, string> Seals);
+    private sealed record StoredFrame(FrameTrust Trust, string KeyHash, Dictionary<string, string> Seals)
+    {
+        internal string? Later { get; init; }
+    }
 }

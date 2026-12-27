@@ -106,7 +106,7 @@ The app writes one line to `~/.keypaste/audit.jsonl` for every call it answers, 
 - The name an AI tool gives itself is read once, when it connects. A tool that changes its name while it runs keeps the first one in the log and on the card.
 - keypaste keeps no released value, but cannot erase what the client or a launched process kept, and locking the vault revokes nothing at the provider.
 
-[SECURITY](../SECURITY.md) and [THREATS](../THREATS.md) set out the guarantees.
+[SECURITY](../SECURITY.md) and [THREATS](../THREATS.md) say how this version keeps the laws, and what it can't prevent.
 
 ## Checking it yourself
 

@@ -2,7 +2,7 @@
 
 What keypaste can do, on which surface, and in which version, reviewed against source and tests on 2026-11-12, with each version checked against the `v1.0.0` tag on 2026-12-04. Versions use [RELEASE's states](RELEASE.md#states), and each published version's record is in [Published releases](RELEASE.md#published-releases). **Unreleased** marks what is implemented in the source on `main` after the latest published version.
 
-[SECURITY](../SECURITY.md#guarantees-and-limits) and [THREATS](../THREATS.md) own the guarantees and limits. [CHANGELOG](../CHANGELOG.md) lists each change.
+[SECURITY](../SECURITY.md#guarantees-and-limits) and [THREATS](../THREATS.md) own how this version keeps the laws, and what it can't prevent. [CHANGELOG](../CHANGELOG.md) lists each change.
 
 ## Older command names in v0.3.0
 
@@ -97,7 +97,7 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | Tools: `request_attachment`, `request_save`, and `run`, with `--allow-run` until 1.0.2 and always from then on | 1.0.0 | [T-35], [T-54] |
 | Five tools, `find`, `run`, `ask`, `save` and `change`, in place of the nine before; a call to an earlier one does nothing and names the one to call | 1.1.0 | An AI tool that had allowed an earlier tool by name asks again ([the tools](mcp.md#the-tools-of-10)) |
 | Tool: `request_save` without `value`: a value the person types is marked typed for that agent, as `request_value`'s save is | 1.0.1 | That agent is asked every time it asks for it ([T-77]); unreleased: it asks as the setting for that key says |
-| Tool: `save` with `value`, a value the agent holds: saved as a new or existing key once allowed, the field marked as supplied by that agent in Details and the log until the value changes, the agent told where and its reference, never the value | 1.0.1; unreleased: Save keys it was given can be set to Without asking, and a save over a value always asks | A person who saves without checking keeps the value ([T-79]) |
+| Tool: `save` with `value`, a value the agent holds: saved as a new or existing key once allowed, the field marked as supplied by that agent in Details and the log until the value changes, the agent told where and its reference, never the value | 1.0.1; unreleased: Save keys it was given can be set to Without asking. keypaste refuses a replacement if saving or replacing is Never. Otherwise it asks every time | A person who saves without checking keeps the value ([T-79]) |
 | A variable two items in a stage hold with different values: an agent's run waits on the person's pick on a card, kept for the stage and shown and changed in Projects; equal values resolve silently | 1.0.1; unreleased: Allow once settles one run, and Always allow keeps the pick on the agent's page | Only the person picks ([T-13]) |
 | `ask` for a key keypaste doesn't hold: typed or generated on a card and saved, or replaced where the key has a value; another environment's value offered, never production's and never for production | 1.0.1; unreleased: Use once, Save as a field, Link to a project variable and suggestions under other names are gone | The agent isn't given what is typed; a later request for it is decided as for any key ([T-77], [T-78]) |
 | Terminal approver `keypaste agent`, with time-limited grants and `policy.toml` rules | `v0.3.0`; as `keypaste approve` 1.0.0; removed in 1.0.1 | The keypaste app alone answers agents; with it closed, an agent's request starts it and waits on its unlock screen, and is refused, with the agent told to ask the person to open keypaste, when only the command is installed or the app can't start |
@@ -242,12 +242,14 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-35]: ../THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach
 [T-36]: ../THREATS.md#t-36--an-agents-settings-bind-only-the-bridge-that-names-them
 [T-37]: ../THREATS.md#t-37--a-yubikey-protects-a-copied-vault-not-an-unlocked-one-and-a-lost-key-locks-it
+[T-39]: ../THREATS.md#t-39--the-terminals-keypaste-is-whatever-its-path-entry-or-link-names
 [T-40]: ../THREATS.md#t-40--setup-edits-another-programs-configuration-file-and-starts-its-command
 [T-43]: ../THREATS.md#t-43--a-terminal-asks-the-owner-to-change-the-vault
 [T-44]: ../THREATS.md#t-44--quick-unlock-stands-in-for-the-master-password-after-a-lock
 [T-48]: ../THREATS.md#t-48--the-browser-relay-holds-released-passwords-in-plaintext-and-anything-can-start-it-or-ask-to-pair
 [T-49]: ../THREATS.md#t-49--another-program-answers-keypastes-host-name
 [T-59]: ../THREATS.md#t-59--keypaste-believes-the-extension-about-which-page-asks-and-whether-the-person-picked
+[T-60]: ../THREATS.md#t-60--the-extension-someone-elses-code-receives-passwords
 [T-68]: ../THREATS.md#t-68--a-page-or-the-extension-proposes-a-save-or-an-update
 [T-69]: ../THREATS.md#t-69--an-unlock-a-browser-asked-for-finishes-its-request
 [T-70]: ../THREATS.md#t-70--a-library-update-changes-which-sites-share-a-login

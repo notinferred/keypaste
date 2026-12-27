@@ -109,7 +109,9 @@ internal sealed partial class KeePassInterop
 
         HiddenNotes hidden = HiddenNotesOf(pwEntry);
         FormerNames former = FormerNamesOf(pwEntry);
-        bool saysNoSettings = HoldsNoCustomData(pwEntry.History.GetAt(order[index]));
+        PwEntry version = pwEntry.History.GetAt(order[index]);
+        bool saysNoSettings = HoldsNoCustomData(version);
+        List<StoredField>? versionTypes = DataOf(version, pwEntry, HoldsNoCustomData) is { } telling ? ReadStored(telling) : null;
         pwEntry.RestoreFromBackup(order[index], null);
         PwEntry replaced = pwEntry.History.GetAt(pwEntry.History.UCount - 1);
         TrimHistory(pwEntry);
@@ -123,7 +125,7 @@ internal sealed partial class KeePassInterop
             }
         }
 
-        KeepTypes(pwEntry, replaced, former);
+        KeepTypes(pwEntry, replaced, former, versionTypes);
 
         // A version KeePassXC kept holds no custom data, so a note hidden now stays hidden whatever the version says.
         WriteHiddenNotes(pwEntry, hidden.With(HiddenNotesOf(pwEntry)));
@@ -156,8 +158,10 @@ internal sealed partial class KeePassInterop
     /// Gives a restored entry the types of <paramref name="replaced"/>, the entry as it was: all of them where the restored version holds
     /// none, and otherwise a Secret somebody marked, and any other type that hides its field where the version holds the same value, under a
     /// name the field had before too, with its protection. A type given to another value, or guessed of one, says nothing of the version's.
+    /// A stricter type the version's own value had comes back with it (<see cref="TakesThePlaceOf"/>), told by the next version where
+    /// KeePassXC kept this one without.
     /// </summary>
-    private static void KeepTypes(PwEntry entry, PwEntry replaced, FormerNames former)
+    private static void KeepTypes(PwEntry entry, PwEntry replaced, FormerNames former, List<StoredField>? versionTypes)
     {
         List<StoredField> own = ReadStored(replaced) ?? [];
         List<StoredField>? restored = ReadStored(entry);
@@ -167,9 +171,17 @@ internal sealed partial class KeePassInterop
                 .Concat(own.SelectMany(field => former.Names.GetValueOrDefault(field.Name, []).Select(name => (field with { Name = name }, field.Name))))
                 .Where(pair => pair.Item1.Type is not null && !IsShown(pair.Item1) && IsHeld(entry, pair.Item1.Name))
                 .Where(pair => restored is null || IsMarkedSecret(pair.Item1) || (HoldsSameValue(pair.Item1.Name, pair.Item2) && !restored.Exists(field => field.Name == pair.Item1.Name && IsMarkedSecret(field))))
+                .Where(pair => Goes(pair.Item1, pair.Item2))
                 .DistinctBy(pair => pair.Item1.Name, StringComparer.Ordinal),
         ];
-        List<StoredField> kept = [.. hiding.Select(pair => pair.Field), .. restored is null ? own.Where(field => !hiding.Exists(pair => pair.Field.Name == field.Name)) : []];
+        List<StoredField> kept =
+        [
+            .. hiding.Select(pair => pair.Field),
+            .. restored is null
+                ? own.Where(field => !hiding.Exists(pair => pair.Field.Name == field.Name)).Select(field => IsHeld(entry, field.Name) && !Goes(field, field.Name) ? RecordOf(versionTypes, field.Name)!.Value : field)
+                    .Concat((versionTypes ?? []).Where(field => field.Type is not null && IsHeld(entry, field.Name) && RecordOf(own, field.Name) is null && !hiding.Exists(pair => pair.Field.Name == field.Name)))
+                : [],
+        ];
 
         if (kept.Count == 0)
         {
@@ -177,7 +189,7 @@ internal sealed partial class KeePassInterop
         }
 
         List<StoredField> order = restored ?? own;
-        WriteStored(entry, [.. order.Select(field => kept.Find(type => type.Name == field.Name) is { Name: not null } type ? type : field), .. kept.Where(type => !order.Exists(field => field.Name == type.Name))]);
+        WriteStored(entry, [.. order.Select(field => kept.Find(type => type.Name == field.Name) is { Name: not null } type ? type with { Later = type.Type == field.Type ? field.Later : type.Later } : field), .. kept.Where(type => !order.Exists(field => field.Name == type.Name))]);
         PruneLayout(entry);
 
         foreach ((StoredField field, string source) in hiding)
@@ -189,6 +201,8 @@ internal sealed partial class KeePassInterop
         }
 
         static bool IsMarkedSecret(StoredField field) => field.Guessed != true && field.Type is { } token && FieldTypes.Read(token) is (FieldType.Secret, false);
+
+        bool Goes(StoredField field, string source) => TakesThePlaceOf(field, RecordOf(versionTypes, field.Name), HoldsSameValue(field.Name, source), entry);
 
         bool HoldsSameValue(string name, string source) => replaced.Strings.Get(source) is { } value && entry.Strings.Get(name)!.Equals(value, false);
     }

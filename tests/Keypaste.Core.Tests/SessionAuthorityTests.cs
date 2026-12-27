@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using System.Text;
+using System.Text.Json;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
@@ -43,6 +44,25 @@ public sealed class SessionAuthorityTests : IDisposable
     };
 
     private NamesRequest Listing(string session) => new(["env/**"]) { ClientLabel = ApproverFixture.Agent, Vault = VaultPath, Session = session };
+
+    /// <summary>An AI tool whose bridge is another version is named as Agents names it, and any other by what it says it is.</summary>
+    [Theory]
+    [InlineData("claude-code", "claude-code", "Claude Code")]
+    [InlineData(null, "my tool", "my tool")]
+    public async Task ABridgeOfAnOlderVersion_IsRefusedByNameAndNeverAttached(string? label, string name, string shown)
+    {
+        await using var owner = StartOwner();
+        await using var pipe = new NamedPipeClientStream(".", owner.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await pipe.ConnectAsync(Token);
+        using var framer = new MessageFramer(pipe, ownsStream: false);
+        var asked = JsonSerializer.Serialize(new { kind = "attach", vault = VaultPath, client_name = name, client_label = label });
+
+        await framer.WriteAsync(ApproverFrame.Versioned(asked, ApproverWire.Version - 1), Token);
+        var reply = JsonElement.Parse((await framer.ReadAsync(Token))!);
+
+        Assert.Equal($"{shown} still uses an older keypaste; restart it to go on", reply.GetProperty("reason").GetString());
+        Assert.False(reply.TryGetProperty("session", out _));
+    }
 
     [Fact]
     public async Task AnAttachedListing_IsAnsweredFromTheVaultAndNamesTheSession()

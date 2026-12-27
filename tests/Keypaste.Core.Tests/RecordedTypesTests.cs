@@ -1,5 +1,6 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Home;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -54,6 +55,176 @@ public sealed class RecordedTypesTests
         {
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    /// <summary>
+    /// Another copy marked a field Text that this computer knows as stricter. Replacing its value and undoing that gives back what this
+    /// computer knew too, read from its sealed rules as the app reads them, so an agent is asked or refused as before.
+    /// </summary>
+    [Theory]
+    [InlineData(FieldType.Secret, false, false)]
+    [InlineData(FieldType.Secret, true, false)]
+    [InlineData(FieldType.Secret, true, true)]
+    [InlineData(FieldType.PrivateKey, false, false)]
+    [InlineData(FieldType.PrivateKey, true, false)]
+    [InlineData(FieldType.PrivateKey, true, true)]
+    public void Undoing_a_replaced_value_gives_back_the_type_this_computer_knew(FieldType known, bool guessed, bool isWrittenBetween)
+    {
+        var directory = Directory.CreateTempSubdirectory("keypaste-undo-types-").FullName;
+
+        try
+        {
+            var path = Path.Combine(directory, "vault.kdbx");
+            EntryName name = new("work", "github");
+            var file = AgentRulesFile.For(directory, VaultIdentity.Of(directory, path));
+
+            using (var first = ClaimedVault.Create(path, EnvStoreTests.MasterPassword))
+            {
+                first.AddEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title });
+                Assert.True(first.SetFields(name, [new FieldWrite("Host", "east", Type: known)]));
+                first.Save();
+                TestRules.Keep(first, rules => TestRules.Connected(rules).Letting(FieldType.Text));
+            }
+
+            using (var other = ClaimedVault.Open(path, EnvStoreTests.MasterPassword))
+            {
+                other.EditItem(name, new ItemEdit { Fields = [new FieldEdit("Host", "Host", Protect: false, Type: FieldType.Text, TypeGuessed: guessed)] });
+                other.Save();
+            }
+
+            using var vault = ClaimedVault.Open(path, EnvStoreTests.MasterPassword);
+            using ApproverFixture fixture = new();
+            var held = Rules(file, vault);
+            ApproverHandler handler = new(new VaultCredentialSource(() => vault), new VaultEntryNameLister(() => vault), fixture.Gate, held);
+            var before = Decided();
+            Assert.Equal((known == FieldType.Secret ? AccessRule.Ask : AccessRule.Block, true), (before.Rule, before.Unconfirmed));
+
+            var found = vault.ReadFieldState(name, "Host")!;
+            Assert.True(vault.SetFields(name, [new FieldWrite("Host", "true")]));
+            var left = vault.ReadFieldState(name, "Host")!;
+            Assert.Equal(guessed ? FieldType.Checkbox : FieldType.Text, Assert.Single(vault.Fields(name)!).Type);
+
+            if (isWrittenBetween)
+            {
+                vault.Save();
+                Assert.True(held.TryRecordSeen(out var problem), problem);
+                Assert.True(file.TryRead(out var written, out problem), problem);
+                Assert.Equal(FieldType.Checkbox, written.ConfirmedFor(vault.EntryUuid(name)!, "Host"));
+            }
+
+            Assert.True(vault.PutBackField(name, found, left));
+
+            Assert.Equal("east", vault.ReadField(name, "Host"));
+            Assert.Equal(FieldType.Text, Assert.Single(vault.Fields(name)!).Type);
+            var after = Decided();
+            Assert.Equal((before.Rule, before.Release, before.Unconfirmed), (after.Rule, after.Release, after.Unconfirmed));
+
+            if (isWrittenBetween)
+            {
+                vault.Save();
+                // As a lock does.
+                Assert.True(held.TryRecordSeen(out var problem), problem);
+                Assert.True(file.TryRead(out var restored, out problem), problem);
+                Assert.Equal(known, restored.ConfirmedFor(vault.EntryUuid(name)!, "Host"));
+            }
+
+            DecidedRule Decided()
+            {
+                Assert.True(handler.TryAccess(_agent, [], out var access, out _));
+                Assert.Equal(known, access.Rules.ConfirmedFor(vault.EntryUuid(name)!, "Host"));
+                return handler.Decide(access, AskedFor.Read, name, "Host");
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Undoing_a_cards_brand_leaves_it_text_for_agents_even_when_stored_as_secret()
+    {
+        var directory = Directory.CreateTempSubdirectory("keypaste-undo-brand-").FullName;
+
+        try
+        {
+            var path = Path.Combine(directory, "vault.kdbx");
+            EntryName name = new(string.Empty, "card");
+            using var vault = ClaimedVault.Create(path, EnvStoreTests.MasterPassword);
+            vault.CreateEntry(new VaultEntry { Title = name.Title, Kind = ItemKind.Card }, [new FieldWrite(KindFieldNames.Brand, "Visa", Type: FieldType.Secret)], []);
+            vault.Save();
+            TestRules.Keep(vault, held => TestRules.Connected(held).Letting(FieldType.Text));
+            var rules = Rules(AgentRulesFile.For(directory, VaultIdentity.Of(directory, path)), vault);
+            using ApproverFixture fixture = new();
+            ApproverHandler handler = new(new VaultCredentialSource(() => vault), new VaultEntryNameLister(() => vault), fixture.Gate, rules);
+
+            CheckBrand("Visa");
+            var found = vault.ReadFieldState(name, KindFieldNames.Brand)!;
+            Assert.True(vault.SetFields(name, [new FieldWrite(KindFieldNames.Brand, "Mastercard")]));
+            var left = vault.ReadFieldState(name, KindFieldNames.Brand)!;
+            CheckBrand("Mastercard");
+
+            Assert.True(vault.PutBackField(name, found, left));
+            CheckBrand("Visa");
+            Assert.False(SealedAgentRules.HoldsSeenTypes(vault));
+
+            void CheckBrand(string value)
+            {
+                Assert.Equal(value, vault.ReadField(name, KindFieldNames.Brand));
+                Assert.Equal(FieldType.Secret, Assert.Single(vault.Fields(name)!).Type);
+                Assert.True(handler.TryAccess(_agent, [], out var access, out _));
+                var decided = handler.Decide(access, AskedFor.Read, name, KindFieldNames.Brand);
+                Assert.Equal((FieldType.Text, AccessRule.Allow, ReleaseForm.Value, false), (decided.Type, decided.Rule, decided.Release, decided.Unconfirmed));
+                Assert.Null(access.Rules.ConfirmedFor(vault.EntryUuid(name)!, KindFieldNames.Brand));
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static SealedAgentRules Rules(AgentRulesFile file, Vault open) => new(file, () => open, edit =>
+    {
+        if (!edit(open))
+        {
+            return AgentSave.Unchanged;
+        }
+
+        open.Save();
+        return AgentSave.Saved;
+    });
+
+    /// <summary>What was known is put back over whatever was decided or written since; with nothing known, the vault's own type decides again.</summary>
+    [Fact]
+    public void What_was_known_of_a_field_is_put_back()
+    {
+        var ledger = new TypeLedger();
+        ledger.Load(AgentRules.Defaults.Confirming(new ConfirmedType(_item, "KEY", FieldType.PrivateKey)).Records, full: false);
+        var (key, region) = (ledger.KnownOf(_item, "KEY"), ledger.KnownOf(_item, "REGION"));
+        ledger.Redecided(_item, "KEY", FieldType.Text);
+        Assert.Equal(FieldType.Secret, ledger.Effective(_item, "REGION", FieldType.Secret));
+
+        ledger.PutBack(_item, "KEY", key, FieldType.Text);
+        ledger.PutBack(_item, "REGION", region, FieldType.Text);
+
+        Assert.Equal(FieldType.PrivateKey, ledger.Effective(_item, "KEY", FieldType.Text));
+        Assert.Equal(FieldType.Text, ledger.Effective(_item, "REGION", FieldType.Text));
+        Assert.False(ledger.HoldsNews);
+    }
+
+    /// <summary>A change made before the rules were read is undone the same: what they record then holds.</summary>
+    [Fact]
+    public void What_was_known_before_the_records_were_read_is_never_looser_than_they_say()
+    {
+        var ledger = new TypeLedger();
+        var known = ledger.KnownOf(_item, "KEY");
+        ledger.Redecided(_item, "KEY", FieldType.Text);
+        ledger.PutBack(_item, "KEY", known, FieldType.Text);
+
+        ledger.Load(AgentRules.Defaults.Confirming(new ConfirmedType(_item, "KEY", FieldType.PrivateKey)).Records, full: false);
+
+        Assert.Equal(FieldType.PrivateKey, ledger.Effective(_item, "KEY", FieldType.Text));
     }
 
     /// <summary>A type seen stricter than Text is recorded, a looser one later is decided as the recorded one, and a confirmation here replaces it.</summary>

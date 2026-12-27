@@ -40,7 +40,8 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
         ArgumentNullException.ThrowIfNull(access);
 
         var mine = Own(access, who);
-        var said = mine.Count > 0 ? mine : Own(access, Who.AllAgents);
+        var isHeld = mine.Count > 0 && mine.TrueForAll(HidesTheRest);
+        var said = mine.Count > 0 && !isHeld ? mine : Own(access, Who.AllAgents);
 
         if (said.Count == 0)
         {
@@ -51,7 +52,7 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
 
         if (shown.Exists(IsWhole))
         {
-            return Everything;
+            return isHeld ? EveryProject : Everything;
         }
 
         SeenChoice ticked = new(
@@ -60,6 +61,12 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
             Ids(shown.Where(place => place.Stage is null).Select(place => place.Project)),
             Ids(shown.Select(place => place.Folder)),
             Ids(shown.Select(place => place.Item)));
+
+        if (isHeld)
+        {
+            ticked = ticked with { Folders = _none, Items = Ids(ticked.Items.Where(item => access.StagesOf(item).Any()).Concat(ticked.Folders.SelectMany(access.InProjectsOf))) };
+        }
+
         return ticked.Folders.Count == 0 && ticked.Items.Count == 0 && (ticked.AllProjects || ticked.Projects.Count > 0) ? ticked with { Kind = SeenKind.Projects } : ticked;
     }
 
@@ -69,7 +76,7 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
     internal static bool IsLessThanNew(AccessSentences sentences, Who who)
     {
         var said = sentences.Seen.Where(sentence => !sentence.IsDefault && sentence.Who.Includes(who)).ToList();
-        return said.Exists(hides => hides.Sight != Sight.Shown && !(hides.Sight == Sight.Unlisted && IsWhole(hides.Place)
+        return said.Exists(hides => hides.Sight != Sight.Shown && !HidesTheRest(hides) && !(hides.Sight == Sight.Unlisted && IsWhole(hides.Place)
             && said.Exists(shows => shows.Sight == Sight.Shown && (shows.Who == hides.Who || shows.Who == who) && (IsWhole(shows.Place) || shows.Place.Stages == StageKind.Any))));
     }
 
@@ -151,6 +158,10 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
 
     private static bool IsWhole(AccessPlace place) =>
         place is { Project: null, Names: null, Stages: null, Folder: null, Item: null, Pattern: null };
+
+    // What is in no project, which a newly connected agent doesn't see either: it takes from all agents' and shows nothing itself.
+    private static bool HidesTheRest(SightSentence sentence) =>
+        sentence is { Sight: Sight.Unlisted, Place: { Stages: StageKind.None, Project: null, Names: null, Folder: null, Item: null, Pattern: null } };
 
     // A never is a wall the person put up, which no choice of what to show takes down.
     private static List<SightSentence> Own(LinkedAccess access, Who who) =>

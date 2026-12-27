@@ -10,7 +10,11 @@ namespace Keypaste.Core.Recent;
 /// <param name="OpenedAt">When it was last opened successfully.</param>
 /// <param name="KeyfilePath">The keyfile it was last opened with, or <see langword="null"/>.</param>
 /// <param name="HardwareKeySlot">The hardware key slot it was last opened with, 1 or 2, or <see langword="null"/>.</param>
-public sealed record RecentVault(string Path, DateTimeOffset OpenedAt, string? KeyfilePath = null, int? HardwareKeySlot = null);
+public sealed record RecentVault(string Path, DateTimeOffset OpenedAt, string? KeyfilePath = null, int? HardwareKeySlot = null)
+{
+    /// <summary>What a later keypaste keeps of it, never read here and written back while the vault is remembered; null for nothing.</summary>
+    internal IReadOnlyList<TomlPair>? Later { get; init; }
+}
 
 /// <summary>
 /// The vaults the desktop app has opened on this machine, most recent first.
@@ -170,7 +174,7 @@ public static class RecentVaults
 
         var full = System.IO.Path.GetFullPath(path);
         var keyfile = string.IsNullOrEmpty(keyfilePath) ? null : System.IO.Path.GetFullPath(keyfilePath);
-        var vaults = new List<RecentVault> { new(full, openedAt, keyfile, hardwareKeySlot) };
+        var vaults = new List<RecentVault> { new(full, openedAt, keyfile, hardwareKeySlot) { Later = existing.FirstOrDefault(vault => Same(vault.Path, full))?.Later } };
 
         foreach (var vault in existing)
         {
@@ -207,13 +211,34 @@ public static class RecentVaults
     /// protection <c>audit.jsonl</c> already relies on and is stated rather than implied.
     /// A failure to write is swallowed: losing a shortcut is not worth interrupting anybody.
     /// A vault whose path the file cannot hold is left out and a keyfile it cannot hold costs only
-    /// the keyfile, so one such path never makes the file unreadable and empties the list.
+    /// the keyfile, so one such path never makes the file unreadable and empties the list. What a later keypaste keeps is left out
+    /// where it doesn't fit what the file is read at, for the same reason.
     /// </remarks>
     public static bool Save(string path, IReadOnlyList<RecentVault> vaults)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(vaults);
 
+        var written = Written(vaults, withLater: true);
+
+        if (written.Length > TomlLimits.Paths.Bytes)
+        {
+            written = Written(vaults, withLater: false);
+        }
+
+        try
+        {
+            HomeFiles.Replace(path, written);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static byte[] Written(IReadOnlyList<RecentVault> vaults, bool withLater)
+    {
         var writer = new TomlWriter(TomlLimits.Paths);
 
         foreach (var line in _header)
@@ -240,18 +265,17 @@ public static class RecentVaults
                 writer.Number(HardwareKeySlotKey, slot);
             }
 
+            var left = TomlLimits.Paths.Pairs - 2 - (vault.KeyfilePath is null ? 0 : 1) - (vault.HardwareKeySlot is null ? 0 : 1);
+
+            foreach (var later in withLater ? (vault.Later ?? []).Take(left) : [])
+            {
+                Write(writer, later);
+            }
+
             writer.BlankLine();
         }
 
-        try
-        {
-            HomeFiles.Replace(path, Encoding.UTF8.GetBytes(writer.ToString()));
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
+        return Encoding.UTF8.GetBytes(writer.ToString());
     }
 
     /// <summary>
@@ -270,6 +294,23 @@ public static class RecentVaults
 
         var full = System.IO.Path.GetFullPath(path);
         return OperatingSystem.IsWindows() ? full.Replace('\\', '/') : full;
+    }
+
+    // What the file was read with it can hold again; the reader's own limits bound how much.
+    private static void Write(TomlWriter writer, TomlPair pair)
+    {
+        switch (pair.Value.Kind)
+        {
+            case TomlValueKind.Text when writer.CanWrite(pair.Key, pair.Value.Text):
+                writer.Text(pair.Key, pair.Value.Text);
+                break;
+            case TomlValueKind.Number:
+                writer.Number(pair.Key, pair.Value.Number);
+                break;
+            case TomlValueKind.Array when writer.CanWriteStrings(pair.Key, pair.Value.Items):
+                writer.Strings(pair.Key, pair.Value.Items);
+                break;
+        }
     }
 
     private static bool TryRead(TomlTable table, [NotNullWhen(true)] out RecentVault? vault)
@@ -307,7 +348,10 @@ public static class RecentVaults
                 ? slotted.Value.Number
                 : null;
 
-        vault = new RecentVault(full, openedAt, keyfile, slot);
+        vault = new RecentVault(full, openedAt, keyfile, slot)
+        {
+            Later = table.Pairs.Where(each => each.Key is not (PathKey or OpenedAtKey or KeyfileKey or HardwareKeySlotKey)).ToList() is { Count: > 0 } later ? later : null,
+        };
         return true;
     }
 

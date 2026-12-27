@@ -262,7 +262,7 @@ public sealed class ProjectMemberships
                 return null;
             }
 
-            ItemIdentity settled = new(item.Uuid, Math.Max(item.Identity?.Number ?? 0, item.EarlierNumber), links);
+            ItemIdentity settled = new(item.Uuid, Math.Max(item.Identity?.Number ?? 0, item.EarlierNumber), links) { Later = item.Identity?.Later };
             return ItemIdentity.Same(item.Identity, settled) ? null : settled;
         }
 

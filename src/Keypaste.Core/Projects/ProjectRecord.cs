@@ -85,6 +85,9 @@ public sealed record ProjectStageId(string Id, string Name)
     /// <summary>Its names before a rename, so a merge that keeps the copy without the rename still finds it.</summary>
     public IReadOnlyList<string> Formerly { get; init; } = [];
 
+    /// <summary>The stage's parts a later keypaste added (<see cref="LaterParts"/>).</summary>
+    internal string? Later { get; init; }
+
     /// <summary>The stage under another name, its own kept as a former one.</summary>
     internal ProjectStageId RenamedTo(string name) => string.Equals(Name, name, StringComparison.Ordinal) ? this : this with
     {
@@ -103,6 +106,9 @@ public sealed record ProjectStageId(string Id, string Name)
 /// <param name="Field">The field holding the value, which is the variable's name.</param>
 public sealed record ProjectVariableId(string Id, string Item, string Field)
 {
+    /// <summary>The variable's parts a later keypaste added (<see cref="LaterParts"/>).</summary>
+    internal string? Later { get; init; }
+
     /// <summary>Whether this names one item's field.</summary>
     internal bool Names(string item, string field) =>
         string.Equals(Item, item, StringComparison.OrdinalIgnoreCase) && string.Equals(Field, field, StringComparison.Ordinal);
@@ -115,6 +121,9 @@ public sealed record ProjectPick(string Stage, string Variable)
 {
     /// <summary>When it was picked, or null for one an earlier keypaste kept, which is older than any with a time.</summary>
     public DateTimeOffset? At { get; init; }
+
+    /// <summary>The pick's parts a later keypaste added (<see cref="LaterParts"/>).</summary>
+    internal string? Later { get; init; }
 }
 
 /// <summary>A project's record: its ID, its name, and the IDs of its stages and variables.</summary>
@@ -288,6 +297,10 @@ public static class ProjectRecords
     internal static bool IsUnread(string field) => field.StartsWith(FieldPrefix, StringComparison.Ordinal)
         && field is not (IdField or NameField or StagesField or VariablesField or RemovedField or FormerlyField or SameField or EarlierField or PicksField or NotSecretField
             or SealKeyField or SealKeyIdField);
+
+    private static readonly string[] _stageParts = ["id", "name", "formerly"];
+    private static readonly string[] _variableParts = ["id", "item", "field"];
+    private static readonly string[] _pickParts = ["stage", "variable", "at"];
 
     private const string _time = "yyyy-MM-dd'T'HH:mm:ss'Z'";
 
@@ -742,6 +755,56 @@ public static class ProjectRecords
         static bool IsMarked(IReadOnlyList<ProjectKeyMark> marks, string key) => marks.Any(mark => mark.IsNotSecret && string.Equals(mark.Key, key, StringComparison.Ordinal));
     }
 
+    /// <summary>The fields whose elements can hold parts a later keypaste added.</summary>
+    internal static readonly string[] FieldsWithParts = [StagesField, VariablesField, PicksField];
+
+    /// <summary>Each element of one of <see cref="FieldsWithParts"/> as a merge tells it apart, a stage and a variable by its ID and a pick by what was picked when, with its unknown parts.</summary>
+    /// <param name="field">The field.</param>
+    /// <param name="json">Its text, or null.</param>
+    internal static List<(string Key, string? Later)> PartsIn(string field, string? json) =>
+        Elements(json, JsonValueKind.Object, element => (KeyOf(field, element), LaterParts.Of(element, KnownIn(field))));
+
+    /// <summary>One of <see cref="FieldsWithParts"/> with its elements' unknown parts replaced, or null when it stays as it is.</summary>
+    /// <param name="field">The field.</param>
+    /// <param name="json">Its text, or null.</param>
+    /// <param name="partsOf">The parts of an element by its key, or null to leave them.</param>
+    internal static string? WithParts(string field, string? json, Func<string, IReadOnlyDictionary<string, string>?> partsOf)
+    {
+        var known = KnownIn(field);
+        var changed = false;
+        var items = Elements(json, JsonValueKind.Object, element =>
+        {
+            var own = LaterParts.Of(element, known);
+            var later = partsOf(KeyOf(field, element)) is { } parts ? LaterParts.TextOf(parts) : own;
+            changed |= !string.Equals(own, later, StringComparison.Ordinal);
+            return (Known: element.EnumerateObject().Where(member => known.Contains(LaterParts.NameOf(member), StringComparer.Ordinal)).Select(member => (member.Name, Text: member.Value.GetRawText())).ToList(), Later: later);
+        });
+
+        // Written only once every item was read, so one that can't be never leaves the list short.
+        return !changed || items.Count == 0 ? null : Json(writer => items.ForEach(item =>
+        {
+            writer.WriteStartObject();
+
+            foreach (var (name, text) in item.Known)
+            {
+                writer.WritePropertyName(name);
+                writer.WriteRawValue(text);
+            }
+
+            LaterParts.Write(writer, item.Later);
+            writer.WriteEndObject();
+        }));
+    }
+
+    private static string[] KnownIn(string field) => field switch { StagesField => _stageParts, VariablesField => _variableParts, _ => _pickParts };
+
+    private static string KeyOf(string field, JsonElement element)
+    {
+        return field == PicksField ? $"{Text("stage")}/{Text("variable")}/{Text("at")}" : Text("id");
+
+        string Text(string part) => element.TryGetProperty(part, out var held) && held.ValueKind == JsonValueKind.String ? held.GetString()! : string.Empty;
+    }
+
     private static ProjectRecord Marked(ProjectRecord record, string key, bool notSecret, HashSet<string> taken)
     {
         var held = record.Marks.FirstOrDefault(mark => string.Equals(mark.Key, key, StringComparison.Ordinal)) ?? new ProjectKeyMark(key, [], null);
@@ -835,27 +898,27 @@ public static class ProjectRecords
         }
     }
 
-    /// <summary>The ID each record gives the variable one item's field holds.</summary>
-    internal static IReadOnlyList<string> VariableIdsOf(IReadOnlyList<StoredProjectRecord> stored, string item, string field) =>
-        [.. Parse(stored).Select(record => record.VariableId(item, field)).OfType<string>()];
+    /// <summary>The variable each record has for what one item's field holds.</summary>
+    internal static IReadOnlyList<ProjectVariableId> VariablesOf(IReadOnlyList<StoredProjectRecord> stored, string item, string field) =>
+        [.. Parse(stored).Select(record => record.Variables.FirstOrDefault(variable => variable.Names(item, field))).OfType<ProjectVariableId>()];
 
-    /// <summary>Follows a removed field put back as it was: each record that keeps one of its variable's IDs as removed gives it that ID again.</summary>
+    /// <summary>Follows a removed field put back as it was: each record that keeps one of its variables as removed has it again, with what a later keypaste added to it.</summary>
     /// <param name="stored">The records as the vault holds them.</param>
     /// <param name="item">The item's UUID.</param>
     /// <param name="field">The field.</param>
-    /// <param name="ids">The IDs the variable had, from <see cref="VariableIdsOf"/>.</param>
+    /// <param name="variables">What the records had for it, from <see cref="VariablesOf"/>.</param>
     /// <param name="write">Writes one record, as <see cref="Vault.WriteProjectRecord"/> does.</param>
     internal static void FollowFieldBack(
-        IReadOnlyList<StoredProjectRecord> stored, string item, string field, IReadOnlyList<string> ids, Func<Guid?, string, IReadOnlyDictionary<string, string>, bool> write)
+        IReadOnlyList<StoredProjectRecord> stored, string item, string field, IReadOnlyList<ProjectVariableId> variables, Func<Guid?, string, IReadOnlyDictionary<string, string>, bool> write)
     {
         foreach (var record in Parse(stored))
         {
-            if (record.VariableId(item, field) is null && record.Removed.FirstOrDefault(id => ids.Contains(id, StringComparer.Ordinal)) is { } back)
+            if (record.VariableId(item, field) is null && variables.FirstOrDefault(variable => record.Removed.Contains(variable.Id, StringComparer.Ordinal)) is { } back)
             {
                 var updated = record with
                 {
-                    Variables = [.. record.Variables, new ProjectVariableId(back, item, field)],
-                    Removed = [.. record.Removed.Where(id => !string.Equals(id, back, StringComparison.Ordinal))],
+                    Variables = [.. record.Variables, back with { Item = item, Field = field }],
+                    Removed = [.. record.Removed.Where(id => !string.Equals(id, back.Id, StringComparison.Ordinal))],
                 };
                 write(updated.Entry, updated.Name, Encode(updated));
             }
@@ -1462,23 +1525,23 @@ public static class ProjectRecords
         List<ProjectStageId> stages = [];
         List<ProjectVariableId> variables = [];
 
-        foreach (var item in Objects(stored.Fields.GetValueOrDefault(StagesField)))
+        foreach (var (item, later) in Objects(stored.Fields.GetValueOrDefault(StagesField), _stageParts))
         {
             if (Text(item, "id") is { } stageId && ProjectIds.IsValid(stageId) && Text(item, "name") is { Length: > 0 } stage)
             {
-                stages.Add(new ProjectStageId(stageId, stage));
+                stages.Add(new ProjectStageId(stageId, stage) { Later = later });
             }
         }
 
         var formerNames = FormerStageNames(stored.Fields.GetValueOrDefault(StagesField));
         stages = stages.ConvertAll(stage => formerNames.GetValueOrDefault(stage.Id) is { Count: > 0 } former ? stage with { Formerly = [.. former.Where(name => !string.Equals(name, stage.Name, StringComparison.Ordinal))] } : stage);
 
-        foreach (var item in Objects(stored.Fields.GetValueOrDefault(VariablesField)))
+        foreach (var (item, later) in Objects(stored.Fields.GetValueOrDefault(VariablesField), _variableParts))
         {
             if (Text(item, "id") is { } variableId && ProjectIds.IsValid(variableId)
                 && Text(item, "item") is { Length: > 0 } uuid && Text(item, "field") is { Length: > 0 } field)
             {
-                variables.Add(new ProjectVariableId(variableId, uuid, field));
+                variables.Add(new ProjectVariableId(variableId, uuid, field) { Later = later });
             }
         }
 
@@ -1488,9 +1551,9 @@ public static class ProjectRecords
             Created = stored.Created,
             Removed = [.. Strings(stored.Fields.GetValueOrDefault(RemovedField)).Where(ProjectIds.IsValid).Distinct(StringComparer.Ordinal)],
             Formerly = [.. Strings(stored.Fields.GetValueOrDefault(FormerlyField)).Where(former => former.Length > 0 && !string.Equals(former, name, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal)],
-            Picks = [.. Objects(stored.Fields.GetValueOrDefault(PicksField))
-                .Where(item => Text(item, "stage") is { } stage && ProjectIds.IsValid(stage) && Text(item, "variable") is { } variable && ProjectIds.IsValid(variable))
-                .Select(item => new ProjectPick(item["stage"], item["variable"]) { At = Time(Text(item, "at")) })
+            Picks = [.. Objects(stored.Fields.GetValueOrDefault(PicksField), _pickParts)
+                .Where(each => each.Members is var item && Text(item, "stage") is { } stage && ProjectIds.IsValid(stage) && Text(item, "variable") is { } variable && ProjectIds.IsValid(variable))
+                .Select(each => new ProjectPick(each.Members["stage"], each.Members["variable"]) { At = Time(Text(each.Members, "at")), Later = each.Later })
                 .Distinct()],
             Marks = Marks(stored.Fields.GetValueOrDefault(NotSecretField)),
             Modified = stored.Modified,
@@ -1503,19 +1566,19 @@ public static class ProjectRecords
 
         IReadOnlyList<ProjectAlias> Aliases(string field, bool deleted) =>
         [
-            .. Objects(stored.Fields.GetValueOrDefault(field))
+            .. Objects(stored.Fields.GetValueOrDefault(field), []).Select(each => each.Members)
                 .Where(item => ProjectIds.IsValid(Text(item, "id")) && (ProjectIds.IsValid(Text(item, "is")) || (deleted && Text(item, "is") is "")))
                 .Select(item => new ProjectAlias(item["id"], item["is"]))
                 .Distinct(),
         ];
     }
 
-    /// <summary>Each object of a JSON list, as a dictionary of its string members; nothing for text that is not one.</summary>
-    private static List<Dictionary<string, string>> Objects(string? json) =>
-        Elements(json, JsonValueKind.Object, element => element.EnumerateObject()
+    /// <summary>Each object of a JSON list, as a dictionary of its string members and the members that are not <paramref name="known"/>; nothing for text that is not one.</summary>
+    private static List<(Dictionary<string, string> Members, string? Later)> Objects(string? json, string[] known) =>
+        Elements(json, JsonValueKind.Object, element => (element.EnumerateObject()
             .Where(member => member.Value.ValueKind == JsonValueKind.String)
             .DistinctBy(member => member.Name, StringComparer.Ordinal)
-            .ToDictionary(member => member.Name, member => member.Value.GetString()!, StringComparer.Ordinal));
+            .ToDictionary(member => member.Name, member => member.Value.GetString()!, StringComparer.Ordinal), LaterParts.Of(element, known)));
 
     /// <summary>Each string of a JSON list; nothing for text that is not one.</summary>
     /// <summary>Each stage's former names by its ID, read from the stages' JSON.</summary>
@@ -1548,8 +1611,9 @@ public static class ProjectRecords
                 found.AddRange(document.RootElement.EnumerateArray().Where(element => element.ValueKind == kind).Select(read));
             }
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
         {
+            // A text that is none, such as half a character, is the InvalidOperationException.
             found.Clear();
         }
 
@@ -1573,6 +1637,7 @@ public static class ProjectRecords
                     writer.WriteString("stage", pick.Stage);
                     writer.WriteString("variable", pick.Variable);
                     WriteTime(writer, pick.At);
+                    LaterParts.Write(writer, pick.Later);
                     writer.WriteEndObject();
                 }
             });
@@ -1634,6 +1699,7 @@ public static class ProjectRecords
                     writer.WriteEndArray();
                 }
 
+                LaterParts.Write(writer, stage.Later);
                 writer.WriteEndObject();
             }
         }),
@@ -1645,6 +1711,7 @@ public static class ProjectRecords
                 writer.WriteString("id", variable.Id);
                 writer.WriteString("item", variable.Item);
                 writer.WriteString("field", variable.Field);
+                LaterParts.Write(writer, variable.Later);
                 writer.WriteEndObject();
             }
         }),

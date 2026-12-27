@@ -140,7 +140,11 @@ public sealed record VaultMergeReport(
 /// <summary>An item both copies changed.</summary>
 /// <param name="Item">Its name in the merged copy.</param>
 /// <param name="OpenCopyCurrent">Whether the open copy's version is current and the file's in its history; otherwise the reverse.</param>
-public sealed record MergeConflict(EntryName Item, bool OpenCopyCurrent);
+public sealed record MergeConflict(EntryName Item, bool OpenCopyCurrent)
+{
+    /// <summary>Whether the version in the history holds more of what a later keypaste added than the current one could take over.</summary>
+    public bool LeftOut { get; init; }
+}
 
 /// <summary>An item one copy deleted with no evidence it had seen the other's change to it, kept with that change.</summary>
 /// <param name="Item">Its name where the copy that changed it held it.</param>
