@@ -208,7 +208,8 @@ internal sealed partial class MainWindow : Window
 
     /// <summary>Opens the window as it was left, on the screen it was on or brought back onto one, before it shows.</summary>
     /// <param name="saved">The layout <c>app.toml</c> keeps.</param>
-    internal void Restore(WindowLayout saved)
+    /// <param name="fillsOnceActive">Whether a maximized or full screen window waits at its own size until it is used, since Windows gives one it shows that way the keyboard.</param>
+    internal void Restore(WindowLayout saved, bool fillsOnceActive = false)
     {
         ArgumentNullException.ThrowIfNull(saved);
 
@@ -221,13 +222,35 @@ internal sealed partial class MainWindow : Window
 
         Place(placed);
         _normal = (placed.Position, placed.Size);
-        WindowState = saved.Mode switch
+
+        if (fillsOnceActive && saved.Mode != WindowMode.Normal)
         {
-            WindowMode.Maximized => WindowState.Maximized,
-            WindowMode.FullScreen => WindowState.FullScreen,
-            _ => WindowState.Normal,
-        };
+            _modeOnceActive = saved.Mode;
+            Activated += FillNow;
+        }
+        else
+        {
+            WindowState = StateOf(saved.Mode);
+        }
     }
+
+    private void FillNow(object? sender, EventArgs e)
+    {
+        Activated -= FillNow;
+
+        if (_modeOnceActive is { } mode)
+        {
+            _modeOnceActive = null;
+            WindowState = StateOf(mode);
+        }
+    }
+
+    private static WindowState StateOf(WindowMode mode) => mode switch
+    {
+        WindowMode.Maximized => WindowState.Maximized,
+        WindowMode.FullScreen => WindowState.FullScreen,
+        _ => WindowState.Normal,
+    };
 
     /// <summary>Opens a window that was never placed in the middle of its screen, no larger than the screen has room for, before it shows.</summary>
     internal void PlaceFirst()
@@ -294,6 +317,7 @@ internal sealed partial class MainWindow : Window
     }
 
     private Size _frame;
+    private WindowMode? _modeOnceActive;
     private (PixelPoint Position, Size Size)? _madeRoom;
 
     /// <summary>How the window stands, at its own bounds under any maximize, or null before it has ever had bounds.</summary>
@@ -305,7 +329,7 @@ internal sealed partial class MainWindow : Window
 
         return _normal is not var (position, size)
             ? null
-            : new WindowLayout(position.X, position.Y, (int)Math.Round(size.Width), (int)Math.Round(size.Height), _mode, sidebarHidden, InterfaceZoom.Percent, tableSorts);
+            : new WindowLayout(position.X, position.Y, (int)Math.Round(size.Width), (int)Math.Round(size.Height), _modeOnceActive ?? _mode, sidebarHidden, InterfaceZoom.Percent, tableSorts);
     }
 
     private ScreenArea? ScreenInUse() =>

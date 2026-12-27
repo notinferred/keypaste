@@ -550,14 +550,24 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # keypaste's browser extension: its two builds, its own tests, and each build loaded in a real browser and paired with
-  # a held vault. The zips' bytes depend on Node's zlib, so Node is pinned exactly.
+  # The extension runs Playwright with one worker. Split its suite as it does on main, leaving a separate
+  # runner for the two builds against a held vault. The zips' bytes depend on Node's zlib, so Node is pinned exactly.
   extension:
-    name: extension (ubuntu-24.04)
+    name: extension (${{ matrix.browser }} ${{ matrix.shard || 'and Firefox with keypaste' }})
     needs: plan
     if: ${{ !inputs.only_tools && needs.plan.outputs.extension == 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: ${{ matrix.shard && 25 || 40 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, shard: '1/2' }
+          - { browser: chromium, shard: '2/2' }
+          - { browser: firefox, shard: '1/3' }
+          - { browser: firefox, shard: '2/3' }
+          - { browser: firefox, shard: '3/3' }
+          - { browser: chromium, shard: '' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -569,6 +579,7 @@ jobs:
           node-version: 24.21.0
 
       - uses: ./.github/actions/setup
+        if: matrix.shard == ''
         with:
           pinned-assets: browsers
           native-libraries: restore
@@ -586,11 +597,25 @@ jobs:
           path: |
             ~/.cache/ms-playwright
             ~/apt-archives/*.deb
-          key: playwright-apt-${{ runner.os }}-${{ hashFiles('extension/package-lock.json') }}
+          key: playwright-apt-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('extension/package-lock.json') }}
 
-      - name: Build, lint and test the extension, then load, pair and fill with both builds in real browsers
+      - name: Run the extension's tests without retries
+        if: matrix.shard != ''
+        working-directory: extension
         shell: bash
-        run: bash scripts/verify.sh extension
+        env:
+          BROWSER: ${{ matrix.browser }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps "$BROWSER"
+          npx playwright test --retries=0 --project="$BROWSER" --shard="$SHARD"
+
+      - name: Build and lint the extension, then load, pair and fill with both builds in real browsers
+        if: matrix.shard == ''
+        shell: bash
+        run: bash scripts/verify.sh extension-browsers
 
   # Hosted macOS runners are scarce and a job left queued is cancelled, so the desktop's macOS checks share one job.
   # The gates' scripts run under macOS's stock bash 3.2, and the gates read the clipboard's markers.

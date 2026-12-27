@@ -23,6 +23,9 @@ public static class KeypasteHome
     /// <summary>The desktop app's settings, and the vault agents and the CLI use without <c>--vault</c>.</summary>
     public const string SettingsFileName = "app.toml";
 
+    /// <summary>The empty file marking that this user's one chance to add Open at login automatically is past.</summary>
+    public const string LoginDefaultFileName = "open-at-login";
+
     /// <summary>The browsers keypaste set up for its extension and those the person turned off.</summary>
     public const string BrowserHostsFileName = "browser-hosts.toml";
 

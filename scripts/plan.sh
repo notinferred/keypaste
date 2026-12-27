@@ -312,7 +312,7 @@ selftest() {
   check 'an install script plans setup beside its areas' 'backend scripts setup' branch scripts/install-keepassxc.sh
   check "a tag's run compares with nothing, so never plans setup" 'full every_runner' plan_paths push refs/tags/v1.0.0 .github/actions/setup/action.yml
   check 'a change to the plan plans everything' full branch scripts/plan-areas.txt
-  check "an extension pin plans the extension alone" extension branch extension
+  check "an extension pin plans the browser checks and Core's checks of the pin" 'backend extension' branch extension
   check 'a package definition plans packaging' packaging branch packaging/linux/AppRun
   check 'a release script plans the scripts' scripts branch scripts/publish-release.sh docs/RELEASE.md
   check 'a path no rule names plans everything' full branch README.md notes/new-file.txt

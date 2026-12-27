@@ -510,6 +510,31 @@ public sealed class RestoreBackupTests : IDisposable
         Assert.Equal(digest, Digest(_vaultPath));
     }
 
+    /// <summary>A restore whose file another program took says so, and not that nothing was replaced.</summary>
+    [Theory]
+    [InlineData(true, "Couldn't restore: a reason. Nothing was replaced. Try again.")]
+    [InlineData(false, "Couldn't restore: a reason. Try again.")]
+    public async Task A_failed_restore_says_nothing_was_replaced_only_when_the_vault_is_left(bool left, string said)
+    {
+        ChangeThroughTheApp("v1");
+        using var restore = new RestoreBackupViewModel(
+            _vaultPath,
+            _clock,
+            () => TimeSpan.FromMinutes(5),
+            post: act => act(),
+            restore: _ => throw new VaultRestoreException("Couldn't restore: a reason.") { IsVaultLeft = left },
+            restored: (_, _, _) => Task.CompletedTask,
+            keyfilePath: null,
+            pickKeyfile: () => Task.FromResult<string?>(null));
+        Enter(restore, _master);
+        await restore.CheckAsync();
+        Assert.True(restore.IsConfirming);
+
+        await restore.ConfirmAsync();
+
+        Assert.Equal(said, restore.Message);
+    }
+
     [Fact]
     public async Task A_vault_another_keypaste_process_holds_is_not_restored()
     {

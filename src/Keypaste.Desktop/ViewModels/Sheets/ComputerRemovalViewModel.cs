@@ -76,6 +76,9 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
     /// <summary>What removes the app and keypaste's folder once the app has quit; null where keypaste can't, so the person does it and the folder stays.</summary>
     internal AppRemoval? App { get; init; }
 
+    /// <summary>A login entry being added must be in the plan before the person agrees to remove it.</summary>
+    internal Task LoginReady { get; init; } = Task.CompletedTask;
+
     /// <summary>Whether this computer is signed in and Offline mode keeps keypaste from ending that on the server, which the list then says.</summary>
     internal Func<bool> SignInStaysOnServer { get; init; } = () => false;
 
@@ -184,6 +187,7 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
         Found = null;
         var removal = _removal();
         Stage = RemovalStage.Looking;
+        await LoginReady.ConfigureAwait(true);
         var (plan, contents) = await Task.Run(() => (removal.Plan(), HomeContents.Read(_home))).ConfigureAwait(true);
 
         if (Stage != RemovalStage.Looking)

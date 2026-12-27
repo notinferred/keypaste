@@ -233,7 +233,7 @@ public sealed partial class HomeContents
                 others.Add(name);
             }
         }
-        else if (own && Array.IndexOf(_earlier, name) >= 0)
+        else if (own && (name == KeypasteHome.LoginDefaultFileName || Array.IndexOf(_earlier, name) >= 0))
         {
             files.Add(new HomeEntry(HomeEntryKind.Settings, name));
         }
@@ -340,7 +340,7 @@ public sealed partial class HomeContents
             {
                 files.Add(new HomeEntry(HomeEntryKind.Log, path));
             }
-            else if (Array.IndexOf(_settings, inside.Name) >= 0 || Array.IndexOf(_earlier, inside.Name) >= 0)
+            else if (inside.Name == KeypasteHome.LoginDefaultFileName || Array.IndexOf(_settings, inside.Name) >= 0 || Array.IndexOf(_earlier, inside.Name) >= 0)
             {
                 files.Add(new HomeEntry(HomeEntryKind.Settings, path));
             }

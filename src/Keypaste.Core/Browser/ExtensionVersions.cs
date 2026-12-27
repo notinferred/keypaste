@@ -5,9 +5,9 @@ namespace Keypaste.Core.Browser;
 
 /// <summary>Which versions of keypaste's extension this app knows about, and how it reads the version an extension reports.</summary>
 /// <remarks>
-/// The app never asks a store which version it publishes (docs/network.md): it compares what the extension reports with the
-/// version it was built to expect, which is raised, with the product's extension pin, only once Chrome, Edge and Firefox all
-/// list that version (docs/RELEASE.md), so Update… never points at a version a browser cannot get yet.
+/// Settings compares the reported version with the one built into the app, without asking a store.
+/// The pin follows the extension's main branch for testing. Expected rises only once Chrome, Edge and Firefox
+/// all list the version, so Update… never points at a version a browser cannot get yet.
 /// </remarks>
 public static class ExtensionVersions
 {
@@ -17,7 +17,7 @@ public static class ExtensionVersions
     /// <summary>The first version that reports itself, so one that reports nothing is older.</summary>
     public static Version FirstReporting { get; } = new(1, 0, 3, 0);
 
-    /// <summary>The version this app expects, never above the extension it pins; an older one lacks something it relies on.</summary>
+    /// <summary>The oldest version Settings considers up to date.</summary>
     public static Version Expected { get; } = new(1, 0, 1, 0);
 
     /// <summary>Reads a version as a browser's manifest writes one: one to four numbers from 0 to 65535 with no leading zero, joined by dots.</summary>

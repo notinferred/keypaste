@@ -588,6 +588,79 @@ public sealed class VaultConcurrentWriteTests : IDisposable
         Assert.True(File.GetAttributes(path).HasFlag(FileAttributes.Hidden));
     }
 
+    /// <summary>A program that takes the file a save just put there gets it, and the save writes the vault again, twice at most, before it says saved.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_saved_file_another_program_takes_at_once_is_written_again(bool firstSave)
+    {
+        var path = Path.Combine(_directory, "taken-after.kdbx");
+        using var vault = ClaimedVault.Create(path, MasterPassword);
+
+        if (!firstSave)
+        {
+            vault.Save();
+        }
+
+        vault.AddEntry(new VaultEntry { Title = "mine", Password = "p" });
+        var taken = 0;
+        vault.AfterReplacing = () =>
+        {
+            if (++taken <= 2)
+            {
+                File.Move(path, Path.Combine(_directory, $"taken-{taken}.kdbx"));
+            }
+        };
+
+        vault.SaveWaiting(_ => { });
+
+        Assert.Equal(3, taken);
+        Assert.Equal(VaultSaveStatus.Saved, vault.SaveState().Status);
+        using var saved = ClaimedVault.Open(path, MasterPassword);
+        Assert.NotNull(saved.Find("mine"));
+    }
+
+    /// <summary>A file taken each time is never told as saved: the save says so, and what was not saved stays in the open vault for the next.</summary>
+    [Fact]
+    public void A_saved_file_another_program_takes_every_time_is_not_told_saved()
+    {
+        var path = NewVault();
+        using var vault = ClaimedVault.Open(path, MasterPassword);
+        vault.AddEntry(new VaultEntry { Title = "mine", Password = "p" });
+        vault.AfterReplacing = () => File.Delete(path);
+
+        var refused = Assert.Throws<VaultNotSavedException>(() => vault.SaveWaiting(_ => { }));
+
+        Assert.True(refused.IsFileGone);
+        Assert.Equal("another program moved or deleted the vault's file as keypaste saved it", refused.Why);
+        Assert.NotNull(vault.Find("mine"));
+        Assert.Equal(VaultSaveStatus.Unreadable, vault.SaveState().Status);
+
+        vault.AfterReplacing = null;
+        vault.Save();
+        using var saved = ClaimedVault.Open(path, MasterPassword);
+        Assert.NotNull(saved.Find("mine"));
+    }
+
+    /// <summary>Another program's version that is there as a save looks for its own is a change to merge, not a save.</summary>
+    [Fact]
+    public void Another_version_there_after_the_rename_is_a_change()
+    {
+        var path = NewVault();
+        var theirs = AnotherProgramsSave(path);
+        using var vault = ClaimedVault.Open(path, MasterPassword);
+        vault.AddEntry(new VaultEntry { Title = "from-the-window", Password = "first" });
+        vault.AfterReplacing = () => File.Move(theirs, path, overwrite: true);
+
+        Assert.Throws<VaultChangedOnDiskException>(vault.Save);
+
+        vault.AfterReplacing = null;
+        using var merged = vault.MergeAnotherSave().Copy!;
+        using var saved = ClaimedVault.Open(path, MasterPassword);
+        Assert.NotNull(saved.Find("from-the-window"));
+        Assert.NotNull(saved.Find("from-the-terminal"));
+    }
+
     /// <summary>A sync program can take the save's temporary file: the next attempt writes it again.</summary>
     [Fact]
     public void A_save_whose_temporary_file_is_taken_writes_it_again()

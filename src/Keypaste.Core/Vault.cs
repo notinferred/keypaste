@@ -5102,7 +5102,7 @@ public sealed class Vault : IDisposable
     {
         try
         {
-            return IsAnotherFile(null, null);
+            return _stamp is not null && IsAnotherFile(null, null);
         }
         catch (UnreadableVaultFileException)
         {
@@ -5111,18 +5111,21 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary><see cref="HasFileChangedSinceOpen"/> as a save asks it, a <see cref="KeePassInterop.ChangeCheck"/>.</summary>
+    /// <remarks>Before the first confirmed save, only the exact bytes of an unconfirmed save can be this vault's.</remarks>
     /// <exception cref="UnreadableVaultFileException">The file is there and cannot be read.</exception>
     /// <exception cref="FileNotFoundException">The file about to be replaced is gone, so one that arrives now would be replaced unseen.</exception>
     private bool IsAnotherFile(string? replacing, Action? beforeLastLook)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        if ((_stamp ?? _interop.UnconfirmedFirstSave) is not { } stamp)
+        {
+            return File.Exists(replacing ?? Path);
+        }
+
         try
         {
-            if (_stamp is { } stamp)
-            {
-                return !VaultFiles.StillHolds(replacing ?? Path, stamp, beforeLastLook);
-            }
+            return !VaultFiles.StillHolds(replacing ?? Path, stamp, beforeLastLook);
         }
         catch (Exception ex) when (replacing is null && ex is (FileNotFoundException or DirectoryNotFoundException))
         {
@@ -5159,6 +5162,12 @@ public sealed class Vault : IDisposable
     /// <summary>Called once a save has read the file it is about to replace and before its last look at it, so a test can replace the file there.</summary>
     internal Action? BeforeLastLook { set => _interop.BeforeLastLook = value; }
 
+    /// <summary>Called once a save has written its file and before it replaces the vault, so a test can open the file there.</summary>
+    internal Action? WhenWritten { set => _interop.WhenWritten = value; }
+
+    /// <summary>Called once a save has put its file at <see cref="Path"/> and before it looks for it there, so a test can take it.</summary>
+    internal Action? AfterReplacing { set => _interop.AfterReplacing = value; }
+
     /// <summary>Called with the file a save writes, before its flush, so a test can fail the write as a full disk does.</summary>
     internal Action<string>? WhileWriting { set => _interop.WhileWriting = value; }
 
@@ -5175,7 +5184,7 @@ public sealed class Vault : IDisposable
         ThrowIfRekeyed();
 
         // No check, at any point: this caller has already put the choice to a person and been told
-        // to go ahead, so a change arriving mid-retry is one they have already accepted.
+        // to go ahead, so a change arriving mid-retry is overwritten too, once a copy of it is kept.
         //
         // backUp is unconditional here, and deliberately does not consult or set _backedUp. This
         // discards somebody else's write, and the vault it replaces is precisely the copy somebody
@@ -5191,7 +5200,7 @@ public sealed class Vault : IDisposable
     /// <returns>What happened, and on success the kept copy of the file that was replaced.</returns>
     /// <exception cref="VaultChangedOnDiskException">Something else wrote to <see cref="Path"/>. Nothing was written.</exception>
     /// <exception cref="VaultAccessUnconfirmedException">The file was replaced and then did not open with the new credentials.</exception>
-    /// <exception cref="VaultException">The backup, the check of the new bytes or the write failed; the vault is as it was.</exception>
+    /// <exception cref="VaultException">The backup, the check of the new bytes or the write failed; the vault is as it was, or the message says what opens it.</exception>
     /// <remarks>
     /// <para>
     /// <b>A password is never taken away.</b> A vault that has one keeps one, and a vault a keyfile
@@ -5285,10 +5294,14 @@ public sealed class Vault : IDisposable
             Commit(IsAnotherFile, null, KeePassInterop.SaveAttempts, duringAttempt,
                 backUp: true, applyFloor: false, keyChange: pending);
         }
-        catch (VaultException ex) when (!pending.Committed && _lastKept is { } copy
-            && ex is not VaultChangedOnDiskException and not VaultBackupException)
+        catch (VaultException ex) when (!pending.Committed && _lastKept is { } copy && ex is not VaultBackupException)
         {
-            throw new VaultException($"{ex.Message} The vault is unchanged; a copy of it was kept at '{copy.Path}'.", ex);
+            if (NotChanged(ex, KeePassInterop.WhichOpens(pending, Path, _stamp), copy.Path) is { } said)
+            {
+                throw new VaultException($"{ex.Message} {said}", ex);
+            }
+
+            throw;
         }
         finally
         {
@@ -5326,6 +5339,17 @@ public sealed class Vault : IDisposable
 
         return new VaultAccessResult(VaultAccessOutcome.Changed, kept, default);
     }
+
+    /// <summary>What a failed access change says of the vault as it is on disk, by which credentials open it; null when the failure says it all.</summary>
+    private static string? NotChanged(VaultException failure, KeyOnDisk opens, string copy) => opens switch
+    {
+        KeyOnDisk.Old when failure is VaultChangedOnDiskException => null,
+        KeyOnDisk.Old => $"The vault is unchanged; a copy of it was kept at '{copy}'.",
+        KeyOnDisk.New => $"The vault's file opens with the new credentials. Its previous version is kept at '{copy}' and opens with the old ones.",
+        KeyOnDisk.NoFile => $"The copy at '{copy}' opens with the old credentials.",
+        KeyOnDisk.NoFileButPut => $"The copy at '{copy}' opens with the old credentials, and the file that program took with the new ones.",
+        _ => $"keypaste can't tell which credentials open the vault's file now, so try the new ones, then the old ones. The copy at '{copy}' opens with the old ones.",
+    };
 
     private VaultAccessResult? RefuseAccessChange(
         VaultAccessChange change, string? keyfilePath, ReadOnlySpan<char> newPassword, ReadOnlySpan<char> confirmation)
@@ -5627,10 +5651,11 @@ public sealed class Vault : IDisposable
             var stamp = _interop.Save(
                 _state,
                 hasChangedOnDisk, waitBetweenAttempts, clock, attempts, duringAttempt,
-                backUp || mustKeepCopy ? path => keptBeforeSave = PreserveBefore(path, applyFloor && !mustKeepCopy, dropsForeignData || replacesOldFormat || upgradesFormat) : null,
+                backUp || mustKeepCopy ? Keep : null,
                 keyChange,
                 () => _changes,
-                () => (written, changesWritten) = (_interop.TakeBase(_baseKey), _changes));
+                () => (written, changesWritten) = (_interop.TakeBase(_baseKey), _changes),
+                hadFile: _stamp is not null);
             _claim!.RememberSaveCount(_interop.SaveCount);
             afterReplacing?.Invoke();
 
@@ -5679,6 +5704,14 @@ public sealed class Vault : IDisposable
         }
 
         Saved?.Invoke(this, EventArgs.Empty);
+
+        // The first copy is of the version this vault was opened from; one that arrived later is another program's.
+        string? Keep(string path)
+        {
+            var copy = PreserveBefore(path, applyFloor && !mustKeepCopy, dropsForeignData || replacesOldFormat || upgradesFormat);
+            keptBeforeSave ??= copy;
+            return copy?.Path;
+        }
     }
 
     private void ThrowUnlessHeld()

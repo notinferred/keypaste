@@ -22,7 +22,7 @@
 # start of the lower one leaves the link, and the person then deletes the lower image. Removing the image
 # leaves the link naming a missing file, which is recorded as a known limit, not checked.
 # On macOS the runner uses sudo for the link because nobody can answer the administrator dialog.
-# The lower app's Settings confirms the link and turns on Open at login before the app quits.
+# The lower app's Settings confirms the link and shows Open at login on, which its first start turned on, before the app quits.
 # Finder moves the old keypaste.app to the Trash and copies the new one from its DMG to the same path.
 # The upgraded app must unlock the vault and show the same login item status without another press.
 # Moving the bundle to the Trash must leave the files and link intact without creating a legacy LaunchAgent.
@@ -37,6 +37,7 @@
 # cannot move an MSI: Windows Installer resolves the install folder, the Start menu and HKCU through known
 # folders, so redirecting LOCALAPPDATA sandboxes nothing.
 #
+# On Windows the upgrade must also replace a file that differs under the same version number, as a library built anew can.
 # On Windows the app is left open, shown, before the upgrade and before the uninstall, as a person leaves it: the
 # package must ask it to quit, and it must have ended before Windows Installer looked for files in use, so the
 # installer's log names no application holding them and Restart Manager shut nothing down.
@@ -85,6 +86,8 @@ readonly VALUES=(first-value second-value third-value)
 readonly HISTORY_TITLES=3
 readonly DOWNGRADE_MESSAGE='A newer keypaste is already installed.'
 readonly INSTALL_FAILED='Action ended.*InstallFinalize. Return value 3|Action ended.*InstallFiles. Return value 3'
+# A file of the package that a running app doesn't load, so it can be changed under it.
+readonly UNCHANGED_FILE=System.Web.dll
 readonly RUN_KEY='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 readonly FILE_TYPE='progid open-with'
 readonly CR=$'\r'
@@ -229,6 +232,8 @@ classify() {
       result=contradiction; why='the open app still held its files when Windows Installer looked, so Restart Manager, not keypaste, closed it'
     elif [ "$platform" = windows ] && [ "$(fact_of "$dir" run_value_after_upgrade)" != "$(fact_of "$dir" run_value_after_install)" ]; then
       result=contradiction; why="the upgrade left Open at login's Run value '$(fact_of "$dir" run_value_after_upgrade)', not '$(fact_of "$dir" run_value_after_install)'"
+    elif [ "$platform" = windows ] && [ "$(fact_of "$dir" earlier_file_after_upgrade)" != replaced ]; then
+      result=contradiction; why="the upgrade kept the lower version's $UNCHANGED_FILE, whose version number is the same"
     elif [ "$platform" = windows ] && [ "$(fact_of "$dir" file_type_after_upgrade)" != "$FILE_TYPE" ]; then
       result=contradiction; why="the upgrade left .kdbx's Open With entry as: $(fact_of "$dir" file_type_after_upgrade)"
     elif [ "$platform" = windows ] && [ "$(fact_of "$dir" keypaste_added_after_upgrade)" != present ]; then
@@ -768,7 +773,7 @@ link_lower() {
 }
 
 prepare_lower_mac() {
-  act open-at-login enable_login_item && act login-item login_item lower || return 1
+  act open-at-login first_login_item && act login-item login_item lower || return 1
   [ "$MAKER" = current ] || return 0
   act connect-agent connect_stand_in && act set-never set_never || return 1
   lock_mac lower
@@ -812,11 +817,16 @@ await_mac_lock() {
   return 1
 }
 
-enable_login_item() {
+# The installed app turns Open at login on by itself at its first start.
+first_login_item() {
   local state
-  state="$(drive toggle-state id:OpenAtLogin)" || { echo "$state"; return 1; }
-  [ "$state" = off ] || { echo "Open at login was already $state on a fresh profile"; return 1; }
-  drive check id:OpenAtLogin on
+  for _ in $(seq 1 20); do
+    state="$(drive toggle-state id:OpenAtLogin)" || { echo "$state"; return 1; }
+    [ "$state" != on ] || { echo 'id:OpenAtLogin is on'; return 0; }
+    sleep 0.5
+  done
+  echo "Open at login stayed $state after the first start"
+  return 1
 }
 
 # Settings reads SMAppService for this bundle. A pending request keeps the switch on and shows a note.
@@ -1031,15 +1041,21 @@ install_lower() {
 fact_read() { fact_of "$OUT" "$1"; }
 
 upgrade() {
-  local msi app code higher dmg
+  local msi app code higher dmg unchanged packaged
   if [ "$PLATFORM" = windows ]; then
     msi="$(candidate "$HIGHER")" || return 1
     leave_open lower-open || return 1
+    # An earlier version's file can hold something else under the same version number, which Windows Installer would keep.
+    unchanged="$(dirname "$APP")/$UNCHANGED_FILE"
+    packaged="$(sha256_of "$unchanged")"
+    printf 'earlier' >> "$unchanged" || { echo "$UNCHANGED_FILE could not be made an earlier one"; return 1; }
+    [ -n "$packaged" ] && [ "$(sha256_of "$unchanged")" != "$packaged" ] || { echo "$UNCHANGED_FILE is still the packaged one"; return 1; }
     code="$(msiexec_install "$msi" "$OUT/upgrade.log")"
     closed_by_installer upgrade "$OUT/upgrade.log"
     [ "$code" = 0 ] || { echo "msiexec /i of $HIGHER exited $code"; return 1; }
     [ -x "$APP" ] || { echo "the upgrade left no app at $APP"; return 1; }
     fact higher_version "$(app_version "$APP")"
+    if [ "$(sha256_of "$unchanged")" = "$packaged" ]; then fact earlier_file_after_upgrade replaced; else fact earlier_file_after_upgrade kept; fi
     fact products_after_upgrade "$(windows_registration_count)"
     fact registrations_after_upgrade "$(windows_registrations | tr '\n' ' ')"
     "$APP" --selftest > /dev/null || { echo 'the upgraded app failed --selftest'; return 1; }
@@ -1467,6 +1483,7 @@ FIXTURE_CLI
     set_fact "$1" run_value_after_uninstall absent
     set_fact "$1" file_type_after_install "$FILE_TYPE"
     set_fact "$1" file_type_after_upgrade "$FILE_TYPE"
+    set_fact "$1" earlier_file_after_upgrade replaced
     set_fact "$1" file_type_after_uninstall absent
     set_fact "$1" data_folder_after_uninstall absent
     set_fact "$1" keypaste_added_after_upgrade present
@@ -1680,6 +1697,8 @@ FIXTURE_CLI
   # .kdbx's Open With entry on Windows.
   passing file-type-unwritten
   set_fact file-type-unwritten file_type_after_install progid
+  passing upgrade-kept-an-earlier-file
+  set_fact upgrade-kept-an-earlier-file earlier_file_after_upgrade kept
   passing upgrade-took-the-file-type
   set_fact upgrade-took-the-file-type file_type_after_upgrade absent
   passing uninstall-left-the-file-type
@@ -1912,6 +1931,7 @@ VERIFY
   expect upgrade-took-open-at-login upgrade contradiction
   expect uninstall-left-open-at-login uninstall contradiction
   expect file-type-unwritten install-lower contradiction
+  expect upgrade-kept-an-earlier-file upgrade contradiction
   expect upgrade-took-the-file-type upgrade contradiction
   expect uninstall-left-the-file-type uninstall contradiction
   expect uninstall-left-the-data-folder uninstall contradiction

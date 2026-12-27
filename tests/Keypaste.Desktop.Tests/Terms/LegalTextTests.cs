@@ -36,15 +36,17 @@ public sealed class LegalTextTests
         Assert.Contains(shown, block => block is { IsHeading: true, Text: "KeePassLib" });
     }
 
-    /// <summary>The terms are the carried file's lines word for word, in order, with its notes left out and its list hyphens as the bullet every text shows.</summary>
+    /// <summary>The reader keeps the file's words in order, showing bullets and web addresses and leaving out notes.</summary>
     [Fact]
-    public void The_terms_are_their_file_word_for_word_with_the_one_bullet()
+    public void The_terms_keep_the_opening_and_every_section_with_bullets_and_the_privacy_address()
     {
         var file = File.ReadAllLines(Path.Combine(RepoRoot(), "src", "Keypaste.Core", "Terms", "terms-of-use.txt"))
             .Where(line => line.Length > 0 && !line.StartsWith("//", StringComparison.Ordinal))
             .Select(line => line.StartsWith("## ", StringComparison.Ordinal) ? line[3..] : line.StartsWith("- ", StringComparison.Ordinal) ? "• " + line[2..] : line)
+            .Select(line => line.Replace("[privacy page](https://keypaste.com/privacy)", "privacy page (https://keypaste.com/privacy)", StringComparison.Ordinal))
             .ToList();
 
+        Assert.Equal(new LegalBlock(file[2]), LegalText.Terms.Blocks[0]);
         Assert.Equal(file, [LegalText.Terms.Title, TermsOfUse.Carried.Status, .. LegalText.Terms.Blocks.Select(block => block.Text)]);
         Assert.DoesNotContain(LegalText.Terms.Blocks, block => block.Text.StartsWith("- ", StringComparison.Ordinal));
         Assert.Contains(LegalText.Terms.Blocks, block => block.Text.StartsWith("• ", StringComparison.Ordinal));

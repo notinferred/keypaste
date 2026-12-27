@@ -326,6 +326,22 @@ install_candidate() {
   fi
 }
 
+# An installed app's first start turns Open at login on for the account, and marks that in the account's own folder whatever
+# KEYPASTE_HOME says. The acts that follow on this runner need a person's first run again, so both go, and nothing else may be there.
+forget_first_start() {
+  local home held entry="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/keypaste.desktop" key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+  if [ "$(platform)" = windows ]; then home="$(cygpath -u "$USERPROFILE")/.keypaste"; else home="$HOME/.keypaste"; fi
+  [ -e "$home" ] || { echo "the first start left no $home"; return 0; }
+  held="$(find "$home" -mindepth 1 -maxdepth 1 -exec basename {} \; | sort | tr '\n' ' ')"
+  [ "$held" = 'open-at-login ' ] || { echo "$home holds more than the first start's mark: $held"; return 1; }
+  rm "$home/open-at-login" && rmdir "$home" || return 1
+  case "$(platform)" in
+    windows) powershell -NoProfile -Command "Remove-ItemProperty -Path '$key' -Name keypaste -ErrorAction SilentlyContinue" ;;
+    linux) rm -f "$entry" ;;
+  esac
+  echo "cleared the first start's mark and its Open at login entry"
+}
+
 # What a new terminal runs as keypaste, read as it would read its PATH, and what it should run.
 terminal_shell() {
   local said folder
@@ -506,6 +522,7 @@ run_all() {
     if [ "$(step "$OUT" add-variable | cut -f1)" = ok ]; then env_run; fi
     approval || true
   fi
+  act first-start forget_first_start || true
   fact finished true
 
   classify "$OUT" > "$OUT/verdicts.jsonl"

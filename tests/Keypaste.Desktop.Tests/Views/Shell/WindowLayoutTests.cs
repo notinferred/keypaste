@@ -246,6 +246,29 @@ public sealed class WindowLayoutTests
         window.Close();
     });
 
+    /// <summary>Windows gives a window it shows maximized the keyboard, so one opened at login fills the screen only once it is used, and a quit before that keeps how it was left.</summary>
+    [Theory]
+    [InlineData(WindowMode.Maximized, WindowState.Maximized)]
+    [InlineData(WindowMode.FullScreen, WindowState.FullScreen)]
+    public Task A_window_shown_without_the_keyboard_fills_the_screen_once_it_is_used(WindowMode left, WindowState state) => HeadlessSession.On(() =>
+    {
+        var window = new MainWindow { ShowActivated = false };
+        var area = window.Screens!.Primary!.WorkingArea;
+        window.Restore(new WindowLayout(area.X + 40, area.Y + 40, 900, 640, left, false), fillsOnceActive: true);
+
+        window.Show();
+        WindowInput.Drain();
+        Assert.Equal(WindowState.Normal, window.WindowState);
+        Assert.False(window.IsActive);
+        Assert.Equal(left, window.Layout(false)!.Mode);
+
+        window.Activate();
+        WindowInput.Drain();
+        Assert.Equal(state, window.WindowState);
+        Assert.Equal(left, window.Layout(false)!.Mode);
+        window.Close();
+    });
+
     [Fact]
     public Task Neither_a_maximize_nor_a_minimize_replaces_the_bounds_kept_under_it() => HeadlessSession.On(() =>
     {

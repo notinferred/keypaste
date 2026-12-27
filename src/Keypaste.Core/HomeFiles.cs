@@ -51,6 +51,14 @@ internal static class HomeFiles
     /// <returns>The held handle.</returns>
     internal static FileStream Hold(string path) => new(path, Options(FileMode.OpenOrCreate, FileAccess.Write, FileShare.None));
 
+    /// <summary>Creates an empty mark exclusively, so only one process can act on its creation.</summary>
+    /// <param name="path">The mark, which must not already exist.</param>
+    internal static void Mark(string path)
+    {
+        using var mark = new FileStream(path, Options(FileMode.CreateNew, FileAccess.Write, FileShare.None));
+        mark.Flush(flushToDisk: true);
+    }
+
     /// <summary>Opens a file to write anew, created owner-only if it is new, that others may still read.</summary>
     /// <param name="path">The file.</param>
     /// <returns>The writer.</returns>

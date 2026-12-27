@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Security.Cryptography;
 using Keypaste.Core.Internal;
 using Xunit;
 
@@ -503,65 +502,32 @@ public sealed class VaultSaveTests : IDisposable
         Assert.Empty(reopened.ReadEntries());
     }
 
-    /// <remarks>
-    /// A pipe at the temporary file's name stands in for a disk that fills during the save: each
-    /// attempt's reader takes the first kilobyte and goes away, so the rest of the write fails, and
-    /// the save removes what it could not finish, so each attempt makes the pipe again.
-    /// KeePassLib writes a vault under a megabyte while closing its streams and discards what that
-    /// throws, so a save through it reported success and moved the pipe over the vault.
-    /// </remarks>
+    /// <summary>Something else at the temporary file's name, here a pipe that would swallow the vault, is not written into, renamed over the vault or removed.</summary>
     [Fact]
-    public void A_write_that_fails_partway_is_reported_and_leaves_the_vault_as_it_was()
+    public void A_pipe_at_the_temporary_name_is_left_alone_and_the_vault_stays_as_it_was()
     {
         if (OperatingSystem.IsWindows())
         {
             Assert.Skip("Windows has no named pipe at a file path.");
         }
 
-        var (vault, home) = NewVaultInItsOwnDirectory("partway");
+        var (vault, home) = NewVaultInItsOwnDirectory("piped");
         using var _ = vault;
         var path = Path.Combine(home, "vault.kdbx");
         var before = File.ReadAllBytes(path);
-
-        // Random, so the file outgrows what a pipe holds and stays under KeePassLib's one-megabyte block.
-        vault.AddEntry(new VaultEntry { Title = "Large", Password = "p", Notes = Convert.ToBase64String(RandomNumberGenerator.GetBytes(300_000)) });
-
         var temporary = path + ".tmp";
-        List<Thread> readers = [];
-        var failure = Record.Exception(() => vault.SaveWaiting(_ => { }, duringAttempt: _ =>
-        {
-            using (var mkfifo = Process.Start("mkfifo", [temporary]))
-            {
-                mkfifo.WaitForExit();
-                Assert.Equal(0, mkfifo.ExitCode);
-            }
+        vault.AddEntry(new VaultEntry { Title = "Later", Password = "p" });
 
-            readers.Add(ReadTheFirstKilobyte(temporary));
+        var refused = Assert.Throws<VaultNotSavedException>(() => vault.SaveWaiting(_ => { }, duringAttempt: _ =>
+        {
+            using var mkfifo = Process.Start("mkfifo", [temporary]);
+            mkfifo.WaitForExit();
+            Assert.Equal(0, mkfifo.ExitCode);
         }));
 
-        Assert.All(readers, reader => Assert.True(reader.Join(TimeSpan.FromSeconds(40)), "a reader was left waiting for a write"));
-        Assert.Equal(before.Length, new FileInfo(path).Length);
+        Assert.Equal("Couldn't save: another program is using the vault file.", refused.Message);
         Assert.Equal(before, File.ReadAllBytes(path));
-        Assert.IsType<VaultNotSavedException>(failure);
-        Assert.False(File.Exists(temporary));
-    }
-
-    private static Thread ReadTheFirstKilobyte(string pipe)
-    {
-        var reader = new Thread(() =>
-        {
-            using var head = Process.Start(new ProcessStartInfo("head") { ArgumentList = { "-c", "1024", pipe }, RedirectStandardOutput = true })
-                ?? throw new InvalidOperationException("head did not start");
-
-            if (!head.WaitForExit(TimeSpan.FromSeconds(30)))
-            {
-                head.Kill();
-            }
-        })
-        { IsBackground = true };
-
-        reader.Start();
-        return reader;
+        Assert.True(File.Exists(temporary));
     }
 
     [Fact]

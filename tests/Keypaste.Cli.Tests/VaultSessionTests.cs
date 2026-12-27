@@ -132,6 +132,47 @@ public sealed class VaultSessionTests : IDisposable
         Assert.DoesNotContain(Vault.UnflushedText, _harness.Err, StringComparison.Ordinal);
     }
 
+    /// <summary>A command ends with nothing of the vault open, so one whose saved file another program took each time fails and says where the earlier versions are.</summary>
+    [Fact]
+    public void ASaveWhoseFileIsTakenEachTime_FailsAndSaysWhereTheEarlierVersionsAre()
+    {
+        _harness.SeedVault(_master, ("env/dev/TOKEN", "first"));
+        _harness.Prompt.Enqueue(_master);
+
+        var exit = VaultSession.OpenHeld(_harness.VaultPath, Line(), _harness.NewContext(), vault =>
+        {
+            vault.AfterReplacing = () => File.Delete(_harness.VaultPath);
+            vault.AddEntry(new VaultEntry { Title = "new", Password = "p" });
+            vault.SaveWaiting(_ => { });
+            return ExitCode.Success;
+        });
+
+        Assert.Equal(ExitCode.InternalError, exit);
+        Assert.Contains($"Couldn't save: another program moved or deleted the vault's file as keypaste saved it. Earlier versions of the vault are in '{VaultBackups.DirectoryFor(_harness.VaultPath)}'.", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>A command whose saved file was away for a moment has saved, and never says that nothing was.</summary>
+    [Fact]
+    public void ASaveWhoseFileIsAwayForAMoment_IsSaved()
+    {
+        _harness.SeedVault(_master, ("env/dev/TOKEN", "first"));
+        _harness.Prompt.Enqueue(_master);
+        var away = _harness.VaultPath + ".away";
+
+        var exit = VaultSession.OpenHeld(_harness.VaultPath, Line(), _harness.NewContext(), vault =>
+        {
+            vault.AfterReplacing = () => File.Move(_harness.VaultPath, away);
+            vault.AddEntry(new VaultEntry { Title = "new", Password = "p" });
+            vault.SaveWaiting(_ => File.Move(away, _harness.VaultPath));
+            return ExitCode.Success;
+        });
+
+        Assert.Equal(ExitCode.Success, exit);
+        Assert.DoesNotContain("Nothing was saved", _harness.Err, StringComparison.Ordinal);
+        using var saved = Vault.OpenReadOnly(_harness.VaultPath, _master);
+        Assert.NotNull(saved.Find("new"));
+    }
+
     private int Open(bool held)
     {
         _harness.Prompt.Enqueue(_master);

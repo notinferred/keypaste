@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>Core writes, copies, renames and removes vault files and their backups only through <c>Internal/VaultFiles.cs</c>, and replaces a vault only through KeePassLib's file transaction in <c>KeePassInterop.Save.cs</c>.</summary>
+/// <summary>Core writes, copies, renames and removes vault files and their backups only through <c>Internal/VaultFiles.cs</c> and <c>Internal/PendingFile.cs</c>, and opens KeePassLib's file transaction only in <c>KeePassInterop.Save.cs</c>.</summary>
 /// <remarks>
 /// The front ends carry <c>BannedSymbols.NoFileWrites.txt</c>. Core also writes settings, audit lines and other files that are no
 /// vault, and a ban list covers a whole project and cannot tell one path from another, so this rule is read from the source of

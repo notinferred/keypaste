@@ -300,8 +300,7 @@ public sealed class WaitingListTests
             Attach(lifetime);
             var clock = new ManualClock();
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications(), Clock = clock };
-            app.Launch(lifetime, background: true);
-            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+            ClosingTheMainWindowTests.LaunchAndCloseToTray(app, lifetime);
             Assert.True(Screen(app).Offer(vault.Path_));
             Assert.False(app.Main!.IsVisible);
 
@@ -341,7 +340,7 @@ public sealed class WaitingListTests
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
 
-            // Without the tray, where a start at login would show the window as usual; the start names the request's vault, as Program reads it.
+            // The start names the request's vault, as Program reads it.
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(home.Path), Claim = claim, Notifications = new NoSystemNotifications(), HandedPath = vault.Path_ };
             app.Launch(lifetime, forRequest: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
@@ -412,8 +411,7 @@ public sealed class WaitingListTests
             Attach(lifetime);
             var clock = new ManualClock();
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications(), Clock = clock };
-            app.Launch(lifetime, background: true);
-            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+            ClosingTheMainWindowTests.LaunchAndCloseToTray(app, lifetime);
             Assert.True(Screen(app).Offer(vault.Path_));
 
             var (token, refusal) = await LockedAppEndpoint.WaitAsync(NameOf(Home, vault.Path_), UnlockWaitKind.Agent, "claude-code", "a value", Token);
@@ -777,7 +775,7 @@ public sealed class WaitingListTests
             Attach(lifetime);
             var clock = new ManualClock();
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications(), Clock = clock };
-            app.Launch(lifetime, background: !shown);
+            app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
             if (shown)

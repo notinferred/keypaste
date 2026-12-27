@@ -54,6 +54,7 @@ public sealed class ItemListDrawnTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         entries.DeleteCommand.Execute(null);
+        Assert.True(RenderedShell.RunUntil(entries.DeleteCommand.ExecutionTask!, TimeSpan.FromSeconds(30)));
         var trash = shell.Show<TrashViewModel>(DestinationKind.Trash);
         trash.Selected = Assert.Single(trash.Rows);
         shell.Frame();
@@ -123,6 +124,7 @@ public sealed class ItemListDrawnTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         entries.DeleteCommand.Execute(null);
+        Assert.True(RenderedShell.RunUntil(entries.DeleteCommand.ExecutionTask!, TimeSpan.FromSeconds(30)));
         var trash = shell.Show<TrashViewModel>(DestinationKind.Trash);
         var selected = trash.Selected = Assert.Single(trash.Rows);
         shell.Frame();

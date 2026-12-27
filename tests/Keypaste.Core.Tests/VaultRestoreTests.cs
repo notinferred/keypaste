@@ -487,21 +487,61 @@ public sealed class VaultRestoreTests : IDisposable
     {
         var path = SeededVault("before");
         Edit(path, "after");
+
+        if (OperatingSystem.IsWindows())
+        {
+            // The file is held until its rename, so nobody can take it from under the restore, which goes through.
+            Exception? kept = null;
+            var backup = VaultBackups.List(path)[0];
+            var chosen = File.ReadAllBytes(backup.Path);
+
+            ClaimedVault.Restore(VaultBackups.Inspect(path, backup, _master), beforeReplacing: file => kept = Record.Exception(() => File.Delete(file)), waitBetweenAttempts: null);
+
+            Assert.IsType<IOException>(kept);
+            Assert.Equal(chosen, File.ReadAllBytes(path));
+            Assert.Empty(Staged(path));
+            return;
+        }
+
         var live = File.ReadAllBytes(path);
         var waits = 0;
+        string? staged = null;
 
-        Assert.Throws<VaultRestoreException>(() => ClaimedVault.Restore(
+        // Another program takes the restore's own file at every attempt.
+        var refused = Assert.Throws<VaultRestoreException>(() => ClaimedVault.Restore(
             VaultBackups.Inspect(path, VaultBackups.List(path)[0], _master),
-            beforeReplacing: File.Delete,
-            waitBetweenAttempts: _ => waits++));
+            beforeReplacing: file => staged = file,
+            waitBetweenAttempts: _ => waits++,
+            beforeLastLook: () => File.Delete(staged!)));
 
-        Assert.Equal(0, waits);
+        Assert.True(refused.IsVaultLeft);
+        Assert.Equal(7, waits);
         Assert.Equal(live, File.ReadAllBytes(path));
         Assert.Equal("after", ReadToken(path, _master));
         Assert.Empty(Staged(path));
 
         // The copy of the vault was made before the failure and stays: a slot, never a loss.
         Assert.Equal(2, VaultBackups.List(path).Count);
+    }
+
+    /// <summary>A restore's file taken once before its rename is written again, as a save's is.</summary>
+    [Fact]
+    public void ARestoreWhoseOwnFileIsTakenOnce_WritesItAgain()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Windows lets nobody take the file while the restore holds it.");
+        }
+
+        var path = SeededVault("before");
+        Edit(path, "after");
+        var backup = VaultBackups.List(path)[0];
+        var chosen = File.ReadAllBytes(backup.Path);
+
+        ClaimedVault.Restore(VaultBackups.Inspect(path, backup, _master), beforeReplacing: File.Delete, waitBetweenAttempts: _ => { });
+
+        Assert.Equal(chosen, File.ReadAllBytes(path));
+        Assert.Empty(Staged(path));
     }
 
     [Fact]
@@ -606,6 +646,67 @@ public sealed class VaultRestoreTests : IDisposable
 
         Assert.Equal(theirs, File.ReadAllBytes(path));
         Assert.Empty(Staged(path));
+    }
+
+    /// <summary>A restored vault another program takes at once is put there again before the restore says it is done, and one taken each time is not told as restored.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ARestoredVaultAnotherProgramTakes_IsPutThereAgain_OrNotToldRestored(bool everyTime)
+    {
+        var path = SeededVault("before");
+        Edit(path, "after");
+        var backup = VaultBackups.List(path)[0];
+        var chosen = File.ReadAllBytes(backup.Path);
+        var taken = 0;
+
+        void Restore() => ClaimedVault.Restore(
+            VaultBackups.Inspect(path, backup, _master),
+            beforeReplacing: null,
+            waitBetweenAttempts: _ => { },
+            afterReplacing: () =>
+            {
+                if (++taken <= 2 || everyTime)
+                {
+                    File.Delete(path);
+                }
+            });
+
+        if (everyTime)
+        {
+            var refused = Assert.Throws<VaultRestoreException>(Restore);
+            Assert.False(refused.IsVaultLeft);
+            Assert.Equal(2, VaultBackups.List(path).Count);
+        }
+        else
+        {
+            Restore();
+            Assert.Equal(chosen, File.ReadAllBytes(path));
+        }
+
+        Assert.Equal(3, taken);
+        Assert.Empty(Staged(path));
+    }
+
+    /// <summary>Another program's version that is there as a restore looks for its own is told, not passed off as the backup.</summary>
+    [Fact]
+    public void AnotherVersionThereAfterTheRestoresRename_IsTold()
+    {
+        var path = SeededVault("before");
+        Edit(path, "after");
+        var theirs = "another program's version"u8.ToArray();
+
+        Assert.Throws<VaultRestoreException>(() => ClaimedVault.Restore(
+            VaultBackups.Inspect(path, VaultBackups.List(path)[0], _master),
+            beforeReplacing: null,
+            waitBetweenAttempts: _ => { },
+            afterReplacing: () =>
+            {
+                File.Delete(path);
+                File.WriteAllBytes(path, theirs);
+            }));
+
+        Assert.Equal(theirs, File.ReadAllBytes(path));
     }
 
     [Fact]

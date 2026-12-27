@@ -7,9 +7,12 @@ namespace Keypaste.Core.Login;
 /// <summary>The string values under a per-user Run key, by name.</summary>
 public interface IRunKey
 {
+    /// <summary>Gets whether Windows policy allows the current user's Run list.</summary>
+    bool IsAllowed => true;
+
     /// <summary>Reads a value.</summary>
     /// <param name="name">The value's name.</param>
-    /// <returns>The value, or null when it is absent or unreadable.</returns>
+    /// <returns>The value, null when absent, or an empty string for an unreadable or non-string value.</returns>
     string? Read(string name);
 
     /// <summary>Writes a value.</summary>
@@ -34,6 +37,11 @@ public interface IStartupApproval
     /// <param name="name">The Run value's name, or the LaunchAgent's label.</param>
     /// <returns><see langword="true"/> when the system will not start it at login.</returns>
     bool IsDisabled(string name);
+
+    /// <summary>Reads the switch for an automatic registration, which needs a definite answer.</summary>
+    /// <param name="name">The value's name or the agent's label.</param>
+    /// <returns>Whether disabled, or null when unknown.</returns>
+    bool? DisabledState(string name) => IsDisabled(name);
 
     /// <summary>Forgets the system's switch for an entry, so the entry starts at login again.</summary>
     /// <param name="name">The Run value's name, or the LaunchAgent's label.</param>
@@ -74,7 +82,7 @@ public sealed class WindowsRunKey : ILoginItem
 
     /// <inheritdoc/>
     public bool IsEnabled =>
-        string.Equals(_key.Read(ValueName), Command, StringComparison.Ordinal) && !_approval.IsDisabled(ValueName);
+        _key.IsAllowed && string.Equals(_key.Read(ValueName), Command, StringComparison.Ordinal) && !_approval.IsDisabled(ValueName);
 
     /// <inheritdoc/>
     /// <remarks>keypaste's value is a quoted program, which never holds a quote, then <see cref="LoginItems.BackgroundFlag"/>; any other value is the person's.</remarks>
@@ -91,9 +99,22 @@ public sealed class WindowsRunKey : ILoginItem
     public string Place => $@"HKCU\Software\Microsoft\Windows\CurrentVersion\Run\{ValueName}";
 
     /// <inheritdoc/>
+    public LoginChange AddByDefault()
+    {
+        if (Entry != LoginEntry.None || _approval.DisabledState(ValueName) != false)
+        {
+            return LoginChange.Unchanged;
+        }
+
+        // Only a person's explicit change is allowed to clear StartupApproved.
+        return Write() ? LoginChange.Added : LoginChange.Refused;
+    }
+
+    /// <inheritdoc/>
     /// <remarks>A program path holding a quote cannot be quoted on a Windows command line, so it is refused.</remarks>
-    public bool Enable() =>
-        !_program.Contains('"', StringComparison.Ordinal) && _key.Write(ValueName, Command) && _approval.Clear(ValueName);
+    public bool Enable() => Write() && _approval.Clear(ValueName);
+
+    private bool Write() => _key.IsAllowed && !_program.Contains('"', StringComparison.Ordinal) && _key.Write(ValueName, Command);
 
     /// <inheritdoc/>
     public bool Disable() => _key.Delete(ValueName);
@@ -113,16 +134,41 @@ public sealed class RegistryRunKey : IRunKey
     public RegistryRunKey(string subKey = RunSubKey) => _subKey = subKey;
 
     /// <inheritdoc/>
+    public bool IsAllowed
+    {
+        get
+        {
+            const string Policy = @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
+            try
+            {
+                using var machine = Registry.LocalMachine.OpenSubKey(Policy);
+                using var user = Registry.CurrentUser.OpenSubKey(Policy);
+                return machine?.GetValue("DisableCurrentUserRun") is null or 0
+                    && user?.GetValue("DisableCurrentUserRun") is null or 0;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+            {
+                return false;
+            }
+        }
+    }
+
+    /// <inheritdoc/>
     public string? Read(string name)
     {
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(_subKey);
-            return key?.GetValue(name) as string;
+            return key?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) switch
+            {
+                null => null,
+                string value => value,
+                _ => string.Empty,
+            };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
         {
-            return null;
+            return string.Empty;
         }
     }
 
@@ -177,11 +223,16 @@ public sealed class RegistryStartupApproval : IStartupApproval
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(_subKey);
-            return key?.GetValue(name) is byte[] { Length: > 0 } state && (state[0] & 1) == 1;
+            return key?.GetValue(name) switch
+            {
+                null => false,
+                byte[] { Length: > 0 } state => (state[0] & 1) == 1,
+                _ => true,
+            };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
         {
-            return false;
+            return true;
         }
     }
 

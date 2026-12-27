@@ -8,7 +8,7 @@ public enum MacLoginStatus
     /// <summary>The service could not be asked, such as outside an app bundle or on a macOS without it.</summary>
     Unavailable = -1,
 
-    /// <summary>Not registered.</summary>
+    /// <summary>Registered before, and not now.</summary>
     NotRegistered = 0,
 
     /// <summary>Registered and allowed: the app opens at login.</summary>
@@ -17,7 +17,7 @@ public enum MacLoginStatus
     /// <summary>Registered, and waiting for the person's yes in System Settings' Login Items.</summary>
     RequiresApproval = 2,
 
-    /// <summary>macOS finds no such service for this app.</summary>
+    /// <summary>macOS knows no login item of this app, as before its first registration.</summary>
     NotFound = 3,
 }
 

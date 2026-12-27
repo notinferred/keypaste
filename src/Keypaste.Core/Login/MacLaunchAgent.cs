@@ -68,12 +68,12 @@ public sealed class MacLaunchAgent : ILoginItem
 
     /// <inheritdoc/>
     public bool IsEnabled =>
-        string.Equals(LoginItems.ReadFile(FilePath), Document, StringComparison.Ordinal) && !_approval.IsDisabled(Label);
+        string.Equals(LoginItems.ReadFile(FilePath), Document, StringComparison.Ordinal) && TurnedOff == false;
 
     /// <inheritdoc/>
     public LoginEntry Entry => LoginItems.ReadFile(FilePath) switch
     {
-        null => File.Exists(FilePath) ? LoginEntry.NotKeypaste : LoginEntry.None,
+        null => LoginItems.Absent(FilePath) ? LoginEntry.None : LoginEntry.NotKeypaste,
         var written when IsKeypastes(written) => LoginEntry.Keypaste,
         _ => LoginEntry.NotKeypaste,
     };
@@ -93,7 +93,7 @@ public sealed class MacLaunchAgent : ILoginItem
     internal string? WrittenProgram => LoginItems.ReadFile(FilePath) is { } written && IsKeypastes(written) ? NamedProgram(written) : null;
 
     /// <summary>Gets whether launchd's own switch holds the agent off, as System Settings' Login Items turns it off.</summary>
-    internal bool TurnedOff => _approval.IsDisabled(Label);
+    internal bool? TurnedOff => _approval.DisabledState(Label);
 
     // Exactly the agent keypaste writes for the program it names, so a property list the person wrote is never taken for keypaste's.
     private bool IsKeypastes(string written) =>
@@ -150,11 +150,16 @@ public sealed class LaunchdApproval : IStartupApproval
 
     /// <inheritdoc/>
     /// <remarks>Read from <c>launchctl print-disabled</c>; a listing it cannot give reads as not turned off.</remarks>
-    public bool IsDisabled(string name)
+    public bool IsDisabled(string name) => DisabledState(name) == true;
+
+    /// <inheritdoc/>
+    public bool? DisabledState(string name)
     {
         var listing = _runner.Run(_launchctl, ["print-disabled", _domain], null, _noPreamble, _timeout);
 
-        return listing.Succeeded && Disabled(listing.StandardOutput, name);
+        return listing.Succeeded && !string.IsNullOrWhiteSpace(listing.StandardOutput)
+            ? Disabled(listing.StandardOutput, name)
+            : null;
     }
 
     /// <inheritdoc/>

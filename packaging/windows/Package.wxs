@@ -16,6 +16,8 @@
     <!-- The previous version is removed only once this install commits, so a failure leaves it installed (F.14). -->
     <!-- A release and its candidates share a ProductVersion, since it drops the prerelease suffix and Windows Installer compares three fields, so the same version must upgrade too or it installs beside the other. -->
     <MajorUpgrade Schedule="afterInstallFinalize" AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer keypaste is already installed." />
+    <!-- The old version's files are still there as the new ones go in, and Windows Installer keeps one whose version number didn't change, whatever is in it. In an upgrade "a" replaces every file; a repair keeps its own mode. -->
+    <SetProperty Id="REINSTALLMODE" Value="amus" Before="CostInitialize" Sequence="both" Condition="WIX_UPGRADE_DETECTED" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <Property Id="ARPNOMODIFY" Value="1" />

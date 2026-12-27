@@ -36,7 +36,7 @@ public sealed class MacLoginItem : ILoginItem
     public bool RunsFromTemporaryLocation => _earlier.RunsFromTemporaryLocation;
 
     /// <inheritdoc/>
-    public bool IsEnabled => _service.Status == MacLoginStatus.Enabled;
+    public bool IsEnabled => _service.Status == MacLoginStatus.Enabled || _earlier.IsEnabled;
 
     /// <inheritdoc/>
     public bool AwaitsApproval => _service.Status == MacLoginStatus.RequiresApproval;
@@ -48,6 +48,29 @@ public sealed class MacLoginItem : ILoginItem
     public string Place => !Registered && _earlier.Entry != LoginEntry.None ? _earlier.Place : LoginItemsPlace;
 
     private bool Registered => _service.Status is MacLoginStatus.Enabled or MacLoginStatus.RequiresApproval;
+
+    /// <inheritdoc/>
+    public LoginChange AddByDefault()
+    {
+        if (RunsFromTemporaryLocation)
+        {
+            return LoginChange.Unchanged;
+        }
+
+        if (_earlier.Entry != LoginEntry.None)
+        {
+            MoveEarlier(out var refused);
+            return refused ? LoginChange.Refused : LoginChange.Unchanged;
+        }
+
+        var status = _service.Status;
+        if (status is MacLoginStatus.Enabled or MacLoginStatus.RequiresApproval || _earlier.TurnedOff != false)
+        {
+            return LoginChange.Unchanged;
+        }
+
+        return Unregistered(status) && _service.Register() ? LoginChange.Added : LoginChange.Refused;
+    }
 
     /// <inheritdoc/>
     /// <returns><see langword="false"/> when macOS refused, as it does for an unsigned build, or this copy runs from the disk image or a temporary copy.</returns>
@@ -76,22 +99,39 @@ public sealed class MacLoginItem : ILoginItem
     /// Moves an earlier keypaste's agent over once. One naming another copy that still exists is that copy's to move, and one
     /// launchd holds off is removed without registering, so what the person turned off stays off.
     /// </remarks>
-    public bool KeepCurrent()
+    public bool KeepCurrent() => MoveEarlier(out _);
+
+    private bool MoveEarlier(out bool refused)
     {
+        refused = false;
         if (RunsFromTemporaryLocation
             || _earlier.WrittenProgram is not { } named
-            || (!string.Equals(named, _program, StringComparison.Ordinal) && File.Exists(named)))
+            || (!string.Equals(named, _program, StringComparison.Ordinal) && !LoginItems.Absent(named)))
         {
             return false;
         }
 
-        if (!_earlier.TurnedOff && !_service.Register())
+        if (_earlier.TurnedOff is not { } disabled)
         {
             return false;
+        }
+
+        if (!disabled)
+        {
+            var status = _service.Status;
+            if (status is not (MacLoginStatus.Enabled or MacLoginStatus.RequiresApproval)
+                && (!Unregistered(status) || !_service.Register()))
+            {
+                refused = true;
+                return false;
+            }
         }
 
         return _earlier.Disable();
     }
+
+    // macOS answers NotFound, not NotRegistered, for an app that has never been registered.
+    private static bool Unregistered(MacLoginStatus status) => status is MacLoginStatus.NotRegistered or MacLoginStatus.NotFound;
 
     private bool RemoveEarlier() => _earlier.Entry != LoginEntry.Keypaste || _earlier.Disable();
 }

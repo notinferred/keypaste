@@ -59,6 +59,24 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task A_registration_already_under_way_is_in_the_plan_before_the_person_agrees()
+    {
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _login.Entry = LoginEntry.None;
+        using var screen = Screen(null, loginReady: ready.Task);
+        var looking = screen.AskCommand.ExecuteAsync(null);
+
+        Assert.True(screen.IsLooking);
+        _login.Entry = LoginEntry.Keypaste;
+        ready.SetResult();
+        await looking;
+
+        Assert.Contains(screen.Rows, row => row.Text == "Open at login");
+        await screen.RemoveCommand.ExecuteAsync(null);
+        Assert.Equal(1, _login.Disables);
+    }
+
+    [Fact]
     public async Task Removing_stops_the_browser_check_first_then_removes_everything_and_quits()
     {
         using var screen = Screen(_link);
@@ -578,7 +596,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
 
     private string Kept => Path.Combine(_home, ".keypaste");
 
-    private ComputerRemovalViewModel Screen(ICliLink? link, IWindowsHelloKey? helloKey = null, IReadOnlyList<string>? vaults = null, Agents.FakeTools? tools = null, string? browsersUnreadable = null) => new(
+    private ComputerRemovalViewModel Screen(ICliLink? link, IWindowsHelloKey? helloKey = null, IReadOnlyList<string>? vaults = null, Agents.FakeTools? tools = null, string? browsersUnreadable = null, Task? loginReady = null) => new(
         () => new ComputerRemoval(tools?.Machine ?? Machine, tools is null ? new NothingRuns() : tools.Runner) { TerminalLink = link, Login = _login, WindowsHelloKey = helloKey, BrowsersUnreadable = browsersUnreadable },
         Kept,
         _route,
@@ -588,6 +606,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         () => _happened.Add("quit"),
         vaults)
     {
+        LoginReady = loginReady ?? Task.CompletedTask,
         QuitThenRemove = _ => _happened.Add("signed out and quit"),
     };
 

@@ -15,7 +15,7 @@ public enum LoginEntry
     NotKeypaste,
 }
 
-/// <summary>The per-user entry that starts the desktop app, in the background, when the person logs in.</summary>
+/// <summary>The per-user entry that opens the desktop app when the person logs in.</summary>
 public interface ILoginItem
 {
     /// <summary>Gets whether the entry is there and starts this copy of the app.</summary>
@@ -33,6 +33,12 @@ public interface ILoginItem
     /// <summary>Gets whether this copy runs from a place that is gone once it quits or its disk image is ejected, so no entry is written for it.</summary>
     bool RunsFromTemporaryLocation => false;
 
+    /// <summary>Adds an absent entry without replacing an existing one or clearing a system switch as a manual change may.</summary>
+    /// <returns>What the system allowed.</returns>
+    LoginChange AddByDefault() =>
+        Entry != LoginEntry.None || AwaitsApproval || IsEnabled ? LoginChange.Unchanged
+        : Enable() ? LoginChange.Added : LoginChange.Refused;
+
     /// <summary>Writes the entry.</summary>
     /// <returns><see langword="false"/> when it could not be written, or this copy runs from the disk image or from a temporary copy macOS made.</returns>
     bool Enable();
@@ -41,7 +47,7 @@ public interface ILoginItem
     /// <returns><see langword="false"/> when it could not be removed.</returns>
     bool Disable();
 
-    /// <summary>Re-points or moves over an entry keypaste wrote for a program that no longer exists, such as an app since moved; each start asks.</summary>
+    /// <summary>Re-points or moves over an entry keypaste wrote for a program that no longer exists, such as an app since moved.</summary>
     /// <returns>Whether the entry changed.</returns>
     bool KeepCurrent() => false;
 }
@@ -49,7 +55,7 @@ public interface ILoginItem
 /// <summary>Chooses the login mechanism for this platform and the program it starts.</summary>
 public static class LoginItems
 {
-    /// <summary>The argument a start at login carries, which keeps the window closed.</summary>
+    /// <summary>Marks a start at login on Windows, Linux and earlier macOS LaunchAgents.</summary>
     public const string BackgroundFlag = "--background";
 
     /// <summary>The login entry for the running app.</summary>
@@ -69,6 +75,11 @@ public static class LoginItems
 
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
+        if (string.IsNullOrEmpty(home))
+        {
+            return null;
+        }
+
         if (OperatingSystem.IsWindows())
         {
             return new WindowsRunKey(new RegistryRunKey(), new RegistryStartupApproval(), program);
@@ -81,7 +92,11 @@ public static class LoginItems
 
         if (OperatingSystem.IsLinux())
         {
-            return new XdgAutostart(XdgAutostart.DirectoryFor(Environment.GetEnvironmentVariable("XDG_CONFIG_HOME"), home), program);
+            var config = Environment.GetEnvironmentVariable("XDG_CONFIG_DIRS");
+            return new XdgAutostart(
+                XdgAutostart.DirectoryFor(Environment.GetEnvironmentVariable("XDG_CONFIG_HOME"), home),
+                program,
+                string.IsNullOrEmpty(config) ? ["/etc/xdg"] : config.Split(':').Where(Path.IsPathFullyQualified));
         }
 
         return null;
@@ -104,23 +119,50 @@ public static class LoginItems
         return processPath is { Length: > 0 } ? processPath : null;
     }
 
-    /// <summary>Whether <paramref name="args"/> ask for a start with no window.</summary>
+    /// <summary>Whether <paramref name="args"/> identify a start at login.</summary>
     /// <param name="args">The process's arguments.</param>
     /// <returns><see langword="true"/> when <see cref="BackgroundFlag"/> is among them.</returns>
-    public static bool StartsInBackground(IEnumerable<string> args) =>
+    public static bool StartsAtLogin(IEnumerable<string> args) =>
         args.Any(arg => string.Equals(arg, BackgroundFlag, StringComparison.Ordinal));
 
-    internal static bool WriteFile(string path, string text)
+    // An unreadable entry is not an invitation to replace it.
+    internal static bool Absent(string path)
+    {
+        try
+        {
+            File.GetAttributes(path);
+            return false;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
+        {
+            return false;
+        }
+    }
+
+    internal static bool WriteFile(string path, string text, bool replace = true)
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
             // launchd ignores an agent that others can write.
-            AtomicFile.Write(
+            using var file = AtomicFile.Stage(
                 path,
                 Encoding.UTF8.GetBytes(text),
                 UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+            if (replace)
+            {
+                file.Commit();
+            }
+            else
+            {
+                file.CommitWithoutReplacing();
+            }
+
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

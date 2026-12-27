@@ -104,10 +104,10 @@ internal static class ClaimedVault
         Restore(validated, beforeReplacing: null, waitBetweenAttempts: null);
 
     internal static VaultRestoreReport Restore(
-        VaultBackupSummary validated, Action<string>? beforeReplacing, Action<int>? waitBetweenAttempts, Action? beforeLastLook = null)
+        VaultBackupSummary validated, Action<string>? beforeReplacing, Action<int>? waitBetweenAttempts, Action? beforeLastLook = null, Action? afterReplacing = null)
     {
         using var claim = Claim(validated.VaultPath);
-        return VaultBackups.Restore(claim, validated, beforeReplacing, waitBetweenAttempts, beforeLastLook: beforeLastLook);
+        return VaultBackups.Restore(claim, validated, beforeReplacing, waitBetweenAttempts, beforeLastLook: beforeLastLook, afterReplacing: afterReplacing);
     }
 
     private static string Created()
