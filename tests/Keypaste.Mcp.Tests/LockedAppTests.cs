@@ -469,14 +469,21 @@ public sealed class LockedAppTests
         using var claim = held;
         var waiting = new WaitingToUnlock(TimeProvider.System);
 
+        TaskCompletionSource foundNobody = new(TaskCreationOptions.RunContinuationsAsynchronously), listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.AfterFailedConnect = () =>
+        {
+            foundNobody.TrySetResult();
+            return listening.Task.WaitAsync(_wait, Token);
+        };
+
         var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
-        await Task.Delay(ApproverConnection.ConnectTimeout * 1.5, Token);
-        Assert.False(asking.IsCompleted, "the request was refused before the app listened");
+        await foundNobody.Task.WaitAsync(_wait, Token);
         using var app = Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System);
+        listening.SetResult();
 
         await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1, _wait, "the request never waited on the unlock screen");
         waiting.Refuse(waiting.Waiting[0].Token);
-        await asking;
+        await asking.WaitAsync(_wait, Token);
     }
 
     /// <summary>
@@ -799,7 +806,7 @@ public sealed class LockedAppTests
             // The bridge left the line to the app, which writes it once the log is free.
             Assert.Empty(log.Lines());
             blocked!.Dispose();
-            await Eventually.HoldsAsync(() => log.Lines().Count == 1, _wait, "the owed line was never written");
+            await Eventually.HoldsAsync(() => log.FinishedLines() == 1, _wait, "the owed line was never written");
         }
 
         var remaining = waiting.Waiting.Count;

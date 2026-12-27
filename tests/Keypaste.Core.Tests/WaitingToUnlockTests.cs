@@ -331,7 +331,7 @@ public sealed class WaitingToUnlockTests : IDisposable
             Assert.Null(waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _));
         }
 
-        await Eventually.HoldsAsync(() => log.Lines().Count == held.Count, TimeSpan.FromSeconds(30), "a line was never written");
+        await Eventually.HoldsAsync(() => log.FinishedLines() == held.Count, TimeSpan.FromSeconds(30), "a line was never written");
         await Eventually.HoldsAsync(() => waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _) is not null, TimeSpan.FromSeconds(30), "the rows still count");
         Assert.All(log.Lines(), line => Assert.Equal("timed-out", line.GetProperty("method").GetString()));
         Assert.Equal(held.Count, ended.Count);
@@ -371,7 +371,7 @@ public sealed class WaitingToUnlockTests : IDisposable
             await ending.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         }
 
-        await Eventually.HoldsAsync(() => log.Lines().Count == held.Count, TimeSpan.FromSeconds(30), "a line was never written");
+        await Eventually.HoldsAsync(() => log.FinishedLines() == held.Count, TimeSpan.FromSeconds(30), "a line was never written");
         Assert.All(log.Lines(), line => Assert.Equal("timed-out", line.GetProperty("method").GetString()));
     }
 
@@ -387,7 +387,7 @@ public sealed class WaitingToUnlockTests : IDisposable
         waiting.Refuse(held.Token);
 
         Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(held.Token));
-        await Eventually.HoldsAsync(() => log.Lines().Count == 1, TimeSpan.FromSeconds(30), "the line was never written");
+        await Eventually.HoldsAsync(() => log.FinishedLines() == 1, TimeSpan.FromSeconds(30), "the line was never written");
         Assert.Equal("cancelled", Assert.Single(log.Lines()).GetProperty("method").GetString());
     }
 
@@ -408,7 +408,7 @@ public sealed class WaitingToUnlockTests : IDisposable
 
         waiting.Refuse(held.Token);
 
-        await Eventually.HoldsAsync(() => log.Lines().Count > 0, TimeSpan.FromSeconds(30), "the line was never written");
+        await Eventually.HoldsAsync(() => log.FinishedLines() > 0, TimeSpan.FromSeconds(30), "the line was never written");
         waiting.Close();
         Assert.Equal("cancelled", Assert.Single(log.Lines()).GetProperty("method").GetString());
     }
@@ -500,7 +500,7 @@ public sealed class WaitingToUnlockTests : IDisposable
             resume.Set();
         }
 
-        await Eventually.HoldsAsync(() => log.Lines().Count > 0, TimeSpan.FromSeconds(30), "the line was never written");
+        await Eventually.HoldsAsync(() => log.FinishedLines() > 0, TimeSpan.FromSeconds(30), "the line was never written");
         Assert.Single(log.Lines());
     }
 

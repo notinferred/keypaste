@@ -79,8 +79,7 @@ ERR="$WORK/no-agent-stderr.txt"
 
 # shellcheck disable=SC2094 # the feeder reads the server's replies to pace its requests, by design
 {
-  printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
-  printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+  mcp_hello "$OUT" || exit 1
   printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"ask\",\"arguments\":{\"ids\":[\"$ENTRY#password\"],\"reason\":\"ci probe with no agent\"}}}"
   await_replies 5 "$OUT" 2 || true
 } | "$CLI" mcp --vault "$VAULT" --expose 'env/**' --audit-log "$AUDIT" --approver "$PIPE" --client-label ci-probe \
@@ -113,8 +112,7 @@ ask() {
   local id="$1" out="$2" err="$3"
   # shellcheck disable=SC2094 # the feeder reads the server's replies to pace its requests, by design
   {
-    printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
-    printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+    mcp_hello "$out" || exit 1
     printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":$id,\"method\":\"tools/call\",\"params\":{\"name\":\"ask\",\"arguments\":{\"ids\":[\"$ENTRY#password\"],\"reason\":\"ci approval probe\"}}}"
     await_replies 30 "$out" "$id" || true
   } | "$CLI" mcp --vault "$VAULT" --expose 'env/**' --audit-log "$AUDIT" --approver "$PIPE" --client-label ci-probe \
@@ -153,8 +151,7 @@ ask_field() {
   local id="$1" field="$2" out="$3" err="$4" wait="$5"
   # shellcheck disable=SC2094 # the feeder reads the server's replies to pace its requests, by design
   {
-    printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
-    printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+    mcp_hello "$out" || exit 1
     jq -cn --argjson id "$id" --arg entry "$API_ENTRY" --arg field "$field" \
       '{jsonrpc:"2.0",id:$id,method:"tools/call",params:{name:"ask",arguments:{ids:[$entry + "#" + $field],reason:"ci custom field probe"}}}'
     await_replies "$wait" "$out" "$id" || true
@@ -196,8 +193,7 @@ RUN_DIR="$(native "$(cd "$WORK/project" && pwd -P)")"
 ask_run() { # ask_run <id> <variable> <reference> <out> <err>
   # shellcheck disable=SC2094 # the feeder reads the server's replies to pace its requests, by design
   {
-    printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
-    printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+    mcp_hello "$4" || exit 1
     jq -cn --argjson id "$1" --arg dir "$RUN_DIR" --arg name "$2" --arg reference "$3" \
       '{jsonrpc:"2.0",id:$id,method:"tools/call",params:{name:"run",arguments:{command:["sh","-c","printf %s \"$\($name)\" >received.txt; printf %s \"$\($name)\""],directory:$dir,env:{($name):$reference},reason:"ci custom field run probe"}}}'
     await_replies 30 "$4" "$1" || true

@@ -270,6 +270,18 @@ wait_for() {
   die "timed out waiting for '$pattern' in $file"
 }
 
+# Opens an MCP conversation as ci-probe on standard output, and says it is ready once the stream in $1 holds the reply to its
+# first message, as a real client does: a tool call sent sooner can overtake the handshake and is refused as nobody's, which
+# reads as the refusal a gate looks for. 1 if the reply never came or refused the handshake.
+mcp_hello() {
+  printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
+  if ! await_replies 30 "$1" 1 || ! jq -nRe 'any(inputs | fromjson? | objects; .id == 1 and has("result"))' <"$1" >/dev/null 2>&1; then
+    echo 'keypaste mcp never accepted initialize' >&2
+    return 1
+  fi
+  printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+}
+
 # Waits up to $1 seconds until the JSON-RPC stream in $2 holds a response to every id after them, so a
 # client can close its stdin; 1 if one never came, which the gate's own assertion then names.
 await_replies() {

@@ -182,6 +182,9 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     /// <summary>Where the desktop app listens while it is open and locked on the vault, so a request finding no owner waits for its unlock; null waits for none.</summary>
     internal string? LockedAppName { get; set; }
 
+    /// <summary>Tries the owner's pipe once, as <see cref="VaultConnection.ConnectAsync"/> does, whose time runs on the system's clock.</summary>
+    internal Func<string, string?, string, TimeSpan, CancellationToken, ValueTask<(ApproverClient? Client, bool OutOfReach)>> Connect { private get; init; } = VaultConnection.ConnectAsync;
+
     /// <summary>keypaste's home, whose claims tell an app that has the vault and can't be reached from no app; null looks at none.</summary>
     internal string? Home { private get; init; }
 
@@ -582,7 +585,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
 
         await lane.DropAsync().ConfigureAwait(false);
 
-        (lane.Client, var outOfReach) = await VaultConnection.ConnectAsync(pipeName, Home, vaultPath, ConnectTimeout, cancellationToken).ConfigureAwait(false);
+        (lane.Client, var outOfReach) = await Connect(pipeName, Home, vaultPath, ConnectTimeout, cancellationToken).ConfigureAwait(false);
 
         return (lane.Client, outOfReach);
     }

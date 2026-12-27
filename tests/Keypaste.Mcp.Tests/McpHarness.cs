@@ -81,6 +81,9 @@ internal sealed class McpHarness : IAsyncDisposable
     /// <summary>The clock for connection deadlines and polls of the locked app.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
+    /// <summary>Runs each time the bridge tried the owner's pipe and found nobody, before it does anything about it; null runs nothing.</summary>
+    internal Func<Task>? AfterFailedConnect { get; set; }
+
     /// <summary>
     /// How long a withdrawn call waits for the locked app's answer, set before the server starts. Longer than the bridge's own, so a busy
     /// computer isn't taken for an app that never answered; a test of a lost or late answer sets the bridge's own.
@@ -286,6 +289,16 @@ internal sealed class McpHarness : IAsyncDisposable
             WithdrawalBound = WithdrawalBound,
             LockedAppName = lockedAppName,
             Home = InItsOwnHome ? options.Home : null,
+            Connect = async (pipe, home, vault, timeout, cancellationToken) =>
+            {
+                var reached = await VaultConnection.ConnectAsync(pipe, home, vault, timeout, cancellationToken);
+                if (reached.Client is null && AfterFailedConnect is { } after)
+                {
+                    await after();
+                }
+
+                return reached;
+            },
             ClosedApp = closedApp,
             Identity = () => _identity?.Invoke(),
             Exposure = options.Exposure.Globs,

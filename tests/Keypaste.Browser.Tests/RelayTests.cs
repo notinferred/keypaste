@@ -693,11 +693,16 @@ public sealed class RelayTests
         await using var rig = await RelayRig.KeyedAsync(owner: false, "Acme");
         await rig.Others["Acme"].StopAsync();
 
-        var (hash, hashWaited) = await TimedAsync(rig, "get-databasehash", null);
-        var (check, checkWaited) = await TimedAsync(rig, "test-associate", Pairing(Key()));
+        async Task<TimeSpan> RefusedAfterAsync(string action, JsonObject? fields)
+        {
+            var (answer, waited) = await TimedAsync(rig, action, fields);
+            Assert.Equal("1", answer.ErrorCode);
+            return waited;
+        }
 
-        Assert.Equal("1", hash.ErrorCode);
-        Assert.Equal("1", check.ErrorCode);
+        var hashWaited = await QuickerOfTwoAsync(() => RefusedAfterAsync("get-databasehash", null));
+        var checkWaited = await QuickerOfTwoAsync(() => RefusedAfterAsync("test-associate", Pairing(Key())));
+
         Assert.True(hashWaited < _extensionStatusTimer, $"get-databasehash waited {(int)hashWaited.TotalMilliseconds} ms on the owners' pipes, past the extension's timer");
         Assert.True(checkWaited < _extensionStatusTimer, $"test-associate waited {(int)checkWaited.TotalMilliseconds} ms on the owners' pipes, past the extension's timer");
     }
@@ -706,19 +711,27 @@ public sealed class RelayTests
     public async Task With_the_first_two_vaults_owners_not_listening_a_status_check_is_answered_by_the_third_vaults_owner_before_the_extension_gives_up()
     {
         // Waiting on each of two silent pipes as long as a request does would take twice the extension's timer, well past timing noise.
-        await using var rig = await RelayRig.KeyedAsync(owner: false, "Beta", "Acme");
-        await rig.Others["Beta"].StopAsync();
-        var hash = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
-        rig.Others["Acme"].Session = "session-acme";
-        rig.Others["Acme"].DatabaseHash = hash;
+        // A relay asks the owner it reached last first, so each measurement has a relay of its own.
+        static async Task<TimeSpan> ToldAfterAsync()
+        {
+            await using var rig = await RelayRig.KeyedAsync(owner: false, "Beta", "Acme");
+            await rig.Others["Beta"].StopAsync();
+            var hash = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+            rig.Others["Acme"].Session = "session-acme";
+            rig.Others["Acme"].DatabaseHash = hash;
 
-        var (told, waited) = await TimedAsync(rig, "get-databasehash", null);
+            var (told, waited) = await TimedAsync(rig, "get-databasehash", null);
 
-        Assert.Equal(hash, (string?)told.Message!["hash"]);
+            Assert.Equal(hash, (string?)told.Message!["hash"]);
+            Assert.Equal(
+                new AttachRequest(rig.Vaults[2].Path) { Browser = BrowserIdentity.ChromeWebStore.Caller },
+                Assert.IsType<AttachRequest>(Assert.Single(rig.Others["Acme"].Heard)));
+            return waited;
+        }
+
+        var waited = await QuickerOfTwoAsync(ToldAfterAsync);
+
         Assert.True(waited < _extensionStatusTimer, $"get-databasehash waited {(int)waited.TotalMilliseconds} ms on the owners' pipes, past the extension's timer");
-        Assert.Equal(
-            new AttachRequest(rig.Vaults[2].Path) { Browser = BrowserIdentity.ChromeWebStore.Caller },
-            Assert.IsType<AttachRequest>(Assert.Single(rig.Others["Acme"].Heard)));
     }
 
     [Fact]
@@ -1866,6 +1879,13 @@ public sealed class RelayTests
         var answer = await rig.Browser.RequestAsync(action, fields, Token);
 
         return (answer, Stopwatch.GetElapsedTime(asked) - unwaited);
+    }
+
+    /// <summary>The quicker of two measurements: a wait the relay makes is in both, and a pause of the machine's in one.</summary>
+    private static async Task<TimeSpan> QuickerOfTwoAsync(Func<Task<TimeSpan>> measure)
+    {
+        var (first, second) = (await measure(), await measure());
+        return first < second ? first : second;
     }
 
     /// <summary>How many rows the app on <paramref name="endpoint"/> held before one of the test's own, which it holds after every request that reached it first.</summary>

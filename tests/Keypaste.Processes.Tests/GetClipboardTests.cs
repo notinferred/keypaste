@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.Processes.Tests;
@@ -77,8 +78,17 @@ public sealed class GetClipboardTests : IDisposable
     public void Of_two_at_once_only_the_later_clears(string kind)
     {
         var desk = Desk(kind);
-        using var first = Get("8");
-        using var second = Get("20");
+
+        // Windows has no signal to end the first with, so there it runs to a deadline the second's copy comes well before.
+        var signals = !OperatingSystem.IsWindows();
+        using var first = Get(signals ? _untilInterrupted : "20");
+        using var second = Get(signals ? "20" : "30");
+
+        if (signals)
+        {
+            WaitUntilItsToolsEnd(first);
+            Signal("INT", first, itsToolsToo: true);
+        }
 
         Assert.Equal(0, first.WaitForExit());
         first.WaitForError(_left);
@@ -128,8 +138,7 @@ public sealed class GetClipboardTests : IDisposable
         using var get = Get(_untilInterrupted);
         desk.CopyImage();
 
-        // The tool learns of the image from the display, a moment after the copy.
-        Thread.Sleep(500);
+        WaitUntilItsToolsEnd(get);
         Signal("INT", get, itsToolsToo: true);
 
         Assert.Equal(0, get.WaitForExit());
@@ -187,6 +196,19 @@ public sealed class GetClipboardTests : IDisposable
         get.CloseInput();
         return get;
     }
+
+    /// <summary>Waits until the clipboard tool a get keeps has learned from the display that something else was copied, and ended. macOS has none.</summary>
+    private static void WaitUntilItsToolsEnd(RunningProcess get) =>
+        Eventually.Holds(
+            () =>
+            {
+                using var tools = Process.Start(new ProcessStartInfo("pgrep", ["-P", $"{get.Id}"]) { RedirectStandardOutput = true })!;
+                tools.StandardOutput.ReadToEnd();
+                tools.WaitForExit();
+                return tools.ExitCode == 1;
+            },
+            RunningProcess.Wait,
+            "the clipboard tool never ended after another copy");
 
     private static void Signal(string signal, RunningProcess get, bool itsToolsToo)
     {

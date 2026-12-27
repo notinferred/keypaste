@@ -132,7 +132,14 @@ public sealed class ItemPaneJourneyTests
                 await Until(() => prompt.FindControl<Button>("AllowOnce")!.IsEffectivelyEnabled && prompt.HasBeenInFront);
                 DesktopApprovalTests.Click(prompt, "AllowOnce");
                 Assert.Equal(AuditDecision.Granted, (await reply.WaitAsync(_wait, Token))!.Decision);
+
+                // The timer's reading can fall here, where the attached agent can see every item.
+                shell.EntryActivity!.Refresh();
             }
+
+            // The pane shows the last reading, so one from after the agent left has to take the place of the one above.
+            await Until(() => app.Authority.Clients.Count == 0, () => "the closed connection stayed attached");
+            shell.EntryActivity.Refresh();
 
             // Agents is in Details, always shown at the pane's foot.
             Select(main, items, "pane-login");

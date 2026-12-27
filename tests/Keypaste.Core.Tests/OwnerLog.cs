@@ -21,9 +21,15 @@ internal sealed class OwnerLog : IDisposable
 
     internal AuditLog Log { get; }
 
+    /// <summary>How many lines are finished, for a test that waits for one: a line still being written has no line break yet.</summary>
+    internal int FinishedLines() => Text().Count(character => character == '\n');
+
+    /// <summary>The log's lines, once nothing writes to it: one left unfinished fails the test that reads it.</summary>
     internal List<JsonElement> Lines()
     {
-        return [.. Text().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(Parse)];
+        var text = Text();
+        Assert.True(text.Length == 0 || text.EndsWith('\n'), "the log's last line is unfinished");
+        return [.. text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(Parse)];
 
         static JsonElement Parse(string line)
         {

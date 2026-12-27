@@ -88,8 +88,7 @@ ask() {
 
   # shellcheck disable=SC2094 # the feeder reads the server's replies to pace its requests, by design
   {
-    printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
-    printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+    mcp_hello "$out" || exit 1
     jq -cn --argjson id "$id" --arg entry "$entry" --arg field "$field" \
       '{jsonrpc:"2.0",id:$id,method:"tools/call",params:{name:"ask",arguments:{ids:[$entry + "#" + $field],reason:"ci mode probe"}}}'
     await_replies 20 "$out" "$id" || true

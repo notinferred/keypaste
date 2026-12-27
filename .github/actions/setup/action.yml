@@ -8,8 +8,9 @@ description: >-
 inputs:
   nuget-cache:
     description: >-
-      save for a job whose restores take every package the runner's other jobs restore (format's both solutions, the
-      desktop's, or the backend's with the compat gate's AppDriver); restore, the default, for a job that restores fewer
+      save for the one job of a run that writes the runner OS's packages, whose restores take every package its other jobs
+      restore (format's both solutions, the desktop's, or the backend's with the compat gate's AppDriver); restore, the
+      default, for every other job
     default: restore
   pinned-assets:
     description: >-
