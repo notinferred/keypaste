@@ -116,8 +116,11 @@ public interface ICliLink
     /// Removes the link keypaste wrote, whichever copy it starts, and never anything keypaste did not write; then puts back what a
     /// replacement kept at <see cref="BackupPath"/>, where nothing else has since appeared at <see cref="LinkPath"/>.
     /// </summary>
-    /// <returns><see cref="CliLinkOutcome.Removed"/> when nothing of keypaste's is left there. On macOS this waits for the person to answer the system's dialog.</returns>
+    /// <returns><see cref="CliLinkOutcome.Removed"/> when nothing of keypaste's is left there. Where <see cref="RemovalAsksForAdministrator"/>, this waits for the person to answer the system's dialog.</returns>
     CliLinkResult Unlink();
+
+    /// <summary>Gets whether <see cref="Unlink"/> asks for an administrator's password, as on a Mac where the person can't change the link's folder.</summary>
+    bool RemovalAsksForAdministrator => false;
 
     /// <summary>Re-points a link keypaste wrote when <see cref="CliLinkStatus.Stale"/>.</summary>
     /// <returns>Whether the link was rewritten.</returns>

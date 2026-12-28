@@ -341,6 +341,75 @@ public sealed class MacCliLinkTests : IDisposable
         Assert.DoesNotContain(_awkward, arguments[3], StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Removing_asks_for_an_administrator_only_where_the_person_cannot_write(bool writable)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), _posix);
+
+        var target = Bundle("keypaste.app");
+        Directory.CreateDirectory(Path.GetDirectoryName(LinkPath)!);
+        File.CreateSymbolicLink(LinkPath, target);
+        var runner = new Folder(writable, () => File.Delete(LinkPath));
+
+        Assert.Equal(
+            new CliLinkResult(CliLinkOutcome.Removed),
+            new MacCliLink(target, LinkPath, [], runner, administrator: true).Unlink());
+        Assert.Equal(["-w", Path.GetDirectoryName(LinkPath)!, "-a", "!", "-k", Path.GetDirectoryName(LinkPath)!], runner.Tested);
+        Assert.Equal(MacCliLink.Arguments(target, LinkPath, MacLinkChange.Remove, administrator: !writable), runner.Changed);
+    }
+
+    [Fact]
+    public void A_folder_where_only_a_files_owner_removes_it_still_asks()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip(_posix);
+            return;
+        }
+
+        var directory = Path.GetDirectoryName(LinkPath)!;
+        Directory.CreateDirectory(directory);
+        var link = new MacCliLink(_awkward, LinkPath, [], Real(), administrator: true);
+        Assert.False(link.RemovalAsksForAdministrator);
+
+        File.SetUnixFileMode(directory, File.GetUnixFileMode(directory) | UnixFileMode.StickyBit);
+        Assert.True(link.RemovalAsksForAdministrator);
+
+        File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        Assert.True(link.RemovalAsksForAdministrator);
+        File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+
+    [Fact]
+    public void Linking_asks_for_an_administrator_as_Settings_says()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), _posix);
+
+        var target = Bundle("keypaste.app");
+        var runner = new Folder(writable: true, () => Linked(target));
+
+        Assert.Equal(new CliLinkResult(CliLinkOutcome.Linked), new MacCliLink(target, LinkPath, [], runner, administrator: true).Link());
+        Assert.Null(runner.Tested);
+        Assert.Equal(MacCliLink.Arguments(target, LinkPath, MacLinkChange.Link, administrator: true), runner.Changed);
+    }
+
+    [Fact]
+    public void The_real_removal_needs_no_dialog_in_a_folder_the_person_can_write()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), _macOS);
+
+        var (target, linkPath) = AwkwardBundle();
+        Assert.Equal(CliLinkOutcome.Linked, new MacCliLink(target, linkPath, [], Real(), administrator: false).Link().Outcome);
+
+        Assert.Equal(
+            new CliLinkResult(CliLinkOutcome.Removed),
+            new MacCliLink(target, linkPath, [], new NoDialog(), administrator: true).Unlink());
+        Assert.False(CliLinks.Occupied(linkPath));
+        AssertNothingEvaluated();
+    }
+
     [Fact]
     public void The_real_program_removes_a_link_to_any_bundle_and_leaves_a_file_keypaste_did_not_link()
     {
@@ -506,6 +575,37 @@ public sealed class MacCliLinkTests : IDisposable
             Stdin = stdin;
             StdinEncoding = stdinEncoding;
             return answer();
+        }
+    }
+
+    // Answers whether the folder can be written to, and keeps what osascript was given.
+    private sealed class Folder(bool writable, Action change) : IProcessRunner
+    {
+        internal IReadOnlyList<string>? Tested { get; private set; }
+
+        internal IReadOnlyList<string>? Changed { get; private set; }
+
+        public ProcessResult Run(string fileName, IReadOnlyList<string> arguments, string? stdin, Encoding stdinEncoding, TimeSpan timeout)
+        {
+            if (fileName == "/bin/test")
+            {
+                Tested = arguments;
+                return new ProcessResult(ToolFound: true, ExitCode: writable ? 0 : 1, string.Empty, string.Empty);
+            }
+
+            Changed = arguments;
+            change();
+            return Succeeds();
+        }
+    }
+
+    // The system's runner, which fails the test rather than show the administrator dialog.
+    private sealed class NoDialog : IProcessRunner
+    {
+        public ProcessResult Run(string fileName, IReadOnlyList<string> arguments, string? stdin, Encoding stdinEncoding, TimeSpan timeout)
+        {
+            Assert.DoesNotContain(arguments, argument => argument.Contains("administrator privileges", StringComparison.Ordinal));
+            return new SystemProcessRunner().Run(fileName, arguments, stdin, stdinEncoding, timeout);
         }
     }
 

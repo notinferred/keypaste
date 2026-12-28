@@ -11,22 +11,30 @@
 # build red with a diff, instead of disappearing into a quarantine. Same idea as verify-demo.sh
 # holding the documented transcripts to what the binaries actually print.
 #
-# Usage: verify-aot-trim.sh <publish-log> [<publish-log>...]
+# Usage: verify-aot-trim.sh <folder>/publish-cli-<rid>.log
 #
 # NEGATIVE CONTROL: delete a line from the baseline, or add an AOT-hostile call to src/, and this
 # must fail. A gate never observed failing is not known to be a gate.
 set -euo pipefail
 
 readonly BASELINE='scripts/aot-trim-baseline.txt'
+readonly WINDOWS_BASELINE='scripts/aot-trim-baseline-windows.txt'
 
 die() { echo "::error::$*" >&2; exit 1; }
 
-[ $# -ge 1 ] || die "usage: verify-aot-trim.sh <publish-log> [<publish-log>...]"
+[ $# -eq 1 ] || die "usage: verify-aot-trim.sh <folder>/publish-cli-<rid>.log"
+[ -f "$1" ] || die "publish log not found: $1"
 [ -f "$BASELINE" ] || die "missing baseline: $BASELINE"
 
-for log in "$@"; do
-  [ -f "$log" ] || die "publish log not found: $log"
-done
+# What a publish keeps depends on its system, so the log's own name says which one it is.
+baselines=("$BASELINE")
+case "$(basename "$1")" in
+  publish-cli-win-*.log)
+    [ -f "$WINDOWS_BASELINE" ] || die "missing baseline: $WINDOWS_BASELINE"
+    baselines+=("$WINDOWS_BASELINE") ;;
+  publish-cli-linux-*.log|publish-cli-osx-*.log) ;;
+  *) die "name the log publish-cli-<rid>.log, so its system is known: $1" ;;
+esac
 
 # Normalise away everything that legitimately varies between machines and runs: the absolute
 # checkout path, the path separator, the trailing "[project]" attribution MSBuild appends, and
@@ -53,7 +61,7 @@ EXPECTED="$(mktemp)"
 trap 'rm -f "$ACTUAL" "$EXPECTED"' EXIT
 
 normalise "$@" > "$ACTUAL"
-grep -vE '^\s*#|^\s*$' "$BASELINE" | sed -E 's/\r$//' | sort -u > "$EXPECTED"
+cat "${baselines[@]}" | grep -vE '^\s*#|^\s*$' | sed -E 's/\r$//' | sort -u > "$EXPECTED"
 
 # A log with no diagnostics at all is not a pass, it is a log that did not analyse anything. The
 # usual cause is an incremental publish: ILC only re-runs when its inputs changed, so a second
@@ -75,7 +83,7 @@ if grep -q '^src/' "$ACTUAL"; then
 fi
 
 if ! diff -u "$EXPECTED" "$ACTUAL"; then
-  echo "::error::the AOT publish does not emit the diagnostics $BASELINE records" >&2
+  echo "::error::the AOT publish does not emit the diagnostics ${baselines[*]} records" >&2
   echo "A line only in the baseline means a diagnostic was fixed - delete that line." >&2
   echo "A line only in the publish means new AOT-hostile code arrived. Read it before" >&2
   echo "adding it: a construct that fails at runtime under NativeAOT is a shipped bug," >&2

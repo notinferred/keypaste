@@ -173,6 +173,7 @@ packaging/*                                       packaging
 
 # The backend's gates: integration, compat and the AOT binary's checks.
 scripts/aot-trim-baseline.txt                     backend
+scripts/aot-trim-baseline-windows.txt             backend
 scripts/verify-aot-trim.sh                        backend
 scripts/verify.ps1                                backend
 scripts/verify-mcp-stdio.sh                       backend

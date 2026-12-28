@@ -400,6 +400,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Fixed
 
+- **Uninstalling on an Intel Mac with Homebrew:** keypaste asked for an administrator password to remove its command from `/usr/local/bin`, a folder Homebrew gives to you there, and `brew uninstall --zap` waited for the answer. It now asks only where you can't change the folder yourself.
 - **An update on Windows replaces every file:** Windows Installer keeps an installed file when the new one has the same version number, so an update could leave an earlier part of keypaste beside the new app. The installer now replaces them all.
 - **A share link made after you close its window:** A link that is ready only after you closed Share link no longer replaces what you copied since. It is in Security › Shared links, where you can revoke it.
 - **When some share links couldn't be checked:** Shared links says how many of its links couldn't be checked, beside the time of the check. It said only Checked and the time, as if all had been.
@@ -558,9 +559,13 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **New rows and a screen reader, on Linux:** A screen reader now finds the rows added to a list after it first read the list, such as a new item or project, and no longer keeps the rows that went. In keypaste 1.0.2 and earlier it kept the list as it first read it.
 - **The window on a small screen:** The first time keypaste opens, its window fits the screen it is on, taskbar or Dock left out, with its whole title bar in view. A window larger than its screen also counts the title bar Linux draws around it.
 
-## 1.1.0-rc.2
+## 1.1.0-rc.3
 
 Test build of 1.1.0, not offered for general use.
+
+## 1.1.0-rc.2
+
+Test build of 1.1.0 that was never published.
 
 ## 1.1.0-rc.1
 

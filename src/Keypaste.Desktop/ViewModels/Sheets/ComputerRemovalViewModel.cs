@@ -404,7 +404,7 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
         {
             yield return new RemovalLine(Strings.YourComputerAsksForAnAdministratorsPassword);
         }
-        else if (OperatingSystem.IsMacOS() && plan.Own.Any(step => step.Kind == RemovalKind.TerminalLink))
+        else if (plan.Own.Any(step => step is { Kind: RemovalKind.TerminalLink, AsksForAdministrator: true }))
         {
             yield return new RemovalLine(Strings.MacOSAsksForAnAdministratorsPassword);
         }

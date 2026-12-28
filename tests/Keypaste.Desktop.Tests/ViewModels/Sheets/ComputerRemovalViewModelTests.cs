@@ -555,6 +555,19 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         Assert.Equal(package ? "The app and its command" : "The app", screen.Rows[0].Text);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_password_is_promised_only_where_removing_the_command_asks_for_one(bool asks)
+    {
+        var link = new FakeCliLink(FakeCliLink.At(CliLinkState.ThisCopy).Status) { RemovalAsksForAdministrator = asks };
+        using var screen = Whole(link);
+
+        await screen.AskCommand.ExecuteAsync(null);
+
+        Assert.Equal(asks ? ["macOS asks for an administrator's password."] : [], screen.Lines.Select(line => line.Text));
+    }
+
     [Fact]
     public async Task With_offline_mode_on_the_list_says_the_sign_in_is_not_ended_on_the_server()
     {

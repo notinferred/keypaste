@@ -21,6 +21,8 @@ internal sealed class FakeCliLink(CliLinkStatus status) : ICliLink
     /// <summary>Held by a link or a replacement until the test releases it.</summary>
     internal SemaphoreSlim? Gate { get; init; }
 
+    public bool RemovalAsksForAdministrator { get; init; }
+
     internal int Links { get; private set; }
 
     internal int Replaces { get; private set; }
