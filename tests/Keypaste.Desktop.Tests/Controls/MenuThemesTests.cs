@@ -147,6 +147,7 @@ public sealed class MenuThemesTests
 
             entries.Selected = entries.Rows.Single(row => row.Title == "github");
             entries.DeleteCommand.Execute(null);
+            Assert.True(RenderedShell.RunUntil(entries.DeleteCommand.ExecutionTask!, TimeSpan.FromSeconds(30)));
             shell.Show<TrashViewModel>(DestinationKind.Trash);
             CheckEndsTheRow(shell, "SortMenu", locale == "rtl");
         }

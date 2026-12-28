@@ -68,21 +68,33 @@ public sealed class AccountVerbTests : IDisposable
         _cli.AssertExit(ExitCode.Success, Account("login", "new@acme.dev"));
 
         Assert.Equal("Agree to them? [y/N] ", _cli.Prompt.PromptsSeen[0]);
-        Assert.StartsWith(TermsLine, _cli.Err, StringComparison.Ordinal);
+        Assert.StartsWith(Lines($"  {TermsOfUse.Carried.Title}", $"  {TermsOfUse.Carried.Status}: https://keypaste.com/terms"), _cli.Err, StringComparison.Ordinal);
         Assert.True(TermsOfUse.Carried.AreAgreedIn(AppSettings.Load(SettingsPath)));
         Assert.Equal("new@acme.dev", Store.Read()!.Email);
     }
 
     [Fact]
-    public void Login_DecliningTheTerms_AsksForNoAddress_AndSendsNothing()
+    public void Login_ShowsTheWholeTermsBeforeAsking_AndOnRefusalAsksForNoAddressAndSendsNothing()
     {
         File.Delete(SettingsPath);
         _cli.Prompt.Interactive = true;
         _cli.Prompt.Enqueue("n");
+        var shown = string.Empty;
+        _cli.Prompt.OnPrompt = _ => shown = _cli.Err;
 
         _cli.AssertExit(ExitCode.Refused, Account("login"));
 
         Assert.Equal(["Agree to them? [y/N] "], _cli.Prompt.PromptsSeen);
+        var terms = TermsOfUse.Carried;
+        string[] expected =
+        [
+            terms.Title, $"{terms.Status}: https://keypaste.com/terms",
+            .. terms.OpeningParagraphs,
+            .. terms.Sections.SelectMany(section => section.Paragraphs.Prepend(section.Heading)),
+        ];
+        Assert.Equal(expected, shown.Split(Environment.NewLine, StringSplitOptions.TrimEntries).SkipLast(1));
+        Assert.Contains("privacy page (https://keypaste.com/privacy)", shown, StringComparison.Ordinal);
+        Assert.Empty(_cli.Out);
         Assert.EndsWith(Lines("keypaste account: the terms of use were not agreed to, so nothing was sent"), _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Requests);
         Assert.False(File.Exists(SettingsPath));

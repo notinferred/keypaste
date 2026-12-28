@@ -114,6 +114,7 @@ internal sealed partial class App : Application, IDisposable
     // Set only by the person's own quit (the menus, the quit chord, the tray, closing the window), never by a logout or a system shutdown.
     private bool _quitByPerson;
     private bool _quitAfterRemoval;
+    private bool _loginNews;
 
     private readonly List<ClipboardCountdown> _copies = [];
     private bool _clearingCopies;
@@ -170,7 +171,7 @@ internal sealed partial class App : Application, IDisposable
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var args = Environment.GetCommandLineArgs();
-            Launch(desktop, LoginItems.StartsInBackground(args), StartsForRequest(args));
+            Launch(desktop, LoginItems.StartsAtLogin(args), StartsForRequest(args));
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -181,11 +182,11 @@ internal sealed partial class App : Application, IDisposable
     /// window and what quitting does.
     /// </summary>
     /// <param name="desktop">The lifetime the app runs in.</param>
-    /// <param name="background">A start at login, which opens no window while the app stays in the menu bar or tray.</param>
-    /// <param name="forRequest">A start by a request that found keypaste closed, which opens the window at the unlock of the vault it names, <see cref="HandedPath"/>, without the keyboard, its field asleep.</param>
+    /// <param name="atLogin">A login entry marked this start, so the window opens without asking for the keyboard.</param>
+    /// <param name="forRequest">A request found keypaste closed. Its unlock card or window depends on the vault it names in <see cref="HandedPath"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="desktop"/> is null.</exception>
     /// <remarks><c>internal</c> for the reason <see cref="Compose"/> is: a test runs what launch runs.</remarks>
-    internal void Launch(IClassicDesktopStyleApplicationLifetime desktop, bool background = false, bool forRequest = false)
+    internal void Launch(IClassicDesktopStyleApplicationLifetime desktop, bool atLogin = false, bool forRequest = false)
     {
         ArgumentNullException.ThrowIfNull(desktop);
 
@@ -281,13 +282,18 @@ internal sealed partial class App : Application, IDisposable
         };
         _window.AskForVibrancy(_preferences.ReduceTransparency);
         _window.Activated += (_, _) => _ = FollowScrollBarsAsync();
+        _window.Activated += (_, _) =>
+        {
+            (_shell?.Content as SettingsViewModel)?.RefreshLogin();
+            TellAboutLogin();
+        };
 
         // A system sheet that unlocked the vault for a waiting request hands the focus to this window as the request's card appears.
         _window.Activated += (_, _) => prompts.ReclaimFocus();
 
         if (_preferences.Current.Window is { } left)
         {
-            _window.Restore(left);
+            _window.Restore(left, fillsOnceActive: atLogin && OperatingSystem.IsWindows());
         }
         else
         {
@@ -404,26 +410,32 @@ internal sealed partial class App : Application, IDisposable
             }),
             reason => Console.Error.WriteLine($"keypaste: another start of keypaste cannot reach this one: {reason}"));
 
-        // Where the system says only later what started the app, the window waits for that; Open at login passes no flag there.
-        if (!forRequest && !background && FollowStart is { } follow)
+        if (forRequest)
         {
+            // Only the waiting request decides whether to show the card or the window (THREATS.md T-7).
+            DockIcon?.Invoke(false);
+            UiThread.Post(() => _requested?.Ask(HandedPath, forBrowser: false));
+        }
+        else if (!atLogin && FollowStart is { } follow)
+        {
+            // A macOS login item passes no flag. Wait for the launch event before asking for the keyboard.
             follow(by => UiThread.Post(() => ShowAtStart(by)));
         }
         else
         {
-            // The lifetime shows its main window when it starts, so a start at login names none until Open.
-            if (!forRequest && !StartsHidden(background, _preferences))
+            // The lifetime shows the main window when it starts.
+            var main = _window;
+            desktop.MainWindow = main;
+            DockIcon?.Invoke(true);
+            main.ShowActivated = !atLogin;
+            main.Opened += FirstWindowOpened;
+
+            void FirstWindowOpened(object? sender, EventArgs e)
             {
-                desktop.MainWindow = _window;
+                main.Opened -= FirstWindowOpened;
+                main.ShowActivated = true;
+                QueueLogin(atLogin);
             }
-
-            DockIcon?.Invoke(desktop.MainWindow is not null);
-        }
-
-        // Nobody here pressed anything, so the window comes forward as for a waiting request, asking nothing (THREATS.md T-7).
-        if (forRequest)
-        {
-            UiThread.Post(() => _requested?.Ask(HandedPath, forBrowser: false));
         }
 
         // A prompt window still open must not keep the vault served once the main window closes.
@@ -495,8 +507,8 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>The link held while every vault is locked, which the first unlock acts on.</summary>
     internal HandedLink? HeldLink => _heldLink;
 
-    /// <summary>The entry that opens the app at login; the platform's own unless a test gives another.</summary>
-    internal Func<ILoginItem?> LoginItemFor { get; init; } = LoginItems.ForThisProcess;
+    /// <summary>Only the desktop entry point supplies the system's login item.</summary>
+    internal LoginPreference? Login { get; init; }
 
     /// <summary>The link a terminal finds this app's <c>keypaste</c> through; the platform's own unless a test gives another.</summary>
     internal Func<ICliLink?> CliLinkFor { get; init; } = CliLinks.ForThisProcess;
@@ -574,11 +586,49 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>How a run a UI-thread exception ended stops, given its exit code; the lifetime's own shutdown unless a test, whose shared dispatcher it would end, gives another.</summary>
     internal Action<int>? Ending { get; init; }
 
-    /// <summary>Whether a start opens no window: one at login while the app stays in the menu bar or tray.</summary>
-    /// <param name="background">Whether it is a start at login.</param>
-    /// <param name="preferences">The preferences it starts with.</param>
-    internal static bool StartsHidden(bool background, DesktopPreferences preferences) =>
-        background && preferences.StaysInTray;
+    private void QueueLogin(bool atLogin)
+    {
+        if (NotRemoved || Claim is not { HoldsHome: true } || Login is not { } login)
+        {
+            return;
+        }
+
+        UiThread.PostAfterInput(() =>
+        {
+            if (_updates?.Route is { } route && RemovalInView is not { IsOpen: true })
+            {
+                _ = SetUpLoginAsync(login, route, atLogin);
+            }
+        });
+    }
+
+    private async Task SetUpLoginAsync(LoginPreference login, InstallRoute route, bool atLogin)
+    {
+        _loginNews = await login.StartAsync(route, atLogin, !_preferences!.IsUnread).ConfigureAwait(true);
+        (_shell?.Content as SettingsViewModel)?.RefreshLogin();
+        TellAboutLogin();
+    }
+
+    private void TellAboutLogin()
+    {
+        if (!_loginNews || _shell is not { } shell || _window is not { IsVisible: true })
+        {
+            return;
+        }
+
+        var news = Keypaste.Desktop.Resources.Strings.OpenAtLoginEnabled;
+        _loginNews = false;
+
+        // The first unlock can also choose a vault. A second timed notice would replace the first.
+        if (shell.Toasts.Shown.Any(toast => toast.Message == UnlockViewModel.ChosenNotice))
+        {
+            shell.ShowToast(UnlockViewModel.ChosenNotice, ToastTone.Information, null, news);
+        }
+        else
+        {
+            shell.ShowToast(news, ToastTone.Information);
+        }
+    }
 
     /// <summary>Whether the arguments start the app for a request that found keypaste closed (S-0008c).</summary>
     /// <param name="args">The process's arguments.</param>
@@ -697,10 +747,10 @@ internal sealed partial class App : Application, IDisposable
         }
     }
 
-    /// <summary>Shows the window once the system has said what started the app: in front only for a person's or a script's open, and not at all at a login that leaves keypaste in the menu bar.</summary>
+    /// <summary>Shows the window once macOS says what started the app. Only a person's or a script's open asks for the keyboard.</summary>
     private void ShowAtStart(StartedBy by)
     {
-        if (_window is null || _desktop is null || _preferences is null)
+        if (_window is null || _desktop is null)
         {
             return;
         }
@@ -713,18 +763,14 @@ internal sealed partial class App : Application, IDisposable
         // A file or a link macOS handed over first has opened the window already.
         if (!_window.IsVisible)
         {
-            if (StartsHidden(by == StartedBy.Login, _preferences))
-            {
-                DockIcon?.Invoke(false);
-                return;
-            }
-
             _desktop.MainWindow = _window;
             DockIcon?.Invoke(true);
             _window.ShowActivated = by == StartedBy.Open;
             _window.Show();
             _window.ShowActivated = true;
         }
+
+        QueueLogin(by == StartedBy.Login);
     }
 
     /// <summary>How long after <see cref="OpenAgain"/> the system's reopen message is taken as its echo and not as a Dock click.</summary>
@@ -1212,6 +1258,7 @@ internal sealed partial class App : Application, IDisposable
             KnownVaults(home))
         {
             App = app,
+            LoginReady = Login?.Work ?? Task.CompletedTask,
             SignInStaysOnServer = () => _preferences!.Internet.IsOffline && new AccountStore(home).Read() is not null,
             QuitThenRemove = stayed => QuitThenRemove(app, () => removal!.Taken(HomeContents.Read(home)), () => SignOutAsync(home), stayed, () => removal!.ShowAppStayed()),
         };
@@ -1284,7 +1331,7 @@ internal sealed partial class App : Application, IDisposable
             Browsers = browsers,
             BrowsersUnreadable = unreadable,
             TerminalLink = CliLinkFor(),
-            Login = LoginItemFor(),
+            Login = Login?.Item,
             LinkHandler = LinkHandlerFor(),
             MenuEntry = MenuEntryFor(),
             TouchIdKeys = OperatingSystem.IsMacOS() ? TouchIdKeys.ForThisMac(Unexpected) : null,
@@ -1606,7 +1653,7 @@ internal sealed partial class App : Application, IDisposable
             _updates?.InstallAtQuit(Environment.ProcessId);
         }
 
-        if (_shuttingDown || (_shell is null && !_copies.Exists(copy => copy.IsUnfinished)))
+        if (_shuttingDown || (_shell is null && !_copies.Exists(copy => copy.IsUnfinished) && Login?.Work.IsCompleted != false))
         {
             Dispose();
 
@@ -1624,6 +1671,13 @@ internal sealed partial class App : Application, IDisposable
             await GiveBackClipboardAsync().ConfigureAwait(true);
             _clearingCopies = false;
             await QuitAsync().ConfigureAwait(true);
+
+            // A slow login item must not keep a vault open while the app quits.
+            if (Login is { } login)
+            {
+                await login.Work.ConfigureAwait(true);
+            }
+
             _desktop?.Shutdown();
         });
     }
@@ -1977,6 +2031,8 @@ internal sealed partial class App : Application, IDisposable
                 shell.ShowToast(news, ToastTone.Information);
             }
 
+            TellAboutLogin();
+
             if (form?.ToolsToMove is { } move)
             {
                 _ = shell.MoveToolsAsync(move.From, move.To);
@@ -2048,7 +2104,7 @@ internal sealed partial class App : Application, IDisposable
             CaptureWarning = _captureWarning,
             ShareTransport = ShareTransport,
             SiteIcons = SiteIconsFor?.Invoke(_preferences!, _siteIconLimits, Clock, UiThread.Post, OpenSessions),
-            LoginItem = LoginItemFor(),
+            LoginItem = Login,
             CliLink = CliLinkFor(),
             CliProgram = CliLinks.TargetFor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), AppContext.BaseDirectory, null, null)?.Program,
             GlobalSearch = _searchShortcut,

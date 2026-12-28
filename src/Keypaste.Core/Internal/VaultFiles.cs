@@ -7,8 +7,8 @@ namespace Keypaste.Core.Internal;
 
 /// <summary>Every write, copy, rename and removal of a vault file, its exports and its backups, each on the disk when it returns.</summary>
 /// <remarks>
-/// The one exception is the save's own replacement, which KeePassLib's file transaction makes inside <c>KeePassInterop.Replace</c>,
-/// the only file that may reach KeePassLib; <c>VaultFilesSourceRulesTests</c> holds both rules.
+/// Two exceptions: the file a save or restore renames onto the vault is <see cref="PendingFile"/>'s, and a Windows transaction is made
+/// by KeePassLib inside <c>KeePassInterop.Replace</c>, the only file that may reach KeePassLib. <c>VaultFilesSourceRulesTests</c> holds the rules.
 /// </remarks>
 internal static class VaultFiles
 {
@@ -23,6 +23,7 @@ internal static class VaultFiles
     private const int _invalidArgument = 22;
     private const uint _deviceAttribute = 0x2;
     private const uint _numberAttribute = 0x2000000;
+    private const nuint _noFollow = 1;
     private const int _reads = 3;
     private const int _nonBlockingMac = 0x4 | 0x1000000;
     private const int _nonBlockingLinux = 0x800 | 0x80000;
@@ -165,7 +166,11 @@ internal static class VaultFiles
         }
     }
 
-    private static byte[] Digest(string path)
+    /// <summary>The SHA-256 of the file at a path.</summary>
+    /// <exception cref="FileNotFoundException">No file is there.</exception>
+    /// <exception cref="DirectoryNotFoundException">Its folder is not there.</exception>
+    /// <exception cref="UnreadableVaultFileException">The file is there and cannot be read.</exception>
+    internal static byte[] Digest(string path)
     {
         try
         {
@@ -178,6 +183,29 @@ internal static class VaultFiles
         }
     }
 
+    /// <summary>Whether no file is at a path though its folder is there; false too when the system would not say.</summary>
+    internal static bool IsGone(string path)
+    {
+        try
+        {
+            var target = WriteTarget(Path.GetFullPath(path));
+
+            try
+            {
+                _ = File.GetAttributes(target);
+                return false;
+            }
+            catch (FileNotFoundException)
+            {
+                return Directory.Exists(Path.GetDirectoryName(target));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>What tells the file at a path from another put in its place, without reading it.</summary>
     /// <param name="Device">The volume it is on, or 0 where the system does not say.</param>
     /// <param name="Number">Its number on that volume, or 0 where the system does not say, which leaves the size and time to decide.</param>
@@ -185,6 +213,16 @@ internal static class VaultFiles
     /// <param name="WrittenAt">When it was last written.</param>
     internal readonly record struct Sighting(ulong Device, ulong Number, long Length, DateTime WrittenAt)
     {
+        /// <summary>Whether the system identifies this as the same file, whatever was written to it between looks.</summary>
+        internal bool IsSameFile((ulong Device, ulong Number) other) => Number != 0 && (Device, Number) == other;
+
+        /// <summary>Whether the name itself still belongs to this file, without following a link put there instead.</summary>
+        internal bool IsAt(string path) => IsSameFile(IdentityOf(path));
+
+        /// <summary>The file as written, unless its name changed hands while it was being written.</summary>
+        internal Sighting? AfterWriting(string path) =>
+            Of(path) is { } written && (IsSameFile((written.Device, written.Number)) || (Number, written.Number) == (0, 0)) ? written : null;
+
         /// <summary>The file at a path, through a link, or null when none can be seen there.</summary>
         internal static Sighting? Of(string path)
         {
@@ -220,62 +258,79 @@ internal static class VaultFiles
             // The answer is its length, the device and then the number in two halves.
             var asked = new AttributeList { Count = 5, Common = _deviceAttribute | _numberAttribute };
             var answer = new uint[4];
-            return GetAttributeList(System.Text.Encoding.UTF8.GetBytes(path + '\0'), ref asked, answer, sizeof(uint) * 4, 0) == 0 && answer[0] == sizeof(uint) * 4
+            return GetAttributeList(System.Text.Encoding.UTF8.GetBytes(path + '\0'), ref asked, answer, sizeof(uint) * 4, _noFollow) == 0 && answer[0] == sizeof(uint) * 4
                 ? (answer[1], answer[2] | ((ulong)answer[3] << 32))
                 : default;
         }
 
         if (OperatingSystem.IsWindows())
         {
-            // BY_HANDLE_FILE_INFORMATION holds the volume's serial number at 28 bytes and the file's number in the last eight, its high half first.
-            using var file = OpenRead(path);
-            var answer = new uint[13];
-            return GetFileInformationByHandle(file.SafeFileHandle, answer) ? (answer[7], ((ulong)answer[11] << 32) | answer[12]) : default;
+            // Asked for no access, so no other handle can refuse it.
+            using var file = PendingFile.Seen(path);
+            return IdentityOf(file);
         }
 
         return default;
     }
 
+    /// <summary>The volume and file number of the open file, or zeroes when Windows cannot identify it.</summary>
+    [SupportedOSPlatform("windows")]
+    internal static (ulong Device, ulong Number) IdentityOf(SafeFileHandle file)
+    {
+        // BY_HANDLE_FILE_INFORMATION holds the volume's serial number at 28 bytes and the file's number in the last eight, its high half first.
+        var answer = new uint[13];
+        return !file.IsInvalid && GetFileInformationByHandle(file, answer) ? (answer[7], ((ulong)answer[11] << 32) | answer[12]) : default;
+    }
+
     /// <summary>Copies <paramref name="source"/> to a new owner-only file at <paramref name="destination"/>, flushed to disk.</summary>
+    /// <returns>The file created, when it can be identified.</returns>
     /// <exception cref="IOException">The destination exists, or either file could not be used.</exception>
-    internal static void Copy(string source, string destination)
+    internal static Sighting? Copy(string source, string destination)
     {
         // Shares as File.Copy did, so a vault another program holds open can still be backed up.
         using var from = OpenRead(source);
-        using var to = Naming(destination, path => new FileStream(path, NewOwnerOnlyFile()));
-        from.CopyTo(to);
-        Flush(to);
+        return WriteAndFlush(destination, to => from.CopyTo(to));
     }
 
-    /// <summary>Writes <paramref name="bytes"/> to a new owner-only file, flushed to disk; a file it created and could not finish is removed.</summary>
+    /// <summary>Writes <paramref name="bytes"/> to a new owner-only file, flushed to disk.</summary>
     /// <param name="destination">The file to create.</param>
     /// <param name="bytes">Its contents.</param>
     /// <param name="beforeFlush">Called with <paramref name="destination"/> after the bytes and before the flush, so a test can fail the write as a full disk does.</param>
-    /// <exception cref="IOException">The file exists or could not be written.</exception>
-    internal static void WriteNew(string destination, byte[] bytes, Action<string>? beforeFlush = null)
+    /// <param name="properties">What the file is given before the flush; null to leave it as made.</param>
+    /// <returns>The file as written, when it can be identified.</returns>
+    /// <exception cref="IOException">The file exists, could not be written, or was cut short by another program.</exception>
+    internal static Sighting? WriteNew(string destination, byte[] bytes, Action<string>? beforeFlush = null, KeptProperties? properties = null)
     {
-        var created = false;
+        var written = WriteAndFlush(destination, stream =>
+        {
+            stream.Write(bytes);
+            properties?.GiveTo(destination, stream.SafeFileHandle);
+            beforeFlush?.Invoke(destination);
+        });
+
+        return written is { } file && file.Length != bytes.Length
+            ? throw new IOException("Another program changed the new file before it could take the vault's place.")
+            : written;
+    }
+
+    private static Sighting? WriteAndFlush(string destination, Action<FileStream> write)
+    {
+        Sighting? created = null;
 
         try
         {
             using var stream = Naming(destination, path => new FileStream(path, NewOwnerOnlyFile()));
-            created = true;
-            stream.Write(bytes);
-            beforeFlush?.Invoke(destination);
+            created = Sighting.Of(destination);
+            write(stream);
             Flush(stream);
         }
-        catch (Exception ex) when (created && ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        catch
         {
-            try
-            {
-                File.Delete(destination);
-            }
-            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
-            {
-            }
-
+            Discard(destination, created);
             throw;
         }
+
+        return created?.AfterWriting(destination);
     }
 
     /// <summary>Renames <paramref name="source"/> to <paramref name="destination"/> and flushes the rename to disk.</summary>
@@ -314,12 +369,47 @@ internal static class VaultFiles
     /// <exception cref="IOException">It could not be removed.</exception>
     internal static void Delete(string path) => File.Delete(path);
 
-    /// <summary>Removes a temporary file at exactly this path, unless another handle holds it; any failure leaves it.</summary>
-    internal static void Discard(string path)
+    /// <summary>Removes a temporary a crash left at exactly this name, unless another handle holds it; any failure leaves it.</summary>
+    /// <remarks>Asks for no identity: where the file system gives none, one left here would refuse every later save.</remarks>
+    internal static void DiscardStale(string path)
     {
         try
         {
             using var _ = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+        }
+    }
+
+    /// <summary>Removes the file identified at creation, if it is still at this name, and leaves another program's.</summary>
+    /// <remarks>Where the file system numbers no files the name is all there is: a temporary left there fills the disk that later saves need.</remarks>
+    internal static void Discard(string path, Sighting? own)
+    {
+        if (own is not { } written)
+        {
+            return;
+        }
+
+        if (written.Number == 0)
+        {
+            DiscardStale(path);
+            return;
+        }
+
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                PendingFile.Discard(path, written);
+                return;
+            }
+
+            using var file = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            if (written.IsAt(path))
+            {
+                File.Delete(path);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
@@ -385,14 +475,9 @@ internal static class VaultFiles
         }
     }
 
-    /// <summary>Gives the file about to replace a vault the vault's own permissions, which the rename would otherwise lose.</summary>
-    internal static void KeepMode(FileStream replacement, string vaultPath)
-    {
-        if (!OperatingSystem.IsWindows() && File.Exists(vaultPath))
-        {
-            File.SetUnixFileMode(replacement.SafeFileHandle, File.GetUnixFileMode(vaultPath));
-        }
-    }
+    /// <summary>Gives a file that is being written the mode of the vault it is to replace.</summary>
+    [UnsupportedOSPlatform("windows")]
+    internal static void SetMode(SafeFileHandle file, UnixFileMode mode) => File.SetUnixFileMode(file, mode);
 
     /// <summary>Flushes a directory's entries, so a rename into it survives a power loss; nothing on Windows, whose renames write through.</summary>
     /// <returns>Whether the directory's entries are on disk: true on Windows, false when the directory could not be opened or flushed.</returns>
@@ -541,10 +626,16 @@ internal static class VaultFiles
             return;
         }
 
-        var error = Marshal.GetLastPInvokeError();
+        throw Refused(Marshal.GetLastPInvokeError(), source, destination);
+    }
+
+    /// <summary>What a Windows error of making or renaming a file is thrown as.</summary>
+    [SupportedOSPlatform("windows")]
+    internal static Exception Refused(int error, string source, string destination)
+    {
         var message = new Win32Exception(error).Message;
 
-        throw error switch
+        return error switch
         {
             2 => new FileNotFoundException(message, source),
             3 => new DirectoryNotFoundException(message),

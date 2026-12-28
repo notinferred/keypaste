@@ -210,9 +210,11 @@ public sealed class ShareVerbTests : IDisposable
 
         _cli.AssertExit(ExitCode.Success, CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--reveal", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server)));
 
-        Assert.Contains(TermsLine, Lines(_cli.Err));
+        var terms = Core.Terms.TermsOfUse.Carried;
+        Assert.Contains($"  {terms.Status}: https://keypaste.com/terms", Lines(_cli.Err));
+        Assert.Contains(terms.OpeningParagraphs[0], _cli.Err, StringComparison.Ordinal);
         Assert.Equal("Agree to them? [y/N] ", _cli.Prompt.PromptsSeen[0]);
-        Assert.True(Core.Terms.TermsOfUse.Carried.AreAgreedIn(Core.Settings.AppSettings.Load(KeypasteHome.SettingsPath(Home))));
+        Assert.True(terms.AreAgreedIn(Core.Settings.AppSettings.Load(KeypasteHome.SettingsPath(Home))));
         Assert.True(ShareLink.TryParse(Assert.Single(Lines(_cli.Out)), out var id, out var key));
         var remembered = File.ReadAllText(KeypasteHome.SettingsPath(Home));
         Assert.DoesNotContain(key, remembered, StringComparison.Ordinal);
@@ -221,7 +223,7 @@ public sealed class ShareVerbTests : IDisposable
         Clear();
         _cli.Prompt.PromptsSeen.Clear();
         _cli.AssertExit(ExitCode.Success, Share("env/acme-api/STRIPE_KEY", "--reveal"));
-        Assert.DoesNotContain("terms of use", _cli.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("terms of use", _cli.Err, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Agree to them? [y/N] ", _cli.Prompt.PromptsSeen);
     }
 
@@ -343,7 +345,7 @@ public sealed class ShareVerbTests : IDisposable
 
         _cli.AssertExit(ExitCode.Success, Share("env/acme-api/STRIPE_KEY", "--reveal", "--endpoint", "https://share.example.org"));
 
-        Assert.DoesNotContain("terms of use", _cli.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("terms of use", _cli.Err, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

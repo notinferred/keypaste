@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Keypaste.Core.Terms;
 
 namespace Keypaste.Desktop.Terms;
 
@@ -108,7 +109,7 @@ internal static partial class LegalMarkdown
             text = Bulleted(text);
         }
 
-        text = WebLink().Replace(text, "$1 ($2)");
+        text = LegalLinks.WithAddresses(text);
         text = FileLink().Replace(text, "$1");
         return Address().Replace(text, "$1").Replace("**", string.Empty, StringComparison.Ordinal).Replace("`", string.Empty, StringComparison.Ordinal).Trim();
     }
@@ -122,9 +123,6 @@ internal static partial class LegalMarkdown
     // A line of its own in a paragraph: indented past a paragraph's first line, or an item of a list.
     [GeneratedRegex(@"^(\s{4,}|\s*([-*•]|\(?[0-9a-z]{1,2}[.)])\s)")]
     private static partial Regex OwnLine();
-
-    [GeneratedRegex(@"\[([^\]]+)\]\((https?://[^)\s]+)\)")]
-    private static partial Regex WebLink();
 
     // A link to another file of the repository, which a reader in the app has no page to open.
     [GeneratedRegex(@"\[([^\]]+)\]\((?!https?://)[^)\s]+\)")]

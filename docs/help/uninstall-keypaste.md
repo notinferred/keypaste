@@ -22,6 +22,8 @@ If keypaste can't remove itself, it says what is left: see [By hand](#by-hand).
 - **Kept if you untick it:** your settings and agent rules, or your activity log, in the `.keypaste` folder. It works again if you install keypaste later. If you keep activity for more than a year, keep both: that choice is one of the settings.
 - **Kept:** your vaults and their backups, your key files, your keypaste account, which this computer is signed out of, and any file in the `.keypaste` folder that keypaste didn't write. Each AI tool's settings file as it was before keypaste stays beside it, named `<name>.keypaste-backup`.
 
+Uninstalling removes the login item. If you keep your settings, Open at login stays off when you reinstall. Removing the settings in the usual [keypaste folder](../files.md#keypastes-home) clears the record of the [first start](install-keypaste.md#open-at-login). The next install can turn Open at login back on, so keypaste opens locked when you log in.
+
 Until you open keypaste again, an AI tool, a terminal or a browser won't start it. Remove the browser extension from your browser's extensions page.
 
 ## By hand

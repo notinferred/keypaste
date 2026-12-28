@@ -115,22 +115,22 @@ public sealed partial class SessionLifecycleTests
     public void One_app_runs_per_home_and_a_killed_one_leaves_its_home_to_the_next_start()
     {
         using var workspace = new Workspace();
-        File.WriteAllText(Path.Combine(workspace.Home, "app.toml"), "[[settings]]\nstay_in_tray = 1\nsend_crash_reports = 0\n");
+        KeepInTray(workspace);
 
         using (var first = Launch(workspace))
         {
-            first.WaitForOutput("^window hidden");
+            CloseLoginWindow(first);
             Assert.Equal(0, StartAgain(workspace, "--background"));
             first.Send("ping");
             first.WaitForOutput("^pong");
-            Assert.DoesNotContain(first.Output, line => line == "window shown");
+            Assert.Single(first.Output, line => line == "window shown");
 
             AssertReopens(workspace, first);
             first.Kill();
         }
 
         using var next = Launch(workspace);
-        next.WaitForOutput("^window hidden");
+        CloseLoginWindow(next);
         AssertReopens(workspace, next);
         next.CloseInput();
         next.WaitForOutput("^shut down");
@@ -141,7 +141,7 @@ public sealed partial class SessionLifecycleTests
     {
         const string before = "keypaste isn't open with this vault";
         using var workspace = Seeded();
-        File.WriteAllText(Path.Combine(workspace.Home, "app.toml"), "[[settings]]\nstay_in_tray = 1\nsend_crash_reports = 0\n");
+        KeepInTray(workspace);
         var other = Path.Combine(Path.GetDirectoryName(workspace.Vault)!, "other.kdbx");
         var chosen = Path.Combine(Path.GetDirectoryName(workspace.Vault)!, "chosen.kdbx");
         workspace.Keypaste("init", Workspace.Master, Workspace.Master, other);
@@ -158,7 +158,7 @@ public sealed partial class SessionLifecycleTests
         environment["KEYPASTE_DRIVER_PASSWORD"] = Workspace.Master;
         using var app = RunningProcess.Start(Built.AppDriver, environment, "launch", "--background");
         app.WaitForOutput("^running as process");
-        app.WaitForOutput("^window hidden");
+        CloseLoginWindow(app);
         AssertRefusedSaying(workspace, other, before);
         Assert.DoesNotContain(app.Output, line => line.StartsWith("waiting row", StringComparison.Ordinal));
 
@@ -167,7 +167,7 @@ public sealed partial class SessionLifecycleTests
             var listing = bridge.Send("find");
             app.WaitForOutput("^waiting row requester=ci-probe asked=item names");
             app.WaitForOutput("^card shown");
-            Assert.DoesNotContain(app.Output, line => line == "window shown");
+            Assert.Single(app.Output, line => line == "window shown");
             Assert.Equal("screen unlock", app.Output.Last(line => line.StartsWith("screen ", StringComparison.Ordinal)));
 
             app.Send("unlock-card");
@@ -201,6 +201,18 @@ public sealed partial class SessionLifecycleTests
         return RunningProcess.Start(Built.AppDriver, environment, ["hold", workspace.Vault, .. options]);
     }
 
+    private static void KeepInTray(Workspace workspace) =>
+        File.WriteAllText(Path.Combine(workspace.Home, "app.toml"), "[[settings]]\nstay_in_tray = 1\nsend_crash_reports = 0\n\n[[tray]]\nclose_asked = 1\n");
+
+    private static void CloseLoginWindow(RunningProcess app)
+    {
+        app.WaitForOutput("^window shown");
+        app.WaitForOutput("^screen unlock");
+        var hidden = app.Output.Count(line => line == "window hidden");
+        app.Send("close window");
+        app.WaitForOutput("^window hidden", hidden + 1);
+    }
+
     private static RunningProcess Launch(Workspace workspace)
     {
         var app = RunningProcess.Start(Built.AppDriver, workspace.Environment, "launch", "--background");
@@ -219,12 +231,13 @@ public sealed partial class SessionLifecycleTests
     // is read on a thread of its own, so a pong asked for after the exit is waited for: the window's line, written first, is ahead of it.
     private static void AssertReopens(Workspace workspace, RunningProcess running)
     {
+        var before = running.Output.Count;
         Assert.Equal(0, StartAgain(workspace));
         var pongs = running.Output.Count(line => line == "pong");
         running.Send("ping");
         running.WaitForOutput("^pong$", pongs + 1);
         List<string> output = [.. running.Output];
-        Assert.Contains("window shown", output.Take(output.LastIndexOf("pong")));
+        Assert.Contains("window shown", output.Take(output.LastIndexOf("pong")).Skip(before));
         Assert.DoesNotContain(output, line => line.StartsWith("shut down", StringComparison.Ordinal));
     }
 

@@ -1,4 +1,6 @@
 using System.Reflection;
+using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
@@ -152,7 +154,7 @@ public sealed class TermsWhenFirstNeededTests
     }
 
     [Fact]
-    public Task A_start_at_login_and_the_window_it_then_opens_ask_for_no_terms_and_send_nothing() => HeadlessSession.On(() =>
+    public Task A_start_at_login_opens_the_window_without_asking_for_terms_or_sending_anything() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         File.WriteAllText(Toml(fixture.Home), "[[settings]]\nstay_in_tray = 1\n");
@@ -162,16 +164,13 @@ public sealed class TermsWhenFirstNeededTests
         crashes.Start();
         using var lifetime = Lifetime();
         using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences, Crashes = crashes };
-        app.Launch(lifetime, background: true);
+        app.Launch(lifetime, atLogin: true);
         lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+        lifetime.MainWindow!.Show();
         RenderedShell.Drain();
 
-        Assert.DoesNotContain(lifetime.Windows, window => window.IsVisible);
-
-        app.OpenWindow();
-        RenderedShell.Drain();
-
-        Assert.IsType<UnlockView>(lifetime.MainWindow!.FindControl<ContentControl>("Root")!.Content);
+        Assert.True(lifetime.MainWindow.IsVisible);
+        Assert.IsType<UnlockView>(lifetime.MainWindow.FindControl<ContentControl>("Root")!.Content);
         Assert.DoesNotContain(lifetime.Windows, window => window is TermsAgreementWindow);
         Assert.Equal(written, File.ReadAllText(Toml(fixture.Home)));
     });
@@ -359,10 +358,13 @@ public sealed class TermsWhenFirstNeededTests
         var shown = Texts(terms).ToList();
         Assert.Contains(TermsOfUse.Carried.Title, shown);
         Assert.Contains(shown, words => words.StartsWith("Last updated ", StringComparison.Ordinal));
-        Assert.All(TermsOfUse.Carried.Sections, section => Assert.Contains(section.Heading, shown));
+        var headings = text.GetVisualDescendants().OfType<TextBlock>()
+            .Where(block => block.IsEffectivelyVisible && ControlAutomationPeer.CreatePeerForElement(block).GetHeadingLevel() == 2);
+        Assert.Equal(TermsOfUse.Carried.Sections.Select(section => section.Heading), headings.Select(block => block.Text));
 
         var paragraphs = terms.GetVisualDescendants().OfType<SelectableTextBlock>().Where(block => block.IsVisible).ToList();
-        Assert.Equal(TermsOfUse.Carried.Sections.SelectMany(section => section.Paragraphs).Select(words => words.StartsWith("- ", StringComparison.Ordinal) ? "• " + words[2..] : words), paragraphs.Select(block => block.Text));
+        var expected = TermsOfUse.Carried.OpeningParagraphs.Concat(TermsOfUse.Carried.Sections.SelectMany(section => section.Paragraphs));
+        Assert.Equal(expected.Select(words => words.StartsWith("- ", StringComparison.Ordinal) ? "• " + words[2..] : words), paragraphs.Select(block => block.Text));
         Key(terms, PhysicalKey.Tab);
         Assert.True(Named<Button>(terms, "OpenOnline").IsFocused);
         Key(terms, PhysicalKey.Tab);
@@ -375,9 +377,16 @@ public sealed class TermsWhenFirstNeededTests
 
         var moves = 0;
         terms.StartMove = _ => moves++;
-        WindowInput.Tap(terms, paragraphs[0]);
-        WindowInput.Tap(terms, paragraphs[0]);
-        Assert.False(string.IsNullOrEmpty(paragraphs[0].SelectedText));
+        // A click between two words would choose neither, so it lands inside the first.
+        var word = paragraphs[0].TranslatePoint(paragraphs[0].TextLayout.HitTestTextPosition(2).Center, terms)!.Value;
+        for (var click = 0; click < 2; click++)
+        {
+            terms.MouseDown(word, MouseButton.Left);
+            terms.MouseUp(word, MouseButton.Left);
+        }
+
+        RenderedShell.Drain();
+        Assert.Equal(paragraphs[0].Text!.Split(' ')[0], paragraphs[0].SelectedText);
         Assert.Equal(0, moves);
 
         terms.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);

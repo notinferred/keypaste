@@ -7,8 +7,8 @@ namespace Keypaste.Core.Terms;
 public sealed record TermsSection(string Heading, IReadOnlyList<string> Paragraphs);
 
 /// <summary>
-/// keypaste's terms of use for its online services, read from the one copy keypaste carries, <c>terms-of-use.txt</c>: the app and
-/// the CLI ask for them the first time something needs those services, and both record the one agreement in <c>app.toml</c>.
+/// The app and CLI read the same <c>terms-of-use.txt</c> and record agreement in <c>app.toml</c>
+/// before signing in or making a share link on keypaste.com.
 /// </summary>
 /// <param name="Title">The first line.</param>
 /// <param name="Status">The line under it, which ends in their date, such as <c>Version 2026-11-19</c>.</param>
@@ -31,6 +31,27 @@ public sealed record TermsOfUse(string Title, string Status, string Version, IRe
     /// <summary>The terms this build carries.</summary>
     public static TermsOfUse Carried => _carried.Value;
 
+    /// <summary>Paragraphs before the first heading, if any.</summary>
+    public IReadOnlyList<string> OpeningParagraphs { get; init; } = [];
+
+    /// <summary>The lines to show after the date, in reading order.</summary>
+    public IEnumerable<(string Text, bool IsHeading)> Body()
+    {
+        foreach (var paragraph in OpeningParagraphs)
+        {
+            yield return (paragraph, false);
+        }
+
+        foreach (var section in Sections)
+        {
+            yield return (section.Heading, true);
+            foreach (var paragraph in section.Paragraphs)
+            {
+                yield return (paragraph, false);
+            }
+        }
+    }
+
     /// <summary>Whether <paramref name="settings"/> record an agreement to these terms; one to an earlier version is not.</summary>
     public bool AreAgreedIn(AppSettings settings)
     {
@@ -45,19 +66,19 @@ public sealed record TermsOfUse(string Title, string Status, string Version, IRe
         return settings with { TermsAgreed = Version };
     }
 
-    /// <summary>Reads terms in the carried file's form: notes left out, a title, a dated line, then headed paragraphs.</summary>
+    /// <summary>Reads a title, a dated line, optional opening paragraphs and headed sections, leaving out notes.</summary>
     /// <exception cref="FormatException">The text is not in that form.</exception>
     internal static TermsOfUse Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
 
         var lines = text.ReplaceLineEndings("\n").Split('\n')
-            .Where(line => line.Length > 0 && !line.StartsWith(_note, StringComparison.Ordinal))
+            .Where(line => !string.IsNullOrWhiteSpace(line) && !line.StartsWith(_note, StringComparison.Ordinal))
             .ToList();
 
-        if (lines.Count < 3 || lines.Take(2).Any(IsHeading) || !IsHeading(lines[2]))
+        if (lines.Take(2).Any(IsHeading) || !lines.Skip(2).Any(IsHeading))
         {
-            throw new FormatException("the terms of use start with a title, a dated line and a heading");
+            throw new FormatException("the terms of use need a title, a dated line and at least one heading");
         }
 
         var date = lines[1].Split(' ')[^1];
@@ -67,21 +88,30 @@ public sealed record TermsOfUse(string Title, string Status, string Version, IRe
             throw new FormatException("the terms of use's dated line ends in no date");
         }
 
-        List<(string Heading, List<string> Paragraphs)> sections = [];
+        List<string> opening = [];
+        var paragraphs = opening;
+        List<TermsSection> sections = [];
 
         foreach (var line in lines.Skip(2))
         {
             if (IsHeading(line))
             {
-                sections.Add((line[_heading.Length..], []));
+                var heading = line[_heading.Length..];
+                if (string.IsNullOrWhiteSpace(heading))
+                {
+                    throw new FormatException("a terms of use heading is empty");
+                }
+
+                paragraphs = [];
+                sections.Add(new TermsSection(heading, paragraphs));
             }
             else
             {
-                sections[^1].Paragraphs.Add(line);
+                paragraphs.Add(LegalLinks.WithAddresses(line));
             }
         }
 
-        return new TermsOfUse(lines[0], lines[1], date, [.. sections.Select(section => new TermsSection(section.Heading, section.Paragraphs))]);
+        return new TermsOfUse(lines[0], lines[1], date, sections) { OpeningParagraphs = opening };
     }
 
     private static bool IsHeading(string line) => line.StartsWith(_heading, StringComparison.Ordinal);

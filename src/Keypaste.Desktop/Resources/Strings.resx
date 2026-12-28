@@ -240,6 +240,7 @@
   <data name="OpenAVault" xml:space="preserve"><value>Open a vault…</value></data>
   <data name="OpenItem" xml:space="preserve"><value>Open item</value></data>
   <data name="OpenAtLogin" xml:space="preserve"><value>Open at login</value></data>
+  <data name="OpenAtLoginEnabled" xml:space="preserve"><value>keypaste turned on Open at login. Turn it off in Settings › General.</value></data>
   <data name="KeepTypingWhereIAm" xml:space="preserve"><value>Keep typing where I am</value></data>
   <data name="ClickACardToUseItUnlockingTakesTheKeyboard" xml:space="preserve"><value>Click a card to use it. Unlocking still takes the keyboard</value></data>
   <data name="KeepTypingWhereIAmHelp" xml:space="preserve"><value>A request's card appears without taking the keyboard. Click it to use it, or press the Search from any app keys to answer from the keyboard. Unlocking still takes the keyboard, so your master password goes only to keypaste.</value></data>
@@ -493,7 +494,7 @@
   <data name="Locking" xml:space="preserve"><value>Locking</value></data>
   <data name="Window" xml:space="preserve"><value>Window</value></data>
   <data name="LocksAfterThisLongWithoutAKeyOrClick" xml:space="preserve"><value>Locks after this long without a key or click</value></data>
-  <data name="StartsLockedWithNoWindow" xml:space="preserve"><value>Starts locked, with no window while it stays in the tray</value></data>
+  <data name="KeypasteOpensLockedAtLogin" xml:space="preserve"><value>keypaste opens locked when you log in</value></data>
   <data name="KeepActivityFor" xml:space="preserve"><value>Keep activity for</value></data>
   <data name="KeepActivityForHelp" xml:space="preserve"><value>How long Activity keeps what agents asked for</value></data>
   <data name="ForgetEllipsis" xml:space="preserve"><value>Forget…</value></data>

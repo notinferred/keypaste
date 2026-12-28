@@ -188,6 +188,56 @@ internal sealed partial class KeePassInterop
         }
     }
 
+    /// <summary>Which key opens the vault's file after a key change whose save failed, told by its bytes where they are known and else by trying both.</summary>
+    /// <param name="change">The change.</param>
+    /// <param name="path">The vault.</param>
+    /// <param name="before">The SHA-256 of the file before it.</param>
+    /// <remarks>A hardware key is not asked for a touch to answer this.</remarks>
+    internal static KeyOnDisk WhichOpens(KeyChange change, string path, byte[] before)
+    {
+        if (VaultFiles.IsGone(path))
+        {
+            return change.Placement is { WasThere: true } ? KeyOnDisk.NoFileButPut : KeyOnDisk.NoFile;
+        }
+
+        try
+        {
+            if (CryptographicOperations.FixedTimeEquals(VaultFiles.Digest(path), before))
+            {
+                return KeyOnDisk.Old;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return KeyOnDisk.Unknown;
+        }
+
+        return change.Placement is not { WasPut: true } ? KeyOnDisk.Old
+            : change.Previous.UserKeys.Concat(change.Verify.UserKeys).Any(factor => factor is ChallengeResponseKey) ? KeyOnDisk.Unknown
+            : Opens(path, change.Previous) ? KeyOnDisk.Old
+            : Opens(path, change.Verify) ? KeyOnDisk.New
+            : KeyOnDisk.Unknown;
+    }
+
+    private static bool Opens(string path, CompositeKey key)
+    {
+        PwDatabase check = new();
+
+        try
+        {
+            check.Open(LocalFile(path), Reread(key), null);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+        finally
+        {
+            check.Close();
+        }
+    }
+
     private static KcpKeyFile ReadKeyfile(string path)
     {
         var file = LocalFile(path);
@@ -352,6 +402,9 @@ internal sealed partial class KeePassInterop
 
         /// <summary>Whether the vault file has been replaced by bytes under the new key.</summary>
         internal bool Committed { get; set; }
+
+        /// <summary>What the save that commits the change knows of those bytes at the vault's path; null until it has them.</summary>
+        internal VaultPlacement? Placement { get; set; }
     }
 
     /// <summary>An open vault's key, with the keyfile material it was opened with rather than the file's current bytes.</summary>
@@ -373,4 +426,23 @@ internal sealed partial class KeePassInterop
         /// <summary>The keyfile a key rebuilt from <see cref="VaultKeyParts"/> was first opened with, or null.</summary>
         internal string? PartsKeyfilePath { get; init; }
     }
+}
+
+/// <summary>Which credentials open a vault's file after an access change that failed.</summary>
+internal enum KeyOnDisk
+{
+    /// <summary>The ones from before: the file is as it was, or another program's version.</summary>
+    Old,
+
+    /// <summary>The new ones.</summary>
+    New,
+
+    /// <summary>No file is at the path, and none of the change's was put there.</summary>
+    NoFile,
+
+    /// <summary>No file is at the path: another program took the one that opens with the new ones.</summary>
+    NoFileButPut,
+
+    /// <summary>The file can't be read, or opens with neither.</summary>
+    Unknown,
 }

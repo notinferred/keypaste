@@ -92,6 +92,8 @@ internal static class Program
 
         var home = KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
         var browserHosts = BrowserHostSetup.ForThisProcess();
+        var login = LoginItems.ForThisProcess();
+        var linuxRoute = login is XdgAutostart ? InstallRoute.ForThisProcess(KeypasteProgram.App) : null;
 
         return Run(
             args,
@@ -100,7 +102,6 @@ internal static class Program
             OnceADisplayIsAwake(claim =>
             {
                 var preferences = new DesktopPreferences(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
-                var hidden = App.StartsHidden(LoginItems.StartsInBackground(args), preferences) || App.StartsForRequest(args);
                 using var crashes = StartCrashReports(preferences);
 
                 return Configured(
@@ -108,6 +109,8 @@ internal static class Program
                     {
                         Claim = claim,
                         Preferences = preferences,
+                        // The system has one login item even when copies use different KEYPASTE_HOME folders.
+                        Login = login is null ? null : new LoginPreference(KeypasteHome.Resolve(null), login),
                         Crashes = crashes,
                         DockIcon = OperatingSystem.IsMacOS() ? MacDock.Show : null,
                         OpenAgain = OperatingSystem.IsMacOS() ? MacForward.Come : null,
@@ -126,17 +129,18 @@ internal static class Program
                         UpdaterFor = CoreUpdater.ForThisProcess,
                         SiteIconsFor = SiteIcons.FromLibrary,
                         KeePassXcConfigs = KeePassXcDatabases.LocalConfigPaths,
-                        RouteFor = () => InstallRoute.ForThisProcess(KeypasteProgram.App),
+                        RouteFor = () => linuxRoute ?? InstallRoute.ForThisProcess(KeypasteProgram.App),
                         MoveFor = MoveToApplications.ForThisProcess,
                         AppRemovalFor = route => AppRemoval.ForThisProcess(route, KeypasteProgram.App),
                         NotRemoved = args.Contains(AppRemoval.NotRemovedFlag, StringComparer.Ordinal),
                     },
-                    showsInDock: !hidden).StartWithClassicDesktopLifetime(args);
+                    showsInDock: !App.StartsForRequest(args)).StartWithClassicDesktopLifetime(args);
             }),
             Console.Error,
             ReopenWait,
             browserHosts.Hosts,
-            LoginItems.ForThisProcess(),
+            // A moved AppImage must be followed even when this start hands off. Mac migration waits for the window.
+            linuxRoute is not null && LoginDefault.Installed(linuxRoute) ? login : null,
             XdgLinkHandler.ForThisProcess(),
             XdgMenuEntry.ForThisProcess());
     }
@@ -154,7 +158,7 @@ internal static class Program
     /// <param name="stderr">Where a start the running app never answered says so.</param>
     /// <param name="wait">How long to wait for the running app to answer.</param>
     /// <param name="browserHosts">The browsers' manifests, which every start re-points as it does the link; null where there is no <c>keypaste</c> to name.</param>
-    /// <param name="loginItem">The open-at-login entry, which every start re-points from a program since moved, as an AppImage or a Mac's app bundle is; null where there is none.</param>
+    /// <param name="loginItem">The open-at-login entry, which every start re-points from a program since moved, as an AppImage is; null where there is none.</param>
     /// <param name="links">Linux's handler for <c>keypaste:</c> links, which every start points at the running program; null elsewhere, where the installer registers the scheme.</param>
     /// <param name="menuEntry">A bare AppImage's entry in the applications menu, which every start points at the running AppImage; null for any other copy, which its installer lists.</param>
     /// <returns>The app's exit code, 0 when the running app showed its window, or 1 when it never answered.</returns>
@@ -178,7 +182,7 @@ internal static class Program
             if (!AppClaim.TryAcquire(home, out claim))
             {
                 // A start at login, or by a request while another start is under way, leaves the running app as it is.
-                if (LoginItems.StartsInBackground(args) || App.StartsForRequest(args))
+                if (LoginItems.StartsAtLogin(args) || forRequest)
                 {
                     return 0;
                 }

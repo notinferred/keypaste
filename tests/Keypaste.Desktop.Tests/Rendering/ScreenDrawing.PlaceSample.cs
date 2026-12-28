@@ -208,7 +208,7 @@ internal static partial class ScreenDrawing
                 ComputerRemoval = () => WholeRemoval(directory, browsers),
                 Crashes = crashes,
                 Updates = updates,
-                LoginItem = new SeededLoginItem(),
+                LoginItem = new LoginPreference(directory, new SeededLoginItem()),
                 CliLink = sample.Table(Keypaste.Desktop.Resources.Strings.UseKeypasteFromTheTerminal) is { } linkPath ? FakeCliLink.At(CliLinkState.ThisCopy, location: linkPath) : null,
                 GlobalSearch = search,
                 Away = away,
@@ -227,6 +227,10 @@ internal static partial class ScreenDrawing
             }
 
             shell.OpenSection(section);
+            if (shell.Content is SettingsViewModel settings)
+            {
+                Assert.True(RenderedShell.RunUntil(settings.LoginWork, TimeSpan.FromSeconds(5)), "Settings did not read the sample login item");
+            }
 
             // A page of the section's own, named by the item header, such as About's Diagnostics.
             if (sample.Item?.Title == Keypaste.Desktop.Resources.Strings.Diagnostics)

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Both builds of keypaste's extension, loaded unpacked in a real Chromium and a real Firefox, pair with a vault
 # tests/Keypaste.AppDriver holds. The driver turns the host on for both under a temporary home; each
-# browser starts the built keypaste through that host, its options page presses Connect, the driver allows the prompt,
+# browser starts the built keypaste through that host, its settings page asks to pair, the driver allows the prompt,
 # and the page and Settings' list must show the pairing under that build (extension/tests/pair-in-browsers.js).
 #
 # Usage: verify-extension-load.sh, on Linux, after `node extension/build.js` and `npx playwright install chromium` in extension/.
@@ -59,6 +59,9 @@ scripts/fetch-pinned-asset.sh "$FIREFOX_URL" "$FIREFOX_SHA256" "$work/firefox.ta
 scripts/fetch-pinned-asset.sh "$GECKODRIVER_URL" "$GECKODRIVER_SHA256" "$work/geckodriver.tar.gz"
 tar -xJf "$work/firefox.tar.xz" -C "$work"
 tar -xzf "$work/geckodriver.tar.gz" -C "$work"
+
+step "Check both packages' pages, fill shortcut and field icon before pairing"
+node extension/tests/load-in-browsers.js "$PWD/artifacts/extension" "$work/firefox/firefox" "$work/geckodriver"
 
 step "Make the vault"
 root="$work/root"

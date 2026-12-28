@@ -50,17 +50,16 @@ public sealed class ExtensionVersionsTests
         Assert.Equal("1.0.3.1", ExtensionVersions.Shown(new Version(1, 0, 3, 1)));
     }
 
-    /// <summary>
-    /// The app never expects an extension it does not pin: the expected version and the pin rise together, once every store lists
-    /// the new extension (docs/RELEASE.md).
-    /// </summary>
-    [Fact]
-    public void The_extension_pinned_beside_the_app_is_at_least_the_version_it_expects()
+    /// <summary>Either build on the extension's main branch may be ahead of the version available in all three stores.</summary>
+    [Theory]
+    [InlineData("manifest_chromium.json")]
+    [InlineData("manifest_firefox.json")]
+    public void The_extension_pinned_beside_the_app_is_at_least_the_version_it_expects(string file)
     {
-        var manifest = Path.Combine(VendoredWordList.RepoRoot(), "extension", "dist", "manifest_chromium.json");
+        var manifest = Path.Combine(VendoredWordList.RepoRoot(), "extension", "dist", file);
         using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(manifest));
 
-        Assert.True(ExtensionVersions.TryParse(document.RootElement.GetProperty("version").GetString(), out var shipped));
-        Assert.True(shipped >= ExtensionVersions.Expected, $"keypaste expects extension {ExtensionVersions.Expected} and pins {shipped}");
+        Assert.True(ExtensionVersions.TryParse(document.RootElement.GetProperty("version").GetString(), out var pinned));
+        Assert.True(pinned >= ExtensionVersions.Expected, $"keypaste expects extension {ExtensionVersions.Expected} and pins {pinned} in {file}");
     }
 }

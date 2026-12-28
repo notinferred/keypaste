@@ -1,4 +1,5 @@
 using KeePassLib.Serialization;
+using Keypaste.Core.Internal;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -9,8 +10,8 @@ namespace Keypaste.Core.Tests;
 /// <remarks>
 /// Upstream KeePassLib deleted the vault and then renamed the new file to its name, so a failure or
 /// a crash between the two left nothing at the path. keypaste moves the new file over the vault in one
-/// rename (KEYPASTE_ATOMIC_REPLACE). Windows commits through Transactional NTFS where it works, which
-/// these tests do not reach.
+/// rename (KEYPASTE_ATOMIC_REPLACE), and its own saves take nothing of KeePassLib's but a Windows transaction,
+/// which replaces the vault or leaves it.
 /// </remarks>
 [Trait("Level", "Integration")]
 public sealed class AtomicReplaceTests : IDisposable
@@ -49,16 +50,70 @@ public sealed class AtomicReplaceTests : IDisposable
         Assert.Equal([1, 2, 3], File.ReadAllBytes(path));
     }
 
+    /// <summary>A vault that is gone as a transaction commits is an error: nothing was replaced, and the new file would carry another folder's access rules.</summary>
     [Fact]
-    public void A_transaction_told_never_to_write_in_place_leaves_a_file_that_arrives_alone()
+    public void A_transaction_whose_vault_is_gone_is_an_error() => Alone(() =>
     {
-        var path = Path.Combine(_directory, "arrives.kdbx");
-        using var transaction = new FileTransactionEx(IOConnectionInfo.FromPath(path), true) { NeverInPlace = true };
+        var path = Path.Combine(_directory, "gone.kdbx");
         File.WriteAllBytes(path, [1, 2, 3]);
+        using var transaction = Written(path);
+        File.Delete(path);
 
-        Assert.Throws<FileNotFoundException>(transaction.OpenWrite);
+        Assert.Throws<FileNotFoundException>(() => transaction.CommitTransaction(() => { }));
 
+        Assert.False(File.Exists(path));
+    });
+
+    /// <summary>A transaction Windows refuses leaves the vault as it was and nothing it wrote, and one its caller refuses does too.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_refused_transaction_leaves_the_vault_and_no_file_of_its_own(bool byItsCaller) => Alone(() =>
+    {
+        var path = Path.Combine(_directory, "refused.kdbx");
+        File.WriteAllBytes(path, [1, 2, 3]);
+        File.WriteAllBytes(path + ".tmp", [7]);
+        string? written = null;
+        using var transaction = Written(path, file => written = file);
+
+        if (byItsCaller)
+        {
+            Assert.Throws<InvalidDataException>(() => transaction.CommitTransaction(() => throw new InvalidDataException()));
+        }
+        else
+        {
+            // Another program's handle that shares no deletion keeps the file from being moved.
+            using var held = new FileStream(written!, FileMode.Open, FileAccess.Read, FileShare.Read);
+            Assert.False(transaction.CommitTransaction(() => { }));
+        }
+
+        transaction.Dispose();
         Assert.Equal([1, 2, 3], File.ReadAllBytes(path));
+        Assert.Equal([7], File.ReadAllBytes(path + ".tmp"));
+        Assert.False(File.Exists(written));
+    });
+
+    // Two transacted files made at once in one folder can refuse each other their short name, so a save's gate is held meanwhile, as every save does.
+    private static void Alone(Action test) => KeePassInterop.WhileNoSaveReplaces(() =>
+    {
+        test();
+        return true;
+    });
+
+    private static FileTransactionEx Written(string path, Action<string>? told = null)
+    {
+        FileTransactionEx transaction = new(IOConnectionInfo.FromPath(path), true);
+
+        if (!transaction.IsTransactedMove)
+        {
+            transaction.Dispose();
+            Assert.Skip("Only Windows makes a transaction, where the volume has them.");
+        }
+
+        using var written = (FileStream)transaction.OpenWrite();
+        written.Write([4, 5, 6]);
+        told?.Invoke(written.Name);
+        return transaction;
     }
 
     [Fact]

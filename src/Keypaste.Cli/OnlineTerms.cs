@@ -44,12 +44,18 @@ internal static class OnlineTerms
             return null;
         }
 
-        context.Stderr.WriteLine($"  keypaste's online services have terms of use, version {terms.Version}: {TermsOfUse.Address}");
-
         // Agreeing is the person's act, so a piped run, which an agent or a script may be making, cannot answer for them.
         if (!context.Prompt.IsInteractive)
         {
+            context.Stderr.WriteLine($"  keypaste's online services have terms of use, version {terms.Version}: {TermsOfUse.Address}");
             return "agree to the terms of use first, in a terminal or in the keypaste app";
+        }
+
+        context.Stderr.WriteLine($"  {terms.Title}");
+        context.Stderr.WriteLine($"  {terms.Status}: {TermsOfUse.Address}");
+        foreach (var (text, isHeading) in terms.Body())
+        {
+            context.Stderr.WriteLine(isHeading ? $"  {text}" : $"    {text}");
         }
 
         if (!EditLines.Confirmed(context.Prompt.ReadLine("Agree to them? [y/N] ")))

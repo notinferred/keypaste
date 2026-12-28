@@ -341,7 +341,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
         }
         catch (VaultException e)
         {
-            Forget($"{e.Message} Nothing was replaced. Try again.");
+            Forget(e is VaultRestoreException { IsVaultLeft: false } ? $"{e.Message} Try again." : $"{e.Message} Nothing was replaced. Try again.");
         }
         finally
         {

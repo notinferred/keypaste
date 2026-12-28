@@ -536,8 +536,10 @@ public sealed class ClosingTheMainWindowTests
             Assert.False(app.Authority!.Session.IsUnlocked);
         });
 
-    [Fact]
-    public Task A_start_at_login_opens_no_window_and_holds_no_claim() =>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_login_opens_the_locked_window_without_the_keyboard_or_a_vault_claim(bool tray) =>
         HeadlessSession.On(() =>
         {
             using var fixture = new TempVault();
@@ -545,12 +547,25 @@ public sealed class ClosingTheMainWindowTests
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(fixture, stays: true) };
-            app.Launch(lifetime, background: true);
-            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(fixture, tray) };
+            app.Launch(lifetime, atLogin: true);
+            var quitting = false;
+            lifetime.ShutdownRequested += (_, e) =>
+            {
+                quitting = true;
+                e.Cancel = true;
+            };
 
-            Assert.Null(lifetime.MainWindow);
-            Assert.False(app.Main!.IsVisible);
+            var main = lifetime.MainWindow!;
+            Assert.Same(app.Main, main);
+            Assert.False(main.ShowActivated);
+            main.Show();
+            WindowInput.Drain();
+            Assert.True(main.IsVisible);
+            Assert.False(main.IsActive);
+            Assert.True(main.ShowActivated);
+            Assert.Equal(tray, app.Tray!.IsShown);
+            Assert.IsType<UnlockView>(main.FindControl<ContentControl>("Root")!.Content);
             Assert.False(app.Authority!.Session.IsUnlocked);
 
             var home = KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
@@ -559,11 +574,18 @@ public sealed class ClosingTheMainWindowTests
                 $"a start at login holds the vault: {refusal}");
             claim?.Dispose();
 
-            app.OpenWindow();
-
-            Assert.Same(app.Main, lifetime.MainWindow);
-            Assert.True(app.Main.IsVisible);
-            app.Main.Close();
+            main.Close();
+            Assert.False(main.IsVisible);
+            Assert.Equal(!tray, quitting);
+            if (tray)
+            {
+                Assert.True(app.Tray.IsShown);
+                Item(app, AppTray.OpenHeader).Command!.Press();
+                WindowInput.Drain();
+                Assert.True(main.IsVisible);
+                Assert.True(main.IsActive);
+                main.Close();
+            }
         });
 
     [Fact]
@@ -577,50 +599,45 @@ public sealed class ClosingTheMainWindowTests
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(fixture, stays: true), DockIcon = dock.Add };
-            app.Launch(lifetime, background: true);
+            app.Launch(lifetime, atLogin: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
-            Assert.Equal(new[] { false }, dock);
-
-            Item(app, AppTray.OpenHeader).Command!.Press();
+            lifetime.MainWindow!.Show();
             Assert.True(app.Main!.IsVisible);
-            Assert.Equal(new[] { false, true }, dock);
+            Assert.Equal(new[] { true }, dock);
 
             app.Main.Close();
             Assert.False(app.Main.IsVisible);
-            Assert.Equal(new[] { false, true, false }, dock);
+            Assert.Equal(new[] { true, false }, dock);
 
             // A Dock click while the icon shows reopens through the same Open.
             app.OpenWindow();
             Assert.True(app.Main.IsVisible);
-            Assert.Equal(new[] { false, true, false, true }, dock);
+            Assert.Equal(new[] { true, false, true }, dock);
 
             // With a vault unlocked the icon stays after the window closes, so ⌘Tab and the Dock still reach the app, until it locks.
             Unlock(app, vault);
             app.Main.Close();
             Assert.False(app.Main.IsVisible);
-            Assert.Equal(new[] { false, true, false, true }, dock);
+            Assert.Equal(new[] { true, false, true }, dock);
 
             await app.Vaults!.LockAllAsync(VaultLockReason.Idle);
-            await Until(() => dock.Count > 4);
-            Assert.Equal(new[] { false, true, false, true }, dock.Take(4));
-            Assert.All(dock.Skip(4), Assert.False);
+            await Until(() => dock.Count > 3);
+            Assert.Equal(new[] { true, false, true }, dock.Take(3));
+            Assert.All(dock.Skip(3), Assert.False);
         });
 
-    [Fact]
-    public Task Without_the_tray_a_start_at_login_shows_the_window() =>
-        HeadlessSession.On(() =>
-        {
-            using var fixture = new TempVault();
-
-            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
-            Attach(lifetime);
-            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(fixture, stays: false) };
-            app.Launch(lifetime, background: true);
-            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
-
-            Assert.Same(app.Main, lifetime.MainWindow);
-        });
+    /// <summary>A running app whose window the person has closed into the menu bar or tray.</summary>
+    internal static void LaunchAndCloseToTray(App app, ClassicDesktopStyleApplicationLifetime lifetime)
+    {
+        app.Launch(lifetime, atLogin: true);
+        lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+        var main = lifetime.MainWindow!;
+        main.Show();
+        main.Close();
+        Assert.False(main.IsVisible);
+        Assert.True(app.Tray!.IsShown);
+    }
 
     internal static string Vault(TempVault fixture)
     {

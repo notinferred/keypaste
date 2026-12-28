@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Reflection;
 using System.Runtime.Versioning;
 using Keypaste.Core.Internal;
@@ -11,11 +10,9 @@ namespace Keypaste.Core.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// KeePassLib's Windows save moves a temporary file onto the vault. When Transactional NTFS refuses
-/// that move it falls back to two plain moves — onto the vault's drive, then onto the vault — and
-/// raises <see cref="Win32Exception"/> if either is refused. That type is not
-/// <see cref="IOException"/>, so a retry that admits only IOException runs none of the eight
-/// attempts: the save reports failure at once, having already left the first hop's file at <c>&lt;vault&gt;.kdbx.tmp</c>.
+/// KeePassLib's Windows save moves a temporary file onto the vault in a transaction. When Transactional NTFS refuses
+/// that move, keypaste writes the file beside the vault and renames it there itself, and that is refused too while the name is held.
+/// The refusal is one another attempt might get past, and no attempt may leave its file at <c>&lt;vault&gt;.kdbx.tmp</c>.
 /// </para>
 /// <para>
 /// <b>Every test here asserts on the data, not only on the exception type</b>, which is the rule
@@ -220,8 +217,8 @@ public sealed class VaultSaveUnderATransactedNameTests : IDisposable
         // Not merely that it failed: that it failed on the fallback move's refusal. Anything upstream
         // of the fallback move reports a different type, and this test would then be passing on a
         // failure it was never arranged to produce.
-        var win32 = Assert.IsType<Win32Exception>(failure.InnerException);
-        Assert.Equal(6800, win32.NativeErrorCode);
+        var refused = Assert.IsType<IOException>(failure.InnerException);
+        Assert.Equal(6800, refused.HResult & 0xFFFF);
 
         // A fixed floor, deliberately NOT computed from SaveAttempts and SaveRetryDelayMilliseconds
         // — an expectation derived from the values under test follows them down to zero.

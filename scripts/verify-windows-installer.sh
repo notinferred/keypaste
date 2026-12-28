@@ -6,6 +6,7 @@
 #   - a ProductName, the Apps list's name, other than keypaste alone, which winget matches its package's name to;
 #     a summary Subject or Keywords that drop the full version; a ProductVersion other than the numeric prefix; or a
 #     publisher other than keypaste;
+#   - an upgrade that would keep an installed file whose version number didn't change;
 #   - a per-machine package, or a signature on a package the definition declares unsigned;
 #   - Settings › Apps help, about and update links other than keypaste.com's help, home and download pages;
 #   - a major upgrade that leaves an installed product of the same ProductVersion, such as a release
@@ -108,6 +109,11 @@ readings="$(timeout 300 "$shell" -NoProfile -NonInteractive -Command "
   \$environment | ForEach-Object { 'Environment=' + \$_ }
   Rows 'SELECT \`Root\`, \`Key\`, \`Name\`, \`Value\` FROM \`Registry\`' 4 | ForEach-Object { 'Registry=' + \$_ }
   Rows 'SELECT Shortcut_, PropertyKey, PropVariantValue FROM MsiShortcutProperty' 3 | ForEach-Object { 'ShortcutProperty=' + \$_ }
+  Rows \"SELECT Source, Target FROM CustomAction WHERE Action='SetREINSTALLMODE'\" 2 | ForEach-Object { 'UpgradeFileMode=' + \$_ }
+  Rows \"SELECT Condition FROM InstallExecuteSequence WHERE Action='SetREINSTALLMODE'\" 1 | ForEach-Object { 'UpgradeFileModeSequence=' + \$_ }
+  Rows \"SELECT Sequence FROM InstallExecuteSequence WHERE Action='SetREINSTALLMODE'\" 1 | ForEach-Object { 'UpgradeFileModeAt=' + \$_ }
+  Rows \"SELECT Sequence FROM InstallExecuteSequence WHERE Action='CostInitialize'\" 1 | ForEach-Object { 'CostInitializeAt=' + \$_ }
+  Rows \"SELECT Sequence FROM InstallExecuteSequence WHERE Action='FindRelatedProducts'\" 1 | ForEach-Object { 'FindRelatedProductsAt=' + \$_ }
   Rows \"SELECT VersionMax, Attributes FROM Upgrade WHERE ActionProperty='WIX_UPGRADE_DETECTED'\" 2 | ForEach-Object { 'Upgrade=' + \$_ }
   Rows \"SELECT Type, Source, Target FROM CustomAction WHERE Action='RemoveRegistrations'\" 3 | ForEach-Object { 'RegistrationsAction=' + \$_ }
   Rows \"SELECT \`Condition\` FROM InstallExecuteSequence WHERE Action='RemoveRegistrations'\" 1 | ForEach-Object { 'RegistrationsCondition=' + \$_ }
@@ -155,6 +161,9 @@ expect "shortcut property" "$(reading ShortcutProperty)" "KeypasteShortcut Syste
 upgrade="$(reading Upgrade)"
 expect "major upgrade's VersionMax" "${upgrade% *}" "$numeric"
 (( ${upgrade##* } & 512 )) || die "$(basename "$msi") would install beside a product of its own version rather than upgrade it"
+expect "an upgrade's file mode" "$(reading UpgradeFileMode)" "REINSTALLMODE amus"
+expect "when an upgrade's file mode is set" "$(reading UpgradeFileModeSequence)" "WIX_UPGRADE_DETECTED"
+(( $(reading FindRelatedProductsAt) < $(reading UpgradeFileModeAt) && $(reading UpgradeFileModeAt) < $(reading CostInitializeAt) )) || die "$(basename "$msi") chooses an upgrade's file mode before it knows of the installed version, or after it has judged its files"
 
 # 1122 is an EXE run from a directory (34), deferred (1024), its exit code ignored (64), and impersonating, which has no bit.
 expect "keypaste uninstall's action (type, directory, command)" "$(reading RegistrationsAction)" '1122 INSTALLFOLDER "[INSTALLFOLDER]keypaste.exe" uninstall --yes'

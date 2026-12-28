@@ -47,6 +47,16 @@ keypaste opens on its first screen, where you [create or open a vault](create-or
 
 keypaste offers each new version itself, unless Scoop or your system's updates installed it, which update it instead: see [Keep keypaste up to date](keep-keypaste-up-to-date.md). Updating or removing keypaste never touches your vaults.
 
+## Open at login
+
+From 1.1.0, the first time you open the installed app on each computer, keypaste turns on **Open at login**. This also happens when you update from an earlier version. If you turned it off in keypaste 1.0.2, that version kept no record, so you may need to turn it off once more.
+
+When you log in, keypaste opens locked. Turn off **Settings › General › Open at login** or remove keypaste from your system's startup apps and it stays off through updates.
+
+- On a Mac, macOS shows a login item notice. If keypaste needs your approval, Settings tells you where to allow it in **System Settings › General › Login Items**.
+- On Windows, look in **Settings › Apps › Startup**. Windows 11 can show a notice if Startup App Notification is on.
+- On Linux, look in your desktop's startup applications. Whether you see a notice depends on the desktop.
+
 ## Check the Windows installer
 
 The installer is signed by Dan Ochoa Barrios, who publishes keypaste. Windows may still warn that it doesn't recognize the app, and name its publisher, until enough people have installed it. [Microsoft explains why](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
@@ -71,7 +81,7 @@ If the warning names Dan Ochoa Barrios as the publisher, you can choose to run t
 
 ## If it doesn't work
 
-- **On a Mac, Open at login doesn't stay on.** keypaste is running from the disk image, which goes away when you eject it. Quit keypaste, drag it into Applications, eject the disk image and open keypaste from Applications.
+- **On a Mac, keypaste is still on the disk image.** Open at login can't start an app from a disk image you've ejected. Quit keypaste, drag it into Applications, eject the disk image and open keypaste from Applications.
 - **On Linux, nothing opens.** keypaste needs an X11 or XWayland session, and the AppImage needs FUSE 3, which most distributions install as `fuse3`. A Wayland session without XWayland can't start it.
 
 ## Related

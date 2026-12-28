@@ -4,7 +4,6 @@ using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Linking;
-using Keypaste.Core.Login;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.GlobalShortcuts;
@@ -43,7 +42,8 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     private LogKeepChoice _keepLog;
     private ExpiryReminderChoice _expiryReminder;
     private bool _stayInTray;
-    private bool? _openAtLogin;
+    private bool _openAtLogin;
+    private bool _disposed;
     private bool _exporting;
     private CliLinkStatus? _cliStatus;
     private IReadOnlyList<AgentVaultChoice>? _agentVaultChoices;
@@ -529,46 +529,78 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
     internal bool HasBrowserHosts => BrowserHosts is not null;
 
+    private const string _loginRefused = "keypaste could not add itself to what opens at login. Try again, or add it in your system's login items.";
+
     /// <summary>The entry that opens the app at login, or null where Settings offers none.</summary>
-    internal ILoginItem? Login { get; init; }
+    internal LoginPreference? Login
+    {
+        get;
+        init
+        {
+            field = value;
+            RefreshLogin();
+        }
+    }
 
     internal bool OpenAtLoginSupported => Login is not null;
 
-    /// <summary>Whether the app opens at login, or will once the system's settings allow it; read from the platform's own entry, which is the only record of it.</summary>
+    internal Task LoginWork { get; private set; } = Task.CompletedTask;
+
+    [ObservableProperty]
+    internal partial bool CanChangeLogin { get; private set; }
+
+    /// <summary>Whether the system has an entry for this app, with a note when macOS still needs approval.</summary>
     internal bool OpenAtLogin
     {
-        get => _openAtLogin ??= IsOpenAtLoginOn();
+        get => _openAtLogin;
         set
         {
-            if (Login is null || value == OpenAtLogin)
+            if (Login is { } login && CanChangeLogin && value != _openAtLogin)
             {
-                return;
-            }
-
-            var done = value ? Login.Enable() : Login.Disable();
-            _openAtLogin = IsOpenAtLoginOn();
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(OpenAtLoginNote));
-            OnPropertyChanged(nameof(HasOpenAtLoginNote));
-
-            if (!done)
-            {
-                Toast?.Invoke((value, Login.RunsFromTemporaryLocation) switch
-                {
-                    (true, true) => "This copy runs from the disk image or from a temporary copy macOS made. Move keypaste to Applications, open it from there, then turn on Open at login.",
-                    (true, false) => "keypaste could not add itself to what opens at login. Try again, or add it in your system's login items.",
-                    (false, _) => "keypaste could not remove itself from what opens at login. Try again, or remove it in your system's login items.",
-                }, ToastTone.Warning);
+                LoginWork = ReadLoginAsync(login, value);
             }
         }
     }
 
-    /// <summary>What still stands between the switch and a start at login: macOS's Login Items waiting for the person's yes.</summary>
-    internal string OpenAtLoginNote => Login?.AwaitsApproval == true ? Strings.OpenAtLoginAwaitsApproval : string.Empty;
+    internal string OpenAtLoginNote { get; private set; } = string.Empty;
 
     internal bool HasOpenAtLoginNote => OpenAtLoginNote.Length > 0;
 
-    private bool IsOpenAtLoginOn() => Login is { } login && (login.IsEnabled || login.AwaitsApproval);
+    /// <summary>The person may have changed the switch in the system's settings while the window was in the background.</summary>
+    internal void RefreshLogin()
+    {
+        if (Login is { } login && LoginWork.IsCompleted)
+        {
+            LoginWork = ReadLoginAsync(login);
+        }
+    }
+
+    private async Task ReadLoginAsync(LoginPreference login, bool? change = null)
+    {
+        CanChangeLogin = false;
+        var result = await login.ReadAsync(change).ConfigureAwait(true);
+        if (_disposed)
+        {
+            return;
+        }
+
+        _openAtLogin = result.On;
+        OpenAtLoginNote = result.Pending ? Strings.OpenAtLoginAwaitsApproval : result.Refused ? _loginRefused : string.Empty;
+        OnPropertyChanged(nameof(OpenAtLogin));
+        OnPropertyChanged(nameof(OpenAtLoginNote));
+        OnPropertyChanged(nameof(HasOpenAtLoginNote));
+        CanChangeLogin = true;
+
+        if (!result.Done)
+        {
+            Toast?.Invoke((change, login.Item.RunsFromTemporaryLocation) switch
+            {
+                (true, true) => "This copy runs from the disk image or from a temporary copy macOS made. Move keypaste to Applications, open it from there, then turn on Open at login.",
+                (true, false) => _loginRefused,
+                _ => "keypaste could not remove itself from what opens at login. Try again, or remove it in your system's login items.",
+            }, ToastTone.Warning);
+        }
+    }
 
     /// <summary>The chord that searches keypaste from any app, which General chooses; null where the app composes none.</summary>
     internal SearchShortcut? SearchShortcut { get; init; }
@@ -889,6 +921,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>Zeroes whatever the access form holds; the shell calls this on lock and on leaving.</summary>
     public void Dispose()
     {
+        _disposed = true;
         Access.Dispose();
         BrowserFill?.Dispose();
         Account?.Dispose();

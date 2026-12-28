@@ -3,7 +3,6 @@ using Keypaste.Core;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Linking;
-using Keypaste.Core.Login;
 using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
@@ -1534,7 +1533,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     internal HttpMessageHandler? ShareTransport { get; init; }
 
     /// <summary>The entry that opens the app at login, which Settings turns on and off; none where the platform has no per-user one.</summary>
-    internal ILoginItem? LoginItem { get; init; }
+    internal LoginPreference? LoginItem { get; init; }
 
     /// <summary>The <c>keypaste</c> a terminal runs, which Settings links to this app's own; none where the platform needs no link.</summary>
     internal ICliLink? CliLink { private get; init; }

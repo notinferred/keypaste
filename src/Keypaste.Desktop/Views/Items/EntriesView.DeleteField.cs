@@ -66,7 +66,6 @@ internal sealed partial class EntriesView
         }
         else
         {
-            // A deletion refused at once ends before it was ever said to run, and Cancel gets the keyboard then too.
             question.Focusable = true;
 
             // After the command turns its buttons on again.

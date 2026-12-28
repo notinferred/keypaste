@@ -1,6 +1,7 @@
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using Keypaste.Core.Install;
 using Keypaste.Core.Login;
 using Keypaste.Core.Processes;
 using Microsoft.Win32;
@@ -8,7 +9,7 @@ using Xunit;
 
 namespace Keypaste.Core.Tests.Login;
 
-/// <summary>Each platform's open-at-login entry starts this app with no window, and turning it off removes it.</summary>
+/// <summary>Each platform's login entry identifies the start, and turning it off removes it.</summary>
 [Trait("Level", "Integration")]
 public sealed class LoginItemTests : IDisposable
 {
@@ -20,8 +21,191 @@ public sealed class LoginItemTests : IDisposable
 
     public void Dispose() => Directory.Delete(_home, recursive: true);
 
+    private LoginChange FirstStart(ILoginItem login) =>
+        LoginDefault.Apply(_home, new InstallRoute(InstalledBy.Apt, null, null), login);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_default_never_clears_Windows_switch_even_without_a_Run_value(bool disabled)
+    {
+        var key = new FakeRunKey();
+        var approval = new FakeApproval();
+        if (disabled)
+        {
+            approval.Disabled.Add(WindowsRunKey.ValueName);
+        }
+
+        var login = new WindowsRunKey(key, approval, @"C:\keypaste\keypaste-app.exe");
+        Assert.Equal(disabled ? LoginChange.Unchanged : LoginChange.Added, FirstStart(login));
+        Assert.Equal(!disabled, login.IsEnabled);
+        Assert.Equal(!disabled, key.Values.ContainsKey(WindowsRunKey.ValueName));
+        Assert.Equal(0, approval.Clears);
+        approval.Disabled.Clear();
+        Assert.True(login.Disable());
+        Assert.Equal(LoginChange.Unchanged, FirstStart(login));
+        Assert.Empty(key.Values);
+    }
+
     [Fact]
-    public void The_Windows_run_value_quotes_the_program_and_asks_for_the_background()
+    public void A_Windows_policy_refusal_does_not_write_or_try_again()
+    {
+        var key = new FakeRunKey { IsAllowed = false };
+        var login = new WindowsRunKey(key, new FakeApproval(), @"C:\keypaste\keypaste-app.exe");
+        Assert.Equal(LoginChange.Refused, FirstStart(login));
+        key.IsAllowed = true;
+        Assert.Equal(LoginChange.Unchanged, FirstStart(login));
+        Assert.Empty(key.Values);
+    }
+
+    [Theory]
+    [InlineData(MacLoginStatus.Enabled)]
+    [InlineData(MacLoginStatus.RequiresApproval)]
+    [InlineData(MacLoginStatus.Unavailable)]
+    public void Only_a_known_unregistered_Mac_app_can_be_registered(MacLoginStatus status)
+    {
+        var service = new FakeAppService { Status = status };
+        var item = Mac(service, new FakeApproval());
+        Assert.NotEqual(LoginChange.Added, FirstStart(item));
+        service.Status = MacLoginStatus.NotRegistered;
+        Assert.Equal(LoginChange.Unchanged, FirstStart(item));
+        Assert.Equal(0, service.Registers);
+    }
+
+    [Theory]
+    [InlineData(MacLoginStatus.NotFound)]
+    [InlineData(MacLoginStatus.NotRegistered)]
+    public void A_Mac_app_registered_never_or_earlier_is_registered_once(MacLoginStatus status)
+    {
+        var service = new FakeAppService { Status = status };
+        var item = Mac(service, new FakeApproval());
+        Assert.Equal(LoginChange.Added, FirstStart(item));
+        Assert.True(item.IsEnabled);
+        Assert.True(item.Disable());
+        Assert.Equal(LoginChange.Unchanged, FirstStart(item));
+        Assert.Equal(1, service.Registers);
+    }
+
+    [Fact]
+    public void A_Mac_that_needs_approval_registers_once_and_never_opens_System_Settings()
+    {
+        var service = new FakeAppService { Approves = false };
+        var item = Mac(service, new FakeApproval());
+        Assert.Equal(LoginChange.Added, FirstStart(item));
+        Assert.True(item.AwaitsApproval);
+        Assert.True(item.Disable());
+        Assert.Equal(LoginChange.Unchanged, FirstStart(item));
+        Assert.Equal(1, service.Registers);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_disabled_earlier_agent_stays_off_even_if_its_file_is_gone(bool file)
+    {
+        var service = new FakeAppService();
+        var approval = new FakeApproval();
+        var item = Mac(service, approval);
+        if (file)
+        {
+            Assert.True(new MacLaunchAgent(_home, _macProgram, approval).Enable());
+        }
+
+        approval.Disabled.Add(MacLaunchAgent.Label);
+        Assert.Equal(LoginChange.Unchanged, FirstStart(item));
+        Assert.False(File.Exists(AgentPath));
+        Assert.Equal(LoginChange.Unchanged, FirstStart(item));
+        Assert.Equal(0, service.Registers);
+        Assert.Equal(0, approval.Clears);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(0)]
+    public void An_unanswered_launchd_query_is_no_permission_to_register(int exit)
+    {
+        var runner = new LaunchctlRunner(string.Empty) { Exit = exit };
+        var agent = new MacLaunchAgent(_home, _macProgram, new LaunchdApproval(runner, 501));
+        var service = new FakeAppService();
+        var login = new MacLoginItem(service, agent, _macProgram);
+        Assert.NotEqual(LoginChange.Added, FirstStart(login));
+        runner.Exit = 0;
+        runner.Listing = "disabled services = {\n}\n";
+        Assert.Equal(LoginChange.Unchanged, FirstStart(login));
+        Assert.Equal(0, service.Registers);
+        Assert.Single(runner.Calls);
+    }
+
+    [Fact]
+    public void A_refused_migration_leaves_the_earlier_enabled_agent_alone_and_never_registers_again()
+    {
+        var service = new FakeAppService { Refuses = true };
+        var approval = new FakeApproval();
+        var item = Mac(service, approval);
+        Assert.True(new MacLaunchAgent(_home, _macProgram, approval).Enable());
+        Assert.Equal(LoginChange.Refused, FirstStart(item));
+        Assert.True(item.IsEnabled);
+        Assert.True(File.Exists(AgentPath));
+
+        service.Refuses = false;
+        Assert.Equal(LoginChange.Unchanged, FirstStart(item));
+        Assert.Equal(1, service.Registers);
+        Assert.True(item.Disable());
+        Assert.False(File.Exists(AgentPath));
+    }
+
+    [Fact]
+    public void Linux_adds_the_login_entry_once_and_leaves_it_gone()
+    {
+        var login = new XdgAutostart(_home, "/usr/lib/keypaste/keypaste-app");
+        Assert.Equal(LoginChange.Added, FirstStart(login));
+        Assert.True(login.IsEnabled);
+        Assert.Contains(" --background", File.ReadAllText(login.FilePath), StringComparison.Ordinal);
+        File.Delete(login.FilePath);
+        Assert.Equal(LoginChange.Unchanged, FirstStart(login));
+        Assert.False(File.Exists(login.FilePath));
+    }
+
+    [Fact]
+    public void Linux_keeps_an_enabled_1_0_2_entry_and_can_still_remove_it()
+    {
+        var login = new XdgAutostart(_home, "/usr/lib/keypaste/keypaste-app");
+        const string Earlier = "[Desktop Entry]\nType=Application\nName=keypaste\nComment=Starts keypaste locked in the tray\nExec=\"/usr/lib/keypaste/keypaste-app\" --background\nTerminal=false\nX-GNOME-Autostart-enabled=true\n";
+        File.WriteAllText(login.FilePath, Earlier);
+        Assert.Equal(LoginChange.Unchanged, FirstStart(login));
+        Assert.Equal(Earlier, File.ReadAllText(login.FilePath));
+        Assert.True(login.IsEnabled);
+        Assert.Equal(LoginEntry.Keypaste, login.Entry);
+        Assert.True(login.Disable());
+        Assert.False(File.Exists(login.FilePath));
+    }
+
+    [Fact]
+    public void A_hidden_desktop_entry_stays_exactly_as_it_is_even_when_removed_later()
+    {
+        var login = new XdgAutostart(_home, "/usr/lib/keypaste/keypaste-app");
+        var hidden = login.Document + "Hidden=true\n";
+        File.WriteAllText(login.FilePath, hidden);
+        Assert.Equal(LoginChange.Unchanged, FirstStart(login));
+        Assert.Equal(hidden, File.ReadAllText(login.FilePath));
+        File.Delete(login.FilePath);
+        Assert.Equal(LoginChange.Unchanged, FirstStart(login));
+        Assert.False(File.Exists(login.FilePath));
+    }
+
+    [Fact]
+    public void A_system_autostart_file_is_never_overridden()
+    {
+        var system = Path.Combine(_home, "system");
+        Directory.CreateDirectory(Path.Combine(system, "autostart"));
+        File.WriteAllText(Path.Combine(system, "autostart", XdgAutostart.FileName), "[Desktop Entry]\nHidden=true\n");
+        var login = new XdgAutostart(_home, "/usr/lib/keypaste/keypaste-app", [system]);
+        Assert.Equal(LoginChange.Unchanged, FirstStart(login));
+        Assert.False(File.Exists(login.FilePath));
+    }
+
+    [Fact]
+    public void The_Windows_run_value_quotes_the_program_and_marks_a_login_start()
     {
         var key = new FakeRunKey();
         var item = new WindowsRunKey(key, new FakeApproval(), @"C:\Program Files\keypaste\keypaste-app.exe");
@@ -145,7 +329,7 @@ public sealed class LoginItemTests : IDisposable
     }
 
     [Fact]
-    public void The_macOS_launch_agent_starts_the_program_in_the_background_at_load()
+    public void The_earlier_macOS_launch_agent_marks_a_login_start_at_load()
     {
         var program = "/Applications/key & paste.app/Contents/MacOS/keypaste-app";
         var item = new MacLaunchAgent(_home, program, new FakeApproval());
@@ -367,6 +551,7 @@ public sealed class LoginItemTests : IDisposable
         var lines = File.ReadAllLines(Path.Combine(directory, "keypaste.desktop"));
         Assert.Equal("[Desktop Entry]", lines[0]);
         Assert.Contains("Type=Application", lines);
+        Assert.Contains("Comment=Opens keypaste locked when you log in", lines);
         Assert.Contains("Exec=\"/opt/key paste/\\\\$HOME/100%%/a\\\\\"b\\\\\\\\c/keypaste-app\" --background", lines);
 
         Assert.True(item.Disable());
@@ -439,11 +624,11 @@ public sealed class LoginItemTests : IDisposable
     }
 
     [Fact]
-    public void Only_the_background_flag_starts_without_a_window()
+    public void The_background_flag_marks_a_login_start()
     {
-        Assert.True(LoginItems.StartsInBackground(["keypaste-app", "--background"]));
-        Assert.False(LoginItems.StartsInBackground(["keypaste-app"]));
-        Assert.False(LoginItems.StartsInBackground(["keypaste-app", "--BACKGROUND"]));
+        Assert.True(LoginItems.StartsAtLogin(["keypaste-app", "--background"]));
+        Assert.False(LoginItems.StartsAtLogin(["keypaste-app"]));
+        Assert.False(LoginItems.StartsAtLogin(["keypaste-app", "--BACKGROUND"]));
     }
 
     private static XElement After(List<XElement> dict, string key) =>
@@ -462,7 +647,7 @@ public sealed class LoginItemTests : IDisposable
     /// <summary>macOS's login item for the app, as SMAppService answers for a signed bundle.</summary>
     private sealed class FakeAppService : IMacAppService
     {
-        internal bool Refuses { get; init; }
+        internal bool Refuses { get; set; }
 
         internal bool Approves { get; set; } = true;
 
@@ -470,16 +655,17 @@ public sealed class LoginItemTests : IDisposable
 
         internal int Unregisters { get; private set; }
 
-        public MacLoginStatus Status { get; private set; } = MacLoginStatus.NotRegistered;
+        // What macOS answers for an app it has never registered.
+        public MacLoginStatus Status { get; set; } = MacLoginStatus.NotFound;
 
         public bool Register()
         {
+            Registers++;
             if (Refuses)
             {
                 return false;
             }
 
-            Registers++;
             Status = Approves ? MacLoginStatus.Enabled : MacLoginStatus.RequiresApproval;
             return true;
         }
@@ -494,12 +680,15 @@ public sealed class LoginItemTests : IDisposable
 
     private sealed class FakeApproval : IStartupApproval
     {
+        internal int Clears { get; private set; }
+
         internal HashSet<string> Disabled { get; } = new(StringComparer.Ordinal);
 
         public bool IsDisabled(string name) => Disabled.Contains(name);
 
         public bool Clear(string name)
         {
+            Clears++;
             Disabled.Remove(name);
             return true;
         }
@@ -522,6 +711,8 @@ public sealed class LoginItemTests : IDisposable
 
     private sealed class FakeRunKey : IRunKey
     {
+        public bool IsAllowed { get; set; } = true;
+
         internal Dictionary<string, string> Values { get; } = new(StringComparer.Ordinal);
 
         public string? Read(string name) => Values.GetValueOrDefault(name);

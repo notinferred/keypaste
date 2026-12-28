@@ -41,7 +41,7 @@ public sealed class BrowserTakenTests : IDisposable
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             using var app = App(home, claim, system, setsUp: true);
-            app.Launch(lifetime, background: true);
+            app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
             _clock.Advance(TimeSpan.Zero);
@@ -72,7 +72,7 @@ public sealed class BrowserTakenTests : IDisposable
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             using var app = App(home, claim, system, setsUp: true);
-            app.Launch(lifetime, background: true);
+            app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             _clock.Advance(TimeSpan.Zero);
             Until(() => _browsers.Hosts().Read(HostBrowser.Edge).State == HostState.Keypaste, "the app never set Edge up");
@@ -109,7 +109,7 @@ public sealed class BrowserTakenTests : IDisposable
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             using var app = App(home, claim, new NoSystemNotifications(), setsUp: false);
-            app.Launch(lifetime, background: true);
+            app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
             _clock.Advance(BrowserHostWatch.Every);

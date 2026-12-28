@@ -138,6 +138,51 @@ public sealed class VaultClaimTests : IDisposable
         }
     }
 
+    /// <summary>A disk too full to take a claim on is said to be full, whichever of the claim's files it refuses, and never to be another keypaste.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_full_disk_is_not_another_keypaste(bool atTheLock)
+    {
+        // The lock file of an earlier unlock is there, as it is for any vault opened before.
+        Assert.True(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.DesktopApp, out var earlier, out _));
+        earlier.Dispose();
+
+        static IOException Full() => new("No space left on device : '/a/path'", OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28);
+
+        Assert.False(VaultClaim.TryAcquire(
+            _home,
+            Vault(),
+            OwnerKind.DesktopApp,
+            atTheLock ? _ => throw Full() : ClaimHold.Take,
+            atTheLock ? HomeFiles.Create : _ => throw Full(),
+            out _,
+            out var refusal,
+            out var holder));
+
+        Assert.Null(holder);
+        Assert.Equal("the disk with keypaste's folder is full, so keypaste couldn't open the vault. Nothing was changed. Free some space, then try again.", refusal);
+
+        // With space back, the claim is free to take.
+        Assert.True(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.DesktopApp, out var again, out _));
+        again.Dispose();
+    }
+
+    /// <summary>Any other error at the lock is told as itself, though the lock file is there.</summary>
+    [Fact]
+    public void An_error_at_the_lock_is_not_another_keypaste()
+    {
+        Assert.True(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.DesktopApp, out var earlier, out _));
+        earlier.Dispose();
+
+        Assert.False(VaultClaim.TryAcquire(
+            _home, Vault(), OwnerKind.DesktopApp, _ => throw new IOException("Input/output error", 5), HomeFiles.Create, out _, out var refusal, out var holder));
+
+        Assert.Null(holder);
+        Assert.DoesNotContain("already unlocked", refusal, StringComparison.Ordinal);
+        Assert.Contains("could not record", refusal, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AClaimTaken_NamesNoHolder()
     {

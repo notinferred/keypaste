@@ -42,7 +42,8 @@ internal sealed record LegalText(string Name, string Title, string Status, IRead
     internal static LegalText Of(TermsOfUse terms)
     {
         ArgumentNullException.ThrowIfNull(terms);
-        return new(Strings.TermsOfUse, terms.Title, UseText.LastUpdated(terms.Updated), Spaced(terms.Sections.SelectMany(section => section.Paragraphs.Select(paragraph => new LegalBlock(LegalMarkdown.Bulleted(paragraph))).Prepend(new LegalBlock(section.Heading, IsHeading: true)))))
+        var blocks = terms.Body().Select(line => new LegalBlock(LegalMarkdown.Bulleted(line.Text), line.IsHeading));
+        return new(Strings.TermsOfUse, terms.Title, UseText.LastUpdated(terms.Updated), Spaced(blocks))
         {
             Published = new Uri(TermsOfUse.Address),
         };

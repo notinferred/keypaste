@@ -6,7 +6,7 @@ Get each new version of keypaste, and choose when it installs.
 
 ## Let keypaste check for you
 
-keypaste looks for a new version when it opens and once a day, and downloads one it finds. To turn that off, open **Settings › About** and, under **This copy**, turn off **Check for updates automatically**. A check sends only the version you run, and your IP address as any request does ([what we see](https://keypaste.com/privacy/#update-checks)).
+keypaste looks for a new version when it opens and once a day, and downloads one it finds. To turn that off, open **Settings › About** and, under **This copy**, turn off **Check for updates automatically**. A check sends only the version you run, and your IP address as any request does ([what we see](../network.md#every-request)).
 
 ## Check for updates
 

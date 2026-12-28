@@ -8,33 +8,37 @@ public sealed class XdgAutostart : ILoginItem
 
     private const string _execPrefix = "Exec=";
 
+    private readonly IEnumerable<string> _systemConfig;
     private readonly bool _quotable;
-    private readonly string _directory;
     private readonly string _program;
 
     /// <summary>Initializes the entry for one program.</summary>
     /// <param name="directory">The autostart directory, from <see cref="DirectoryFor"/>.</param>
     /// <param name="program">The executable a login starts.</param>
-    public XdgAutostart(string directory, string program)
+    /// <param name="systemConfig">The system configuration directories, where an administrator may already have supplied an entry.</param>
+    public XdgAutostart(string directory, string program, IEnumerable<string>? systemConfig = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
         ArgumentException.ThrowIfNullOrEmpty(program);
 
-        _directory = directory;
+        _systemConfig = systemConfig ?? [];
         _program = program;
         FilePath = Path.Combine(directory, FileName);
         _quotable = program.IndexOfAny(['\n', '\r']) < 0;
-        Document = string.Join(
+        Document = DocumentFor(program);
+    }
+
+    private static string DocumentFor(string program, bool earlier = false) =>
+        string.Join(
             '\n',
             "[Desktop Entry]",
             "Type=Application",
             "Name=keypaste",
-            "Comment=Starts keypaste locked in the tray",
+            earlier ? "Comment=Starts keypaste locked in the tray" : "Comment=Opens keypaste locked when you log in",
             $"{_execPrefix}{Quoted(program)} {LoginItems.BackgroundFlag}",
             "Terminal=false",
             "X-GNOME-Autostart-enabled=true",
             string.Empty);
-    }
 
     /// <summary>Gets where the entry is written.</summary>
     public string FilePath { get; }
@@ -43,18 +47,30 @@ public sealed class XdgAutostart : ILoginItem
     public string Document { get; }
 
     /// <inheritdoc/>
-    public bool IsEnabled => string.Equals(LoginItems.ReadFile(FilePath), Document, StringComparison.Ordinal);
+    public bool IsEnabled => LoginItems.ReadFile(FilePath) is { } written && IsFor(written, _program);
 
     /// <inheritdoc/>
     public LoginEntry Entry => LoginItems.ReadFile(FilePath) switch
     {
-        null => File.Exists(FilePath) ? LoginEntry.NotKeypaste : LoginEntry.None,
+        null => LoginItems.Absent(FilePath) ? LoginEntry.None : LoginEntry.NotKeypaste,
         var written when IsKeypastes(written) => LoginEntry.Keypaste,
         _ => LoginEntry.NotKeypaste,
     };
 
     /// <inheritdoc/>
     public string Place => FilePath;
+
+    /// <inheritdoc/>
+    public LoginChange AddByDefault()
+    {
+        // A user file would take precedence over even a Hidden=true supplied by the administrator.
+        if (!LoginItems.Absent(FilePath) || _systemConfig.Any(root => !LoginItems.Absent(Path.Combine(root, "autostart", FileName))))
+        {
+            return LoginChange.Unchanged;
+        }
+
+        return _quotable && LoginItems.WriteFile(FilePath, Document, replace: false) ? LoginChange.Added : LoginChange.Refused;
+    }
 
     /// <inheritdoc/>
     public bool Enable() => _quotable && LoginItems.WriteFile(FilePath, Document);
@@ -70,7 +86,7 @@ public sealed class XdgAutostart : ILoginItem
         if (LoginItems.ReadFile(FilePath) is not { } written
             || ProgramOf(written, LoginItems.BackgroundFlag) is not { } named
             || string.Equals(named, _program, StringComparison.Ordinal)
-            || !IsKeypastes(written)
+            || !IsFor(written, named)
             || File.Exists(named))
         {
             return false;
@@ -80,9 +96,13 @@ public sealed class XdgAutostart : ILoginItem
     }
 
     // Exactly the entry keypaste writes for the program it names, so a file the person wrote is never taken for keypaste's.
-    private bool IsKeypastes(string written) =>
+    private static bool IsKeypastes(string written) =>
         ProgramOf(written, LoginItems.BackgroundFlag) is { } named
-        && string.Equals(written, new XdgAutostart(_directory, named).Document, StringComparison.Ordinal);
+        && IsFor(written, named);
+
+    private static bool IsFor(string written, string program) =>
+        string.Equals(written, DocumentFor(program), StringComparison.Ordinal)
+        || string.Equals(written, DocumentFor(program, earlier: true), StringComparison.Ordinal);
 
     /// <summary>The autostart directory: <c>$XDG_CONFIG_HOME/autostart</c>, or <c>~/.config/autostart</c> when that is unset or relative.</summary>
     /// <param name="configHome">The <c>XDG_CONFIG_HOME</c> environment variable.</param>
