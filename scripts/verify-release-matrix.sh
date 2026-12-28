@@ -1812,8 +1812,8 @@ cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
 
 # The pages are held to the highest advertised version, not to the last entry in file order: a newer
 # release listed before the current one must still be the one they are held to.
-expect_repo_refusal "advertised-newer-release-listed-first" "no '## 1.1.0' section for the advertised release" \
-  "$(mutate advertised-newer-release-listed-first '.published = [(.published[] | select(.advertised == true)) | .version = "1.1.0"] + .published')" \
+expect_repo_refusal "advertised-newer-release-listed-first" "no '## 99.0.0' section for the advertised release" \
+  "$(mutate advertised-newer-release-listed-first '.published = [(.published[] | select(.advertised == true)) | .version = "99.0.0"] + .published')" \
   "$FAKE"
 
 # An upgrade notice that keeps the version number and drops what the version does is a changelog

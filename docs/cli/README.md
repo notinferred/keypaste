@@ -1,6 +1,6 @@
 # CLI commands
 
-`keypaste` is one command with a verb for each task. `keypaste <command> --help` prints every flag of a command, and `keypaste version` prints the version. The desktop app's Settings › General › keypaste in a terminal puts it on your `PATH`, or [install it alone](../install.md).
+`keypaste` is one command with a verb for each task. `keypaste <command> --help` prints every flag of a command, and `keypaste version` prints the version. [Use the command that comes with the app](../desktop.md#use-keypaste-in-a-terminal) or [install it alone](../install.md).
 
 ```sh
 keypaste <command> [flags]
@@ -10,10 +10,10 @@ keypaste <command> [flags]
 
 | Command | Does | More |
 |---|---|---|
-| `get` | Copies an item's password, or another field, to the clipboard, or prints it with `--reveal`. It waits 15 seconds, or `--timeout <seconds>`, then clears the copy; Ctrl+C clears it at once, and `--timeout 0` leaves it. Unreleased, anything you copy in the meantime stays, an image included, and if the copy can't be cleared it says so and exits 2. `--field` reads another field, such as `username`, `url`, `notes` or a custom field, and `--attachment <name> -o <file>` saves an attachment to a new file. | |
+| `get` | Copies an item's password, or another field, to the clipboard, or prints it with `--reveal`. It waits 15 seconds, or `--timeout <seconds>`, then clears the copy; Ctrl+C clears it at once, and `--timeout 0` leaves it. In 1.1.0 it leaves a later copy alone, even an image. If clearing fails, it says so and exits 2. `--field` reads another field, such as `username`, `url`, `notes` or a custom field, and `--attachment <name> -o <file>` saves an attachment to a new file. | |
 | `show` | Shows an item's fields with each one's type, its attachments and tags; values with `--reveal`, a one-time code as its current code. | |
 | `set` | Creates an item, or changes its password or any other part. The password is asked for, read as one line from standard input, read from a file with [`--value-file`](#a-value-from-a-file) or generated with `--generate`, and never printed. `--username`, `--url` and `--notes` set those in one change; a new item asks for its password too, and an item already there only with `--password`. With input piped, a new item needs `--password` or `--generate` as well, so a piped master password is never taken for the item's. `--field` sets custom fields: a new one takes the type `--type` names, such as `text`, `secret`, `note`, `date` or `otp`, or the type keypaste guesses from its name and value, marked as a guess you confirm in the app; the type decides whether it is masked and protected, and an existing field keeps its own. `--attach <file>` adds or replaces an attachment, and creates the item holding it when it isn't there yet. `--generate` changes the vault only, so change the password at the site or provider too; it takes `generate`'s flags, which `keypaste generate --help` lists. | |
-| `rm` | Moves an item to the Trash, or deletes it when the vault has no Trash. `--field` removes one custom field and `--attachment` one attachment; both go to the item's history. | |
+| `rm` | Moves an item to the Trash, or deletes it when the vault has no Trash. `--field` removes one custom field and `--attachment` one attachment. The item keeps the previous version if it fits the vault's [history limits](../desktop.md#restore-an-earlier-version). | |
 | `ls` | Lists groups and items, or finds items holding each word of the text in their title, group, username, website or tags, listed by path: `ls <text>`. Several words, quoted or not, are one text, so `ls git hub` finds what `ls 'git hub'` finds. The text takes the app's search terms, such as `ls 'tag:work folder:"Work / AWS" git'`; see [Search](../desktop.md#search). | |
 | `generate` | Prints a password, 20 characters by default as `set --generate` makes one, or a passphrase with `--words N`; it is not stored. `--length`, `--no-upper`, `--no-lower`, `--no-digits`, `--no-symbols`, `--symbols <set>`, `--exclude <chars>`, `--no-lookalikes`, `--min-digits N` and `--min-symbols N` shape the password, and `--separator`, `--capitalize` and `--number` the passphrase, as they do on `set --generate`. `--rules '<rules>'` meets a site's rules written as its `passwordrules` attribute, such as `minlength: 12; required: digit;`, and `--site <domain>` the rules Apple's password-manager-resources lists for the site, bundled with keypaste; with either, only `--length` and `--no-lookalikes` go too. | |
 | `share` | Shares an item or one of its fields by an encrypted link that opens a set number of times; `ls`, `revoke` and `open` manage them. | [keypaste share](share.md) |
@@ -59,7 +59,7 @@ Standard input gives one line of UTF-8 for each value, after the master password
 | Command | Does | More |
 |---|---|---|
 | `import` | Copies in another KeePass file or another password manager's export, or keeps a KeePass file where it is. | [Import](../import.md) |
-| `account` | Signs in to the free keypaste account share links need. | [keypaste share](share.md) |
+| `account` | Signs in to make share links on keypaste.com. Opening a link needs no account. | [keypaste share](share.md) |
 | `browser` | Turns keypaste on or off as each browser's extension host. | [Browser fill](../browser-fill.md) |
 | `lock` | Locks the vault now and pauses every agent. | [The bridge and its tools](../mcp.md) |
 | `init` | Creates a new vault. | [Give an AI agent its first key](../start.md) |

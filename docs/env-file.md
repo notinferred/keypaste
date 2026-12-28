@@ -2,7 +2,7 @@
 
 keypaste can write a project's values to a normal `.env` in the project's folder and update it whenever a value changes, for each folder where you turn that on. Your program reads the file as it always did.
 
-Unreleased, headed for 1.1.0. Turn it on in the app, in a project's page [On this computer](desktop.md#on-this-computer) or as you import a `.env`.
+New in 1.1.0. Turn it on in the app, in a project's page [On this computer](desktop.md#on-this-computer) or as you import a `.env`.
 
 The values are then on your disk, unencrypted. Any program running as you can read them without asking, an AI agent working in that folder included.
 

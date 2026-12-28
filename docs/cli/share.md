@@ -37,9 +37,9 @@ Every verb also takes `--vault <path>` and `--keyfile <path>`. `<item>` can be a
 
 ## Behaviour
 
-- The item is encrypted on this computer and only ciphertext goes to keypaste.com. The key is in the link, so whoever holds the link can open it until its views or time run out.
+- keypaste encrypts the item on this computer. The link carries the key. With a passphrase, opening the link needs both.
 - A link needs a passphrase of six generated words unless you say otherwise. It is printed once, on standard error, to send another way than the link.
-- A link carries the title, username, password, website, notes and custom fields. Its one-time code and attachments stay behind, and a link holds 16 KB at most.
+- A link carries the item's title and the fields you chose. [Sharing a whole item](../share-links.md#make-a-link-in-the-app) leaves out one-time codes, private keys, passkeys and attachments. The limit is 16 KiB.
 - `share open` spends one view. It first says how many opens are left and asks `Open it? [y/N]`. Signed in to a keypaste account, it opens as you, as the app does, so the sender's list shows who opened it and when, and it says so before the question: `opening tells its sender you received it as you@example.com, and when`. Not signed in, the sender sees "Opened (not signed in)". A sign-in the service no longer takes opens nothing, uses no view and says to sign in again.
 - While the desktop app has the vault open, `share`, `share revoke` and `share open --add` send their change to the app, which asks you first and never shows a value: the link it would make, with its item, field, views, expiry and how it is sealed, the link it would end, or the item it would add from a link and who sent it. The app makes the link with your account and hands it back to be copied or printed; `--endpoint` can't be used then, and if copying fails the command ends the link, as when it makes one itself. `share open --add` reaches the app before it opens the link, so an app that doesn't answer, or is older than this version, spends no view. Deny exits 8.
 - The first link made on keypaste.com asks you to agree to keypaste's terms of use. `--endpoint` and opening a link ask nothing.

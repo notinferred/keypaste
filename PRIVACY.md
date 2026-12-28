@@ -1,10 +1,10 @@
 # Privacy
 
-Version 2026-12-27.
+Version 2026-12-28.
 
 This covers the keypaste app, website and services, including ones we add later.
 
-We can't open your vault, and we never receive your master password or key file.
+We can't open your vault, and we never receive your master password or key file. The browser extension talks only to the keypaste app on your own computer.
 
 ## What we may collect
 
