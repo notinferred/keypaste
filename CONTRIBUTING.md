@@ -278,7 +278,7 @@ dotnet publish src/Keypaste.Cli -c Release -r linux-x64 --no-restore -o out
 
 Use another RID from [release-targets.json](release-targets.json) for another platform. Always publish with `--no-restore` after a full restore, as `release.yml` does: an implicit restore rewrites the locks for one target and breaks the next locked restore. `bash scripts/verify.sh aot` does all of this for the machine it runs on, then proves the binary native and runs its gates, as CI does; it needs `keepassxc-cli` or `KPXC_CLI`, which `--prepare-only` leaves out and `--test-only` runs alone on the binary already published.
 
-`scripts/verify-aot-trim.sh <publish log>` compares the publish diagnostics with `scripts/aot-trim-baseline.txt`, the accepted vendored-code warnings, and rejects any new warning or any warning from `src/`. Capture the log after changes under `third_party/`.
+`scripts/verify-aot-trim.sh <folder>/publish-cli-<rid>.log` compares the publish diagnostics with `scripts/aot-trim-baseline.txt`, the accepted vendored-code warnings, and on Windows also `scripts/aot-trim-baseline-windows.txt`, and rejects any new warning or any warning from `src/`. Capture the log after changes under `third_party/`.
 
 ## Security and licence
 

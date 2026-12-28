@@ -42,6 +42,9 @@ public sealed record RemovalStep(RemovalKind Kind, string Name)
     /// <summary>Gets where a replacement kept what was at the terminal link's path, which its removal puts back; otherwise null.</summary>
     public string? Restores { get; init; }
 
+    /// <summary>Gets whether removing it asks for an administrator's password.</summary>
+    public bool AsksForAdministrator { get; init; }
+
     /// <summary>Gets whether it is keypaste's place in another program, an AI tool or a browser.</summary>
     public bool Connects => Kind is RemovalKind.AiTool or RemovalKind.Browser;
 
@@ -226,7 +229,7 @@ public sealed class ComputerRemoval
 
         if (TerminalLink?.Read() is { State: CliLinkState.ThisCopy or CliLinkState.OtherCopy } link)
         {
-            steps.Add(new RemovalStep(RemovalKind.TerminalLink, link.LinkPath) { Restores = link.BackupExists ? link.BackupPath : null });
+            steps.Add(new RemovalStep(RemovalKind.TerminalLink, link.LinkPath) { Restores = link.BackupExists ? link.BackupPath : null, AsksForAdministrator = TerminalLink.RemovalAsksForAdministrator });
         }
 
         Look(Login?.Entry, RemovalKind.OpenAtLogin, _openAtLogin, Login?.Place);
@@ -274,7 +277,7 @@ public sealed class ComputerRemoval
 
     /// <summary>Removes each step of <paramref name="plan"/>, going on past one that fails.</summary>
     /// <param name="plan">What <see cref="Plan"/> found and the person agreed to remove.</param>
-    /// <returns>What happened to each step, in the plan's order. On macOS the terminal link waits for the person to answer the system's dialog.</returns>
+    /// <returns>What happened to each step, in the plan's order. A step that <see cref="RemovalStep.AsksForAdministrator"/> waits for the person to answer the system's dialog.</returns>
     public IReadOnlyList<RemovalResult> Remove(RemovalPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);

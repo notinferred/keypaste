@@ -20,13 +20,17 @@ internal enum MacLinkChange
 /// <summary>Links the CLI on macOS as <c>/usr/local/bin/keypaste</c>, a symbolic link to the bundle's own <c>keypaste</c>.</summary>
 /// <remarks>
 /// <para>
-/// <c>/usr/local/bin</c> is on every account's <c>PATH</c> and belongs to root, so the link is made through the system's
+/// <c>/usr/local/bin</c> is on every account's <c>PATH</c> and commonly belongs to root, so the link is made through the system's
 /// administrator dialog: <c>osascript</c> runs <see cref="Program"/> as root, and every path reaches it as an argument,
 /// never as script text. It needs no Automation permission.
 /// </para>
 /// <para>
 /// The program checks again as root what <see cref="Read"/> saw, because the dialog can stay open for minutes: it never
 /// replaces a file keypaste did not link and never overwrites a backup.
+/// </para>
+/// <para>
+/// On an Intel Mac Homebrew keeps its own links in <c>/usr/local/bin</c> and gives the folder to the person, so a removal there
+/// runs the same program without the dialog.
 /// </para>
 /// </remarks>
 public sealed class MacCliLink : ICliLink
@@ -61,6 +65,7 @@ public sealed class MacCliLink : ICliLink
     internal const string RemovalPrompt = "keypaste is removing its command from /usr/local/bin.";
 
     private const string _osascript = "/usr/bin/osascript";
+    private const string _test = "/bin/test";
     private const string _bundled = ".app/Contents/MacOS/keypaste";
     private const string _homebrew = "/opt/homebrew/bin/keypaste";
     private const string _errorMarker = "execution error: ";
@@ -75,6 +80,7 @@ public sealed class MacCliLink : ICliLink
     private const int _notKeypaste = 4;
 
     private static readonly TimeSpan _answerWindow = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan _testWindow = TimeSpan.FromSeconds(10);
 
     // Nothing is written to osascript's input, not even a preamble, which fails the start once osascript has closed it.
     private static readonly Encoding _noPreamble = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
@@ -87,7 +93,7 @@ public sealed class MacCliLink : ICliLink
     /// <summary>Initializes the link to one bundle's <c>keypaste</c>.</summary>
     /// <param name="target">The bundle's <c>Contents/MacOS/keypaste</c>.</param>
     /// <param name="home">The person's home directory.</param>
-    /// <param name="runner">Runs <c>osascript</c>.</param>
+    /// <param name="runner">Runs <c>osascript</c> and <c>test</c>.</param>
     public MacCliLink(string target, string home, IProcessRunner runner)
         : this(target, DefaultLinkPath, EarlierPlaces(home), runner, administrator: true)
     {
@@ -159,7 +165,7 @@ public sealed class MacCliLink : ICliLink
     }
 
     /// <inheritdoc/>
-    /// <remarks>The program checks again as root that the link names an app bundle's <c>keypaste</c> before it removes it.</remarks>
+    /// <remarks>The program checks again that the link names an app bundle's <c>keypaste</c> before it removes it.</remarks>
     public CliLinkResult Unlink()
     {
         var state = Inspect().State;
@@ -175,12 +181,17 @@ public sealed class MacCliLink : ICliLink
         }
 
         var backedUp = CliLinks.Occupied(BackupPath);
-        var result = Ask(MacLinkChange.Remove);
+        var result = Ask(MacLinkChange.Remove, RemovalAsksForAdministrator);
 
         return result.Outcome == CliLinkOutcome.Removed && backedUp && !CliLinks.Occupied(BackupPath)
             ? result with { Restored = true }
             : result;
     }
+
+    /// <inheritdoc/>
+    /// <remarks>In a sticky folder writing isn't enough: only a file's owner removes it.</remarks>
+    public bool RemovalAsksForAdministrator =>
+        _administrator && !_runner.Run(_test, ["-w", LinkDirectory, "-a", "!", "-k", LinkDirectory], stdin: null, _noPreamble, _testWindow).Succeeded;
 
     /// <inheritdoc/>
     /// <returns><see langword="false"/>: the link names the bundle's fixed path, which an upgrade replaces in place.</returns>
@@ -203,7 +214,7 @@ public sealed class MacCliLink : ICliLink
     /// <param name="target">The bundle's <c>keypaste</c>.</param>
     /// <param name="linkPath">Where the link goes.</param>
     /// <param name="change">What the program does to the link.</param>
-    /// <param name="administrator">Whether to run as root behind the dialog; only tests pass <see langword="false"/>.</param>
+    /// <param name="administrator">Whether to run as root behind the dialog.</param>
     /// <returns>The arguments.</returns>
     internal static IReadOnlyList<string> Arguments(string target, string linkPath, MacLinkChange change, bool administrator) =>
     [
@@ -222,6 +233,8 @@ public sealed class MacCliLink : ICliLink
             _ => "link",
         },
     ];
+
+    private string LinkDirectory => Path.GetDirectoryName(LinkPath)!;
 
     // A link into a mounted disk image or a translocated copy dangles once it is ejected or quits.
     private bool RunsFromTemporaryLocation => MacAppLocation.IsTransient(_target);
@@ -295,9 +308,11 @@ public sealed class MacCliLink : ICliLink
         return (linkTarget.EndsWith(_bundled, StringComparison.Ordinal) ? CliLinkState.OtherCopy : CliLinkState.Foreign, linkTarget);
     }
 
-    private CliLinkResult Ask(MacLinkChange change)
+    private CliLinkResult Ask(MacLinkChange change) => Ask(change, _administrator);
+
+    private CliLinkResult Ask(MacLinkChange change, bool administrator)
     {
-        var result = _runner.Run(_osascript, Arguments(_target, LinkPath, change, _administrator), stdin: null, _noPreamble, _answerWindow);
+        var result = _runner.Run(_osascript, Arguments(_target, LinkPath, change, administrator), stdin: null, _noPreamble, _answerWindow);
 
         if (result.Succeeded)
         {
