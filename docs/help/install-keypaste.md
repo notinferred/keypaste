@@ -2,7 +2,7 @@
 
 Put the keypaste app on your Mac, Windows PC or Linux computer.
 
-**Before you start:** a Mac with Apple silicon, or a 64-bit Windows or Linux PC with an Intel or AMD processor. From keypaste 1.1.0, an Intel Mac, or a Windows or Linux PC with an Arm processor, works too.
+**Before you start**, check the [system requirements](../install.md). The app runs on Apple silicon and Intel Macs, and on Windows and Linux computers with x64 or Arm64 processors. On x64 the processor must support x86-64-v2.
 
 ## On a Mac
 
@@ -49,9 +49,9 @@ keypaste offers each new version itself, unless Scoop or your system's updates i
 
 ## Open at login
 
-From 1.1.0, the first time you open the installed app on each computer, keypaste turns on **Open at login**. This also happens when you update from an earlier version. If you turned it off in keypaste 1.0.2, that version kept no record, so you may need to turn it off once more.
+From 1.1.0, the installed app turns on **Open at login** the first time you open it on each computer. This happens once per user, including after an update. If you turned it off in keypaste 1.0.2, you may need to do so once more. That version kept no record of your choice.
 
-When you log in, keypaste opens locked. Turn off **Settings › General › Open at login** or remove keypaste from your system's startup apps and it stays off through updates.
+When you log in, the usual window opens locked. Typing stays in the app you're using. Turn off **Settings › General › Open at login** or remove keypaste from your system's startup apps and it stays off through updates.
 
 - On a Mac, macOS shows a login item notice. If keypaste needs your approval, Settings tells you where to allow it in **System Settings › General › Login Items**.
 - On Windows, look in **Settings › Apps › Startup**. Windows 11 can show a notice if Startup App Notification is on.

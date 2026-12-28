@@ -6,7 +6,7 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 
 ## 1.1.0
 
-Released 2026-12-28. You can now set agent access by project, environment or item. It fixes security problems, so update soon.
+Released 2026-12-28. You can now set agent access by project, environment or item. This release fixes two problems that could expose one-time code setup keys and login notes.
 
 - **Update keypaste on every computer that uses a vault before you upgrade that vault.** Restart your AI tools.
 - If you shared a custom One-time code field or let a tool read it in 1.0.1 or 1.0.2, set the code up again at its site.
@@ -18,7 +18,7 @@ Released 2026-12-28. You can now set agent access by project, environment or ite
 ### Security
 
 - **One-time codes.** In 1.0.1 and 1.0.2 a custom One-time code field could give out its setup key. It now gives the current code by default, whatever the field's name. If you shared the field or a tool could read it, set the code up again at its site. [Security](SECURITY.md#supported-versions) lists the affected versions.
-- **Logins saved from the browser.** keypaste now refuses references and placeholders in usernames and passwords sent by the browser, including updates and drafts. Enter these in keypaste itself. A fill follows a reference only by item ID.
+- **Logins saved from the browser.** In 1.0.2 a website could receive a login's notes on a later fill. keypaste now refuses references and placeholders in usernames and passwords sent by the browser, including updates and drafts. Enter these in keypaste itself. A fill follows a reference only by item ID.
 - **What leaves the vault.** Field types now apply to agent requests and commands, references, auto-type, sharing, project exports, `get` and `show --reveal`. An agent needs a separate rule to read a private key, passkey or one-time code's setup key. An unknown type counts as Secret. A project [`.env` you ask keypaste to keep](docs/env-file.md) can contain a private key.
 - **Changes on another computer.** If another app, device or merge changes a field's type to give agents more, the earlier restriction stays until you confirm the new type on this computer. Security lists guessed fields that your rules let agents read without asking.
 - **Attachments and fields.** Always allow now covers only the attachment or field you chose, even when their names overlap. An earlier block still covers both. Activity and the agent's page tell them apart.
