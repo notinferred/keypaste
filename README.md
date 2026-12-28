@@ -19,6 +19,8 @@
 
 <p align="center"><img src="assets/screenshots/items-dark.png" width="900" alt="keypaste's main window: projects and folders on the left, a list of items, and a GitHub login open with its one-time code and who used it"></p>
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-notinferred-keypaste-ab663bae/badge.svg)](https://www.tensorblock.co/mcp/servers/github-notinferred-keypaste-ab663bae)
+
 Your passwords are in one app, your API keys are in `.env` files, and your AI agent can read those files. keypaste keeps them all in one vault on your computer, and you decide what each agent can use.
 
 ## What you get
