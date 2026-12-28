@@ -840,6 +840,66 @@
         }
       ],
       "provenance": true
+    },
+    {
+      "version": "1.1.0-rc.3",
+      "tag": "v1.1.0-rc.3",
+      "component": "app",
+      "date": "2026-12-28",
+      "origin": "https://dl.keypaste.com/v1.1.0-rc.3/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "osx-x64",
+        "win-x64",
+        "win-arm64"
+      ],
+      "advertised": false,
+      "provenance": true,
+      "package_kinds": {
+        "linux-x64": [
+          "appimage",
+          "deb",
+          "rpm",
+          "repository"
+        ],
+        "linux-arm64": [
+          "appimage",
+          "deb",
+          "rpm"
+        ],
+        "osx-arm64": [
+          "dmg"
+        ],
+        "osx-x64": [
+          "dmg"
+        ],
+        "win-x64": [
+          "msi"
+        ],
+        "win-arm64": [
+          "msi"
+        ]
+      }
+    },
+    {
+      "version": "1.1.0-rc.3",
+      "tag": "v1.1.0-rc.3",
+      "component": "cli",
+      "date": "2026-12-28",
+      "origin": "https://dl.keypaste.com/v1.1.0-rc.3/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "osx-x64",
+        "win-x64",
+        "win-arm64"
+      ],
+      "advertised": false,
+      "provenance": true,
+      "desktop_extension": true
     }
   ]
 }
