@@ -159,10 +159,15 @@ main() {
     args=(/dlib "$(native_path "$dlib")" /dmdf "$(native_path "$metadata")")
   fi
 
+  # signtool and its dlib are x64 and load the .NET that DOTNET_ROOT names. On an Arm machine that one is Arm's, and its
+  # x64 one is in the folder below.
+  if [ -n "${DOTNET_ROOT:-}" ] && [ -d "$DOTNET_ROOT/x64/host/fxr" ]; then DOTNET_ROOT_X64="$(native_path "$DOTNET_ROOT/x64")"; export DOTNET_ROOT_X64; fi
+
   local signtool file
   signtool="${SIGNTOOL:-$(find_signtool)}"
   for file in "${files[@]}"; do
-    MSYS_NO_PATHCONV=1 "$signtool" sign /v /fd SHA256 /tr "$TIMESTAMP_URL" /td SHA256 "${args[@]}" "$(native_path "$file")"
+    MSYS_NO_PATHCONV=1 "$signtool" sign /v /fd SHA256 /tr "$TIMESTAMP_URL" /td SHA256 "${args[@]}" "$(native_path "$file")" \
+      || die "signtool exited $? on $(basename "$file")"
   done
   echo "signed ${#files[@]} $component files"
 }
@@ -182,7 +187,12 @@ selftest() {
   export SIGNTOOL="$work/signtool" NUGET_PACKAGES="$work/packages" RUNNER_TEMP="$work"
   # The run's own ref would otherwise decide which cases sign.
   export GITHUB_ACTIONS=true GITHUB_REF=refs/heads/task/selftest
-  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "%s/calls"\n' "$work" > "$SIGNTOOL"
+  export CALLS="$work/calls"
+  cat > "$SIGNTOOL" <<'STUB'
+#!/usr/bin/env bash
+printf "%s\n" "$* x64=${DOTNET_ROOT_X64:-none}" >> "$CALLS"
+exit "${SIGNTOOL_EXIT:-0}"
+STUB
   chmod +x "$SIGNTOOL"
 
   dotnet() { :; }
@@ -237,6 +247,14 @@ selftest() {
     *Avalonia*) echo "::error::a runtime DLL was signed"; failures=$((failures + 1)) ;;
     *keypaste-app.exe*Keypaste.Core.dll*) ;;
     *) echo "::error::the rehearsal did not sign both first-party files"; failures=$((failures + 1)) ;;
+  esac
+  mkdir -p "$work/dotnet/x64/host/fxr" "$work/dotnet-x64-machine/host/fxr"
+  DOTNET_ROOT="$work/dotnet" expect arm-machine-gives-signtool-its-x64-dotnet pass "x64=$work/dotnet/x64" -- --component app --rehearsal ABC "$work/payload"
+  DOTNET_ROOT="$work/dotnet-x64-machine" expect x64-machine-keeps-its-dotnet pass "x64=none" -- --component app --rehearsal ABC "$work/payload"
+  cases=$((cases + 1))
+  case "$(SIGNTOOL_EXIT=3 DEFINITION="$work/definition.json" main --component app --rehearsal ABC "$work/payload" 2>&1 || true)" in
+    *"signtool exited 3 on"*) ;;
+    *) echo "::error::a signtool that failed without a word was not named"; failures=$((failures + 1)) ;;
   esac
   printf 'msi' > "$work/keypaste-app.msi"
   expect installer-named-explicitly pass "keypaste-app.msi" -- --component app --rehearsal ABC "$work/keypaste-app.msi"

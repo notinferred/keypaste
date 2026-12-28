@@ -558,9 +558,13 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **New rows and a screen reader, on Linux:** A screen reader now finds the rows added to a list after it first read the list, such as a new item or project, and no longer keeps the rows that went. In keypaste 1.0.2 and earlier it kept the list as it first read it.
 - **The window on a small screen:** The first time keypaste opens, its window fits the screen it is on, taskbar or Dock left out, with its whole title bar in view. A window larger than its screen also counts the title bar Linux draws around it.
 
-## 1.1.0-rc.1
+## 1.1.0-rc.2
 
 Test build of 1.1.0, not offered for general use.
+
+## 1.1.0-rc.1
+
+Test build of 1.1.0 that was never published.
 
 ## 1.0.2
 
