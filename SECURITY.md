@@ -26,21 +26,19 @@ Security reports get the highest priority. Credit in the advisory and changelog 
 
 The newest version gets fixes. If you have an older one, update.
 
-The published release is 1.0.2. The desktop app's first release was 1.0.0, with the CLI and MCP bridge at the same number. The CLI and MCP bridge's previous release was `v0.3.0`. [RELEASE](docs/RELEASE.md) records distribution status.
+The current release of the desktop app, command and MCP bridge is [1.1.0](CHANGELOG.md#110). [RELEASE](docs/RELEASE.md) records where each is available.
 
 | Version | Supported | Status |
 |---|---|---|
-| `main` | Yes | Fixes land here first |
-| `1.0.x` | Yes | Current release line |
+| `1.1.x` | Latest only | Current release line |
+| `1.0.x` | No | Superseded. Update to 1.1.0. |
 | `0.3.x` | No | Superseded |
-| `0.2.x` | No | Superseded; affected by the defects below |
-| `0.1.x` | No | Superseded; affected by the defects below |
+| `0.2.x` | No | Superseded |
+| `0.1.x` | No | Superseded |
 
 Fixes go to `main` and the next release. Published archives never change, so an old download keeps its defects.
 
-**If you installed `v0.1.0`, `v0.2.0`, 1.0.0 or 1.0.1, replace it with the current release, 1.0.2** ([changelog](CHANGELOG.md#102)). These are the recorded defects of published versions; 1.0.2 doesn't fix the last one:
-
-<!-- defects:1.0.2 -->
+**Update every computer that uses a vault before you upgrade the vault.** Earlier versions don't understand all the field types in 1.1.0. The table lists defects in earlier releases.
 
 | Defect | In | Fixed in |
 |---|---|---|
@@ -57,7 +55,8 @@ Fixes go to `main` and the next release. Published archives never change, so an 
 | on Windows 11 24H2 and Windows Server 2025, a save can fail when another keypaste or KeePass program is saving at the same time; nothing is lost | `v0.1.0`, `v0.2.0` | `v0.3.0` |
 | an agent asking for item names on a loaded machine can be told to start keypaste agent for a process that is already running; nothing is lost | `v0.2.0` | `v0.3.0` |
 | an agent can get a KeePass 2 HOTP seed (`HmacOtp-*` fields), on request or without asking under a custom fields Allow; reset that token at its issuer | `v1.0.0` | `v1.0.1` |
-| a custom field typed One-time code under a name other than `otp`, such as `GITHUB_2FA`, gives its setup key rather than its current code: to an agent on request, or without asking under a custom fields Allow, and to `keypaste run`, `{S:}` placeholders, share links, `keypaste get --field` and `show --reveal`; set that one-time code up again at its site, and until 1.1.0 keep the new key on a login item of its own, with Add one-time code… in the app, which agents and share links never read, though `show --reveal` and `get --field otp` still print it | 1.0.1, 1.0.2 | 1.1.0, unreleased |
+| A custom field typed One-time code under a name other than `otp` gives its setup key rather than its current code. If you shared the field or a tool could read it, set up the code again at its site. | 1.0.1, 1.0.2 | 1.1.0 |
+| A login saved or updated from a browser could later fill text from the item's notes. | 1.0.2 | 1.1.0 |
 
 ## Verifying a release
 
