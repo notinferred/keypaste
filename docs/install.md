@@ -8,7 +8,7 @@ On x64, 1.1.0 requires a processor with the [x86-64-v2 instruction set](https://
 
 **Update keypaste on every computer that uses a vault before you upgrade that vault.** The app asks before upgrading a vault used by an earlier keypaste. [What's changed in 1.1.0](../CHANGELOG.md#110) lists the changes to commands and agent settings.
 
-If you shared a custom One-time code field or let a tool read it in 1.0.1 or 1.0.2, set the code up again at its site. [Security](../SECURITY.md#supported-versions) explains why.
+If you shared a custom One-time code field or let a tool read it in 1.0.1 or 1.0.2, set the code up again at its site. [The changelog](../CHANGELOG.md#110) explains why.
 
 ## macOS
 
@@ -46,7 +46,7 @@ To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#by-hand), w
 
 ## Linux
 
-The desktop app needs glibc 2.39 or later. The AppImage, `.deb` and `.rpm` support x64 and arm64. The AppImage is not signed. Check its SHA-256 and [build attestation](../SECURITY.md#verifying-a-release) before running it. The command installed on its own has a lower glibc requirement.
+The desktop app needs glibc 2.39 or later. The AppImage, `.deb` and `.rpm` support x64 and arm64. The AppImage is not signed. Check its SHA-256 and [build attestation](verify-a-download.md) before running it. The command installed on its own has a lower glibc requirement.
 
 ```sh
 brew install notinferred/keypaste/keypaste
@@ -140,7 +140,7 @@ Put the extracted files in a directory on your `PATH`, keeping `argon2.dll` besi
 
 ## Checking the download
 
-On Windows, `keypaste.exe` is signed with keypaste's Authenticode identity. On macOS, `keypaste` is signed with keypaste's Developer ID and notarized, and Gatekeeper looks its ticket up online. The Linux binaries are unsigned. The checksum catches a damaged download; it cannot prove who published it. Homebrew and Scoop check each download against the SHA-256 their entry names, which each release writes from the checksums it publishes, so the same limit applies. apt and dnf check the repository's signature, and through it each package's SHA-256, so they refuse a package keypaste's repository key did not vouch for. Each asset carries a build attestation: [SECURITY](../SECURITY.md#verifying-a-release) shows how to check it, and [THREATS](../THREATS.md) T-21 explains the trust boundary.
+On Windows, `keypaste.exe` is signed with keypaste's Authenticode identity. On macOS, `keypaste` is signed with keypaste's Developer ID and notarized, and Gatekeeper looks its ticket up online. The Linux binaries are unsigned. The checksum catches a damaged download; it cannot prove who published it. Homebrew and Scoop check each download against the SHA-256 their entry names, which each release writes from the checksums it publishes, so the same limit applies. apt and dnf check the repository's signature, and through it each package's SHA-256, so they refuse a package keypaste's repository key did not vouch for. Each asset carries a build attestation: [Check a download](verify-a-download.md) explains how to verify it and [what the check can miss](../THREATS.md#t-21).
 
 ## Building from source
 

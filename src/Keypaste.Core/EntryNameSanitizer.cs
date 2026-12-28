@@ -26,8 +26,7 @@ public sealed record SanitizedName(string Text, bool WasAltered);
 /// <c>EnvConvention.IsValidKey</c>, so an imported name is always
 /// <c>[A-Za-z_][A-Za-z0-9_]*</c>. What a hostile <c>.env</c> reaches is a terminal, through the
 /// message that quotes the rejected key back. When the MCP bridge lists titles, they land in a
-/// model's context window as ordinary tool output. THREATS.md T-1 is the full argument; this type is
-/// its implementation.
+/// model's context as ordinary tool output, so an item name can also be mistaken for an instruction.
 /// </para>
 /// <para>
 /// It lives in the core rather than in the bridge because the same untrusted strings are rendered
@@ -198,8 +197,7 @@ public static class EntryNameSanitizer
     /// Segment by segment, so the separators survive: <see cref="Sanitize(string, int)"/> treats
     /// <c>/</c> as one of the ten structural characters and would replace every one of them with a
     /// space, flattening <c>env/dev/STRIPE_KEY</c> into <c>env dev STRIPE_KEY</c> — which is
-    /// unreadable in a listing and useless in an audit line, where naming the entry is the point
-    /// (SECURITY.md law 3).
+    /// unreadable in a listing and ambiguous in the audit log.
     /// </para>
     /// <para>
     /// The separator is safe to keep here precisely because it is being kept as a separator: what

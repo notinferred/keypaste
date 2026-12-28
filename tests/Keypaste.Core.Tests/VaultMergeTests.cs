@@ -1336,7 +1336,7 @@ public sealed class VaultMergeTests : IDisposable
     /// <summary>
     /// A tombstone wins over a pairing's or a scoped token's record whatever the times or changes: one copy retired the record and the
     /// other changed it afterwards, which would keep an ordinary item in the bin, or in place in a vault that does not recycle. A computer
-    /// still on 1.0.0 verifies the token records 1.0.1 leaves in place, so a revocation must not come back (SECURITY law 14).
+    /// still on 1.0.0 verifies the token records 1.0.1 leaves in place, so a revocation must not come back.
     /// </summary>
     [Theory]
     [InlineData(ReservedGroups.Browsers, true, true)]
@@ -1389,7 +1389,7 @@ public sealed class VaultMergeTests : IDisposable
     /// <summary>
     /// The tombstone wins only in keypaste's own tokens group: in a root group named <c>.keypaste/tokens</c>, or in
     /// <c>.KEYPASTE/tokens</c>, which keypaste never writes, the record is a person's own item, and one copy's later change keeps it as
-    /// it keeps any item (F.156b).
+    /// it keeps any item.
     /// </summary>
     [Theory]
     [InlineData(ReservedGroups.Tokens, false)]
@@ -1431,7 +1431,7 @@ public sealed class VaultMergeTests : IDisposable
 
     /// <summary>
     /// A scoped token 1.0.0 revoked, a newer version of its record with no verifier, stays revoked when merged with a copy still holding
-    /// the verifier, whichever copy revoked it: a computer still on 1.0.0 verifies against the merged record (SECURITY law 14).
+    /// the verifier, whichever copy revoked it: a computer still on 1.0.0 verifies against the merged record.
     /// </summary>
     [Theory]
     [InlineData(true)]

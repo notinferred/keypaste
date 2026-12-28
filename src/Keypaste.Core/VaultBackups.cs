@@ -914,7 +914,7 @@ public static class VaultBackups
     /// <summary>Drops every backup <see cref="Keeps"/> does not keep, but the newest that is whole.</summary>
     /// <remarks>
     /// Runs only after a new backup is complete and named. Dropping one is deleting a directory
-    /// entry and nothing more: the bytes stay on the storage until it reuses them, which SECURITY.md
+    /// entry and nothing more: the bytes stay on the storage until it reuses them, which docs/security-model.md
     /// says of every deletion keypaste performs. A failure to prune is not a failure to back up, so
     /// it is swallowed — the copy the caller asked for is already there.
     /// </remarks>
@@ -1019,8 +1019,7 @@ public static class VaultBackups
 /// <param name="CreatedDirectory">Whether this save is what created <paramref name="Directory"/>.</param>
 /// <param name="Retained">How many of the most recent backups are kept, besides one a day for a week and one a week for four weeks.</param>
 /// <remarks>
-/// Carries no entry name, count or content fingerprint, which is the standard THREATS.md T-24 already
-/// holds <c>recent.toml</c> to, and no part of an unlock secret.
+/// Omit entry names, counts, fingerprints and key material so a backup report reveals no details of the contents.
 /// </remarks>
 public sealed record VaultBackupReport(
     string Directory, VaultBackupOutcome Outcome, bool CreatedDirectory, int Retained);
@@ -1034,9 +1033,7 @@ public sealed record VaultFileFacts(string Path, long Length, DateTimeOffset Mod
 /// <summary>What <see cref="VaultBackups.Inspect"/> found in a backup, and the only thing a restore accepts.</summary>
 /// <remarks>
 /// Only <see cref="VaultBackups.Inspect"/> can make one, and the digest it carries is not public, so
-/// a restore cannot be aimed at bytes nobody opened or at another vault. A class rather than a record
-/// so the digest stays out of <c>ToString</c>, which T-24 holds <see cref="VaultBackupReport"/> to as
-/// well. The counts are of live items: the recycle bin is left out, as it is from every read.
+/// a restore cannot target unopened bytes or another vault. A class keeps the digest out of <c>ToString</c>. Counts exclude recycled items.
 /// </remarks>
 public sealed class VaultBackupSummary
 {

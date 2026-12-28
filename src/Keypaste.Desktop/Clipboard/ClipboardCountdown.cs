@@ -14,7 +14,7 @@ namespace Keypaste.Desktop.Clipboard;
 /// to the UI thread arrives as an injected <c>Action&lt;Action&gt;</c> — the same shape
 /// <c>ShellViewModel</c> takes <c>post</c> in, and for the same reason. The whole
 /// countdown is then assertable with a fake clock and no display, which is where the security
-/// assertions live (CONTRIBUTING.md requires tests on the secret path).
+/// assertions live (docs/development.md requires tests on the secret path).
 /// </para>
 /// <para>
 /// <b>It clears only what is still keypaste's.</b> <see cref="IAppClipboard.IsStillOursAsync"/>
@@ -44,8 +44,7 @@ namespace Keypaste.Desktop.Clipboard;
 /// <b>What it can promise, and what it cannot.</b> It clears at the deadline, on a lock and on an
 /// orderly quit, in each case only if the clipboard still holds that copy; a write the platform
 /// has not handed back is taken back as soon as it does, which is not the same as before the lock.
-/// It promises <i>nothing</i> against <c>kill -9</c>, a power cut or a logout. THREATS.md T-19 says
-/// so rather than implying otherwise.
+/// A crash, forced quit or power loss can stop the app before it clears the clipboard.
 /// </para>
 /// </remarks>
 internal sealed class ClipboardCountdown : ObservableObject, IDisposable

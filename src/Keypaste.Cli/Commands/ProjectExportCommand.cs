@@ -11,11 +11,7 @@ namespace Keypaste.Cli.Commands;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b><c>--reveal</c> is the one command that puts plaintext on disk.</b> SECURITY.md's law 4 allows
-/// it as a file the person explicitly asks to export: here the user names the format, names the
-/// destination, and answers for it, which is the same distinction that lets <c>get --reveal</c> exist
-/// beside a clipboard that is otherwise the only way out. It is an escape hatch, and a vault you
-/// cannot leave is a vault nobody should adopt — but it is loud, and it says what it just did.
+/// An explicit export can leave an unencrypted file on disk (docs/security-model.md law 4).
 /// </para>
 /// <para>
 /// Each value is written as it leaves keypaste, its own item's placeholders filled in, and one keypaste

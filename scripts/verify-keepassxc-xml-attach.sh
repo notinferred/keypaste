@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PERMANENT COMPATIBILITY GATE — SECURITY.md law 14.
+# Check compatibility with KeePass XML key files (docs/security-model.md law 14).
 #
 # `keypaste access --new-keyfile` attaches a KeePass XML keyfile that KeePassXC wrote, and KeePassXC
 # then opens the vault with that keyfile and refuses it without. A build whose XML keyfile loader

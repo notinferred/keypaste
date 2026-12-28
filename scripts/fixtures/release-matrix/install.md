@@ -64,7 +64,7 @@ Windows 10 1809 or later. The floor follows [.NET 11 support](https://github.com
 
 ## Checking the download
 
-On Windows, `keypaste.exe` is signed with keypaste's Authenticode identity. On macOS, `keypaste` is signed with keypaste's Developer ID and notarized, and Gatekeeper looks its ticket up online. The Linux binaries are unsigned. The checksum catches a damaged download; it cannot prove who published it. Each asset carries a build attestation: [SECURITY](../SECURITY.md#verifying-a-release) shows how to check it, and [THREATS](../THREATS.md) T-21 explains the trust boundary. If you run `v0.1.0` or `v0.2.0`, replace it; [SECURITY](../SECURITY.md) lists their defects.
+On Windows, `keypaste.exe` is signed with keypaste's Authenticode identity. On macOS, `keypaste` is signed with keypaste's Developer ID and notarized, and Gatekeeper looks its ticket up online. The Linux binaries are unsigned. The checksum catches a damaged download; it cannot prove who published it. Each asset carries a build attestation: [Check a download](verify-a-download.md) explains how to verify it and [what the check can miss](../THREATS.md#t-21). If you run `v0.1.0` or `v0.2.0`, replace it; [CHANGELOG](../CHANGELOG.md#if-you-skipped-an-update) explains why.
 
 ## Building from source
 

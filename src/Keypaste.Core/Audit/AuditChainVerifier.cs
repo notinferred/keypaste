@@ -220,7 +220,6 @@ public sealed record AuditChainReport
 /// recompute it, unless the vault's checkpoint key is given to check the checkpoints its owner
 /// signed, and then only up to the last of them; and records deleted from the end leave a chain
 /// that is internally perfect. See
-/// THREATS.md T-5, which states both as residuals rather than leaving them to be discovered — and
 /// <see cref="AuditText.Limits"/>, which prints them on a <em>passing</em> check rather than only on
 /// a failing one.
 /// </para>
@@ -238,7 +237,7 @@ public static class AuditChainVerifier
     /// The longest line this reads whole. Anything past it is not a record and is not buffered.
     /// </summary>
     /// <remarks>
-    /// Four times the writer's own cap. A file is attacker-writable (THREATS.md assumption 1), and
+    /// Four times the writer's own cap. A file is attacker-writable (THREATS.md T-5), and
     /// a single line of a few hundred megabytes would otherwise be read into memory in order to
     /// discover that it is not a record.
     /// </remarks>

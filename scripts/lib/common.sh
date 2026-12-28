@@ -168,7 +168,7 @@ hold_start() {
   driver=$(app_driver)
   HOLD_IN="$HOLD_OUT.in"
   : >"$HOLD_IN"
-  # The diagnostics channel off, as the app runs (THREATS T-18), so the driver leaves no debugger pipes in TMPDIR.
+  # Disable runtime diagnostics so the driver leaves no debugger pipes in TMPDIR.
   hold_feed "$HOLD_IN" | DOTNET_EnableDiagnostics=0 KEYPASTE_DRIVER_PASSWORD="$password" "$driver" hold "$vault" "$@" >"$HOLD_OUT" 2>"$HOLD_OUT.err" &
   HOLD_PID=$!
   for _ in $(seq 1 300); do

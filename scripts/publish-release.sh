@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 # Decides whether a release destination is free, and is the only thing that uploads to it.
 #
-# A check that discards the diagnostic and the exit code and reads emptiness as "free" gives
-# AccessDenied, an unreachable endpoint, a throttle and a genuinely absent prefix one answer, and all
-# but the last would reach a recursive upload over a published, immutable version on a bucket the
-# world can read (SECURITY.md law 7 and docs/RELEASE.md).
+# Only a confirmed empty destination is safe because a mistaken upload can replace a published release.
 #
 # `aws s3 ls` reports the same exit code for "matched nothing" and "failed", so asking it more
 # carefully cannot fix that. This asks s3api list-objects-v2 instead, whose success is an API

@@ -66,7 +66,7 @@ Click the field icon, use the [fill shortcut](#5-a-sign-in-split-across-pages) o
 
 - **One-time codes.** Click in a code field and pick a login to fill its current code. The list leaves out logins known to have no code. Where the site has one box per digit, the extension fills them in order.
 - **The code icon.** On a page with a code field, the extension can check for a possible match before you click. It checks again after a lock or unlock and, after a negative answer, when you return to the page. The icon disappears only when every vault is open and keypaste finds no code for the site.
-- **A new password.** Click in a new-password field or right-click and choose **Make a password**. The generator shows the password. It starts at 20 characters, subject to the field's limits. keypaste tries the field's `passwordrules` first, then its own site rules, then a simple `pattern`.
+- **A new password.** Click in a new-password field or right-click and choose **Make a password**. The generator shows the password. It starts at 20 characters, subject to the field's limits. keypaste tries the field's `passwordrules` first, then its own site rules, then a simple `pattern`. A site's rules can weaken the suggestion, so check its strength before using it.
 - **Generator settings.** Change the length or characters. Choose **More** to see the strength or try a passphrase. Only **Apply** or **Copy** puts a value in generator history and records the action in the log.
 - **Drafts.** Apply or Enter fills the password and its confirmation. On a sign-up form keypaste keeps a draft until you save or cancel. Saving or generating for a different username leaves a named draft alone and adds a second login.
 - **Automatic saving.** By default, a new login can save when the page shows a way to sign out or confirms sign-up. A notice offers Edit and Undo. Turn off **Save new logins by themselves** in the extension's settings to be asked first. A missing username, a possible match in an open vault or a conflicting draft still needs your answer.
@@ -111,4 +111,4 @@ The log also records sign-in frame choices, passwords kept from the generator, s
 - A matching page on the same site can receive the next part of a sign-in at your request. Only the extension can check that it's the same tab.
 - A sign-in frame you trusted, or one keypaste knows, can be drawn over by the page it is in, and a trust covers every page of both hosts.
 
-[SECURITY](../SECURITY.md) and [THREATS](../THREATS.md) (T-48, T-50, T-58 to T-60, T-68 to T-71 and T-80) say how this version keeps the laws, and what it can't prevent.
+See [what a paired browser can receive](security-model.md#browser-fill) and [what can go wrong during a fill](../THREATS.md#a-browser-asks-for-a-login).

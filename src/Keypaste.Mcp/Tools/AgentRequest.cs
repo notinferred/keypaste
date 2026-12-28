@@ -6,7 +6,7 @@ namespace Keypaste.Mcp.Tools;
 
 /// <summary>
 /// One thing an agent asks the person for, in the shape the vault's owner takes it. It holds no vault and decides nothing: it says what
-/// is wrong with it, what it names, how it is sent and how it is recorded (THREATS.md T-8).
+/// is wrong with it, what it names, how it is sent and how it is recorded.
 /// </summary>
 internal abstract class AgentRequest
 {
@@ -73,7 +73,7 @@ internal abstract class AgentRequest
             ApproverOutcome.NoVault => new Verdict(AuditMethod.NoSession, "this server was started without a vault to ask about", ToolText.NoVault),
             ApproverOutcome.Failed => new Verdict(AuditMethod.Failed, "the approver could not be asked"),
 
-            // The app's line for the wait is this call's one record (law 3).
+            // A confirmed wait belongs to the app so the bridge does not add a second record.
             ApproverOutcome.StayedLocked => new Verdict(AuditMethod.TimedOut, ToolText.WaitedReason, ToolText.AppLocked) { AppOwnsLine = true },
             _ => new Verdict(AuditMethod.NoApprover, ToolText.UnansweredReason(outcome), ToolText.Unanswered(outcome)),
         };

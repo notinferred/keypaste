@@ -604,7 +604,7 @@ public sealed class LogVerbTests : IDisposable
         Assert.Equal(0, records[1].GetProperty("entries").GetArrayLength());
     }
 
-    // SECURITY law 3: a run a folder's file released from another unlocked vault names it, in the table and in --json.
+    // Show the source vault in the table and JSON so a run that used a file from another vault can be traced.
     [Fact]
     public void Log_names_the_vault_a_run_was_released_from_when_it_is_not_the_one_asked()
     {
@@ -676,7 +676,7 @@ public sealed class LogVerbTests : IDisposable
         Assert.Equal("[]" + Environment.NewLine, _cli.Out);
     }
 
-    /// <summary>A run's row names its project and stage, never the <c>env/&lt;project&gt;/&lt;stage&gt;</c> group no vault holds (F.156b).</summary>
+    /// <summary>A run's row names its project and stage, never the <c>env/&lt;project&gt;/&lt;stage&gt;</c> group no vault holds.</summary>
     [Fact]
     public void Log_Table_NamesARunsProjectAndStage()
     {

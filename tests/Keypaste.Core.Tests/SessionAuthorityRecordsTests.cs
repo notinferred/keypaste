@@ -14,7 +14,7 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// The owner records every listing, credential and run request it answers, once, in its own home's log,
-/// before the reply leaves, and refuses a release it cannot record (THREATS.md T-6, T-14). Over a real
+/// before the reply leaves, and refuses a release it cannot record (THREATS.md T-6). Over a real
 /// pipe, so the line is shown to be written before the reply is read.
 /// </summary>
 [Trait("Level", "Integration")]
@@ -103,7 +103,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
     /// <summary>
     /// A program that speaks the owner's pipe itself, with no bridge in front of it to write a line, is
     /// recorded by the owner composed as the app composes it, under the client
-    /// it claims (T-14).
+    /// it claims.
     /// </summary>
     [Fact]
     public async Task ARequestStraightToThePipeIsRecorded()

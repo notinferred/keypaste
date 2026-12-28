@@ -12,7 +12,7 @@ public enum ClosedAppOutcome
     /// <summary>The app listens for the vault now, so the requester waits on its unlock screen.</summary>
     Appeared = 1,
 
-    /// <summary>The start failed, or the app did not listen for the vault in time: the requester is refused with the reason (SECURITY.md law 7).</summary>
+    /// <summary>The start failed, or the app did not listen for the vault in time: the requester is refused with the reason (docs/security-model.md law 7).</summary>
     Failed = 2,
 
     /// <summary>The app was started, or a start was under way, and nothing waited for it to listen; the start itself waits on it.</summary>
@@ -30,9 +30,8 @@ public sealed record ClosedAppStart(ClosedApp App, string Vault);
 /// </summary>
 /// <remarks>
 /// <para>
-/// A start opens no vault, asks for no password and counts as no unlock: the app opens at its unlock screen, its field asleep, as any
-/// same-user program could open it (THREATS.md T-81). An app already running is never started again, and each requester kind starts it
-/// for a vault at most once every <see cref="StartsAtMostEvery"/>, so a loop cannot spawn starts; one under way is waited on instead.
+/// A request may start the app at its unlock screen, so keyboard input stays disabled until the person presses Unlock.
+/// Concurrent starts wait for one another. Each requester kind can start the app once per <see cref="StartsAtMostEvery"/> for a vault.
 /// </para>
 /// <para>
 /// Nothing is started while the home's claim is held, listening or not, nor while <see cref="UninstalledMark"/> is there, so neither

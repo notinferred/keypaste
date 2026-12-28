@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PERMANENT COMPATIBILITY GATE — SECURITY.md law 14, the write-back half.
+# Check that each app can read the other's edits (docs/security-model.md law 14).
 #
 # verify-keepassxc-compat.sh proves that a vault keypaste CREATES opens correctly in
 # KeePassXC. That is one direction, and one moment in a file's life. This script covers the

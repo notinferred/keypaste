@@ -11,18 +11,10 @@ namespace Keypaste.Core.Settings;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>An unreadable file costs a preference and never costs a lock.</b> Every failure here — no
-/// file, no permission, a half-finished hand edit — produces the defaults, which lock
-/// after thirty minutes. That is the same direction <c>clients.toml</c> fails in (SECURITY.md law 7): the
-/// fallback has to be the state that protects the vault, never the state the file happened to ask
-/// for.
+/// Missing or unreadable settings default to a thirty-minute idle lock so a bad file cannot disable it.
 /// </para>
 /// <para>
-/// <b>There is no "never".</b> Not an omission and not a feature waiting to be added. A vault
-/// unlocked on a screen somebody walks away from is the threat the idle timeout exists for
-/// (THREATS.md T-3), and a setting that turns it off would be the setting every hurried person
-/// picks once and forgets. The range is a range, so the loosest a file can ask for is eight hours
-/// and the tightest is a minute.
+/// Idle locking stays on even at the eight-hour maximum because someone can walk away from an unlocked vault.
 /// </para>
 /// <para>
 /// <b>A number out of range is clamped, never rejected.</b> The clamp lives in

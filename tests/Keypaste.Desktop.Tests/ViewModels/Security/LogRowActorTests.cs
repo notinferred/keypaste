@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Security;
 
-/// <summary>Who a row in Activity says acted, and its agent mark, whatever name an agent gives itself (SECURITY law 3, T-10).</summary>
+/// <summary>Who a row in Activity says acted, and its agent mark, whatever name an agent gives itself (docs/security-model.md law 3, T-10).</summary>
 [Trait("Level", "UI")]
 public sealed class LogRowActorTests : IDisposable
 {

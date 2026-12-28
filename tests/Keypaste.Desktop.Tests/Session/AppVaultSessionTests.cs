@@ -11,7 +11,7 @@ namespace Keypaste.Desktop.Tests.Session;
 /// </summary>
 /// <remarks>
 /// Not one of these starts an Avalonia application. <see cref="AppVaultSession"/> names no Avalonia
-/// type precisely so that the assertions CONTRIBUTING.md makes mandatory run in milliseconds and
+/// type precisely so that the assertions docs/development.md makes mandatory run in milliseconds and
 /// without a display.
 /// </remarks>
 [Trait("Level", "Integration")]
@@ -67,7 +67,7 @@ public sealed class AppVaultSessionTests
         Assert.Equal(UnlockOutcome.NotAKdbx, Unlock(session, fixture.ImposterPath, TempVault.Password));
     }
 
-    // ---- the secret path, whose tests CONTRIBUTING.md requires --------------------------------------------------
+    // ---- the secret path, whose tests docs/development.md requires --------------------------------------------------
 
     /// <summary>
     /// The caller owns the buffer, so what has to be true is that disposing it zeroes the password

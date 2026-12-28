@@ -9,7 +9,7 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// Whether a page's logins have a one-time code, asked with no click of the person's: right for every place a code is kept, false only
-/// when certain, with nothing recorded or counted as use, and answered a limited number of times per pairing (THREATS.md T-59).
+/// when certain, with nothing recorded or counted as use, and answered a limited number of times per pairing.
 /// </summary>
 public sealed partial class SessionBrowsersTests
 {

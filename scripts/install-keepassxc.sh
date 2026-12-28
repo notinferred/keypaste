@@ -3,7 +3,7 @@
 #
 # One owner for the versions and the digests: every workflow that needs KeePassXC calls this, so no copy can drift from
 # the one the compat gate proves. Windows and macOS take upstream's 2.8.0; Linux takes ubuntu-24.04's own package at
-# 2.7.6, so CI also reads with SECURITY.md law 14's oldest 2.7. ubuntu-22.04 packages 2.6.6, below the law, so none is
+# 2.7.6, so CI also reads with docs/security-model.md law 14's oldest 2.7. ubuntu-22.04 packages 2.6.6, below the law, so none is
 # pinned there: a job that builds on 22.04 for its glibc floor has its binary read by KeePassXC on 24.04. Alpine 3.23, the
 # musl CLI's floor, takes its own package at 2.7.11.
 #

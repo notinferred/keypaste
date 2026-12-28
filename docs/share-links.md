@@ -4,13 +4,13 @@ keypaste encrypts what you share on your computer. The link carries the key. Any
 
 ## Make a link in the app
 
-Choose Share beside the item's star. Choose the whole item or one field, then set the expiry and number of views. A whole item can include its title, username, password, website, notes and custom fields. One-time codes, private keys, passkeys and attachments stay behind. Each field's type tells keypaste whether to hide its value. A link can carry up to 16 KiB.
+Choose Share beside the item's star. Choose the whole item or one field, then set the expiry and number of views. Even one field includes the item title and can reveal other secrets through references or placeholders. A whole item can include its title, username, password, website, notes and custom fields. One-time codes, private keys, passkeys and attachments stay behind. Each field's type tells keypaste whether to hide its value. A link can carry up to 16 KiB.
 
 **Passphrase starts at None in the app.** Generate one makes six words. Type your own… takes at least 20 characters. The eye reveals the passphrase. Use Copy passphrase to send it separately from the link. The [terminal command](#make-a-link-in-a-terminal) generates one by default.
 
 Choose Create and copy link. The sheet shows the link and its limits until you close it. Copy the link while it's there. keypaste doesn't keep the key.
 
-In Security › Shared links you can revoke a link or choose Check status to see when it was opened. For a signed-in opening you can also see the email address. [Security](../SECURITY.md#publisher-statement) explains how long the service keeps these records.
+In Security › Shared links you can revoke a link or choose Check status to see when it was opened. For a signed-in opening you can also see the email address. See [Privacy](../PRIVACY.md#why) for how long we keep information.
 
 ## Open a link sent to you
 
@@ -18,7 +18,7 @@ A share link opens in keypaste, never in a browser: share.keypaste.com's page of
 
 ## Your keypaste account
 
-Making a link on keypaste.com needs a free keypaste account. Signed out, Share… asks for your email, and Return sends a sign-in link. Open it on this computer: its page hands it to keypaste, which finishes signing in, but only if this computer asked for that sign-in; a link somebody else asked to be mailed to you does nothing, and keypaste says it was started on another computer. If you open the email on a computer without keypaste, its page shows a code: type it into the waiting sheet. Settings › Account shows the account you're signed in to and signs this computer or every computer out. To request deletion, email contact@keypaste.com from the account's address. Confirming deletion signs out every computer and stops the links opening at once. [Security](../SECURITY.md#publisher-statement) explains what happens to the account and its records. The app and `keypaste account` share one sign-in.
+Making a link on keypaste.com needs a free keypaste account. Signed out, Share… asks for your email, and Return sends a sign-in link. Open it on this computer: its page hands it to keypaste, which finishes signing in, but only if this computer asked for that sign-in; a link somebody else asked to be mailed to you does nothing, and keypaste says it was started on another computer. If you open the email on a computer without keypaste, its page shows a code: type it into the waiting sheet. Settings › Account shows the account you're signed in to and signs this computer or every computer out. To [request deletion](../PRIVACY.md#your-choices), email <contact@keypaste.com>. The app and `keypaste account` share one sign-in.
 
 ## Make a link in a terminal
 

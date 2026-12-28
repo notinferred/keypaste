@@ -349,9 +349,7 @@ public sealed class ApproverListener : IDisposable
     /// still have their denials to deliver.
     /// </para>
     /// <para>
-    /// A peer that withdraws its request is still waiting, for what became of it: the reply says whether
-    /// this owner recorded it, and a bridge records one that was not (THREATS.md T-6). The withdrawal,
-    /// read next as a request, then ends the connection.
+    /// A withdrawal ends the connection after the owner reports whether it recorded the request. The bridge needs that confirmation to avoid duplicate records.
     /// </para>
     /// </remarks>
     private async Task<byte[]?> AnswerWhileWaitedForAsync(

@@ -25,7 +25,7 @@ namespace Keypaste.Core;
 /// process running as the same user can read it; and it necessarily becomes a
 /// <see cref="string"/> somewhere anyway — <see cref="VaultEntry.Password"/> is one such place.
 /// This narrows the window and reduces the number of copies. It is not a security boundary, and
-/// SECURITY.md says so.
+/// docs/security-model.md says so.
 /// </para>
 /// </remarks>
 public sealed class SecretBuffer : IDisposable

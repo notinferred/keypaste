@@ -5,7 +5,7 @@ using Microsoft.Win32.SafeHandles;
 namespace Keypaste.Core.Internal;
 
 /// <summary>What a vault's file has apart from its contents, which a new file in its place would lose: its mode, or on Windows its access rules, hidden mark and encryption, and its creation date.</summary>
-/// <remarks>What the system would not say or take is left as the new file has it, since the vault is encrypted either way (T-24).</remarks>
+/// <remarks>What the system would not say or take is left as the new file has it, since the vault is encrypted either way.</remarks>
 internal sealed class KeptProperties
 {
     private UnixFileMode? _mode;

@@ -67,7 +67,7 @@ public static class BridgeEntry
         }
 
         // The audit log is a precondition, so an unwritable one stops the server rather than
-        // surfacing later as a mysterious per-call refusal (SECURITY.md laws 3 and 7).
+        // surfacing later as a mysterious per-call refusal (docs/security-model.md laws 3 and 7).
         if (!AuditLog.TryOpen(options.AuditPath, TimeProvider.System, out var audit, out var auditError))
         {
             await Console.Error.WriteLineAsync($"keypaste mcp: {auditError}").ConfigureAwait(false);
@@ -153,7 +153,7 @@ public static class BridgeEntry
         serverOptions.ToolCollection.Add(new FindTool(vaults, listing ?? vaults, options, audit));
         serverOptions.ToolCollection.Add(new RunTool(options, vaults, audit));
 
-        // Offered to every agent: each asks the person, and a value they type is never sent back (SECURITY.md law 2).
+        // The save reply omits the value the person enters for an agent (docs/security-model.md law 2).
         serverOptions.ToolCollection.Add(new AskTool(options, vaults, audit));
         serverOptions.ToolCollection.Add(new SaveTool(options, vaults, audit));
         serverOptions.ToolCollection.Add(new ChangeTool(options, vaults, audit));

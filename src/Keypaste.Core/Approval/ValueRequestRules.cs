@@ -7,9 +7,8 @@ namespace Keypaste.Core.Approval;
 /// and every front end decide alike.
 /// </summary>
 /// <remarks>
-/// A held value is a request for a stored value and follows its own approval. A value nothing holds is typed by the person on keypaste's
-/// card, asked every time, and never reaches the agent (SECURITY.md law 2). A stage that lacks a variable another stage of its project holds
-/// is offered that value, never assumed, and a protected stage is never offered another stage's value (THREATS.md T-78).
+/// Stored values follow their own approval. The save reply omits a value you type because later reads require a separate decision.
+/// A missing variable can use another stage's value only by choice, and protected stages never offer it (THREATS.md T-78).
 /// </remarks>
 public static class ValueRequestRules
 {

@@ -27,7 +27,7 @@ To choose what the tool may use without asking, or never, choose it in **Agents*
 2. keypaste shows which tool is asking, for which item, and the reason the tool gave.
 3. Click **Deny** to give nothing, **Allow once** for this one time, or **Always allow** to choose what the tool may use without asking and until when.
 
-**Always allow** lasts until keypaste locks unless you choose another end, and you can remove it sooner on the tool's page in **Agents**. **Security › Activity log** lists every request and its answer, never the value.
+**Always allow** lasts until keypaste locks unless you choose another end, and you can remove it sooner on the tool's page in **Agents**. **Security › Activity log** shows [decisions and refusals](../audit-log.md#limits-of-the-log) without the released values.
 
 A key linked to another item asks every time, even after you allow its project. To end that, set the linked item to **Without asking** in **Agents** too.
 

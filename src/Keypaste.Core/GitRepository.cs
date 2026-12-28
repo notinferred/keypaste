@@ -5,8 +5,8 @@ namespace Keypaste.Core;
 /// Deliberately not a <c>git</c> subprocess. A <c>.git</c> entry says the file is inside a
 /// repository, not that it was ever committed, so every caller phrases the finding conditionally
 /// and hands the user the command to check. Claiming history for a <c>.gitignore</c>d file would be
-/// the kind of overclaim SECURITY.md exists to avoid, and a subprocess on the secret path would
-/// need its own justification under SECURITY.md law 9.
+/// the kind of overclaim docs/security-model.md exists to avoid, and a subprocess on the secret path would
+/// need its own justification under docs/security-model.md law 9.
 /// </remarks>
 public static class GitRepository
 {

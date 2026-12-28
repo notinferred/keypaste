@@ -8,7 +8,7 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// The one list of requests waiting for a locked vault (S-0008a), or for the reload of an unlocked one another program saved: each held up to 45 seconds with its requester's words sanitized
-/// (THREATS.md T-1), bounded in all and per requester (T-81), finished by its vault's unlock, and recorded before it reads as gone (law 3).
+/// (THREATS.md T-1), bounded in all and per requester, finished by its vault's unlock, and recorded before it reads as gone (law 3).
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class WaitingToUnlockTests : IDisposable

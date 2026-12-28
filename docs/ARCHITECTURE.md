@@ -1,6 +1,6 @@
 # Code map
 
-Where each part of keypaste lives, so a change starts from the right files. Paths under `Core/`, `Cli/`, `Mcp/`, `Browser/` and `Desktop/` are in `src/Keypaste.<Project>/`. [SECURITY](../SECURITY.md#security-laws) owns the security laws.
+Where each part of keypaste lives, so a change starts from the right files. Paths under `Core/`, `Cli/`, `Mcp/`, `Browser/` and `Desktop/` are in `src/Keypaste.<Project>/`. The [security model](security-model.md#security-laws) explains the numbered laws cited in the code.
 
 ## Projects
 
@@ -28,8 +28,8 @@ Both solutions write into `artifacts/`.
 ## Rules the build holds
 
 - **The one-core rule.** Every rule lives once, in Core. The CLI, the desktop, the bridge and the relay adapt it and add none of their own.
-- **Only `Core/Internal/` touches KeePassLib.** Core references it under the `KeePass` extern alias, which only `Internal/` files declare ([law 6](../SECURITY.md#security-laws)).
-- **Banned symbols.** Each `src` project's `BannedSymbols.txt`, plus the shared `src/BannedSymbols.*.txt`, bans the network outside the share, account, crash, update and site icon clients, file writes in the front ends, and a vault or the keypaste account in the bridge and the relay ([law 11](../SECURITY.md#security-laws)). An exception needs a `#pragma` that `BanExemptionsTests` lists. Those clients send over a transport from `Core/Online/InternetAccess.cs`, which refuses each request while Offline mode is on; `InternetAccessRulesTests` finds a connection opened anywhere else in `src`.
+- **Only `Core/Internal/` touches KeePassLib.** Core references it under the `KeePass` extern alias, which only `Internal/` files declare ([law 6](security-model.md#security-laws)).
+- **Banned symbols.** Each `src` project's `BannedSymbols.txt`, plus the shared `src/BannedSymbols.*.txt`, bans the network outside the share, account, crash, update and site icon clients, file writes in the front ends, and a vault or the keypaste account in the bridge and the relay ([law 11](security-model.md#security-laws)). An exception needs a `#pragma` that `BanExemptionsTests` lists. Those clients send over a transport from `Core/Online/InternetAccess.cs`, which refuses each request while Offline mode is on; `InternetAccessRulesTests` finds a connection opened anywhere else in `src`.
 - **Project references.** `Directory.Build.targets` holds which project may reference which, and that only the CLI links libsodium.
 - **Culture.** In Core, Infrastructure and the desktop, `.editorconfig` and Meziantou.Analyzer require every culture-sensitive call to say ordinal, invariant or current. `verify.sh backend` runs Core's tests under Turkish, German and Arabic, except the few that read no culture.
 - **Source rule tests** (`*SourceRulesTests`, `DispatchOrderTests`) hold what the compiler cannot see, each saying why.
@@ -39,14 +39,14 @@ Both solutions write into `artifacts/`.
 | Process | Started by | Vault | Entry |
 |---|---|---|---|
 | Desktop app | The person, the login entry with `--background` (on a Mac with no flag, told by the event macOS starts it with, `Platform/MacStart.cs`), or a request that found keypaste closed with `--for-request` | Holds several unlocked, as their approver | `Desktop/Program.cs` |
-| `keypaste mcp`, the bridge | The AI tool | Never opens one ([law 11](../SECURITY.md#security-laws)) | `Mcp/BridgeEntry.cs` |
+| `keypaste mcp`, the bridge | The AI tool | Never opens one ([law 11](security-model.md#security-laws)) | `Mcp/BridgeEntry.cs` |
 | Browser relay | The browser, for keypaste's extension | Never opens one | `Browser/BrowserEntry.cs` |
 | Other verbs | The person | Saving verbs take the vault's claim | `Cli/CliApp.cs` |
 
 ### Ownership
 
-- One vault is open in one app, which the code calls its owner and which alone answers agents; `keypaste approve`, which answered them in a terminal, was removed in 1.0.1. The app takes the vault's claim (`Core/Ownership/VaultClaim.cs`) before reading the password, then serves the vault on a per-user, per-vault pipe (`Core/Ipc/ApproverEndpoint.cs`).
-- `Core/Ownership/SessionAuthority.cs` records every request in the audit log before replying, and refuses a release it cannot record ([law 3](../SECURITY.md#security-laws)).
+- Within one keypaste home (`KEYPASTE_HOME`), only one app opens a given vault and answers agents for it. The app takes the vault's claim (`Core/Ownership/VaultClaim.cs`) before reading the password, then serves the vault on a per-user, per-vault pipe (`Core/Ipc/ApproverEndpoint.cs`).
+- `Core/Ownership/RequestRecorder.cs` records requests in the audit log. The app refuses to release item names or credentials to agents or browsers if it can't write the record ([law 3](security-model.md#security-laws)). Some [browser checks](browser-fill.md#limits) leave no line.
 - Each unlock is a `SessionLifetime.cs`; a lock ends it, withdrawing what agents have waiting.
 - Only the process with a vault's claim writes it. `Vault.OpenReadOnly` never saves.
 
@@ -78,11 +78,11 @@ The [desktop guide](desktop.md) describes what the person sees.
 
 ### The bridge
 
-- `Mcp/BridgeVaults.cs` holds a route to each `--vault`'s owner, or under `--all-vaults` each vault of the local account as `ServerOptions.cs` reads it at start, each an `ApproverConnection.cs`. A search asks every route at once; a request goes to the item's vault, and an item more than one vault could hold is refused.
+- `Mcp/BridgeVaults.cs` holds a route to the app holding each `--vault`, or under `--all-vaults` each vault of the local account as `ServerOptions.cs` reads it at start, each an `ApproverConnection.cs`. A search asks every route at once; a request goes to the item's vault, and an item more than one vault could hold is refused.
 - A request finding the vault locked in the app waits on its unlock screen (`ApproverConnection`, through `Core/Ownership/UnlockHold.cs`). With keypaste closed, `UnlockHold` first starts the app through `ClosedApp`, which `BridgeEntry` makes for the bridge's home. On Linux under `--allow-run`, `ChildContainment.Spare` keeps that app from the kill after each run.
 - A listing or search waits only where no other vault answers (`BridgeVaults.EachAsync`). Otherwise `Mcp/LockedApp.cs` puts up a notice for each locked vault. Looking up an item's route puts up no notice.
-- `Core/Ownership/LockedAppEndpoint.cs` accepts a wait or notice and its withdrawal. `AgentWaitReceipts.cs` lets the bridge confirm which waits the app recorded, even if the vault stops accepting requests ([THREATS](../THREATS.md) T-81).
-- It writes an audit line only for a call no owner recorded (`McpAudit.cs`).
+- `Core/Ownership/LockedAppEndpoint.cs` accepts a wait or notice and its withdrawal. `AgentWaitReceipts.cs` lets the bridge confirm which waits the app recorded, even if the vault stops accepting requests.
+- The bridge logs its own refusals and calls it cannot confirm the app recorded (`McpAudit.cs`). If the app confirms a [write in progress](audit-log.md#limits-of-the-log), the bridge leaves that line to the app.
 - `Program.StartsBridge` decides from the arguments alone.
 
 | MCP tool | Class in `Mcp/Tools/` | Does |
@@ -99,13 +99,13 @@ The [desktop guide](desktop.md) describes what the person sees.
 
 [Browser fill](browser-fill.md#3-fill-a-login) describes the requests extension 1.1.0 makes through the relay.
 
-- `Relay.cs` speaks the extension's protocol; `NativeMessages.cs` frames messages and `NonceLedger.cs` keeps nonces. It sends the owner only typed requests over `Core/Ipc/BrowserLink.cs` and writes no audit line.
-- `RelayOptions.cs` finds the owners it may reach again at each attach, as a browser keeps one relay running: the vaults the app has open, then the chosen vault and `app.toml`'s local account.
+- `Relay.cs` speaks the extension's protocol; `NativeMessages.cs` frames messages and `NonceLedger.cs` keeps nonces. It sends the app only typed requests over `Core/Ipc/BrowserLink.cs` and writes no audit line.
+- `RelayOptions.cs` checks which vaults it can reach at each attachment, as a browser keeps one relay running: the vaults the app has open, then the chosen vault and `app.toml`'s local account.
 - The NaCl box is `Sodium.cs` alone, over libsodium, which [build-libsodium.sh](../scripts/build-libsodium.sh) builds from its signed release. `KnownAnswers.cs` holds the vectors `keypaste --selftest` checks.
-- On the owner's side, `Core/Ownership/SessionBrowsers.cs` handles pairing, list, release, show, a one-time code, a generated password (recipe from `Core/PagePasswordRules.cs`, and from `Core/BrowserGeneratorSettings.cs` for one the person sets in the browser, held in memory by `OwnerPairings` until used) and a login's save, with the person's answer or by itself, update, draft, discard and undo; several matching logins are put to the person in `Desktop/Views/Cards/LoginChoiceWindow` through the gate's `LoginChoicePrompt`. `Core/Browser/BrowserPairings.cs` keeps pairings in `browsers.json`, sealed under each unlocked vault's key, and the sign-in frames the person trusted beside them. `Core/Browser/NeverSaveSites.cs` keeps the sites where keypaste never offers to save in `never-save.json`, which paired browsers read and add to and only Settings removes from. `Core/Browser/SharedSignIns.cs` reads Apple's bundled list of sites that share a sign-in, which `LoginLookup` matches with.
-- The owner tells a browser's attachment what it decides beyond 1.0.0 (`BrowserFeatures` in `Core/Requests/BrowserRequests.cs`), and the relay forwards only those: a fill of the parts a page shows, a login's or a one-time code's fill that continues the last (`Core/Browser/ContinuedFill.cs`, kept by `OwnerPairings`), a frame of another origin (`Core/Browser/SignInFrames.cs` is the built-in list), that a pick's page asks only for an email (`Core/Browser/LoginEmail.cs` says which value it then gets), and the extension's version on a check, whose answer asks an extension older than the app expects to check its store for an update (`Core/Browser/ExtensionVersions.cs` holds the version the app expects; `OwnerPairings` keeps what each check reported). A one-time code leaves only through a code fill (`get-totp`), never a login's.
+- In the app, `Core/Ownership/SessionBrowsers.cs` handles pairing, list, release, show, a one-time code, a generated password (recipe from `Core/PagePasswordRules.cs`, and from `Core/BrowserGeneratorSettings.cs` for one the person sets in the browser, held in memory by `OwnerPairings` until used) and a login's save, with the person's answer or by itself, update, draft, discard and undo; several matching logins are put to the person in `Desktop/Views/Cards/LoginChoiceWindow` through the gate's `LoginChoicePrompt`. `Core/Browser/BrowserPairings.cs` keeps pairings in `browsers.json`, sealed under each unlocked vault's key, and the sign-in frames the person trusted beside them. `Core/Browser/NeverSaveSites.cs` keeps the sites where keypaste never offers to save in `never-save.json`, which paired browsers read and add to and only Settings removes from. `Core/Browser/SharedSignIns.cs` reads Apple's bundled list of sites that share a sign-in, which `LoginLookup` matches with.
+- The app tells a browser's attachment what it decides beyond 1.0.0 (`BrowserFeatures` in `Core/Requests/BrowserRequests.cs`), and the relay forwards only those: a fill of the parts a page shows, a login's or a one-time code's fill that continues the last (`Core/Browser/ContinuedFill.cs`, kept by `OwnerPairings`), a frame of another origin (`Core/Browser/SignInFrames.cs` is the built-in list), that a pick's page asks only for an email (`Core/Browser/LoginEmail.cs` says which value it then gets), and the extension's version on a check, whose answer asks an extension older than the app expects to check its store for an update (`Core/Browser/ExtensionVersions.cs` holds the version the app expects; `OwnerPairings` keeps what each check reported). A one-time code leaves only through a code fill (`get-totp`), never a login's.
 - With every vault locked, the relay asks the app through `Core/Ownership/BrowserUnlockEndpoint.cs`. `Core/Browser/BrowserUnlocks.cs` holds one request at a time in `WaitingToUnlock`. On Windows the extension opens a fresh connection for the unlock press unless another request is waiting. The new relay can give the app the keyboard through `Core/Ipc/ForegroundRight.cs`. If keypaste is closed, `Relay.HoldUnlockAsync` starts it through `RelayOptions.ClosedApp`. Before pairing, `open-keypaste` with `start` can start it without waiting (`Relay.StartAppAsync`).
-- `Desktop/Session/WaitingList.cs` puts the vault's unlock up, awake, through `RequestedUnlock.AskForBrowser`. The relay waits for an owner to attach, then finishes the request.
+- `Desktop/Session/WaitingList.cs` puts the vault's unlock up, awake, through `RequestedUnlock.AskForBrowser`. The relay waits for the app to attach, then finishes the request.
 
 ### keypaste project
 
@@ -113,7 +113,7 @@ The [desktop guide](desktop.md) describes what the person sees.
 
 ### Other verbs
 
-- `keypaste lock` and `keypaste doctor` attach to the owner as the bridge does. `lock` first asks the endpoint the app listens on for a locked vault (`Core/Ownership/LockedAppEndpoint.cs`) to end an unlock of it under way. `doctor` (`Core/Health/`) opens no vault and writes nothing.
+- `keypaste lock` and `keypaste doctor` attach to the app as the bridge does. `lock` first asks the endpoint the app listens on for a locked vault (`Core/Ownership/LockedAppEndpoint.cs`) to end an unlock of it under way. `doctor` (`Core/Health/`) opens no vault and writes nothing.
 - `keypaste` alone reports status and starts nothing (`Commands/StatusCommand.cs`).
 - `keypaste update` (`Commands/UpdateCommand.cs`) asks the feed once through `Core/Updates/LatestRelease.cs` and names `Core/Install/InstallRoute.cs`'s route and command; it installs nothing, and the CLI's `BannedSymbols.txt` keeps the feed and the updater out of every other file.
 - `keypaste share` encrypts the selected fields on this computer. For a link on keypaste.com it uploads the ciphertext to `/v1/share` with the sign-in token kept by `Core/Online/AccountStore.cs`. A custom share server gets no keypaste account token. While the app holds the vault, a terminal's `share`, `share revoke` and `share open --add` are edits the app asks about: `Editing/ShareTarget.cs` finds the item for both front ends, and the app makes and ends links through `SessionServerOptions.Shares`, which `Desktop/Session/SessionHost.cs` builds, saving through `WriteEdit` (`Ownership/SessionEditor.Shares.cs`, `Editing/TerminalEdits.Shares.cs`). The app's receive sheet and `keypaste share open` send that token when they open a link on keypaste.com, after saying so, so the link's sender sees who opened it (`Core/Online/ShareOpening.cs`). `keypaste account` signs in by an emailed link and polls `/v1/account/login/<id>/poll` for the token. Both ask for the terms of use first unless `app.toml` records them agreed to (`Cli/OnlineTerms.cs`).
@@ -191,7 +191,7 @@ Paths are in `src/Keypaste.Core/`.
 | Each request's record, its limits and its checks, and a terminal's edit actions and their results, below the codec that sends them (Ipc), the approval that decides on them, the lines that record them (AuditRecords) and the sessions that answer them (Ownership) | `Requests/` |
 | Approval and release | `Approval/` |
 | The pipe protocol and caller identity: the wire version, kind names, words and limits every frame reads (`ApproverWire.cs`), the frames (`ApproverJsonContext.cs`) and the codec above them (`ApproverProtocol*.cs`) | `Ipc/`, `Approval/RequesterIdentity.cs` |
-| Which app has a vault open, sessions, owner endpoints; starting the app installed beside a requester (`ClosedApp.cs`) | `Ownership/` |
+| Which app has a vault open, sessions, app endpoints; starting the app installed beside a requester (`ClosedApp.cs`) | `Ownership/` |
 | Agent rules (`agents/<vault>.toml`): the connected agents, the field types this computer knows and the sentences below (`AgentRules.cs`, `AccessSentenceSections.cs`), under one seal, count and lock (`AgentRulesFile.cs`, `SealedAgentRules.cs`). What 1.0.0 to 1.0.2 wrote is read by `Upgrades/EarlierRulesFile.cs` and turned into sentences by `AccessConversion.cs` | `Agents/` |
 | Access sentences, which decide every request: what one says, naming a vault, project, stage and item by ID (`AccessSentence.cs`, `AccessSentences.cs`), what those IDs mean in the open vault now (`AccessMap.cs`), which one decides, and what waits for the person, such as a file that may be a copy or another vault, or a refusal for a project or folder found nowhere (`LinkedAccess.cs`), and what the rules by category that keypaste 1.0.2 sealed leave behind (`AccessConversion.cs`, which reads `Upgrades/EarlierRules.cs`). A request is one value (`AgentAsk.cs`), from which a card's words (`AskWords.cs`), what Always allow would keep (`AgentYes.cs`) and its rows and line in Activity (`YesWords.cs`) are made; an agent's page asks the same engine for its rows (`AgentAccessPage.cs`), and what one being connected would get beyond a new one, with the sentences that keep it to asking, is `ConnectingAccess.cs`'s. A vault is known by its path and its root group, so a copy put exactly where the original was counts as the original. A stage read under a production name once stays production, whatever it is called later, until the person takes it out; one renamed before this computer ever read it goes by its new name (`AccessSentences.Stages`). | `Agents/` |
 | Where keypaste keeps a machine's state (`KEYPASTE_HOME`, each file's name and path) and the one name every process gives a vault, from which its pipes are named (`VaultIdentity.cs`), and a path as every front end writes it, the home folder as `~` (`HomeFolder.cs`) | `Home/` |
@@ -218,7 +218,7 @@ Paths are in `src/Keypaste.Core/`.
 | Verb tree, dispatch | `Cli/CliApp.cs` |
 | Exit codes, the numbers scripts branch on | `Cli/ExitCode.cs` |
 | Resolving the vault | `Cli/VaultLocator.cs` |
-| Prompts, opening a vault, edits through the owner | `Cli/VaultSession.cs`, `Cli/OwnerEdit.cs`, `Cli/OwnerFile.cs` |
+| Prompts, opening a vault, edits through the app | `Cli/VaultSession.cs`, `Cli/OwnerEdit.cs`, `Cli/OwnerFile.cs` |
 | Styling and `--json`, a write's object included | `Cli/Styling/`, `Cli/Output/CliJson.cs`, `Cli/Output/EditJson.cs` |
 | Desktop screens and view models | `Desktop/ViewModels/`, `Desktop/Views/`; signing in is `AccountSignInViewModel` in Share… and Settings › Account |
 | A field's row: its value with copy and reveal icons (`Controls/CopyableValue.cs`), a plain value's selection (`Controls/SelectableValueText.cs`), a hidden one drawn (`Controls/RevealedValue.cs`), a long value's first lines and Show all around either (`Controls/FoldedLines.cs`), a secret's lines placed without keeping its text (`Controls/WrappedLines.cs`), a layout told where its lines end (`Controls/BrokenText.cs`); the item's header, whose buttons give up their words before the name is cut (`Controls/ItemHeaderLine.cs`); an item edited in place in `Views/Items/EntriesView.axaml` (`ViewModels/Items/EditedFieldRow.cs`), a project's variable in its row (`EnvVariableRow.cs`); `FieldRow`, `FieldCell`, `HoverActions` and `TagChip` in `Theme/Parts/` | `Desktop/Controls/`, `Desktop/ViewModels/` |
@@ -303,8 +303,8 @@ The desktop app's look is built in layers, each depending only on the ones below
 | What | Where |
 |---|---|
 | Tests per project | `tests/Keypaste.<Project>.Tests` |
-| Each test class's level | One `Level` trait, `Unit`, `Integration`, `Process`, `UI` or `Rules`, and `Needs` where a script runs it apart ([CONTRIBUTING](../CONTRIBUTING.md#testing)), which `TestLabelRulesTests` holds |
-| Local verification | `scripts/verify.sh` or `verify.ps1` ([CONTRIBUTING](../CONTRIBUTING.md#verification)) |
+| Each test class's level | One `Level` trait, `Unit`, `Integration`, `Process`, `UI` or `Rules`, and `Needs` where a script runs it apart ([Development](development.md#testing)), which `TestLabelRulesTests` holds |
+| Local verification | `scripts/verify.sh` or `verify.ps1` ([Development](development.md#verification)) |
 | KeePassXC compatibility | `Keypaste.Core.Tests.KeePassXC`, `scripts/verify-keepassxc-*.sh` |
 | Across process boundaries | `Keypaste.Processes.Tests`, and the `Process` classes of the other projects |
 | The headless desktop | The `UI` classes of `Keypaste.Desktop.Tests` |
@@ -330,5 +330,5 @@ Unshipped helpers the tests and gates drive:
 
 - `release-targets.json` defines the release targets; the `build-*.sh`, `publish-*.sh`, `sign-windows.sh`, `release-completion.sh` and `require-*.sh` scripts implement [RELEASE](RELEASE.md).
 - `packaging/claude-desktop/` is the Claude Desktop extension, a launcher for the installed `keypaste mcp`. Nothing publishes it yet.
-- `.github/workflows/` holds `ci.yml` (backend, desktop, extension and packaging), `release.yml`, `update-feed.yml`, `install*.yml`, `upgrade-desktop.yml`, `dco.yml` and `dependency-notices.yml`. [CONTRIBUTING](../CONTRIBUTING.md#ci) says what each covers.
-- keypaste.com and the services at `api.keypaste.com` and `share.keypaste.com` live in private repositories. The product builds and releases without them; the shared vectors are the product's, in `tests/vectors/`.
+- `.github/workflows/` holds `ci.yml` (backend, desktop, extension and packaging), `release.yml`, `update-feed.yml`, `install*.yml`, `upgrade-desktop.yml`, `dco.yml` and `dependency-notices.yml`. [Development](development.md#ci) explains how CI selects jobs.
+- The app builds without the website or online services. Shared test data lives in `tests/vectors/`.

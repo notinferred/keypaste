@@ -175,7 +175,7 @@ public sealed class ApproverListenerTests
     /// <summary>
     /// Nobody listening is the ordinary case — the human has not started the approver — and it has
     /// to be a null answer rather than an exception, because the bridge turns it into a denial with
-    /// a line in the audit log (SECURITY.md laws 3 and 7).
+    /// a line in the audit log (docs/security-model.md laws 3 and 7).
     /// </summary>
     [Fact]
     public async Task WithNoApproverRunning_ConnectingReportsItRatherThanThrowing()

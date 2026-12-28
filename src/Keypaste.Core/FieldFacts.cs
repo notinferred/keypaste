@@ -87,7 +87,7 @@ public static class FieldFacts
 
     /// <summary>
     /// Only the certificates a value holds, each written again as its own PEM block, so a bundle's private key or anything else beside them
-    /// never leaves with them (SECURITY law 4).
+    /// never leaves with them.
     /// </summary>
     /// <param name="value">The field's value, a PEM certificate or a bundle.</param>
     /// <returns>The certificates' PEM, one after another; null when it holds none keypaste can read.</returns>

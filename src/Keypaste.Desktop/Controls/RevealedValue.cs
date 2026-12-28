@@ -18,20 +18,13 @@ namespace Keypaste.Desktop.Controls;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>A harder case than <see cref="MaskedInput"/>, and the difference is worth stating.</b>
-/// MaskedInput's answer to T-22 is that it holds no password at all, so there is nothing for a peer
-/// to return. That answer is unavailable here: putting the characters on the screen is the entire
-/// feature. What is claimed instead is narrower and checkable: the value exists in this control only
-/// while it is shown, it is drawn rather than handed to a control that publishes text, and no
-/// accessibility path returns it.
+/// Unlike <see cref="MaskedInput"/>, this control needs the characters while they are visible. Draw them directly so an accessibility peer cannot publish them.
 /// </para>
 /// <para>
 /// <b><see cref="TextBlock"/> was ruled out, and not for the reason <c>TextBox</c> was.</b> Avalonia
 /// 12.1.0 ships <c>TextBlockAutomationPeer</c>, whose name comes from the control's text, so a
 /// TextBlock publishes a secret over AT-SPI as the automation <em>name</em> rather than through a
-/// value pattern. That is a different property on the same bus, and T-22's original wording, which
-/// reasons entirely about <c>IValueProvider</c>, does not cover it. <c>SelectableTextBlock</c> is
-/// worse again, with a clipboard path outside the app's clearing clipboard.
+/// value pattern. <c>SelectableTextBlock</c> also allows copying outside the app's clearing clipboard.
 /// </para>
 /// <para>
 /// <b>The value is not a styled property.</b> A <c>StyledProperty&lt;string&gt;</c> would put it in
@@ -44,10 +37,7 @@ namespace Keypaste.Desktop.Controls;
 /// <para>
 /// <b>The honest limit, stated rather than papered over.</b> Drawing text needs a
 /// <see cref="FormattedText"/>, which takes a <c>string</c>. So while it is shown the value exists in
-/// this process as a string the runtime will not let anyone wipe: the same limit MaskedInput already
-/// records for its keystrokes, and T-18's territory unchanged. What the design buys is that the string
-/// is not in a control that publishes it and not on the clipboard. A screenshot, a screen recording, a
-/// remote-desktop session and a shoulder all still see it, and SECURITY.md says so.
+/// this process as a string that cannot be wiped. Drawing it directly still leaves the visible text open to screenshots and remote viewers.
 /// </para>
 /// </remarks>
 internal class RevealedValue : Control

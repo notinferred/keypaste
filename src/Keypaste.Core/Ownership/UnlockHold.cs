@@ -34,7 +34,7 @@ public enum UnlockHoldOutcome
 /// go on once the person unlocks instead of refusing at once.
 /// </summary>
 /// <remarks>
-/// It never opens the vault or reads a password (SECURITY.md law 11), and every way it can fail ends as no app or as staying locked,
+/// It never opens the vault or reads a password (docs/security-model.md law 11), and every way it can fail ends as no app or as staying locked,
 /// both refusals (law 7). An agent cancelling a held request asks the app to end it and confirm its record.
 /// </remarks>
 public static class UnlockHold
@@ -201,7 +201,7 @@ public static class UnlockHold
                 default:
                     cancellationToken.ThrowIfCancellationRequested();
 
-                    // An unlock stops the app listening; a check merely unanswered leaves its request held, which then records its own end (law 3).
+                    // An unanswered check can leave the original wait active, so let the app record how it ends.
                     if (unanswered.SayGone(receipts ?? name))
                     {
                         return (UnlockHoldOutcome.Unlocked, string.Empty);

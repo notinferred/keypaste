@@ -115,7 +115,7 @@ public sealed class AuditReleases
 /// <remarks>
 /// <para>
 /// An entry's last use counts every release, the person's browser fills included; its Agents card counts
-/// only what agents received, because a browser pairing's lines are the person's own (THREATS.md T-59).
+/// only what agents received, because a browser pairing's lines are the person's own.
 /// </para>
 /// <para>
 /// A line written before lines named their vault counts for whichever vault is open, a stated limit.

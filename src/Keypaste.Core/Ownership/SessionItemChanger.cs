@@ -9,8 +9,7 @@ using Keypaste.Core.Requests;
 namespace Keypaste.Core.Ownership;
 
 /// <summary>
-/// Makes an agent's change to an item in the owner's own unlocked vault under the owner's claim: once the person allows it, or
-/// unasked for the needs-update tag, at most once a minute for each item (THREATS.md T-57). The agent learns only whether it was made.
+/// Checks an agent's change against the item's rules before prompting. The needs-update tag never needs a prompt.
 /// </summary>
 /// <remarks>
 /// Ordered as <see cref="SessionSaver"/> is: the item is resolved and checked before anyone is asked, only where the agent's

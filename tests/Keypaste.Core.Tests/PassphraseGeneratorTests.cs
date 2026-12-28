@@ -175,9 +175,7 @@ public sealed class PassphraseGeneratorTests
     /// The entropy figure is the word count times the list's bits, and nothing else.
     /// </summary>
     /// <remarks>
-    /// The share passphrase and THREATS T-26 rest on six words being about 78 bits, so the
-    /// arithmetic is asserted rather than described. The band is what fails if the minimum moves
-    /// without the documents that quote it moving too.
+    /// A shorter list or a lower minimum would weaken the six-word passphrases generated for shares.
     /// </remarks>
     [Fact]
     public void Six_words_is_about_seventy_eight_bits()

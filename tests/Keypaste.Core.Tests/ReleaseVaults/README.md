@@ -1,6 +1,6 @@
 # Release vaults
 
-Each `v<version>/vault.kdbx` was written by that published release's own CLI and is never changed afterwards. `ReleaseVaultFixtureTests` opens every one with today's Core, checks its exact contents and that a save reopens, holding [law 14](../../../SECURITY.md#security-laws). Each future release adds its own directory here, written by its published binary, and its version to the test's `Releases`.
+Each `v<version>/vault.kdbx` was written by that published release's own CLI and is never changed afterwards. `ReleaseVaultFixtureTests` opens every one with today's Core, checks its exact contents and that a save reopens. To add a fixture, use the published binary and include the version in the test's `Releases`.
 
 The master password of every vault here is `keypaste-fixture-password`. These are test data and hold no real secret.
 

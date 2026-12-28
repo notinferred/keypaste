@@ -5,8 +5,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// The gate is where SECURITY.md law 2's "default is deny" stops being a sentence and becomes code,
-/// so these tests are mostly about what it refuses rather than what it allows.
+/// A request that needs approval must fail without a valid answer (docs/security-model.md laws 2 and 7).
 /// </summary>
 /// <remarks>
 /// No processes, no terminals, no vault: a fake channel and a clock the test moves by hand. That is
@@ -125,7 +124,7 @@ public sealed class ApprovalGateTests
 
     /// <summary>
     /// A channel spawns processes and reads terminals, so it can throw for reasons that have
-    /// nothing to do with what the human wanted. SECURITY.md law 7 makes every one of them a denial,
+    /// nothing to do with what the human wanted. docs/security-model.md law 7 makes every one of them a denial,
     /// and none of them an exception out of a tool call.
     /// </summary>
     [Fact]

@@ -1605,10 +1605,7 @@ internal sealed partial class App : Application, IDisposable
     /// quitting is the most ordinary thing anybody does with an app.
     /// </para>
     /// <para>
-    /// <b>The limit, said out loud:</b> this is the orderly path only. <c>kill -9</c>, End Task, an
-    /// OOM kill, a power cut and a logout each skip it entirely, and nothing can be done about that
-    /// from inside a process that is being killed. THREATS.md T-19 says so rather than implying a
-    /// promise this cannot keep.
+    /// This hook runs only on orderly shutdown because a terminated process cannot clear the clipboard.
     /// </para>
     /// </remarks>
     private void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)

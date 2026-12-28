@@ -7,7 +7,7 @@ namespace Keypaste.Core.Ownership;
 /// <summary>Where a vault's owner records each request it answers, before the reply leaves.</summary>
 /// <remarks>
 /// The owner writes these lines itself: whoever asked is the untrusted side, which could skip them or
-/// point them elsewhere (THREATS.md T-14, T-30, T-32). A release whose line cannot be written is refused
+/// point them elsewhere. A release whose line cannot be written is refused
 /// and nothing in it is sent, and a listing that names anything is a release here (T-6). A refusal is
 /// answered whether its line was written or not, since it releases nothing, and its reply says which.
 /// A line written while answering a connection names the program on it (<see cref="PipeCaller"/>) and the request it answers (<see cref="AuditRequest"/>).

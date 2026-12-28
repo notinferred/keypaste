@@ -285,7 +285,7 @@ public sealed class EnvResolutionTests : IDisposable
 
     /// <summary>
     /// A top-level group whose own name is <c>env/acme</c> joins to acme's home path and is a person's own group: its item's
-    /// lower-case field stays out of acme's set, matched group by group (F.156b).
+    /// lower-case field stays out of acme's set, matched group by group.
     /// </summary>
     [Fact]
     public void A_top_level_group_named_env_slash_project_is_not_the_projects_home()

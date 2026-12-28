@@ -26,7 +26,7 @@ namespace Keypaste.Mcp.Tests;
 /// </para>
 /// <para>
 /// <b>Why four sentinels and not one.</b> A "no secret leaked" test whose sentinel is never present
-/// anywhere it could leak proves the type system and nothing else (THREATS.md T-8). Here every one of
+/// anywhere it could leak proves the type system and nothing else. Here every one of
 /// the entry's four fields carries a different, searchable value. The requested one has to come
 /// back; the other three have to appear nowhere at all. A source that returned the whole entry, a
 /// result builder that included one field too many, or a log line that recorded the value would
@@ -667,10 +667,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
         }
     }
 
-    /// <summary>
-    /// The listing path, which must never produce a field value under any circumstances — that is
-    /// what <see cref="EntryName"/> having two members is for (THREATS.md T-8).
-    /// </summary>
+    /// <summary>A listing must not carry a password because it can be read before the person approves a release.</summary>
     [Fact]
     public async Task TheListingPath_NeverProducesAFieldValue()
     {

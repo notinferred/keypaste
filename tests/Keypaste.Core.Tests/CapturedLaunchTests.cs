@@ -7,8 +7,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// An agent's command runs with exactly the environment it is given, reads nothing, has its output
-/// captured and bounded, and never outlives the run (THREATS.md T-35).
+/// Check input, environment, output limits and cleanup because a surviving command can retain injected secrets.
 /// </summary>
 [Trait("Level", "Process")]
 public sealed class CapturedLaunchTests : IDisposable
@@ -185,7 +184,7 @@ public sealed class CapturedLaunchTests : IDisposable
 
         if (OperatingSystem.IsMacOS())
         {
-            // Best effort there, stated in THREATS.md T-35: nothing finds a descendant once its parent has gone.
+            // Once the parent exits its descendants can no longer be found through it, so cleanup is best effort.
             TryKill(sleeper);
             return;
         }

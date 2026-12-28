@@ -44,9 +44,7 @@ public enum EntryAddressKind
 /// <para>
 /// <b>What a handle is not.</b> It is not a secret, and knowing one is not evidence of
 /// authorization. It is a stable address and nothing more; every request that carries one is still
-/// subject to the same approval. It is also not a privacy measure — it happens to be a hash, but
-/// the reason is addressability, and law 5 is satisfied by the audit log never leaving the
-/// machine rather than by anything here.
+/// subject to the same approval. The hash gives the item an address without hiding its name in the local log.
 /// </para>
 /// </remarks>
 public static class EntryHandle

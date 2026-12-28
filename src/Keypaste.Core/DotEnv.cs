@@ -108,7 +108,7 @@ public sealed class DotEnvDocument
 /// </description></item>
 /// <item><description>
 /// <b>A key repeated in one file is an error.</b> dotenv keeps the first, godotenv keeps the last;
-/// since they disagree there is no answer to give, so it fails closed (SECURITY.md law 7), exactly
+/// since they disagree there is no answer to give, so it fails closed (docs/security-model.md law 7), exactly
 /// as <see cref="EnvResolution"/> does for a key two entries hold.
 /// </description></item>
 /// <item><description>
@@ -132,7 +132,7 @@ public sealed class DotEnvDocument
 /// </para>
 /// <para>
 /// <b>What is not claimed:</b> the file's plaintext exists here as ordinary strings and cannot be
-/// zeroed, which is the same limitation SECURITY.md already states for every value keypaste
+/// zeroed, which is the same limitation docs/security-model.md already states for every value keypaste
 /// handles. What keypaste does promise is narrower and true: the parser touches no file at all, and
 /// no command writes plaintext of keypaste's own accord. The one command that writes plaintext at
 /// all is <c>project export</c>, which does so only because the user named the format, the destination

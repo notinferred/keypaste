@@ -18,7 +18,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <para>
 /// Each secret holds its value in its <see cref="SecretField"/> alone, loaded from the vault when Edit opens and zeroed when it closes, whether
 /// saved, cancelled or dropped by a lock; the view draws it through <c>SecretEditor</c>, which masks it whenever the window is not in front, a
-/// menu opens or the edit has sat untouched for <see cref="Mask.HideRevealedAfter"/>. Only Save changes the item (SECURITY law 4).
+/// menu opens or the edit has sat untouched for <see cref="Mask.HideRevealedAfter"/>. Only Save changes the item.
 /// </para>
 /// </remarks>
 internal sealed partial class EntryDetailViewModel

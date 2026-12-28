@@ -11,7 +11,7 @@ You'll have an agent that uses a project's development keys without asking, asks
 
 In Agents, choose Claude Code. With one agent connected, its page holds every setting, and an agent you connect later asks each time unless you pick the same for it as you connect it. With several, All agents holds what they share, and an agent's page holds what is only for it.
 
-Until you change anything, every request asks, and private keys, passkeys and setup keys are never read into the conversation.
+By default most reads ask. Private keys, passkeys and setup keys start at **Never**.
 
 ## 2. Let it use development keys
 
@@ -31,7 +31,7 @@ Commands that need its values are refused, and nothing asks you. A setting for a
 
 ## 4. Check what happened
 
-The agent's page lists what it did **Today**, and **Security › Activity log** lists every request with its answer, never a value.
+The agent's page lists what it did **Today**, and **Security › Activity log** shows [decisions and refusals](../audit-log.md#limits-of-the-log) without the released values.
 
 ## 5. Take it back
 

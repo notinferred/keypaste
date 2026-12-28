@@ -114,7 +114,7 @@ internal sealed partial class KeePassInterop
             RefuseUnstorable(field, new ProtectedString(false, value));
         }
 
-        // Mutated in place: re-adding mints a new UUID and drops what keypaste does not model (law 14).
+        // Mutated in place: re-adding mints a new UUID and drops what keypaste does not model.
         KeepRevision(pwEntry);
 
         SetField(pwEntry, PwDefs.TitleField, entry.Title);
@@ -820,7 +820,7 @@ internal sealed partial class KeePassInterop
     /// names its record so, reaching it only where its group and title also agree, so a group elsewhere whose path joins to
     /// the same name never answers for it. Otherwise,
     /// two entries answering to one name are refused rather than resolved to whichever came first,
-    /// because there is no answer that is not a guess (SECURITY.md law 7). KDBX permits that
+    /// because there is no answer that is not a guess (docs/security-model.md law 7). KDBX permits that
     /// within one group and KeePassXC will make it; <see cref="EntryHandle"/> is what keeps each of
     /// them individually addressable.
     /// </para>

@@ -16,9 +16,7 @@ using Xunit;
 namespace Keypaste.Mcp.Tests;
 
 /// <summary>
-/// A bridge whose agent finds the vault locked in the app waits on its unlock screen for up to 45 seconds (S-0008b): it goes on once
-/// the vault opens, and is otherwise refused and recorded as before, told to ask again once it is unlocked; a listing waits for
-/// nothing; a cancelled call ends at once; and no request makes a password prompt appear (THREATS.md T-7).
+/// An agent can bring up the unlock screen, but only the person can enable password entry. A cancelled wait ends without release.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class LockedAppTests
@@ -187,7 +185,7 @@ public sealed class LockedAppTests
         Assert.Equal(["a value", Core.EntryNameSanitizer.SanitizeAskedForPerson("run " + Reporter.Path, WaitingToUnlock.LongestAsked).Text, "item names"], rows.Select(row => row.Asked));
         Assert.All(rows, row => Assert.Equal((UnlockWaitKind.Agent, McpHarness.ClientLabel), (row.Kind, row.Requester)));
 
-        // The app's line for each wait is the call's one record; the bridge adds none (law 3).
+        // Each wait was confirmed by the app, so the bridge should leave its own log empty.
         Assert.Empty(harness.AuditLines());
         var lines = File.ReadAllLines(appLog).Select(Line).ToList();
         Assert.Equal(3, lines.Count);
@@ -228,7 +226,7 @@ public sealed class LockedAppTests
 
         var result = await asking.WaitAsync(_wait, Token);
 
-        // The bridge adds no line: the owner answers an unlocked request, and the app writes the one for a wait that ran out (law 3).
+        // The app records both the unlocked request and the expired wait, so the bridge adds no duplicate.
         Assert.Empty(harness.AuditLines());
         var lines = File.ReadAllLines(appLog).Select(Line).ToList();
 

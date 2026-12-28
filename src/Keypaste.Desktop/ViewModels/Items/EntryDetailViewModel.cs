@@ -353,8 +353,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>The star on the item's header and in its menu: the favorite tag added or removed, as a tag is.</summary>
     /// <remarks>Taking it out removes the tag in whatever case it was written, since another app may have written <c>Favorite</c>.</remarks>
     /// <remarks>
-    /// The star shows the new state at once and the save runs behind it, every save still read back before it lands (SECURITY law 12); a save
-    /// that fails puts the star back as the item's tags say, with the save's own error.
+    /// The star changes immediately and reverts if checking the encrypted bytes in memory or saving them fails.
     /// </remarks>
     [RelayCommand(CanExecute = nameof(CanChange))]
     private async Task ToggleFavoriteAsync()
@@ -597,8 +596,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The attached agents the title typed takes the item from, or null when it takes it from none.</summary>
     /// <remarks>
-    /// Only a pattern kept from an earlier keypaste matches an item's title; THREATS.md T-13 records that keypaste does not prevent a rename
-    /// that takes the item out of it, so it is a line on the form, never a refusal.
+    /// Renaming can take an item out of a legacy title pattern, so the form warns without blocking the rename.
     /// </remarks>
     internal string? RenameAgentNote =>
         IsEditing && TitleChanged && HiddenByTitle() is { Count: > 0 } agents
@@ -1836,10 +1834,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// after the shell has stopped pointing at it.
     /// </para>
     /// <para>
-    /// <b>What this is and is not.</b> A <c>string</c> cannot be wiped, so the characters may
-    /// survive in the heap until a collection; T-18 and <see cref="SecretBuffer"/>'s own remarks say
-    /// so. What this buys is that no live object exposes them, which is exactly the claim
-    /// <c>SecretHygieneTests.Nothing_built_while_unlocked_survives_the_lock</c> makes.
+    /// Strings can survive until collection, so <c>SecretHygieneTests.Nothing_built_while_unlocked_survives_the_lock</c> checks only reachable objects.
     /// </para>
     /// </remarks>
     public void Dispose()

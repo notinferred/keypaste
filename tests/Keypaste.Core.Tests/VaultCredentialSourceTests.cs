@@ -4,7 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// The only code in keypaste that turns an entry into a secret on the agent path, so CONTRIBUTING.md
+/// The only code in keypaste that turns an entry into a secret on the agent path, so docs/development.md
 ///  applies with full force. What it refuses matters at least as much as what it releases.
 /// </summary>
 /// <remarks>
@@ -143,11 +143,7 @@ public sealed class VaultCredentialSourceTests : IDisposable
         Assert.Equal(expected, released.Value.ToString(), StringComparer.Ordinal);
     }
 
-    /// <summary>
-    /// Stated as an invariant rather than as four equality checks, because it is the claim
-    /// THREATS.md T-8 makes: the other three fields are not merely unselected, they are not
-    /// present in the released object at all, when the value names none of them.
-    /// </summary>
+    /// <summary>A release must omit unrelated fields entirely so a serializer cannot disclose them.</summary>
     [Fact]
     public void TheOtherThreeFields_AreNowhereInAValueThatNamesNone()
     {
@@ -413,7 +409,7 @@ public sealed class VaultCredentialSourceTests : IDisposable
     }
 
     /// <summary>
-    /// A vault disposed under the source is an error path, and SECURITY.md law 7 says an error path
+    /// A vault disposed under the source is an error path, and docs/security-model.md law 7 says an error path
     /// denies. It must not surface as an exception out of a tool call.
     /// </summary>
     [Fact]

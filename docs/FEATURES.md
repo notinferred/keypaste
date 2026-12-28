@@ -2,7 +2,7 @@
 
 What keypaste can do and when each feature first shipped. **1.1.0** is the current release of the app, command and bridge. The [browser extension](#browser-extension) ships separately. [RELEASE](RELEASE.md#published-releases) records each published release.
 
-[SECURITY](../SECURITY.md#guarantees-and-limits) and [THREATS](../THREATS.md) own how this version keeps the laws, and what it can't prevent. [CHANGELOG](../CHANGELOG.md) lists each change.
+See [how keypaste protects you](security-model.md), [what can go wrong](../THREATS.md) and [what to check before updating](../CHANGELOG.md).
 
 ## Older command names in v0.3.0
 
@@ -62,7 +62,7 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | A site's rules: `generate --rules '<passwordrules>'`, and `--site <domain>` from Apple's password-manager-resources rules, bundled and never fetched | 1.0.1 | A site allowing fewer than 8 characters is refused, since keypaste generates no shorter password |
 | Core: an item's remembered generator settings and a generator history of 100 values in the vault, out of lists, search, agents and browsers; a strength estimate of a value from KeePass's estimator | 1.0.1 | `set --generate` keeps each value there and remembers its recipe on the item; another KeePass app shows the history as entries under `.keypaste/generated` ([T-71]) |
 | App: the generator popover at any password or hidden field and Generate ▾, with a password ready to Apply, its length and characters one step away, and strength, passphrases and look-alikes under More; Apply keeps the value in the generator history and Save remembers the settings on the item; an item's own Generated passwords table above Details, each value masked with Reveal and Copy, and the generator history's sheet, each value masked with its item and when it was kept, `Opt+Cmd+G` on a Mac | 1.0.1 | A site's rules don't preset the popover yet; a value used in New item is kept for no item until Save moves it to the new item ([T-71]) |
-| Projects: `project import`, `set`, `ls`, `rm` and `export --reveal` | `v0.3.0` | `--reveal`, `--dotenv` before 1.0.1, writes plaintext ([plaintext limits](../SECURITY.md#plaintext-and-file-limits)) |
+| Projects: `project import`, `set`, `ls`, `rm` and `export --reveal` | `v0.3.0` | `--reveal`, `--dotenv` before 1.0.1, writes plaintext ([plaintext limits](security-model.md#plaintext-and-file-limits)) |
 | Projects by tag: `env:<project>` or `env:<project>:<stage>`, `project tag`, `project untag`, `--stage`, `project diff`, protected `prod`, `production`, `prod-…` and `production-…` | 1.0.0 | A `v0.3.0`-layout item is no longer a variable |
 | References: `kp://` in an agent's `run` and in `share` | 1.0.0 | |
 | Variables as items: each variable with its own value an item `env/<project>/<KEY>`, titled with its name, typed and tagged into its stage; `project set --type`; every value hidden until a person marks its key "not secret" in the app; `project import`, `--link` storing a reference to a field that already holds the value, and `--from-item` reading a `.env` from an item's notes or attachment; a run receiving a Checkbox as `true` or `false`, a Date as `yyyy-MM-dd` and a one-time code as its current code | 1.1.0 | A lower-case variable counts only on the item titled with its name; the upgrade moves a `.env` item's variables to items of their own |
@@ -71,9 +71,9 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | Vault upgrade: a vault an earlier keypaste used is upgraded once at its first unlock, asked first in the app or a terminal and made unasked where there is none, such as in CI, after a copy kept four weeks in its backups folder: field types renamed and guessed, variables moved to items of their own, agents' rules started afresh with each Block kept as a Never; each later unlock converts again what an older keypaste or a merge brings back; a newer format refused | 1.1.0 | A vault marked read-only opens with the upgrade in memory alone; a command that can't write the vault for another reason refuses; update every device that uses the vault first ([T-86]) |
 | Every project command except `ls` takes the project name first; `project show` replaces `env ls <project>` | 1.0.1 | |
 | Variable IDs: one record per project in `.keypaste/projects` with the project's, its stages' and its variables' IDs, made the first time a reference is copied; `?id=` on references, resolved by ID first; renames in keypaste keep the IDs, and a field or project tag renamed in another app is matched back at unlock when only one match fits | 1.0.1 | Anything less clear is left, and the app does not list it yet |
-| `keypaste run`, the terminal hook (`keypaste hook` and `keypaste stage`), sealed `.env.keypaste` files, Allow this folder, `keypaste project use` and Import and convert to references | Removed in 1.1.0 | Existing files stay on disk. The agent tool `run` remains ([T-31], [T-65], [T-75], [T-76]) |
+| `keypaste run`, the terminal hook (`keypaste hook` and `keypaste stage`), sealed `.env.keypaste` files, Allow this folder, `keypaste project use` and Import and convert to references | Removed in 1.1.0 | Existing files stay on disk. The agent tool `run` remains. See [changes for scripts](../CHANGELOG.md#if-you-use-scripts-or-ai-tools). |
 | A project folder's normal `.env`, kept up to date from the open vault for each folder where the person turned it on; its stage switched in one step; a change by hand shown and never written over; Git looked at first ([A normal .env](env-file.md)) | 1.1.0 | Turned on in a project's page On this computer or as a `.env` is imported; the `keypaste` command has nothing for it |
-| Scoped tokens: `token create` for CI, and bundles | 1.0.0; removed in 1.0.1 | `token` says it was removed and runs nothing; a vault's tokens are left as they are ([T-32]) |
+| Scoped tokens: `token create` for CI, and bundles | 1.0.0; removed in 1.0.1 | `token` says it was removed and runs nothing; a vault's tokens are left as they are ([what to do with old keys](../CHANGELOG.md#if-you-skipped-an-update)) |
 | A value from a file: `--value-file <file>` on `set`, for the password or one `--field`, and on `project set`, saves a UTF-8 file of up to 32 KiB whole; more lines piped or pasted than `set`, `project set`, `share`, `init` or `unlock-methods` reads, and piped text that isn't UTF-8, save nothing | 1.1.0 | A pipe left silent for two seconds counts as finished, so lines that come later are not seen ([T-43]) |
 | Edits while the app has the vault open go to the app, which asks you | 1.0.0 | 1.1.0: each command asks once, and the terminal learns what exists only from your answer. At most 64 KiB per request; 1.0.1 sends `set --attach`'s file of up to 5 MiB ahead in parts, one file at a time, and `rm --attachment`, `share`, `share revoke` and `share open --add`, all refused before; `access` and `import` stay refused ([T-43]) |
 | `--json` on every command a script reads, writes included, each write printing one object of what it did and no value; a value only with `--reveal` | 1.0.1 | `import --json --dry-run` is refused |
@@ -117,8 +117,8 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | Vault reach: `--all-vaults`, every vault of the local account read at each bridge start, Connect's default; Only these pinned vaults with `--vault`; an agent's Vaults row and Change… | 1.0.0 | Reaches vaults added later; under another `KEYPASTE_HOME` or with `KEYPASTE_APPROVER`, Only these alone ([T-63]); 1.1.0: Connect no longer asks which vaults, the Vaults row is gone, and a tool with a name gets nothing in a vault until it is connected there |
 | Client setup: `keypaste setup` for Claude Code and Codex, printed configuration for Cursor and Claude Desktop | `v0.3.0` | |
 | Client setup for Gemini CLI, Devin, VS Code, Cursor and Claude Desktop; the desktop's Connect an AI tool… | 1.0.0 | On Windows, pnpm or yarn installs are refused; the macOS app opened from Finder misses Node version manager installs ([T-40]) |
-| One vault open in one app: a second desktop is refused | 1.0.0 | 1.0.2 and earlier refuse agents from a KeePassXC save behind the app until it merges; in 1.1.0 their requests wait up to 45 seconds for it ([T-29], [T-11]) |
-| Audit log: every call in `~/.keypaste/audit.jsonl`, hash-chained, without the released value | `v0.3.0` | 1.0.0 summarizes lookups older than 30 days ([T-5]) |
+| One app per vault within a keypaste home | 1.0.0 | 1.0.2 and earlier refuse agents from a KeePassXC save behind the app until it merges; in 1.1.0 their requests wait up to 45 seconds for it ([T-29], [T-11]) |
+| [Agent activity](audit-log.md#limits-of-the-log) in `~/.keypaste/audit.jsonl`, hash-chained, without the released value | `v0.3.0` | 1.0.0 summarizes lookups older than 30 days ([T-5]) |
 
 ## Desktop app
 
@@ -220,58 +220,53 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 
 **Not exercised:** a real YubiKey, ChaCha20, an Argon2 vault made by KeePassXC, custom icons.
 
-[T-2]: ../THREATS.md#t-2--prompt-injection-through-the-agents-stated-reason
-[T-3]: ../THREATS.md#t-3--confused-deputy-a-malicious-or-impersonating-client
-[T-4]: ../THREATS.md#t-4--over-exposure-of-the-listing-surface
-[T-5]: ../THREATS.md#t-5--audit-log-tampering
-[T-7]: ../THREATS.md#t-7--where-the-master-password-is-typed
-[T-9]: ../THREATS.md#t-9--exfiltration-and-telemetry
-[T-11]: ../THREATS.md#t-11--prompt-fatigue-and-clicking-yes-to-make-it-stop
-[T-12]: ../THREATS.md#t-12--a-standing-approval-used-under-a-reason-nobody-read
-[T-13]: ../THREATS.md#t-13--an-allow-covers-a-kind-of-value-not-the-values-you-pictured
-[T-14]: ../THREATS.md#t-14--an-allow-is-a-standing-grant-to-anything-that-can-reach-the-owner
-[T-19]: ../THREATS.md#t-19--clipboard-scraping
-[T-23]: ../THREATS.md#t-23--what-auto-lock-is-for-and-what-it-is-not
-[T-25]: ../THREATS.md#t-25--a-value-on-screen-because-somebody-asked-to-see-it
-[T-26]: ../THREATS.md#t-26--restoring-a-backup-while-the-app-is-locked
-[T-28]: ../THREATS.md#t-28--a-keyfile-that-is-any-file-at-all-is-one-edit-from-losing-the-vault
-[T-29]: ../THREATS.md#t-29--which-app-has-a-vault-open
-[T-31]: ../THREATS.md#t-31--a-committed-reference-file-chooses-what-a-run-injects
-[T-32]: ../THREATS.md#t-32--a-scoped-token-is-a-bearer-credential
-[T-33]: ../THREATS.md#t-33--whoever-holds-a-share-link-can-open-it
-[T-62]: ../THREATS.md#t-62--a-share-token-is-a-bearer-for-making-links
-[T-64]: ../THREATS.md#t-64--moving-a-folders-env-into-keypaste-could-lose-or-leave-its-values
-[T-66]: ../THREATS.md#t-66--copy-as-env-puts-a-whole-stage-on-the-clipboard
-[T-35]: ../THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach
-[T-36]: ../THREATS.md#t-36--an-agents-settings-bind-only-the-bridge-that-names-them
-[T-37]: ../THREATS.md#t-37--a-yubikey-protects-a-copied-vault-not-an-unlocked-one-and-a-lost-key-locks-it
-[T-39]: ../THREATS.md#t-39--the-terminals-keypaste-is-whatever-its-path-entry-or-link-names
-[T-40]: ../THREATS.md#t-40--setup-edits-another-programs-configuration-file-and-starts-its-command
-[T-43]: ../THREATS.md#t-43--a-terminal-asks-the-owner-to-change-the-vault
-[T-44]: ../THREATS.md#t-44--quick-unlock-stands-in-for-the-master-password-after-a-lock
-[T-48]: ../THREATS.md#t-48--the-browser-relay-holds-released-passwords-in-plaintext-and-anything-can-start-it-or-ask-to-pair
-[T-49]: ../THREATS.md#t-49--another-program-answers-keypastes-host-name
-[T-59]: ../THREATS.md#t-59--keypaste-believes-the-extension-about-which-page-asks-and-whether-the-person-picked
-[T-60]: ../THREATS.md#t-60--the-extension-someone-elses-code-receives-passwords
-[T-68]: ../THREATS.md#t-68--a-page-or-the-extension-proposes-a-save-or-an-update
-[T-69]: ../THREATS.md#t-69--an-unlock-a-browser-asked-for-finishes-its-request
-[T-70]: ../THREATS.md#t-70--a-library-update-changes-which-sites-share-a-login
-[T-51]: ../THREATS.md#t-51--a-notification-is-read-by-more-than-the-person
-[T-54]: ../THREATS.md#t-54--an-agent-asks-the-person-to-save-a-value
-[T-63]: ../THREATS.md#t-63--all-vaults-reaches-vaults-added-later
-[T-65]: ../THREATS.md#t-65--a-terminal-allowed-to-load-a-stage-keeps-loading-it
-[T-67]: ../THREATS.md#t-67--an-update-replaces-the-app
-[T-71]: ../THREATS.md#t-71--generated-passwords-and-drafts-kept-in-the-vault
-[T-72]: ../THREATS.md#t-72--the-vault-records-when-and-how-often-each-item-was-copied
-[T-73]: ../THREATS.md#t-73--another-bridge-under-the-same-label-gets-an-always-allow-within-the-unlock
-[T-75]: ../THREATS.md#t-75--a-former-holder-of-the-vault-keeps-the-seal-key
-[T-76]: ../THREATS.md#t-76--a-sealed-file-copied-to-another-folder
-[T-77]: ../THREATS.md#t-77--an-agent-fishes-for-values-through-missing-value-asks
-[T-78]: ../THREATS.md#t-78--a-value-reused-across-stages
-[T-79]: ../THREATS.md#t-79--an-agent-plants-a-value-it-supplies
-[T-80]: ../THREATS.md#t-80--a-sign-in-frame-of-another-site
-[T-81]: ../THREATS.md#t-81--a-same-user-program-brings-keypaste-forward-and-writes-rows-on-its-unlock-screen
-[T-8]: ../THREATS.md#t-8--only-the-requested-field-leaves-and-only-on-one-path
-[T-86]: ../THREATS.md#t-86--a-fields-type-changed-outside-this-computers-app
-[T-87]: ../THREATS.md#t-87--a-file-variable-served-to-a-run
-[T-88]: ../THREATS.md#t-88--a-reference-reaches-another-items-value
+[T-2]: ../THREATS.md#t-2
+[T-3]: ../THREATS.md#t-3
+[T-4]: ../THREATS.md#t-4
+[T-5]: ../THREATS.md#t-5
+[T-7]: ../THREATS.md#t-7
+[T-9]: ../THREATS.md#t-9
+[T-11]: ../THREATS.md#t-11
+[T-12]: ../THREATS.md#t-12
+[T-13]: ../THREATS.md#t-13
+[T-14]: ../THREATS.md#t-14
+[T-19]: ../THREATS.md#t-19
+[T-23]: ../THREATS.md#t-23
+[T-25]: ../THREATS.md#t-25
+[T-26]: ../THREATS.md#t-26
+[T-28]: ../THREATS.md#t-28
+[T-29]: ../THREATS.md#t-29
+[T-33]: ../THREATS.md#t-33
+[T-62]: ../THREATS.md#t-62
+[T-64]: ../THREATS.md#t-64
+[T-66]: ../THREATS.md#t-66
+[T-35]: ../THREATS.md#t-35
+[T-36]: ../THREATS.md#t-36
+[T-37]: ../THREATS.md#t-37
+[T-39]: ../THREATS.md#t-39
+[T-40]: ../THREATS.md#t-40
+[T-43]: ../THREATS.md#t-43
+[T-44]: ../THREATS.md#t-44
+[T-48]: ../THREATS.md#t-48
+[T-49]: ../THREATS.md#t-49
+[T-59]: ../THREATS.md#t-59
+[T-60]: ../THREATS.md#t-60
+[T-68]: ../THREATS.md#t-68
+[T-69]: ../THREATS.md#t-69
+[T-70]: ../THREATS.md#t-70
+[T-51]: ../THREATS.md#t-51
+[T-54]: ../THREATS.md#t-54
+[T-63]: ../THREATS.md#t-63
+[T-67]: ../THREATS.md#t-67
+[T-71]: ../THREATS.md#t-71
+[T-72]: ../THREATS.md#t-72
+[T-73]: ../THREATS.md#t-73
+[T-77]: ../THREATS.md#t-77
+[T-78]: ../THREATS.md#t-78
+[T-79]: ../THREATS.md#t-79
+[T-80]: ../THREATS.md#t-80
+[T-81]: ../THREATS.md#t-81
+[T-8]: ../THREATS.md#t-8
+[T-86]: ../THREATS.md#t-86
+[T-87]: ../THREATS.md#t-87
+[T-88]: ../THREATS.md#t-88

@@ -27,8 +27,7 @@ namespace Keypaste.Desktop.Clipboard;
 /// <b>What this closes and what it does not.</b> It closes first-party Clipboard History and Cloud
 /// Clipboard, and asks the managers that honour the nspasteboard.org types or Klipper's hint to skip
 /// the value. Other managers decide independently, RDP or Citrix redirection hands the value to
-/// another machine's history, and no marker stops a process reading the clipboard. THREATS.md T-19
-/// says so in those words.
+/// another machine's history, and no marker stops a process reading the clipboard.
 /// </para>
 /// <para>
 /// <b>This file is the only place a clipboard string enters this process.</b>
@@ -188,7 +187,7 @@ internal sealed class AvaloniaClipboard(Func<IClipboard?> system, Func<Task<ICli
 
     /// <inheritdoc/>
     /// <remarks>
-    /// The string Avalonia hands back cannot be wiped, which is the limit SECURITY.md already
+    /// The string Avalonia hands back cannot be wiped, which is the limit docs/security-model.md already
     /// states for a pasted password — it arrives whole in one immutable string whichever way it
     /// gets here. This narrows how many objects hold it, not how long the characters live.
     /// </remarks>

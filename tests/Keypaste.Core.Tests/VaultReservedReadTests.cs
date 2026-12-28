@@ -39,7 +39,7 @@ public sealed class VaultReservedReadTests : IDisposable
 
     /// <summary>
     /// 1.0.1 removed scoped tokens, but a vault 1.0.0 minted one in still opens and saves with the record whole, since a computer
-    /// still on 1.0.0 may verify it (SECURITY law 14): nothing reads it any more, and nothing drops it.
+    /// still on 1.0.0 may verify it: nothing reads it any more, and nothing drops it.
     /// </summary>
     [Fact]
     public void A_scoped_token_record_from_1_0_0_stays_whole_through_open_edit_and_save()

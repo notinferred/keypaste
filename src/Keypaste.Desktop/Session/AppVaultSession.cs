@@ -41,7 +41,7 @@ namespace Keypaste.Desktop.Session;
 /// <para>
 /// <b>It names no Avalonia type, and must not.</b> Everything below is testable with a
 /// <see cref="TimeProvider"/> and no application, no window and no display — which is where the
-/// security assertions live (CONTRIBUTING.md requires tests on the secret path). A dispatcher timer would have been fewer lines and
+/// security assertions live (docs/development.md requires tests on the secret path). A dispatcher timer would have been fewer lines and
 /// would have made the whole idle policy untestable.
 /// </para>
 /// </remarks>
@@ -372,7 +372,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <summary>keypaste's home, where the vault's claim is kept.</summary>
     internal string Home => _home;
 
-    /// <summary>The audit log's line this vault saw at its last save, read as it was unlocked so a save since does not move it, or null.</summary>
+    /// <summary>The log checkpoint read at unlock, if any, so later saves cannot move the comparison point.</summary>
     internal Core.Audit.AuditAnchor? AuditAnchorAtUnlock => _auditAnchorAtUnlock;
 
     /// <summary>
@@ -864,7 +864,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <remarks>
     /// Out of range clamps rather than throwing, and an unreadable settings file is handled by the
     /// caller passing nothing at all. Both roads lead to a number that locks; neither leads to a
-    /// vault that stays open because a file was malformed (SECURITY.md law 7).
+    /// vault that stays open because a file was malformed (docs/security-model.md law 7).
     /// </remarks>
     internal static TimeSpan Clamp(TimeSpan value) =>
         value < MinimumIdleTimeout ? MinimumIdleTimeout

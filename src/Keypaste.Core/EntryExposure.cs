@@ -20,12 +20,8 @@ public enum ExposureReach
 /// </summary>
 /// <remarks>
 /// <para>
-/// SECURITY.md law 2 says the default is deny. That is usually read as being about credentials, but
-/// entry names are themselves an asset — a complete inventory of a personal vault is what turns a
-/// vague request into a targeted one, even with no secret attached (law 5, THREATS.md T-4). So
-/// the listing surface gets the same treatment: <see cref="Default"/> covers the project variables
-/// the product is actually about, and anything wider has to be written down by a human in the MCP
-/// client's configuration.
+/// Item names alone can reveal the contents of a vault (THREATS.md T-4).
+/// <see cref="Default"/> limits discovery to project entries (docs/security-model.md law 2).
 /// </para>
 /// <para>
 /// <b>A pattern starting <c>tag:</c> selects entries by project membership</b>, read from their own

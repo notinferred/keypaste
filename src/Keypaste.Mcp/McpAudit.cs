@@ -27,9 +27,8 @@ internal readonly record struct Caller(bool Initialized, AuditClient Client, Imp
 /// <em>should</em> send it, so a call's own name is read there and the handshake's stands in for one that gives none.
 /// </para>
 /// <para>
-/// It also means law 3's "every access is logged with who" survives identity becoming optional:
-/// a client that says nothing is recorded as having said nothing, and <c>--client-label</c> gives
-/// the human a name of their own choosing that no connecting client can overwrite.
+/// The log records when a client gives no identity (docs/security-model.md law 3).
+/// A connecting client can't override the name the person supplies with <c>--client-label</c>.
 /// </para>
 /// </remarks>
 internal static class McpAudit

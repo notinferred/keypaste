@@ -660,7 +660,7 @@ internal sealed partial class KeePassInterop
         // Only the password is marked protected, matching KeePass's own default. The flag
         // controls in-memory protection and the KDBX inner-stream encryption of that field;
         // marking Title or URL protected would make the file open oddly in other KeePass
-        // clients for no security gain (SECURITY.md law 14, compatibility is sacred).
+        // clients for no security gain.
         bool protect = string.Equals(field, PwDefs.PasswordField, StringComparison.Ordinal);
         entry.Strings.Set(field, new ProtectedString(protect, value));
     }

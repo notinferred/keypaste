@@ -457,9 +457,7 @@ public static class AuditText
 
     /// <summary>What a passing check does not prove, said on every pass rather than never.</summary>
     /// <remarks>
-    /// Not over-claiming on green is the mirror of not crying wolf on red, and it is what makes the
-    /// answer worth anything to the person keypaste is for. THREATS.md T-5
-    /// carries the same two sentences.
+    /// Explain the limits even on success because a valid chain alone cannot prove that the log is complete.
     /// </remarks>
     public static IReadOnlyList<string> Limits { get; } =
     [

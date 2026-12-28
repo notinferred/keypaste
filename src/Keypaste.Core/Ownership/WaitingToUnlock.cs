@@ -95,9 +95,7 @@ public sealed record UnlockWait(string Token, UnlockWaitKind Kind, string Reques
 public sealed record UnlockWaitEnded(UnlockWait Request, UnlockWaitEnd End);
 
 /// <summary>
-/// Every request to a locked vault that waits for its unlock, an agent's, a terminal's or a browser's, which the unlock screen lists
-/// as Waiting to unlock: each up to <see cref="Expiry"/>, then refused and recorded in the audit log before its requester can read
-/// that it is gone (SECURITY.md law 3).
+/// Track unlock waits until the vault opens or <see cref="Expiry"/> passes. Report pending writes so the bridge knows who should record a refusal.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -493,7 +491,7 @@ public sealed class WaitingToUnlock
         }
     }
 
-    /// <summary>keypaste locked, closed or quit: every request is recorded and let go.</summary>
+    /// <summary>End outstanding waits when the app locks or quits, even if a refusal cannot be recorded.</summary>
     public void Lock() => End(_ => true, UnlockWaitEnd.Locked);
 
     private void ExpireDue()

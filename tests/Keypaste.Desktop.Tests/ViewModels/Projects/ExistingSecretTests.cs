@@ -122,8 +122,7 @@ public sealed class ExistingSecretTests : IDisposable
     }
 
     /// <summary>
-    /// The refusal SECURITY.md describes, from the screen's side: it is said while the form is open
-    /// and nothing is appended, rather than a different secret being stored quietly.
+    /// A refused paste must leave the password unchanged and explain why while the form is open.
     /// </summary>
     [Fact]
     public async Task A_paste_no_keyboard_could_have_typed_is_refused_and_says_so()

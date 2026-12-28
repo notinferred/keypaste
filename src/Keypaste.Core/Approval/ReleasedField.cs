@@ -1,22 +1,17 @@
 namespace Keypaste.Core.Approval;
 
 /// <summary>
-/// One field of one entry, released to an agent after a human said yes.
+/// One field released after approval or under a rule that permits it.
 /// </summary>
 /// <remarks>
 /// <para>
-/// This is the credential path's answer to <see cref="EntryName"/>, and it exists for the same
-/// reason. It carries the name of the field that was asked for and the characters of that field,
-/// and, for a TOTP code, how long it stays current; it has no other member — so "return ONLY the
-/// requested field value" is a property of the type system rather than of a code path somebody could
-/// later widen. It is deliberately <em>not</em> a <see cref="VaultEntry"/> with the other fields
-/// blanked (THREATS.md T-8).
+/// Returning just the requested field prevents the caller from serializing any other fields of the same item.
 /// </para>
 /// <para>
 /// The value is held in a <see cref="SecretBuffer"/> so it can be zeroed once the reply is written.
 /// The honest limit is the one <see cref="SecretBuffer"/> already states: the value reached this
 /// type as a <see cref="string"/> out of <see cref="VaultEntry"/>, and that copy cannot be
-/// cleared. This narrows the window; it is not in-memory secrecy, and SECURITY.md says so.
+/// cleared. This narrows the window; it is not in-memory secrecy, and docs/security-model.md says so.
 /// </para>
 /// </remarks>
 public sealed class ReleasedField : IDisposable

@@ -31,7 +31,7 @@ public sealed record RunArguments(
 /// <para>
 /// A command item or directory holding a control character, or anything
 /// <see cref="DisplayTextSanitizer"/> would change, is refused rather than scrubbed, so a person is
-/// only ever shown the text that runs (THREATS.md T-35). Names are compared case-insensitively on
+/// only ever shown the text that runs. Names are compared case-insensitively on
 /// every platform, as <see cref="EnvNameRules"/> compares them.
 /// </para>
 /// </remarks>

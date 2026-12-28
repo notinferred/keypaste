@@ -13,8 +13,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// What the owner's log says an agent was shown and what settled each request, over a real pipe with a real vault: each item by its
-/// UUID, exactly those the reply carries, and never a name or a value (SECURITY.md law 3).
+/// Check the IDs in the log against the items sent through the pipe because names alone can identify more than one item.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class ShownItemsTests : IDisposable

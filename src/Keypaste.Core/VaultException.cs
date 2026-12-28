@@ -4,7 +4,7 @@ namespace Keypaste.Core;
 /// <remarks>
 /// Every failure on the vault path surfaces as this type or a derived one. Nothing on that
 /// path returns a degraded result — an empty vault, a null entry, a silently unencrypted
-/// file — because a fail-open error path is how a credential leaks (SECURITY.md law 7).
+/// file — because a fail-open error path is how a credential leaks (docs/security-model.md law 7).
 /// </remarks>
 public class VaultException : Exception
 {
@@ -35,8 +35,8 @@ public class VaultException : Exception
 /// A vault is held in memory and written back whole, so a save made from a stale copy does not
 /// merge — it reverts. The reverted write leaves no history item either, because the entry it
 /// carried never existed in the saving process's tree, so there is nothing for KeePass to snapshot
-/// and nothing for KeePassXC's History tab to show. That is unrecoverable, and SECURITY.md law 7 is
-/// why it is an exception rather than a paragraph in SECURITY.md.
+/// and nothing for KeePassXC's History tab to show. That is unrecoverable, and docs/security-model.md law 7 is
+/// why it is an exception rather than a paragraph in docs/security-model.md.
 /// </para>
 /// <para>
 /// Distinct from <see cref="VaultException"/> so a caller can offer to reload rather than reporting

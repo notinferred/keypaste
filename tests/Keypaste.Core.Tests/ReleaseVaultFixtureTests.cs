@@ -2,7 +2,7 @@ using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>Today's Core opens, reads and saves the vaults each published release wrote (SECURITY.md law 14); ReleaseVaults/README.md says how each was made.</summary>
+/// <summary>Core opens and resaves each committed vault to catch changes that break older files. See ReleaseVaults/README.md.</summary>
 [Trait("Level", "Integration")]
 public sealed class ReleaseVaultFixtureTests : IDisposable
 {

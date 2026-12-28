@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PERMANENT COMPATIBILITY GATE — SECURITY.md law 14, for a vault unlocked with a key file.
+# Check that both apps can unlock a vault with a key file (docs/security-model.md law 14).
 #
 # verify-keepassxc-compat.sh proves a vault keypaste CREATES opens in KeePassXC,
 # verify-keepassxc-writeback.sh proves a vault keypaste MODIFIES still does,

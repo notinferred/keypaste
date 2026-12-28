@@ -390,7 +390,7 @@ public sealed class LogViewModelTests : IDisposable
         Assert.Contains(model.Verdict.Paragraphs, paragraph => paragraph.Contains("because no signature was checked", StringComparison.Ordinal));
     }
 
-    /// <summary>A log cut below the line the vault saw at its last save, emptied or deleted warns in Activity, naming what failed (T-5).</summary>
+    /// <summary>Activity warns when a missing or truncated log no longer reaches the vault's last verified checkpoint.</summary>
     [Fact]
     public void A_log_cut_below_the_vaults_anchor_emptied_or_deleted_warns_naming_what_failed()
     {

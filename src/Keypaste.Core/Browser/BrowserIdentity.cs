@@ -7,8 +7,7 @@ namespace Keypaste.Core.Browser;
 /// <param name="Caller">What the browser passes keypaste: a Chrome-family extension origin, or a Firefox add-on ID.</param>
 /// <param name="Store">Where that build is published, as a person reads it.</param>
 /// <remarks>
-/// The browser starts the host only for an extension its manifest allows, but any local process can start keypaste naming one
-/// of these, so an identity guards against a misconfigured manifest and is not proof of the caller (THREATS.md T-48).
+/// A local program can name any extension, so checking its ID detects a wrong manifest without authenticating the caller.
 /// </remarks>
 public sealed record BrowserIdentity(string Caller, string Store)
 {

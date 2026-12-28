@@ -1,12 +1,21 @@
 # keypaste documentation
 
-- [Help](help/README.md): using the keypaste app, one task per page, from installing it to sharing and backups.
-- [Developers](developers/README.md): connecting AI tools, a project's variables, CI, and the reference for the `keypaste` command.
+[Help](help/README.md) walks you through the app. [Developers](developers/README.md) covers the command, AI tools, project variables and CI. Read them online at [keypaste.com/help](https://keypaste.com/help/) and [keypaste.com/developers](https://keypaste.com/developers/).
 
-Both are also published at [keypaste.com/help](https://keypaste.com/help/) and [keypaste.com/developers](https://keypaste.com/developers/).
+## Security
 
-The full versions of some topics stay here: [the desktop app](desktop.md), [browser fill](browser-fill.md), [share links](share-links.md), [import](import.md), [approvals](approvals.md), [running agents safely](safe-agents.md) and [a normal .env, kept up to date](env-file.md). [Security features](security-features.md) says what each safeguard gives you, [What keypaste sends](network.md) lists every request it can make over the network, [SECURITY](../SECURITY.md) and [THREATS](../THREATS.md) set out what keypaste promises and what it can't prevent, and [What keypaste keeps in a KeePass file](kdbx.md) lists every field, tag and hidden key it writes or reads.
+- [Report a problem privately](../SECURITY.md#report-a-problem)
+- [Check a download](verify-a-download.md)
+- [How keypaste protects you](security-model.md) and [what can go wrong](../THREATS.md)
+- [Security features](security-features.md), [what goes online](network.md) and [what keypaste stores in a KeePass file](kdbx.md)
+
+## More detail
+
+- [Desktop app](desktop.md), [browser fill](browser-fill.md), [share links](share-links.md) and [import](import.md)
+- [Approvals](approvals.md), [running agents safely](safe-agents.md) and [automatic .env files](env-file.md)
 
 ## For contributors
 
-[Features](FEATURES.md), [Architecture](ARCHITECTURE.md), [Release](RELEASE.md) and the [desktop checklist](desktop-checklist.md) describe how keypaste is built, tested and released. [CONTRIBUTING](../CONTRIBUTING.md) covers verification and CI.
+- [Contributing](../CONTRIBUTING.md) and [code of conduct](../CODE_OF_CONDUCT.md)
+- [Development and testing](development.md), [features](FEATURES.md) and [architecture](ARCHITECTURE.md)
+- [Desktop checklist](desktop-checklist.md) and [releases](RELEASE.md)

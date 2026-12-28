@@ -25,7 +25,7 @@ internal interface IWindowsProcesses
 /// </summary>
 /// <remarks>
 /// The start asks to break away from the job. A job that allows no breakaway refuses that; the start is then made in the job only
-/// where the job would not end it, and is otherwise refused, so no app is left for the job to end (SECURITY.md law 7).
+/// where the job would not end it, and is otherwise refused, so no app is left for the job to end (docs/security-model.md law 7).
 /// </remarks>
 internal static class WindowsAppStart
 {

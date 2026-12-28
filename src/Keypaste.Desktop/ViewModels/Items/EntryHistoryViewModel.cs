@@ -16,10 +16,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// </para>
 /// <para>
 /// <b>History is read when somebody asks for it, not when they select an entry.</b>
-/// <see cref="Vault.ReadHistory"/> answers with every revision's fields, so each reading
-/// materialises every superseded password as a string the runtime will not let anyone wipe
-/// (THREATS.md T-18). Core's API has no narrower shape, so the cost is paid on the toggle and on
-/// each reveal rather than on every click in the list.
+/// Read history only on demand because <see cref="Vault.ReadHistory"/> materializes every previous password as a string the runtime cannot wipe.
 /// </para>
 /// <para>
 /// <b>An index is only good for the reading that produced it.</b> Every use

@@ -4,10 +4,8 @@ using Keypaste.Core.Home;
 namespace Keypaste.Core.Ownership;
 
 /// <summary>
-/// Signs each line that concerns the owner's vault with the vault's audit key while the vault is unlocked, between signed
-/// markers saying it was unlocked and locked; checks the log at unlock against the line the vault saw at its last save; and
-/// has each save keep the log's latest line as that anchor, unless the check failed and nobody has acknowledged it. A vault
-/// that holds no key is given one by its next save, never by a save of its own, and until then its lines say they are unsigned.
+/// Signs this vault's records while unlocked and checks the saved checkpoint at unlock. A save can leave that checkpoint unchanged.
+/// A vault without an audit key gets one at its next save. Until then its lines are unsigned.
 /// </summary>
 /// <remarks>
 /// Every writer of the log in this process signs through <see cref="AuditSigners"/>, so a line about this vault that another

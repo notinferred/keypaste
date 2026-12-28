@@ -2104,7 +2104,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         var status = Authority?.Status ?? new AuthorityStatus.Locked();
 
-        // Said at unlock, without Activity open: records the vault saw at its last save are missing from the log.
+        // Said at unlock, without Activity open: the log no longer reaches the vault's last verified checkpoint.
         if (Authority?.AuditAnchorCheck is { } anchor && Core.Audit.AuditText.Fails(anchor) && Authority.ClaimAnchorNews())
         {
             Say($"{Core.Audit.AuditText.Kept(anchor)} Activity, in Agents, says what failed.", stays: true);

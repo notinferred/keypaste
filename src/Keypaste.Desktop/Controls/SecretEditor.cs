@@ -42,7 +42,7 @@ namespace Keypaste.Desktop.Controls;
 /// </para>
 /// <para>
 /// <b>The honest limit.</b> Drawing text takes a <c>string</c>, so each frame drawn while the value shows makes one, as a reveal does, and
-/// keys and pastes arrive as strings (THREATS T-18).
+/// keys and pastes arrive as strings.
 /// </para>
 /// </remarks>
 internal sealed class SecretEditor : Control

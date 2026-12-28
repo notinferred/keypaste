@@ -11,8 +11,7 @@ using Keypaste.Infrastructure;
 namespace Keypaste.Desktop.ViewModels.Shell;
 
 /// <summary>
-/// The app's updates for one run: a check at launch and every 24 hours while Settings' Check for updates automatically is
-/// on, a download and every check T-67 lists as soon as a check finds a release, and the install, at Update now or at a quit.
+/// When automatic checks are enabled, check at launch and every 24 hours. Verify downloads before offering installation now or on quit.
 /// </summary>
 /// <remarks>
 /// Nothing installs at a quit unless <see cref="MayInstallAtQuit"/> says so, the one place that decides it; Update now
@@ -320,7 +319,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         return (true, confirmed, found.At + InstallAtQuitAfter);
     }
 
-    /// <summary>The CHANGELOG section of <paramref name="version"/>, its address built from the version alone (T-67).</summary>
+    /// <summary>Strip dots from the version to match the heading anchor GitHub generates in CHANGELOG.md.</summary>
     internal static Uri WhatsNewAddress(SemanticVersion version) =>
         new($"{ChangelogAddress}#{version.ToString().Replace(".", string.Empty, StringComparison.Ordinal)}");
 

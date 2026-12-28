@@ -4,8 +4,7 @@ using Keypaste.Core.Requests;
 namespace Keypaste.Core.Launch;
 
 /// <summary>
-/// Finds the exact program and directory an agent's run will use, before anybody is asked, so what a
-/// person approves is what starts (THREATS.md T-35).
+/// Resolve the program and directory before asking so the prompt can show the intended target.
 /// </summary>
 /// <remarks>
 /// <para>

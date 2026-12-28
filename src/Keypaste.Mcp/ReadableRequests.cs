@@ -7,7 +7,7 @@ namespace Keypaste.Mcp;
 
 /// <summary>
 /// Lets a tool answer a call the SDK can't read, which it would otherwise end before any tool runs, and so without the line every
-/// request for a value leaves (SECURITY.md law 3).
+/// request for a value leaves (docs/security-model.md law 3).
 /// </summary>
 /// <remarks>
 /// What the caller says of itself, in <c>_meta</c>, is left out where it can't be read. What it asks for is never mended: the call is

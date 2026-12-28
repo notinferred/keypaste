@@ -15,7 +15,7 @@ namespace Keypaste.Core.Ipc;
 /// socket and leaves its file mode to the umask, the listener refuses a peer running as another user
 /// when it accepts it and a client refuses a listener running as another user when it connects.
 /// That is one code path, no
-/// <c>System.IO.Pipes.AccessControl</c> dependency and no hand-rolled <c>PipeSecurity</c> (SECURITY.md law 9).
+/// <c>System.IO.Pipes.AccessControl</c> dependency and no hand-rolled <c>PipeSecurity</c> (docs/security-model.md law 9).
 /// </para>
 /// <para>
 /// <b>On Unix the socket sits in each process's <c>TMPDIR</c></b>, so a process with another

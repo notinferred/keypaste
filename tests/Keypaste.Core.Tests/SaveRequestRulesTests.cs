@@ -8,8 +8,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// The rules for an agent's request to save a value it supplies (THREATS.md T-79): its shape, and that it is put to the person every
-/// time, whatever the agent rules allow and whatever the person answered before; an Always allow from a channel saves only this once.
+/// Check agent-supplied values and distinguish permission to save a new key from permission to replace an existing one.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class SaveRequestRulesTests : IDisposable

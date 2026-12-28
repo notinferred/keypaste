@@ -8,7 +8,7 @@ Three rules decide every entry below:
 2. **Another app's name before a new one.** Where an established app already names something, such as KeePassXC's `otp` field or KeePass2Android's `KP2A_URL_1`, keypaste writes that name and does not invent its own.
 3. **keypaste-only data is hidden data under one prefix.** What only keypaste needs is kept in KDBX custom data, which KeePass apps keep without showing, under keys beginning `keypaste.`. A name other apps might share is proposed to them first, and never invented alone under a new prefix ([below](#proposing-shared-names)).
 
-keypaste reads and writes the KDBX 4 format through KeePassLib and writes no format of its own ([security law 6](../SECURITY.md#security-laws)). Every file keypaste writes opens in KeePassXC 2.7 or later ([law 14](../SECURITY.md#security-laws)), which CI checks against the real KeePassXC.
+keypaste reads and writes the KDBX 4 format through KeePassLib and writes no format of its own ([security law 6](security-model.md#security-laws)). CI checks files keypaste writes with real KeePassXC 2.7 or later ([law 14](security-model.md#security-laws)).
 
 ## File version
 

@@ -584,41 +584,66 @@ validate_projects() {
 # than becoming true by being written down.
 readonly FLOOR_PATTERNS="glibc [0-9]+\.[0-9]+|macOS [0-9]+(\.[0-9]+)? or (later|newer)|Windows [0-9]+ or (later|newer)"
 
-# A superseded or withdrawn release that carried defects keeps an upgrade notice on the pages recorded for its
-# component - naming the version and at least one of the things it does - because the people still running it are the
-# only ones the disclosure was ever for, and they are the ones a flip silently drops. current is the advertised
-# version, which carries its defects in its own block, or empty when every release is withdrawn.
+# A link is enough for past defects. While a withdrawal is active, SECURITY must warn readers directly too.
+# The definition has no severity flag, so treat every active withdrawal as potentially security-related.
 validate_upgrade_notices() {
-  local def="$1" root="$2" component="$3" current="$4" notice_pages superseded page phrase found
-  notice_pages="$(json_array "$def" ".components.\"$component\".upgrade_notice_on")"
-  while IFS= read -r superseded; do
-    [ -n "$superseded" ] || continue
-    [ "$superseded" = "$current" ] && continue
-    for page in $notice_pages; do
-      [ -f "$root/$page" ] || { note "no page at $page to carry the $superseded upgrade notice"; continue; }
-      grep -qF -- "$superseded" "$root/$page" \
-        || { note "$page no longer names $superseded, which people are still running and which is still broken"; continue; }
-      found=0
-      # shellcheck disable=SC2016 # the jq program names its own $variables
-      while IFS= read -r phrase; do
-        [ -n "$phrase" ] || continue
-        grep -qF -- "$phrase" "$root/$page" && { found=1; break; }
-      done <<PHRASES
-$(jqr --arg v "$superseded" '[.published[] | select(.version == $v)] | last | (.known_defects // []) | .[].phrase' "$def")
-PHRASES
-      [ "$found" -eq 1 ] \
-        || note "$page names $superseded and none of what it does, which is a version number and not a warning"
+  local def="$1" root="$2" current="$3" pages active version page
+  pages="$(jqr '[.components[].upgrade_notice_on[]?] | unique | .[]' "$def")"
+  # A withdrawn stable version stays ahead of the fallback until a replacement ships.
+  # With no fallback, use each component's highest stable release as all-withdrawn.jq does.
+  local withdrawals
+  withdrawals="$(cat <<'JQ'
+    def number: split(".") | map(tonumber);
+    [.published[] | select(.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))]
+    | if $current == "" then group_by(.component) | map(max_by(.version | number))
+      else map(select((.version | number) > ($current | split("-")[0] | number))) end
+    | map(select(.advertised == false and (.known_defects | length) > 0) | .version) | unique[]
+JQ
+)"
+  active="$(jqr --arg current "$current" "$withdrawals" "$def")" \
+    || { note "could not determine which withdrawals need a warning"; return; }
+  while IFS= read -r version; do
+    [ -n "$version" ] && [ "$version" != "$current" ] || continue
+    if grep -qxF -- "$version" <<< "$active"; then
+      check_warning "$def" "$root" "$version" SECURITY.md
+    fi
+    for page in $pages; do
+      if [ "$page" = SECURITY.md ]; then
+        awk '/^## / { updates = ($0 == "## Keep keypaste updated") }
+             updates && /\[[^]]+\]\(CHANGELOG\.md\)/ { linked = 1 }
+             END { exit !linked }' "$root/$page" \
+          || note "$page no longer links to the changelog from its upgrade notice"
+        page=CHANGELOG.md
+      fi
+      check_warning "$def" "$root" "$version" "$page"
     done
   done <<EOF
 $(jqr '[.published[] | select((.known_defects // []) | length > 0) | .version] | unique | .[]' "$def")
 EOF
 }
 
+# Keep the version and a recorded defect together so a heading alone cannot pass for a warning.
+check_warning() {
+  local def="$1" root="$2" version="$3" page="$4" version_pattern phrase
+  # A warning for 0.2.0-rc.1 or 0.2.01 cannot stand in for one for 0.2.0.
+  version_pattern="(^|[^0-9.])${version//./[.]}($|[^[:alnum:].+-]|[.]([[:space:]]|$))"
+  [ -f "$root/$page" ] || { note "no page at $page to carry the $version upgrade notice"; return; }
+  grep -qE -- "$version_pattern" "$root/$page" \
+    || { note "$page no longer names $version, which people are still running and which is still broken"; return; }
+  while IFS= read -r phrase; do
+    [ -n "$phrase" ] || continue
+    if grep -E -- "$version_pattern" "$root/$page" | grep -F -- "$phrase" >/dev/null; then return; fi
+  done <<PHRASES
+$(jqr --arg v "$version" "[.published[] | select(.version == \$v) | .known_defects[]?.phrase] | unique[]" "$def")
+PHRASES
+  note "$page names $version and none of what it does, which is a version number and not a warning"
+}
+
 # With every release withdrawn the pages that carried a download name none and send readers to a source build: each
 # carries <!-- install:source --> and no other install block, names no published origin, and still warns the people
 # running a withdrawn release. The OS floors go unchecked, since no page offers a package that has one.
 validate_source_only_documents() {
-  local def="$1" root="$2" page block origin component
+  local def="$1" root="$2" page block origin
   for page in $(jqr '[.components[].targets[].advertised_on // [] | .[]] | unique | .[]' "$def"); do
     [ -f "$root/$page" ] || { note "no page at $page, which carried the download"; continue; }
     grep -qF -- "<!-- install:source -->" "$root/$page" \
@@ -633,9 +658,7 @@ EOF
       if grep -qF -- "$origin" "$root/$page"; then note "$page names $origin, though every release is withdrawn"; fi
     done
   done
-  for component in $(jqr '.components | keys[]' "$def"); do
-    validate_upgrade_notices "$def" "$root" "$component" ""
-  done
+  validate_upgrade_notices "$def" "$root" ""
 }
 
 validate_documents() {
@@ -860,9 +883,8 @@ EOF
 $(grep -oE '<!-- defects:[^ ]+ -->' "$root/$page" 2>/dev/null | sed -E 's/^<!-- defects:(.*) -->$/\1/' || true)
 EOF
     done
-
-    validate_upgrade_notices "$def" "$root" "$defect_component" "$version"
   fi
+  validate_upgrade_notices "$def" "$root" "$version"
 
   # The advertised version has its own changelog section, matched as a whole line. `## 0.2.0` being
   # a substring of `## 0.2.0-rc.1` is exactly the confusion this contract exists to prevent.
@@ -1543,6 +1565,7 @@ FAKE="$WORK/root"
 mkdir -p "$FAKE/.github/workflows"
 cp "$BASELINE" "$FAKE/release-targets.json"
 cp CHANGELOG.md SECURITY.md "$PROPS" Directory.Packages.props "$FAKE/"
+cp "$FAKE/CHANGELOG.md" "$WORK/baseline-changelog.md"
 mkdir -p "$FAKE/docs"
 cp docs/RELEASE.md docs/desktop.md "$FAKE/docs/"
 cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
@@ -1816,20 +1839,48 @@ expect_repo_refusal "advertised-newer-release-listed-first" "no '## 99.0.0' sect
   "$(mutate advertised-newer-release-listed-first '.published = [(.published[] | select(.advertised == true)) | .version = "99.0.0"] + .published')" \
   "$FAKE"
 
-# An upgrade notice that keeps the version number and drops what the version does is a changelog
-# entry, not a warning, so it is refused as one. The defect is supplied by the fixture for the same
-# reason as above, and because breaking ONE phrase on the page would prove nothing - the rule asks
-# for at least one, so the other four would still satisfy it.
+# A warning nobody can find from the policy is missing, even when its wording is intact.
+sed_inplace 's/(CHANGELOG\.md)/(README.md)/g' "$FAKE/SECURITY.md"
+expect_repo_refusal "upgrade-notice-unlinked" "no longer links to the changelog" \
+  "$FAKE/release-targets.json" "$FAKE"
+cp SECURITY.md "$FAKE/SECURITY.md"
+
+# Give the release a heading, but attach its warning only to a release candidate.
+sed_inplace 's/0\.2\.0/0.2.0-rc.1/g' "$FAKE/CHANGELOG.md"
+printf '\n## 0.2.0\n' >> "$FAKE/CHANGELOG.md"
+expect_repo_refusal "upgrade-notice-for-another-release" "names 0.2.0 and none of what it does" \
+  "$FAKE/release-targets.json" "$FAKE"
+cp "$WORK/baseline-changelog.md" "$FAKE/CHANGELOG.md"
+
+# A changelog heading alone cannot warn anyone. Supply a defect the changelog never mentions,
+# since removing only one phrase would leave the other defects to satisfy the check.
 expect_repo_refusal "upgrade-notice-without-the-defect" "a version number and not a warning" \
   "$(mutate upgrade-notice-without-the-defect '(.published[] | select(.version == "0.1.0") | .known_defects) = [{"id":"F.X","phrase":"this warning was never written down"}]')" \
   "$FAKE"
 
 # And the notice disappearing altogether. People who installed the broken version are the only ones
 # the disclosure was ever for, and they are exactly who a flip drops silently.
-sed_inplace 's/0\.1\.0/0.1.9/g' "$FAKE/SECURITY.md"
+sed_inplace 's/0\.1\.0/0.1.9/g' "$FAKE/CHANGELOG.md"
 expect_repo_refusal "upgrade-notice-deleted" "which people are still running and which is still broken" \
   "$FAKE/release-targets.json" "$FAKE"
+cp "$WORK/baseline-changelog.md" "$FAKE/CHANGELOG.md"
+
+# With a fallback still advertised, a candidate's warning or a bare version cannot cover the withdrawn app.
+ROLLBACK="$(mutate rollback '.published += [(.published[] | select(.component == "app" and .version == "1.0.0")
+  | .version = "1.0.9" | .advertised = false | .known_defects = [{"phrase":"this version exposes notes"}])]')"
+printf '\n1.0.9 is withdrawn because this version exposes notes.\n' >> "$FAKE/CHANGELOG.md"
+printf '\n1.0.9 is withdrawn.\n1.0.9-rc.1 is withdrawn because this version exposes notes.\n' >> "$FAKE/SECURITY.md"
+expect_repo_refusal "rollback-without-direct-warning" "SECURITY.md names 1.0.9 and none of what it does" "$ROLLBACK" "$FAKE"
+printf '\n1.0.9 is withdrawn because this version exposes notes.\n' >> "$FAKE/SECURITY.md"
+PROBLEMS=()
+validate_documents "$ROLLBACK" "$FAKE" || true
+if [ ${#PROBLEMS[@]} -gt 0 ]; then
+  printf '::error::  %s\n' "${PROBLEMS[@]}"
+  die "a withdrawal with a fallback and both warnings was refused"
+fi
+echo "  accepted: withdrawal with a fallback and both warnings"
 cp SECURITY.md "$FAKE/SECURITY.md"
+cp "$WORK/baseline-changelog.md" "$FAKE/CHANGELOG.md"
 
 # Every release withdrawn: each component's highest release unadvertised and carrying its defect, as RELEASE.md's step 1
 # leaves it. The pages then offer a source build alone and still warn the people running the withdrawn release.
@@ -1848,21 +1899,25 @@ Every release is withdrawn. <!-- install:source --> Build from source.
 WITHDRAWN_NOTICE='1.0.0 is withdrawn: this withdrawn build loses the vault.'
 
 # A page that still offers the withdrawn download is refused, though nothing else about the state is wrong.
-printf '\n%s\n' "$WITHDRAWN_NOTICE" >> "$FAKE/SECURITY.md"
+printf '\n%s\n' "$WITHDRAWN_NOTICE" >> "$FAKE/CHANGELOG.md"
 expect_repo_refusal "withdrawn-and-the-page-still-offers-it" "a download, though every release is withdrawn" "$WITHDRAWN" "$FAKE"
 printf '%s' "$SOURCE_ONLY_PAGE" | sed 's/<!-- install:source -->//' > "$FAKE/docs/install.md"
 expect_repo_refusal "withdrawn-and-no-source-block" "has no <!-- install:source --> block" "$WITHDRAWN" "$FAKE"
 # Without the fixture's notice, which a repository whose releases are all withdrawn carries already.
-grep -vxF -- "$WITHDRAWN_NOTICE" SECURITY.md > "$FAKE/SECURITY.md" || true
+grep -vxF -- "$WITHDRAWN_NOTICE" "$WORK/baseline-changelog.md" > "$FAKE/CHANGELOG.md" || true
 printf '%s' "$SOURCE_ONLY_PAGE" > "$FAKE/docs/install.md"
 expect_repo_refusal "withdrawn-and-no-notice" "a version number and not a warning" "$WITHDRAWN" "$FAKE"
 printf '%s\nhttps://dl.keypaste.com/v1.0.0/\n' "$SOURCE_ONLY_PAGE" > "$FAKE/docs/install.md"
 expect_repo_refusal "withdrawn-and-an-origin-named" "though every release is withdrawn" "$WITHDRAWN" "$FAKE"
 printf '%s' "$SOURCE_ONLY_PAGE" > "$FAKE/docs/install.md"
 
-# And the state itself is accepted: the definition, and pages that hold to it. A refusal here is the defect D.15 found,
-# withdrawing the only release with nowhere for the pages to go.
+# The policy must warn people even when the changelog already does.
+printf '\n%s\n' "$WITHDRAWN_NOTICE" >> "$FAKE/CHANGELOG.md"
+sed_inplace '/1\.0\.0/d' "$FAKE/SECURITY.md"
+expect_repo_refusal "withdrawn-and-only-a-link" "SECURITY.md no longer names 1.0.0" "$WITHDRAWN" "$FAKE"
 printf '\n%s\n' "$WITHDRAWN_NOTICE" >> "$FAKE/SECURITY.md"
+
+# With the warning in both places, the last download can be withdrawn safely.
 PROBLEMS=()
 validate_definition "$WITHDRAWN" || true
 validate_documents "$WITHDRAWN" "$FAKE" || true
@@ -1872,8 +1927,9 @@ if [ ${#PROBLEMS[@]} -gt 0 ]; then
 fi
 echo "  accepted: every release withdrawn, with pages that offer only a source build"
 PROBLEMS=()
-cp SECURITY.md "$FAKE/SECURITY.md"
+cp "$WORK/baseline-changelog.md" "$FAKE/CHANGELOG.md"
 cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
+cp SECURITY.md "$FAKE/SECURITY.md"
 
 # ---------------------------------------------------------------------------
 # 7. NEGATIVE CONTROL. The check that stops an empty matrix reporting success, removed.
@@ -1980,11 +2036,11 @@ if [ -z "${KEYPASTE_MATRIX_WITHDRAWN_RUN:-}" ]; then
   jq "${WITHDRAW_EVERY_RELEASE//this withdrawn build loses the vault/$whole_phrase}" "$WITHDRAWN_REPO/release-targets.json" > "$WORK/withdrawn-repo.json"
   mv "$WORK/withdrawn-repo.json" "$WITHDRAWN_REPO/release-targets.json"
   printf '%s' "$SOURCE_ONLY_PAGE" > "$WITHDRAWN_REPO/docs/install.md"
-  printf '\n%s\n' "$WITHDRAWN_NOTICE" >> "$WITHDRAWN_REPO/SECURITY.md"
+  printf '\n%s\n' "$WITHDRAWN_NOTICE" >> "$WITHDRAWN_REPO/CHANGELOG.md"
   jq -r --arg p "$whole_phrase" '[.published[] | select(.known_defects == [{"id":"F.X","phrase":$p}]) | .version] | unique | .[]' \
     "$WITHDRAWN_REPO/release-targets.json" | while IFS= read -r withdrawn; do
     printf '\n%s is withdrawn: %s.\n' "$withdrawn" "$whole_phrase"
-  done >> "$WITHDRAWN_REPO/SECURITY.md"
+  done | tee -a "$WITHDRAWN_REPO/SECURITY.md" >> "$WITHDRAWN_REPO/CHANGELOG.md"
   (cd "$WITHDRAWN_REPO" && KEYPASTE_MATRIX_WITHDRAWN_RUN=1 bash scripts/verify-release-matrix.sh) > "$WORK/withdrawn-run.log" 2>&1 \
     || { grep -E '::error' "$WORK/withdrawn-run.log" >&2 || true; die "the script fails with every release withdrawn"; }
   echo "  the script and its fixtures pass with every release withdrawn"

@@ -165,7 +165,7 @@ public sealed class ProjectVerbTests
         harness.Prompt.Enqueue(Master, "second");
         harness.Run("project", "set", "billing", "TOKEN", "--vault", harness.VaultPath);
 
-        // The retention is stated where it happens, not only in SECURITY.md — a user rotating a
+        // The retention is stated where it happens, not only in docs/security-model.md — a user rotating a
         // leaked credential needs to know the old one is still in the file.
         Assert.Contains("Updated TOKEN on env/billing/TOKEN (previous value kept in item history)", harness.Err, StringComparison.Ordinal);
 

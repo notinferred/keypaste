@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the KDBX fixture that scripts/verify-keepassxc-compat.sh checks against a real
-# KeePassXC (SECURITY.md law 14).
+# KeePassXC (docs/security-model.md law 14).
 #
 # This drives the SHIPPED keypaste binary, so the gate also covers argument parsing, group-path
 # splitting, the non-echoing prompt's redirected-stdin path, init's confirm-twice loop, and set's

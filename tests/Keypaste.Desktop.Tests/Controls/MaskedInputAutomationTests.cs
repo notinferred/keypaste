@@ -23,11 +23,7 @@ namespace Keypaste.Desktop.Tests.Controls;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Without this test, THREATS.md T-22's mitigation, <c>MaskedInput</c>, had only
-/// <c>OnCreateAutomationPeer</c> as evidence. An implementation
-/// detail is not evidence — <c>TextBox</c> would have published the password one keystroke at a
-/// time through <c>TextBoxAutomationPeer.Value</c>, and the thing that stops it here is a choice
-/// somebody could undo in one line.
+/// Check the actual accessibility readout because replacing <c>MaskedInput</c> with an ordinary text box could expose typed characters.
 /// </para>
 /// <para>
 /// <b><see cref="RevealedValueTests"/> could not stand in for this.</b> It covers a different
@@ -118,9 +114,8 @@ public sealed class MaskedInputAutomationTests
     });
 
     /// <summary>
-    /// A paste arrives as the whole password in one <c>TextInputEventArgs.Text</c>, which is the
-    /// shape SECURITY.md records as the honest limit of this control. It must not become a longer
-    /// string on the automation bus either.
+    /// A paste delivers the whole password in one <c>TextInputEventArgs.Text</c>.
+    /// The control must keep it out of accessibility readouts (THREATS.md T-22).
     /// </summary>
     [Fact]
     public Task No_automation_surface_carries_a_pasted_password() => HeadlessSession.On(() =>
@@ -485,10 +480,7 @@ public sealed class MaskedInputAutomationTests
         });
 
     /// <summary>
-    /// The control this one exists instead of: a <c>TextBox</c> tells the accessibility bus its text
-    /// through its value pattern, which T-22's opening sentence names and is asserted here rather
-    /// than quoted. Since Avalonia 12.1.5 the pattern masks it only while <c>PasswordChar</c> is set
-    /// and the password is not revealed.
+    /// Check the value pattern because a <c>TextBox</c> can publish its text when the password is revealed or <c>PasswordChar</c> is unset.
     /// </summary>
     [Fact]
     public Task A_value_exposing_control_in_its_place_fails_the_check() => HeadlessSession.On(() =>
@@ -504,8 +496,7 @@ public sealed class MaskedInputAutomationTests
     });
 
     /// <summary>
-    /// The half a value pattern does not cover: a control that draws the secret publishes it as
-    /// the automation <i>name</i>. T-22's amendment, on the master-password side.
+    /// Check the automation name separately because it can expose text even when the value pattern is empty.
     /// </summary>
     [Fact]
     public Task A_text_block_drawing_the_password_fails_the_check() => HeadlessSession.On(() =>

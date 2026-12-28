@@ -14,9 +14,8 @@ namespace Keypaste.Core.Audit;
 /// <b>This is a precondition, not observability.</b> If a line cannot be written the call it
 /// describes must be refused — otherwise breaking the logger becomes the way to obtain access that
 /// leaves no trace, and an attacker's first move is to fill the disk or remove write permission.
-/// SECURITY.md law 3 requires every access to be logged and law 7 requires every error path to
-/// deny; together they mean no record, no disclosure. Callers are expected to honour that, and
-/// THREATS.md T-6 states it as a property of the product.
+/// The app records a release before sending it (docs/security-model.md laws 3 and 7).
+/// A record alone cannot confirm that the reply arrived (THREATS.md T-6).
 /// </para>
 /// <para>
 /// <b>What "append-only" claims.</b> This class only ever adds records, one whole record at a time, at the
@@ -69,7 +68,7 @@ public sealed class AuditLog : IDisposable
     /// <remarks>
     /// Two appenders are kept apart by the sidecar lock every keypaste appender takes, not by the size
     /// of a write. The cap bounds the readers instead, since anything running as the person can write
-    /// the file (THREATS.md assumption 1): the writer reads <see cref="TailWindowBytes"/> back to find
+    /// the file (THREATS.md T-5): the writer reads <see cref="TailWindowBytes"/> back to find
     /// the line a record links to, and the verifier buffers no line past four times the cap. It
     /// matches the 64 KiB the owner reads a request under, which lets a run's line name about a
     /// thousand items. A record over it is rewritten without its items' IDs, which its entries name too, then without the agent's reason, then
@@ -589,9 +588,8 @@ public sealed class AuditLog : IDisposable
     /// <para>
     /// <b>The alternative was worse.</b> Refusing to append when the file does not end in a record
     /// makes one appended byte — a blank line from an editor, an <c>echo</c> — a permanent denial of
-    /// every credential request. Under assumption 1 that hands an attacker a cheaper lever than the
-    /// one it was meant to close, and the honest response to a line keypaste did not write is to
-    /// record around it and let the verifier report it.
+    /// every credential request. Another program running as the same user can append that byte (THREATS.md T-5).
+    /// Keep writing records and let the verifier report the unexpected line.
     /// </para>
     /// <para>
     /// <b>Only two things reach <see cref="AuditChain.Genesis"/>:</b> a file with no chained line in
