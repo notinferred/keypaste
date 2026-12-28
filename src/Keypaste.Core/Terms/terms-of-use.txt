@@ -3,7 +3,7 @@
 // Blank lines and lines starting with // are skipped. The first two lines shown are the title and version.
 // After that, lines starting with ## and a space are headings. The rest are paragraphs.
 Terms of use
-Version 2026-12-27
+Version 2026-12-28
 
 These terms are between you and Dan I Ochoa Barrios, doing business as keypaste ("we"). By using our services, you agree to them.
 

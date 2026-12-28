@@ -173,11 +173,17 @@ public sealed class SiteIconsTests
         {
             scroll.Offset = new Vector(0, page * scroll.Viewport.Height);
             shell.Window.UpdateLayout();
-            Until(() =>
+            // The limit is a minute's, so two minutes of the library's own clock are enough however long each look takes here.
+            var ends = library.Clock.GetUtcNow() + TimeSpan.FromMinutes(2);
+            RenderedShell.Drain();
+
+            while (!OnScreen(list).All(tile => tile.SiteIcon is not null))
             {
+                Assert.True(library.Clock.GetUtcNow() < ends, $"page {page} still waits for an icon");
                 library.Clock.Advance(TimeSpan.FromMilliseconds(250));
-                return OnScreen(list).All(tile => tile.SiteIcon is not null);
-            });
+                Thread.Sleep(5);
+                RenderedShell.Drain();
+            }
         }
 
         Assert.Equal(1_001, library.Asked.Count);

@@ -1,101 +1,60 @@
-<h1 align="center">
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/keypaste-wordmark-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/keypaste-wordmark-light.svg">
-    <img alt="keypaste" src="assets/brand/keypaste-wordmark-light.svg" width="240">
+    <img alt="keypaste" src="assets/brand/keypaste-wordmark-light.svg" width="260">
   </picture>
-</h1>
-
-<p align="center"><b>One place for all your access, on a KeePass file you own.</b><br>Logins, API keys and project values, for you and the AI agents you work with.</p>
-
-<p align="center">
-  <a href="https://keypaste.com/download/">Download</a> |
-  <a href="docs/">Docs</a> |
-  <a href="docs/security-features.md">Security features</a> |
-  <a href="https://keypaste.com">Website</a>
 </p>
 
+<p align="center"><b>One place for all your access, on a KeePass file you own.</b></p>
+
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="keypaste is released under the AGPL-3.0 license."></a>
+  <a href="https://keypaste.com/download/">Download</a> ·
+  <a href="docs/help/README.md">Help</a> ·
+  <a href="docs/README.md">Docs</a> ·
+  <a href="SECURITY.md">Security</a> ·
+  <a href="CHANGELOG.md">What's new</a> ·
+  <a href="https://keypaste.com">Website</a> ·
+  <a href="LICENSE">AGPL-3.0</a>
 </p>
 
-<p align="center"><img src="docs/demo/keypaste-demo.gif" width="720" alt="./deploy.sh stops because STRIPE_KEY is not set. An agent asks keypaste for it; on keypaste's card you type the value and choose Save, and on the next card you let the agent run ./deploy.sh once with it. The agent never sees the value."></p>
+<p align="center"><img src="assets/screenshots/items-dark.png" width="900" alt="keypaste's main window: projects and folders on the left, a list of items, and a GitHub login open with its one-time code and who used it"></p>
 
-## Introduction
+Your passwords are in one app, your API keys are in `.env` files, and your AI agent can read those files. keypaste keeps them all in one vault on your computer, and you decide what each agent can use.
 
-keypaste is a password manager for your logins, API keys and project values. They live in one KeePass (KDBX) file on your computer, with no account, and KeePassXC opens the same file. One app fills your logins in the browser, writes a project's values to the `.env` your program loads, sends an item through a link that opens a set number of times, and answers the AI agents you connect.
+## What you get
 
-## Features
+| Feature | What it does |
+|---|---|
+| **A vault you own** | One KeePass file, with no account. KeePassXC opens it too. |
+| **Logins in your browser** | Fill logins and one-time codes in [Chrome](https://chromewebstore.google.com/detail/keypaste/kabnajpeogcbndlfgibmhiichfkgpdla), [Edge](https://microsoftedge.microsoft.com/addons/detail/fnecgepocmpbfaplbgmoolfkaphlbfpc) and [Firefox](https://addons.mozilla.org/firefox/addon/keypaste/). |
+| **Keys for every environment** | See dev, staging and production side by side, and write the `.env` your program loads. |
+| **Share links** | Send a login or key through a link that opens only as often as you allow, then expires. |
 
-### Your vault
+## Your agent asks. You decide.
 
-Your secrets stay in a file you own, readable by any KeePass app.
+<p align="center"><img src="assets/screenshots/approval-dark.png" width="460" alt="Claude Code asks to use a project's dev keys to run one command, with Deny, Allow once and Always allow"></p>
 
-- **[A standard KeePass file](docs/kdbx.md)**: KDBX 4, with no account or cloud. keypaste writes no cryptography of its own, and CI checks every file it writes against KeePassXC.
-- **Unlock your way**: a master password, a key file, a YubiKey (not yet tested on a physical key), or Touch ID and Windows Hello after the first unlock.
-- **Items, folders and saved searches**: templates for each kind of item, custom fields, attachments, tags, one-time codes, and one search from the title bar or any app.
-- **History, Trash and backups**: restore an earlier value, recover a deleted item, and restore a backup from the unlock screen.
-- **[Import](docs/import.md)**: from KeePass and other password managers, with a plan you can edit first.
-- **Security report**: weak, reused or expiring passwords, and secrets left in notes.
+When Claude Code, Codex or Cursor needs a key, keypaste shows you who is asking, for what and why. You can let development keys through and keep production out of reach. Every request is in a log on your computer.
 
-### Browser fill
+It also works with Claude Desktop, VS Code, Gemini CLI and Devin. [Connect your AI tools](docs/help/connect-an-ai-tool.md)
 
-- **[Logins in your browser](docs/browser-fill.md)**: keypaste's extension for [Chrome](https://chromewebstore.google.com/detail/keypaste/kabnajpeogcbndlfgibmhiichfkgpdla), [Edge](https://microsoftedge.microsoft.com/addons/detail/fnecgepocmpbfaplbgmoolfkaphlbfpc) and [Firefox](https://addons.mozilla.org/firefox/addon/keypaste/) fills the login you pick.
-- **Set up for you**: the app connects browser fill in each browser where the extension is installed.
+## Install
 
-### Projects
+| System | How |
+|---|---|
+| **macOS** | [Download](https://keypaste.com/download/) or `brew install --cask notinferred/keypaste/keypaste` |
+| **Windows** | [Download](https://keypaste.com/download/) or use [Scoop](docs/install.md#windows) |
+| **Linux** | [Download](https://keypaste.com/download/) or use [apt and dnf](docs/install.md#linux) |
 
-A project's variables are fields on items tagged for that project, so a value lives once in your vault.
+Each one includes the `keypaste` command. [Every way to install](docs/install.md)
 
-- **Stages**: dev, staging and production values for each variable, side by side in one table.
-- **[Write a `.env`](docs/cli/project.md)**: `keypaste project export demo --reveal` writes a stage's values to the `.env` your program loads.
-- **[Import a `.env`](docs/cli/project.md)**: bring an existing file's values into keypaste, checked before anything is saved, and choose whether the file stays.
+## Read more
 
-### AI agents ask, you answer
-
-- **[Connect your AI tools](docs/mcp.md)**: Claude Code, Codex, Cursor, Claude Desktop, VS Code, Gemini CLI and Devin, from the app or `keypaste setup`.
-- **[You answer each request](docs/approvals.md)**: an agent asks for a value by name, and keypaste asks you, unless a setting of yours already answers. Each project, environment or item answers Without asking, Asks or Never, for all agents or for one.
-- **Allow until you lock**: Always allow lasts until the vault locks, unless you choose another end.
-- **Values kept out of the chat**: a value the vault lacks you type in keypaste, which saves it in your vault. The agent isn't given it, but can use it or ask for it later, under your settings.
-- **[A local log](docs/audit-log.md)**: every request, allowed or refused, is recorded before keypaste answers, and `keypaste log verify` shows that no line was changed.
-
-What an agent is given goes to that AI tool and its model's provider. A run hands a project's values to one command, not to the agent, and keypaste doesn't follow the command afterwards: it can print or send them, a run is no sandbox, and locking stops only future releases. [Running agents safely](docs/safe-agents.md) sets up your tool's sandbox, and [Security features](docs/security-features.md) says what each safeguard gives you and where it stops.
-
-### Sharing
-
-- **[Share links](docs/share-links.md)**: a link to a login or key, encrypted on your computer, that opens a set number of times in the other person's keypaste. keypaste.com stores the item only encrypted, so it can't read it.
-
-### Local by default
-
-- **No account, no network**: using your vault needs neither. The app asks for the icons of your items' websites by the site's name alone, checks for updates and sends a crash report if it stops working; Offline mode in Settings stops every request, updates and reports each have their own switch, and [What keypaste sends](docs/network.md) lists every request it can make.
-
-## Getting started
-
-[Download the desktop app](https://keypaste.com/download/) for macOS, Windows or Linux; it includes the `keypaste` command. The command-line tool on its own: [install it](docs/install.md), or [build it from source](docs/install.md#building-from-source).
-
-1. Open keypaste and create a vault, or open a KeePass file you already use.
-2. Put the `keypaste` command on your `PATH` from Settings › General › keypaste in a terminal.
-3. Keep a value for a project, then write the project's `.env`:
-
-   ```sh
-   keypaste project set demo STRIPE_KEY
-   keypaste project export demo --reveal
-   ```
-
-4. In **Agents**, click **+** (Connect an AI tool…), or run `keypaste setup`. Leave the app open with the vault unlocked: it answers your agents.
-
-[Help](docs/help/README.md) walks through each step in the app, and [Give an AI agent its first key](docs/start.md) does it from a terminal.
-
-## Open source
-
-keypaste is free and open source under [AGPL-3.0](LICENSE): the app, the `keypaste` command and the MCP bridge. Its browser extension, a fork of KeePassXC-Browser, is GPL-3.0 in [keypaste-extension](https://github.com/notinferred/keypaste-extension). Local use needs no account.
-
-Each version's files, with a checksum for each, are at `https://dl.keypaste.com/v<version>/`; [Verifying a release](SECURITY.md#verifying-a-release) checks a download's checksum and build attestation.
-
-## Security
-
-Report a security problem privately to <security@keypaste.com>, never in an issue or a pull request ([how to report](SECURITY.md#reporting-a-vulnerability)). [SECURITY](SECURITY.md) holds the laws every feature keeps, and [THREATS](THREATS.md) the threat model.
-
-## Contributing
-
-Report a bug or ask for a feature in [GitHub issues](https://github.com/notinferred/keypaste/issues). To change the code, start with [CONTRIBUTING](CONTRIBUTING.md) and the [code map](docs/ARCHITECTURE.md).
+| If you want to | Go to |
+|---|---|
+| Take the first steps | [Help](docs/help/README.md) |
+| Give an agent its first key | [Start from a terminal](docs/start.md) |
+| Know what keypaste protects, and what it doesn't | [Security features](docs/security-features.md) and [threat model](THREATS.md) |
+| See what keypaste sends | [Network](docs/network.md) |
+| Report a security problem | <security@keypaste.com>, privately ([how](SECURITY.md#reporting-a-vulnerability)) |
+| Report a bug, or change the code | [Issues](https://github.com/notinferred/keypaste/issues) and [contributing](CONTRIBUTING.md) |

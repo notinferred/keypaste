@@ -6,7 +6,7 @@ keypaste keeps copies of your vault as you work. Put one on another disk too, an
 
 ## See your backups
 
-keypaste copies your vault on the first save after each unlock, keeping the last five copies, one a day for a week and one a week for four weeks. They sit in a folder beside the vault named after it, such as `personal.kdbx.backups`.
+On the first save after you unlock, keypaste copies the vault unless it already has a readable, complete copy from the last 15 minutes. It keeps the last five copies, one a day for a week and one a week for four weeks. Look beside the vault for a folder such as `personal.kdbx.backups`.
 
 1. Open **Settings › This vault**. **Location** shows where the vault is, with that folder beside it.
 2. To see each copy and when it was taken, lock keypaste and click **Restore a backup…** on the unlock screen.

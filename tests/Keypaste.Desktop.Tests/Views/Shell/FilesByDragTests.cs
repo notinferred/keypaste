@@ -94,6 +94,16 @@ public sealed class FilesByDragTests
         vault.Save();
     }
 
+    // The file is read off the UI thread, whose work a headless window does only when told.
+    private static void Until(Func<bool> holds) => Eventually.Holds(
+        () =>
+        {
+            WindowInput.Drain();
+            return holds();
+        },
+        TimeSpan.FromSeconds(30),
+        "the dropped .env was not read");
+
     private static void Finish((UnlockViewModel Model, Window Window, TempVault Vault, AppVaultSession Session) screen)
     {
         screen.Window.Hide();
@@ -421,7 +431,7 @@ public sealed class FilesByDragTests
 
         var project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
         Assert.Equal("billing", project.Name);
-        Assert.True(project.IsImporting);
+        Until(() => project.IsImporting);
         Assert.Null(shell.Session.Unlocked!.Find(new EntryName(string.Empty, "ADDED_KEY")));
     });
 
@@ -447,6 +457,7 @@ public sealed class FilesByDragTests
         Assert.False(screen.IsAdding);
         var opened = Assert.IsType<EnvProjectViewModel>(screen.OpenProject);
         Assert.Equal("newproject", opened.Name);
+        Until(() => opened.IsImporting);
         Assert.Equal(".env", Path.GetFileName(opened.Import?.File));
         Assert.Null(ProjectCatalog.Read(shell.Session.Unlocked!).Find("newproject"));
     });

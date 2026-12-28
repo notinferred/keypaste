@@ -13,24 +13,26 @@ You do this once for each browser.
 
 1. keypaste sets your browser up by itself within 30 seconds of the extension being added. To check, open **Settings › Browser**: under **Browsers**, your browser shows **On**. If it shows **Off**, turn on its switch.
 2. In your browser, click the keypaste icon in the toolbar, then click **Pair this browser…**. The extension shows a code.
-3. keypaste asks, for example, "Chrome wants to pair", with a code. If it matches the extension's code, click **Pair**. If it doesn't, click **Deny**.
+3. Compare the codes in keypaste and the extension. If they match, click **Pair**. If they differ, click **Deny**.
 
 ![keypaste asking to pair Chrome, with the code to compare, Deny and Pair](images/pair-browser-dark.png)
 
 ## Fill a login
 
 1. Go to a website's sign-in page.
-2. Click the keypaste icon in the username field. It lists your logins for this website by title.
-3. Choose one. keypaste fills the username and password.
+2. Click in the username field to see your logins for this website.
+3. Choose one. keypaste fills the fields the page shows.
 
-A login fills on its own website when it has a username, a password and a website. On a site you have no login for yet, click **New login…** in the list to save one in keypaste.
+To fill the only match without opening the list, click the field icon. If keypaste needs you to choose or read a warning, it shows the list first.
+
+If you have no login saved, sign in as usual. keypaste can [save the login](../browser-fill.md#4-codes-new-passwords-and-saving) once the site shows you're signed in.
 
 ## If it doesn't work
 
-- **The list says keypaste is locked.** Click **Unlock…** in the list. keypaste comes forward; unlock your vault and it steps back so you can choose your login.
-- **"Can't reach keypaste."** Open keypaste, and check that your browser shows **On** in **Settings › Browser**. If it says another program answers its extension, that program took keypaste's place; turn on the switch to put keypaste back.
+- **The list says keypaste is locked.** Click **Unlock…** in the list. Unlock in keypaste, then choose your login in the browser.
+- **Can't reach keypaste.** Open keypaste and check that your browser shows **On** in **Settings › Browser**. If another program answers the extension, turn on the switch to put keypaste back.
 - **On Ubuntu, Firefox or Chromium never reaches keypaste.** Ubuntu installs them as Snaps, which keypaste doesn't support. Use a browser your package manager installs instead, as [Browser fill](../browser-fill.md#snap-browsers) says.
-- **Your login isn't listed.** Check the item's website. A login is listed on the same site or one of its subdomains, and only over the same kind of address, so a login saved for `https://` isn't listed on an `http://` page.
+- **Your login isn't listed.** Check the item's website. Normally the host or one of its subdomains must match, with the same scheme and port. [Browser fill](../browser-fill.md#3-fill-a-login) explains other matches and which logins stay hidden.
 
 ## Related
 

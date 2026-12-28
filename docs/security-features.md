@@ -2,7 +2,7 @@
 
 What keypaste adds to your agents.
 
-An agent gets a value only when you, or a rule you set, say so. Each feature below says what you get, and its limits link to the [threat model](../THREATS.md), which says what each threat leaves open. [SECURITY](../SECURITY.md#security-laws)'s laws are the guarantees every feature keeps.
+A request for a value asks you unless a setting answers it. An agent can read a project key you marked not secret unless a stricter setting applies. Each feature below says what you get, and its limits link to the [threat model](../THREATS.md), which says what each threat leaves open. [SECURITY](../SECURITY.md#security-laws)'s laws are the guarantees every feature keeps.
 
 ## Agents
 
@@ -12,15 +12,15 @@ A request waits for your answer in keypaste's own window, which opens with nothi
 
 New in 1.0.1: opening with nothing focused, and an Always allow that ends at the lock.
 
-Unreleased: every request that asks you waits in one line of at most twelve, three per asker, one card at a time, and each card's time starts when it first shows.
+In 1.1.0 the app shows one card at a time. It takes up to twelve requests, three from each source. Each card gets 45 seconds from when it first appears. You can answer an agent later in [Waiting for you](approvals.md).
 
 **Limits →** A sanitized reason can still persuade, and twelve items can mean twelve cards in a row: [T-2](../THREATS.md#t-2--prompt-injection-through-the-agents-stated-reason), [T-11](../THREATS.md#t-11--prompt-fatigue-and-clicking-yes-to-make-it-stop), [T-14](../THREATS.md#t-14--an-allow-is-a-standing-grant-to-anything-that-can-reach-the-owner), [T-43](../THREATS.md#t-43--a-terminal-asks-the-owner-to-change-the-vault), [T-57](../THREATS.md#t-57--an-agent-changes-an-item), [T-73](../THREATS.md#t-73--another-bridge-under-the-same-label-gets-an-always-allow-within-the-unlock).
 
 ### Agent rules
 
-Each place, from everything down to one item, answers Asks, Without asking or Never, for all agents or for one. Until you set anything every request asks, and a private key, a passkey or a one-time code's setup key is never read into a conversation. The settings count only while your vault seals them, and only you, in the app, can change them.
+Set rules for all agents or for one. You can apply them to the whole vault, a project, an environment, a folder or an item. Reading even plain text asks by default. Private keys, passkeys and one-time code setup keys start at Never. Only a rule for that kind of value can allow access. A project key you mark not secret can be read without asking unless a stricter rule applies.
 
-New in 1.1.0: settings for places, in place of rules by category and the usernames switch.
+In 1.1.0 these [settings](policy.md) replace rules by category and the usernames switch.
 
 **Limits →** Agent names aren't verified, so an Allow serves anything using that name: [T-3](../THREATS.md#t-3--confused-deputy-a-malicious-or-impersonating-client), [T-12](../THREATS.md#t-12--a-standing-approval-used-under-a-reason-nobody-read), [T-13](../THREATS.md#t-13--an-allow-covers-a-kind-of-value-not-the-values-you-pictured), [T-15](../THREATS.md#t-15--agent-rules-are-a-file-any-program-of-the-persons-can-write), [T-36](../THREATS.md#t-36--an-agents-settings-bind-only-the-bridge-that-names-them), [T-41](../THREATS.md#t-41--an-agent-asks-for-more-access), [T-63](../THREATS.md#t-63--all-vaults-reaches-vaults-added-later).
 
@@ -30,15 +30,15 @@ Agents search titles, groups, projects, stages, hosts and field names. A search 
 
 **Limits →** Plain-language instructions in a title survive cleaning: [T-1](../THREATS.md#t-1--prompt-injection-through-item-names), [T-4](../THREATS.md#t-4--over-exposure-of-the-listing-surface), [T-55](../THREATS.md#t-55--a-search-maps-the-persons-infrastructure).
 
-### One field per release
+### Fields an agent can request
 
-A release carries one field, in the form its type allows, such as a one-time code's current code only, or a linked set that you allowed whole, up to four unless you change it, at most six; a reference gives its source's value only as far as the settings for both allow.
+An agent can ask for one field or a linked set. Several fields always ask together, up to four by default and at most six. A reference follows the stricter settings for the two fields. A [command](#commands-with-your-keys) can receive a whole stage's values.
 
 **Limits →** A variable holding `{PASSWORD}` carries that password under its own name: [T-8](../THREATS.md#t-8--only-the-requested-field-leaves-and-only-on-one-path), [T-53](../THREATS.md#t-53--what-two-items-of-one-name-did-is-recorded-under-the-name-they-share), [T-56](../THREATS.md#t-56--a-linked-set-rides-one-approval).
 
-### Values stay out of the chat
+### Values you type in keypaste
 
-A value the agent lacks you type in keypaste, never in the conversation, and it goes into your vault. The agent isn't given it, but can use it or ask for it later, under your settings. A key the agent hands over is saved only as you allow and marked as supplied by that agent.
+Type a missing value in keypaste. It goes into your vault. The reply tells the agent where you saved it and leaves out the value. Your settings decide whether the agent can get it later. A command you allow can show it to the agent. If the agent supplies a key, keypaste saves it only as you allow and marks where it came from.
 
 New in 1.0.1.
 
@@ -60,7 +60,7 @@ A `kp://` reference names a value and never holds it, and importing a `.env` is 
 
 ### Commands with your keys
 
-An agent's run puts values into one command's environment, once you allow it or as you set for those keys, and scrubs them from its output.
+An agent can ask to run one command with keys in its environment. Your rules decide whether it needs to ask you. keypaste tries to remove the values from the output it returns.
 
 **Limits →** An approved command can still leak a value its scrubber misses: [T-30](../THREATS.md#t-30--a-run-asks-the-session-for-a-whole-stages-values), [T-34](../THREATS.md#t-34--a-runs-request-is-the-runners-claim), [T-35](../THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach).
 
@@ -80,13 +80,13 @@ You type your master password only into keypaste or a command you ran. No reques
 
 ### Locks and clears on its own
 
-The vault locks when idle and can't be set never to; unreleased, it also locks when the computer sleeps or its screen locks. Copies clear after 15 seconds and stay out of clipboard history, and a value shows only while you reveal it; unreleased, Settings sets how long a copy stays and hides a revealed value after a minute, or the time you choose.
+The vault locks when idle. You can't turn the idle lock off. In 1.1.0 it also locks by default when the computer sleeps or the screen locks. On Linux the desktop must report the screen lock. Protected copies clear after 15 seconds by default. keypaste asks clipboard managers to skip them. A revealed value hides again after a minute. You can change both times in Settings › Locking and privacy.
 
 **Limits →** Nothing stops another program reading the clipboard during those seconds: [T-19](../THREATS.md#t-19--clipboard-scraping), [T-23](../THREATS.md#t-23--what-auto-lock-is-for-and-what-it-is-not), [T-25](../THREATS.md#t-25--a-value-on-screen-because-somebody-asked-to-see-it), [T-44](../THREATS.md#t-44--quick-unlock-stands-in-for-the-master-password-after-a-lock).
 
 ### A standard KeePass file
 
-Your vault is KDBX4, encrypted with Argon2 and checked on every save with a backup kept, and a key file or YubiKey can add a second factor.
+keypaste writes an encrypted KeePass file (KDBX4). New vaults use Argon2d to derive the encryption key. A vault from another app can keep its original key settings. keypaste checks the file on every save and keeps a backup. A key file or YubiKey can add a second factor.
 
 **Limits →** A copied vault is only as strong as its passphrase: [T-20](../THREATS.md#t-20--a-stolen-vault-file), [T-26](../THREATS.md#t-26--restoring-a-backup-while-the-app-is-locked), [T-37](../THREATS.md#t-37--a-yubikey-protects-a-copied-vault-not-an-unlocked-one-and-a-lost-key-locks-it).
 
@@ -94,21 +94,21 @@ Your vault is KDBX4, encrypted with Argon2 and checked on every save with a back
 
 ### Pick-to-fill
 
-A browser gets one login, only when you pick it in keypaste's own list, only on that login's site, and only through keypaste's paired extension.
+Click in a login field to choose from the list. With extension 1.1.0, the icon, shortcut or browser menu can [fill the only match](browser-fill.md#3-fill-a-login) directly. Only visible fields fill. On the same site you can [continue a sign-in](browser-fill.md#5-a-sign-in-split-across-pages) for two minutes after each fill.
 
-**Limits →** keypaste takes the extension's word about which page asks and that you picked: [T-48](../THREATS.md#t-48--the-browser-relay-holds-released-passwords-in-plaintext-and-anything-can-start-it-or-ask-to-pair), [T-58](../THREATS.md#t-58--a-page-that-is-not-the-items-site), [T-59](../THREATS.md#t-59--keypaste-believes-the-extension-about-which-page-asks-and-whether-the-person-picked), [T-60](../THREATS.md#t-60--the-extension-someone-elses-code-receives-passwords), [T-68](../THREATS.md#t-68--a-page-or-the-extension-proposes-a-save-or-an-update), [T-69](../THREATS.md#t-69--an-unlock-a-browser-asked-for-finishes-its-request), [T-80](../THREATS.md#t-80--a-sign-in-frame-of-another-site).
+**Limits →** keypaste takes the extension's word about which page asks and which fill you requested. See [T-48](../THREATS.md#t-48--the-browser-relay-holds-released-passwords-in-plaintext-and-anything-can-start-it-or-ask-to-pair), [T-58](../THREATS.md#t-58--a-page-that-is-not-the-items-site), [T-59](../THREATS.md#t-59--keypaste-believes-the-extension-about-which-page-asks-and-whether-the-person-picked), [T-60](../THREATS.md#t-60--the-extension-someone-elses-code-receives-passwords), [T-68](../THREATS.md#t-68--a-page-or-the-extension-proposes-a-save-or-an-update), [T-69](../THREATS.md#t-69--an-unlock-a-browser-asked-for-finishes-its-request), [T-80](../THREATS.md#t-80--a-sign-in-frame-of-another-site).
 
 ## Sharing and updates
 
 ### Encrypted share links
 
-A link is encrypted on your computer, opens a set number of times, expires, and can need a passphrase you send separately.
+keypaste encrypts the item on your computer. The link expires and has a view limit. The app starts without a passphrase. The command generates one by default. Send the passphrase separately from the link.
 
 **Limits →** Who sent and opened a link is keypaste.com's word, not signed: [T-33](../THREATS.md#t-33--whoever-holds-a-share-link-can-open-it), [T-62](../THREATS.md#t-62--a-share-token-is-a-bearer-for-making-links).
 
 ### Verifiable downloads and updates
 
-Every release has checksums and a build attestation, and the updater installs only a newer, signed version: when you choose Update now, or, if you turn it on, at a quit 48 hours after it found the version.
+Every release has checksums and a build attestation. The updater checks the download's checksum. On macOS and Windows it also checks the signer. It installs a newer version when you choose Update now or, if you turn on automatic installation, when you quit at least 48 hours after it found the update.
 
 **Limits →** Builds aren't reproducible, and Linux binaries are unsigned: [T-9](../THREATS.md#t-9--exfiltration-and-telemetry), [T-21](../THREATS.md#t-21--the-released-binary-is-not-the-source-you-read), [T-67](../THREATS.md#t-67--an-update-replaces-the-app).
 

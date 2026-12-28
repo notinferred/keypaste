@@ -89,12 +89,12 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `method` | Meaning |
 |---|---|
 | `prompt` | You answered |
-| `picked` | A login filled at your pick in keypaste's list in the page |
-| `continued` | The part left of a login you picked, its password or one-time code, filled by your next click on keypaste's key icon or its fill shortcut, on the same site, within two minutes |
-| `saved-unasked` | Unreleased: a new login saved from your browser by itself, once the page showed that it worked; Activity shows it as Saved by itself |
+| `picked` | A login or code you chose, or the only matching login filled directly at your request |
+| `continued` | A password or one-time code filled on the same site within two minutes of the last fill, at your request from the field icon, shortcut or browser menu |
+| `saved-unasked` | A new login saved automatically after the page showed that sign-up or sign-in worked. Activity calls this Saved by itself. |
 | `pressed` | A run started with the app's own Run or Open terminal, read in logs written while the app had them; the app no longer writes it |
 | `shell-grant` | Written before 1.1.0: a stage loaded again into a terminal you allowed, unasked |
-| `protected` / `unbound` | A shell load refused unasked: a protected stage, or not from the interactive shell it named |
+| `protected` / `unbound` | Before 1.1.0 the terminal hook refused a protected stage or a request it couldn't tie to the named shell |
 | `allowed` / `blocked` | Released, changed or refused without asking, by a setting, an Always allow or what holds until you set anything; before 1.1.0 also by an Always block |
 | `until-locked` | Written before 1.1.0: released without asking under an Always allow that lasted until the vault locked; one is `allowed` now |
 | `until-locked-ended` | Written before 1.1.0: that Always allow ended, on an `access_change` line naming the agent, the item and the field: the vault locked, keypaste quit, a setting for that agent changed, or you removed it |
