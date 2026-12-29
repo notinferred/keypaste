@@ -245,6 +245,9 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         _ = ClearNowAsync();
     }
 
+    /// <summary>The person stayed, so the next quit waits in full.</summary>
+    internal void EndQuit() => _quitBegan = null;
+
     // Null too once something was copied since, which the quit has not begun to give back.
     private long? _quitBegan;
 

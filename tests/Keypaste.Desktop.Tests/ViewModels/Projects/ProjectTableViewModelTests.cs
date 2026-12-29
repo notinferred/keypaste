@@ -1,4 +1,3 @@
-using System.Collections;
 using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
@@ -219,31 +218,34 @@ public sealed class ProjectTableViewModelTests : IDisposable
         Assert.Null(_on.Problem);
     }
 
-    /// <summary>A lock lets a write under way finish, so Undo writes back the values it was given and clears them after.</summary>
+    /// <summary>A lock lets a write under way finish, so an Undo that has begun takes the whole save back.</summary>
     [Fact]
-    public async Task Undo_writes_its_values_whole_when_the_vault_locks_as_it_writes()
+    public async Task Undo_finishes_when_the_vault_locks_as_it_writes()
     {
-        using ClipboardCountdown clipboard = new(_on.Clipboard, new ManualClock(AppClock.Start));
-        var back = PutBack(clipboard);
-        var undo = new ReadOnce([back], () => Task.Run(() => _on.Session.Lock(VaultLockReason.Idle)).Wait(TimeSpan.FromSeconds(30)));
+        Table.Type("SESSION_SECRET", "prod", "made-up-session-new");
+        Assert.True(await Table.SaveAllAsync());
+        _on.Session.Unlocked!.AfterSerializing = bytes =>
+        {
+            Task.Run(() => _on.Session.Lock(VaultLockReason.Idle)).Wait(TimeSpan.FromSeconds(30));
+            return bytes;
+        };
 
-        Table.Undoing(undo)!.Run();
-        await Eventually.HoldsAsync(() => back.Value!.IsZeroed, TimeSpan.FromSeconds(30), "Undo kept its values");
+        _on.Said[^1].Action!.Run();
+        await Eventually.HoldsAsync(() => !_on.Session.IsUnlocked, TimeSpan.FromSeconds(30), "it never locked");
         await _on.Session.LockFinished;
 
-        Assert.False(_on.Session.IsUnlocked);
-        Assert.Equal("made-up-put-back", _on.Saved("SESSION_SECRET", "prod"));
+        Assert.Equal("made-up-session-shared", _on.Saved("SESSION_SECRET", "prod"));
     }
 
     [Fact]
-    public void A_vault_that_locked_as_it_saved_offers_no_Undo_and_keeps_no_value()
+    public async Task A_vault_that_locked_as_it_saved_offers_no_Undo()
     {
-        using ClipboardCountdown clipboard = new(_on.Clipboard, new ManualClock(AppClock.Start));
-        var back = PutBack(clipboard);
+        using var change = new HeldChange(new ProjectTableChange(ProjectTableChangeKind.RemoveKey, "NODE_ENV"));
+        var (_, undo) = await Table.WriteAsync([change], Resources.Strings.RedoSave);
+        Assert.NotNull(undo);
         _on.Session.Lock(VaultLockReason.Idle);
 
-        Assert.Null(Table.Undoing([back]));
-        Assert.True(back.Value!.IsZeroed);
+        Assert.Null(Table.Undoing(undo));
     }
 
     [Fact]
@@ -328,24 +330,6 @@ public sealed class ProjectTableViewModelTests : IDisposable
     private static HeldChange PutBack(ClipboardCountdown clipboard) =>
         HeldChange.Writing(new ProjectTableChange(ProjectTableChangeKind.SetValue, "SESSION_SECRET", "prod"), "made-up-put-back", clipboard);
 
-    // Runs an action as a write first reads its changes, which is after it started and before it composes a value.
-    private sealed class ReadOnce(IReadOnlyList<HeldChange> changes, Action reading) : IReadOnlyList<HeldChange>
-    {
-        private Action? _reading = reading;
-
-        public HeldChange this[int index] => changes[index];
-
-        public int Count => changes.Count;
-
-        public IEnumerator<HeldChange> GetEnumerator()
-        {
-            Interlocked.Exchange(ref _reading, null)?.Invoke();
-            return changes.GetEnumerator();
-        }
-
-        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-    }
-
     [Fact]
     public void The_changes_show_old_and_new_with_secrets_hidden_until_they_are_revealed()
     {
@@ -414,321 +398,187 @@ public sealed class ProjectTableViewModelTests : IDisposable
         Assert.Equal("made-up-resend-key", _on.Cell("RESEND_API_KEY", "staging").Read());
     }
 
-    /// <summary>A login in the project by its own tag is under the project's agent rules by that tag, so Undo brings the tag back, not the value alone.</summary>
+    /// <summary>Undo leaves every item as it was before the save: the same item, in the same place, with the same tags, fields, values and types, and nothing made on the way.</summary>
     [Theory]
-    [InlineData("remove one")]
-    [InlineData("remove both")]
-    [InlineData("use another")]
-    [InlineData("remove one and use another")]
-    public async Task Undo_puts_a_login_back_in_the_project_by_the_tag_it_had(string change)
+    [InlineData("a login loses one of two keys")]
+    [InlineData("a login loses both keys")]
+    [InlineData("a login loses one key and another login gives the other")]
+    [InlineData("a login's own value is typed over")]
+    [InlineData("two items gave the key")]
+    [InlineData("an item in two environments leaves one")]
+    [InlineData("an item in two environments loses its key")]
+    [InlineData("a one-time code goes to the Trash")]
+    [InlineData("a one-time code is deleted for good")]
+    [InlineData("a one-time code leaves an item that stays")]
+    [InlineData("an item too large for its history")]
+    [InlineData("the first key of an environment")]
+    public async Task Undo_puts_back_exactly_what_the_save_changed(string save)
     {
-        using var on = new TableFixture(seed: vault => TagResend(vault));
-        var before = Project(on);
-
-        switch (change)
+        using var on = new TableFixture(seed: vault =>
         {
-            case "use another":
-                UseStripe(on, "MAIL_KEY");
-                break;
-            case "remove one and use another":
+            TagResend(vault, save.StartsWith("two items", StringComparison.Ordinal) ? "SESSION_SECRET" : "MAIL_KEY");
+            vault.CreateVariableItem(_code, _prodTag, new FieldWrite("LOGIN_CODE", _setupKey, Type: FieldType.OneTimeCode));
+            vault.SetRecyclesDeletedEntries(!save.EndsWith("for good", StringComparison.Ordinal));
+
+            if (save.EndsWith("stays", StringComparison.Ordinal) || save.EndsWith("history", StringComparison.Ordinal))
+            {
+                Assert.True(vault.SetFields(_code, [new FieldWrite("LOGIN_REGION", "made-up-region")]));
+            }
+
+            if (save.EndsWith("history", StringComparison.Ordinal))
+            {
+                TooLargeForHistory.Make(vault, _code);
+            }
+
+            if (save.StartsWith("an item in two", StringComparison.Ordinal))
+            {
+                Assert.True(vault.AddTag(_code, "env:shopfront"));
+            }
+        });
+        var before = Items(on);
+
+        switch (save)
+        {
+            case "a login loses one key and another login gives the other":
                 on.Table.RemoveKey(on.Table.Find("MAIL_KEY")!);
                 UseStripe(on, "MAIL_REGION");
                 break;
-            case "remove both":
+            case "a login loses both keys":
                 on.Table.RemoveKey(on.Table.Find("MAIL_KEY")!);
                 on.Table.RemoveKey(on.Table.Find("MAIL_REGION")!);
                 break;
-            default:
+            case "a login's own value is typed over":
+                on.Table.Type("MAIL_KEY", "prod", "made-up-typed");
+                break;
+            case "two items gave the key":
+                on.Table.RemoveKey(on.Table.Find("SESSION_SECRET")!);
+                break;
+            case "an item in two environments leaves one":
+                on.Table.Type("LOGIN_CODE", "prod", "made-up-own");
+                break;
+            case "the first key of an environment":
+                Assert.Null(on.Table.AddEnvironment("preview"));
+                on.Table.Type("SESSION_SECRET", "preview", "made-up-preview");
+                break;
+            case "a login loses one of two keys":
                 on.Table.RemoveKey(on.Table.Find("MAIL_KEY")!);
+                break;
+            default:
+                on.Table.RemoveKey(on.Table.Find("LOGIN_CODE")!);
                 break;
         }
 
         Assert.True(await on.Table.SaveAllAsync());
-        Assert.Empty(Tags(on));
+        Assert.NotEqual(before, Items(on));
 
-        await on.UndoAsync(() => on.Table.Find("MAIL_KEY")?["prod"].LoginName == "Resend");
-
-        Assert.Equal([_prodTag], Tags(on));
-        Assert.Equal(before, Project(on));
-        Assert.Equal("made-up-mail", on.Saved("MAIL_KEY", "prod"));
-        Assert.Equal("made-up-region", on.Saved("MAIL_REGION", "prod"));
-        Assert.Null(on.Problem);
-    }
-
-    /// <summary>The login's tag gives all its values, so once another was replaced here it can't come back without a clash, and Undo says which key it left.</summary>
-    [Fact]
-    public async Task Undo_leaves_a_login_out_and_says_so_when_another_of_its_values_was_replaced_since()
-    {
-        using var on = new TableFixture(seed: vault => TagResend(vault));
-        on.Table.RemoveKey(on.Table.Find("MAIL_KEY")!);
-        Assert.True(await on.Table.SaveAllAsync());
-        var first = on.Said[^1].Action!;
-        UseStripe(on, "MAIL_REGION");
-        Assert.True(await on.Table.SaveAllAsync());
-
-        first.Run();
-        await Eventually.HoldsAsync(() => on.Problem is not null, TimeSpan.FromSeconds(10), "Undo said nothing");
-
-        Assert.Equal("Undo couldn't put all of MAIL_KEY back. The project's values were changed after that save.", on.Problem);
-        Assert.Empty(Tags(on));
-        Assert.Null(on.Saved("MAIL_KEY", "prod"));
-        Assert.Equal("made-up-stripe-secret", on.Saved("MAIL_REGION", "prod"));
-    }
-
-    /// <summary>A value typed since into the login itself is the login's, so its tag brings that one.</summary>
-    [Fact]
-    public async Task Undo_brings_a_login_back_with_what_was_typed_into_it_since()
-    {
-        using var on = new TableFixture(seed: vault => TagResend(vault));
-        on.Table.RemoveKey(on.Table.Find("MAIL_KEY")!);
-        Assert.True(await on.Table.SaveAllAsync());
-        var first = on.Said[^1].Action!;
-        on.Table.Type("MAIL_REGION", "prod", "made-up-later");
-        Assert.True(await on.Table.SaveAllAsync());
-
-        first.Run();
-        await Eventually.HoldsAsync(() => on.Table.Find("MAIL_KEY")?["prod"].HasValue == true, TimeSpan.FromSeconds(10), "it was not taken back");
+        on.Said[^1].Action!.Run();
         await on.Session.WritingAsync(() => true);
 
-        Assert.Equal([_prodTag], Tags(on));
-        Assert.Equal(("made-up-mail", "made-up-later"), (on.Saved("MAIL_KEY", "prod"), on.Saved("MAIL_REGION", "prod")));
+        Assert.Equal(before, Items(on));
+        Assert.Empty(on.Warned);
         Assert.Null(on.Problem);
     }
 
-    /// <summary>One of the project's own items and a login both gave the key, and the person picked one. Undo brings both back as themselves, so the pick holds again.</summary>
+    /// <summary>Undo changes nothing once an item its save touched, or what gives its keys, is no longer as the save left it, and says which, though the project was left.</summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Undo_puts_back_an_own_item_and_a_login_that_both_gave_a_key(bool picksOwn)
+    [InlineData("another item holds what it took out", "LOGIN_CODE")]
+    [InlineData("the item moved to another environment", "LOGIN_CODE")]
+    [InlineData("the item was brought back, changed and deleted again", "LOGIN_CODE")]
+    [InlineData("the item was deleted for good", "LOGIN_CODE")]
+    [InlineData("the key was given another value", "LOGIN_CODE")]
+    [InlineData("the key was marked again", "NODE_ENV")]
+    [InlineData("the login was changed", "Resend")]
+    public async Task Undo_changes_nothing_once_what_the_save_left_was_changed(string since, string changed)
     {
-        using var on = new TableFixture(seed: vault =>
-        {
-            TagResend(vault, "SESSION_SECRET");
-            var own = vault.ReadEnvSnapshot().Entries.Single(entry => entry.IsTaggedInto("shopfront", "prod") && entry.FieldNames.Contains("SESSION_SECRET") && entry.Name.Title != "Resend");
-            Assert.True(ProjectRecords.Pick(vault, "shopfront", "prod", picksOwn ? own.Name with { Uuid = own.Uuid } : ProjectTableSample.Resend, "SESSION_SECRET"));
-        });
-        var picked = picksOwn ? "made-up-session-shared" : "made-up-mail";
-        var before = Project(on);
-        Assert.Equal(picked, on.Saved("SESSION_SECRET", "prod"));
-        on.Table.RemoveKey(on.Table.Find("SESSION_SECRET")!);
-
-        Assert.True(await on.Table.SaveAllAsync());
-
-        await on.UndoAsync(() => on.Table.Find("SESSION_SECRET")?["prod"].HasValue == true);
-
-        Assert.Equal(before, Project(on));
-        Assert.Equal(picked, on.Saved("SESSION_SECRET", "prod"));
-        Assert.Null(on.Problem);
-    }
-
-    /// <summary>An item too large for its history can't have a removed field back as it was, and written again the key would answer without the clash, so no Undo is offered and the notice says why.</summary>
-    [Fact]
-    public async Task A_key_several_items_gave_offers_no_Undo_where_one_cannot_come_back()
-    {
-        using var on = new TableFixture(seed: vault =>
-        {
-            TagResend(vault, "SESSION_SECRET");
-            var own = vault.ReadEnvSnapshot().Entries.Single(entry => entry.IsTaggedInto("shopfront", "prod") && entry.FieldNames.Contains("SESSION_SECRET") && entry.Name.Title != "Resend");
-            TooLargeForHistory.Make(vault, own.Name with { Uuid = own.Uuid });
-        });
-        on.Table.RemoveKey(on.Table.Find("SESSION_SECRET")!);
-
-        Assert.True(await on.Table.SaveAllAsync());
-
-        var (_, details, action) = on.Said[^1];
-        Assert.Null(action);
-        Assert.Equal("This can't be undone: several items gave SESSION_SECRET its value.", details);
-    }
-
-    /// <summary>Two logins gave the key: both come back, with the person's pick of one, or with the clash where none was picked.</summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Undo_puts_back_every_login_that_gave_a_key(bool picked)
-    {
+        var stays = since is "another item holds what it took out" or "the item moved to another environment";
         using var on = new TableFixture(seed: vault =>
         {
             TagResend(vault);
-            vault.SetFields(ProjectTableSample.Stripe, [new FieldWrite("MAIL_KEY", "made-up-other")]);
-            Assert.True(vault.AddTag(ProjectTableSample.Stripe, _prodTag));
+            vault.CreateVariableItem(_code, _prodTag, new FieldWrite("LOGIN_CODE", _setupKey, Type: FieldType.OneTimeCode));
 
-            if (picked)
+            if (stays)
             {
-                Assert.True(ProjectRecords.Pick(vault, "shopfront", "prod", ProjectTableSample.Stripe, "MAIL_KEY"));
-            }
-        });
-        var before = Project(on);
-        var value = on.Saved("MAIL_KEY", "prod");
-        Assert.Equal(picked ? "made-up-other" : null, value);
-        on.Table.RemoveKey(on.Table.Find("MAIL_KEY")!);
-        Assert.True(await on.Table.SaveAllAsync());
-        Assert.NotEqual(before, Project(on));
-
-        await on.UndoAsync(() => on.Table.Find("MAIL_KEY") is { } key && key["prod"].HasValue);
-
-        Assert.Equal(before, Project(on));
-        Assert.Equal(value, on.Saved("MAIL_KEY", "prod"));
-        Assert.Equal(!picked, on.Cell("MAIL_KEY", "prod").Saved.IsOnSeveralItems);
-    }
-
-    /// <summary>An item in the project's own folder that two environments share leaves one by its tag, as a login does, so Undo puts that tag back; taken out of both it is gone, and its value returns to both.</summary>
-    [Theory]
-    [InlineData("type over")]
-    [InlineData("remove value")]
-    [InlineData("remove key")]
-    public async Task Undo_puts_an_item_two_environments_share_back_in_both(string change)
-    {
-        var shared = new EntryName(EnvConvention.GroupPath("shopfront"), "shared");
-        using var on = new TableFixture(seed: vault =>
-        {
-            vault.CreateVariableItem(shared, "env:shopfront", new FieldWrite("SHARED_TOKEN", "made-up-shared"));
-            Assert.True(vault.AddTag(shared, _prodTag));
-        });
-        var before = Project(on);
-
-        switch (change)
-        {
-            case "type over":
-                on.Table.Type("SHARED_TOKEN", "prod", "made-up-own");
-                break;
-            case "remove value":
-                on.Table.Clear(on.Cell("SHARED_TOKEN", "prod"));
-                break;
-            default:
-                on.Table.RemoveKey(on.Table.Find("SHARED_TOKEN")!);
-                break;
-        }
-
-        Assert.True(await on.Table.SaveAllAsync());
-
-        await on.UndoAsync(() => on.Table.Find("SHARED_TOKEN") is { } key && key["prod"].HasValue && key["dev"].HasValue && !key["prod"].IsChanged);
-
-        Assert.Equal(("made-up-shared", "made-up-shared"), (on.Saved("SHARED_TOKEN", "dev"), on.Saved("SHARED_TOKEN", "prod")));
-        Assert.Null(on.Problem);
-
-        if (change != "remove key")
-        {
-            Assert.Equal(before, Project(on));
-            using var read = on.Session.Read();
-            Assert.Equal(["env:shopfront", _prodTag], read.Vault!.Tags(shared)!.Order(StringComparer.Ordinal));
-        }
-    }
-
-    /// <summary>The item an Undo would put back may have lost the value since. A value of the project's own is then written again, and one that was a login's leaves what replaced it.</summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Undo_never_takes_a_replacement_out_for_an_item_that_lost_the_value(bool own)
-    {
-        var item = own ? new EntryName(EnvConvention.GroupPath("shopfront"), "shared") : ProjectTableSample.Resend;
-        using var on = new TableFixture(seed: vault =>
-        {
-            if (own)
-            {
-                vault.CreateVariableItem(item, "env:shopfront", new FieldWrite("SHARED_TOKEN", "made-up-shared"));
-                vault.EditItem(item, new ItemEdit { Notes = "made-up-notes" });
-            }
-            else
-            {
-                vault.SetFields(item, [new FieldWrite("SHARED_TOKEN", "made-up-shared")]);
+                Assert.True(vault.SetFields(_code, [new FieldWrite("LOGIN_REGION", "made-up-region")]));
             }
 
-            Assert.True(vault.AddTag(item, _prodTag));
+            if (since == "another item holds what it took out")
+            {
+                Assert.True(vault.AddTag(_code, "env:shopfront"));
+            }
         });
 
-        // Typing over a login's value would change the login itself.
-        if (own)
+        if (since == "another item holds what it took out")
         {
-            on.Table.Type("SHARED_TOKEN", "prod", "made-up-own");
+            on.Table.Type("LOGIN_CODE", "prod", "made-up-ordinary");
         }
         else
         {
-            UseStripe(on, "SHARED_TOKEN");
+            on.Table.RemoveKey(on.Table.Find(changed == "Resend" ? "MAIL_KEY" : changed)!);
         }
 
         Assert.True(await on.Table.SaveAllAsync());
-        var first = on.Said[^1].Action!;
-        var replacement = on.Saved("SHARED_TOKEN", "prod");
-        Assert.Equal(own ? "made-up-own" : "made-up-stripe-secret", replacement);
-        Assert.True((await on.Session.WriteAsync(vault => vault.RemoveField(item, "SHARED_TOKEN"), removed => removed)).Value);
+        var undo = on.Said[^1].Action!;
+        var bin = on.Session.Read(vault => vault.ReadRecycled().Where(entry => entry.Title == "LOGIN_CODE").Select(entry => entry.Id).ToList(), []);
+        Assert.True((await on.Session.WriteAsync(
+            vault =>
+            {
+                switch (since)
+                {
+                    case "another item holds what it took out":
+                        return vault.RemoveField(_code, "LOGIN_CODE");
+                    case "the item moved to another environment":
+                        return vault.RemoveTags(_code, [_prodTag]) && vault.AddTag(_code, "env:shopfront");
+                    case "the item was brought back, changed and deleted again":
+                        vault.RestoreRecycled(bin.Single());
+                        vault.SetFields(_code, [new FieldWrite("LOGIN_CODE", "KRSXG5CTMVRXEZLU")]);
+                        return vault.RemoveEntry(_code) == DeletionOutcome.Recycled;
+                    case "the item was deleted for good":
+                        return vault.PurgeRecycled(bin.Single());
+                    case "the key was marked again":
+                        ProjectTableEdit.Apply(vault, "shopfront", [new ProjectTableChange(ProjectTableChangeKind.SetValue, "NODE_ENV", "dev", "made-up"), new ProjectTableChange(ProjectTableChangeKind.MarkNotSecret, "NODE_ENV")]);
+                        return true;
+                    case "the login was changed":
+                        return vault.SetFields(ProjectTableSample.Resend, [new FieldWrite("MAIL_REGION", "made-up-later")]);
+                    default:
+                        ProjectTableEdit.Apply(vault, "shopfront", [new ProjectTableChange(ProjectTableChangeKind.SetValue, "LOGIN_CODE", "prod", "made-up-later")]);
+                        return true;
+                }
+            },
+            done => done)).Value);
+        var before = Items(on);
+        on.Project.Dispose();
 
-        first.Run();
-        await Eventually.HoldsAsync(() => on.Saved("SHARED_TOKEN", "prod") != replacement || on.Problem is not null, TimeSpan.FromSeconds(10), "the undo did nothing");
+        undo.Run();
         await on.Session.WritingAsync(() => true);
+        await Eventually.HoldsAsync(() => on.Warned.Count > 0 || Items(on) != before, TimeSpan.FromSeconds(10), "Undo said nothing");
 
-        Assert.Equal(own ? "made-up-shared" : replacement, on.Saved("SHARED_TOKEN", "prod"));
-        Assert.Equal(own ? "SHARED_TOKEN is back in a new item. It lost its field type and what you set for agents on the old item, so set those again." : "Undo couldn't put all of SHARED_TOKEN back. The project's values were changed after that save.", on.Problem);
+        Assert.Equal(before, Items(on));
+        Assert.Equal($"This can't be undone: {changed} was changed after that save.", Assert.Single(on.Warned).Words);
     }
 
-    /// <summary>Undo brings a removed value back in the item it was in: same ID, which a Never for that item names, and same type. Where the item is gone for good, it says what is lost.</summary>
-    [Theory]
-    [InlineData("the key", "one environment")]
-    [InlineData("the value", "one environment")]
-    [InlineData("the key", "two environments")]
-    [InlineData("the key", "other things in the item")]
-    [InlineData("the key", "two environments and other things in the item")]
-    [InlineData("the key", "deleted for good since")]
-    public async Task Undo_brings_a_removed_value_back_in_its_own_item(string removed, string holding)
+    /// <summary>A key hidden again and brought back by Undo is given to agents here as it was, with nothing left to confirm.</summary>
+    [Fact]
+    public async Task Undoing_Make_secret_gives_agents_here_the_key_again()
     {
-        var item = new EntryName(EnvConvention.GroupPath("shopfront"), "LOGIN_CODE");
-        var isShared = holding.StartsWith("two", StringComparison.Ordinal);
-        using var on = new TableFixture(seed: vault =>
-        {
-            vault.CreateVariableItem(item, _prodTag, new FieldWrite("LOGIN_CODE", _setupKey, Type: FieldType.OneTimeCode));
+        await Table.SetNotSecretAsync(Table.Find("SENTRY_AUTH_TOKEN")!, notSecret: true);
+        await Table.SetNotSecretAsync(Table.Find("SENTRY_AUTH_TOKEN")!, notSecret: false);
 
-            if (holding.EndsWith("other things in the item", StringComparison.Ordinal))
-            {
-                Assert.True(vault.SetFields(item, [new FieldWrite("LOGIN_REGION", "made-up-region")]));
-            }
+        await _on.UndoAsync(() => Table.Find("SENTRY_AUTH_TOKEN") is { IsNotSecret: true });
 
-            if (isShared)
-            {
-                Assert.True(vault.AddTag(item, "env:shopfront"));
-            }
-        });
-        var before = Project(on);
-        var held = Held();
-        Assert.Equal(FieldType.OneTimeCode, held.Type);
+        Assert.False(Table.WaitsForAgentsHere(Table.Find("SENTRY_AUTH_TOKEN")!));
+        Assert.Null(_on.Problem);
+    }
 
-        if (removed == "the key")
-        {
-            on.Table.RemoveKey(on.Table.Find("LOGIN_CODE")!);
-        }
-        else
-        {
-            on.Table.Clear(on.Cell("LOGIN_CODE", "prod"));
-        }
+    private static readonly EntryName _code = new(EnvConvention.GroupPath("shopfront"), "LOGIN_CODE");
 
-        Assert.True(await on.Table.SaveAllAsync());
-        Assert.Null(on.Saved("LOGIN_CODE", "prod"));
-        var isGone = holding == "deleted for good since";
-
-        if (isGone)
-        {
-            Assert.True((await on.Session.WriteAsync(vault => vault.PurgeRecycled(vault.ReadRecycled().Single(entry => entry.Title == "LOGIN_CODE").Id), purged => purged)).Value);
-        }
-
-        await on.UndoAsync(() => on.Table.Find("LOGIN_CODE")?["prod"].HasValue == true);
-
-        Assert.Equal(_setupKey, on.Saved("LOGIN_CODE", "prod"));
-        Assert.Equal(isShared ? _setupKey : null, on.Saved("LOGIN_CODE", "dev"));
-        Assert.Equal(before, Project(on));
-
-        if (isGone)
-        {
-            Assert.NotEqual(held.Uuid, Held().Uuid);
-            Assert.Equal("LOGIN_CODE is back in a new item. It lost its field type and what you set for agents on the old item, so set those again.", on.Problem);
-            return;
-        }
-
-        Assert.Equal(held, Held());
-        Assert.Null(on.Problem);
-
-        (string? Uuid, FieldType Type) Held()
-        {
-            using var read = on.Session.Read();
-            return (read.Vault!.EntryUuid(item), read.Vault.TypeOfCustom(item, "LOGIN_CODE"));
-        }
+    // Every item outside the Trash whole, but for its times and history.
+    private static string Items(TableFixture on)
+    {
+        using var read = on.Session.Read();
+        var vault = read.Vault!;
+        return string.Join('\n', vault.ReadTags()
+            .Select(item => $"{vault.EntryUuid(item.Name)} {item.Name} [{string.Join(' ', item.Tags.Order(StringComparer.Ordinal))}] {string.Join(' ', vault.Fields(item.Name)!.Select(field => $"{field.Name}={vault.ReadField(item.Name, field.Name)} {field.Type} {field.IsProtected}"))} {vault.Find(item.Name)?.Password}")
+            .Order(StringComparer.Ordinal));
     }
 
     private static void UseStripe(TableFixture on, string key) =>
@@ -741,20 +591,6 @@ public sealed class ProjectTableViewModelTests : IDisposable
     {
         vault.SetFields(ProjectTableSample.Resend, [new FieldWrite(key, "made-up-mail"), new FieldWrite("MAIL_REGION", "made-up-region")]);
         Assert.True(vault.AddTag(ProjectTableSample.Resend, _prodTag));
-    }
-
-    private static IReadOnlyList<string> Tags(TableFixture on)
-    {
-        using var read = on.Session.Read();
-        return read.Vault!.Tags(ProjectTableSample.Resend)!;
-    }
-
-    // Every item the project has in prod, so nothing made on the way is left behind.
-    private static List<string> Project(TableFixture on)
-    {
-        using var read = on.Session.Read();
-        var vault = read.Vault!;
-        return [.. vault.ReadTags().Where(entry => entry.Tags.Contains(_prodTag)).Select(entry => entry.Name.Title).Order(StringComparer.Ordinal)];
     }
 
     [Fact]

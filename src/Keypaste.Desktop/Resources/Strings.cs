@@ -197,6 +197,7 @@ public static class Strings
     public static string Cancel => Manager.GetString("Cancel", CultureInfo.CurrentUICulture)!;
     public static string CannotSaveEveryVaultsSearch => Manager.GetString("CannotSaveEveryVaultsSearch", CultureInfo.CurrentUICulture)!;
     public static string CantBeTakenValue => Manager.GetString("CantBeTakenValue", CultureInfo.CurrentUICulture)!;
+    public static string CantBeUndoneProject => Manager.GetString("CantBeUndoneProject", CultureInfo.CurrentUICulture)!;
     public static string CantBeUndoneValue => Manager.GetString("CantBeUndoneValue", CultureInfo.CurrentUICulture)!;
     public static string CantRead => Manager.GetString("CantRead", CultureInfo.CurrentUICulture)!;
     public static string CantReadEnvValue => Manager.GetString("CantReadEnvValue", CultureInfo.CurrentUICulture)!;
@@ -1714,8 +1715,6 @@ public static class Strings
     public static string UnderADay => Manager.GetString("UnderADay", CultureInfo.CurrentUICulture)!;
     public static string Undo => Manager.GetString("Undo", CultureInfo.CurrentUICulture)!;
     public static string UndoKeyValue => Manager.GetString("UndoKeyValue", CultureInfo.CurrentUICulture)!;
-    public static string UndoLeftValue => Manager.GetString("UndoLeftValue", CultureInfo.CurrentUICulture)!;
-    public static string UndoRecreatedValue => Manager.GetString("UndoRecreatedValue", CultureInfo.CurrentUICulture)!;
     public static string UninstallKeypaste => Manager.GetString("UninstallKeypaste", CultureInfo.CurrentUICulture)!;
     public static string UninstallKeypasteEllipsis => Manager.GetString("UninstallKeypasteEllipsis", CultureInfo.CurrentUICulture)!;
     public static string Unlink => Manager.GetString("Unlink", CultureInfo.CurrentUICulture)!;

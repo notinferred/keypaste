@@ -264,38 +264,23 @@ public sealed class TableOrderTests : IDisposable
         Assert.Null(on.Saved("ADDED_SINCE", "prod"));
     });
 
-    /// <summary>Undo takes back what its own save wrote and nothing written since.</summary>
+    /// <summary>Undo takes a save back whole or not at all, so a value changed since keeps what was saved beside it too.</summary>
     [Theory]
-    [InlineData("SESSION_SECRET", "prod", "made-up-session-shared")]
-    [InlineData("ALGOLIA_APP_ID", "dev", null)]
-    public async Task Undo_leaves_a_value_changed_since(string key, string environment, string? before)
+    [InlineData("SESSION_SECRET", "prod", "SESSION_SECRET")]
+    [InlineData("ALGOLIA_APP_ID", "dev", "ALGOLIA_APP_ID")]
+    [InlineData("STRIPE_SECRET_KEY", "dev", "Stripe")]
+    public async Task Undo_changes_nothing_once_a_value_was_changed_since(string key, string environment, string item)
     {
-        Assert.Equal(before, _on.Saved(key, environment));
         Table.Type(key, environment, "made-up-by-the-save");
         Table.Type("NODE_ENV", "dev", "made-up-beside-it");
-        var nodeBefore = _on.Saved("NODE_ENV", "dev");
         Assert.True(await Table.SaveAllAsync());
-        Elsewhere(new ProjectTableChange(ProjectTableChangeKind.SetValue, key, environment, "made-up-since"));
+        Elsewhere(new ProjectTableChange(ProjectTableChangeKind.SetValue, key, environment, "made-up-since", _on.Cell(key, environment).Saved.Login));
 
-        await _on.UndoAsync(() => _on.Cell("NODE_ENV", "dev").Read() == nodeBefore);
+        await _on.UndoAsync(() => _on.Warned.Count > 0);
 
-        Assert.Equal("made-up-since", _on.Saved(key, environment));
-        Assert.Equal(nodeBefore, _on.Saved("NODE_ENV", "dev"));
+        Assert.Equal(("made-up-since", "made-up-beside-it"), (_on.Saved(key, environment), _on.Saved("NODE_ENV", "dev")));
+        Assert.Equal($"This can't be undone: {item} was changed after that save.", _on.Warned[^1].Words);
         Assert.Null(_on.Problem);
-    }
-
-    [Fact]
-    public async Task Undo_leaves_a_logins_value_changed_since()
-    {
-        Table.Type("STRIPE_SECRET_KEY", "dev", "made-up-stripe-new");
-        Table.Type("NODE_ENV", "dev", "made-up-beside-it");
-        Assert.True(await Table.SaveAllAsync());
-        var login = _on.Cell("STRIPE_SECRET_KEY", "dev").Saved.Login!;
-        Elsewhere(new ProjectTableChange(ProjectTableChangeKind.SetValue, "STRIPE_SECRET_KEY", "dev", "made-up-stripe-since", login));
-
-        await _on.UndoAsync(() => _on.Cell("NODE_ENV", "dev").Read() != "made-up-beside-it");
-
-        Assert.Equal("made-up-stripe-since", _on.Saved("STRIPE_SECRET_KEY", "dev"));
     }
 
     [Fact]
@@ -353,13 +338,13 @@ public sealed class TableOrderTests : IDisposable
         Assert.Null(on.Saved("SESSION_SECRET", "prod"));
     });
 
+    /// <summary>A rename changes the tags of every item, so an Undo begun during it finds them changed.</summary>
     [Theory]
     [InlineData("not secret")]
     [InlineData("undo")]
-    public Task What_is_begun_during_a_rename_writes_under_the_new_name(string begun) => HeadlessSession.On(async () =>
+    public Task What_is_begun_during_a_rename_waits_for_it(string begun) => HeadlessSession.On(async () =>
     {
         using var on = new TableFixture();
-        var before = on.Saved("SESSION_SECRET", "prod");
         on.Table.Type("SESSION_SECRET", "prod", "made-up-session-new");
         Assert.True(await on.Table.SaveAllAsync());
         on.Project.BeginRenameCommand.Execute(null);
@@ -378,12 +363,9 @@ public sealed class TableOrderTests : IDisposable
         await renaming;
         await marking;
 
-        var expected = begun == "undo" ? before : "made-up-session-new";
-        await Eventually.HoldsAsync(() => on.Cell("SESSION_SECRET", "prod").Read() == expected, TimeSpan.FromSeconds(10), "it was not written");
-        await on.Session.WritingAsync(() => true);
-        Assert.Equal(expected, on.Saved("SESSION_SECRET", "prod", "storefront"));
+        await Eventually.HoldsAsync(() => begun == "undo" ? on.Warned.Count > 0 : on.Table.Find("SESSION_SECRET")!.IsNotSecret, TimeSpan.FromSeconds(10), "it did nothing");
+        Assert.Equal("made-up-session-new", on.Saved("SESSION_SECRET", "prod", "storefront"));
         Assert.Null(on.Saved("SESSION_SECRET", "prod"));
-        Assert.Equal(begun == "not secret", on.Table.Find("SESSION_SECRET")!.IsNotSecret);
     });
 
     [Fact]

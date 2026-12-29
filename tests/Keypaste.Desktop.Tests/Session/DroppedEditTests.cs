@@ -6,6 +6,7 @@ using Keypaste.Core;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
+using Keypaste.Core.Projects;
 using Keypaste.Core.Removal;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
@@ -573,11 +574,11 @@ public sealed class DroppedEditTests
         await Eventually.HoldsAsync(() => { Dispatcher.UIThread.RunJobs(); return app.Vaults is null; }, TimeSpan.FromSeconds(10), "the vault stayed open behind a stalled save");
     });
 
-    /// <summary>A logout or a shutdown waits for no form and installs no update, though the person's own quit was waiting when it came.</summary>
+    /// <summary>A logout or a shutdown waits for a stalled save no longer than a quit does and installs no update, though the person's own quit was waiting when it came.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task A_logout_while_a_form_saves_ends_the_app_at_once_and_installs_nothing(bool quitting) => WhileAFormSaves(async (app, lifetime, _, updater) =>
+    public Task A_logout_while_a_form_saves_ends_the_app_in_time_and_installs_nothing(bool quitting) => WhileAFormSaves(async (app, lifetime, clock, updater) =>
     {
         if (quitting)
         {
@@ -587,8 +588,11 @@ public sealed class DroppedEditTests
         }
 
         lifetime.TryShutdown();
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(app.Vaults);
+        clock.Advance(Desktop.Clipboard.ClipboardCountdown.QuitWaits);
 
-        await Eventually.HoldsAsync(() => { Dispatcher.UIThread.RunJobs(); return app.Vaults is null; }, TimeSpan.FromSeconds(10), "a logout waited for the save");
+        await Holds(() => app.Vaults is null, "a logout waited for the save");
         Assert.Empty(updater.Finished);
     });
 
@@ -621,9 +625,14 @@ public sealed class DroppedEditTests
 
         if (leave == "logout")
         {
+            var path = session.VaultPath!;
             lifetime.TryShutdown();
-            await Holds(() => app.Vaults is null, "a logout waited for the save");
+            Dispatcher.UIThread.RunJobs();
+            release.Set();
+            await Holds(() => app.Vaults is null, "a logout waited after the save");
             Assert.Empty(updater.Finished);
+            using var file = ClaimedVault.Open(path, TempVault.Password);
+            Assert.Equal("made-up-new", ProjectTable.ReadValue(file, ProjectTableSample.Shopfront, "SESSION_SECRET", "dev"));
             return;
         }
 
@@ -657,6 +666,31 @@ public sealed class DroppedEditTests
         release.Set();
         await Holds(() => lost.Count > 0, "nothing said the change was lost");
         Assert.Equal(["shopfront"], lost);
+    });
+
+    /// <summary>A quit waits for what is being written and never writes what the person hasn't saved: it asks about that.</summary>
+    [Fact]
+    public Task A_quit_while_a_key_is_marked_saves_none_of_the_other_changes() => WithASaveHeld(ProjectTableSample.Fill, shell =>
+    {
+        shell.Current = Destinations.Of(DestinationKind.EnvSets);
+        var projects = (EnvSetsViewModel)shell.Content!;
+        projects.OpenCommand.Execute(ProjectTableSample.Shopfront);
+        var table = projects.OpenProject!.Table;
+        table.RemoveKey(table.Find("SESSION_SECRET")!);
+        _ = table.SetNotSecretAsync(table.Find("SENTRY_AUTH_TOKEN")!, notSecret: true);
+        Assert.True(table.IsSaving);
+    }, async (app, lifetime, _, _, release) =>
+    {
+        var shell = Current(lifetime.MainWindow!);
+        app.Menus!.All.Single(command => command.Header == Resources.Strings.QuitKeypaste).Run();
+        Dispatcher.UIThread.RunJobs();
+        release.Set();
+
+        await Holds(() => shell.HasDiscardPrompt || app.Vaults is null, "the quit still waits");
+        Assert.True(shell.OffersSave);
+        using var read = shell.Anchor.Read();
+        Assert.NotNull(ProjectTable.ReadValue(read.Vault!, ProjectTableSample.Shopfront, "SESSION_SECRET", "dev"));
+        Assert.True(NotSecretKeys.Has(read.Vault!, ProjectTableSample.Shopfront, "SENTRY_AUTH_TOKEN"));
     });
 
     private static Task Holds(Func<bool> holds, string why) =>

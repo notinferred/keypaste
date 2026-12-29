@@ -20,9 +20,19 @@ internal sealed partial class ProjectTableViewModel
 
     internal bool CanChange => !IsSaving;
 
+    /// <summary>Ends with the write under way, or has ended; it starts none.</summary>
+    internal Task WriteEnded => _writing.Task;
+
+    private TaskCompletionSource _writing = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     // A command asked once would stay lit through a save that began since.
     partial void OnIsSavingChanged(bool value)
     {
+        if (value)
+        {
+            _writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
         foreach (var change in Changes)
         {
             change.Undo.NotifyCanExecuteChanged();
@@ -263,7 +273,7 @@ internal sealed partial class ProjectTableViewModel
             return true;
         }
 
-        if (await WriteAsync(Beginning(), Strings.RedoSave).ConfigureAwait(true) is null)
+        if (!(await WriteAsync(Beginning(), Strings.RedoSave).ConfigureAwait(true)).Saved)
         {
             return false;
         }
@@ -308,7 +318,7 @@ internal sealed partial class ProjectTableViewModel
 
         try
         {
-            if (await WriteAsync(changes, Strings.RedoSave).ConfigureAwait(true) is not { } undo)
+            if (await WriteAsync(changes, Strings.RedoSave).ConfigureAwait(true) is not (true, var undo))
             {
                 return false;
             }
@@ -335,64 +345,27 @@ internal sealed partial class ProjectTableViewModel
         }
     }
 
-    /// <summary>Writes changes as one edit and answers what takes them back, or null with the problem said.</summary>
-    internal async Task<IReadOnlyList<HeldChange>?> WriteAsync(IReadOnlyList<HeldChange> changes, string redo)
+    /// <summary>Writes changes as one edit, or says the problem.</summary>
+    /// <returns>Whether they are saved, and what takes them back, or null where nothing does.</returns>
+    internal async Task<(bool Saved, ProjectUndo? Undo)> WriteAsync(IReadOnlyList<HeldChange> changes, string redo)
     {
         await RenamedAsync().ConfigureAwait(true);
         var project = Project;
-        IReadOnlyList<HeldChange> undo = [];
-        IReadOnlyList<string> stuck = [], left = [], recreated = [];
-        var clipboard = _clipboard;
-        _undoRefused = null;
+        var write = await _session.WriteForAsync(
+            _unlock,
+            vault => changes.Count == 0 ? (Changed: false, Undo: null) : (Changed: true, Undo: ProjectUndo.Apply(vault, project, [.. changes.Select(change => change.Compose())])),
+            written => written.Changed,
+            DroppedEdit).ConfigureAwait(true);
 
-        try
+        if (write.Outcome is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
         {
-            var write = await _session.WriteForAsync(
-                _unlock,
-                vault =>
-                {
-                    var standing = HeldChange.Standing(vault, project, changes, out left);
-
-                    recreated = [.. standing.Where(change => change.Recreates).Select(change => change.Shape.Key).Distinct(StringComparer.Ordinal)];
-
-                    if (standing.Count == 0)
-                    {
-                        return false;
-                    }
-
-                    undo = HeldChange.Reversing(vault, project, standing, clipboard);
-                    var taken = ProjectTableEdit.Apply(vault, project, [.. standing.Select(change => change.Compose())]);
-                    undo = HeldChange.Following(undo, taken, out stuck);
-                    HeldChange.Note(vault, project, undo);
-                    return true;
-                },
-                changed => changed,
-                DroppedEdit).ConfigureAwait(true);
-
-            if (write.Outcome is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
-            {
-                _actions.Report(EntryNameSanitizer.SanitizeProse(write.Problem(redo) ?? Strings.NotSaved, 1024).Text);
-                return null;
-            }
-
-            var notGiven = await GiveToAgentsHereAsync(changes.Where(change => change.Shape.Kind == ProjectTableChangeKind.MarkNotSecret).Select(change => change.Shape.Key).ToHashSet(StringComparer.Ordinal)).ConfigureAwait(true);
-            string[] lost = [.. left.Count > 0 ? [UseText.UndoLeft([.. left.Select(ShownKey)])] : (string[])[], .. recreated.Count > 0 ? [UseText.UndoRecreated([.. recreated.Select(ShownKey)])] : (string[])[]];
-            _actions.Report(notGiven ?? (lost.Length > 0 ? string.Join(' ', lost) : null));
-            _undoRefused = stuck.Count > 0 ? UseText.CantBeUndone([.. stuck.Select(ShownKey)]) : null;
-            var saved = undo;
-            undo = [];
-            return saved;
+            _actions.Report(EntryNameSanitizer.SanitizeProse(write.Problem(redo) ?? Strings.NotSaved, 1024).Text);
+            return (false, null);
         }
-        finally
-        {
-            HeldChange.Dispose(undo);
-        }
+
+        _actions.Report(await GiveToAgentsHereAsync(changes.Where(change => change.Shape.Kind == ProjectTableChangeKind.MarkNotSecret).Select(change => change.Shape.Key).ToHashSet(StringComparer.Ordinal)).ConfigureAwait(true));
+        return (true, write.Value.Undo);
     }
-
-    // Why the last save offers no Undo, for its notice to say.
-    private string? _undoRefused;
-
-    private static string ShownKey(string key) => EntryNameSanitizer.Sanitize(key).Text;
 
     /// <summary>Has this computer give agents the values of keys marked "not secret" as what they now are; answers the problem, or null.</summary>
     private async Task<string?> GiveToAgentsHereAsync(HashSet<string> marked)
@@ -464,7 +437,7 @@ internal sealed partial class ProjectTableViewModel
         {
             using var change = new HeldChange(new ProjectTableChange(notSecret ? ProjectTableChangeKind.MarkNotSecret : ProjectTableChangeKind.MakeSecret, row.Name));
 
-            if (await WriteAsync([change], Strings.RedoMark).ConfigureAwait(true) is not { } undo)
+            if (await WriteAsync([change], Strings.RedoMark).ConfigureAwait(true) is not (true, var undo))
             {
                 return;
             }
@@ -494,21 +467,21 @@ internal sealed partial class ProjectTableViewModel
         {
             Reload();
         }
+
+        _writing.TrySetResult();
     }
 
     /// <summary>Says a write with what it did to the .env files. A file left for the person to settle takes the notice's one button, so Undo goes.</summary>
     internal void SayWritten(string said, SaveNote? note, ToastAction? undo)
     {
-        var details = string.Join(' ', new[] { note?.Words, _undoRefused }.OfType<string>()) is { Length: > 0 } words ? words : null;
-
         if (note?.Settles is { } settles)
         {
             undo?.Gone?.Invoke();
-            _actions.Warn(said, details, settles);
+            _actions.Warn(said, note.Words, settles);
         }
         else
         {
-            _actions.Say(said, details, undo);
+            _actions.Say(said, note?.Words, undo);
         }
     }
 
@@ -522,18 +495,18 @@ internal sealed partial class ProjectTableViewModel
     }
 
     /// <summary>
-    /// What a notice offers after a write: writing it back. The values it needs are cleared once the notice is gone, the vault locks or
-    /// Undo has written them.
+    /// What a notice offers after a write: taking it back whole, or saying what was changed since. What it holds is let go once the notice is
+    /// gone, the vault locks or Undo has run.
     /// </summary>
-    /// <returns>The offer, or null where nothing can be written back or the vault has locked meanwhile.</returns>
-    internal ToastAction? Undoing(IReadOnlyList<HeldChange> undo)
+    /// <returns>The offer, or null where there is nothing to take back or the vault has locked meanwhile.</returns>
+    internal ToastAction? Undoing(ProjectUndo? undo)
     {
-        if (undo.Count == 0)
+        if (undo is null)
         {
             return null;
         }
 
-        // Taken by one of Undo and the lock, which runs on a thread of its own, so a write under way keeps its values until it has ended.
+        // Taken by one of Undo and the lock, which runs on a thread of its own.
         var held = undo;
         ToastAction? offer = null;
         offer = ToastAction.Undo(() =>
@@ -556,29 +529,30 @@ internal sealed partial class ProjectTableViewModel
 
         return offer;
 
-        async Task PutBackAsync(IReadOnlyList<HeldChange> taken)
+        async Task PutBackAsync(ProjectUndo taken)
         {
-            try
-            {
-                if (await WriteAsync(taken, Strings.RedoUndo).ConfigureAwait(true) is { } again)
-                {
-                    HeldChange.Dispose(again);
+            _session.Locked -= OnLocked;
+            await RenamedAsync().ConfigureAwait(true);
+            string? changed = null;
+            var write = await _session.WriteForAsync(_unlock, vault => taken.TryApply(vault, out changed), done => done, DroppedEdit).ConfigureAwait(true);
 
-                    if (_disposed)
-                    {
-                        _actions.ChangedElsewhere();
-                    }
-                    else
-                    {
-                        Load();
-                        _actions.ProjectsChanged();
-                    }
-                }
-            }
-            finally
+            // In a notice, which shows whatever screen is in view.
+            if (write.Outcome is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
             {
-                _session.Locked -= OnLocked;
-                HeldChange.Dispose(taken);
+                _actions.Warn(EntryNameSanitizer.SanitizeProse(write.Problem(Strings.RedoUndo) ?? Strings.NotSaved, 1024).Text, null, null);
+            }
+            else if (changed is not null)
+            {
+                _actions.Warn(changed.Length > 0 ? UseText.CantBeUndone(EntryNameSanitizer.Sanitize(changed).Text) : Strings.CantBeUndoneProject, null, null);
+            }
+            else if (_disposed)
+            {
+                _actions.ChangedElsewhere();
+            }
+            else
+            {
+                Load();
+                _actions.ProjectsChanged();
             }
         }
 
@@ -595,7 +569,7 @@ internal sealed partial class ProjectTableViewModel
         void Clear()
         {
             _session.Locked -= OnLocked;
-            HeldChange.Dispose(Interlocked.Exchange(ref held, null) ?? []);
+            held = null;
         }
     }
 

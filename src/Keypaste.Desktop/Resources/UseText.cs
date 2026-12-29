@@ -1592,17 +1592,11 @@ internal static class UseText
     /// <summary>What agents may then do with items that leave an environment.</summary>
     internal static string AgentsMayDoMoreWith(IReadOnlyList<string> items) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsMayDoMoreWithValue, FirstNames(items));
 
-    /// <summary>What an Undo says of the keys it left some of, since an item it would have put back clashes with a later change.</summary>
-    internal static string UndoLeft(IReadOnlyList<string> keys) => string.Format(CultureInfo.CurrentCulture, Strings.UndoLeftValue, FirstNames(keys));
-
     /// <summary>What "Discard …?" names for a project whose save hasn't ended.</summary>
     internal static string YourChangesTo(string project) => string.Format(CultureInfo.CurrentCulture, Strings.YourChangesToValue, project);
 
-    /// <summary>What an Undo says of a value it could only write into a new item, since a Never set on the old one no longer covers it.</summary>
-    internal static string UndoRecreated(IReadOnlyList<string> keys) => string.Format(CultureInfo.CurrentCulture, Strings.UndoRecreatedValue, FirstNames(keys));
-
-    /// <summary>Why a save offers no Undo: several items gave a key its value, and writing it again would settle which one does.</summary>
-    internal static string CantBeUndone(IReadOnlyList<string> keys) => string.Format(CultureInfo.CurrentCulture, Strings.CantBeUndoneValue, FirstNames(keys));
+    /// <summary>Why an Undo did nothing: something its save changed was changed since.</summary>
+    internal static string CantBeUndone(string changed) => string.Format(CultureInfo.CurrentCulture, Strings.CantBeUndoneValue, changed);
 
     internal static string CountMissing(int count) => string.Format(CultureInfo.CurrentCulture, Strings.CountMissingValue, Count(count));
 

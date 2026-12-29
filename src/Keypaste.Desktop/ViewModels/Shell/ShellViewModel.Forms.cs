@@ -32,7 +32,7 @@ internal sealed partial class ShellViewModel
 
             if ((Content as EnvSetsViewModel)?.OpenProject?.Table is { IsSaving: true } table)
             {
-                writes.Add(table.SaveAllAsync());
+                writes.Add(table.WriteEnded);
             }
 
             return writes.Count > 0 ? Task.WhenAll(writes) : null;

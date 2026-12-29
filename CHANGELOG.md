@@ -10,7 +10,7 @@ Not released yet.
 - **Secure Redis addresses.** A pasted `rediss://` address stays encrypted in `DATABASE_URL`. An item made from one earlier offers the secure address.
 - **Lock.** It no longer waits for a project that is being saved.
 - **Quit.** It waits up to five seconds for a save, then asks before closing.
-- **Undo in a project.** It brings back the same item, with its project tag and what you set for agents, or says what it couldn't.
+- **Undo in a project.** It puts back exactly what that save changed. If any of it was changed since, it changes nothing and says what was.
 - **Agent settings.** The app tells you each time a change couldn't be written to the activity log.
 
 ## 1.1.1

@@ -1397,8 +1397,16 @@ internal sealed partial class App : Application, IDisposable
     }
 
     // A share first, whose question ends in leaving; a form typed in the window behind it is then asked about in turn.
-    private bool AskedBeforeQuitting(Action then, Action? stayed = null, bool waits = true, bool saving = false) =>
-        (waits && WaitsForSave(then, stayed)) || AskedBeforeDroppingShare(ShareLeave.Quit, () => AskThenQuit(then, stayed, saving), stayed) || AskedBeforeDroppingForm(then, stayed, saving);
+    private bool AskedBeforeQuitting(Action then, Action? stayed = null, bool waits = true, bool saving = false)
+    {
+        return (waits && WaitsForSave(then, stayed)) || AskedBeforeDroppingShare(ShareLeave.Quit, () => AskThenQuit(then, Stay, saving), Stay) || AskedBeforeDroppingForm(then, Stay, saving);
+
+        void Stay()
+        {
+            _copies.ForEach(copy => copy.EndQuit());
+            stayed?.Invoke();
+        }
+    }
 
     // Whether a quit already waits for a form's save, so a second one adds nothing.
     private bool _waitsForSave;
@@ -1427,16 +1435,20 @@ internal sealed partial class App : Application, IDisposable
 
         async Task AskAfterAsync()
         {
-            await saving.WaitAsync(ClipboardCountdown.QuitWaits, Clock).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            await WaitForAsync(saving).ConfigureAwait(true);
             _waitsForSave = false;
 
-            // A logout may have come meanwhile, which waits for none of this.
+            // A logout may have come meanwhile, which asks none of this.
             if (!_quitting && !_shuttingDown && !AskedBeforeQuitting(then, stayed, waits: false, saving: true))
             {
                 then();
             }
         }
     }
+
+    // A quit or a logout waits for saves no longer than for the clipboard.
+    private async Task WaitForAsync(Task saves) =>
+        await saves.WaitAsync(ClipboardCountdown.QuitWaits, Clock).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
 
     private void AskThenQuit(Action then, Action? stayed, bool saving)
     {
@@ -1697,13 +1709,15 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
+        // The person's quit has waited for these already, or was told to leave them.
+        var saves = _quitting ? null : _shell?.SavesUnderWay;
         _shuttingDown = true;
         _clearingCopies = true;
         e.Cancel = true;
 
         _ = UiThread.InvokeAsync(async () =>
         {
-            await GiveBackClipboardAsync().ConfigureAwait(true);
+            await Task.WhenAll(GiveBackClipboardAsync(), WaitForAsync(saves ?? Task.CompletedTask)).ConfigureAwait(true);
             _clearingCopies = false;
             await QuitAsync().ConfigureAwait(true);
 

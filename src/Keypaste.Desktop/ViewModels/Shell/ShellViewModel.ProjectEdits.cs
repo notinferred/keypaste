@@ -36,7 +36,7 @@ internal sealed partial class ShellViewModel
         /// <summary>A lock, which waits for none: a change being written still lands, and the notice after the unlock names one that didn't.</summary>
         Lock,
 
-        /// <summary>A quit that waits for none, as a logout.</summary>
+        /// <summary>A quit that asks about none under way, as a logout, which gives it a moment itself.</summary>
         Quit,
 
         /// <summary>The person's quit once it waited long enough, which asks about a save that still hasn't ended.</summary>
@@ -71,7 +71,7 @@ internal sealed partial class ShellViewModel
         // Discard can't take back what is being written, so leaving waits for the save and asks only about what it left.
         if (table.IsSaving)
         {
-            Forget(LeaveAfterAsync(table.SaveAllAsync()));
+            Forget(LeaveAfterAsync(table.WriteEnded));
             return true;
         }
 
@@ -125,9 +125,11 @@ internal sealed partial class ShellViewModel
             return saving.IsCompleted;
         }
 
-        async Task LeaveAfterAsync(Task<bool> saving)
+        async Task LeaveAfterAsync(Task written)
         {
-            if (await saving.ConfigureAwait(true) || !AsksBeforeDroppingTable(then, stayed))
+            await written.ConfigureAwait(true);
+
+            if (!AsksBeforeDroppingTable(then, stayed))
             {
                 then();
             }

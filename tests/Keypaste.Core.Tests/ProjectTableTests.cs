@@ -165,37 +165,37 @@ public sealed class ProjectTableTests : IDisposable
         IEnumerable<(string, string)> Leaving(ProjectTableChange change) => ProjectTableEdit.Leaving(_vault, _project, [change]).SelectMany(item => item.Tags.Select(tag => (item.Entry.Title, tag)));
     }
 
-    /// <summary>The login's tag gives every value it has, so what stood in for the others while it was out goes as it returns.</summary>
-    [Fact]
-    public void A_login_taken_out_returns_by_the_tag_it_had_and_leaves_nothing_in_its_place()
+    /// <summary>What a save left is known from its file too, as a merge of another program's save opens it again; a delete for good is outlived by the item back under its ID.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_save_is_taken_back_in_a_vault_opened_again(bool recycles)
     {
-        _vault.SetFields(_stripe, [new FieldWrite("STRIPE_KEY", "made-up-stripe"), new FieldWrite("STRIPE_REGION", "made-up-region")]);
-        _vault.AddTag(_stripe, Tag("prod"));
-        var before = InProd();
+        _vault.SetRecyclesDeletedEntries(recycles);
+        Apply(Set("BANNER", "dev", "made-up\r\nlines"), new ProjectTableChange(ProjectTableChangeKind.MarkNotSecret, "BANNER"));
+        _vault.Save();
+        var before = Whole(_vault);
+        var undo = ProjectUndo.Apply(_vault, _project,
+        [
+            new ProjectTableChange(ProjectTableChangeKind.RemoveKey, "BANNER"),
+            Set("API_URL", "dev", "https://other.acme.test"),
+            Set("LATER", "preview", "made-up-later"),
+            Use("SESSION_SECRET", "prod", new ProjectLogin(Stripe, "Secret key")),
+        ])!;
+        _vault.Save();
 
-        var taken = ProjectTableEdit.Apply(_vault, _project, [new ProjectTableChange(ProjectTableChangeKind.RemoveValue, "STRIPE_KEY", "prod")]);
-        Assert.NotEqual(before, InProd());
-        Apply([.. taken.Select(item => item.Return())]);
+        using var opened = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        opened.AddEntry(new VaultEntry { Title = "Another" });
+        Assert.True(undo.TryApply(opened, out var changed), changed);
+        opened.RemoveEntry(new EntryName(string.Empty, "Another"));
+        opened.Save();
 
-        Assert.Equal(before, InProd());
-        Assert.Equal("made-up-stripe", Value("STRIPE_KEY", "prod"));
-        Assert.Equal("made-up-region", Value("STRIPE_REGION", "prod"));
+        using var again = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        Assert.Equal(before, Whole(again));
+        Assert.False(undo.TryApply(again, out _));
 
-        List<string> InProd() => [.. _vault.ReadTags().Where(entry => entry.Tags.Contains(Tag("prod"))).Select(entry => entry.Name.Title).Order(StringComparer.Ordinal)];
-    }
-
-    /// <summary>An edit answers every item it took a value from: whole by its tag, or with its value gone.</summary>
-    [Fact]
-    public void An_edit_says_each_item_it_took_a_value_from()
-    {
-        _vault.SetFields(_stripe, [new FieldWrite("API_URL", "made-up-other"), new FieldWrite("STRIPE_REGION", "made-up-region")]);
-        _vault.AddTag(_stripe, Tag("prod"));
-
-        var taken = ProjectTableEdit.Apply(_vault, _project, [new ProjectTableChange(ProjectTableChangeKind.RemoveKey, "API_URL"), new ProjectTableChange(ProjectTableChangeKind.RemoveValue, "STRIPE_REGION", "prod")]);
-
-        Assert.Equal(
-            [("API_URL", "dev", "API_URL", null), ("API_URL", "prod", "API_URL (2)", null), ("API_URL", "prod", "Stripe", Tag("prod")), ("STRIPE_REGION", "prod", "Stripe", Tag("prod"))],
-            taken.Select(item => (item.Key, item.Environment, item.From.Item.Title, item.Tag)).OrderBy(item => item.Key, StringComparer.Ordinal).ThenBy(item => item.Environment, StringComparer.Ordinal).ThenBy(item => item.Title, StringComparer.Ordinal));
+        static List<string> Whole(Vault vault) =>
+            [.. vault.ReadTags().Select(item => $"{vault.EntryUuid(item.Name)} {item.Name} {string.Join(' ', item.Tags)} {string.Join(' ', vault.Fields(item.Name)!.Select(field => $"{field.Name}={vault.ReadField(item.Name, field.Name)} {field.Type} {field.IsProtected}"))}").Order(StringComparer.Ordinal)];
     }
 
     [Fact]

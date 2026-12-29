@@ -2814,6 +2814,40 @@ public sealed class Vault : IDisposable
             done => done ? VaultEdit.Of(name) : null);
     }
 
+    /// <inheritdoc cref="KeePassInterop.FindItems"/>
+    internal IReadOnlyList<KeePassInterop.ItemFound> FindItems()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.FindItems();
+        }
+    }
+
+    /// <inheritdoc cref="KeePassInterop.EditedSince"/>
+    internal IReadOnlyList<KeePassInterop.EditedItem> EditedSince(IReadOnlyList<KeePassInterop.ItemFound> found)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.EditedSince(found);
+        }
+    }
+
+    /// <inheritdoc cref="KeePassInterop.ChangedSince"/>
+    internal KeePassInterop.EditedItem? ChangedSince(IReadOnlyList<KeePassInterop.EditedItem> edited)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.ChangedSince(edited);
+        }
+    }
+
+    /// <inheritdoc cref="KeePassInterop.TakeBack"/>
+    internal void TakeBack(IReadOnlyList<KeePassInterop.EditedItem> edited) =>
+        Change(() => _interop.TakeBack(edited), VaultEdit.Of(edited.Select(item => item.Name)));
+
     /// <summary>Every entry in the vault outside keypaste's own groups, depth-first from the root group.</summary>
     /// <param name="includeReserved">Whether entries in <see cref="ReservedGroups"/> are read too, for keypaste's own record stores.</param>
     public IReadOnlyList<VaultEntry> ReadEntries(bool includeReserved = false)

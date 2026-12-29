@@ -221,7 +221,7 @@ internal sealed partial class EnvProjectViewModel
 
         try
         {
-            if (await Table.WriteAsync([.. Table.Beginning(), .. changes], Strings.RedoImport).ConfigureAwait(true) is not { } undo)
+            if (await Table.WriteAsync([.. Table.Beginning(), .. changes], Strings.RedoImport).ConfigureAwait(true) is not (true, var undo))
             {
                 return;
             }
