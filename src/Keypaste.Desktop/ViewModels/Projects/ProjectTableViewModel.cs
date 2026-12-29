@@ -545,8 +545,12 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         return leaves;
     }
 
-    /// <summary>A login's field's type, as its item keeps it.</summary>
-    internal FieldType TypeOf(ProjectLogin login) => Read(vault => vault.Fields(login.Item)?.FirstOrDefault(field => string.Equals(field.Name, login.Field, StringComparison.Ordinal))?.Type, null) ?? FieldType.Secret;
+    /// <summary>A login's field's type as the vault decides it for a saved value; a reference, which gives nothing, once the field is gone.</summary>
+    internal FieldType TypeOf(ProjectLogin login) => Read<FieldType?>(
+        vault => ReadField(vault, login) is null ? null
+            : FieldNameRules.IsStandard(login.Field) ? FieldType.Secret
+            : vault.TypeOfCustom(login.Item, login.Field),
+        null) ?? FieldType.Reference;
 
     public void Dispose()
     {

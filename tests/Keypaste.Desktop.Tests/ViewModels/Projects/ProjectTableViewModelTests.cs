@@ -954,12 +954,14 @@ public sealed class ProjectTableViewModelTests : IDisposable
     [InlineData("a link to a login")]
     [InlineData("a login in the project")]
     [InlineData("a login chosen, not saved")]
+    [InlineData("a login chosen, then typed over")]
+    [InlineData("a login another copy marked a secret")]
     public async Task A_one_time_code_gives_its_current_code_and_never_its_setup_key(string from)
     {
         using var on = new TableFixture(seed: vault =>
         {
             var login = ProjectTableSample.Resend with { Uuid = vault.EntryUuid(ProjectTableSample.Resend) };
-            vault.SetFields(login, [new FieldWrite("Setup", _setupKey, Type: FieldType.OneTimeCode)]);
+            vault.SetFields(login, [new FieldWrite("Setup", _setupKey, Type: from == "a login another copy marked a secret" ? FieldType.Secret : FieldType.OneTimeCode)]);
 
             switch (from)
             {
@@ -979,13 +981,29 @@ public sealed class ProjectTableViewModelTests : IDisposable
             }
         });
 
-        if (from == "a login chosen, not saved")
+        var setupKey = _setupKey;
+
+        if (from is "a login chosen, not saved" or "a login chosen, then typed over" or "a login another copy marked a secret")
         {
-            using var read = on.Session.Read();
-            on.Table.UseLogin(on.Cell("LOGIN_CODE", "dev"), new ProjectLogin(ProjectTableSample.Resend with { Uuid = read.Vault!.EntryUuid(ProjectTableSample.Resend) }, "Setup"));
+            if (from == "a login another copy marked a secret")
+            {
+                using var knowing = on.Session.Read();
+                knowing.Vault!.Types.Load(new Dictionary<string, FieldType> { [Core.Agents.AgentRules.RecordKey(knowing.Vault.EntryUuid(ProjectTableSample.Resend)!, "Setup")] = FieldType.OneTimeCode }, full: false);
+            }
+
+            using (var read = on.Session.Read())
+            {
+                on.Table.UseLogin(on.Cell("LOGIN_CODE", "dev"), new ProjectLogin(ProjectTableSample.Resend with { Uuid = read.Vault!.EntryUuid(ProjectTableSample.Resend) }, "Setup"));
+            }
         }
 
-        using var spec = Core.Totp.TotpSpec.FromField(_setupKey, "Setup", out _);
+        if (from == "a login chosen, then typed over")
+        {
+            setupKey = "KRSXG5CTMVRXEZLU";
+            on.Table.Type("LOGIN_CODE", "dev", setupKey);
+        }
+
+        using var spec = Core.Totp.TotpSpec.FromField(setupKey, "Setup", out _);
         var code = spec!.Code(on.Session.Clock).Value;
         var cell = on.Cell("LOGIN_CODE", "dev");
 
@@ -996,6 +1014,10 @@ public sealed class ProjectTableViewModelTests : IDisposable
         Assert.Equal(code, on.Clipboard.Content);
         Assert.True(on.Clipboard.ContentWasSetAsASecret);
         Assert.Null(on.Problem);
+
+        on.Table.ShowsChanges = true;
+        on.Table.RevealChangesCommand.Execute(null);
+        Assert.All(on.Table.Changes.SelectMany(change => change.Lines), line => Assert.True(line.After.IsMasked));
 
         on.Table.BeginEdit(cell);
         Assert.Equal(_setupKey.Length, on.Table.EditText!.MaskedLength);
