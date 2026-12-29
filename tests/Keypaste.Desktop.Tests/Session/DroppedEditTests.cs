@@ -459,6 +459,85 @@ public sealed class DroppedEditTests
             Assert.True(notes.IsZeroed);
         });
 
+    /// <summary>A quit while a form is being saved waits for the save: one that lands lets keypaste quit, and one that fails asks about what it left unsaved.</summary>
+    [Theory]
+    [InlineData("new", true)]
+    [InlineData("new", false)]
+    [InlineData("edit", true)]
+    [InlineData("edit", false)]
+    public Task Quit_waits_for_a_forms_save_and_asks_when_it_fails(string kind, bool fails) =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            ClosingTheMainWindowTests.Attach(lifetime);
+            var preferences = new DesktopPreferences(fixture.Home);
+            preferences.Update(settings => settings with { StayInTray = false, CloseAsked = true });
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences, QuickUnlockKeys = () => null };
+            app.Launch(lifetime);
+            var main = lifetime.MainWindow!;
+            main.Show();
+            await UnlockAsync(main, fixture.Path_);
+            var shell = Current(main);
+            var entries = shell.EntriesInView!;
+
+            if (kind == "new")
+            {
+                Tests.ViewModels.Items.NewItemForm.Open(entries, "typed-title");
+            }
+            else
+            {
+                entries.Selected = entries.Rows.Single();
+                entries.Detail!.EditCommand.Press();
+                entries.Detail.DraftUsername = "typed-username";
+            }
+
+            var form = entries.OpenForm!;
+            var session = shell.Anchor;
+            session.Unlocked!.AfterSerializing = bytes => fails ? throw new VaultException("There is not enough space on the disk.") : bytes;
+
+            // Another write holds the queue, so the save is still waiting when the person quits.
+            using var release = new ManualResetEventSlim();
+            var holding = session.WritingAsync(() => release.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
+            var saving = kind == "new" ? entries.ConfirmAddCommand.ExecuteAsync(null) : entries.Detail!.SaveCommand.ExecuteAsync(null);
+            Assert.True(form.IsWriting);
+            var quit = app.Menus!.All.Single(command => command.Header == Resources.Strings.QuitKeypaste);
+
+            // Not Drain, which waits for the save this holds.
+            quit.Run();
+            main.Close();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(main.IsVisible);
+            Assert.NotNull(app.Vaults);
+            Assert.False(shell.HasDiscardPrompt);
+            release.Set();
+            Assert.True(await holding);
+            await saving;
+
+            if (fails)
+            {
+                await ClosingTheMainWindowTests.Until(() => shell.HasDiscardPrompt);
+                Assert.Equal(kind == "new" ? "Discard this new item?" : "Discard your changes to this item?", shell.DiscardPrompt);
+                shell.KeepDraftCommand.Press();
+                Assert.Same(form, entries.OpenForm);
+                Assert.NotNull(form.UnsavedChanges);
+                Assert.NotNull(app.Vaults);
+
+                quit.Run();
+                Rendering.WindowInput.Drain();
+                shell.ConfirmDiscardCommand.Press();
+            }
+
+            await ClosingTheMainWindowTests.Until(() => app.Vaults is null);
+            Assert.False(shell.HasDiscardPrompt);
+
+            using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
+            Assert.Equal(!fails, kind == "new"
+                ? file.Find(new EntryName(string.Empty, "typed-title")) is not null
+                : file.ReadEntries().Any(entry => entry.Username == "typed-username"));
+        });
+
     /// <summary>A lock that closes the quit's question answers it as staying, whether the window stays, is built again or goes back to the unlock screen, so what the quit was for is taken back.</summary>
     [Theory]
     [InlineData("update", "the form's own vault")]

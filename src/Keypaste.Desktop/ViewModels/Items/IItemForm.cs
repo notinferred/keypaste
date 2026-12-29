@@ -15,6 +15,9 @@ internal interface IItemForm : IDisposable
     /// <summary>Whether what the form holds is being written.</summary>
     bool IsWriting { get; }
 
+    /// <summary>Ends once the write under way has landed or failed and the form shows which; ended already while nothing is written.</summary>
+    Task WriteEnded { get; }
+
     /// <summary>The unlock the form was opened under has ended, so the vault it was for is locked or was opened again since.</summary>
     bool IsLockedOut { get; }
 

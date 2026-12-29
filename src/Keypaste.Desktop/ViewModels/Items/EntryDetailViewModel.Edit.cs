@@ -356,6 +356,9 @@ internal sealed partial class EntryDetailViewModel
     public bool IsWriting => IsEditing && IsSaving && SaveCommand.IsRunning;
 
     /// <inheritdoc/>
+    public Task WriteEnded => SaveCommand.ExecutionTask ?? Task.CompletedTask;
+
+    /// <inheritdoc/>
     public bool IsLockedOut => _unlock is not { IsLive: true };
 
     /// <inheritdoc/>

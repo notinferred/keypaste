@@ -23,6 +23,16 @@ internal sealed partial class ShellViewModel
     /// <summary>What the open form loses to the lock of its own vault, or null.</summary>
     internal DroppedEdit? EditDroppedByLock => EntriesInView?.OpenForm is { IsLockedOut: true } form ? form.DraftIfClosed : null;
 
+    /// <summary>The saves of forms under way, on the screen or left while they saved, which can still fail and leave what was typed unsaved; null while there is none.</summary>
+    internal Task? FormsBeingSaved
+    {
+        get
+        {
+            List<Task> writes = [.. _offScreen.Prepend(EntriesInView?.OpenForm).Where(form => form is { IsWriting: true, IsLockedOut: false }).Select(form => form!.WriteEnded)];
+            return writes.Count > 0 ? Task.WhenAll(writes) : null;
+        }
+    }
+
     /// <summary>Asks before a quit loses what is typed in New item or an Edit, which nothing says afterwards as the notice after a lock does.</summary>
     /// <returns>Whether it asks, so <paramref name="then"/> waits for the answer.</returns>
     internal bool AsksBeforeDroppingForm(Action then, Action? stayed = null)

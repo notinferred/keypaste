@@ -1410,6 +1410,22 @@ internal sealed partial class App : Application, IDisposable
 
     private bool AskedBeforeDroppingForm(Action then, Action? stayed)
     {
+        // Quitting waits for a form's save, and asks about what it left when it fails.
+        if (_shell?.FormsBeingSaved is { } saving)
+        {
+            if (_waitsForSave)
+            {
+                stayed?.Invoke();
+            }
+            else
+            {
+                _waitsForSave = true;
+                _ = AskAfterAsync(saving);
+            }
+
+            return true;
+        }
+
         if (_shell?.AsksBeforeDroppingForm(then, stayed) != true)
         {
             return false;
@@ -1417,7 +1433,21 @@ internal sealed partial class App : Application, IDisposable
 
         OpenWindow();
         return true;
+
+        async Task AskAfterAsync(Task saving)
+        {
+            await saving.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            _waitsForSave = false;
+
+            if (!_quitting && !_shuttingDown)
+            {
+                AskThenQuit(then, stayed);
+            }
+        }
     }
+
+    // Whether a quit already waits for a form's save, so a second one adds nothing.
+    private bool _waitsForSave;
 
     // A quitting app no longer tells a second start it showed its window, so that start waits to take the home instead, and no longer hears an agent find it locked.
     private void StopAnswering()

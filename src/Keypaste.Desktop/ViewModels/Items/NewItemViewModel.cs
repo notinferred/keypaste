@@ -926,6 +926,18 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     /// <inheritdoc/>
     public bool IsWriting => IsSaving;
 
+    /// <inheritdoc/>
+    public Task WriteEnded => _writeEnded.Task;
+
+    private TaskCompletionSource _writeEnded = Ended();
+
+    private static TaskCompletionSource Ended()
+    {
+        var ended = new TaskCompletionSource();
+        ended.SetResult();
+        return ended;
+    }
+
     // Set while the form waits off the screen for its save.
     private Action<bool>? _saveEnded;
 
@@ -1090,6 +1102,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
 
         var unlock = _unlock;
         var typesUnrecorded = default(string);
+        // Whoever waits goes on only after this method has shown how the save ended.
+        var ended = _writeEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         IsSaving = true;
         var saved = false;
         WriteResult<bool> write;
@@ -1126,6 +1140,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         {
             IsSaving = false;
             _saveFailed = !saved && !_closed;
+            ended.SetResult();
         }
 
         _saveEnded?.Invoke(saved);
