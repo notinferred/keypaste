@@ -25,7 +25,7 @@ public static partial class ApproverProtocol
     /// <param name="reply">The answer.</param>
     /// <returns>The frame's bytes, without a delimiter. Never over <see cref="MessageFramer.MaximumPayloadBytes"/>.</returns>
     /// <remarks>Never a set cut short: an agent given some of what a person approved together would act on a set nobody approved.</remarks>
-    public static byte[] Encode(SetReply reply)
+    private static byte[] Encode(SetReply reply)
     {
         ArgumentNullException.ThrowIfNull(reply);
 

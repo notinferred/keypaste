@@ -389,28 +389,6 @@ public sealed class SessionAuthorityBrowserTests : IDisposable
     }
 
     [Fact]
-    public async Task A_fill_too_large_for_one_reply_is_refused_whole()
-    {
-        var browsers = new FakeBrowsers
-        {
-            Fill = new BrowserFillReply(BrowserOutcome.Done, string.Empty)
-            {
-                Logins = [new BrowserLogin("ada", new string('x', 70 * 1024), "GitHub", "0123456789abcdef0123456789abcdef")],
-            },
-        };
-        await using var owner = Owner.Start(this, browsers: browsers);
-        await using var link = await owner.AttachAsync(BrowserIdentity.ChromeWebStore);
-        await CheckAsync(link, "pairing");
-
-        var fill = await link.ReleaseAsync(new BrowserReleaseRequest("pairing", Key(), "https://github.com/", _item) { Vault = VaultPath, Session = "session-one" }, Token);
-
-        Assert.NotNull(fill);
-        Assert.Equal(BrowserOutcome.Refused, fill.Outcome);
-        Assert.Equal("the login would not fit one reply", fill.Reason);
-        Assert.Empty(fill.Logins);
-    }
-
-    [Fact]
     public async Task A_browser_s_request_from_an_unlock_that_ended_or_to_a_locked_owner_is_answered_as_locked()
     {
         var browsers = new FakeBrowsers();
@@ -510,7 +488,7 @@ public sealed class SessionAuthorityBrowserTests : IDisposable
         public ValueTask<BrowserGenerateReply> GenerateAsync(BrowserGenerateRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
         {
             Decided.Enqueue((browser, connectionId, "generate"));
-            return ValueTask.FromResult(new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "generated-pw", Generated = _item });
+            return ValueTask.FromResult(new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "generated-pw", Release = Begun(), Generated = _item });
         }
 
         public ValueTask<BrowserSaveReply> SaveAsync(BrowserSaveRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)

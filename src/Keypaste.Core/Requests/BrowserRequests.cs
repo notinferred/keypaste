@@ -425,7 +425,7 @@ public sealed record BrowserGenerateReply(BrowserOutcome Outcome, string Reason)
     /// <summary>What the site takes, for a held password, as <see cref="PagePasswordRules"/> says it; null when it states nothing.</summary>
     public string? Limits { get; init; }
 
-    /// <summary>What a password kept in the generator history leaves through; null for one held in memory until used, which no line records yet.</summary>
+    /// <summary>What the password leaves through; the listener starts it as it writes this reply, and sends no password without one.</summary>
     internal IRelease? Release { get; init; }
 
     /// <summary>A description with the password left out.</summary>

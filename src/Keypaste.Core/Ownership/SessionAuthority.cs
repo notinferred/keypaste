@@ -1951,12 +1951,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             cancellationToken,
             new BrowserWait(BrowserAct.Fill, request.Pairing, request.Url, request.Uuid)).ConfigureAwait(false);
 
-        if (reply.Outcome != BrowserOutcome.Done)
-        {
-            return reply with { Logins = [] };
-        }
-
-        return ApproverProtocol.Fits(reply) ? reply : new BrowserFillReply(BrowserOutcome.Refused, "the login would not fit one reply");
+        return reply.Outcome == BrowserOutcome.Done ? reply : reply with { Logins = [] };
     }
 
     /// <inheritdoc/>

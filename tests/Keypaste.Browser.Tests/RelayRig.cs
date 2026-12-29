@@ -306,7 +306,7 @@ internal sealed class FakeOwner(string pipeName) : IApproverHandler, IAsyncDispo
         Answer(request, LockReply);
 
     public ValueTask<BrowserGenerateReply> GenerateBrowserAsync(BrowserGenerateRequest request, string connectionId, CancellationToken cancellationToken) =>
-        Answer(request, GenerateReply);
+        Answer(request, GenerateReply with { Release = GenerateReply.Release ?? new OpenRelease() });
 
     public ValueTask<BrowserSaveReply> SaveBrowserAsync(BrowserSaveRequest request, string connectionId, CancellationToken cancellationToken) =>
         Answer(request, SaveReply);

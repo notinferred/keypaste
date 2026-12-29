@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
@@ -14,8 +15,8 @@ namespace Keypaste.Desktop.Tests.Session;
 /// while the unlock that asked is live.
 /// </summary>
 /// <remarks>
-/// Each resolution goes through <see cref="AppVaultSession.Environments"/> and each edit through the
-/// entries screen, so a check held only by a view or a test composition would not pass.
+/// Each resolution reads the session's own unlock, as an agent's run does, and each edit goes through the
+/// entries screen, so a check held only by a view would not pass.
 /// </remarks>
 [Trait("Level", "Integration")]
 public sealed class EnvThroughSessionTests : IDisposable
@@ -23,6 +24,7 @@ public sealed class EnvThroughSessionTests : IDisposable
     private readonly TempVault _fixture = new();
     private readonly ManualClock _clock = new(AppClock.Start);
     private readonly AppVaultSession _session;
+    private readonly SessionEnvResolver _environments;
 
     public EnvThroughSessionTests()
     {
@@ -33,6 +35,7 @@ public sealed class EnvThroughSessionTests : IDisposable
         }
 
         _session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _fixture.Home);
+        _environments = new SessionEnvResolver(() => _session.Lifetime, _session.UnlockedFor, _clock);
         Unlock();
     }
 
@@ -49,7 +52,7 @@ public sealed class EnvThroughSessionTests : IDisposable
     {
         var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var pending = _session.Environments.ResolveAsync(
+        var pending = _environments.ResolveAsync(
             "dev",
             async (_, token) =>
             {
@@ -76,20 +79,20 @@ public sealed class EnvThroughSessionTests : IDisposable
             writer.Save();
         }
 
-        var refused = await _session.Environments.ResolveAsync("dev", null, Cancel);
+        var refused = await _environments.ResolveAsync("dev", null, Cancel);
         Assert.Equal(EnvOutcome.ChangedOnDisk, refused.Outcome);
         Assert.Empty(refused.Variables);
 
         _session.Lock(VaultLockReason.Manual);
         Unlock();
 
-        Assert.Equal("external", (await _session.Environments.ResolveAsync("dev", null, Cancel)).Variables.Single().Value);
+        Assert.Equal("external", (await _environments.ResolveAsync("dev", null, Cancel)).Variables.Single().Value);
     }
 
     [Fact]
     public async Task An_edit_saved_in_the_app_is_the_next_value_resolved()
     {
-        Assert.Equal("v1", (await _session.Environments.ResolveAsync("dev", null, Cancel)).Variables.Single().Value);
+        Assert.Equal("v1", (await _environments.ResolveAsync("dev", null, Cancel)).Variables.Single().Value);
 
         using (var countdown = new ClipboardCountdown(new FakeClipboard(), new ManualClock(AppClock.Start)))
         using (var entries = new EntriesViewModel(_session, countdown))
@@ -110,7 +113,7 @@ public sealed class EnvThroughSessionTests : IDisposable
             Assert.False(detail.IsEditing, entries.Error);
         }
 
-        var resolved = await _session.Environments.ResolveAsync("dev", null, Cancel);
+        var resolved = await _environments.ResolveAsync("dev", null, Cancel);
         Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
         Assert.Equal("v2", resolved.Variables.Single().Value);
     }
@@ -120,10 +123,10 @@ public sealed class EnvThroughSessionTests : IDisposable
     {
         _clock.AdvanceWallOnly(AppVaultSession.DefaultIdleTimeout + TimeSpan.FromMinutes(1));
 
-        Assert.Equal(EnvOutcome.Locked, (await _session.Environments.ResolveAsync("dev", null, Cancel)).Outcome);
+        Assert.Equal(EnvOutcome.Locked, (await _environments.ResolveAsync("dev", null, Cancel)).Outcome);
 
         _session.Lock(VaultLockReason.Manual);
-        Assert.Equal(EnvOutcome.Locked, (await _session.Environments.ResolveAsync("dev", null, Cancel)).Outcome);
+        Assert.Equal(EnvOutcome.Locked, (await _environments.ResolveAsync("dev", null, Cancel)).Outcome);
     }
 
     private void Unlock()

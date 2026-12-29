@@ -81,7 +81,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.Equal((AuditDecision.Granted, ValueOutcome.Saved), (reply.Decision, reply.Outcome));
         Assert.StartsWith("kp://acme/STRIPE_KEY?id=", reply.Reference, StringComparison.Ordinal);
         Assert.Equal(_typed, Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "STRIPE_KEY"), "STRIPE_KEY")));
-        Assert.DoesNotContain(_typed, Encoding.UTF8.GetString(ApproverProtocol.Encode(reply)), StringComparison.Ordinal);
+        Assert.DoesNotContain(_typed, Encoding.UTF8.GetString(Sent.Frame(reply)), StringComparison.Ordinal);
         Assert.Equal(ValueRequestRules.TypedByThePerson, Assert.Single(_log.Lines()).GetProperty("origin").GetString());
         LogHoldsNo(_typed);
     }
@@ -303,15 +303,15 @@ public sealed class ApproverValueProtocolTests : IDisposable
         var saved = new ValueReply(AuditDecision.Granted, AuditMethod.Prompt, "r") { Outcome = ValueOutcome.Saved, Value = _typed, Reference = "kp://acme/STRIPE_KEY?id=abcdefgh", Recorded = true };
 
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request), out ValueRequest? decoded));
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(released), out ValueReply? releasedBack));
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(saved), out ValueReply? savedBack));
+        Assert.True(ApproverProtocol.TryDecode(Sent.Frame(released), out ValueReply? releasedBack));
+        Assert.True(ApproverProtocol.TryDecode(Sent.Frame(saved), out ValueReply? savedBack));
 
         Assert.Equal((request.Where, request.Named, request.VariableId), (decoded.Where, decoded.Named, decoded.VariableId));
         Assert.Equal(ApproverMessageKind.Value, ApproverProtocol.KindOf(ApproverProtocol.Encode(request)));
         Assert.Equal(_held, releasedBack.Value);
         Assert.Null(savedBack.Value);
         Assert.Equal(saved.Reference, savedBack.Reference);
-        Assert.DoesNotContain(_typed, Encoding.UTF8.GetString(ApproverProtocol.Encode(saved)), StringComparison.Ordinal);
+        Assert.DoesNotContain(_typed, Encoding.UTF8.GetString(Sent.Frame(saved)), StringComparison.Ordinal);
         Assert.DoesNotContain(_typed, saved.ToString(), StringComparison.Ordinal);
     }
 

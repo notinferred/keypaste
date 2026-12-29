@@ -94,6 +94,22 @@ public sealed partial class SessionBrowsersTests
         Assert.Contains("left to continue", next.Reason, StringComparison.Ordinal);
     }
 
+    /// <summary>A login too large for one reply is refused whole before the log says it was given.</summary>
+    [Fact]
+    public async Task A_login_too_large_for_one_reply_is_refused_and_never_logged_as_given()
+    {
+        var github = AddLogin("web", "GitHub", "dana", new string('x', 70 * 1024), "https://github.com");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var fill = await link.ReleaseAsync(Release("https://github.com/", github), Token);
+
+        Assert.Equal((BrowserOutcome.Refused, "the login would not fit one reply", 0), (fill!.Outcome, fill.Reason, fill.Logins.Count));
+        var line = _log.Lines()[^1];
+        Assert.Equal(("denied", "undeliverable"), (line.GetProperty("decision").GetString(), line.GetProperty("method").GetString()));
+        Assert.DoesNotContain(_log.Lines(), each => each.GetProperty("decision").GetString() == "granted" && each.GetProperty("args").TryGetProperty("field", out var field) && field.GetString() == "fill");
+    }
+
     /// <summary>A password made for a page is kept before it is sent, and a lock by then sends none of it.</summary>
     [Fact]
     public async Task A_lock_after_a_generated_passwords_line_sends_nothing_and_the_log_says_so()

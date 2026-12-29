@@ -1400,6 +1400,7 @@ public sealed class SessionBrowsers : IBrowserRequests
     private BrowserGenerateReply Hold(BrowserGenerateRequest request, BrowserIdentity browser, string pairing, string host, string origin)
     {
         var now = _clock.GetUtcNow();
+        var release = new Release(_lifetime, _lifetime.Waiting);
 
         if (!_pairings.TryHold(pairing, now))
         {
@@ -1421,12 +1422,14 @@ public sealed class SessionBrowsers : IBrowserRequests
         var held = new HeldPassword(Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)), pairing, origin, _vault.Key, source, new SecretBuffer(), now);
 #pragma warning restore CA2000
         Make(recipe, held.Value);
+        release.HeldUnrecorded();
         var reply = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty)
         {
             Password = new string(held.Value.Value),
             Generated = held.Id,
             Bits = PasswordStrength.EstimateBits(held.Value.Value, recipe),
             Limits = limits,
+            Release = release,
         };
         _pairings.Hold(held, _clock);
 

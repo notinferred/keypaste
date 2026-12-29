@@ -24,7 +24,7 @@ public static partial class ApproverProtocol
     /// <summary>Encodes what became of a request for a value; one too large for a frame is sent as a refusal saying so, without the value.</summary>
     /// <param name="reply">The answer.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>
-    public static byte[] Encode(ValueReply reply)
+    private static byte[] Encode(ValueReply reply)
     {
         ArgumentNullException.ThrowIfNull(reply);
 

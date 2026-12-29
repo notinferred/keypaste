@@ -225,7 +225,7 @@ public static partial class ApproverProtocol
     /// <see cref="UndeliverableReason"/>'s sentence would put one untrue record in place of another.
     /// </para>
     /// </remarks>
-    public static byte[] Encode(CredentialReply reply)
+    private static byte[] Encode(CredentialReply reply)
     {
         ArgumentNullException.ThrowIfNull(reply);
 
@@ -1615,7 +1615,7 @@ public static partial class ApproverProtocol
     /// A set that will not fit is refused whole, never trimmed, and recorded as undeliverable under
     /// the authority it had, as a credential that will not fit is.
     /// </remarks>
-    public static byte[] Encode(RunReply reply)
+    private static byte[] Encode(RunReply reply)
     {
         ArgumentNullException.ThrowIfNull(reply);
 

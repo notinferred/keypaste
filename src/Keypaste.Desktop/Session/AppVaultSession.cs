@@ -135,7 +135,6 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         Internet = InternetAccess.ForHome(_home);
         HardwareKeys = hardwareKeys;
         QuickUnlock = quickUnlock is null ? null : new QuickUnlockCopies(quickUnlock);
-        Environments = new SessionEnvResolver(() => Lifetime, UnlockedFor, clock);
         Changes = new VaultChanges(ReadOnlyNow);
     }
 
@@ -225,10 +224,6 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         WaitingForTouch?.Invoke(this, waiting);
     }
-
-    /// <summary>Resolves env sets from this session's vault, released only while the unlock that asked is live.</summary>
-    /// <remarks>Answered through <see cref="Lifetime"/>, so resolving is not activity and a passed idle deadline refuses.</remarks>
-    internal SessionEnvResolver Environments { get; }
 
     /// <summary>Raised once the vault is closed to new reads, after it has been disposed unless a read borrowed it, then within <see cref="VaultReads.FinishWithin"/>.</summary>
     internal event EventHandler<VaultLockReason>? Locked;

@@ -59,6 +59,17 @@ internal sealed class Release(SessionLifetime lifetime, CancellationToken waitin
         };
     }
 
+    /// <summary>Says no line is due yet, as for a password made for a page and held in memory until used: it is only checked as it is sent, its last step.</summary>
+    internal void HeldUnrecorded()
+    {
+        _endsSent = true;
+        _stopped = before =>
+        {
+            var (method, reason) = StoppedBefore(before);
+            return new ReleaseStop(method, reason, Recorded: false);
+        };
+    }
+
     /// <summary>What withdrew it, once it no longer stands, in the words its refusal and its line carry.</summary>
     /// <param name="before">What the withdrawal came before, such as "the login was filled".</param>
     internal (AuditMethod Method, string Reason) StoppedBefore(string before) => SessionAuthority.WithdrawnBy(StoppedBy, before);

@@ -183,15 +183,15 @@ public sealed class ApproverBrowserProtocolTests
         var fill = new BrowserFillReply(BrowserOutcome.Done, string.Empty) { Logins = [login] };
 
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out BrowserReply? decodedReply));
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(fill), out BrowserFillReply? decodedFill));
+        Assert.True(ApproverProtocol.TryDecode(Sent.Frame(fill), out BrowserFillReply? decodedFill));
 
         Assert.Equal(reply, decodedReply);
         Assert.Equal(fill.Logins, decodedFill.Logins);
         Assert.Equal(BrowserOutcome.Done, decodedFill.Outcome);
 
-        var refusedWithLogins = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(ApproverProtocol.Encode(fill)).Replace("\"outcome\":0", "\"outcome\":2", StringComparison.Ordinal));
+        var refusedWithLogins = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(Sent.Frame(fill)).Replace("\"outcome\":0", "\"outcome\":2", StringComparison.Ordinal));
         var unknownOutcome = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(ApproverProtocol.Encode(reply)).Replace("\"outcome\":3", "\"outcome\":9", StringComparison.Ordinal));
-        var two = ApproverProtocol.Encode(fill with { Logins = [login, login] });
+        var two = Sent.Frame(fill with { Logins = [login, login] });
 
         Assert.False(ApproverProtocol.TryDecode(refusedWithLogins, out BrowserFillReply? _));
         Assert.False(ApproverProtocol.TryDecode(unknownOutcome, out BrowserReply? _));
@@ -280,7 +280,7 @@ public sealed class ApproverBrowserProtocolTests
         var login = new BrowserLogin("ada", string.Empty, "GitHub", "0123456789abcdef0123456789abcdef");
         var fill = new BrowserFillReply(BrowserOutcome.Done, string.Empty) { Logins = [login], ContinueSite = "github.com", ContinueSeconds = 120 };
 
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(fill), out BrowserFillReply? decoded));
+        Assert.True(ApproverProtocol.TryDecode(Sent.Frame(fill), out BrowserFillReply? decoded));
         Assert.Equal(fill.Logins, decoded.Logins);
         Assert.Equal(("github.com", 120), (decoded.ContinueSite, decoded.ContinueSeconds));
 
@@ -306,7 +306,7 @@ public sealed class ApproverBrowserProtocolTests
         var reply = new BrowserCodeReply(BrowserOutcome.Done, string.Empty) { Code = "123456", ContinueSite = "apple.com", ContinueSeconds = 120 };
 
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request), out BrowserCodeRequest? decodedRequest));
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out BrowserCodeReply? decodedReply));
+        Assert.True(ApproverProtocol.TryDecode(Sent.Frame(reply), out BrowserCodeReply? decodedReply));
         Assert.Equal(request, decodedRequest);
         Assert.Equal(reply, decodedReply);
 
@@ -439,9 +439,9 @@ public sealed class ApproverBrowserProtocolTests
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(generate), out BrowserGenerateRequest? decodedGenerate));
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(save), out BrowserSaveRequest? decodedSave));
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(code), out BrowserCodeRequest? decodedCode));
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(generated), out BrowserGenerateReply? decodedGenerated));
+        Assert.True(ApproverProtocol.TryDecode(Sent.Frame(generated), out BrowserGenerateReply? decodedGenerated));
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(written), out BrowserSaveReply? decodedWritten));
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(filled), out BrowserCodeReply? decodedFilled));
+        Assert.True(ApproverProtocol.TryDecode(Sent.Frame(filled), out BrowserCodeReply? decodedFilled));
         Assert.Equal((generate, save, code), (decodedGenerate, decodedSave, decodedCode));
 
         var chosen = generate with { Settings = "password length=20 lower" };
@@ -449,7 +449,7 @@ public sealed class ApproverBrowserProtocolTests
         var held = generated with { Bits = 120, Limits = "max=16 lower" };
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(chosen), out BrowserGenerateRequest? decodedChosen));
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(used), out BrowserGenerateRequest? decodedUsed));
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(held), out BrowserGenerateReply? decodedHeld));
+        Assert.True(ApproverProtocol.TryDecode(Sent.Frame(held), out BrowserGenerateReply? decodedHeld));
         Assert.Equal((chosen, used, held), (decodedChosen, decodedUsed, decodedHeld));
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(chosen with { Used = "g" }), out BrowserGenerateRequest? _));
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(generate with { Settings = new string('a', BrowserGeneratorSettings.LongestText + 1) }), out BrowserGenerateRequest? _));
@@ -458,8 +458,8 @@ public sealed class ApproverBrowserProtocolTests
         Assert.Equal(ApproverMessageKind.BrowserSave, ApproverProtocol.KindOf(ApproverProtocol.Encode(save)));
         Assert.Equal(ApproverMessageKind.BrowserCode, ApproverProtocol.KindOf(ApproverProtocol.Encode(code)));
 
-        var refusedWithPassword = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(ApproverProtocol.Encode(generated)).Replace("\"outcome\":0", "\"outcome\":2", StringComparison.Ordinal));
-        var refusedWithCode = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(ApproverProtocol.Encode(filled)).Replace("\"outcome\":0", "\"outcome\":2", StringComparison.Ordinal));
+        var refusedWithPassword = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(Sent.Frame(generated)).Replace("\"outcome\":0", "\"outcome\":2", StringComparison.Ordinal));
+        var refusedWithCode = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(Sent.Frame(filled)).Replace("\"outcome\":0", "\"outcome\":2", StringComparison.Ordinal));
         var unknownWrite = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(ApproverProtocol.Encode(save)).Replace("\"write\":2", "\"write\":9", StringComparison.Ordinal));
         var longRules = ApproverProtocol.Encode(generate with { PasswordRules = new string('a', ApproverWire.LongestPageRule + 1) });
         var shortLength = ApproverProtocol.Encode(generate with { MaxLength = 0 });

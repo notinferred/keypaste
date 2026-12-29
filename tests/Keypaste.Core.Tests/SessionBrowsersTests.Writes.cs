@@ -1204,7 +1204,7 @@ public sealed partial class SessionBrowsersTests
             Assert.Equal(spec.Code(_fixture.Clock).Value, reply!.Code);
         }
 
-        var wire = System.Text.Encoding.UTF8.GetString(ApproverProtocol.Encode(reply));
+        var wire = System.Text.Encoding.UTF8.GetString(Sent.Frame(reply));
         Assert.DoesNotContain("s3cret", wire, StringComparison.Ordinal);
         Assert.DoesNotContain(_base32Secret, wire, StringComparison.Ordinal);
         var line = Assert.Single(_log.Lines().Skip(before));
