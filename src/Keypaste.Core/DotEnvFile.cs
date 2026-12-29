@@ -81,7 +81,7 @@ public static class DotEnvFile
     /// <see cref="FileMode.CreateNew"/> rather than <see cref="FileMode.Create"/> even when replacing, with an
     /// explicit delete first: truncating in place would keep the old file's permissions, so the mode below
     /// would apply on a fresh write and quietly not apply on a repeat. <see cref="FileStreamOptions.UnixCreateMode"/>
-    /// throws on Windows, which has no equivalent — SECURITY.md states that gap rather than implying a mode
+    /// throws on Windows, which has no equivalent — docs/security-model.md states that gap rather than implying a mode
     /// that was never set.
     /// </remarks>
     public static bool TryWrite(string path, ReadOnlySpan<byte> bytes, bool replace, out string error)

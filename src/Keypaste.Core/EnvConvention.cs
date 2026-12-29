@@ -157,11 +157,7 @@ public static class EnvConvention
     /// <param name="error">A message naming the problem, or empty when the name is valid.</param>
     /// <returns><see langword="true"/> if the name is valid.</returns>
     /// <remarks>
-    /// The rule is the POSIX one for environment variable names — <c>[A-Za-z_][A-Za-z0-9_]*</c> —
-    /// because a name outside it cannot be exported to a child process, which is the entire point
-    /// of storing it. It is enforced only on write: a name KeePassXC put in the file is always
-    /// listed, never hidden, because keypaste and KeePassXC disagreeing about the contents of the
-    /// same file is the failure SECURITY.md law 14 exists to prevent.
+    /// Validate POSIX variable names on write so child processes can use them. Reads still show names written by KeePassXC.
     /// </remarks>
     public static bool IsValidKey(string key, out string error)
     {

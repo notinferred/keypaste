@@ -15,7 +15,7 @@ namespace Keypaste.Core;
 /// when the rules allow it, and otherwise the nearest length they allow.
 /// </para>
 /// <para>
-/// The rules only preset the generator (THREATS.md T-70): a page or a library entry can ask for a weaker password than keypaste's
+/// The rules only preset the generator: a page or a library entry can ask for a weaker password than keypaste's
 /// default, never one shorter than <see cref="PasswordGenerator.MinimumLength"/>, which is refused instead.
 /// </para>
 /// </remarks>

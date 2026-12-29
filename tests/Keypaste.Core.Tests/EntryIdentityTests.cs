@@ -89,7 +89,7 @@ public sealed class EntryIdentityTests : IDisposable
     /// The joined form stays addressable — a person types it and a policy file holds it — so it
     /// refuses a collision rather than resolving to whichever entry the file happens to list
     /// first. Taking the first match would return <c>slashed</c> and let <c>keypaste get</c> hand
-    /// that secret out (SECURITY.md law 7).
+    /// that secret out (docs/security-model.md law 7).
     /// </summary>
     [Fact]
     public void Finding_ByPath_WhenTwoEntriesAnswerToIt_IsRefused()
@@ -125,7 +125,7 @@ public sealed class EntryIdentityTests : IDisposable
 
     /// <summary>
     /// KDBX permits two entries with one title in one group, and KeePassXC will make them. There
-    /// is no correct answer to which of them was meant, so both survive (SECURITY.md law 7).
+    /// is no correct answer to which of them was meant, so both survive (docs/security-model.md law 7).
     /// </summary>
     [Fact]
     public void Removing_ATitleTwoEntriesInOneGroupShare_IsRefused()

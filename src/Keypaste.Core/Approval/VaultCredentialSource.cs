@@ -22,7 +22,7 @@ namespace Keypaste.Core.Approval;
 /// </para>
 /// <para>
 /// Every failure path returns <see langword="false"/>. Nothing here throws for a request it cannot
-/// satisfy, and nothing here guesses (SECURITY.md law 7).
+/// satisfy, and nothing here guesses (docs/security-model.md law 7).
 /// </para>
 /// </remarks>
 /// <param name="unlockedVault">

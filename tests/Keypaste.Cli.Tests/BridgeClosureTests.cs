@@ -9,7 +9,7 @@ namespace Keypaste.Cli.Tests;
 /// <summary>
 /// No package the bridge brings into <c>keypaste</c> has a module initializer, so none of its code runs in
 /// a process that does not start the bridge, such as <c>keypaste get</c> opening the vault
-/// (SECURITY.md law 9).
+/// (docs/security-model.md law 9).
 /// </summary>
 /// <remarks>
 /// A module initializer runs when its module loads, at startup under NativeAOT, whether or not anything

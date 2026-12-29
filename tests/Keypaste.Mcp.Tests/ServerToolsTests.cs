@@ -18,11 +18,7 @@ namespace Keypaste.Mcp.Tests;
 /// test that asserts a denial is telling it apart from the other outcomes the code can produce.
 /// </para>
 /// <para>
-/// The listing path is still driven through a fake source <em>here</em>, because these tests are
-/// about the bridge's own behaviour. The shipped path — names coming from a real vault through a
-/// real approver — is exercised in <see cref="SecretHygieneTests"/>, where nothing is faked but the
-/// human, so the sanitizer and exposure filter of THREATS.md T-7 are reached in the binary
-/// keypaste actually ships.
+/// <see cref="SecretHygieneTests"/> exercises name filtering against a real unlocked vault because this suite supplies its own listings.
 /// </para>
 /// </remarks>
 [Trait("Level", "Integration")]
@@ -186,17 +182,7 @@ public sealed class ServerToolsTests
         }
     }
 
-    /// <summary>
-    /// An access attempt that ends in an exception is still an access attempt, and law 3 makes no
-    /// exception for it.
-    /// </summary>
-    /// <remarks>
-    /// The catch around the source only names <see cref="OperationCanceledException"/>, so anything
-    /// else — an <see cref="IOException"/> out of a vault on a failing disk or a share that went
-    /// away, a cryptographic failure out of KeePassLib — escapes before the audit line is appended.
-    /// Nothing is released, so law 7 holds; the bridge fails silently rather than open, and this
-    /// file's own documentation claims the opposite: "Log first, answer second, always."
-    /// </remarks>
+    /// <summary>A failure in the listing source must leave a refusal in the log so the attempted read stays visible.</summary>
     [Fact]
     public async Task AnOverview_WhenTheSourceThrows_IsStillRefusedAndStillAudited()
     {
@@ -477,8 +463,7 @@ public sealed class ServerToolsTests
     }
 
     /// <summary>
-    /// A reply its owner did not record is refused whatever it carried, and the bridge records the
-    /// call itself: a value keypaste cannot record is one it does not hand over (THREATS.md T-6).
+    /// The bridge must refuse a value the owner failed to record and log the failure itself (docs/security-model.md law 3).
     /// </summary>
     [Fact]
     public async Task AReleaseItsOwnerDidNotRecord_IsRefused_AndRecordedByTheBridge()
@@ -593,9 +578,7 @@ public sealed class ServerToolsTests
     }
 
     /// <summary>
-    /// A call the bridge refuses itself, or that nothing answered, is one line in the bridge's log
-    /// naming the client as it said and the exposure (T-3); one the owner answered is the owner's
-    /// (<c>SessionAuthorityRecordsTests</c>).
+    /// The bridge records its own refusals and requests whose recording the owner did not confirm. The owner retains responsibility for a confirmed pending write.
     /// </summary>
     [Fact]
     public async Task EveryCallNothingAnswered_WritesOneAuditLine_NamingTheClientAndTheExposure()
@@ -624,10 +607,7 @@ public sealed class ServerToolsTests
         }
     }
 
-    /// <summary>
-    /// A malformed call is still an access, and law 3 does not carve out an exception for calls
-    /// that were refused before they were understood.
-    /// </summary>
+    /// <summary>Rejecting malformed arguments must leave evidence of the attempt even when no vault was reached.</summary>
     [Fact]
     public async Task AMalformedCall_IsStillAudited()
     {

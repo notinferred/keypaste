@@ -315,7 +315,7 @@ public sealed class FieldTypeRequestTests : IDisposable
 
     /// <summary>
     /// KeePass 2's HOTP seed is a seed too, refused unasked under every rule; 1.0.0 released it as an ordinary custom field under a custom
-    /// fields Allow (THREATS.md T-8).
+    /// fields Allow.
     /// </summary>
     [Theory]
     [InlineData("HmacOtp-Secret")]

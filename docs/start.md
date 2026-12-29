@@ -78,7 +78,7 @@ keypaste log --since 5m
   2026-07-27 09:57:42  claude-code (agent)  env/demo/STRIPE_KEY  granted   prompt
 ```
 
-`exposure` is the agent listing names, and `prompt` the request you answered. The log records every request, allowed or refused, and never the value.
+`exposure` is the agent listing names, and `prompt` the request you answered. The [log](audit-log.md#limits-of-the-log) shows decisions and refusals without the released values.
 
 ## Next steps
 

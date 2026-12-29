@@ -32,8 +32,7 @@ namespace Keypaste.Cli.Commands;
 /// <b>The mark and the note appear only when something was actually altered</b>, so a vault of
 /// ordinary names prints them as stored, with no mark and no note. <c>--flat</c> never takes the mark, because
 /// it is the form something else parses; it is told on stderr instead, which a parser does not read.
-/// A scrubbed row is still listed, because keypaste does not get to pretend the vault holds
-/// something other than what KeePassXC shows (SECURITY.md law 14).
+/// Keep the row visible so sanitizing its name does not hide an item that KeePassXC lists.
 /// </para>
 /// <para>
 /// <b>The recycle bin is the one thing this listing leaves out, and it is not concealment.</b> A

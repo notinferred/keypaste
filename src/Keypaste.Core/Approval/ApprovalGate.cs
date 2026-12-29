@@ -23,7 +23,7 @@ public sealed record WaitingEdit(TerminalEditPrompt Prompt, TimeSpan Remaining);
 /// own timeout, throws, answers twice, or answers late cannot turn any of those into a release: the
 /// deadline is measured here, and anything that is not a clean <see cref="ApprovalAnswer.ApprovedOnce"/>
 /// arriving inside the window, or while the person is still answering a card that waits for them, is a denial
-/// (SECURITY.md laws 2 and 7).
+/// (docs/security-model.md laws 2 and 7).
 /// </para>
 /// <para>
 /// <b>One request in front of a human at a time.</b> The MCP SDK dispatches tool calls
@@ -151,7 +151,7 @@ public sealed partial class ApprovalGate : IDisposable
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
     /// <returns>The answer, which allows nothing unless <see cref="ApprovalAnswers.Releases"/> says otherwise.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="cooldownKeys"/> or <paramref name="prompt"/> is null.</exception>
-    /// <remarks>A request refused as busy or cooling down never reads the vault, so neither its answer nor its time tells what the vault holds (THREATS.md T-43). Any program can type a terminal command, so an edit nobody answered holds the next one back as a refusal does (THREATS.md T-11), unless the owner withdrew it by a lock or a reload.</remarks>
+    /// <remarks>Refuse busy or repeated terminal edits before reading the vault so the response cannot reveal its contents.</remarks>
     public ValueTask<ApprovalAnswer> AskAsync(
         IReadOnlyList<string> cooldownKeys,
         Func<TerminalEditPrompt?> prompt,
@@ -530,7 +530,7 @@ public sealed partial class ApprovalGate : IDisposable
         catch (Exception)
         {
             // A channel spawns processes and reads terminals. Anything it can throw has to become
-            // a denial here rather than an exception out of a tool call (SECURITY.md law 7).
+            // a denial here rather than an exception out of a tool call (docs/security-model.md law 7).
             return new(ApprovalAnswer.Failed);
         }
     }

@@ -898,7 +898,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 
             var now = _clock.GetUtcNow();
 
-            // The pairing is kept only once its line is written, so no pairing stands that the log does not show (law 3).
+            // The pairing is kept only once its line is written, so no pairing stands that the log does not show.
             if (!_recorder.Recorded(RequestRecords.Browser(browser, name, BrowserAct.Pair, AuditDecision.Granted, AuditMethod.Prompt, "a person allowed it, and this computer keeps the pairing", _lifetime.Id, _vault.Key)))
             {
                 return new BrowserReply(BrowserOutcome.Refused, "the audit log could not be written, so nothing was paired");
@@ -1050,7 +1050,7 @@ public sealed class SessionBrowsers : IBrowserRequests
     /// <inheritdoc/>
     /// <remarks>
     /// The vault holding the item fills it at once, read again by its UUID through the page's matching rules, and records the
-    /// fill with the page's origin before the reply (SECURITY.md law 3).
+    /// fill with the page's origin before the reply (docs/security-model.md law 3).
     /// </remarks>
     public ValueTask<BrowserFillReply> ReleaseAsync(BrowserReleaseRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
     {
@@ -1255,7 +1255,7 @@ public sealed class SessionBrowsers : IBrowserRequests
             return "the vault is locked";
         }
 
-        // The trust is kept only once its line is written, so no trust stands that the log does not show (law 3).
+        // The trust is kept only once its line is written, so no trust stands that the log does not show.
         if (!_recorder.Recorded(RequestRecords.Browser(browser, pairing.Id, BrowserAct.Trust, AuditDecision.Granted, AuditMethod.Prompt, $"a person trusted {named}", _lifetime.Id, _vault.Key)))
         {
             return "the audit log could not be written, so nothing was trusted";

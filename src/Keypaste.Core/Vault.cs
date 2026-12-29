@@ -2345,7 +2345,7 @@ public sealed class Vault : IDisposable
     /// <param name="failure">What the filesystem said, when the outcome is <see cref="AttachmentSaveOutcome.Failed"/>; empty otherwise.</param>
     /// <returns>What happened.</returns>
     /// <remarks>
-    /// SECURITY.md law 4's exception for an attachment the person asks keypaste to save, written as
+    /// docs/security-model.md law 4's exception for an attachment the person asks keypaste to save, written as
     /// <see cref="VaultKeyfile.Create"/> writes a key file: staged beside the path and moved into place without replacing
     /// anything, so a file that arrives meanwhile is kept and the stage is deleted. The bytes are this vault's as it holds
     /// them, saved or not, and the copy they are read into is zeroed.
@@ -2409,7 +2409,7 @@ public sealed class Vault : IDisposable
     /// <returns>What happened; <see cref="CertificateSaveOutcome.NotFound"/> for a field of any other type, so no secret is written this way.</returns>
     /// <remarks>
     /// Only its certificates are written, each as its own PEM block: a private key pasted into the same field as a bundle, or anything else
-    /// beside them, never reaches the disk (SECURITY law 4); a certificate's own key belongs in a Private key field.
+    /// beside them, never reaches the disk (docs/security-model.md law 4); a certificate's own key belongs in a Private key field.
     /// </remarks>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     public CertificateSaveOutcome SaveCertificate(EntryName name, string field, string destination, out string failure)

@@ -3,10 +3,7 @@ using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>
-/// The credential path's <see cref="EntryName"/>: the type that makes "return ONLY the requested
-/// field" structural rather than a rule a code path could later break (THREATS.md T-8).
-/// </summary>
+/// <summary>The reply type must have no place to carry an unrelated field.</summary>
 [Trait("Level", "Unit")]
 public sealed class ReleasedFieldTests
 {

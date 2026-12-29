@@ -3,7 +3,7 @@ namespace Keypaste.Core.Import;
 /// <summary>Reads one password manager's export into items, for <see cref="ExportImport"/>: one class per format.</summary>
 /// <remarks>
 /// A reader is handed the file's bytes, read once into memory and zeroed when it returns, and touches no file
-/// itself, so no plaintext copy of the export is written anywhere (SECURITY.md law 4). What it finds and cannot carry it
+/// itself, so no plaintext copy of the export is written anywhere (docs/security-model.md law 4). What it finds and cannot carry it
 /// names, never by value: a record that is no item in <see cref="ExportContents.Unread"/>, a part of an item in
 /// <see cref="ExportItem.Omitted"/>.
 /// </remarks>
@@ -63,7 +63,7 @@ public sealed record ExportContents(IReadOnlyList<ExportItem> Items, IReadOnlyLi
 public sealed record ExportOmission(string Part, string Reason);
 
 /// <summary>One item of an export as its reader read it, before anything decides where it lands.</summary>
-/// <remarks>Its values are strings, which cannot be zeroed (SECURITY.md); <see cref="ToString"/> gives the title alone.</remarks>
+/// <remarks>Its values are strings, which cannot be zeroed (docs/security-model.md); <see cref="ToString"/> gives the title alone.</remarks>
 public sealed class ExportItem
 {
     /// <summary>The item's name in the export.</summary>

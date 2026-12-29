@@ -8,8 +8,8 @@ using ModelContextProtocol.Protocol;
 namespace Keypaste.Mcp.Tools;
 
 /// <summary>
-/// The tool an agent runs one command with, secrets in its environment: a person approves the exact program, command line, directory and
-/// names, and the values reach the command and never the agent (SECURITY.md law 2).
+/// Runs one command under the rules for its keys (docs/security-model.md law 2).
+/// The command can disclose its environment even when its output is filtered (THREATS.md T-35).
 /// </summary>
 internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditLog audit) : RequestTool(options, vaults, audit)
 {

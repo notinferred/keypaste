@@ -392,10 +392,7 @@ public readonly record struct PasswordRecipe
 /// </para>
 /// <para>
 /// <b>Uniformity comes from <see cref="RandomNumberGenerator"/> and not from arithmetic here.</b>
-/// <c>GetItems</c> is documented as cryptographically strong and free of modulo bias. Writing the
-/// rejection sampling by hand is exactly the sort of thing SECURITY.md law 6 says never to write, so
-/// the <c>%</c> operator appears nowhere in this file outside <see cref="Symbols"/>, which is a
-/// character it generates rather than an operation it performs, and this sentence is why.
+/// <c>GetItems</c> supplies uniform samples without a custom implementation (docs/security-model.md law 6).
 /// </para>
 /// </remarks>
 public static class PasswordGenerator
@@ -440,11 +437,7 @@ public static class PasswordGenerator
 
     /// <summary>The fewest words this will generate.</summary>
     /// <remarks>
-    /// Six is the share passphrase's length, which THREATS.md T-26 assumes, so the
-    /// generator cannot hand out anything weaker than the figure the threat model already rests
-    /// on. Six words over a 7,776-word list is log2(7776) × 6, about 78 bits — lower than the
-    /// character default's 128, which is why the KDF matters and why every statement of the
-    /// number says what it is.
+    /// Six independent draws from 7,776 words give a generated share passphrase about 78 bits of entropy.
     /// </remarks>
     public const int MinimumWords = 6;
 

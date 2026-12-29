@@ -67,7 +67,7 @@ updates:
       - dependencies
 
   # Dependabot refreshes a Dockerfile's FROM digest only; the same image pinned in a workflow or script follows by hand
-  # (CONTRIBUTING), and WorkflowRulesTests refuses one tag pinned to two digests until it does.
+  # (docs/development.md), and WorkflowRulesTests refuses one tag pinned to two digests until it does.
   - package-ecosystem: docker
     directory: /scripts/container
     schedule:

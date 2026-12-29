@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Keypaste.Core.Requests;
 
-/// <summary>A change an agent may make to an item, asking the person first unless it is the needs-update tag (THREATS.md T-57).</summary>
+/// <summary>The owner checks change permissions even when the needs-update tag needs no prompt.</summary>
 public enum ItemChangeKind
 {
     /// <summary>Move the item to Trash, which only a vault whose Trash is on holds.</summary>
@@ -26,7 +26,7 @@ public enum ItemChangeKind
 /// <param name="Expires">With <see cref="ItemChangeKind.MarkExpired"/>, the day given, or null for now.</param>
 public readonly record struct ItemChange(ItemChangeKind Kind, DateOnly? Expires)
 {
-    /// <summary>Whether the person is asked before it is made; the needs-update tag is added or removed unasked.</summary>
+    /// <summary>Whether the change needs approval unless a rule already allows it.</summary>
     public bool Asks => Kind is not (ItemChangeKind.MarkNeedsUpdate or ItemChangeKind.ClearNeedsUpdate);
 }
 

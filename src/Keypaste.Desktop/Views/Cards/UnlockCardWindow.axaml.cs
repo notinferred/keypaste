@@ -24,7 +24,7 @@ namespace Keypaste.Desktop.Views.Cards;
 /// </summary>
 internal sealed partial class UnlockCardWindow : PromptWindow
 {
-    /// <summary>How long the card has the keyboard with no key typed before it takes one, as every prompt card waits (THREATS.md T-2, T-11).</summary>
+    /// <summary>Wait for a pause in typing so a key meant for another window cannot answer the prompt.</summary>
     internal static readonly TimeSpan ArmingDelay = TimeSpan.FromSeconds(1);
 
     private const string _arming = "arming";

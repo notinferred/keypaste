@@ -11,7 +11,7 @@ namespace Keypaste.Core.Tests;
 /// A vault is held in memory and written back whole, so the loser of this race does not merely lose
 /// a merge — the winner's entry vanishes with no history item, because it never existed in the
 /// saving process's tree for KeePass to snapshot. It is not in KeePassXC's History tab. It is not
-/// anywhere. That is why this is a guard rather than a paragraph in SECURITY.md.
+/// anywhere. That is why this is a guard rather than a paragraph in docs/security-model.md.
 /// </para>
 /// <para>
 /// <b>Every test here asserts on the data, not only on the exception type.</b> An implementation

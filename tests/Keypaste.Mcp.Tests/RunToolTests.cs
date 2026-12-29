@@ -115,7 +115,7 @@ public sealed class RunToolTests : IDisposable
 
     /// <summary>
     /// A File variable reaches the child as a path it reads whole on each open, served from memory and gone once the run ends, and what
-    /// the child prints of its content comes back as the variable's marker (SECURITY.md law 4).
+    /// the child prints of its content comes back as the variable's marker (docs/security-model.md law 4).
     /// </summary>
     [Fact]
     public async Task AFileVariable_IsServedAtAPath_ReadTwice_AndScrubbed()

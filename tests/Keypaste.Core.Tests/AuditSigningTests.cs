@@ -8,9 +8,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// The owner signs each line about its unlocked vault with the vault's audit key, and each save keeps the log's latest
-/// line in the vault, so an edit, insertion, removal, reordering or cut below that line fails even when the chain was
-/// recomputed (T-5).
+/// Check signatures and the last verified checkpoint because someone who can edit the log can also recompute its chain.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class AuditSigningTests : IDisposable

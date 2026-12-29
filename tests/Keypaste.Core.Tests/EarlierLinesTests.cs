@@ -4,8 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// Who a line written before lines named an actor is read as, by keypaste's own words in it and never by a name an agent can
-/// give itself, and what a line that names one keypaste does not know is read as (SECURITY law 3, T-3).
+/// Infer a missing actor from the recorded operation because an agent controls its own name. Check unknown actors separately.
 /// </summary>
 [Trait("Level", "Unit")]
 public sealed class EarlierLinesTests : IDisposable

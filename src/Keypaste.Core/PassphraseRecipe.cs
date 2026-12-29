@@ -41,10 +41,7 @@ public readonly record struct PassphraseRecipe
 
     /// <summary>Six words separated by a full stop.</summary>
     /// <remarks>
-    /// Six because that is the share passphrase's length, so nothing can be
-    /// generated weaker than what THREATS.md T-26 assumes. A full stop rather than a hyphen
-    /// because the word list holds four hyphenated words, so a hyphen would make the passphrase
-    /// unsplittable and its word count unreadable.
+    /// The default matches generated share passphrases and uses a full stop so hyphens inside words never split them.
     /// </remarks>
     public static PassphraseRecipe Default { get; } = new()
     {

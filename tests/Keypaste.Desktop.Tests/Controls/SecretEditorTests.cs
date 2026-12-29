@@ -17,7 +17,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Controls;
 
 /// <summary>
-/// A secret in Edit, on the secret path (CONTRIBUTING): its value is drawn while the person edits it and reaches no accessibility layer, no
+/// A secret in Edit, on the secret path (docs/development.md): its value is drawn while the person edits it and reaches no accessibility layer, no
 /// undo stack and no text control; it masks whenever the window is not in front or a menu opens, the edit left open; and a lock zeroes and
 /// drops it, naming the item after the unlock (THREATS T-22, T-25).
 /// </summary>

@@ -1,6 +1,6 @@
 # What keypaste sends over the network
 
-This page lists every request the app, command, MCP bridge, browser relay and extension can make. It says what starts each request, where it goes, what it sends and how to stop it. Each server also sees your IP address. [Privacy](../PRIVACY.md) explains what keypaste may keep. [T-9](../THREATS.md#t-9--exfiltration-and-telemetry) describes the limits.
+This page lists every request the app, command, MCP bridge, browser relay and extension can make. It says what starts each request, where it goes, what it sends and how to stop it. Each server also sees your IP address. [Privacy](../PRIVACY.md) explains what keypaste may keep. [T-9](../THREATS.md#t-9) describes the limits.
 
 ## What the app sends by default
 

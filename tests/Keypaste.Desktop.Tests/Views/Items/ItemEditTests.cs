@@ -25,7 +25,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views.Items;
 
 /// <summary>
-/// Edit, as a person drives it in the real shell, on the secret path (CONTRIBUTING): a click selects and never edits; the header's Edit, ⌘E or
+/// Edit, as a person drives it in the real shell, on the secret path (docs/development.md): a click selects and never edits; the header's Edit, ⌘E or
 /// Return opens every field at once with every secret shown; Save writes once, Cancel and Esc write nothing; and the secrets mask on focus loss,
 /// a menu, minimizing or hiding, and Hide a revealed value after, the edit left open (THREATS T-25).
 /// </summary>
@@ -1081,7 +1081,7 @@ public sealed class ItemEditTests
         Assert.False(value.KeyHints, "the keys stayed once the row lost the keyboard");
     });
 
-    /// <summary>Add field opens Edit with an empty row, its name taking the keyboard; it starts hidden until it has a name (SECURITY, the desktop app).</summary>
+    /// <summary>Add field opens Edit with an empty row, its name taking the keyboard; it starts hidden until it has a name (THREATS.md T-25).</summary>
     [Fact]
     public Task Add_field_starts_an_empty_hidden_row_and_Return_saves_it() => HeadlessSession.On(() =>
     {

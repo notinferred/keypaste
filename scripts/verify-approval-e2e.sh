@@ -201,7 +201,7 @@ ask_run() { # ask_run <id> <variable> <reference> <out> <err>
         >"$4" 2>"$5" || die "keypaste mcp exited non-zero"
 }
 # The allowed run hands its command exactly the referenced field, in its environment alone: every temporary file of the
-# app and the bridge would land in $SCRATCH (SECURITY.md law 4), and the agent reads the output with the value taken out.
+# app and the bridge would land in $SCRATCH (docs/security-model.md law 4), and the agent reads the output with the value taken out.
 # This check must never be skipped or soft-passed.
 files_before="$(find "$SCRATCH" -type f | sort)"
 OUT="$WORK/allowed-run-stdout.txt"

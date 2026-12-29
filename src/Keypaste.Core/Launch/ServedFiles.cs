@@ -4,7 +4,7 @@ namespace Keypaste.Core.Launch;
 
 /// <summary>
 /// The File variables of one run, each served from this process's memory at a path its variable holds instead, until disposed:
-/// an in-memory file on Linux and a pipe on macOS and Windows, never the content on disk (SECURITY.md law 4).
+/// an in-memory file on Linux and a pipe on macOS and Windows, never the content on disk (docs/security-model.md law 4).
 /// </summary>
 /// <remarks>
 /// A reader can read each path to its end as often as it opens it while the run lasts. A pipe has no size and cannot be seeked or

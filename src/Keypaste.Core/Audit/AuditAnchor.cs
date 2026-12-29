@@ -27,7 +27,7 @@ public enum AuditAnchorCheck
     SealedElsewhere = 6,
 }
 
-/// <summary>The log's latest line when the vault was last saved, kept in the vault so a log cut below it is caught.</summary>
+/// <summary>The last verified log position kept in the vault so a cut below it can be detected.</summary>
 /// <param name="Sequence">That line's <c>seq</c>.</param>
 /// <param name="Hash">That line's <c>hash</c>.</param>
 public sealed record AuditAnchor(long Sequence, string Hash)

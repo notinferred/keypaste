@@ -119,7 +119,7 @@ public sealed class GeneratorHistoryTests : IDisposable
 
     /// <summary>
     /// A person's own group <c>.KeyPaste/generated</c> is not the history, which keypaste keeps in lower case: clearing the
-    /// history leaves its entry, and only the history's values are deleted (F.156b).
+    /// history leaves its entry, and only the history's values are deleted.
     /// </summary>
     [Fact]
     public void Clearing_the_history_leaves_a_persons_group_named_in_another_case()

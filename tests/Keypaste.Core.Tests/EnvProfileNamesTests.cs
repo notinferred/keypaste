@@ -49,7 +49,7 @@ public sealed class EnvProfileNamesTests
         Assert.Equal("env/acme-api/staging", EnvProfileNames.SetName("acme-api", "staging"));
     }
 
-    /// <summary>A screen names a set by project and stage, never as the <c>env/&lt;project&gt;/&lt;stage&gt;</c> group no vault holds (F.156b).</summary>
+    /// <summary>A screen names a set by project and stage, never as the <c>env/&lt;project&gt;/&lt;stage&gt;</c> group no vault holds.</summary>
     [Theory]
     [InlineData("env/acme-api", "acme-api · dev")]
     [InlineData("env/acme-api/staging", "acme-api · staging")]

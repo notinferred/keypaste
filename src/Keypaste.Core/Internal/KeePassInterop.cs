@@ -215,7 +215,7 @@ internal sealed partial class KeePassInterop : IDisposable
 
             // KeePassLib reports an unreadable container, a failed HMAC, and a bad key through
             // several exception types. Anything that is not plainly an I/O problem is treated
-            // as "this did not open" and nothing partial is handed back (SECURITY.md law 7).
+            // as "this did not open" and nothing partial is handed back (docs/security-model.md law 7).
             throw ex is IOException or UnauthorizedAccessException
                 ? new VaultException($"Could not read '{path}'.", ex)
                 : new VaultException($"'{path}' could not be opened as a KeePass database.", ex);

@@ -563,7 +563,7 @@ internal static class VaultFiles
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // The file is encrypted either way; a mode this file system will not hold does not make it worthless (T-24).
+            // The file is encrypted either way; a mode this file system will not hold does not make it worthless.
         }
     }
 

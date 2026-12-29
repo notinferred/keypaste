@@ -119,9 +119,7 @@ internal sealed record EntryNameListing(
 /// </summary>
 /// <remarks>
 /// <para>
-/// It yields <see cref="ListedEntry"/>, whose every member is a name, and for a search <see cref="IndexedEntry"/>, which
-/// adds only its kind, its web origin and, when Settings shows it, its username. So no implementation — including the one that
-/// reads a real unlocked vault — can return a password through the listing or search path even by mistake. That is a structural guarantee, not a promise (THREATS.md T-8).
+/// Listing types omit passwords so a search cannot serialize a whole credential. A search may include an origin and a permitted username.
 /// </para>
 /// <para>
 /// <b><c>ask</c> deliberately does not use this.</b> It is served by a separate seam
@@ -157,9 +155,7 @@ internal interface IEntryNameSource
 /// <summary>Asks the process holding the vault which names may be shown.</summary>
 /// <remarks>
 /// <para>
-/// This is what closes THREATS.md T-7. The bridge cannot unlock anything — its stdin and stdout
-/// <em>are</em> the protocol stream and Claude Desktop starts it with no terminal — so it asks the
-/// process a person unlocked the vault in.
+/// The bridge uses its standard streams for the protocol, so it asks the app that the person unlocked.
 /// </para>
 /// <para>
 /// <b>Listing stays separate from release over the pipe.</b> What comes back over the wire is names
@@ -304,7 +300,7 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
                 return new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.AppOutOfReach, true);
             }
 
-            // The app's line for the wait is this listing's one record (law 3).
+            // A confirmed wait belongs to the app so the bridge does not add a second record.
             if (outcome == ApproverOutcome.StayedLocked)
             {
                 return new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.AppLocked, true) { Recorded = true, LockedInApp = true };

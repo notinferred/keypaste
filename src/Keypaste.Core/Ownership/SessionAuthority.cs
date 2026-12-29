@@ -35,10 +35,7 @@ namespace Keypaste.Core.Ownership;
 /// start against the reloaded vault (THREATS.md T-11).
 /// </para>
 /// <para>
-/// An agent's <c>run</c> is refused unasked unless this computer's rules turn run on for the agent, and is
-/// otherwise resolved under the lifetime its bridge attached to, against what the agent can see, refused when a field of its set is in a
-/// Blocked category, and asked about every time as the exact program, command line, directory and variable
-/// names, Allow once only, whatever any rule says (T-35). The owner runs nothing: the bridge starts the command.
+/// The owner checks the attached session, visibility and permissions for the run. The bridge starts the command only after the owner allows it.
 /// </para>
 /// <para>
 /// A browser's attachment, which names the KeePassXC-Browser build its relay was started for, makes only a pairing, a pairing
@@ -47,13 +44,8 @@ namespace Keypaste.Core.Ownership;
 /// <c>keypaste lock</c>'s; the others are decided by the <see cref="IBrowserRequests"/> this owner was given, and refused without one.
 /// </para>
 /// <para>
-/// Every listing, credential and run request it reads is recorded in this
-/// owner's own log before it is answered, a request refused at admission, withdrawn or failed while
-/// deciding included, and a release whose line cannot be written is refused (THREATS.md T-6). While
-/// that log will not open, every request is refused before anybody is asked. Nothing the asker sends
-/// moves that log, so a bridge configured to log elsewhere, or a program speaking the pipe directly, is
-/// recorded all the same (T-14). Attaching and locking release nothing and
-/// are not recorded.
+/// The owner uses its own log so a caller cannot redirect agent records. It refuses any release it cannot record.
+/// Attaching and locking release nothing and are not recorded.
 /// </para>
 /// <para>
 /// Reaching the endpoint at all is what the operating system authenticates (THREATS.md T-10). The
@@ -273,8 +265,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
     /// <inheritdoc/>
     /// <remarks>
-    /// A listing carries nothing of its own (T-4), so it is recorded under the client its connection
-    /// attached as, and its line counts the names that cross the pipe and names each item by its ID.
+    /// Use the attached client for attribution because the listing carries no identity. Record the count and IDs of the items sent.
     /// </remarks>
     public async ValueTask<NamesReply> ListAsync(NamesRequest request, string connectionId, CancellationToken cancellationToken)
     {

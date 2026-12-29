@@ -5,7 +5,7 @@ namespace Keypaste.Core.Install;
 
 /// <summary>
 /// The mark a finished <c>keypaste uninstall</c> or Help › Uninstall keypaste… leaves in keypaste's home, which removal keeps, so no
-/// request starts keypaste again while the way it was installed removes its files (THREATS.md T-81). The person's own start of the app
+/// request starts keypaste again while the way it was installed removes its files. The person's own start of the app
 /// clears it.
 /// </summary>
 /// <remarks>The file holds the time it was left, as text; only whether it is there counts.</remarks>

@@ -6,7 +6,7 @@ using ModelContextProtocol.Protocol;
 
 namespace Keypaste.Mcp.Tools;
 
-/// <summary>The tool an agent asks the person to change an item with; only its needs-update mark is made without asking (T-57).</summary>
+/// <summary>Agents can change the needs-update tag without a prompt, and a rule can allow other changes automatically.</summary>
 internal sealed class ChangeTool(ServerOptions options, BridgeVaults vaults, AuditLog audit) : RequestTool(options, vaults, audit)
 {
     private static readonly Dictionary<string, string> _changes = new(StringComparer.Ordinal)

@@ -230,7 +230,7 @@ jobs:
         if: runner.os == 'macOS'
         run: xcode-select -p
 
-      # Every packaged RID must pass the real KeePassXC compatibility gate (SECURITY.md law 14); an ubuntu-22.04 build's
+      # Every packaged RID must pass the real KeePassXC compatibility gate (docs/security-model.md law 14); an ubuntu-22.04 build's
       # passes in the keepassxc job, since that release packages KeePassXC 2.6.
       - name: Install KeePassXC
         if: ${{ !startsWith(matrix.os, 'ubuntu-22.04') && !matrix.container }}
@@ -941,7 +941,7 @@ jobs:
               case "$macos" in developer-id) macos='Developer ID signed and notarized' ;; *) macos='unsigned and un-notarized' ;; esac
               echo "${c}: Windows files are ${windows}, macOS code is ${macos}, and Linux files are unsigned."
             done
-            echo 'Every asset is attested; see SECURITY.md.'
+            echo 'Every asset is attested; see docs/verify-a-download.md.'
             case "$COMPONENTS" in
               *app*) echo "Desktop packages came from ci.yml run ${CI_RUN}, whose attestation was checked before staging." ;;
             esac

@@ -9,7 +9,7 @@ public static class ReservedGroups
 
     /// <summary>
     /// Scoped tokens: one entry per token, holding a verifier and never the token. 1.0.1 removed tokens and writes none, but keeps the
-    /// group reserved and its records as they are, since a computer still on 1.0.0 may verify them (SECURITY law 14).
+    /// group reserved and its records as they are, since a computer still on 1.0.0 may verify them.
     /// </summary>
     public const string Tokens = Root + "/tokens";
 
@@ -25,7 +25,7 @@ public static class ReservedGroups
     /// <summary>The keys keypaste keeps for this vault, such as the one that seals each computer's agent rules.</summary>
     public const string Keys = Root + "/keys";
 
-    /// <summary>The audit log's anchors: one entry per keypaste home, holding the position and hash of its log's latest line at the vault's last save (T-5).</summary>
+    /// <summary>Keep the last verified log position and hash for each home so an unverified save cannot replace its checkpoint.</summary>
     public const string Audit = Root + "/audit";
 
     /// <summary>The generator history: one entry per generated value, its password protected, so a value made and not yet saved anywhere is never lost (THREATS T-71).</summary>

@@ -55,7 +55,7 @@ internal sealed partial class KeePassInterop
     /// are made again, and the last of <see cref="ProduceAttempts"/>, or the second with a hardware key, which each attempt asks for a touch, is made under the lock. The entries, the save count,
     /// the digests the comparison uses and <c>asWritten</c> are read under the lock at the moment the bytes are kept, so
     /// they describe exactly what the bytes hold. The read-back derives the key again on its own, so a wrong derivation is
-    /// caught rather than passing its own check (SECURITY law 12).
+    /// caught rather than passing its own check (docs/security-model.md law 12).
     /// </para>
     /// <para>A hardware key is asked once: the bytes open on the answer it gave the save, which <see cref="HardwareKey"/> keeps for the same challenge.</para>
     /// </remarks>

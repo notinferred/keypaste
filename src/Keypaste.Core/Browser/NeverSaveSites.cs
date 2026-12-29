@@ -39,7 +39,7 @@ public sealed record NeverSaveList(IReadOnlyList<NeverSaveSite> Sites)
 
 /// <summary>
 /// The sites where keypaste's extension never offers to save, one list for every browser paired on this computer, kept in
-/// <see cref="FileName"/> in keypaste's home and in no vault, readable by whatever can read that folder (THREATS.md T-24).
+/// <see cref="FileName"/> in keypaste's home and in no vault, readable by whatever can read that folder.
 /// </summary>
 /// <remarks>
 /// A file that can't be read, or holds anything this class doesn't write, is never written over, so no choice in it is lost.

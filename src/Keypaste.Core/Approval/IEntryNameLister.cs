@@ -8,12 +8,7 @@ namespace Keypaste.Core.Approval;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A separate interface from <see cref="ICredentialSource"/>, and that separation is the whole
-/// point. Everything reachable through here is a group path, a title, field
-/// names and project tags, so no implementation — including this one — can return a password
-/// through the listing path even by mistake. Fusing the two into a single "vault access" abstraction would give the listing path the
-/// ability to return a secret, which is the single change most likely to turn
-/// <c>list_entry_names</c> into an exfiltration tool (THREATS.md T-8).
+/// Keep listing separate from <see cref="ICredentialSource"/> so a search cannot serialize the password with the item name.
 /// </para>
 /// <para>
 /// The exposure is applied <em>here</em> rather than by the caller, so there is no arrangement of

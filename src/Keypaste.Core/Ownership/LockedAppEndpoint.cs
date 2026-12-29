@@ -18,7 +18,7 @@ namespace Keypaste.Core.Ownership;
 /// wait or withdraws a notice and says whether the app recorded it. <c>lock</c>, which <c>keypaste lock</c> sends, ends an unlock of the
 /// vault under way, its Windows Hello or Touch ID question included, and says whether there was one. A line
 /// longer than <see cref="EndpointLines.LongestLine"/>, or none within a second on the app's clock, gets nothing, and anything the
-/// app cannot read is refused (SECURITY.md law 7).
+/// app cannot read is refused (docs/security-model.md law 7).
 /// </para>
 /// <para>
 /// A bridge can ask for receipts with a random reference. If the first reply is lost the bridge can withdraw by

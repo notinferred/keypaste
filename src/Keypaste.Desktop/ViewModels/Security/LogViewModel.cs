@@ -14,7 +14,7 @@ namespace Keypaste.Desktop.ViewModels.Security;
 /// <para>
 /// <b>It needs no unlocked vault.</b> The audit log is machine state, plaintext by design, and <c>keypaste log</c>
 /// reads it without a master password. The unlocked vault's audit key, when it is given one, also checks the lines and
-/// checkpoints it signed, and the line it saw at its last save, as <c>keypaste log verify --checkpoints</c> does.
+/// checkpoints it signed, and its last verified checkpoint, as <c>keypaste log verify --checkpoints</c> does.
 /// </para>
 /// <para>
 /// <b>The records are the core's.</b> <see cref="AuditHistory"/> reads them through <see cref="AuditReader"/> and
@@ -73,7 +73,7 @@ internal sealed partial class LogViewModel : ObservableObject
     /// <param name="clipboard">Where the chain's hash is copied.</param>
     /// <param name="connect">Opens Agents' Connect, the next step from an empty log.</param>
     /// <param name="checkpointKey">Reads the unlocked vault's audit key for each check, or null when there is none.</param>
-    /// <param name="anchor">The line the unlocked vault saw at its last save, as it said when it was unlocked, or null.</param>
+    /// <param name="anchor">The verified checkpoint read at unlock, or null if none was available.</param>
     /// <param name="acknowledge">Lets the vault's next save keep this log as its anchor after a failed check, or null when nothing answers for the vault.</param>
     /// <param name="post">Runs an action on the screen's thread, so the log is read and checked off it; null reads it on the caller's thread.</param>
     /// <param name="cleanupWaitsOn">

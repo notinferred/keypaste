@@ -30,7 +30,7 @@ namespace Keypaste.Browser;
 /// </para>
 /// <para>
 /// A released password passes through here in plaintext between the pipe and the box (THREATS.md T-48). The relay zeroes the
-/// bytes it sealed; the strings it decoded stay until the collector takes them, as the bridge's do (T-18).
+/// bytes it sealed; the strings it decoded stay until the collector takes them, as the bridge's do.
 /// </para>
 /// </remarks>
 internal sealed class Relay : IAsyncDisposable
@@ -949,7 +949,7 @@ internal sealed class Relay : IAsyncDisposable
 
     /// <summary>
     /// Starts the app installed with the relay, without waiting for it to open, so the extension's checks go on meanwhile. Nothing the
-    /// extension sent reaches the start, and it is told neither why nothing started nor whether there is a vault (THREATS.md T-81).
+    /// extension sent reaches the start, and it is told neither why nothing started nor whether there is a vault.
     /// </summary>
     /// <returns>Whether keypaste runs, or a start is under way.</returns>
     private async Task<bool> StartAppAsync()

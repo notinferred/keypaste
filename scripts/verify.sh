@@ -1111,7 +1111,7 @@ require_doctor_argon2() {
 # Without KEYPASTE_RELEASE_VERSION, ci's aot job's checks; with it, release.yml's on each target it builds.
 # KEYPASTE_RID, the RID a workflow's matrix names, must be this machine's. --prepare-only publishes and runs every gate but
 # KeePassXC's, and --test-only runs KeePassXC's on the binary already in artifacts/release/<rid>, so a Linux binary built
-# on Ubuntu 22.04 for its glibc floor is read by the KeePassXC 2.7 only Ubuntu 24.04 packages (SECURITY.md law 14).
+# on Ubuntu 22.04 for its glibc floor is read by the KeePassXC 2.7 only Ubuntu 24.04 packages (docs/security-model.md law 14).
 profile_aot() {
   local rid out version="${KEYPASTE_RELEASE_VERSION:-}"
   if [ "${KEYPASTE_RELEASE_VERSION+set}" = set ] && [ -z "$version" ]; then
@@ -1158,7 +1158,7 @@ publish_and_check_aot() {
   KEYPASTE_APP_DRIVER=artifacts/bin/Keypaste.AppDriver/release/Keypaste.AppDriver check_app_gates
 }
 
-# Every built target must pass the real KeePassXC compatibility gate (SECURITY.md law 14).
+# Every built target must pass the real KeePassXC compatibility gate (docs/security-model.md law 14).
 check_aot_keepassxc() {
   local version="$1"
   export KP_COMPAT_PASSWORD=ci-master-pw

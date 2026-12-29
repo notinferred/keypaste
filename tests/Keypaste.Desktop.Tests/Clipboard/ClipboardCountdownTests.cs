@@ -10,9 +10,7 @@ namespace Keypaste.Desktop.Tests.Clipboard;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Every clipboard guarantee of THREATS.md T-19 that CI can hold is held here. What it cannot hold
-/// — a crash or forced quit, a machine losing power, a third-party clipboard manager — T-19 states
-/// as a limit, because a promise with no test behind it is a sentence.
+/// These tests cover orderly cleanup because a crash, power loss or a clipboard manager can leave copies outside the app's control.
 /// </para>
 /// <para>
 /// The pair that matters most is

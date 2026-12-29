@@ -1,6 +1,6 @@
 name: dependency notices
 
-# A Dependabot NuGet branch gets CONTRIBUTING's lock files and a matching THIRD_PARTY_NOTICES.md before it can merge.
+# A Dependabot NuGet branch gets the lock files described in docs/development.md and a matching THIRD_PARTY_NOTICES.md before it can merge.
 on:
   push:
     branches: ['dependabot/nuget/**']

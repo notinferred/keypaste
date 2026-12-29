@@ -14,10 +14,7 @@ namespace Keypaste.Core;
 /// — normalisation, symbolic links and junctions, including one in an ancestor directory — and
 /// nothing else. It cannot see through a hard link, a bind mount, a <c>subst</c> drive, a volume
 /// mounted twice, a UNC path against a mapped drive letter, a Windows 8.3 short name, or the
-/// Unicode normalisation and non-ASCII case folding a filesystem does for itself. Reaching those
-/// means asking the operating system for a file's identity, which is a P/Invoke on a path
-/// SECURITY.md law 9 keeps free of them. A caller that must fail closed needs a second check
-/// of its own; <see cref="KdbxHeader.IsVaultFile"/> is the one <c>project export</c> uses.
+/// Unicode normalization and case folding a filesystem applies. Where aliases matter, check the file itself as <c>project export</c> does with <see cref="KdbxHeader.IsVaultFile"/>.
 /// </para>
 /// </remarks>
 public static class PathIdentity

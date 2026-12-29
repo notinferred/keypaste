@@ -26,7 +26,7 @@ on:
         type: boolean
         default: false
       signing_rehearsal:
-        description: Sign the Windows payload and installer with a runner-trusted certificate and upload nothing (3.6b), and give the macOS package the Developer ID
+        description: Sign the Windows payload and installer with a runner-trusted certificate and upload nothing, and give the macOS package the Developer ID
         type: boolean
         default: false
       branded_browsers:
@@ -228,7 +228,7 @@ jobs:
           pinned-assets: ${{ runner.os != 'Linux' && 'keepassxc' || '' }}
           native-libraries: save
 
-      # Every run that tests the backend checks what KeePassXC reads of what keypaste writes (SECURITY.md law 14). A
+      # Every run that tests the backend checks what KeePassXC reads of what keypaste writes (docs/security-model.md law 14). A
       # stalled apt mirror otherwise holds the job for its whole limit.
       - name: Install keepassxc-cli
         shell: bash
@@ -250,8 +250,7 @@ jobs:
         shell: bash
         run: bash scripts/verify.sh integration --test-only
 
-      # SECURITY.md law 14 requires this blocking gate on all three operating systems: every merge runs it on each, on
-      # Linux in the branch's run or the queue's and on Windows and macOS in the queue's.
+      # Check KeePassXC compatibility on all three operating systems (docs/security-model.md law 14).
       - name: Verify what keypaste writes against real KeePassXC
         shell: bash
         run: bash scripts/verify.sh compat --test-only
@@ -366,7 +365,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # What KeePassXC reads of what the AOT binary writes (SECURITY.md law 14), on ubuntu-24.04 because ubuntu-22.04, where
+  # What KeePassXC reads of what the AOT binary writes (docs/security-model.md law 14), on ubuntu-24.04 because ubuntu-22.04, where
   # aot builds for its glibc floor, packages KeePassXC 2.6, below the law's 2.7.
   aot-keepassxc:
     name: aot KeePassXC (linux-x64)
@@ -401,7 +400,7 @@ jobs:
           bash scripts/verify.sh aot --test-only
 
   # The musl CLI as release.yml builds it: published in .NET's Alpine SDK image, then run on a clean Alpine 3.23, its floor,
-  # where Alpine's own KeePassXC reads what it writes (SECURITY.md law 14). GitHub's own steps don't run in Alpine, so
+  # where Alpine's own KeePassXC reads what it writes (docs/security-model.md law 14). GitHub's own steps don't run in Alpine, so
   # scripts/musl-cli.sh runs both in containers.
   aot-musl:
     name: aot publish and KeePassXC (linux-musl-x64)

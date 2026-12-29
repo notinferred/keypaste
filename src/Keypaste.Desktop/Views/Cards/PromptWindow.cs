@@ -15,7 +15,7 @@ namespace Keypaste.Desktop.Views.Cards;
 
 /// <summary>
 /// A prompt window whose whole client area is the dialog card and its shadow: no system chrome, titled by its kind of request
-/// alone, never a vault, item or agent, since other programs and the system's window lists read titles (THREATS.md T-11),
+/// alone, never a vault, item or agent, since other programs and the system's window lists read titles,
 /// moved by dragging the card, drawn inactive while another window has focus, and answered with a denial however it
 /// closes. A prompt that answers a request opens, comes forward and is activated with nothing focused, so a keystroke meant
 /// for another window answers nothing; Tab's first stop is its value field when one shows, else Deny. Any other window

@@ -32,7 +32,7 @@ namespace Keypaste.Desktop.Presentation;
 /// keystroke can be in flight in the visual tree when the shell disposes its content on lock, and
 /// <see cref="SecretBuffer"/> would throw from the key handler. The honest limit on all of this is
 /// <see cref="SecretBuffer"/>'s own: a pasted or typed value existed as an immutable string on the
-/// way in and cannot be wiped (THREATS.md T-18).
+/// way in and cannot be wiped.
 /// </para>
 /// </remarks>
 internal sealed partial class SecretField(ClipboardCountdown clipboard) : ObservableObject, ICaretSink, IDisposable
@@ -309,7 +309,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     /// <summary>Says <paramref name="note"/> under the field, or nothing when it is empty.</summary>
     internal void Say(string note) => Note = _disposed ? string.Empty : note;
 
-    /// <summary>Starts the field from a stored value, so its row edits that value in place; the value arrives as the string the vault keeps it as (THREATS T-18).</summary>
+    /// <summary>Starts the field from a stored value, so its row edits that value in place; the value arrives as the string the vault keeps it as.</summary>
     internal void Load(string value)
     {
         ArgumentNullException.ThrowIfNull(value);

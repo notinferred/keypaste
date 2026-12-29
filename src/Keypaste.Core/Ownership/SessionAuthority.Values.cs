@@ -21,7 +21,7 @@ public sealed partial class SessionAuthority
     /// is (<see cref="SessionSaver"/>), another stage's value offered on the same card, and what they type never goes into the reply.
     /// </para>
     /// <para>
-    /// Every outcome is recorded before the reply, naming where a value came from and never the value (SECURITY.md law 3).
+    /// Every outcome is recorded before the reply, naming where a value came from and never the value (docs/security-model.md law 3).
     /// </para>
     /// </remarks>
     public async ValueTask<ValueReply> RequestValueAsync(ValueRequest request, string connectionId, CancellationToken cancellationToken)

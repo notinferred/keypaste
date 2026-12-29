@@ -48,8 +48,7 @@ public sealed record ValueSurvey
 
 /// <summary>Reads what a vault holds for a value an agent asks for by what it is for, and keeps which item answers for a key two of them hold.</summary>
 /// <remarks>
-/// A pick is asked every time, never under a rule, and its line is written before the vault is saved; one whose line or save fails is taken
-/// back out of the open vault (SECURITY.md law 3).
+/// A failed audit write or save must undo the pick in the open vault so a later save cannot commit it silently.
 /// </remarks>
 public sealed partial class SessionValues
 {

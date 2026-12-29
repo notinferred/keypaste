@@ -1373,7 +1373,7 @@ public static class ProjectRecords
                 return Refuse($"its ID names {shown}, a variable of another project");
             }
 
-            // A former name another project uses now is that project's, so following it would reach across projects (T-31).
+            // A reused name now belongs to another project, so following it could release that project's keys.
             if (Find(records, project) is not null || live.Values.Any(item => item.IsTaggedInto(project)))
             {
                 return Refuse($"its ID names a variable of {name}, which was called {project} before; {project} is another project now, so write {name} in the reference");

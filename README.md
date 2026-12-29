@@ -11,7 +11,7 @@
   <a href="https://keypaste.com/download/">Download</a> ·
   <a href="docs/help/README.md">Help</a> ·
   <a href="docs/README.md">Docs</a> ·
-  <a href="SECURITY.md">Security</a> ·
+  <a href="docs/security-model.md">Security</a> ·
   <a href="CHANGELOG.md">What's new</a> ·
   <a href="https://keypaste.com">Website</a> ·
   <a href="LICENSE">AGPL-3.0</a>
@@ -34,7 +34,7 @@ Your passwords are in one app, your API keys are in `.env` files, and your AI ag
 
 <p align="center"><img src="assets/screenshots/approval-dark.png" width="460" alt="Claude Code asks to use a project's dev keys to run one command, with Deny, Allow once and Always allow"></p>
 
-When Claude Code, Codex or Cursor needs a key, keypaste shows you who is asking, for what and why. You can let development keys through and keep production out of reach. Every request is in a log on your computer.
+When Claude Code, Codex or Cursor needs a key, keypaste shows you who is asking, for what and why. You can let development keys through and keep production out of reach. [Review decisions](docs/audit-log.md#limits-of-the-log) on your computer.
 
 It also works with Claude Desktop, VS Code, Gemini CLI and Devin. [Connect your AI tools](docs/help/connect-an-ai-tool.md)
 
@@ -54,7 +54,7 @@ Each one includes the `keypaste` command. [Every way to install](docs/install.md
 |---|---|
 | Take the first steps | [Help](docs/help/README.md) |
 | Give an agent its first key | [Start from a terminal](docs/start.md) |
-| Know what keypaste protects, and what it doesn't | [Security features](docs/security-features.md) and [threat model](THREATS.md) |
+| Know what keypaste protects, and what it doesn't | [Security model](docs/security-model.md), [features](docs/security-features.md) and [what can go wrong](THREATS.md) |
 | See what keypaste sends | [Network](docs/network.md) |
-| Report a security problem | <security@keypaste.com>, privately ([how](SECURITY.md#reporting-a-vulnerability)) |
+| Report a security problem | <security@keypaste.com>, privately ([how](SECURITY.md#report-a-problem)) |
 | Report a bug, or change the code | [Issues](https://github.com/notinferred/keypaste/issues) and [contributing](CONTRIBUTING.md) |

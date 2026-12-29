@@ -1,6 +1,6 @@
 # How approvals work
 
-When an agent asks for a value, keypaste asks you. You keep the vault unlocked in the keypaste app, answer each request, and check the audit log for what was released. [Agents' settings](policy.md) decide which requests reach you; [Connect an AI tool](mcp-setup.md) covers connecting a tool.
+Keep the vault open in the app to answer requests and check the audit log for releases. [Agents' settings](policy.md) decide which requests reach you; [Connect an AI tool](mcp-setup.md) covers connecting a tool.
 
 <a id="the-short-version"></a>
 
@@ -15,9 +15,9 @@ When an agent asks for a value, keypaste asks you. You keep the vault unlocked i
    • writes the audit line                • returns one field, or a set
 ```
 
-Your AI tool starts the bridge, `keypaste mcp`, which holds no vault. The keypaste app, with the vault unlocked, decides each request by your agents' settings: ask you, release, or refuse. An agent cannot trigger a master-password prompt, so you never learn to trust a password window another program could imitate.
+Your AI tool starts the bridge, `keypaste mcp`, which holds no vault. The keypaste app, with the vault unlocked, decides each request by your agents' settings: ask you, release, or refuse. An agent can bring up the unlock screen, but the password field won't accept typing until you press Unlock in keypaste.
 
-One vault is open in one app at a time. Only the app answers agents: `keypaste approve`, which answered them in a terminal, was removed in 1.0.1, and a CLI-only install keeps every command except answering agents.
+Only one app per keypaste home can open a given vault at a time. Only the app answers agents: `keypaste approve`, which answered them in a terminal, was removed in 1.0.1, and a CLI-only install keeps every command except answering agents.
 
 ## Open the vault
 
@@ -52,7 +52,7 @@ When several items match the name asked for, one card asks which one the agent s
 
 ### Linked sets
 
-An `ask` for several values takes them from one item and the items linked to it by a project or a site. An agent may ask for up to four at once; Values in one request, under Agents, changes that to anything from one at a time to six, for all agents or for one ([agents' settings](policy.md)). An agent that asks for more is told its number, and you aren't asked. A set is asked every time, even when your settings allow each field, with Deny and Allow once only, on one card that names every value. Deny sends nothing and holds each field back for a minute. A set holding a field that is Never or was refused a moment ago, or an item out of reach, is refused without asking.
+An `ask` for several values takes them from one item and the items linked to it by a project or a site. The limit is four by default. [Values in one request](policy.md) can raise it to six for named agents only. An agent that asks for more is told its number, and you aren't asked. A set needs your approval of the whole list even if your rules allow each field. A late approval can answer the next identical request. Deny sends nothing and holds each field back for a minute. A set holding a field that is Never or was refused a moment ago, or an item out of reach, is refused without asking.
 
 <a id="item-changes"></a>
 
@@ -92,11 +92,11 @@ To stop an agent that keeps asking, set what it asks for to Never on its page in
 
 [Agents' settings](policy.md) and what you chose under Always allow release or refuse some requests without asking. Nobody reads the reason of a release without asking; the audit log keeps it ([THREATS](../THREATS.md) T-12).
 
-When keypaste isn't running, a request opens the keypaste installed with the bridge, at its unlock, and then waits there. If keypaste doesn't open within 45 seconds, the request is denied, and the agent is told keypaste did not open. When the vault is open in no app, every request is denied, and the agent is told to ask you to open keypaste. When the app has the vault locked, the request waits up to 45 seconds in Waiting to unlock and goes on once you unlock it. Otherwise it is refused, recorded once, and the agent is told to ask again once the vault is unlocked. A listing or search across several vaults answers at once if one is unlocked, and only puts a row up on the locked one.
+When keypaste isn't running, a request opens the keypaste installed with the bridge, at its unlock, and then waits there. If keypaste doesn't open within 45 seconds, the request is denied, and the agent is told keypaste did not open. When the vault is open in no app, every request is denied, and the agent is told to ask you to open keypaste. When the app has the vault locked, the request waits up to 45 seconds in Waiting to unlock and goes on once you unlock it. Otherwise it is refused and the agent is told to ask again after unlocking. A listing or search across several vaults answers at once if one is unlocked, and only puts a row up on the locked one.
 
 ## The audit log
 
-The app writes one line to `~/.keypaste/audit.jsonl` for every call it answers, before it replies, and refuses a call whose line cannot be written. keypaste never writes a value to a line, but a line can hold text an agent wrote: the first 200 characters of its stated reason, and a run's command. Either could contain a secret the agent put there, so treat the log as sensitive. `keypaste log` reads it, and the app shows it in Security, as the Activity log. [The audit log](audit-log.md) covers checking, keeping and archiving it, and every field and `method` a line can hold.
+The app logs requests before releasing names or values. [Interrupted waits or failed writes](audit-log.md#limits-of-the-log) can leave duplicate or missing refusal records. The log omits the released values. It includes the first 200 characters of the agent's reason and a run's command. Either could contain a secret the agent put there, so treat the log as sensitive. `keypaste log` reads it, and the app shows it in Security, as the Activity log. [The audit log](audit-log.md) covers checking, keeping and archiving it, and every field and `method` a line can hold.
 
 <a id="the-honest-limits"></a>
 
@@ -106,7 +106,7 @@ The app writes one line to `~/.keypaste/audit.jsonl` for every call it answers, 
 - The name an AI tool gives itself is read once, when it connects. A tool that changes its name while it runs keeps the first one in the log and on the card.
 - keypaste keeps no released value, but cannot erase what the client or a launched process kept, and locking the vault revokes nothing at the provider.
 
-[SECURITY](../SECURITY.md) and [THREATS](../THREATS.md) say how this version keeps the laws, and what it can't prevent.
+See [what agents may do](security-model.md#what-agents-may-do) and [what can go wrong](../THREATS.md#a-tool-learns-more-than-you-expected).
 
 ## Checking it yourself
 

@@ -3,12 +3,7 @@ namespace Keypaste.Core;
 /// <summary>The vendored word list a passphrase is drawn from.</summary>
 /// <remarks>
 /// <para>
-/// <b>The list is the entropy claim.</b> A passphrase's strength is
-/// <see cref="BitsPerWord"/> times its word count and nothing else, and for a share file that
-/// figure plus Argon2 is the only protection there is (THREATS.md T-26). So the list is not
-/// merely shipped, it is <i>pinned</i>: the bytes are hashed at first use and a mismatch throws.
-/// A generator whose list is wrong must produce nothing rather than something whose entropy
-/// nobody can state.
+/// Verify the list before drawing because the strength estimate depends on the number and identity of the words.
 /// </para>
 /// <para>
 /// <b>The digest is written once, here.</b> third_party/eff-large-wordlist/UPSTREAM.md names this

@@ -198,7 +198,7 @@ public sealed class ProjectExportTests
     }
 
     /// <summary>
-    /// Unix only: Windows has no equivalent, and SECURITY.md states that gap rather than implying
+    /// Unix only: Windows has no equivalent, and docs/security-model.md states that gap rather than implying
     /// a mode keypaste never set.
     /// </summary>
     [Fact]
@@ -206,7 +206,7 @@ public sealed class ProjectExportTests
     {
         if (OperatingSystem.IsWindows())
         {
-            Assert.Skip("Windows has no owner-only file mode. SECURITY.md states that gap rather than implying a mode keypaste never set.");
+            Assert.Skip("Windows has no owner-only file mode. docs/security-model.md states that gap rather than implying a mode keypaste never set.");
             return;
         }
 
@@ -226,7 +226,7 @@ public sealed class ProjectExportTests
     {
         if (OperatingSystem.IsWindows())
         {
-            Assert.Skip("Windows has no owner-only file mode. SECURITY.md states that gap rather than implying a mode keypaste never set.");
+            Assert.Skip("Windows has no owner-only file mode. docs/security-model.md states that gap rather than implying a mode keypaste never set.");
             return;
         }
 

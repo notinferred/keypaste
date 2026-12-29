@@ -8,8 +8,8 @@ namespace Keypaste.Core.Requests;
 /// that is deliberate. The bridge can check a path-shaped entry against its globs before forwarding,
 /// but it cannot check a handle, because resolving one needs the vault it does not have. So the
 /// approver re-checks after it resolves, using the same globs — otherwise a handle would be a way
-/// around the exposure rule (THREATS.md T-4). Sending them is not a weakening: whoever spawns the
-/// bridge already chooses its argv, which THREATS.md assumption 2 says outright.
+/// around the exposure rule (THREATS.md T-4).
+/// The program starting the bridge already chooses its arguments (THREATS.md T-3).
 /// </remarks>
 public sealed record CredentialRequest
 {
@@ -74,7 +74,7 @@ public sealed record CredentialRequest
 /// </para>
 /// <para>
 /// <see cref="Value"/> is a <see cref="string"/> because it crossed a process boundary as bytes and
-/// there is nowhere else for it to land. It cannot be zeroed. SECURITY.md says so rather than
+/// there is nowhere else for it to land. It cannot be zeroed. docs/security-model.md says so rather than
 /// implying otherwise.
 /// </para>
 /// </remarks>

@@ -11,7 +11,7 @@ namespace Keypaste.Desktop.ViewModels.Security;
 /// <remarks>
 /// It reads the same <see cref="AuditChainReport"/> that <see cref="AuditText.Verdict"/> renders for
 /// <c>keypaste log verify --checkpoints</c>, checked under the unlocked vault's audit key, so a forged line or checkpoint is
-/// one of its breaks, and against the line the vault saw at its last save, so a missing tail is its warning. That rendering is hard-wrapped for a terminal and points at the command's flags, so the window states
+/// one of its breaks, and against the vault's last verified checkpoint, so a missing tail is its warning. That rendering is hard-wrapped for a terminal and points at the command's flags, so the window states
 /// the report in its own sentences; the one sentence per fault and the checkpoints' sentences are still the core's.
 /// </remarks>
 internal sealed class ChainVerdict
@@ -120,7 +120,7 @@ internal sealed class ChainVerdict
         };
     }
 
-    /// <summary>A log whose records verify but that no longer reaches the line the vault saw at its last save.</summary>
+    /// <summary>A log whose records verify but that no longer reaches the vault's last verified checkpoint.</summary>
     private static ChainVerdict Cut(AuditChainReport report) =>
         new(report)
         {

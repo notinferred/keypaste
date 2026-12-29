@@ -195,11 +195,7 @@ public sealed class RevealedValueTests
     /// </summary>
     /// <remarks>
     /// <para>
-    /// T-22 was written about <c>IValueProvider</c>, which is only half the surface. Avalonia 12.1.0
-    /// ships <c>TextBlockAutomationPeer</c>, whose name comes from the control's text — so a
-    /// <c>TextBlock</c> publishes a secret over AT-SPI as the automation <em>name</em>, a different
-    /// property on the same bus. Both halves are checked here, and the peer type is checked too, so
-    /// swapping in a TextBlock for convenience fails rather than quietly re-opening the hole.
+    /// Check both the automation name and value pattern because <c>TextBlockAutomationPeer</c> can publish drawn text as a name.
     /// </para>
     /// </remarks>
     [Fact]

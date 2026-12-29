@@ -6,7 +6,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// A File variable reaches a run as a path to content keypaste serves from memory, never as its value and never on disk (SECURITY.md
+/// A File variable reaches a run as a path to content keypaste serves from memory, never as its value and never on disk (docs/security-model.md
 /// law 4): a memfd on Linux, a FIFO in a folder of its own on macOS and a named pipe on Windows, each read whole on every open, and
 /// gone when the run ends. Each system's server is tested on that system's runner.
 /// </summary>

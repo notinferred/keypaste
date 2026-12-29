@@ -5,10 +5,7 @@ namespace Keypaste.Core;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Enforced on write and never on read. A name KeePassXC put in the file is always listed, because
-/// keypaste and KeePassXC disagreeing about the contents of one file is the failure
-/// SECURITY.md law 14 exists to prevent — the same split <see cref="EnvConvention.IsValidKey"/>
-/// already describes for variable names.
+/// Validate on write so names already saved by KeePassXC remain visible, as with <see cref="EnvConvention.IsValidKey"/>.
 /// </para>
 /// <para>
 /// The rules are <see cref="EnvConvention.IsValidProject"/>'s, generalized: that method was the

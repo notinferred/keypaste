@@ -4,7 +4,7 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// A browser's generated password: the page's own rules first, then the bundled library's for its site, then its pattern when
-/// simple, then keypaste's default, each held to the field's lengths (THREATS.md T-70).
+/// simple, then keypaste's default, each held to the field's lengths.
 /// </summary>
 [Trait("Level", "Unit")]
 public sealed class PagePasswordRulesTests

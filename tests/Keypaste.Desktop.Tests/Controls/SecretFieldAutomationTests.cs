@@ -445,7 +445,7 @@ public sealed class SecretFieldAutomationTests
         private SecretEditor Editor(string name) =>
             Window.GetVisualDescendants().OfType<SecretEditor>().Single(input => input.Name == name && input.IsEffectivelyVisible);
 
-        /// <summary>Selects an entry and chooses Add field, which starts a new field in place that, unnamed, starts hidden (SECURITY, the desktop app).</summary>
+        /// <summary>Selects an entry and chooses Add field, which starts a new field hidden until named (THREATS.md T-22).</summary>
         internal void BeginAddField()
         {
             Model.Selected = Model.Rows.Single(row => row.Title == "github");

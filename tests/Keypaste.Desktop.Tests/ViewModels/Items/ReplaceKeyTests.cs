@@ -10,7 +10,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.ViewModels.Items;
 
 /// <summary>
-/// Another private key or certificate in place of the one an item holds, on the secret path (CONTRIBUTING): that one field changes, as one revision whose old value
+/// Another private key or certificate in place of the one an item holds, on the secret path (docs/development.md): that one field changes, as one revision whose old value
 /// stays in the history; nothing of the file but its key is kept; and a half that no longer fits is said.
 /// </summary>
 [Trait("Level", "Integration")]

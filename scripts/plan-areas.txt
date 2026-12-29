@@ -50,6 +50,7 @@ docs/keepass-and-agents.md                        backend
 README.md                                         docs
 CHANGELOG.md                                      docs
 CONTRIBUTING.md                                   docs
+CODE_OF_CONDUCT.md                                docs
 SECURITY.md                                       docs
 THREATS.md                                        docs
 PRIVACY.md                                        docs
@@ -57,6 +58,10 @@ docs/README.md                                    docs
 docs/ARCHITECTURE.md                              docs
 docs/FEATURES.md                                  docs
 docs/RELEASE.md                                   docs
+docs/changelog-older.md                           docs
+docs/development.md                               docs
+docs/security-model.md                            docs
+docs/verify-a-download.md                         docs
 docs/install.md                                   docs
 docs/start.md                                     docs
 docs/mcp-setup.md                                 docs

@@ -102,8 +102,7 @@ done
 jq -se 'any(.[]; .id == 5 and (.result.content[0].text | contains("did nothing. Call ask")))' <"$OUT" >/dev/null \
   || die "an old tool name was not answered with the tool to call instead"
 
-# 5. Every call that asked for anything left a line, because an unlogged access is a law 3 violation
-#    whether or not it was granted. The old name asked for nothing.
+# 5. Count refusals as well as releases so a failed attempt cannot disappear from the log. The old name asked for nothing.
 [ -f "$AUDIT" ] || die "no audit log was written"
 lines="$(grep -c . "$AUDIT")"
 [ "$lines" = "2" ] || die "expected 2 audit lines, got $lines"
@@ -119,10 +118,7 @@ grep -q '"password"' "$AUDIT" || die "the requested field name was not recorded"
 
 # 7. A tool call that arrives before the handshake is refused, and refused for that reason.
 #
-#    The client's name is read off `initialize`, so a call that overtakes it would otherwise be
-#    answered for "an unnamed agent" - putting a request to a person, or releasing it under an
-#    agent's settings, with the caller missing from both the dialog and the log. That is a law 3 gap
-#    and a law 7 error path, so it denies (THREATS.md T-3).
+#    A call before `initialize` must fail because the caller would be missing from both the approval and the log.
 #
 #    This lives here rather than in a unit test on purpose: the in-process tests drive a real
 #    McpClient, which performs the handshake and waits for the response, so the ordering this

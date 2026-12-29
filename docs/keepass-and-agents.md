@@ -16,15 +16,15 @@ A coding agent that needs a credential often asks you to paste it into the chat,
 
 ## What changes
 
-**Agents can ask.** Your AI tool starts `keypaste mcp`, a bridge that holds no vault. You unlock the vault where you approve: in the keypaste app. An agent cannot make keypaste ask for the master password.
+**Agents can ask.** Your AI tool starts `keypaste mcp`, a bridge that holds no vault. You unlock the vault where you approve: in the keypaste app. An agent can bring up the unlock screen. You must press Unlock before typing.
 
-**An agent sees names, not values.** Once connected in the vault, it sees the title, group, tags and URL of your projects' items, and of others you add.
+**A search can identify accounts.** Results can include titles, groups, field names, project and environment tags, site origins and usernames readable without asking.
 
-**You decide each value.** The agent's [settings](policy.md) say for each place whether it asks, gets the value without asking or never gets it. Until you set anything every value asks, and reading a private key or a passkey is Never. Silence for 45 seconds denies ([Approvals](approvals.md)).
+**You decide each value.** The agent's [settings](policy.md) say for each place whether it asks, gets the value without asking or never gets it. Reading normally asks. Private keys, passkeys and code setup keys start at Never. A timeout releases nothing on that call, but you can still [answer some requests later](approvals.md).
 
 The app asks in a window of its own: it names the agent, the value it asks for and where that is kept, and shows the agent's reason as the agent's claim, not keypaste's. You choose Deny, Allow once or Always allow.
 
-**Every call is logged.** Each goes to a local, hash-chained audit log before the answer, without the value. If the log cannot be written, the call is refused.
+**The app logs decisions locally.** If it can't record one, it refuses the release. [Interrupted requests can leave gaps](audit-log.md#limits-of-the-log).
 
 ```
 2 records in /home/you/.keypaste/audit.jsonl
@@ -56,4 +56,4 @@ Other password managers offer agent access with their own approval and delivery 
 - The log records the release, not later use.
 - keypaste cannot verify the agent's reason.
 
-[SECURITY](../SECURITY.md) and [THREATS](../THREATS.md) say how this version keeps the laws, and what it can't prevent.
+See [what agents may do](security-model.md#what-agents-may-do) and [what can go wrong](../THREATS.md#a-tool-learns-more-than-you-expected).

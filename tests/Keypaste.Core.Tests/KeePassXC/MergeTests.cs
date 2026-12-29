@@ -220,7 +220,7 @@ public sealed class MergeTests
 
     /// <summary>
     /// A scoped token 1.0.0 revoked, a newer version of its record with no verifier, stays revoked when KeePassXC merges a copy still
-    /// holding the verifier, into the file or the file into it: a computer still on 1.0.0 verifies against the merged record (SECURITY law 14).
+    /// holding the verifier, into the file or the file into it: a computer still on 1.0.0 verifies against the merged record.
     /// </summary>
     [Theory]
     [InlineData(true)]

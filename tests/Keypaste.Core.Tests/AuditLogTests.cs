@@ -7,8 +7,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// The audit log is a precondition for disclosure, not observability (SECURITY.md laws 3 and 7,
-/// THREATS.md T-6), so what it does when it cannot write matters as much as what it writes.
+/// Exercise write failures because the app must refuse any release it cannot record (docs/security-model.md law 3).
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class AuditLogTests : IDisposable
@@ -461,9 +460,8 @@ public sealed class AuditLogTests : IDisposable
     /// </para>
     /// <para>
     /// Refusing would be worse. One appended byte — a blank line out of an editor, an
-    /// <c>echo</c> — would become a permanent denial of every credential request, which under assumption 1
-    /// is a cheaper lever than the one the refusal was meant to close. The honest answer to a line
-    /// keypaste did not write is to record around it and let the verifier report it.
+    /// <c>echo</c> — would let another program running as the same user block every credential request (THREATS.md T-5).
+    /// The verifier can flag the extra line without preventing new records.
     /// </para>
     /// </remarks>
     [Theory]

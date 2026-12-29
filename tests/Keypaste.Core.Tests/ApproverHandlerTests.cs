@@ -555,9 +555,7 @@ public sealed class ApproverHandlerTests
 
     /// <summary>The operator's terminal never says a credential was released when none was.</summary>
     /// <remarks>
-    /// The approver writes no audit line, so its narration is the only record it produces itself
-    /// (THREATS.md T-14). It printed <c>released …</c> before the reply had left the process, which
-    /// on this path is a claim nothing else would ever contradict.
+    /// An undelivered reply must not be announced as released because this message is the approver's only record.
     /// </remarks>
     [Fact]
     public async Task AnUndeliverableRelease_NeverTellsTheOperatorItWasReleased()

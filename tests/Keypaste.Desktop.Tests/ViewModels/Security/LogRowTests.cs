@@ -46,7 +46,7 @@ public sealed class LogRowTests
         Assert.False(row.UnderYou);
     }
 
-    // SECURITY law 3: a set a folder's file released from another unlocked vault names that vault beside the one asked.
+    // Name both vaults so a set that used a file from another vault can be traced.
     [Fact]
     public void A_run_released_from_another_vault_than_the_one_asked_names_both()
     {
@@ -140,7 +140,7 @@ public sealed class LogRowTests
         Assert.Equal((action, result, LogTone.Ok), (row.Action, row.Result, row.Tone));
     }
 
-    /// <summary>A run of a project's dev set names the project and the stage, never the <c>env/&lt;project&gt;</c> group (F.156b).</summary>
+    /// <summary>A run of a project's dev set names the project and the stage, never the <c>env/&lt;project&gt;</c> group.</summary>
     [Fact]
     public void A_dev_run_names_its_project_and_stage()
     {

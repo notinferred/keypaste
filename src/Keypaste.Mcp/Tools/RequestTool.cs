@@ -6,7 +6,7 @@ namespace Keypaste.Mcp.Tools;
 
 /// <summary>
 /// A tool that asks the person for something: it checks the request, forwards it to
-/// the vault's owner, and answers the agent (SECURITY.md law 2).
+/// the vault's owner, and answers the agent (docs/security-model.md law 2).
 /// </summary>
 /// <remarks>
 /// <b>Log first, answer second, always, and once.</b> The owner records every request it answers and says so in its reply. This class
@@ -19,8 +19,7 @@ internal abstract class RequestTool(ServerOptions options, BridgeVaults vaults, 
     public override IReadOnlyList<object> Metadata => [];
 
     /// <summary>
-    /// The hints of a tool a person is asked about. Read-only and idempotent are false even where nothing is written, since a client reads
-    /// either as safe to run without asking its user, which is the approval law 2 exists for.
+    /// Keep both hints false because a client may treat either as permission to act without asking.
     /// </summary>
     protected static ToolAnnotations Asks { get; } = new()
     {

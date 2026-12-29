@@ -19,7 +19,7 @@
 #   inherited   such a failure again on a rerun that the same job also has on the commit before the change: not this
 #               change's fault, so the earlier change is reverted or the check fixed, apart from this one.
 # A job that failed on an earlier attempt and passed on the rerun gets a ::warning:: titled flake: a test that fails and
-# then passes on the same commit is quarantined or fixed, never left retried (CONTRIBUTING's Testing).
+# then passes on the same commit is quarantined or fixed, never left retried (the Testing section of docs/development.md).
 # Each label is an ::error:: annotation and a line of the job summary. A failed advisory job, one that never fails ci ok,
 # gets its label as a ::warning:: titled advisory instead, with the reason it is advisory, unless it was cancelled, which
 # fails ci ok whatever the job. While install-acts or macos-card is advisory and ran, a ::notice:: counts its green runs in a row on
@@ -154,7 +154,7 @@ flakes() {
   local name
   while IFS= read -r name; do
     [ -n "$name" ] || continue
-    echo "::warning title=flake::$name failed on attempt $3 and passed on the rerun of the same commit: quarantine it or fix it, as CONTRIBUTING's Testing says"
+    echo "::warning title=flake::$name failed on attempt $3 and passed on the rerun of the same commit: quarantine it or fix it, as the Testing section of docs/development.md says"
     if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
       printf -- '- **flake** %s: failed on attempt %s, passed on the rerun\n' "$name" "$3" >> "$GITHUB_STEP_SUMMARY"
     fi
@@ -400,7 +400,7 @@ GH
   echo '{"jobs": [{"name": "test (ubuntu-24.04)", "conclusion": "success"}, {"name": "macos", "conclusion": "success"}]}' > "$work/now.json"
   PATH="$work/base:$PATH" GITHUB_REPOSITORY=o/r gh api "runs/42/attempts/1/jobs" | jq -s '{jobs: .}' > "$work/earlier.json"
   flakes "$work/earlier.json" "$work/now.json" 1 > "$work/out"
-  expect "::warning title=flake::test (ubuntu-24.04) failed on attempt 1 and passed on the rerun of the same commit: quarantine it or fix it, as CONTRIBUTING's Testing says" \
+  expect "::warning title=flake::test (ubuntu-24.04) failed on attempt 1 and passed on the rerun of the same commit: quarantine it or fix it, as the Testing section of docs/development.md says" \
     'a job that failed in a step and passed on the rerun is a flake'
   cases=$((cases + 1))
   if grep -q 'macos' "$work/out"; then failures=$((failures + 1)); echo 'FAIL: a job that ran no step is no flake'; else echo 'ok: a job that ran no step is no flake'; fi

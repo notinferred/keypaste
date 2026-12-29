@@ -580,9 +580,7 @@ public sealed class ApproverProtocolTests
     }
 
     /// <summary>
-    /// A method number from a newer approver becomes <see cref="AuditMethod.Failed"/> rather than
-    /// refusing the whole reply, so the exchange still produces a denial <em>and</em> an audit line.
-    /// Refusing outright would lose the line, which is the one thing law 3 will not have.
+    /// Treat an unknown method as <see cref="AuditMethod.Failed"/> so a newer approver cannot cause the denial record to be lost.
     /// </summary>
     [Fact]
     public void AnUnknownMethod_BecomesAFailureRatherThanLosingTheReply()

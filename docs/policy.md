@@ -21,7 +21,7 @@ When you connect a tool and All agents gives more than a new tool gets, Connect 
 | Can use | Commands that use the keys of a place: a project's environment, an item, all development or production keys, or everything else |
 | Can see | Which names an agent is shown, never a secret value |
 | Read values into the conversation | Giving the agent the value itself, which then reaches its AI provider. Private keys, passkeys and setup keys have a row of their own, and a yes for reading in general never releases them |
-| Values in one request | How many values an agent may ask for at once, from one at a time to six; four until you change it. Several at once always ask, on one card that names each |
+| Values in one request | Four values by default, up to six for a named agent and at most four for an unnamed one. Releasing a set requires approval of the whole list |
 | Add and change items | Saving keys the agent was given, moving items to Trash, and deleting forever an item the agent itself created. Replacing a value and marking an item expired never go without asking |
 
 **When it asks** sets the first row for every key at once: Every time, Per project, You pick, or Don't ask. What you set for one project, folder or item stays, and so does the answer for private keys. Per project is what holds at first: a command asks until you choose Always allow on its card, which then covers what its second step shows, usually that environment's keys. Don't ask lasts until you change it.
@@ -64,13 +64,13 @@ Disconnect… on an agent's page shows the command or lines that take keypaste o
 
 ## Where they are kept
 
-Each vault's settings are kept in `~/.keypaste/agents/` on this computer, never in the vault, so a synced or edited vault gives an agent nothing more. The app seals each change with a key the vault holds. A file edited outside keypaste, copied, restored or deleted is ignored: the tools connected in the vault ask about everything. What was Never only in that file is gone, and Agents says so, so set it again. When you put back an older copy of the vault, agents ask about everything too, what is Never stays refused, and all the newer settings hold again once the newer vault is back.
+Each vault's settings live in `~/.keypaste/agents/` on this computer. The app seals changes with a key in the vault. An unreadable file stops requests. If the file is missing or doesn't match, automatic permissions stop. After a restore, **Never** holds only where keypaste can recover the restriction. It checks up to 200 changes ahead of the vault's record. Review connected tools and restrictions before approving anything.
 
 While the settings are ignored, keypaste leaves the file as it is, says why, and refuses every change to them. You still answer each request as it comes. A tool without a name, and one you showed less than a newly connected tool sees, is told no item names meanwhile. To set them again, unlock the vault in the app and run [`keypaste agents start-over`](cli/agents.md). The app asks you first. New settings begin as a new vault's do, but whatever saw less sees nothing until you choose what. The old file goes to `~/.keypaste/agents/old/`, which holds the last three for each vault.
 
-After you move, rename or copy a vault, its agents' pages ask whether it is the same vault, moved. Until you answer, agents ask every time. If it moved, what you allowed stays. If it's a copy, agents ask again. What you set to Never always stays.
+After you move, rename or copy a vault, its agents' pages ask whether it is the same vault, moved. Until you answer, agents ask every time. If it moved, what you allowed stays. If it's a copy, agents ask again. Only restrictions keypaste can recover carry over.
 
-A vault you mark read-only keeps the settings it has. A tool can't be connected in it and its settings can't be changed until it can be written again, because each change is counted in the vault.
+Saved permissions can work again when you unlock a read-only vault. A tool can't be connected in it and its settings can't be changed until it can be written again, because each change is counted in the vault.
 
 `~/.keypaste/agent-connections.json` holds an ID for each connected tool, and an agent is connected in a vault only while the vault's settings hold the same one. The vault itself keeps a one-way fingerprint of it, tied to this computer, which only lets the tool ask while its settings are ignored, and whether the tool, or all agents, saw less than a new one. Disconnecting replaces the ID, so the fingerprint no longer matches. In a vault without one, such as one that was read-only since the upgrade, an ignored file leaves no tool connected, and Agents says to connect them again.
 

@@ -7,7 +7,7 @@ namespace Keypaste.Cli.Tests;
 
 /// <summary>
 /// The tests that exist to catch a future well-meaning refactor rather than a present bug.
-/// CONTRIBUTING.md makes tests on the secret path mandatory; these are that path's backstop.
+/// docs/development.md makes tests on the secret path mandatory; these are that path's backstop.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class SecretHygieneTests

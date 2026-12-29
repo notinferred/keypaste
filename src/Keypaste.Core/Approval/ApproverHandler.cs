@@ -267,8 +267,7 @@ public sealed partial class ApproverHandler
     /// <param name="hasValue">For a save, whether the vault holds a value for the key; null, for nobody looked, counts as yes.</param>
     /// <returns>The decision.</returns>
     /// <remarks>
-    /// A type this computer recorded and that is stricter than the one the vault stores now is weighed too, and the stricter answer and the
-    /// stricter release form are taken apart, so neither type's looser half decides (T-77).
+    /// Compare release form and permission separately so a new field type cannot silently weaken either protection.
     /// </remarks>
     public DecidedRule Decide(AgentAccess access, AskedFor asked, EntryName name, RequestSubject subject, AskedPlace? place = null, bool? hasValue = null)
     {

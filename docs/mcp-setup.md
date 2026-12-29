@@ -25,7 +25,7 @@ run            offered; each command is asked about unless you allow it, under A
   cursor           edit /home/you/.cursor/mcp.json: set mcpServers.keypaste {…}; keeps the original as /home/you/.cursor/mcp.json.keypaste-backup
 ```
 
-Nothing changes. No master password or key file goes into a tool's configuration.
+Nothing changes. No master password or key file goes into a tool's configuration. Setup links can reveal local paths, including your vault's location, so keep them private.
 
 ## 2. Connect
 
@@ -39,7 +39,7 @@ Connect keypaste to these 2 tools? [y/N] y
   cursor           configured; the original is kept as /home/you/.cursor/mcp.json.keypaste-backup; restart Cursor to load it
 ```
 
-A tool that was already open loads keypaste after the step its line names, such as a new session. Running `setup` again is safe.
+A tool that was already open loads keypaste after the step its line names, such as a new session. Finish editing the tool's configuration before running `setup` because simultaneous changes can overwrite each other.
 
 ## 3. Open the vault in the app
 

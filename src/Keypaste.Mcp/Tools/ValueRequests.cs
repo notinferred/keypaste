@@ -79,7 +79,7 @@ internal sealed class FieldAsk(Asker asker, KeyAddress address, string reason) :
             vaultKey);
 }
 
-/// <summary>One key of a project, which the person can type when the project holds no value for it; the agent then learns only that it was saved (SECURITY.md law 2).</summary>
+/// <summary>The save reply omits a key entered by the person because a later read needs its own authorization.</summary>
 internal sealed class KeyAsk(Asker asker, KeyAddress address, EnvReference key, BridgeVaults vaults, string reason) : ReadRequest(reason)
 {
     internal override CredentialRequestProblem? Problem => OfIds(ValueRequestRules.Check(Asked));

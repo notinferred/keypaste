@@ -375,10 +375,7 @@ public sealed class VaultHistoryTests : IDisposable
         });
     }
 
-    /// <summary>
-    /// Two entries in one group can share a title, and KeePassXC will make them. Neither reading
-    /// history nor restoring it may guess which was meant (SECURITY.md law 7).
-    /// </summary>
+    /// <summary>A shared title cannot identify which item to read or restore, so both operations must refuse it.</summary>
     [Fact]
     public void ReadHistoryAndRestoreRevision_RefuseANameTwoEntriesAnswerTo()
     {

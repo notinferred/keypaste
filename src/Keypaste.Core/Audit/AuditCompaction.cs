@@ -53,7 +53,7 @@ public sealed record AuditCompactionResult(AuditCompactionOutcome Outcome, int F
 
 /// <summary>
 /// Folds old lookups into one summary line per agent, or per browser pairing, per UTC day, removes whole days older than
-/// the period the log is kept for, and seals what it kept under the vault's checkpoint key (SECURITY.md law 3).
+/// the period the log is kept for, and seals what it kept under the vault's checkpoint key.
 /// </summary>
 /// <remarks>
 /// <para>

@@ -474,8 +474,7 @@ public static class AuditReader
     /// <remarks>
     /// One client, entry and field identify the approval such a release follows. The comparison is between hashes rather than
     /// excerpts, because an excerpt is truncated and two reasons that differ past 200 characters
-    /// differ. An <c>automatic</c> release is not flagged: there is no earlier approval it could be
-    /// diverging from, which THREATS.md T-12 says is the worse case rather than the better one.
+    /// differ. An automatic release has no earlier approval to compare against.
     /// </remarks>
     private static void MarkUnreadReasons(List<AuditEntry> entries)
     {

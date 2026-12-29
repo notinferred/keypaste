@@ -476,7 +476,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Equal(1, _fixture.Channel.Asked);
     }
 
-    /// <summary>An agent's run takes no lower-case field from an item in a KeePassXC-made <c>Env/acme-api</c>, which is no project's home (F.156b).</summary>
+    /// <summary>An agent's run takes no lower-case field from an item in a KeePassXC-made <c>Env/acme-api</c>, which is no project's home.</summary>
     [Fact]
     public async Task AnAgentsRun_TakesNoLowerCaseFieldFromAnEnvGroupInAnotherCase()
     {

@@ -1,11 +1,5 @@
 #!/usr/bin/env bash
-# PERMANENT COMPATIBILITY GATE — SECURITY.md law 14:
-#   "Every release opens every earlier release's vaults, and KeePassXC 2.7 or later opens what
-#    keypaste writes."
-#
-# The law changes only by re-ratification, so neither can the existence of this gate. If it is failing,
-# keypaste's vault writer is wrong. Do NOT relax an assertion, add a skip, mark the job
-# continue-on-error, or drop an operating system to make it green.
+# Check that KeePassXC reads a vault made by the shipped command (docs/security-model.md law 14).
 #
 # Usage:  scripts/verify-keepassxc-compat.sh <vault.kdbx>
 # Env:    KP_COMPAT_PASSWORD  master password of the fixture   (required)
@@ -139,11 +133,7 @@ diff -u <(printf '%s\n' "$expected_uni") <(printf '%s\n' "$actual_uni") \
 
 # (v) NEGATIVE CONTROL.
 #
-# Everything above only means something if this gate is still capable of failing. Without
-# this step, a keepassxc-cli that silently degraded to a no-op — or an assertion that ended
-# up comparing two empty strings — would report green forever. That, not deletion, is the
-# most likely way SECURITY.md law 14 actually dies. This is the cheapest insurance in the
-# repository. Never remove it.
+# Reject a wrong password as a control so a no-op compatibility check cannot pass.
 step "NEGATIVE CONTROL: a wrong password must be rejected"
 set +e
 wrong_out=$(printf '%s\n' "${pw}-DELIBERATELY-WRONG" | "$cli" ls -R -f "$db" 2>&1 | tr -d '\r')

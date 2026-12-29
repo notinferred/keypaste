@@ -441,7 +441,7 @@ public sealed class RoutedShareTests : IDisposable
         Assert.Empty(_server.Shares);
     }
 
-    /// <summary>A link the person allowed that the service then would not make leaves the allow's line and a second saying it was not made (law 3).</summary>
+    /// <summary>A link the person allowed that the service then would not make leaves the allow's line and a second saying it was not made.</summary>
     [Fact]
     public async Task Share_the_service_fails_after_the_allow_records_that_no_link_was_made()
     {

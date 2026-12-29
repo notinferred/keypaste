@@ -2,8 +2,7 @@ namespace Keypaste.Core.Audit;
 
 /// <summary>What kind of party a line of the log records as having acted.</summary>
 /// <remarks>
-/// Set by whichever part of keypaste took the request, from the kind of request it was or from the app's own command, and never
-/// from a name a client gave itself (SECURITY.md law 3, THREATS.md T-3). A line naming none was written before lines did.
+/// Derive the actor from the operation because another client can claim the same name. Earlier log formats omitted the actor.
 /// Adding a member means adding a word to <see cref="AuditActors"/>.
 /// </remarks>
 public enum AuditActor

@@ -3,16 +3,11 @@ using Keypaste.Core.Requests;
 namespace Keypaste.Core.Approval;
 
 /// <summary>
-/// What came back from asking a human. One value releases a credential.
+/// The answer to a prompt. Only an approval offered by that prompt can release a credential.
 /// </summary>
 /// <remarks>
-/// All but two mean deny, and they are distinct only so the audit line and the refusal an
-/// agent reads can say <em>why</em> — never so any of them can be treated as a maybe. SECURITY.md law
-/// 2 makes deny the default and law 7 makes every error path a denial, so the safe way to read
-/// this enum is: <see cref="ApprovedOnce"/> releases; anything else is a no.
-/// <see cref="ApprovalAnswers.Releases"/> reads it that way. <see cref="AlwaysAllowed"/> releases only on the
-/// credential path that offered it, which reads it itself; the gate turns either always into a denial on any
-/// prompt that did not offer it.
+/// A refusal reason explains a denial to the agent and the log. Treat every unexpected answer as a denial (docs/security-model.md law 7).
+/// <see cref="ApprovalAnswers.Releases"/> accepts only <see cref="ApprovedOnce"/>. The credential path handles <see cref="AlwaysAllowed"/> only when offered.
 /// </remarks>
 public enum ApprovalAnswer
 {
@@ -40,7 +35,7 @@ public enum ApprovalAnswer
     /// </summary>
     Cooldown = 6,
 
-    /// <summary>Asking went wrong. Fail closed (SECURITY.md law 7).</summary>
+    /// <summary>Asking went wrong. Fail closed (docs/security-model.md law 7).</summary>
     Failed = 7,
 
     /// <summary>A human allowed this one request and nothing after it.</summary>

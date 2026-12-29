@@ -5,8 +5,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// The chain is the whole of THREATS.md T-5's mitigation, so these tests are written against the
-/// bytes of a file rather than against the writer that produced them.
+/// Check the bytes independently of the writer so a shared error cannot make both sides agree.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -82,7 +81,7 @@ public sealed class AuditChainTests : IDisposable
     }
 
     /// <summary>
-    /// The headline case, and the one THREATS.md T-5 is about: a denial edited into a grant.
+    /// A changed decision can mislead someone checking whether access was granted.
     /// </summary>
     /// <remarks>
     /// Changing <c>denied</c> to <c>granted</c> keeps the line the same length, which is what an
@@ -402,8 +401,7 @@ public sealed class AuditChainTests : IDisposable
     }
 
     /// <summary>
-    /// A single enormous line is classified without being read whole. The file is attacker-writable
-    /// (THREATS.md assumption 1), so "read it all to discover it is not a record" is a lever.
+    /// Bound reads because another process can append an arbitrarily large line.
     /// </summary>
     [Fact]
     public void AnEnormousLine_IsRejectedWithoutBeingReadWhole()

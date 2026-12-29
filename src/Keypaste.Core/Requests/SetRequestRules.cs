@@ -11,7 +11,7 @@ public static class SetRequestRules
     /// <summary>The most fields an agent may ask for at once until the person says otherwise.</summary>
     public const int DefaultFields = 4;
 
-    /// <summary>The most the person can let one prompt release (SECURITY.md law 2): what its card shows without scrolling on a small screen where each name fits a line. Longer names wrap, and the card says how many are asked for.</summary>
+    /// <summary>The most the person can let one prompt release (docs/security-model.md law 2): what its card shows without scrolling on a small screen where each name fits a line. Longer names wrap, and the card says how many are asked for.</summary>
     public const int MaximumFields = 6;
 
     /// <summary>What an agent is told that asked for more values than the person lets it.</summary>

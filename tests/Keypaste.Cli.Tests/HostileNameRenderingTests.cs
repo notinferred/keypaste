@@ -30,9 +30,7 @@ namespace Keypaste.Cli.Tests;
 /// there an ANSI escape really does reach the terminal.
 /// </para>
 /// <para>
-/// Every case asserts twice, and the second matters as much as the first: the trickery is gone,
-/// <b>and</b> the row is still listed. Dropping it would be its own defect: keypaste does not get to
-/// pretend the file says something other than what KeePassXC shows (SECURITY.md law 14).
+/// Check that sanitizing the displayed name also preserves the row so keypaste and KeePassXC list the same items.
 /// Sanitizing renders a name safely; it does not hide it.
 /// </para>
 /// </remarks>

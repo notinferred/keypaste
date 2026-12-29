@@ -8,7 +8,7 @@ namespace Keypaste.Processes.Tests;
 /// The built run tool end to end, across real processes: tests/Keypaste.AppDriver holds the vault as the app does and draws its
 /// prompt windows, which a person answers, and
 /// keypaste mcp starts the command with the approved value in its environment and returns its output scrubbed. An agent's
-/// commands get nothing until the person connects it in the vault, which seals the change, and every run is then asked.
+/// commands require a vault connection. These tests use settings that ask for each run.
 /// </summary>
 /// <remarks>The run's rules and its scrubbing are Mcp.Tests' and Core.Tests' run tool tests, in one process.</remarks>
 [Trait("Level", "Process")]

@@ -1,0 +1,296 @@
+# Earlier releases
+
+These notes describe each release at the time. [Check what to do before updating](../CHANGELOG.md#110).
+
+## 1.1.0-rc.3
+
+Test build of 1.1.0, not offered for general use.
+
+## 1.1.0-rc.2
+
+Test build of 1.1.0 that was never published.
+
+## 1.1.0-rc.1
+
+Test build of 1.1.0 that was never published.
+
+## 1.0.2
+
+### Security
+
+- **Hardware keys:** The desktop app's YubiKey support is built with System.Formats.Cbor 10.0.16, which fixes CVE-2026-128145.
+- **Browser extension:** In the next store version, a click on keypaste's key icon fills the rest of a sign-in without the list only once the icon has been in view, unchanged, for a moment; any other click opens the list. A pick in the list, by click or Enter, counts only once the list has been in view for a moment. A page can no longer change the colours or text of the list or the save bar. In Chrome, Edge and other Chromium browsers, a pick or a click also needs nothing drawn over the list or the icon. Firefox can't tell that, so there a page can still cover them in some ways.
+
+### New
+
+- **Package managers:** Install and update keypaste with Homebrew (`brew install --cask notinferred/keypaste/keypaste` for the app, `brew install notinferred/keypaste/keypaste` for the command alone), Scoop (the `keypaste` bucket's `keypaste-app` and `keypaste`), or keypaste's own signed apt and dnf repository. Each updates keypaste with your other packages, and `keypaste update` names its command. [keypaste.com's download page](https://keypaste.com/download/) gives each one's steps.
+- **Uninstall keypaste:** Help › Uninstall keypaste… and `keypaste uninstall` remove what keypaste added to your computer: keypaste in each AI tool, browser fill, Open at login, the `keypaste` command's link, on Windows keypaste's Windows Hello key, on Linux the handler for `keypaste:` links and the AppImage's entry in the applications menu, and on a Mac the Touch ID keys keypaste left in the keychain if it quit unexpectedly. Your vaults and `~/.keypaste` stay. `keypaste uninstall` ends by naming the command that removes keypaste the way you installed it, such as `sudo apt purge keypaste`. With Homebrew's app, choose Help › Uninstall keypaste… before `brew uninstall --cask keypaste`. `scoop uninstall` runs `keypaste uninstall` first, and stops with keypaste still installed when it doesn't finish, so you can remove what's left and run it again. [Uninstall keypaste](help/uninstall-keypaste.md) gives the steps for each way of installing.
+- **Minimize to tray:** On Windows and Linux, Settings › General › Minimize to tray puts the window in the tray instead of the taskbar when you minimize it. It is off by default, and works while Keep in tray is on. While an agent's prompt or a request in Waiting to unlock waits for you, minimizing leaves the window in the taskbar.
+- **The AppImage in your applications menu:** Opened from the AppImage, keypaste adds itself to your desktop's applications menu with its icon, and to Open With for `.kdbx` files. Each time you open the AppImage, the entry points at it, so after you move the file, opening it once puts keypaste back in the menu. keypaste installed with apt or dnf is listed by its package and adds nothing.
+
+### Improved
+
+- **Uninstalling on Windows:** Settings › Apps › keypaste › Uninstall now also takes keypaste out of each AI tool. If that can't finish, the uninstall goes on, and what's left stays until you remove it by hand. It also deletes keypaste's Windows Hello key, as Help › Uninstall keypaste… and `keypaste uninstall` do, and removes the empty `keypaste` folder in `%LOCALAPPDATA%`. When keypaste is open, uninstalling it, and installing another version over it, first asks it to quit, as signing out of Windows does: it locks your vaults and quits, never in the middle of a save. Before, an uninstall with keypaste open left keypaste in your AI tools. `scoop uninstall keypaste-app` asks it the same way; `scoop update` still needs keypaste quit first.
+- **Installing on Windows:** keypaste opens once the installer finishes a first install. Settings › Apps › keypaste links to keypaste's help and download pages.
+- **Waiting to unlock:** When an agent, `keypaste run` or your browser asks for a locked vault, the request waits up to 45 seconds on its unlock screen, which comes forward without taking the keyboard. Press Unlock and it goes on; if nobody unlocks, it is refused and told to ask again. The shell hook adds its row without holding your prompt.
+- **Starting keypaste when it's closed:** When an agent, `keypaste run` in a terminal or your browser's unlock asks for a vault and keypaste isn't running, keypaste opens at its unlock screen without taking the keyboard, and the request waits there. Only the app installed with that `keypaste` opens. A `keypaste` installed on its own starts nothing. After you uninstall keypaste, nothing starts it until you open it yourself.
+- **Several prompts:** Each says which it is, such as "1 of 3". The next opens where you left the last.
+- **Browser extension:** The next store version shows what each field offers: the k. for a login, a timer for a one-time code and a wand for a new password. Its list names what a pick fills, such as Fill one-time code, and each login says what goes in.
+- **Installing on a Mac:** The disk image opens with keypaste beside Applications, an arrow between them and the line "Drag keypaste to Applications to install".
+- **Updating on a Mac your account can't change:** When your account can't change keypaste where it's installed, such as a standard account with keypaste in Applications, keypaste says that updating needs an administrator before anything downloads, and no longer offers Update now. `keypaste update` says the same.
+- **Scoop's keypaste app:** It opens `keypaste:` links and is offered in Open with for `.kdbx` files, as the installer's is, and `scoop uninstall keypaste-app` removes both.
+- **keypaste in Terminal on a Mac:** The app installed from the disk image offers Use keypaste in Terminal after each unlock while a terminal can't find the `keypaste` command, until you use or dismiss it. It links the command as Settings does, after an administrator password. Settings no longer offers a link where Homebrew already links the app's own `keypaste`.
+
+### Changed
+
+- **`keypaste run` with keypaste locked or closed:** It now waits for you to unlock the vault in keypaste, instead of asking for the master password in the terminal. With keypaste closed, it opens keypaste first. If keypaste doesn't open, the run is refused; `--no-session` asks in the terminal. `--no-session`, piped input and a `keypaste` installed on its own still ask in the terminal.
+- **keypaste in Settings › Apps on Windows:** It is now named keypaste alone in every version, with the version in its own column, so a script that looked for keypaste by its name and version needs the name alone.
+- **Unlocking for a browser:** The browser's request is now a row in Waiting to unlock, and expires after 45 seconds instead of two minutes. To refuse it, cancel Touch ID or Windows Hello, or close the window.
+
+### Removed
+
+- **Locked notice:** The notification and Windows' small window are gone. The agent's request waits on the unlock screen instead.
+
+### Fixed
+
+- **The menu bar and tray icon:** keypaste 1.0.0 and 1.0.1 never showed their icon in the macOS menu bar or the Windows and Linux tray, so on Windows closing the window left keypaste running with no way back to it. The icon shows again, with Open, Search…, Lock and Quit in its menu.
+
+- **Open at login on a Mac:** After the keypaste app was moved, Open at login started nothing and Settings showed it as off. Open at login is now keypaste's own entry in System Settings › General › Login Items, which follows the app when it moves; an earlier Open at login moves there the next time you open keypaste. If macOS asks, allow keypaste there; Settings says when it is waiting.
+
+- **Agents on Windows:** An agent making several calls at once could be told no approver was running while keypaste was open. keypaste now accepts each of a bridge's parallel connections at once.
+
+- **Installing on Windows over a test build:** Installing a release over its own test build, such as 1.0.2 over 1.0.2-rc.1, by hand or from the app, added a second keypaste to Settings › Apps for the same folder. It now replaces the test build.
+
+- **The window's buttons on Windows:** Minimize, maximize and close sat in a box shorter than keypaste's title bar, clear of its top edge, so in a maximized window a click in the screen's top-right corner missed close. They now fill the title bar's height and meet the window's top and right edges, at every zoom.
+
+## 1.0.2-rc.5
+
+Test build of 1.0.2, not offered for general use.
+
+## 1.0.2-rc.4
+
+Test build of 1.0.2 that was never published.
+
+## 1.0.2-rc.3
+
+Test build of 1.0.2 that was never published.
+
+## 1.0.2-rc.2
+
+Test build of 1.0.2 that was never published.
+
+## 1.0.2-rc.1
+
+Test build of 1.0.2 that was never published.
+
+## 1.0.1
+
+Released 2026-12-08. Fixes a security issue with HOTP seeds, adds one search across the app, and gives each job a single command, screen and name.
+
+### Security
+
+- **HOTP seeds:** Agents can no longer read KeePass 2's HOTP secrets (`HmacOtp-*` fields), which 1.0.0 treated as ordinary custom fields. If an agent may have read one, reset that token at its issuer.
+- **Share links:** New links are sealed with a six-word passphrase by default, and someone who intercepts a link can no longer test passphrases without using up a view. Scripts that send only the link need `--no-passphrase` or must send the passphrase too.
+- **Audit log:** Each save anchors the log in the vault, and each line is signed, so editing or cutting the log before the last save is detected at unlock and by `keypaste log verify --checkpoints`.
+- **Project files:** A folder's `.env.keypaste` is now sealed to its project, and a folder must be allowed once on each computer, so a changed or copied file is never used unseen.
+- **Vault paths:** A vault or key file path that is a web address or `data:` URI is refused.
+- **keypaste's own records:** Only the `.keypaste` group keypaste writes is read as its records. A group with a look-alike name is left alone.
+
+### New
+
+- **Search:** One search in the title bar for the whole app. It shows recent searches and top items, matches each word on its own, and understands terms such as `tag:`, `folder:` and `changed:7d`. A search can be saved as a smart group. `keypaste ls` uses the same search.
+- **Folders and smart groups:** The sidebar shows a vault's folders and smart groups. Items can be moved between folders by menu or by dragging.
+- **Agents can ask for a missing value:** With `request_value`, you type the value into keypaste's own prompt, never into the conversation. You can use it once or save it to the vault.
+- **Agents can hand over a value:** `request_save` can save a value the agent already holds, such as a key it just created. It always asks you, and the item notes that a model has seen the value.
+- **Browser extension:** The next store version fills one-time codes, suggests new passwords that meet the site's rules, offers to save or update logins, and handles sign-ins split across pages.
+- **Password generator:** It can meet a site's rules (`--rules`, `--site`) and choose each kind of character separately. Each generated password is kept in a history inside the vault. In the app, the generator opens beside the field it fills.
+- **Field types:** Each field has a type, such as Hidden, Web address, Date or One-time code, and fields can be reordered.
+- **Database items:** A database item builds its `DATABASE_URL` from its own fields, and other users on the same server are listed together.
+- **Project references:** Projects, stages and variables have IDs, so a `kp://` reference keeps working after a rename. **Copy reference** copies one.
+- **One file for every stage:** A `.env.keypaste` can leave out the stage and take it from `--stage`, `keypaste stage` or `dev`.
+- **Undo import:** Converting a `.env` to references can be undone for 7 days.
+- **Choosing between two values:** When two items in a stage hold the same variable, keypaste asks which one to use and remembers your choice.
+- **Security choices that sync:** An item can be left out of Security's checks or hidden from browser fill. Both are stored in the vault, so other computers and KeePassXC follow them.
+- **First-run tour:** A short tour the first time you create or open a vault.
+- **Mac password unlock:** When Touch ID can't read a finger, such as with the lid closed, quick unlock asks for your Mac password.
+- **CLI output for scripts:** `--json` works on every command.
+- **CLI with the app open:** `share`, `share open --add`, `set --attach` and `rm --attachment` work while the app has the vault open. The app asks you first.
+- **Docs:** [What keypaste sends](network.md), [What keypaste keeps in a KeePass file](kdbx.md) and [Security features](security-features.md).
+
+### Improved
+
+- **Fields:** Fields are drawn the same way everywhere, and a value no longer moves when you reveal, copy or edit it. Hidden values always show 12 dots.
+- **Copying:** Each field has a copy icon, and clicking a value selects its text rather than copying it. A copied value counts as a use in KeePass's own last-used fields.
+- **Saving:** Saving no longer freezes the window, and a change that arrives during a save is no longer lost.
+- **Window layout:** A toolbar over the list and item, list sections by date, and grouping by folder, kind or website. The unlock screen is redrawn.
+- **Notices:** All notices appear at the bottom of the window, without covering content.
+- **Item kinds:** Each item has one kind that the app, search and agents all agree on. Fields follow the kind's layout, and importers from Bitwarden, 1Password and LastPass use the same field names.
+- **Browser fill setup:** The app sets up browser fill by itself when it finds the extension, and turning a browser off keeps it off.
+- **Prompts:** A prompt opens with nothing focused, so a stray keystroke can't answer it. The lasting answer sits apart from Allow once.
+- **Moved file:** Locate… also updates the AI tools that pointed at the vault's old location.
+- **Other KeePass apps:** KeePassDX's extra website fields and Strongbox's "exclude from AutoFill" are respected, and keypaste's records are marked so other apps leave them alone.
+- **Exit codes:** A command you or your rules refused exits 8. [CLI commands](cli/README.md#exit-codes) lists every exit code.
+
+### Changed
+
+- **Projects:** `keypaste env` is now `keypaste project`, and Environments in the app is now Projects. `-p`/`--profile` is now `-s`/`--stage`. The old flags still work through 1.x.
+- **Item commands:** `add` is now `set`, `search` is now `ls`, and `rotate` is now `set --generate`. The `field` and `attachment` commands are now part of `show`, `set`, `get` and `rm`.
+- **Agent commands:** `keypaste clients` is now `keypaste agents`, `setup --client` is now `--tool`, and `log --client` is now `--agent`.
+- **Flags:** `--yes` answers every question, and `--reveal` is the only flag that shows a value. It replaces `project export --dotenv` and `share --print`, and `--yes` replaces `--force`.
+- **Folder links:** `projects.json` is replaced by sealed `.env.keypaste` files. The app moves existing folders over at the first unlock and lists what it moved. With only the CLI, run `keypaste project use` in each folder.
+- **Runs without a terminal:** A script or CI job must name the stage with `--stage`.
+- **Always allow:** It now lasts until the vault locks by default. Agents › Every agent can make it permanent again.
+- **Agent settings:** Settings › Agents is now Agents › Every agent, which adds a "May run commands" choice for all agents.
+- **Weak password dismissals:** These are now stored on the item as "Leave out of checks", so every computer sees them.
+- **Vault format:** Most vaults keypaste has saved are now saved as KDBX 4.1, which KeePassXC 2.7 and KeePass 2.48 or later read.
+- **Hidden keys:** keypaste's hidden keys in a vault now start with `keypaste.`. Update every device, because 1.0.0 doesn't know the new names.
+- **`keypaste show --json`:** Now prints one object instead of an array.
+- **Shell hook:** Terminals opened before the update need restarting.
+
+### Removed
+
+- **`keypaste approve`:** The app is now the only thing that answers agents. `keypaste agent` and `keypaste mcp serve` are removed with it. Connected AI tools keep working.
+- **Scoped tokens and bundles:** `keypaste token`, `run --token` and `run --bundle` are removed. [Run in CI](run-in-ci.md) shows what to do instead.
+- **Quick search window:** Replaced by the title bar's search and its shortcut.
+- **"Verified" mark on prompts:** It never decided anything. The prompt names the agent as it names itself.
+- **`setup --label` and `--expose`:** Agents are named after their tool, and access is set in the app's Agents.
+- **`field mv`:** Rename fields in the app.
+- A removed command runs nothing and names its replacement.
+
+### Fixed
+
+- Screens no longer fail when another program's save merges in, or when the vault locks while a screen is reading it.
+- Renaming a lower-case field on a project's item no longer silently removes the variable from its stages.
+- An item's history lists revisions in the order they were saved, even after an edit from a device whose clock was wrong.
+- The backup kept when upgrading a KDBX 3 file is no longer rotated away early.
+- A one-time code pasted where the setup key belongs is refused.
+- On Windows, starting keypaste while it is busy shows its window.
+- `share revoke` accepts IDs that start with `--` after a `--`.
+
+## 1.0.1-rc.3
+
+Test build of 1.0.1, not offered for general use.
+
+## 1.0.1-rc.2
+
+Test build of 1.0.1 that never ran.
+
+## 1.0.1-rc.1
+
+Test build of 1.0.1, not offered for general use.
+
+## 1.0.0
+
+Released 2026-12-01. The first release of the desktop app for macOS, Windows and Linux, together with the CLI and MCP bridge. Upgrading from 0.3.0 changes some commands. See Changed and Removed.
+
+### Security
+
+- **Signed releases:** macOS apps and the CLI are signed and notarized, and Windows programs and the installer are signed. The Linux AppImage is not signed, and Linux builds are verified by checksum and build attestation ([how to verify](../SECURITY.md#verifying-a-release)).
+- **.NET runtime:** Built with .NET 10.0.14, which fixes CVE-2026-111497.
+- **Memory:** Core dumps are off on Linux and macOS, and secrets stay out of swap where the system allows.
+- **Audit log:** The log is signed with a key kept in the vault, and `keypaste log verify --checkpoints` checks it.
+- **Protected stages:** Values in a protected stage, such as `prod`, are asked about every time.
+
+### New
+
+- **Desktop app:** Items, Agents, Security and Settings in one window, with several vaults open at once, folders, favorites, Trash with undo, and light and dark themes.
+- **Unlock:** Touch ID, Windows Hello, YubiKey and key files.
+- **Agents:** A prompt for every request, per-kind rules (Ask, Allow or Block), per-agent settings, and Activity showing every request. Agents can search with `find_access`, propose new values with `request_save`, and ask to change or remove items with `request_item_change`.
+- **Connect an AI tool:** `keypaste setup` and the app's Connect set up Claude Code, Codex, Cursor, VS Code, Claude Desktop, Gemini CLI and Devin, and choose which vaults each can reach.
+- **Projects (Environments):** A project's variables by stage, `.env` import, `keypaste run` through the app without typing a password, and a shell hook that loads a folder's variables.
+- **Browser fill:** keypaste's own browser extension fills logins in Chrome, Edge, Brave, Firefox and LibreWolf after pairing once.
+- **Share links:** End-to-end encrypted links that open in keypaste, with a limit on views and an expiry. Making links needs a free keypaste account. Opening them doesn't.
+- **Import:** From KeePass files, Bitwarden, 1Password, LastPass and KeePassXC.
+- **One-time codes:** Add, show and copy TOTP codes. Agents can get the current code, never the seed.
+- **Attachments:** Add, replace and save files of up to 5 MiB, in the app and the CLI.
+- **Security:** Lists weak, reused and expired passwords, keys left in notes, and project tags another app dropped.
+- **Updates:** The app checks for updates and installs one only after checking its signature and checksum.
+- **CLI:** `keypaste` on its own shows where things stand, `keypaste doctor` checks the setup, `keypaste search`, `show` and `get --field` read any field, and `--json` covers listings.
+
+### Improved
+
+- **Saving and syncing:** Another program's save of the open vault is merged within seconds, both devices' edits to one item are kept, and sync tools' conflicted copies are offered for merging.
+- **Backups:** Kept daily for a week and weekly for four weeks, besides the last five. A save that would lose an undeleted item is refused.
+- **Speed:** Unlocking and saving are about 2.3 times faster on Windows and macOS.
+- **KeePass compatibility:** Twofish vaults, older KeePassXC one-time code formats and KeePass placeholders such as `{USERNAME}`.
+- **Accessibility:** Screen reader labels, high-contrast themes, zoom up to 200% and full keyboard use.
+
+### Changed
+
+- **Bridge:** `keypaste-mcp` is now `keypaste mcp`. Update AI tool configurations, or run `keypaste setup` again.
+- **Commands:** `keypaste agent` is now `keypaste approve`, `keypaste mcp policy` is now `keypaste clients`, and `get --show` is now `--reveal`.
+- **Projects:** A project is now defined by `env:<project>` tags on items, not by the `env/<project>` folder layout of 0.3.
+- **`env export`:** Writes `kp://` references by default. Use `--dotenv` for plain values.
+- **Agent rules:** These are set per kind of value in the app, and `policy.toml` is no longer read.
+- **`rm`:** Moves items to the vault's recycle bin, which saves the vault as KDBX 4.1.
+- **Same version:** The bridge and the app, or `keypaste approve`, must run the same version.
+
+### Removed
+
+- **Timed allowing:** Allow for 1 hour, `keypaste grants` and `--max-ttl` are removed.
+- **KeePassXC-Browser:** keypaste no longer answers it. Use keypaste's own extension.
+
+### Fixed
+
+- Many fixes to saving, merging, locking and agent prompts. For example, a save that fails partway no longer leaves a truncated vault.
+
+## 0.5.0-rc.1
+
+Test build of the source that became 1.0.0, used to test the Windows and Linux installers. Not offered for general use.
+
+## 0.3.1-rc.2
+
+Test build used to try the Windows and Linux installers. Not offered for general use.
+
+## 0.3.1-rc.1
+
+Test build used to try desktop packaging. Not offered for general use.
+
+## 0.3.0
+
+Released 2026-09-16.
+
+### Security
+
+- **Build attestation:** Releases publish a manifest and a build attestation for every file.
+
+### Fixed
+
+- A save no longer overwrites a change another program made while keypaste was waiting to save.
+- On recent Windows versions, saves no longer fail when another KeePass program saves at the same time.
+- Agents on a busy machine are no longer told to start a `keypaste agent` that is already running.
+
+## 0.2.1-rc.3
+
+Test build used to try desktop packaging. Not offered for general use.
+
+## 0.2.1-rc.2
+
+Test build used to check the first release manifest and build attestation. Not offered for general use.
+
+## 0.2.0
+
+Released 2026-09-10.
+
+### New
+
+- **`keypaste setup`:** Connects Claude Code and Codex, and prints configuration for Cursor and Claude Desktop.
+
+### Fixed
+
+- `env export` can no longer write over a vault, and `env pull` no longer deletes an edit it didn't import.
+- Ambiguous item paths are refused, so a read or edit can't reach the wrong item.
+- Changing the clock can no longer revive an expired approval.
+- Large values and large vault listings no longer cost the agent its other approvals.
+
+## 0.2.0-rc.1
+
+Test build of 0.2.0. Not offered for general use.
+
+## 0.1.0
+
+Released 2026-07-28. The first release: a local KeePass vault, programs run with their secrets without a `.env` file, and an MCP bridge that gives agents one value at a time once you approve. Binaries were unsigned.
+
+## 0.1.0-rc.1
+
+Test build of 0.1.0. Not offered for general use.
