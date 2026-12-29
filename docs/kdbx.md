@@ -144,7 +144,7 @@ When the person copies one of an item's values in the keypaste app, keypaste set
 
 An item counts as used only when its UsageCount is above zero and its LastAccessTime falls in a later second than its last modification: KeePass 2, KeePassLib and earlier keypaste releases count every edit as a use and set LastAccessTime to the edit's time, and importers set it to the last change, so an access time alone does not mean a use. keypaste stamps a copy at least one second after the item's last modification, so a clock behind the one that changed the item still records the use. An edit in keypaste leaves both fields as they were.
 
-A value released to an agent, filled in a browser or printed by the `keypaste` command counts nothing here; the audit log records agents' and browsers' requests.
+A value released to an agent, filled in a browser or printed by the `keypaste` command counts nothing here; the audit log records it.
 
 When two copies of a vault merge, the later LastAccessTime wins and UsageCount takes the larger of the two. Neither makes an entry count as changed.
 

@@ -1,5 +1,12 @@
 # Updating keypaste
 
+## 1.1.2
+
+Not released yet.
+
+- **Locking while a key is on its way.** Locking now also stops several values at once, a command that hasn't started, and a browser's login or code. Restart your AI tools after updating, or they can't read several values at once or run commands.
+- **Commands in the activity log.** `get`, `show --reveal` and `project export` now log each value before giving it, and give nothing if they can't.
+
 ## 1.1.1
 
 Released December 29, 2026.
