@@ -512,67 +512,67 @@ public sealed class ApproverListener : IDisposable
                 Outgoing.Of(await _handler.CodeBrowserAsync(code, connectionId, cancellationToken).ConfigureAwait(false)),
             ApproverMessageKind.BrowserGenerate when ApproverProtocol.TryDecode(frame, out BrowserGenerateRequest? generate) =>
                 Outgoing.Of(await _handler.GenerateBrowserAsync(generate, connectionId, cancellationToken).ConfigureAwait(false)),
-            _ => await EncodedAsync(frame, kind, connectionId, cancellationToken).ConfigureAwait(false) is { } encoded ? Outgoing.Plain(encoded) : null,
+            _ => await PlainAsync(frame, kind, connectionId, cancellationToken).ConfigureAwait(false),
         };
     }
 
-    /// <summary>The replies that give no value and leave as they were encoded.</summary>
-    private async ValueTask<byte[]?> EncodedAsync(byte[] frame, ApproverMessageKind kind, string connectionId, CancellationToken cancellationToken)
+    /// <summary>The replies of kinds that give no value.</summary>
+    private async ValueTask<Outgoing?> PlainAsync(byte[] frame, ApproverMessageKind kind, string connectionId, CancellationToken cancellationToken)
     {
         switch (kind)
         {
             case ApproverMessageKind.Attach when ApproverProtocol.TryDecode(frame, out AttachRequest? attach):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.AttachAsync(attach, connectionId, cancellationToken).ConfigureAwait(false));
 
             // Another version's, which is refused in words its own version reads.
             case ApproverMessageKind.Attach:
-                return ApproverProtocol.RefuseOtherVersion(frame, _handler.NameOf);
+                return Outgoing.OtherVersion(frame, _handler.NameOf);
 
             case ApproverMessageKind.Names when ApproverProtocol.TryDecode(frame, out NamesRequest? names):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.ListAsync(names, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.Find when ApproverProtocol.TryDecode(frame, out FindRequest? find):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.FindAsync(find, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.Shown when ApproverProtocol.TryDecode(frame, out ShownRequest? shown):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.ShownAsync(shown, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.HandOver when ApproverProtocol.TryDecode(frame, out HandOverRequest? handOver):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.HandOverAsync(handOver, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.Lock when ApproverProtocol.TryDecode(frame, out LockRequest? lockNow):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.LockAsync(lockNow, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.RulesChange when ApproverProtocol.TryDecode(frame, out StartOverRequest? startOver):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.StartOverAsync(startOver, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.Save when ApproverProtocol.TryDecode(frame, out SaveRequest? save):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.SaveAsync(save, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.ItemChange when ApproverProtocol.TryDecode(frame, out ItemChangeRequest? change):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.ChangeItemAsync(change, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.Edit when ApproverProtocol.TryDecode(frame, out EditRequest? editRequest):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.EditAsync(editRequest, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.ShareReceived when ApproverProtocol.TryDecode(frame, out ShareReceivedRequest? received):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.ShareReceivedAsync(received, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.AttachmentPart when ApproverProtocol.TryDecode(frame, out AttachmentPartRequest? part):
                 try
                 {
-                    return ApproverProtocol.Encode(
+                    return Outgoing.Of(
                         await _handler.AddAttachmentPartAsync(part, connectionId, cancellationToken).ConfigureAwait(false));
                 }
                 finally
@@ -581,38 +581,38 @@ public sealed class ApproverListener : IDisposable
                 }
 
             case ApproverMessageKind.ItemExists:
-                return ApproverProtocol.EncodeNoLookup();
+                return Outgoing.NoLookup();
 
             case ApproverMessageKind.BrowserPair when ApproverProtocol.TryDecode(frame, out BrowserPairRequest? pair):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.PairBrowserAsync(pair, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.BrowserCheck when ApproverProtocol.TryDecode(frame, out BrowserCheckRequest? check):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.CheckBrowserAsync(check, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.BrowserList when ApproverProtocol.TryDecode(frame, out BrowserListRequest? list):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.ListBrowserAsync(list, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.BrowserShow when ApproverProtocol.TryDecode(frame, out BrowserShowRequest? show):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.ShowBrowserAsync(show, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.BrowserSave when ApproverProtocol.TryDecode(frame, out BrowserSaveRequest? write):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.SaveBrowserAsync(write, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.BrowserHasCode when ApproverProtocol.TryDecode(frame, out BrowserHasCodeRequest? hasCode):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.HasCodeBrowserAsync(hasCode, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.BrowserNeverSites when ApproverProtocol.TryDecode(frame, out BrowserNeverSitesRequest? neverSites):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.NeverSitesBrowserAsync(neverSites, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.BrowserLock when ApproverProtocol.TryDecode(frame, out BrowserLockRequest? browserLock):
-                return ApproverProtocol.Encode(
+                return Outgoing.Of(
                     await _handler.LockBrowserAsync(browserLock, connectionId, cancellationToken).ConfigureAwait(false));
 
             default:

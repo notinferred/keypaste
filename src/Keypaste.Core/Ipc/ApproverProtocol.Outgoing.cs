@@ -7,8 +7,8 @@ public static partial class ApproverProtocol
 {
     /// <summary>A reply on its way out, and for one that gives a value what it leaves through.</summary>
     /// <remarks>
-    /// The only way to the bytes of a reply that can give a value: their encoders are this protocol's own, so such a reply sent
-    /// any other way does not compile, and one that gives a value without a release throws here, which ends its connection.
+    /// The listener writes nothing else, so each kind of reply is placed here on purpose: as one that can give a value, whose encoder is
+    /// this protocol's own and which throws without a release, ending its connection, or as one that gives none.
     /// </remarks>
     internal sealed class Outgoing
     {
@@ -21,9 +21,6 @@ public static partial class ApproverProtocol
 
         /// <summary>The encoded reply when it gives no value, and nothing for one that does.</summary>
         internal ReadOnlySpan<byte> WithoutValue => _release is null ? _frame : [];
-
-        /// <summary>A reply of a kind that never gives a value.</summary>
-        internal static Outgoing Plain(byte[] frame) => new(frame);
 
         internal static Outgoing Of(CredentialReply reply) => Of(
             reply.Decision == AuditDecision.Granted || reply.Value is not null,
@@ -81,6 +78,46 @@ public static partial class ApproverProtocol
             reply.Release,
             () => Encode(reply),
             stop => Encode(new BrowserGenerateReply(OutcomeOf(stop), stop.Reason)));
+
+        // The kinds that give no value.
+        internal static Outgoing Of(AttachReply reply) => new(Encode(reply));
+
+        internal static Outgoing Of(NamesReply reply) => new(Encode(reply));
+
+        internal static Outgoing Of(FindReply reply) => new(Encode(reply));
+
+        internal static Outgoing Of(ShownReply reply) => new(Encode(reply));
+
+        internal static Outgoing Of(HandOverReply reply) => new(Encode(reply));
+
+        internal static Outgoing Of(LockReply reply) => new(Encode(reply));
+
+        internal static Outgoing Of(RulesChangeReply reply) => new(Encode(reply));
+
+        internal static Outgoing Of(SaveReply reply) => new(Encode(reply));
+
+        internal static Outgoing Of(ItemChangeReply reply) => new(Encode(reply));
+
+        internal static Outgoing Of(ShareReceivedReply reply) => new(Encode(reply));
+
+        internal static Outgoing Of(AttachmentPartReply reply) => new(Encode(reply));
+
+        internal static Outgoing Of(BrowserReply reply) => new(Encode(reply));
+
+        internal static Outgoing Of(BrowserListReply reply) => new(Encode(reply));
+
+        internal static Outgoing Of(BrowserSaveReply reply) => new(Encode(reply));
+
+        internal static Outgoing Of(BrowserHasCodeReply reply) => new(Encode(reply));
+
+        internal static Outgoing Of(BrowserNeverSitesReply reply) => new(Encode(reply));
+
+        internal static Outgoing? OtherVersion(ReadOnlySpan<byte> frame, Func<AttachClient, string> nameOf) => RefuseOtherVersion(frame, nameOf) is { } refusal ? new(refusal) : null;
+
+        internal static Outgoing NoLookup() => new(EncodeNoLookup());
+
+        // The one exception: a share's link and passphrase leave here unchecked, after the vault was seen unlocked. Stopping them means ending a link already made.
+        internal static Outgoing Of(EditReply reply) => new(Encode(reply));
 
         /// <summary>Starts the release and gives the bytes to write now: the reply, or what is sent in place of a value that was stopped.</summary>
         internal byte[] Start()
