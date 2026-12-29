@@ -157,6 +157,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             authority.TerminalEdited += OnTerminalEdited;
             authority.RulesChanged += OnRulesChanged;
             authority.AlwaysAllowNotKept += OnAlwaysAllowNotKept;
+            authority.RulesChangeUnrecorded += OnRulesChangeUnrecorded;
             authority.PairingsChanged += OnSetUpChanged;
         }
 
@@ -2125,7 +2126,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
             if (AgentsRefusing && Authority.ClaimAuditFailureNews())
             {
-                ShowToast(unwritten ? Resources.Strings.KeypasteCantWriteItsAuditLog : Resources.Strings.KeypasteIsRefusingEveryAgentRequest, ToastTone.Warning);
+                SayAuditFailure(unwritten);
             }
 
             AgentsDetail = AgentsRefusing
@@ -2809,6 +2810,18 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private void OnAlwaysAllowNotKept(object? sender, string why) => Post(() => ShowToast($"Always allow wasn't kept, so keypaste asks you again next time: {why}.", ToastTone.Warning));
 
+    /// <summary>Says the log failed for each change it missed, though the failure was told before or a later line ends it before the next look.</summary>
+    private void OnRulesChangeUnrecorded(object? sender, EventArgs e)
+    {
+        // Read and claimed before a line written next clears the failure.
+        var unwritten = Authority!.LastAuditFailureIsWrite;
+        _ = Authority.ClaimAuditFailureNews();
+        Post(() => SayAuditFailure(unwritten));
+    }
+
+    private void SayAuditFailure(bool unwritten) =>
+        ShowToast(unwritten ? Resources.Strings.KeypasteCantWriteItsAuditLog : Resources.Strings.KeypasteIsRefusingEveryAgentRequest, ToastTone.Warning);
+
     // Agents carries the agent mark while the strip says an agent holds access.
     private void OnAccessStripChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -3021,6 +3034,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             Authority.TerminalEdited -= OnTerminalEdited;
             Authority.RulesChanged -= OnRulesChanged;
             Authority.AlwaysAllowNotKept -= OnAlwaysAllowNotKept;
+            Authority.RulesChangeUnrecorded -= OnRulesChangeUnrecorded;
             Authority.PairingsChanged -= OnSetUpChanged;
         }
 

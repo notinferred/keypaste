@@ -185,6 +185,13 @@ internal sealed class AppAuthority : IDisposable
         remove => _host.AlwaysAllowNotKept -= value;
     }
 
+    /// <inheritdoc cref="SessionHost.RulesChangeUnrecorded"/>
+    internal event EventHandler? RulesChangeUnrecorded
+    {
+        add => _host.RulesChangeUnrecorded += value;
+        remove => _host.RulesChangeUnrecorded -= value;
+    }
+
     /// <summary>Changes this computer's agent rules, sealed with the vault's key and recorded.</summary>
     /// <param name="agent">The agent the change is about.</param>
     /// <param name="change">The new rules from those that hold now.</param>

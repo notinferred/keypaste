@@ -139,6 +139,9 @@ public sealed partial class SessionAuthority : IApproverHandler
         remove => _inner.AlwaysAllowNotKept -= value;
     }
 
+    /// <summary>Raised, on the thread that made it, when a change to the rules holds and its line could not be written.</summary>
+    public event EventHandler? RulesChangeUnrecorded;
+
     /// <summary>Told of an exception no rule expected, which the request it ended is refused for; it must not throw.</summary>
     /// <remarks>The desktop app reports it as a crash report's catch site; an owner without crash reports sets none.</remarks>
     public Action<Exception>? Unexpected { get; init; }
@@ -807,6 +810,11 @@ public sealed partial class SessionAuthority : IApproverHandler
             said,
             lifetime?.Id,
             _vault.Key));
+
+        if (changed && !recorded)
+        {
+            RulesChangeUnrecorded?.Invoke(this, EventArgs.Empty);
+        }
 
         return new RulesChangeReply(changed, said) { Recorded = recorded };
     }
