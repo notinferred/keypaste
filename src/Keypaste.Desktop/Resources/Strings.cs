@@ -12,6 +12,7 @@ public static class Strings
     public static string ACommandUsed => Manager.GetString("ACommandUsed", CultureInfo.CurrentUICulture)!;
     public static string ACopyBesideTheFileAtEachSave => Manager.GetString("ACopyBesideTheFileAtEachSave", CultureInfo.CurrentUICulture)!;
     public static string ACopyIsKeptIn => Manager.GetString("ACopyIsKeptIn", CultureInfo.CurrentUICulture)!;
+    public static string ACopyOrBackupOpensWithThePasswordItHad => Manager.GetString("ACopyOrBackupOpensWithThePasswordItHad", CultureInfo.CurrentUICulture)!;
     public static string ADiagnosticReportWithNoSecretsInIt => Manager.GetString("ADiagnosticReportWithNoSecretsInIt", CultureInfo.CurrentUICulture)!;
     public static string AKeePassFileOnThisComputer => Manager.GetString("AKeePassFileOnThisComputer", CultureInfo.CurrentUICulture)!;
     public static string ANameIsUpTo64CharactersWithNoQuoteOrSlash => Manager.GetString("ANameIsUpTo64CharactersWithNoQuoteOrSlash", CultureInfo.CurrentUICulture)!;

@@ -1374,6 +1374,7 @@
   <data name="AKeePassFileOnThisComputer" xml:space="preserve"><value>A KeePass file that KeePassXC opens too.</value></data>
   <data name="SavedIn" xml:space="preserve"><value>Saved in</value></data>
   <data name="KeypasteCantRecoverThisPassword" xml:space="preserve"><value>keypaste can’t recover this password</value></data>
+  <data name="ACopyOrBackupOpensWithThePasswordItHad" xml:space="preserve"><value>A copy or backup of the vault opens only with the password it had, and its key file or YubiKey if it used one.</value></data>
   <data name="TypeItAgain" xml:space="preserve"><value>Type it again</value></data>
   <data name="Continue" xml:space="preserve"><value>Continue</value></data>
   <data name="OpenAnotherVault" xml:space="preserve"><value>Open another vault…</value></data>

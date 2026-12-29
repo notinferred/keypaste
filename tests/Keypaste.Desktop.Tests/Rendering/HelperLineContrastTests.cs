@@ -75,6 +75,7 @@ public sealed class HelperLineContrastTests
         Measure(new Window { Width = 600, Height = 300, Content = sheet }, "a sheet");
 
         Assert.Contains(Resources.Strings.KeypasteCantRecoverThisPassword, measured);
+        Assert.Contains("A copy or backup of the vault opens only with the password it had, and its key file or YubiKey if it used one.", measured);
         Assert.Contains("Send the two separately.", measured);
         Assert.Contains("Click a name or value to edit it", measured);
         Assert.True(measured.Count >= 4, $"only {measured.Count} helper lines were found: {string.Join(" | ", measured)}");
