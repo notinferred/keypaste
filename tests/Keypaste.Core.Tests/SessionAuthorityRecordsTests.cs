@@ -386,22 +386,24 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Single(_log.Lines());
     }
 
-    /// <summary>1.1.1's bridge asks again about a value given alone and about no other, so it is given no set, and still one value.</summary>
+    /// <summary>1.1.1's bridge asks again about a value given alone and about no other, so it is given no set and no run, and still one value.</summary>
     [Fact]
-    public async Task ABridgeThatAsksAgainAboutOneValueAlone_IsGivenNoSet_AndNobodyIsAsked()
+    public async Task ABridgeThatAsksAgainAboutOneValueAlone_IsGivenNoSetAndNoRun_AndNobodyIsAsked()
     {
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        await using var owner = StartOwner();
+        await using var owner = StartOwner(vaultSource: true);
         await using var client = await ConnectAsync(owner);
         Assert.True((await client.AttachAsync(new AttachRequest(VaultPath) { HandsOverAll = false }, Token))?.Attached);
 
         var set = await client.RequestSetAsync(LinkedSet(), Token);
+        var run = await client.ReleaseRunAsync(Run(), Token);
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (set!.Decision, set.Method));
-        Assert.Contains("ask the person to restart this tool", set.Reason, StringComparison.Ordinal);
+        Assert.Equal((EnvOutcome.Invalid, AuditMethod.InvalidRequest), (run!.Set.Outcome, run.Method));
+        Assert.All([set.Reason, run.Reason], reason => Assert.Contains("ask the person to restart this tool", reason, StringComparison.Ordinal));
         Assert.Equal(0, _fixture.Channel.Asked);
-        Assert.Single(_log.Lines());
-        Assert.Equal(ApproverFixture.Sentinel, (await client.RequestAsync(Credential(), Token))?.Value);
+        Assert.Equal(2, _log.Lines().Count);
+        Assert.Equal(_stripe, (await client.RequestAsync(Credential(), Token))?.Value);
     }
 
     private SetRequest LinkedSet(string session = "session-one") => new()
@@ -634,6 +636,11 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Equal([_vault.EntryUuid(new EntryName("env/acme-api", "variables"))], line.GetProperty("items").EnumerateArray().Select(item => item.GetString()));
         Assert.Equal("session-one", line.GetProperty("session").GetString());
         Assert.DoesNotContain(_database, _log.Text(), StringComparison.Ordinal);
+
+        // Counted once the command is about to start, which its bridge asks about with the ID the reply gave.
+        Assert.Empty(owner.Authority.Released);
+        Assert.True((await client.HandOverAsync(new HandOverRequest(reply.HandOver!) { Vault = VaultPath, Session = "session-one" }, Token))?.Allowed);
+        Assert.Single(owner.Authority.Released);
         Assert.Contains(_narration, said => said.StartsWith("released 1 variable(s) to billing-bot", StringComparison.Ordinal));
     }
 
@@ -750,6 +757,32 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Single(lines.Select(line => line.GetProperty("request").GetString()).Distinct());
         Assert.Single(lines.Select(line => line.GetProperty("args").GetProperty("set").GetProperty("id").GetString()).Distinct());
         Assert.Equal(["env/dev/STRIPE_KEY", "env/dev/STRIPE_KEY"], lines[2].GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
+        Assert.Empty(owner.Authority.Released);
+        Assert.True(AuditReader.TryRead(_log.Path, out var entries, out _, out var error), error);
+        Assert.Equal([entries[0].Request], StoppedReads.In(entries));
+    }
+
+    /// <summary>A run stopped once its line is written sends none of its values, and the second line names the same command and items.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AWithdrawalAfterARunsLine_SendsNothing_AndTheLogSaysSo(bool reload)
+    {
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        WithdrawOnceRecorded(reload);
+        await using var owner = StartOwner(vaultSource: true);
+
+        var frame = await SentAsync(owner, ApproverProtocol.Encode(Run()));
+
+        Assert.DoesNotContain(_database, Encoding.UTF8.GetString(frame), StringComparison.Ordinal);
+        Assert.True(ApproverProtocol.TryDecode(frame, out RunReply? reply));
+        Assert.Equal((reload ? EnvOutcome.ChangedOnDisk : EnvOutcome.Locked, reload ? AuditMethod.VaultChanged : AuditMethod.VaultLocked, true), (reply.Set.Outcome, reply.Method, reply.Recorded));
+
+        var lines = _log.Lines();
+        Assert.Equal(["granted", "denied"], lines.Select(line => line.GetProperty("decision").GetString()));
+        Assert.Contains("before this was sent", lines[1].GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.All(["request", "command", "command_sha256"], name => Assert.Equal(lines[0].GetProperty(name).GetString(), lines[1].GetProperty(name).GetString()));
+        Assert.Equal(["env/acme-api/variables"], lines[1].GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
         Assert.Empty(owner.Authority.Released);
         Assert.True(AuditReader.TryRead(_log.Path, out var entries, out _, out var error), error);
         Assert.Equal([entries[0].Request], StoppedReads.In(entries));

@@ -428,6 +428,7 @@ internal sealed class RunReplyFrame(RunReply reply)
     public IReadOnlyList<string>? Expired => reply.Expired.Count > 0 ? reply.Expired : null;
     public string? Session => reply.Session;
     public bool Recorded => reply.Recorded;
+    public string? Release => reply.HandOver;
     public IEnumerable<ProblemRow> Problems => ProblemRow.Of(reply.Set);
     public IEnumerable<VariableRow>? Variables => VariableRow.Of(reply.Set);
     public IEnumerable<VariableRow>? Fills => VariableRow.FillsOf(reply.Set);

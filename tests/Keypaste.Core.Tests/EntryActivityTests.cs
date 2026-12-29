@@ -52,6 +52,7 @@ public sealed class EntryActivityTests
     /// <summary>Several values given together, and later stopped by one line that names every item and none by its field.</summary>
     [Theory]
     [InlineData(AuditTools.Set, false)]
+    [InlineData(AuditTools.Run, true)]
     public void A_stopped_request_for_several_values_uses_none_of_their_items(string tool, bool inOneLine)
     {
         string[] entries = ["env/acme-api/STRIPE_KEY", "env/acme-api/DATABASE"];

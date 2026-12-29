@@ -1,4 +1,5 @@
 using Keypaste.Core.Audit;
+using Keypaste.Core.Requests;
 using ModelContextProtocol.Protocol;
 
 namespace Keypaste.Mcp.Tools;
@@ -32,6 +33,16 @@ internal sealed record Verdict(AuditMethod Method, string Reason, string? Refusa
 
     internal static Verdict Invalid(string argument, string rule) =>
         new(AuditMethod.InvalidRequest, "the request did not satisfy the tool's schema", ToolText.Invalid(argument, rule));
+
+    /// <summary>What comes of a request whose owner gave no last yes to giving its values: its own reason and line, or <paramref name="unsaid"/> when it had none.</summary>
+    internal Verdict NotGiven(HandOverReply? said, string unsaid) => this with
+    {
+        Answer = null,
+        HandOver = null,
+        Method = said?.Method ?? AuditMethod.NoSession,
+        Reason = said is { Reason.Length: > 0 } ? said.Reason : $"{unsaid}, since the app gave no last yes to it",
+        AppOwnsLine = said is { Recorded: true },
+    };
 
     internal static Verdict Withdrawn { get; } = new(AuditMethod.Cancelled, "the agent withdrew the request");
 }

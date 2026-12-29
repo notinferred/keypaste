@@ -150,7 +150,7 @@
     },
     {
       "name": "RunReplyFrame.released",
-      "frame": "{\"v\":3,\"kind\":\"run\",\"project\":\"api\",\"profile\":\"dev\",\"outcome\":0,\"reason\":\"approved\",\"method\":5,\"entries\":[\"Work/Projects/api\"],\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"problems\":[],\"variables\":[{\"key\":\"API_KEY\",\"value\":\"sk_test_fake\"}],\"fills\":[{\"key\":\"CONFIG\",\"value\":\"key=sk_test_fake\"}]}"
+      "frame": "{\"v\":3,\"kind\":\"run\",\"project\":\"api\",\"profile\":\"dev\",\"outcome\":0,\"reason\":\"approved\",\"method\":5,\"entries\":[\"Work/Projects/api\"],\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"release\":\"0123456789abcdef\",\"problems\":[],\"variables\":[{\"key\":\"API_KEY\",\"value\":\"sk_test_fake\"}],\"fills\":[{\"key\":\"CONFIG\",\"value\":\"key=sk_test_fake\"}]}"
     },
     {
       "name": "RunReplyFrame.refused",

@@ -1148,8 +1148,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         var seen = request.Reason;
 
-        RunReply Answer(RunReply reply) => _recorder.Recorded(
-            reply,
+        AuditRecord LineOf(RunReply reply) =>
             RequestRecords.Run(
                 AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel),
                 asked with { Reason = seen },
@@ -1165,11 +1164,19 @@ public sealed partial class SessionAuthority : IApproverHandler
             {
                 Items = reply.Items,
                 Decided = reply.Decided,
-            });
+            };
+
+        RunReply Answer(RunReply reply) => _recorder.Recorded(reply, LineOf(reply));
 
         if (!TryAdmit(request.Vault, request.Session, connectionId, out var admitted, out var refusal))
         {
             return Answer(RunRefused(request, refusal.Method == AuditMethod.VaultLocked ? EnvOutcome.Locked : EnvOutcome.NoSession, refusal.Method, refusal.Reason));
+        }
+
+        // Before anybody is asked, as for one value.
+        if (!AsksAgain(connectionId, alone: false))
+        {
+            return Answer(RunRefused(request, EnvOutcome.Invalid, AuditMethod.InvalidRequest, OlderSides.BridgeToRestart));
         }
 
         var client = ConnectedClient.Named(request.ClientLabel, request.ClientName);
@@ -1203,11 +1210,22 @@ public sealed partial class SessionAuthority : IApproverHandler
         var delivered = Deliverable(asked, decided with { Session = request.Session });
         var answered = Answer(delivered);
 
-        if (answered.Set.Outcome == EnvOutcome.Resolved)
+        if (answered is { Set.Outcome: EnvOutcome.Resolved, Release: Release granted })
         {
-            Record(admitted, answered.Entries, client, "run");
+            // Copied out of the reply, so no value is kept for as long as its bridge may ask.
+            var stopped = answered.Stopped(AuditMethod.VaultLocked, string.Empty);
+            var released = $"released {answered.Set.Variables.Count} variable(s) to {client} for `{EnvRequestRules.CommandLine(request.Command)}` once";
 
-            _environments?.Narrate?.Invoke($"released {answered.Set.Variables.Count} variable(s) to {client} for `{EnvRequestRules.CommandLine(request.Command)}` once");
+            Leaves(
+                granted,
+                connectionId,
+                admitted,
+                given: () =>
+                {
+                    Record(admitted, stopped.Entries, client, "run");
+                    _environments?.Narrate?.Invoke(released);
+                },
+                unsent: (method, reason) => LineOf(stopped.Stopped(method, reason)));
         }
         else if (delivered.Set.Outcome == EnvOutcome.Resolved)
         {
@@ -1507,6 +1525,8 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         static bool IsKeptBack(DecidedRule decided) => decided.Rule == AccessRule.Block || !FieldRelease.ReachesRun(decided.Type);
 
+        // Each reading's own, since a reload after one is no reason to stop what was read again.
+        Release? release = null;
         var resolved = await ResolveAsync().ConfigureAwait(false);
 
         // What was allowed changed while the card was up: read again, and asked again unless the same would still leave.
@@ -1514,6 +1534,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         {
             while (true)
             {
+                release = new Release(admitted, admitted.Waiting);
                 var set = document is not null
                     ? await resolver.ResolveReferencesAsync(document, Confirm, cancellationToken).ConfigureAwait(false)
                     : await resolver.ResolveAsync(request.Project!, request.Profile, wanted, Confirm, cancellationToken).ConfigureAwait(false);
@@ -1578,6 +1599,8 @@ public sealed partial class SessionAuthority : IApproverHandler
                 Entries = shown,
                 Items = items,
                 Typed = typedLine,
+                Release = release,
+                HandOver = release!.Id,
             };
         }
 

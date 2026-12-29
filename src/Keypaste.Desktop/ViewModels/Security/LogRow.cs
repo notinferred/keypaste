@@ -184,7 +184,7 @@ internal sealed record LogRow
         var local = entry.At is { } at ? TimeZoneInfo.ConvertTime(at, clock.LocalTimeZone) : (DateTimeOffset?)null;
         var today = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), clock.LocalTimeZone).Date;
 
-        var action = ActionOf(entry);
+        var action = ActionOf(entry, stopped);
         var (verb, subject, join, place) = Words(entry, action, secrets, where, stopped);
 
         // A share's line says it went as a link and for how long; whom it went to is in the record's detail.
@@ -304,7 +304,7 @@ internal sealed record LogRow
     /// <summary>An agent by its tool's display name, or by its own.</summary>
     private static string AgentName(string agent) => McpClientCatalog.Find(agent)?.DisplayName ?? agent;
 
-    private static string ActionOf(AuditEntry entry)
+    private static string ActionOf(AuditEntry entry, bool stopped)
     {
         if (Is(entry.Method, "share-created"))
         {
@@ -321,7 +321,7 @@ internal sealed record LogRow
             "list_entry_names" => "Listed names",
             AuditTools.Summary => "Looked up, in one line for the day",
             AuditTools.Removed => "Removed older days",
-            "run" => entry.Granted ? "Ran with" : "Requested",
+            "run" => entry.Granted && !stopped ? "Ran with" : "Requested",
             AuditTools.AccessChange => AuditText.RulesChange(entry, AgentName(entry.Agent)),
             "terminal_edit" => entry.Granted ? "Changed from a terminal" : "Asked to change from a terminal",
             AuditTools.ItemExists => "Asked from a terminal whether it exists",

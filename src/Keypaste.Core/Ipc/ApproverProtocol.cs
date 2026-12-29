@@ -1721,6 +1721,7 @@ public static partial class ApproverProtocol
                 Entries = entries,
                 LeftOut = leftOut,
                 Expired = expired,
+                HandOver = outcome == EnvOutcome.Resolved ? Optional(root, "release") : null,
                 Session = Optional(root, "session"),
                 Recorded = TrueOnly(root, "recorded"),
             };

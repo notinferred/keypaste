@@ -260,6 +260,7 @@ public sealed class ApproverFrameBytesTests
                 Entries = ["Work/Projects/api"],
                 Session = _session,
                 Recorded = true,
+                HandOver = "0123456789abcdef",
             })),
         new("RunReplyFrame.refused", typeof(RunReplyFrame), () => ApproverProtocol.Encode(
             new RunReply(EnvResolved.Refused("api", EnvOutcome.Unusable, [new EnvProblem("API_KEY", "is empty")], "dev"), AuditMethod.Failed, "'api/dev' cannot be used")

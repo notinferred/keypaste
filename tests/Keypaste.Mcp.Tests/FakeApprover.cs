@@ -442,7 +442,7 @@ internal sealed class FakeApprover : IAsyncDisposable
             }
 
             var reply = approver.RunAnswer?.Invoke(request) ?? RunReplyOf(EnvOutcome.NoSession, AuditMethod.NoSession, []);
-            return ValueTask.FromResult(reply with { Recorded = approver.Records });
+            return ValueTask.FromResult(reply with { Recorded = approver.Records, Release = new OpenRelease(), HandOver = reply.Set.Outcome == EnvOutcome.Resolved ? ReleaseId : null });
         }
 
         public void Disconnected(string connectionId)

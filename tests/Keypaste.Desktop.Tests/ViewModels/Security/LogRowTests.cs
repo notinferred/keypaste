@@ -59,6 +59,17 @@ public sealed class LogRowTests
         Assert.Equal("Asked for ", Row(stop).Verb);
     }
 
+    /// <summary>A command the log then says was stopped never ran.</summary>
+    [Fact]
+    public void A_run_that_was_stopped_is_not_worded_as_one_that_ran()
+    {
+        var run = Entry("run", "granted", "prompt") with { Entry = "env/myapp/dev", Request = "0000000000000001" };
+
+        Assert.Equal("Ran with", Row(run).Action);
+        Assert.Contains(run.Request, StoppedReads.In([run, run with { Decision = "denied", Method = "vault-changed" }]));
+        Assert.Equal("Requested", LogRow.From(run, true, new UtcClock(_now), stopped: true).Action);
+    }
+
     // Name both vaults so a set that used a file from another vault can be traced.
     [Fact]
     public void A_run_released_from_another_vault_than_the_one_asked_names_both()

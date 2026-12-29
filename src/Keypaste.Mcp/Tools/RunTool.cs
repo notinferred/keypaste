@@ -146,7 +146,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
                 return unlocated;
             }
 
-            var (reply, outcome, refusal) = await route.Connection.RunAsync(
+            var exchange = await route.Connection.RunAsync(
                 new RunRequest
                 {
                     Program = _program!,
@@ -165,6 +165,23 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
                 },
                 cancellationToken).ConfigureAwait(false);
 
+            try
+            {
+                return await AnsweredAsync(route, exchange, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                // Asked by now, unless the command never came to its start.
+                if (exchange.HandOver is { } handOver)
+                {
+                    await handOver.DropAsync().ConfigureAwait(false);
+                }
+            }
+        }
+
+        private async ValueTask<Verdict> AnsweredAsync(VaultRoute route, Exchange<RunReply> exchange, CancellationToken cancellationToken)
+        {
+            var (reply, outcome, refusal) = exchange;
             _entries = reply?.Entries;
 
             if (Unanswered(route, outcome, refusal, reply is null ? null : (reply.Recorded, reply.Session), keepsLate: false, cancellationToken) is { } unanswered)
@@ -179,8 +196,12 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
                 return answered with { Refusal = reply.Method is AuditMethod.InvalidRequest or AuditMethod.OutOfScope ? await VaultNames.MissingAsync(route, [.. Keys], cancellationToken).ConfigureAwait(false) : null };
             }
 
-            // From here the owner's approved line stands whatever happens: the values reached this process.
-            return answered with { Answer = await LaunchAsync(reply, cancellationToken).ConfigureAwait(false) };
+            if (exchange.HandOver is not { } handOver)
+            {
+                return answered with { Method = AuditMethod.Failed, Reason = "the app gave values with no way to ask about them again", AppOwnsLine = false };
+            }
+
+            return await LaunchAsync(reply, handOver, answered, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>The references with each handle replaced by where its item is now, which the owner reads.</summary>
@@ -203,20 +224,23 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
                 ], null);
         }
 
-        private async ValueTask<CallToolResult> LaunchAsync(RunReply released, CancellationToken cancellationToken)
+        private async ValueTask<Verdict> LaunchAsync(RunReply released, HandOver handOver, Verdict answered, CancellationToken cancellationToken)
         {
+            // The owner's approved line stands for whatever starts nothing here, since the values reached this process.
+            Verdict Told(CallToolResult result) => answered with { Answer = result };
+
             var set = released.Set;
 
             // The owner checked this before it recorded the release; checked again before anything starts, so a reply naming other keys never runs.
             if (!RunRequestRules.Answers(_run, set.Keys))
             {
-                return ToolResults.Refuse(ToolText.RunMismatched);
+                return Told(ToolResults.Refuse(ToolText.RunMismatched));
             }
 
             // A file variable is served from memory until the command ends, and a file that cannot be served starts nothing (law 7).
             if (!ServedFiles.TryServe(set.Variables, out var served, out var unserved))
             {
-                return ToolResults.Refuse(ToolText.RunNotStarted(_program!, unserved));
+                return Told(ToolResults.Refuse(ToolText.RunNotStarted(_program!, unserved)));
             }
 
             CapturedResult result;
@@ -230,26 +254,39 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
                     served.Over(set.Variables),
                     released.LeftOut);
 
+                var start = new ChildStart(_program!, [.. _run.Command.Skip(1)], environment, _directory);
+
+                // The last check before the command has the values, with nothing waited for between it and the start.
+                if (await handOver.AskAsync(cancellationToken).ConfigureAwait(false) is not { Allowed: true } and var said)
+                {
+                    if (said is null)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                    }
+
+                    return answered.NotGiven(said, "the command was never started");
+                }
+
                 result = await CapturedLaunch.RunAsync(
-                    new ChildStart(_program!, [.. _run.Command.Skip(1)], environment, _directory),
+                    start,
                     CaptureLimits.Default,
                     TimeSpan.FromSeconds(_run.TimeoutSeconds),
                     cancellationToken).ConfigureAwait(false);
 
                 if (served.Failure is { } failure)
                 {
-                    return ToolResults.Refuse(ToolText.RunFileStopped(_program!, failure));
+                    return Told(ToolResults.Refuse(ToolText.RunFileStopped(_program!, failure)));
                 }
             }
 
             if (result.Outcome != ChildOutcome.Exited)
             {
-                return ToolResults.Refuse(ToolText.RunNotStarted(_program!, result.Error));
+                return Told(ToolResults.Refuse(ToolText.RunNotStarted(_program!, result.Error)));
             }
 
             var scrubber = OutputScrubber.For(set.ScrubbedFromOutput);
 
-            return ToolResults.Ran(released, result.ExitCode, _run.TimeoutSeconds, scrubber.Scrub(result.Stdout), scrubber.Scrub(result.Stderr));
+            return Told(ToolResults.Ran(released, result.ExitCode, _run.TimeoutSeconds, scrubber.Scrub(result.Stdout), scrubber.Scrub(result.Stderr)));
         }
     }
 }

@@ -210,7 +210,9 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             ReleaseBound,
             cancellationToken,
             retry: false,
-            asked: "run " + string.Join(' ', request.Command));
+            asked: "run " + string.Join(' ', request.Command),
+            gives: reply => reply.HandOver,
+            asksAgain: attached => attached.HandsOverAll);
 
     /// <summary>Asks the owner to decide one credential request.</summary>
     /// <param name="request">What the agent asked for. Its vault and session are filled in here.</param>

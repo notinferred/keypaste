@@ -518,6 +518,11 @@ public sealed class ApproverListener : IDisposable
             ? new Outgoing(ApproverProtocol.Encode(reply))
             : Through(reply.Release, () => ApproverProtocol.Encode(reply), stop => ApproverProtocol.Encode(new ValueReply(AuditDecision.Denied, stop.Method, stop.Reason) { Recorded = stop.Recorded, Session = reply.Session }));
 
+        /// <exception cref="InvalidOperationException">It gives values and has no release, so the connection ends with nothing sent.</exception>
+        internal static Outgoing Of(RunReply reply) => reply.Set.Outcome != EnvOutcome.Resolved
+            ? new Outgoing(ApproverProtocol.Encode(reply))
+            : Through(reply.Release, () => ApproverProtocol.Encode(reply), stop => ApproverProtocol.Encode(reply.Stopped(stop.Method, stop.Reason) with { Recorded = stop.Recorded }));
+
         private static Outgoing Through(IRelease? release, Func<byte[]> encode, Func<ReleaseStop, byte[]> refuse) =>
             release is null ? throw new InvalidOperationException(_unreleased) : new Outgoing(encode(), release) { Refuse = refuse };
     }
@@ -553,6 +558,8 @@ public sealed class ApproverListener : IDisposable
                 Outgoing.Of(await _handler.RequestValueAsync(value, connectionId, cancellationToken).ConfigureAwait(false)),
             ApproverMessageKind.Set when ApproverProtocol.TryDecode(frame, out SetRequest? set) =>
                 Outgoing.Of(await _handler.RequestSetAsync(set, connectionId, cancellationToken).ConfigureAwait(false)),
+            ApproverMessageKind.Run when ApproverProtocol.TryDecode(frame, out RunRequest? run) =>
+                Outgoing.Of(await _handler.ReleaseRunAsync(run, connectionId, cancellationToken).ConfigureAwait(false)),
             _ => await EncodedAsync(frame, kind, connectionId, cancellationToken).ConfigureAwait(false) is { } encoded ? new Outgoing(encoded) : null,
         };
     }
@@ -589,10 +596,6 @@ public sealed class ApproverListener : IDisposable
             case ApproverMessageKind.Lock when ApproverProtocol.TryDecode(frame, out LockRequest? lockNow):
                 return ApproverProtocol.Encode(
                     await _handler.LockAsync(lockNow, connectionId, cancellationToken).ConfigureAwait(false));
-
-            case ApproverMessageKind.Run when ApproverProtocol.TryDecode(frame, out RunRequest? run):
-                return ApproverProtocol.Encode(
-                    await _handler.ReleaseRunAsync(run, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.RulesChange when ApproverProtocol.TryDecode(frame, out StartOverRequest? startOver):
                 return ApproverProtocol.Encode(

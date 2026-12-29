@@ -154,6 +154,57 @@ public sealed class HandOverTests : IDisposable
         Assert.Single(harness.AuditLines());
     }
 
+    /// <summary>Without the owner's yes the command never starts, and the call isn't made again; an owner that recorded why keeps the only line.</summary>
+    [Theory]
+    [InlineData("recorded", 0)]
+    [InlineData("unrecorded", 1)]
+    [InlineData("gone", 1)]
+    public async Task Without_a_yes_the_command_is_never_started(string answer, int lines)
+    {
+        await using var harness = new McpHarness();
+        harness.Approver.RunAnswer = _ => FakeApprover.RunReplyOf(EnvOutcome.Resolved, AuditMethod.Prompt, [("DATABASE_URL", _password)]);
+        harness.Approver.HandingOver = _ => answer == "gone"
+            ? throw new IOException("the app went away")
+            : ValueTask.FromResult(new HandOverReply(false, AuditMethod.VaultLocked, "the vault was locked before the agent was given this", answer == "recorded"));
+        harness.Approver.Start();
+        var client = await harness.StartAsync();
+        var started = Path.Combine(_directory, "started");
+
+        var result = await RunAsync(client, "--touch", started);
+
+        Assert.False(File.Exists(started));
+        Assert.Equal((true, answer == "gone" ? ToolText.NoSession : ToolText.VaultLocked), (result.IsError, TextOf(result)));
+        Assert.Equal((1, 1), (harness.Approver.Runs, harness.Approver.HandedOver.Count));
+        Assert.Equal(lines, harness.AuditLines().Length);
+        Assert.All(harness.AuditLines(), line => Assert.Contains("\"decision\":\"denied\"", line, StringComparison.Ordinal));
+        Assert.DoesNotContain(_password, harness.Transcript + harness.AuditText, StringComparison.Ordinal);
+    }
+
+    /// <summary>A run is asked for only where it can be asked about again, so 1.1.1's app is sent none and no card is put up.</summary>
+    [Fact]
+    public async Task An_app_that_can_be_asked_again_about_one_value_alone_is_sent_no_run()
+    {
+        await using var harness = new McpHarness();
+        harness.Approver.HandsOverAll = false;
+        harness.Approver.RunAnswer = _ => FakeApprover.RunReplyOf(EnvOutcome.Resolved, AuditMethod.Prompt, [("DATABASE_URL", _password)]);
+        harness.Approver.Start();
+        var client = await harness.StartAsync();
+        var started = Path.Combine(_directory, "started");
+
+        var result = await RunAsync(client, "--touch", started);
+
+        Assert.False(File.Exists(started));
+        Assert.Equal((true, ToolText.Older(OlderSide.App)), (result.IsError, TextOf(result)));
+        Assert.Equal(0, harness.Approver.Runs);
+        Assert.Single(harness.AuditLines());
+    }
+
+    private Task<CallToolResult> RunAsync(McpClient client, params string[] steps) =>
+        client.CallToolAsync(
+            ToolText.RunToolName,
+            new Dictionary<string, object?> { ["command"] = new[] { Reporter.Path }.Concat(steps).ToArray(), ["directory"] = _directory, ["project"] = "acme-api", ["reason"] = "migrate" },
+            cancellationToken: Token).AsTask();
+
     /// <summary>1.1.1 answers about a value given alone and about no other, so it is asked for no set, and still for one value.</summary>
     [Fact]
     public async Task An_app_that_can_be_asked_again_about_one_value_alone_is_asked_for_no_set()
