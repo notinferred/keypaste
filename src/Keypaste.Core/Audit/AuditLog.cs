@@ -1119,6 +1119,7 @@ public sealed class AuditLog : IDisposable
         AuditMethod.EnvFile => "env-file",
         AuditMethod.NotConnected => "not-connected",
         AuditMethod.SavedUnasked => "saved-unasked",
+        AuditMethod.MasterPassword => "master-password",
         _ => "unknown",
     };
 

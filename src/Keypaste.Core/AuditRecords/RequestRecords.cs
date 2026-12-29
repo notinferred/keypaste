@@ -682,6 +682,41 @@ public static class RequestRecords
         };
     }
 
+    /// <summary>The lines of the values a command gives out of a vault it opened itself: one per field, under one request, never a value.</summary>
+    /// <param name="command">The command, as <c>keypaste get</c>.</param>
+    /// <param name="open">The open vault, which says which item each name is.</param>
+    /// <param name="given">Each field given: its item, its name and keypaste's own words on where it went.</param>
+    /// <param name="vault">The vault's identity key.</param>
+    /// <returns>One record per field, to append together before any value leaves.</returns>
+    public static IReadOnlyList<AuditRecord> TerminalReads(string command, Vault open, IReadOnlyList<(EntryName Item, string Field, string Reason)> given, string vault)
+    {
+        ArgumentNullException.ThrowIfNull(open);
+        ArgumentNullException.ThrowIfNull(given);
+
+        var request = AuditRequest.CurrentOrNew;
+
+        return
+        [
+            .. given.Select(each => new AuditRecord
+            {
+                Tool = AuditTools.Credential,
+                Request = request,
+                Client = AuditClient.Of(AuditActor.Terminal, command, CoreInfo.Version, null),
+                Args = new AuditArgs
+                {
+                    Entry = EntryNameSanitizer.SanitizePath(TerminalEdit.PathOf(each.Item), maximumLength: AuditArgs.EntryLength).Text,
+                    EntryKind = EntryAddressKind.Path,
+                    Item = each.Item.Uuid ?? open.EntryUuid(each.Item),
+                    Field = EntryNameSanitizer.Sanitize(each.Field, CredentialFields.MaximumFieldLength).Text,
+                },
+                Decision = AuditDecision.Granted,
+                Method = AuditMethod.MasterPassword,
+                Reason = EntryNameSanitizer.SanitizeProse(each.Reason, AuditArgs.ReasonExcerptLength).Text,
+                Vault = vault,
+            }),
+        ];
+    }
+
     /// <summary>The line for a merge of another program's save that the vault's holder saved.</summary>
     /// <param name="client">The owner that merged, as <c>keypaste app</c>.</param>
     /// <param name="report">What the merge did, by name and never by value.</param>

@@ -85,6 +85,26 @@ public sealed class LogRowTests
         Assert.Equal(words, Row(stop).Action);
     }
 
+    /// <summary>A value a command took from the vault it opened itself reads as the command's use, not an agent's.</summary>
+    [Fact]
+    public void A_commands_own_read_names_the_command_and_the_field_it_gave()
+    {
+        var row = Row(Entry("request_credential", "granted", "master-password") with { NamesActor = true, RecordedActor = AuditActor.Terminal, Client = "keypaste get", Entry = "work/GitHub", Field = "Token" });
+
+        Assert.Equal(("keypaste get", "Used Token from GitHub · Allowed", false), (row.Actor, row.Sentence, row.ByAgent));
+    }
+
+    /// <summary>One the command then couldn't give, such as a clipboard that refused it, was asked for and not used.</summary>
+    [Fact]
+    public void A_commands_read_that_failed_is_not_worded_as_a_use()
+    {
+        var read = Entry("request_credential", "granted", "master-password") with { NamesActor = true, RecordedActor = AuditActor.Terminal, Client = "keypaste get", Entry = "work/GitHub", Field = "Token", Request = "0000000000000001" };
+        var failed = read with { Decision = "denied", Method = "failed" };
+
+        Assert.Equal("Asked for ", LogRow.From(read, true, new UtcClock(_now), stopped: StoppedReads.In([read, failed]).Contains(read.Request)).Verb);
+        Assert.False(StoppedReads.IsStop(failed with { RecordedActor = AuditActor.Agent }));
+    }
+
     // Name both vaults so a set that used a file from another vault can be traced.
     [Fact]
     public void A_run_released_from_another_vault_than_the_one_asked_names_both()

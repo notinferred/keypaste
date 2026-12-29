@@ -250,16 +250,23 @@ internal static class ProjectExportCommand
             context.Stderr.WriteLine(advisory);
         }
 
+        GivenRecord? Record() => GivenRecord.Write(
+            context,
+            "keypaste project export",
+            vault,
+            targetPath is null ? GivenRecord.ToOutput : GivenRecord.ToFile,
+            listing.Sources.Select(source => (source.HeldBy, source.Field, (string?)$" as {source.Key} in {project}/{profile}")));
+
         var exit = targetPath is null
-            ? ToStdout(file, variables.Count, setName, json, context)
-            : ToFile(file, variables.Count, setName, vaultPath, targetPath, force, assumeYes, context);
+            ? ToStdout(file, variables.Count, setName, json, Record, context)
+            : ToFile(file, variables.Count, setName, vaultPath, targetPath, force, assumeYes, Record, context);
 
         return exit == ExitCode.Success
             ? Exported(context, json, project, profile, targetPath, variables.Count, targetPath is null ? file.Text : null)
             : exit;
     }
 
-    private static int ToStdout(DotEnvText file, int count, string setName, bool json, CliContext context)
+    private static int ToStdout(DotEnvText file, int count, string setName, bool json, Func<GivenRecord?> record, CliContext context)
     {
         if (count > 0)
         {
@@ -267,6 +274,11 @@ internal static class ProjectExportCommand
             context.Stderr.WriteLine(
                 $"  {setName} has {Count(count, "value")}, and they are about to leave the vault in the");
             context.Stderr.WriteLine("  clear. Whatever you pipe them into now owns a copy.");
+        }
+
+        if (record() is null)
+        {
+            return ExitCode.InternalError;
         }
 
         if (!json)
@@ -305,6 +317,7 @@ internal static class ProjectExportCommand
         string targetPath,
         bool force,
         bool assumeYes,
+        Func<GivenRecord?> record,
         CliContext context)
     {
         // No secret, no alarm. Shouting about an empty file is how a warning becomes furniture.
@@ -342,8 +355,14 @@ internal static class ProjectExportCommand
             return guardExit;
         }
 
+        if (record() is not { } written)
+        {
+            return ExitCode.InternalError;
+        }
+
         if (!DotEnvFile.TryWrite(targetPath, file.Utf8.Span, force, out var writeError))
         {
+            written.NotGiven();
             context.Refuse($"keypaste project export: could not write '{targetPath}': {writeError}");
             return ExitCode.InternalError;
         }

@@ -32,6 +32,8 @@ internal static class GetCommand
     internal static readonly int DefaultTimeoutSeconds =
         (int)Core.Clipboard.ClipboardClear.DefaultWindow.TotalSeconds;
 
+    private const string _verb = "keypaste get";
+
     private static readonly Argument<string> _item = Syntax.Operand("item", "the item's name");
     private static readonly Argument<string?> _totp = Syntax.Keyword(CredentialFields.Totp, "its current one-time code instead");
     private static readonly Option<string> _field = Syntax.Value("--field", "name", $"another field instead: username, url, notes, {CredentialFields.Totp} or a custom field");
@@ -113,12 +115,25 @@ internal static class GetCommand
         var json = line.GetValue(CliOptions.Json);
         var named = totp ? CredentialFields.Totp : field ?? "password";
 
+        GivenRecord? record = null;
+
         // The vault is closed and the master password zeroed before the value is printed or the clipboard wait starts.
         return VaultSession.OpenThen<Given>(
             path,
             line,
             context,
-            vault => Read(context, vault, entryPath, field, totp),
+            vault =>
+            {
+                var (exit, read) = Read(context, vault, entryPath, field, totp);
+
+                if (read is null || vault.Find(entryPath) is not { } entry)
+                {
+                    return (exit, null);
+                }
+
+                record = GivenRecord.Write(context, _verb, vault, reveal ? GivenRecord.ToOutput : GivenRecord.ToClipboard, [(EntryName.Of(entry), named, null)]);
+                return record is null ? (ExitCode.InternalError, null) : (exit, read);
+            },
             given =>
             {
                 var secret = given.Value;
@@ -141,7 +156,7 @@ internal static class GetCommand
                 }
 
                 // Written once the value is on the clipboard and before the wait to clear it, so a script reads it at once.
-                return Copy(context, secret, timeout, () => EditJson.Write(context, json, ExitCode.Success, writer =>
+                return Copy(context, secret, timeout, record!.NotGiven, () => EditJson.Write(context, json, ExitCode.Success, writer =>
                 {
                     writer.WriteString("item", entryPath);
                     WriteField(writer, named, given);
@@ -303,15 +318,30 @@ internal static class GetCommand
             }
 
             var shown = EditLines.Named(attachment);
+            var name = EntryName.Of(entry);
 
-            switch (vault.SaveAttachment(EntryName.Of(entry), attachment, file, out var failure))
+            if (vault.Attachments(name) is not { } held || !held.Any(each => string.Equals(each.Name, attachment, StringComparison.Ordinal)))
+            {
+                context.Refuse($"keypaste get: '{EditLines.Shown(entry.Path)}' has no attachment '{shown}'");
+                return ExitCode.NotFound;
+            }
+
+            if (GivenRecord.Write(context, _verb, vault, GivenRecord.ToFile, [(name, CredentialFields.Attachment, $"; attachment {shown}")]) is not { } record)
+            {
+                return ExitCode.InternalError;
+            }
+
+            var saved = vault.SaveAttachment(name, attachment, file, out var failure);
+
+            if (saved != AttachmentSaveOutcome.Saved)
+            {
+                record.NotGiven();
+            }
+
+            switch (saved)
             {
                 case AttachmentSaveOutcome.Saved:
                     break;
-
-                case AttachmentSaveOutcome.NotFound:
-                    context.Refuse($"keypaste get: '{EditLines.Shown(entry.Path)}' has no attachment '{shown}'");
-                    return ExitCode.NotFound;
 
                 case AttachmentSaveOutcome.PathAlreadyExists:
                     context.Refuse($"keypaste get: something is already at '{file}'; keypaste writes only a new file. Choose another path.");
@@ -363,11 +393,13 @@ internal static class GetCommand
         return (ExitCode.Success, spec.Code(context.Clock).Value);
     }
 
-    private static int Copy(CliContext context, string secret, int timeoutSeconds, Action copied)
+    private static int Copy(CliContext context, string secret, int timeoutSeconds, Action failed, Action copied)
     {
         var status = context.Clipboard.TrySet(secret, clearedLater: timeoutSeconds > 0, out var error);
         if (status != ClipboardStatus.Ok)
         {
+            failed();
+
             // Never fall back to printing the secret. A user who wants it on stdout says so.
             context.Refuse(status == ClipboardStatus.NoDisplay
                 ? $"keypaste get: {error}. Use --reveal to print it instead."

@@ -235,6 +235,9 @@ public enum AuditMethod
     /// <summary>A new login saved from a browser with no answer of the person's, once the page showed that it worked.</summary>
     /// <remarks>That the person sent it is the extension's word (THREATS.md T-68).</remarks>
     SavedUnasked = 53,
+
+    /// <summary>A command gave a value out of a vault it opened itself with the master password it was given, asking nobody.</summary>
+    MasterPassword = 54,
 }
 
 /// <summary>How many lookups of one tool with one decision a summary line folds.</summary>

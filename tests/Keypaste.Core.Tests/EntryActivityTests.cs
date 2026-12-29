@@ -89,6 +89,15 @@ public sealed class EntryActivityTests
         Assert.Equal(stops ? null : _now.AddMinutes(-10), EntryActivity.Fold([granted, denied], _vault).LastUseOf(item));
     }
 
+    /// <summary>A value a command took from the vault it opened itself is the person's own read, so no agent is shown as having got it.</summary>
+    [Fact]
+    public void A_commands_own_read_is_no_agents_access()
+    {
+        var read = Line("env/acme-api/STRIPE_KEY", 5, label: string.Empty) with { Method = "master-password", NamesActor = true, RecordedActor = AuditActor.Terminal, Client = "keypaste get" };
+
+        Assert.Empty(Build([read]).Access(new EntryName("env/acme-api", "STRIPE_KEY")).Clients);
+    }
+
     private static EntryActivity Build(IReadOnlyList<AuditEntry>? audit = null, ApproverActivity? live = null, IReadOnlyList<ReleaseSeen>? session = null) =>
         EntryActivity.Build(audit ?? [], _vault, live ?? ApproverActivity.None, session ?? [], _now);
 

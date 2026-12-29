@@ -55,6 +55,11 @@ internal static class ShowCommand
             var fields = Fields(vault, entry, reveal, context);
             var attachments = vault.Attachments(name) ?? [];
 
+            if (GivenRecord.Write(context, "keypaste show", vault, GivenRecord.ToOutput, fields.Where(field => field.Value is not null).Select(field => (name, field.Name, (string?)null))) is null)
+            {
+                return ExitCode.InternalError;
+            }
+
             if (json)
             {
                 WriteJson(context, entry, tags, fields, attachments);
