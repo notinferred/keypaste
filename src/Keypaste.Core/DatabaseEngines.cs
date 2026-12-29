@@ -8,6 +8,9 @@ namespace Keypaste.Core;
 /// <param name="DatabaseInQuery">Whether its URL names the database as an option rather than as the path.</param>
 public sealed record DatabaseEngine(string Name, string Scheme, string DefaultPort, string? SslOption, bool DatabaseInQuery = false)
 {
+    /// <summary>The scheme that asks for TLS, for an engine whose URL says it there and not in an option; null for the rest.</summary>
+    public string? TlsScheme { get; init; }
+
     /// <summary>The name, as a menu shows it.</summary>
     /// <returns><see cref="Name"/>.</returns>
     public override string ToString() => Name;
@@ -48,7 +51,7 @@ public static class DatabaseEngines
         new("SQL Server", "sqlserver", "1433", "encrypt", DatabaseInQuery: true),
         new("MongoDB", "mongodb", "27017", "tls"),
         new("MongoDB SRV", "mongodb+srv", string.Empty, "tls"),
-        new("Redis", "redis", "6379", null),
+        new("Redis", "redis", "6379", null) { TlsScheme = "rediss" },
     ];
 
     private static readonly Dictionary<string, string> _schemes = new(StringComparer.Ordinal)
@@ -66,6 +69,27 @@ public static class DatabaseEngines
     };
 
     private static readonly string[] _sslOptions = ["sslmode", "ssl-mode"];
+
+    private static readonly string[] _tlsOff = ["disable", "disabled", "off", "false", "no", "none", "0"];
+
+    /// <summary>The SSL mode a connection string sets by its scheme alone, as <c>rediss</c> does.</summary>
+    private const string _tlsRequired = "require";
+
+    /// <summary>Whether an SSL mode turns TLS off, such as <c>disable</c>.</summary>
+    /// <param name="mode">What the SSL mode field holds.</param>
+    /// <returns><see langword="true"/> only for a word that says off, so one keypaste doesn't know keeps the connection encrypted.</returns>
+    public static bool TurnsTlsOff(string mode) => _tlsOff.Contains(mode?.Trim(), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Reads the SSL mode a connection string sets, by its scheme or among its options.</summary>
+    /// <param name="connection">The connection string's parts.</param>
+    /// <returns>The SSL mode, or empty, and the other options as written.</returns>
+    public static (string SslMode, string Others) TakeSslMode(DatabaseConnection connection)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+
+        var (mode, others) = TakeSslMode(connection.Options);
+        return (ForScheme(connection.Scheme)?.TlsScheme is { } secure && secure == connection.Scheme ? _tlsRequired : mode, others);
+    }
 
     /// <summary>The engine an <c>Engine</c> field names, matched in any case.</summary>
     /// <param name="name">What the field holds.</param>
@@ -147,7 +171,9 @@ public static class DatabaseEngines
         var path = parts.HasDatabase && !engine.DatabaseInQuery ? $"/{{S:{DatabaseField}}}" : string.Empty;
         var query = options.Count > 0 ? (path.Length > 0 || engine.DatabaseInQuery ? "?" : "/?") + string.Join('&', options) : string.Empty;
 
-        return $"{engine.Scheme}://{user}{{S:{IndexedEntry.HostField}}}{port}{path}{query}";
+        var scheme = parts.HasSslMode && !parts.TurnsTlsOff && engine.TlsScheme is { } secure ? secure : engine.Scheme;
+
+        return $"{scheme}://{user}{{S:{IndexedEntry.HostField}}}{port}{path}{query}";
     }
 
     /// <summary>
@@ -186,6 +212,9 @@ public static class DatabaseEngines
 /// <param name="HasSslMode">Whether it names an SSL mode.</param>
 public readonly record struct DatabaseUrlParts(bool HasUsername, bool HasPassword, bool HasPort, bool HasDatabase, bool HasSslMode)
 {
+    /// <summary>Whether its SSL mode turns TLS off (<see cref="DatabaseEngines.TurnsTlsOff"/>), for an engine whose scheme says so.</summary>
+    public bool TurnsTlsOff { get; init; }
+
     /// <summary>The other options a pasted string set, such as <c>authSource=admin&amp;replicaSet=rs0</c>, kept in the URL as written.</summary>
     public string Options { get; init; } = string.Empty;
 }

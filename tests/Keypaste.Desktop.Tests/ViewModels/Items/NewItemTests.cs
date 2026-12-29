@@ -268,6 +268,33 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal((FieldType.Secret, false, true), (kept.Type, kept.IsTypeGuessed, kept.IsProtected));
     }
 
+    /// <summary>Redis says TLS by its scheme alone, so a URL that lost it would send the password in the clear.</summary>
+    [Theory]
+    [InlineData("rediss://default:s3cret@cache.example.com:6380/0", "rediss")]
+    [InlineData("REDISS://:s3cret@cache.example.com:6380", "rediss")]
+    [InlineData("redis://default:s3cret@cache.example.com:6379/0", "redis")]
+    public async Task A_pasted_Redis_address_keeps_whether_it_is_encrypted(string pasted, string scheme)
+    {
+        var form = NewItemForm.Open(_entries, "cache", ItemTemplate.Database);
+        _clipboard.Plant(pasted);
+        await form.ConnectionString.Paste();
+        Assert.Equal("Redis", form.Engine?.Name);
+        _entries.ConfirmAddCommand.Press();
+
+        var name = new EntryName(string.Empty, "cache");
+        Assert.StartsWith($"{scheme}://", Reopened(name).Read(DatabaseEngines.UrlField), StringComparison.Ordinal);
+        Assert.StartsWith($"{scheme}://", _session.Unlocked!.FillPlaceholders(name, Reopened(name).Read(DatabaseEngines.UrlField))!.Value, StringComparison.Ordinal);
+
+        // Another user of the server connects as this one does.
+        _entries.Selected = _entries.Rows.Single(row => row.Title == "cache");
+        _entries.Detail!.AddUserCommand.Press();
+        var another = _entries.NewItem!;
+        another.Title = "cache reader";
+        another.Username = "reader";
+        _entries.ConfirmAddCommand.Press();
+        Assert.StartsWith($"{scheme}://", Reopened(new EntryName(string.Empty, "cache reader")).Read(DatabaseEngines.UrlField), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_connection_string_keypaste_cannot_read_fills_nothing_says_so_and_is_kept_as_pasted()
     {

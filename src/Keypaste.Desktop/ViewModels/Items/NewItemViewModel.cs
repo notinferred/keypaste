@@ -508,7 +508,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             Engine = engine;
         }
 
-        var (sslMode, options) = DatabaseEngines.TakeSslMode(parts.Options);
+        var (sslMode, options) = DatabaseEngines.TakeSslMode(parts);
         FillCustomField(PortField, parts.Port);
         FillCustomField(DatabaseField, parts.Database);
         FillCustomField(DatabaseEngines.SslModeField, sslMode);
@@ -724,7 +724,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             return null;
         }
 
-        bool Holds(string name) => CustomFields.Any(custom => custom.IsPreset && custom.Name == name && custom.ComposeValue().Trim().Length > 0);
+        string Held(string name) => CustomFields.FirstOrDefault(custom => custom.IsPreset && custom.Name == name)?.ComposeValue().Trim() ?? string.Empty;
+        bool Holds(string name) => Held(name).Length > 0;
 
         return DatabaseEngines.UrlTemplate(
             engine,
@@ -735,7 +736,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
                 Holds(DatabaseField),
                 Holds(DatabaseEngines.SslModeField))
             {
-                Options = CustomFields.FirstOrDefault(custom => custom.IsPreset && custom.Name == OptionsField)?.ComposeValue().Trim() ?? string.Empty,
+                TurnsTlsOff = DatabaseEngines.TurnsTlsOff(Held(DatabaseEngines.SslModeField)),
+                Options = Held(OptionsField),
             });
     }
 
