@@ -44,6 +44,9 @@ public sealed class LockedAppEndpoint : IDisposable
     private static readonly TimeSpan _stateConnectBound = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan _lineBound = TimeSpan.FromSeconds(1);
 
+    // The app answers once it has locked, which a busy computer or a save under way holds up.
+    private static readonly TimeSpan _lockBound = TimeSpan.FromSeconds(8);
+
     /// <summary>How long a bridge asks the app what became of a withdrawn request before it answers without knowing.</summary>
     public static readonly TimeSpan WithdrawalBound = TimeSpan.FromSeconds(2);
 
@@ -111,7 +114,7 @@ public sealed class LockedAppEndpoint : IDisposable
         }
 
         var sent = false;
-        var reply = await EndpointLines.ExchangeAsync(name, _connectBound, _lineBound + _lineBound, new JsonObject { ["kind"] = "lock" }, cancellationToken, sent: () => sent = true, outOfReach: outOfReach, orPersonsOwn: true).ConfigureAwait(false);
+        var reply = await EndpointLines.ExchangeAsync(name, _connectBound, _lockBound, new JsonObject { ["kind"] = "lock" }, cancellationToken, sent: () => sent = true, outOfReach: outOfReach, orPersonsOwn: true).ConfigureAwait(false);
         return reply is null ? sent ? null : false : reply["locked"] is JsonValue value && value.TryGetValue<bool>(out var locked) && locked;
     }
 
@@ -318,7 +321,8 @@ public sealed class LockedAppEndpoint : IDisposable
                 {
                     waiting.AgentReceipts.Forget(recovered);
                 }
-            });
+            },
+            line => EndpointLines.Text(line, "kind") == "lock");
     }
 
     /// <summary>The reply to one requester's line.</summary>

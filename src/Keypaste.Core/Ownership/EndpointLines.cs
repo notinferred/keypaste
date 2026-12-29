@@ -23,11 +23,13 @@ internal static class EndpointLines
     /// <param name="delivered">Told of a reply once it is written; null for none.</param>
     /// <param name="undelivered">Told of a reply that could not be written, as when the requester gave up waiting for it and hung up; null for none.</param>
     /// <param name="acknowledged">Told once a peer confirms it read the reply; null for the usual exchange without confirmation.</param>
+    /// <param name="takesItsTime">Whether a line's answer may take longer than <paramref name="lineBound"/>, which then stands still for it; null for none.</param>
     /// <returns>Once the connection is done with; never an exception for a peer that went or was too slow.</returns>
-    internal static async Task AnswerAsync(NamedPipeServerStream pipe, Func<JsonObject, JsonObject> answer, TimeSpan lineBound, TimeProvider clock, CancellationToken stop, Action<JsonObject>? delivered = null, Action<JsonObject>? undelivered = null, Action<JsonObject>? acknowledged = null)
+    internal static async Task AnswerAsync(NamedPipeServerStream pipe, Func<JsonObject, JsonObject> answer, TimeSpan lineBound, TimeProvider clock, CancellationToken stop, Action<JsonObject>? delivered = null, Action<JsonObject>? undelivered = null, Action<JsonObject>? acknowledged = null, Func<JsonObject, bool>? takesItsTime = null)
     {
         try
         {
+            var connected = clock.GetTimestamp();
             using var bound = new CancellationTokenSource(lineBound, clock);
             using var either = CancellationTokenSource.CreateLinkedTokenSource(stop, bound.Token);
 
@@ -36,7 +38,21 @@ internal static class EndpointLines
                 return;
             }
 
+            // A lock's own time isn't the requester's. A wait's is: one admitted too late to be told of is withdrawn.
+            var isPaused = takesItsTime?.Invoke(line) == true;
+            var left = lineBound - clock.GetElapsedTime(connected);
+
+            if (isPaused)
+            {
+                bound.CancelAfter(Timeout.InfiniteTimeSpan);
+            }
+
             var reply = answer(line);
+
+            if (isPaused)
+            {
+                bound.CancelAfter(left > TimeSpan.Zero ? left : TimeSpan.Zero);
+            }
 
             try
             {

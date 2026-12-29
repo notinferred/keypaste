@@ -1,5 +1,11 @@
 # Updating keypaste
 
+## 1.1.1
+
+Not released yet.
+
+- **`keypaste lock`.** When locking took more than a second, the vault could lock while the command said the app didn't answer. The command now waits up to eight seconds, and the app answers once it has locked.
+
 ## 1.1.0
 
 Released December 28, 2026. You can now give an AI tool different access to each project, environment or item. This release also fixes problems with one-time codes, browser logins and sharing a single field.
