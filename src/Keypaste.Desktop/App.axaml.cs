@@ -1171,7 +1171,7 @@ internal sealed partial class App : Application, IDisposable
     // Changes not saved in a project are answered about before the lock that another file needs.
     private void LockThen(Action<UnlockViewModel> then)
     {
-        if (_shell?.AsksBeforeDroppingTable(Lock) != true)
+        if (_shell?.AsksBeforeDroppingTable(Lock, leave: ShellViewModel.TableLeave.Lock) != true)
         {
             Lock();
         }
@@ -1403,10 +1403,10 @@ internal sealed partial class App : Application, IDisposable
     // Whether a quit already waits for a form's save, so a second one adds nothing.
     private bool _waitsForSave;
 
-    /// <summary>Has the person's quit wait, no longer than for the clipboard, for a form's save, and then ask about whatever it would lose, the form of a save that failed or still waits among it.</summary>
+    /// <summary>Has the person's quit wait, no longer than for the clipboard, for a form's or a project's save, and then ask about whatever it would lose, the form of a save that failed or still waits among it.</summary>
     private bool WaitsForSave(Action then, Action? stayed)
     {
-        if (_shell?.FormsBeingSaved is not { } saving)
+        if (_shell?.SavesUnderWay is not { } saving)
         {
             return false;
         }
@@ -1418,6 +1418,8 @@ internal sealed partial class App : Application, IDisposable
         else
         {
             _waitsForSave = true;
+            // Given back meanwhile, so the two waits are never added up.
+            _copies.ForEach(copy => copy.BeginQuit());
             _ = AskAfterAsync();
         }
 
@@ -1888,7 +1890,7 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Keeps an imported file in place: locks the open vault and puts that file on the unlock screen.</summary>
     private void OpenInPlace(string path, string? keyfile, int? hardwareKeySlot)
     {
-        if (_shell?.AsksBeforeDroppingTable(Lock) != true)
+        if (_shell?.AsksBeforeDroppingTable(Lock, leave: ShellViewModel.TableLeave.Lock) != true)
         {
             Lock();
         }

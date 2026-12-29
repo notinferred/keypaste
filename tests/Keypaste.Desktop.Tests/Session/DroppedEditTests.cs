@@ -9,9 +9,13 @@ using Keypaste.Core.Install;
 using Keypaste.Core.Removal;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
@@ -588,10 +592,96 @@ public sealed class DroppedEditTests
         Assert.Empty(updater.Finished);
     });
 
-    // Runs with a ready update and a new item whose save is held in the queue until the end.
-    private static Task WhileAFormSaves(Func<App, ClassicDesktopStyleApplicationLifetime, ManualClock, QuitIntoUpdateTests.ReadyUpdater, Task> then) => HeadlessSession.On(async () =>
+    /// <summary>A project's save that stalls holds no lock at all, and a quit no longer than a form's does. The notice after the unlock names what a lock kept from being written.</summary>
+    [Theory]
+    [InlineData("lock")]
+    [InlineData("lock, answered with Save")]
+    [InlineData("quit")]
+    [InlineData("quit, answered with Save")]
+    [InlineData("logout")]
+    public Task A_projects_save_that_stalls_never_holds_a_lock_or_a_quit(string leave) => WithASaveHeld(ProjectTableSample.Fill, shell =>
+    {
+        shell.Current = Destinations.Of(DestinationKind.EnvSets);
+        var projects = (EnvSetsViewModel)shell.Content!;
+        projects.OpenCommand.Execute(ProjectTableSample.Shopfront);
+        var table = projects.OpenProject!.Table;
+        table.Type("SESSION_SECRET", "dev", "made-up-new");
+
+        if (!leave.EndsWith("Save", StringComparison.Ordinal))
+        {
+            _ = table.SaveAllAsync();
+            Assert.True(table.IsSaving);
+        }
+    }, async (app, lifetime, clock, updater, release) =>
+    {
+        var shell = Current(lifetime.MainWindow!);
+        var session = shell.Anchor;
+        List<string?> lost = [];
+        session.NotSavedAtLock += (_, dropped) => lost.Add(dropped.Item);
+
+        if (leave == "logout")
+        {
+            lifetime.TryShutdown();
+            await Holds(() => app.Vaults is null, "a logout waited for the save");
+            Assert.Empty(updater.Finished);
+            return;
+        }
+
+        var isQuit = leave.StartsWith("quit", StringComparison.Ordinal);
+        app.Menus!.All.First(command => command.Header == (isQuit ? Resources.Strings.QuitKeypaste : Resources.Strings.LockLabel)).Run();
+        Dispatcher.UIThread.RunJobs();
+
+        if (leave.EndsWith("Save", StringComparison.Ordinal))
+        {
+            Assert.True(shell.OffersSave);
+            shell.SaveDraftCommand.Execute(null);
+        }
+
+        if (leave != "lock")
+        {
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(session.IsUnlocked);
+            clock.Advance(Desktop.Clipboard.ClipboardCountdown.QuitWaits);
+        }
+
+        if (isQuit)
+        {
+            await Holds(() => shell.HasDiscardPrompt || app.Vaults is null, "the quit still waits");
+            Assert.Equal("Discard your changes to shopfront?", shell.DiscardPrompt);
+            shell.ConfirmDiscardCommand.Press();
+            await Holds(() => app.Vaults is null, "the vault stayed open behind a stalled save");
+            return;
+        }
+
+        await Holds(() => !session.IsUnlocked, "the lock waited for the save");
+        release.Set();
+        await Holds(() => lost.Count > 0, "nothing said the change was lost");
+        Assert.Equal(["shopfront"], lost);
+    });
+
+    private static Task Holds(Func<bool> holds, string why) =>
+        Eventually.HoldsAsync(() => { Dispatcher.UIThread.RunJobs(); return holds(); }, TimeSpan.FromSeconds(10), why);
+
+    // Runs with a new item whose save is held in the queue until the end.
+    private static Task WhileAFormSaves(Func<App, ClassicDesktopStyleApplicationLifetime, ManualClock, QuitIntoUpdateTests.ReadyUpdater, Task> then) => WithASaveHeld(null, shell =>
+    {
+        var entries = shell.EntriesInView!;
+        _ = entries.ConfirmAddCommand.ExecuteAsync(null);
+        Assert.True(entries.NewItem!.IsWriting);
+    }, (app, lifetime, clock, updater, _) => then(app, lifetime, clock, updater), shell => Tests.ViewModels.Items.NewItemForm.Open(shell.EntriesInView!, "typed-title"));
+
+    // Runs with a ready update and the vault's writes held in the queue until the end, or until the test lets them go.
+    private static Task WithASaveHeld(Action<Vault>? seed, Action<ShellViewModel> save, Func<App, ClassicDesktopStyleApplicationLifetime, ManualClock, QuitIntoUpdateTests.ReadyUpdater, ManualResetEventSlim, Task> then, Action<ShellViewModel>? before = null) => HeadlessSession.On(async () =>
     {
         using var fixture = new TempVault();
+
+        if (seed is not null)
+        {
+            using var vault = ClaimedVault.Open(fixture.Path_, TempVault.Password);
+            seed(vault);
+            vault.Save();
+        }
+
         using var lifetime = new ClassicDesktopStyleApplicationLifetime();
         ClosingTheMainWindowTests.Attach(lifetime);
         var clock = new ManualClock(AppClock.Start);
@@ -614,16 +704,14 @@ public sealed class DroppedEditTests
         clock.Advance(AppUpdates.FirstCheck);
         await ClosingTheMainWindowTests.Until(() => app.Updates!.IsReady);
         await UnlockAsync(main, fixture.Path_);
-        var entries = Current(main).EntriesInView!;
-        Tests.ViewModels.Items.NewItemForm.Open(entries, "typed-title");
+        before?.Invoke(Current(main));
         var release = new ManualResetEventSlim();
         _ = Current(main).Anchor.WritingAsync(() => release.Wait(TimeSpan.FromSeconds(30), CancellationToken.None));
-        _ = entries.ConfirmAddCommand.ExecuteAsync(null);
-        Assert.True(entries.NewItem!.IsWriting);
+        save(Current(main));
 
         try
         {
-            await then(app, lifetime, clock, updater);
+            await then(app, lifetime, clock, updater, release);
         }
         finally
         {

@@ -1,3 +1,4 @@
+using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Projects;
 
@@ -26,11 +27,31 @@ internal sealed partial class ShellViewModel
 
     internal bool OnlyDiscards => !OffersSave;
 
-    /// <summary>Asks whether to save the table's changes before <paramref name="then"/>, which a lock or a quit does to them.</summary>
-    /// <returns>Whether it asks, so <paramref name="then"/> waits for the answer.</returns>
-    internal bool AsksBeforeDroppingTable(Action then, Action? stayed = null)
+    /// <summary>What leaves a project's table, which decides whether it waits for a save under way.</summary>
+    internal enum TableLeave
     {
-        if (UnsavedTable is not { } table)
+        /// <summary>Another place in the window, which waits for the save.</summary>
+        Elsewhere,
+
+        /// <summary>A lock, which waits for none: a change being written still lands, and the notice after the unlock names one that didn't.</summary>
+        Lock,
+
+        /// <summary>A quit that waits for none, as a logout.</summary>
+        Quit,
+
+        /// <summary>The person's quit once it waited long enough, which asks about a save that still hasn't ended.</summary>
+        QuitAfterWait,
+    }
+
+    /// <summary>Asks whether to save the table's changes before <paramref name="then"/>, which a lock or a quit does to them.</summary>
+    /// <param name="then">What leaves.</param>
+    /// <param name="stayed">Told when the person stays.</param>
+    /// <param name="leave">What kind of leaving it is.</param>
+    /// <returns>Whether it asks, so <paramref name="then"/> waits for the answer.</returns>
+    internal bool AsksBeforeDroppingTable(Action then, Action? stayed = null, TableLeave leave = TableLeave.Elsewhere)
+    {
+        if (UnsavedTable is not { } table
+            || (table.IsSaving && (leave == TableLeave.Lock || (leave == TableLeave.Quit && !table.HoldsUnwritten))))
         {
             return false;
         }
@@ -38,6 +59,12 @@ internal sealed partial class ShellViewModel
         if (_disposed || HasDiscardPrompt)
         {
             stayed?.Invoke();
+            return true;
+        }
+
+        if (table.IsSaving && leave != TableLeave.Elsewhere)
+        {
+            AskAboutSave();
             return true;
         }
 
@@ -50,7 +77,23 @@ internal sealed partial class ShellViewModel
 
         _saveDraft = async () =>
         {
-            if (!await table.SaveAllAsync().ConfigureAwait(true))
+            var saving = table.SaveAllAsync();
+
+            if (leave != TableLeave.Elsewhere && !await EndsInTimeAsync(saving).ConfigureAwait(true))
+            {
+                if (leave == TableLeave.Lock)
+                {
+                    then();
+                }
+                else
+                {
+                    AskAboutSave();
+                }
+
+                return true;
+            }
+
+            if (!await saving.ConfigureAwait(true))
             {
                 return false;
             }
@@ -67,6 +110,20 @@ internal sealed partial class ShellViewModel
         OffersSave = true;
         DiscardPrompt = table.LeaveQuestion;
         return true;
+
+        void AskAboutSave() => AskDiscard(Resources.UseText.YourChangesTo(table.DisplayName), then, stayed);
+
+        // The clipboard is given back meanwhile, so a quit never adds its wait to this one.
+        async Task<bool> EndsInTimeAsync(Task saving)
+        {
+            if (leave != TableLeave.Lock)
+            {
+                Clipboard.BeginQuit();
+            }
+
+            await saving.WaitAsync(ClipboardCountdown.QuitWaits, _clock).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            return saving.IsCompleted;
+        }
 
         async Task LeaveAfterAsync(Task<bool> saving)
         {

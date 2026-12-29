@@ -310,7 +310,7 @@ internal sealed partial class ShellViewModel
     {
         ArgumentNullException.ThrowIfNull(vault);
 
-        return vault == _itemsVault && AsksBeforeDroppingTable(() => _ = LockAsync()) ? Task.CompletedTask : LockAsync();
+        return vault == _itemsVault && AsksBeforeDroppingTable(() => _ = LockAsync(), leave: TableLeave.Lock) ? Task.CompletedTask : LockAsync();
 
         Task LockAsync() => OpenOf(vault.Session) is { } open
             ? Vaults!.LockAloneAsync(open)
@@ -338,7 +338,7 @@ internal sealed partial class ShellViewModel
 
         bool AfterShare()
         {
-            if (AsksBeforeDroppingTable(locks))
+            if (AsksBeforeDroppingTable(locks, leave: TableLeave.Lock))
             {
                 return true;
             }

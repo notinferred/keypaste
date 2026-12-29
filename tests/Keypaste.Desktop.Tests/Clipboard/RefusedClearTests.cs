@@ -87,6 +87,32 @@ public sealed class RefusedClearTests
         Assert.Null(_clipboard.Content);
     }
 
+    /// <summary>A quit that waited for a save has the clipboard given back meanwhile, so the two waits are one, and a copy made since gets the whole wait again.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_quit_that_waited_already_waits_only_for_the_rest(bool copiedSince)
+    {
+        using var countdown = new ClipboardCountdown(_clipboard, _clock);
+        await countdown.CopyAsync(_secret, "Password");
+        _clipboard.ClearFails = true;
+        countdown.BeginQuit();
+        await countdown.SettledAsync();
+        _clock.Advance(TimeSpan.FromSeconds(4));
+
+        if (copiedSince)
+        {
+            await countdown.CopyAsync("another-made-up-secret", "Password");
+        }
+
+        var quit = countdown.CloseAsync();
+        _clock.Advance(TimeSpan.FromSeconds(1.5));
+
+        Assert.Equal(!copiedSince, await Task.WhenAny(quit, Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)) == quit);
+        _clock.Advance(ClipboardCountdown.QuitWaits);
+        await quit;
+    }
+
     /// <summary>A clipboard that never lets go, or never answers, cannot keep the app from ending.</summary>
     [Theory]
     [InlineData(false)]

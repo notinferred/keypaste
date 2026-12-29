@@ -23,12 +23,18 @@ internal sealed partial class ShellViewModel
     /// <summary>What the open form loses to the lock of its own vault, or null.</summary>
     internal DroppedEdit? EditDroppedByLock => EntriesInView?.OpenForm is { IsLockedOut: true } form ? form.DraftIfClosed : null;
 
-    /// <summary>The saves of forms under way, on the screen or left while they saved, which can still fail and leave what was typed unsaved; null while there is none.</summary>
-    internal Task? FormsBeingSaved
+    /// <summary>The saves under way of forms, on the screen or left while they saved, and of the open project's table, which can still fail and leave what was typed unsaved; null while there is none.</summary>
+    internal Task? SavesUnderWay
     {
         get
         {
             List<Task> writes = [.. _offScreen.Prepend(EntriesInView?.OpenForm).Where(form => form is { IsWriting: true, IsLockedOut: false }).Select(form => form!.WriteEnded)];
+
+            if ((Content as EnvSetsViewModel)?.OpenProject?.Table is { IsSaving: true } table)
+            {
+                writes.Add(table.SaveAllAsync());
+            }
+
             return writes.Count > 0 ? Task.WhenAll(writes) : null;
         }
     }
@@ -43,25 +49,31 @@ internal sealed partial class ShellViewModel
         if (AsksBeforeDroppingTable(
             () =>
             {
-                if (!AsksBeforeDroppingForm(then, stayed, saving))
+                if (!AsksAboutForms())
                 {
                     then();
                 }
             },
-            stayed))
+            stayed,
+            saving ? TableLeave.QuitAfterWait : TableLeave.Quit))
         {
             return true;
         }
 
-        List<string> drafts = [.. _offScreen.Prepend(EntriesInView?.OpenForm).Select(form => form?.UnsavedChanges ?? (saving && form is { IsLockedOut: false } ? form.ChangesBeingSaved : null)).OfType<string>()];
+        return AsksAboutForms();
 
-        if (drafts.Count == 0)
+        bool AsksAboutForms()
         {
-            return false;
-        }
+            List<string> drafts = [.. _offScreen.Prepend(EntriesInView?.OpenForm).Select(form => form?.UnsavedChanges ?? (saving && form is { IsLockedOut: false } ? form.ChangesBeingSaved : null)).OfType<string>()];
 
-        AskDiscard(drafts is [var only] ? only : Resources.UseText.WhatYouTypedIn(drafts.Count), then, stayed);
-        return true;
+            if (drafts.Count == 0)
+            {
+                return false;
+            }
+
+            AskDiscard(drafts is [var only] ? only : Resources.UseText.WhatYouTypedIn(drafts.Count), then, stayed);
+            return true;
+        }
     }
 
     /// <summary>Lets go of the forms typed for vaults still unlocked, for the shell built after this one.</summary>
