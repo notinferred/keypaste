@@ -27,6 +27,7 @@ public sealed class BanExemptionsTests
         ["src/Keypaste.Cli/Commands/ShareOpenCommand.cs"] = 1,
         ["src/Keypaste.Cli/Commands/UpdateCommand.cs"] = 1,
         ["src/Keypaste.Cli/Program.cs"] = 1,
+        ["src/Keypaste.Cli/VaultValue.cs"] = 1,
         ["src/Keypaste.Core/CrashReports/CrashSender.cs"] = 1,
         ["src/Keypaste.Core/InvariantUpper.cs"] = 1,
         ["src/Keypaste.Core/Online/AccountClient.cs"] = 1,

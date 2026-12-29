@@ -98,6 +98,20 @@ public sealed class TerminalReadRecordTests : IDisposable
         AssertSigned(lines.Count);
     }
 
+    /// <summary>A record of one value gives no other.</summary>
+    [Fact]
+    public void A_value_the_record_does_not_name_is_not_given()
+    {
+        using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
+        var item = new EntryName("work", "GitHub");
+        var named = VaultValues.Custom(vault, item, "Token")!;
+        var other = VaultValues.Standard(vault.Find(item)!, "password")!;
+        var record = GivenRecord.Write(_harness.NewContext(), "keypaste get", vault, GivenRecord.ToOutput, named)!;
+
+        Assert.Equal(_token, named.GivenBy(record));
+        Assert.Throws<InvalidOperationException>(() => other.GivenBy(record));
+    }
+
     [Theory]
     [MemberData(nameof(Giving))]
     public void Nothing_is_given_when_the_log_cannot_be_opened(string command, string fields)

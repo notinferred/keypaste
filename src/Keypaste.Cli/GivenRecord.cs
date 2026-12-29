@@ -19,26 +19,27 @@ internal sealed class GivenRecord
     internal const string ToFile = "to a file";
 
     private readonly CliContext _context;
+    private readonly IReadOnlyList<IVaultValue> _values;
     private readonly IReadOnlyList<AuditRecord> _lines;
 
-    private GivenRecord(CliContext context, IReadOnlyList<AuditRecord> lines) => (_context, _lines) = (context, lines);
+    private GivenRecord(CliContext context, IReadOnlyList<IVaultValue> values, IReadOnlyList<AuditRecord> lines) => (_context, _values, _lines) = (context, values, lines);
 
-    /// <summary>Records every field about to be given, all of them or none, or says why the command gives nothing.</summary>
+    /// <summary>Records every value about to be given, all of them or none, or says why the command gives nothing.</summary>
     /// <param name="context">Where a refusal goes, and whose home holds the log.</param>
     /// <param name="command">The command, as <c>keypaste get</c>.</param>
     /// <param name="vault">The open vault.</param>
     /// <param name="to">Where the values go.</param>
-    /// <param name="fields">Each field, with anything more keypaste says of it; none writes no line.</param>
+    /// <param name="values">The values; none writes no line.</param>
     /// <returns>The record, or null when it could not be written: the caller then gives nothing and exits <see cref="ExitCode.InternalError"/>.</returns>
-    internal static GivenRecord? Write(CliContext context, string command, Vault vault, string to, IEnumerable<(EntryName Item, string Field, string? More)> fields)
+    internal static GivenRecord? Write(CliContext context, string command, Vault vault, string to, params IReadOnlyList<IVaultValue> values)
     {
         var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
         var lines = RequestRecords.TerminalReads(
             command,
             vault,
-            [.. fields.Select(field => (field.Item, field.Field, $"given {to}{field.More}"))],
+            [.. values.SelectMany(value => value.Fields).Select(field => (field.Item, field.Field, $"given {to}{field.More}"))],
             VaultIdentity.Of(home, vault.Path).Key);
-        var record = new GivenRecord(context, lines);
+        var record = new GivenRecord(context, values, lines);
 
         if (lines.Count == 0 || record.TryAppend(lines, out var error))
         {
@@ -50,6 +51,9 @@ internal sealed class GivenRecord
             + $"Run it again once that file can be written, or set {KeypasteHome.EnvironmentVariable} to a folder keypaste can write.");
         return null;
     }
+
+    /// <summary>Whether its lines are of this value.</summary>
+    internal bool Names(IVaultValue value) => _values.Contains(value);
 
     /// <summary>Records that what the first lines say was given did not get out after all.</summary>
     internal void NotGiven()

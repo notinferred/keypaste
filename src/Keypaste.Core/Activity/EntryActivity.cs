@@ -114,7 +114,7 @@ public sealed class AuditReleases
 /// </summary>
 /// <remarks>
 /// <para>
-/// An entry's last use counts every release, the person's browser fills included; its Agents card counts
+/// An entry's last use counts every release, the person's browser fills included and their own commands left out; its Agents card counts
 /// only what agents received, because a browser pairing's lines are the person's own.
 /// </para>
 /// <para>
