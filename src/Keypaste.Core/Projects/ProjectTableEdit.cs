@@ -31,6 +31,9 @@ public enum ProjectTableChangeKind
 
     /// <summary>Takes out an environment these changes leave empty; one with anything else in it stays.</summary>
     RemoveEnvironment = 8,
+
+    /// <summary>Puts a login back in an environment it was taken out of, by the tag it had there.</summary>
+    ReturnLogin = 9,
 }
 
 /// <summary>One change to a project's table.</summary>
@@ -41,6 +44,9 @@ public enum ProjectTableChangeKind
 /// <param name="Login">The login's field to take the value from, or to write the value to.</param>
 public sealed record ProjectTableChange(ProjectTableChangeKind Kind, string Key, string? Environment = null, string? Value = null, ProjectLogin? Login = null)
 {
+    /// <summary>The tag a <see cref="ProjectTableChangeKind.ReturnLogin"/> puts back, spelled as the login had it.</summary>
+    public string? Tag { get; init; }
+
     /// <summary>What it is about, never the value.</summary>
     /// <returns>The change in words.</returns>
     public override string ToString() => $"{Kind} {Key} {Environment}";
@@ -68,6 +74,7 @@ public static class ProjectTableEdit
         HashSet<string> removed = new(StringComparer.Ordinal);
         HashSet<string> named = new(StringComparer.Ordinal);
         HashSet<string> leaving = new(StringComparer.Ordinal);
+        List<ProjectTableChange> returning = [];
 
         foreach (var change in changes)
         {
@@ -121,7 +128,18 @@ public static class ProjectTableEdit
                     environments.Remove(change.Environment!);
                     leaving.Add(change.Environment!);
                     break;
+
+                case ProjectTableChangeKind.ReturnLogin:
+                    returning.Add(change);
+                    break;
             }
+        }
+
+        // Last, since a value taken out after a login is back would take the login out again.
+        foreach (var change in returning)
+        {
+            removed.Add(change.Key);
+            removed.UnionWith(Return(vault, project, change, returning));
         }
 
         // First, since a name that only an item of theirs kept is then kept elsewhere.
@@ -154,6 +172,30 @@ public static class ProjectTableEdit
             { Kind: ProjectTableChangeKind.RemoveKey } => EnvironmentsOf(snapshot, project),
             _ => [],
         };
+    }
+
+    /// <summary>What puts back the logins that give a key here by their own tag, once a change has taken them out.</summary>
+    /// <param name="vault">The open vault, before the change.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="environment">The environment.</param>
+    /// <returns>One change for each login; none where the value is the project's own or read through a reference.</returns>
+    public static IReadOnlyList<ProjectTableChange> Returning(Vault vault, string project, string key, string environment)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(environment);
+
+        return
+        [
+            .. HoldersOf(vault.ReadEnvSnapshot(), project, key, environment)
+                .Where(member => !member.IsFile && !EnvConvention.IsHomeGroup(member.Entry.GroupNames, project))
+                .Select(member => new ProjectTableChange(ProjectTableChangeKind.ReturnLogin, key, environment, Login: new ProjectLogin(member.Source.HeldBy, member.Field))
+                {
+                    Tag = TagLeft(vault, member, project, environment),
+                }),
+        ];
     }
 
     private static List<string> EnvironmentsOf(EnvSnapshot snapshot, string project) => [.. ProjectCatalog.Read(snapshot).Find(project)?.Environments.Select(environment => environment.Name) ?? []];
@@ -293,6 +335,51 @@ public static class ProjectTableEdit
         {
             Create(vault, project, other, environment, FieldReferences.To(item, other), FieldType.Reference);
         }
+    }
+
+    // Undoes a detach: the tag comes back and the references that stood in for the login's other values go, whose keys it answers.
+    private static IEnumerable<string> Return(Vault vault, string project, ProjectTableChange change, List<ProjectTableChange> returning)
+    {
+        var (key, environment, login) = (change.Key, change.Environment!, change.Login!);
+        var snapshot = vault.ReadEnvSnapshot();
+
+        if (snapshot.Entries.FirstOrDefault(entry => string.Equals(entry.Uuid, login.Item.Uuid, StringComparison.OrdinalIgnoreCase)) is not { } entry)
+        {
+            throw new VaultException("The item that holds this value is gone.");
+        }
+
+        if (entry.IsTaggedInto(project, environment))
+        {
+            return [];
+        }
+
+        List<EnvMember> standIns = [];
+
+        // From the vault, since the snapshot reads no fields of an item in no project.
+        foreach (var other in (vault.Fields(login.Item) ?? []).Select(field => field.Name).Where(name => EnvConvention.IsVariableField(name, entry.Name.Title)))
+        {
+            if (returning.Exists(each => string.Equals(each.Environment, environment, StringComparison.Ordinal) && new ProjectLogin(login.Item, other).IsSameField(each.Login)))
+            {
+                continue;
+            }
+
+            if (OwnHolder(snapshot, project, other, environment) is not { } own || !string.Equals(own.Value, FieldReferences.To(login.Item, other), StringComparison.Ordinal))
+            {
+                // Its tag would bring back a value that was changed here since, so the key alone reads from it again.
+                Use(vault, project, key, environment, login);
+                return [];
+            }
+
+            standIns.Add(own);
+        }
+
+        foreach (var own in standIns)
+        {
+            Release(vault, project, own.Key, environment);
+        }
+
+        vault.AddTag(login.Item, change.Tag!);
+        return standIns.Select(own => own.Key);
     }
 
     private static string TagLeft(Vault vault, EnvMember member, string project, string environment) =>

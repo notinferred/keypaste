@@ -414,6 +414,85 @@ public sealed class ProjectTableViewModelTests : IDisposable
         Assert.Equal("made-up-resend-key", _on.Cell("RESEND_API_KEY", "staging").Read());
     }
 
+    /// <summary>A login in the project by its own tag is under the project's agent rules by that tag, so Undo brings the tag back, not the value alone.</summary>
+    [Theory]
+    [InlineData("remove one")]
+    [InlineData("remove both")]
+    [InlineData("use another")]
+    public async Task Undo_puts_a_login_back_in_the_project_by_the_tag_it_had(string change)
+    {
+        using var on = new TableFixture(seed: vault => TagResend(vault));
+        var before = Project(on);
+
+        switch (change)
+        {
+            case "use another":
+                new LoginPickerViewModel(on.Table, on.Cell("MAIL_KEY", "prod"), () => { }).Logins.Single(login => login.Title == "Stripe")
+                    .Fields.Single(field => field.Name == "Secret key").Use.Execute(null);
+                break;
+            case "remove both":
+                on.Table.RemoveKey(on.Table.Find("MAIL_KEY")!);
+                on.Table.RemoveKey(on.Table.Find("MAIL_REGION")!);
+                break;
+            default:
+                on.Table.RemoveKey(on.Table.Find("MAIL_KEY")!);
+                break;
+        }
+
+        Assert.True(await on.Table.SaveAllAsync());
+        Assert.Empty(Tags(on));
+
+        await on.UndoAsync(() => on.Table.Find("MAIL_KEY")?["prod"].LoginName == "Resend");
+
+        Assert.Equal([_prodTag], Tags(on));
+        Assert.Equal(before, Project(on));
+        Assert.Equal("made-up-mail", on.Saved("MAIL_KEY", "prod"));
+        Assert.Equal("made-up-region", on.Saved("MAIL_REGION", "prod"));
+        Assert.Null(on.Problem);
+    }
+
+    /// <summary>The login's tag gives all its values, so once another was changed here only the value taken out comes back.</summary>
+    [Fact]
+    public async Task Undo_leaves_what_was_changed_since_in_a_logins_place()
+    {
+        using var on = new TableFixture(seed: vault => TagResend(vault));
+        on.Table.RemoveKey(on.Table.Find("MAIL_KEY")!);
+        Assert.True(await on.Table.SaveAllAsync());
+        var first = on.Said[^1].Action!;
+        on.Table.Type("MAIL_REGION", "prod", "made-up-later");
+        Assert.True(await on.Table.SaveAllAsync());
+
+        first.Run();
+        await Eventually.HoldsAsync(() => on.Table.Find("MAIL_KEY")?["prod"].HasValue == true, TimeSpan.FromSeconds(10), "it was not taken back");
+        await on.Session.WritingAsync(() => true);
+
+        Assert.Equal("made-up-mail", on.Saved("MAIL_KEY", "prod"));
+        Assert.Equal("made-up-later", on.Saved("MAIL_REGION", "prod"));
+        Assert.Null(on.Problem);
+    }
+
+    private const string _prodTag = "env:shopfront:prod";
+
+    private static void TagResend(Vault vault)
+    {
+        vault.SetFields(ProjectTableSample.Resend, [new FieldWrite("MAIL_KEY", "made-up-mail"), new FieldWrite("MAIL_REGION", "made-up-region")]);
+        Assert.True(vault.AddTag(ProjectTableSample.Resend, _prodTag));
+    }
+
+    private static IReadOnlyList<string> Tags(TableFixture on)
+    {
+        using var read = on.Session.Read();
+        return read.Vault!.Tags(ProjectTableSample.Resend)!;
+    }
+
+    // Every item the project has in prod, so nothing made on the way is left behind.
+    private static List<string> Project(TableFixture on)
+    {
+        using var read = on.Session.Read();
+        var vault = read.Vault!;
+        return [.. vault.ReadTags().Where(entry => entry.Tags.Contains(_prodTag)).Select(entry => entry.Name.Title).Order(StringComparer.Ordinal)];
+    }
+
     [Fact]
     public async Task A_field_of_a_login_fills_a_missing_cell_and_stays_the_logins()
     {

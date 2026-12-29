@@ -182,6 +182,11 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
                 {
                     undo.Add(new(new ProjectTableChange(ProjectTableChangeKind.RemoveValue, name, cell.Environment)));
                 }
+                else if (ProjectTableEdit.Returning(vault, project, name, cell.Environment) is { Count: > 0 } logins)
+                {
+                    undo.Add(new(new ProjectTableChange(ProjectTableChangeKind.RemoveValue, name, cell.Environment)));
+                    undo.AddRange(logins.Select(change => new HeldChange(change)));
+                }
                 else if (cell.Login is { } login)
                 {
                     undo.Add(new(new ProjectTableChange(ProjectTableChangeKind.UseLogin, name, cell.Environment, Login: login)));

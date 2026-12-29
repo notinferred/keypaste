@@ -165,6 +165,26 @@ public sealed class ProjectTableTests : IDisposable
         IEnumerable<(string, string)> Leaving(ProjectTableChange change) => ProjectTableEdit.Leaving(_vault, _project, [change]).SelectMany(item => item.Tags.Select(tag => (item.Entry.Title, tag)));
     }
 
+    /// <summary>The login's tag gives every value it has, so what stood in for the others while it was out goes as it returns.</summary>
+    [Fact]
+    public void A_login_taken_out_returns_by_the_tag_it_had_and_leaves_nothing_in_its_place()
+    {
+        _vault.SetFields(_stripe, [new FieldWrite("STRIPE_KEY", "made-up-stripe"), new FieldWrite("STRIPE_REGION", "made-up-region")]);
+        _vault.AddTag(_stripe, Tag("prod"));
+        var before = InProd();
+        var returning = ProjectTableEdit.Returning(_vault, _project, "STRIPE_KEY", "prod");
+
+        Apply(new ProjectTableChange(ProjectTableChangeKind.RemoveValue, "STRIPE_KEY", "prod"));
+        Assert.NotEqual(before, InProd());
+        Apply([.. returning]);
+
+        Assert.Equal(before, InProd());
+        Assert.Equal("made-up-stripe", Value("STRIPE_KEY", "prod"));
+        Assert.Equal("made-up-region", Value("STRIPE_REGION", "prod"));
+
+        List<string> InProd() => [.. _vault.ReadTags().Where(entry => entry.Tags.Contains(Tag("prod"))).Select(entry => entry.Name.Title).Order(StringComparer.Ordinal)];
+    }
+
     [Fact]
     public void A_key_whose_last_value_goes_keeps_its_name_with_no_value_anywhere()
     {
