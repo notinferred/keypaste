@@ -1,4 +1,3 @@
-using Keypaste.Cli.Output;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
@@ -40,7 +39,7 @@ internal sealed class GivenRecord
         var lines = RequestRecords.TerminalReads(
             command,
             vault,
-            [.. values.SelectMany(value => value.Fields).Select(field => (field.Item, field.Name, $"given {to}{field.More}", field.Source))],
+            [.. values.SelectMany(value => value.Fields).Select(field => (field.Item, field.Name, $"giving {to}{field.More}", field.Source))],
             VaultIdentity.Of(home, vault.Path).Key);
         var record = new GivenRecord(context, command, values, lines);
 
@@ -58,47 +57,41 @@ internal sealed class GivenRecord
     /// <summary>Whether its lines are of this value.</summary>
     internal bool Names(IVaultValue value) => _values.Contains(value);
 
-    /// <summary>Writes the values to standard output, or records how far they got and says why the command fails.</summary>
-    /// <param name="write">Writes them, to the writer it is given alone.</param>
+    /// <summary>Writes the values to standard output, or records that it failed and says why the command fails.</summary>
+    /// <param name="write">Writes them, to the writer it is given alone, so nothing else that fails is taken for a value that did.</param>
     /// <returns><see cref="ExitCode.Success"/>, or <see cref="ExitCode.InternalError"/> once it failed.</returns>
     internal int Print(Action<TextWriter> write)
     {
-        using var output = new StartedWriter(_context.Stdout);
-
         try
         {
-            write(output);
-            output.Flush();
+            write(_context.Stdout);
+            _context.Stdout.Flush();
             return ExitCode.Success;
         }
         catch (IOException failure)
         {
-            if (output.HasStarted)
-            {
-                CutShort();
-            }
-            else
-            {
-                NotGiven();
-            }
-
-            _context.Refuse($"{_command}: could not write {(output.HasStarted ? "all of it " : string.Empty)}to standard output: {failure.Message}");
+            Failed();
+            _context.Refuse($"{_command}: could not write to standard output: {failure.Message}");
             return ExitCode.InternalError;
         }
     }
 
-    /// <summary>Records that what the first lines say was given did not get out after all.</summary>
-    internal void NotGiven() => Add(line => line with { Decision = AuditDecision.Denied, Method = AuditMethod.Failed, Reason = $"not {line.Reason}, which failed" });
-
-    // Granted still: any of the values may have got out, so none is said not to have.
-    private void CutShort() => Add(line => line with { Method = AuditMethod.Failed, Reason = $"{line.Reason}, which failed partway, so it may be cut short or missing" });
-
-    private void Add(Func<AuditRecord, AuditRecord> said)
+    /// <summary>Records that giving the values failed. A failed write doesn't say how much of it was taken, so the line never says none was.</summary>
+    internal void Failed()
     {
-        if (_lines.Count > 0 && !TryAppend([.. _lines.Select(said)], out var error))
+        if (_lines.Count > 0 && !TryAppend([RequestRecords.TerminalReadsFailed(_lines)], out var error))
         {
-            _context.Stderr.WriteLine($"keypaste: the audit log still says it was given: {error}");
+            _context.Stderr.WriteLine($"keypaste: the audit log doesn't say that giving it failed: {error}");
         }
+    }
+
+    /// <summary>Signs this command's lines until disposed, for one that gives its value after the vault is closed.</summary>
+    /// <param name="context">Whose home holds the log.</param>
+    /// <param name="vault">The vault, still open.</param>
+    internal static IDisposable Signing(CliContext context, Vault vault)
+    {
+        var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
+        return VaultAuditSigning.WhileOpen(KeypasteHome.AuditPath(home), vault, VaultIdentity.Of(home, vault.Path));
     }
 
     private bool TryAppend(IReadOnlyList<AuditRecord> lines, out string error)

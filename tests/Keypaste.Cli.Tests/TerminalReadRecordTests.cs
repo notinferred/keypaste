@@ -39,6 +39,8 @@ public sealed class TerminalReadRecordTests : IDisposable
             var item = new EntryName("work", "GitHub");
             vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "GitHub", Username = _username, Password = _password });
             Assert.True(vault.SetFields(item, [new FieldWrite("Token", _token, Type: FieldType.Secret), new FieldWrite("Code", $"otpauth://totp/x?secret={_seed}", Type: FieldType.OneTimeCode)]));
+            vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "Coded", Username = _username });
+            vault.SetFieldsUnchecked(new EntryName("work", "Coded"), [new FieldWrite("otp", $"otpauth://totp/x?secret={_seed}")]);
             ProjectVariables.Set(vault, "billing", "API_KEY", _apiKey);
             ProjectVariables.Set(vault, "billing", "DB_URL", _dbUrl);
             Assert.True(AuditCheckpoint.WriteNewKey(vault));
@@ -101,11 +103,11 @@ public sealed class TerminalReadRecordTests : IDisposable
 
     /// <summary>A field that is a reference is named as asked for, and then the field that supplied its value, as an agent's line names both.</summary>
     [Theory]
-    [InlineData("get work/Linked --reveal", "given to standard output [reference to work/GitHub › password]")]
-    [InlineData("get work/Linked --field TOKEN --reveal", "given to standard output [reference to work/GitHub › Token]")]
-    [InlineData("show work/Linked --reveal", "given to standard output [reference to work/GitHub › password]|given to standard output [reference to work/GitHub › Token]")]
-    [InlineData("project export linked --reveal --stdout", "given to standard output as TOKEN in linked/dev [reference to work/GitHub › Token]")]
-    public void A_value_reached_through_a_reference_names_the_field_that_supplied_it(string command, string reasons)
+    [InlineData("get work/Linked --reveal", _password, "giving to standard output [reference to work/GitHub › password]")]
+    [InlineData("get work/Linked --field TOKEN --reveal", _token, "giving to standard output [reference to work/GitHub › Token]")]
+    [InlineData("show work/Linked --reveal", _password + "|" + _token, "giving to standard output [reference to work/GitHub › password]|giving to standard output [reference to work/GitHub › Token]")]
+    [InlineData("project export linked --reveal --stdout", _token, "giving to standard output as TOKEN in linked/dev [reference to work/GitHub › Token]")]
+    public void A_value_reached_through_a_reference_names_the_field_that_supplied_it(string command, string given, string reasons)
     {
         using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
         {
@@ -119,7 +121,7 @@ public sealed class TerminalReadRecordTests : IDisposable
 
         _harness.AssertExit(ExitCode.Success, Run(command));
 
-        Assert.Contains(_token, command.Contains("--field", StringComparison.Ordinal) ? _harness.Out : _token, StringComparison.Ordinal);
+        Assert.All(new[] { _password, _token }, value => Assert.Equal(given.Split('|').Contains(value), _harness.Out.Contains(value, StringComparison.Ordinal)));
         Assert.Equal(reasons.Split('|').Order(StringComparer.Ordinal), Written("reason").Order(StringComparer.Ordinal));
         Assert.All(Lines(), line => Assert.Equal("work/Linked", line.Entry));
     }
@@ -203,20 +205,19 @@ public sealed class TerminalReadRecordTests : IDisposable
         Assert.False(File.Exists(LogPath));
     }
 
-    /// <summary>A line says a value was given, so when the copy or the file then fails, a second one under the same request says it wasn't.</summary>
+    /// <summary>A copy or a file that fails may have taken some of the value, so the log says that, once, and never that nothing was given.</summary>
     [Theory]
     [InlineData("get work/GitHub")]
+    [InlineData("get work/GitHub --json")]
     [InlineData("get work/GitHub --attachment source.txt -o {missing}")]
-    public void A_value_that_did_not_get_out_after_its_line_is_said_to_be_denied(string command)
+    [InlineData("project export billing {folder} --reveal --yes")]
+    public void A_copy_or_a_file_that_fails_is_said_to_have_failed(string command)
     {
         _harness.Clipboard.SetStatus = Clipboard.ClipboardStatus.NoDisplay;
 
         _harness.AssertExit(ExitCode.InternalError, Run(command));
 
-        var lines = Lines();
-        Assert.Equal([true, false], lines.Select(line => line.Granted));
-        Assert.Equal(lines[0].Request, lines[1].Request);
-        Assert.Equal((lines[0].Entry, lines[0].Field, "failed"), (lines[1].Entry, lines[1].Field, lines[1].Method));
+        AssertSaidToHaveFailed();
     }
 
     [Fact]
@@ -231,10 +232,7 @@ public sealed class TerminalReadRecordTests : IDisposable
         Assert.Matches(@"keypaste get\s+work/GitHub\s+granted\s+master-password", row);
     }
 
-    /// <summary>
-    /// Standard output that takes nothing gave no value, and the log says so. One that fails later may hold part of one, so the log
-    /// never says it wasn't given.
-    /// </summary>
+    /// <summary>A failed write or flush doesn't say how much was taken, so wherever output stops the log says the value may have been given.</summary>
     [Theory]
     [InlineData("get work/GitHub --reveal", 0)]
     [InlineData("get work/GitHub --reveal", 5)]
@@ -247,23 +245,72 @@ public sealed class TerminalReadRecordTests : IDisposable
     [InlineData("project export billing --reveal --stdout", 12)]
     [InlineData("project export billing --reveal --stdout --json", 0)]
     [InlineData("project export billing --reveal --stdout --json", 90)]
-    public void Output_that_fails_is_recorded_as_far_as_it_got(string command, int takes)
+    [InlineData("get work/GitHub --reveal", int.MaxValue)]
+    [InlineData("show work/GitHub --reveal --json", int.MaxValue)]
+    public void Output_that_fails_is_said_to_have_failed(string command, int takes)
     {
         using var output = new FailingWriter(takes);
         _harness.Prompt.Enqueue(_master);
 
         var exit = CliApp.Run([.. command.Split(' '), "--vault", _harness.VaultPath], _harness.NewContext(stdout: output));
 
-        Assert.Equal((ExitCode.InternalError, takes), (exit, output.Taken));
+        Assert.Equal(ExitCode.InternalError, exit);
         Assert.Contains("standard output", _harness.Err, StringComparison.Ordinal);
         Assert.All(_values, value => Assert.DoesNotContain(value, _harness.Err, StringComparison.OrdinalIgnoreCase));
-        var lines = Lines();
-        var given = lines.Count / 2;
-        Assert.All(lines.Take(given), line => Assert.Equal((true, "master-password"), (line.Granted, line.Method)));
-        Assert.All(lines.Skip(given), line => Assert.Equal((takes > 0, "failed"), (line.Granted, line.Method)));
-        Assert.Equal(lines.Take(given).Select(line => (line.Entry, line.Field)), lines.Skip(given).Select(line => (line.Entry, line.Field)));
-        Assert.Equal(takes == 0 ? [lines[0].Request] : [], StoppedReads.In(lines));
-        Assert.All(lines.Skip(given), line => Assert.Contains(takes == 0 ? "not given to standard output" : "may be cut short or missing", line.Reason, StringComparison.Ordinal));
+        AssertSaidToHaveFailed();
+    }
+
+    /// <summary>A note that can't be written after the values went out whole is no failure to give them.</summary>
+    [Fact]
+    public void A_note_that_fails_after_the_values_went_out_is_not_a_failure_to_give_them()
+    {
+        using var errors = new FailingNotes();
+        _harness.Prompt.Enqueue(_master);
+
+        var failure = Record.Exception(() => CliApp.Run(["show", "work/Coded", "--reveal", "--vault", _harness.VaultPath], _harness.NewContext(stderr: errors)));
+
+        Assert.True(errors.Failed, failure?.ToString());
+        Assert.Contains(_username, _harness.Out, StringComparison.Ordinal);
+        Assert.Equal(["master-password", "master-password"], Lines().Select(line => line.Method));
+    }
+
+    /// <summary>A reader keeps 200 characters of a reason, which a long source must not push its field out of, nor the words on a failure.</summary>
+    [Fact]
+    public void A_long_source_keeps_its_field_and_what_failed_readable()
+    {
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            var source = new EntryName(new string('g', 100), new string('t', 100));
+            vault.AddEntry(new VaultEntry { GroupPath = source.GroupPath, Title = source.Title, Password = _password });
+            vault.CreateEntry(
+                new VaultEntry { GroupPath = "work", Title = "Far", Password = FieldReferences.To(source with { Uuid = vault.EntryUuid(source) }, "password") }, [], []);
+            vault.Save();
+        }
+
+        _harness.Clipboard.SetStatus = Clipboard.ClipboardStatus.NoDisplay;
+        _harness.AssertExit(ExitCode.InternalError, Run("get work/Far"));
+        _harness.ResetOutput();
+
+        Assert.Matches("^giving to the clipboard .*reference to …g*[ /]t+ › password", Lines()[0].Reason);
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run("log", "--json"));
+        var shown = Assert.Single(JsonElement.Parse(_harness.Out).EnumerateArray());
+        Assert.Contains("› password", shown.GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.EndsWith("may have been given in part or whole", shown.GetProperty("reason").GetString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>The two lines are one event to whoever reads the log.</summary>
+    [Fact]
+    public void Keypaste_log_shows_a_value_that_failed_once()
+    {
+        _harness.Clipboard.SetStatus = Clipboard.ClipboardStatus.NoDisplay;
+        _harness.AssertExit(ExitCode.InternalError, Run("get work/GitHub"));
+        _harness.ResetOutput();
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run("log"));
+
+        Assert.StartsWith("1 record in", _harness.Out, StringComparison.Ordinal);
+        Assert.Matches(@"keypaste get\s+work/GitHub\s+granted\s+failed", Assert.Single(_harness.Out.Split('\n'), line => line.Contains("keypaste get", StringComparison.Ordinal)));
     }
 
     private int Run(string command)
@@ -272,6 +319,7 @@ public sealed class TerminalReadRecordTests : IDisposable
         return _harness.Run([.. command.Split(' ').Select(word => word switch
         {
             "{saved}" => _saved,
+            "{folder}" => _harness.Directory,
             "{missing}" => Path.Combine(_harness.Directory, "missing", "saved.txt"),
             _ => word,
         }), .. new[] { "--vault", _harness.VaultPath }]);
@@ -288,6 +336,21 @@ public sealed class TerminalReadRecordTests : IDisposable
         return lines;
     }
 
+    /// <summary>Each value's line, then one more under their request, all signed.</summary>
+    private void AssertSaidToHaveFailed()
+    {
+        var lines = Lines();
+        Assert.True(lines.Count > 1);
+        Assert.All(lines.SkipLast(1), line => Assert.Equal((true, "master-password"), (line.Granted, line.Method)));
+        Assert.Equal((true, "failed"), (lines[^1].Granted, lines[^1].Method));
+        Assert.EndsWith("may have been given in part or whole", lines[^1].Reason, StringComparison.Ordinal);
+        Assert.Equal(lines.Count == 2 ? (lines[0].Entry, lines[0].Field) : (string.Empty, string.Empty), (lines[^1].Entry, lines[^1].Field));
+        Assert.NotEmpty(lines[0].Request);
+        Assert.Single(lines.Select(line => line.Request).Distinct(StringComparer.Ordinal));
+        Assert.Empty(StoppedReads.In(lines));
+        AssertSigned(lines.Count);
+    }
+
     private void AssertNothingGiven(string command)
     {
         _harness.AssertExit(ExitCode.InternalError, Run(command));
@@ -299,22 +362,41 @@ public sealed class TerminalReadRecordTests : IDisposable
         Assert.Contains("nothing was given", _harness.Err, StringComparison.Ordinal);
     }
 
-    /// <summary>A full disk behind standard output: it takes so many characters and no more.</summary>
+    /// <summary>Standard error that fails on the note about a one-time code.</summary>
+    private sealed class FailingNotes : StringWriter
+    {
+        internal bool Failed { get; private set; }
+
+        public override void WriteLine(string? value)
+        {
+            if (value?.Contains("current one-time code", StringComparison.Ordinal) == true)
+            {
+                Failed = true;
+                throw new IOException("No space left on device");
+            }
+
+            base.WriteLine(value);
+        }
+    }
+
+    /// <summary>A full disk behind standard output: it takes so many characters and no more, and never a flush.</summary>
     private sealed class FailingWriter(int takes) : TextWriter
     {
-        internal int Taken { get; private set; }
+        private int _taken;
 
         public override System.Text.Encoding Encoding => System.Text.Encoding.UTF8;
 
         public override void Write(char value)
         {
-            if (Taken == takes)
+            if (_taken == takes)
             {
                 throw new IOException("No space left on device");
             }
 
-            Taken++;
+            _taken++;
         }
+
+        public override void Flush() => throw new IOException("No space left on device");
     }
 
     private void AssertSigned(int count)

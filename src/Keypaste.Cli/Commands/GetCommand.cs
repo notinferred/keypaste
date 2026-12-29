@@ -116,6 +116,7 @@ internal static class GetCommand
         var named = totp ? CredentialFields.Totp : field ?? "password";
 
         GivenRecord? record = null;
+        IDisposable? signing = null;
 
         // The vault is closed and the master password zeroed before the value is printed or the clipboard wait starts.
         return VaultSession.OpenThen<Given>(
@@ -132,10 +133,18 @@ internal static class GetCommand
                 }
 
                 record = GivenRecord.Write(context, _verb, vault, reveal ? GivenRecord.ToOutput : GivenRecord.ToClipboard, read.Value);
-                return record is null ? (ExitCode.InternalError, null) : (exit, read);
+
+                if (record is null)
+                {
+                    return (ExitCode.InternalError, null);
+                }
+
+                signing = GivenRecord.Signing(context, vault);
+                return (exit, read);
             },
             given =>
             {
+                using var signed = signing;
                 var secret = given.Value.GivenBy(record!);
 
                 if (reveal && json)
@@ -154,21 +163,25 @@ internal static class GetCommand
                 }
 
                 // Written once the value is on the clipboard and before the wait to clear it, so a script reads it at once.
-                return Copy(context, secret, timeout, record!.NotGiven, () => EditJson.Write(context, json, ExitCode.Success, writer =>
+                return Copy(context, secret, timeout, record!.Failed, () =>
                 {
-                    writer.WriteString("item", entryPath);
-                    WriteField(writer, named, given);
-                    writer.WriteBoolean("copied", true);
+                    signed!.Dispose();
+                    EditJson.Write(context, json, ExitCode.Success, writer =>
+                    {
+                        writer.WriteString("item", entryPath);
+                        WriteField(writer, named, given);
+                        writer.WriteBoolean("copied", true);
 
-                    if (timeout == 0)
-                    {
-                        writer.WriteNull("clears_after_seconds");
-                    }
-                    else
-                    {
-                        writer.WriteNumber("clears_after_seconds", timeout);
-                    }
-                }));
+                        if (timeout == 0)
+                        {
+                            writer.WriteNull("clears_after_seconds");
+                        }
+                        else
+                        {
+                            writer.WriteNumber("clears_after_seconds", timeout);
+                        }
+                    });
+                });
             });
     }
 
@@ -317,7 +330,7 @@ internal static class GetCommand
 
             if (saved != AttachmentSaveOutcome.Saved)
             {
-                record.NotGiven();
+                record.Failed();
             }
 
             switch (saved)

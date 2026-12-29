@@ -685,10 +685,10 @@ public static class RequestRecords
     /// <summary>The lines of the values a command gives out of a vault it opened itself: one per field, under one request, never a value.</summary>
     /// <param name="command">The command, as <c>keypaste get</c>.</param>
     /// <param name="open">The open vault, which says which item each name is.</param>
-    /// <param name="given">Each field given: its item, its name, keypaste's own words on where it went, and for a reference the field that supplied the value (<see cref="FollowedReference.Shown"/>).</param>
+    /// <param name="given">Each field given: its item, its name, keypaste's own words on where it went, and for a reference the field that supplied the value (<see cref="FollowedReference.Reached"/>).</param>
     /// <param name="vault">The vault's identity key.</param>
     /// <returns>One record per field, to append together before any value leaves.</returns>
-    public static IReadOnlyList<AuditRecord> TerminalReads(string command, Vault open, IReadOnlyList<(EntryName Item, string Field, string Reason, string? Source)> given, string vault)
+    public static IReadOnlyList<AuditRecord> TerminalReads(string command, Vault open, IReadOnlyList<(EntryName Item, string Field, string Reason, ReferenceSource? Source)> given, string vault)
     {
         ArgumentNullException.ThrowIfNull(open);
         ArgumentNullException.ThrowIfNull(given);
@@ -711,10 +711,50 @@ public static class RequestRecords
                 },
                 Decision = AuditDecision.Granted,
                 Method = AuditMethod.MasterPassword,
-                Reason = EntryNameSanitizer.SanitizeProse(each.Reason, AuditArgs.ReasonExcerptLength).Text + (each.Source is null ? string.Empty : $" [reference to {each.Source}]"),
+                Reason = Sourced(each.Reason, each.Source),
                 Vault = vault,
             }),
         ];
+    }
+
+    /// <summary>The one line after those of <see cref="TerminalReads"/> when giving then failed, naming the item only when they are of one value.</summary>
+    /// <param name="given">The lines, at least one.</param>
+    /// <returns>The record to append: granted still, since nobody refused it, and never that nothing was given.</returns>
+    public static AuditRecord TerminalReadsFailed(IReadOnlyList<AuditRecord> given)
+    {
+        ArgumentNullException.ThrowIfNull(given);
+
+        return given[0] with
+        {
+            Args = given.Count == 1 ? given[0].Args : AuditArgs.None,
+            Method = AuditMethod.Failed,
+            Reason = given.Count == 1
+                ? "giving it failed, and it may have been given in part or whole"
+                : "giving these failed, and any of them may have been given in part or whole",
+        };
+    }
+
+    // A reader keeps so much of a reason, so a long source loses the start of its path, never its field.
+    private static string Sourced(string reason, ReferenceSource? source)
+    {
+        if (source is null)
+        {
+            return EntryNameSanitizer.SanitizeProse(reason, AuditArgs.ReasonExcerptLength).Text;
+        }
+
+        const string opening = " [reference to ";
+        var field = $" › {EntryNameSanitizer.Sanitize(source.Field).Text}]";
+        var words = EntryNameSanitizer.SanitizeProse(reason, AuditArgs.ReasonExcerptLength - opening.Length - field.Length - 1).Text;
+        var path = EntryName.Shown(source.Item);
+        var room = AuditArgs.ReasonExcerptLength - words.Length - opening.Length - field.Length;
+
+        if (path.Length > room)
+        {
+            var end = path[^(room - 1)..];
+            path = $"…{(end.Length > 0 && char.IsLowSurrogate(end[0]) ? end[1..] : end)}";
+        }
+
+        return $"{words}{opening}{path}{field}";
     }
 
     /// <summary>The line for a merge of another program's save that the vault's holder saved.</summary>

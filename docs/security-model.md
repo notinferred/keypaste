@@ -44,7 +44,7 @@ Keep your [unlock methods](help/unlock-your-vault.md) safe. Backups need the fac
 
 ## The activity log
 
-[Activity](audit-log.md) records who asked, what they asked for and the decision locally. It omits released values, but an agent's reason or command can contain secrets. A command opening the vault itself logs each value before giving it, but can list names without a record. Some browser checks, such as whether a site has a code, leave no line.
+[Activity](audit-log.md) records who asked, what they asked for and the decision locally. It omits released values, but an agent's reason or command can contain secrets. A command opening the vault itself logs each value before giving it, or the item once when it shares it, but can list names without a record. Some browser checks, such as whether a site has a code, leave no line.
 
 You choose how long to keep activity, a year by default. After 30 days, lookups become daily summaries. The vault keeps a checkpoint for the log. If verification fails, a save can leave that checkpoint unchanged. Anyone who can write the log can cut off later entries undetected by that checkpoint.
 

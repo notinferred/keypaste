@@ -26,7 +26,7 @@ internal sealed class VaultValue<T>(T value, params IReadOnlyList<ValueField> fi
 /// <param name="Name">Its name, as a request names it.</param>
 /// <param name="More">Anything more keypaste says of it.</param>
 /// <param name="Source">The field that supplied the value, for one that is a reference.</param>
-internal readonly record struct ValueField(EntryName Item, string Name, string? More = null, string? Source = null);
+internal readonly record struct ValueField(EntryName Item, string Name, string? More = null, ReferenceSource? Source = null);
 
 /// <summary>What the log is told of a value before it is given.</summary>
 internal interface IVaultValue
@@ -64,7 +64,7 @@ internal static class VaultValues
 
     /// <summary>What a field that is a reference gives a terminal, or null with why it gives nothing.</summary>
     internal static VaultValue<string>? Followed(FollowedReference followed, EntryName item, string field, TimeProvider clock, out string refusal) =>
-        FieldRelease.ForTerminal(followed, clock.GetUtcNow(), out refusal) is { } value ? new(value, new ValueField(item, field, Source: followed.Shown)) : null;
+        FieldRelease.ForTerminal(followed, clock.GetUtcNow(), out refusal) is { } value ? new(value, new ValueField(item, field, Source: followed.Reached)) : null;
 
     /// <summary>The current one-time code of one of an item's fields, or of the item itself when none is named, or null with why it can't be computed.</summary>
     internal static VaultValue<string>? Code(Vault vault, EntryName item, string? field, TimeProvider clock, out string? refusal)
@@ -90,7 +90,7 @@ internal static class VaultValues
         }
 
         (notes, error) = (text.Notes, string.Empty);
-        return new(text, [.. listing.Sources.Select(source => new ValueField(source.HeldBy, source.Field, $" as {source.Key} in {environment}", vault.FollowReference(source.HeldBy, source.Field)?.Shown))]);
+        return new(text, [.. listing.Sources.Select(source => new ValueField(source.HeldBy, source.Field, $" as {source.Key} in {environment}", vault.FollowReference(source.HeldBy, source.Field)?.Reached))]);
     }
 
     /// <summary>An attachment an item holds, by its name.</summary>

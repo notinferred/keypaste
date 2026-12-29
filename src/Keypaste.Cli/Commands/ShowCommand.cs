@@ -60,7 +60,9 @@ internal static class ShowCommand
                 return ExitCode.InternalError;
             }
 
-            return record.Print(output =>
+            IReadOnlyList<string> notes = [];
+
+            var exit = record.Print(output =>
             {
                 if (json)
                 {
@@ -68,9 +70,19 @@ internal static class ShowCommand
                 }
                 else
                 {
-                    WriteText(output, context, entry, tags, fields, record, attachments, reveal);
+                    notes = WriteText(output, context, entry, tags, fields, record, attachments, reveal);
                 }
             });
+
+            if (exit == ExitCode.Success)
+            {
+                foreach (var note in notes)
+                {
+                    context.Stderr.WriteLine(note);
+                }
+            }
+
+            return exit;
         });
     }
 
@@ -194,7 +206,8 @@ internal static class ShowCommand
         });
     }
 
-    private static void WriteText(TextWriter writer, CliContext context, VaultEntry entry, IReadOnlyList<string> tags, List<ShownField> fields, GivenRecord record, IReadOnlyList<EntryAttachment> attachments, bool reveal)
+    /// <returns>What standard error is told once all of it is out.</returns>
+    private static List<string> WriteText(TextWriter writer, CliContext context, VaultEntry entry, IReadOnlyList<string> tags, List<ShownField> fields, GivenRecord record, IReadOnlyList<EntryAttachment> attachments, bool reveal)
     {
         var style = context.ConsoleStyle;
 
@@ -252,24 +265,28 @@ internal static class ShowCommand
             }
         }
 
+        var notes = new List<string>();
+
         if (namesAltered)
         {
-            context.Stderr.WriteLine("note: a displayed name is not what the vault holds. Use --json to see it.");
+            notes.Add("note: a displayed name is not what the vault holds. Use --json to see it.");
         }
 
         if (valuesAltered)
         {
-            context.Stderr.WriteLine("note: a displayed value is not what the vault holds. Use --json --reveal to see it.");
+            notes.Add("note: a displayed value is not what the vault holds. Use --json --reveal to see it.");
         }
 
         if (!reveal && fields.Count > 0)
         {
-            context.Stderr.WriteLine(style.Paint(context.Stderr, Tone.Muted, "values are hidden; --reveal prints them"));
+            notes.Add(style.Paint(context.Stderr, Tone.Muted, "values are hidden; --reveal prints them"));
         }
 
         if (fields.Any(field => field.Custom is null && field.Name == CredentialFields.Totp))
         {
-            context.Stderr.WriteLine(style.Paint(context.Stderr, Tone.Muted, $"keypaste get {shownPath} totp gives the current one-time code"));
+            notes.Add(style.Paint(context.Stderr, Tone.Muted, $"keypaste get {shownPath} totp gives the current one-time code"));
         }
+
+        return notes;
     }
 }

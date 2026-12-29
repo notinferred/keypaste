@@ -94,25 +94,14 @@ public sealed class LogRowTests
         Assert.Equal(("keypaste get", "Used Token from GitHub · Allowed", false), (row.Actor, row.Sentence, row.ByAgent));
     }
 
-    /// <summary>One the command then couldn't give, such as a clipboard that refused it, was asked for and not used.</summary>
+    /// <summary>One the command then failed to give may have given none of it, so it is said to be asked for, and that it may have been given.</summary>
     [Fact]
     public void A_commands_read_that_failed_is_not_worded_as_a_use()
     {
-        var read = Entry("request_credential", "granted", "master-password") with { NamesActor = true, RecordedActor = AuditActor.Terminal, Client = "keypaste get", Entry = "work/GitHub", Field = "Token", Request = "0000000000000001" };
-        var failed = read with { Decision = "denied", Method = "failed" };
+        var failed = Entry("request_credential", "granted", "failed") with { NamesActor = true, RecordedActor = AuditActor.Terminal, Client = "keypaste get", Entry = "work/GitHub", Field = "Token", Request = "0000000000000001" };
 
-        Assert.Equal("Asked for ", LogRow.From(read, true, new UtcClock(_now), stopped: StoppedReads.In([read, failed]).Contains(read.Request)).Verb);
-        Assert.False(StoppedReads.IsStop(failed with { RecordedActor = AuditActor.Agent }));
-    }
-
-    /// <summary>One whose output failed partway may have given some of it, so it stays a use and says so.</summary>
-    [Fact]
-    public void A_commands_read_that_was_cut_short_stays_a_use()
-    {
-        var cut = Entry("request_credential", "granted", "failed") with { NamesActor = true, RecordedActor = AuditActor.Terminal, Client = "keypaste get", Entry = "work/GitHub", Field = "Token" };
-
-        Assert.False(StoppedReads.IsStop(cut));
-        Assert.Equal("Used Token from GitHub · May be only part of it", Row(cut).Sentence);
+        Assert.Equal("Asked for Token from GitHub · Failed, may have been given", Row(failed).Sentence);
+        Assert.False(StoppedReads.IsStop(failed));
     }
 
     // Name both vaults so a set that used a file from another vault can be traced.

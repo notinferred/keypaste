@@ -366,7 +366,7 @@ internal static class ProjectExportCommand
 
         if (!DotEnvFile.TryWrite(targetPath, file.GivenBy(written).Utf8.Span, force, out var writeError))
         {
-            written.NotGiven();
+            written.Failed();
             context.Refuse($"keypaste project export: could not write '{targetPath}': {writeError}");
             return ExitCode.InternalError;
         }
