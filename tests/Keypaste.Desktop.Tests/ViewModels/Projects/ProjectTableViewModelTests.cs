@@ -495,11 +495,11 @@ public sealed class ProjectTableViewModelTests : IDisposable
         Assert.Null(on.Problem);
     }
 
-    /// <summary>One of the project's own items and a login both gave the key, and the person picked one. Written again, the key would answer without the clash or the pick, so no Undo is offered and the notice says why.</summary>
+    /// <summary>One of the project's own items and a login both gave the key, and the person picked one. Undo brings both back as themselves, so the pick holds again.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task A_key_its_own_item_and_a_login_gave_offers_no_Undo_and_says_why(bool picksOwn)
+    public async Task Undo_puts_back_an_own_item_and_a_login_that_both_gave_a_key(bool picksOwn)
     {
         using var on = new TableFixture(seed: vault =>
         {
@@ -507,7 +507,30 @@ public sealed class ProjectTableViewModelTests : IDisposable
             var own = vault.ReadEnvSnapshot().Entries.Single(entry => entry.IsTaggedInto("shopfront", "prod") && entry.FieldNames.Contains("SESSION_SECRET") && entry.Name.Title != "Resend");
             Assert.True(ProjectRecords.Pick(vault, "shopfront", "prod", picksOwn ? own.Name with { Uuid = own.Uuid } : ProjectTableSample.Resend, "SESSION_SECRET"));
         });
-        Assert.Equal(picksOwn ? "made-up-session-shared" : "made-up-mail", on.Saved("SESSION_SECRET", "prod"));
+        var picked = picksOwn ? "made-up-session-shared" : "made-up-mail";
+        var before = Project(on);
+        Assert.Equal(picked, on.Saved("SESSION_SECRET", "prod"));
+        on.Table.RemoveKey(on.Table.Find("SESSION_SECRET")!);
+
+        Assert.True(await on.Table.SaveAllAsync());
+
+        await on.UndoAsync(() => on.Table.Find("SESSION_SECRET")?["prod"].HasValue == true);
+
+        Assert.Equal(before, Project(on));
+        Assert.Equal(picked, on.Saved("SESSION_SECRET", "prod"));
+        Assert.Null(on.Problem);
+    }
+
+    /// <summary>An item too large for its history can't have a removed field back as it was, and written again the key would answer without the clash, so no Undo is offered and the notice says why.</summary>
+    [Fact]
+    public async Task A_key_several_items_gave_offers_no_Undo_where_one_cannot_come_back()
+    {
+        using var on = new TableFixture(seed: vault =>
+        {
+            TagResend(vault, "SESSION_SECRET");
+            var own = vault.ReadEnvSnapshot().Entries.Single(entry => entry.IsTaggedInto("shopfront", "prod") && entry.FieldNames.Contains("SESSION_SECRET") && entry.Name.Title != "Resend");
+            TooLargeForHistory.Make(vault, own.Name with { Uuid = own.Uuid });
+        });
         on.Table.RemoveKey(on.Table.Find("SESSION_SECRET")!);
 
         Assert.True(await on.Table.SaveAllAsync());
@@ -634,7 +657,78 @@ public sealed class ProjectTableViewModelTests : IDisposable
         await on.Session.WritingAsync(() => true);
 
         Assert.Equal(own ? "made-up-shared" : replacement, on.Saved("SHARED_TOKEN", "prod"));
-        Assert.Equal(own ? null : "Undo couldn't put all of SHARED_TOKEN back. The project's values were changed after that save.", on.Problem);
+        Assert.Equal(own ? "SHARED_TOKEN is back in a new item. It lost its field type and what you set for agents on the old item, so set those again." : "Undo couldn't put all of SHARED_TOKEN back. The project's values were changed after that save.", on.Problem);
+    }
+
+    /// <summary>Undo brings a removed value back in the item it was in: same ID, which a Never for that item names, and same type. Where the item is gone for good, it says what is lost.</summary>
+    [Theory]
+    [InlineData("the key", "one environment")]
+    [InlineData("the value", "one environment")]
+    [InlineData("the key", "two environments")]
+    [InlineData("the key", "other things in the item")]
+    [InlineData("the key", "two environments and other things in the item")]
+    [InlineData("the key", "deleted for good since")]
+    public async Task Undo_brings_a_removed_value_back_in_its_own_item(string removed, string holding)
+    {
+        var item = new EntryName(EnvConvention.GroupPath("shopfront"), "LOGIN_CODE");
+        var isShared = holding.StartsWith("two", StringComparison.Ordinal);
+        using var on = new TableFixture(seed: vault =>
+        {
+            vault.CreateVariableItem(item, _prodTag, new FieldWrite("LOGIN_CODE", _setupKey, Type: FieldType.OneTimeCode));
+
+            if (holding.EndsWith("other things in the item", StringComparison.Ordinal))
+            {
+                Assert.True(vault.SetFields(item, [new FieldWrite("LOGIN_REGION", "made-up-region")]));
+            }
+
+            if (isShared)
+            {
+                Assert.True(vault.AddTag(item, "env:shopfront"));
+            }
+        });
+        var before = Project(on);
+        var held = Held();
+        Assert.Equal(FieldType.OneTimeCode, held.Type);
+
+        if (removed == "the key")
+        {
+            on.Table.RemoveKey(on.Table.Find("LOGIN_CODE")!);
+        }
+        else
+        {
+            on.Table.Clear(on.Cell("LOGIN_CODE", "prod"));
+        }
+
+        Assert.True(await on.Table.SaveAllAsync());
+        Assert.Null(on.Saved("LOGIN_CODE", "prod"));
+        var isGone = holding == "deleted for good since";
+
+        if (isGone)
+        {
+            Assert.True((await on.Session.WriteAsync(vault => vault.PurgeRecycled(vault.ReadRecycled().Single(entry => entry.Title == "LOGIN_CODE").Id), purged => purged)).Value);
+        }
+
+        await on.UndoAsync(() => on.Table.Find("LOGIN_CODE")?["prod"].HasValue == true);
+
+        Assert.Equal(_setupKey, on.Saved("LOGIN_CODE", "prod"));
+        Assert.Equal(isShared ? _setupKey : null, on.Saved("LOGIN_CODE", "dev"));
+        Assert.Equal(before, Project(on));
+
+        if (isGone)
+        {
+            Assert.NotEqual(held.Uuid, Held().Uuid);
+            Assert.Equal("LOGIN_CODE is back in a new item. It lost its field type and what you set for agents on the old item, so set those again.", on.Problem);
+            return;
+        }
+
+        Assert.Equal(held, Held());
+        Assert.Null(on.Problem);
+
+        (string? Uuid, FieldType Type) Held()
+        {
+            using var read = on.Session.Read();
+            return (read.Vault!.EntryUuid(item), read.Vault.TypeOfCustom(item, "LOGIN_CODE"));
+        }
     }
 
     private static void UseStripe(TableFixture on, string key) =>

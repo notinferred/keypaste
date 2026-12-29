@@ -941,6 +941,7 @@
   <data name="UseTheSecureAddress" xml:space="preserve"><value>Use the secure address</value></data>
   <data name="AddressChangedSince" xml:space="preserve"><value>The address changed since, so nothing was changed here.</value></data>
   <data name="UndoLeftValue" xml:space="preserve"><value>Undo couldn't put all of {0} back. The project's values were changed after that save.</value></data>
+  <data name="UndoRecreatedValue" xml:space="preserve"><value>{0} is back in a new item. It lost its field type and what you set for agents on the old item, so set those again.</value></data>
   <data name="CantBeUndoneValue" xml:space="preserve"><value>This can't be undone: several items gave {0} its value.</value></data>
   <data name="DatabaseUrlBreaks" xml:space="preserve"><value>The user or password holds a character such as @, : or / that DATABASE_URL takes only percent-encoded, so the URL that leaves keypaste won't work. Change the password, or write DATABASE_URL with that value encoded.</value></data>
   <data name="UsersOnThisServer" xml:space="preserve"><value>Users on this server</value></data>

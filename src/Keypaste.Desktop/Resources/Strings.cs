@@ -1715,6 +1715,7 @@ public static class Strings
     public static string Undo => Manager.GetString("Undo", CultureInfo.CurrentUICulture)!;
     public static string UndoKeyValue => Manager.GetString("UndoKeyValue", CultureInfo.CurrentUICulture)!;
     public static string UndoLeftValue => Manager.GetString("UndoLeftValue", CultureInfo.CurrentUICulture)!;
+    public static string UndoRecreatedValue => Manager.GetString("UndoRecreatedValue", CultureInfo.CurrentUICulture)!;
     public static string UninstallKeypaste => Manager.GetString("UninstallKeypaste", CultureInfo.CurrentUICulture)!;
     public static string UninstallKeypasteEllipsis => Manager.GetString("UninstallKeypasteEllipsis", CultureInfo.CurrentUICulture)!;
     public static string Unlink => Manager.GetString("Unlink", CultureInfo.CurrentUICulture)!;

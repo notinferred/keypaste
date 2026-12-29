@@ -15,6 +15,9 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
     /// <summary>What writes the value again where the item this puts back no longer holds it, or null where the value was a login's.</summary>
     private HeldChange? Instead { get; init; }
 
+    /// <summary>Whether it writes a value whose own item can't come back, so its field's type and what was set for agents on that item don't either.</summary>
+    internal bool Recreates { get; private set; }
+
     /// <summary>A change that writes a value, held as every typed secret is.</summary>
     internal static HeldChange Writing(ProjectTableChange shape, string value, ClipboardCountdown clipboard)
     {
@@ -84,7 +87,7 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
         standing.RemoveAll(change => change.Shape.Kind == ProjectTableChangeKind.RemoveKey && !TakesAllOf(change.Shape.Key));
 
         // Each cell that can't take its item back stays whole, which can leave another of that item's cells unable to.
-        while (standing.Find(change => change.Shape.Kind == ProjectTableChangeKind.ReturnLogin && !ProjectTableEdit.CanReturn(vault, project, change.Shape, [.. standing.Select(each => each.Shape).Where(shape => shape.Kind == ProjectTableChangeKind.ReturnLogin)])) is { } blocked)
+        while (standing.Find(change => IsReturn(change.Shape) && !ProjectTableEdit.CanReturn(vault, project, change.Shape, [.. standing.Select(each => each.Shape).Where(IsReturn)])) is { } blocked)
         {
             var at = standing.FindIndex(change => change.IsOfCell(blocked.Shape.Key, blocked.Shape.Environment));
             standing.RemoveAll(change => change.IsOfCell(blocked.Shape.Key, blocked.Shape.Environment));
@@ -102,6 +105,8 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
         clashing = [.. clashes];
         return standing;
 
+        static bool IsReturn(ProjectTableChange shape) => shape.Kind is ProjectTableChangeKind.ReturnLogin or ProjectTableChangeKind.ReturnItem;
+
         // A key the save added goes only with all its values, one given to it since stays.
         bool TakesAllOf(string key) =>
             table.Keys.Where(held => held.Name == key).SelectMany(held => held.Cells).Where(cell => cell.HasValue)
@@ -115,8 +120,8 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
     private bool IsUnread { get; init; }
 
     /// <summary>
-    /// Has what takes a save back follow what the save took out: an item that left whole comes back by its tag, and a value held by one item is
-    /// written again. A key several items gave, not all of which left whole, can't be put back as it was.
+    /// Has what takes a save back follow what the save took out: an item comes back as itself, by its tag, from the recycle bin or with its removed
+    /// field, and a value whose one item can't is written again. A key several items gave, not all of which can come back, can't be put back as it was.
     /// </summary>
     /// <param name="undo">What <see cref="Reversing"/> read before the save, which this takes over.</param>
     /// <param name="taken">What the save took out.</param>
@@ -130,7 +135,7 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
         {
             var from = change.RestoresCell ? taken.Where(item => change.IsOfCell(item.Key, item.Environment)).ToList() : [];
 
-            if (from.Count > 0 && from.TrueForAll(item => item.Tag is not null))
+            if (from.Count > 0 && from.TrueForAll(item => item.CanReturn))
             {
                 following.Add(new(new ProjectTableChange(ProjectTableChangeKind.RemoveValue, change.Shape.Key, change.Shape.Environment)));
                 var instead = from.Count == 1 && change.Value is not null ? change : null;
@@ -139,6 +144,10 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
                 if (instead is null)
                 {
                     change.Dispose();
+                }
+                else
+                {
+                    instead.Recreates = true;
                 }
 
                 continue;
@@ -149,6 +158,7 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
                 unable.Add(change.Shape.Key);
             }
 
+            change.Recreates = from.Count > 0;
             following.Add(change);
         }
 

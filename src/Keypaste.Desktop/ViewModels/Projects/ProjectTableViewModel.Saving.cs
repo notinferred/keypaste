@@ -341,7 +341,7 @@ internal sealed partial class ProjectTableViewModel
         await RenamedAsync().ConfigureAwait(true);
         var project = Project;
         IReadOnlyList<HeldChange> undo = [];
-        IReadOnlyList<string> stuck = [], left = [];
+        IReadOnlyList<string> stuck = [], left = [], recreated = [];
         var clipboard = _clipboard;
         _undoRefused = null;
 
@@ -352,6 +352,8 @@ internal sealed partial class ProjectTableViewModel
                 vault =>
                 {
                     var standing = HeldChange.Standing(vault, project, changes, out left);
+
+                    recreated = [.. standing.Where(change => change.Recreates).Select(change => change.Shape.Key).Distinct(StringComparer.Ordinal)];
 
                     if (standing.Count == 0)
                     {
@@ -374,7 +376,8 @@ internal sealed partial class ProjectTableViewModel
             }
 
             var notGiven = await GiveToAgentsHereAsync(changes.Where(change => change.Shape.Kind == ProjectTableChangeKind.MarkNotSecret).Select(change => change.Shape.Key).ToHashSet(StringComparer.Ordinal)).ConfigureAwait(true);
-            _actions.Report(notGiven ?? (left.Count > 0 ? UseText.UndoLeft([.. left.Select(ShownKey)]) : null));
+            string[] lost = [.. left.Count > 0 ? [UseText.UndoLeft([.. left.Select(ShownKey)])] : (string[])[], .. recreated.Count > 0 ? [UseText.UndoRecreated([.. recreated.Select(ShownKey)])] : (string[])[]];
+            _actions.Report(notGiven ?? (lost.Length > 0 ? string.Join(' ', lost) : null));
             _undoRefused = stuck.Count > 0 ? UseText.CantBeUndone([.. stuck.Select(ShownKey)]) : null;
             var saved = undo;
             undo = [];

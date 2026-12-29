@@ -34,6 +34,9 @@ public enum ProjectTableChangeKind
 
     /// <summary>Puts a login back in an environment it was taken out of, by the tag it had there.</summary>
     ReturnLogin = 9,
+
+    /// <summary>Brings back a removed value in its own item, from the recycle bin or with its field, so its type and what is set for agents on it come too.</summary>
+    ReturnItem = 10,
 }
 
 /// <summary>One change to a project's table.</summary>
@@ -47,6 +50,9 @@ public sealed record ProjectTableChange(ProjectTableChangeKind Kind, string Key,
     /// <summary>The tag a <see cref="ProjectTableChangeKind.ReturnLogin"/> puts back, spelled as the login had it.</summary>
     public string? Tag { get; init; }
 
+    /// <summary>What a <see cref="ProjectTableChangeKind.ReturnItem"/> takes back.</summary>
+    internal ProjectRemoval? Removal { get; init; }
+
     /// <summary>What it is about, never the value.</summary>
     /// <returns>The change in words.</returns>
     public override string ToString() => $"{Kind} {Key} {Environment}";
@@ -56,13 +62,25 @@ public sealed record ProjectTableChange(ProjectTableChangeKind Kind, string Key,
 /// <param name="Key">The key.</param>
 /// <param name="Environment">The environment.</param>
 /// <param name="From">The item and its field.</param>
-/// <param name="Tag">The tag that put the item there, spelled as it had it, when the item stays whole outside; null when its value was removed.</param>
+/// <param name="Tag">The tag that put the item there, spelled as it had it, when the item left by it; null when its value was removed there.</param>
 public sealed record ProjectTaken(string Key, string Environment, ProjectLogin From, string? Tag)
 {
-    /// <summary>What puts the item back by its tag.</summary>
+    /// <summary>What brings a removed value back in its own item, or null when it left by its tag or nothing kept it.</summary>
+    internal ProjectRemoval? Removal { get; init; }
+
+    /// <summary>Whether the item itself can come back, with its field's type and what is set for agents on it.</summary>
+    public bool CanReturn => Tag is not null || Removal is not null;
+
+    /// <summary>What puts the item back, by its tag or with its removed value.</summary>
     /// <returns>The change.</returns>
-    public ProjectTableChange Return() => new(ProjectTableChangeKind.ReturnLogin, Key, Environment, Login: From) { Tag = Tag };
+    public ProjectTableChange Return() => new(Tag is null ? ProjectTableChangeKind.ReturnItem : ProjectTableChangeKind.ReturnLogin, Key, Environment, Login: From) { Tag = Tag, Removal = Removal };
 }
+
+/// <summary>How a value left the vault: its item is in the recycle bin, or stayed without the field.</summary>
+/// <param name="Recycled">The item in the bin, or null when it stayed.</param>
+/// <param name="Found">The field before it was removed, or null for an item in the bin.</param>
+/// <param name="Left">The item once it was, or null for an item in the bin.</param>
+internal sealed record ProjectRemoval(RecycledEntryId? Recycled, FieldState? Found = null, FieldState? Left = null);
 
 /// <summary>Writes the changes made in a project's table, all in one edit of the vault.</summary>
 /// <remarks>
@@ -146,6 +164,11 @@ public static class ProjectTableEdit
                 case ProjectTableChangeKind.ReturnLogin:
                     returning.Add(change);
                     break;
+
+                case ProjectTableChangeKind.ReturnItem:
+                    removed.Add(change.Key);
+                    PutBack(vault, change);
+                    break;
             }
         }
 
@@ -202,7 +225,7 @@ public static class ProjectTableEdit
         ArgumentNullException.ThrowIfNull(change);
         ArgumentNullException.ThrowIfNull(returning);
 
-        return StandIns(vault, project, change, returning) is not null;
+        return change.Kind == ProjectTableChangeKind.ReturnItem ? CanPutBack(vault, change) : StandIns(vault, project, change, returning) is not null;
     }
 
     private static List<string> EnvironmentsOf(EnvSnapshot snapshot, string project) => [.. ProjectCatalog.Read(snapshot).Find(project)?.Environments.Select(environment => environment.Name) ?? []];
@@ -325,18 +348,41 @@ public static class ProjectTableEdit
                 continue;
             }
 
-            taking.Remove(member, environment);
-
             if (new EnvStore(vault).LeavesNothing(snapshot, member.Entry, item, member.Field))
             {
-                vault.RemoveEntry(item);
+                vault.RemoveEntry(item, out var recycled);
+                taking.Remove(member, environment, new ProjectRemoval(recycled));
             }
             else
             {
+                var isKept = vault.KeepsNextRevision(item);
+                var found = vault.ReadFieldState(item, member.Field);
                 vault.RemoveField(item, member.Field);
+                taking.Remove(member, environment, isKept ? new ProjectRemoval(null, found, vault.ReadFieldState(item, member.Field)) : null);
             }
         }
     }
+
+    private static bool CanPutBack(Vault vault, ProjectTableChange change) => change.Removal switch
+    {
+        { Recycled: { } recycled } => vault.FindRecycled(recycled) is not null,
+        _ => vault.Fields(change.Login!.Item) is { } fields && !fields.Any(field => string.Equals(field.Name, change.Login.Field, StringComparison.Ordinal)),
+    };
+
+    private static void PutBack(Vault vault, ProjectTableChange change)
+    {
+        if (!(change.Removal switch
+        {
+            { Recycled: { } recycled } => vault.RestoreRecycled(recycled) is RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot,
+            { Found: { } found, Left: { } left } => vault.PutBackField(change.Login!.Item, found, left),
+            _ => false,
+        }))
+        {
+            throw new VaultException(_itemChanged);
+        }
+    }
+
+    private const string _itemChanged = "The item that holds this value was changed or is gone.";
 
     // The item stays whole and leaves the environment; the other values it gave there are given by reference, so nothing else changes.
     private static void Detach(Vault vault, EnvMember member, string project, string environment, Taking taking)
@@ -356,7 +402,7 @@ public static class ProjectTableEdit
     // Undoes a detach: the tag comes back and the references that stood in for the item's other values go, whose keys it answers.
     private static IEnumerable<string> Return(Vault vault, string project, ProjectTableChange change, List<ProjectTableChange> returning, Taking taking)
     {
-        var standIns = StandIns(vault, project, change, returning) ?? throw new VaultException("The item that holds this value was changed or is gone.");
+        var standIns = StandIns(vault, project, change, returning) ?? throw new VaultException(_itemChanged);
 
         foreach (var own in standIns)
         {
@@ -372,16 +418,19 @@ public static class ProjectTableEdit
     {
         var (environment, login) = (change.Environment!, change.Login!);
         var snapshot = vault.ReadEnvSnapshot();
+        // A value the same edit brings back in its item is there by the time the tag is.
+        var isComing = returning.Any(each => each.Kind == ProjectTableChangeKind.ReturnItem && login.IsSameField(each.Login) && CanPutBack(vault, each));
 
         if (snapshot.Entries.FirstOrDefault(entry => string.Equals(entry.Uuid, login.Item.Uuid, StringComparison.OrdinalIgnoreCase)) is not { } entry)
         {
-            return null;
+            // An item goes to the bin only with its one value, so nothing stands in for another.
+            return isComing ? [] : null;
         }
 
         // From the vault, since the snapshot reads no fields of an item in no project.
         List<string> fields = [.. (vault.Fields(login.Item) ?? []).Select(field => field.Name)];
 
-        if (!fields.Contains(login.Field, StringComparer.Ordinal))
+        if (!isComing && !fields.Contains(login.Field, StringComparer.Ordinal))
         {
             return null;
         }
@@ -423,19 +472,12 @@ public static class ProjectTableEdit
 
         internal void StandIn(string key, string environment, ProjectLogin from, string tag) => _standIns.Add(new ProjectTaken(key, environment, from, tag));
 
-        internal void Remove(EnvMember own, string environment)
+        /// <summary>Counts a removed value. A key its item had in another environment too left by its tag there, which comes back after the value.</summary>
+        internal void Remove(EnvMember own, string environment, ProjectRemoval? removal)
         {
-            var from = new ProjectLogin(own.Source.HeldBy, own.Field);
-
-            // A key the item had in another environment too was taken out by tag there, and its item is now gone from both.
-            for (var at = 0; at < _taken.Count; at++)
-            {
-                _taken[at] = _taken[at].From.IsSameField(from) ? _taken[at] with { Tag = null } : _taken[at];
-            }
-
             if (!Replace(own.Key, environment))
             {
-                _taken.Add(new ProjectTaken(own.Key, environment, from, Tag: null));
+                _taken.Add(new ProjectTaken(own.Key, environment, new ProjectLogin(own.Source.HeldBy, own.Field), Tag: null) { Removal = removal });
             }
         }
 

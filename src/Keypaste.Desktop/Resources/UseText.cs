@@ -1595,6 +1595,9 @@ internal static class UseText
     /// <summary>What an Undo says of the keys it left some of, since an item it would have put back clashes with a later change.</summary>
     internal static string UndoLeft(IReadOnlyList<string> keys) => string.Format(CultureInfo.CurrentCulture, Strings.UndoLeftValue, FirstNames(keys));
 
+    /// <summary>What an Undo says of a value it could only write into a new item, since a Never set on the old one no longer covers it.</summary>
+    internal static string UndoRecreated(IReadOnlyList<string> keys) => string.Format(CultureInfo.CurrentCulture, Strings.UndoRecreatedValue, FirstNames(keys));
+
     /// <summary>Why a save offers no Undo: several items gave a key its value, and writing it again would settle which one does.</summary>
     internal static string CantBeUndone(IReadOnlyList<string> keys) => string.Format(CultureInfo.CurrentCulture, Strings.CantBeUndoneValue, FirstNames(keys));
 
