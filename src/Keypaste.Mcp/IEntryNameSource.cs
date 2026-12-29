@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
 using Keypaste.Mcp.Tools;
 
@@ -306,7 +307,7 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
                 return new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.AppLocked, true) { Recorded = true, LockedInApp = true };
             }
 
-            return outcome == ApproverOutcome.LockedFull || (vault is not null && ApproverEndpoint.MayListen(vault.LockedAppName))
+            return outcome == ApproverOutcome.LockedFull || (vault is not null && await VaultConnection.AnswersAsync(vault.LockedAppName, cancellationToken).ConfigureAwait(false) is not (false, false))
                 ? new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.AppLocked, true) { AuditReason = ToolText.AppLockedReason, LockedInApp = !waits }
                 : new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.NoApprover, true);
         }

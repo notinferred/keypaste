@@ -1544,6 +1544,19 @@ public sealed class LockedAppTests
         Assert.Equal(0, await RowsBeforeOursAsync(another, waiting));
     }
 
+    [Fact]
+    public async Task ASocketAnEndedAppLeft_IsNoLockedApp_SoTheRefusalSaysKeypasteIsClosed()
+    {
+        await using var harness = WithNobodyHoldingTheVault();
+        var client = await harness.StartAsync();
+        using var left = new LeftSocket(harness.LockedAppName!);
+
+        var results = await AskEveryWayAsync(client, harness);
+
+        Assert.Equal([ToolText.NoApprover, ToolText.NoApprover, ToolText.NoApprover], results.Select(TextOf));
+        Assert.True(left.IsThere, "a request took the file the ended app left");
+    }
+
     private static async Task SendWaitsAsync(McpHarness harness, HarnessChannels channels, int count, Func<int> delivered)
     {
         await InitializeAsync(channels);
