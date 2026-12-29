@@ -5,9 +5,9 @@ namespace Keypaste.Core.Ipc;
 
 public static partial class ApproverProtocol
 {
-    /// <summary>A reply on its way out, and for one that gives a value what it leaves through.</summary>
+    /// <summary>A reply on its way out, and for one that gives a password, a code or a variable's value what it leaves through.</summary>
     /// <remarks>
-    /// The listener writes nothing else, so each kind of reply is placed here on purpose: as one that can give a value, whose encoder is
+    /// The listener writes nothing else, so each kind of reply is placed here on purpose: as one that can give such a value, whose encoder is
     /// this protocol's own and which throws without a release, ending its connection, or as one that gives none.
     /// </remarks>
     internal sealed class Outgoing
@@ -79,7 +79,7 @@ public static partial class ApproverProtocol
             () => Encode(reply),
             stop => Encode(new BrowserGenerateReply(OutcomeOf(stop), stop.Reason)));
 
-        // The kinds that give no value.
+        // The kinds that give no password, code or variable's value. Some carry names, usernames or addresses, each shown as its own rule allows.
         internal static Outgoing Of(AttachReply reply) => new(Encode(reply));
 
         internal static Outgoing Of(NamesReply reply) => new(Encode(reply));
@@ -116,7 +116,7 @@ public static partial class ApproverProtocol
 
         internal static Outgoing NoLookup() => new(EncodeNoLookup());
 
-        // The one exception: a share's link and passphrase leave here unchecked, after the vault was seen unlocked. Stopping them means ending a link already made.
+        // The one exception: a share's link, its passphrase and the token that ends it leave here unchecked, after the vault was seen unlocked. Stopping them means ending a link already made.
         internal static Outgoing Of(EditReply reply) => new(Encode(reply));
 
         /// <summary>Starts the release and gives the bytes to write now: the reply, or what is sent in place of a value that was stopped.</summary>
