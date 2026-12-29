@@ -2,7 +2,7 @@
 
 ## 1.1.1
 
-Not released yet.
+Released December 29, 2026.
 
 - **Commands run by an AI tool.** A command no longer gets a variable keypaste said it left out.
 - **Locking while an AI tool reads a value.** Locking now stops a single value until the moment it's handed over. Restart your AI tools after updating, or they can't read values.
