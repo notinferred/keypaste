@@ -91,7 +91,7 @@ public sealed class ReadOnlyVaultTests
         shell.Settle();
         var note = shell.Named<Control>("AddressNotEncrypted");
         var button = shell.Named<Button>("UseSecureAddress");
-        var words = note.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "This address isn't encrypted. You pasted a secure one.");
+        var words = note.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "This address isn't encrypted, but the original one is.");
         Assert.True(note.IsEffectivelyVisible && button.IsEffectivelyVisible && button.IsEffectivelyEnabled);
         Assert.Equal("Use the secure address", button.Content);
         Assert.True(words.Bounds.Right <= button.Bounds.Left, "the words run under the button");

@@ -9,10 +9,10 @@ public static class Strings
     /// <summary>Where the words come from; a test swaps it to draw a language that does not exist.</summary>
     internal static ResourceManager Manager { get; set; } = new("Keypaste.Desktop.Resources.Strings", typeof(Strings).Assembly);
 
+    public static string ABackupNeedsThePasswordAndKeysItHad => Manager.GetString("ABackupNeedsThePasswordAndKeysItHad", CultureInfo.CurrentUICulture)!;
     public static string ACommandUsed => Manager.GetString("ACommandUsed", CultureInfo.CurrentUICulture)!;
     public static string ACopyBesideTheFileAtEachSave => Manager.GetString("ACopyBesideTheFileAtEachSave", CultureInfo.CurrentUICulture)!;
     public static string ACopyIsKeptIn => Manager.GetString("ACopyIsKeptIn", CultureInfo.CurrentUICulture)!;
-    public static string ACopyOrBackupOpensWithThePasswordItHad => Manager.GetString("ACopyOrBackupOpensWithThePasswordItHad", CultureInfo.CurrentUICulture)!;
     public static string ADiagnosticReportWithNoSecretsInIt => Manager.GetString("ADiagnosticReportWithNoSecretsInIt", CultureInfo.CurrentUICulture)!;
     public static string AKeePassFileOnThisComputer => Manager.GetString("AKeePassFileOnThisComputer", CultureInfo.CurrentUICulture)!;
     public static string ANameIsUpTo64CharactersWithNoQuoteOrSlash => Manager.GetString("ANameIsUpTo64CharactersWithNoQuoteOrSlash", CultureInfo.CurrentUICulture)!;
