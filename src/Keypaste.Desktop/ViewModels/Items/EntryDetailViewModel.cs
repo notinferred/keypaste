@@ -1676,9 +1676,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsTotp), nameof(ShowsTotpProblem), nameof(CanAddTotp), nameof(CanRemoveTotp), nameof(HasOwnPrimary), nameof(ShowsEnvironments), nameof(ShowsOrigins), nameof(IsViewing))]
+    [NotifyPropertyChangedFor(nameof(ShowsTotp), nameof(ShowsTotpProblem), nameof(CanAddTotp), nameof(CanRemoveTotp), nameof(HasOwnPrimary), nameof(ShowsEnvironments), nameof(ShowsOrigins), nameof(IsViewing), nameof(OffersSecureAddress))]
     [NotifyPropertyChangedFor(nameof(PasswordChanged), nameof(NotesChanged))]
-    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(CancelCommand), nameof(SaveCommand), nameof(RotateCommand), nameof(GeneratePasswordCommand), nameof(OpenGeneratorCommand), nameof(BeginSetTotpCommand), nameof(BeginRemoveTotpCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(CancelCommand), nameof(SaveCommand), nameof(RotateCommand), nameof(GeneratePasswordCommand), nameof(OpenGeneratorCommand), nameof(BeginSetTotpCommand), nameof(BeginRemoveTotpCommand), nameof(UseSecureAddressCommand))]
     internal partial bool IsEditing { get; private set; }
 
     /// <summary>Whether the pane shows the item rather than its in-place editor.</summary>
@@ -2265,7 +2265,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Whether a change made here is being saved, while the edit takes no more input and Cancel waits for it.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(SaveCommand), nameof(CancelCommand), nameof(CancelSetTotpCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(SaveCommand), nameof(CancelCommand), nameof(CancelSetTotpCommand), nameof(UseSecureAddressCommand))]
     internal partial bool IsSaving { get; private set; }
 
     /// <summary>Raised before a save turns the pane off and before its fields are drawn again, either of which would leave the keyboard on nothing.</summary>

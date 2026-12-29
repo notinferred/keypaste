@@ -881,6 +881,20 @@
                         </Grid>
                       </ctl:Note>
 
+                      <!-- DATABASE_URL lost the encryption the pasted address asked for: one line saying so, and the button that puts it back, gone while the vault can't be changed. -->
+                      <ctl:Note x:Name="AddressNotEncrypted" IsVisible="{Binding OffersSecureAddress}">
+                        <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto">
+                          <ctl:KpIcon Classes="muted small" Icon="info" />
+                          <TextBlock Grid.Column="1" Text="{x:Static res:Strings.AddressNotEncrypted}" TextWrapping="Wrap" />
+                          <Button x:Name="UseSecureAddress"
+                                  Grid.Column="2"
+                                  Classes="link"
+                                  Content="{x:Static res:Strings.UseTheSecureAddress}"
+                                  Command="{Binding UseSecureAddressCommand}"
+                                  IsVisible="{Binding !IsReadOnlyVault}" />
+                        </Grid>
+                      </ctl:Note>
+
                       <!-- Rotate asks first: the old value stays in history and the new one is never shown here. -->
                       <ctl:Note IsVisible="{Binding IsConfirmingRotate}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRotateCommand}" ctl:FormKeys.Cancel="{Binding CancelRotateCommand}">
                         <!-- The question and its answers share a line where both fit. -->

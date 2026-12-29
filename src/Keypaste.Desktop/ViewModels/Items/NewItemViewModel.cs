@@ -36,7 +36,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     internal const string OptionsField = KindFieldNames.Options;
 
     /// <summary>The Secret field a database keeps its connection string in, whole, as it was pasted or typed.</summary>
-    internal const string ConnectionStringField = "Connection string";
+    internal const string ConnectionStringField = DatabaseEngines.ConnectionStringField;
 
     /// <summary>The plain field a database user's item says what the user is for in.</summary>
     internal const string AccessField = KindFieldNames.Access;

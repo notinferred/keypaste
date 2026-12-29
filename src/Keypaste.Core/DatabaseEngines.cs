@@ -42,6 +42,9 @@ public static class DatabaseEngines
     /// <summary>The variable a Database item's connection URL is kept in, as projects read it.</summary>
     public const string UrlField = "DATABASE_URL";
 
+    /// <summary>The custom field a pasted connection string is kept in, whole.</summary>
+    public const string ConnectionStringField = "Connection string";
+
     /// <summary>Every engine, the commonest first, as the Engine menu lists them.</summary>
     public static IReadOnlyList<DatabaseEngine> All { get; } =
     [
@@ -73,7 +76,7 @@ public static class DatabaseEngines
     private static readonly string[] _tlsOff = ["disable", "disabled", "off", "false", "no", "none", "0"];
 
     /// <summary>The SSL mode a connection string sets by its scheme alone, as <c>rediss</c> does.</summary>
-    private const string _tlsRequired = "require";
+    public const string TlsRequired = "require";
 
     /// <summary>Whether an SSL mode turns TLS off, such as <c>disable</c>.</summary>
     /// <param name="mode">What the SSL mode field holds.</param>
@@ -88,7 +91,7 @@ public static class DatabaseEngines
         ArgumentNullException.ThrowIfNull(connection);
 
         var (mode, others) = TakeSslMode(connection.Options);
-        return (ForScheme(connection.Scheme)?.TlsScheme is { } secure && secure == connection.Scheme ? _tlsRequired : mode, others);
+        return (ForScheme(connection.Scheme)?.TlsScheme is { } secure && secure == connection.Scheme ? TlsRequired : mode, others);
     }
 
     /// <summary>The engine an <c>Engine</c> field names, matched in any case.</summary>
@@ -196,6 +199,51 @@ public static class DatabaseEngines
 
         return (Names(url, "{USERNAME}") && !TakenAsWritten(entry.Username)) || (Names(url, "{PASSWORD}") && !TakenAsWritten(entry.Password));
     }
+
+    /// <summary>
+    /// Whether an item's DATABASE_URL asks for no TLS though the connection string it was made from does, as 1.1.1 and earlier wrote a pasted
+    /// <c>rediss://</c>. An SSL mode that turns TLS off is the person's choice, so it isn't one. No value leaves Core.
+    /// </summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="name">The item.</param>
+    /// <returns><see langword="true"/> when <see cref="RestoreTls"/> would change it.</returns>
+    /// <exception cref="VaultException">More than one item answers to that name.</exception>
+    public static bool LostTls(Vault vault, EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(name);
+
+        return Named(vault.ReadField(name, EngineField)) is { TlsScheme: { } secure } engine
+            && HasScheme(vault.ReadField(name, UrlField), engine.Scheme)
+            && HasScheme(vault.ReadField(name, ConnectionStringField), secure)
+            && !TurnsTlsOff(vault.ReadField(name, SslModeField) ?? string.Empty);
+    }
+
+    /// <summary>Has such an item's DATABASE_URL ask for TLS, and changes nothing else in it. Call <see cref="Vault.Save"/> to persist it.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="name">The item.</param>
+    /// <returns><see langword="false"/> when <see cref="LostTls"/> no longer holds, so nothing changed.</returns>
+    /// <exception cref="VaultException">More than one item answers to that name.</exception>
+    public static bool RestoreTls(Vault vault, EntryName name)
+    {
+        if (!LostTls(vault, name) || Named(vault.ReadField(name, EngineField)) is not { TlsScheme: { } secure } engine)
+        {
+            return false;
+        }
+
+        var url = vault.ReadField(name, UrlField)!.TrimStart();
+        return vault.EditItem(name, new ItemEdit { Fields = [new FieldEdit(UrlField, UrlField, secure + url[engine.Scheme.Length..])] }).Outcome == ItemEditOutcome.Edited;
+    }
+
+    /// <summary>Whether another user of an item's server is to connect with TLS: its DATABASE_URL asks for it by its scheme, or <see cref="LostTls"/> it.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="name">The item.</param>
+    /// <returns><see langword="true"/> for a connection that is or was to be encrypted.</returns>
+    /// <exception cref="VaultException">More than one item answers to that name.</exception>
+    public static bool WantsTls(Vault vault, EntryName name) =>
+        LostTls(vault, name) || (Named(vault.ReadField(name, EngineField)) is { TlsScheme: { } secure } && HasScheme(vault.ReadField(name, UrlField), secure));
+
+    private static bool HasScheme(string? url, string scheme) => url?.TrimStart().StartsWith($"{scheme}://", StringComparison.OrdinalIgnoreCase) == true;
 
     private static bool Names(string url, string placeholder) => url.Contains(placeholder, StringComparison.OrdinalIgnoreCase);
 

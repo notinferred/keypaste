@@ -74,6 +74,8 @@ public static class Strings
     public static string AddYubiKey => Manager.GetString("AddYubiKey", CultureInfo.CurrentUICulture)!;
     public static string AddedOnValue => Manager.GetString("AddedOnValue", CultureInfo.CurrentUICulture)!;
     public static string AddedValue => Manager.GetString("AddedValue", CultureInfo.CurrentUICulture)!;
+    public static string AddressChangedSince => Manager.GetString("AddressChangedSince", CultureInfo.CurrentUICulture)!;
+    public static string AddressNotEncrypted => Manager.GetString("AddressNotEncrypted", CultureInfo.CurrentUICulture)!;
     public static string AgentAccess => Manager.GetString("AgentAccess", CultureInfo.CurrentUICulture)!;
     public static string AgentAccessStrip => Manager.GetString("AgentAccessStrip", CultureInfo.CurrentUICulture)!;
     public static string AgentCouldNeverGetNowAsksValue => Manager.GetString("AgentCouldNeverGetNowAsksValue", CultureInfo.CurrentUICulture)!;
@@ -1773,6 +1775,7 @@ public static class Strings
     public static string UseKeypasteFromTheTerminal => Manager.GetString("UseKeypasteFromTheTerminal", CultureInfo.CurrentUICulture)!;
     public static string UseKeys => Manager.GetString("UseKeys", CultureInfo.CurrentUICulture)!;
     public static string UseOneFromALogin => Manager.GetString("UseOneFromALogin", CultureInfo.CurrentUICulture)!;
+    public static string UseTheSecureAddress => Manager.GetString("UseTheSecureAddress", CultureInfo.CurrentUICulture)!;
     public static string UseThisVaultForAgentsAndTheXb47c9a => Manager.GetString("UseThisVaultForAgentsAndTheXb47c9a", CultureInfo.CurrentUICulture)!;
     public static string UseTouchId => Manager.GetString("UseTouchId", CultureInfo.CurrentUICulture)!;
     public static string UseValue => Manager.GetString("UseValue", CultureInfo.CurrentUICulture)!;

@@ -937,6 +937,9 @@
   <data name="NeverExpires" xml:space="preserve"><value>Never</value></data>
   <data name="ExpiresNever" xml:space="preserve"><value>Remove the expiry</value></data>
   <data name="OpenThisUser" xml:space="preserve"><value>Open this user's item</value></data>
+  <data name="AddressNotEncrypted" xml:space="preserve"><value>This address isn't encrypted. You pasted a secure one.</value></data>
+  <data name="UseTheSecureAddress" xml:space="preserve"><value>Use the secure address</value></data>
+  <data name="AddressChangedSince" xml:space="preserve"><value>The address changed since, so nothing was changed here.</value></data>
   <data name="DatabaseUrlBreaks" xml:space="preserve"><value>The user or password holds a character such as @, : or / that DATABASE_URL takes only percent-encoded, so the URL that leaves keypaste won't work. Change the password, or write DATABASE_URL with that value encoded.</value></data>
   <data name="UsersOnThisServer" xml:space="preserve"><value>Users on this server</value></data>
   <data name="MoveToFolder" xml:space="preserve"><value>Move to folder</value></data>
