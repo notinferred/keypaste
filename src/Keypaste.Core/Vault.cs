@@ -2834,6 +2834,16 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <inheritdoc cref="KeePassInterop.Retyped"/>
+    internal IReadOnlyList<KeePassInterop.EditedItem> Retyped(IReadOnlyList<KeePassInterop.EditedItem> edited)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.Retyped(edited);
+        }
+    }
+
     /// <inheritdoc cref="KeePassInterop.ChangedSince"/>
     internal KeePassInterop.EditedItem? ChangedSince(IReadOnlyList<KeePassInterop.EditedItem> edited)
     {

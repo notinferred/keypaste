@@ -2269,7 +2269,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 CancellationToken.None,
                 TaskContinuationOptions.DenyChildAttach,
                 TaskScheduler.Default);
-            _queuedWrites = queued;
+
+            // Not the write itself, whose result can hold a secret and would stay after a lock, until another write.
+            _queuedWrites = queued.ContinueWith(static _ => { }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously | TaskContinuationOptions.DenyChildAttach, TaskScheduler.Default);
         }
 
         Interlocked.Increment(ref _writesInFlight);

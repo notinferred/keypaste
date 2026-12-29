@@ -7,6 +7,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Projects;
@@ -488,12 +489,17 @@ public sealed class ProjectTableViewModelTests : IDisposable
     [InlineData("the key was given another value", "LOGIN_CODE")]
     [InlineData("the key was marked again", "NODE_ENV")]
     [InlineData("the login was changed", "Resend")]
+    [InlineData("a field of the login was given another type here", "Resend")]
+    [InlineData("another item gives the login's other key", "MAIL_REGION")]
+    [InlineData("the environment was renamed", "the project")]
     public async Task Undo_changes_nothing_once_what_the_save_left_was_changed(string since, string changed)
     {
+        var isLogin = since.Contains("login", StringComparison.Ordinal);
         var stays = since is "another item holds what it took out" or "the item moved to another environment";
         using var on = new TableFixture(seed: vault =>
         {
             TagResend(vault);
+            vault.SetFields(ProjectTableSample.Resend, [new FieldWrite("Home region", "made-up", Protect: false, Type: FieldType.Text)]);
             vault.CreateVariableItem(_code, _prodTag, new FieldWrite("LOGIN_CODE", _setupKey, Type: FieldType.OneTimeCode));
 
             if (stays)
@@ -513,17 +519,30 @@ public sealed class ProjectTableViewModelTests : IDisposable
         }
         else
         {
-            on.Table.RemoveKey(on.Table.Find(changed == "Resend" ? "MAIL_KEY" : changed)!);
+            on.Table.RemoveKey(on.Table.Find(isLogin ? "MAIL_KEY" : since == "the environment was renamed" ? "LOGIN_CODE" : changed)!);
         }
 
         Assert.True(await on.Table.SaveAllAsync());
         var undo = on.Said[^1].Action!;
         var bin = on.Session.Read(vault => vault.ReadRecycled().Where(entry => entry.Title == "LOGIN_CODE").Select(entry => entry.Id).ToList(), []);
+
+        if (since == "a field of the login was given another type here")
+        {
+            Assert.Null(await on.Session.WritingAsync(() => on.Session.ConfirmTypes(ProjectTableSample.Resend, [("Home region", FieldType.Secret)])));
+        }
+
         Assert.True((await on.Session.WriteAsync(
             vault =>
             {
                 switch (since)
                 {
+                    case "a field of the login was given another type here":
+                        return true;
+                    case "another item gives the login's other key":
+                        vault.CreateVariableItem(new EntryName(EnvConvention.GroupPath("shopfront"), "made-up-other"), _prodTag, new FieldWrite("MAIL_REGION", "made-up-later"));
+                        return true;
+                    case "the environment was renamed":
+                        return StageRename.Preview(vault, "shopfront", "prod", "qa").TryApply(vault, out _);
                     case "another item holds what it took out":
                         return vault.RemoveField(_code, "LOGIN_CODE");
                     case "the item moved to another environment":
@@ -554,6 +573,42 @@ public sealed class ProjectTableViewModelTests : IDisposable
 
         Assert.Equal(before, Items(on));
         Assert.Equal($"This can't be undone: {changed} was changed after that save.", Assert.Single(on.Warned).Words);
+    }
+
+    /// <summary>What Undo needs holds the values as they were, so nothing keeps it once the vault locks, its notice goes or it has run, the last write the session remembers included.</summary>
+    [Theory]
+    [InlineData("the vault locks")]
+    [InlineData("the notice goes")]
+    [InlineData("Undo has run")]
+    public async Task What_Undo_holds_is_let_go(string ends)
+    {
+        var (held, offer) = await Save();
+        Assert.True(held.IsAlive);
+
+        switch (ends)
+        {
+            case "the vault locks":
+                _on.Session.Lock(VaultLockReason.Idle);
+                await _on.Session.LockFinished;
+                break;
+            case "the notice goes":
+                offer.Gone?.Invoke();
+                break;
+            default:
+                offer.Run();
+                await Eventually.HoldsAsync(() => _on.Saved("SESSION_SECRET", "prod") == "made-up-session-shared", TimeSpan.FromSeconds(10), "it was not taken back");
+                break;
+        }
+
+        await Eventually.HoldsAsync(() => { GC.Collect(); GC.WaitForPendingFinalizers(); return !held.IsAlive; }, TimeSpan.FromSeconds(5), "something still holds it");
+        GC.KeepAlive(offer);
+
+        async Task<(WeakReference Held, ToastAction Offer)> Save()
+        {
+            using var change = HeldChange.Writing(new ProjectTableChange(ProjectTableChangeKind.SetValue, "SESSION_SECRET", "prod"), "made-up-session-new", _on.Project.Clipboard);
+            var (_, undo) = await Table.WriteAsync([change], Resources.Strings.RedoSave);
+            return (new WeakReference(undo), Table.Undoing(undo)!);
+        }
     }
 
     /// <summary>A key hidden again and brought back by Undo is given to agents here as it was, with nothing left to confirm.</summary>

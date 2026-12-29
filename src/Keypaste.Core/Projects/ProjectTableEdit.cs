@@ -150,7 +150,7 @@ public static class ProjectTableEdit
     private static string TagOf(string project, string environment) => ProjectTag.TryFor(project, environment, out var tag, out var refusal) ? tag : throw new VaultException(refusal);
 
     // Every item that holds it, not only the one that answers, or another would answer with its old value once that one changed.
-    internal static List<EnvMember> HoldersOf(EnvSnapshot snapshot, string project, string key, string environment) =>
+    private static List<EnvMember> HoldersOf(EnvSnapshot snapshot, string project, string key, string environment) =>
         [.. EnvResolution.Members(snapshot, project, environment, out _, files: true)
             .Where(member => string.Equals(member.Key, key, StringComparison.Ordinal))];
 

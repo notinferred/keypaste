@@ -198,6 +198,42 @@ public sealed class ProjectTableTests : IDisposable
             [.. vault.ReadTags().Select(item => $"{vault.EntryUuid(item.Name)} {item.Name} {string.Join(' ', item.Tags)} {string.Join(' ', vault.Fields(item.Name)!.Select(field => $"{field.Name}={vault.ReadField(item.Name, field.Name)} {field.Type} {field.IsProtected}"))}").Order(StringComparer.Ordinal)];
     }
 
+    /// <summary>Undo would replace the whole login, so what another program changed in it under the same dates is a change since too.</summary>
+    [Theory]
+    [InlineData("nothing", true)]
+    [InlineData("a field's protection", false)]
+    [InlineData("a field's type", false)]
+    [InlineData("the kind of item", false)]
+    public void A_change_that_dates_nothing_stops_an_Undo_too(string since, bool undoes)
+    {
+        _vault.SetFields(_stripe, [new FieldWrite("Region", "made-up\r\nregion", Protect: false, Type: FieldType.Text)]);
+        var undo = ProjectUndo.Apply(_vault, _project, [new ProjectTableChange(ProjectTableChangeKind.SetValue, "PAY_KEY", "dev", "made-up-new\r\nlines", new ProjectLogin(Stripe, "password")), Set("LINES", "dev", "made-up\r\nlines")])!;
+        _vault.Save();
+        var stripe = _vault.EntryUuid(_stripe)!;
+
+        ForeignEdit.InFile(VaultPath, EnvStoreTests.MasterPassword, database =>
+        {
+            var login = database.RootGroup.GetEntries(true).Single(entry => entry.Uuid.ToHexString() == stripe);
+
+            switch (since)
+            {
+                case "a field's protection":
+                    login.Strings.Set("Region", new KeePassLib.Security.ProtectedString(true, login.Strings.ReadSafe("Region")));
+                    break;
+                case "a field's type":
+                    login.CustomData.Set("keypaste.fields", login.CustomData.Get("keypaste.fields").Replace("\"text\"", "\"note\"", StringComparison.OrdinalIgnoreCase));
+                    break;
+                case "the kind of item":
+                    login.CustomData.Set("keypaste.kind", "server");
+                    break;
+            }
+        });
+
+        using var opened = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        Assert.Equal(undoes, undo.TryApply(opened, out var changed));
+        Assert.Equal(undoes ? null : "Stripe", changed);
+    }
+
     [Fact]
     public void A_key_whose_last_value_goes_keeps_its_name_with_no_value_anywhere()
     {

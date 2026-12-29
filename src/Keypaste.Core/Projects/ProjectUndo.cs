@@ -8,7 +8,7 @@ public sealed class ProjectUndo
 {
     private readonly string _project;
     private readonly IReadOnlyList<string> _keys;
-    private readonly IReadOnlyList<KeePassInterop.EditedItem> _items;
+    private IReadOnlyList<KeePassInterop.EditedItem> _items;
     private readonly HashSet<string> _environments;
     private readonly HashSet<string> _marked;
     private readonly HashSet<string> _leftMarked;
@@ -21,7 +21,7 @@ public sealed class ProjectUndo
         (_project, _keys, _environments, _marked) = (project, keys, environments, marked);
         _items = vault.EditedSince(found);
         _leftMarked = Marked(vault, project);
-        var left = Givers(vault, project, keys);
+        var left = Givers(vault.ReadEnvSnapshot(), project);
         _givers = givers.Keys.Union(left.Keys).Where(at => givers.GetValueOrDefault(at) != left.GetValueOrDefault(at)).ToDictionary(at => at, at => left.GetValueOrDefault(at) ?? string.Empty);
     }
 
@@ -44,27 +44,39 @@ public sealed class ProjectUndo
         }
 
         var found = vault.FindItems();
-        HashSet<string> environments = [.. ProjectTableEdit.EnvironmentsOf(vault.ReadEnvSnapshot(), project)];
+        var snapshot = vault.ReadEnvSnapshot();
+        HashSet<string> environments = [.. ProjectTableEdit.EnvironmentsOf(snapshot, project)];
         var marked = Marked(vault, project);
         List<string> keys = [.. changes.Select(change => change.Key).Where(key => key.Length > 0).Distinct(StringComparer.Ordinal)];
-        var givers = Givers(vault, project, keys);
+        var givers = Givers(snapshot, project);
         ProjectTableEdit.Apply(vault, project, changes);
         return new ProjectUndo(vault, project, keys, found, environments, marked, givers);
     }
 
+    /// <summary>Takes what this computer now knows the items' fields by as what the save left, once the save had it confirm their types.</summary>
+    /// <param name="vault">The open vault.</param>
+    public void Confirmed(Vault vault)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        _items = vault.Retyped(_items);
+    }
+
     /// <summary>Takes the save back, or changes nothing. The caller saves.</summary>
     /// <param name="vault">The open vault.</param>
-    /// <param name="changed">What was changed since the save: an item's or a key's name, empty for an environment's own entry; null when it was taken back.</param>
+    /// <param name="changed">What was changed since the save: an item's or a key's name, empty for the project's environments; null when it was taken back.</param>
     /// <returns>Whether it was taken back.</returns>
     public bool TryApply(Vault vault, out string? changed)
     {
         ArgumentNullException.ThrowIfNull(vault);
 
         var snapshot = vault.ReadEnvSnapshot();
+        var givers = Givers(snapshot, _project);
+        var environments = ProjectTableEdit.EnvironmentsOf(snapshot, _project);
         var marked = Marked(vault, _project);
         var remarked = _marked.Union(_leftMarked, StringComparer.Ordinal).Where(key => _marked.Contains(key) != _leftMarked.Contains(key)).ToList();
 
-        changed = _givers.Where(giver => GiversOf(snapshot, _project, giver.Key.Key, giver.Key.Environment) != giver.Value).Select(giver => giver.Key.Key).FirstOrDefault()
+        changed = (_givers.Keys.All(at => environments.Contains(at.Environment)) ? null : string.Empty)
+            ?? _givers.Where(giver => (givers.GetValueOrDefault(giver.Key) ?? string.Empty) != giver.Value).Select(giver => giver.Key.Key).FirstOrDefault()
             ?? remarked.Find(key => marked.Contains(key) != _leftMarked.Contains(key))
             ?? (vault.ChangedSince(_items) is { Name.Title: var title } ? Shown(title) : null);
 
@@ -74,7 +86,7 @@ public sealed class ProjectUndo
         }
 
         // A project the save made keeps the environments it was given, as its page is still open.
-        HashSet<string> staying = [.. ProjectTableEdit.EnvironmentsOf(snapshot, _project).Where(environment => _environments.Count == 0 || _environments.Contains(environment))];
+        HashSet<string> staying = [.. environments.Where(environment => _environments.Count == 0 || _environments.Contains(environment))];
         vault.TakeBack(_items);
         remarked.ForEach(key => ProjectRecords.Mark(vault, _project, key, _marked.Contains(key)));
         ProjectTableEdit.KeepEnvironments(vault, _project, [], staying);
@@ -87,14 +99,10 @@ public sealed class ProjectUndo
 
     private static HashSet<string> Marked(Vault vault, string project) => new(ProjectRecords.NotSecret(ProjectRecords.Read(vault), project), StringComparer.Ordinal);
 
-    private static Dictionary<(string Key, string Environment), string> Givers(Vault vault, string project, IReadOnlyList<string> keys)
-    {
-        var snapshot = vault.ReadEnvSnapshot();
-        return (from key in keys from environment in ProjectTableEdit.EnvironmentsOf(snapshot, project) select (key, environment))
-            .ToDictionary(at => at, at => GiversOf(snapshot, project, at.key, at.environment));
-    }
-
-    // The items a key's value comes from in one environment, so what the save took out never joins one that gives the key a value since.
-    private static string GiversOf(EnvSnapshot snapshot, string project, string key, string environment) =>
-        string.Join(' ', ProjectTableEdit.HoldersOf(snapshot, project, key, environment).Select(holder => holder.Entry.Uuid).Order(StringComparer.Ordinal));
+    // The items each key's value comes from in each environment, so what the save took out never joins one that gives the key a value since.
+    private static Dictionary<(string Key, string Environment), string> Givers(EnvSnapshot snapshot, string project) =>
+        ProjectTableEdit.EnvironmentsOf(snapshot, project)
+            .SelectMany(environment => EnvResolution.Members(snapshot, project, environment, out _, files: true).Select(member => (At: (member.Key, environment), member.Entry.Uuid)))
+            .GroupBy(giver => giver.At, giver => giver.Uuid)
+            .ToDictionary(key => key.Key, key => string.Join(' ', key.Order(StringComparer.Ordinal)));
 }

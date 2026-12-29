@@ -16,8 +16,8 @@ internal sealed partial class KeePassInterop
     /// <param name="Left">The item after it, which holds no value, or null for one it deleted for good.</param>
     internal sealed record EditedItem(PwUuid Id, EntryName Name, ItemFound? Found, ItemLeft? Left);
 
-    /// <summary>An item as an edit left it: a keyed digest of its content, and its group with the second it went there, which tells two deletions apart.</summary>
-    internal sealed record ItemLeft(string Digest, PwUuid Group, long Moved);
+    /// <summary>An item as an edit left it: a keyed digest of all an undo would replace, its group with the second it went there, which tells two deletions apart, and what this computer takes its fields for.</summary>
+    internal sealed record ItemLeft(string Digest, PwUuid Group, long Moved, string Types);
 
     /// <summary>Every item outside the Trash and keypaste's own records, for <see cref="EditedSince"/> to tell what an edit did to them.</summary>
     internal IReadOnlyList<ItemFound> FindItems()
@@ -40,6 +40,8 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        // First, so what the save itself does to an item is no change since.
+        SettleForTheFile();
         var now = EntriesByUuid();
         HashSet<PwUuid> known = [.. found.Select(item => item.Copy.Uuid)];
         using ContentDigests digests = new(_fieldStateKey);
@@ -55,6 +57,16 @@ internal sealed partial class KeePassInterop
                     now.GetValueOrDefault(item.Copy.Uuid) is { } entry ? LeftAs(entry, digests) : null)),
             .. LiveEntries().Where(entry => !known.Contains(entry.Uuid)).Select(entry => new EditedItem(entry.Uuid, NameOf((entry.ParentGroup, entry)), null, LeftAs(entry, digests))),
         ];
+    }
+
+    /// <summary>The same edit, with what this computer takes each item's fields for now, once the person's own save confirmed them.</summary>
+    /// <param name="edited">What the edit did.</param>
+    internal IReadOnlyList<EditedItem> Retyped(IReadOnlyList<EditedItem> edited)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var now = EntriesByUuid();
+        return [.. edited.Select(item => item.Left is { } left && now.TryGetValue(item.Id, out PwEntry? entry) ? item with { Left = left with { Types = TypesOf(entry) } } : item)];
     }
 
     /// <summary>The first item no longer as the edit left it, or whose group is gone, or null when all are.</summary>
@@ -152,5 +164,16 @@ internal sealed partial class KeePassInterop
 
     private static bool IsRewritten(PwEntry entry, ItemFound found) => Second(entry.LastModificationTime) != Second(found.Copy.LastModificationTime);
 
-    private static ItemLeft LeftAs(PwEntry entry, ContentDigests digests) => new(Convert.ToHexString(digests.OfHistoryCopy(entry)), entry.ParentGroup.Uuid, Second(entry.LocationChanged));
+    private ItemLeft LeftAs(PwEntry entry, ContentDigests digests) => new(Convert.ToHexString(digests.OfWhole(entry)), entry.ParentGroup.Uuid, Second(entry.LocationChanged), TypesOf(entry));
+
+    private string TypesOf(PwEntry entry)
+    {
+        var (item, kind) = (entry.Uuid.ToHexString(), KindOf(entry));
+
+        return string.Join(' ', FieldsOf(entry).Select(field =>
+        {
+            var type = FieldTypes.OfCustom(field.Name, kind, TypeOrShape(entry, field), field.IsProtected);
+            return $"{field.Name}={(Ledger?.KnownOf(item, field.Name).Type is { } known ? FieldTypes.Stricter(type, known) : type)}";
+        }));
+    }
 }

@@ -363,8 +363,16 @@ internal sealed partial class ProjectTableViewModel
             return (false, null);
         }
 
-        _actions.Report(await GiveToAgentsHereAsync(changes.Where(change => change.Shape.Kind == ProjectTableChangeKind.MarkNotSecret).Select(change => change.Shape.Key).ToHashSet(StringComparer.Ordinal)).ConfigureAwait(true));
-        return (true, write.Value.Undo);
+        var undo = write.Value.Undo;
+        var marked = changes.Where(change => change.Shape.Kind == ProjectTableChangeKind.MarkNotSecret).Select(change => change.Shape.Key).ToHashSet(StringComparer.Ordinal);
+        _actions.Report(await GiveToAgentsHereAsync(marked).ConfigureAwait(true));
+
+        if (marked.Count > 0 && undo is not null)
+        {
+            Read(vault => { undo.Confirmed(vault); return true; }, false);
+        }
+
+        return (true, undo);
     }
 
     /// <summary>Has this computer give agents the values of keys marked "not secret" as what they now are; answers the problem, or null.</summary>
