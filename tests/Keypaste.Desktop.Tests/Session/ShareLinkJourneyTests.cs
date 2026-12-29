@@ -9,6 +9,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Home;
@@ -20,6 +21,7 @@ using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -1277,6 +1279,54 @@ public sealed class ShareLinkJourneyTests : IDisposable
         await ClosingTheMainWindowTests.Until(() => main.FindControl<ContentControl>("Root")!.Content is UnlockView);
         var unlock = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(main.FindControl<ContentControl>("Root")!.Content).DataContext);
         Assert.Contains(Resources.Strings.ShareClosedByTheLock, unlock.Message, StringComparison.Ordinal);
+    });
+
+    /// <summary>A share opened while a quit waits for an item's save won't open again either, so the quit asks about it before it goes on.</summary>
+    [Fact]
+    public Task A_share_opened_while_Quit_waits_for_a_save_is_asked_about() => HeadlessSession.On(async () =>
+    {
+        _session.Dispose();
+        using var account = AppsHomeAccount.SignedIn();
+        var link = Plant(_sam);
+        using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+        ClosingTheMainWindowTests.Attach(lifetime);
+        var quits = 0;
+        lifetime.ShutdownRequested += (_, e) =>
+        {
+            quits++;
+            e.Cancel = true;
+        };
+        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(_fixture.Home), QuickUnlockKeys = () => null, ShareTransport = _server, HandedLink = Handed(link) };
+        app.Launch(lifetime);
+        var main = lifetime.MainWindow!;
+        main.Show();
+        WindowInput.Drain();
+        var unlocking = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(main.FindControl<ContentControl>("Root")!.Content).DataContext);
+        Assert.True(unlocking.Offer(_fixture.Path_));
+        foreach (var c in TempVault.Password)
+        {
+            unlocking.Type(c);
+        }
+
+        await unlocking.UnlockAsync();
+        await ClosingTheMainWindowTests.Until(() => Shows(main, "ReceiveOpensOnce"));
+        var entries = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(main.FindControl<ContentControl>("Root")!.Content).DataContext).EntriesInView!;
+        NewItemForm.Open(entries, "typed-title");
+        using var release = new ManualResetEventSlim();
+        var holding = app.Authority!.Session.WritingAsync(() => release.Wait(TimeSpan.FromSeconds(30), CancellationToken.None));
+        var saving = entries.ConfirmAddCommand.ExecuteAsync(null);
+
+        app.Menus!.All.Single(command => command.Header == Resources.Strings.QuitKeypaste).Run();
+        Assert.Equal(0, quits);
+        Visible<Button>(main, "OpenReceived").Command!.Press();
+        await Eventually.HoldsAsync(() => { Dispatcher.UIThread.RunJobs(); return Shows(main, "ReceivedFields"); }, TimeSpan.FromSeconds(10), "the share never opened");
+        release.Set();
+        Assert.True(await holding);
+        await saving;
+
+        await ClosingTheMainWindowTests.Until(() => Shows(main, "ReceiveLeaveQuestion") || quits > 0);
+        Assert.Equal(0, quits);
+        Assert.Equal("This link won't open again. Quit anyway?", Visible<TextBlock>(main, "ReceiveLeaveQuestion").Text);
     });
 
     /// <summary>Update now asks about a share that will not open again, as Quit does; Keep leaves the update ready, finished in nothing.</summary>

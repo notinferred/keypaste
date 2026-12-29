@@ -7,6 +7,7 @@ using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
 using Keypaste.Core.Removal;
+using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
@@ -537,6 +538,82 @@ public sealed class DroppedEditTests
                 ? file.Find(new EntryName(string.Empty, "typed-title")) is not null
                 : file.ReadEntries().Any(entry => entry.Username == "typed-username"));
         });
+
+    /// <summary>A save that stalls holds a quit no longer than the clipboard does, so the vault still locks.</summary>
+    [Fact]
+    public Task Quit_stops_waiting_for_a_save_that_stalls() => WhileAFormSaves(async (app, _, clock, _) =>
+    {
+        app.Menus!.All.Single(command => command.Header == Resources.Strings.QuitKeypaste).Run();
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(app.Vaults);
+
+        clock.Advance(Desktop.Clipboard.ClipboardCountdown.QuitWaits);
+
+        await Eventually.HoldsAsync(() => { Dispatcher.UIThread.RunJobs(); return app.Vaults is null; }, TimeSpan.FromSeconds(10), "the vault stayed open behind a stalled save");
+    });
+
+    /// <summary>A logout or a shutdown waits for no form and installs no update, though the person's own quit was waiting when it came.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_logout_while_a_form_saves_ends_the_app_at_once_and_installs_nothing(bool quitting) => WhileAFormSaves(async (app, lifetime, _, updater) =>
+    {
+        if (quitting)
+        {
+            app.Menus!.All.Single(command => command.Header == Resources.Strings.QuitKeypaste).Run();
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotNull(app.Vaults);
+        }
+
+        lifetime.TryShutdown();
+
+        await Eventually.HoldsAsync(() => { Dispatcher.UIThread.RunJobs(); return app.Vaults is null; }, TimeSpan.FromSeconds(10), "a logout waited for the save");
+        Assert.Empty(updater.Finished);
+    });
+
+    // Runs with a ready update and a new item whose save is held in the queue until the end.
+    private static Task WhileAFormSaves(Func<App, ClassicDesktopStyleApplicationLifetime, ManualClock, QuitIntoUpdateTests.ReadyUpdater, Task> then) => HeadlessSession.On(async () =>
+    {
+        using var fixture = new TempVault();
+        using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+        ClosingTheMainWindowTests.Attach(lifetime);
+        var clock = new ManualClock(AppClock.Start);
+        var updater = new QuitIntoUpdateTests.ReadyUpdater();
+        var preferences = new DesktopPreferences(fixture.Home);
+        preferences.Update(settings => settings with { InstallUpdatesAutomatically = true });
+        preferences.KeepUpdateRecords(new FoundRelease("1.0.1", clock.GetUtcNow() - TimeSpan.FromHours(49)), null);
+        using var app = new App
+        {
+            KeyDerivation = CheapKeyDerivation.Policy,
+            Preferences = preferences,
+            QuickUnlockKeys = () => null,
+            Clock = clock,
+            UpdaterFor = (_, _) => updater,
+            AskedByPerson = _ => false,
+        };
+        app.Launch(lifetime);
+        var main = lifetime.MainWindow!;
+        main.Show();
+        clock.Advance(AppUpdates.FirstCheck);
+        await ClosingTheMainWindowTests.Until(() => app.Updates!.IsReady);
+        await UnlockAsync(main, fixture.Path_);
+        var entries = Current(main).EntriesInView!;
+        Tests.ViewModels.Items.NewItemForm.Open(entries, "typed-title");
+        var release = new ManualResetEventSlim();
+        _ = Current(main).Anchor.WritingAsync(() => release.Wait(TimeSpan.FromSeconds(30), CancellationToken.None));
+        _ = entries.ConfirmAddCommand.ExecuteAsync(null);
+        Assert.True(entries.NewItem!.IsWriting);
+
+        try
+        {
+            await then(app, lifetime, clock, updater);
+        }
+        finally
+        {
+            // Not awaited, since an app that has ended leaves the window's thread running nothing more.
+            release.Set();
+        }
+    });
 
     /// <summary>A lock that closes the quit's question answers it as staying, whether the window stays, is built again or goes back to the unlock screen, so what the quit was for is taken back.</summary>
     [Theory]
