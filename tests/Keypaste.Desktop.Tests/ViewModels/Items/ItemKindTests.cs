@@ -446,6 +446,7 @@ public sealed class ItemKindTests : IDisposable
     [Theory]
     [InlineData("Redis", "redis://{USERNAME}:{PASSWORD}@{S:Host}", _pasted, "", true)]
     [InlineData("Redis", "REDIS://cache.example.com", "REDISS://cache.example.com", "verify-full", true)]
+    [InlineData("Redis", "redis://:{PASSWORD}@{S:Host}/{S:Database}", "jdbc:rediss://cache.example.com/0", "", true)]
     [InlineData("Redis", "redis://cache.example.com", _pasted, "disable", false)]
     [InlineData("Redis", "rediss://cache.example.com", _pasted, "", false)]
     [InlineData("Redis", "redis://cache.example.com", "redis://cache.example.com", "", false)]

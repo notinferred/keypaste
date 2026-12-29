@@ -77,7 +77,7 @@ internal sealed partial class EntryDetailViewModel
     [ObservableProperty]
     internal partial bool DatabaseUrlBreaks { get; private set; }
 
-    /// <summary>Whether the item's DATABASE_URL lost the encryption the pasted address asked for (<see cref="DatabaseEngines.LostTls"/>).</summary>
+    /// <summary>Whether the item's DATABASE_URL lost the encryption the pasted address asked for (<see cref="DatabaseUrlTls.Lost"/>).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(OffersSecureAddress))]
     [NotifyCanExecuteChangedFor(nameof(UseSecureAddressCommand))]
@@ -146,8 +146,9 @@ internal sealed partial class EntryDetailViewModel
 
         Server = Kind == EntryKind.Database ? DatabaseServers.Of(vault, Name) : null;
         DatabaseUrlBreaks = Kind == EntryKind.Database && DatabaseEngines.UrlBreaks(vault, Name);
-        AddressLostTls = DatabaseEngines.LostTls(vault, Name);
-        var sslMode = Plain(DatabaseEngines.SslModeField) is { Length: > 0 } set ? set : DatabaseEngines.WantsTls(vault, Name) ? DatabaseEngines.TlsRequired : string.Empty;
+        var tls = DatabaseEngines.TlsOf(vault, Name);
+        AddressLostTls = tls == DatabaseUrlTls.Lost;
+        var sslMode = Plain(DatabaseEngines.SslModeField) is { Length: > 0 } set ? set : tls != DatabaseUrlTls.Unsaid ? DatabaseEngines.TlsRequired : string.Empty;
         _connection = Server is null
             ? null
             : new ServerConnection(Plain(DatabaseEngines.EngineField), Plain(IndexedEntry.HostField), Plain(DatabaseEngines.PortField), Plain(DatabaseEngines.DatabaseField), sslMode);
