@@ -172,17 +172,30 @@ public sealed class ProjectTableTests : IDisposable
         _vault.SetFields(_stripe, [new FieldWrite("STRIPE_KEY", "made-up-stripe"), new FieldWrite("STRIPE_REGION", "made-up-region")]);
         _vault.AddTag(_stripe, Tag("prod"));
         var before = InProd();
-        var returning = ProjectTableEdit.Returning(_vault, _project, "STRIPE_KEY", "prod");
 
-        Apply(new ProjectTableChange(ProjectTableChangeKind.RemoveValue, "STRIPE_KEY", "prod"));
+        var taken = ProjectTableEdit.Apply(_vault, _project, [new ProjectTableChange(ProjectTableChangeKind.RemoveValue, "STRIPE_KEY", "prod")]);
         Assert.NotEqual(before, InProd());
-        Apply([.. returning]);
+        Apply([.. taken.Select(item => item.Return())]);
 
         Assert.Equal(before, InProd());
         Assert.Equal("made-up-stripe", Value("STRIPE_KEY", "prod"));
         Assert.Equal("made-up-region", Value("STRIPE_REGION", "prod"));
 
         List<string> InProd() => [.. _vault.ReadTags().Where(entry => entry.Tags.Contains(Tag("prod"))).Select(entry => entry.Name.Title).Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>An edit answers every item it took a value from: whole by its tag, or with its value gone.</summary>
+    [Fact]
+    public void An_edit_says_each_item_it_took_a_value_from()
+    {
+        _vault.SetFields(_stripe, [new FieldWrite("API_URL", "made-up-other"), new FieldWrite("STRIPE_REGION", "made-up-region")]);
+        _vault.AddTag(_stripe, Tag("prod"));
+
+        var taken = ProjectTableEdit.Apply(_vault, _project, [new ProjectTableChange(ProjectTableChangeKind.RemoveKey, "API_URL"), new ProjectTableChange(ProjectTableChangeKind.RemoveValue, "STRIPE_REGION", "prod")]);
+
+        Assert.Equal(
+            [("API_URL", "dev", "API_URL", null), ("API_URL", "prod", "API_URL (2)", null), ("API_URL", "prod", "Stripe", Tag("prod")), ("STRIPE_REGION", "prod", "Stripe", Tag("prod"))],
+            taken.Select(item => (item.Key, item.Environment, item.From.Item.Title, item.Tag)).OrderBy(item => item.Key, StringComparer.Ordinal).ThenBy(item => item.Environment, StringComparer.Ordinal).ThenBy(item => item.Title, StringComparer.Ordinal));
     }
 
     [Fact]

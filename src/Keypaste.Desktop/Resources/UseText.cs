@@ -1592,6 +1592,12 @@ internal static class UseText
     /// <summary>What agents may then do with items that leave an environment.</summary>
     internal static string AgentsMayDoMoreWith(IReadOnlyList<string> items) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsMayDoMoreWithValue, FirstNames(items));
 
+    /// <summary>What an Undo says of the keys it left some of, since an item it would have put back clashes with a later change.</summary>
+    internal static string UndoLeft(IReadOnlyList<string> keys) => string.Format(CultureInfo.CurrentCulture, Strings.UndoLeftValue, FirstNames(keys));
+
+    /// <summary>Why a save offers no Undo: several items gave a key its value, and writing it again would settle which one does.</summary>
+    internal static string CantBeUndone(IReadOnlyList<string> keys) => string.Format(CultureInfo.CurrentCulture, Strings.CantBeUndoneValue, FirstNames(keys));
+
     internal static string CountMissing(int count) => string.Format(CultureInfo.CurrentCulture, Strings.CountMissingValue, Count(count));
 
     internal static string From(string place) => string.Format(CultureInfo.CurrentCulture, Strings.ShareFromValue, place);

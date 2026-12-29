@@ -60,8 +60,14 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
     }
 
     /// <summary>The changes whose place in the vault is as their save left it: what the person, an agent or another copy changed since stays.</summary>
-    internal static IReadOnlyList<HeldChange> Standing(Vault vault, string project, IReadOnlyList<HeldChange> changes)
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="changes">The changes.</param>
+    /// <param name="clashing">The keys an item can't come back for, since its tag would now clash with another value.</param>
+    internal static IReadOnlyList<HeldChange> Standing(Vault vault, string project, IReadOnlyList<HeldChange> changes, out IReadOnlyList<string> clashing)
     {
+        HashSet<string> clashes = new(StringComparer.Ordinal);
+        clashing = [];
         List<HeldChange> all = [.. changes];
 
         if (all.Find(change => change._marks is not null)?._marks is not { } marks)
@@ -72,6 +78,15 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
         var table = ProjectTable.Read(vault, project, marks, TimeProvider.System);
         List<HeldChange> standing = [.. all.Where(change => change._left is null || change._left == change.Look(vault, table, marks))];
         standing.RemoveAll(change => change.Shape.Kind == ProjectTableChangeKind.RemoveKey && !TakesAllOf(change.Shape.Key));
+
+        // Each cell that can't take its item back stays whole, which can leave another of that item's cells unable to.
+        while (standing.Find(change => change.Shape.Kind == ProjectTableChangeKind.ReturnLogin && !ProjectTableEdit.CanReturn(vault, project, change.Shape, [.. standing.Select(each => each.Shape).Where(shape => shape.Kind == ProjectTableChangeKind.ReturnLogin)])) is { } blocked)
+        {
+            clashes.Add(blocked.Shape.Key);
+            standing.RemoveAll(change => change.IsOfCell(blocked.Shape.Key, blocked.Shape.Environment));
+        }
+
+        clashing = [.. clashes];
         return standing;
 
         // A key the save added goes only with all its values, one given to it since stays.
@@ -79,6 +94,57 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
             table.Keys.Where(held => held.Name == key).SelectMany(held => held.Cells).Where(cell => cell.HasValue)
                 .All(cell => standing.Exists(change => change.Shape is { Kind: ProjectTableChangeKind.RemoveValue } shape && shape.Key == key && shape.Environment == cell.Environment));
     }
+
+    private bool IsOfCell(string key, string? environment) =>
+        string.Equals(Shape.Key, key, StringComparison.Ordinal) && string.Equals(Shape.Environment, environment, StringComparison.Ordinal);
+
+    // Stands where a cell's value could not be read, as while several items give it different ones; only the items' own return can undo it.
+    private bool IsUnread { get; init; }
+
+    /// <summary>
+    /// Has what takes a save back follow what the save took out: an item that left whole comes back by its tag, and a value held by one item is
+    /// written again. A key several items gave, not all of which left whole, can't be put back as it was.
+    /// </summary>
+    /// <param name="undo">What <see cref="Reversing"/> read before the save, which this takes over.</param>
+    /// <param name="taken">What the save took out.</param>
+    /// <param name="stuck">The keys that can't be put back, for which nothing is.</param>
+    internal static IReadOnlyList<HeldChange> Following(IReadOnlyList<HeldChange> undo, IReadOnlyList<ProjectTaken> taken, out IReadOnlyList<string> stuck)
+    {
+        List<HeldChange> following = [];
+        HashSet<string> unable = new(StringComparer.Ordinal);
+
+        foreach (var change in undo)
+        {
+            var from = change.RestoresCell ? taken.Where(item => change.IsOfCell(item.Key, item.Environment)).ToList() : [];
+
+            if (from.Count > 0 && from.TrueForAll(item => item.Tag is not null))
+            {
+                following.Add(new(new ProjectTableChange(ProjectTableChangeKind.RemoveValue, change.Shape.Key, change.Shape.Environment)));
+                following.AddRange(from.Select(item => new HeldChange(item.Return())));
+                change.Dispose();
+                continue;
+            }
+
+            if (from.Count > 1 || change.IsUnread)
+            {
+                unable.Add(change.Shape.Key);
+            }
+
+            following.Add(change);
+        }
+
+        stuck = [.. unable];
+
+        if (unable.Count > 0)
+        {
+            Dispose(following);
+            return [];
+        }
+
+        return following;
+    }
+
+    private bool RestoresCell => IsUnread || Shape is { Kind: ProjectTableChangeKind.SetValue, Login: null } or { Kind: ProjectTableChangeKind.UseLogin };
 
     private string Look(Vault vault, ProjectTable table, ValueMarks marks)
     {
@@ -182,11 +248,6 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
                 {
                     undo.Add(new(new ProjectTableChange(ProjectTableChangeKind.RemoveValue, name, cell.Environment)));
                 }
-                else if (ProjectTableEdit.Returning(vault, project, name, cell.Environment) is { Count: > 0 } logins)
-                {
-                    undo.Add(new(new ProjectTableChange(ProjectTableChangeKind.RemoveValue, name, cell.Environment)));
-                    undo.AddRange(logins.Select(change => new HeldChange(change)));
-                }
                 else if (cell.Login is { } login)
                 {
                     undo.Add(new(new ProjectTableChange(ProjectTableChangeKind.UseLogin, name, cell.Environment, Login: login)));
@@ -197,7 +258,7 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
                 }
                 else
                 {
-                    return false;
+                    undo.Add(new(new ProjectTableChange(ProjectTableChangeKind.SetValue, name, cell.Environment)) { IsUnread = true });
                 }
             }
 

@@ -940,6 +940,8 @@
   <data name="AddressNotEncrypted" xml:space="preserve"><value>This address isn't encrypted. You pasted a secure one.</value></data>
   <data name="UseTheSecureAddress" xml:space="preserve"><value>Use the secure address</value></data>
   <data name="AddressChangedSince" xml:space="preserve"><value>The address changed since, so nothing was changed here.</value></data>
+  <data name="UndoLeftValue" xml:space="preserve"><value>Undo couldn't put all of {0} back. The project's values were changed after that save.</value></data>
+  <data name="CantBeUndoneValue" xml:space="preserve"><value>This can't be undone: several items gave {0} its value.</value></data>
   <data name="DatabaseUrlBreaks" xml:space="preserve"><value>The user or password holds a character such as @, : or / that DATABASE_URL takes only percent-encoded, so the URL that leaves keypaste won't work. Change the password, or write DATABASE_URL with that value encoded.</value></data>
   <data name="UsersOnThisServer" xml:space="preserve"><value>Users on this server</value></data>
   <data name="MoveToFolder" xml:space="preserve"><value>Move to folder</value></data>

@@ -341,7 +341,9 @@ internal sealed partial class ProjectTableViewModel
         await RenamedAsync().ConfigureAwait(true);
         var project = Project;
         IReadOnlyList<HeldChange> undo = [];
+        IReadOnlyList<string> stuck = [], left = [];
         var clipboard = _clipboard;
+        _undoRefused = null;
 
         try
         {
@@ -349,7 +351,7 @@ internal sealed partial class ProjectTableViewModel
                 _unlock,
                 vault =>
                 {
-                    var standing = HeldChange.Standing(vault, project, changes);
+                    var standing = HeldChange.Standing(vault, project, changes, out left);
 
                     if (standing.Count == 0)
                     {
@@ -357,7 +359,8 @@ internal sealed partial class ProjectTableViewModel
                     }
 
                     undo = HeldChange.Reversing(vault, project, standing, clipboard);
-                    ProjectTableEdit.Apply(vault, project, [.. standing.Select(change => change.Compose())]);
+                    var taken = ProjectTableEdit.Apply(vault, project, [.. standing.Select(change => change.Compose())]);
+                    undo = HeldChange.Following(undo, taken, out stuck);
                     HeldChange.Note(vault, project, undo);
                     return true;
                 },
@@ -370,7 +373,9 @@ internal sealed partial class ProjectTableViewModel
                 return null;
             }
 
-            _actions.Report(await GiveToAgentsHereAsync(changes.Where(change => change.Shape.Kind == ProjectTableChangeKind.MarkNotSecret).Select(change => change.Shape.Key).ToHashSet(StringComparer.Ordinal)).ConfigureAwait(true));
+            var notGiven = await GiveToAgentsHereAsync(changes.Where(change => change.Shape.Kind == ProjectTableChangeKind.MarkNotSecret).Select(change => change.Shape.Key).ToHashSet(StringComparer.Ordinal)).ConfigureAwait(true);
+            _actions.Report(notGiven ?? (left.Count > 0 ? UseText.UndoLeft([.. left.Select(ShownKey)]) : null));
+            _undoRefused = stuck.Count > 0 ? UseText.CantBeUndone([.. stuck.Select(ShownKey)]) : null;
             var saved = undo;
             undo = [];
             return saved;
@@ -380,6 +385,11 @@ internal sealed partial class ProjectTableViewModel
             HeldChange.Dispose(undo);
         }
     }
+
+    // Why the last save offers no Undo, for its notice to say.
+    private string? _undoRefused;
+
+    private static string ShownKey(string key) => EntryNameSanitizer.Sanitize(key).Text;
 
     /// <summary>Has this computer give agents the values of keys marked "not secret" as what they now are; answers the problem, or null.</summary>
     private async Task<string?> GiveToAgentsHereAsync(HashSet<string> marked)
@@ -486,14 +496,16 @@ internal sealed partial class ProjectTableViewModel
     /// <summary>Says a write with what it did to the .env files. A file left for the person to settle takes the notice's one button, so Undo goes.</summary>
     internal void SayWritten(string said, SaveNote? note, ToastAction? undo)
     {
+        var details = string.Join(' ', new[] { note?.Words, _undoRefused }.OfType<string>()) is { Length: > 0 } words ? words : null;
+
         if (note?.Settles is { } settles)
         {
             undo?.Gone?.Invoke();
-            _actions.Warn(said, note.Words, settles);
+            _actions.Warn(said, details, settles);
         }
         else
         {
-            _actions.Say(said, note?.Words, undo);
+            _actions.Say(said, details, undo);
         }
     }
 
