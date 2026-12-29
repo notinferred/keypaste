@@ -105,6 +105,16 @@ public sealed class LogRowTests
         Assert.False(StoppedReads.IsStop(failed with { RecordedActor = AuditActor.Agent }));
     }
 
+    /// <summary>One whose output failed partway may have given some of it, so it stays a use and says so.</summary>
+    [Fact]
+    public void A_commands_read_that_was_cut_short_stays_a_use()
+    {
+        var cut = Entry("request_credential", "granted", "failed") with { NamesActor = true, RecordedActor = AuditActor.Terminal, Client = "keypaste get", Entry = "work/GitHub", Field = "Token" };
+
+        Assert.False(StoppedReads.IsStop(cut));
+        Assert.Equal("Used Token from GitHub · May be only part of it", Row(cut).Sentence);
+    }
+
     // Name both vaults so a set that used a file from another vault can be traced.
     [Fact]
     public void A_run_released_from_another_vault_than_the_one_asked_names_both()

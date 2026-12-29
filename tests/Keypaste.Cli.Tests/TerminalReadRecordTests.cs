@@ -274,6 +274,41 @@ public sealed class TerminalReadRecordTests : IDisposable
         Assert.Matches(@"keypaste get\s+work/GitHub\s+granted\s+master-password", row);
     }
 
+    /// <summary>
+    /// Standard output that takes nothing gave no value, and the log says so. One that fails later may hold part of one, so the log
+    /// never says it wasn't given.
+    /// </summary>
+    [Theory]
+    [InlineData("get work/GitHub --reveal", 0)]
+    [InlineData("get work/GitHub --reveal", 5)]
+    [InlineData("get work/GitHub --reveal --json", 0)]
+    [InlineData("get work/GitHub --reveal --json", 60)]
+    [InlineData("show work/GitHub --reveal", 0)]
+    [InlineData("show work/GitHub --reveal", 40)]
+    [InlineData("show work/GitHub --reveal --json", 0)]
+    [InlineData("project export billing --reveal --stdout", 0)]
+    [InlineData("project export billing --reveal --stdout", 12)]
+    [InlineData("project export billing --reveal --stdout --json", 0)]
+    [InlineData("project export billing --reveal --stdout --json", 90)]
+    public void Output_that_fails_is_recorded_as_far_as_it_got(string command, int takes)
+    {
+        using var output = new FailingWriter(takes);
+        _harness.Prompt.Enqueue(_master);
+
+        var exit = CliApp.Run([.. command.Split(' '), "--vault", _harness.VaultPath], _harness.NewContext(stdout: output));
+
+        Assert.Equal((ExitCode.InternalError, takes), (exit, output.Taken));
+        Assert.Contains("standard output", _harness.Err, StringComparison.Ordinal);
+        Assert.All(_values, value => Assert.DoesNotContain(value, _harness.Err, StringComparison.OrdinalIgnoreCase));
+        var lines = Lines();
+        var given = lines.Count / 2;
+        Assert.All(lines.Take(given), line => Assert.Equal((true, "master-password"), (line.Granted, line.Method)));
+        Assert.All(lines.Skip(given), line => Assert.Equal((takes > 0, "failed"), (line.Granted, line.Method)));
+        Assert.Equal(lines.Take(given).Select(line => (line.Entry, line.Field)), lines.Skip(given).Select(line => (line.Entry, line.Field)));
+        Assert.Equal(takes == 0 ? [lines[0].Request] : [], StoppedReads.In(lines));
+        Assert.All(lines.Skip(given), line => Assert.Contains(takes == 0 ? "not given to standard output" : "may be cut short or missing", line.Reason, StringComparison.Ordinal));
+    }
+
     private AuditRecord AppLine() => new()
     {
         Tool = AuditTools.List,
@@ -315,6 +350,24 @@ public sealed class TerminalReadRecordTests : IDisposable
         Assert.False(File.Exists(_saved));
         Assert.All(_values, value => Assert.DoesNotContain(value, _harness.Err, StringComparison.OrdinalIgnoreCase));
         Assert.Contains("nothing was given", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>A full disk behind standard output: it takes so many characters and no more.</summary>
+    private sealed class FailingWriter(int takes) : TextWriter
+    {
+        internal int Taken { get; private set; }
+
+        public override System.Text.Encoding Encoding => System.Text.Encoding.UTF8;
+
+        public override void Write(char value)
+        {
+            if (Taken == takes)
+            {
+                throw new IOException("No space left on device");
+            }
+
+            Taken++;
+        }
     }
 
     private void AssertSigned(int count)

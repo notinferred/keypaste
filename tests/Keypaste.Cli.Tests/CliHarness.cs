@@ -134,9 +134,10 @@ internal sealed class CliHarness : IDisposable
     /// <summary>The context <see cref="Run"/> uses, for tests that call below the verb layer.</summary>
     /// <param name="stderr">Where its errors go instead of <see cref="Stderr"/>, for a verb a test runs on another thread.</param>
     /// <param name="shareTransport">What carries <c>share</c>'s requests, for a test that serves them itself.</param>
-    internal CliContext NewContext(TextWriter? stderr = null, HttpMessageHandler? shareTransport = null) => new()
+    /// <param name="stdout">Where its output goes instead of <see cref="Stdout"/>, such as one that fails.</param>
+    internal CliContext NewContext(TextWriter? stderr = null, HttpMessageHandler? shareTransport = null, TextWriter? stdout = null) => new()
     {
-        Stdout = Stdout,
+        Stdout = stdout ?? Stdout,
         Stderr = stderr ?? Stderr,
         KeyDerivation = CheapKeyDerivation.Policy,
         Prompt = Input ?? Prompt,

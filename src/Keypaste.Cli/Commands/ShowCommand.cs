@@ -60,16 +60,17 @@ internal static class ShowCommand
                 return ExitCode.InternalError;
             }
 
-            if (json)
+            return record.Print(output =>
             {
-                WriteJson(context, entry, tags, fields, record, attachments);
-            }
-            else
-            {
-                WriteText(context, entry, tags, fields, record, attachments, reveal);
-            }
-
-            return ExitCode.Success;
+                if (json)
+                {
+                    WriteJson(output, entry, tags, fields, record, attachments);
+                }
+                else
+                {
+                    WriteText(output, context, entry, tags, fields, record, attachments, reveal);
+                }
+            });
         });
     }
 
@@ -138,9 +139,9 @@ internal static class ShowCommand
         }
     }
 
-    private static void WriteJson(CliContext context, VaultEntry entry, IReadOnlyList<string> tags, List<ShownField> fields, GivenRecord record, IReadOnlyList<EntryAttachment> attachments)
+    private static void WriteJson(TextWriter output, VaultEntry entry, IReadOnlyList<string> tags, List<ShownField> fields, GivenRecord record, IReadOnlyList<EntryAttachment> attachments)
     {
-        CliJson.WriteObject(context.Stdout, writer =>
+        CliJson.WriteObject(output, writer =>
         {
             writer.WriteString("path", entry.Path);
             writer.WriteString("group", entry.GroupPath);
@@ -193,9 +194,8 @@ internal static class ShowCommand
         });
     }
 
-    private static void WriteText(CliContext context, VaultEntry entry, IReadOnlyList<string> tags, List<ShownField> fields, GivenRecord record, IReadOnlyList<EntryAttachment> attachments, bool reveal)
+    private static void WriteText(TextWriter writer, CliContext context, VaultEntry entry, IReadOnlyList<string> tags, List<ShownField> fields, GivenRecord record, IReadOnlyList<EntryAttachment> attachments, bool reveal)
     {
-        var writer = context.Stdout;
         var style = context.ConsoleStyle;
 
         var (shownPath, namesAltered) = ListCommand.Safe(entry.Path);
@@ -205,7 +205,7 @@ internal static class ShowCommand
         {
             var shownTags = tags.Select(tag => EntryNameSanitizer.Sanitize(tag)).ToList();
             namesAltered |= shownTags.Any(tag => tag.WasAltered);
-            writer.WriteLine($"{style.Paint(writer, Tone.Muted, "tags:")} {string.Join(", ", shownTags.Select(tag => tag.Text))}");
+            writer.WriteLine($"{style.Paint(context.Stdout, Tone.Muted, "tags:")} {string.Join(", ", shownTags.Select(tag => tag.Text))}");
         }
 
         var labels = fields.Select(field => field.Custom is null ? new SanitizedName(field.Label, false) : EntryNameSanitizer.Sanitize(field.Label)).ToList();
@@ -227,7 +227,7 @@ internal static class ShowCommand
             }
 
             var flags = fields[i].Custom is { } custom
-                ? "  " + style.Paint(writer, Tone.Muted, FieldTypes.Word(fields[i].Type) + (custom.IsTypeGuessed ? ", guessed" : string.Empty) + (custom.IsReadOnly ? ", read-only" : string.Empty))
+                ? "  " + style.Paint(context.Stdout, Tone.Muted, FieldTypes.Word(fields[i].Type) + (custom.IsTypeGuessed ? ", guessed" : string.Empty) + (custom.IsReadOnly ? ", read-only" : string.Empty))
                 : string.Empty;
 
             writer.WriteLine($"  {labels[i].Text.PadRight(width)}  {lines[0]}{(lines.Length == 1 ? flags : string.Empty)}");
@@ -244,7 +244,7 @@ internal static class ShowCommand
             namesAltered |= shownAttachments.Any(attachment => attachment.WasAltered);
             var attachmentWidth = shownAttachments.Max(attachment => attachment.Text.Length);
 
-            writer.WriteLine(style.Paint(writer, Tone.Muted, "attachments:"));
+            writer.WriteLine(style.Paint(context.Stdout, Tone.Muted, "attachments:"));
 
             for (var i = 0; i < attachments.Count; i++)
             {

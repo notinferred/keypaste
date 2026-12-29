@@ -1,3 +1,4 @@
+using Keypaste.Cli.Output;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
@@ -19,10 +20,12 @@ internal sealed class GivenRecord
     internal const string ToFile = "to a file";
 
     private readonly CliContext _context;
+    private readonly string _command;
     private readonly IReadOnlyList<IVaultValue> _values;
     private readonly IReadOnlyList<AuditRecord> _lines;
 
-    private GivenRecord(CliContext context, IReadOnlyList<IVaultValue> values, IReadOnlyList<AuditRecord> lines) => (_context, _values, _lines) = (context, values, lines);
+    private GivenRecord(CliContext context, string command, IReadOnlyList<IVaultValue> values, IReadOnlyList<AuditRecord> lines) =>
+        (_context, _command, _values, _lines) = (context, command, values, lines);
 
     /// <summary>Records every value about to be given, all of them or none, or says why the command gives nothing.</summary>
     /// <param name="context">Where a refusal goes, and whose home holds the log.</param>
@@ -39,7 +42,7 @@ internal sealed class GivenRecord
             vault,
             [.. values.SelectMany(value => value.Fields).Select(field => (field.Item, field.Name, $"given {to}{field.More}", field.Source))],
             VaultIdentity.Of(home, vault.Path).Key);
-        var record = new GivenRecord(context, values, lines);
+        var record = new GivenRecord(context, command, values, lines);
 
         if (lines.Count == 0 || record.TryAppend(lines, out var error))
         {
@@ -55,10 +58,44 @@ internal sealed class GivenRecord
     /// <summary>Whether its lines are of this value.</summary>
     internal bool Names(IVaultValue value) => _values.Contains(value);
 
-    /// <summary>Records that what the first lines say was given did not get out after all.</summary>
-    internal void NotGiven()
+    /// <summary>Writes the values to standard output, or records how far they got and says why the command fails.</summary>
+    /// <param name="write">Writes them, to the writer it is given alone.</param>
+    /// <returns><see cref="ExitCode.Success"/>, or <see cref="ExitCode.InternalError"/> once it failed.</returns>
+    internal int Print(Action<TextWriter> write)
     {
-        if (!TryAppend([.. _lines.Select(line => line with { Decision = AuditDecision.Denied, Method = AuditMethod.Failed, Reason = $"not {line.Reason}, which failed" })], out var error))
+        using var output = new StartedWriter(_context.Stdout);
+
+        try
+        {
+            write(output);
+            output.Flush();
+            return ExitCode.Success;
+        }
+        catch (IOException failure)
+        {
+            if (output.HasStarted)
+            {
+                CutShort();
+            }
+            else
+            {
+                NotGiven();
+            }
+
+            _context.Refuse($"{_command}: could not write {(output.HasStarted ? "all of it " : string.Empty)}to standard output: {failure.Message}");
+            return ExitCode.InternalError;
+        }
+    }
+
+    /// <summary>Records that what the first lines say was given did not get out after all.</summary>
+    internal void NotGiven() => Add(line => line with { Decision = AuditDecision.Denied, Method = AuditMethod.Failed, Reason = $"not {line.Reason}, which failed" });
+
+    // Granted still: any of the values may have got out, so none is said not to have.
+    private void CutShort() => Add(line => line with { Method = AuditMethod.Failed, Reason = $"{line.Reason}, which failed partway, so it may be cut short or missing" });
+
+    private void Add(Func<AuditRecord, AuditRecord> said)
+    {
+        if (_lines.Count > 0 && !TryAppend([.. _lines.Select(said)], out var error))
         {
             _context.Stderr.WriteLine($"keypaste: the audit log still says it was given: {error}");
         }

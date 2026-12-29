@@ -470,6 +470,7 @@ internal sealed record LogRow
             "share-created" => (Strings.Shared, LogTone.Muted),
             "share-revoked" => ("Revoked", LogTone.Muted),
             "removed" => ("Removed", LogTone.Muted),
+            "failed" => ("May be only part of it", LogTone.Muted),
             "looked-up" => ("Answered", LogTone.Muted),
             _ => (Strings.Allowed, LogTone.Ok),
         };

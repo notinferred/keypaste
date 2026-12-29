@@ -140,19 +140,17 @@ internal static class GetCommand
 
                 if (reveal && json)
                 {
-                    CliJson.WriteObject(context.Stdout, writer =>
+                    return record!.Print(output => CliJson.WriteObject(output, writer =>
                     {
                         writer.WriteString("item", entryPath);
                         WriteField(writer, named, given);
                         writer.WriteString("value", secret);
-                    });
-                    return ExitCode.Success;
+                    }));
                 }
 
                 if (reveal)
                 {
-                    context.Stdout.WriteLine(secret);
-                    return ExitCode.Success;
+                    return record!.Print(output => output.WriteLine(secret));
                 }
 
                 // Written once the value is on the clipboard and before the wait to clear it, so a script reads it at once.
