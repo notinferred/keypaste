@@ -7,9 +7,9 @@ namespace Keypaste.Core;
 /// <param name="On">The day it was saved, on the saving computer's calendar.</param>
 public sealed record FieldOrigin(string Field, string Kind, string By, DateOnly On)
 {
-    /// <summary>The kind of a value an agent handed over, which a model has seen.</summary>
+    /// <summary>The kind of a value an agent sent.</summary>
     public const string Supplied = "supplied";
 
     /// <summary>The line Details shows for it, until the value changes.</summary>
-    public string Shown => $"Supplied by {EntryNameSanitizer.Sanitize(By).Text} on {On.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}; rotate it";
+    public string Shown => $"Sent by {EntryNameSanitizer.Sanitize(By).Text} on {On.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}";
 }

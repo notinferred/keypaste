@@ -669,8 +669,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal bool ShowsEnvironments => Environments.Count > 0 && (IsVariable || !IsProjectItem);
 
     /// <summary>
-    /// Each field whose value an agent supplied, while it is still that value: "STRIPE_KEY: Supplied by claude-code on 6 Dec 2026;
-    /// rotate it". Names and dates, never a value.
+    /// Each field whose value an agent supplied, while it is still that value: "STRIPE_KEY: Sent by claude-code on 6 Dec 2026".
+    /// Names and dates, never a value.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsOrigins))]

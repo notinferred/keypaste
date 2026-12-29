@@ -687,7 +687,7 @@
   <Style Selector="Button.restore-revision">
     <Setter Property="Margin" Value="{StaticResource KpBoxInset}" />
   </Style>
-  <!-- Details' Supplied by an agent lines, one per field. -->
+  <!-- Details' Sent by an agent lines, one per field. -->
   <Style Selector="TextBlock.origin-line">
     <Setter Property="Margin" Value="{StaticResource KpDetailsValueLineMargin}" />
   </Style>

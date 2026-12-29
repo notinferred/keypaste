@@ -1405,7 +1405,7 @@
                       </StackPanel>
                     </ctl:FieldRow>
 
-                    <!-- Each field whose value an agent supplied, until the value changes: who, when, and to rotate it. Never a value. docs/security-model.md's guarantees and THREATS T-79
+                    <!-- Each field whose value an agent supplied, until the value changes: who and when. Never a value. docs/security-model.md's guarantees and THREATS T-79
                          promise this line in Details. -->
                     <ctl:FieldRow x:Name="OriginsCard" Classes="boxed item-field top-label" Label="{x:Static res:Strings.SuppliedByAnAgent}" IsVisible="{Binding ShowsOrigins}">
                       <ItemsControl x:Name="OriginLines" ItemsSource="{Binding Origins}" HorizontalAlignment="Right">

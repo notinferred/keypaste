@@ -1095,7 +1095,7 @@
   <data name="ChangedWithinDays" xml:space="preserve"><value>Changed within (days)</value></data>
   <data name="HasAOneTimeCode" xml:space="preserve"><value>Has a one-time code</value></data>
   <data name="HasAnAttachment" xml:space="preserve"><value>Has an attachment</value></data>
-  <data name="SuppliedByAnAgent" xml:space="preserve"><value>Supplied by an agent</value></data>
+  <data name="SuppliedByAnAgent" xml:space="preserve"><value>Sent by an agent</value></data>
   <data name="TrustedSignInFrames" xml:space="preserve"><value>Allowed sign-in frames</value></data>
   <data name="NeverSaveOnTheseSites" xml:space="preserve"><value>Never save on these sites</value></data>
   <data name="AddedOnValue" xml:space="preserve"><value>Added {0}</value></data>
