@@ -574,7 +574,7 @@ public sealed class DroppedEditTests
         await Eventually.HoldsAsync(() => { Dispatcher.UIThread.RunJobs(); return app.Vaults is null; }, TimeSpan.FromSeconds(10), "the vault stayed open behind a stalled save");
     });
 
-    /// <summary>A logout or a shutdown waits for a stalled save no longer than a quit does and installs no update, though the person's own quit was waiting when it came.</summary>
+    /// <summary>A logout or a shutdown waits for a stalled save no longer than a quit does and installs no update. One that comes while the person's own quit waits adds nothing to it.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -585,12 +585,13 @@ public sealed class DroppedEditTests
             app.Menus!.All.Single(command => command.Header == Resources.Strings.QuitKeypaste).Run();
             Dispatcher.UIThread.RunJobs();
             Assert.NotNull(app.Vaults);
+            clock.Advance(Desktop.Clipboard.ClipboardCountdown.QuitWaits - TimeSpan.FromSeconds(1));
         }
 
         lifetime.TryShutdown();
         Dispatcher.UIThread.RunJobs();
         Assert.NotNull(app.Vaults);
-        clock.Advance(Desktop.Clipboard.ClipboardCountdown.QuitWaits);
+        clock.Advance(quitting ? TimeSpan.FromSeconds(1) : Desktop.Clipboard.ClipboardCountdown.QuitWaits);
 
         await Holds(() => app.Vaults is null, "a logout waited for the save");
         Assert.Empty(updater.Finished);

@@ -1446,9 +1446,9 @@ internal sealed partial class App : Application, IDisposable
         }
     }
 
-    // A quit or a logout waits for saves no longer than for the clipboard.
+    // A quit and a logout wait for saves no longer than for the clipboard, counted from the first of them.
     private async Task WaitForAsync(Task saves) =>
-        await saves.WaitAsync(ClipboardCountdown.QuitWaits, Clock).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        await saves.WaitAsync(_copies.Select(copy => copy.QuitLeft).Append(ClipboardCountdown.QuitWaits).Min(), Clock).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
 
     private void AskThenQuit(Action then, Action? stayed, bool saving)
     {
@@ -2141,7 +2141,7 @@ internal sealed partial class App : Application, IDisposable
             Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable),
             anchor.Authority,
             Clipboards(_window),
-            TimeProvider.System,
+            Clock,
             UiThread.Post,
             _preferences,
             notice,

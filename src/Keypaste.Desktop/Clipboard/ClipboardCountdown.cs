@@ -203,7 +203,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        _quitBegan = null;
+        _copiedSinceQuit = true;
         var request = ++CopyRequests;
         return Run(() => CopyCoreAsync(secret, label, request, source, note));
     }
@@ -242,14 +242,20 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     internal void BeginQuit()
     {
         _quitBegan = _clock.GetTimestamp();
+        _copiedSinceQuit = false;
         _ = ClearNowAsync();
     }
 
     /// <summary>The person stayed, so the next quit waits in full.</summary>
     internal void EndQuit() => _quitBegan = null;
 
-    // Null too once something was copied since, which the quit has not begun to give back.
+    /// <summary>What is left of <see cref="QuitWaits"/> since a quit began to wait, all of it while none has, so a logout that comes meanwhile adds nothing.</summary>
+    internal TimeSpan QuitLeft => _quitBegan is not { } began ? QuitWaits : _clock.GetElapsedTime(began) is var waited && waited < QuitWaits ? QuitWaits - waited : TimeSpan.Zero;
+
     private long? _quitBegan;
+
+    // The quit has not begun to give this back, so it gets the whole wait.
+    private bool _copiedSinceQuit;
 
     /// <summary>
     /// Ends the countdown for good and waits for the clipboard to be given back.
@@ -267,8 +273,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
 
         try
         {
-            var left = _quitBegan is { } began ? QuitWaits - _clock.GetElapsedTime(began) : QuitWaits;
-            await Run(ReleaseBeforeQuittingAsync).WaitAsync(left > TimeSpan.Zero ? left : TimeSpan.Zero, _clock).ConfigureAwait(true);
+            await Run(ReleaseBeforeQuittingAsync).WaitAsync(_copiedSinceQuit ? QuitWaits : QuitLeft, _clock).ConfigureAwait(true);
         }
         catch (TimeoutException)
         {
