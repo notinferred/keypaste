@@ -324,7 +324,66 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Equal("session-one", line.GetProperty("session").GetString());
         Assert.Equal(VaultKey, line.GetProperty("vault").GetString());
         Assert.DoesNotContain(ApproverFixture.Sentinel, _log.Text(), StringComparison.Ordinal);
+
+        // Counted once the agent is given it, which its bridge asks about with the ID the reply gave.
+        Assert.Empty(owner.Authority.Released);
+        Assert.True((await client.HandOverAsync(HandingOver(reply), Token))?.Allowed);
         Assert.Single(owner.Authority.Released);
+        Assert.Single(_log.Lines());
+    }
+
+    private HandOverRequest HandingOver(CredentialReply reply, string? id = null) => new(id ?? reply.HandOver!) { Vault = VaultPath, Session = "session-one" };
+
+    /// <summary>A bridge may ask once, by the reply's own ID, on the connection the value came on and at once; anything else is no yes.</summary>
+    [Theory]
+    [InlineData("twice")]
+    [InlineData("another ID")]
+    [InlineData("another connection")]
+    [InlineData("later")]
+    [InlineData("after attaching again")]
+    public async Task AHandOverThatIsNotThatReplys_IsRefused(string how)
+    {
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        await using var client = await AttachedAsync(owner);
+        await using var other = await AttachedAsync(owner);
+        var reply = await client.RequestAsync(Credential(), Token);
+        Assert.NotNull(reply?.HandOver);
+
+        switch (how)
+        {
+            case "twice":
+                Assert.True((await client.HandOverAsync(HandingOver(reply), Token))?.Allowed);
+                break;
+            case "later":
+                _fixture.Clock.Advance(SessionAuthority.HandOverWithin + TimeSpan.FromSeconds(1));
+                break;
+            case "after attaching again":
+                await client.AttachAsync(new AttachRequest(VaultPath), Token);
+                break;
+        }
+
+        var answer = await (how == "another connection" ? other : client).HandOverAsync(HandingOver(reply, how == "another ID" ? "0000000000000000" : null), Token);
+
+        Assert.Equal((false, AuditMethod.NoSession, false), (answer!.Allowed, answer.Method, answer.Recorded));
+        Assert.Equal(how == "twice" ? 1 : 0, owner.Authority.Released.Count);
+    }
+
+    /// <summary>A bridge from before this check would give the agent the value without asking again, so it is refused before anybody is asked, in words it shows.</summary>
+    [Fact]
+    public async Task ABridgeThatCannotAskAgain_IsGivenNothing_AndNobodyIsAsked()
+    {
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        await using var client = await ConnectAsync(owner);
+        Assert.True((await client.AttachAsync(new AttachRequest(VaultPath) { HandsOver = false }, Token))?.Attached);
+
+        var reply = await client.RequestAsync(Credential(), Token);
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest, null), (reply!.Decision, reply.Method, reply.Value));
+        Assert.Contains("ask the person to restart this tool", reply.Reason, StringComparison.Ordinal);
+        Assert.Equal(0, _fixture.Channel.Asked);
+        Assert.Single(_log.Lines());
     }
 
     private SetRequest LinkedSet(string session = "session-one") => new()

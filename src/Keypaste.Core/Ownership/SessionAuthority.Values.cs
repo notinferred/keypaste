@@ -183,6 +183,7 @@ public sealed partial class SessionAuthority
                 Where = released.Entry,
                 Recorded = released.Recorded,
                 Release = released.Release,
+                HandOver = released.HandOver,
             };
         }
 

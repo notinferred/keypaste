@@ -573,6 +573,10 @@ public sealed class ApproverListener : IDisposable
                 return ApproverProtocol.Encode(
                     await _handler.ShownAsync(shown, connectionId, cancellationToken).ConfigureAwait(false));
 
+            case ApproverMessageKind.HandOver when ApproverProtocol.TryDecode(frame, out HandOverRequest? handOver):
+                return ApproverProtocol.Encode(
+                    await _handler.HandOverAsync(handOver, connectionId, cancellationToken).ConfigureAwait(false));
+
             case ApproverMessageKind.Set when ApproverProtocol.TryDecode(frame, out SetRequest? set):
                 return ApproverProtocol.Encode(
                     await _handler.RequestSetAsync(set, connectionId, cancellationToken).ConfigureAwait(false));

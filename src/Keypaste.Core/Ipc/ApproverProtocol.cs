@@ -373,6 +373,7 @@ public static partial class ApproverProtocol
                 ApproverWire.ItemChangeKind => ApproverMessageKind.ItemChange,
                 FindKind => ApproverMessageKind.Find,
                 ShownKind => ApproverMessageKind.Shown,
+                HandOverKind => ApproverMessageKind.HandOver,
                 SetKind => ApproverMessageKind.Set,
                 AttachmentPartKind => ApproverMessageKind.AttachmentPart,
                 ShareReceivedKind => ApproverMessageKind.ShareReceived,
@@ -571,6 +572,7 @@ public static partial class ApproverProtocol
                 CodeSeconds = codeSeconds,
                 Entry = Optional(root, "entry"),
                 Value = granted ? value : null,
+                HandOver = granted ? Optional(root, "release") : null,
                 Session = Optional(root, "session"),
                 Recorded = TrueOnly(root, "recorded"),
             };
@@ -644,6 +646,7 @@ public static partial class ApproverProtocol
                 Bridge = bridge,
                 Browser = browser,
                 Waited = TimeSpan.FromSeconds(waited),
+                HandsOver = TrueOnly(root, "hands_over"),
             };
 
             return true;
@@ -716,6 +719,7 @@ public static partial class ApproverProtocol
                 DatabaseHash = databaseHash,
                 BrowserFeatures = features is null ? null : [.. BrowserFeatures.All.Where(feature => features.Contains(feature, StringComparer.Ordinal))],
                 Edits = edits is null ? null : [.. edits.Where(edit => EditWords.Contains(edit, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal)],
+                HandsOver = !refused && TrueOnly(root, "hands_over"),
                 Older = Optional(root, "older") switch { _olderApp => OlderSide.App, _olderCaller => OlderSide.Caller, _ => null },
             };
 

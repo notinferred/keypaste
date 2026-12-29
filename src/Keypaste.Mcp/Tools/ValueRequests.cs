@@ -11,6 +11,13 @@ internal abstract class ReadRequest(string reason) : AgentRequest
 {
     protected string Reason { get; } = reason;
 
+    /// <summary>The answer that gives a value once the owner says again that it may; one it can't be asked about gives nothing.</summary>
+    protected static Verdict Giving(Verdict answered, HandOver? handOver, GivenValue given) => handOver is null
+        ? answered with { Method = AuditMethod.Failed, Reason = "the app gave a value with no way to ask about it again", AppOwnsLine = false }
+        : answered with { Answer = ToolResults.Allowed([given]), HandOver = handOver };
+
+    protected static ValueTask LetGoAsync(HandOver? handOver) => handOver?.DropAsync() ?? ValueTask.CompletedTask;
+
     protected static CredentialRequestProblem? OfIds(CredentialRequestProblem? problem) =>
         problem is null or { Argument: "reason" } ? problem : problem with { Argument = AskTool.Ids };
 }
@@ -37,7 +44,7 @@ internal sealed class FieldAsk(Asker asker, KeyAddress address, string reason) :
 
     internal override async ValueTask<Verdict> SendAsync(VaultRoute route, CancellationToken cancellationToken)
     {
-        var (reply, outcome, refusal) = await route.Connection.RequestAsync(
+        var exchange = await route.Connection.RequestAsync(
             new CredentialRequest
             {
                 Entry = address.Item,
@@ -51,16 +58,18 @@ internal sealed class FieldAsk(Asker asker, KeyAddress address, string reason) :
                 Waits = asker.Waits,
             },
             cancellationToken).ConfigureAwait(false);
+        var (reply, outcome, refusal) = exchange;
 
         if (Unanswered(route, outcome, refusal, reply is null ? null : (reply.Recorded, reply.Session), keepsLate: false, cancellationToken) is { } unanswered)
         {
+            await LetGoAsync(exchange.HandOver).ConfigureAwait(false);
             return unanswered with { ResolvedEntry = reply?.Entry };
         }
 
         var answered = new Verdict(reply!.Method, reply.Reason, Session: reply.Session) { AppOwnsLine = true, ResolvedEntry = reply.Entry };
 
         return reply.Decision == AuditDecision.Granted && reply.Value is { Length: > 0 } value
-            ? answered with { Answer = ToolResults.Allowed([new GivenValue(address, value, reply.CodeSeconds)]) }
+            ? Giving(answered, exchange.HandOver, new GivenValue(address, value, reply.CodeSeconds))
             : answered;
     }
 
@@ -119,18 +128,25 @@ internal sealed class KeyAsk(Asker asker, KeyAddress address, EnvReference key, 
         }
 
         var asked = Asked;
-        var (reply, outcome, refusal) = await route.Connection.RequestValueAsync(asked, cancellationToken).ConfigureAwait(false);
+        var exchange = await route.Connection.RequestValueAsync(asked, cancellationToken).ConfigureAwait(false);
+        var (reply, outcome, refusal) = exchange;
 
         if (Unanswered(route, outcome, refusal, reply is null ? null : (reply.Recorded, reply.Session), keepsLate: true, cancellationToken) is { } unanswered)
         {
+            await LetGoAsync(exchange.HandOver).ConfigureAwait(false);
             return unanswered;
         }
 
         var answered = new Verdict(reply!.Method, reply.Reason, Session: reply.Session) { AppOwnsLine = true };
 
+        if (reply is not { Outcome: ValueOutcome.Released, Value: not null })
+        {
+            await LetGoAsync(exchange.HandOver).ConfigureAwait(false);
+        }
+
         return reply.Decision != AuditDecision.Granted ? answered : reply.Outcome switch
         {
-            ValueOutcome.Released when reply.Value is { } value => answered with { Answer = ToolResults.Allowed([new GivenValue(address, value, 0)]) },
+            ValueOutcome.Released when reply.Value is { } value => Giving(answered, exchange.HandOver, new GivenValue(address, value, 0)),
             ValueOutcome.Saved or ValueOutcome.Reused => answered with { Answer = ToolResults.Saved(null, address.Id) },
             _ => answered with { Method = AuditMethod.Failed },
         };

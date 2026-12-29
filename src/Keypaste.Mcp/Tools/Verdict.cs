@@ -13,6 +13,9 @@ internal sealed record Verdict(AuditMethod Method, string Reason, string? Refusa
     /// <summary>What the agent gets when the request was granted; null on every denial.</summary>
     internal CallToolResult? Answer { get; init; }
 
+    /// <summary>What asks the owner again before <see cref="Answer"/> is written, for an answer that gives a value; otherwise null.</summary>
+    internal HandOver? HandOver { get; init; }
+
     /// <summary>Whether the app recorded this call or is still writing its line.</summary>
     internal bool AppOwnsLine { get; init; }
 

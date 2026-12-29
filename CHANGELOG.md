@@ -5,7 +5,7 @@
 Not released yet.
 
 - **Commands run by an AI tool.** A command given a whole project environment runs without what agents may not use, such as a private key, and keypaste names what it left out. If keypaste's AI bridge had been started with a variable of the same name, the command still got that one. Now it gets neither. A project with a blocked name and an allowed one that differ only in capitals, such as `SIGNING_KEY` and `signing_key`, no longer runs as a whole. Rename one, or have the command name its keys.
-- **Locking while an AI tool reads a value.** If the vault locks or reloads just after keypaste logs the read and before the app sends the value, the app now sends nothing. Activity then shows the read as asked for, not used.
+- **Locking while an AI tool reads a value.** If the vault locks or reloads after keypaste logs the read and before the app gives its last yes, just as the value is written to the tool, the tool now gets nothing. A lock after that can't stop it. Activity then shows the read as asked for, not used. Restart your AI tools after this update: one still running the older bridge can't read values until you do.
 
 ## 1.1.0
 

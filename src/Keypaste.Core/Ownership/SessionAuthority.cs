@@ -211,6 +211,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         ArgumentNullException.ThrowIfNull(connectionId);
 
         _attached.TryRemove(connectionId, out var earlier);
+        _handingOver.TryRemove(connectionId, out _);
 
         static ValueTask<AttachReply> Answer(AttachReply reply) => ValueTask.FromResult(reply with { OwnerVersion = CoreInfo.Version });
 
@@ -243,6 +244,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             Bridge = request.Bridge,
             Waited = request.Waited,
             Browser = browser,
+            HandsOver = request.HandsOver,
         };
 
         // The relay attaches again before each of the extension's requests, so the same build on the same connection and unlock
@@ -260,6 +262,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             DatabaseHash = browser is null ? null : _browsers?.DatabaseHash(),
             BrowserFeatures = browser is null || _browsers is null ? null : BrowserFeatures.All,
             Edits = TakenEdits(),
+            HandsOver = browser is null,
         });
     }
 
@@ -430,6 +433,12 @@ public sealed partial class SessionAuthority : IApproverHandler
             return Answer(CredentialRefused(refusal.Method, refusal.Reason));
         }
 
+        // Before anybody is asked: its bridge would give the agent the value without asking again. Every bridge shows this method's reason.
+        if (!_attached.TryGetValue(connectionId, out var bridge) || !bridge.HandsOver)
+        {
+            return Answer(CredentialRefused(AuditMethod.InvalidRequest, OlderSides.BridgeToRestart));
+        }
+
         var client = ConnectedClient.Named(request.ClientLabel, request.ClientName);
 
         async ValueTask<CredentialReply> Judge()
@@ -453,7 +462,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 reply = CredentialRefused(method, reason) with { Entry = reply.Entry, Item = reply.Item };
             }
 
-            return reply.Decision == AuditDecision.Granted ? reply with { Release = release } : reply;
+            return reply.Decision == AuditDecision.Granted ? reply with { Release = release, HandOver = release.Id } : reply;
         }
 
         CredentialReply judged;
@@ -484,20 +493,24 @@ public sealed partial class SessionAuthority : IApproverHandler
             var asked = AuditRequest.CurrentOrNew;
             var caller = PipeCaller.Current;
 
+            // Copied out of the reply, so the value isn't kept for as long as its bridge may ask.
+            var (entry, item, session, typed, how) = (answered.Entry, answered.Item, answered.Session, answered.Typed, AuditLog.Wire(answered.Method));
+
             granted.Recorded(
-                sending: () =>
+                given: () =>
                 {
-                    if (answered.Entry is { } entry)
+                    if (entry is not null)
                     {
-                        Record(lifetime, [entry], client, AuditLog.Wire(answered.Method), answered.Item);
+                        Record(lifetime, [entry], client, how, item);
                     }
                 },
-                stopped: () =>
+                stopped: before =>
                 {
-                    var (method, reason) = WithdrawnBy(lifetime, "this was sent");
-                    var unsent = CredentialRefused(method, reason) with { Entry = answered.Entry, Item = answered.Item, Session = answered.Session, Typed = answered.Typed };
+                    var (method, reason) = WithdrawnBy(lifetime, before);
+                    var unsent = CredentialRefused(method, reason) with { Entry = entry, Item = item, Session = session, Typed = typed };
                     return new ReleaseStop(method, reason, _recorder.Recorded(LineOf(unsent) with { Request = asked, Caller = caller }));
                 });
+            _handingOver[connectionId] = (granted, _clock.GetTimestamp());
         }
         else if (delivered.Decision == AuditDecision.Granted)
         {
@@ -2170,6 +2183,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         ArgumentNullException.ThrowIfNull(connectionId);
 
         _attached.TryRemove(connectionId, out var gone);
+        _handingOver.TryRemove(connectionId, out _);
 
         // A bridge's questions end with the last of its connections.
         if (gone?.Bridge is not { } bridge)
@@ -2297,6 +2311,9 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         /// <summary>The KeePassXC-Browser build a browser's attachment named, or null for any other attachment.</summary>
         internal BrowserIdentity? Browser { get; init; }
+
+        /// <summary>Whether its bridge asks again before its agent gets a value.</summary>
+        internal bool HandsOver { get; init; }
 
         /// <summary>The pairing the last check or pairing on a browser's connection proved, or null.</summary>
         internal string? Pairing

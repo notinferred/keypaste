@@ -238,6 +238,9 @@ public sealed class OwnerDenialTests : IDisposable
             return inner.RequestAsync(request, connectionId, cancellationToken);
         }
 
+        public ValueTask<HandOverReply> HandOverAsync(HandOverRequest request, string connectionId, CancellationToken cancellationToken) =>
+            inner.HandOverAsync(request, connectionId, cancellationToken);
+
         public void Disconnected(string connectionId) => inner.Disconnected(connectionId);
 
         private void DropFirst()

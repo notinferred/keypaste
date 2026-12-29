@@ -106,6 +106,9 @@ public sealed record ValueReply(AuditDecision Decision, AuditMethod Method, stri
     /// <summary>The stored value, only for <see cref="ValueOutcome.Released"/>; never a value the person typed.</summary>
     public string? Value { get; init; }
 
+    /// <summary>The ID a bridge asks by before it gives its agent a released value (<see cref="HandOverRequest"/>); otherwise null.</summary>
+    public string? HandOver { get; init; }
+
     /// <summary>What a released value leaves through, without which it is never sent; never on the wire.</summary>
     internal IRelease? Release { get; init; }
 

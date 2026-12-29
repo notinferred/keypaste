@@ -45,16 +45,28 @@
       "frame": "{\"v\":3,\"kind\":\"shown\",\"recorded\":false,\"reason\":\"the audit log could not be written\"}"
     },
     {
+      "name": "HandOverRequestFrame",
+      "frame": "{\"v\":3,\"kind\":\"hand-over\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"release\":\"0123456789abcdef\"}"
+    },
+    {
+      "name": "HandOverReplyFrame",
+      "frame": "{\"v\":3,\"kind\":\"hand-over\",\"allowed\":true,\"method\":46,\"reason\":\"\",\"recorded\":true}"
+    },
+    {
+      "name": "HandOverReplyFrame.refused",
+      "frame": "{\"v\":3,\"kind\":\"hand-over\",\"allowed\":false,\"method\":0,\"reason\":\"the vault was locked before the agent was given this\",\"recorded\":true}"
+    },
+    {
       "name": "AttachRequestFrame",
-      "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"client_name\":\"claude-code\",\"client_version\":\"1.0.40\",\"client_label\":\"terminal-1\",\"client_folder\":\"/home/dev/api\",\"exposure\":[\"Work/**\"],\"hears_places\":true}"
+      "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"client_name\":\"claude-code\",\"client_version\":\"1.0.40\",\"client_label\":\"terminal-1\",\"client_folder\":\"/home/dev/api\",\"exposure\":[\"Work/**\"],\"hears_places\":true,\"hands_over\":true}"
     },
     {
       "name": "AttachRequestFrame.browser",
-      "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"browser\":\"browser@keypaste.com\",\"hears_places\":true}"
+      "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"browser\":\"browser@keypaste.com\",\"hears_places\":true,\"hands_over\":true}"
     },
     {
       "name": "AttachReplyFrame",
-      "frame": "{\"v\":3,\"kind\":\"attach\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"reason\":\"\",\"owner_version\":\"1.2.0\",\"database_hash\":\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"browser_features\":[\"fill\",\"continued\",\"frames\",\"version\"],\"edits\":[\"add\",\"set\"]}"
+      "frame": "{\"v\":3,\"kind\":\"attach\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"reason\":\"\",\"owner_version\":\"1.2.0\",\"database_hash\":\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"browser_features\":[\"fill\",\"continued\",\"frames\",\"version\"],\"edits\":[\"add\",\"set\"],\"hands_over\":true}"
     },
     {
       "name": "AttachReplyFrame.refused",
@@ -66,7 +78,7 @@
     },
     {
       "name": "CredentialReplyFrame",
-      "frame": "{\"v\":3,\"kind\":\"credential\",\"decision\":\"granted\",\"method\":5,\"reason\":\"approved\",\"code_seconds\":30,\"entry\":\"Work/Cloud/GitHub\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"value\":\"fake-password-1\"}"
+      "frame": "{\"v\":3,\"kind\":\"credential\",\"decision\":\"granted\",\"method\":5,\"reason\":\"approved\",\"code_seconds\":30,\"entry\":\"Work/Cloud/GitHub\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"release\":\"0123456789abcdef\",\"value\":\"fake-password-1\"}"
     },
     {
       "name": "CredentialReplyFrame.denied",
@@ -118,7 +130,7 @@
     },
     {
       "name": "ValueReplyFrame.released",
-      "frame": "{\"v\":3,\"kind\":\"value\",\"decision\":\"granted\",\"method\":5,\"outcome\":1,\"reason\":\"approved\",\"recorded\":true,\"session\":\"c2Vzc2lvbi0wMDAx\",\"reference\":\"{REF:P@I:0123456789ABCDEF0123456789ABCDEF}\",\"where\":\"api/dev\",\"value\":\"sk_test_fake\"}"
+      "frame": "{\"v\":3,\"kind\":\"value\",\"decision\":\"granted\",\"method\":5,\"outcome\":1,\"reason\":\"approved\",\"recorded\":true,\"session\":\"c2Vzc2lvbi0wMDAx\",\"reference\":\"{REF:P@I:0123456789ABCDEF0123456789ABCDEF}\",\"where\":\"api/dev\",\"release\":\"0123456789abcdef\",\"value\":\"sk_test_fake\"}"
     },
     {
       "name": "ValueReplyFrame.denied",

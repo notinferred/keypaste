@@ -72,6 +72,10 @@ public sealed class ApproverFrameBytesTests
         new("ShownRequestFrame", typeof(ShownRequestFrame), () => ApproverProtocol.Encode(
             new ShownRequest("0123456789abcdef", ["k2_0123456789abcdef"]) { Vault = _vault, Session = _session })),
         new("ShownReplyFrame", typeof(ShownReplyFrame), () => ApproverProtocol.Encode(new ShownReply(false, "the audit log could not be written"))),
+        new("HandOverRequestFrame", typeof(HandOverRequestFrame), () => ApproverProtocol.Encode(new HandOverRequest("0123456789abcdef") { Vault = _vault, Session = _session })),
+        new("HandOverReplyFrame", typeof(HandOverReplyFrame), () => ApproverProtocol.Encode(new HandOverReply(true, AuditMethod.Answered, string.Empty, true))),
+        new("HandOverReplyFrame.refused", typeof(HandOverReplyFrame), () => ApproverProtocol.Encode(
+            new HandOverReply(false, AuditMethod.VaultLocked, "the vault was locked before the agent was given this", true))),
 
         new("AttachRequestFrame", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
             new AttachRequest(_vault) { Client = new AttachClient("claude-code", "1.0.40", "terminal-1") { Folder = "/home/dev/api" }, Exposure = ["Work/**"] })),
@@ -84,6 +88,7 @@ public sealed class ApproverFrameBytesTests
                 DatabaseHash = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
                 BrowserFeatures = ["fill", "continued", "frames", "version"],
                 Edits = ["add", "set"],
+                HandsOver = true,
             })),
         new("AttachReplyFrame.refused", typeof(AttachReplyFrame), () => ApproverProtocol.Encode(
             AttachReply.Refused(AuditMethod.VaultLocked, "the vault is locked"))),
@@ -111,6 +116,7 @@ public sealed class ApproverFrameBytesTests
             Value = "fake-password-1",
             Session = _session,
             Recorded = true,
+            HandOver = "0123456789abcdef",
         })),
         new("CredentialReplyFrame.denied", typeof(CredentialReplyFrame), () => ApproverProtocol.Encode(new CredentialReply
         {
@@ -199,6 +205,7 @@ public sealed class ApproverFrameBytesTests
         new("ValueReplyFrame.released", typeof(ValueReplyFrame), () => ApproverProtocol.Encode(
             new ValueReply(AuditDecision.Granted, AuditMethod.Prompt, "approved")
             {
+                HandOver = "0123456789abcdef",
                 Outcome = ValueOutcome.Released,
                 Recorded = true,
                 Session = _session,

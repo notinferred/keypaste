@@ -57,6 +57,7 @@ internal sealed class McpHarness : IAsyncDisposable
     private McpServer? _server;
     private McpClient? _client;
     private StreamServerTransport? _transport;
+    private HandingTransport? _handing;
     private Task? _serving;
     private int _callsEnded;
 
@@ -245,8 +246,10 @@ internal sealed class McpHarness : IAsyncDisposable
             : _vaults;
 #pragma warning restore CA2000
 
+        var handOvers = new HandOvers(TimeProvider.System);
+
         // The bridge's own tools and instructions, without its adopting orphans: after each run that kills every child the process still has, and this one has children that are not runs.
-        var serverOptions = BridgeEntry.McpOptionsFor(options, _vaults, _audit, listing);
+        var serverOptions = BridgeEntry.McpOptionsFor(options, _vaults, _audit, handOvers, listing);
         serverOptions.Filters.Request.CallToolFilters.Add(next => async (context, cancellationToken) =>
         {
             using var registration = cancellationToken.Register(() => Cancelled.TrySetResult());
@@ -265,7 +268,8 @@ internal sealed class McpHarness : IAsyncDisposable
         _owned.Add(_transcript);
 
         _transport = new StreamServerTransport(channels.ServerReads, _transcript, "keypaste");
-        _server = McpServer.Create(_transport, serverOptions, loggerFactory: null, serviceProvider: null);
+        _handing = new HandingTransport(_transport, handOvers);
+        _server = McpServer.Create(_handing, serverOptions, loggerFactory: null, serviceProvider: null);
         var server = _server;
         _identity = () => McpAudit.AttachIdentity(server.ClientInfo, options);
         _serving = _server.RunAsync();

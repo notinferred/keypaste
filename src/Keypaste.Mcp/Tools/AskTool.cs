@@ -5,7 +5,7 @@ using ModelContextProtocol.Protocol;
 namespace Keypaste.Mcp.Tools;
 
 /// <summary>The tool an agent asks for values with: one key, one field or attachment, or several together on one card.</summary>
-internal sealed class AskTool(ServerOptions options, BridgeVaults vaults, AuditLog audit) : RequestTool(options, vaults, audit)
+internal sealed class AskTool(ServerOptions options, BridgeVaults vaults, AuditLog audit, HandOvers handOvers) : RequestTool(options, vaults, audit, handOvers)
 {
     /// <summary>The argument that names what is asked for.</summary>
     internal const string Ids = "ids";

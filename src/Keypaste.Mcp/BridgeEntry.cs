@@ -103,7 +103,8 @@ public static class BridgeEntry
         // Every child of this process is a run's, or the app a request started, which is spared, so orphans a run leaves behind can be found.
         CapturedLaunch.AdoptOrphans();
 
-        var serverOptions = McpOptionsFor(options, vaults, audit);
+        var handOvers = new HandOvers(TimeProvider.System);
+        var serverOptions = McpOptionsFor(options, vaults, audit, handOvers);
         Task? announcing = null;
         serverOptions.Handlers.NotificationHandlers =
         [
@@ -114,7 +115,8 @@ public static class BridgeEntry
             }),
         ];
 
-        await using var transport = new StdioServerTransport(serverOptions, loggerFactory: null);
+        await using var written = new StdioServerTransport(serverOptions, loggerFactory: null);
+        await using var transport = new HandingTransport(written, handOvers);
         await using var server = McpServer.Create(transport, serverOptions, loggerFactory: null, serviceProvider: null);
         named = server;
 
@@ -135,8 +137,9 @@ public static class BridgeEntry
     /// <param name="options">How the bridge was started.</param>
     /// <param name="vaults">The vaults every tool reaches.</param>
     /// <param name="audit">Where each tool records the calls no owner recorded.</param>
+    /// <param name="handOvers">Where an answer that gives a value waits for its write, by a <see cref="HandingTransport"/> over the same ones.</param>
     /// <param name="listing">Where find's overview reads names, when not from <paramref name="vaults"/>.</param>
-    internal static McpServerOptions McpOptionsFor(ServerOptions options, BridgeVaults vaults, AuditLog audit, BridgeVaults? listing = null)
+    internal static McpServerOptions McpOptionsFor(ServerOptions options, BridgeVaults vaults, AuditLog audit, HandOvers handOvers, BridgeVaults? listing = null)
     {
         var serverOptions = new McpServerOptions
         {
@@ -154,7 +157,7 @@ public static class BridgeEntry
         serverOptions.ToolCollection.Add(new RunTool(options, vaults, audit));
 
         // The save reply omits the value the person enters for an agent (docs/security-model.md law 2).
-        serverOptions.ToolCollection.Add(new AskTool(options, vaults, audit));
+        serverOptions.ToolCollection.Add(new AskTool(options, vaults, audit, handOvers));
         serverOptions.ToolCollection.Add(new SaveTool(options, vaults, audit));
         serverOptions.ToolCollection.Add(new ChangeTool(options, vaults, audit));
         serverOptions.Handlers.CallToolHandler = RetiredTools.AnswerAsync;

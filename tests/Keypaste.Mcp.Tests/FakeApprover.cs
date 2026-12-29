@@ -280,13 +280,31 @@ internal sealed class FakeApprover : IAsyncDisposable
         _stop.Dispose();
     }
 
+    /// <summary>The ID every value this app gives is asked about by.</summary>
+    internal const string ReleaseId = "fedcba9876543210";
+
+    /// <summary>Whether this app answers a bridge that asks again before its agent gets a value, as every one since that check does.</summary>
+    internal bool HandsOver { get; set; } = true;
+
+    /// <summary>What this app says when asked again; it throws to give no answer at all.</summary>
+    internal Func<CancellationToken, ValueTask<HandOverReply>> HandingOver { get; set; } = static _ => ValueTask.FromResult(new HandOverReply(true, AuditMethod.Answered, string.Empty, true));
+
+    /// <summary>Each time it was asked again.</summary>
+    internal ConcurrentQueue<HandOverRequest> HandedOver { get; } = new();
+
     private sealed class Handler(FakeApprover approver) : IApproverHandler
     {
+        public ValueTask<HandOverReply> HandOverAsync(HandOverRequest request, string connectionId, CancellationToken cancellationToken)
+        {
+            approver.HandedOver.Enqueue(request);
+            return approver.HandingOver(cancellationToken);
+        }
+
         public ValueTask<AttachReply> AttachAsync(AttachRequest request, string connectionId, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref approver._attaches);
             approver.Attached.Enqueue(request);
-            return ValueTask.FromResult(approver.AttachRefusal ?? AttachReply.To(approver.Session));
+            return ValueTask.FromResult(approver.AttachRefusal ?? AttachReply.To(approver.Session) with { HandsOver = approver.HandsOver });
         }
 
         public ValueTask<NamesReply> ListAsync(NamesRequest request, string connectionId, CancellationToken cancellationToken)
@@ -388,7 +406,7 @@ internal sealed class FakeApprover : IAsyncDisposable
                 }
             }
 
-            return approver.Answer with { Session = approver.Session, Recorded = approver.Records, Release = new OpenRelease() };
+            return approver.Answer with { Session = approver.Session, Recorded = approver.Records, Release = new OpenRelease(), HandOver = approver.Answer.Decision == AuditDecision.Granted ? ReleaseId : null };
         }
 
         public ValueTask<SaveReply> SaveAsync(SaveRequest request, string connectionId, CancellationToken cancellationToken)
@@ -400,7 +418,7 @@ internal sealed class FakeApprover : IAsyncDisposable
         public ValueTask<ValueReply> RequestValueAsync(ValueRequest request, string connectionId, CancellationToken cancellationToken)
         {
             approver.ValuesReceived.Enqueue(request);
-            return ValueTask.FromResult(approver.ValueAnswer with { Recorded = approver.Records, Session = approver.Session, Release = new OpenRelease() });
+            return ValueTask.FromResult(approver.ValueAnswer with { Recorded = approver.Records, Session = approver.Session, Release = new OpenRelease(), HandOver = approver.ValueAnswer.Outcome == ValueOutcome.Released ? ReleaseId : null });
         }
 
         public ValueTask<ItemChangeReply> ChangeItemAsync(ItemChangeRequest request, string connectionId, CancellationToken cancellationToken)
