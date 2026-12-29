@@ -899,4 +899,122 @@ public sealed class ProjectTableViewModelTests : IDisposable
         await Eventually.HoldsAsync(() => _on.Clipboard.Content == "made-up-session-dev", TimeSpan.FromSeconds(5), "it was not copied");
         Assert.True(_on.Clipboard.ContentWasSetAsASecret);
     }
+
+    private const string _setupKey = "JBSWY3DPEHPK3PXP";
+
+    /// <summary>A one-time code's cell copies and shows its current code, as its item's page does, wherever the setup key is kept; editing it still holds the setup key.</summary>
+    [Theory]
+    [InlineData("the project's own")]
+    [InlineData("a link to a login")]
+    [InlineData("a login in the project")]
+    [InlineData("a login chosen, not saved")]
+    public async Task A_one_time_code_gives_its_current_code_and_never_its_setup_key(string from)
+    {
+        using var on = new TableFixture(seed: vault =>
+        {
+            var login = ProjectTableSample.Resend with { Uuid = vault.EntryUuid(ProjectTableSample.Resend) };
+            vault.SetFields(login, [new FieldWrite("Setup", _setupKey, Type: FieldType.OneTimeCode)]);
+
+            switch (from)
+            {
+                case "the project's own":
+                    vault.CreateVariableItem(new EntryName(EnvConvention.GroupPath("shopfront"), "LOGIN_CODE"), "env:shopfront", new FieldWrite("LOGIN_CODE", _setupKey, Type: FieldType.OneTimeCode));
+                    break;
+                case "a link to a login":
+                    ProjectTableSample.Apply(vault, "shopfront", [ProjectTableSample.From("LOGIN_CODE", "dev", ProjectTableSample.Resend, "Setup")]);
+                    break;
+                case "a login in the project":
+                    vault.SetFields(login, [new FieldWrite("LOGIN_CODE", _setupKey, Type: FieldType.OneTimeCode)]);
+                    Assert.True(vault.AddTag(login, "env:shopfront"));
+                    break;
+                default:
+                    ProjectTableSample.Apply(vault, "shopfront", [.. ProjectTableSample.Key(["dev"], "LOGIN_CODE", "made-up")]);
+                    break;
+            }
+        });
+
+        if (from == "a login chosen, not saved")
+        {
+            using var read = on.Session.Read();
+            on.Table.UseLogin(on.Cell("LOGIN_CODE", "dev"), new ProjectLogin(ProjectTableSample.Resend with { Uuid = read.Vault!.EntryUuid(ProjectTableSample.Resend) }, "Setup"));
+        }
+
+        using var spec = Core.Totp.TotpSpec.FromField(_setupKey, "Setup", out _);
+        var code = spec!.Code(on.Session.Clock).Value;
+        var cell = on.Cell("LOGIN_CODE", "dev");
+
+        Assert.Equal(code, cell.Reveal());
+        await on.Table.CopyAsync(cell);
+
+        await Eventually.HoldsAsync(() => on.Clipboard.Content is not null, TimeSpan.FromSeconds(5), "it was not copied");
+        Assert.Equal(code, on.Clipboard.Content);
+        Assert.True(on.Clipboard.ContentWasSetAsASecret);
+        Assert.Null(on.Problem);
+
+        on.Table.BeginEdit(cell);
+        Assert.Equal(_setupKey.Length, on.Table.EditText!.MaskedLength);
+        on.Table.EndEdit();
+    }
+
+    /// <summary>What an item's page never gives, the table doesn't either, and Copy says why; a certificate's text leaves as a run gets it.</summary>
+    [Theory]
+    [InlineData(FieldType.PrivateKey, "SPECIAL is a private key, which keypaste never releases as stored, so it was not copied.")]
+    [InlineData(FieldType.Passkey, "SPECIAL is a passkey, which keypaste never releases as stored, so it was not copied.")]
+    [InlineData(FieldType.File, "SPECIAL is a file, which keypaste serves only to a run, or gives an agent that asks for it, so it was not copied.")]
+    [InlineData(FieldType.Certificate, null)]
+    public async Task A_type_that_never_leaves_is_neither_shown_nor_copied(FieldType type, string? said)
+    {
+        const string stored = "made-up-stored";
+        using var on = new TableFixture(seed: vault =>
+        {
+            var item = new EntryName(EnvConvention.GroupPath("shopfront"), "SPECIAL");
+
+            if (type != FieldType.File)
+            {
+                vault.CreateVariableItem(item, "env:shopfront", new FieldWrite("SPECIAL", stored, Type: type));
+                return;
+            }
+
+            vault.CreateVariableItem(item, "env:shopfront");
+            using var content = new MemoryStream([1, 2, 3]);
+            Assert.True(vault.AddAttachment(item, "SPECIAL", content, out _));
+        });
+        var cell = on.Cell("SPECIAL", "dev");
+
+        Assert.Equal(said is null, cell.Gives);
+        Assert.Equal(said is null ? stored : null, cell.Reveal());
+        await on.Table.CopyAsync(cell);
+
+        Assert.Equal(said, on.Problem);
+        await Eventually.HoldsAsync(() => said is not null || on.Clipboard.Content == stored, TimeSpan.FromSeconds(5), "it was not copied");
+        Assert.Equal(said is null ? stored : null, on.Clipboard.Content);
+    }
+
+    /// <summary>Beside the table, a setup key stays dots where other secrets show: in the changes waiting for Save and among a cell's earlier values.</summary>
+    [Fact]
+    public async Task A_setup_key_stays_hidden_in_the_changes_and_the_earlier_values()
+    {
+        const string replaced = "KRSXG5CTMVRXEZLU";
+        using var on = new TableFixture(seed: vault =>
+            vault.CreateVariableItem(new EntryName(EnvConvention.GroupPath("shopfront"), "LOGIN_CODE"), "env:shopfront", new FieldWrite("LOGIN_CODE", _setupKey, Type: FieldType.OneTimeCode)));
+        on.Table.Type("LOGIN_CODE", "dev", replaced);
+        on.Table.Type("SESSION_SECRET", "dev", "made-up-shown");
+        on.Table.ShowsChanges = true;
+        on.Table.RevealChangesCommand.Execute(null);
+
+        var lines = on.Table.Changes.ToDictionary(change => change.Name, change => change.Lines.Single(), StringComparer.Ordinal);
+        Assert.Equal((true, true), (lines["LOGIN_CODE"].Before.IsMasked, lines["LOGIN_CODE"].After.IsMasked));
+        Assert.Equal("made-up-shown", lines["SESSION_SECRET"].After.Text);
+
+        Assert.True(await on.Table.SaveAllAsync());
+        Assert.Equal(replaced, on.Saved("LOGIN_CODE", "dev"));
+        var cell = on.Cell("LOGIN_CODE", "dev");
+        using var spec = Core.Totp.TotpSpec.FromField(replaced, "LOGIN_CODE", out _);
+        Assert.Equal(spec!.Code(on.Session.Clock).Value, cell.Reveal());
+
+        using var earlier = new ValueChoicesViewModel(on.Table, "Earlier values", cell, on.Table.EarlierChoices(cell), () => { }) { Reveals = true };
+        Assert.True(Assert.Single(earlier.Rows).Value.IsMasked);
+        using var others = new ValueChoicesViewModel(on.Table, "Earlier values", on.Cell("SESSION_SECRET", "dev"), on.Table.EarlierChoices(on.Cell("SESSION_SECRET", "dev")), () => { }) { Reveals = true };
+        Assert.False(others.Rows[0].Value.IsMasked);
+    }
 }

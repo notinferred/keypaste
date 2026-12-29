@@ -19,6 +19,9 @@ public sealed record ProjectHolding
     /// <summary>The login the value comes from, or null when it is the environment's own.</summary>
     public ProjectLogin? Login { get; init; }
 
+    /// <summary>The value's type, its login's field's where it comes from one.</summary>
+    public FieldType Type { get; init; } = FieldType.Secret;
+
     /// <summary>The item, never the value.</summary>
     /// <returns>The item's path.</returns>
     public override string ToString() => Item.ToString();

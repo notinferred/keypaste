@@ -112,8 +112,8 @@ internal sealed partial class HandEditsViewModel : ObservableObject, IDisposable
             rows.Add(new HandEditRow(
                 EntryNameSanitizer.Sanitize(edit.Key).Text,
                 TableKeyIcon.For(edit.Key),
-                Side(ours is null ? null : _table.ReadSaved(ours), hidden),
-                Side(theirs, hidden),
+                Side(ours is null ? null : _table.ReadSaved(ours), hidden, ours is null || FieldRelease.GivesStored(ours.Saved.Type)),
+                Side(theirs, hidden, shows: true),
                 edit.Refusal is { } refusal ? UseText.CantBeTaken(refusal) : null,
                 NoteOf(edit)));
         }
@@ -121,7 +121,7 @@ internal sealed partial class HandEditsViewModel : ObservableObject, IDisposable
         // What stands against taking them is seen without scrolling to it.
         Rows = [.. rows.OrderByDescending(row => row.IsRefused)];
 
-        TableValue Side(string? value, bool hidden) => value is null ? TableValue.NotThere : TableValue.Of(value, hidden, Reveals);
+        TableValue Side(string? value, bool hidden, bool shows) => value is null ? TableValue.NotThere : TableValue.Of(value, hidden, Reveals && shows);
     }
 
     // What taking a change does beyond this environment.

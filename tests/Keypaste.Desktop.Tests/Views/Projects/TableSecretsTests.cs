@@ -94,7 +94,7 @@ public sealed class TableSecretsTests
         table.Type("SESSION_SECRET", "dev", _secret);
         table.ShowsChanges = true;
         shell.Settle();
-        using var earlier = new ValueChoicesViewModel(table, Strings.EarlierValues, table.Find("SESSION_SECRET")!["dev"], [new ValueChoice("made-up-old", "Monday", () => { })], () => { });
+        using var earlier = new ValueChoicesViewModel(table, Strings.EarlierValues, table.Find("SESSION_SECRET")!["dev"], [new ValueChoice("made-up-old", "Monday", () => { }, Shows: true)], () => { });
         using var byHand = new HandEditsViewModel(table, "shop", new HandChanges([]), null, new AsyncRelayCommand(() => Task.CompletedTask), new AsyncRelayCommand(() => Task.CompletedTask), () => { });
         table.RevealChangesCommand.Execute(null);
         earlier.ToggleRevealCommand.Execute(null);

@@ -120,11 +120,11 @@ internal sealed partial class ProjectTableViewModel
         OnPropertyChanged(nameof(ChangesHoldSecrets));
 
         TableValue Before(TableCell cell) => !cell.Saved.HasValue ? TableValue.Missing
-            : cell.Saved.IsHidden && !RevealsChanges ? new TableValue(Mask.Stored, cell.Saved.MoreLines, true, false)
+            : cell.Saved.IsHidden && !(RevealsChanges && FieldRelease.GivesStored(cell.Saved.Type)) ? new TableValue(Mask.Stored, cell.Saved.MoreLines, true, false)
             : TableValue.Of(ReadSaved(cell), cell.Saved.IsHidden, reveals: true);
 
         TableValue After(TableCell cell) => !cell.HasValue ? TableValue.Missing
-            : cell.IsHidden && !RevealsChanges ? new TableValue(Mask.Stored, cell.MoreLines, true, false)
+            : cell.IsHidden && !(RevealsChanges && FieldRelease.GivesStored(cell.Type)) ? new TableValue(Mask.Stored, cell.MoreLines, true, false)
             : TableValue.Of(cell.Read(), cell.IsHidden, reveals: true);
     }
 

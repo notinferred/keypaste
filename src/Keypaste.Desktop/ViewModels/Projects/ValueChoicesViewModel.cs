@@ -69,7 +69,7 @@ internal sealed partial class ValueChoicesViewModel : ObservableObject, IDisposa
     }
 
     private IReadOnlyList<ValueChoiceRow> Read() =>
-        [.. _values.Select(value => new ValueChoiceRow(TableValue.Of(value.Value, HoldsSecrets, Reveals), value.From, _changes.Command(() =>
+        [.. _values.Select(value => new ValueChoiceRow(TableValue.Of(value.Value, HoldsSecrets, Reveals && value.Shows), value.From, _changes.Command(() =>
         {
             _close();
             value.Use();

@@ -195,12 +195,12 @@ internal sealed class TableCellView : Border
         {
             _actions = new StackPanel { Classes = { "table-actions" } };
 
-            if (_hidden is { } hidden)
+            if (_hidden is { } hidden && cell.Gives)
             {
                 _actions.Children.Add(new RevealButton { Classes = { "icon", "ghost", "table-action" }, Target = hidden, Subject = $"{cell.Row.ShownName}, {cell.ShownEnvironment}" });
             }
 
-            if (!cell.NeedsAChoice)
+            if (cell is { NeedsAChoice: false, Gives: true })
             {
                 _actions.Children.Add(CopyOf(cell));
             }

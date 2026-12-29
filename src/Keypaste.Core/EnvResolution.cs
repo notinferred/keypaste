@@ -854,21 +854,34 @@ public static class EnvResolution
             return Through(followed, now, forEnvironment: true);
         }
 
-        var type = member.Entry.TypeOf(member.Field);
+        return Own(member.Entry.TypeOf(member.Field), member.Field, member.Value, () => member.Entry.Placeholders, now, forEnvironment: true);
+    }
 
+    /// <summary>What a value that is no reference gives on a path no agent rule decides, as its type releases it, its item's placeholders filled in; or why nothing.</summary>
+    /// <param name="type">The field's type.</param>
+    /// <param name="field">The field.</param>
+    /// <param name="stored">The value as stored.</param>
+    /// <param name="placeholders">What its placeholders fill in from.</param>
+    /// <param name="now">The moment a current code is computed for.</param>
+    /// <param name="forEnvironment">Whether it goes into a run's environment, in its type's environment form (<see cref="FieldRelease.TryGiveToEnvironment"/>).</param>
+    /// <returns>The value, or the refusal.</returns>
+    internal static PlaceholderFill Own(FieldType type, string field, string stored, Func<PlaceholderFields> placeholders, DateTimeOffset now, bool forEnvironment)
+    {
         if (!FieldRelease.Reaches(type))
         {
             return PlaceholderFill.Refused(FieldRelease.Refusal(type));
         }
 
-        var fill = KeePassPlaceholders.Fill(member.Value, () => member.Entry.Placeholders);
+        var fill = KeePassPlaceholders.Fill(stored, placeholders);
 
         if (fill.Value is not { } value)
         {
             return fill;
         }
 
-        if (!FieldRelease.TryGiveToEnvironment(type, member.Field, value, now, out var given, out var refusal))
+        if (!(forEnvironment
+            ? FieldRelease.TryGiveToEnvironment(type, field, value, now, out var given, out var refusal)
+            : FieldRelease.TryGive(type, field, value, now, out given, out refusal)))
         {
             return PlaceholderFill.Refused(refusal);
         }
