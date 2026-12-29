@@ -39,6 +39,7 @@ public sealed class ItemChangeRequestTests : IDisposable
     private bool _logOpens = true;
     private readonly FakeAgentRules _rules = new() { Rules = TestRules.Open };
     private Action? _beforeApply;
+    private Action? _beforeWrite;
     private bool _saveFails;
 
     public ItemChangeRequestTests()
@@ -265,6 +266,38 @@ public sealed class ItemChangeRequestTests : IDisposable
         Assert.NotNull(_vault.Find(_github));
         Assert.NotNull(Reopened(vault => vault.Find(_github)));
         Assert.Empty(_log.Lines());
+    }
+
+    /// <summary>A lock or a reload once the line is written comes after the save has begun, which goes on: it is told and recorded as made, once.</summary>
+    [Theory]
+    [InlineData(ItemChangeRules.MoveToRecycleBin, false)]
+    [InlineData(ItemChangeRules.MoveToRecycleBin, true)]
+    [InlineData(ItemChangeRules.MarkNeedsUpdate, false)]
+    [InlineData(ItemChangeRules.MarkNeedsUpdate, true)]
+    public async Task A_change_whose_line_is_written_is_made_and_never_said_not_to_be(string change, bool reload)
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _log.Log.AppendFinished += _ => (reload ? _lifetime.Withdraw : (Action)_lifetime.End)();
+
+        var reply = await ChangeAsync(Change("work/github", change));
+
+        Assert.Equal((AuditDecision.Granted, true), (reply.Decision, reply.Recorded));
+        Assert.True(Reopened(vault => vault.Tags(_github)?.Contains(ItemChangeRules.NeedsUpdateTag) ?? change == ItemChangeRules.MoveToRecycleBin));
+        Assert.Equal("granted", Assert.Single(_log.Lines()).GetProperty("decision").GetString());
+    }
+
+    /// <summary>A lock after the last check of the request and before the write reaches the vault changes nothing, and no line says it did.</summary>
+    [Fact]
+    public async Task A_lock_as_the_change_begins_changes_nothing_and_records_no_change()
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _beforeWrite = _lifetime.End;
+
+        var reply = await ChangeAsync(Change("work/github", ItemChangeRules.MoveToRecycleBin));
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.VaultLocked, true), (reply.Decision, reply.Method, reply.Recorded));
+        Assert.NotNull(Reopened(vault => vault.Find(_github)));
+        Assert.Equal("denied", Assert.Single(_log.Lines()).GetProperty("decision").GetString());
     }
 
     [Fact]
@@ -597,6 +630,8 @@ public sealed class ItemChangeRequestTests : IDisposable
 
     private AgentSave Write(SessionLifetime asked, Func<Vault, bool> apply)
     {
+        _beforeWrite?.Invoke();
+
         if (!ReferenceEquals(asked, _lifetime) || !_lifetime.IsLive)
         {
             return new AgentSave(AgentSaveOutcome.Locked, "the vault is locked");
