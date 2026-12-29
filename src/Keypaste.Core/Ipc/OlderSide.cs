@@ -19,6 +19,9 @@ public static class OlderSides
     /// <summary>What to say when an app gives no answer to being attached to, as keypaste 1.0.2 and earlier give none to a later version.</summary>
     public const string NoAnswer = "the keypaste app did not answer; it may be an older version, so update it, or quit it and open it again if you already did";
 
+    /// <summary>What an agent whose bridge is too old to be given a value is told, which every bridge since 1.1.0 shows as it is.</summary>
+    internal const string BridgeToRestart = "this AI tool still uses an older keypaste, so it can't be given values; ask the person to restart this tool, then ask again";
+
     private const string _command = "this keypaste command is older than the app; update it to go on";
 
     private const string _browser = "the browser still uses an older keypaste; restart it to go on";

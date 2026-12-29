@@ -1,5 +1,13 @@
 # Updating keypaste
 
+## 1.1.1
+
+Not released yet.
+
+- **Commands run by an AI tool.** A command no longer gets a variable keypaste said it left out.
+- **Locking while an AI tool reads a value.** Locking now stops a single value until the moment it's handed over. Restart your AI tools after updating, or they can't read values.
+- **`keypaste lock`.** It no longer says the app didn't answer when locking takes more than a second.
+
 ## 1.1.0
 
 Released December 28, 2026. You can now give an AI tool different access to each project, environment or item. This release also fixes problems with one-time codes, browser logins and sharing a single field.

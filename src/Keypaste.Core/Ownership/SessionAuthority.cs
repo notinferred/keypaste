@@ -211,6 +211,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         ArgumentNullException.ThrowIfNull(connectionId);
 
         _attached.TryRemove(connectionId, out var earlier);
+        _handingOver.TryRemove(connectionId, out _);
 
         static ValueTask<AttachReply> Answer(AttachReply reply) => ValueTask.FromResult(reply with { OwnerVersion = CoreInfo.Version });
 
@@ -243,6 +244,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             Bridge = request.Bridge,
             Waited = request.Waited,
             Browser = browser,
+            HandsOver = request.HandsOver,
         };
 
         // The relay attaches again before each of the extension's requests, so the same build on the same connection and unlock
@@ -260,6 +262,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             DatabaseHash = browser is null ? null : _browsers?.DatabaseHash(),
             BrowserFeatures = browser is null || _browsers is null ? null : BrowserFeatures.All,
             Edits = TakenEdits(),
+            HandsOver = browser is null,
         });
     }
 
@@ -404,8 +407,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     {
         var seen = request.Reason;
 
-        CredentialReply Answer(CredentialReply reply) => _recorder.Recorded(
-            reply,
+        AuditRecord LineOf(CredentialReply reply) =>
             RequestRecords.Credential(
                 AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel),
                 request.Entry,
@@ -422,11 +424,19 @@ public sealed partial class SessionAuthority : IApproverHandler
                 reply.Typed) with
             {
                 Decided = reply.Decided,
-            });
+            };
+
+        CredentialReply Answer(CredentialReply reply) => _recorder.Recorded(reply, LineOf(reply));
 
         if (!TryAdmit(request.Vault, request.Session, connectionId, out var lifetime, out var refusal))
         {
             return Answer(CredentialRefused(refusal.Method, refusal.Reason));
+        }
+
+        // Before anybody is asked: its bridge would give the agent the value without asking again. Every bridge shows this method's reason.
+        if (!_attached.TryGetValue(connectionId, out var bridge) || !bridge.HandsOver)
+        {
+            return Answer(CredentialRefused(AuditMethod.InvalidRequest, OlderSides.BridgeToRestart));
         }
 
         var client = ConnectedClient.Named(request.ClientLabel, request.ClientName);
@@ -436,6 +446,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             var waiting = lifetime.Waiting;
             using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
             Withdrawals.AddOwner(waiting);
+            var release = new Release(lifetime, waiting);
 
             var reply = await Decided(
                 decide,
@@ -444,14 +455,14 @@ public sealed partial class SessionAuthority : IApproverHandler
                 waiting,
                 withdrawn.Token).ConfigureAwait(false);
 
-            if (!lifetime.TryCommitAfter(waiting) && (reply.Decision == AuditDecision.Granted || reply.Method == AuditMethod.Cancelled))
+            if (!release.Stands && (reply.Decision == AuditDecision.Granted || reply.Method == AuditMethod.Cancelled))
             {
                 // The released string is dropped here, never sent: the lock or the reload came before the release.
                 var (method, reason) = WithdrawnBy(lifetime, reply.Decision == AuditDecision.Granted ? "this was released" : "anybody answered");
                 reply = CredentialRefused(method, reason) with { Entry = reply.Entry, Item = reply.Item };
             }
 
-            return reply;
+            return reply.Decision == AuditDecision.Granted ? reply with { Release = release, HandOver = release.Id } : reply;
         }
 
         CredentialReply judged;
@@ -476,9 +487,30 @@ public sealed partial class SessionAuthority : IApproverHandler
         var delivered = Deliverable(judged with { Session = request.Session });
         var answered = Answer(delivered);
 
-        if (answered is { Decision: AuditDecision.Granted, Entry: { } entry })
+        if (answered is { Decision: AuditDecision.Granted, Release: Release granted })
         {
-            Record(lifetime, [entry], client, AuditLog.Wire(answered.Method), answered.Item);
+            // Taken now, since the reply is written after the flow that answers this request has ended.
+            var asked = AuditRequest.CurrentOrNew;
+            var caller = PipeCaller.Current;
+
+            // Copied out of the reply, so the value isn't kept for as long as its bridge may ask.
+            var (entry, item, session, typed, how) = (answered.Entry, answered.Item, answered.Session, answered.Typed, AuditLog.Wire(answered.Method));
+
+            granted.Recorded(
+                given: () =>
+                {
+                    if (entry is not null)
+                    {
+                        Record(lifetime, [entry], client, how, item);
+                    }
+                },
+                stopped: before =>
+                {
+                    var (method, reason) = WithdrawnBy(lifetime, before);
+                    var unsent = CredentialRefused(method, reason) with { Entry = entry, Item = item, Session = session, Typed = typed };
+                    return new ReleaseStop(method, reason, _recorder.Recorded(LineOf(unsent) with { Request = asked, Caller = caller }));
+                });
+            _handingOver[connectionId] = (granted, _clock.GetTimestamp());
         }
         else if (delivered.Decision == AuditDecision.Granted)
         {
@@ -1420,8 +1452,11 @@ public sealed partial class SessionAuthority : IApproverHandler
             var held = EnvResolution.SourcesOf(holding, request.Project!, request.Profile);
             leftOut = [.. held.Where(IsWithheld).Select(source => source.Key).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
-            // With every one of them blocked, the run is refused as one that named them.
-            if (leftOut.Count > 0 && held.Select(source => source.Key).Except(leftOut, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList() is { Count: > 0 } rest)
+            // With every one of them blocked, the run is refused as one that named them, and so is one keeping a name that differs from
+            // a blocked one only in case: Windows holds one variable for both, so leaving one out would take the other.
+            if (leftOut.Count > 0
+                && held.Select(source => source.Key).Except(leftOut, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList() is { Count: > 0 } rest
+                && !rest.Intersect(leftOut, StringComparer.OrdinalIgnoreCase).Any())
             {
                 wanted = rest;
             }
@@ -2148,6 +2183,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         ArgumentNullException.ThrowIfNull(connectionId);
 
         _attached.TryRemove(connectionId, out var gone);
+        _handingOver.TryRemove(connectionId, out _);
 
         // A bridge's questions end with the last of its connections.
         if (gone?.Bridge is not { } bridge)
@@ -2275,6 +2311,9 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         /// <summary>The KeePassXC-Browser build a browser's attachment named, or null for any other attachment.</summary>
         internal BrowserIdentity? Browser { get; init; }
+
+        /// <summary>Whether its bridge asks again before its agent gets a value.</summary>
+        internal bool HandsOver { get; init; }
 
         /// <summary>The pairing the last check or pairing on a browser's connection proved, or null.</summary>
         internal string? Pairing

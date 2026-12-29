@@ -2,7 +2,7 @@ namespace Keypaste.Core.Launch;
 
 /// <summary>
 /// Builds the environment a child process is started with: everything the launching process
-/// inherited, plus the project's variables on top.
+/// inherited, plus the project's variables on top, less the names it was left without.
 /// </summary>
 /// <remarks>
 /// This is the code that decides which credential a program receives, so docs/development.md
@@ -62,14 +62,17 @@ public static class EnvironmentMerge
     /// <summary>Merges <paramref name="variables"/> over <paramref name="parent"/>.</summary>
     /// <param name="parent">The environment the child would otherwise inherit.</param>
     /// <param name="variables">A set <see cref="EnvResolution"/> released whole, each File variable already the path it is served at (<see cref="ServedFiles.Over"/>).</param>
+    /// <param name="leftOut">The names the child runs without, whichever side holds them.</param>
     /// <returns>The child's complete environment.</returns>
     /// <exception cref="ArgumentException">A File variable still holds its content, which never goes into an environment (law 4).</exception>
     public static IReadOnlyDictionary<string, string> Build(
         IReadOnlyDictionary<string, string> parent,
-        IReadOnlyList<EnvVariable> variables)
+        IReadOnlyList<EnvVariable> variables,
+        IReadOnlyList<string> leftOut)
     {
         ArgumentNullException.ThrowIfNull(parent);
         ArgumentNullException.ThrowIfNull(variables);
+        ArgumentNullException.ThrowIfNull(leftOut);
 
         if (variables.FirstOrDefault(variable => variable.IsFile) is { } unserved)
         {
@@ -83,6 +86,12 @@ public static class EnvironmentMerge
             // The project wins. That is the point of asking for it: a stale DATABASE_URL left in
             // your shell must not beat the one you deliberately stored. An empty value is a value.
             result[variable.Key] = variable.Value;
+        }
+
+        // Last, so a name reported as left out is absent even when the parent holds a value of its own under it.
+        foreach (var name in leftOut)
+        {
+            result.Remove(name);
         }
 
         return result;

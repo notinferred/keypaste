@@ -64,6 +64,9 @@ internal enum ApproverOutcome
 internal readonly record struct Exchange<T>(T? Reply, ApproverOutcome Outcome, AttachReply? Refusal = null)
     where T : class
 {
+    /// <summary>For a reply that gives a value, what asks the owner again before the agent gets it; otherwise null.</summary>
+    public HandOver? HandOver { get; init; }
+
     /// <summary>The reply and the outcome, for a caller with no use for the refusal.</summary>
     /// <param name="reply">The owner's reply, when it answered.</param>
     /// <param name="outcome">What became of the exchange.</param>
@@ -222,7 +225,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             ReleaseBound,
             cancellationToken,
             retry: false,
-            asked: "a value");
+            asked: "a value",
+            gives: reply => reply.HandOver);
 
     /// <summary>Asks the owner to decide an agent's linked set.</summary>
     /// <param name="request">What the agent asked for. Its vault and session are filled in here.</param>
@@ -261,7 +265,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             ReleaseBound,
             cancellationToken,
             retry: false,
-            asked: "a value");
+            asked: "a value",
+            gives: reply => reply.HandOver);
 
     /// <summary>Asks the owner to put an agent's request to change an item to the person.</summary>
     /// <param name="request">The item, the change and why. Its vault and session are filled in here.</param>
@@ -323,7 +328,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
         TimeSpan bound,
         CancellationToken cancellationToken,
         bool retry = true,
-        string? asked = null)
+        string? asked = null,
+        Func<T, string?>? gives = null)
         where T : class
     {
         if (pipeName is null || vaultPath.Length == 0)
@@ -338,6 +344,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
         {
             return new(null, ApproverOutcome.Busy);
         }
+
+        var isHeld = false;
 
         try
         {
@@ -392,7 +400,36 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
                 return new(null, outcome, attached);
             }
 
+            // Before anybody is asked: an owner that can't say whether a value may still be given is asked for none.
+            if (gives is not null && !attached.HandsOver)
+            {
+                return new(null, ApproverOutcome.Refused, AttachReply.Refused(AuditMethod.Failed, OlderSides.App) with { Older = OlderSide.App });
+            }
+
             var reply = await exchange(client, session, withdrawn).ConfigureAwait(false);
+
+            if (reply is not null && gives?.Invoke(reply) is { } release)
+            {
+                isHeld = true;
+                return new(reply, ApproverOutcome.Answered)
+                {
+                    HandOver = new HandOver(
+                        async token =>
+                        {
+                            using var ending = CancellationTokenSource.CreateLinkedTokenSource(token, InputEnded);
+                            return await client.HandOverAsync(new HandOverRequest(release) { Vault = vaultPath, Session = session }, ending.Token).ConfigureAwait(false);
+                        },
+                        async stands =>
+                        {
+                            if (!stands)
+                            {
+                                await lane.DropAsync().ConfigureAwait(false);
+                            }
+
+                            Free(lane);
+                        }),
+                };
+            }
 
             if (reply is not null)
             {
@@ -427,10 +464,18 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
         }
         finally
         {
-            lock (_lanesLock)
+            if (!isHeld)
             {
-                lane.Busy = false;
+                Free(lane);
             }
+        }
+    }
+
+    private void Free(Lane lane)
+    {
+        lock (_lanesLock)
+        {
+            lane.Busy = false;
         }
     }
 

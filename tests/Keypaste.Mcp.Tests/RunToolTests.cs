@@ -249,6 +249,62 @@ public sealed class RunToolTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// A key the run was left without is absent from the child even where the bridge's own environment holds that name, as the reply
+    /// and the line say. Windows takes a name in any case for the same variable; elsewhere another case is another variable, and stays.
+    /// </summary>
+    [Fact]
+    public async Task TheChild_LacksAKeyItWasLeftWithout_ThoughTheBridgeInheritedIt()
+    {
+        const string key = "RUN_TOOL_SIGNING_KEY";
+        const string otherCase = "run_tool_signing_key";
+        const string region = "RUN_TOOL_REGION";
+        const string unrelated = "RUN_TOOL_UNRELATED";
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
+        owner.Typed(
+            new FieldEdit(null, key, "vault-" + _core, Protect: true, FieldType.PrivateKey),
+            new FieldEdit(null, region, "project-region", Protect: false, FieldType.Text));
+        await using var harness = new McpHarness(owner.PipeName, VaultPath);
+        var client = await harness.StartAsync("--expose", "env/**");
+        string[] inherited = OperatingSystem.IsWindows() ? [otherCase, region, unrelated] : [key, otherCase, region, unrelated];
+
+        try
+        {
+            foreach (var name in inherited)
+            {
+                Environment.SetEnvironmentVariable(name, "inherited");
+            }
+
+            // Only this test's names are printed, so neither a failure nor the transcript shows the environment it ran in.
+            var result = await client.CallToolAsync(ToolText.RunToolName, Run("--held", key, otherCase, region, unrelated), cancellationToken: Token);
+
+            Assert.False(result.IsError, TextOf(result));
+            Assert.Equal(
+                [
+                    $"{key} unset",
+                    OperatingSystem.IsWindows() ? $"{otherCase} unset" : $"{otherCase}=inherited",
+                    $"{region}=[keypaste:{region}]",
+                    $"{unrelated}=inherited",
+                ],
+                StdoutOf(result).ReplaceLineEndings("\n").TrimEnd('\n').Split('\n'));
+            Assert.Equal([key], owner.LastRun!.LeftOut);
+            Assert.Contains($"\"left_out\":[\"{key}\"]", TextOf(result), StringComparison.Ordinal);
+            Assert.Contains($"without {key}", Assert.Single(owner.Log.Lines()).GetProperty("reason").GetString(), StringComparison.Ordinal);
+
+            var named = Run("--held", key);
+            named["keys"] = new[] { key };
+            Assert.True((await client.CallToolAsync(ToolText.RunToolName, named, cancellationToken: Token)).IsError);
+            Assert.NotEqual(EnvOutcome.Resolved, owner.LastRun!.Set.Outcome);
+        }
+        finally
+        {
+            foreach (var name in inherited)
+            {
+                Environment.SetEnvironmentVariable(name, null);
+            }
+        }
+    }
+
     [Fact]
     public async Task AMissingOrRelativeDirectory_IsRefusedUnasked()
     {

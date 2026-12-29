@@ -13,7 +13,7 @@ namespace Keypaste.Mcp.Tools;
 /// records the rest before the result is returned: a call refused before it was understood, one nothing answered, one abandoned, and
 /// one whose reply says it was not recorded, which is refused whatever it carried. If the log refuses, so does the call (law 3, T-6).
 /// </remarks>
-internal abstract class RequestTool(ServerOptions options, BridgeVaults vaults, AuditLog audit) : McpServerTool
+internal abstract class RequestTool(ServerOptions options, BridgeVaults vaults, AuditLog audit, HandOvers? handOvers = null) : McpServerTool
 {
     /// <inheritdoc/>
     public override IReadOnlyList<object> Metadata => [];
@@ -75,6 +75,37 @@ internal abstract class RequestTool(ServerOptions options, BridgeVaults vaults, 
             }
         }
 
+        if (verdict is { Answer: { } given, HandOver: { } handOver })
+        {
+            return handOvers is null
+                ? throw new InvalidOperationException("a tool that gives values hands them over")
+                : await handOvers.HoldAsync(request.JsonRpcRequest.Id, handOver, call => HandedOverAsync(handOver, given, verdict, asked, asker, call), cancellationToken).ConfigureAwait(false);
+        }
+
+        return Said(verdict, asked, asker);
+    }
+
+    /// <summary>The value once the owner says it may still be given; otherwise why not, on the owner's line or on this bridge's when it has none.</summary>
+    private async Task<CallToolResult> HandedOverAsync(HandOver handOver, CallToolResult given, Verdict verdict, AgentRequest asked, Asker asker, CancellationToken call)
+    {
+        var said = await handOver.AskAsync(call).ConfigureAwait(false);
+
+        return said is { Allowed: true } ? given : Said(
+            verdict with
+            {
+                Answer = null,
+                HandOver = null,
+                Method = said?.Method ?? AuditMethod.NoSession,
+                Reason = said is { Reason.Length: > 0 } ? said.Reason : "the agent wasn't given the value, since the app gave no last yes to it",
+                AppOwnsLine = said is { Recorded: true },
+            },
+            asked,
+            asker);
+    }
+
+    /// <summary>The answer or the refusal, once this bridge has written the line no owner did.</summary>
+    private CallToolResult Said(Verdict verdict, AgentRequest asked, Asker asker)
+    {
         if (!verdict.AppOwnsLine && !audit.TryAppend(asked.Line(verdict, verdict.Route is { } route ? route.Key : vaults.SoleKey), out _))
         {
             return ToolResults.Refuse(ToolText.AuditUnavailable);

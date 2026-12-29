@@ -424,6 +424,23 @@ public sealed class LockedAppEndpointTests : IDisposable
         Assert.Empty(_waiting.Waiting);
     }
 
+    /// <summary>
+    /// A lock slower than a line may take still answers once it is done, so a terminal is never told a vault may be open that has locked. The
+    /// app's side runs on the test's clock, moved past its bound; the terminal's runs on the system's, so the lock outlasts its former two seconds.
+    /// </summary>
+    [Fact]
+    public async Task ALockThatTakesLongerThanALine_IsStillAnswered()
+    {
+        using var app = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { }, _clock, () =>
+        {
+            _clock.Advance(TimeSpan.FromSeconds(5));
+            Thread.Sleep(TimeSpan.FromSeconds(2.5));
+            return true;
+        });
+
+        Assert.True(await LockedAppEndpoint.LockAsync(_name, Token));
+    }
+
     /// <summary>An app from before this request refuses it, and no app answers it: neither ended anything.</summary>
     [Theory]
     [InlineData(true)]

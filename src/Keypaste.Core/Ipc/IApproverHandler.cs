@@ -74,6 +74,14 @@ public interface IApproverHandler
     /// <returns>The decision, and the field value on the one path that has one.</returns>
     ValueTask<CredentialReply> RequestAsync(CredentialRequest request, string connectionId, CancellationToken cancellationToken);
 
+    /// <summary>Says whether a bridge may still give its agent the value this connection was sent.</summary>
+    /// <param name="request">The release, by its ID.</param>
+    /// <param name="connectionId">The connection the value was sent on.</param>
+    /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
+    /// <returns>Whether it may. A handler that releases no values refuses.</returns>
+    ValueTask<HandOverReply> HandOverAsync(HandOverRequest request, string connectionId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(new HandOverReply(false, AuditMethod.NoSession, "this keypaste process releases no values", false));
+
     /// <summary>Decides an agent's linked set, asking a human before any of it leaves.</summary>
     /// <param name="request">The fields asked for, the anchor's first.</param>
     /// <param name="connectionId">Who is asking.</param>

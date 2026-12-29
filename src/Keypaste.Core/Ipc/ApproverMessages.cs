@@ -87,6 +87,9 @@ public enum ApproverMessageKind
 
     /// <summary>A browser's question whether any login of a page has a one-time code, made only on a browser's attachment.</summary>
     BrowserHasCode = 38,
+
+    /// <summary>A bridge asking the owner whether it may still write the value it was given to its agent.</summary>
+    HandOver = 39,
 }
 
 /// <summary>Who a bridge says its client is, for display and counting only (THREATS.md T-3).</summary>
@@ -129,6 +132,9 @@ public sealed record AttachRequest(string Vault)
     /// </summary>
     /// <remarks>Whoever can reach the pipe can name it, as anything can start the relay with it (THREATS.md T-48).</remarks>
     public string? Browser { get; init; }
+
+    /// <summary>Whether this caller is of a version that asks again before an agent gets a value, as every one since that check is; an older one is given none.</summary>
+    public bool HandsOver { get; init; } = true;
 }
 
 /// <summary>The session a connection is now attached to, or why it is not attached.</summary>
@@ -160,6 +166,9 @@ public sealed record AttachReply(string? Session, AuditMethod? Refusal, string R
     /// forwards only those; null for any other attachment, a refusal, or an owner older than this field.
     /// </summary>
     public IReadOnlyList<string>? BrowserFeatures { get; init; }
+
+    /// <summary>Whether this owner answers a bridge that asks again before its agent gets a value (<see cref="Requests.HandOverRequest"/>); false from an older one, whose values a bridge does not ask for.</summary>
+    public bool HandsOver { get; init; }
 
     /// <summary>For a refusal because the two speak different versions, which side is the older one; otherwise null.</summary>
     public OlderSide? Older { get; init; }

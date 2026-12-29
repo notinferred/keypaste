@@ -21,6 +21,8 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(FindReplyFrame))]
 [JsonSerializable(typeof(ShownRequestFrame))]
 [JsonSerializable(typeof(ShownReplyFrame))]
+[JsonSerializable(typeof(HandOverRequestFrame))]
+[JsonSerializable(typeof(HandOverReplyFrame))]
 [JsonSerializable(typeof(AttachRequestFrame))]
 [JsonSerializable(typeof(AttachReplyFrame))]
 [JsonSerializable(typeof(CredentialRequestFrame))]
@@ -215,6 +217,8 @@ internal sealed class AttachRequestFrame(AttachRequest request)
     // Every peer of this version reads the owner's word on a request's place before its reply; an older peer says nothing and is told nothing.
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822", Justification = "The serializer writes instance members only.")]
     public bool HearsPlaces => true;
+
+    public bool? HandsOver => request.HandsOver ? true : null;
 }
 
 internal sealed class AttachReplyFrame(AttachReply reply)
@@ -228,6 +232,7 @@ internal sealed class AttachReplyFrame(AttachReply reply)
     public string? DatabaseHash => reply.DatabaseHash;
     public IReadOnlyList<string>? BrowserFeatures => reply.BrowserFeatures;
     public IReadOnlyList<string>? Edits => reply.Edits;
+    public bool? HandsOver => reply.HandsOver ? true : null;
     public string? Older => reply.Older switch { OlderSide.App => "app", OlderSide.Caller => "caller", _ => null };
 }
 
@@ -259,6 +264,7 @@ internal sealed class CredentialReplyFrame(CredentialReply reply)
     public string? Entry => reply.Entry;
     public string? Session => reply.Session;
     public bool Recorded => reply.Recorded;
+    public string? Release => reply.HandOver;
     public string? Value => reply.Value;
 }
 
@@ -953,6 +959,7 @@ internal sealed class ValueReplyFrame(ValueReply reply)
     public string? Session => reply.Session;
     public string? Reference => reply.Reference;
     public string? Where => reply.Where;
+    public string? Release => reply.HandOver;
     public string? Value => reply.Decision == AuditDecision.Granted && reply.Outcome == ValueOutcome.Released ? reply.Value : null;
 }
 

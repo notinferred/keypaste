@@ -118,6 +118,12 @@ public sealed record CredentialReply
     /// <summary>What settled the request where <see cref="Method"/> doesn't say which rule or default did, for the audit line; never sent.</summary>
     internal AuditDecider? Decided { get; init; }
 
+    /// <summary>The ID a bridge asks by before it gives its agent the value (<see cref="HandOverRequest"/>); null when none was granted.</summary>
+    public string? HandOver { get; init; }
+
+    /// <summary>What a granted value leaves through, without which it is never sent; never on the wire.</summary>
+    internal IRelease? Release { get; init; }
+
     /// <summary>A description with the credential left out.</summary>
     /// <returns>The decision and method, and never the value.</returns>
     public override string ToString() =>

@@ -46,6 +46,19 @@ public sealed class LogRowTests
         Assert.False(row.UnderYou);
     }
 
+    /// <summary>A read the log then says was stopped was asked for and allowed, and never used.</summary>
+    [Fact]
+    public void A_read_that_was_stopped_is_not_worded_as_a_use()
+    {
+        var read = Entry("request_credential", "granted", "prompt") with { Entry = "env/acme-api/dev/DATABASE_URL", Field = "password", Request = "0000000000000001" };
+        var stop = read with { Decision = "denied", Method = "vault-locked" };
+
+        Assert.Equal("Used ", Row(read).Verb);
+        Assert.Contains(read.Request, StoppedReads.In([read, stop]));
+        Assert.Equal("Asked for ", LogRow.From(read, true, new UtcClock(_now), stopped: true).Verb);
+        Assert.Equal("Asked for ", Row(stop).Verb);
+    }
+
     // Name both vaults so a set that used a file from another vault can be traced.
     [Fact]
     public void A_run_released_from_another_vault_than_the_one_asked_names_both()

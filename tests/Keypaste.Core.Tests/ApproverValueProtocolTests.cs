@@ -248,6 +248,41 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.Equal(0, _channel.Asked);
     }
 
+    /// <summary>A project's key asked for by name leaves the same way as a field: a lock or a reload once its line is written sends none of it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_held_value_withdrawn_after_its_line_is_not_sent(bool reload)
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _log.Log.AppendFinished += Withdraw;
+        await using var owner = ServedOwner.Serve(_authority);
+        await using var client = await ApproverClient.TryConnectAsync(owner.PipeName, TimeSpan.FromSeconds(10), Token);
+        Assert.True((await client!.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", _agent) }, Token))?.Attached);
+
+        var reply = await client.RequestValueAsync(
+            new ValueRequest { Project = "acme", Stage = "dev", Variable = "SHARED_KEY", Reason = "seed the database", Exposure = ["**"], ClientName = "Claude Code", ClientLabel = _agent, Vault = VaultPath, Session = _lifetime.Id },
+            Token);
+
+        Assert.Equal((AuditDecision.Denied, reload ? AuditMethod.VaultChanged : AuditMethod.VaultLocked, ValueOutcome.None, null, true), (reply!.Decision, reply.Method, reply.Outcome, reply.Value, reply.Recorded));
+        Assert.Equal(["granted", "denied"], _log.Lines().Select(line => line.GetProperty("decision").GetString()));
+        Assert.Empty(_authority.Released);
+
+        void Withdraw(string? failure)
+        {
+            _log.Log.AppendFinished -= Withdraw;
+
+            if (reload)
+            {
+                _lifetime.Withdraw();
+            }
+            else
+            {
+                _lifetime.End();
+            }
+        }
+    }
+
     [Fact]
     public async Task A_value_the_vault_holds_is_asked_and_released_as_a_request_for_its_field()
     {

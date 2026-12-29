@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Text;
 using System.Text.Json;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
@@ -323,7 +324,66 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Equal("session-one", line.GetProperty("session").GetString());
         Assert.Equal(VaultKey, line.GetProperty("vault").GetString());
         Assert.DoesNotContain(ApproverFixture.Sentinel, _log.Text(), StringComparison.Ordinal);
+
+        // Counted once the agent is given it, which its bridge asks about with the ID the reply gave.
+        Assert.Empty(owner.Authority.Released);
+        Assert.True((await client.HandOverAsync(HandingOver(reply), Token))?.Allowed);
         Assert.Single(owner.Authority.Released);
+        Assert.Single(_log.Lines());
+    }
+
+    private HandOverRequest HandingOver(CredentialReply reply, string? id = null) => new(id ?? reply.HandOver!) { Vault = VaultPath, Session = "session-one" };
+
+    /// <summary>A bridge may ask once, by the reply's own ID, on the connection the value came on and at once; anything else is no yes.</summary>
+    [Theory]
+    [InlineData("twice")]
+    [InlineData("another ID")]
+    [InlineData("another connection")]
+    [InlineData("later")]
+    [InlineData("after attaching again")]
+    public async Task AHandOverThatIsNotThatReplys_IsRefused(string how)
+    {
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        await using var client = await AttachedAsync(owner);
+        await using var other = await AttachedAsync(owner);
+        var reply = await client.RequestAsync(Credential(), Token);
+        Assert.NotNull(reply?.HandOver);
+
+        switch (how)
+        {
+            case "twice":
+                Assert.True((await client.HandOverAsync(HandingOver(reply), Token))?.Allowed);
+                break;
+            case "later":
+                _fixture.Clock.Advance(SessionAuthority.HandOverWithin + TimeSpan.FromSeconds(1));
+                break;
+            case "after attaching again":
+                await client.AttachAsync(new AttachRequest(VaultPath), Token);
+                break;
+        }
+
+        var answer = await (how == "another connection" ? other : client).HandOverAsync(HandingOver(reply, how == "another ID" ? "0000000000000000" : null), Token);
+
+        Assert.Equal((false, AuditMethod.NoSession, false), (answer!.Allowed, answer.Method, answer.Recorded));
+        Assert.Equal(how == "twice" ? 1 : 0, owner.Authority.Released.Count);
+    }
+
+    /// <summary>A bridge from before this check would give the agent the value without asking again, so it is refused before anybody is asked, in words it shows.</summary>
+    [Fact]
+    public async Task ABridgeThatCannotAskAgain_IsGivenNothing_AndNobodyIsAsked()
+    {
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        await using var client = await ConnectAsync(owner);
+        Assert.True((await client.AttachAsync(new AttachRequest(VaultPath) { HandsOver = false }, Token))?.Attached);
+
+        var reply = await client.RequestAsync(Credential(), Token);
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest, null), (reply!.Decision, reply.Method, reply.Value));
+        Assert.Contains("ask the person to restart this tool", reply.Reason, StringComparison.Ordinal);
+        Assert.Equal(0, _fixture.Channel.Asked);
+        Assert.Single(_log.Lines());
     }
 
     private SetRequest LinkedSet(string session = "session-one") => new()
@@ -604,6 +664,70 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Empty(running.Authority.Released);
         Assert.Contains("refused env/dev/STRIPE_KEY for billing-bot: the audit log could not be written, so nothing was sent", _narration);
         Assert.Contains("refused a run for billing-bot: the audit log could not be written, so nothing was sent", _narration);
+    }
+
+    /// <summary>
+    /// A lock or a reload that comes once the release is in the log, and before its reply is written, sends none of the value: the log says
+    /// so under the same request, and the release isn't counted as one.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task AWithdrawalAfterTheLine_SendsNothing_AndTheLogSaysSo(bool reload, bool attachment)
+    {
+        var item = new EntryName("env/dev", "STRIPE_KEY");
+        var file = Encoding.UTF8.GetBytes("file-" + _stripe);
+        Assert.True(_vault.AddAttachment(item, "key.pem", new MemoryStream(file), out _));
+        _vault.Save();
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        var lifetime = _lifetime!;
+        _log.Log.AppendFinished += Withdraw;
+        await using var owner = StartOwner(vaultSource: true);
+        await using var pipe = new NamedPipeClientStream(".", owner.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await pipe.ConnectAsync(Token);
+        using var framer = new MessageFramer(pipe, ownsStream: false);
+        await framer.WriteAsync(ApproverProtocol.Encode(new AttachRequest(VaultPath)), Token);
+        Assert.NotNull(await framer.ReadAsync(Token));
+
+        await framer.WriteAsync(ApproverProtocol.Encode(attachment ? Credential() with { Field = CredentialFields.Attachment, Attachment = "key.pem" } : Credential()), Token);
+        byte[]? frame;
+
+        do
+        {
+            frame = await framer.ReadAsync(ApproverWire.MaximumAttachmentReplyFrameBytes, Token);
+            Assert.NotNull(frame);
+        }
+        while (ApproverProtocol.TryDecodeWaiting(frame, out _));
+
+        var sent = Encoding.UTF8.GetString(frame);
+        Assert.DoesNotContain(_stripe, sent, StringComparison.Ordinal);
+        Assert.DoesNotContain(Convert.ToBase64String(file), sent, StringComparison.Ordinal);
+        Assert.True(ApproverProtocol.TryDecode(frame, out CredentialReply? reply));
+        var method = reload ? AuditMethod.VaultChanged : AuditMethod.VaultLocked;
+        Assert.Equal((AuditDecision.Denied, method, true, null), (reply.Decision, reply.Method, reply.Recorded, reply.Value));
+
+        var lines = _log.Lines();
+        Assert.Equal(["granted", "denied"], lines.Select(line => line.GetProperty("decision").GetString()));
+        Assert.Contains("before this was sent", lines[1].GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.Equal(lines[0].GetProperty("request").GetString(), lines[1].GetProperty("request").GetString());
+        Assert.Equal(lines[0].GetProperty("args").GetProperty("entry").GetString(), lines[1].GetProperty("args").GetProperty("entry").GetString());
+        Assert.Empty(owner.Authority.Released);
+
+        void Withdraw(string? failure)
+        {
+            _log.Log.AppendFinished -= Withdraw;
+
+            if (reload)
+            {
+                lifetime.Withdraw();
+            }
+            else
+            {
+                lifetime.End();
+            }
+        }
     }
 
     /// <summary>

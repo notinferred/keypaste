@@ -68,6 +68,16 @@ public sealed class ApproverListenerTests
         Assert.Equal(["env/**"], seen.Exposure);
     }
 
+    /// <summary>A granted value that reaches the listener with no release to leave through ends the connection, and none of it is sent.</summary>
+    [Fact]
+    public async Task AGrantedValueWithNoRelease_IsNeverSent()
+    {
+        await using var host = Host.Start(new RecordingHandler { HasRelease = false });
+        await using var client = await ConnectAsync(host.PipeName);
+
+        Assert.Null(await client.RequestAsync(Request(), Token));
+    }
+
     [Fact]
     public async Task ANamesRequestReachesTheApproverAndTheNamesComeBack()
     {
@@ -824,6 +834,9 @@ public sealed class ApproverListenerTests
         /// <summary>What a release carries. Settable so a test can hand back a field no frame holds.</summary>
         internal string Value { get; set; } = Sentinel;
 
+        /// <summary>Whether a granted value has a release to leave through, as every one an owner gives does.</summary>
+        internal bool HasRelease { get; init; } = true;
+
         public ValueTask<AttachReply> AttachAsync(AttachRequest request, string connectionId, CancellationToken cancellationToken) =>
             ValueTask.FromResult(AttachReply.To("test-session"));
 
@@ -860,6 +873,7 @@ public sealed class ApproverListenerTests
                 Reason = "a person approved this request",
                 Entry = request.Entry,
                 Value = Value,
+                Release = HasRelease ? new OpenRelease() : null,
             };
         }
 

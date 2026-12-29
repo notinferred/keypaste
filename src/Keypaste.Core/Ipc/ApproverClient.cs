@@ -292,6 +292,20 @@ public sealed class ApproverClient : IAsyncDisposable
         return ApproverProtocol.Decoded<ShownReply>(frame, ApproverProtocol.TryDecode);
     }
 
+    /// <summary>Asks the owner whether the value this connection was sent may still be given to the agent.</summary>
+    /// <param name="request">The release, by its ID.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>The reply, or null when the owner could not be reached or understood, which is no yes.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public async ValueTask<HandOverReply?> HandOverAsync(HandOverRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
+
+        return ApproverProtocol.Decoded<HandOverReply>(frame, ApproverProtocol.TryDecode);
+    }
+
     /// <summary>Asks for a linked set, released whole or not at all.</summary>
     /// <param name="request">What the agent asked for.</param>
     /// <param name="cancellationToken">Withdraws the request once it was sent; its reply is still returned.</param>

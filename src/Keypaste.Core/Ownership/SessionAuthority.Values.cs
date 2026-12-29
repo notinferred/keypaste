@@ -182,6 +182,8 @@ public sealed partial class SessionAuthority
                 Value = released.Decision == AuditDecision.Granted ? released.Value : null,
                 Where = released.Entry,
                 Recorded = released.Recorded,
+                Release = released.Release,
+                HandOver = released.HandOver,
             };
         }
 

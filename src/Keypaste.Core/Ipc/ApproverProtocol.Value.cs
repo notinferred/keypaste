@@ -126,6 +126,7 @@ public static partial class ApproverProtocol
 
                 // Only a stored value released as a field's request is ever carried.
                 Value = granted && known == ValueOutcome.Released ? Optional(root, "value") : null,
+                HandOver = granted && known == ValueOutcome.Released ? Optional(root, "release") : null,
             };
 
             return true;

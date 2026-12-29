@@ -169,11 +169,11 @@ internal sealed class EntryActivitySource : IDisposable
     }
 
     /// <summary>
-    /// Whether the picture can use the line: only this vault's granted releases are held, so other vaults' lines, refusals,
+    /// Whether the picture can use the line: only this vault's granted releases are held, and the lines that say one was stopped, so other vaults' lines, other refusals,
     /// a terminal's edit or lookup, an agent's item change, a merge and a kind change are not kept and walked for a month.
     /// </summary>
     private bool Usable(AuditEntry entry) =>
-        entry.Granted
+        (entry.Granted || StoppedReads.IsStop(entry))
         && (entry.Vault.Length == 0 || string.Equals(entry.Vault, _vaultKey, StringComparison.Ordinal))
         && !string.Equals(entry.Tool, AuditTools.Edit, StringComparison.Ordinal)
         && !string.Equals(entry.Tool, AuditTools.ItemExists, StringComparison.Ordinal)

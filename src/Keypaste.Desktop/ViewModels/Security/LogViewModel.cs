@@ -372,7 +372,8 @@ internal sealed partial class LogViewModel : ObservableObject
         OnPropertyChanged(nameof(IsReading));
 
         var names = _names?.Invoke(_history.Entries);
-        _all = NewestFirst([.. _history.Entries.Select(entry => LogRow.From(entry, !_history.Unverified.Contains(entry.Line), _clock, _history.Edited.Contains(entry.Line), _history.Unsigned.Contains(entry.Line), _history.AfterUncleanStop.Contains(entry.Line), names))]);
+        var stopped = StoppedReads.In(_history.Entries);
+        _all = NewestFirst([.. _history.Entries.Select(entry => LogRow.From(entry, !_history.Unverified.Contains(entry.Line), _clock, _history.Edited.Contains(entry.Line), _history.Unsigned.Contains(entry.Line), _history.AfterUncleanStop.Contains(entry.Line), names, stopped.Contains(entry.Request)))]);
         ItemChoices = [_allItems, .. _all.SelectMany(row => row.Items).Distinct(StringComparer.Ordinal).Order(StringComparer.CurrentCulture).Select(item => new LogChoice(LogFilter.All, item, item, $"{item} only", choice => Item = choice))];
         _item = ItemChoices.FirstOrDefault(option => option.Item == _item.Item) ?? _allItems;
         OnPropertyChanged(nameof(Item));

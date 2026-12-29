@@ -171,7 +171,7 @@ internal sealed record LogRow
     /// <summary>What a screen reader says for the row in the list.</summary>
     public override string ToString() => RowName;
 
-    internal static LogRow From(AuditEntry entry, bool verified, TimeProvider clock, bool edited = false, bool unsigned = false, bool afterUncleanStop = false, AuditNames? names = null)
+    internal static LogRow From(AuditEntry entry, bool verified, TimeProvider clock, bool edited = false, bool unsigned = false, bool afterUncleanStop = false, AuditNames? names = null, bool stopped = false)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(clock);
@@ -185,7 +185,7 @@ internal sealed record LogRow
         var today = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), clock.LocalTimeZone).Date;
 
         var action = ActionOf(entry);
-        var (verb, subject, join, place) = Words(entry, action, secrets, where);
+        var (verb, subject, join, place) = Words(entry, action, secrets, where, stopped);
 
         // A share's line says it went as a link and for how long; whom it went to is in the record's detail.
         if (Is(entry.Method, "share-created") && ShareAuditReason.TryRead(entry.Reason, out var recipient, out var expires))
@@ -224,21 +224,21 @@ internal sealed record LogRow
     /// <c>Filled the login for fabrikam.com</c>; a share by the item it shared, <c>Shared .env.newsletter as a link</c>; any other record
     /// by its action, the values it names and where they live.
     /// </summary>
-    private static (string Verb, string Subject, string Join, string Place) Words(AuditEntry entry, string action, string secrets, string where)
+    private static (string Verb, string Subject, string Join, string Place) Words(AuditEntry entry, string action, string secrets, string where, bool stopped)
     {
-        var (verb, subject, join, place) = Parts(entry, action, secrets, where);
+        var (verb, subject, join, place) = Parts(entry, action, secrets, where, stopped);
 
         // The space after the verb is the interface face's, so a value in mono starts where a word would.
         return (subject.Length > 0 ? verb + " " : verb, subject, join, place);
     }
 
-    private static (string Verb, string Subject, string Join, string Place) Parts(AuditEntry entry, string action, string secrets, string where)
+    private static (string Verb, string Subject, string Join, string Place) Parts(AuditEntry entry, string action, string secrets, string where, bool stopped)
     {
         var single = entry.Entry.Length > 0 && entry.Entries.Count == 0 && AuditText.Folded(entry) is not { Length: > 0 };
 
         if (single && entry.Tool.EndsWith("_credential", StringComparison.Ordinal))
         {
-            var verb = entry.Granted ? "Used" : "Asked for";
+            var verb = entry.Granted && !stopped ? "Used" : "Asked for";
             return entry.Field.Length == 0 || Is(entry.Field, "password")
                 ? (verb, Title(entry.Entry), string.Empty, string.Empty)
                 : (verb, entry.Field, " from ", Title(entry.Entry));

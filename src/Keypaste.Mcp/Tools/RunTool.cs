@@ -227,7 +227,8 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
                     _inherited
                         .Where(pair => !pair.Key.StartsWith("KEYPASTE_", StringComparison.OrdinalIgnoreCase))
                         .ToDictionary(pair => pair.Key, pair => pair.Value!, EnvironmentMerge.Comparer),
-                    served.Over(set.Variables));
+                    served.Over(set.Variables),
+                    released.LeftOut);
 
                 result = await CapturedLaunch.RunAsync(
                     new ChildStart(_program!, [.. _run.Command.Skip(1)], environment, _directory),

@@ -170,6 +170,7 @@ public sealed class EntryActivity
         ArgumentNullException.ThrowIfNull(vaultKey);
 
         var folded = new AuditReleases();
+        var stopped = StoppedReads.In(audit);
 
         foreach (var entry in audit)
         {
@@ -177,6 +178,7 @@ public sealed class EntryActivity
 
             // A listing, a search, a terminal's edit or lookup, an agent's item change, a merge, a kind change and a rule's change or end name items but release nothing, so none is a use.
             if (!entry.Granted
+                || stopped.Contains(entry.Request)
                 || entry.At is not { } at
                 || string.Equals(entry.Tool, AuditTools.List, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.Find, StringComparison.Ordinal)
