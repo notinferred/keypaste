@@ -685,10 +685,10 @@ public static class RequestRecords
     /// <summary>The lines of the values a command gives out of a vault it opened itself: one per field, under one request, never a value.</summary>
     /// <param name="command">The command, as <c>keypaste get</c>.</param>
     /// <param name="open">The open vault, which says which item each name is.</param>
-    /// <param name="given">Each field given: its item, its name and keypaste's own words on where it went.</param>
+    /// <param name="given">Each field given: its item, its name, keypaste's own words on where it went, and for a reference the field that supplied the value (<see cref="FollowedReference.Shown"/>).</param>
     /// <param name="vault">The vault's identity key.</param>
     /// <returns>One record per field, to append together before any value leaves.</returns>
-    public static IReadOnlyList<AuditRecord> TerminalReads(string command, Vault open, IReadOnlyList<(EntryName Item, string Field, string Reason)> given, string vault)
+    public static IReadOnlyList<AuditRecord> TerminalReads(string command, Vault open, IReadOnlyList<(EntryName Item, string Field, string Reason, string? Source)> given, string vault)
     {
         ArgumentNullException.ThrowIfNull(open);
         ArgumentNullException.ThrowIfNull(given);
@@ -711,7 +711,7 @@ public static class RequestRecords
                 },
                 Decision = AuditDecision.Granted,
                 Method = AuditMethod.MasterPassword,
-                Reason = EntryNameSanitizer.SanitizeProse(each.Reason, AuditArgs.ReasonExcerptLength).Text,
+                Reason = EntryNameSanitizer.SanitizeProse(each.Reason, AuditArgs.ReasonExcerptLength).Text + (each.Source is null ? string.Empty : $" [reference to {each.Source}]"),
                 Vault = vault,
             }),
         ];

@@ -238,7 +238,7 @@ internal static class ProjectExportCommand
 
         var count = listing.Variables.Count;
 
-        if (VaultValues.DotEnv(listing, $"{project}/{profile}", out var notes, out var formatError) is not { } file)
+        if (VaultValues.DotEnv(vault, listing, $"{project}/{profile}", out var notes, out var formatError) is not { } file)
         {
             context.Refuse($"keypaste project export: '{setName}' {formatError}");
             context.Stderr.WriteLine("Nothing was written.");

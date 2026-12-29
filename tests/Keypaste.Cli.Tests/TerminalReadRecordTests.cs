@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
@@ -96,6 +97,31 @@ public sealed class TerminalReadRecordTests : IDisposable
         Assert.All(_values, value => Assert.DoesNotContain(value, written, StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(Path.GetFileName(_saved), written, StringComparison.Ordinal);
         AssertSigned(lines.Count);
+    }
+
+    /// <summary>A field that is a reference is named as asked for, and then the field that supplied its value, as an agent's line names both.</summary>
+    [Theory]
+    [InlineData("get work/Linked --reveal", "given to standard output [reference to work/GitHub › password]")]
+    [InlineData("get work/Linked --field TOKEN --reveal", "given to standard output [reference to work/GitHub › Token]")]
+    [InlineData("show work/Linked --reveal", "given to standard output [reference to work/GitHub › password]|given to standard output [reference to work/GitHub › Token]")]
+    [InlineData("project export linked --reveal --stdout", "given to standard output as TOKEN in linked/dev [reference to work/GitHub › Token]")]
+    public void A_value_reached_through_a_reference_names_the_field_that_supplied_it(string command, string reasons)
+    {
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            var github = new EntryName("work", "GitHub") { Uuid = vault.EntryUuid(new EntryName("work", "GitHub")) };
+            vault.CreateEntry(
+                new VaultEntry { GroupPath = "work", Title = "Linked", Password = FieldReferences.To(github, "password") },
+                [new FieldWrite("TOKEN", FieldReferences.To(github, "Token"), Type: FieldType.Reference)],
+                ["env:linked"]);
+            vault.Save();
+        }
+
+        _harness.AssertExit(ExitCode.Success, Run(command));
+
+        Assert.Contains(_token, command.Contains("--field", StringComparison.Ordinal) ? _harness.Out : _token, StringComparison.Ordinal);
+        Assert.Equal(reasons.Split('|').Order(StringComparer.Ordinal), Written("reason").Order(StringComparer.Ordinal));
+        Assert.All(Lines(), line => Assert.Equal("work/Linked", line.Entry));
     }
 
     /// <summary>A record of one value gives no other.</summary>
@@ -268,6 +294,10 @@ public sealed class TerminalReadRecordTests : IDisposable
             _ => word,
         }), .. new[] { "--vault", _harness.VaultPath }]);
     }
+
+    // As the file holds it, since a reader leaves out the marks around a reference.
+    private IEnumerable<string?> Written(string property) =>
+        File.ReadAllLines(LogPath).Select(line => JsonElement.Parse(line).GetProperty(property).GetString());
 
     private IReadOnlyList<AuditEntry> Lines()
     {

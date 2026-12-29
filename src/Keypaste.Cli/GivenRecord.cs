@@ -37,7 +37,7 @@ internal sealed class GivenRecord
         var lines = RequestRecords.TerminalReads(
             command,
             vault,
-            [.. values.SelectMany(value => value.Fields).Select(field => (field.Item, field.Field, $"given {to}{field.More}"))],
+            [.. values.SelectMany(value => value.Fields).Select(field => (field.Item, field.Name, $"given {to}{field.More}", field.Source))],
             VaultIdentity.Of(home, vault.Path).Key);
         var record = new GivenRecord(context, values, lines);
 
