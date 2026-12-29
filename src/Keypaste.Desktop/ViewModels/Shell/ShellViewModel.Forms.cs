@@ -34,13 +34,16 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>Asks before a quit loses what is typed in New item or an Edit, which nothing says afterwards as the notice after a lock does.</summary>
+    /// <param name="then">The quit.</param>
+    /// <param name="stayed">Told when the person stays.</param>
+    /// <param name="saving">Whether a form still being saved is asked about too, as once a quit has waited for it long enough.</param>
     /// <returns>Whether it asks, so <paramref name="then"/> waits for the answer.</returns>
-    internal bool AsksBeforeDroppingForm(Action then, Action? stayed = null)
+    internal bool AsksBeforeDroppingForm(Action then, Action? stayed = null, bool saving = false)
     {
         if (AsksBeforeDroppingTable(
             () =>
             {
-                if (!AsksBeforeDroppingForm(then, stayed))
+                if (!AsksBeforeDroppingForm(then, stayed, saving))
                 {
                     then();
                 }
@@ -50,7 +53,7 @@ internal sealed partial class ShellViewModel
             return true;
         }
 
-        List<string> drafts = [.. _offScreen.Prepend(EntriesInView?.OpenForm).Select(form => form?.UnsavedChanges).OfType<string>()];
+        List<string> drafts = [.. _offScreen.Prepend(EntriesInView?.OpenForm).Select(form => form?.UnsavedChanges ?? (saving && form is { IsLockedOut: false } ? form.ChangesBeingSaved : null)).OfType<string>()];
 
         if (drafts.Count == 0)
         {

@@ -539,15 +539,32 @@ public sealed class DroppedEditTests
                 : file.ReadEntries().Any(entry => entry.Username == "typed-username"));
         });
 
-    /// <summary>A save that stalls holds a quit no longer than the clipboard does, so the vault still locks.</summary>
-    [Fact]
-    public Task Quit_stops_waiting_for_a_save_that_stalls() => WhileAFormSaves(async (app, _, clock, _) =>
+    /// <summary>A save that stalls holds a quit no longer than the clipboard does. Quit then asks, since closing can lose what the save still waits to write.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Quit_asks_about_a_save_that_stalls(bool stays) => WhileAFormSaves(async (app, lifetime, clock, _) =>
     {
         app.Menus!.All.Single(command => command.Header == Resources.Strings.QuitKeypaste).Run();
         Dispatcher.UIThread.RunJobs();
         Assert.NotNull(app.Vaults);
 
         clock.Advance(Desktop.Clipboard.ClipboardCountdown.QuitWaits);
+
+        var shell = Current(lifetime.MainWindow!);
+        await Eventually.HoldsAsync(() => { Dispatcher.UIThread.RunJobs(); return shell.HasDiscardPrompt || app.Vaults is null; }, TimeSpan.FromSeconds(10), "the quit still waits");
+        Assert.Equal("Discard this new item?", shell.DiscardPrompt);
+
+        if (stays)
+        {
+            shell.KeepDraftCommand.Press();
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotNull(app.Vaults);
+            Assert.True(shell.EntriesInView!.NewItem!.IsWriting);
+            return;
+        }
+
+        shell.ConfirmDiscardCommand.Press();
 
         await Eventually.HoldsAsync(() => { Dispatcher.UIThread.RunJobs(); return app.Vaults is null; }, TimeSpan.FromSeconds(10), "the vault stayed open behind a stalled save");
     });

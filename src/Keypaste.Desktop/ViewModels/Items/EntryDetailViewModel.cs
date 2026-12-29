@@ -518,7 +518,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return null;
         }
 
-        return ChangesOutsideFieldRows() || AllEditedFields.Any(row => row.HoldsTyping) ? "your changes to this item" : null;
+        return ChangesOutsideFieldRows() || AllEditedFields.Any(row => row.HoldsTyping) ? _editName : null;
     };
 
     /// <summary>Changes shared by the leave prompt and Save. The prompt checks typing in each row, while Save also keeps generated values.</summary>

@@ -811,7 +811,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         || OneTimeCode.HasValue
         || ConnectionString.HasValue
         || (Password.HasValue && !Password.IsGenerated)
-            ? "this new item"
+            ? _draftName
             : null;
 
     /// <inheritdoc/>
@@ -924,6 +924,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
 
     /// <inheritdoc/>
     public string? UnsavedChanges => UnsavedDraft;
+
+    /// <inheritdoc/>
+    public string? ChangesBeingSaved => IsWriting ? _draftName : null;
+
+    private const string _draftName = "this new item";
 
     /// <inheritdoc/>
     public bool IsWriting => IsSaving;

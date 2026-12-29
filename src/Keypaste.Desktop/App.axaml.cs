@@ -1397,13 +1397,13 @@ internal sealed partial class App : Application, IDisposable
     }
 
     // A share first, whose question ends in leaving; a form typed in the window behind it is then asked about in turn.
-    private bool AskedBeforeQuitting(Action then, Action? stayed = null, bool waits = true) =>
-        (waits && WaitsForSave(then, stayed)) || AskedBeforeDroppingShare(ShareLeave.Quit, () => AskThenQuit(then, stayed), stayed) || AskedBeforeDroppingForm(then, stayed);
+    private bool AskedBeforeQuitting(Action then, Action? stayed = null, bool waits = true, bool saving = false) =>
+        (waits && WaitsForSave(then, stayed)) || AskedBeforeDroppingShare(ShareLeave.Quit, () => AskThenQuit(then, stayed, saving), stayed) || AskedBeforeDroppingForm(then, stayed, saving);
 
     // Whether a quit already waits for a form's save, so a second one adds nothing.
     private bool _waitsForSave;
 
-    /// <summary>Has the person's quit wait, no longer than for the clipboard, for a form's save, and then ask about whatever it would lose, the form of a save that failed among it.</summary>
+    /// <summary>Has the person's quit wait, no longer than for the clipboard, for a form's save, and then ask about whatever it would lose, the form of a save that failed or still waits among it.</summary>
     private bool WaitsForSave(Action then, Action? stayed)
     {
         if (_shell?.FormsBeingSaved is not { } saving)
@@ -1429,24 +1429,24 @@ internal sealed partial class App : Application, IDisposable
             _waitsForSave = false;
 
             // A logout may have come meanwhile, which waits for none of this.
-            if (!_quitting && !_shuttingDown && !AskedBeforeQuitting(then, stayed, waits: false))
+            if (!_quitting && !_shuttingDown && !AskedBeforeQuitting(then, stayed, waits: false, saving: true))
             {
                 then();
             }
         }
     }
 
-    private void AskThenQuit(Action then, Action? stayed)
+    private void AskThenQuit(Action then, Action? stayed, bool saving)
     {
-        if (!AskedBeforeDroppingForm(then, stayed))
+        if (!AskedBeforeDroppingForm(then, stayed, saving))
         {
             then();
         }
     }
 
-    private bool AskedBeforeDroppingForm(Action then, Action? stayed)
+    private bool AskedBeforeDroppingForm(Action then, Action? stayed, bool saving)
     {
-        if (_shell?.AsksBeforeDroppingForm(then, stayed) != true)
+        if (_shell?.AsksBeforeDroppingForm(then, stayed, saving) != true)
         {
             return false;
         }
