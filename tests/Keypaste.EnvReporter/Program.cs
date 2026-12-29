@@ -84,7 +84,8 @@ internal static class Program
 
     /// <summary>Runs each step in the order given.</summary>
     /// <remarks>
-    /// <c>--stdout NAME…</c> prints <c>NAME=value</c> lines; <c>--forms NAME…</c> prints each value in the
+    /// <c>--stdout NAME…</c> prints <c>NAME=value</c> lines; <c>--held NAME…</c> prints them too, or
+    /// <c>NAME unset</c>; <c>--forms NAME…</c> prints each value in the
     /// escaped forms common dumps use; <c>--utf16 NAME</c> writes a value as UTF-16LE bytes; <c>--env</c>
     /// prints the whole environment; <c>--print TEXT</c> and <c>--stderr TEXT</c> print text;
     /// <c>--read-stdin</c> prints how many bytes standard input held; <c>--bytes N</c> prints N bytes;
@@ -105,6 +106,14 @@ internal static class Program
                     foreach (var name in Operands(args, ref i))
                     {
                         Console.Out.WriteLine($"{name}={Environment.GetEnvironmentVariable(name)}");
+                    }
+
+                    break;
+
+                case "--held":
+                    foreach (var name in Operands(args, ref i))
+                    {
+                        Console.Out.WriteLine(Environment.GetEnvironmentVariable(name) is { } held ? $"{name}={held}" : $"{name} unset");
                     }
 
                     break;

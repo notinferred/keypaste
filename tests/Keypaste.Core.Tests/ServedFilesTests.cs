@@ -116,7 +116,7 @@ public sealed class ServedFilesTests
     [Fact]
     public void A_file_variable_never_reaches_an_environment_as_its_content()
     {
-        Assert.Throws<ArgumentException>(() => EnvironmentMerge.Build(new Dictionary<string, string>(), Set(_content)));
+        Assert.Throws<ArgumentException>(() => EnvironmentMerge.Build(new Dictionary<string, string>(), Set(_content), []));
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public sealed class ServedFilesTests
         using (served)
         {
             path = Assert.Single(served.Over(set)).Value;
-            ran = Ran("/bin/sh", ["-c", script], EnvironmentMerge.Build(EnvironmentMerge.Inherited(), served.Over(set)));
+            ran = Ran("/bin/sh", ["-c", script], EnvironmentMerge.Build(EnvironmentMerge.Inherited(), served.Over(set), []));
         }
 
         Assert.True(ran.Succeeded, ran.Output);

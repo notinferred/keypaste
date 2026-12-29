@@ -1420,8 +1420,11 @@ public sealed partial class SessionAuthority : IApproverHandler
             var held = EnvResolution.SourcesOf(holding, request.Project!, request.Profile);
             leftOut = [.. held.Where(IsWithheld).Select(source => source.Key).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
-            // With every one of them blocked, the run is refused as one that named them.
-            if (leftOut.Count > 0 && held.Select(source => source.Key).Except(leftOut, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList() is { Count: > 0 } rest)
+            // With every one of them blocked, the run is refused as one that named them, and so is one keeping a name that differs from
+            // a blocked one only in case: Windows holds one variable for both, so leaving one out would take the other.
+            if (leftOut.Count > 0
+                && held.Select(source => source.Key).Except(leftOut, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList() is { Count: > 0 } rest
+                && !rest.Intersect(leftOut, StringComparer.OrdinalIgnoreCase).Any())
             {
                 wanted = rest;
             }

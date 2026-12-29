@@ -245,6 +245,34 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Equal(1, _fixture.Channel.Asked);
     }
 
+    /// <summary>
+    /// A blocked key beside an allowed one that differs only in case is refused whole and unasked, as any set of such names is: Windows
+    /// holds one variable for both, so a command run without the one would lack the other too.
+    /// </summary>
+    [Fact]
+    public async Task AWholeEnvironment_WhosePrivateKeyDiffersFromAnotherOnlyInCase_IsRefusedUnasked()
+    {
+        _vault.CreateEntry(
+            new VaultEntry { GroupPath = "env/acme-files", Title = "signing" },
+            [new FieldWrite("SIGNING_KEY", "SENTINEL-RUN-PRIVATE-KEY", Protect: true, FieldType.PrivateKey)],
+            ["env:signed"]);
+        _vault.CreateEntry(
+            new VaultEntry { GroupPath = "env/acme-files", Title = "signing_key" },
+            [new FieldWrite("signing_key", "public-half", Protect: false, FieldType.Text)],
+            ["env:signed"]);
+        _vault.Save();
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.ReleaseRunAsync(Run(project: "signed"), Token);
+
+        AssertNothingReleased(reply);
+        Assert.Equal(AuditMethod.Blocked, reply!.Method);
+        Assert.Empty(reply.LeftOut);
+        Assert.Equal(0, _fixture.Channel.Asked);
+    }
+
     /// <summary>An expired variable is used once the person has seen when it expired, and the agent is told, whichever way the run names it.</summary>
     [Theory]
     [InlineData(false)]

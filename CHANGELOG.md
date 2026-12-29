@@ -1,5 +1,11 @@
 # Updating keypaste
 
+## 1.1.1
+
+Not released yet.
+
+- **Commands run by an AI tool.** A command given a whole project environment runs without what agents may not use, such as a private key, and keypaste names what it left out. If keypaste's AI bridge had been started with a variable of the same name, the command still got that one. Now it gets neither. A project with a blocked name and an allowed one that differ only in capitals, such as `SIGNING_KEY` and `signing_key`, no longer runs as a whole. Rename one, or have the command name its keys.
+
 ## 1.1.0
 
 Released December 28, 2026. You can now give an AI tool different access to each project, environment or item. This release also fixes problems with one-time codes, browser logins and sharing a single field.
