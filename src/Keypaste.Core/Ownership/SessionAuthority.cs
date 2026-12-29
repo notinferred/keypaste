@@ -404,8 +404,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     {
         var seen = request.Reason;
 
-        CredentialReply Answer(CredentialReply reply) => _recorder.Recorded(
-            reply,
+        AuditRecord LineOf(CredentialReply reply) =>
             RequestRecords.Credential(
                 AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel),
                 request.Entry,
@@ -422,7 +421,9 @@ public sealed partial class SessionAuthority : IApproverHandler
                 reply.Typed) with
             {
                 Decided = reply.Decided,
-            });
+            };
+
+        CredentialReply Answer(CredentialReply reply) => _recorder.Recorded(reply, LineOf(reply));
 
         if (!TryAdmit(request.Vault, request.Session, connectionId, out var lifetime, out var refusal))
         {
@@ -436,6 +437,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             var waiting = lifetime.Waiting;
             using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
             Withdrawals.AddOwner(waiting);
+            var release = new Release(lifetime, waiting);
 
             var reply = await Decided(
                 decide,
@@ -444,14 +446,14 @@ public sealed partial class SessionAuthority : IApproverHandler
                 waiting,
                 withdrawn.Token).ConfigureAwait(false);
 
-            if (!lifetime.TryCommitAfter(waiting) && (reply.Decision == AuditDecision.Granted || reply.Method == AuditMethod.Cancelled))
+            if (!release.Stands && (reply.Decision == AuditDecision.Granted || reply.Method == AuditMethod.Cancelled))
             {
                 // The released string is dropped here, never sent: the lock or the reload came before the release.
                 var (method, reason) = WithdrawnBy(lifetime, reply.Decision == AuditDecision.Granted ? "this was released" : "anybody answered");
                 reply = CredentialRefused(method, reason) with { Entry = reply.Entry, Item = reply.Item };
             }
 
-            return reply;
+            return reply.Decision == AuditDecision.Granted ? reply with { Release = release } : reply;
         }
 
         CredentialReply judged;
@@ -476,9 +478,26 @@ public sealed partial class SessionAuthority : IApproverHandler
         var delivered = Deliverable(judged with { Session = request.Session });
         var answered = Answer(delivered);
 
-        if (answered is { Decision: AuditDecision.Granted, Entry: { } entry })
+        if (answered is { Decision: AuditDecision.Granted, Release: Release granted })
         {
-            Record(lifetime, [entry], client, AuditLog.Wire(answered.Method), answered.Item);
+            // Taken now, since the reply is written after the flow that answers this request has ended.
+            var asked = AuditRequest.CurrentOrNew;
+            var caller = PipeCaller.Current;
+
+            granted.Recorded(
+                sending: () =>
+                {
+                    if (answered.Entry is { } entry)
+                    {
+                        Record(lifetime, [entry], client, AuditLog.Wire(answered.Method), answered.Item);
+                    }
+                },
+                stopped: () =>
+                {
+                    var (method, reason) = WithdrawnBy(lifetime, "this was sent");
+                    var unsent = CredentialRefused(method, reason) with { Entry = answered.Entry, Item = answered.Item, Session = answered.Session, Typed = answered.Typed };
+                    return new ReleaseStop(method, reason, _recorder.Recorded(LineOf(unsent) with { Request = asked, Caller = caller }));
+                });
         }
         else if (delivered.Decision == AuditDecision.Granted)
         {

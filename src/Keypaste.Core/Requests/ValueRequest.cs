@@ -106,6 +106,9 @@ public sealed record ValueReply(AuditDecision Decision, AuditMethod Method, stri
     /// <summary>The stored value, only for <see cref="ValueOutcome.Released"/>; never a value the person typed.</summary>
     public string? Value { get; init; }
 
+    /// <summary>What a released value leaves through, without which it is never sent; never on the wire.</summary>
+    internal IRelease? Release { get; init; }
+
     /// <summary>Names the decision and the outcome, never the value.</summary>
     /// <returns>The words.</returns>
     public override string ToString() => $"{Decision} {Outcome} {Method}";

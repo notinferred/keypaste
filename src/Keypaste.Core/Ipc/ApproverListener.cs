@@ -226,6 +226,7 @@ public sealed class ApproverListener : IDisposable
                 next = framer.ReadAsync(cancellationToken).AsTask();
 
                 var kind = ApproverProtocol.KindOf(frame);
+                Outgoing? outgoing = null;
                 byte[]? reply = null;
 
                 // A peer that says it reads places is told them for every request after its attachment; an older one never is.
@@ -241,7 +242,7 @@ public sealed class ApproverListener : IDisposable
 
                     try
                     {
-                        reply = await AnswerWhileWaitedForAsync(frame, kind, connectionId, next, places, cancellationToken).ConfigureAwait(false);
+                        outgoing = await AnswerWhileWaitedForAsync(frame, kind, connectionId, next, places, cancellationToken).ConfigureAwait(false);
                     }
                     finally
                     {
@@ -249,7 +250,9 @@ public sealed class ApproverListener : IDisposable
                         told = places?.CloseAsync() ?? told;
                     }
 
-                    if (reply is null)
+                    reply = outgoing?.Frame;
+
+                    if (outgoing is null || reply is null)
                     {
                         // Unparseable, a kind this version does not serve, or a peer no longer waiting.
                         // Ending the connection is the whole response: replying to a message we could
@@ -271,6 +274,13 @@ public sealed class ApproverListener : IDisposable
                         return;
                     }
 
+                    // The last check before the bytes go, with nothing waited for between it and the write.
+                    if (outgoing.Release?.Start() is { } stop)
+                    {
+                        CryptographicOperations.ZeroMemory(reply);
+                        reply = outgoing.Refuse(stop);
+                    }
+
                     if (await DeliverAsync(framer, counted, reply, MaximumReplyFrameBytes(kind), delivery.Token).ConfigureAwait(false) is { } failed)
                     {
                         // A peer can go between the decision and the write without its read ending first, as on a Windows pipe.
@@ -287,6 +297,7 @@ public sealed class ApproverListener : IDisposable
                     // A request may carry a value to save and a reply a released one.
                     CryptographicOperations.ZeroMemory(frame);
                     CryptographicOperations.ZeroMemory(reply);
+                    CryptographicOperations.ZeroMemory(outgoing?.Frame);
                 }
             }
         }
@@ -352,7 +363,7 @@ public sealed class ApproverListener : IDisposable
     /// A withdrawal ends the connection after the owner reports whether it recorded the request. The bridge needs that confirmation to avoid duplicate records.
     /// </para>
     /// </remarks>
-    private async Task<byte[]?> AnswerWhileWaitedForAsync(
+    private async Task<Outgoing?> AnswerWhileWaitedForAsync(
         byte[] frame,
         ApproverMessageKind kind,
         string connectionId,
@@ -376,8 +387,8 @@ public sealed class ApproverListener : IDisposable
 
             if (!withdrew && settled is not null)
             {
-                Undelivered(connectionId, frame, settled);
-                CryptographicOperations.ZeroMemory(settled);
+                Undelivered(connectionId, frame, settled.Frame);
+                CryptographicOperations.ZeroMemory(settled.Frame);
             }
 
             return withdrew ? settled : null;
@@ -467,7 +478,44 @@ public sealed class ApproverListener : IDisposable
         }
     }
 
-    private static async Task<byte[]?> Settled(Task<byte[]?> answering)
+    /// <summary>A reply ready to write, and for one that gives a value what it leaves through.</summary>
+    /// <param name="Frame">The encoded reply.</param>
+    /// <param name="Release">What the value leaves through, or null for a reply that gives none.</param>
+    private sealed record Outgoing(byte[] Frame, IRelease? Release = null)
+    {
+        private const string _unreleased = "the value had no release to leave through";
+
+        /// <summary>Encodes what is sent in place of a value that was stopped.</summary>
+        internal Func<ReleaseStop, byte[]> Refuse { get; private init; } = static _ => throw new InvalidOperationException(_unreleased);
+
+        /// <exception cref="InvalidOperationException">It gives a value and has no release, so the connection ends with nothing sent.</exception>
+        internal static Outgoing Of(CredentialReply reply) =>
+            reply.Decision != AuditDecision.Granted ? new Outgoing(ApproverProtocol.Encode(reply))
+            : reply.Release is not { } release ? throw new InvalidOperationException(_unreleased)
+            : new Outgoing(ApproverProtocol.Encode(reply), release)
+            {
+                Refuse = stop => ApproverProtocol.Encode(new CredentialReply
+                {
+                    Decision = AuditDecision.Denied,
+                    Method = stop.Method,
+                    Reason = stop.Reason,
+                    Entry = reply.Entry,
+                    Session = reply.Session,
+                    Recorded = stop.Recorded,
+                }),
+            };
+
+        /// <exception cref="InvalidOperationException">It gives a value and has no release, so the connection ends with nothing sent.</exception>
+        internal static Outgoing Of(ValueReply reply) =>
+            reply is not { Decision: AuditDecision.Granted, Outcome: ValueOutcome.Released } ? new Outgoing(ApproverProtocol.Encode(reply))
+            : reply.Release is not { } release ? throw new InvalidOperationException(_unreleased)
+            : new Outgoing(ApproverProtocol.Encode(reply), release)
+            {
+                Refuse = stop => ApproverProtocol.Encode(new ValueReply(AuditDecision.Denied, stop.Method, stop.Reason) { Recorded = stop.Recorded, Session = reply.Session }),
+            };
+    }
+
+    private static async Task<Outgoing?> Settled(Task<Outgoing?> answering)
     {
         try
         {
@@ -480,7 +528,7 @@ public sealed class ApproverListener : IDisposable
         }
     }
 
-    private async ValueTask<byte[]?> AnswerAsync(byte[] frame, ApproverMessageKind kind, string connectionId, CancellationToken cancellationToken)
+    private async ValueTask<Outgoing?> AnswerAsync(byte[] frame, ApproverMessageKind kind, string connectionId, CancellationToken cancellationToken)
     {
         if (_serves?.Contains(kind) == false)
         {
@@ -490,6 +538,19 @@ public sealed class ApproverListener : IDisposable
         // One message is one request: every line written while answering it carries the ID begun here.
         AuditRequest.Begin();
 
+        return kind switch
+        {
+            ApproverMessageKind.Credential when ApproverProtocol.TryDecode(frame, out CredentialRequest? credential) =>
+                Outgoing.Of(await _handler.RequestAsync(credential, connectionId, cancellationToken).ConfigureAwait(false)),
+            ApproverMessageKind.Value when ApproverProtocol.TryDecode(frame, out ValueRequest? value) =>
+                Outgoing.Of(await _handler.RequestValueAsync(value, connectionId, cancellationToken).ConfigureAwait(false)),
+            _ => await EncodedAsync(frame, kind, connectionId, cancellationToken).ConfigureAwait(false) is { } encoded ? new Outgoing(encoded) : null,
+        };
+    }
+
+    /// <summary>The replies that leave as they were encoded.</summary>
+    private async ValueTask<byte[]?> EncodedAsync(byte[] frame, ApproverMessageKind kind, string connectionId, CancellationToken cancellationToken)
+    {
         switch (kind)
         {
             case ApproverMessageKind.Attach when ApproverProtocol.TryDecode(frame, out AttachRequest? attach):
@@ -516,10 +577,6 @@ public sealed class ApproverListener : IDisposable
                 return ApproverProtocol.Encode(
                     await _handler.RequestSetAsync(set, connectionId, cancellationToken).ConfigureAwait(false));
 
-            case ApproverMessageKind.Credential when ApproverProtocol.TryDecode(frame, out CredentialRequest? credential):
-                return ApproverProtocol.Encode(
-                    await _handler.RequestAsync(credential, connectionId, cancellationToken).ConfigureAwait(false));
-
             case ApproverMessageKind.Lock when ApproverProtocol.TryDecode(frame, out LockRequest? lockNow):
                 return ApproverProtocol.Encode(
                     await _handler.LockAsync(lockNow, connectionId, cancellationToken).ConfigureAwait(false));
@@ -535,10 +592,6 @@ public sealed class ApproverListener : IDisposable
             case ApproverMessageKind.Save when ApproverProtocol.TryDecode(frame, out SaveRequest? save):
                 return ApproverProtocol.Encode(
                     await _handler.SaveAsync(save, connectionId, cancellationToken).ConfigureAwait(false));
-
-            case ApproverMessageKind.Value when ApproverProtocol.TryDecode(frame, out ValueRequest? value):
-                return ApproverProtocol.Encode(
-                    await _handler.RequestValueAsync(value, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.ItemChange when ApproverProtocol.TryDecode(frame, out ItemChangeRequest? change):
                 return ApproverProtocol.Encode(

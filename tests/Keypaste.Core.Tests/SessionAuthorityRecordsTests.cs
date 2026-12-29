@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Text;
 using System.Text.Json;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
@@ -604,6 +605,70 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Empty(running.Authority.Released);
         Assert.Contains("refused env/dev/STRIPE_KEY for billing-bot: the audit log could not be written, so nothing was sent", _narration);
         Assert.Contains("refused a run for billing-bot: the audit log could not be written, so nothing was sent", _narration);
+    }
+
+    /// <summary>
+    /// A lock or a reload that comes once the release is in the log, and before its reply is written, sends none of the value: the log says
+    /// so under the same request, and the release isn't counted as one.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task AWithdrawalAfterTheLine_SendsNothing_AndTheLogSaysSo(bool reload, bool attachment)
+    {
+        var item = new EntryName("env/dev", "STRIPE_KEY");
+        var file = Encoding.UTF8.GetBytes("file-" + _stripe);
+        Assert.True(_vault.AddAttachment(item, "key.pem", new MemoryStream(file), out _));
+        _vault.Save();
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        var lifetime = _lifetime!;
+        _log.Log.AppendFinished += Withdraw;
+        await using var owner = StartOwner(vaultSource: true);
+        await using var pipe = new NamedPipeClientStream(".", owner.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await pipe.ConnectAsync(Token);
+        using var framer = new MessageFramer(pipe, ownsStream: false);
+        await framer.WriteAsync(ApproverProtocol.Encode(new AttachRequest(VaultPath)), Token);
+        Assert.NotNull(await framer.ReadAsync(Token));
+
+        await framer.WriteAsync(ApproverProtocol.Encode(attachment ? Credential() with { Field = CredentialFields.Attachment, Attachment = "key.pem" } : Credential()), Token);
+        byte[]? frame;
+
+        do
+        {
+            frame = await framer.ReadAsync(ApproverWire.MaximumAttachmentReplyFrameBytes, Token);
+            Assert.NotNull(frame);
+        }
+        while (ApproverProtocol.TryDecodeWaiting(frame, out _));
+
+        var sent = Encoding.UTF8.GetString(frame);
+        Assert.DoesNotContain(_stripe, sent, StringComparison.Ordinal);
+        Assert.DoesNotContain(Convert.ToBase64String(file), sent, StringComparison.Ordinal);
+        Assert.True(ApproverProtocol.TryDecode(frame, out CredentialReply? reply));
+        var method = reload ? AuditMethod.VaultChanged : AuditMethod.VaultLocked;
+        Assert.Equal((AuditDecision.Denied, method, true, null), (reply.Decision, reply.Method, reply.Recorded, reply.Value));
+
+        var lines = _log.Lines();
+        Assert.Equal(["granted", "denied"], lines.Select(line => line.GetProperty("decision").GetString()));
+        Assert.Contains("before this was sent", lines[1].GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.Equal(lines[0].GetProperty("request").GetString(), lines[1].GetProperty("request").GetString());
+        Assert.Equal(lines[0].GetProperty("args").GetProperty("entry").GetString(), lines[1].GetProperty("args").GetProperty("entry").GetString());
+        Assert.Empty(owner.Authority.Released);
+
+        void Withdraw(string? failure)
+        {
+            _log.Log.AppendFinished -= Withdraw;
+
+            if (reload)
+            {
+                lifetime.Withdraw();
+            }
+            else
+            {
+                lifetime.End();
+            }
+        }
     }
 
     /// <summary>

@@ -33,6 +33,22 @@ public sealed class EntryActivityTests
         Vault = vault,
     };
 
+    /// <summary>A read granted and then stopped by a lock or a reload is no use of the item, whichever refresh brings its second line; an earlier real one stays.</summary>
+    [Theory]
+    [InlineData("vault-locked")]
+    [InlineData("vault-changed")]
+    public void A_read_the_log_says_was_stopped_is_not_a_use(string method)
+    {
+        const string item = "00112233445566778899AABBCCDDEEFF";
+        var used = Line("env/acme-api/STRIPE_KEY", 50) with { Request = "0000000000000001", Item = item };
+        var granted = Line("env/acme-api/STRIPE_KEY", 10) with { Request = "0000000000000002", Item = item };
+        var denied = Line("env/acme-api/STRIPE_KEY", 10, decision: "denied") with { Request = "0000000000000002", Item = item, Method = method };
+
+        Assert.Equal(_now.AddMinutes(-10), EntryActivity.Fold([used, granted], _vault).LastUseOf(item));
+        Assert.Equal(_now.AddMinutes(-50), EntryActivity.Fold([used, granted, denied], _vault).LastUseOf(item));
+        Assert.Null(EntryActivity.Fold([granted, denied], _vault).LastUseOf(item));
+    }
+
     private static EntryActivity Build(IReadOnlyList<AuditEntry>? audit = null, ApproverActivity? live = null, IReadOnlyList<ReleaseSeen>? session = null) =>
         EntryActivity.Build(audit ?? [], _vault, live ?? ApproverActivity.None, session ?? [], _now);
 

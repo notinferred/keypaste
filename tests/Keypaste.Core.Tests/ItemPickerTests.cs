@@ -96,6 +96,8 @@ public sealed class ItemPickerTests : IDisposable
         Assert.Equal(Uuid(username), line.GetProperty("args").GetProperty("item").GetString());
         Assert.Equal("prompt", line.GetProperty("method").GetString());
         Assert.Equal("a person picked this item and approved this one request [secret: the value]", line.GetProperty("reason").GetString());
+        Assert.Empty(_authority.Released);
+        Assert.Null(reply.Release!.Start());
         Assert.Equal(Uuid(username), Assert.Single(_authority.Released).Item);
         Assert.DoesNotContain("-password", _log.Text(), StringComparison.Ordinal);
     }

@@ -115,10 +115,11 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     public IReadOnlyList<AgentDeed> Today(string? agent)
     {
         var now = _clock.GetLocalNow();
+        var stopped = StoppedReads.In(_lines);
         return
         [
             .. _lines
-                .Where(line => line.Actor == AuditActor.Agent && line.At is { } at && at.ToOffset(now.Offset).Date == now.Date && (agent is null || string.Equals(line.Label, agent, StringComparison.Ordinal)))
+                .Where(line => !stopped.Contains(line.Request) && line.Actor == AuditActor.Agent && line.At is { } at && at.ToOffset(now.Offset).Date == now.Date && (agent is null || string.Equals(line.Label, agent, StringComparison.Ordinal)))
                 .SelectMany(line => DeedOf(line) is { } deed && !(deed == Deed.Unanswered && (MayBeWaiting(line) || IsAnsweredLater(line))) ? NamesOf(line).Select(name => (Deed: deed, Name: name, At: line.At!.Value)) : [])
                 .GroupBy(deed => (deed.Deed, deed.Name))
                 .Select(same => new AgentDeed([new Word(WordsOf(same.Key.Deed, same.Count())), new Word(ShownName.Of(same.Key.Name), IsName: true)], same.Max(deed => deed.At)))

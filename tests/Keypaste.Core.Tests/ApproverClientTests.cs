@@ -191,6 +191,7 @@ public sealed class ApproverClientTests
                 Reason = "a person approved this request",
                 Entry = request.Entry,
                 Value = "sk_live_client_sentinel",
+                Release = new OpenRelease(),
             };
         }
 

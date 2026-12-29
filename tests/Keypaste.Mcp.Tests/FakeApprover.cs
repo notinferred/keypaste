@@ -388,7 +388,7 @@ internal sealed class FakeApprover : IAsyncDisposable
                 }
             }
 
-            return approver.Answer with { Session = approver.Session, Recorded = approver.Records };
+            return approver.Answer with { Session = approver.Session, Recorded = approver.Records, Release = new OpenRelease() };
         }
 
         public ValueTask<SaveReply> SaveAsync(SaveRequest request, string connectionId, CancellationToken cancellationToken)
@@ -400,7 +400,7 @@ internal sealed class FakeApprover : IAsyncDisposable
         public ValueTask<ValueReply> RequestValueAsync(ValueRequest request, string connectionId, CancellationToken cancellationToken)
         {
             approver.ValuesReceived.Enqueue(request);
-            return ValueTask.FromResult(approver.ValueAnswer with { Recorded = approver.Records, Session = approver.Session });
+            return ValueTask.FromResult(approver.ValueAnswer with { Recorded = approver.Records, Session = approver.Session, Release = new OpenRelease() });
         }
 
         public ValueTask<ItemChangeReply> ChangeItemAsync(ItemChangeRequest request, string connectionId, CancellationToken cancellationToken)

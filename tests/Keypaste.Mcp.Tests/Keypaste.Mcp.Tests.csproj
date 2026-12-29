@@ -21,6 +21,7 @@
     <Compile Include="../Keypaste.Core.Tests/Reporter.cs" Link="Reporter.cs" />
     <!-- The owner's own log, which these tests read beside the bridge's. -->
     <Compile Include="../Keypaste.Core.Tests/OwnerLog.cs" Link="OwnerLog.cs" />
+    <Compile Include="../Keypaste.Core.Tests/OpenRelease.cs" Link="OpenRelease.cs" />
     <!-- Agents' settings in memory, for the owners these tests start. -->
     <Compile Include="../Keypaste.Core.Tests/FakeAgentRules.cs" Link="FakeAgentRules.cs" />
     <Compile Include="../Keypaste.Core.Tests/TestRules.cs" Link="TestRules.cs" />
