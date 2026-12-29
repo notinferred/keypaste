@@ -7,13 +7,13 @@
 
   <ItemGroup Label="Build-time analyzers">
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
-    <PackageVersion Include="Meziantou.Analyzer" Version="3.0.321" />
+    <PackageVersion Include="Meziantou.Analyzer" Version="3.0.359" />
   </ItemGroup>
 
   <ItemGroup Label="Testing">
     <!-- xunit for the testing platform's version 2, whose hang dump hears progress over a pipe: version 1's lock
          handoff never reached the controller on macOS, which dumped runs that were still making progress. -->
-    <PackageVersion Include="xunit.v3.mtp-v2" Version="3.2.2" />
+    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
     <!-- Names the test a hung desktop run is stuck in. The testing platform and its extensions ship as one release,
          so every one of them is pinned to that release's version, the ones xunit brings in included. -->
     <PackageVersion Include="Microsoft.Testing.Extensions.HangDump" Version="2.5.3" />
@@ -26,12 +26,12 @@
   <!-- Keypaste.Core.Tests' properties over the parsers and the merge. -->
   <ItemGroup Label="Property tests">
     <PackageVersion Include="FsCheck" Version="3.6.0" />
-    <PackageVersion Include="FSharp.Core" Version="11.0.100" />
+    <PackageVersion Include="FSharp.Core" Version="11.0.102" />
   </ItemGroup>
 
   <!-- Keypaste.Core's retries, deadlines and polls. -->
   <ItemGroup Label="Resilience">
-    <PackageVersion Include="Polly.Core" Version="8.9.0" />
+    <PackageVersion Include="Polly.Core" Version="8.9.1" />
   </ItemGroup>
 
   <!-- The CLI's and the bridge's arguments and help. -->
@@ -42,7 +42,7 @@
   <!-- The MCP bridge's one package, in its narrowest form: ModelContextProtocol.Core rather than
        ModelContextProtocol, which brings the generic host; on net11.0 Core costs one transitive package. -->
   <ItemGroup Label="MCP bridge">
-    <PackageVersion Include="ModelContextProtocol.Core" Version="1.4.1" />
+    <PackageVersion Include="ModelContextProtocol.Core" Version="2.5.0" />
   </ItemGroup>
 
   <!-- The desktop shell. This is the largest single part of this repository's
@@ -61,13 +61,13 @@
        CommunityToolkit.Mvvm, a .NET Foundation package with no dependencies of its own, generates
        the view models' properties and commands at build time. -->
   <ItemGroup Label="Desktop app">
-    <PackageVersion Include="Avalonia" Version="12.1.5" />
-    <PackageVersion Include="Avalonia.Desktop" Version="12.1.5" />
-    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.5" />
+    <PackageVersion Include="Avalonia" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <!-- org.freedesktop.Notifications on the session bus: the D-Bus client Avalonia.FreeDesktop already brings at this version,
          named so the app's own use of it is pinned. It speaks only to the local bus and carries only fixed words. -->
-    <PackageVersion Include="Tmds.DBus.Protocol" Version="0.94.1" />
+    <PackageVersion Include="Tmds.DBus.Protocol" Version="0.95.2" />
   </ItemGroup>
 
   <!-- Hardware-key unlocking in the desktop app, under docs/security-model.md law 9 because a YubiKey's response is key material.
@@ -86,7 +86,7 @@
        The CLI does not reference it: its NativeAOT publish would statically link the shim and
        OpenSSL and, on Linux, require libpcsclite at start-up for every user. -->
   <ItemGroup Label="Desktop hardware keys">
-    <PackageVersion Include="Yubico.YubiKey" Version="1.18.0" />
+    <PackageVersion Include="Yubico.YubiKey" Version="1.18.3" />
     <!-- Pinned past Yubico's 10.0.12, which carries CVE-2026-118747 (GHSA-vmv3-wvjp-wqpj) and
          CVE-2026-128145 (GHSA-jhxf-6qff-p2jg), fixed from 10.0.16; held at the runtime's version, 11.0.1. -->
     <PackageVersion Include="System.Formats.Cbor" Version="11.0.1" />
@@ -97,7 +97,7 @@
        integration package buys an attribute and costs a dependency. One session per process — a
        second throws on the 'avares' URI parser — so the test project shares one static session. -->
   <ItemGroup Label="Desktop app tests">
-    <PackageVersion Include="Avalonia.Headless" Version="12.1.5" />
+    <PackageVersion Include="Avalonia.Headless" Version="12.2.2" />
   </ItemGroup>
 
   <!-- Build-time only, in packaging/windows: Heat harvests the staged payload into the MSI and ships
