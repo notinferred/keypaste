@@ -489,30 +489,37 @@ public sealed class ApproverListener : IDisposable
         internal Func<ReleaseStop, byte[]> Refuse { get; private init; } = static _ => throw new InvalidOperationException(_unreleased);
 
         /// <exception cref="InvalidOperationException">It gives a value and has no release, so the connection ends with nothing sent.</exception>
-        internal static Outgoing Of(CredentialReply reply) =>
-            reply.Decision != AuditDecision.Granted ? new Outgoing(ApproverProtocol.Encode(reply))
-            : reply.Release is not { } release ? throw new InvalidOperationException(_unreleased)
-            : new Outgoing(ApproverProtocol.Encode(reply), release)
+        internal static Outgoing Of(CredentialReply reply) => reply.Decision != AuditDecision.Granted
+            ? new Outgoing(ApproverProtocol.Encode(reply))
+            : Through(reply.Release, () => ApproverProtocol.Encode(reply), stop => ApproverProtocol.Encode(new CredentialReply
             {
-                Refuse = stop => ApproverProtocol.Encode(new CredentialReply
-                {
-                    Decision = AuditDecision.Denied,
-                    Method = stop.Method,
-                    Reason = stop.Reason,
-                    Entry = reply.Entry,
-                    Session = reply.Session,
-                    Recorded = stop.Recorded,
-                }),
-            };
+                Decision = AuditDecision.Denied,
+                Method = stop.Method,
+                Reason = stop.Reason,
+                Entry = reply.Entry,
+                Session = reply.Session,
+                Recorded = stop.Recorded,
+            }));
+
+        /// <exception cref="InvalidOperationException">It gives values and has no release, so the connection ends with nothing sent.</exception>
+        internal static Outgoing Of(SetReply reply) => reply.Decision != AuditDecision.Granted
+            ? new Outgoing(ApproverProtocol.Encode(reply))
+            : Through(reply.Release, () => ApproverProtocol.Encode(reply), stop => ApproverProtocol.Encode(new SetReply
+            {
+                Decision = AuditDecision.Denied,
+                Method = stop.Method,
+                Reason = stop.Reason,
+                Session = reply.Session,
+                Recorded = stop.Recorded,
+            }));
 
         /// <exception cref="InvalidOperationException">It gives a value and has no release, so the connection ends with nothing sent.</exception>
-        internal static Outgoing Of(ValueReply reply) =>
-            reply is not { Decision: AuditDecision.Granted, Outcome: ValueOutcome.Released } ? new Outgoing(ApproverProtocol.Encode(reply))
-            : reply.Release is not { } release ? throw new InvalidOperationException(_unreleased)
-            : new Outgoing(ApproverProtocol.Encode(reply), release)
-            {
-                Refuse = stop => ApproverProtocol.Encode(new ValueReply(AuditDecision.Denied, stop.Method, stop.Reason) { Recorded = stop.Recorded, Session = reply.Session }),
-            };
+        internal static Outgoing Of(ValueReply reply) => reply is not { Decision: AuditDecision.Granted, Outcome: ValueOutcome.Released }
+            ? new Outgoing(ApproverProtocol.Encode(reply))
+            : Through(reply.Release, () => ApproverProtocol.Encode(reply), stop => ApproverProtocol.Encode(new ValueReply(AuditDecision.Denied, stop.Method, stop.Reason) { Recorded = stop.Recorded, Session = reply.Session }));
+
+        private static Outgoing Through(IRelease? release, Func<byte[]> encode, Func<ReleaseStop, byte[]> refuse) =>
+            release is null ? throw new InvalidOperationException(_unreleased) : new Outgoing(encode(), release) { Refuse = refuse };
     }
 
     private static async Task<Outgoing?> Settled(Task<Outgoing?> answering)
@@ -544,6 +551,8 @@ public sealed class ApproverListener : IDisposable
                 Outgoing.Of(await _handler.RequestAsync(credential, connectionId, cancellationToken).ConfigureAwait(false)),
             ApproverMessageKind.Value when ApproverProtocol.TryDecode(frame, out ValueRequest? value) =>
                 Outgoing.Of(await _handler.RequestValueAsync(value, connectionId, cancellationToken).ConfigureAwait(false)),
+            ApproverMessageKind.Set when ApproverProtocol.TryDecode(frame, out SetRequest? set) =>
+                Outgoing.Of(await _handler.RequestSetAsync(set, connectionId, cancellationToken).ConfigureAwait(false)),
             _ => await EncodedAsync(frame, kind, connectionId, cancellationToken).ConfigureAwait(false) is { } encoded ? new Outgoing(encoded) : null,
         };
     }
@@ -576,10 +585,6 @@ public sealed class ApproverListener : IDisposable
             case ApproverMessageKind.HandOver when ApproverProtocol.TryDecode(frame, out HandOverRequest? handOver):
                 return ApproverProtocol.Encode(
                     await _handler.HandOverAsync(handOver, connectionId, cancellationToken).ConfigureAwait(false));
-
-            case ApproverMessageKind.Set when ApproverProtocol.TryDecode(frame, out SetRequest? set):
-                return ApproverProtocol.Encode(
-                    await _handler.RequestSetAsync(set, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.Lock when ApproverProtocol.TryDecode(frame, out LockRequest? lockNow):
                 return ApproverProtocol.Encode(

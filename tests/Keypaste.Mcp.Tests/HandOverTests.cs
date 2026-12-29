@@ -23,6 +23,7 @@ namespace Keypaste.Mcp.Tests;
 public sealed class HandOverTests : IDisposable
 {
     private const string _password = "SENTINEL-HAND-OVER-93c1";
+    private const string _username = "SENTINEL-HAND-OVER-USER-5e2b";
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-hand-over-").FullName;
 
@@ -30,8 +31,8 @@ public sealed class HandOverTests : IDisposable
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
-    private static Task<CallToolResult> AskAsync(McpClient client) =>
-        client.CallToolAsync(ToolText.AskToolName, new Dictionary<string, object?> { ["ids"] = new[] { "env/dev/STRIPE_KEY#password" }, ["reason"] = "deploy" }, cancellationToken: Token).AsTask();
+    private static Task<CallToolResult> AskAsync(McpClient client, params string[] ids) =>
+        client.CallToolAsync(ToolText.AskToolName, new Dictionary<string, object?> { ["ids"] = ids.Length > 0 ? ids : ["env/dev/STRIPE_KEY#password"], ["reason"] = "deploy" }, cancellationToken: Token).AsTask();
 
     [Fact]
     public async Task A_value_the_owner_still_allows_reaches_the_agent_and_is_asked_about_once()
@@ -153,6 +154,23 @@ public sealed class HandOverTests : IDisposable
         Assert.Single(harness.AuditLines());
     }
 
+    /// <summary>1.1.1 answers about a value given alone and about no other, so it is asked for no set, and still for one value.</summary>
+    [Fact]
+    public async Task An_app_that_can_be_asked_again_about_one_value_alone_is_asked_for_no_set()
+    {
+        await using var harness = new McpHarness();
+        harness.Approver.HandsOverAll = false;
+        harness.Approver.StartApproving();
+        var client = await harness.StartAsync();
+
+        var set = await AskAsync(client, "env/dev/STRIPE_KEY#password", "env/dev/STRIPE_KEY#username");
+
+        Assert.Equal((true, ToolText.Older(OlderSide.App)), (set.IsError, TextOf(set)));
+        Assert.Empty(harness.Approver.SetsReceived);
+        Assert.Single(harness.AuditLines());
+        Assert.Contains(FakeApprover.Sentinel, TextOf(await AskAsync(client)), StringComparison.Ordinal);
+    }
+
     /// <summary>Each value keeps its own lane until it is given, so as many as the bridge carries at once are all given, and their lanes come back.</summary>
     [Fact]
     public async Task Values_asked_for_at_once_are_each_given_and_their_lanes_come_back()
@@ -177,33 +195,87 @@ public sealed class HandOverTests : IDisposable
     [InlineData(true)]
     public async Task A_lock_or_a_reload_once_the_bridge_has_the_value_stops_the_agent_getting_it(bool reload)
     {
-        var path = Path.Combine(_directory, "vault.kdbx");
-        using var log = new OwnerLog(Path.Combine(_directory, "home"));
-        using var vault = ClaimedVault.Create(path, "correct horse battery staple");
-        vault.AddEntry(new VaultEntry { GroupPath = "env/dev", Title = "STRIPE_KEY", Password = _password });
-        vault.Save();
-        using var lifetime = new SessionLifetime();
-        using var gate = new ApprovalGate(new Allowing(), TimeProvider.System, ApprovalLimits.Default);
-        var authority = new SessionAuthority(
-            VaultIdentity.Of(KeypasteHome.Resolve(null), path),
-            () => lifetime,
-            ServedOwner.VaultHandler(() => vault, gate, IAgentRules.Of(TestSession.Sees)),
-            audit: () => log.Log,
-            new SessionEnvironments(gate, _ => vault, TimeProvider.System));
-        await using var owner = ServedOwner.Serve(authority, answering: new EndingFirst(authority, reload ? lifetime.Withdraw : lifetime.End));
-        await using var harness = new McpHarness(owner.PipeName, path);
+        await using var served = Served(reload);
+        await using var harness = new McpHarness(served.PipeName, served.VaultPath);
         var client = await harness.StartAsync("--expose", "env/**");
 
         var result = await AskAsync(client);
 
         Assert.Equal((true, reload ? ToolText.VaultChanged : ToolText.VaultLocked), (result.IsError, TextOf(result)));
         Assert.DoesNotContain(_password, harness.Transcript, StringComparison.Ordinal);
-        var lines = log.Lines().Where(line => line.GetProperty("tool").GetString() == AuditTools.Credential).ToList();
+        var lines = served.Log.Lines().Where(line => line.GetProperty("tool").GetString() == AuditTools.Credential).ToList();
         Assert.Equal(["granted", "denied"], lines.Select(line => line.GetProperty("decision").GetString()));
         Assert.Single(lines.Select(line => line.GetProperty("request").GetString()).Distinct());
         Assert.Contains("before the agent was given this", lines[1].GetProperty("reason").GetString(), StringComparison.Ordinal);
         Assert.Empty(harness.AuditLines());
-        Assert.Empty(authority.Released);
+        Assert.Empty(served.Authority.Released);
+    }
+
+    /// <summary>The same for several values asked for together: none of them reaches the agent, and one line denies them all.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_lock_or_a_reload_once_the_bridge_has_a_set_stops_the_agent_getting_any_of_it(bool reload)
+    {
+        await using var served = Served(reload);
+        await using var harness = new McpHarness(served.PipeName, served.VaultPath);
+        var client = await harness.StartAsync("--expose", "env/**");
+
+        var result = await AskAsync(client, "env/dev/STRIPE_KEY#password", "env/dev/STRIPE_KEY#username");
+
+        Assert.Equal((true, reload ? ToolText.VaultChanged : ToolText.VaultLocked), (result.IsError, TextOf(result)));
+        Assert.DoesNotContain(_password, harness.Transcript, StringComparison.Ordinal);
+        Assert.DoesNotContain(_username, harness.Transcript, StringComparison.Ordinal);
+        var lines = served.Log.Lines().Where(line => line.GetProperty("tool").GetString() == AuditTools.Set).ToList();
+        Assert.Equal(["granted", "granted", "denied"], lines.Select(line => line.GetProperty("decision").GetString()));
+        Assert.Single(lines.Select(line => line.GetProperty("request").GetString()).Distinct());
+        Assert.Contains("before the agent was given this", lines[2].GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.Empty(harness.AuditLines());
+        Assert.Empty(served.Authority.Released);
+    }
+
+    private ServedVault Served(bool reload) => new(_directory, reload);
+
+    /// <summary>A real owner of a vault holding one login, which locks or reloads as its bridge asks again.</summary>
+    private sealed class ServedVault : IAsyncDisposable
+    {
+        private readonly SessionLifetime _lifetime = new();
+        private readonly Vault _vault;
+        private readonly ApprovalGate _gate = new(new Allowing(), TimeProvider.System, ApprovalLimits.Default);
+        private readonly ServedOwner _owner;
+
+        internal ServedVault(string directory, bool reload)
+        {
+            VaultPath = Path.Combine(directory, "vault.kdbx");
+            Log = new OwnerLog(Path.Combine(directory, "home"));
+            _vault = ClaimedVault.Create(VaultPath, "correct horse battery staple");
+            _vault.AddEntry(new VaultEntry { GroupPath = "env/dev", Title = "STRIPE_KEY", Username = _username, Password = _password });
+            _vault.Save();
+            Authority = new SessionAuthority(
+                VaultIdentity.Of(KeypasteHome.Resolve(null), VaultPath),
+                () => _lifetime,
+                ServedOwner.VaultHandler(() => _vault, _gate, IAgentRules.Of(TestSession.Sees)),
+                audit: () => Log.Log,
+                new SessionEnvironments(_gate, _ => _vault, TimeProvider.System));
+            _owner = ServedOwner.Serve(Authority, answering: new EndingFirst(Authority, reload ? _lifetime.Withdraw : _lifetime.End));
+        }
+
+        internal string VaultPath { get; }
+
+        internal OwnerLog Log { get; }
+
+        internal SessionAuthority Authority { get; }
+
+        internal string PipeName => _owner.PipeName;
+
+        public async ValueTask DisposeAsync()
+        {
+            await _owner.DisposeAsync();
+            _lifetime.Dispose();
+            _gate.Dispose();
+            _vault.Dispose();
+            Log.Dispose();
+        }
     }
 
     private sealed class Allowing : IApprovalChannel
@@ -223,6 +295,9 @@ public sealed class HandOverTests : IDisposable
 
         public ValueTask<CredentialReply> RequestAsync(CredentialRequest request, string connectionId, CancellationToken cancellationToken) =>
             inner.RequestAsync(request, connectionId, cancellationToken);
+
+        public ValueTask<SetReply> RequestSetAsync(SetRequest request, string connectionId, CancellationToken cancellationToken) =>
+            inner.RequestSetAsync(request, connectionId, cancellationToken);
 
         public ValueTask<HandOverReply> HandOverAsync(HandOverRequest request, string connectionId, CancellationToken cancellationToken)
         {

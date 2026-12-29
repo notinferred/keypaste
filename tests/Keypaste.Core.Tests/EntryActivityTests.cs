@@ -49,6 +49,30 @@ public sealed class EntryActivityTests
         Assert.Null(EntryActivity.Fold([granted, denied], _vault).LastUseOf(item));
     }
 
+    /// <summary>Several values given together, and later stopped by one line that names every item and none by its field.</summary>
+    [Theory]
+    [InlineData(AuditTools.Set, false)]
+    public void A_stopped_request_for_several_values_uses_none_of_their_items(string tool, bool inOneLine)
+    {
+        string[] entries = ["env/acme-api/STRIPE_KEY", "env/acme-api/DATABASE"];
+        string[] items = ["00112233445566778899AABBCCDDEEFF", "FFEEDDCCBBAA99887766554433221100"];
+        var line = Line(entries[0], 10, tool: tool) with { Request = "0000000000000002" };
+        AuditEntry[] granted = inOneLine
+            ? [line with { Entries = entries, Items = items }]
+            : [.. entries.Select((entry, at) => line with { Entry = entry, Entries = [], Item = items[at] })];
+        var denied = line with { Entries = entries, Items = items, Decision = "denied", Method = "vault-locked" };
+
+        var given = EntryActivity.Fold(granted, _vault);
+        var stopped = EntryActivity.Fold([.. granted, denied], _vault);
+
+        Assert.All(entries, entry => Assert.True(Uses(given, entry)));
+        Assert.All(entries, entry => Assert.False(Uses(stopped, entry)));
+        Assert.All(items, item => Assert.Null(stopped.LastUseOf(item)));
+
+        static bool Uses(AuditReleases lines, string entry) =>
+            EntryActivity.Build(lines, ApproverActivity.None, [], _now).Access(EntryName.Parse(entry)).Clients.Count > 0;
+    }
+
     private static EntryActivity Build(IReadOnlyList<AuditEntry>? audit = null, ApproverActivity? live = null, IReadOnlyList<ReleaseSeen>? session = null) =>
         EntryActivity.Build(audit ?? [], _vault, live ?? ApproverActivity.None, session ?? [], _now);
 

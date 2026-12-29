@@ -647,6 +647,7 @@ public static partial class ApproverProtocol
                 Browser = browser,
                 Waited = TimeSpan.FromSeconds(waited),
                 HandsOver = TrueOnly(root, "hands_over"),
+                HandsOverAll = TrueOnly(root, "hands_over_all"),
             };
 
             return true;
@@ -720,6 +721,7 @@ public static partial class ApproverProtocol
                 BrowserFeatures = features is null ? null : [.. BrowserFeatures.All.Where(feature => features.Contains(feature, StringComparer.Ordinal))],
                 Edits = edits is null ? null : [.. edits.Where(edit => EditWords.Contains(edit, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal)],
                 HandsOver = !refused && TrueOnly(root, "hands_over"),
+                HandsOverAll = !refused && TrueOnly(root, "hands_over_all"),
                 Older = Optional(root, "older") switch { _olderApp => OlderSide.App, _olderCaller => OlderSide.Caller, _ => null },
             };
 

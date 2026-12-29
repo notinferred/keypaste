@@ -151,6 +151,7 @@ public static partial class ApproverProtocol
                 Method = Enum.IsDefined((AuditMethod)method) ? (AuditMethod)method : AuditMethod.Failed,
                 Reason = reason,
                 Fields = fields,
+                HandOver = granted ? Optional(root, "release") : null,
                 Session = Optional(root, "session"),
                 Recorded = TrueOnly(root, "recorded"),
             };

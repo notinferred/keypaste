@@ -89,6 +89,7 @@ public sealed class ApproverFrameBytesTests
                 BrowserFeatures = ["fill", "continued", "frames", "version"],
                 Edits = ["add", "set"],
                 HandsOver = true,
+                HandsOverAll = true,
             })),
         new("AttachReplyFrame.refused", typeof(AttachReplyFrame), () => ApproverProtocol.Encode(
             AttachReply.Refused(AuditMethod.VaultLocked, "the vault is locked"))),
@@ -149,6 +150,7 @@ public sealed class ApproverFrameBytesTests
             ],
             Session = _session,
             Recorded = true,
+            HandOver = "0123456789abcdef",
         })),
 
         new("AttachedFrame.lock", typeof(AttachedFrame), () => ApproverProtocol.Encode(new LockRequest { Vault = _vault, Session = _session })),

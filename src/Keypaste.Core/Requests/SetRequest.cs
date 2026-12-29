@@ -100,6 +100,12 @@ public sealed record SetReply
     /// <remarks>A frame without it reads as not recorded, the fail-closed reading.</remarks>
     public bool Recorded { get; init; }
 
+    /// <summary>The ID a bridge asks by before it gives its agent any of the values (<see cref="HandOverRequest"/>); null when none was granted.</summary>
+    public string? HandOver { get; init; }
+
+    /// <summary>What the granted values leave through together, without which none is sent; never on the wire.</summary>
+    internal IRelease? Release { get; init; }
+
     /// <summary>A description with every value left out.</summary>
     /// <returns>The decision, method and how many fields, never a value.</returns>
     public override string ToString() => $"SetReply {{ Decision = {Decision}, Method = {Method}, Fields = {Fields.Count} }}";

@@ -286,6 +286,9 @@ internal sealed class FakeApprover : IAsyncDisposable
     /// <summary>Whether this app answers a bridge that asks again before its agent gets a value, as every one since that check does.</summary>
     internal bool HandsOver { get; set; } = true;
 
+    /// <summary>Whether it answers that about a set and a run too, which 1.1.1 doesn't.</summary>
+    internal bool HandsOverAll { get; set; } = true;
+
     /// <summary>What this app says when asked again; it throws to give no answer at all.</summary>
     internal Func<CancellationToken, ValueTask<HandOverReply>> HandingOver { get; set; } = static _ => ValueTask.FromResult(new HandOverReply(true, AuditMethod.Answered, string.Empty, true));
 
@@ -304,7 +307,7 @@ internal sealed class FakeApprover : IAsyncDisposable
         {
             Interlocked.Increment(ref approver._attaches);
             approver.Attached.Enqueue(request);
-            return ValueTask.FromResult(approver.AttachRefusal ?? AttachReply.To(approver.Session) with { HandsOver = approver.HandsOver });
+            return ValueTask.FromResult(approver.AttachRefusal ?? AttachReply.To(approver.Session) with { HandsOver = approver.HandsOver, HandsOverAll = approver.HandsOverAll });
         }
 
         public ValueTask<NamesReply> ListAsync(NamesRequest request, string connectionId, CancellationToken cancellationToken)
@@ -334,7 +337,7 @@ internal sealed class FakeApprover : IAsyncDisposable
             }
 
             approver.SetsReceived.Enqueue(request);
-            return ValueTask.FromResult(approver.SetAnswer with { Session = approver.Session, Recorded = approver.Records });
+            return ValueTask.FromResult(approver.SetAnswer with { Session = approver.Session, Recorded = approver.Records, Release = new OpenRelease(), HandOver = approver.SetAnswer.Decision == AuditDecision.Granted ? ReleaseId : null });
         }
 
         public ValueTask<FindReply> FindAsync(FindRequest request, string connectionId, CancellationToken cancellationToken)

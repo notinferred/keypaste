@@ -245,6 +245,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             Waited = request.Waited,
             Browser = browser,
             HandsOver = request.HandsOver,
+            HandsOverAll = request.HandsOverAll,
         };
 
         // The relay attaches again before each of the extension's requests, so the same build on the same connection and unlock
@@ -263,6 +264,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             BrowserFeatures = browser is null || _browsers is null ? null : BrowserFeatures.All,
             Edits = TakenEdits(),
             HandsOver = browser is null,
+            HandsOverAll = browser is null,
         });
     }
 
@@ -434,7 +436,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         // Before anybody is asked: its bridge would give the agent the value without asking again. Every bridge shows this method's reason.
-        if (!_attached.TryGetValue(connectionId, out var bridge) || !bridge.HandsOver)
+        if (!AsksAgain(connectionId, alone: true))
         {
             return Answer(CredentialRefused(AuditMethod.InvalidRequest, OlderSides.BridgeToRestart));
         }
@@ -489,14 +491,13 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         if (answered is { Decision: AuditDecision.Granted, Release: Release granted })
         {
-            // Taken now, since the reply is written after the flow that answers this request has ended.
-            var asked = AuditRequest.CurrentOrNew;
-            var caller = PipeCaller.Current;
-
             // Copied out of the reply, so the value isn't kept for as long as its bridge may ask.
             var (entry, item, session, typed, how) = (answered.Entry, answered.Item, answered.Session, answered.Typed, AuditLog.Wire(answered.Method));
 
-            granted.Recorded(
+            Leaves(
+                granted,
+                connectionId,
+                lifetime,
                 given: () =>
                 {
                     if (entry is not null)
@@ -504,13 +505,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                         Record(lifetime, [entry], client, how, item);
                     }
                 },
-                stopped: before =>
-                {
-                    var (method, reason) = WithdrawnBy(lifetime, before);
-                    var unsent = CredentialRefused(method, reason) with { Entry = entry, Item = item, Session = session, Typed = typed };
-                    return new ReleaseStop(method, reason, _recorder.Recorded(LineOf(unsent) with { Request = asked, Caller = caller }));
-                });
-            _handingOver[connectionId] = (granted, _clock.GetTimestamp());
+                unsent: (method, reason) => LineOf(CredentialRefused(method, reason) with { Entry = entry, Item = item, Session = session, Typed = typed }));
         }
         else if (delivered.Decision == AuditDecision.Granted)
         {
@@ -534,15 +529,24 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         var seen = request.Reason;
 
+        AuditRecord RefusalOf(SetReply reply) =>
+            RequestRecords.SetRefused(auditClient, set, request.Items, seen, reply.Method, reply.Reason, reply.Entries, request.Exposure, reply.Session, VaultNamed(request.Vault)) with { Items = reply.Items, Decided = reply.Decided };
+
         SetReply Answer(SetReply reply) => _recorder.Recorded(
             reply,
             reply.Decision == AuditDecision.Granted
                 ? RequestRecords.SetReleased(auditClient, set, request.Items, seen, reply.Fields, reply.Reason, request.Exposure, reply.Session, VaultNamed(request.Vault))
-                : [RequestRecords.SetRefused(auditClient, set, request.Items, seen, reply.Method, reply.Reason, reply.Entries, request.Exposure, reply.Session, VaultNamed(request.Vault)) with { Items = reply.Items, Decided = reply.Decided }]);
+                : [RefusalOf(reply)]);
 
         if (!TryAdmit(request.Vault, request.Session, connectionId, out var lifetime, out var refusal))
         {
             return Answer(SetRefused(refusal.Method, refusal.Reason, []));
+        }
+
+        // Before anybody is asked, as for one value.
+        if (!AsksAgain(connectionId, alone: false))
+        {
+            return Answer(SetRefused(AuditMethod.InvalidRequest, OlderSides.BridgeToRestart, []));
         }
 
         async ValueTask<SetReply> Judge()
@@ -550,6 +554,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             var waiting = lifetime.Waiting;
             using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
             Withdrawals.AddOwner(waiting);
+            var release = new Release(lifetime, waiting);
 
             var judged = await Decided(
                 token => _inner.RequestSetAsync(request, connectionId, token),
@@ -558,14 +563,14 @@ public sealed partial class SessionAuthority : IApproverHandler
                 waiting,
                 withdrawn.Token).ConfigureAwait(false);
 
-            if (!lifetime.TryCommitAfter(waiting) && (judged.Decision == AuditDecision.Granted || judged.Method == AuditMethod.Cancelled))
+            if (!release.Stands && (judged.Decision == AuditDecision.Granted || judged.Method == AuditMethod.Cancelled))
             {
                 // The released strings are dropped here, never sent: the lock or the reload came before the release.
                 var (method, reason) = WithdrawnBy(lifetime, judged.Decision == AuditDecision.Granted ? "this was released" : "anybody answered");
                 judged = SetRefused(method, reason, judged.Entries) with { Items = judged.Items };
             }
 
-            return judged;
+            return judged.Decision == AuditDecision.Granted ? judged with { Release = release, HandOver = release.Id } : judged;
         }
 
         (var reply, seen) = await AnsweredLaterAsync(
@@ -592,12 +597,18 @@ public sealed partial class SessionAuthority : IApproverHandler
         var answered = Answer(reply);
         var client = ConnectedClient.Named(request.ClientLabel, request.ClientName);
 
-        if (answered.Decision == AuditDecision.Granted)
+        if (answered is { Decision: AuditDecision.Granted, Release: Release granted })
         {
-            foreach (var field in answered.Fields)
-            {
-                Record(lifetime, [field.Entry], client, AuditLog.Wire(answered.Method), field.Item);
-            }
+            // Copied out of the reply, so no value is kept for as long as its bridge may ask.
+            var (entries, items, session, how) = (answered.Entries, answered.Items, answered.Session, AuditLog.Wire(answered.Method));
+            List<(string Entry, string? Item)> given = [.. answered.Fields.Select(field => (field.Entry, field.Item))];
+
+            Leaves(
+                granted,
+                connectionId,
+                lifetime,
+                given: () => given.ForEach(field => Record(lifetime, [field.Entry], client, how, field.Item)),
+                unsent: (method, reason) => RefusalOf(SetRefused(method, reason, entries) with { Items = items, Session = session }));
         }
         else if (reply.Decision == AuditDecision.Granted)
         {
@@ -2314,6 +2325,9 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         /// <summary>Whether its bridge asks again before its agent gets a value.</summary>
         internal bool HandsOver { get; init; }
+
+        /// <summary>Whether its bridge asks that about a set and a run too.</summary>
+        internal bool HandsOverAll { get; init; }
 
         /// <summary>The pairing the last check or pairing on a browser's connection proved, or null.</summary>
         internal string? Pairing

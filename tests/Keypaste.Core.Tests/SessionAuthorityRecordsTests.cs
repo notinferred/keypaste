@@ -386,6 +386,24 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Single(_log.Lines());
     }
 
+    /// <summary>1.1.1's bridge asks again about a value given alone and about no other, so it is given no set, and still one value.</summary>
+    [Fact]
+    public async Task ABridgeThatAsksAgainAboutOneValueAlone_IsGivenNoSet_AndNobodyIsAsked()
+    {
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        await using var client = await ConnectAsync(owner);
+        Assert.True((await client.AttachAsync(new AttachRequest(VaultPath) { HandsOverAll = false }, Token))?.Attached);
+
+        var set = await client.RequestSetAsync(LinkedSet(), Token);
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (set!.Decision, set.Method));
+        Assert.Contains("ask the person to restart this tool", set.Reason, StringComparison.Ordinal);
+        Assert.Equal(0, _fixture.Channel.Asked);
+        Assert.Single(_log.Lines());
+        Assert.Equal(ApproverFixture.Sentinel, (await client.RequestAsync(Credential(), Token))?.Value);
+    }
+
     private SetRequest LinkedSet(string session = "session-one") => new()
     {
         Items = [new("env/dev/STRIPE_KEY", "password"), new("personal/bank", "username"), new("personal/bank", "password")],
@@ -430,7 +448,12 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
             ["[secret: the value]", "[text: the value]", "[secret: the value]"],
             lines.Select(line => line.GetProperty("reason").GetString()![line.GetProperty("reason").GetString()!.LastIndexOf('[')..]));
         Assert.DoesNotContain(ApproverFixture.Sentinel, _log.Text(), StringComparison.Ordinal);
+
+        // Counted once the agent is given them, as one value is.
+        Assert.Empty(owner.Authority.Released);
+        Assert.True((await client.HandOverAsync(new HandOverRequest(reply.HandOver!) { Vault = VaultPath, Session = "session-one" }, Token))?.Allowed);
         Assert.Equal(3, owner.Authority.Released.Count);
+        Assert.Equal(3, _log.Lines().Count);
     }
 
     /// <summary>A refused set is one line, naming how many fields it asked for and no place in it.</summary>
@@ -682,24 +705,9 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.True(_vault.AddAttachment(item, "key.pem", new MemoryStream(file), out _));
         _vault.Save();
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        var lifetime = _lifetime!;
-        _log.Log.AppendFinished += Withdraw;
+        WithdrawOnceRecorded(reload);
         await using var owner = StartOwner(vaultSource: true);
-        await using var pipe = new NamedPipeClientStream(".", owner.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-        await pipe.ConnectAsync(Token);
-        using var framer = new MessageFramer(pipe, ownsStream: false);
-        await framer.WriteAsync(ApproverProtocol.Encode(new AttachRequest(VaultPath)), Token);
-        Assert.NotNull(await framer.ReadAsync(Token));
-
-        await framer.WriteAsync(ApproverProtocol.Encode(attachment ? Credential() with { Field = CredentialFields.Attachment, Attachment = "key.pem" } : Credential()), Token);
-        byte[]? frame;
-
-        do
-        {
-            frame = await framer.ReadAsync(ApproverWire.MaximumAttachmentReplyFrameBytes, Token);
-            Assert.NotNull(frame);
-        }
-        while (ApproverProtocol.TryDecodeWaiting(frame, out _));
+        var frame = await SentAsync(owner, ApproverProtocol.Encode(attachment ? Credential() with { Field = CredentialFields.Attachment, Attachment = "key.pem" } : Credential()));
 
         var sent = Encoding.UTF8.GetString(frame);
         Assert.DoesNotContain(_stripe, sent, StringComparison.Ordinal);
@@ -714,6 +722,44 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Equal(lines[0].GetProperty("request").GetString(), lines[1].GetProperty("request").GetString());
         Assert.Equal(lines[0].GetProperty("args").GetProperty("entry").GetString(), lines[1].GetProperty("args").GetProperty("entry").GetString());
         Assert.Empty(owner.Authority.Released);
+    }
+
+    /// <summary>A set stopped once its lines are written sends none of its values, and one line denies all of it under the same request and set.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AWithdrawalAfterASetsLines_SendsNoneOfIt_AndOneLineSaysSo(bool reload)
+    {
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        Assert.True(_vault.SetFields(new EntryName("env/dev", "STRIPE_KEY"), [new FieldWrite("DATABASE_URL", _database)]));
+        _vault.Save();
+        WithdrawOnceRecorded(reload);
+        await using var owner = StartOwner(vaultSource: true);
+
+        var frame = await SentAsync(owner, ApproverProtocol.Encode(LinkedSet() with { Items = [new("env/dev/STRIPE_KEY", "password"), new("env/dev/STRIPE_KEY", "DATABASE_URL")] }));
+
+        var sent = Encoding.UTF8.GetString(frame);
+        Assert.DoesNotContain(_stripe, sent, StringComparison.Ordinal);
+        Assert.DoesNotContain(_database, sent, StringComparison.Ordinal);
+        Assert.True(ApproverProtocol.TryDecode(frame, out SetReply? reply));
+        Assert.Equal((AuditDecision.Denied, reload ? AuditMethod.VaultChanged : AuditMethod.VaultLocked, true), (reply.Decision, reply.Method, reply.Recorded));
+
+        var lines = _log.Lines();
+        Assert.Equal(["granted", "granted", "denied"], lines.Select(line => line.GetProperty("decision").GetString()));
+        Assert.Contains("before this was sent", lines[2].GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.Single(lines.Select(line => line.GetProperty("request").GetString()).Distinct());
+        Assert.Single(lines.Select(line => line.GetProperty("args").GetProperty("set").GetProperty("id").GetString()).Distinct());
+        Assert.Equal(["env/dev/STRIPE_KEY", "env/dev/STRIPE_KEY"], lines[2].GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
+        Assert.Empty(owner.Authority.Released);
+        Assert.True(AuditReader.TryRead(_log.Path, out var entries, out _, out var error), error);
+        Assert.Equal([entries[0].Request], StoppedReads.In(entries));
+    }
+
+    /// <summary>Ends the unlock, or withdraws what waits on it as a reload does, as the next line reaches the log.</summary>
+    private void WithdrawOnceRecorded(bool reload)
+    {
+        var lifetime = _lifetime!;
+        _log.Log.AppendFinished += Withdraw;
 
         void Withdraw(string? failure)
         {
@@ -728,6 +774,28 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
                 lifetime.End();
             }
         }
+    }
+
+    /// <summary>The bytes an owner sends back for one request.</summary>
+    private async Task<byte[]> SentAsync(ServedOwner owner, byte[] request)
+    {
+        await using var pipe = new NamedPipeClientStream(".", owner.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await pipe.ConnectAsync(Token);
+        using var framer = new MessageFramer(pipe, ownsStream: false);
+        await framer.WriteAsync(ApproverProtocol.Encode(new AttachRequest(VaultPath)), Token);
+        Assert.NotNull(await framer.ReadAsync(Token));
+
+        await framer.WriteAsync(request, Token);
+        byte[]? frame;
+
+        do
+        {
+            frame = await framer.ReadAsync(ApproverWire.MaximumAttachmentReplyFrameBytes, Token);
+            Assert.NotNull(frame);
+        }
+        while (ApproverProtocol.TryDecodeWaiting(frame, out _));
+
+        return frame;
     }
 
     /// <summary>
