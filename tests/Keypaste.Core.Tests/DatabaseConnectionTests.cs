@@ -37,6 +37,12 @@ public sealed class DatabaseConnectionTests
     public void A_key_value_string_fills_each_part(string text, string host, string port, string username, string password, string database, string options) =>
         Assert.Equal(new DatabaseConnection(host, port, username, password, database, options), ReadParts(text));
 
+    /// <summary>An address read wrongly, such as at an @ in its password, leaves some of the password in another part, so its text names none.</summary>
+    [Theory]
+    [InlineData("jdbc:sqlserver://db;user=u;password=@MARKER")]
+    [InlineData("postgres://app:MARKER@db.example.com/billing")]
+    public void Its_text_names_no_part(string text) => Assert.Equal("DatabaseConnection", DatabaseConnection.TryParse(text)!.ToString());
+
     [Theory]
     [InlineData("postgres://app:pw@db.example.com/billing", "postgres", "PostgreSQL")]
     [InlineData("jdbc:mysql://root:pw@127.0.0.1:3306/shop", "mysql", "MySQL")]

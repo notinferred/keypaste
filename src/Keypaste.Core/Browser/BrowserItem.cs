@@ -27,6 +27,10 @@ internal sealed record BrowserItem(EntryName Name, string Username, string Url, 
 
     /// <summary>Whether it is a draft login a browser's sign-up kept, from keypaste's custom data on it.</summary>
     public bool IsDraft { get; init; }
+
+    /// <summary>The item, never its username or addresses.</summary>
+    /// <returns>The item's path.</returns>
+    public override string ToString() => EntryName.Shown(Name);
 }
 
 /// <summary>Other KeePass apps' settings that keep an item out of a page's logins: KeePassXC's, as KeePassXC 2.8.0's <c>BrowserService</c> reads them, and Strongbox's.</summary>

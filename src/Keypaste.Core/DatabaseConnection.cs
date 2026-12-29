@@ -13,9 +13,9 @@ public sealed record DatabaseConnection(string Host, string Port, string Usernam
     /// <summary>The URL's scheme in lower case, such as <c>postgres</c>, or <c>sqlserver</c> for a key-value string only SQL Server writes; empty where the string does not say.</summary>
     public string Scheme { get; init; } = string.Empty;
 
-    /// <summary>Where it connects.</summary>
+    /// <summary>What it is, without any part: an address read wrongly can leave some of its password in another part.</summary>
     /// <returns>Never a value.</returns>
-    public override string ToString() => $"{Scheme} {Host}".Trim();
+    public override string ToString() => nameof(DatabaseConnection);
 
     private static readonly string[] _sqlServerOnlyKeys = ["initial catalog", "data source", "trusted_connection", "integrated security", "trustservercertificate", "encrypt"];
 

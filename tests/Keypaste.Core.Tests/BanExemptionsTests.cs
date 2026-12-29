@@ -59,6 +59,20 @@ public sealed class BanExemptionsTests
     [Fact]
     public void Bans_are_switched_off_only_where_listed() => Assert.Equal(_exemptions, Exemptions(Sources()));
 
+    /// <summary>A positional record's <c>Deconstruct</c> gives its properties out under a name no ban sees.</summary>
+    [Fact]
+    public void No_property_the_command_line_may_not_read_is_deconstructed()
+    {
+        var banned = File.ReadAllLines(Path.Combine(VendoredWordList.RepoRoot(), "src", "Keypaste.Cli", "BannedSymbols.txt"))
+            .Where(line => line.StartsWith("P:", StringComparison.Ordinal))
+            .Select(line => line[2..line.IndexOf(';', StringComparison.Ordinal)])
+            .Select(name => (Type: typeof(Vault).Assembly.GetType(name[..name.LastIndexOf('.')], throwOnError: true)!, Property: name[(name.LastIndexOf('.') + 1)..]))
+            .ToList();
+
+        Assert.NotEmpty(banned);
+        Assert.Empty(banned.Where(each => each.Type.GetMethod("Deconstruct")?.GetParameters().Any(parameter => parameter.Name == each.Property) == true).Select(each => $"{each.Type.Name}.{each.Property}"));
+    }
+
     /// <summary>An agent reaches keypaste through the bridge, and a page through the relay, so neither may read the token that makes links as the person.</summary>
     [Fact]
     public void The_bridge_and_the_relay_cannot_reach_the_keypaste_account()
