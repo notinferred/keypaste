@@ -831,7 +831,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         // link's own limits are known, so nothing then reads as its state.
         var (state, when, opens) = (status, left) switch
         {
-            ("gone", _) => ("Opened or revoked", string.Empty, false),
+            ("gone", _) => ("Link ended. Reason unknown.", string.Empty, false),
             ("expired", _) => ("Expired", $"Expired {Day(info.Expires)}", false),
             (_, { } views) => ($"Active · {UseText.Count(info.Views - views)} of {UseText.Count(info.Views)} views", expires, true),
             _ => (asked ? "Status unknown" : $"{UseText.Views(info.Views)} allowed", expires, true),
