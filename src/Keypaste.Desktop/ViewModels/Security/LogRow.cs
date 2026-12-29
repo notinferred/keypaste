@@ -250,7 +250,7 @@ internal sealed record LogRow
             return (entry.Reason.EndsWith(RequestRecords.InPlaceOfAnother, StringComparison.Ordinal) ? "Replaced" : "Changed", entry.Field, " in ", Title(entry.Entry));
         }
 
-        if (single && Is(entry.Tool, AuditTools.Browser) && Is(entry.Field, "fill") && entry.Granted)
+        if (single && Is(entry.Tool, AuditTools.Browser) && Is(entry.Field, "fill") && entry.Granted && !stopped)
         {
             return ($"Filled the login for {Title(entry.Entry)}", string.Empty, string.Empty, string.Empty);
         }
@@ -339,11 +339,11 @@ internal sealed record LogRow
             {
                 "check" => "Checked its pairing",
                 "remove" => "Removed a pairing",
-                "fill" => entry.Granted ? "Filled a login" : "Asked to fill a login",
+                "fill" => entry.Granted && !stopped ? "Filled a login" : "Asked to fill a login",
                 // Written by a keypaste that remembered the logins filled on each site.
                 "unallow" => "Asks again before filling",
                 "list" => "Listed logins by name",
-                "code" => entry.Granted ? "Filled a one-time code" : "Asked to fill a one-time code",
+                "code" => entry.Granted && !stopped ? "Filled a one-time code" : "Asked to fill a one-time code",
                 "generate" => entry.Granted ? "Generated a password" : "Asked to generate a password",
                 "save" => entry.Granted ? "Saved a login" : "Asked to save a login",
                 "update" => entry.Granted ? "Updated a password" : "Asked to update a password",

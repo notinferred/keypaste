@@ -460,7 +460,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             if (!release.Stands && (reply.Decision == AuditDecision.Granted || reply.Method == AuditMethod.Cancelled))
             {
                 // The released string is dropped here, never sent: the lock or the reload came before the release.
-                var (method, reason) = WithdrawnBy(lifetime, reply.Decision == AuditDecision.Granted ? "this was released" : "anybody answered");
+                var (method, reason) = release.StoppedBefore(reply.Decision == AuditDecision.Granted ? "this was released" : "anybody answered");
                 reply = CredentialRefused(method, reason) with { Entry = reply.Entry, Item = reply.Item };
             }
 
@@ -497,7 +497,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             Leaves(
                 granted,
                 connectionId,
-                lifetime,
                 given: () =>
                 {
                     if (entry is not null)
@@ -566,7 +565,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             if (!release.Stands && (judged.Decision == AuditDecision.Granted || judged.Method == AuditMethod.Cancelled))
             {
                 // The released strings are dropped here, never sent: the lock or the reload came before the release.
-                var (method, reason) = WithdrawnBy(lifetime, judged.Decision == AuditDecision.Granted ? "this was released" : "anybody answered");
+                var (method, reason) = release.StoppedBefore(judged.Decision == AuditDecision.Granted ? "this was released" : "anybody answered");
                 judged = SetRefused(method, reason, judged.Entries) with { Items = judged.Items };
             }
 
@@ -606,7 +605,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             Leaves(
                 granted,
                 connectionId,
-                lifetime,
                 given: () => given.ForEach(field => Record(lifetime, [field.Entry], client, how, field.Item)),
                 unsent: (method, reason) => RefusalOf(SetRefused(method, reason, entries) with { Items = items, Session = session }));
         }
@@ -1219,7 +1217,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             Leaves(
                 granted,
                 connectionId,
-                admitted,
                 given: () =>
                 {
                     Record(admitted, stopped.Entries, client, "run");
@@ -1737,7 +1734,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <param name="lifetime">The lifetime it was admitted to.</param>
     /// <param name="before">What the withdrawal came before, such as "anybody answered".</param>
     /// <returns>The method and reason its line records.</returns>
-    private static (AuditMethod Method, string Reason) WithdrawnBy(SessionLifetime lifetime, string before) =>
+    internal static (AuditMethod Method, string Reason) WithdrawnBy(SessionLifetime lifetime, string before) =>
         lifetime.IsLive
             ? (AuditMethod.VaultChanged, $"{lifetime.WithdrawnBecause} before {before}")
             : (AuditMethod.VaultLocked, $"the vault was locked before {before}");
@@ -1849,7 +1846,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             connectionId,
             (browsers, browser, token) => browsers.PairAsync(request, browser, connectionId, token),
             static (outcome, reason) => new BrowserReply(outcome, reason),
-            admitted: null,
             cancellationToken,
             new BrowserWait(BrowserAct.Pair, null, null)).ConfigureAwait(false);
 
@@ -1878,7 +1874,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             connectionId,
             (browsers, browser, token) => browsers.CheckAsync(request, browser, connectionId, token),
             static (outcome, reason) => new BrowserReply(outcome, reason),
-            admitted: null,
             cancellationToken).ConfigureAwait(false);
 
         Bind(connectionId, request.Session, reply);
@@ -1929,7 +1924,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             connectionId,
             (browsers, browser, token) => browsers.ListAsync(request, browser, connectionId, token),
             static (outcome, reason) => new BrowserListReply(outcome, reason),
-            admitted: null,
             cancellationToken,
             new BrowserWait(BrowserAct.List, request.Pairing, request.Url)).ConfigureAwait(false);
 
@@ -1937,14 +1931,11 @@ public sealed partial class SessionAuthority : IApproverHandler
     }
 
     /// <inheritdoc/>
-    /// <remarks>The login leaves only while the lifetime the request was admitted to is live and nothing withdrew it.</remarks>
+    /// <remarks>The login leaves through the reply's <see cref="BrowserFillReply.Release"/>, only while the unlock the request was admitted to and its own vault's stand.</remarks>
     public async ValueTask<BrowserFillReply> ReleaseBrowserAsync(BrowserReleaseRequest request, string connectionId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(connectionId);
-
-        SessionLifetime? admitted = null;
-        var waiting = CancellationToken.None;
 
         if (!IsBoundTo(connectionId, request.Pairing))
         {
@@ -1957,19 +1948,12 @@ public sealed partial class SessionAuthority : IApproverHandler
             connectionId,
             (browsers, browser, token) => browsers.ReleaseAsync(request, browser, connectionId, token),
             static (outcome, reason) => new BrowserFillReply(outcome, reason),
-            (lifetime, wait) => (admitted, waiting) = (lifetime, wait),
             cancellationToken,
             new BrowserWait(BrowserAct.Fill, request.Pairing, request.Url, request.Uuid)).ConfigureAwait(false);
 
         if (reply.Outcome != BrowserOutcome.Done)
         {
             return reply with { Logins = [] };
-        }
-
-        if (admitted is null || !admitted.TryCommitAfter(waiting))
-        {
-            var (method, reason) = admitted is null ? (AuditMethod.VaultLocked, _lockedReason) : WithdrawnBy(admitted, "the login was sent");
-            return new BrowserFillReply(BrowserRefusal(method), reason);
         }
 
         return ApproverProtocol.Fits(reply) ? reply : new BrowserFillReply(BrowserOutcome.Refused, "the login would not fit one reply");
@@ -1992,7 +1976,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             connectionId,
             (browsers, browser, token) => browsers.ShowAsync(request, browser, connectionId, token),
             static (outcome, reason) => new BrowserReply(outcome, reason),
-            admitted: null,
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -2013,7 +1996,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             connectionId,
             (browsers, browser, token) => browsers.GenerateAsync(request, browser, connectionId, token),
             static (outcome, reason) => new BrowserGenerateReply(outcome, reason),
-            admitted: null,
             cancellationToken,
             new BrowserWait(BrowserAct.Generate, request.Pairing, request.Url)).ConfigureAwait(false);
 
@@ -2037,7 +2019,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             connectionId,
             (browsers, browser, token) => browsers.SaveAsync(request, browser, connectionId, token),
             static (outcome, reason) => new BrowserSaveReply(outcome, reason),
-            admitted: null,
             cancellationToken,
             new BrowserWait(ActOf(request.Write), request.Pairing, request.Url, request.Uuid)).ConfigureAwait(false);
     }
@@ -2060,19 +2041,15 @@ public sealed partial class SessionAuthority : IApproverHandler
             connectionId,
             (browsers, browser, token) => browsers.HasCodeAsync(request, browser, connectionId, token),
             static (outcome, reason) => new BrowserHasCodeReply(outcome, reason),
-            admitted: null,
             cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
-    /// <remarks>The code leaves only while the lifetime the request was admitted to is live and nothing withdrew it.</remarks>
+    /// <remarks>The code leaves through the reply's <see cref="BrowserCodeReply.Release"/>, only while the unlock the request was admitted to and its own vault's stand.</remarks>
     public async ValueTask<BrowserCodeReply> CodeBrowserAsync(BrowserCodeRequest request, string connectionId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(connectionId);
-
-        SessionLifetime? admitted = null;
-        var waiting = CancellationToken.None;
 
         if (!IsBoundTo(connectionId, request.Pairing))
         {
@@ -2085,22 +2062,10 @@ public sealed partial class SessionAuthority : IApproverHandler
             connectionId,
             (browsers, browser, token) => browsers.CodeAsync(request, browser, connectionId, token),
             static (outcome, reason) => new BrowserCodeReply(outcome, reason),
-            (lifetime, wait) => (admitted, waiting) = (lifetime, wait),
             cancellationToken,
             new BrowserWait(BrowserAct.Code, request.Pairing, request.Url, request.Uuid)).ConfigureAwait(false);
 
-        if (reply.Outcome != BrowserOutcome.Done)
-        {
-            return reply with { Code = string.Empty };
-        }
-
-        if (admitted is null || !admitted.TryCommitAfter(waiting))
-        {
-            var (method, reason) = admitted is null ? (AuditMethod.VaultLocked, _lockedReason) : WithdrawnBy(admitted, "the code was sent");
-            return new BrowserCodeReply(BrowserRefusal(method), reason);
-        }
-
-        return reply;
+        return reply.Outcome == BrowserOutcome.Done ? reply : reply with { Code = string.Empty };
     }
 
     /// <inheritdoc/>
@@ -2120,7 +2085,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             connectionId,
             (browsers, browser, token) => browsers.NeverSitesAsync(request, browser, connectionId, token),
             static (outcome, reason) => new BrowserNeverSitesReply(outcome, reason),
-            admitted: null,
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -2134,8 +2098,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
     /// <summary>
     /// Admits a browser's pairing, pairing check, list, release or show on a browser's attachment to the live session and has
-    /// <see cref="_browsers"/> decide it, withdrawn by a lock or a reload as a person's question is; <paramref name="admitted"/>
-    /// is told the lifetime it was admitted to and the wait a release must commit after. One that reads or writes the vault carries
+    /// <see cref="_browsers"/> decide it, withdrawn by a lock or a reload as a person's question is. One that reads or writes the vault carries
     /// <paramref name="waits"/> and waits for a reload first; a check, a show and a lock read no item, and a page's has-code question can go unanswered, so those are answered at once.
     /// One a reload overtakes after that wait is refused, not judged again as <see cref="JudgedAsync"/> does, since its decision is
     /// recorded as it is made and a one-time code or a continued fill is spent by it.
@@ -2146,7 +2109,6 @@ public sealed partial class SessionAuthority : IApproverHandler
         string connectionId,
         Func<IBrowserRequests, BrowserIdentity, CancellationToken, ValueTask<T>> decide,
         Func<BrowserOutcome, string, T> refused,
-        Action<SessionLifetime, CancellationToken>? admitted,
         CancellationToken cancellationToken,
         BrowserWait? waits = null)
     {
@@ -2176,7 +2138,6 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         var waiting = lifetime.Waiting;
-        admitted?.Invoke(lifetime, waiting);
         using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
         Withdrawals.AddOwner(waiting);
 
@@ -2189,7 +2150,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     }
 
     /// <summary>What a browser is told for a request refused under this method: locked when no unlock answers it, otherwise refused.</summary>
-    private static BrowserOutcome BrowserRefusal(AuditMethod method) =>
+    internal static BrowserOutcome BrowserRefusal(AuditMethod method) =>
         method is AuditMethod.VaultLocked or AuditMethod.NoSession ? BrowserOutcome.Locked : BrowserOutcome.Refused;
 
     /// <summary>Has the owner lock, and waits for the lock to end <paramref name="lifetime"/>.</summary>

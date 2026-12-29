@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Ownership;
@@ -23,20 +22,11 @@ public sealed partial class SessionAuthority
     /// <summary>Lets a release that is in the log start, and its bridge ask about it.</summary>
     /// <param name="release">The release.</param>
     /// <param name="connectionId">The connection its values go to.</param>
-    /// <param name="lifetime">The unlock it was asked under.</param>
     /// <param name="given">Called as the agent is about to be given the values.</param>
-    /// <param name="unsent">The line that says they went no further, from why; neither this nor <paramref name="given"/> may hold a value, since both are kept for as long as the bridge may ask.</param>
-    private void Leaves(Release release, string connectionId, SessionLifetime lifetime, Action given, Func<AuditMethod, string, AuditRecord> unsent)
+    /// <param name="unsent">The line that says they went no further, from why.</param>
+    private void Leaves(Release release, string connectionId, Action given, Func<AuditMethod, string, AuditRecord> unsent)
     {
-        // Taken now, since the reply is written after the flow that answers this request has ended.
-        var asked = AuditRequest.CurrentOrNew;
-        var caller = PipeCaller.Current;
-
-        release.Recorded(given, before =>
-        {
-            var (method, reason) = WithdrawnBy(lifetime, before);
-            return new ReleaseStop(method, reason, _recorder.Recorded(unsent(method, reason) with { Request = asked, Caller = caller }));
-        });
+        release.Recorded(_recorder, given, unsent);
         _handingOver[connectionId] = (release, _clock.GetTimestamp());
     }
 

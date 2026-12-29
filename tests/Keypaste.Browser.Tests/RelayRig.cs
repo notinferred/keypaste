@@ -8,6 +8,7 @@ using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
+using Keypaste.Core.Tests;
 using Keypaste.FakeBrowser;
 using Xunit;
 
@@ -296,7 +297,7 @@ internal sealed class FakeOwner(string pipeName) : IApproverHandler, IAsyncDispo
         Answer(request, ListReply);
 
     public ValueTask<BrowserFillReply> ReleaseBrowserAsync(BrowserReleaseRequest request, string connectionId, CancellationToken cancellationToken) =>
-        Answer(request, FillReply);
+        Answer(request, FillReply with { Release = FillReply.Release ?? new OpenRelease() });
 
     public ValueTask<BrowserReply> ShowBrowserAsync(BrowserShowRequest request, string connectionId, CancellationToken cancellationToken) =>
         Answer(request, ShowReply);
@@ -311,7 +312,7 @@ internal sealed class FakeOwner(string pipeName) : IApproverHandler, IAsyncDispo
         Answer(request, SaveReply);
 
     public ValueTask<BrowserCodeReply> CodeBrowserAsync(BrowserCodeRequest request, string connectionId, CancellationToken cancellationToken) =>
-        Answer(request, CodeReply);
+        Answer(request, CodeReply with { Release = CodeReply.Release ?? new OpenRelease() });
 
     public ValueTask<BrowserHasCodeReply> HasCodeBrowserAsync(BrowserHasCodeRequest request, string connectionId, CancellationToken cancellationToken) =>
         Answer(request, HasCodeReply);

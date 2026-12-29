@@ -120,6 +120,8 @@
     <!-- Their vaults take a token KeyDerivationPolicy like every other test project's. -->
     <InternalsVisibleTo Include="Keypaste.Mcp.Tests" />
     <InternalsVisibleTo Include="Keypaste.Desktop.Windows.Tests" />
+    <!-- The owner its relay tests stand in for gives fills, which leave only through a release. -->
+    <InternalsVisibleTo Include="Keypaste.Browser.Tests" />
     <InternalsVisibleTo Include="Keypaste.Processes.Tests" />
   </ItemGroup>
 

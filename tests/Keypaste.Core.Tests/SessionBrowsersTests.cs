@@ -1080,6 +1080,8 @@ public sealed partial class SessionBrowsersTests : IDisposable
 
         internal SessionBrowsers Browsers { get; }
 
+        internal string PipeName => _served.PipeName;
+
         internal OwnerPairings Pairings { get; private init; } = null!;
 
         internal WaitingToUnlock Line => _served.Authority.Line;

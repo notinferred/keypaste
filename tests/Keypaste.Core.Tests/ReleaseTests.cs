@@ -9,8 +9,7 @@ namespace Keypaste.Core.Tests;
 [Trait("Level", "Unit")]
 public sealed class ReleaseTests : IDisposable
 {
-    private static readonly ReleaseStop _stop = new(AuditMethod.VaultLocked, "locked", Recorded: true);
-
+    private readonly List<AuditRecord> _unsent = [];
     private readonly SessionLifetime _lifetime = new();
     private int _given;
 
@@ -19,9 +18,19 @@ public sealed class ReleaseTests : IDisposable
     private Release Recorded()
     {
         var release = new Release(_lifetime, _lifetime.Waiting);
-        release.Recorded(() => _given++, _ => _stop);
+        Record(release, endsSent: false);
         return release;
     }
+
+    private void Record(Release release, bool endsSent) => release.Recorded(
+        new RequestRecorder(static () => null),
+        () => _given++,
+        (method, reason) =>
+        {
+            _unsent.Add(new AuditRecord { Tool = AuditTools.Credential, Client = AuditClient.UnnamedAgent, Decision = AuditDecision.Denied, Method = method, Reason = reason });
+            return _unsent[^1];
+        },
+        endsSent);
 
     [Fact]
     public void A_recorded_release_of_a_standing_unlock_takes_each_step_once_in_order()
@@ -51,7 +60,7 @@ public sealed class ReleaseTests : IDisposable
         Assert.Null(release.Start());
         End(reload);
 
-        Assert.Same(_stop, release.HandOver());
+        AssertStopped(release.HandOver(), reload, "the agent was given this");
         Assert.Throws<InvalidOperationException>(() => release.HandOver());
         Assert.Equal(0, _given);
     }
@@ -68,10 +77,59 @@ public sealed class ReleaseTests : IDisposable
         var release = Recorded();
         End(reload);
 
-        Assert.Same(_stop, release.Start());
+        AssertStopped(release.Start(), reload, "this was sent");
         Assert.Throws<InvalidOperationException>(() => release.Start());
         Assert.False(release.AwaitsHandOver);
         Assert.Equal(0, _given);
+    }
+
+    /// <summary>A browser's release has no second step: it is given as it is sent.</summary>
+    [Fact]
+    public void One_that_ends_as_it_is_sent_is_given_then_and_never_handed_over()
+    {
+        var release = new Release(_lifetime, _lifetime.Waiting);
+        Record(release, endsSent: true);
+
+        Assert.Null(release.Start());
+        Assert.Equal((false, 1), (release.AwaitsHandOver, _given));
+        Assert.Throws<InvalidOperationException>(() => release.HandOver());
+        Assert.Throws<InvalidOperationException>(() => release.Start());
+        Assert.Equal(1, _given);
+    }
+
+    /// <summary>A value of one open vault asked for through another's unlock needs both, and says which stopped it.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void One_asked_through_another_unlock_needs_both(bool its, bool reload)
+    {
+        using var asked = new SessionLifetime();
+        var release = new Release(_lifetime, _lifetime.Waiting) { Through = (asked, asked.Waiting) };
+        Record(release, endsSent: true);
+        Assert.True(release.Stands);
+        var stopping = its ? _lifetime : asked;
+
+        if (reload)
+        {
+            stopping.Withdraw();
+        }
+        else
+        {
+            stopping.End();
+        }
+
+        AssertStopped(release.Start(), reload, "this was sent");
+        Assert.Equal(0, _given);
+    }
+
+    /// <summary>It says why, writes the one line that says so, and says when that line was not written.</summary>
+    private void AssertStopped(ReleaseStop? stop, bool reload, string before)
+    {
+        var (method, reason) = reload ? (AuditMethod.VaultChanged, $"the vault was reloaded from its file before {before}") : (AuditMethod.VaultLocked, $"the vault was locked before {before}");
+        Assert.Equal(new ReleaseStop(method, reason, Recorded: false), stop);
+        Assert.Equal((method, reason), (Assert.Single(_unsent).Method, _unsent[0].Reason));
     }
 
     private void End(bool reload)

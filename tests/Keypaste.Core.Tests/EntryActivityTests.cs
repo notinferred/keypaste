@@ -74,6 +74,21 @@ public sealed class EntryActivityTests
             EntryActivity.Build(lines, ApproverActivity.None, [], _now).Access(EntryName.Parse(entry)).Clients.Count > 0;
     }
 
+    /// <summary>A browser's fill or code granted and then stopped is no use of the item either, while a change it was refused says nothing of one it was given.</summary>
+    [Theory]
+    [InlineData("fill", true)]
+    [InlineData("code", true)]
+    [InlineData("update", false)]
+    public void A_fill_the_log_says_was_stopped_is_not_a_use(string act, bool stops)
+    {
+        const string item = "00112233445566778899AABBCCDDEEFF";
+        var granted = Line("personal/github", 10, tool: "browser") with { RecordedActor = AuditActor.Browser, Field = act, Request = "0000000000000001", Item = item };
+        var denied = granted with { Decision = "denied", Method = "vault-locked" };
+
+        Assert.Equal(_now.AddMinutes(-10), EntryActivity.Fold([granted], _vault).LastUseOf(item));
+        Assert.Equal(stops ? null : _now.AddMinutes(-10), EntryActivity.Fold([granted, denied], _vault).LastUseOf(item));
+    }
+
     private static EntryActivity Build(IReadOnlyList<AuditEntry>? audit = null, ApproverActivity? live = null, IReadOnlyList<ReleaseSeen>? session = null) =>
         EntryActivity.Build(audit ?? [], _vault, live ?? ApproverActivity.None, session ?? [], _now);
 

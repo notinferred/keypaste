@@ -523,6 +523,23 @@ public sealed class ApproverListener : IDisposable
             ? new Outgoing(ApproverProtocol.Encode(reply))
             : Through(reply.Release, () => ApproverProtocol.Encode(reply), stop => ApproverProtocol.Encode(reply.Stopped(stop.Method, stop.Reason) with { Recorded = stop.Recorded }));
 
+        /// <exception cref="InvalidOperationException">It gives a login and has no release, so the connection ends with nothing sent.</exception>
+        internal static Outgoing Of(BrowserFillReply reply) => reply is not { Outcome: BrowserOutcome.Done, Logins.Count: > 0 }
+            ? new Outgoing(ApproverProtocol.Encode(reply))
+            : Through(reply.Release, () => ApproverProtocol.Encode(reply), stop => ApproverProtocol.Encode(new BrowserFillReply(OutcomeOf(stop), stop.Reason)));
+
+        /// <exception cref="InvalidOperationException">It gives a code and has no release, so the connection ends with nothing sent.</exception>
+        internal static Outgoing Of(BrowserCodeReply reply) => reply.Outcome != BrowserOutcome.Done
+            ? new Outgoing(ApproverProtocol.Encode(reply))
+            : Through(reply.Release, () => ApproverProtocol.Encode(reply), stop => ApproverProtocol.Encode(new BrowserCodeReply(OutcomeOf(stop), stop.Reason)));
+
+        // One held in memory until used is on no line, so it has no release.
+        internal static Outgoing Of(BrowserGenerateReply reply) => reply is not { Outcome: BrowserOutcome.Done, Release: { } release }
+            ? new Outgoing(ApproverProtocol.Encode(reply))
+            : Through(release, () => ApproverProtocol.Encode(reply), stop => ApproverProtocol.Encode(new BrowserGenerateReply(OutcomeOf(stop), stop.Reason)));
+
+        private static BrowserOutcome OutcomeOf(ReleaseStop stop) => stop.Method == AuditMethod.VaultLocked ? BrowserOutcome.Locked : BrowserOutcome.Refused;
+
         private static Outgoing Through(IRelease? release, Func<byte[]> encode, Func<ReleaseStop, byte[]> refuse) =>
             release is null ? throw new InvalidOperationException(_unreleased) : new Outgoing(encode(), release) { Refuse = refuse };
     }
@@ -560,6 +577,12 @@ public sealed class ApproverListener : IDisposable
                 Outgoing.Of(await _handler.RequestSetAsync(set, connectionId, cancellationToken).ConfigureAwait(false)),
             ApproverMessageKind.Run when ApproverProtocol.TryDecode(frame, out RunRequest? run) =>
                 Outgoing.Of(await _handler.ReleaseRunAsync(run, connectionId, cancellationToken).ConfigureAwait(false)),
+            ApproverMessageKind.BrowserRelease when ApproverProtocol.TryDecode(frame, out BrowserReleaseRequest? fill) =>
+                Outgoing.Of(await _handler.ReleaseBrowserAsync(fill, connectionId, cancellationToken).ConfigureAwait(false)),
+            ApproverMessageKind.BrowserCode when ApproverProtocol.TryDecode(frame, out BrowserCodeRequest? code) =>
+                Outgoing.Of(await _handler.CodeBrowserAsync(code, connectionId, cancellationToken).ConfigureAwait(false)),
+            ApproverMessageKind.BrowserGenerate when ApproverProtocol.TryDecode(frame, out BrowserGenerateRequest? generate) =>
+                Outgoing.Of(await _handler.GenerateBrowserAsync(generate, connectionId, cancellationToken).ConfigureAwait(false)),
             _ => await EncodedAsync(frame, kind, connectionId, cancellationToken).ConfigureAwait(false) is { } encoded ? new Outgoing(encoded) : null,
         };
     }
@@ -643,25 +666,13 @@ public sealed class ApproverListener : IDisposable
                 return ApproverProtocol.Encode(
                     await _handler.ListBrowserAsync(list, connectionId, cancellationToken).ConfigureAwait(false));
 
-            case ApproverMessageKind.BrowserRelease when ApproverProtocol.TryDecode(frame, out BrowserReleaseRequest? release):
-                return ApproverProtocol.Encode(
-                    await _handler.ReleaseBrowserAsync(release, connectionId, cancellationToken).ConfigureAwait(false));
-
             case ApproverMessageKind.BrowserShow when ApproverProtocol.TryDecode(frame, out BrowserShowRequest? show):
                 return ApproverProtocol.Encode(
                     await _handler.ShowBrowserAsync(show, connectionId, cancellationToken).ConfigureAwait(false));
 
-            case ApproverMessageKind.BrowserGenerate when ApproverProtocol.TryDecode(frame, out BrowserGenerateRequest? generate):
-                return ApproverProtocol.Encode(
-                    await _handler.GenerateBrowserAsync(generate, connectionId, cancellationToken).ConfigureAwait(false));
-
             case ApproverMessageKind.BrowserSave when ApproverProtocol.TryDecode(frame, out BrowserSaveRequest? write):
                 return ApproverProtocol.Encode(
                     await _handler.SaveBrowserAsync(write, connectionId, cancellationToken).ConfigureAwait(false));
-
-            case ApproverMessageKind.BrowserCode when ApproverProtocol.TryDecode(frame, out BrowserCodeRequest? code):
-                return ApproverProtocol.Encode(
-                    await _handler.CodeBrowserAsync(code, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.BrowserHasCode when ApproverProtocol.TryDecode(frame, out BrowserHasCodeRequest? hasCode):
                 return ApproverProtocol.Encode(

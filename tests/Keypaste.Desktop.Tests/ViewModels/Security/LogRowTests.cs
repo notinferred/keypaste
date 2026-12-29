@@ -70,6 +70,21 @@ public sealed class LogRowTests
         Assert.Equal("Requested", LogRow.From(run, true, new UtcClock(_now), stopped: true).Action);
     }
 
+    /// <summary>A browser's fill or code the log then says was stopped was asked for, and nothing was filled.</summary>
+    [Theory]
+    [InlineData("fill", "Asked to fill a login")]
+    [InlineData("code", "Asked to fill a one-time code")]
+    public void A_fill_that_was_stopped_is_not_worded_as_one(string act, string words)
+    {
+        var fill = Entry("browser", "granted", "picked") with { Entry = "web/GitHub", Field = act, Request = "0000000000000001" };
+        var stop = fill with { Decision = "denied", Method = "vault-locked" };
+        var row = LogRow.From(fill, true, new UtcClock(_now), stopped: StoppedReads.In([fill, stop]).Contains(fill.Request));
+
+        Assert.StartsWith("Filled", Row(fill).Verb, StringComparison.Ordinal);
+        Assert.Equal((words, words), (row.Action, row.Verb.TrimEnd()));
+        Assert.Equal(words, Row(stop).Action);
+    }
+
     // Name both vaults so a set that used a file from another vault can be traced.
     [Fact]
     public void A_run_released_from_another_vault_than_the_one_asked_names_both()
