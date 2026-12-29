@@ -697,14 +697,17 @@ public sealed class RunToolTests : IDisposable
     public async Task ALockOnceTheCommandHasStarted_LetsItFinish()
     {
         var started = Path.Combine(WorkPath, "started");
+        var locked = Path.Combine(WorkPath, "locked");
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
         var client = await harness.StartAsync("--expose", "env/**");
 
-        var running = client.CallToolAsync(ToolText.RunToolName, Run("--touch", started, "--sleep", "1", "--print", "finished"), cancellationToken: Token).AsTask();
+        var running = client.CallToolAsync(ToolText.RunToolName, Run("--touch", started, "--wait-for", locked, "--print", "finished"), cancellationToken: Token).AsTask();
         await Eventually.HoldsAsync(() => File.Exists(started), TimeSpan.FromSeconds(30), "the command never started");
         Assert.NotEmpty(owner.Released);
         owner.Lock();
+        Assert.False(running.IsCompleted, "the command ended before the lock");
+        await File.WriteAllTextAsync(locked, string.Empty, Token);
         var result = await running;
 
         Assert.False(result.IsError, TextOf(result));

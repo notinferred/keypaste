@@ -282,7 +282,17 @@ public sealed class ItemChangeRequestTests : IDisposable
         var reply = await ChangeAsync(Change("work/github", change));
 
         Assert.Equal((AuditDecision.Granted, true), (reply.Decision, reply.Recorded));
-        Assert.True(Reopened(vault => vault.Tags(_github)?.Contains(ItemChangeRules.NeedsUpdateTag) ?? change == ItemChangeRules.MoveToRecycleBin));
+
+        if (change == ItemChangeRules.MoveToRecycleBin)
+        {
+            Assert.Null(Reopened(vault => vault.Find(_github)));
+            Assert.Single(Reopened(vault => vault.ReadRecycled()), row => row.Title == "github");
+        }
+        else
+        {
+            Assert.Contains(ItemChangeRules.NeedsUpdateTag, Reopened(vault => vault.Tags(_github))!);
+        }
+
         Assert.Equal("granted", Assert.Single(_log.Lines()).GetProperty("decision").GetString());
     }
 
