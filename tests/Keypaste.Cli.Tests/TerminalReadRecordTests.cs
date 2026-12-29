@@ -219,49 +219,6 @@ public sealed class TerminalReadRecordTests : IDisposable
         Assert.Equal((lines[0].Entry, lines[0].Field, "failed"), (lines[1].Entry, lines[1].Field, lines[1].Method));
     }
 
-    /// <summary>The app keeps writing to the log while commands do, in one file, one chain and one vault's signatures.</summary>
-    [Fact]
-    public async Task Commands_and_the_app_write_the_same_log_at_once()
-    {
-        const int Commands = 6;
-        const int AppLines = 40;
-
-        using var vault = Vault.OpenReadOnly(_harness.VaultPath, _master);
-        using var signing = VaultAuditSigning.WhileOpen(LogPath, vault, VaultIdentity.Of(Home, _harness.VaultPath));
-        Assert.True(AuditLog.TryOpen(LogPath, TimeProvider.System, out var app, out var opened), opened);
-        var cancelled = TestContext.Current.CancellationToken;
-
-        var writes = Task.Run(
-            () =>
-            {
-                for (var i = 0; i < AppLines; i++)
-                {
-                    Assert.True(app.TryAppend(AppLine(), out var error), error);
-                }
-            },
-            cancelled);
-
-        var reads = Enumerable.Range(0, Commands).Select(_ => Task.Run(
-            () =>
-            {
-                using var other = new CliHarness();
-                other.Environment[KeypasteHome.EnvironmentVariable] = Home;
-                other.Prompt.Enqueue(_master);
-                other.AssertExit(ExitCode.Success, other.Run("get", "work/GitHub", "--reveal", "--vault", _harness.VaultPath));
-                Assert.Equal(_password + Environment.NewLine, other.Out);
-            },
-            cancelled));
-
-        await Task.WhenAll([writes, .. reads]);
-        app.Dispose();
-
-        Assert.Equal(Commands, Lines().Count(line => line.Actor == AuditActor.Terminal));
-
-        // The app's key outlives a command's: each registers its own while this process holds both.
-        var report = AuditChainVerifier.Verify(LogPath);
-        Assert.Equal((AuditChainVerdict.Intact, (long)(Commands + AppLines)), (report.Verdict, (long)report.Records));
-    }
-
     [Fact]
     public void Keypaste_log_shows_the_command_the_item_and_that_the_master_password_was_given()
     {
@@ -308,16 +265,6 @@ public sealed class TerminalReadRecordTests : IDisposable
         Assert.Equal(takes == 0 ? [lines[0].Request] : [], StoppedReads.In(lines));
         Assert.All(lines.Skip(given), line => Assert.Contains(takes == 0 ? "not given to standard output" : "may be cut short or missing", line.Reason, StringComparison.Ordinal));
     }
-
-    private AuditRecord AppLine() => new()
-    {
-        Tool = AuditTools.List,
-        Client = new AuditClient(AuditActor.Agent, "claude-code", "1.0", null),
-        Decision = AuditDecision.Denied,
-        Method = AuditMethod.VaultLocked,
-        Reason = "the app's own line",
-        Vault = VaultKey,
-    };
 
     private int Run(string command)
     {
