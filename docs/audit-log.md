@@ -10,8 +10,9 @@ If the app can't log the decision, it refuses the release. The log omits the rel
 
 ## Limits of the log
 
-- A command that opens the vault itself can read without a record. Some [browser checks](browser-fill.md#limits) also leave no line.
-- A lock or reload can stop a read already logged as `granted`. A `denied` line with the same `request` then follows, unless it couldn't be written.
+- A command that opens the vault itself can list names without a record. Some [browser checks](browser-fill.md#limits) also leave no line.
+- A lock or reload can stop a read, a run or a browser's fill already logged as `granted`. A `denied` line with the same `request` then follows, unless it couldn't be written.
+- A command can fail to give a value it logged. A second line, `granted` with the method `failed`, then says it may have been given.
 - A reply can be lost after logging. A change is logged before the save, which can still fail.
 - The bridge records its own refusals and calls the app hasn't confirmed. If the app writes a refusal and the bridge can't confirm it, both can log the same wait.
 - If the app reports a failed write, the bridge tries to record `failed`. If the app confirms a write in progress but gives no result within two seconds, the bridge refuses the request and leaves the write to the app. A late line carries the time of writing.
@@ -98,6 +99,7 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `method` | Meaning |
 |---|---|
 | `prompt` | You answered |
+| `master-password` | A command opened the vault itself, asking nobody |
 | `picked` | A login or code you chose, or the only matching login filled directly at your request |
 | `continued` | A password or one-time code filled on the same site within two minutes of the last fill, at your request from the field icon, shortcut or browser menu |
 | `saved-unasked` | A new login saved automatically after the page showed that sign-up or sign-in worked. Activity calls this Saved by itself. |

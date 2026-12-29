@@ -243,7 +243,7 @@ public sealed class MessageFramerTests
 
         foreach (var reply in releases)
         {
-            await framer.WriteAsync(ApproverProtocol.Encode(reply), Token);
+            await framer.WriteAsync(Sent.Frame(reply), Token);
         }
     }
 

@@ -219,6 +219,7 @@ internal sealed class AttachRequestFrame(AttachRequest request)
     public bool HearsPlaces => true;
 
     public bool? HandsOver => request.HandsOver ? true : null;
+    public bool? HandsOverAll => request.HandsOverAll ? true : null;
 }
 
 internal sealed class AttachReplyFrame(AttachReply reply)
@@ -233,6 +234,7 @@ internal sealed class AttachReplyFrame(AttachReply reply)
     public IReadOnlyList<string>? BrowserFeatures => reply.BrowserFeatures;
     public IReadOnlyList<string>? Edits => reply.Edits;
     public bool? HandsOver => reply.HandsOver ? true : null;
+    public bool? HandsOverAll => reply.HandsOverAll ? true : null;
     public string? Older => reply.Older switch { OlderSide.App => "app", OlderSide.Caller => "caller", _ => null };
 }
 
@@ -298,6 +300,7 @@ internal sealed class SetReplyFrame(SetReply reply)
     public string Reason => reply.Reason;
     public string? Session => reply.Session;
     public bool Recorded => reply.Recorded;
+    public string? Release => reply.HandOver;
     public IEnumerable<SetFieldRow> Fields => reply.Fields.Select(released => new SetFieldRow(released));
 }
 
@@ -425,6 +428,7 @@ internal sealed class RunReplyFrame(RunReply reply)
     public IReadOnlyList<string>? Expired => reply.Expired.Count > 0 ? reply.Expired : null;
     public string? Session => reply.Session;
     public bool Recorded => reply.Recorded;
+    public string? Release => reply.HandOver;
     public IEnumerable<ProblemRow> Problems => ProblemRow.Of(reply.Set);
     public IEnumerable<VariableRow>? Variables => VariableRow.Of(reply.Set);
     public IEnumerable<VariableRow>? Fills => VariableRow.FillsOf(reply.Set);

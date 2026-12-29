@@ -135,6 +135,9 @@ public sealed record AttachRequest(string Vault)
 
     /// <summary>Whether this caller is of a version that asks again before an agent gets a value, as every one since that check is; an older one is given none.</summary>
     public bool HandsOver { get; init; } = true;
+
+    /// <summary>Whether it asks again before every value, a set's and a run's too; 1.1.1 asked only about a value given alone, so it is given no set and no run.</summary>
+    public bool HandsOverAll { get; init; } = true;
 }
 
 /// <summary>The session a connection is now attached to, or why it is not attached.</summary>
@@ -169,6 +172,9 @@ public sealed record AttachReply(string? Session, AuditMethod? Refusal, string R
 
     /// <summary>Whether this owner answers a bridge that asks again before its agent gets a value (<see cref="Requests.HandOverRequest"/>); false from an older one, whose values a bridge does not ask for.</summary>
     public bool HandsOver { get; init; }
+
+    /// <summary>Whether it answers that about a set and a run too; false from an older one, which a bridge asks for neither.</summary>
+    public bool HandsOverAll { get; init; }
 
     /// <summary>For a refusal because the two speak different versions, which side is the older one; otherwise null.</summary>
     public OlderSide? Older { get; init; }

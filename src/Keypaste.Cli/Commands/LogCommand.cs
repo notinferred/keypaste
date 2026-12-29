@@ -91,15 +91,6 @@ internal static class LogCommand
             return CouldNotRead(readError);
         }
 
-        var shown = new List<AuditEntry>(entries.Count);
-        foreach (var entry in entries)
-        {
-            if (wanted(entry))
-            {
-                shown.Add(entry);
-            }
-        }
-
         log.Position = 0;
         var report = AuditChainVerifier.Verify(log, path);
 
@@ -113,6 +104,9 @@ internal static class LogCommand
         }
 
         Alarm(report, context);
+
+        entries = FailedGivings.Fold(entries, report.Unverified);
+        var shown = entries.Where(wanted).ToList();
 
         if (json)
         {

@@ -70,7 +70,7 @@
 
 ## Activity
 
-<a name="t-10"></a><a name="t-10--the-approver-channel"></a><a name="t-16"></a><a name="t-16--the-audit-vocabulary-is-the-only-evidence-a-person-was-involved"></a><a name="t-53"></a><a name="t-53--what-two-items-of-one-name-did-is-recorded-under-the-name-they-share"></a>Check item IDs and who decided. <a name="t-6"></a><a name="t-6--unlogged-access"></a>Direct commands can go unlogged. A recorded change can fail to save, and interrupted waits can leave missing or duplicate refusals.
+<a name="t-10"></a><a name="t-10--the-approver-channel"></a><a name="t-16"></a><a name="t-16--the-audit-vocabulary-is-the-only-evidence-a-person-was-involved"></a><a name="t-53"></a><a name="t-53--what-two-items-of-one-name-did-is-recorded-under-the-name-they-share"></a>Check item IDs and who decided. <a name="t-6"></a><a name="t-6--unlogged-access"></a>Direct commands can list names unlogged. A recorded change can fail to save, and interrupted waits can leave missing or duplicate refusals.
 
 <a name="t-5"></a><a name="t-5--audit-log-tampering"></a>Anyone with write access can remove entries since the last verified checkpoint. [Verify against a separately saved hash](docs/audit-log.md#check-it-has-not-been-edited) (T-5).
 

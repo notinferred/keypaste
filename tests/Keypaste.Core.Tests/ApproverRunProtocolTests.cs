@@ -76,7 +76,7 @@ public sealed class ApproverRunProtocolTests
             Session = "session-one",
         };
 
-        var frame = ApproverProtocol.Encode(reply);
+        var frame = Sent.Frame(reply);
 
         Assert.True(ApproverProtocol.TryDecode(frame, out RunReply? decoded));
         Assert.Equal(EnvOutcome.Resolved, decoded.Set.Outcome);
@@ -96,7 +96,7 @@ public sealed class ApproverRunProtocolTests
             "staging",
             fills: [new EnvVariable("DATABASE_URL", _sentinel)]);
 
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new RunReply(set, AuditMethod.Prompt, "ok")), out RunReply? decoded));
+        Assert.True(ApproverProtocol.TryDecode(Sent.Frame(new RunReply(set, AuditMethod.Prompt, "ok")), out RunReply? decoded));
         Assert.Equal([new EnvVariable("DATABASE_URL", _sentinel)], decoded.Set.Fills);
         Assert.DoesNotContain(_sentinel, decoded.ToString(), StringComparison.Ordinal);
     }
@@ -108,7 +108,7 @@ public sealed class ApproverRunProtocolTests
         var set = EnvResolved.Released("acme-api", [new EnvVariable("DEPLOY_KEY", "U0VOVElORUw=") { IsFile = true }, new EnvVariable("PORT", "5432")]);
         const string released = """{"kind":"run","project":"p","profile":"dev","outcome":0,"reason":"ok","method":5,"entries":[],"problems":[],"variables":[{"key":"A","value":"eA==","file":""";
 
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new RunReply(set, AuditMethod.Prompt, "ok")), out RunReply? decoded));
+        Assert.True(ApproverProtocol.TryDecode(Sent.Frame(new RunReply(set, AuditMethod.Prompt, "ok")), out RunReply? decoded));
         Assert.Equal([true, false], decoded.Set.Variables.Select(variable => variable.IsFile));
         Assert.True(Decodes(released + "true}]}"));
         Assert.False(Decodes(released + "false}]}"));
@@ -167,7 +167,7 @@ public sealed class ApproverRunProtocolTests
     public void AnOversizedReply_IsTooLarge_AndUndeliverable()
     {
         var huge = EnvResolved.Released("acme-api", [new EnvVariable("BLOB", new string('v', MessageFramer.MaximumPayloadBytes))]);
-        var frame = ApproverProtocol.Encode(new RunReply(huge, AuditMethod.Prompt, "approved"));
+        var frame = Sent.Frame(new RunReply(huge, AuditMethod.Prompt, "approved"));
 
         Assert.True(frame.Length <= MessageFramer.MaximumPayloadBytes);
         Assert.True(ApproverProtocol.TryDecode(frame, out RunReply? decoded));

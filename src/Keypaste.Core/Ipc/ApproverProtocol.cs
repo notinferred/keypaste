@@ -225,7 +225,7 @@ public static partial class ApproverProtocol
     /// <see cref="UndeliverableReason"/>'s sentence would put one untrue record in place of another.
     /// </para>
     /// </remarks>
-    public static byte[] Encode(CredentialReply reply)
+    private static byte[] Encode(CredentialReply reply)
     {
         ArgumentNullException.ThrowIfNull(reply);
 
@@ -647,6 +647,7 @@ public static partial class ApproverProtocol
                 Browser = browser,
                 Waited = TimeSpan.FromSeconds(waited),
                 HandsOver = TrueOnly(root, "hands_over"),
+                HandsOverAll = TrueOnly(root, "hands_over_all"),
             };
 
             return true;
@@ -720,6 +721,7 @@ public static partial class ApproverProtocol
                 BrowserFeatures = features is null ? null : [.. BrowserFeatures.All.Where(feature => features.Contains(feature, StringComparer.Ordinal))],
                 Edits = edits is null ? null : [.. edits.Where(edit => EditWords.Contains(edit, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal)],
                 HandsOver = !refused && TrueOnly(root, "hands_over"),
+                HandsOverAll = !refused && TrueOnly(root, "hands_over_all"),
                 Older = Optional(root, "older") switch { _olderApp => OlderSide.App, _olderCaller => OlderSide.Caller, _ => null },
             };
 
@@ -1613,7 +1615,7 @@ public static partial class ApproverProtocol
     /// A set that will not fit is refused whole, never trimmed, and recorded as undeliverable under
     /// the authority it had, as a credential that will not fit is.
     /// </remarks>
-    public static byte[] Encode(RunReply reply)
+    private static byte[] Encode(RunReply reply)
     {
         ArgumentNullException.ThrowIfNull(reply);
 
@@ -1719,6 +1721,7 @@ public static partial class ApproverProtocol
                 Entries = entries,
                 LeftOut = leftOut,
                 Expired = expired,
+                HandOver = outcome == EnvOutcome.Resolved ? Optional(root, "release") : null,
                 Session = Optional(root, "session"),
                 Recorded = TrueOnly(root, "recorded"),
             };

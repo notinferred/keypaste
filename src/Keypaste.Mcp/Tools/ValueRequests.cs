@@ -12,9 +12,9 @@ internal abstract class ReadRequest(string reason) : AgentRequest
     protected string Reason { get; } = reason;
 
     /// <summary>The answer that gives a value once the owner says again that it may; one it can't be asked about gives nothing.</summary>
-    protected static Verdict Giving(Verdict answered, HandOver? handOver, GivenValue given) => handOver is null
+    protected static Verdict Giving(Verdict answered, HandOver? handOver, params IReadOnlyList<GivenValue> given) => handOver is null
         ? answered with { Method = AuditMethod.Failed, Reason = "the app gave a value with no way to ask about it again", AppOwnsLine = false }
-        : answered with { Answer = ToolResults.Allowed([given]), HandOver = handOver };
+        : answered with { Answer = ToolResults.Allowed(given), HandOver = handOver };
 
     protected static ValueTask LetGoAsync(HandOver? handOver) => handOver?.DropAsync() ?? ValueTask.CompletedTask;
 
@@ -184,7 +184,7 @@ internal sealed class SetAsk(Asker asker, IReadOnlyList<KeyAddress> addresses, s
             _items = [.. addresses.Select(address => address.Key is { } key ? new SetItem(held.Handles[key], key.Key) : new SetItem(address.Item, address.Field))];
         }
 
-        var (reply, outcome, refusal) = await route.Connection.RequestSetAsync(
+        var exchange = await route.Connection.RequestSetAsync(
             new SetRequest
             {
                 Items = _items,
@@ -196,9 +196,12 @@ internal sealed class SetAsk(Asker asker, IReadOnlyList<KeyAddress> addresses, s
                 Waits = asker.Waits,
             },
             cancellationToken).ConfigureAwait(false);
+        var (reply, outcome, refusal) = exchange;
 
         if (Unanswered(route, outcome, refusal, reply is null ? null : (reply.Recorded, reply.Session), keepsLate: false, cancellationToken) is { } unanswered)
         {
+            await LetGoAsync(exchange.HandOver).ConfigureAwait(false);
+
             // An app from before the person could allow more than the default drops such a request unread.
             return outcome == ApproverOutcome.Failed && reply is null && unanswered is { Method: AuditMethod.Failed, Refusal: null } && _items.Count > SetRequestRules.DefaultFields
                 ? unanswered with { Refusal = ToolText.ManyUnanswered }
@@ -211,13 +214,16 @@ internal sealed class SetAsk(Asker asker, IReadOnlyList<KeyAddress> addresses, s
         }
 
         // A grant must carry exactly the fields asked, each with a value; one this bridge refuses is not the owner's line for it.
-        return reply.Fields.Count != _items.Count || reply.Fields.Any(field => field.Value.Length == 0)
-            ? new Verdict(AuditMethod.Failed, reply.Reason, Session: reply.Session)
-            : new Verdict(reply.Method, reply.Reason, Session: reply.Session)
-            {
-                AppOwnsLine = true,
-                Answer = ToolResults.Allowed([.. reply.Fields.Select((field, at) => new GivenValue(addresses[at], field.Value, field.CodeSeconds))]),
-            };
+        if (reply.Fields.Count != _items.Count || reply.Fields.Any(field => field.Value.Length == 0))
+        {
+            await LetGoAsync(exchange.HandOver).ConfigureAwait(false);
+            return new Verdict(AuditMethod.Failed, reply.Reason, Session: reply.Session);
+        }
+
+        return Giving(
+            new Verdict(reply.Method, reply.Reason, Session: reply.Session) { AppOwnsLine = true },
+            exchange.HandOver,
+            [.. reply.Fields.Select((field, at) => new GivenValue(addresses[at], field.Value, field.CodeSeconds))]);
     }
 
     internal override AuditRecord Line(Verdict verdict, string? vaultKey) =>

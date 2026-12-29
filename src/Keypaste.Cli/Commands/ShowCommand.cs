@@ -28,7 +28,7 @@ internal static class ShowCommand
     };
 
     /// <summary>One field as shown: its name in the vault, its label, whether it is custom, its type and what that type gives this terminal, and its value when read.</summary>
-    private sealed record ShownField(string Name, string Label, EntryField? Custom, FieldType Type, ReleaseForm Release, string? Value);
+    private sealed record ShownField(string Name, string Label, EntryField? Custom, FieldType Type, ReleaseForm Release, VaultValue<string>? Value);
 
     private static int Execute(ParseResult line, CliContext context)
     {
@@ -55,16 +55,34 @@ internal static class ShowCommand
             var fields = Fields(vault, entry, reveal, context);
             var attachments = vault.Attachments(name) ?? [];
 
-            if (json)
+            if (GivenRecord.Write(context, "keypaste show", vault, GivenRecord.ToOutput, [.. fields.Select(field => field.Value).OfType<VaultValue<string>>()]) is not { } record)
             {
-                WriteJson(context, entry, tags, fields, attachments);
-            }
-            else
-            {
-                WriteText(context, entry, tags, fields, attachments, reveal);
+                return ExitCode.InternalError;
             }
 
-            return ExitCode.Success;
+            IReadOnlyList<string> notes = [];
+
+            var exit = record.Print(output =>
+            {
+                if (json)
+                {
+                    WriteJson(output, entry, tags, fields, record, attachments);
+                }
+                else
+                {
+                    notes = WriteText(output, context, entry, tags, fields, record, attachments, reveal);
+                }
+            });
+
+            if (exit == ExitCode.Success)
+            {
+                foreach (var note in notes)
+                {
+                    context.Stderr.WriteLine(note);
+                }
+            }
+
+            return exit;
         });
     }
 
@@ -75,19 +93,13 @@ internal static class ShowCommand
     /// </remarks>
     private static List<ShownField> Fields(Vault vault, VaultEntry entry, bool reveal, CliContext context)
     {
-        (string Name, string Label, string Value)[] standard =
-        [
-            ("username", "username", entry.Username),
-            ("password", "password", entry.Password),
-            ("url", "URL", entry.Url),
-            ("notes", "notes", entry.Notes),
-        ];
+        (string Name, string Label)[] standard = [("username", "username"), ("password", "password"), ("url", "URL"), ("notes", "notes")];
 
         var name = EntryName.Of(entry);
 
         static ReleaseForm Release(FieldType type) => FieldTypes.Of(type).Release;
 
-        ShownField Standard(string field, string label, string? value)
+        ShownField Standard(string field, string label, VaultValue<string>? value)
         {
             // totp names the item's current code.
             var type = FieldTypes.OfRequest(field, entry.Kind, stored: null, isProtected: false);
@@ -103,7 +115,7 @@ internal static class ShowCommand
             }
 
             var release = followed.Refusal is null ? Release(followed.Type) : ReleaseForm.Never;
-            var value = reveal ? FieldRelease.ForTerminal(followed, context.Clock.GetUtcNow(), out _) : null;
+            var value = reveal ? VaultValues.Followed(followed, name, field, context.Clock, out _) : null;
             return new ShownField(field, label, custom, FieldType.Reference, value is null && reveal ? ReleaseForm.Never : release, value);
         }
 
@@ -117,34 +129,31 @@ internal static class ShowCommand
         return
         [
             .. standard
-                .Where(field => field.Value.Length > 0)
-                .Select(field => (FieldReferences.IsReference(field.Value) ? Referred(field.Name, field.Label, null) : null) ?? Standard(field.Name, field.Label, reveal ? field.Value : null)),
+                .Select(field => (field.Name, field.Label, Value: VaultValues.Standard(entry, field.Name)))
+                .Where(field => field.Value is not null)
+                .Select(field => (VaultValues.IsReference(entry, field.Name) ? Referred(field.Name, field.Label, null) : null) ?? Standard(field.Name, field.Label, reveal ? field.Value : null)),
             .. vault.MayHoldTotp(name) ? [Standard(CredentialFields.Totp, CredentialFields.Totp, null)] : Array.Empty<ShownField>(),
             .. (vault.Fields(name) ?? []).Select(field => Referred(field.Name, field.Name, field) ?? Custom(field)),
         ];
     }
 
     /// <summary>A custom field as its type releases it: its value, a one-time code's current code, or nothing for a type that never leaves.</summary>
-    private static string? Revealed(Vault vault, EntryName name, string field, FieldType type, ReleaseForm release, CliContext context)
+    private static VaultValue<string>? Revealed(Vault vault, EntryName name, string field, FieldType type, ReleaseForm release, CliContext context)
     {
         switch (release)
         {
             case ReleaseForm.CurrentCode:
-                using (var spec = vault.ReadFieldTotp(name, field, out _))
-                {
-                    return spec?.Code(context.Clock).Value;
-                }
-
+                return VaultValues.Code(vault, name, field, context.Clock, out _);
             case ReleaseForm.Value when type != FieldType.Reference:
-                return vault.ReadField(name, field);
+                return VaultValues.Custom(vault, name, field);
             default:
                 return null;
         }
     }
 
-    private static void WriteJson(CliContext context, VaultEntry entry, IReadOnlyList<string> tags, List<ShownField> fields, IReadOnlyList<EntryAttachment> attachments)
+    private static void WriteJson(TextWriter output, VaultEntry entry, IReadOnlyList<string> tags, List<ShownField> fields, GivenRecord record, IReadOnlyList<EntryAttachment> attachments)
     {
-        CliJson.WriteObject(context.Stdout, writer =>
+        CliJson.WriteObject(output, writer =>
         {
             writer.WriteString("path", entry.Path);
             writer.WriteString("group", entry.GroupPath);
@@ -174,7 +183,7 @@ internal static class ShowCommand
 
                 if (field.Value is { } value)
                 {
-                    writer.WriteString("value", value);
+                    writer.WriteString("value", value.GivenBy(record));
                 }
 
                 writer.WriteEndObject();
@@ -197,9 +206,9 @@ internal static class ShowCommand
         });
     }
 
-    private static void WriteText(CliContext context, VaultEntry entry, IReadOnlyList<string> tags, List<ShownField> fields, IReadOnlyList<EntryAttachment> attachments, bool reveal)
+    /// <returns>What standard error is told once all of it is out.</returns>
+    private static List<string> WriteText(TextWriter writer, CliContext context, VaultEntry entry, IReadOnlyList<string> tags, List<ShownField> fields, GivenRecord record, IReadOnlyList<EntryAttachment> attachments, bool reveal)
     {
-        var writer = context.Stdout;
         var style = context.ConsoleStyle;
 
         var (shownPath, namesAltered) = ListCommand.Safe(entry.Path);
@@ -209,7 +218,7 @@ internal static class ShowCommand
         {
             var shownTags = tags.Select(tag => EntryNameSanitizer.Sanitize(tag)).ToList();
             namesAltered |= shownTags.Any(tag => tag.WasAltered);
-            writer.WriteLine($"{style.Paint(writer, Tone.Muted, "tags:")} {string.Join(", ", shownTags.Select(tag => tag.Text))}");
+            writer.WriteLine($"{style.Paint(context.Stdout, Tone.Muted, "tags:")} {string.Join(", ", shownTags.Select(tag => tag.Text))}");
         }
 
         var labels = fields.Select(field => field.Custom is null ? new SanitizedName(field.Label, false) : EntryNameSanitizer.Sanitize(field.Label)).ToList();
@@ -223,7 +232,7 @@ internal static class ShowCommand
         {
             var lines = new[] { _mask };
 
-            if (fields[i].Value is { } value)
+            if (fields[i].Value?.GivenBy(record) is { } value)
             {
                 var shown = DisplayTextSanitizer.Sanitize(value, Math.Max(value.Length, 1));
                 valuesAltered |= shown.WasAltered;
@@ -231,7 +240,7 @@ internal static class ShowCommand
             }
 
             var flags = fields[i].Custom is { } custom
-                ? "  " + style.Paint(writer, Tone.Muted, FieldTypes.Word(fields[i].Type) + (custom.IsTypeGuessed ? ", guessed" : string.Empty) + (custom.IsReadOnly ? ", read-only" : string.Empty))
+                ? "  " + style.Paint(context.Stdout, Tone.Muted, FieldTypes.Word(fields[i].Type) + (custom.IsTypeGuessed ? ", guessed" : string.Empty) + (custom.IsReadOnly ? ", read-only" : string.Empty))
                 : string.Empty;
 
             writer.WriteLine($"  {labels[i].Text.PadRight(width)}  {lines[0]}{(lines.Length == 1 ? flags : string.Empty)}");
@@ -248,7 +257,7 @@ internal static class ShowCommand
             namesAltered |= shownAttachments.Any(attachment => attachment.WasAltered);
             var attachmentWidth = shownAttachments.Max(attachment => attachment.Text.Length);
 
-            writer.WriteLine(style.Paint(writer, Tone.Muted, "attachments:"));
+            writer.WriteLine(style.Paint(context.Stdout, Tone.Muted, "attachments:"));
 
             for (var i = 0; i < attachments.Count; i++)
             {
@@ -256,24 +265,28 @@ internal static class ShowCommand
             }
         }
 
+        var notes = new List<string>();
+
         if (namesAltered)
         {
-            context.Stderr.WriteLine("note: a displayed name is not what the vault holds. Use --json to see it.");
+            notes.Add("note: a displayed name is not what the vault holds. Use --json to see it.");
         }
 
         if (valuesAltered)
         {
-            context.Stderr.WriteLine("note: a displayed value is not what the vault holds. Use --json --reveal to see it.");
+            notes.Add("note: a displayed value is not what the vault holds. Use --json --reveal to see it.");
         }
 
         if (!reveal && fields.Count > 0)
         {
-            context.Stderr.WriteLine(style.Paint(context.Stderr, Tone.Muted, "values are hidden; --reveal prints them"));
+            notes.Add(style.Paint(context.Stderr, Tone.Muted, "values are hidden; --reveal prints them"));
         }
 
         if (fields.Any(field => field.Custom is null && field.Name == CredentialFields.Totp))
         {
-            context.Stderr.WriteLine(style.Paint(context.Stderr, Tone.Muted, $"keypaste get {shownPath} totp gives the current one-time code"));
+            notes.Add(style.Paint(context.Stderr, Tone.Muted, $"keypaste get {shownPath} totp gives the current one-time code"));
         }
+
+        return notes;
     }
 }

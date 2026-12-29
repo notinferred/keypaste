@@ -57,4 +57,8 @@ public sealed record VaultEntry
     /// <c>keepassxc-cli show</c>.
     /// </summary>
     public string Path => GroupPath.Length == 0 ? Title : GroupPath + "/" + Title;
+
+    /// <summary>Where it is.</summary>
+    /// <returns>Never a value.</returns>
+    public override string ToString() => Path;
 }

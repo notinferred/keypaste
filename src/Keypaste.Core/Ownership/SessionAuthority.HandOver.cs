@@ -15,6 +15,21 @@ public sealed partial class SessionAuthority
     // Each connection's last release, without its value. A connection carries one exchange at a time, so it never holds two.
     private readonly ConcurrentDictionary<string, (Release Release, long Since)> _handingOver = new(StringComparer.Ordinal);
 
+    /// <summary>Whether a connection's bridge asks again before its agent gets a value: one given alone, or one of a set's or a run's.</summary>
+    private bool AsksAgain(string connectionId, bool alone) =>
+        _attached.TryGetValue(connectionId, out var bridge) && (alone ? bridge.HandsOver : bridge.HandsOverAll);
+
+    /// <summary>Lets a release that is in the log start, and its bridge ask about it.</summary>
+    /// <param name="release">The release.</param>
+    /// <param name="connectionId">The connection its values go to.</param>
+    /// <param name="given">Called as the agent is about to be given the values.</param>
+    /// <param name="unsent">The line that says they went no further, from why.</param>
+    private void Leaves(Release release, string connectionId, Action given, Func<AuditMethod, string, AuditRecord> unsent)
+    {
+        release.Recorded(_recorder, given, unsent);
+        _handingOver[connectionId] = (release, _clock.GetTimestamp());
+    }
+
     /// <inheritdoc/>
     public ValueTask<HandOverReply> HandOverAsync(HandOverRequest request, string connectionId, CancellationToken cancellationToken)
     {

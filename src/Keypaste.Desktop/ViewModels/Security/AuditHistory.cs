@@ -65,13 +65,16 @@ internal sealed record AuditHistory(AuditReadKind Kind, string Error)
 
         var kind = report.Verdict == AuditChainVerdict.Broken ? AuditReadKind.Broken : AuditReadKind.Intact;
 
+        var edited = report.Findings.Where(finding => finding.IsBreak).Select(finding => finding.Line).ToHashSet();
+        entries = FailedGivings.Fold(entries, report.Unverified, edited, report.UnsignedLines, report.AfterUncleanStop);
+
         return new AuditHistory(kind, string.Empty)
         {
             Entries = entries,
             Total = entries.Count,
             Unreadable = unreadable,
             Unverified = report.Unverified,
-            Edited = report.Findings.Where(finding => finding.IsBreak).Select(finding => finding.Line).ToHashSet(),
+            Edited = edited,
             Unsigned = report.UnsignedLines,
             AfterUncleanStop = report.AfterUncleanStop,
             Anchor = report.AnchorCheck,

@@ -1062,6 +1062,8 @@ public sealed class SessionBrowsers : IBrowserRequests
 
     private BrowserFillReply Release(BrowserReleaseRequest request, BrowserIdentity browser)
     {
+        var through = (_lifetime, _lifetime.Waiting);
+
         if (_unlockedFor(_lifetime) is null)
         {
             return new BrowserFillReply(BrowserOutcome.Locked, "the vault is locked");
@@ -1106,11 +1108,11 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         foreach (var vault in Serving())
         {
-            var waiting = vault._lifetime.Waiting;
+            var release = new Release(vault._lifetime, vault._lifetime.Waiting) { Through = through };
 
             if (vault.Holds(lookup, request.Uuid, out var read))
             {
-                return vault.ReleaseOwn(lookup, read, new Fill(request.Uuid, parts, continuing, top) { EmailOnly = request.EmailOnly }, pairing, browser, waiting);
+                return vault.ReleaseOwn(lookup, read, new Fill(request.Uuid, parts, continuing, top) { EmailOnly = request.EmailOnly }, pairing, browser, release);
             }
         }
 
@@ -1368,7 +1370,20 @@ public sealed class SessionBrowsers : IBrowserRequests
         using var value = new SecretBuffer();
         Make(SecretRecipe.For(recipe), value);
         var (kept, refusal) = Keep(value, browser, pairing.Id, origin, source);
-        return kept is null ? refusal! : new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = new string(value.Value), Generated = kept };
+
+        if (kept is null)
+        {
+            return refusal!;
+        }
+
+        // Its wait begins once it is kept, since keeping it can merge another program's save, which withdraws what waited before.
+        var release = new Release(_lifetime, _lifetime.Waiting);
+        release.Recorded(
+            _recorder,
+            given: static () => { },
+            unsent: (stop, why) => ItemLine(browser, pairing.Id, BrowserAct.Generate, null, origin, AuditDecision.Denied, stop, why),
+            endsSent: true);
+        return new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = new string(value.Value), Generated = kept, Release = release };
     }
 
     /// <summary>Generates a password keypaste would also save, since chance can spell what it refuses, such as <c>%word%</c>. A page whose rules leave hardly anything else gets the last try.</summary>
@@ -1385,6 +1400,7 @@ public sealed class SessionBrowsers : IBrowserRequests
     private BrowserGenerateReply Hold(BrowserGenerateRequest request, BrowserIdentity browser, string pairing, string host, string origin)
     {
         var now = _clock.GetUtcNow();
+        var release = new Release(_lifetime, _lifetime.Waiting);
 
         if (!_pairings.TryHold(pairing, now))
         {
@@ -1406,12 +1422,14 @@ public sealed class SessionBrowsers : IBrowserRequests
         var held = new HeldPassword(Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)), pairing, origin, _vault.Key, source, new SecretBuffer(), now);
 #pragma warning restore CA2000
         Make(recipe, held.Value);
+        release.HeldUnrecorded();
         var reply = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty)
         {
             Password = new string(held.Value.Value),
             Generated = held.Id,
             Bits = PasswordStrength.EstimateBits(held.Value.Value, recipe),
             Limits = limits,
+            Release = release,
         };
         _pairings.Hold(held, _clock);
 
@@ -1656,6 +1674,8 @@ public sealed class SessionBrowsers : IBrowserRequests
 
     private BrowserCodeReply Code(BrowserCodeRequest request, BrowserIdentity browser)
     {
+        var through = (_lifetime, _lifetime.Waiting);
+
         if (!TryAdmit(request.Pairing, request.IdentificationKey, browser, out var pairing, out var outcome, out var reason))
         {
             return new BrowserCodeReply(outcome, reason);
@@ -1687,11 +1707,11 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         foreach (var vault in Serving())
         {
-            var waiting = vault._lifetime.Waiting;
+            var release = new Release(vault._lifetime, vault._lifetime.Waiting) { Through = through };
 
             if (vault.Holds(lookup, request.Uuid, out var read))
             {
-                return vault.CodeOwn(lookup, read, new Fill(request.Uuid, LoginParts.Totp, continuing, top), pairing, browser, waiting);
+                return vault.CodeOwn(lookup, read, new Fill(request.Uuid, LoginParts.Totp, continuing, top), pairing, browser, release);
             }
         }
 
@@ -1704,7 +1724,7 @@ public sealed class SessionBrowsers : IBrowserRequests
         Fill fill,
         BrowserPairing pairing,
         BrowserIdentity browser,
-        CancellationToken waiting)
+        Release release)
     {
         var origin = lookup.Page.ToString();
 
@@ -1746,11 +1766,10 @@ public sealed class SessionBrowsers : IBrowserRequests
             return RefuseCode(browser, pairing.Id, AuditMethod.OutOfScope, "the fill it continues was continued already", origin, item.Name);
         }
 
-        if (!_lifetime.TryCommitAfter(waiting))
+        if (!release.Stands)
         {
-            return _lifetime.IsLive
-                ? RefuseCode(browser, pairing.Id, AuditMethod.VaultChanged, $"{_lifetime.WithdrawnBecause} before the code was filled", origin, item.Name)
-                : new BrowserCodeReply(BrowserOutcome.Locked, "the vault was locked before the code was filled");
+            var (stop, why) = release.StoppedBefore("the code was filled");
+            return stop == AuditMethod.VaultLocked ? new BrowserCodeReply(BrowserOutcome.Locked, why) : RefuseCode(browser, pairing.Id, stop, why, origin, item.Name);
         }
 
         var (method, reason) = Granted(fill, "filled the one-time code of the login the person picked in the page's list", fill.Continuing is null ? string.Empty : ", its one-time code");
@@ -1760,15 +1779,14 @@ public sealed class SessionBrowsers : IBrowserRequests
             return new BrowserCodeReply(BrowserOutcome.Refused, LoggedWrite.Unrecorded.Replace("changed", "filled", StringComparison.Ordinal));
         }
 
-        if (fill.Continuing is null)
-        {
-            _pairings.Continue(pairing.Id, next);
-        }
-
-        _pairings.Used(pairing.Id, now);
-        _narrate?.Invoke($"filled a one-time code on {origin} for {pairing.Id}");
+        release.Recorded(
+            _recorder,
+            given: () => Filled(pairing, fill, next, $"filled a one-time code on {origin} for {pairing.Id}"),
+            unsent: (stop, why) => ItemLine(browser, pairing.Id, BrowserAct.Code, item.Name, origin, AuditDecision.Denied, stop, why),
+            endsSent: true);
         return new BrowserCodeReply(BrowserOutcome.Done, string.Empty)
         {
+            Release = release,
             Code = code,
             ContinueSite = next?.Site ?? string.Empty,
             ContinueSeconds = next is null ? 0 : (int)ContinuedFill.Window.TotalSeconds,
@@ -2531,7 +2549,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 
     /// <summary>
     /// Releases one of this vault's logins at the person's pick in the page's list, from the match <see cref="Holds"/> read after
-    /// <paramref name="waiting"/>; reading the login by its UUID checks the file again before it is released.
+    /// <paramref name="release"/> began; reading the login by its UUID checks the file again before it is released.
     /// </summary>
     private BrowserFillReply ReleaseOwn(
         LoginLookup lookup,
@@ -2539,7 +2557,7 @@ public sealed class SessionBrowsers : IBrowserRequests
         Fill fill,
         BrowserPairing pairing,
         BrowserIdentity browser,
-        CancellationToken waiting)
+        Release release)
     {
         var origin = lookup.Page.ToString();
 
@@ -2593,24 +2611,38 @@ public sealed class SessionBrowsers : IBrowserRequests
             return Refuse(browser, pairing.Id, AuditMethod.OutOfScope, "the fill it continues was continued already", origin, item: item.Name);
         }
 
-        if (!_lifetime.TryCommitAfter(waiting))
+        if (!release.Stands)
         {
-            return _lifetime.IsLive
-                ? Refuse(browser, pairing.Id, AuditMethod.VaultChanged, $"{_lifetime.WithdrawnBecause} before the login was filled", origin, item: item.Name)
-                : Refuse(browser, pairing.Id, AuditMethod.VaultLocked, "the vault was locked before the login was filled", origin, BrowserOutcome.Locked, item.Name);
+            var (stop, why) = release.StoppedBefore("the login was filled");
+            return Refuse(browser, pairing.Id, stop, why, origin, SessionAuthority.BrowserRefusal(stop), item.Name);
         }
 
+        var parts = email is null && fill.Parts == (LoginParts.Username | LoginParts.Password) ? string.Empty : $", its {ContinuedFill.Described(fill.Parts, email is not null)}";
+        var (method, reason) = Granted(fill, "the person picked it in the page's list", parts);
+        var recorded = _recorder.Recorded(reply with { Release = release }, [FillLine(browser, pairing.Id, item.Name, origin, AuditDecision.Granted, method, reason)]);
+
+        if (recorded.Release is not null)
+        {
+            release.Recorded(
+                _recorder,
+                given: () => Filled(pairing, fill, next, $"filled a login on {origin} for {pairing.Id}"),
+                unsent: (stop, why) => FillLine(browser, pairing.Id, item.Name, origin, AuditDecision.Denied, stop, why),
+                endsSent: true);
+        }
+
+        return recorded;
+    }
+
+    /// <summary>Counts a fill as its browser is sent it: a pick's rest may be continued from then, and the pairing was used.</summary>
+    private void Filled(BrowserPairing pairing, Fill fill, ContinuedFill? next, string narration)
+    {
         if (fill.Continuing is null)
         {
             _pairings.Continue(pairing.Id, next);
         }
 
-        _pairings.Used(pairing.Id, now);
-        _narrate?.Invoke($"filled a login on {origin} for {pairing.Id}");
-
-        var parts = email is null && fill.Parts == (LoginParts.Username | LoginParts.Password) ? string.Empty : $", its {ContinuedFill.Described(fill.Parts, email is not null)}";
-        var (method, reason) = Granted(fill, "the person picked it in the page's list", parts);
-        return _recorder.Recorded(reply, [FillLine(browser, pairing.Id, item.Name, origin, AuditDecision.Granted, method, reason)]);
+        _pairings.Used(pairing.Id, _clock.GetUtcNow());
+        _narrate?.Invoke(narration);
     }
 
     /// <summary>

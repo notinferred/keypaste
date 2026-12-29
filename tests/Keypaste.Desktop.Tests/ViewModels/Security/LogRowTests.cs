@@ -59,6 +59,51 @@ public sealed class LogRowTests
         Assert.Equal("Asked for ", Row(stop).Verb);
     }
 
+    /// <summary>A command the log then says was stopped never ran.</summary>
+    [Fact]
+    public void A_run_that_was_stopped_is_not_worded_as_one_that_ran()
+    {
+        var run = Entry("run", "granted", "prompt") with { Entry = "env/myapp/dev", Request = "0000000000000001" };
+
+        Assert.Equal("Ran with", Row(run).Action);
+        Assert.Contains(run.Request, StoppedReads.In([run, run with { Decision = "denied", Method = "vault-changed" }]));
+        Assert.Equal("Requested", LogRow.From(run, true, new UtcClock(_now), stopped: true).Action);
+    }
+
+    /// <summary>A browser's fill or code the log then says was stopped was asked for, and nothing was filled.</summary>
+    [Theory]
+    [InlineData("fill", "Asked to fill a login")]
+    [InlineData("code", "Asked to fill a one-time code")]
+    public void A_fill_that_was_stopped_is_not_worded_as_one(string act, string words)
+    {
+        var fill = Entry("browser", "granted", "picked") with { Entry = "web/GitHub", Field = act, Request = "0000000000000001" };
+        var stop = fill with { Decision = "denied", Method = "vault-locked" };
+        var row = LogRow.From(fill, true, new UtcClock(_now), stopped: StoppedReads.In([fill, stop]).Contains(fill.Request));
+
+        Assert.StartsWith("Filled", Row(fill).Verb, StringComparison.Ordinal);
+        Assert.Equal((words, words), (row.Action, row.Verb.TrimEnd()));
+        Assert.Equal(words, Row(stop).Action);
+    }
+
+    /// <summary>A value a command took from the vault it opened itself reads as the command's use, not an agent's.</summary>
+    [Fact]
+    public void A_commands_own_read_names_the_command_and_the_field_it_gave()
+    {
+        var row = Row(Entry("request_credential", "granted", "master-password") with { NamesActor = true, RecordedActor = AuditActor.Terminal, Client = "keypaste get", Entry = "work/GitHub", Field = "Token" });
+
+        Assert.Equal(("keypaste get", "Used Token from GitHub · Allowed", false), (row.Actor, row.Sentence, row.ByAgent));
+    }
+
+    /// <summary>One the command then failed to give may have given none of it, so it is said to be asked for, and that it may have been given.</summary>
+    [Fact]
+    public void A_commands_read_that_failed_is_not_worded_as_a_use()
+    {
+        var failed = Entry("request_credential", "granted", "failed") with { NamesActor = true, RecordedActor = AuditActor.Terminal, Client = "keypaste get", Entry = "work/GitHub", Field = "Token", Request = "0000000000000001" };
+
+        Assert.Equal("Asked for Token from GitHub · Failed, may have been given", Row(failed).Sentence);
+        Assert.False(StoppedReads.IsStop(failed));
+    }
+
     // Name both vaults so a set that used a file from another vault can be traced.
     [Fact]
     public void A_run_released_from_another_vault_than_the_one_asked_names_both()

@@ -104,7 +104,7 @@ public static partial class ApproverProtocol
     /// <param name="reply">The login released, or why none was.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="reply"/> is null.</exception>
-    public static byte[] Encode(BrowserFillReply reply)
+    private static byte[] Encode(BrowserFillReply reply)
     {
         ArgumentNullException.ThrowIfNull(reply);
 

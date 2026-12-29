@@ -908,7 +908,8 @@ public sealed class SessionAuthorityRunTests : IDisposable
         await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
 
-        await client.ReleaseRunAsync(Run(), Token);
+        var reply = await client.ReleaseRunAsync(Run(), Token);
+        Assert.True((await client.HandOverAsync(new HandOverRequest(reply!.HandOver!) { Vault = VaultPath, Session = "session-one" }, Token))?.Allowed);
 
         var released = owner.Authority.Released;
         Assert.Equal(["env/acme-api/variables"], released.Select(seen => seen.Entry));

@@ -18,7 +18,7 @@ public enum AuditDecision
 /// <see cref="Prompt"/> with <see cref="AuditDecision.Denied"/> means a person said no, and only
 /// <see cref="Busy"/> and <see cref="TimedOut"/> mean nobody got to it.
 /// Only <see cref="Exposure"/>, <see cref="Prompt"/>, <see cref="Allowed"/>, <see cref="AlwaysAllowed"/>, <see cref="UntilLocked"/>, <see cref="UntilLockedEnded"/>, <see cref="Automatic"/>,
-/// <see cref="Token"/>, <see cref="Narrowing"/>, <see cref="RulesChanged"/>, <see cref="Merged"/>, <see cref="Removed"/>, <see cref="Picked"/>, <see cref="Answered"/>, <see cref="LookedUp"/> and <see cref="Continued"/> ever accompany <see cref="AuditDecision.Granted"/>.
+/// <see cref="Token"/>, <see cref="Narrowing"/>, <see cref="RulesChanged"/>, <see cref="Merged"/>, <see cref="Removed"/>, <see cref="Picked"/>, <see cref="Answered"/>, <see cref="LookedUp"/>, <see cref="Continued"/>, <see cref="MasterPassword"/> and, for a command that failed to give what it logged, <see cref="Failed"/> ever accompany <see cref="AuditDecision.Granted"/>.
 /// <see cref="Allowed"/>, <see cref="Automatic"/>, <see cref="AlwaysAllowed"/> and <see cref="UntilLocked"/> are the releases no person saw, so they must
 /// never be logged as <see cref="Prompt"/>, which claims a person acted on this request.
 /// Adding a member means adding a case to <c>AuditLog.Wire</c>.
@@ -235,6 +235,9 @@ public enum AuditMethod
     /// <summary>A new login saved from a browser with no answer of the person's, once the page showed that it worked.</summary>
     /// <remarks>That the person sent it is the extension's word (THREATS.md T-68).</remarks>
     SavedUnasked = 53,
+
+    /// <summary>A command may give a value out of a vault it opened itself with the master password it was given, asking nobody.</summary>
+    MasterPassword = 54,
 }
 
 /// <summary>How many lookups of one tool with one decision a summary line folds.</summary>

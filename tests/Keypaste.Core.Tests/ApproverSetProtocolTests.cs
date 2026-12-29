@@ -89,7 +89,7 @@ public sealed class ApproverSetProtocolTests
     [Fact]
     public void A_granted_reply_round_trips_every_field_in_order()
     {
-        var frame = ApproverProtocol.Encode(Granted(_sentinel + "0", _sentinel + "1", _sentinel + "2"));
+        var frame = Sent.Frame(Granted(_sentinel + "0", _sentinel + "1", _sentinel + "2"));
 
         Assert.True(ApproverProtocol.TryDecode(frame, out SetReply? decoded));
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, true, "session-one"), (decoded.Decision, decoded.Method, decoded.Recorded, decoded.Session));
@@ -107,7 +107,7 @@ public sealed class ApproverSetProtocolTests
         var large = new string('x', MessageFramer.MaximumPayloadBytes / 3);
         var reply = Granted(large, large, large, large);
 
-        var frame = ApproverProtocol.Encode(reply);
+        var frame = Sent.Frame(reply);
 
         Assert.False(ApproverProtocol.Fits(reply));
         Assert.True(frame.Length <= MessageFramer.MaximumPayloadBytes);
@@ -137,7 +137,7 @@ public sealed class ApproverSetProtocolTests
     [Fact]
     public void A_refusal_round_trips_with_no_fields()
     {
-        var frame = ApproverProtocol.Encode(new SetReply { Decision = AuditDecision.Denied, Method = AuditMethod.Blocked, Reason = "blocked", Recorded = true });
+        var frame = Sent.Frame(new SetReply { Decision = AuditDecision.Denied, Method = AuditMethod.Blocked, Reason = "blocked", Recorded = true });
 
         Assert.True(ApproverProtocol.TryDecode(frame, out SetReply? decoded));
         Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked, "blocked", true), (decoded.Decision, decoded.Method, decoded.Reason, decoded.Recorded));

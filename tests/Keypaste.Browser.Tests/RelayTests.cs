@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
@@ -1278,6 +1279,34 @@ public sealed class RelayTests
 
         Assert.Equal(["8", "6", "14", "12"], new[] { unpaired, frame, noAddress, older }.Select(answer => answer.ErrorCode));
         Assert.DoesNotContain(rig.Owner.Asked, asked => asked is BrowserHasCodeRequest);
+    }
+
+    /// <summary>What a lock or a reload stops as it is sent is answered as a locked vault and a refusal already are, with none of it in the answer.</summary>
+    [Theory]
+    [InlineData("get-login", AuditMethod.VaultLocked, "1")]
+    [InlineData("get-login", AuditMethod.VaultChanged, "6")]
+    [InlineData("get-totp", AuditMethod.VaultLocked, "1")]
+    [InlineData("get-totp", AuditMethod.VaultChanged, "6")]
+    [InlineData("generate-password", AuditMethod.VaultLocked, "1")]
+    [InlineData("generate-password", AuditMethod.VaultChanged, "6")]
+    public async Task What_is_stopped_as_it_is_sent_reaches_the_extension_as_the_refusal_it_already_shows(string action, AuditMethod method, string error)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        var release = new StoppedRelease(method);
+        rig.Owner.FillReply = new BrowserFillReply(BrowserOutcome.Done, string.Empty) { Logins = [new BrowserLogin("dana", "s3cret", "GitHub", "0123456789abcdef0123456789abcdef")], Release = release };
+        rig.Owner.CodeReply = new BrowserCodeReply(BrowserOutcome.Done, string.Empty) { Code = "492039", Release = release };
+        rig.Owner.GenerateReply = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "s3cret", Generated = "g", Release = release };
+        await CheckAsync(rig, Key());
+
+        var answer = await rig.Browser.RequestAsync(action, new JsonObject { ["url"] = "https://github.com/", ["uuid"] = "0123456789abcdef0123456789abcdef" }, Token);
+
+        Assert.Equal(error, answer.ErrorCode);
+        Assert.Null(answer.Message);
+    }
+
+    private sealed class StoppedRelease(AuditMethod method) : IRelease
+    {
+        public ReleaseStop? Start() => new(method, "the vault was locked before this was sent", Recorded: true);
     }
 
     [Theory]

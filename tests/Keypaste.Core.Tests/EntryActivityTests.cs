@@ -49,6 +49,55 @@ public sealed class EntryActivityTests
         Assert.Null(EntryActivity.Fold([granted, denied], _vault).LastUseOf(item));
     }
 
+    /// <summary>Several values given together, and later stopped by one line that names every item and none by its field.</summary>
+    [Theory]
+    [InlineData(AuditTools.Set, false)]
+    [InlineData(AuditTools.Run, true)]
+    public void A_stopped_request_for_several_values_uses_none_of_their_items(string tool, bool inOneLine)
+    {
+        string[] entries = ["env/acme-api/STRIPE_KEY", "env/acme-api/DATABASE"];
+        string[] items = ["00112233445566778899AABBCCDDEEFF", "FFEEDDCCBBAA99887766554433221100"];
+        var line = Line(entries[0], 10, tool: tool) with { Request = "0000000000000002" };
+        AuditEntry[] granted = inOneLine
+            ? [line with { Entries = entries, Items = items }]
+            : [.. entries.Select((entry, at) => line with { Entry = entry, Entries = [], Item = items[at] })];
+        var denied = line with { Entries = entries, Items = items, Decision = "denied", Method = "vault-locked" };
+
+        var given = EntryActivity.Fold(granted, _vault);
+        var stopped = EntryActivity.Fold([.. granted, denied], _vault);
+
+        Assert.All(entries, entry => Assert.True(Uses(given, entry)));
+        Assert.All(entries, entry => Assert.False(Uses(stopped, entry)));
+        Assert.All(items, item => Assert.Null(stopped.LastUseOf(item)));
+
+        static bool Uses(AuditReleases lines, string entry) =>
+            EntryActivity.Build(lines, ApproverActivity.None, [], _now).Access(EntryName.Parse(entry)).Clients.Count > 0;
+    }
+
+    /// <summary>A browser's fill or code granted and then stopped is no use of the item either, while a change it was refused says nothing of one it was given.</summary>
+    [Theory]
+    [InlineData("fill", true)]
+    [InlineData("code", true)]
+    [InlineData("update", false)]
+    public void A_fill_the_log_says_was_stopped_is_not_a_use(string act, bool stops)
+    {
+        const string item = "00112233445566778899AABBCCDDEEFF";
+        var granted = Line("personal/github", 10, tool: "browser") with { RecordedActor = AuditActor.Browser, Field = act, Request = "0000000000000001", Item = item };
+        var denied = granted with { Decision = "denied", Method = "vault-locked" };
+
+        Assert.Equal(_now.AddMinutes(-10), EntryActivity.Fold([granted], _vault).LastUseOf(item));
+        Assert.Equal(stops ? null : _now.AddMinutes(-10), EntryActivity.Fold([granted, denied], _vault).LastUseOf(item));
+    }
+
+    /// <summary>A value a command took from the vault it opened itself is the person's own read, so no agent is shown as having got it.</summary>
+    [Fact]
+    public void A_commands_own_read_is_no_agents_access()
+    {
+        var read = Line("env/acme-api/STRIPE_KEY", 5, label: string.Empty) with { Method = "master-password", NamesActor = true, RecordedActor = AuditActor.Terminal, Client = "keypaste get" };
+
+        Assert.Empty(Build([read]).Access(new EntryName("env/acme-api", "STRIPE_KEY")).Clients);
+    }
+
     private static EntryActivity Build(IReadOnlyList<AuditEntry>? audit = null, ApproverActivity? live = null, IReadOnlyList<ReleaseSeen>? session = null) =>
         EntryActivity.Build(audit ?? [], _vault, live ?? ApproverActivity.None, session ?? [], _now);
 

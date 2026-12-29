@@ -27,7 +27,7 @@ public sealed partial class SessionBrowsersTests
 
         var login = Assert.Single(reply!.Logins);
         Assert.Equal(("dana", string.Empty), (login.Login, login.Password));
-        Assert.DoesNotContain("s3cret", Encoding.UTF8.GetString(ApproverProtocol.Encode(reply)), StringComparison.Ordinal);
+        Assert.DoesNotContain("s3cret", Encoding.UTF8.GetString(Sent.Frame(reply)), StringComparison.Ordinal);
         Assert.Equal(("github.com", 120), (reply.ContinueSite, reply.ContinueSeconds));
 
         var line = _log.Lines()[^1];
@@ -261,7 +261,7 @@ public sealed partial class SessionBrowsersTests
         Assert.Equal((BrowserOutcome.Refused, string.Empty), (again!.Outcome, again.Code));
         Assert.Equal(0, _fixture.Channel.Asked);
 
-        foreach (var wire in new[] { ApproverProtocol.Encode(username), ApproverProtocol.Encode(password), ApproverProtocol.Encode(code) })
+        foreach (var wire in new[] { Sent.Frame(username), Sent.Frame(password), Sent.Frame(code) })
         {
             Assert.DoesNotContain(_base32Secret, Encoding.UTF8.GetString(wire), StringComparison.Ordinal);
         }

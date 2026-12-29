@@ -25,7 +25,7 @@ public static partial class ApproverProtocol
     /// <param name="reply">The password, or why none.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="reply"/> is null.</exception>
-    public static byte[] Encode(BrowserGenerateReply reply)
+    private static byte[] Encode(BrowserGenerateReply reply)
     {
         ArgumentNullException.ThrowIfNull(reply);
 
@@ -75,7 +75,7 @@ public static partial class ApproverProtocol
     /// <param name="reply">The code, or why none.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="reply"/> is null.</exception>
-    public static byte[] Encode(BrowserCodeReply reply)
+    private static byte[] Encode(BrowserCodeReply reply)
     {
         ArgumentNullException.ThrowIfNull(reply);
 

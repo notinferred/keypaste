@@ -46,6 +46,31 @@ public sealed class LogViewModelTests : IDisposable
         Assert.False(model.IsReading);
     }
 
+    /// <summary>A command that failed to give what it logged writes one more line, and the values are shown once each.</summary>
+    [Fact]
+    public void Values_a_command_failed_to_give_are_one_row_each()
+    {
+        AuditRecord Given(string field) => new()
+        {
+            Tool = AuditTools.Credential,
+            Request = "0000000000000001",
+            Client = AuditClient.Of(AuditActor.Terminal, "keypaste show", "1.0.0", null),
+            Args = new AuditArgs { Entry = "work/GitHub", EntryKind = EntryAddressKind.Path, Field = field },
+            Decision = AuditDecision.Granted,
+            Method = AuditMethod.MasterPassword,
+            Reason = "giving to standard output",
+            Vault = _vault,
+        };
+
+        var given = new[] { Given("Token"), Given("username") };
+        _home.Write([.. given, RequestRecords.TerminalReadsFailed(given)]);
+
+        var model = new LogViewModel(_home.Home);
+
+        Assert.Equal(["Asked for username from GitHub · Failed, may have been given", "Asked for Token from GitHub · Failed, may have been given"], model.Rows.Select(row => row.Sentence));
+        Assert.All(model.Rows, row => Assert.Contains("may have been given in part or whole", row.Source.Reason, StringComparison.Ordinal));
+    }
+
     [Fact]
     public void The_rows_are_the_core_readers_records_newest_first()
     {

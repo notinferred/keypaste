@@ -32,6 +32,8 @@ internal static class GetCommand
     internal static readonly int DefaultTimeoutSeconds =
         (int)Core.Clipboard.ClipboardClear.DefaultWindow.TotalSeconds;
 
+    private const string _verb = "keypaste get";
+
     private static readonly Argument<string> _item = Syntax.Operand("item", "the item's name");
     private static readonly Argument<string?> _totp = Syntax.Keyword(CredentialFields.Totp, "its current one-time code instead");
     private static readonly Option<string> _field = Syntax.Value("--field", "name", $"another field instead: username, url, notes, {CredentialFields.Totp} or a custom field");
@@ -113,54 +115,78 @@ internal static class GetCommand
         var json = line.GetValue(CliOptions.Json);
         var named = totp ? CredentialFields.Totp : field ?? "password";
 
+        GivenRecord? record = null;
+        IDisposable? signing = null;
+
         // The vault is closed and the master password zeroed before the value is printed or the clipboard wait starts.
         return VaultSession.OpenThen<Given>(
             path,
             line,
             context,
-            vault => Read(context, vault, entryPath, field, totp),
+            vault =>
+            {
+                var (exit, read) = Read(context, vault, entryPath, field, totp);
+
+                if (read is null)
+                {
+                    return (exit, null);
+                }
+
+                record = GivenRecord.Write(context, _verb, vault, reveal ? GivenRecord.ToOutput : GivenRecord.ToClipboard, read.Value);
+
+                if (record is null)
+                {
+                    return (ExitCode.InternalError, null);
+                }
+
+                signing = GivenRecord.Signing(context, vault);
+                return (exit, read);
+            },
             given =>
             {
-                var secret = given.Value;
+                using var signed = signing;
+                var secret = given.Value.GivenBy(record!);
 
                 if (reveal && json)
                 {
-                    CliJson.WriteObject(context.Stdout, writer =>
+                    return record!.Print(output => CliJson.WriteObject(output, writer =>
                     {
                         writer.WriteString("item", entryPath);
                         WriteField(writer, named, given);
                         writer.WriteString("value", secret);
-                    });
-                    return ExitCode.Success;
+                    }));
                 }
 
                 if (reveal)
                 {
-                    context.Stdout.WriteLine(secret);
-                    return ExitCode.Success;
+                    return record!.Print(output => output.WriteLine(secret));
                 }
 
                 // Written once the value is on the clipboard and before the wait to clear it, so a script reads it at once.
-                return Copy(context, secret, timeout, () => EditJson.Write(context, json, ExitCode.Success, writer =>
+                return Copy(context, secret, timeout, record!.Failed, () =>
                 {
-                    writer.WriteString("item", entryPath);
-                    WriteField(writer, named, given);
-                    writer.WriteBoolean("copied", true);
+                    signed!.Dispose();
+                    EditJson.Write(context, json, ExitCode.Success, writer =>
+                    {
+                        writer.WriteString("item", entryPath);
+                        WriteField(writer, named, given);
+                        writer.WriteBoolean("copied", true);
 
-                    if (timeout == 0)
-                    {
-                        writer.WriteNull("clears_after_seconds");
-                    }
-                    else
-                    {
-                        writer.WriteNumber("clears_after_seconds", timeout);
-                    }
-                }));
+                        if (timeout == 0)
+                        {
+                            writer.WriteNull("clears_after_seconds");
+                        }
+                        else
+                        {
+                            writer.WriteNumber("clears_after_seconds", timeout);
+                        }
+                    });
+                });
             });
     }
 
     /// <summary>What a read gives: the value or current code, the field's type, and the release form it was given under.</summary>
-    private sealed record Given(string Value, FieldType Type, ReleaseForm Release)
+    private sealed record Given(VaultValue<string> Value, FieldType Type, ReleaseForm Release)
     {
         /// <inheritdoc/>
         public override string ToString() => $"Given {{ Type = {Type}, Release = {Release} }}";
@@ -195,7 +221,7 @@ internal static class GetCommand
         // A field that is a reference gives its source's value as the source's type releases it to this terminal, never its own text.
         if (vault.FollowReference(name, field ?? "password") is { } followed)
         {
-            if (FieldRelease.ForTerminal(followed, context.Clock.GetUtcNow(), out var refusal) is not { } given)
+            if (VaultValues.Followed(followed, name, field ?? "password", context.Clock, out var refusal) is not { } given)
             {
                 context.Refuse($"keypaste get: the field '{EditLines.Named(field ?? "password")}' of '{EditLines.Shown(entryPath)}' {refusal}");
                 return (ExitCode.UsageError, null);
@@ -226,42 +252,24 @@ internal static class GetCommand
             }
         }
 
-        var stored = field switch
+        if (VaultValues.Filled(vault, entry, field ?? "password", out var unfilled) is not { } secret)
         {
-            null or "password" => entry.Password,
-            "username" => NullIfEmpty(entry.Username),
-            "url" => NullIfEmpty(entry.Url),
-            "notes" => NullIfEmpty(entry.Notes),
-            _ => vault.ReadField(name, field),
-        };
+            if (unfilled is null)
+            {
+                context.Refuse($"keypaste get: '{EditLines.Shown(entryPath)}' has no field '{EditLines.Named(field ?? "password")}'");
+                return (ExitCode.NotFound, null);
+            }
 
-        if (stored is null)
-        {
-            context.Refuse($"keypaste get: '{EditLines.Shown(entryPath)}' has no field '{EditLines.Named(field ?? "password")}'");
-            return (ExitCode.NotFound, null);
-        }
-
-        var fill = vault.FillPlaceholders(name, stored);
-        if (fill is null)
-        {
-            context.Refuse($"keypaste get: no item '{entryPath}'");
-            return (ExitCode.NotFound, null);
-        }
-
-        if (fill.Value is not { } secret)
-        {
             context.Refuse(
-                $"keypaste get: the {field ?? "password"} of '{entryPath}' {fill.Refusal}; keypaste show '{entryPath}' --reveal shows it as the vault holds it");
+                $"keypaste get: the {field ?? "password"} of '{entryPath}' {unfilled}; keypaste show '{entryPath}' --reveal shows it as the vault holds it");
             return (ExitCode.InternalError, null);
         }
 
         return (ExitCode.Success, new Given(secret, type, ReleaseForm.Value));
     }
 
-    private static (int Exit, Given? Given) Code((int Exit, string? Code) read, FieldType type = FieldType.OneTimeCode) =>
+    private static (int Exit, Given? Given) Code((int Exit, VaultValue<string>? Code) read, FieldType type = FieldType.OneTimeCode) =>
         (read.Exit, read.Code is { } code ? new Given(code, type, ReleaseForm.CurrentCode) : null);
-
-    private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
 
     /// <summary>Writes an attachment to a new file, refusing any flag that reads a value instead.</summary>
     private static int SaveAttachment(ParseResult line, CliContext context, bool readsValue, string? attachment, string? output)
@@ -303,15 +311,32 @@ internal static class GetCommand
             }
 
             var shown = EditLines.Named(attachment);
+            var name = EntryName.Of(entry);
 
-            switch (vault.SaveAttachment(EntryName.Of(entry), attachment, file, out var failure))
+            if (vault.Attachments(name) is not { } held || !held.Any(each => string.Equals(each.Name, attachment, StringComparison.Ordinal)))
+            {
+                context.Refuse($"keypaste get: '{EditLines.Shown(entry.Path)}' has no attachment '{shown}'");
+                return ExitCode.NotFound;
+            }
+
+            var given = VaultValues.Attachment(name, attachment);
+
+            if (GivenRecord.Write(context, _verb, vault, GivenRecord.ToFile, given) is not { } record)
+            {
+                return ExitCode.InternalError;
+            }
+
+            var saved = VaultValues.Save(vault, given, record, file, out var failure);
+
+            if (saved != AttachmentSaveOutcome.Saved)
+            {
+                record.Failed();
+            }
+
+            switch (saved)
             {
                 case AttachmentSaveOutcome.Saved:
                     break;
-
-                case AttachmentSaveOutcome.NotFound:
-                    context.Refuse($"keypaste get: '{EditLines.Shown(entry.Path)}' has no attachment '{shown}'");
-                    return ExitCode.NotFound;
 
                 case AttachmentSaveOutcome.PathAlreadyExists:
                     context.Refuse($"keypaste get: something is already at '{file}'; keypaste writes only a new file. Choose another path.");
@@ -337,22 +362,20 @@ internal static class GetCommand
         });
     }
 
-    private static (int Exit, string? Code) ReadFieldCode(CliContext context, Vault vault, EntryName name, string entryPath, string field)
+    private static (int Exit, VaultValue<string>? Code) ReadFieldCode(CliContext context, Vault vault, EntryName name, string entryPath, string field)
     {
-        using var spec = vault.ReadFieldTotp(name, field, out var refusal);
-        if (spec is null)
+        if (VaultValues.Code(vault, name, field, context.Clock, out var refusal) is not { } code)
         {
             context.Refuse($"keypaste get: the one-time code in '{EditLines.Named(field)}' of '{EditLines.Shown(entryPath)}' cannot be computed{(refusal is null ? string.Empty : $": {refusal}")}");
             return (refusal is null ? ExitCode.NotFound : ExitCode.InternalError, null);
         }
 
-        return (ExitCode.Success, spec.Code(context.Clock).Value);
+        return (ExitCode.Success, code);
     }
 
-    private static (int Exit, string? Code) ReadTotp(CliContext context, Vault vault, EntryName name, string entryPath)
+    private static (int Exit, VaultValue<string>? Code) ReadTotp(CliContext context, Vault vault, EntryName name, string entryPath)
     {
-        using var spec = vault.ReadTotp(name, out var refusal);
-        if (spec is null)
+        if (VaultValues.Code(vault, name, null, context.Clock, out var refusal) is not { } code)
         {
             context.Refuse(refusal is null
                 ? $"keypaste get: '{entryPath}' has no one-time code"
@@ -360,14 +383,16 @@ internal static class GetCommand
             return (refusal is null ? ExitCode.NotFound : ExitCode.InternalError, null);
         }
 
-        return (ExitCode.Success, spec.Code(context.Clock).Value);
+        return (ExitCode.Success, code);
     }
 
-    private static int Copy(CliContext context, string secret, int timeoutSeconds, Action copied)
+    private static int Copy(CliContext context, string secret, int timeoutSeconds, Action failed, Action copied)
     {
         var status = context.Clipboard.TrySet(secret, clearedLater: timeoutSeconds > 0, out var error);
         if (status != ClipboardStatus.Ok)
         {
+            failed();
+
             // Never fall back to printing the secret. A user who wants it on stdout says so.
             context.Refuse(status == ClipboardStatus.NoDisplay
                 ? $"keypaste get: {error}. Use --reveal to print it instead."

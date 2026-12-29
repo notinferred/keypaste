@@ -260,15 +260,33 @@ public sealed class SessionAuthorityBrowserTests : IDisposable
     [Fact]
     public async Task A_code_whose_unlock_ends_while_it_is_decided_releases_nothing()
     {
-        var browsers = new FakeBrowsers { Deciding = () => _lifetime!.End() };
+        var browsers = new FakeBrowsers { Deciding = () => _lifetime!.End(), Unlock = _lifetime };
         await using var owner = Owner.Start(this, browsers: browsers);
         await using var link = await owner.AttachAsync(BrowserIdentity.ChromeWebStore);
         await CheckAsync(link, "laptop");
 
         var code = await link.CodeAsync(new BrowserCodeRequest("laptop", Key(), "https://github.com/", _item) { Vault = VaultPath, Session = "session-one" }, Token);
 
-        Assert.NotEqual(BrowserOutcome.Done, code?.Outcome);
+        Assert.Equal(BrowserOutcome.Locked, code?.Outcome);
         Assert.Empty(code!.Code);
+    }
+
+    /// <summary>A login or a code that reaches the listener with no release to leave through ends the connection, and none of it is sent.</summary>
+    [Theory]
+    [InlineData("fill")]
+    [InlineData("code")]
+    public async Task What_has_no_release_is_never_sent(string act)
+    {
+        var browsers = new FakeBrowsers { HasRelease = false, Fill = new BrowserFillReply(BrowserOutcome.Done, string.Empty) { Logins = [new BrowserLogin("ada", "hunter2", "GitHub", _item)] } };
+        await using var owner = Owner.Start(this, browsers: browsers);
+        await using var link = await owner.AttachAsync(BrowserIdentity.ChromeWebStore);
+        await CheckAsync(link, "laptop");
+
+        object? reply = act == "fill"
+            ? await link.ReleaseAsync(new BrowserReleaseRequest("laptop", Key(), "https://github.com/", _item) { Vault = VaultPath, Session = "session-one" }, Token)
+            : await link.CodeAsync(new BrowserCodeRequest("laptop", Key(), "https://github.com/", _item) { Vault = VaultPath, Session = "session-one" }, Token);
+
+        Assert.Null(reply);
     }
 
     /// <summary>The relay attaches again before each of the extension's requests; the same build on the same connection keeps its pairing, another build does not.</summary>
@@ -356,6 +374,7 @@ public sealed class SessionAuthorityBrowserTests : IDisposable
         var browsers = new FakeBrowsers
         {
             Deciding = lifetime.End,
+            Unlock = lifetime,
             Fill = new BrowserFillReply(BrowserOutcome.Done, string.Empty) { Logins = [new BrowserLogin("ada", "hunter2", "GitHub", "0123456789abcdef0123456789abcdef")] },
         };
         await using var owner = Owner.Start(this, browsers: browsers);
@@ -366,28 +385,6 @@ public sealed class SessionAuthorityBrowserTests : IDisposable
 
         Assert.NotNull(fill);
         Assert.Equal(BrowserOutcome.Locked, fill.Outcome);
-        Assert.Empty(fill.Logins);
-    }
-
-    [Fact]
-    public async Task A_fill_too_large_for_one_reply_is_refused_whole()
-    {
-        var browsers = new FakeBrowsers
-        {
-            Fill = new BrowserFillReply(BrowserOutcome.Done, string.Empty)
-            {
-                Logins = [new BrowserLogin("ada", new string('x', 70 * 1024), "GitHub", "0123456789abcdef0123456789abcdef")],
-            },
-        };
-        await using var owner = Owner.Start(this, browsers: browsers);
-        await using var link = await owner.AttachAsync(BrowserIdentity.ChromeWebStore);
-        await CheckAsync(link, "pairing");
-
-        var fill = await link.ReleaseAsync(new BrowserReleaseRequest("pairing", Key(), "https://github.com/", _item) { Vault = VaultPath, Session = "session-one" }, Token);
-
-        Assert.NotNull(fill);
-        Assert.Equal(BrowserOutcome.Refused, fill.Outcome);
-        Assert.Equal("the login would not fit one reply", fill.Reason);
         Assert.Empty(fill.Logins);
     }
 
@@ -440,6 +437,12 @@ public sealed class SessionAuthorityBrowserTests : IDisposable
         /// <summary>Runs while a fill is decided.</summary>
         internal Action? Deciding { get; init; }
 
+        /// <summary>Whether a fill or a code has a release to leave through, as every one an owner gives does.</summary>
+        internal bool HasRelease { get; init; } = true;
+
+        /// <summary>The unlock a fill or a code leaves under, or null for one nothing stops.</summary>
+        internal SessionLifetime? Unlock { get; init; }
+
         /// <summary>The database hash a browser's attachment is told, or null.</summary>
         internal string? Hash { get; init; }
 
@@ -471,8 +474,9 @@ public sealed class SessionAuthorityBrowserTests : IDisposable
         public ValueTask<BrowserFillReply> ReleaseAsync(BrowserReleaseRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
         {
             Decided.Enqueue((browser, connectionId, "release"));
+            var release = Begun();
             Deciding?.Invoke();
-            return ValueTask.FromResult(Fill);
+            return ValueTask.FromResult(Fill with { Release = release });
         }
 
         public ValueTask<BrowserReply> ShowAsync(BrowserShowRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
@@ -484,7 +488,7 @@ public sealed class SessionAuthorityBrowserTests : IDisposable
         public ValueTask<BrowserGenerateReply> GenerateAsync(BrowserGenerateRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
         {
             Decided.Enqueue((browser, connectionId, "generate"));
-            return ValueTask.FromResult(new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "generated-pw", Generated = _item });
+            return ValueTask.FromResult(new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "generated-pw", Release = Begun(), Generated = _item });
         }
 
         public ValueTask<BrowserSaveReply> SaveAsync(BrowserSaveRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
@@ -496,8 +500,30 @@ public sealed class SessionAuthorityBrowserTests : IDisposable
         public ValueTask<BrowserCodeReply> CodeAsync(BrowserCodeRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
         {
             Decided.Enqueue((browser, connectionId, "code"));
+            var release = Begun();
             Deciding?.Invoke();
-            return ValueTask.FromResult(new BrowserCodeReply(BrowserOutcome.Done, string.Empty) { Code = "123456" });
+            return ValueTask.FromResult(new BrowserCodeReply(BrowserOutcome.Done, string.Empty) { Code = "123456", Release = release });
+        }
+
+        private IRelease? Begun()
+        {
+            if (!HasRelease)
+            {
+                return null;
+            }
+
+            if (Unlock is not { } unlock)
+            {
+                return new OpenRelease();
+            }
+
+            var release = new Release(unlock, unlock.Waiting);
+            release.Recorded(
+                new RequestRecorder(static () => null),
+                static () => { },
+                static (method, reason) => new AuditRecord { Tool = AuditTools.Browser, Client = AuditClient.UnnamedAgent, Decision = AuditDecision.Denied, Method = method, Reason = reason },
+                endsSent: true);
+            return release;
         }
 
         public ValueTask<BrowserHasCodeReply> HasCodeAsync(BrowserHasCodeRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)

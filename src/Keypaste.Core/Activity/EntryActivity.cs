@@ -114,7 +114,7 @@ public sealed class AuditReleases
 /// </summary>
 /// <remarks>
 /// <para>
-/// An entry's last use counts every release, the person's browser fills included; its Agents card counts
+/// An entry's last use counts every release, the person's browser fills included and their own commands left out; its Agents card counts
 /// only what agents received, because a browser pairing's lines are the person's own.
 /// </para>
 /// <para>
@@ -176,7 +176,7 @@ public sealed class EntryActivity
         {
             FoldChange(folded, entry, vaultKey);
 
-            // A listing, a search, a terminal's edit or lookup, an agent's item change, a merge, a kind change and a rule's change or end name items but release nothing, so none is a use.
+            // A listing, a search, a terminal's edit or lookup, an agent's item change, a merge, a kind change and a rule's change or end name items but release nothing, so none is a use. A command's own read is the person's, not an agent's.
             if (!entry.Granted
                 || stopped.Contains(entry.Request)
                 || entry.At is not { } at
@@ -188,6 +188,7 @@ public sealed class EntryActivity
                 || string.Equals(entry.Tool, AuditTools.Merge, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.KindChange, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.AccessChange, StringComparison.Ordinal)
+                || entry is { Tool: AuditTools.Credential, Actor: AuditActor.Terminal }
                 || (entry.Vault.Length > 0 && !string.Equals(entry.Vault, vaultKey, StringComparison.Ordinal)))
             {
                 continue;

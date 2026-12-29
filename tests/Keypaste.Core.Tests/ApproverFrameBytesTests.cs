@@ -89,6 +89,7 @@ public sealed class ApproverFrameBytesTests
                 BrowserFeatures = ["fill", "continued", "frames", "version"],
                 Edits = ["add", "set"],
                 HandsOver = true,
+                HandsOverAll = true,
             })),
         new("AttachReplyFrame.refused", typeof(AttachReplyFrame), () => ApproverProtocol.Encode(
             AttachReply.Refused(AuditMethod.VaultLocked, "the vault is locked"))),
@@ -106,7 +107,7 @@ public sealed class ApproverFrameBytesTests
             Vault = _vault,
             Session = _session,
         })),
-        new("CredentialReplyFrame", typeof(CredentialReplyFrame), () => ApproverProtocol.Encode(new CredentialReply
+        new("CredentialReplyFrame", typeof(CredentialReplyFrame), () => Sent.Frame(new CredentialReply
         {
             Decision = AuditDecision.Granted,
             Method = AuditMethod.Prompt,
@@ -118,7 +119,7 @@ public sealed class ApproverFrameBytesTests
             Recorded = true,
             HandOver = "0123456789abcdef",
         })),
-        new("CredentialReplyFrame.denied", typeof(CredentialReplyFrame), () => ApproverProtocol.Encode(new CredentialReply
+        new("CredentialReplyFrame.denied", typeof(CredentialReplyFrame), () => Sent.Frame(new CredentialReply
         {
             Decision = AuditDecision.Denied,
             Method = AuditMethod.Cancelled,
@@ -137,7 +138,7 @@ public sealed class ApproverFrameBytesTests
             Vault = _vault,
             Session = _session,
         })),
-        new("SetReplyFrame", typeof(SetReplyFrame), () => ApproverProtocol.Encode(new SetReply
+        new("SetReplyFrame", typeof(SetReplyFrame), () => Sent.Frame(new SetReply
         {
             Decision = AuditDecision.Granted,
             Method = AuditMethod.Prompt,
@@ -149,6 +150,7 @@ public sealed class ApproverFrameBytesTests
             ],
             Session = _session,
             Recorded = true,
+            HandOver = "0123456789abcdef",
         })),
 
         new("AttachedFrame.lock", typeof(AttachedFrame), () => ApproverProtocol.Encode(new LockRequest { Vault = _vault, Session = _session })),
@@ -202,7 +204,7 @@ public sealed class ApproverFrameBytesTests
             Vault = _vault,
             Session = _session,
         })),
-        new("ValueReplyFrame.released", typeof(ValueReplyFrame), () => ApproverProtocol.Encode(
+        new("ValueReplyFrame.released", typeof(ValueReplyFrame), () => Sent.Frame(
             new ValueReply(AuditDecision.Granted, AuditMethod.Prompt, "approved")
             {
                 HandOver = "0123456789abcdef",
@@ -213,7 +215,7 @@ public sealed class ApproverFrameBytesTests
                 Where = "api/dev",
                 Value = "sk_test_fake",
             })),
-        new("ValueReplyFrame.denied", typeof(ValueReplyFrame), () => ApproverProtocol.Encode(
+        new("ValueReplyFrame.denied", typeof(ValueReplyFrame), () => Sent.Frame(
             new ValueReply(AuditDecision.Denied, AuditMethod.Cancelled, "the person declined") { Recorded = true, Session = _session, Value = "never-written" })),
 
         new("ItemChangeRequestFrame", typeof(ItemChangeRequestFrame), () => ApproverProtocol.Encode(new ItemChangeRequest
@@ -249,7 +251,7 @@ public sealed class ApproverFrameBytesTests
             Vault = _vault,
             Session = _session,
         })),
-        new("RunReplyFrame.released", typeof(RunReplyFrame), () => ApproverProtocol.Encode(
+        new("RunReplyFrame.released", typeof(RunReplyFrame), () => Sent.Frame(
             new RunReply(
                 EnvResolved.Released("api", [new EnvVariable("API_KEY", "sk_test_fake")], "dev", fills: [new EnvVariable("CONFIG", "key=sk_test_fake")]),
                 AuditMethod.Prompt,
@@ -258,8 +260,9 @@ public sealed class ApproverFrameBytesTests
                 Entries = ["Work/Projects/api"],
                 Session = _session,
                 Recorded = true,
+                HandOver = "0123456789abcdef",
             })),
-        new("RunReplyFrame.refused", typeof(RunReplyFrame), () => ApproverProtocol.Encode(
+        new("RunReplyFrame.refused", typeof(RunReplyFrame), () => Sent.Frame(
             new RunReply(EnvResolved.Refused("api", EnvOutcome.Unusable, [new EnvProblem("API_KEY", "is empty")], "dev"), AuditMethod.Failed, "'api/dev' cannot be used")
             {
                 Session = _session,
@@ -405,7 +408,7 @@ public sealed class ApproverFrameBytesTests
                 Site = "github.com",
                 Names = [new BrowserLoginName("0123456789ABCDEF0123456789ABCDEF", "GitHub", "octocat") { Vault = "personal", HasCode = true }],
             })),
-        new("BrowserFillReplyFrame", typeof(BrowserFillReplyFrame), () => ApproverProtocol.Encode(
+        new("BrowserFillReplyFrame", typeof(BrowserFillReplyFrame), () => Sent.Frame(
             new BrowserFillReply(BrowserOutcome.Done, string.Empty)
             {
                 Logins = [new BrowserLogin("octocat", "fake-password-4", "GitHub", "0123456789ABCDEF0123456789ABCDEF")],
@@ -422,7 +425,7 @@ public sealed class ApproverFrameBytesTests
                 Vault = _vault,
                 Session = _session,
             })),
-        new("BrowserGenerateReplyFrame", typeof(BrowserGenerateReplyFrame), () => ApproverProtocol.Encode(
+        new("BrowserGenerateReplyFrame", typeof(BrowserGenerateReplyFrame), () => Sent.Frame(
             new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "fake-generated-5", Generated = "g-0001" })),
         new("BrowserSaveRequestFrame", typeof(BrowserSaveRequestFrame), () => ApproverProtocol.Encode(
             new BrowserSaveRequest(_pairing, _identificationKey, "https://github.com/signup", BrowserWrite.Update)
@@ -464,7 +467,7 @@ public sealed class ApproverFrameBytesTests
                 Vault = _vault,
                 Session = _session,
             })),
-        new("BrowserCodeReplyFrame", typeof(BrowserCodeReplyFrame), () => ApproverProtocol.Encode(
+        new("BrowserCodeReplyFrame", typeof(BrowserCodeReplyFrame), () => Sent.Frame(
             new BrowserCodeReply(BrowserOutcome.Done, string.Empty) { Code = "123456", ContinueSite = "github.com", ContinueSeconds = 120 })),
         new("BrowserHasCodeRequestFrame", typeof(BrowserHasCodeRequestFrame), () => ApproverProtocol.Encode(
             new BrowserHasCodeRequest(_pairing, _identificationKey, "https://github.com/sessions/two-factor") { Vault = _vault, Session = _session })),

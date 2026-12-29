@@ -210,7 +210,9 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             ReleaseBound,
             cancellationToken,
             retry: false,
-            asked: "run " + string.Join(' ', request.Command));
+            asked: "run " + string.Join(' ', request.Command),
+            gives: reply => reply.HandOver,
+            asksAgain: attached => attached.HandsOverAll);
 
     /// <summary>Asks the owner to decide one credential request.</summary>
     /// <param name="request">What the agent asked for. Its vault and session are filled in here.</param>
@@ -239,7 +241,9 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             ReleaseBound,
             cancellationToken,
             retry: false,
-            asked: "a set of values");
+            asked: "a set of values",
+            gives: reply => reply.HandOver,
+            asksAgain: attached => attached.HandsOverAll);
 
     /// <summary>Asks the owner to put an agent's request to save a value to the person.</summary>
     /// <param name="request">Where the value goes and why. Its vault and session are filled in here.</param>
@@ -329,7 +333,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
         CancellationToken cancellationToken,
         bool retry = true,
         string? asked = null,
-        Func<T, string?>? gives = null)
+        Func<T, string?>? gives = null,
+        Func<AttachReply, bool>? asksAgain = null)
         where T : class
     {
         if (pipeName is null || vaultPath.Length == 0)
@@ -401,7 +406,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             }
 
             // Before anybody is asked: an owner that can't say whether a value may still be given is asked for none.
-            if (gives is not null && !attached.HandsOver)
+            if (gives is not null && !(asksAgain?.Invoke(attached) ?? attached.HandsOver))
             {
                 return new(null, ApproverOutcome.Refused, AttachReply.Refused(AuditMethod.Failed, OlderSides.App) with { Older = OlderSide.App });
             }

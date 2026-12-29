@@ -34,6 +34,7 @@ public sealed class ValueSaveRequestTests : IDisposable
     private readonly SessionAuthority _authority;
     private bool _logOpens = true;
     private Action? _beforeApply;
+    private Action? _beforeWrite;
     private bool _saveFails;
 
     public ValueSaveRequestTests()
@@ -242,6 +243,37 @@ public sealed class ValueSaveRequestTests : IDisposable
         Assert.DoesNotContain(_value, _log.Text(), StringComparison.Ordinal);
     }
 
+    /// <summary>A lock or a reload once the line is written comes after the save has begun, which goes on: it is told and recorded as made, once.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_save_whose_line_is_written_is_made_and_never_said_not_to_be(bool reload)
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _log.Log.AppendFinished += _ => (reload ? _lifetime.Withdraw : (Action)_lifetime.End)();
+
+        var reply = await SaveAsync(new SaveRequest { Item = "work/github", Field = "password", Reason = "rotate", Exposure = ["**"] });
+
+        Assert.Equal((AuditDecision.Granted, true), (reply.Decision, reply.Recorded));
+        Assert.Equal(_value, Reopened(vault => vault.Find(_github)!.Password));
+        Assert.Equal("granted", Assert.Single(_log.Lines()).GetProperty("decision").GetString());
+        Assert.DoesNotContain(_value, _log.Text() + Encoding.UTF8.GetString(ApproverProtocol.Encode(reply)), StringComparison.Ordinal);
+    }
+
+    /// <summary>A lock after the last check of the request and before the write reaches the vault changes nothing, and no line says it did.</summary>
+    [Fact]
+    public async Task A_lock_as_the_save_begins_saves_nothing_and_records_no_save()
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _beforeWrite = _lifetime.End;
+
+        var reply = await SaveAsync(new SaveRequest { Item = "work/github", Field = "password", Reason = "rotate", Exposure = ["**"] });
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.VaultLocked, true), (reply.Decision, reply.Method, reply.Recorded));
+        Assert.Equal("old-password", Reopened(vault => vault.Find(_github)!.Password));
+        Assert.Equal("denied", Assert.Single(_log.Lines()).GetProperty("decision").GetString());
+    }
+
     [Theory]
     [InlineData("other/**", AuditMethod.OutOfScope)]
     [InlineData("**", AuditMethod.InvalidRequest)]
@@ -274,6 +306,8 @@ public sealed class ValueSaveRequestTests : IDisposable
 
     private AgentSave Write(SessionLifetime asked, Func<Vault, bool> apply)
     {
+        _beforeWrite?.Invoke();
+
         if (!ReferenceEquals(asked, _lifetime) || !_lifetime.IsLive)
         {
             return new AgentSave(AgentSaveOutcome.Locked, "the vault is locked");

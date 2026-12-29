@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.Text.Json;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
@@ -236,30 +237,34 @@ internal static class ProjectExportCommand
             return refused;
         }
 
-        var variables = listing.Variables;
+        var count = listing.Variables.Count;
 
-        if (!DotEnvWriter.TryFormat(variables, out var file, out var formatError))
+        if (VaultValues.DotEnv(vault, listing, $"{project}/{profile}", out var notes, out var formatError) is not { } file)
         {
             context.Refuse($"keypaste project export: '{setName}' {formatError}");
             context.Stderr.WriteLine("Nothing was written.");
             return ExitCode.InternalError;
         }
 
-        foreach (var advisory in Advisories(file.Notes))
+        foreach (var advisory in Advisories(notes))
         {
             context.Stderr.WriteLine(advisory);
         }
 
-        var exit = targetPath is null
-            ? ToStdout(file, variables.Count, setName, json, context)
-            : ToFile(file, variables.Count, setName, vaultPath, targetPath, force, assumeYes, context);
+        GivenRecord? Record() => GivenRecord.Write(context, "keypaste project export", vault, targetPath is null ? GivenRecord.ToOutput : GivenRecord.ToFile, file);
 
-        return exit == ExitCode.Success
-            ? Exported(context, json, project, profile, targetPath, variables.Count, targetPath is null ? file.Text : null)
-            : exit;
+        void Describe(Utf8JsonWriter writer, string? text) => Exported(writer, project, profile, targetPath, count, text);
+
+        return targetPath is null
+            ? ToStdout(file, count, setName, json ? Describe : null, Record, context)
+            : EditJson.Write(
+                context,
+                json,
+                ToFile(file, count, setName, vaultPath, targetPath, force, assumeYes, Record, context),
+                writer => Describe(writer, null));
     }
 
-    private static int ToStdout(DotEnvText file, int count, string setName, bool json, CliContext context)
+    private static int ToStdout(VaultValue<DotEnvText> file, int count, string setName, Action<Utf8JsonWriter, string?>? describe, Func<GivenRecord?> record, CliContext context)
     {
         if (count > 0)
         {
@@ -269,42 +274,54 @@ internal static class ProjectExportCommand
             context.Stderr.WriteLine("  clear. Whatever you pipe them into now owns a copy.");
         }
 
-        if (!json)
+        if (record() is not { } written)
         {
-            context.Stdout.Write(file.Text);
+            return ExitCode.InternalError;
         }
 
-        return ExitCode.Success;
-    }
+        var text = file.GivenBy(written).Text;
 
-    /// <summary>The <c>--json</c> object of an export: where it went and how many variables, and the text itself when it went to stdout.</summary>
-    private static int Exported(CliContext context, bool json, string project, string stage, string? file, int count, string? text) =>
-        EditJson.Write(context, json, ExitCode.Success, writer =>
+        return written.Print(output =>
         {
-            writer.WriteString("action", "project export");
-            writer.WriteString("project", project);
-            writer.WriteString("stage", stage);
-            writer.WriteBoolean("values", true);
-            writer.WriteNumber("variables", count);
-
-            if (file is not null)
+            if (describe is null)
             {
-                writer.WriteString("file", file);
+                output.Write(text);
             }
             else
             {
-                writer.WriteString("text", text);
+                CliJson.WriteObject(output, writer => describe(writer, text));
             }
         });
+    }
+
+    /// <summary>The <c>--json</c> object of an export: where it went and how many variables, and the text itself when it went to stdout.</summary>
+    private static void Exported(Utf8JsonWriter writer, string project, string stage, string? file, int count, string? text)
+    {
+        writer.WriteString("action", "project export");
+        writer.WriteString("project", project);
+        writer.WriteString("stage", stage);
+        writer.WriteBoolean("values", true);
+        writer.WriteNumber("variables", count);
+
+        if (file is not null)
+        {
+            writer.WriteString("file", file);
+        }
+        else
+        {
+            writer.WriteString("text", text);
+        }
+    }
 
     private static int ToFile(
-        DotEnvText file,
+        VaultValue<DotEnvText> file,
         int count,
         string setName,
         string vaultPath,
         string targetPath,
         bool force,
         bool assumeYes,
+        Func<GivenRecord?> record,
         CliContext context)
     {
         // No secret, no alarm. Shouting about an empty file is how a warning becomes furniture.
@@ -342,8 +359,14 @@ internal static class ProjectExportCommand
             return guardExit;
         }
 
-        if (!DotEnvFile.TryWrite(targetPath, file.Utf8.Span, force, out var writeError))
+        if (record() is not { } written)
         {
+            return ExitCode.InternalError;
+        }
+
+        if (!DotEnvFile.TryWrite(targetPath, file.GivenBy(written).Utf8.Span, force, out var writeError))
+        {
+            written.Failed();
             context.Refuse($"keypaste project export: could not write '{targetPath}': {writeError}");
             return ExitCode.InternalError;
         }

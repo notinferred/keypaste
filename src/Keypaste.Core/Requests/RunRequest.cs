@@ -112,6 +112,24 @@ public sealed record RunReply(EnvResolved Set, AuditMethod Method, string Reason
     /// <remarks>A frame without it reads as not recorded, the fail-closed reading.</remarks>
     public bool Recorded { get; init; }
 
+    /// <summary>The ID a bridge asks by before it starts the command (<see cref="HandOverRequest"/>); null when nothing was released.</summary>
+    public string? HandOver { get; init; }
+
+    /// <summary>What the released values leave through together, without which none is sent; never on the wire.</summary>
+    internal IRelease? Release { get; init; }
+
+    /// <summary>What is said and recorded in place of this release once a lock or a reload stopped it, holding none of its values.</summary>
+    /// <param name="method">What stopped it.</param>
+    /// <param name="reason">keypaste's own words.</param>
+    internal RunReply Stopped(AuditMethod method, string reason) =>
+        new(EnvResolved.Refused(Set.Project, method == AuditMethod.VaultLocked ? EnvOutcome.Locked : EnvOutcome.ChangedOnDisk, profile: Set.Profile), method, reason)
+        {
+            Entries = Entries,
+            Items = Items,
+            Typed = Typed,
+            Session = Session,
+        };
+
     /// <summary>A description with every value left out.</summary>
     /// <returns>The outcome and method, never a value.</returns>
     public override string ToString() =>

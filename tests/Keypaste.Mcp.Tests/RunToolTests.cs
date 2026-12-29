@@ -668,6 +668,53 @@ public sealed class RunToolTests : IDisposable
         AssertNoValue(TextOf(result));
     }
 
+    /// <summary>A lock or a reload once the bridge has the values starts nothing, and the owner's second line says so under the same request.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ALockOrAReloadOnceTheBridgeHasTheValues_StartsNothing(bool reload)
+    {
+        var started = Path.Combine(WorkPath, "started");
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
+        owner.BeforeHandOver = reload ? owner.Reload : owner.Lock;
+        await using var harness = new McpHarness(owner.PipeName, VaultPath);
+        var client = await harness.StartAsync("--expose", "env/**");
+
+        var result = await client.CallToolAsync(ToolText.RunToolName, Run("--touch", started), cancellationToken: Token);
+
+        Assert.False(File.Exists(started));
+        Assert.Equal((true, reload ? ToolText.VaultChanged : ToolText.VaultLocked), (result.IsError, TextOf(result)));
+        AssertNoValue(harness.Transcript);
+        var lines = owner.Log.Lines().Where(line => line.GetProperty("tool").GetString() == AuditTools.Run).ToList();
+        Assert.Equal(["granted", "denied"], lines.Select(line => line.GetProperty("decision").GetString()));
+        Assert.Single(lines.Select(line => line.GetProperty("request").GetString()).Distinct());
+        Assert.Empty(harness.AuditLines());
+        Assert.Empty(owner.Released);
+    }
+
+    /// <summary>A command that has started has its values, so a lock from then on lets it finish.</summary>
+    [Fact]
+    public async Task ALockOnceTheCommandHasStarted_LetsItFinish()
+    {
+        var started = Path.Combine(WorkPath, "started");
+        var locked = Path.Combine(WorkPath, "locked");
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
+        await using var harness = new McpHarness(owner.PipeName, VaultPath);
+        var client = await harness.StartAsync("--expose", "env/**");
+
+        var running = client.CallToolAsync(ToolText.RunToolName, Run("--touch", started, "--wait-for", locked, "--print", "finished"), cancellationToken: Token).AsTask();
+        await Eventually.HoldsAsync(() => File.Exists(started), TimeSpan.FromSeconds(30), "the command never started");
+        Assert.NotEmpty(owner.Released);
+        owner.Lock();
+        Assert.False(running.IsCompleted, "the command ended before the lock");
+        await File.WriteAllTextAsync(locked, string.Empty, Token);
+        var result = await running;
+
+        Assert.False(result.IsError, TextOf(result));
+        Assert.Equal("finished", StdoutOf(result).Trim());
+        Assert.DoesNotContain(owner.Log.Lines(), line => line.GetProperty("decision").GetString() == "denied");
+    }
+
     private static string CodeAt(string seed, DateTimeOffset moment) =>
         FieldRelease.TryGive(FieldType.OneTimeCode, "GITHUB_2FA", seed, moment, out var code, out var refusal) ? code : throw new InvalidOperationException(refusal);
 
@@ -677,6 +724,7 @@ public sealed class RunToolTests : IDisposable
         private readonly Vault _vault;
         private readonly ApprovalGate _gate;
         private readonly ServedOwner _served;
+        private readonly SessionAuthority _authority;
         private readonly SessionLifetime _lifetime = new();
         private readonly ApprovalAnswer _answer;
         private int _asked;
@@ -715,6 +763,7 @@ public sealed class RunToolTests : IDisposable
                 audit: () => Log.Log,
                 new SessionEnvironments(_gate, lifetime => ReferenceEquals(lifetime, _lifetime) ? _vault : null, TimeProvider.System));
 
+            _authority = authority;
             _served = ServedOwner.Serve(authority, ServedOwner.NewPipeName("keypaste-run-tool-"), answering: new Counting(authority, this));
         }
 
@@ -724,6 +773,15 @@ public sealed class RunToolTests : IDisposable
         internal OwnerLog Log { get; }
 
         internal string Session => _lifetime.Id;
+
+        internal IReadOnlyList<ReleaseSeen> Released => _authority.Released;
+
+        /// <summary>What happens as the bridge asks whether it may still start the command.</summary>
+        internal Action? BeforeHandOver { get; set; }
+
+        internal void Lock() => _lifetime.End();
+
+        internal void Reload() => _lifetime.Withdraw();
 
         internal int Asked => Volatile.Read(ref _asked);
 
@@ -814,6 +872,12 @@ public sealed class RunToolTests : IDisposable
                 var reply = await inner.ReleaseRunAsync(request, connectionId, cancellationToken);
                 owner.LastRun = reply;
                 return reply;
+            }
+
+            public ValueTask<HandOverReply> HandOverAsync(HandOverRequest request, string connectionId, CancellationToken cancellationToken)
+            {
+                owner.BeforeHandOver?.Invoke();
+                return inner.HandOverAsync(request, connectionId, cancellationToken);
             }
 
             public void Disconnected(string connectionId) => inner.Disconnected(connectionId);

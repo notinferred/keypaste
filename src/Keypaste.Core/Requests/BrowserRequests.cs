@@ -362,6 +362,9 @@ public sealed record BrowserFillReply(BrowserOutcome Outcome, string Reason)
     /// <summary>How many seconds it may, or 0 when nothing continues.</summary>
     public int ContinueSeconds { get; init; }
 
+    /// <summary>What the login leaves through; the listener starts it as it writes this reply, and sends no login without one.</summary>
+    internal IRelease? Release { get; init; }
+
     /// <summary>A description with the logins left out.</summary>
     /// <returns>The outcome and how many logins it carries.</returns>
     public override string ToString() => $"BrowserFillReply {{ Outcome = {Outcome}, Logins = {Logins.Count} }}";
@@ -421,6 +424,9 @@ public sealed record BrowserGenerateReply(BrowserOutcome Outcome, string Reason)
 
     /// <summary>What the site takes, for a held password, as <see cref="PagePasswordRules"/> says it; null when it states nothing.</summary>
     public string? Limits { get; init; }
+
+    /// <summary>What the password leaves through; the listener starts it as it writes this reply, and sends no password without one.</summary>
+    internal IRelease? Release { get; init; }
 
     /// <summary>A description with the password left out.</summary>
     /// <returns>The outcome and the history's id.</returns>
@@ -615,6 +621,9 @@ public sealed record BrowserCodeReply(BrowserOutcome Outcome, string Reason)
 
     /// <summary>How many seconds it may, or 0 when nothing continues.</summary>
     public int ContinueSeconds { get; init; }
+
+    /// <summary>What the code leaves through; the listener starts it as it writes this reply, and sends no code without one.</summary>
+    internal IRelease? Release { get; init; }
 
     /// <summary>A description with the code left out.</summary>
     /// <returns>The outcome.</returns>

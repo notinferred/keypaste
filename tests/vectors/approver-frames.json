@@ -58,15 +58,15 @@
     },
     {
       "name": "AttachRequestFrame",
-      "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"client_name\":\"claude-code\",\"client_version\":\"1.0.40\",\"client_label\":\"terminal-1\",\"client_folder\":\"/home/dev/api\",\"exposure\":[\"Work/**\"],\"hears_places\":true,\"hands_over\":true}"
+      "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"client_name\":\"claude-code\",\"client_version\":\"1.0.40\",\"client_label\":\"terminal-1\",\"client_folder\":\"/home/dev/api\",\"exposure\":[\"Work/**\"],\"hears_places\":true,\"hands_over\":true,\"hands_over_all\":true}"
     },
     {
       "name": "AttachRequestFrame.browser",
-      "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"browser\":\"browser@keypaste.com\",\"hears_places\":true,\"hands_over\":true}"
+      "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"browser\":\"browser@keypaste.com\",\"hears_places\":true,\"hands_over\":true,\"hands_over_all\":true}"
     },
     {
       "name": "AttachReplyFrame",
-      "frame": "{\"v\":3,\"kind\":\"attach\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"reason\":\"\",\"owner_version\":\"1.2.0\",\"database_hash\":\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"browser_features\":[\"fill\",\"continued\",\"frames\",\"version\"],\"edits\":[\"add\",\"set\"],\"hands_over\":true}"
+      "frame": "{\"v\":3,\"kind\":\"attach\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"reason\":\"\",\"owner_version\":\"1.2.0\",\"database_hash\":\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"browser_features\":[\"fill\",\"continued\",\"frames\",\"version\"],\"edits\":[\"add\",\"set\"],\"hands_over\":true,\"hands_over_all\":true}"
     },
     {
       "name": "AttachReplyFrame.refused",
@@ -90,7 +90,7 @@
     },
     {
       "name": "SetReplyFrame",
-      "frame": "{\"v\":3,\"kind\":\"set\",\"decision\":\"granted\",\"method\":5,\"reason\":\"approved\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"fields\":[{\"entry\":\"Work/Cloud/GitHub\",\"field\":\"UserName\",\"value\":\"octocat\",\"code_seconds\":0},{\"entry\":\"Work/Cloud/GitHub\",\"field\":\"TOTP\",\"value\":\"123456\",\"code_seconds\":30}]}"
+      "frame": "{\"v\":3,\"kind\":\"set\",\"decision\":\"granted\",\"method\":5,\"reason\":\"approved\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"release\":\"0123456789abcdef\",\"fields\":[{\"entry\":\"Work/Cloud/GitHub\",\"field\":\"UserName\",\"value\":\"octocat\",\"code_seconds\":0},{\"entry\":\"Work/Cloud/GitHub\",\"field\":\"TOTP\",\"value\":\"123456\",\"code_seconds\":30}]}"
     },
     {
       "name": "AttachedFrame.lock",
@@ -150,7 +150,7 @@
     },
     {
       "name": "RunReplyFrame.released",
-      "frame": "{\"v\":3,\"kind\":\"run\",\"project\":\"api\",\"profile\":\"dev\",\"outcome\":0,\"reason\":\"approved\",\"method\":5,\"entries\":[\"Work/Projects/api\"],\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"problems\":[],\"variables\":[{\"key\":\"API_KEY\",\"value\":\"sk_test_fake\"}],\"fills\":[{\"key\":\"CONFIG\",\"value\":\"key=sk_test_fake\"}]}"
+      "frame": "{\"v\":3,\"kind\":\"run\",\"project\":\"api\",\"profile\":\"dev\",\"outcome\":0,\"reason\":\"approved\",\"method\":5,\"entries\":[\"Work/Projects/api\"],\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"release\":\"0123456789abcdef\",\"problems\":[],\"variables\":[{\"key\":\"API_KEY\",\"value\":\"sk_test_fake\"}],\"fills\":[{\"key\":\"CONFIG\",\"value\":\"key=sk_test_fake\"}]}"
     },
     {
       "name": "RunReplyFrame.refused",

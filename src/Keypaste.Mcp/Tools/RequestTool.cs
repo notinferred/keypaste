@@ -90,17 +90,7 @@ internal abstract class RequestTool(ServerOptions options, BridgeVaults vaults, 
     {
         var said = await handOver.AskAsync(call).ConfigureAwait(false);
 
-        return said is { Allowed: true } ? given : Said(
-            verdict with
-            {
-                Answer = null,
-                HandOver = null,
-                Method = said?.Method ?? AuditMethod.NoSession,
-                Reason = said is { Reason.Length: > 0 } ? said.Reason : "the agent wasn't given the value, since the app gave no last yes to it",
-                AppOwnsLine = said is { Recorded: true },
-            },
-            asked,
-            asker);
+        return said is { Allowed: true } ? given : Said(verdict.NotGiven(said, "the agent wasn't given the value"), asked, asker);
     }
 
     /// <summary>The answer or the refusal, once this bridge has written the line no owner did.</summary>

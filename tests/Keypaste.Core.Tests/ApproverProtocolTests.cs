@@ -92,7 +92,7 @@ public sealed class ApproverProtocolTests
     [Fact]
     public void ACredentialReplySurvivesTheRoundTrip()
     {
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(Granted()), out CredentialReply? decoded));
+        Assert.True(ApproverProtocol.TryDecode(Sent.Frame(Granted()), out CredentialReply? decoded));
 
         // This one really can compare whole records: nothing on it is a collection.
         Assert.Equal(Granted(), decoded);
@@ -102,7 +102,7 @@ public sealed class ApproverProtocolTests
     [Fact]
     public void AReceivedFrameIsZeroedOnceDecoded()
     {
-        var frame = ApproverProtocol.Encode(Granted());
+        var frame = Sent.Frame(Granted());
 
         Assert.Equal("sk_live_sentinel", ApproverProtocol.Decoded<CredentialReply>(frame, ApproverProtocol.TryDecode)?.Value);
         Assert.All(frame, value => Assert.Equal(0, value));
@@ -111,7 +111,7 @@ public sealed class ApproverProtocolTests
     [Fact]
     public void AFrameThatDoesNotDecodeIsZeroedToo()
     {
-        var frame = ApproverProtocol.Encode(Granted());
+        var frame = Sent.Frame(Granted());
 
         Assert.Null(ApproverProtocol.Decoded<RunReply>(frame, ApproverProtocol.TryDecode));
         Assert.All(frame, value => Assert.Equal(0, value));
@@ -122,7 +122,7 @@ public sealed class ApproverProtocolTests
     [InlineData(1)]
     public void DecodingAFrameLeavesNoCopyOfItInPooledMemory(int cutShort)
     {
-        var frame = ApproverProtocol.Encode(Granted())[..^cutShort];
+        var frame = Sent.Frame(Granted())[..^cutShort];
         var seeded = ArrayPool<byte>.Shared.Rent(frame.Length + 1);
         Array.Fill(seeded, (byte)0xFF);
         ArrayPool<byte>.Shared.Return(seeded);
@@ -508,8 +508,8 @@ public sealed class ApproverProtocolTests
         foreach (var frame in new[]
                  {
                      ApproverProtocol.Encode(Request(hostile)),
-                     ApproverProtocol.Encode(Granted() with { Reason = hostile }),
-                     ApproverProtocol.Encode(Granted(hostile + new string('n', 100_000))),
+                     Sent.Frame(Granted() with { Reason = hostile }),
+                     Sent.Frame(Granted(hostile + new string('n', 100_000))),
                      ApproverProtocol.Encode(new NamesReply(true, [new ListedEntry(new EntryName(hostile, hostile).WithId(), [hostile], [hostile])], hostile, true)),
                  })
         {
@@ -647,7 +647,7 @@ public sealed class ApproverProtocolTests
     [Fact]
     public void AGrantedReplyTooBigForOneFrame_IsEncodedAsARefusal()
     {
-        var frame = ApproverProtocol.Encode(Granted(new string('n', 100_000)));
+        var frame = Sent.Frame(Granted(new string('n', 100_000)));
 
         Assert.True(frame.Length <= MessageFramer.MaximumPayloadBytes);
         Assert.True(ApproverProtocol.TryDecode(frame, out CredentialReply? reply));
@@ -674,7 +674,7 @@ public sealed class ApproverProtocolTests
     {
         const string sentinel = "sk_live_SENTINEL_9a3e21";
 
-        var frame = ApproverProtocol.Encode(Granted(sentinel + new string('n', 100_000)));
+        var frame = Sent.Frame(Granted(sentinel + new string('n', 100_000)));
 
         Assert.DoesNotContain(sentinel, Encoding.UTF8.GetString(frame), StringComparison.Ordinal);
     }
@@ -692,7 +692,7 @@ public sealed class ApproverProtocolTests
     [InlineData(AuditMethod.Allowed)]
     public void AnUndeliverableReply_NamesTheAuthorityItHad(AuditMethod authority)
     {
-        var frame = ApproverProtocol.Encode(
+        var frame = Sent.Frame(
             Granted(new string('n', 100_000)) with { Method = authority });
 
         Assert.True(ApproverProtocol.TryDecode(frame, out CredentialReply? reply));
@@ -717,7 +717,7 @@ public sealed class ApproverProtocolTests
     [Fact]
     public void AnOverlongRefusal_StaysARefusalAndKeepsItsMethod()
     {
-        var frame = ApproverProtocol.Encode(new CredentialReply
+        var frame = Sent.Frame(new CredentialReply
         {
             Decision = AuditDecision.Denied,
             Method = AuditMethod.Failed,
@@ -752,10 +752,10 @@ public sealed class ApproverProtocolTests
 
         Assert.Equal(astral.Length, ascii.Length);
 
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(Granted(astral)), out CredentialReply? refused));
+        Assert.True(ApproverProtocol.TryDecode(Sent.Frame(Granted(astral)), out CredentialReply? refused));
         Assert.Equal(AuditMethod.Undeliverable, refused.Method);
 
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(Granted(ascii)), out CredentialReply? delivered));
+        Assert.True(ApproverProtocol.TryDecode(Sent.Frame(Granted(ascii)), out CredentialReply? delivered));
         Assert.Equal(ascii, delivered.Value, StringComparer.Ordinal);
     }
 
@@ -770,17 +770,17 @@ public sealed class ApproverProtocolTests
     [Fact]
     public void AReplyThatExactlyFillsAFrame_IsDeliveredAndOneByteMoreIsNot()
     {
-        var envelope = ApproverProtocol.Encode(Granted(string.Empty)).Length;
+        var envelope = Sent.Frame(Granted(string.Empty)).Length;
         var exact = new string('a', MessageFramer.MaximumPayloadBytes - envelope);
 
-        var fits = ApproverProtocol.Encode(Granted(exact));
+        var fits = Sent.Frame(Granted(exact));
 
         Assert.Equal(MessageFramer.MaximumPayloadBytes, fits.Length);
         Assert.True(ApproverProtocol.TryDecode(fits, out CredentialReply? delivered));
         Assert.Equal(exact, delivered.Value, StringComparer.Ordinal);
 
         Assert.True(
-            ApproverProtocol.TryDecode(ApproverProtocol.Encode(Granted(exact + "a")), out CredentialReply? refused));
+            ApproverProtocol.TryDecode(Sent.Frame(Granted(exact + "a")), out CredentialReply? refused));
         Assert.Equal(AuditMethod.Undeliverable, refused.Method);
         Assert.Null(refused.Value);
     }
@@ -816,7 +816,7 @@ public sealed class ApproverProtocolTests
                      },
                  })
         {
-            var frame = ApproverProtocol.Encode(reply);
+            var frame = Sent.Frame(reply);
 
             Assert.True(
                 frame.Length <= MessageFramer.MaximumPayloadBytes,
@@ -1008,8 +1008,8 @@ public sealed class ApproverProtocolTests
     {
         Assert.True(ApproverProtocol.TryDecode(
             ApproverProtocol.Encode(new NamesReply(true, [Ordinary(1)], string.Empty, true) { Recorded = recorded }), out NamesReply? names));
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(Granted() with { Recorded = recorded }), out CredentialReply? credential));
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(Ran() with { Recorded = recorded }), out RunReply? run));
+        Assert.True(ApproverProtocol.TryDecode(Sent.Frame(Granted() with { Recorded = recorded }), out CredentialReply? credential));
+        Assert.True(ApproverProtocol.TryDecode(Sent.Frame(Ran() with { Recorded = recorded }), out RunReply? run));
 
         Assert.Equal(recorded, names.Recorded);
         Assert.Equal(recorded, credential.Recorded);
@@ -1076,7 +1076,7 @@ public sealed class ApproverProtocolTests
         foreach (var (reply, method) in credentials)
         {
             Assert.True(ApproverProtocol.TryDecode(
-                ApproverProtocol.Encode(reply with { Session = session, Recorded = true }), out CredentialReply? sent));
+                Sent.Frame(reply with { Session = session, Recorded = true }), out CredentialReply? sent));
             Assert.Equal(method, sent.Method);
             Assert.Null(sent.Value);
             Assert.Equal(session, sent.Session);
@@ -1090,7 +1090,7 @@ public sealed class ApproverProtocolTests
                  })
         {
             Assert.True(ApproverProtocol.TryDecode(
-                ApproverProtocol.Encode(reply with { Session = session, Recorded = true }), out RunReply? sent));
+                Sent.Frame(reply with { Session = session, Recorded = true }), out RunReply? sent));
             Assert.Equal(EnvOutcome.TooLarge, sent.Set.Outcome);
             Assert.Equal(reason, sent.Reason, StringComparer.Ordinal);
             Assert.Equal(session, sent.Session);
@@ -1143,9 +1143,9 @@ public sealed class ApproverProtocolTests
     [Fact]
     public void TheFitIsMeasuredWithTheSessionAndWhetherTheReplyWasRecorded()
     {
-        var credentialEnvelope = ApproverProtocol.Encode(Granted(string.Empty) with { Recorded = true }).Length;
+        var credentialEnvelope = Sent.Frame(Granted(string.Empty) with { Recorded = true }).Length;
         var credential = Granted(new string('a', MessageFramer.MaximumPayloadBytes - credentialEnvelope)) with { Recorded = true };
-        var runEnvelope = ApproverProtocol.Encode(Ran(string.Empty) with { Recorded = true }).Length;
+        var runEnvelope = Sent.Frame(Ran(string.Empty) with { Recorded = true }).Length;
         var run = Ran(new string('a', MessageFramer.MaximumPayloadBytes - runEnvelope)) with { Recorded = true };
 
         Assert.True(ApproverProtocol.Fits(credential));

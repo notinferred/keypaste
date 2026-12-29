@@ -27,6 +27,10 @@ public sealed record DotEnvVariable(string Key, string Value, int Line)
 {
     /// <summary>The value with the text that was read as a comment after it, or null when nothing was cut.</summary>
     public string? Whole { get; init; }
+
+    /// <summary>Its name.</summary>
+    /// <returns>Never a value.</returns>
+    public override string ToString() => Key;
 }
 
 /// <summary>Where one variable stands in a <c>.env</c> file, in its text with CRLF collapsed to LF.</summary>

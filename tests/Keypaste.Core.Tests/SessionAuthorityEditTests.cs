@@ -533,6 +533,24 @@ public sealed partial class SessionAuthorityEditTests : IDisposable
         Assert.DoesNotContain(_sentinel, _log.Text(), StringComparison.Ordinal);
     }
 
+    /// <summary>A lock or a reload once the line is written comes after the save has begun, which goes on: it is told and recorded as made, once.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnEditWhoseLineIsWritten_IsMade_AndNeverSaidNotToBe(bool reload)
+    {
+        _fixture.Channel.EditAnswer = ApprovalAnswer.ApprovedOnce;
+        _log.Log.AppendFinished += _ => (reload ? _lifetime.Withdraw : (Action)_lifetime.End)();
+        await using var owner = Owner.Start(this);
+        await using var client = await owner.AttachAsync();
+
+        var reply = await client.EditAsync(Edit(new SetPassword(_github, NewSecret.Of(_sentinel))), Token);
+
+        Assert.Equal((AuditDecision.Granted, true), (reply!.Decision, reply.Recorded));
+        Assert.Equal(_sentinel, Password(_github));
+        Assert.Equal("granted", Assert.Single(_log.Lines()).GetProperty("decision").GetString());
+    }
+
     /// <summary>Details and a password that make a new item are recorded as creating it.</summary>
     [Fact]
     public async Task ANewItemsDetails_AreRecordedAsCreatingIt()

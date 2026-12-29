@@ -68,7 +68,7 @@ An agent can ask to run one command with keys in its environment. Your rules dec
 
 ### Tamper-evident audit log
 
-The app logs requests before giving agents or browsers item names or credentials. Direct commands and some browser checks can leave no record. [Interrupted waits or failed writes](audit-log.md#limits-of-the-log) can leave a refusal missing or duplicated.
+The app logs requests before giving agents or browsers item names or credentials. Direct commands that only list names, and some browser checks, can leave no record. [Interrupted waits or failed writes](audit-log.md#limits-of-the-log) can leave a refusal missing or duplicated.
 
 **Limits →** The vault's last verified checkpoint can't detect a cut after it. See [T-5](../THREATS.md#t-5), [T-6](../THREATS.md#t-6), [T-16](../THREATS.md#t-16).
 
