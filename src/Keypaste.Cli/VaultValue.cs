@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Cli;
 
@@ -99,6 +100,19 @@ internal static class VaultValues
     /// <summary>Writes an attachment the record names to a new file.</summary>
     internal static AttachmentSaveOutcome Save(Vault vault, VaultValue<string> attachment, GivenRecord record, string file, out string failure) =>
         vault.SaveAttachment(attachment.Fields[0].Item, attachment.GivenBy(record), file, out failure);
+
+    /// <summary>The variables of an import whose value one other item's field holds, which <c>--link</c> would link rather than copy; names, never a value.</summary>
+    internal static IReadOnlyDictionary<string, EntryReference> LinkOffers(Vault vault, EnvPullFile edit)
+    {
+        var text = edit.Text;
+
+        if (edit.FromItem is { } item && (vault.Find(item) is not { } found || !EnvImport.TryTextOf(vault, EntryName.Of(found), out text, out _)))
+        {
+            return new Dictionary<string, EntryReference>(StringComparer.Ordinal);
+        }
+
+        return Keypaste.Core.DotEnv.TryParse(text, out var document) ? EnvImport.LinkOffers(new EnvStore(vault), edit.Project, document) : new Dictionary<string, EntryReference>(StringComparer.Ordinal);
+    }
 
     private static bool IsStandard(string field) => field is "username" or "password" or "url" or "notes";
 

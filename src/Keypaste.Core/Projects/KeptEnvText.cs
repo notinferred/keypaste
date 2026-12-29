@@ -250,6 +250,8 @@ internal sealed class KeptEnvText
         /// <summary>The value as keypaste itself reads the line, before what reads the file is thought of.</summary>
         internal string? Parsed { get; init; }
 
+        public override string ToString() => Name ?? "(no variable)";
+
         /// <summary>Up to and with the <c>=</c> and any spaces after it.</summary>
         internal string? Prefix { get; init; }
 

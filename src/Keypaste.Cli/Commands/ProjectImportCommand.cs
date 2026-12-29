@@ -269,7 +269,7 @@ internal static class ProjectImportCommand
             context.Stderr.WriteLine($"Each new variable gets an item of its own, created and tagged into {where}.");
         }
 
-        if (!edit.Link && LinkOffers(vault, edit) is { Count: > 0 } offers)
+        if (!edit.Link && VaultValues.LinkOffers(vault, edit) is { Count: > 0 } offers)
         {
             foreach (var (key, field) in offers.OrderBy(offer => offer.Key, StringComparer.Ordinal))
             {
@@ -303,19 +303,6 @@ internal static class ProjectImportCommand
 
         vault.Save();
         return EditJson.Write(context, json, result.Done!, Imported(result.Done!, context));
-    }
-
-    /// <summary>The variables of an import whose value one other item's field holds, which <c>--link</c> would link rather than copy.</summary>
-    private static IReadOnlyDictionary<string, EntryReference> LinkOffers(Vault vault, EnvPullFile edit)
-    {
-        var text = edit.Text;
-
-        if (edit.FromItem is { } item && (vault.Find(item) is not { } found || !EnvImport.TryTextOf(vault, EntryName.Of(found), out text, out _)))
-        {
-            return new Dictionary<string, EntryReference>(StringComparer.Ordinal);
-        }
-
-        return DotEnv.TryParse(text, out var document) ? EnvImport.LinkOffers(new EnvStore(vault), edit.Project, document) : new Dictionary<string, EntryReference>(StringComparer.Ordinal);
     }
 
     /// <summary>Says what an import found, then that nothing needed writing or what it wrote.</summary>

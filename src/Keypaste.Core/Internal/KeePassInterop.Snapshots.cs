@@ -269,7 +269,10 @@ internal sealed partial class KeePassInterop
     internal sealed record GroupTimes(PwGroup Group, DateTime Modified, DateTime Accessed, ulong Used);
 
     /// <summary>One group's notes and own data as they were.</summary>
-    internal sealed record GroupData(PwGroup Group, string Notes, StringDictionaryEx CustomData);
+    internal sealed record GroupData(PwGroup Group, string Notes, StringDictionaryEx CustomData)
+    {
+        public override string ToString() => Group.Name;
+    }
 
     /// <summary>One group's place and name as they were.</summary>
     internal sealed record GroupPlace(PwGroup Group, PwGroup Parent, int Index, string Name, DateTime Moved, PwUuid PreviousParent);
