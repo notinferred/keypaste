@@ -194,7 +194,7 @@ public static class ProjectTableEdit
     /// <param name="project">The project.</param>
     /// <param name="change">The change that puts it back.</param>
     /// <param name="returning">Every such change of the same edit.</param>
-    /// <returns><see langword="false"/> when the item is gone, or its tag would bring back a value that was changed here since.</returns>
+    /// <returns><see langword="false"/> when the item or the field is gone, or its tag would bring back a value that was changed here since.</returns>
     public static bool CanReturn(Vault vault, string project, ProjectTableChange change, IReadOnlyList<ProjectTableChange> returning)
     {
         ArgumentNullException.ThrowIfNull(vault);
@@ -378,6 +378,14 @@ public static class ProjectTableEdit
             return null;
         }
 
+        // From the vault, since the snapshot reads no fields of an item in no project.
+        List<string> fields = [.. (vault.Fields(login.Item) ?? []).Select(field => field.Name)];
+
+        if (!fields.Contains(login.Field, StringComparer.Ordinal))
+        {
+            return null;
+        }
+
         List<EnvMember> standIns = [];
 
         if (entry.IsTaggedInto(project, environment))
@@ -385,8 +393,7 @@ public static class ProjectTableEdit
             return standIns;
         }
 
-        // From the vault, since the snapshot reads no fields of an item in no project.
-        foreach (var other in (vault.Fields(login.Item) ?? []).Select(field => field.Name).Where(name => EnvConvention.IsVariableField(name, entry.Name.Title)))
+        foreach (var other in fields.Where(name => EnvConvention.IsVariableField(name, entry.Name.Title)))
         {
             if (returning.Any(each => string.Equals(each.Environment, environment, StringComparison.Ordinal) && new ProjectLogin(login.Item, other).IsSameField(each.Login)))
             {

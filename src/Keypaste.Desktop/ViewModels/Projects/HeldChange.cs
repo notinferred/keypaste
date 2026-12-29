@@ -12,6 +12,9 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
     /// <summary>The value it writes, or null.</summary>
     internal SecretField? Value { get; private init; }
 
+    /// <summary>What writes the value again where the item this puts back no longer holds it, or null where the value was a login's.</summary>
+    private HeldChange? Instead { get; init; }
+
     /// <summary>A change that writes a value, held as every typed secret is.</summary>
     internal static HeldChange Writing(ProjectTableChange shape, string value, ClipboardCountdown clipboard)
     {
@@ -33,6 +36,7 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
     public void Dispose()
     {
         Value?.Dispose();
+        Instead?.Dispose();
         _marks?.Dispose();
     }
 
@@ -82,8 +86,17 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
         // Each cell that can't take its item back stays whole, which can leave another of that item's cells unable to.
         while (standing.Find(change => change.Shape.Kind == ProjectTableChangeKind.ReturnLogin && !ProjectTableEdit.CanReturn(vault, project, change.Shape, [.. standing.Select(each => each.Shape).Where(shape => shape.Kind == ProjectTableChangeKind.ReturnLogin)])) is { } blocked)
         {
-            clashes.Add(blocked.Shape.Key);
+            var at = standing.FindIndex(change => change.IsOfCell(blocked.Shape.Key, blocked.Shape.Environment));
             standing.RemoveAll(change => change.IsOfCell(blocked.Shape.Key, blocked.Shape.Environment));
+
+            if (blocked.Instead is { } instead && ProjectTableViewModel.ReadField(vault, blocked.Shape.Login!) is null)
+            {
+                standing.Insert(at, instead);
+            }
+            else
+            {
+                clashes.Add(blocked.Shape.Key);
+            }
         }
 
         clashing = [.. clashes];
@@ -120,8 +133,14 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
             if (from.Count > 0 && from.TrueForAll(item => item.Tag is not null))
             {
                 following.Add(new(new ProjectTableChange(ProjectTableChangeKind.RemoveValue, change.Shape.Key, change.Shape.Environment)));
-                following.AddRange(from.Select(item => new HeldChange(item.Return())));
-                change.Dispose();
+                var instead = from.Count == 1 && change.Value is not null ? change : null;
+                following.AddRange(from.Select(item => new HeldChange(item.Return()) { Instead = instead }));
+
+                if (instead is null)
+                {
+                    change.Dispose();
+                }
+
                 continue;
             }
 

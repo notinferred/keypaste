@@ -591,6 +591,52 @@ public sealed class ProjectTableViewModelTests : IDisposable
         }
     }
 
+    /// <summary>The item an Undo would put back may have lost the value since. A value of the project's own is then written again, and one that was a login's leaves what replaced it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Undo_never_takes_a_replacement_out_for_an_item_that_lost_the_value(bool own)
+    {
+        var item = own ? new EntryName(EnvConvention.GroupPath("shopfront"), "shared") : ProjectTableSample.Resend;
+        using var on = new TableFixture(seed: vault =>
+        {
+            if (own)
+            {
+                vault.CreateVariableItem(item, "env:shopfront", new FieldWrite("SHARED_TOKEN", "made-up-shared"));
+                vault.EditItem(item, new ItemEdit { Notes = "made-up-notes" });
+            }
+            else
+            {
+                vault.SetFields(item, [new FieldWrite("SHARED_TOKEN", "made-up-shared")]);
+            }
+
+            Assert.True(vault.AddTag(item, _prodTag));
+        });
+
+        // Typing over a login's value would change the login itself.
+        if (own)
+        {
+            on.Table.Type("SHARED_TOKEN", "prod", "made-up-own");
+        }
+        else
+        {
+            UseStripe(on, "SHARED_TOKEN");
+        }
+
+        Assert.True(await on.Table.SaveAllAsync());
+        var first = on.Said[^1].Action!;
+        var replacement = on.Saved("SHARED_TOKEN", "prod");
+        Assert.Equal(own ? "made-up-own" : "made-up-stripe-secret", replacement);
+        Assert.True((await on.Session.WriteAsync(vault => vault.RemoveField(item, "SHARED_TOKEN"), removed => removed)).Value);
+
+        first.Run();
+        await Eventually.HoldsAsync(() => on.Saved("SHARED_TOKEN", "prod") != replacement || on.Problem is not null, TimeSpan.FromSeconds(10), "the undo did nothing");
+        await on.Session.WritingAsync(() => true);
+
+        Assert.Equal(own ? "made-up-shared" : replacement, on.Saved("SHARED_TOKEN", "prod"));
+        Assert.Equal(own ? null : "Undo couldn't put all of SHARED_TOKEN back. The project's values were changed after that save.", on.Problem);
+    }
+
     private static void UseStripe(TableFixture on, string key) =>
         new LoginPickerViewModel(on.Table, on.Cell(key, "prod"), () => { }).Logins.Single(login => login.Title == "Stripe")
             .Fields.Single(field => field.Name == "Secret key").Use.Execute(null);
