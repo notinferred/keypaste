@@ -11,7 +11,7 @@ If the app can't log the decision, it refuses the release. The log omits the rel
 ## Limits of the log
 
 - A command that opens the vault itself can read without a record. Some [browser checks](browser-fill.md#limits) also leave no line.
-- If the vault locks or reloads after the app logs an agent's read of one value and before it gives the AI bridge a last yes, just as the bridge writes to the agent, nothing is given and the app tries to add a `denied` line with the same `request`. If the app is gone by then, the AI bridge adds one under a `request` of its own. The first line still says `granted`: read them together. If the second can't be written, only the first remains.
+- A lock or reload can stop a read already logged as `granted`. A `denied` line with the same `request` then follows, unless it couldn't be written.
 - A reply can be lost after logging. A change is logged before the save, which can still fail.
 - The bridge records its own refusals and calls the app hasn't confirmed. If the app writes a refusal and the bridge can't confirm it, both can log the same wait.
 - If the app reports a failed write, the bridge tries to record `failed`. If the app confirms a write in progress but gives no result within two seconds, the bridge refuses the request and leaves the write to the app. A late line carries the time of writing.
