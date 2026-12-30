@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using Keypaste.Core.Upgrades;
 
 namespace Keypaste.Core.Agents;
 
@@ -27,6 +28,10 @@ namespace Keypaste.Core.Agents;
 /// The person's Blocks in it are read as sentences (<see cref="AccessConversion"/>). Before the first file of this form takes its place it is
 /// copied to the folder of kept files, where nothing drops it: with it back in place, that keypaste follows it again, since its count and
 /// seal are as it left them, and this one doesn't, so an old file can't undo what was said since.
+/// </para>
+/// <para>
+/// A file keypaste 1.1.0 to 1.1.2 wrote is read in this form (<see cref="AgentRulesUpgrade"/>) and kept the same way before the first change
+/// or start writes it. It shares this form's count, so once that is written neither keypaste follows the earlier file put back.
 /// </para>
 /// <para>
 /// An agent counts as connected only while its ID in the rules is the one this computer has for it (<see cref="AgentConnections"/>), so one
@@ -337,7 +342,7 @@ public sealed class SealedAgentRules(
     private RulesFileRead? Earlier(Vault? open) =>
         !_file.TryReadFile(out var read, out _) ? null
             : !read.Present ? Before(open)
-            : read.Earlier is not null && Sealed(read, open) ? read : null;
+            : read.Format < AgentRulesFile.CurrentFormat && Sealed(read, open) ? read : null;
 
     /// <summary>Whether the vault vouches for what was read: its seal, or, with no file, that the vault never counted one or is locked.</summary>
     private bool Holds(RulesFileRead read, Vault? open) =>
@@ -358,7 +363,7 @@ public sealed class SealedAgentRules(
             return read.Rules;
         }
 
-        return read.Rules with { Sentences = AccessConversion.Convert(earlier, Here(home, open), open.ReadAccessPlaces().Items) };
+        return AgentRulesUpgrade.FromFirst(read.Rules, earlier, Here(home, open), open.ReadAccessPlaces().Items);
     }
 
     private KnownVault Here(string home, Vault open)
@@ -567,7 +572,7 @@ public sealed class SealedAgentRules(
         var record = new EntryName(ReservedGroups.Keys, title);
 
         // An earlier keypaste's own file is kept whatever happens to the ones after it.
-        if ((_file.TryReadFile(out var replaced, out _) && replaced.Earlier is not null && Sealed(replaced, _vault()) && !_file.TryKeepEarlier(out problem)) || !_file.TryWriteNext(next, seal, out problem))
+        if ((_file.TryReadFile(out var replaced, out _) && replaced.Format < AgentRulesFile.CurrentFormat && Sealed(replaced, _vault()) && !_file.TryKeepEarlier(replaced.Format, out problem)) || !_file.TryWriteNext(next, seal, out problem))
         {
             return false;
         }
@@ -680,7 +685,7 @@ public sealed class SealedAgentRules(
 
     /// <inheritdoc/>
     /// <remarks>A file whose seal does not hold is left as it is, so it still says the defaults hold.</remarks>
-    public bool TryRewriteEarlierForm(Func<bool> mayWrite, Func<IReadOnlyList<EarlierAgent>> agents, out string problem)
+    public bool TryRewriteEarlierForm(Func<bool> mayWrite, Func<IReadOnlyList<EarlierAgent>> agents, out int from, out string problem)
     {
         ArgumentNullException.ThrowIfNull(mayWrite);
         ArgumentNullException.ThrowIfNull(agents);
@@ -689,16 +694,18 @@ public sealed class SealedAgentRules(
         var open = _vault();
         SettleIfFree(open);
 
-        var isEarlier = Earlier(open) is not null;
+        var earlier = Earlier(open);
+        from = earlier?.Format ?? AgentRulesUpgrade.FirstFormat;
 
-        if (!isEarlier && (!_file.TryReadFile(out var own, out _) || own.Present))
+        if (earlier is null && (!_file.TryReadFile(out var own, out _) || own.Present))
         {
             return false;
         }
 
-        var used = agents();
+        // Only the first form didn't say which agents were connected.
+        var used = from == AgentRulesUpgrade.FirstFormat ? agents() : [];
 
-        if ((!isEarlier && used.Count == 0) || !mayWrite())
+        if ((earlier is null && used.Count == 0) || !mayWrite())
         {
             return false;
         }

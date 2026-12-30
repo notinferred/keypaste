@@ -64,11 +64,13 @@ public interface IAgentRules
     /// The agents that used the vault then are listed as connected in it, seeing no more than they were set up to.
     /// </summary>
     /// <param name="mayWrite">Asked only once there is something to write, and nothing is written unless it says yes.</param>
-    /// <param name="agents">Finds those agents; asked only where the vault has no file in this keypaste's form.</param>
+    /// <param name="agents">Finds those agents; asked only where the vault has no file that says which are connected.</param>
+    /// <param name="from">The form it was in, as <see cref="AgentRulesUpgrade"/> numbers them.</param>
     /// <param name="problem">Why it was not written when it needed to be, otherwise empty.</param>
     /// <returns>Whether it was written.</returns>
-    bool TryRewriteEarlierForm(Func<bool> mayWrite, Func<IReadOnlyList<EarlierAgent>> agents, out string problem)
+    bool TryRewriteEarlierForm(Func<bool> mayWrite, Func<IReadOnlyList<EarlierAgent>> agents, out int from, out string problem)
     {
+        from = AgentRulesUpgrade.FirstFormat;
         problem = string.Empty;
         return false;
     }
@@ -93,6 +95,9 @@ public sealed record RulesFileRead(AgentRules Rules, string? Seal, bool Present)
     /// <summary>The text the seal covers, as the keypaste that wrote the file rendered it.</summary>
     public string Covered { get; init; } = AgentRulesFile.Canonical(Rules);
 
+    /// <summary>The form the file is in, this keypaste's or an earlier one's (<see cref="AgentRulesUpgrade"/>).</summary>
+    internal int Format { get; init; } = AgentRulesFile.CurrentFormat;
+
     /// <summary>What a file without a format version says, which <see cref="Rules"/> leaves out; null for any other.</summary>
     internal EarlierRules? Earlier { get; init; }
 }
@@ -110,8 +115,8 @@ public sealed record RulesFileRead(AgentRules Rules, string? Seal, bool Present)
 /// </para>
 /// <para>
 /// The file carries its own format version, <c>format</c> in <c>[[rules]]</c>. One without it is an earlier keypaste's
-/// (<see cref="EarlierRulesFile"/>). One with any other version than this build's is not read, which refuses every agent request: a newer
-/// keypaste's, or one of a build that was never released.
+/// (<see cref="EarlierRulesFile"/>), and one an earlier release versioned is read as what it says in this form (<see cref="AgentRulesUpgrade"/>).
+/// One with any other version is not read, which refuses every agent request: a newer keypaste's, or one of a build that was never released.
 /// </para>
 /// </remarks>
 /// <param name="path">The rules, from <see cref="KeypasteHome.AgentsPath"/>.</param>
@@ -125,7 +130,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// The format version this build writes. It goes up whenever what a sentence covers changes, so a later build reading this number knows
     /// what each yes in the file was given for.
     /// </summary>
-    internal const int CurrentFormat = 2;
+    internal const int CurrentFormat = 3;
 
     /// <summary>The section holding the seal, in every form of the file.</summary>
     internal const string SealTable = "seal";
@@ -136,6 +141,10 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     private const string _agentTable = "agent";
     private const string _nameKey = "name";
     private const string _connectionKey = "connection";
+    private const string _makerKey = "maker";
+    private const string _confirmedKey = "confirmed";
+    private const string _anyProgramKey = "any_program";
+    private const string _yes = "yes";
     private const string _typesTable = "types";
     private const string _recordsKey = "records";
     private const string _fullKey = "full";
@@ -326,14 +335,14 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
         if (!Toml.TryDecode(bytes, _limits, out var text, out var error)
             || !Toml.TryParse(text, _limits, out var document, out error)
-            || !TryParse(document, out var rules, out var seal, out var covered, out var earlier, out error))
+            || !TryParse(document, out var rules, out var seal, out var covered, out var format, out var earlier, out error))
         {
             read = null;
             problem = $"{path}: {error}";
             return false;
         }
 
-        read = new RulesFileRead(rules, seal, Present: true) { Covered = covered, Earlier = earlier };
+        read = new RulesFileRead(rules, seal, Present: true) { Covered = covered, Format = format, Earlier = earlier };
         problem = string.Empty;
         return true;
     }
@@ -459,8 +468,10 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     {
         ArgumentNullException.ThrowIfNull(rules);
 
-        return Render(new TomlWriter(_limits), rules).ToString();
+        return Canonical(rules, CurrentFormat);
     }
+
+    private static string Canonical(AgentRules rules, int format) => Render(new TomlWriter(_limits), rules, format).ToString();
 
     /// <summary>Writes the rules in place of what the file holds, in one rename.</summary>
     /// <param name="rules">The rules.</param>
@@ -581,13 +592,14 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     internal static string? KeyOf(string path) => VaultOf(System.IO.Path.GetFileName(path));
 
     /// <summary>Copies the file as it is, one an earlier keypaste wrote, to the folder of kept files under a name <see cref="DropOldest"/> leaves alone. The caller holds the lock.</summary>
+    /// <param name="format">The form the file is in.</param>
     /// <param name="problem">Why it could not be, otherwise empty.</param>
     /// <returns>Whether the copy is there.</returns>
-    internal bool TryKeepEarlier(out string problem)
+    internal bool TryKeepEarlier(int format, out string problem)
     {
         try
         {
-            HomeFiles.Replace(EarlierPath, ReadBounded(Path) ?? throw new FileNotFoundException(null, Path));
+            HomeFiles.Replace(EarlierPath(format), ReadBounded(Path) ?? throw new FileNotFoundException(null, Path));
             problem = string.Empty;
             return true;
         }
@@ -598,8 +610,10 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         }
     }
 
-    /// <summary>Where the file keypaste 1.0.2 or earlier wrote is kept.</summary>
-    internal string EarlierPath => System.IO.Path.Combine(AsideDirectory, $"{AsideName}.before-1.1.0.toml");
+    /// <summary>Where the file an earlier keypaste wrote is kept, named by the release that wrote the next form.</summary>
+    /// <param name="format">The form the file is in.</param>
+    internal string EarlierPath(int format) =>
+        System.IO.Path.Combine(AsideDirectory, $"{AsideName}.before-{(format == AgentRulesUpgrade.FirstFormat ? "1.1.0" : "1.2.0")}.toml");
 
     private string AsideName => System.IO.Path.GetFileNameWithoutExtension(Path);
 
@@ -628,7 +642,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         var writer = new TomlWriter(_limits)
             .Comment(" What every AI agent gets on this computer. keypaste writes this file and seals it with a key the vault holds;")
             .Comment(" a change made anywhere else is ignored, and every value is asked about, until you start the rules over in keypaste.");
-        Render(writer, rules);
+        Render(writer, rules, CurrentFormat);
 
         if (seal is not null)
         {
@@ -652,9 +666,10 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <summary>The rules' sections.</summary>
     /// <param name="writer">Where they go.</param>
     /// <param name="rules">The rules.</param>
-    private static TomlWriter Render(TomlWriter writer, AgentRules rules)
+    /// <param name="format">The form, an earlier one only for the text its seal covers.</param>
+    private static TomlWriter Render(TomlWriter writer, AgentRules rules, int format)
     {
-        writer.Table(_rulesTable).Number(_formatKey, CurrentFormat);
+        writer.Table(_rulesTable).Number(_formatKey, format);
 
         foreach (var agent in rules.Agents)
         {
@@ -663,6 +678,21 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             if (agent.Connection is { } connection)
             {
                 writer.Text(_connectionKey, connection);
+            }
+
+            if (agent.Maker is { } maker)
+            {
+                writer.Text(_makerKey, maker);
+            }
+
+            if (agent.IsConfirmed)
+            {
+                writer.Text(_confirmedKey, _yes);
+            }
+
+            if (agent.IsAnyProgram)
+            {
+                writer.Text(_anyProgramKey, _yes);
             }
         }
 
@@ -674,7 +704,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
             if (at == 0 && rules.RecordsFull)
             {
-                writer.Text(_fullKey, "yes");
+                writer.Text(_fullKey, _yes);
             }
 
             if (at < records.Count)
@@ -689,25 +719,27 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
     private static bool CanWrite(string value) => new TomlWriter(_limits).CanWrite(_nameKey, value);
 
-    private static bool TryParse(TomlDocument document, [NotNullWhen(true)] out AgentRules? rules, out string? seal, out string covered, out EarlierRules? earlier, out string error)
+    private static bool TryParse(TomlDocument document, [NotNullWhen(true)] out AgentRules? rules, out string? seal, out string covered, out int format, out EarlierRules? earlier, out string error)
     {
         rules = null;
         covered = string.Empty;
+        format = CurrentFormat;
         earlier = null;
 
-        if (!TrySeal(document, out seal, out error) || !TryFormat(document, out var isEarlier, out error))
+        if (!TrySeal(document, out seal, out error) || !TryFormat(document, out format, out error))
         {
             return false;
         }
 
-        if (!isEarlier)
+        if (format != AgentRulesUpgrade.FirstFormat)
         {
-            if (!TryCurrent(document, out rules, out error))
+            if (!TryVersioned(document, format, out rules, out error))
             {
                 return false;
             }
 
-            covered = Canonical(rules);
+            covered = Canonical(rules, format);
+            rules = format == AgentRulesUpgrade.SecondFormat ? AgentRulesUpgrade.FromSecond(rules) : rules;
             return true;
         }
 
@@ -751,18 +783,18 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         return true;
     }
 
-    /// <summary>Whether an earlier keypaste wrote the file; false with a reason for a version this one doesn't read.</summary>
-    private static bool TryFormat(TomlDocument document, out bool isEarlier, out string error)
+    /// <summary>The form the file is in; false with a reason for one this keypaste doesn't read.</summary>
+    private static bool TryFormat(TomlDocument document, out int format, out string error)
     {
-        isEarlier = true;
+        format = AgentRulesUpgrade.FirstFormat;
         error = string.Empty;
 
         foreach (var pair in document.Tables.Where(table => table.Name == _rulesTable).SelectMany(table => table.Pairs).Where(pair => pair.Key == _formatKey))
         {
-            isEarlier = false;
+            format = pair.Value.Number;
             error = pair.Value switch
             {
-                { Kind: TomlValueKind.Number, Number: CurrentFormat } => string.Empty,
+                { Kind: TomlValueKind.Number, Number: CurrentFormat or AgentRulesUpgrade.SecondFormat } => string.Empty,
                 { Kind: TomlValueKind.Number, Number: > CurrentFormat } => $"{At(pair.Line)}: a newer keypaste wrote this file; update keypaste to read it",
                 { Kind: TomlValueKind.Number, Number: > 0 } => $"{At(pair.Line)}: a test version of keypaste wrote these rules, and no released version reads them",
                 _ => $"{At(pair.Line)}: {_formatKey} is a whole number",
@@ -777,7 +809,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         return true;
     }
 
-    private static bool TryCurrent(TomlDocument document, [NotNullWhen(true)] out AgentRules? rules, out string error)
+    private static bool TryVersioned(TomlDocument document, int format, [NotNullWhen(true)] out AgentRules? rules, out string error)
     {
         rules = null;
         List<KnownAgent> agents = [];
@@ -806,7 +838,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
                     break;
                 case _agentTable:
-                    if (!TryAgent(table, out var agent, out error))
+                    if (!TryAgent(table, format, out var agent, out error))
                     {
                         return false;
                     }
@@ -864,7 +896,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         {
             switch (pair.Key, pair.Value.Kind)
             {
-                case (_fullKey, TomlValueKind.Text) when pair.Value.Text == "yes":
+                case (_fullKey, TomlValueKind.Text) when pair.Value.Text == _yes:
                     full = true;
                     continue;
                 case (_recordsKey, TomlValueKind.Array):
@@ -890,7 +922,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         return true;
     }
 
-    private static bool TryAgent(TomlTable table, [NotNullWhen(true)] out KnownAgent? agent, out string error)
+    private static bool TryAgent(TomlTable table, int format, [NotNullWhen(true)] out KnownAgent? agent, out string error)
     {
         agent = null;
 
@@ -899,14 +931,30 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             return false;
         }
 
-        if (table.Pairs.FirstOrDefault(pair => pair.Key != _nameKey && (pair.Key != _connectionKey || pair.Value.Kind != TomlValueKind.Text)) is { } other)
+        if (table.Pairs.FirstOrDefault(pair => pair.Key != _nameKey && !IsRead(pair)) is { } other)
         {
             error = $"{At(other.Line)}: {other.Key} is not a key keypaste reads in [[{_agentTable}]]";
             return false;
         }
 
-        agent = new KnownAgent(name) { Connection = table.TryGet(_connectionKey, out var connection) ? connection.Value.Text : null };
+        agent = new KnownAgent(name)
+        {
+            Connection = TextOf(_connectionKey),
+            Maker = TextOf(_makerKey),
+            IsConfirmed = TextOf(_confirmedKey) is not null,
+            IsAnyProgram = TextOf(_anyProgramKey) is not null,
+        };
         return true;
+
+        string? TextOf(string key) => table.TryGet(key, out var pair) ? pair.Value.Text : null;
+
+        bool IsRead(TomlPair pair) => pair.Value.Kind == TomlValueKind.Text && pair.Key switch
+        {
+            _connectionKey => true,
+            _makerKey => format == CurrentFormat && pair.Value.Text.Length > 0,
+            _confirmedKey or _anyProgramKey => format == CurrentFormat && pair.Value.Text == _yes,
+            _ => false,
+        };
     }
 
     /// <summary>The agent an <c>[[agent]]</c> section names, in every form of the file.</summary>

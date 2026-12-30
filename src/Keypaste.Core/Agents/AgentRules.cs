@@ -9,6 +9,15 @@ public sealed record KnownAgent(string Name)
     /// <summary>Its ID in <see cref="AgentConnections"/> when it was connected here; null where the rules are from a keypaste that kept none, or until they are written.</summary>
     internal string? Connection { get; init; }
 
+    /// <summary>The maker its settings are for, as <see cref="Clients.ToolMaker.Token"/> names it, or null for none. A token this keypaste doesn't know is no program's.</summary>
+    public string? Maker { get; init; }
+
+    /// <summary>Whether the person said that it is their tool, since an agent was no longer known by its name alone.</summary>
+    public bool IsConfirmed { get; init; }
+
+    /// <summary>Whether the person lets any program that uses its name have what is set for it.</summary>
+    public bool IsAnyProgram { get; init; }
+
     /// <summary>Whether it saw less than a newly connected agent does when its vault last kept that, for as long as the rules that said so aren't used.</summary>
     internal bool SawLess { get; init; }
 }

@@ -753,13 +753,13 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         Assert.True(acmeRules.TryRead(out var work, out _));
         Assert.Equal((AccessRule.Ask, AccessRule.Ask), (work.Answers(FieldType.Secret), work.Answers(FieldType.Note)));
-        Assert.False(acmeRules.TryRewriteEarlierForm(() => true, () => [], out _));
+        Assert.False(acmeRules.TryRewriteEarlierForm(() => true, () => [], out _, out _));
 
         SealedAgentRules personalRules = new(_file, () => _vault, new RulesWrite(), Saved, shared);
         Check(isWritten: false);
-        Assert.True(personalRules.TryRewriteEarlierForm(() => true, () => [], out problem), problem);
+        Assert.True(personalRules.TryRewriteEarlierForm(() => true, () => [], out _, out problem), problem);
         Check(isWritten: true);
-        Assert.False(personalRules.TryRewriteEarlierForm(() => true, () => [], out _));
+        Assert.False(personalRules.TryRewriteEarlierForm(() => true, () => [], out _, out _));
         Assert.Equal(written, File.ReadAllBytes(shared.Path));
 
         void Check(bool isWritten)
@@ -809,7 +809,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Empty(held.Agents);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
         var edited = File.ReadAllText(_file.Path);
-        Assert.False(_rules.TryRewriteEarlierForm(() => true, () => [], out _));
+        Assert.False(_rules.TryRewriteEarlierForm(() => true, () => [], out _, out _));
         Assert.Equal(edited, File.ReadAllText(_file.Path));
     }
 
@@ -840,7 +840,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         var rewritten = File.ReadAllText(_file.Path);
         StartOwner();
 
-        Assert.Contains("format = 2", rewritten, StringComparison.Ordinal);
+        Assert.Contains("format = 3", rewritten, StringComparison.Ordinal);
         Assert.True(SealedAgentRulesWriteTests.HoldsKeptSeal(_vault));
         Assert.Equal(rewritten, File.ReadAllText(_file.Path));
         Assert.Equal((0, false), _rules.PendingReset());
@@ -921,7 +921,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     [Fact]
     public void Agents_that_used_the_vault_before_are_connected_once_within_their_lines()
     {
-        Assert.True(_rules.TryRewriteEarlierForm(() => true, () => [new EarlierAgent("gemini", ["other/**"]), new EarlierAgent("codex", [])], out var problem), problem);
+        Assert.True(_rules.TryRewriteEarlierForm(() => true, () => [new EarlierAgent("gemini", ["other/**"]), new EarlierAgent("codex", [])], out _, out var problem), problem);
 
         Assert.True(_rules.TryRead(out var rules, out _));
         Assert.Null(_rules.Ignored);
@@ -929,7 +929,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(["other/**"], rules.Sentences.Seen.Where(seen => seen is { Who.Name: "gemini", Sight: Sight.Shown }).Select(seen => seen.Place.Pattern));
         Assert.DoesNotContain(rules.Sentences.Seen, seen => seen.Who.Name == "codex");
 
-        Assert.False(_rules.TryRewriteEarlierForm(() => true, () => [new EarlierAgent("cursor", ["**"])], out _));
+        Assert.False(_rules.TryRewriteEarlierForm(() => true, () => [new EarlierAgent("cursor", ["**"])], out _, out _));
         Assert.True(_rules.TryRead(out var after, out _));
         Assert.Equal(rules, after);
     }

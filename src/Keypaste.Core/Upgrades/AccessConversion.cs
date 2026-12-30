@@ -1,6 +1,6 @@
-using Keypaste.Core.Upgrades;
+using Keypaste.Core.Agents;
 
-namespace Keypaste.Core.Agents;
+namespace Keypaste.Core.Upgrades;
 
 /// <summary>What the rules keypaste 1.0.2 sealed leave behind once access is written as sentences: what the person blocked or hid. Everything else asks, or starts as a new person's does.</summary>
 /// <remarks>

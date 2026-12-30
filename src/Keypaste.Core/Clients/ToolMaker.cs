@@ -1,21 +1,22 @@
 namespace Keypaste.Core.Clients;
 
 /// <summary>Who makes an AI tool, as its code signatures name them.</summary>
+/// <param name="Token">What the agent rules name it by, which never changes once a release wrote it.</param>
 /// <param name="Name">What a person reads.</param>
 /// <param name="MacTeam">Their Apple team ID, or null when the tool was not tried on macOS, where its maker is then unknown.</param>
 /// <param name="WindowsOrganization">The organization on their Windows certificate, whole.</param>
-public sealed record ToolMaker(string Name, string? MacTeam, string WindowsOrganization)
+public sealed record ToolMaker(string Token, string Name, string? MacTeam, string WindowsOrganization)
 {
     private const string _organization = "2.5.4.10";
 
-    internal static ToolMaker Anthropic { get; } = new("Anthropic", "Q6L2SF6YDW", "Anthropic, PBC");
+    internal static ToolMaker Anthropic { get; } = new("anthropic", "Anthropic", "Q6L2SF6YDW", "Anthropic, PBC");
 
-    internal static ToolMaker OpenAI { get; } = new("OpenAI", "2DC432GLL2", "OpenAI OpCo, LLC");
+    internal static ToolMaker OpenAI { get; } = new("openai", "OpenAI", "2DC432GLL2", "OpenAI OpCo, LLC");
 
-    internal static ToolMaker Anysphere { get; } = new("Anysphere", null, "Anysphere, Inc.");
+    internal static ToolMaker Anysphere { get; } = new("anysphere", "Anysphere", null, "Anysphere, Inc.");
 
     /// <summary>Node.js, which runs some tools and any script alike, so its signature says nothing of who made what it runs.</summary>
-    internal static ToolMaker Node { get; } = new("Node.js", "HX7739G8FX", "OpenJS Foundation");
+    internal static ToolMaker Node { get; } = new("node", "Node.js", "HX7739G8FX", "OpenJS Foundation");
 
     /// <summary>Whether a valid signature's signer, a Windows certificate's subject or a macOS team ID, is this maker.</summary>
     /// <param name="signer">The signer.</param>

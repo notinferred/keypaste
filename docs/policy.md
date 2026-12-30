@@ -78,6 +78,10 @@ Saved permissions can work again when you unlock a read-only vault. A tool can't
 
 The first time this keypaste opens a vault, it turns each Block of an earlier version into a Never at least as wide. What an earlier version gave without asking isn't carried over: it asks again. An agent that got something from the vault before, by this computer's audit log, is connected in it already. The earlier file is kept as `~/.keypaste/agents/old/<vault>.before-1.1.0.toml`. An earlier keypaste refuses the new form, and follows its own file again once you put that copy back in its place. This keypaste doesn't, once it has written its own.
 
+## From 1.1.0, 1.1.1 or 1.1.2
+
+The first time this keypaste opens a vault it can write to, it writes the agents' settings again in a new form. Every Never and Asks, what each agent sees, how many values it may ask for and which agents are connected stay as they were. What an agent uses without asking stays too, for running commands alone. The earlier file is kept as `~/.keypaste/agents/old/<vault>.before-1.2.0.toml`. An earlier keypaste refuses the new form, and doesn't follow that copy if you put it back: to go back, start the settings over there.
+
 ## Limits
 
 - Nobody reads the agent's reason for what it gets without asking, and the agent keeps what it got ([THREATS](../THREATS.md) T-12).
