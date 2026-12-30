@@ -2,7 +2,7 @@
 
 ## 1.1.2
 
-Not released yet.
+Released December 30, 2026.
 
 - **Locking while a key is on its way.** Locking now also stops several values at once, a command not yet cleared to start, and a browser's login or code. Restart your AI tools after updating, or they can't read several values at once or run commands.
 - **Commands in the activity log.** `get`, `show --reveal` and `project export` now log each value before giving it, and give nothing if they can't.
@@ -14,8 +14,12 @@ Not released yet.
 - **Environments in a project.** A row over the table shows which environment is in view, and creates, renames, copies and deletes them at any window size. **All** shows where each key is missing instead of every value side by side.
 - **Agent settings.** The app tells you each time a change couldn't be written to the activity log.
 - **One password generator.** Every new password now comes from one window. Rotate opens it too, so it no longer replaces a password unseen.
-- **New passwords on websites.** The browser extension now opens keypaste's own generator, and the page gets a password only when you press Apply. Needs extension 1.2.0; update both.
+- **New passwords on websites.** The browser extension now opens keypaste's own generator, and the page gets a password only when you press Apply. Needs extension 1.1.2; update both.
 - **New's menu.** Login, API key, Database and Note come first, and the other kinds are under More.
+
+## 1.1.2-rc.1
+
+Test build of 1.1.2, not offered for general use.
 
 ## 1.1.1
 

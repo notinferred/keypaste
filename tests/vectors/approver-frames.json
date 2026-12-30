@@ -310,7 +310,7 @@
     },
     {
       "name": "BrowserGenerateRequestFrame",
-      "frame": "{\"v\":3,\"kind\":\"browser-generate\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"identification_key\":\"MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW\\u002BuaR7kk1c=\",\"url\":\"https://github.com/signup\",\"password_rules\":\"minlength: 15; required: digit;\",\"min_length\":15,\"max_length\":64,\"pattern\":\"[A-Za-z0-9]\\u002B\"}"
+      "frame": "{\"v\":3,\"kind\":\"browser-generate\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"identification_key\":\"MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW\\u002BuaR7kk1c=\",\"url\":\"https://github.com/signup\",\"password_rules\":\"minlength: 15; required: digit;\",\"min_length\":15,\"max_length\":64,\"pattern\":\"[A-Za-z0-9]\\u002B\",\"left\":false,\"opens\":false}"
     },
     {
       "name": "BrowserGenerateReplyFrame",
