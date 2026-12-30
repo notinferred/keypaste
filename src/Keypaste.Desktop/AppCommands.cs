@@ -328,7 +328,7 @@ internal sealed class AppCommands : IShellMenus
         var copyUrl = Routed(Strings.CopyUrl, OnlyItem, detail => detail.CopyUrlCommand) with { Icon = "globe" };
         var copyReference = Routed(Strings.CopyReference, OnlyItem, detail => detail.CopyReferenceCommand) with { Icon = "link" };
         var openUrl = Routed(Strings.OpenUrl, OnlyItem, detail => detail.OpenUrlCommand);
-        var rotate = Routed(Strings.Rotate, OnlyItem, detail => detail.GeneratePasswordCommand);
+        var rotate = Routed(Strings.Rotate, OnlyItem, detail => detail.GeneratePasswordCommand) with { Icon = "dice" };
         var addTotp = Routed(Strings.AddOneTimeCode, () => OnlyItemOutOfEdit() is { CanAddTotp: true } detail ? detail : null, detail => detail.BeginSetTotpCommand);
         var replaceTotp = Routed(Strings.ReplaceTheOneTimeCode, () => OnlyItemOutOfEdit() is { CanAddTotp: false } detail ? detail : null, detail => detail.BeginSetTotpCommand);
         var removeTotp = Routed(Strings.RemoveTheOneTimeCode, OnlyItemOutOfEdit, detail => detail.BeginRemoveTotpCommand);
@@ -348,7 +348,7 @@ internal sealed class AppCommands : IShellMenus
         var restoreRevision = Routed(Strings.RestoreThisRevision, PaneOutOfEdit, detail => detail.History.RestoreCommand) with { Icon = "restore" };
         var emptyTrash = Routed(Strings.EmptyTrash, Trash, trash => trash.EmptyCommand) with { Icon = "trash", IsDestructive = true };
         var copyField = Routed(Strings.CopyValueMenu, Field, field => field.CopyValueCommand) with { Icon = "copy" };
-        var generateField = Routed(Strings.GenerateValueLabel, Field, field => field.GenerateCommand) with { Icon = "wand-2" };
+        var generateField = Routed(Strings.GenerateValueLabel, Field, field => field.GenerateCommand) with { Icon = "dice" };
         var pasteKey = Routed(Strings.PasteAPrivateKey, () => Items() is not null && Target<EntryFieldRow>() is { PasteKeyCommand: not null } key ? key : null, key => key.PasteKeyCommand!) with { Icon = "file-text" };
         var importKey = Routed(Strings.ImportAFile, () => Items() is not null && Target<EntryFieldRow>() is { ImportKeyCommand: not null } key ? key : null, key => key.ImportKeyCommand!) with { Icon = "upload" };
         var typePopover = Routed(Strings.TypeMenuItem, () => Items() is not null && Target<ItemField>() is { TypePopoverCommand: not null } field ? field : null, field => field.TypePopoverCommand!) with { Icon = "sliders" };
@@ -394,10 +394,11 @@ internal sealed class AppCommands : IShellMenus
         var moveToFolder = new AppSubmenu(Strings.MoveToFolder, MoveToFolderEntries) { Icon = "folder-input" };
         // An item's right-click menu, on its list row or its pane: its copies, then exactly the ⋯ menu's rows (311).
         var historyRow = Routed(Strings.History, PaneOutOfEdit, detail => detail.History.ToggleCommand) with { Icon = "history" };
+        var rotateRow = Routed(Strings.Rotate, OnlyItem, detail => detail.GeneratePasswordCommand) with { Icon = "dice", Shows = () => Pane() is not { HasPassword: false } };
         var addTag = Routed(Strings.AddTag, () => PaneOutOfEdit() is { OffersAddTag: true } detail ? detail : null, detail => detail.EditCommand, _ => NewItemField.Tags) with { Icon = "tag", Shows = () => Pane() is not { OffersAddTag: false } };
         var moveToTrash = Routed(Strings.MoveToTrash, ItemsInView, items => items.DeleteCommand) with { Icon = "trash", IsDestructive = true, Keys = [DeleteKeys(Mac)], Says = () => Pane()?.DeleteLabel ?? Strings.MoveToTrash };
         var importAsVariables = Routed(Strings.ImportAsVariablesEllipsis, PaneOutOfEdit, detail => detail.ImportVariablesCommand) with { Icon = "braces" };
-        _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, _line, historyRow, addTag, duplicateRow, moveToFolder, importAsVariables, copyReference, _line, moveToTrash];
+        _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, _line, historyRow, rotateRow, addTag, duplicateRow, moveToFolder, importAsVariables, copyReference, _line, moveToTrash];
         // With several items highlighted, only what acts on them all.
         _severalItemsMenu = [duplicateRow, moveToFolder, _line, moveToTrash];
         _trashMenu = [restore, _line, purge, emptyTrash];

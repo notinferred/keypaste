@@ -65,7 +65,7 @@ internal sealed class TableNewKey : Panel
     private Border Foot()
     {
         var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto"), Classes = { "table-new-foot-line" }, Children = { new StackPanel { Children = { _said, _ticks } } } };
-        Put(Offer("NewKeyGenerate", Strings.Generate, "wand-2", () => _table.GenerateForNewKey()), 1);
+        Put(Offer("NewKeyGenerate", Strings.Generate, "dice", () => _table.GenerateForNewKey()), 1);
         Put(Offer("NewKeyFromLogin", Strings.FromALogin, "key", TakeFromLogin), 2);
         Put(new Button { Name = "NewKeyCancel", Classes = { "ghost" }, Content = Strings.Cancel, Command = _table.CancelNewKeyCommand }, 3);
         Put(_add, 4);

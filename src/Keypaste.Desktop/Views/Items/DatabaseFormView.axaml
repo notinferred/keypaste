@@ -118,7 +118,7 @@
               <ctl:MaskedInput x:Name="DatabasePassword" Classes="bare" Sink="{Binding Password}" MaskedLength="{Binding Password.MaskedLength}" ShowsWhileInFront="{Binding ShowsPassword}" Masked="{Binding Secrets.IsMasked, FallbackValue=False}"
                                IsEnabled="{Binding TakesFields}" PlaceholderText="{x:Static res:Strings.TypeOrGenerateOne}" AutomationProperties.Name="{x:Static res:Strings.Password}" />
               <Button x:Name="DatabaseGenerate" Grid.Column="1" Classes="icon ghost sm" IsVisible="{Binding TakesFields}" Command="{Binding OpenGeneratorCommand}" ctl:BoxMenu.IsAction="True" ctl:BoxMenu.Leads="True" ctl:BoxMenu.Tip="{x:Static res:Strings.GenerateAPassword}" AutomationProperties.Name="{x:Static res:Strings.GenerateAPassword}">
-                <ctl:KpIcon Classes="small" Icon="wand-2" />
+                <ctl:KpIcon Classes="small" Icon="dice" />
               </Button>
             </Grid>
           </Border>
