@@ -131,6 +131,28 @@ public sealed partial class SessionBrowsersTests
     }
 
     [Fact]
+    public async Task Two_connections_that_ask_together_are_given_what_was_applied_once()
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        await link.GenerateAsync(Generate(_signUp), Token);
+        var page = _page!;
+        Apply(page, "made-by-the-person");
+
+        var given = new System.Collections.Concurrent.ConcurrentBag<string>();
+        Parallel.For(0, 32, _ =>
+        {
+            if (page.Ask() is { } applied)
+            {
+                given.Add(applied.Value);
+            }
+        });
+
+        Assert.Equal(["made-by-the-person"], given);
+        Assert.False(page.TryApply("another", "id"));
+    }
+
+    [Fact]
     public async Task What_the_log_cannot_record_is_not_sent()
     {
         await using var owner = Owner.Start(this);

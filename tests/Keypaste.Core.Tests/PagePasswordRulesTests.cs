@@ -71,6 +71,13 @@ public sealed class PagePasswordRulesTests
         Assert.Equal(why, Read(rules).WhyNot(SecretRecipe.For(PasswordRecipe.Default with { Length = length, Alphabet = alphabet })));
 
     [Theory]
+    [InlineData("allowed: upper, lower, digit, [-_];", null, "this site doesn't take !")]
+    [InlineData("allowed: upper, lower, digit, [-_];", "-_", null)]
+    [InlineData("required: [-_]; allowed: ascii-printable;", null, "this site needs symbols")]
+    public void Characters_the_site_refuses_are_said_though_it_takes_others_of_their_kind(string rules, string? symbols, string? why) =>
+        Assert.Equal(why, Read(rules).WhyNot(SecretRecipe.For(PasswordRecipe.Default with { SymbolSet = symbols })));
+
+    [Theory]
     [InlineData("allowed: lower, digit;")]
     [InlineData("minlength: 8; maxlength: 12; required: upper; allowed: lower, [-_];")]
     [InlineData("minlength: 40;")]

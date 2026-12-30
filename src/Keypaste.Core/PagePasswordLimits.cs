@@ -51,12 +51,17 @@ public sealed class PagePasswordLimits
             return $"this site takes no {refused}";
         }
 
+        if (_kinds.Where(kind => (asked.Alphabet & kind.Kind) != 0).SelectMany(kind => asked.Characters(kind.Kind)).Except(rules.Allowed).FirstOrDefault() is not '\0' and var character)
+        {
+            return $"this site doesn't take {character}";
+        }
+
         // A rule is met by a kind whose every character it holds, as the site's own recipe was made to.
         foreach (var rule in rules.Required)
         {
-            var meets = _kinds.Where(kind => _site.Characters(kind.Kind) is { Length: > 0 } characters && characters.All(c => rule.Contains(c, StringComparison.Ordinal))).ToList();
+            var meets = _kinds.Where(kind => Meets(_site, kind.Kind, rule)).ToList();
 
-            if (meets.Count > 0 && !meets.Exists(kind => (asked.Alphabet & kind.Kind) != 0))
+            if (meets.Count > 0 && !_kinds.Any(kind => (asked.Alphabet & kind.Kind) != 0 && Meets(asked, kind.Kind, rule)))
             {
                 return $"this site needs {meets[0].Name}";
             }
@@ -64,6 +69,9 @@ public sealed class PagePasswordLimits
 
         return null;
     }
+
+    private static bool Meets(PasswordRecipe recipe, PasswordAlphabet kind, string rule) =>
+        recipe.Characters(kind) is { Length: > 0 } characters && characters.All(c => rule.Contains(c, StringComparison.Ordinal));
 
     // A passphrase is drawn whole, so the site must take the longest one its settings can make and every character any of them can hold.
     private static string? WhyNot(PassphraseRecipe words, PasswordRules rules)

@@ -37,16 +37,21 @@ public sealed class PageGenerator : IDisposable
     private readonly SecretBuffer _applied = new();
     private readonly ITimer _lease;
     private string? _kept;
+    private bool _taken;
 
     internal PageGenerator(string pairing, string browser, WebOrigin page, VaultIdentity vault, PagePasswordLimits limits, TimeProvider clock)
     {
         (Pairing, Browser, Origin, Vault, Limits) = (pairing, browser, page.ToString(), vault, limits);
+        Domain = page.SiteOrHost;
         Site = page.Scheme == Uri.UriSchemeHttps ? page.Port == 443 ? page.Host : string.Create(CultureInfo.InvariantCulture, $"{page.Host}:{page.Port}") : page.Website;
         _lease = clock.CreateTimer(_ => End(PageGeneratorEnd.Left), null, Lease, Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>The site as the browser reported it, with its scheme where that isn't https; nothing of it is the page's own words.</summary>
     public string Site { get; }
+
+    /// <summary>Whose site it is, short enough to stand in a sentence.</summary>
+    public string Domain { get; }
 
     /// <summary>The browser's name.</summary>
     public string Browser { get; }
@@ -80,7 +85,7 @@ public sealed class PageGenerator : IDisposable
 
         lock (_gate)
         {
-            if (_ended.Task.IsCompleted)
+            if (_ended.Task.IsCompleted || _taken)
             {
                 return false;
             }
@@ -98,7 +103,7 @@ public sealed class PageGenerator : IDisposable
     /// <inheritdoc/>
     public void Dispose() => End(PageGeneratorEnd.Left);
 
-    /// <summary>Notes that the page asked again, and gives what the person applied since, or null while they have not.</summary>
+    /// <summary>Notes that the page asked again, and gives once what the person applied since, or null while they have not.</summary>
     internal (string Value, string Kept)? Ask()
     {
         lock (_gate)
@@ -109,7 +114,16 @@ public sealed class PageGenerator : IDisposable
             }
 
             _lease.Change(Lease, Timeout.InfiniteTimeSpan);
-            return _kept is { } kept ? (new string(_applied.Value), kept) : null;
+
+            if (_kept is not { } kept)
+            {
+                return null;
+            }
+
+            var given = (new string(_applied.Value), kept);
+            (_kept, _taken) = (null, true);
+            _applied.Clear();
+            return given;
         }
     }
 
