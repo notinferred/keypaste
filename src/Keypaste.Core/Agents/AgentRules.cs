@@ -1,3 +1,4 @@
+using Keypaste.Local;
 using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Agents;
@@ -12,11 +13,20 @@ public sealed record KnownAgent(string Name)
     /// <summary>The maker its settings are for, as <see cref="Clients.ToolMaker.Token"/> names it, or null for none. A token this keypaste doesn't know is no program's.</summary>
     public string? Maker { get; init; }
 
-    /// <summary>Whether the person said that it is their tool, since an agent was no longer known by its name alone.</summary>
-    public bool IsConfirmed { get; init; }
+    /// <summary>What the person said when asked whether it is their tool, since an agent is no longer known by its name alone.</summary>
+    public AgentConfirmation Confirmed { get; init; }
+
+    /// <summary>Whether the person said that it is their tool.</summary>
+    public bool IsConfirmed => Confirmed == AgentConfirmation.Yes;
 
     /// <summary>Whether the person lets any program that uses its name have what is set for it.</summary>
     public bool IsAnyProgram { get; init; }
+
+    /// <summary>The run its yeses hold for, for one that <see cref="IsForARun"/>, which <see cref="AgentRuns"/> keeps and no file does; null while there is none.</summary>
+    internal InputPeer? Run { get; init; }
+
+    /// <summary>Whether what it is allowed holds for one run of it, since nothing else tells it from another program.</summary>
+    internal bool IsForARun => IsConfirmed && Maker is null && !IsAnyProgram;
 
     /// <summary>Whether it saw less than a newly connected agent does when its vault last kept that, for as long as the rules that said so aren't used.</summary>
     internal bool SawLess { get; init; }
@@ -250,6 +260,54 @@ public sealed record AgentRules
 
         return _agents.Any(agent => Same(agent.Name, name)) ? this : this with { Agents = [.. _agents, new KnownAgent(name)] };
     }
+
+    /// <summary>These rules once the person connected an agent, which says that it is their tool.</summary>
+    /// <param name="name">A named agent's label.</param>
+    /// <param name="maker">The <see cref="Clients.ToolMaker.Token"/> of the maker whose signature is checked here, or null where none can be.</param>
+    /// <returns>The new rules.</returns>
+    /// <exception cref="ArgumentException">The name is not one agent's.</exception>
+    public AgentRules ConnectingTool(string name, string? maker)
+    {
+        var connected = Connecting(name);
+        return connected.With(connected.Known(name) is { IsConfirmed: true } known && known.Maker == maker ? known : new KnownAgent(name) { Connection = connected.Known(name).Connection, Maker = maker, Confirmed = AgentConfirmation.Yes });
+    }
+
+    /// <summary>These rules with any program that uses an agent's name having what is set for it, or no longer.</summary>
+    /// <param name="name">Its label.</param>
+    /// <param name="isAny">Whether any program does.</param>
+    /// <returns>The new rules.</returns>
+    /// <exception cref="ArgumentException">The agent isn't connected.</exception>
+    public AgentRules LettingAnyProgram(string name, bool isAny) => With(Known(name) with { IsAnyProgram = isAny });
+
+    /// <summary>These rules once the person said that an agent is their tool: what was set for it holds for the maker proven, or else for the run that asked.</summary>
+    internal AgentRules Confirming(string name, string? maker, InputPeer? run) =>
+        With(Known(name) with { Confirmed = AgentConfirmation.Yes, Maker = maker, Run = maker is null ? run : null });
+
+    /// <summary>These rules once the person said that an agent isn't their tool: what it was allowed ends, and what refuses it stays.</summary>
+    internal AgentRules Rejecting(string name) =>
+        WithoutYeses(name, but: null).With(Known(name) with { Confirmed = AgentConfirmation.No, Maker = null, IsAnyProgram = false, Run = null });
+
+    /// <summary>These rules with an agent's yeses holding for one run of it: those said before for another end.</summary>
+    /// <param name="name">Its label.</param>
+    /// <param name="run">The run.</param>
+    /// <param name="before">The rules before the change.</param>
+    internal AgentRules Tying(string name, InputPeer run, AgentRules before) =>
+        (Known(name).Run == run ? this : WithoutYeses(name, but: Sentences.Access.Select(sentence => sentence.Id).Except(before.Sentences.Access.Select(sentence => sentence.Id), StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal)))
+            .With(Known(name) with { Run = run });
+
+    /// <summary>The yeses that are an agent's own: those for it, and for the only agent all agents' too, since its page sets those.</summary>
+    internal IEnumerable<AccessSentence> YesesOf(string name) => Sentences.Access.Where(sentence => sentence.Answer == AccessRule.Allow && !sentence.IsDefault
+        && ((sentence.Who.Name is { } one && Same(one, name)) || (sentence.Who == Who.AllAgents && _agents.All(agent => Same(agent.Name, name)))));
+
+    internal AgentRules WithoutYeses(string name, IReadOnlySet<string>? but)
+    {
+        var ended = YesesOf(name).Where(sentence => but?.Contains(sentence.Id) != true).ToHashSet();
+        return ended.Count == 0 ? this : this with { Sentences = Sentences with { Access = [.. Sentences.Access.Where(sentence => !ended.Contains(sentence))] } };
+    }
+
+    internal AgentRules With(KnownAgent changed) => this with { Agents = [.. _agents.Select(agent => Same(agent.Name, changed.Name) ? changed : agent)] };
+
+    private KnownAgent Known(string name) => _agents.FirstOrDefault(agent => Same(agent.Name, name)) ?? throw new ArgumentException("this agent isn't connected in this vault");
 
     /// <summary>
     /// These rules with an agent no longer connected in the vault: what it may do without asking, what it was shown and more values at once than it would get without its own number end, and what refuses it or hides something from it stays. The last

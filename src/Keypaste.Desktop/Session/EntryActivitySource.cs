@@ -202,7 +202,7 @@ internal sealed class EntryActivitySource : IDisposable
         }
 
         var rules = session.ReadAgentRules(vault);
-        return [.. clients.Select(client => (Client: client, Access: new AgentAccess(linked, rules, client.Label, client.Exposure, _clock.GetUtcNow())))
+        return [.. clients.Select(client => (Client: client, Access: new AgentAccess(linked, rules, client.Asking, client.Exposure, _clock.GetUtcNow())))
             .Select(agent => new AgentReach(
                 ConnectedClient.Named(agent.Client.Label, agent.Client.Name),
                 (entry, tags, to) => to is null ? agent.Access.Reach(entry, tags) : agent.Access.ReachOnce(entry, tags, to)))];

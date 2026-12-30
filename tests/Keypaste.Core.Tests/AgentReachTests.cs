@@ -126,17 +126,21 @@ public sealed class AgentReachTests : IDisposable
             ],
             await GottenAsync(_part));
 
-    private async Task<string[]> ListedAsync(string[] exposure) =>
-        Lines((await _handler.ListAsync(new NamesRequest(exposure), "conn-1", Token)).Names);
+    private async Task<string[]> ListedAsync(string[] exposure)
+    {
+        _fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Text).Viewing(exposure);
+        return Lines((await _handler.ListAsync(new NamesRequest(exposure) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token)).Names);
+    }
 
     /// <summary>What searches for every title, host, username, project and field here find between them.</summary>
     private async Task<string[]> FoundAsync(string[] exposure)
     {
         List<ListedEntry> found = [];
+        _fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Text).Viewing(exposure);
 
         foreach (var text in (string[])["GitHub", "Deploy", "Stripe", "Bank", "alex", "billing", "shop", "example", "Personal", .. _fields])
         {
-            var reply = await _handler.FindAsync(new FindRequest(exposure, text, null, null, null), "conn-1", Token);
+            var reply = await _handler.FindAsync(new FindRequest(exposure, text, null, null, null) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token);
             Assert.True(reply.VaultUnlocked && reply.Complete);
             found.AddRange(reply.Found.Select(item => item.Entry.Listing));
         }
@@ -148,7 +152,7 @@ public sealed class AgentReachTests : IDisposable
     private async Task<string[]> GottenAsync(string[] exposure)
     {
         List<string> gotten = [];
-        var handles = (await _handler.ListAsync(new NamesRequest(_everything), "conn-1", Token)).Names.ToDictionary(entry => PathOf(entry.Name), entry => EntryHandle.For(entry.Name));
+        var handles = (await _handler.ListAsync(new NamesRequest(_everything) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token)).Names.ToDictionary(entry => PathOf(entry.Name), entry => EntryHandle.For(entry.Name));
 
         _fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Text).Viewing(exposure);
 

@@ -70,7 +70,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
 
-        var attached = await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        var attached = await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
         Assert.NotNull(attached);
         Assert.True(attached.Attached);
         Assert.Equal("session-one", attached.Session);
@@ -90,7 +90,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
 
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
         var reply = await client.RequestAsync(Request("session-one"), Token);
 
         Assert.NotNull(reply);
@@ -127,7 +127,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await using var client = await ConnectAsync(owner.PipeName);
 
         var elsewhere = Path.Combine(_directory, "other.kdbx");
-        var attached = await client.AttachAsync(new AttachRequest(elsewhere), Token);
+        var attached = await client.AttachAsync(new AttachRequest(elsewhere) { Client = ApproverFixture.Client }, Token);
         var reply = await client.RequestAsync(Request("session-one", elsewhere), Token);
 
         Assert.NotNull(attached);
@@ -145,7 +145,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
 
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
         var reply = await client.RequestAsync(Request("session-one", Path.Combine(_directory, "other.kdbx")), Token);
 
         Assert.NotNull(reply);
@@ -160,7 +160,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
 
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
         _lifetime = new SessionLifetime("session-two");
 
         var reply = await client.RequestAsync(Request("session-one"), Token);
@@ -182,7 +182,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
 
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
         _lifetime = new SessionLifetime("session-two");
 
         var reply = await client.RequestAsync(Request("session-two"), Token);
@@ -199,11 +199,11 @@ public sealed class SessionAuthorityTests : IDisposable
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
 
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
         _lifetime = null;
 
         var reply = await client.RequestAsync(Request("session-one"), Token);
-        var attached = await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        var attached = await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
 
         Assert.NotNull(reply);
         Assert.Equal(AuditMethod.VaultLocked, reply.Method);
@@ -220,7 +220,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await using var client = await ConnectAsync(owner.PipeName);
 
         var respelled = Path.Combine(_directory, ".", "vault.kdbx");
-        var attached = await client.AttachAsync(new AttachRequest(respelled), Token);
+        var attached = await client.AttachAsync(new AttachRequest(respelled) { Client = ApproverFixture.Client }, Token);
         var listing = await client.ListAsync(Listing("session-one") with { Vault = respelled }, Token);
 
         Assert.NotNull(attached);
@@ -245,7 +245,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await using var client = await ConnectAsync(owner.PipeName);
 
         var vault = refusal == AuditMethod.NoSession ? Path.Combine(_directory, "other.kdbx") : VaultPath;
-        var attached = await client.AttachAsync(new AttachRequest(vault), Token);
+        var attached = await client.AttachAsync(new AttachRequest(vault) { Client = ApproverFixture.Client }, Token);
 
         Assert.NotNull(attached);
         Assert.Equal(refusal, attached.Refusal);
@@ -259,7 +259,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
 
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
         var pending = client.RequestAsync(Request("session-one"), Token);
         await _fixture.Channel.Waiting.WaitAsync(_connectTimeout, Token);
 
@@ -288,7 +288,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
 
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
         var pending = client.RequestAsync(Request("session-one"), Token);
         await _fixture.Channel.Waiting.WaitAsync(_connectTimeout, Token);
 
@@ -314,7 +314,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
 
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
         var reply = await client.RequestAsync(Request("session-one"), Token);
 
         Assert.NotNull(reply);
@@ -333,7 +333,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
 
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
         var pending = client.RequestAsync(Request("session-one"), Token);
         await _fixture.Channel.Waiting.WaitAsync(_connectTimeout, Token);
 
@@ -360,7 +360,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
 
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
         var reply = await client.RequestAsync(Request("session-one"), Token);
 
         Assert.NotNull(reply);
@@ -380,7 +380,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await using var owner = StartOwner(policed.Handler);
         await using var client = await ConnectAsync(owner.PipeName);
 
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
         var reply = await client.RequestAsync(Request("session-one"), Token);
 
         Assert.NotNull(reply);
@@ -397,7 +397,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
 
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
         var listing = await client.ListAsync(Listing("session-one"), Token);
 
         Assert.NotNull(listing);
@@ -412,7 +412,7 @@ public sealed class SessionAuthorityTests : IDisposable
         using var vault = SavedVault("v1");
         await using var owner = StartOwner(Over(vault));
         await using var client = await ConnectAsync(owner.PipeName);
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
 
         var before = await client.RequestAsync(Request("session-one"), Token);
         Assert.NotNull(before);
@@ -447,7 +447,7 @@ public sealed class SessionAuthorityTests : IDisposable
         using var vault = SavedVault("v1");
         await using var owner = StartOwner(Over(vault));
         await using var client = await ConnectAsync(owner.PipeName);
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
 
         await client.RequestAsync(Request("session-one"), Token);
         var original = File.ReadAllBytes(VaultPath);
@@ -474,7 +474,7 @@ public sealed class SessionAuthorityTests : IDisposable
         policed.Rules.Rules = TestRules.Open.Letting(FieldType.Secret);
         await using var owner = StartOwner(Over(vault, policed));
         await using var client = await ConnectAsync(owner.PipeName);
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
         var request = Request("session-one");
 
         var before = await client.RequestAsync(request, Token);
@@ -512,7 +512,7 @@ public sealed class SessionAuthorityTests : IDisposable
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
 
         var reply = await client.RequestAsync(
             Request("session-one") with { Entry = entry, Field = field, Reason = reason }, Token);
@@ -536,7 +536,7 @@ public sealed class SessionAuthorityTests : IDisposable
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
 
         var entry = byHandle ? TestItems.HandleOf(new EntryName("personal", "bank")) : "personal/bank";
         var reply = await client.RequestAsync(Request("session-one") with { Entry = entry }, Token);
@@ -589,7 +589,7 @@ public sealed class SessionAuthorityTests : IDisposable
         vault.Save();
         await using var owner = StartOwner(Over(vault));
         await using var client = await ConnectAsync(owner.PipeName);
-        await client.AttachAsync(new AttachRequest(VaultPath), Token);
+        await client.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, Token);
 
         var request = Request("session-one") with { Entry = "env/acme/API_KEY" };
         var first = await client.RequestAsync(request, Token);
@@ -651,7 +651,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await pipe.ConnectAsync(Token);
         using var framer = new MessageFramer(pipe, ownsStream: false);
 
-        await framer.WriteAsync(ApproverProtocol.Encode(new AttachRequest(VaultPath)), Token);
+        await framer.WriteAsync(ApproverProtocol.Encode(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }), Token);
         Assert.True(ApproverProtocol.TryDecode(await framer.ReadAsync(Token) ?? [], out AttachReply? attached));
         Assert.True(attached.Attached);
 

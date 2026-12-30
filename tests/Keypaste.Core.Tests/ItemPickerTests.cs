@@ -202,7 +202,7 @@ public sealed class ItemPickerTests : IDisposable
 
     private async Task<CredentialReply> AskAsync(string entry, string field = "password")
     {
-        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath), _connection, Token);
+        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, _connection, Token);
 
         return await _authority.RequestAsync(
             new CredentialRequest

@@ -47,6 +47,9 @@ public sealed record SessionServerOptions
     /// <summary>The rules every agent's request is decided by, this vault's file under the keypaste home.</summary>
     public required IAgentRules Rules { get; init; }
 
+    /// <summary>The runs of agents this process knows of, which outlive an unlock.</summary>
+    public AgentRuns Runs { get; init; } = AgentRuns.OfThisProcess;
+
     /// <summary>Opens the audit log the owner records each request it answers in, or returns null when it cannot, which refuses the request before anybody is asked.</summary>
     public required Func<AuditLog?> Audit { get; init; }
 
@@ -182,6 +185,7 @@ public sealed class SessionServer : IDisposable
                 options.Narrate)
             {
                 ExpiryReminderDays = options.ExpiryReminderDays,
+                Waiting = () => lifetime.Waiting,
                 ReleasedBefore = () => options.AuditPath is { } log && AuditReader.TryRead(log, out var lines, out _, out _) ? EntryActivity.Fold(lines, options.Vault.Key) : new AuditReleases(),
             };
 
@@ -220,6 +224,7 @@ public sealed class SessionServer : IDisposable
                 values)
             {
                 Unexpected = options.Unexpected,
+                Runs = options.Runs,
                 Line = options.Line ?? new WaitingToUnlock(options.Clock),
                 Staging = options.Turns?.Files ?? new AttachmentStaging(),
                 Shares = options.Shares,

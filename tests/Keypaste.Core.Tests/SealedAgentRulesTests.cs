@@ -834,7 +834,9 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.True(_rules.TryRead(out var before, out _));
         Assert.Null(_rules.Ignored);
         Assert.Contains(before.Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Who.Name: _agent, Place.Field.Name: "notes" });
-        Assert.Equal(AuditMethod.Prompt, (await RequestAsync()).Method);
+        Assert.Equal((AuditMethod.Cancelled, 0), ((await RequestAsync()).Method, _channel.Asked));
+        Assert.Single(_channel.ToolQuestions);
+        _clock.Advance(TimeSpan.FromMinutes(2));
 
         StartOwner();
         var rewritten = File.ReadAllText(_file.Path);
@@ -881,6 +883,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Contains(after.Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Who.Name: "cursor", Place.Fields: FieldGroup.Passwords });
         var line = Assert.Single(_log.Lines(), line => line.GetProperty("method").GetString() == "rules-changed");
         Assert.Equal(SessionServer.RewroteEarlierFormReason, line.GetProperty("reason").GetString());
+        _channel.Theirs = ToolAnswer.Yes;
         var reply = await RequestAsync();
         Assert.Equal(AuditMethod.Prompt, reply.Method);
     }

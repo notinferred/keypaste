@@ -57,7 +57,7 @@ public sealed class ItemHandleTests : IDisposable
     [Fact]
     public async Task A_listing_gives_the_handles_a_search_gives()
     {
-        var listed = await _handler.ListAsync(new NamesRequest(["**"]), "conn-1", Token);
+        var listed = await _handler.ListAsync(new NamesRequest(["**"]) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token);
 
         Assert.Equal(
             new[] { await HandleOf("alice"), await HandleOf("bob"), await HandleOf("carol"), await HandleOf("dave") }.Order(StringComparer.Ordinal),
@@ -100,7 +100,7 @@ public sealed class ItemHandleTests : IDisposable
 
         var asked = await AskAsync(_earlier);
         var set = await _handler.RequestSetAsync(Set(carol, _earlier), "conn-1", Token);
-        var related = await _handler.FindAsync(new FindRequest(["**"], null, null, null, _earlier), "conn-1", Token);
+        var related = await _handler.FindAsync(new FindRequest(["**"], null, null, null, _earlier) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token);
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest, null), (asked.Decision, asked.Method, asked.Value));
         Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (set.Decision, set.Method));
@@ -143,10 +143,10 @@ public sealed class ItemHandleTests : IDisposable
         ForeignEdit.CloneKeepingItsUuid(path, EnvStoreTests.MasterPassword, "Mail", "Twin", "second-password");
         using var damaged = ClaimedVault.Open(path, EnvStoreTests.MasterPassword);
         var handler = new ApproverHandler(new VaultCredentialSource(() => damaged), new VaultEntryNameLister(() => damaged), _fixture.Gate, _fixture.Rules);
-        var handles = (await handler.ListAsync(new NamesRequest(["**"]), "conn-1", Token)).Names.Select(entry => EntryHandle.For(entry.Name)).ToList();
+        var handles = (await handler.ListAsync(new NamesRequest(["**"]) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token)).Names.Select(entry => EntryHandle.For(entry.Name)).ToList();
 
         var reply = await handler.RequestAsync(Request(handles[0], "password", "**"), "conn-1", Token);
-        var related = await handler.FindAsync(new FindRequest(["**"], null, null, null, handles[0]), "conn-1", Token);
+        var related = await handler.FindAsync(new FindRequest(["**"], null, null, null, handles[0]) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token);
 
         Assert.Equal(2, handles.Count);
         Assert.Single(handles.Distinct());

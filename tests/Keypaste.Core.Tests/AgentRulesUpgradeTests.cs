@@ -294,9 +294,9 @@ public sealed class AgentRulesUpgradeTests : IDisposable
         Assert.True(Upgrade(out _));
         KnownAgent[] known =
         [
-            new("claude-code") { Maker = "anthropic", IsConfirmed = true },
-            new("codex") { IsConfirmed = true },
-            new("cursor") { Maker = "a-later-maker", IsConfirmed = true },
+            new("claude-code") { Maker = "anthropic", Confirmed = AgentConfirmation.Yes },
+            new("codex") { Confirmed = AgentConfirmation.Yes },
+            new("cursor") { Maker = "a-later-maker", Confirmed = AgentConfirmation.Yes },
             new("gemini-cli") { IsAnyProgram = true },
         ];
         Assert.True(_rules.TryChange(rules => rules with { Agents = known }, out var problem), problem);

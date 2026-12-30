@@ -54,6 +54,9 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
         bool Lasts(AccessStatement held) => held.End is not { Time: null } || said.Contains(held.Id);
     }
 
+    /// <summary>These without every yes, for a program none counts for: a yes that lifts a never lifts it for the agent alone.</summary>
+    internal AccessSentences WithoutYeses() => this with { Access = [.. Access.Where(sentence => sentence.Answer != AccessRule.Allow)] };
+
     /// <summary>What any of several sets of sentences refuse, over the defaults: every never, and each stage and vault they know.</summary>
     internal static AccessSentences OnlyRefusing(IReadOnlyList<AccessSentences> several) => Defaults with
     {

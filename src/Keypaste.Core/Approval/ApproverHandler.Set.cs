@@ -14,7 +14,7 @@ public sealed partial class ApproverHandler
 
     /// <summary>Decides an agent's linked set, always asking a person, and releases every field or none.</summary>
     /// <param name="request">What the agent asked for, its anchor first.</param>
-    /// <param name="connectionId">Who is asking.</param>
+    /// <param name="asker">Who is asking.</param>
     /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
     /// <returns>The decision, and the values only when the person allowed the set once.</returns>
     /// <remarks>
@@ -22,28 +22,30 @@ public sealed partial class ApproverHandler
     /// one <see cref="AccessIndex.LinksOf"/> links to it among the items the exposure admits, refuse the whole set for any field a
     /// type's rule blocks or a refusal holds back, then ask, whatever the rules allow, and read last. No rule releases a set (docs/security-model.md law 2).
     /// </remarks>
-    public async ValueTask<SetReply> RequestSetAsync(SetRequest request, string connectionId, CancellationToken cancellationToken)
+    public async ValueTask<SetReply> RequestSetAsync(SetRequest request, AskingAgent asker, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(connectionId);
+        ArgumentNullException.ThrowIfNull(asker);
 
         List<string> items = [];
-        var reply = await DecideSetAsync(request, connectionId, items, allowed: null, cancellationToken).ConfigureAwait(false);
+        var reply = await DecideSetAsync(request, asker, items, allowed: null, cancellationToken).ConfigureAwait(false);
 
         return reply with { Items = items };
     }
 
     /// <summary>Decides a set as <see cref="RequestSetAsync"/> does, adding each item it resolves to <paramref name="items"/> by its UUID.</summary>
-    private async ValueTask<SetReply> DecideSetAsync(SetRequest request, string connectionId, List<string> items, PersonsYes? allowed, CancellationToken cancellationToken)
+    private async ValueTask<SetReply> DecideSetAsync(SetRequest request, AskingAgent asker, List<string> items, PersonsYes? allowed, CancellationToken cancellationToken)
     {
         if (SetRequestRules.Check(request.Items, request.Reason) is { } problem)
         {
             return SetRefused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}", []);
         }
 
-        if (!TryAccess(request.ClientLabel, request.Exposure, out var sight, out var unread))
+        var refused = await AccessAsync(asker, request.Exposure, cancellationToken).ConfigureAwait(false);
+
+        if (refused.Access is not { } sight)
         {
-            return SetRefused(unread.Method, unread.Reason, []);
+            return ForSet(refused.Refusal!, []);
         }
 
         if (request.Items.Count > sight.MostTogether)
@@ -142,7 +144,7 @@ public sealed partial class ApproverHandler
             return SetRefused(AuditMethod.Cooldown, why, shown);
         }
 
-        var answer = await _gate.AskAsync(cooldownKeys, question, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
+        var answer = await _gate.AskAsync(cooldownKeys, question, cancellationToken, asker.Key).ConfigureAwait(false);
 
         if (!answer.Allows)
         {
@@ -152,7 +154,7 @@ public sealed partial class ApproverHandler
         }
 
         // From the start again, by the rules and the vault as they are now.
-        return await DecideSetAsync(request, connectionId, items, new PersonsYes(question, answer), cancellationToken).ConfigureAwait(false);
+        return await DecideSetAsync(request, asker, items, new PersonsYes(question, answer), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Why the bridge does not let the agent name this field of this item, or null when it does.</summary>

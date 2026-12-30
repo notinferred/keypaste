@@ -18,6 +18,9 @@ internal sealed class ApproverFixture : IDisposable
     internal const string Sentinel = "sk_live_handler_sentinel";
 
     /// <summary>The agent a test's requests come from unless it says otherwise.</summary>
+    /// <summary>How a bridge set up under <see cref="Agent"/> attaches.</summary>
+    internal static Keypaste.Messages.Ipc.AttachClient Client { get; } = new("claude-code", null, Agent);
+
     internal const string Agent = "claude-code";
 
     internal FakeSource Source { get; } = new();
@@ -283,6 +286,28 @@ internal sealed class FakeChannel : IApprovalChannel
         Questions.Add(question);
         var answer = await AnswerAsync(cancellationToken).ConfigureAwait(false);
         return CardAnswers.To(question, answer, Pick(question.Ask), Type(question), Keep);
+    }
+
+    /// <summary>What is said when asked whether an agent is still the person's tool; nothing unless a test says otherwise.</summary>
+    internal ToolAnswer Theirs { get; set; }
+
+    /// <summary>Every question whether an agent is still the person's tool, in order.</summary>
+    internal List<ToolQuestion> ToolQuestions { get; } = [];
+
+    public async ValueTask<ToolAnswer> AskAsync(ToolQuestion question, CancellationToken cancellationToken)
+    {
+        lock (ToolQuestions)
+        {
+            ToolQuestions.Add(question);
+        }
+
+        if (Hold)
+        {
+            _waiting.TrySetResult();
+            await _released.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return Theirs;
     }
 
     /// <summary>What a terminal's edit is answered with; a no unless a test says otherwise.</summary>

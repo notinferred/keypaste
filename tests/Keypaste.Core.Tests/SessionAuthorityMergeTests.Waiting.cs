@@ -186,7 +186,7 @@ public sealed partial class SessionAuthorityMergeTests
 
         async Task<Task<CredentialReply?>> AskAsync(string agent)
         {
-            var client = await owner.AttachAsync();
+            var client = await owner.AttachAsync(label: agent);
             clients.Add(client);
             return client.RequestAsync(Request(_github) with { ClientLabel = agent }, Token).AsTask();
         }
@@ -240,7 +240,7 @@ public sealed partial class SessionAuthorityMergeTests
 
         async Task<Task<CredentialReply?>> AskAsync(string name, string bridge)
         {
-            var client = await owner.AttachAsync(bridge);
+            var client = await owner.AttachAsync(bridge, label);
             clients.Add(client);
             return client.RequestAsync(Request(_github) with { ClientLabel = label, ClientName = name }, Token).AsTask();
         }
@@ -545,8 +545,8 @@ public sealed partial class SessionAuthorityMergeTests
         string[] program = [OperatingSystem.IsWindows() ? @"C:\tools\npm.exe" : "/usr/bin/npm", "npm"];
         var answering = way switch
         {
-            "list" => Method(authority.ListAsync(new NamesRequest(["work/**"]) { Vault = VaultPath, Session = "session-one" }, connection, Token), reply => reply.Refusal),
-            "find" => Method(authority.FindAsync(new FindRequest(["work/**"], "git", null, null, null) { Vault = VaultPath, Session = "session-one" }, connection, Token), reply => reply.Refusal),
+            "list" => Method(authority.ListAsync(new NamesRequest(["work/**"]) { ClientLabel = ApproverFixture.Agent, Vault = VaultPath, Session = "session-one" }, connection, Token), reply => reply.Refusal),
+            "find" => Method(authority.FindAsync(new FindRequest(["work/**"], "git", null, null, null) { ClientLabel = ApproverFixture.Agent, Vault = VaultPath, Session = "session-one" }, connection, Token), reply => reply.Refusal),
             "credential" => Method(authority.RequestAsync(Request(_github), connection, Token), reply => reply.Method),
             "set" => Method(
                 authority.RequestSetAsync(
@@ -593,8 +593,8 @@ public sealed partial class SessionAuthorityMergeTests
         await using var client = await owner.AttachAsync();
         InFile(database => Edit(database, _github, _theirs));
 
-        var listed = await client.ListAsync(new NamesRequest(["work/**"]) { Vault = VaultPath, Session = "session-one", Waits = false }, Token).AsTask().WaitAsync(_wait, Token);
-        var found = await client.FindAsync(new FindRequest(["work/**"], "git", null, null, null) { Vault = VaultPath, Session = "session-one", Waits = false }, Token).AsTask().WaitAsync(_wait, Token);
+        var listed = await client.ListAsync(new NamesRequest(["work/**"]) { ClientLabel = ApproverFixture.Agent, Vault = VaultPath, Session = "session-one", Waits = false }, Token).AsTask().WaitAsync(_wait, Token);
+        var found = await client.FindAsync(new FindRequest(["work/**"], "git", null, null, null) { ClientLabel = ApproverFixture.Agent, Vault = VaultPath, Session = "session-one", Waits = false }, Token).AsTask().WaitAsync(_wait, Token);
 
         Assert.Equal([AuditMethod.VaultChanged, AuditMethod.VaultChanged], [listed!.Refusal, found!.Refusal]);
         Assert.Empty(owner.Authority.Line.WaitingForReload);

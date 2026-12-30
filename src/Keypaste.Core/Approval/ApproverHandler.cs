@@ -121,13 +121,15 @@ public sealed partial class ApproverHandler
     /// <param name="problem">Why nothing changed, otherwise empty.</param>
     /// <returns>Whether the rules now hold the change.</returns>
     /// <remarks>Each refusal a person gave for a field ends with a change to what agents may do, so the field is decided by what holds now.</remarks>
-    public bool TryChangeRules(Func<AgentRules, AgentRules> change, out string problem)
+    public bool TryChangeRules(Func<AgentRules, AgentRules> change, out string problem) => TryChangeRules(change, asker: null, out problem);
+
+    private bool TryChangeRules(Func<AgentRules, AgentRules> change, AskingAgent? asker, out string problem)
     {
         ArgumentNullException.ThrowIfNull(change);
 
         var before = _rules.TryRead(out var held, out _) ? held : null;
 
-        if (!_rules.TryChange(change, out problem))
+        if (!_rules.TryChange(rules => Tied(rules, change(rules), asker), out problem))
         {
             return false;
         }
@@ -193,7 +195,7 @@ public sealed partial class ApproverHandler
 
         (AccessRule Rule, string? By) Decided(LinkedAccess linked, AgentRules rules, string? label, AskedFor asked)
         {
-            var decided = Decide(new AgentAccess(linked, rules, label, [], _gate.Now), asked, name, subject);
+            var decided = Decide(AgentAccess.AsItIsSet(linked, rules, label, _gate.Now), asked, name, subject);
             return (decided.Rule, decided.Said?.Id);
         }
     }
@@ -224,12 +226,12 @@ public sealed partial class ApproverHandler
         _source.FilledType(name, field) is { } filled ? FieldTypes.Stricter(type, filled) : type;
 
     /// <summary>What one agent sees of the open vault and may do in it, read now.</summary>
-    /// <param name="label">The bridge's label, or null for an agent without a name.</param>
+    /// <param name="asker">Who asks.</param>
     /// <param name="line">The patterns its setup line gives the bridge, which limit only an agent without a name.</param>
     /// <param name="access">What decides its request, when it could be read.</param>
     /// <param name="refusal">Why not, otherwise null.</param>
     /// <returns>False when the rules or the vault can't be read, which refuses the request.</returns>
-    public bool TryAccess(string? label, IReadOnlyList<string> line, [NotNullWhen(true)] out AgentAccess? access, [NotNullWhen(false)] out CredentialReply? refusal)
+    public bool TryAccess(AskingAgent asker, IReadOnlyList<string> line, [NotNullWhen(true)] out AgentAccess? access, [NotNullWhen(false)] out CredentialReply? refusal)
     {
         (access, refusal) = (null, null);
 
@@ -246,7 +248,7 @@ public sealed partial class ApproverHandler
             return false;
         }
 
-        var read = new AgentAccess(linked, rules, label, line, _gate.Now);
+        var read = new AgentAccess(linked, rules, asker, line, _gate.Now);
 
         // Said before anything it names is looked for, so it learns of no item and is told what to do about it.
         if (!read.IsConnected)
@@ -444,18 +446,18 @@ public sealed partial class ApproverHandler
     internal TimeSpan Window => _gate.Limits.Window;
 
     /// <summary>Which entry names may be shown to an agent: those its bridge's exposure reaches.</summary>
-    /// <param name="request">The exposure the bridge is configured with, and its label.</param>
-    /// <param name="connectionId">Who is asking.</param>
+    /// <param name="request">The exposure the bridge is configured with.</param>
+    /// <param name="asker">Who is asking.</param>
     /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
     /// <returns>The names, or the reason there are none.</returns>
-    public ValueTask<NamesReply> ListAsync(NamesRequest request, string connectionId, CancellationToken cancellationToken)
+    public ValueTask<NamesReply> ListAsync(NamesRequest request, AskingAgent asker, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
         // Complete on all three paths: this handler hands on every name the lister gave it, and a
         // refusal that names nothing has left nothing out. What one frame can carry is decided in
         // ApproverProtocol, which is the only place that knows what a name costs to encode.
-        if (!TryAccess(request.ClientLabel, request.Exposure, out var sight, out var unread))
+        if (!TryAccess(asker, request.Exposure, out var sight, out var unread))
         {
             return ValueTask.FromResult(new NamesReply(false, [], unread.Reason, true) { Refusal = unread.Method });
         }
@@ -481,15 +483,15 @@ public sealed partial class ApproverHandler
     }
 
     /// <summary>Searches the items its bridge's exposure reaches, linking each only to others it reaches.</summary>
-    /// <param name="request">What to search for, the exposure the bridge is configured with, and its label.</param>
-    /// <param name="connectionId">Who is asking.</param>
+    /// <param name="request">What to search for, the exposure the bridge is configured with.</param>
+    /// <param name="asker">Who is asking.</param>
     /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
     /// <returns>The best items after those passed over, at most <see cref="FindRequest.Limit"/>, with how many matched, or the reason there are none.</returns>
-    public ValueTask<FindReply> FindAsync(FindRequest request, string connectionId, CancellationToken cancellationToken)
+    public ValueTask<FindReply> FindAsync(FindRequest request, AskingAgent asker, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!TryAccess(request.ClientLabel, request.Exposure, out var sight, out var unread))
+        if (!TryAccess(asker, request.Exposure, out var sight, out var unread))
         {
             return ValueTask.FromResult(new FindReply(false, [], unread.Reason, true) { Refusal = unread.Method });
         }
@@ -530,28 +532,28 @@ public sealed partial class ApproverHandler
 
     /// <summary>Decides one credential request, asking a human if its field's type and the rules say to.</summary>
     /// <param name="request">What the agent asked for.</param>
-    /// <param name="connectionId">Who is asking.</param>
+    /// <param name="asker">Who is asking.</param>
     /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
     /// <returns>The decision, and the field value on the one path that has one.</returns>
     public ValueTask<CredentialReply> RequestAsync(
         CredentialRequest request,
-        string connectionId,
+        AskingAgent asker,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(connectionId);
+        ArgumentNullException.ThrowIfNull(asker);
 
-        return SettleAsync(request, connectionId, cancellationToken);
+        return SettleAsync(request, asker, cancellationToken);
     }
 
     // From the start again once the person answered, by the rules and the vault as they are then.
-    private async ValueTask<CredentialReply> SettleAsync(CredentialRequest request, string connectionId, CancellationToken cancellationToken)
+    private async ValueTask<CredentialReply> SettleAsync(CredentialRequest request, AskingAgent asker, CancellationToken cancellationToken)
     {
         PersonsYes? allowed = null;
 
         while (true)
         {
-            var judged = await JudgeAsync(request, connectionId, allowed, cancellationToken).ConfigureAwait(false);
+            var judged = await JudgeAsync(request, asker, allowed, cancellationToken).ConfigureAwait(false);
 
             if (judged.Reply is { } reply)
             {
@@ -562,7 +564,7 @@ public sealed partial class ApproverHandler
         }
     }
 
-    private async ValueTask<Judged> JudgeAsync(CredentialRequest request, string connectionId, PersonsYes? allowed, CancellationToken cancellationToken)
+    private async ValueTask<Judged> JudgeAsync(CredentialRequest request, AskingAgent asker, PersonsYes? allowed, CancellationToken cancellationToken)
     {
         if (allowed is not null && Withdrawn(request.Entry, cancellationToken) is { } withdrawn)
         {
@@ -574,22 +576,24 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
         }
 
-        if (!TryAccess(request.ClientLabel, request.Exposure, out var access, out var unread))
+        var refused = await AccessAsync(asker, request.Exposure, cancellationToken).ConfigureAwait(false);
+
+        if (refused.Access is not { } access)
         {
-            return unread;
+            return refused.Refusal!;
         }
 
         if (!_source.TryResolve(request.Entry, out var name, out var failure))
         {
             if (failure == CredentialFailure.Ambiguous && _source.TryChoose(request.Entry, out var items, out failure))
             {
-                return await PickAsync(request, access, items, connectionId, allowed, cancellationToken).ConfigureAwait(false);
+                return await PickAsync(request, access, items, allowed, cancellationToken).ConfigureAwait(false);
             }
 
             return Unresolved(failure);
         }
 
-        return await DecideAsync(request, access, name, connectionId, allowed, cancellationToken).ConfigureAwait(false);
+        return await DecideAsync(request, access, name, allowed, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>A reply, or the person's yes, which the request is judged again with.</summary>
@@ -656,7 +660,6 @@ public sealed partial class ApproverHandler
         CredentialRequest request,
         AgentAccess sight,
         EntryName name,
-        string connectionId,
         PersonsYes? allowed,
         CancellationToken cancellationToken,
         Referred? referred = null)
@@ -706,7 +709,7 @@ public sealed partial class ApproverHandler
                     return Refused(AuditMethod.OutOfScope, $"the field is a reference to {source.Shown}, which this agent can't reach", EntryName.Shown(name)) with { Item = _source.ItemId(name) };
                 }
 
-                var judged = await DecideAsync(request with { Field = source.Field }, sight, source.Item, connectionId, allowed, cancellationToken, through).ConfigureAwait(false);
+                var judged = await DecideAsync(request with { Field = source.Field }, sight, source.Item, allowed, cancellationToken, through).ConfigureAwait(false);
 
                 // The line names the field asked for, and in its reason the source that decided it.
                 return judged.Reply is { } reply ? reply with { Entry = EntryName.Shown(name), Item = _source.ItemId(name), Typed = through.Naming(reply.Typed) } : judged;
@@ -777,7 +780,7 @@ public sealed partial class ApproverHandler
         }
 
         _askedAs[cooldownKey] = decided.Type;
-        var answer = await _gate.AskAsync([cooldownKey], question, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
+        var answer = await _gate.AskAsync([cooldownKey], question, cancellationToken, sight.Asker.Key).ConfigureAwait(false);
 
         return answer.Allows
             ? new Judged(null, new PersonsYes(question, answer))
@@ -786,11 +789,11 @@ public sealed partial class ApproverHandler
 
     /// <summary>Remembers a person's Always allow as this owner changes the rules.</summary>
     /// <returns>Null once it holds, otherwise why it does not.</returns>
-    private string? Remember(Func<AgentRules, AgentRules> change)
+    private string? Remember(Func<AgentRules, AgentRules> change, AskingAgent? asker = null)
     {
         try
         {
-            return TryChangeRules(change, out var problem) ? null : problem;
+            return TryChangeRules(change, asker, out var problem) ? null : problem;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
@@ -811,7 +814,6 @@ public sealed partial class ApproverHandler
         CredentialRequest request,
         AgentAccess sight,
         IReadOnlyList<EntryName> items,
-        string connectionId,
         PersonsYes? allowed,
         CancellationToken cancellationToken)
     {
@@ -826,7 +828,7 @@ public sealed partial class ApproverHandler
         // The yes the person gave with a pick settles that name, as long as it is still what decides the item.
         if (offered.Where(item => Decide(sight, AskedFor.Read, item, subject) is { Rule: AccessRule.Allow, Said: AccessSentence said } && said.Picks.Contains(PickOf(item), StringComparer.Ordinal)).ToList() is [var settled])
         {
-            return await DecideAsync(request, sight, settled, connectionId, allowed, cancellationToken).ConfigureAwait(false);
+            return await DecideAsync(request, sight, settled, allowed, cancellationToken).ConfigureAwait(false);
         }
 
         switch (offered.Count)
@@ -837,7 +839,7 @@ public sealed partial class ApproverHandler
             case 0:
                 return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see");
             case 1:
-                return await DecideAsync(request, sight, offered[0], connectionId, allowed, cancellationToken).ConfigureAwait(false);
+                return await DecideAsync(request, sight, offered[0], allowed, cancellationToken).ConfigureAwait(false);
         }
 
         if (request.Attachment is null)
@@ -864,7 +866,7 @@ public sealed partial class ApproverHandler
         if (allowed is { Answer.Picked.Item: { } picked } && allowed.Question.IsSame(question) && offered.Find(item => string.Equals(_source.ItemId(item), picked, StringComparison.Ordinal)) is { } chosen)
         {
             var key = question.Ask.Keys.First(each => string.Equals(each.Item, picked, StringComparison.Ordinal));
-            return await DecideAsync(request, sight, chosen, connectionId, new PersonsYes(Question(sight, AskedFor.Read, [key], requester), allowed.Answer, PickOf(chosen)), cancellationToken).ConfigureAwait(false);
+            return await DecideAsync(request, sight, chosen, new PersonsYes(Question(sight, AskedFor.Read, [key], requester), allowed.Answer, PickOf(chosen)), cancellationToken).ConfigureAwait(false);
         }
 
         if (cooldownKeys.Any(_gate.IsInCooldown))
@@ -874,7 +876,7 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.Cooldown, why, display);
         }
 
-        var answer = await _gate.AskAsync(cooldownKeys, question, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
+        var answer = await _gate.AskAsync(cooldownKeys, question, cancellationToken, sight.Asker.Key).ConfigureAwait(false);
 
         if (!answer.Allows)
         {

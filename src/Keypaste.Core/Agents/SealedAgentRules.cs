@@ -64,9 +64,10 @@ namespace Keypaste.Core.Agents;
 /// <param name="writing">The change under way in the unlock <paramref name="vault"/> is of, which every reader and writer of its rules shares.</param>
 /// <param name="save">Saves an edit to that vault under the owner's claim, which the key is created by when there is none.</param>
 /// <param name="shared">The home's earlier <c>agents.toml</c>, from <see cref="AgentRulesFile.Shared"/>, or null for none.</param>
+/// <param name="runs">The runs agents without a maker are allowed things in; null for those this process knows of.</param>
 /// <param name="notKept">Told when a change somebody asked for was not kept, never of a record keypaste makes by itself, or null.</param>
 public sealed class SealedAgentRules(
-    AgentRulesFile file, Func<Vault?> vault, RulesWrite writing, Func<Func<Vault, bool>, AgentSave> save, AgentRulesFile? shared = null, Action? notKept = null) : IAgentRules
+    AgentRulesFile file, Func<Vault?> vault, RulesWrite writing, Func<Func<Vault, bool>, AgentSave> save, AgentRulesFile? shared = null, Action? notKept = null, AgentRuns? runs = null) : IAgentRules
 {
     /// <summary>Why rules are ignored whose file the vault does not vouch for.</summary>
     public const string IgnoredText = "keypaste isn't using this vault's agent rules, because their file doesn't match the vault";
@@ -109,6 +110,7 @@ public sealed class SealedAgentRules(
     private readonly Func<Vault?> _vault = vault ?? throw new ArgumentNullException(nameof(vault));
     private readonly RulesWrite _writing = writing ?? throw new ArgumentNullException(nameof(writing));
     private readonly Func<Func<Vault, bool>, AgentSave> _save = save ?? throw new ArgumentNullException(nameof(save));
+    private readonly AgentRuns _runs = runs ?? AgentRuns.OfThisProcess;
     private volatile IReadOnlySet<string> _saidSinceUnlock = new HashSet<string>(StringComparer.Ordinal);
     private volatile string? _ignored;
     private volatile Found? _found;
@@ -135,7 +137,7 @@ public sealed class SealedAgentRules(
             if (open is not null && _writing.KeptFor(_file.Path) is { } kept)
             {
                 _ignored = kept.Ignored;
-                rules = _connections.Without(kept.Rules.Deciding(open.Types.Decided).Seeing(open.Types.Seen));
+                rules = _runs.Of(_file.VaultKey, _connections.Without(kept.Rules.Deciding(open.Types.Decided).Seeing(open.Types.Seen)));
                 problem = string.Empty;
                 return true;
             }
@@ -168,7 +170,7 @@ public sealed class SealedAgentRules(
             rules = before ?? (holds ? Said(read!, open) : Blocks(open, read, out reason, out _, out from).AskingByDefault());
             rules = rules with { Sentences = rules.Sentences.SinceUnlock(_saidSinceUnlock) };
 
-            rules = _connections.Without(WithSeen(open, rules));
+            rules = _runs.Of(_file.VaultKey, _connections.Without(WithSeen(open, rules)));
             (_from, _ignored) = (from, reason);
             return true;
         }
@@ -612,6 +614,7 @@ public sealed class SealedAgentRules(
             }
 
             _saidSinceUnlock = next.Sentences.UntilLock;
+            _runs.Keep(_file.VaultKey, next);
             _ignored = null;
             return true;
         }

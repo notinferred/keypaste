@@ -23,6 +23,12 @@ public sealed record ConnectedClient(
     /// <summary>Who made the program at the other end of its bridge's input.</summary>
     public AgentMaker Maker { get; init; } = AgentMaker.Unknown;
 
+    /// <summary>The run of that program, or null where the system didn't say.</summary>
+    public Local.InputPeer? Run { get; init; }
+
+    /// <summary>Who its requests are decided as.</summary>
+    public Agents.AskingAgent Asking => new(Label, ConnectionId) { Maker = Maker, Run = Run };
+
     /// <summary>Whether it has asked for anything in this session; without, the AI tool only has keypaste loaded.</summary>
     public bool HasAsked { get; init; }
 

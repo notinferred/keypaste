@@ -200,7 +200,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
 
             // Written together, so it is never connected without what was chosen for it.
             var changed = rules with { Sentences = sentences };
-            return connects ? changed.Connecting(agent) : changed;
+            return connects ? changed.ConnectingTool(agent, ToolMaker.CheckedHere(agent)?.Token) : changed;
         });
 
         Refresh();

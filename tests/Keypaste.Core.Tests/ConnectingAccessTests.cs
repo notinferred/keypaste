@@ -204,9 +204,9 @@ public sealed class ConnectingAccessTests : IDisposable
     {
         Say(Who.AllAgents, AccessActions.Read, AccessRule.Allow);
         var rules = AgentRules.Defaults with { Sentences = _vault.Current.Sentences };
-        Core.Approval.AgentAccess unnamed = new(_vault.Current, rules, null, [], _now);
+        Core.Approval.AgentAccess unnamed = new(_vault.Current, rules, new AskingAgent(null, "conn-1"), [], _now);
         Assert.Equal(AccessRule.Ask, unnamed.Decide(AskedFor.Read, _database, null).Rule);
-        Assert.Equal(AccessRule.Block, new Core.Approval.AgentAccess(_vault.Current, rules, "cursor", [], _now).Decide(AskedFor.Read, _database, null).Rule);
+        Assert.Equal(AccessRule.Block, new Core.Approval.AgentAccess(_vault.Current, rules, new AskingAgent("cursor", "conn-1"), [], _now).Decide(AskedFor.Read, _database, null).Rule);
     }
 
     /// <summary>Over many sets of sentences: whatever would be given beyond a new agent's is told, asking each time gives none of it and lifts nothing, and the others keep theirs.</summary>

@@ -145,6 +145,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     private const string _confirmedKey = "confirmed";
     private const string _anyProgramKey = "any_program";
     private const string _yes = "yes";
+    private const string _no = "no";
     private const string _typesTable = "types";
     private const string _recordsKey = "records";
     private const string _fullKey = "full";
@@ -685,9 +686,9 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
                 writer.Text(_makerKey, maker);
             }
 
-            if (agent.IsConfirmed)
+            if (agent.Confirmed != AgentConfirmation.NotAsked)
             {
-                writer.Text(_confirmedKey, _yes);
+                writer.Text(_confirmedKey, agent.IsConfirmed ? _yes : _no);
             }
 
             if (agent.IsAnyProgram)
@@ -941,7 +942,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         {
             Connection = TextOf(_connectionKey),
             Maker = TextOf(_makerKey),
-            IsConfirmed = TextOf(_confirmedKey) is not null,
+            Confirmed = TextOf(_confirmedKey) switch { _yes => AgentConfirmation.Yes, _no => AgentConfirmation.No, _ => AgentConfirmation.NotAsked },
             IsAnyProgram = TextOf(_anyProgramKey) is not null,
         };
         return true;
@@ -952,7 +953,8 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         {
             _connectionKey => true,
             _makerKey => format == CurrentFormat && pair.Value.Text.Length > 0,
-            _confirmedKey or _anyProgramKey => format == CurrentFormat && pair.Value.Text == _yes,
+            _confirmedKey => format == CurrentFormat && pair.Value.Text is _yes or _no,
+            _anyProgramKey => format == CurrentFormat && pair.Value.Text == _yes,
             _ => false,
         };
     }

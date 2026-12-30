@@ -45,7 +45,7 @@ public sealed partial class SessionSaver
 
     /// <summary>Decides one request: checks the place, asks the person for the value, then writes and saves it.</summary>
     /// <param name="request">The request, already admitted to <paramref name="lifetime"/>.</param>
-    /// <param name="connectionId">The connection it came on, which an unlabelled agent waits its turn as.</param>
+    /// <param name="asker">Who asks.</param>
     /// <param name="lifetime">The unlock it was asked under.</param>
     /// <param name="record">Writes the line of a save about to be made, answering whether it was written.</param>
     /// <param name="waiting">The lifetime's <see cref="SessionLifetime.Waiting"/> as the request began.</param>
@@ -57,7 +57,7 @@ public sealed partial class SessionSaver
     /// <returns>Whether it was saved, and whether its line is already written.</returns>
     internal async ValueTask<SaveReply> DecideAsync(
         SaveRequest request,
-        string connectionId,
+        AskingAgent asker,
         SessionLifetime lifetime,
         ApproverHandler decider,
         Func<SaveReply, bool> record,
@@ -70,6 +70,14 @@ public sealed partial class SessionSaver
         if (SaveRequestRules.Check(request) is { } problem)
         {
             return Refused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
+        }
+
+        // Before the vault is read, since the answer to whether it is still the person's tool is kept in it.
+        var unread = await decider.AccessAsync(asker, request.Exposure, cancellationToken).ConfigureAwait(false);
+
+        if (unread.Access is not { } access)
+        {
+            return !lifetime.IsLive || waiting.IsCancellationRequested ? Withdrawn(lifetime) : Refused(unread.Refusal!.Method, unread.Refusal.Reason);
         }
 
         if (_unlockedFor(lifetime) is not { } vault)
@@ -90,11 +98,6 @@ public sealed partial class SessionSaver
                 return Refused(AuditMethod.VaultChanged, "the vault holds a change that is not saved yet");
             case VaultSaveStatus.Unreadable:
                 return Refused(AuditMethod.Failed, "the vault's file could not be read to compare");
-        }
-
-        if (!decider.TryAccess(request.ClientLabel, request.Exposure, out var access, out var unread))
-        {
-            return Refused(unread.Method, unread.Reason);
         }
 
         var scene = new EditScene(_clock.GetUtcNow());
@@ -169,7 +172,7 @@ public sealed partial class SessionSaver
         if (isAsked && !isAllowed)
         {
             string[] cooldownKeys = [cooldownKey ?? $"save\0{where}\0{request.Named}"];
-            var said = await _gate.AskAsync(cooldownKeys, question, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
+            var said = await _gate.AskAsync(cooldownKeys, question, cancellationToken, asker.Key).ConfigureAwait(false);
 
             if (!lifetime.IsLive || waiting.IsCancellationRequested)
             {
@@ -179,7 +182,7 @@ public sealed partial class SessionSaver
             if (said.Allows)
             {
                 // From the start again, by the rules and the vault as they are now.
-                var ended = await DecideAsync(request, connectionId, lifetime, decider, record, waiting, cancellationToken, offer, cooldownKey, new PersonsYes(question, said)).ConfigureAwait(false);
+                var ended = await DecideAsync(request, asker, lifetime, decider, record, waiting, cancellationToken, offer, cooldownKey, new PersonsYes(question, said)).ConfigureAwait(false);
                 return ended.IsTold ? ended : Ended(ended, ended.Reason);
             }
 
@@ -224,7 +227,7 @@ public sealed partial class SessionSaver
                         return false;
                     }
 
-                    applied = ValueSaves.Apply(open, request, check, value, scene);
+                    applied = ValueSaves.Apply(open, request, check, value, scene, access.KnownAs);
 
                     if (applied.Refusal is { } refused)
                     {
@@ -233,7 +236,7 @@ public sealed partial class SessionSaver
                     }
 
                     // Unmarked, the value would be taken for the person's own, so it is not written at all (T-77).
-                    TypedMark mark = new(AgentNames.IsNamed(request.ClientLabel) ? request.ClientLabel : string.Empty, client, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
+                    TypedMark mark = new(access.KnownAs ?? string.Empty, client, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
 
                     if (request.Supplied)
                     {
@@ -266,7 +269,7 @@ public sealed partial class SessionSaver
 
         if (isOutdated)
         {
-            return await DecideAsync(request, connectionId, lifetime, decider, record, waiting, cancellationToken, offer, cooldownKey).ConfigureAwait(false);
+            return await DecideAsync(request, asker, lifetime, decider, record, waiting, cancellationToken, offer, cooldownKey).ConfigureAwait(false);
         }
 
         if (unsaved is not null || written.Late)

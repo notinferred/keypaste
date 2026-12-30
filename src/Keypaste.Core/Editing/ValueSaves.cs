@@ -1,4 +1,3 @@
-using Keypaste.Core.Agents;
 using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Editing;
@@ -132,9 +131,10 @@ public static class ValueSaves
     /// <param name="shown">The check the person saw.</param>
     /// <param name="value">The value the person entered.</param>
     /// <param name="scene">This computer's settings and the time.</param>
+    /// <param name="createdBy">The agent an item made here is marked as created by, or null for none.</param>
     /// <returns>What was changed, or why nothing was.</returns>
     /// <exception cref="VaultException">The vault refused the write, or more than one item answers to the path.</exception>
-    public static EditResult Apply(Vault vault, SaveRequest request, SaveCheck shown, string value, EditScene scene)
+    public static EditResult Apply(Vault vault, SaveRequest request, SaveCheck shown, string value, EditScene scene, string? createdBy = null)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(shown);
@@ -164,10 +164,10 @@ public static class ValueSaves
             }
         }
 
-        // Only a named agent's save is marked, so that agent alone may later ask to delete the item for good (T-57).
-        if (now.Creates && now.Holder is { } created && AgentNames.IsNamed(request.ClientLabel))
+        // Only the save of an agent the person confirmed is marked, so that agent alone may later ask to delete the item for good (T-57).
+        if (now.Creates && now.Holder is { } created && createdBy is not null)
         {
-            vault.MarkAgentCreated(created, request.ClientLabel);
+            vault.MarkAgentCreated(created, createdBy);
         }
 
         // An item made here in two edits had no version before them.

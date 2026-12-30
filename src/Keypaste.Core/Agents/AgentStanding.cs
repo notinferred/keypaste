@@ -1,0 +1,48 @@
+namespace Keypaste.Core.Agents;
+
+/// <summary>What an Allow the person sets for an agent now would hold for, or why none can be set.</summary>
+public enum AllowHolds
+{
+    /// <summary>The program its maker signed, whenever it runs.</summary>
+    ForItsMaker = 0,
+
+    /// <summary>Any program that uses its name.</summary>
+    ForAnyProgram = 1,
+
+    /// <summary>The one run of it that is connected, until that run or keypaste ends.</summary>
+    ForThisRun = 2,
+
+    /// <summary>None can be set: no run of it is connected, or the system doesn't say which program it is.</summary>
+    NotConnected = 3,
+
+    /// <summary>None can be set: several runs are connected, and nothing tells which one is meant.</summary>
+    SeveralConnected = 4,
+
+    /// <summary>None can be set until the person says that it is their tool.</summary>
+    NotConfirmed = 5,
+}
+
+/// <summary>What a tool's page says of which program its settings are for.</summary>
+/// <param name="Agent">The agent's name.</param>
+/// <param name="Confirmed">What the person said when asked whether it is their tool.</param>
+/// <param name="Allows">What an Allow set now would hold for.</param>
+public sealed record AgentStanding(string Agent, AgentConfirmation Confirmed, AllowHolds Allows)
+{
+    /// <summary>The maker its settings are for, as a person reads it, or null for none.</summary>
+    public string? Maker { get; init; }
+
+    /// <summary>Whether any program that uses its name has what is set for it.</summary>
+    public bool IsAnyProgram { get; init; }
+
+    /// <summary>Whether that can be turned on: only for a tool whose maker keypaste can't check on this computer.</summary>
+    public bool CanBeAnyProgram { get; init; }
+
+    /// <summary>The process number of the run its yeses hold for, or null while they hold for none.</summary>
+    public int? Run { get; init; }
+
+    /// <summary>How many runs of it are connected.</summary>
+    public int Connected { get; init; }
+
+    /// <summary>Whether an Allow can be set now.</summary>
+    public bool CanAllow => Allows is AllowHolds.ForItsMaker or AllowHolds.ForAnyProgram or AllowHolds.ForThisRun;
+}

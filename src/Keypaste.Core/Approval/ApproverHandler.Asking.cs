@@ -91,7 +91,7 @@ public sealed partial class ApproverHandler
         {
             Tool = access.Who.Name is { } named ? McpClientCatalog.Find(named)?.Id : null,
             In = each.Select(key => key.In).Distinct().ToList() is [var one] ? one : null,
-            Maker = AgentMaker.Of(access.Who.Name, Ownership.PipeCaller.Current?.Asker),
+            Maker = access.Asker.Maker,
             Reason = requester.Reason,
             At = _gate.Now,
             ExpiryReminderDays = ExpiryReminderDays(),
@@ -99,7 +99,8 @@ public sealed partial class ApproverHandler
 
         return new AgentQuestion(ask, access.Linked)
         {
-            CanKeep = _source.KeepsRules,
+            CanKeep = _source.KeepsRules && CanKeepFor(access),
+            Asker = access.Asker,
             Versions = string.Join('\n', each.Select(key => key.Item is { } item && _source.ItemNamed(item) is { } held ? _source.Facts(held).Version : string.Empty)),
         };
     }
@@ -116,7 +117,7 @@ public sealed partial class ApproverHandler
             return (once, " once");
         }
 
-        var problem = Remember(held => held with { Sentences = terms.Sentences.Aggregate(held.Sentences, (sentences, said) => Allowing(sentences, terms, said, yes.Pick)) });
+        var problem = Remember(held => held with { Sentences = terms.Sentences.Aggregate(held.Sentences, (sentences, said) => Allowing(sentences, terms, said, yes.Pick)) }, yes.Question.Asker);
 
         if (problem is not null)
         {
