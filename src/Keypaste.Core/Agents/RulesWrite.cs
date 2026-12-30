@@ -1,10 +1,10 @@
 namespace Keypaste.Core.Agents;
 
 /// <summary>
-/// The change to the agent rules under way in one unlock: from before the open vault counts the change until its file holds it, a reader in
+/// The change to the agent rules under way in one unlock, whichever open copy of the vault the unlock holds: from before the open vault counts the change until its file holds it, a reader in
 /// this process gets the rules last kept, never a count and a file that do not belong together.
 /// </summary>
-internal sealed class RulesWrite
+public sealed class RulesWrite
 {
     private volatile Kept? _kept;
     private int _ended;

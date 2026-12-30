@@ -119,7 +119,7 @@ public sealed class RemovedAlwaysAllowAcrossMergeTests : IDisposable
         _clock.Advance(TimeSpan.FromHours(1));
     }
 
-    private SealedAgentRules Rules(Vault vault) => new(_file, () => vault, edit =>
+    private SealedAgentRules Rules(Vault vault) => new(_file, () => vault, new RulesWrite(), edit =>
     {
         edit(vault);
         vault.Save();

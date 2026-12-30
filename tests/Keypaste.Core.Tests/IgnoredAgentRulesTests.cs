@@ -248,7 +248,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
             File.WriteAllText(OldDirectory, "a file where the folder goes");
         }
 
-        var refused = new SealedAgentRules(file, () => _vault, keepsTheOld ? _ => new AgentSave(AgentSaveOutcome.Refused, "the vault is busy") : edit => Saved(_vault, edit));
+        var refused = new SealedAgentRules(file, () => _vault, new RulesWrite(), keepsTheOld ? _ => new AgentSave(AgentSaveOutcome.Refused, "the vault is busy") : edit => Saved(_vault, edit));
 
         Assert.False(refused.TryStartOver(SealedAgentRules.IgnoredText, out var problem));
 
@@ -455,7 +455,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
     {
         var file = RulesOf(_first);
         Edit(file);
-        var stops = new SealedAgentRules(file, () => _vault, _ => throw new InvalidOperationException("stopped"));
+        var stops = new SealedAgentRules(file, () => _vault, new RulesWrite(), _ => throw new InvalidOperationException("stopped"));
         Assert.Throws<InvalidOperationException>(() => stops.TryStartOver(SealedAgentRules.IgnoredText, out _));
 
         var held = Held();
@@ -593,7 +593,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
             File.Copy(_first, second);
             File.Move(RulesOf(_first).Path, shared.Path);
         });
-        _rules = new SealedAgentRules(RulesOf(second), () => _vault, edit => Saved(_vault, edit), shared);
+        _rules = new SealedAgentRules(RulesOf(second), () => _vault, new RulesWrite(), edit => Saved(_vault, edit), shared);
 
         Assert.Equal((AccessRule.Ask, AccessRule.Block), (Held().Secret, Held().Note));
     }
@@ -628,7 +628,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.True(file.TryWrite(read.Rules.Letting(FieldType.Note), read.Seal, out problem), problem);
     }
 
-    private static SealedAgentRules Over(AgentRulesFile file, Vault vault) => new(file, () => vault, edit => Saved(vault, edit));
+    private static SealedAgentRules Over(AgentRulesFile file, Vault vault) => new(file, () => vault, new RulesWrite(), edit => Saved(vault, edit));
 
     private static AgentSave Saved(Vault vault, Func<Vault, bool> edit)
     {

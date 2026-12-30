@@ -79,7 +79,7 @@ internal sealed class TempVault : IDisposable
     internal static void Sets(Vault vault, Func<AgentRules, AgentRules> change, string? home = null)
     {
         home ??= System.IO.Path.GetDirectoryName(vault.Path)!;
-        var sealer = new SealedAgentRules(AgentRulesFile.For(home, VaultIdentity.Of(home, vault.Path)), () => vault, edit =>
+        var sealer = new SealedAgentRules(AgentRulesFile.For(home, VaultIdentity.Of(home, vault.Path)), () => vault, new RulesWrite(), edit =>
         {
             edit(vault);
             vault.Save();

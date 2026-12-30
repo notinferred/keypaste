@@ -59,7 +59,7 @@ public sealed class EarlierRulesStopTests : IDisposable
         Assert.False(Rules().TryRewriteEarlierForm(() => true, () => [], out _));
     }
 
-    private SealedAgentRules Rules() => new(_file, () => _vault, Saved, _shared);
+    private SealedAgentRules Rules() => new(_file, () => _vault, new RulesWrite(), Saved, _shared);
 
     private static List<string> Refused(SealedAgentRules rules)
     {

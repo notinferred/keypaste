@@ -65,7 +65,7 @@ internal static class TestRules
     internal static void Keep(Vault vault, Func<AgentRules, AgentRules> change)
     {
         var home = Path.GetDirectoryName(vault.Path)!;
-        SealedAgentRules rules = new(AgentRulesFile.For(home, VaultIdentity.Of(home, vault.Path)), () => vault, edit =>
+        SealedAgentRules rules = new(AgentRulesFile.For(home, VaultIdentity.Of(home, vault.Path)), () => vault, new RulesWrite(), edit =>
         {
             edit(vault);
             vault.Save();

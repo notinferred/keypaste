@@ -56,11 +56,12 @@ namespace Keypaste.Core.Agents;
 /// </remarks>
 /// <param name="file">This vault's rules in this home.</param>
 /// <param name="vault">The owner's unlocked vault, or null while it is locked.</param>
+/// <param name="writing">The change under way in the unlock <paramref name="vault"/> is of, which every reader and writer of its rules shares.</param>
 /// <param name="save">Saves an edit to that vault under the owner's claim, which the key is created by when there is none.</param>
 /// <param name="shared">The home's earlier <c>agents.toml</c>, from <see cref="AgentRulesFile.Shared"/>, or null for none.</param>
 /// <param name="notKept">Told when a change somebody asked for was not kept, never of a record keypaste makes by itself, or null.</param>
 public sealed class SealedAgentRules(
-    AgentRulesFile file, Func<Vault?> vault, Func<Func<Vault, bool>, AgentSave> save, AgentRulesFile? shared = null, Action? notKept = null) : IAgentRules
+    AgentRulesFile file, Func<Vault?> vault, RulesWrite writing, Func<Func<Vault, bool>, AgentSave> save, AgentRulesFile? shared = null, Action? notKept = null) : IAgentRules
 {
     /// <summary>Why rules are ignored whose file the vault does not vouch for.</summary>
     public const string IgnoredText = "keypaste isn't using this vault's agent rules, because their file doesn't match the vault";
@@ -101,6 +102,7 @@ public sealed class SealedAgentRules(
     private readonly AgentRulesFile _file = file ?? throw new ArgumentNullException(nameof(file));
     private readonly AgentConnections _connections = AgentConnections.Beside(file.HomeIdPath);
     private readonly Func<Vault?> _vault = vault ?? throw new ArgumentNullException(nameof(vault));
+    private readonly RulesWrite _writing = writing ?? throw new ArgumentNullException(nameof(writing));
     private readonly Func<Func<Vault, bool>, AgentSave> _save = save ?? throw new ArgumentNullException(nameof(save));
     private volatile IReadOnlySet<string> _saidSinceUnlock = new HashSet<string>(StringComparer.Ordinal);
     private volatile string? _ignored;
@@ -116,14 +118,16 @@ public sealed class SealedAgentRules(
     /// <inheritdoc/>
     public bool TryRead([NotNullWhen(true)] out AgentRules? rules, out string problem)
     {
-        var open = _vault();
-        SettleIfFree(open);
+        SettleIfFree(_vault());
 
         while (true)
         {
-            var ended = open?.RulesWrite.Ended;
+            var ended = _writing.Ended;
 
-            if (open?.RulesWrite.KeptFor(_file.Path) is { } kept)
+            // Asked for again each time, since a change that ended meanwhile may have put another open copy in place.
+            var open = _vault();
+
+            if (open is not null && _writing.KeptFor(_file.Path) is { } kept)
             {
                 _ignored = kept.Ignored;
                 rules = _connections.Without(kept.Rules.Deciding(open.Types.Decided).Seeing(open.Types.Seen));
@@ -141,7 +145,7 @@ public sealed class SealedAgentRules(
                 holds = true;
             }
 
-            if (!holds && open is not null && (open.RulesWrite.Ended != ended || open.RulesWrite.KeptFor(_file.Path) is not null))
+            if (!holds && open is not null && (_writing.Ended != ended || _writing.KeptFor(_file.Path) is not null))
             {
                 continue;
             }
@@ -568,9 +572,7 @@ public sealed class SealedAgentRules(
             return false;
         }
 
-        // The save may put another open copy in place of this one, which shares what is under way.
-        var writing = _vault()?.RulesWrite;
-        writing?.Start(new RulesWrite.Kept(_file.Path, current, _ignored));
+        _writing.Start(new RulesWrite.Kept(_file.Path, current, _ignored));
 
         try
         {
@@ -610,7 +612,7 @@ public sealed class SealedAgentRules(
         }
         finally
         {
-            writing?.End();
+            _writing.End();
         }
     }
 
@@ -629,10 +631,11 @@ public sealed class SealedAgentRules(
     /// </summary>
     /// <param name="file">The vault's rules in this home.</param>
     /// <param name="vault">The detached vault, which no one else saves.</param>
+    /// <param name="writing">The change under way in the unlock that is ending.</param>
     /// <param name="problem">Why nothing was written, otherwise empty.</param>
     /// <returns>Whether every type seen is recorded.</returns>
     /// <remarks>A save that is refused, fails or is ended by the close leaves them unrecorded; the next unlock sees the types the vault stores then.</remarks>
-    public static bool TryRecordSeenAtClose(AgentRulesFile file, Vault vault, out string problem)
+    public static bool TryRecordSeenAtClose(AgentRulesFile file, Vault vault, RulesWrite writing, out string problem)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(vault);
@@ -640,6 +643,7 @@ public sealed class SealedAgentRules(
         var rules = new SealedAgentRules(
             file,
             () => vault,
+            writing,
             edit => vault.SaveOnly(edit) ? AgentSave.Saved : new AgentSave(AgentSaveOutcome.Refused, "the vault holds other unsaved changes"));
 
         return rules.TryRecordSeen(out problem);

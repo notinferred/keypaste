@@ -29,7 +29,7 @@ public sealed class AccessSentencesFileTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(_file.Path)!);
         File.Copy(Path.Combine(written, "agents.id"), _file.HomeIdPath);
         File.Copy(Path.Combine(written, "agents.toml"), _file.Path);
-        _rules = new SealedAgentRules(_file, () => _vault, Saved);
+        _rules = new SealedAgentRules(_file, () => _vault, new RulesWrite(), Saved);
     }
 
     public void Dispose()
@@ -65,7 +65,7 @@ public sealed class AccessSentencesFileTests : IDisposable
         Change(rules => rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access, _yes, until] } });
         Assert.Contains(until, Read(ignored: null).Sentences.Access);
 
-        var next = new SealedAgentRules(_file, () => _vault, Saved);
+        var next = new SealedAgentRules(_file, () => _vault, new RulesWrite(), Saved);
         Assert.True(next.TryRead(out var held, out var problem), problem);
         Assert.Contains(_yes, held.Sentences.Access);
         Assert.DoesNotContain(until, held.Sentences.Access);

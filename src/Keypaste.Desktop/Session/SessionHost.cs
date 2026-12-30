@@ -714,6 +714,7 @@ internal sealed class SessionHost : IDisposable
                     Rules = new SealedAgentRules(
                         AgentRulesFile.For(session.Home, vault),
                         () => session.UnlockedFor(lifetime),
+                        lifetime.RulesWrite,
                         edit => Saved(session.WriteFor(lifetime, edit, changed => changed)),
                         AgentRulesFile.Shared(session.Home),
                         () => session.SayNotSaved(lifetime, DroppedEdit.Of(vault, Resources.Strings.AgentRules))),

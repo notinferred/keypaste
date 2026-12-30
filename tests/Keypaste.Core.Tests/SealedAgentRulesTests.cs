@@ -79,7 +79,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     public void Only_a_change_somebody_asked_for_is_told_as_not_kept()
     {
         var told = 0;
-        var rules = new SealedAgentRules(_file, () => _vault, _ => new AgentSave(AgentSaveOutcome.Refused, "the vault was locked"), notKept: () => told++);
+        var rules = new SealedAgentRules(_file, () => _vault, new RulesWrite(), _ => new AgentSave(AgentSaveOutcome.Refused, "the vault was locked"), notKept: () => told++);
         Assert.True(rules.TryRead(out _, out _));
         _ = _vault.Types.Effective("0b1c", "token", FieldType.Secret);
         Assert.True(SealedAgentRules.HoldsSeenTypes(_vault));
@@ -572,7 +572,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.True(Sealer(otherFile, theirs).TryChange(rules => rules.Letting(FieldType.Note), out problem), problem);
 
         Vault? merged = null;
-        var mine = new SealedAgentRules(_file, () => _vault, edit =>
+        var mine = new SealedAgentRules(_file, () => _vault, new RulesWrite(), edit =>
         {
             edit(_vault);
             var save = _vault.MergeAnotherSave();
@@ -584,8 +584,8 @@ public sealed class SealedAgentRulesTests : IDisposable
         using (merged)
         {
             Assert.NotNull(merged);
-            var here = new SealedAgentRules(_file, () => merged, _ => AgentSave.Saved);
-            var there = new SealedAgentRules(otherFile, () => merged, _ => AgentSave.Saved);
+            var here = new SealedAgentRules(_file, () => merged, new RulesWrite(), _ => AgentSave.Saved);
+            var there = new SealedAgentRules(otherFile, () => merged, new RulesWrite(), _ => AgentSave.Saved);
             Assert.True(here.TryRead(out var heldHere, out _));
             Assert.True(there.TryRead(out var heldThere, out _));
             Assert.Equal((null, null), (here.Ignored, there.Ignored));
@@ -749,13 +749,13 @@ public sealed class SealedAgentRulesTests : IDisposable
         var acmePath = Path.Combine(_directory, "acme.kdbx");
         using var acme = ClaimedVault.Create(acmePath, EnvStoreTests.MasterPassword);
         var acmeFile = AgentRulesFile.For(_directory, VaultIdentity.Of(_directory, acmePath));
-        var acmeRules = new SealedAgentRules(acmeFile, () => acme, _ => AgentSave.Saved, shared);
+        var acmeRules = new SealedAgentRules(acmeFile, () => acme, new RulesWrite(), _ => AgentSave.Saved, shared);
 
         Assert.True(acmeRules.TryRead(out var work, out _));
         Assert.Equal((AccessRule.Ask, AccessRule.Ask), (work.Answers(FieldType.Secret), work.Answers(FieldType.Note)));
         Assert.False(acmeRules.TryRewriteEarlierForm(() => true, () => [], out _));
 
-        SealedAgentRules personalRules = new(_file, () => _vault, Saved, shared);
+        SealedAgentRules personalRules = new(_file, () => _vault, new RulesWrite(), Saved, shared);
         Check(isWritten: false);
         Assert.True(personalRules.TryRewriteEarlierForm(() => true, () => [], out problem), problem);
         Check(isWritten: true);
@@ -785,7 +785,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     {
         var shared = AgentRulesFile.Shared(_directory);
         Assert.True(shared.TryWrite(TestRules.Open.Letting(FieldType.Secret), seal: null, out var problem), problem);
-        var rules = new SealedAgentRules(_file, () => _vault, _ => AgentSave.Saved, shared);
+        var rules = new SealedAgentRules(_file, () => _vault, new RulesWrite(), _ => AgentSave.Saved, shared);
 
         Assert.True(rules.TryRead(out var read, out _));
 
@@ -999,7 +999,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
     private static AgentRulesFile RulesIn(string home) => AgentRulesFile.For(home, VaultIdentity.Of(home, Path.Combine(home, "vault.kdbx")));
 
-    private static SealedAgentRules Sealer(AgentRulesFile file, Vault vault) => new(file, () => vault, edit =>
+    private static SealedAgentRules Sealer(AgentRulesFile file, Vault vault) => new(file, () => vault, new RulesWrite(), edit =>
     {
         edit(vault);
         vault.Save();

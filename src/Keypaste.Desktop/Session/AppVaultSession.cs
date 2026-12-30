@@ -402,16 +402,16 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             ? [.. leaving.Where(item => Core.Agents.AgentGain.IsByLeaving(access, vault, item, Clock.GetUtcNow())).Select(item => item.Entry)]
             : [];
 
-    private Core.Agents.IAgentRules RulesOf(Vault vault) => RulesOf(vault, Identity);
+    private Core.Agents.IAgentRules RulesOf(Vault vault) =>
+        CurrentUnlock is { } unlock ? RulesOf(vault, unlock.Identity, unlock.Lifetime.RulesWrite) : Core.Agents.IAgentRules.Defaults;
 
-    private Core.Agents.IAgentRules RulesOf(Vault vault, VaultIdentity? vaultIdentity) =>
-        vaultIdentity is { } identity
-            ? new Core.Agents.SealedAgentRules(
-                Core.Agents.AgentRulesFile.For(_home, identity),
-                () => vault,
-                _ => new Core.Agents.AgentSave(Core.Agents.AgentSaveOutcome.Refused, "reading only"),
-                Core.Agents.AgentRulesFile.Shared(_home))
-            : Core.Agents.IAgentRules.Defaults;
+    private Core.Agents.SealedAgentRules RulesOf(Vault vault, VaultIdentity identity, Core.Agents.RulesWrite writing) =>
+        new(
+            Core.Agents.AgentRulesFile.For(_home, identity),
+            () => vault,
+            writing,
+            _ => new Core.Agents.AgentSave(Core.Agents.AgentSaveOutcome.Refused, "reading only"),
+            Core.Agents.AgentRulesFile.Shared(_home));
 
     /// <summary>
     /// Records, under the seal of this computer's agent rules, the type the person set in this app for each of an item's fields, so a looser
@@ -434,14 +434,15 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         using var read = Read();
 
         if (read.Vault is not { } vault || (lifetime is not null && !ReferenceEquals(UnlockedFor(lifetime), vault))
-            || Identity is not { } identity || vault.EntryUuid(name) is not { } item)
+            || CurrentUnlock is not { } unlock || vault.EntryUuid(name) is not { } item)
         {
             return TypesUnrecorded("the vault locked or the item moved");
         }
 
         var rules = new Core.Agents.SealedAgentRules(
-            Core.Agents.AgentRulesFile.For(_home, identity),
+            Core.Agents.AgentRulesFile.For(_home, unlock.Identity),
             () => vault,
+            unlock.Lifetime.RulesWrite,
             edit => SessionHost.Saved(lifetime is null ? Write(edit, changed => changed) : WriteFor(lifetime, edit, changed => changed, lockApart: false)),
             Core.Agents.AgentRulesFile.Shared(_home));
 
@@ -542,6 +543,18 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             lock (_gate)
             {
                 return _claim?.Vault;
+            }
+        }
+    }
+
+    /// <summary>The open vault's identity and its unlock, or <see langword="null"/> when locked.</summary>
+    private (VaultIdentity Identity, SessionLifetime Lifetime)? CurrentUnlock
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _claim is { } claim && _lifetime is { } lifetime ? (claim.Vault, lifetime) : null;
             }
         }
     }
@@ -1634,11 +1647,11 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     }
 
     /// <summary>Writes the types a detached vault saw, dropping them on any refusal or failure, as its uses are.</summary>
-    private static void TryRecordSeen(Core.Agents.AgentRulesFile file, Vault vault)
+    private static void TryRecordSeen(Core.Agents.AgentRulesFile file, Vault vault, SessionLifetime ended)
     {
         try
         {
-            _ = Core.Agents.SealedAgentRules.TryRecordSeenAtClose(file, vault, out _);
+            _ = Core.Agents.SealedAgentRules.TryRecordSeenAtClose(file, vault, ended.RulesWrite, out _);
         }
         catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException)
         {
@@ -1769,8 +1782,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     {
         ProjectUpkeep.Attach(opened);
 
-        var rules = RulesOf(opened, claim.Vault);
-        var (rulesReset, keepsBlocks) = (rules as Core.Agents.SealedAgentRules)?.PendingReset() ?? default;
+        Core.Agents.RulesWrite writing = new();
+        var rules = RulesOf(opened, claim.Vault, writing);
+        var (rulesReset, keepsBlocks) = rules.PendingReset();
 
         // Reads this computer's field type records and sees every field once, so each path decides a field by the stricter of its types.
         _ = rules.TryRead(out _, out _);
@@ -1842,7 +1856,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 previousKey = _hardwareKey;
                 _hardwareKey = hardwareKey;
                 _claim = claim;
-                _lifetime = new SessionLifetime();
+                _lifetime = new SessionLifetime { RulesWrite = writing };
                 _siteIcons = siteIcons;
                 _ownerMerge = null;
                 _upgrade = new UnlockUpgrade(upgraded, rulesReset, keepsBlocks);
@@ -3315,7 +3329,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         hardwareKey?.StopAsking();
         attaching?.StopAsking();
 
-        if (vault is null || reads is null || claim is null)
+        if (vault is null || reads is null || claim is null || ended is null)
         {
             return false;
         }
@@ -3328,7 +3342,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             _editGate.Exit();
         }
 
-        void Finish() => FinishLock(vault, reads, claim, siteIcons, savesUses: hardwareKey is null, finished);
+        void Finish() => FinishLock(ended, vault, reads, claim, siteIcons, savesUses: hardwareKey is null, finished);
 
         if (saving || siteIcons is { HasUnwritten: true } || (hardwareKey is null && (vault.UsesPending || Core.Agents.SealedAgentRules.HoldsSeenTypes(vault))))
         {
@@ -3375,7 +3389,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// No one is there to answer at a lock, so any refusal drops the uses (<see cref="TrySaveUses"/>), and a vault whose save would ask a hardware
     /// key's touch drops them too. Whatever is still running when <see cref="LockSaveWait"/> has passed finds its copy closed and writes nothing.
     /// </remarks>
-    private void FinishLock(Vault vault, VaultReads reads, VaultClaim claim, SavedSiteIcons? siteIcons, bool savesUses, TaskCompletionSource finished)
+    private void FinishLock(SessionLifetime ended, Vault vault, VaultReads reads, VaultClaim claim, SavedSiteIcons? siteIcons, bool savesUses, TaskCompletionSource finished)
     {
         try
         {
@@ -3394,7 +3408,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 // The types first, whose save carries the uses and the icons' key with it, so a lock saves once; a crash before it loses them, and the next unlock sees again.
                 if (!vault.IsClosed && Core.Agents.SealedAgentRules.HoldsSeenTypes(vault))
                 {
-                    TryRecordSeen(Core.Agents.AgentRulesFile.For(_home, claim.Vault), vault);
+                    TryRecordSeen(Core.Agents.AgentRulesFile.For(_home, claim.Vault), vault, ended);
                 }
 
                 TrySaveUses(vault);

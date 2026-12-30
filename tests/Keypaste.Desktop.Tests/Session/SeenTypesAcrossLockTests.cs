@@ -72,4 +72,24 @@ public sealed class SeenTypesAcrossLockTests : IDisposable
         Assert.Contains(Core.Agents.SealedAgentRules.IgnoredText, told, StringComparison.Ordinal);
         Assert.Equal(edited, File.ReadAllText(rules.Path));
     }
+
+    /// <summary>A screen that reads the agent rules while the app saves a change to them gets the rules last kept, not the defaults of a file and a count that don't belong together.</summary>
+    [Fact]
+    public void A_screen_reading_during_a_change_gets_the_rules_last_kept()
+    {
+        using var screens = new UnlockedScreens(_vaultPath, _master, home: _home);
+        Assert.Null(screens.Session.ConfirmTypes(_item, [("TOKEN", FieldType.Secret)]));
+        List<(FieldType? Type, bool Full)> during = [];
+
+        // Raised once the vault has counted the change and before the file holds it.
+        screens.Vault.Saved += (_, _) =>
+        {
+            var rules = screens.Session.ReadAgentRules(screens.Vault);
+            during.Add((rules.ConfirmedFor(screens.Vault.EntryUuid(_item)!, "OTHER"), rules.RecordsFull));
+        };
+        Assert.Null(screens.Session.ConfirmTypes(_item, [("OTHER", FieldType.Date)]));
+
+        Assert.Equal([(null, false)], during);
+        Assert.Equal(FieldType.Date, screens.Session.ReadAgentRules(screens.Vault).ConfirmedFor(screens.Vault.EntryUuid(_item)!, "OTHER"));
+    }
 }

@@ -168,7 +168,7 @@ public sealed class MergeOutcomeTests : IDisposable
 
     private static string Places(VaultMergeReport report) => string.Join(", ", report.Places.Select(place => $"{place.Item.Title} {place.Outcome}"));
 
-    private SealedAgentRules Rules(Vault open) => new(AgentRulesFile.For(_directory, VaultIdentity.Of(_directory, VaultPath)), () => open, edit =>
+    private SealedAgentRules Rules(Vault open) => new(AgentRulesFile.For(_directory, VaultIdentity.Of(_directory, VaultPath)), () => open, new RulesWrite(), edit =>
     {
         edit(open);
         open.Save();

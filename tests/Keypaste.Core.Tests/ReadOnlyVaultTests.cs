@@ -263,7 +263,7 @@ public sealed class ReadOnlyVaultTests : IDisposable
         using var vault = ClaimedVault.Open(VaultPath, _password);
         var rulesFile = AgentRulesFile.For(_home, VaultIdentity.Of(_home, VaultPath));
         AgentSave Save(Func<Vault, bool> edit) => OwnersWrite.To(vault, edit);
-        var rules = new SealedAgentRules(rulesFile, () => vault, Save);
+        var rules = new SealedAgentRules(rulesFile, () => vault, new RulesWrite(), Save);
         var pairings = new BrowserPairings(Path.Combine(_home, "browsers.json"));
         PairingVault[] vaults = [new PairingVault(vault, Save)];
         var key = Convert.ToBase64String(new byte[32]);

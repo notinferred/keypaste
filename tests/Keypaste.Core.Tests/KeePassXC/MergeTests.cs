@@ -425,7 +425,7 @@ public sealed class MergeTests
             _log = new OwnerLog(file.Directory_);
             _open = file.Open();
             var identity = VaultIdentity.Of(file.Directory_, file.Path_);
-            Rules = new SealedAgentRules(AgentRulesFile.For(file.Directory_, identity), () => _open, Save);
+            Rules = new SealedAgentRules(AgentRulesFile.For(file.Directory_, identity), () => _open, new RulesWrite(), Save);
             _owner = ServedOwner.Listen(new SessionServerOptions
             {
                 Vault = identity,

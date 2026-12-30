@@ -159,5 +159,6 @@ public static class FieldRelease
         new(
             Agents.AgentRulesFile.For(keypasteHome, Home.VaultIdentity.Of(Home.KeypasteHome.Resolve(keypasteHome), vaultPath)),
             () => vault,
+            new Agents.RulesWrite(),
             _ => new Agents.AgentSave(Agents.AgentSaveOutcome.Refused, "a terminal writes no rules"));
 }
