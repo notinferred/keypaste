@@ -30,7 +30,17 @@ internal sealed class KeypasteBinaries
         }.OfType<string>());
 
     /// <summary>Whether the process on the other end of a pipe runs keypaste's own program; never throws.</summary>
-    internal bool Runs(Keypaste.Local.PipePeer peer) => Keypaste.Local.RunningCode.Is(peer, _known, Holds);
+    internal bool Runs(Keypaste.Local.PipePeer peer) => Keypaste.Local.RunningCode.Is(peer, _known, HoldsBytes);
+
+    // By bytes alone: a path, or what a link to the running code says, can name a file that is not what runs.
+    private bool HoldsBytes(string executable)
+    {
+        using var stream = File.OpenRead(executable);
+        var length = stream.Length;
+        string? hash = null;
+
+        return _known.Any(known => new FileInfo(known).Length == length && string.Equals(KnownHashOf(known), hash ??= Convert.ToHexString(SHA256.HashData(stream)), StringComparison.Ordinal));
+    }
 
     /// <summary>Whether <paramref name="executable"/> is keypaste's own program.</summary>
     /// <exception cref="IOException">The file could not be read.</exception>
