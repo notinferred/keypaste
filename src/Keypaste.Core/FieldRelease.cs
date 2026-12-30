@@ -146,19 +146,18 @@ public static class FieldRelease
     /// </summary>
     /// <param name="vault">The vault the terminal opened.</param>
     /// <param name="keypasteHome">The <c>KEYPASTE_HOME</c> override, or null.</param>
-    /// <param name="vaultPath">The vault's file.</param>
-    public static void ReadRecordedTypes(Vault vault, string? keypasteHome, string vaultPath)
+    /// <param name="identity">The vault's path key in this home.</param>
+    /// <param name="writing">This command's unlock, which also remembers the ID in the sealed rules.</param>
+    public static void ReadRecordedTypes(Vault vault, string? keypasteHome, Home.VaultIdentity identity, Agents.RulesWrite writing)
     {
         ArgumentNullException.ThrowIfNull(vault);
-        ArgumentNullException.ThrowIfNull(vaultPath);
+        ArgumentNullException.ThrowIfNull(identity);
 
-        _ = Terminal(vault, keypasteHome, vaultPath).TryRead(out _, out _);
-    }
-
-    private static Agents.SealedAgentRules Terminal(Vault vault, string? keypasteHome, string vaultPath) =>
-        new(
-            Agents.AgentRulesFile.For(keypasteHome, Home.VaultIdentity.Of(Home.KeypasteHome.Resolve(keypasteHome), vaultPath)),
+        var rules = new Agents.SealedAgentRules(
+            Agents.AgentRulesFile.For(keypasteHome, identity),
             () => vault,
-            new Agents.RulesWrite(),
+            writing,
             _ => new Agents.AgentSave(Agents.AgentSaveOutcome.Refused, "a terminal writes no rules"));
+        _ = rules.TryRead(out _, out _);
+    }
 }

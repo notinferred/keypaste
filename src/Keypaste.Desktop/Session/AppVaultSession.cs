@@ -548,7 +548,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     }
 
     /// <summary>The open vault's identity and its unlock, or <see langword="null"/> when locked.</summary>
-    private (VaultIdentity Identity, SessionLifetime Lifetime)? CurrentUnlock
+    internal (VaultIdentity Identity, SessionLifetime Lifetime)? CurrentUnlock
     {
         get
         {
@@ -3046,6 +3046,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             reopened.Edited += OnVaultEdited;
             reopened.Saved += OnVaultSaved;
             _vault = reopened;
+            _lifetime!.RulesWrite.Reopened(reopened);
             letGo = _reads;
             _reads = new VaultReads(reopened);
             replaced = _hardwareKey;

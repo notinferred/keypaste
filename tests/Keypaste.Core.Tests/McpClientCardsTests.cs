@@ -138,6 +138,28 @@ public sealed class McpClientCardsTests
     }
 
     [Fact]
+    public void Cards_and_earlier_agents_agree_on_which_lines_belong_to_a_moved_vault()
+    {
+        AuditEntry[] lines =
+        [
+            Line("seen", "A", 4, vault: "old") with { VaultId = "kept", Exposure = ["**"] },
+            Line("seen", "A", 1) with { VaultId = "another", Exposure = ["env/**"] },
+            Line("other", "B", 1) with { VaultId = "another", Exposure = ["**"] },
+            Line("before", "C", 1, vault: "old") with { Exposure = ["**"] },
+            Line("here", "D", 5) with { Exposure = ["**"] },
+        ];
+
+        var cards = McpClientCards.Build([], lines, _vault, AgentRules.Defaults, [], _now, "kept");
+        Assert.Equal(["seen", "here", AgentNames.Any], cards.Select(card => card.Key));
+        Assert.Equal(_now.AddHours(-4), cards[0].LastSeen);
+        var earlier = EarlierAgents.In(lines, _vault, "kept");
+        Assert.Equal(["seen", "here"], earlier.Select(agent => agent.Name));
+        Assert.Equal(["**"], earlier[0].Patterns);
+        Assert.Equal("here", Assert.Single(Agents([], lines)).Key);
+        Assert.Equal("here", Assert.Single(EarlierAgents.In(lines, _vault)).Name);
+    }
+
+    [Fact]
     public void AnotherVaultsLines_AndOldOnes_AreIgnored()
     {
         var cards = Agents(

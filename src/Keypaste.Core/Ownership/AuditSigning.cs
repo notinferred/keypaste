@@ -18,7 +18,7 @@ internal sealed class AuditSigning
     private readonly Func<AuditLog?> _audit;
     private readonly Func<Vault?> _vault;
     private readonly VaultIdentity _identity;
-    private readonly string _session;
+    private readonly SessionLifetime _lifetime;
     private readonly Func<Vault, bool> _beforeSave;
     private readonly TaskCompletionSource _checked = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private string? _logPath;
@@ -30,13 +30,13 @@ internal sealed class AuditSigning
     private int _check = -1;
     private volatile bool _acknowledged;
 
-    internal AuditSigning(Func<AuditLog?> audit, Func<Vault?> vault, VaultIdentity identity, string? auditPath, string session)
+    internal AuditSigning(Func<AuditLog?> audit, Func<Vault?> vault, VaultIdentity identity, string? auditPath, SessionLifetime lifetime)
     {
         _audit = audit;
         _vault = vault;
         _identity = identity;
         _logPath = auditPath;
-        _session = session;
+        _lifetime = lifetime;
         _beforeSave = Saving;
     }
 
@@ -65,6 +65,10 @@ internal sealed class AuditSigning
                 {
                     kept = AuditAnchor.Read(open, Home(path));
                     key = AuditCheckpoint.SavedKeyOf(open) is { } saved ? new AuditCheckpointKey(saved, _identity.Key) : null;
+                    if (key is null)
+                    {
+                        Register(path);
+                    }
                 }
             }
         }
@@ -115,7 +119,7 @@ internal sealed class AuditSigning
     {
         if (Volatile.Read(ref _marked) == 1 && _audit() is { } log)
         {
-            log.TryAppend(AuditLineSignature.Marker(AuditLineSignature.LockedTool, _identity.Key, _session), out _);
+            log.TryAppend(AuditLineSignature.Marker(AuditLineSignature.LockedTool, _identity.Key, _lifetime.Id), out _);
         }
 
         lock (_gate)
@@ -221,35 +225,39 @@ internal sealed class AuditSigning
             }
 
             _key ??= key;
+            Register(log.Path);
 
             if (_key is null)
             {
                 return;
             }
-
-            if (!string.Equals(_registeredAt, log.Path, StringComparison.Ordinal))
-            {
-                _registration?.Dispose();
-                _registration = AuditSigners.Register(log.Path, _identity.Key, Signer);
-                _registeredAt = log.Path;
-            }
         }
 
         if (Interlocked.CompareExchange(ref _marked, 1, 0) == 0
-            && !log.TryAppend(AuditLineSignature.Marker(AuditLineSignature.UnlockedTool, _identity.Key, _session), out _))
+            && !log.TryAppend(AuditLineSignature.Marker(AuditLineSignature.UnlockedTool, _identity.Key, _lifetime.Id), out _))
         {
             Volatile.Write(ref _marked, 0);
         }
     }
 
-    /// <summary>A copy of the key for one line, which the writer zeroes once it is written.</summary>
+    private void Register(string path)
+    {
+        if (!string.Equals(_registeredAt, path, StringComparison.Ordinal))
+        {
+            _registration?.Dispose();
+            _registration = AuditSigners.Register(path, _identity.Key, Signer, () => _lifetime.RulesWrite.KeptAccessId(_identity.Key));
+            _registeredAt = path;
+        }
+    }
+
+    /// <summary>A copy of the key for one line, which the writer zeroes once it is written, or null before the first save.</summary>
     /// <exception cref="ObjectDisposedException">The session ended while the line was being written, which refuses the line.</exception>
-    private AuditCheckpointKey Signer()
+    private AuditCheckpointKey? Signer()
     {
         lock (_gate)
         {
-            ObjectDisposedException.ThrowIf(_sealed || _key is null, this);
-            return new AuditCheckpointKey((byte[])_key!.Key.Clone(), _key.Vault);
+            ObjectDisposedException.ThrowIf(_sealed, this);
+            return _key is null ? null : new AuditCheckpointKey((byte[])_key.Key.Clone(), _key.Vault);
         }
     }
 

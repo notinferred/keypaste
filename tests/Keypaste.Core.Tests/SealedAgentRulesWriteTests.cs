@@ -138,6 +138,8 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     public void A_change_that_swaps_the_open_copy_is_never_read_half_made()
     {
         Change(_rules, rules => rules.Connecting(_agent));
+        var identity = VaultIdentity.Of(_directory, VaultPath);
+        var proposed = LinkedAccess.Read(_vault, identity, Read(_rules).Sentences);
 
         using (var other = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword))
         {
@@ -155,6 +157,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
             Assert.Equal(VaultMergeSaveOutcome.Saved, save.Outcome);
             open = merged = save.Copy!;
             during = Seen(new SealedAgentRules(_file, () => open, _writing, edit => Saved(open, edit)));
+            Assert.Null(_writing.KeptAccessId(identity.Key));
             return AgentSave.Saved;
         });
 
@@ -167,7 +170,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
 
                 if (++asked == 2)
                 {
-                    Change(writer, rules => rules.Connecting(_other));
+                    Change(writer, rules => rules.Connecting(_other) with { Sentences = proposed.Sentences });
                 }
 
                 return asked > 2 ? open : before;
@@ -181,7 +184,21 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
         {
             Assert.NotNull(merged);
             Assert.Equal(((true, false, null), (true, true, null)), (during, after));
+            Assert.Equal(_vault.NewAccessId, _writing.KeptAccessId(identity.Key));
         }
+    }
+
+    /// <summary>A reader still holding a copy the unlock closed cannot take the ID off the final line at lock.</summary>
+    [Fact]
+    public void A_read_of_a_closed_copy_leaves_the_kept_id_alone()
+    {
+        var identity = VaultIdentity.Of(_directory, VaultPath);
+        Change(_rules, rules => rules with { Sentences = LinkedAccess.Read(_vault, identity, rules.Sentences).Sentences });
+        var id = Assert.IsType<string>(_writing.KeptAccessId(identity.Key));
+        _vault.Dispose();
+
+        Assert.True(_rules.TryRead(out _, out var problem), problem);
+        Assert.Equal(id, _writing.KeptAccessId(identity.Key));
     }
 
     /// <summary>A lock while a change is being saved leaves its reader without the vault's rules, and the next unlock has the change whole.</summary>

@@ -361,6 +361,9 @@ public sealed record AuditRecord
     /// <remarks>Absent from lines written before it existed, which a reader counts for no vault in particular.</remarks>
     public string? Vault { get; init; }
 
+    /// <summary>The ID this home's agent rules keep for the vault, or null while the writer knows only its path key.</summary>
+    public string? VaultId { get; internal init; }
+
     /// <summary>
     /// On a released run, the vault that released it when that is not <see cref="Vault"/>, as <c>VaultIdentity.Key</c>; otherwise null.
     /// </summary>

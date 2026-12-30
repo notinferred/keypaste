@@ -579,6 +579,32 @@ public sealed class LogVerbTests : IDisposable
     }
 
     [Fact]
+    public void A_get_records_the_kept_id_in_the_log_and_leaves_it_out_of_the_value()
+    {
+        _cli.Environment[KeypasteHome.EnvironmentVariable] = _cli.Directory;
+        _cli.SeedVault(_master, ("work/mail", "sample"));
+        var identity = VaultIdentity.Of(_cli.Directory, _cli.VaultPath);
+        string id;
+        using (var vault = ClaimedVault.Open(_cli.VaultPath, _master))
+        {
+            TestRules.Keep(vault, rules => rules with { Sentences = LinkedAccess.Read(vault, identity, rules.Sentences).Sentences });
+            Assert.True(AgentRulesFile.For(_cli.Directory, identity).TryRead(out var kept, out var problem), problem);
+            id = Assert.Single(kept.Sentences.Vaults).Id;
+        }
+
+        _cli.Prompt.Enqueue(_master);
+        _cli.AssertExit(ExitCode.Success, _cli.Run("get", "work/mail", "--vault", _cli.VaultPath, "--reveal", "--json"));
+        Assert.Contains("sample", _cli.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain(id, _cli.Out, StringComparison.Ordinal);
+        _cli.ResetOutput();
+
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--json"));
+        var line = Assert.Single(JsonElement.Parse(_cli.Out).EnumerateArray());
+        Assert.Equal(identity.Key, line.GetProperty("vault").GetString());
+        Assert.Equal(id, line.GetProperty("vault_id").GetString());
+    }
+
+    [Fact]
     public void Log_Json_CarriesEntriesCommandAndVault()
     {
         Write(
@@ -597,9 +623,11 @@ public sealed class LogVerbTests : IDisposable
         using var document = System.Text.Json.JsonDocument.Parse(_cli.Out);
         var records = document.RootElement.EnumerateArray().ToList();
         Assert.Equal("0123456789abcdef", records[0].GetProperty("vault").GetString());
+        Assert.False(records[0].TryGetProperty("vault_id", out _));
         Assert.Equal(["env/acme/DATABASE_URL", "env/acme/TOKEN"], records[0].GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
         Assert.Equal("npm run migrate", records[0].GetProperty("command").GetString());
         Assert.Equal(string.Empty, records[1].GetProperty("vault").GetString());
+        Assert.False(records[1].TryGetProperty("vault_id", out _));
         Assert.Equal(0, records[1].GetProperty("entries").GetArrayLength());
     }
 

@@ -86,6 +86,46 @@ public sealed class OneLinePerRequestTests : IAsyncLifetime
         ["reason"] = "deploy the billing service to staging",
     };
 
+    /// <summary>The ID belongs in the owner's log alone, even when the bridge runs in the same home after the vault closes.</summary>
+    [Fact]
+    public async Task The_owner_records_the_kept_vault_id_and_the_bridge_neither_answers_nor_logs_it()
+    {
+        var identity = VaultIdentity.Of(Home, VaultPath);
+        var rules = new SealedAgentRules(AgentRulesFile.For(Home, identity), () => _vault, _lifetime.RulesWrite, edit => OwnersWrite.To(_vault!, edit));
+        Assert.True(rules.TryChange(held => held with { Sentences = LinkedAccess.Read(_vault!, identity, held.Sentences).Sentences }, out var problem), problem);
+        var id = Assert.IsType<string>(_lifetime.RulesWrite.KeptAccessId(identity.Key));
+        _person.Answer = ApprovalAnswer.ApprovedOnce;
+
+        await using (var open = new McpHarness(Pipe, VaultPath) { SharedHome = Home })
+        {
+            var client = await open.StartAsync("--expose", "env/**");
+            Assert.NotEqual(true, (await client.CallToolAsync(ToolText.FindToolName, cancellationToken: Token)).IsError);
+            Assert.Contains(_sentinel, TextOf(await client.CallToolAsync(ToolText.AskToolName, Ask(), cancellationToken: Token)), StringComparison.Ordinal);
+            Assert.DoesNotContain(id, open.Transcript, StringComparison.Ordinal);
+            Assert.Empty(open.AuditLines());
+            var lines = _log!.Lines().Where(line => line.GetProperty("tool").GetString() is AuditTools.List or AuditTools.Credential).ToList();
+            Assert.Equal(2, lines.Count);
+            Assert.All(lines, line =>
+            {
+                Assert.Equal(identity.Key, line.GetProperty("vault").GetString());
+                Assert.Equal(id, line.GetProperty("vault_id").GetString());
+            });
+        }
+
+        await _owner!.DisposeAsync();
+        _owner = null;
+        _vault!.Dispose();
+        _vault = null;
+        await using var closed = new McpHarness(Pipe, VaultPath) { SharedHome = Home };
+        var bridge = await closed.StartAsync("--expose", "env/**");
+        Assert.True((await bridge.CallToolAsync(ToolText.AskToolName, Ask(), cancellationToken: Token)).IsError);
+        Assert.DoesNotContain(id, closed.Transcript, StringComparison.Ordinal);
+        var refusal = JsonElement.Parse(Assert.Single(closed.AuditLines()));
+        Assert.Equal("no-approver", refusal.GetProperty("method").GetString());
+        Assert.Equal(identity.Key, refusal.GetProperty("vault").GetString());
+        Assert.False(refusal.TryGetProperty("vault_id", out _));
+    }
+
     /// <summary>
     /// An answered call is the owner's line, in the owner's home, though the bridge was told to log
     /// somewhere else: no bridge argument moves it.

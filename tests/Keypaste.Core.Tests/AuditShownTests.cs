@@ -69,6 +69,15 @@ public sealed class AuditShownTests : IDisposable
         Assert.Equal(3, Lines().Length);
     }
 
+    [Fact]
+    public void A_list_never_refers_to_a_line_with_a_different_vault_id_at_the_same_path()
+    {
+        var names = Names(AuditShown.LongList);
+        Write(_today, Listing(names), Listing(names) with { VaultId = "first" }, Listing(names) with { VaultId = "second" });
+
+        Assert.All(Lines(), line => Assert.Contains("\"items\":[", line, StringComparison.Ordinal));
+    }
+
     /// <summary>The kept lines of a compacted file are other lines than those before it, so a list is written whole before one names it.</summary>
     [Fact]
     public void A_long_list_is_written_again_once_the_file_was_compacted()

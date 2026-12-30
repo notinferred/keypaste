@@ -123,7 +123,7 @@ internal static class GetCommand
             path,
             line,
             context,
-            vault =>
+            (vault, writing) =>
             {
                 var (exit, read) = Read(context, vault, entryPath, field, totp);
 
@@ -139,7 +139,7 @@ internal static class GetCommand
                     return (ExitCode.InternalError, null);
                 }
 
-                signing = GivenRecord.Signing(context, vault);
+                signing = GivenRecord.Signing(context, vault, writing);
                 return (exit, read);
             },
             given =>

@@ -26,6 +26,7 @@ internal sealed class EntryActivitySource : IDisposable
     private readonly AppAuthority _authority;
     private readonly string _auditPath;
     private readonly string _vaultKey;
+    private string? _vaultId;
     private readonly TimeProvider _clock;
     private readonly Action<Action> _post;
     private readonly ITimer _timer;
@@ -52,6 +53,7 @@ internal sealed class EntryActivitySource : IDisposable
         _authority = authority;
         _auditPath = auditPath;
         _vaultKey = vaultKey;
+        _vaultId = authority.Session.CurrentUnlock?.Lifetime.RulesWrite.KeptAccessId(vaultKey);
         _clock = clock;
 
         if (post is null)
@@ -88,7 +90,15 @@ internal sealed class EntryActivitySource : IDisposable
             }
 
             var now = _clock.GetUtcNow();
-            var changed = false;
+            var id = _authority.Session.CurrentUnlock?.Lifetime.RulesWrite.KeptAccessId(_vaultKey);
+            var changed = !string.Equals(id, _vaultId, StringComparison.Ordinal);
+            if (changed)
+            {
+                // A move confirmed since the last read can make earlier lines this vault's.
+                _vaultId = id;
+                _read.Clear();
+                _position = AuditPosition.Start;
+            }
 
             if (AuditReader.TryReadFrom(_auditPath, _position, out var appended, out var next, out _, out _))
             {
@@ -101,7 +111,7 @@ internal sealed class EntryActivitySource : IDisposable
 
                 _position = next;
                 var before = _read.Count;
-                _read.AddRange(appended.Where(Usable));
+                _read.AddRange(appended.Where(line => Usable(line, id)));
                 changed |= _read.Count != before;
             }
 
@@ -118,7 +128,7 @@ internal sealed class EntryActivitySource : IDisposable
                 _released = null;
             }
 
-            _released ??= EntryActivity.Fold([.. _read.Where(line => !_names.IsGone(line)).Select(_names.Now)], _vaultKey);
+            _released ??= EntryActivity.Fold([.. _read.Where(line => !_names.IsGone(line)).Select(_names.Now)], _vaultKey, id);
 
             picture = EntryActivity.Build(_released, _authority.Activity, _authority.Released, now, Reach());
             Current = picture;
@@ -132,13 +142,14 @@ internal sealed class EntryActivitySource : IDisposable
     {
         try
         {
+            var id = _vaultId;
             if (AuditReader.TryReadFrom(_auditPath, AuditPosition.Start, out var appended, out var next, out _, out _))
             {
-                var usable = appended.Where(Usable).ToList();
+                var usable = appended.Where(line => Usable(line, id)).ToList();
 
                 lock (_gate)
                 {
-                    if (!_disposed)
+                    if (!_disposed && _position == AuditPosition.Start && string.Equals(id, _vaultId, StringComparison.Ordinal))
                     {
                         _position = next;
                         _read.AddRange(usable);
@@ -172,9 +183,9 @@ internal sealed class EntryActivitySource : IDisposable
     /// Whether the picture can use the line: only this vault's granted releases are held, and the lines that say one was stopped, so other vaults' lines, other refusals,
     /// a terminal's edit or lookup, an agent's item change, a merge and a kind change are not kept and walked for a month.
     /// </summary>
-    private bool Usable(AuditEntry entry) =>
+    private bool Usable(AuditEntry entry, string? vaultId) =>
         (entry.Granted || StoppedReads.IsStop(entry))
-        && (entry.Vault.Length == 0 || string.Equals(entry.Vault, _vaultKey, StringComparison.Ordinal))
+        && entry.BelongsTo(_vaultKey, vaultId, includeUnnamed: true)
         && !string.Equals(entry.Tool, AuditTools.Edit, StringComparison.Ordinal)
         && !string.Equals(entry.Tool, AuditTools.ItemExists, StringComparison.Ordinal)
         && !string.Equals(entry.Tool, AuditTools.ItemChange, StringComparison.Ordinal)

@@ -65,6 +65,23 @@ public sealed class AuditNamesTests : IDisposable
     }
 
     [Fact]
+    public void Only_the_vault_that_answered_supplies_todays_name_even_when_a_copy_holds_the_same_item()
+    {
+        var moved = Line() with { Vault = "old", VaultId = "kept", Entry = EntryName.Shown(_login), Item = Item(_login) };
+        var copy = moved with { Vault = _key, VaultId = "copy" };
+        var before = moved with { VaultId = null };
+        var names = AuditNames.Read([moved, copy, before], _key, _ => "Work/AWS/root", _ => null, "kept");
+
+        Assert.Equal("Work/AWS/root", names.Now(moved).Entry);
+        Assert.Equal(copy.Entry, names.Now(copy).Entry);
+        Assert.Equal(before.Entry, names.Now(before).Entry);
+        Assert.Equal("Work/AWS/root", names.Now(before with { Vault = _key }).Entry);
+        var removed = AuditNames.Read([moved, copy], _key, _ => null, _ => null, "kept");
+        Assert.True(removed.IsGone(moved));
+        Assert.False(removed.IsGone(copy));
+    }
+
+    [Fact]
     public void ADeletedItem_KeepsTheNameItWasWrittenWith_AndIsGone()
     {
         var line = Line() with { Entry = EntryName.Shown(_login), Item = Item(_login) };

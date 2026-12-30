@@ -22,12 +22,12 @@ public static class FailedGivings
             return lines;
         }
 
-        var given = lines.Where(line => Is(line, AuditMethod.MasterPassword)).ToLookup(line => (line.Request, line.Vault));
+        var given = lines.Where(line => Is(line, AuditMethod.MasterPassword)).ToLookup(line => line.Request, StringComparer.Ordinal);
         Dictionary<int, AuditEntry?> told = [];
 
         foreach (var failure in failures)
         {
-            var values = given[(failure.Request, failure.Vault)].ToList();
+            var values = given[failure.Request].Where(line => line.BelongsTo(failure.Vault, failure.VaultId)).ToList();
 
             if (values.Count > 0 && values.All(value => value.Line < failure.Line && marks.All(mark => mark.Contains(value.Line) == mark.Contains(failure.Line))))
             {

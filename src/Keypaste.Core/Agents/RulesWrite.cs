@@ -1,13 +1,74 @@
 namespace Keypaste.Core.Agents;
 
 /// <summary>
-/// The change to the agent rules under way in one unlock, whichever open copy of the vault the unlock holds: from before the open vault counts the change until its file holds it, a reader in
-/// this process gets the rules last kept, never a count and a file that do not belong together.
+/// What one unlock knows the agent rules have kept, whichever open copy of the vault it holds.
+/// From before the vault counts a change until the file holds it, a reader gets the rules last kept.
 /// </summary>
 public sealed class RulesWrite
 {
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, string?> _ids = new(StringComparer.Ordinal);
+    private string? _root;
     private volatile Kept? _kept;
     private int _ended;
+
+    /// <summary>The ID the rules keep for the current file, available through the last line written at lock.</summary>
+    /// <param name="vaultKey">The path key in the home that keeps the rules.</param>
+    /// <returns>The kept ID, or null while the rules have none or the file may be a copy.</returns>
+    public string? KeptAccessId(string vaultKey)
+    {
+        lock (_gate)
+        {
+            return _ids.GetValueOrDefault(vaultKey);
+        }
+    }
+
+    /// <summary>A reload can put a different file at the same path. Only the copy the owner accepts counts.</summary>
+    /// <param name="vault">The file now open under this unlock.</param>
+    public void Reopened(Vault vault)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+
+        var root = vault.RootGroupHex;
+        lock (_gate)
+        {
+            if (!string.Equals(_root, root, StringComparison.Ordinal))
+            {
+                _root = root;
+                _ids.Clear();
+            }
+        }
+    }
+
+    /// <summary>Remembers what a sealed write kept, or what a read found if no write superseded it.</summary>
+    internal void Remember(Vault vault, string key, AccessSentences? kept, int? readAt = null)
+    {
+        string root;
+        try
+        {
+            root = vault.RootGroupHex;
+        }
+        catch (ObjectDisposedException)
+        {
+            // A read left behind by a reload or a lock cannot speak for the current file.
+            return;
+        }
+
+        var id = kept is null ? null : AccessMap.KnownAt(kept, key, root)?.Id;
+        lock (_gate)
+        {
+            if (readAt is not null && (_kept is not null || Ended != readAt))
+            {
+                return;
+            }
+
+            _root ??= root;
+            if (string.Equals(_root, root, StringComparison.Ordinal))
+            {
+                _ids[key] = id;
+            }
+        }
+    }
 
     /// <summary>How many changes have ended, so a reader knows one ended while it read.</summary>
     internal int Ended => Volatile.Read(ref _ended);

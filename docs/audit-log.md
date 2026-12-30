@@ -6,6 +6,8 @@ A search or listing records one answer for each vault asked. A search of several
 
 `KEYPASTE_HOME` moves the folder. A bridge's `--audit-log` moves only its own lines. In the app the log is Security › Activity log, one sentence a line, which lists your browser's requests as yours and its lookups under Your browser alone. See [how long lines stay](#how-long-lines-stay).
 
+When you confirm that a vault moved, the lines with its `vault_id` follow it. A copy gets its own ID. A different vault at the old path doesn't inherit lines with the first vault's ID. A line with only the path key stays with that path. Confirming a move never changes an earlier line.
+
 If the app can't log the decision, it refuses the release. The log omits the released values. It includes item names, the first 200 characters of the agent's reason and a run's command. The agent can put secrets in either. Treat the log as sensitive. On Windows it inherits its folder's permissions, so keep `KEYPASTE_HOME` in a folder only you can read.
 
 ## Limits of the log
@@ -27,6 +29,8 @@ keypaste log --agent claude-code --since 2h
 keypaste log --json
 ```
 
+`keypaste log --json` includes `vault_id` only on lines that carry it. To find one vault's activity, match that ID wherever it appears. Only when the ID is absent, match `vault` against the current path key.
+
 <a id="knowing-it-has-not-been-edited"></a>
 
 ## Check it has not been edited
@@ -43,11 +47,15 @@ The app checks the log against the anchor at unlock and says so in a notice, and
 
 Each line written while the vault it names is unlocked, by the app or a command that unlocked it, carries a signature from a key the vault holds. Some lines are unsigned by design, because their writer doesn't hold that key: a line naming no vault, one written while its vault was locked such as a refusal, the bridge's own line when the app did not answer, a line keypaste 1.0.0 writes, and the first pairing's line on a vault keypaste has never saved, which is written before the save that gives the vault its key. Activity marks them unsigned. The owner writes a signed `audit_unlocked` line when the vault unlocks and `audit_locked` when it locks, so unsigned lines written after keypaste stopped without locking are marked as written after an unclean stop. When several vaults write to one log, each signs the lines that name it, and each checks its own and counts the others' as signed by another vault; a compaction signs only its own vault's folded lines.
 
+Activity follows `vault_id` across a move. Signature checks still use the path key on each line. Checking the vault at its new path leaves signatures from its old path unchecked. If another vault takes the old path, checking with its different signing key can flag the earlier signatures as forged.
+
 After a failed check, no save moves the vault's anchor until you say so. If you didn't archive the log or start a new one, treat what happened since the last verified checkpoint as unknown: keep the file, move it aside as below, and check it with `keypaste log verify --audit-log <file> --checkpoints`. Then choose Keep this log in Activity, or with the app quit run `keypaste log verify --checkpoints --accept`. Neither keeps a log whose chain is broken.
 
 ## How long lines stay
 
-Requests for values, runs, saves and changes, and your browser's fills, keep their own lines. An agent's lookups and your browser's are folded after 30 days into one `log_summary` line per agent or browser pairing per day. That line keeps totals only: how many lookups there were of each kind, how many were refused and how many items they showed, but not which items. A search's two lines count as one search, showing what its second line says. Settings › Locking and privacy › Keep activity for sets how long anything is kept: 90 days, 1 year (default), 2 years or forever. While `app.toml` can't be read, nothing is removed.
+Requests for values, runs, saves and changes, and your browser's fills, keep their own lines. An agent's lookups and your browser's are folded after 30 days into one `log_summary` line per agent or browser pairing per day. Each path key and vault ID gets its own summary, with a separate one for lookups without an ID. Older versions can read the log but ignore `vault_id`. If they run cleanup, they can combine lookups at the same path and lose their IDs.
+
+A summary counts how many lookups there were of each kind, how many were refused and how many items they showed. It leaves out which items. A search's two lines count as one search, showing what its second line says. Settings › Locking and privacy › Keep activity for sets how long anything is kept: 90 days, 1 year (default), 2 years or forever. While `app.toml` can't be read, nothing is removed.
 
 Uninstalling keypaste moves the whole log to the Trash unless you keep it ([Removing keypaste](desktop.md#removing-keypaste)). If you install keypaste again without it, keypaste says at the next unlock that records are missing, as after [archiving it](#archiving-it).
 
@@ -80,7 +88,9 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `client` | The name, version, label and transport of who acted. An agent chooses its own, and may give another name with each request; the line has the one its request gave, or else the one it connected with |
 | `caller` | On a line written while answering a connection to the app, the program on it as the system named it: its `pid`, executable `path`, code `signature` (`valid`, `invalid`, `adhoc`, `unsigned` or `unknown`; absent on Linux) and `signer`. On a line the bridge writes itself, it is the bridge, without a signature. Advice that refuses nothing, since a process running as you can pose as another ([T-10](../THREATS.md#t-10)). For keypaste's bridge, `asker` holds the same of the AI tool at the other end of its input, and is empty when that tool wasn't found or couldn't be read. Lines from 1.1.2 and earlier have no `asker` |
 | `tool`, `args` | What was asked, and the item, field and the agent's reason. The word is the log's own for each kind of request and stays the same between versions: `find` is `list_entry_names` for an overview and `find_access` for a search, `ask` is `request_credential`, `request_value` or `request_linked_set`, `save` is `request_save` and `change` is `request_item_change`; a run's `command` and `command_sha256`. On an `access_change` line, `agent` is the agent whose rules changed, and `actor` and `client` are who changed them. A `pick_variable_item` line is your pick, in a run's prompt or in Projects, of the item that answers for a variable two items in a stage hold: the project and stage, the variable, and the item, never a value. A line about a project carries the project's ID and its stage's in `project`, as `id` and `stage`, while one project of the vault has that name |
-| `vault`, `entries` | The vault that answered and the items a release or a run named, by name |
+| `vault` | The path key of the vault the request named. It depends on the user, the keypaste home and the file's path. Claims, signatures and checkpoints still use this key |
+| `vault_id` | The random ID this home's agent rules keep for that vault. The app or a command that opened the vault includes it only once those rules hold it. It is absent while a move or copy is unsettled and on lines the bridge writes itself. Logging creates no ID and never sends it to an agent |
+| `entries` | The item names in a release or a run |
 | `request` | The ID every line about one request shares, such as the lines of one linked set |
 | `decided` | What settled the request, in `by`: `person` for your answer or pick, `rule` for a rule or an answer you gave earlier, `default` for keypaste's own default, or `exposure` for a listing or search, which shows what the agent may see. A rule adds its ID as `rule`, or its words as `name` while it has no ID. Absent when nothing settled it, such as a request that timed out |
 | `items` | On a run's line and a refused linked set's, the ID of each item `entries` names. Names stay as they were when the line was written. While the vault is open, Activity shows what each item, project and stage is called now; `keypaste log`, which opens no vault, shows the names written |

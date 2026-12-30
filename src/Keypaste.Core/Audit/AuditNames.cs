@@ -4,30 +4,32 @@ namespace Keypaste.Core.Audit;
 /// <remarks>The lines keep the names they were written with; what is gone from the vault, or in a vault that is locked, is shown by those.</remarks>
 public sealed class AuditNames
 {
-    private readonly string _vault;
+    private readonly string _vaultKey;
+    private readonly string? _vaultId;
     private readonly IReadOnlyDictionary<string, string> _items;
     private readonly IReadOnlyDictionary<(string Project, string? Stage), AuditPlace> _places;
 
-    private AuditNames(string vault, IReadOnlyDictionary<string, string> items, IReadOnlyDictionary<(string Project, string? Stage), AuditPlace> places) =>
-        (_vault, _items, _places) = (vault, items, places);
+    private AuditNames(string vaultKey, string? vaultId, IReadOnlyDictionary<string, string> items, IReadOnlyDictionary<(string Project, string? Stage), AuditPlace> places) =>
+        (_vaultKey, _vaultId, _items, _places) = (vaultKey, vaultId, items, places);
 
     /// <summary>No name but those the lines hold.</summary>
-    public static AuditNames None { get; } = new(string.Empty, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), new Dictionary<(string Project, string? Stage), AuditPlace>());
+    public static AuditNames None { get; } = new(string.Empty, null, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), new Dictionary<(string Project, string? Stage), AuditPlace>());
 
     /// <summary>Reads the names of everything one vault's lines hold by ID.</summary>
     /// <param name="lines">The lines.</param>
     /// <param name="vaultKey">The vault, by its identity key; other vaults' lines keep their names.</param>
     /// <param name="itemNow">What an item is called now, by its UUID as a line spells it, or null when it is gone.</param>
     /// <param name="placeNow">What a project and stage are called now, or null when they are gone.</param>
+    /// <param name="vaultId">The ID kept for this vault in the agent rules, or null while there is none.</param>
     /// <returns>The names.</returns>
-    public static AuditNames Read(IEnumerable<AuditEntry> lines, string vaultKey, Func<string, string?> itemNow, Func<AuditPlace, AuditPlace?> placeNow)
+    public static AuditNames Read(IEnumerable<AuditEntry> lines, string vaultKey, Func<string, string?> itemNow, Func<AuditPlace, AuditPlace?> placeNow, string? vaultId = null)
     {
         ArgumentNullException.ThrowIfNull(lines);
         ArgumentNullException.ThrowIfNull(vaultKey);
         ArgumentNullException.ThrowIfNull(itemNow);
         ArgumentNullException.ThrowIfNull(placeNow);
 
-        var its = lines.Where(line => string.Equals(line.Vault, vaultKey, StringComparison.Ordinal)).ToList();
+        var its = lines.Where(line => line.BelongsTo(vaultKey, vaultId)).ToList();
         Dictionary<string, string> items = new(StringComparer.OrdinalIgnoreCase);
         Dictionary<(string Project, string? Stage), AuditPlace> places = [];
 
@@ -47,7 +49,7 @@ public sealed class AuditNames
             }
         }
 
-        return new AuditNames(vaultKey, items, places);
+        return new AuditNames(vaultKey, vaultId, items, places);
     }
 
     /// <summary>Whether another reading found the same names.</summary>
@@ -57,7 +59,8 @@ public sealed class AuditNames
     {
         ArgumentNullException.ThrowIfNull(other);
 
-        return string.Equals(_vault, other._vault, StringComparison.Ordinal)
+        return string.Equals(_vaultKey, other._vaultKey, StringComparison.Ordinal)
+            && string.Equals(_vaultId, other._vaultId, StringComparison.Ordinal)
             && _items.Count == other._items.Count && !_items.Except(other._items).Any()
             && _places.Count == other._places.Count && !_places.Except(other._places).Any();
     }
@@ -69,7 +72,7 @@ public sealed class AuditNames
     {
         ArgumentNullException.ThrowIfNull(line);
 
-        return line.Item.Length > 0 && string.Equals(line.Vault, _vault, StringComparison.Ordinal) && !_items.ContainsKey(line.Item);
+        return line.Item.Length > 0 && line.BelongsTo(_vaultKey, _vaultId) && !_items.ContainsKey(line.Item);
     }
 
     /// <summary>A line with today's names in place of the ones it was written with.</summary>
@@ -79,7 +82,7 @@ public sealed class AuditNames
     {
         ArgumentNullException.ThrowIfNull(line);
 
-        if (!string.Equals(line.Vault, _vault, StringComparison.Ordinal))
+        if (!line.BelongsTo(_vaultKey, _vaultId))
         {
             return line;
         }

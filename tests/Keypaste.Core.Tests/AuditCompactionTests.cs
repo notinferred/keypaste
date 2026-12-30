@@ -30,6 +30,40 @@ public sealed class AuditCompactionTests : IDisposable
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
+    /// <summary>Reusing a path never folds another vault's lookups into this one's, or gives an older line an ID.</summary>
+    [Fact]
+    public void Lookups_that_differ_only_in_vault_id_keep_separate_counts_and_the_seal_still_verifies()
+    {
+        var first = AccessStatement.NewId();
+        var second = AccessStatement.NewId();
+        string? kept = first;
+        using var owner = AuditSigners.Register(LogPath, _vault, () => _key with { Key = [.. _key.Key] }, () => kept);
+        var old = _today.AddDays(-40);
+        var lookup = Lookup("tool", AuditTools.List, granted: true);
+        Write(old, lookup);
+        kept = null;
+        Write(old, lookup, Release("tool"));
+        kept = first;
+        Write(old, lookup);
+        kept = second;
+        Write(old, lookup);
+        Write(_today, Release("tool"));
+        var before = Lines();
+
+        var result = Compact();
+
+        Assert.Equal((AuditCompactionOutcome.Compacted, 4), (result.Outcome, result.Folded));
+        var after = Lines();
+        Assert.Contains($"\"vault_id\":\"{second}\",\"vault\":\"{_vault}\",\"compaction\":", after[0], StringComparison.Ordinal);
+        Assert.Equal(before.Where(line => !IsOldLookup(line)), after.Where(line => line.Contains(AuditTools.Credential, StringComparison.Ordinal)));
+        Assert.True(AuditReader.TryRead(LogPath, out var entries, out var unreadable, out var error), error);
+        Assert.Equal(0, unreadable);
+        Assert.Equal([(null, 1), (first, 2), (second, 1)], entries.Where(line => line.Summary is not null).Select(line => (line.VaultId, line.Requests)));
+        var report = AuditChainVerifier.Verify(LogPath, checkpoints: _key);
+        Assert.Equal((AuditChainVerdict.Intact, AuditCompactionCheck.Verified), (report.Verdict, report.Compaction));
+        Assert.Empty(report.Findings);
+    }
+
     [Fact]
     public void Lookups_older_than_30_days_fold_into_one_line_per_agent_per_day_and_every_other_line_keeps_its_bytes()
     {

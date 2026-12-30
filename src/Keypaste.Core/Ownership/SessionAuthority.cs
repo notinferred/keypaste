@@ -841,7 +841,9 @@ public sealed partial class SessionAuthority : IApproverHandler
     {
         try
         {
-            return OpenVault() is { } vault ? AuditNames.Read(lines, _vault.Key, item => _inner.ItemShown(InvariantUpper.Of(item)), place => place.NamedIn(vault)) : AuditNames.None;
+            return Live() is { } lifetime && _environments?.VaultFor(lifetime) is { } vault
+                ? AuditNames.Read(lines, _vault.Key, item => _inner.ItemShown(InvariantUpper.Of(item)), place => place.NamedIn(vault), lifetime.RulesWrite.KeptAccessId(_vault.Key))
+                : AuditNames.None;
         }
         catch (ObjectDisposedException)
         {

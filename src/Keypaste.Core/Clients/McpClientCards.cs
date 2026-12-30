@@ -84,6 +84,7 @@ public static class McpClientCards
     /// <param name="rules">This computer's rules, whose known agents are each listed.</param>
     /// <param name="findings">The tools <see cref="McpToolSurvey"/> found; a tool's card is keyed by its id, so an agent of that name shares it.</param>
     /// <param name="now">The time the window is measured from.</param>
+    /// <param name="vaultId">The ID kept for this vault in the agent rules, or null while there is none.</param>
     /// <returns>
     /// Agents attached now, then the most recently seen, then found tools not yet used (connected first, in
     /// catalogue order), then agents <c>agents.toml</c> alone knows, by key, then every other agent.
@@ -94,7 +95,8 @@ public static class McpClientCards
         string vaultKey,
         AgentRules rules,
         IReadOnlyList<McpToolFinding> findings,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        string? vaultId = null)
     {
         ArgumentNullException.ThrowIfNull(connected);
         ArgumentNullException.ThrowIfNull(audit);
@@ -138,7 +140,7 @@ public static class McpClientCards
         {
             if (!IsFromABridge(entry)
                 || entry.Actor != AuditActor.Agent
-                || !string.Equals(entry.Vault, vaultKey, StringComparison.Ordinal)
+                || !entry.BelongsTo(vaultKey, vaultId)
                 || entry.At is not { } at
                 || now - at > SeenWindow
                 || KeyOf(entry.Label, entry.Name) is not { } key)

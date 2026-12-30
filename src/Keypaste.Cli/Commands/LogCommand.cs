@@ -190,6 +190,11 @@ internal static class LogCommand
         json.WriteString("session", entry.Session);
 
         json.WriteString("vault", entry.Vault);
+        if (entry.VaultId is { } id)
+        {
+            json.WriteString("vault_id", id);
+        }
+
         json.WriteString("released_from", entry.ReleasedFrom);
         json.WriteStartArray("entries");
         foreach (var named in entry.Entries)

@@ -1,6 +1,8 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Recent;
@@ -380,6 +382,172 @@ public sealed class VaultAgentsTests
         Assert.Equal(AuditMethod.Blocked, reply!.Method);
         Assert.Empty(reply.Set.Variables);
         Assert.Empty(app.Windows);
+    });
+
+    /// <summary>A read follows a moved vault as soon as the move is confirmed, even on a page already open.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Confirming_a_move_brings_back_the_agents_earlier_read(bool isMoved) => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        var path = KeypasteHome.AuditPath(app.Home);
+        var item = new EntryName("env/ci", "DEPLOY_KEY");
+        string original;
+        using (var first = Agents())
+        {
+            Assert.Null(await first.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, new AccessPlace { Vault = access.Vault }, null, AccessRule.Allow))));
+            original = Assert.IsType<string>(first.Current.Vault);
+            Assert.NotNull((await app.Ask())!.Value);
+            first.Refresh();
+            Assert.Equal(["Read DEPLOY_KEY"], Says(first));
+            Assert.Equal(original, Last(AuditTools.Credential).VaultId);
+        }
+
+        await app.Authority.Session.LockAsync(VaultLockReason.Manual);
+        var moved = Path.Combine(app.Home, "moved.kdbx");
+        if (isMoved)
+        {
+            File.Move(app.Vault, moved);
+        }
+        else
+        {
+            File.Copy(app.Vault, moved);
+        }
+
+        Unlock(moved);
+        using (var agents = Agents())
+        using (var activity = new EntryActivitySource(app.Authority, path, app.Authority.Session.Identity!.Key, app.Clock))
+        {
+            Assert.NotNull(agents.Moved);
+            Assert.Empty(Says(agents));
+            Assert.Null(activity.Current!.Use(item).LastUsed);
+            RecordChange();
+            Assert.Null(Last(AuditTools.KindChange).VaultId);
+
+            Assert.Null(await agents.SettleMoveAsync(isMoved));
+            activity.Refresh();
+            var kept = Assert.IsType<string>(agents.Current.Vault);
+            Assert.Equal(isMoved, string.Equals(original, kept, StringComparison.Ordinal));
+            Assert.Equal(isMoved ? ["Read DEPLOY_KEY"] : Array.Empty<string>(), Says(agents));
+            Assert.Equal(isMoved ? AppClock.Start : (DateTimeOffset?)null, activity.Current!.Use(item).LastUsed);
+            RecordChange();
+            Assert.Equal(kept, Last(AuditTools.KindChange).VaultId);
+        }
+
+        if (isMoved)
+        {
+            await app.Authority.Session.LockAsync(VaultLockReason.Manual);
+            using (var replacement = ClaimedVault.Create(app.Vault, TempVault.Password))
+            {
+                replacement.AddEntry(new Core.VaultEntry { GroupPath = item.GroupPath, Title = item.Title, Password = "another" });
+                replacement.Save();
+            }
+
+            Unlock(app.Vault);
+            using var fresh = Agents();
+            Assert.Empty(Says(fresh));
+            using var activity = new EntryActivitySource(app.Authority, path, app.Authority.Session.Identity!.Key, app.Clock);
+            Assert.Null(activity.Current!.Use(item).LastUsed);
+        }
+
+        VaultAgents Agents() => new(app.Authority, path, app.Clock, action => action());
+
+        void Unlock(string file)
+        {
+            using var master = TempVault.Secret(TempVault.Password);
+            Assert.Equal(UnlockOutcome.Opened, app.Authority.Session.TryUnlock(file, master.Value));
+        }
+
+        void RecordChange() => Assert.True(app.Authority.Session.RecordKindChange(item, ItemKind.Login, [], confirmed: true));
+
+        AuditEntry Last(string tool)
+        {
+            Assert.True(AuditReader.TryRead(path, out var lines, out var unreadable, out var problem), problem);
+            Assert.Equal(0, unreadable);
+            var last = lines.Last(line => line.Tool == tool);
+            Assert.Equal(app.Authority.Session.Identity!.Key, last.Vault);
+            return last;
+        }
+    });
+
+    [Fact]
+    public Task Changing_the_master_password_keeps_the_vaults_activity() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(seed: vault => Assert.True(AuditCheckpoint.WriteNewKey(vault)));
+        var session = app.Authority.Session;
+        var path = KeypasteHome.AuditPath(app.Home);
+        var key = session.Identity!.Key;
+        using (var agents = new VaultAgents(app.Authority, path, app.Clock, action => action()))
+        {
+            Assert.Null(await agents.SaveAsync(access => access.Sentences));
+        }
+
+        var writing = session.Lifetime!.RulesWrite;
+        var kept = Assert.IsType<string>(writing.KeptAccessId(key));
+        using var current = TempVault.Secret(TempVault.Password);
+        using var next = TempVault.Secret("a-later-master-password");
+        Assert.Equal(AccessChangeOutcome.Changed, session.ChangeAccess(current.Value, new Core.VaultAccessChange(true, Core.AccessKeyfileChange.Keep), next.Value, next.Value).Outcome);
+        Assert.Same(writing, session.Lifetime!.RulesWrite);
+        Assert.Equal(kept, writing.KeptAccessId(key));
+        Assert.True(session.RecordKindChange(new EntryName("env/ci", "DEPLOY_KEY"), ItemKind.Login, [], confirmed: true));
+        Assert.True(AuditReader.TryRead(path, out var lines, out _, out var problem), problem);
+        Assert.Equal(kept, Assert.Single(lines, line => line.Tool == AuditTools.KindChange).VaultId);
+
+        await session.LockAsync(VaultLockReason.Manual);
+        using var last = JsonDocument.Parse(File.ReadLines(path).Last());
+        Assert.Equal(AuditLineSignature.LockedTool, last.RootElement.GetProperty("tool").GetString());
+        Assert.Equal(kept, last.RootElement.GetProperty("vault_id").GetString());
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Reloading_another_file_at_the_same_path_cannot_lend_it_the_open_vaults_id(bool lockImmediately) => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(seed: vault => Assert.True(AuditCheckpoint.WriteNewKey(vault)));
+        var session = app.Authority.Session;
+        var path = KeypasteHome.AuditPath(app.Home);
+        var key = session.Identity!.Key;
+        using (var agents = new VaultAgents(app.Authority, path, app.Clock, action => action()))
+        {
+            Assert.Null(await agents.SaveAsync(access => access.Sentences));
+        }
+
+        var writing = session.Lifetime!.RulesWrite;
+        var id = Assert.IsType<string>(writing.KeptAccessId(key));
+        Assert.Equal(ReloadOutcome.Reloaded, session.Reload().Outcome);
+        Assert.Same(writing, session.Lifetime!.RulesWrite);
+        Assert.Equal(id, writing.KeptAccessId(key));
+        var item = new EntryName("env/ci", "DEPLOY_KEY");
+        Assert.True(session.RecordKindChange(item, ItemKind.Login, [], confirmed: true));
+
+        var replacement = Path.Combine(app.Home, "another.kdbx");
+        using (var fresh = ClaimedVault.Create(replacement, TempVault.Password))
+        {
+            fresh.AddEntry(new Core.VaultEntry { GroupPath = "env/ci", Title = "DEPLOY_KEY", Password = "another" });
+            fresh.Save();
+        }
+
+        File.Move(replacement, app.Vault, overwrite: true);
+        Assert.Equal(ReloadOutcome.Reloaded, session.Reload().Outcome);
+        Assert.Same(writing, session.Lifetime!.RulesWrite);
+        Assert.Null(writing.KeptAccessId(key));
+        if (lockImmediately)
+        {
+            await session.LockAsync(VaultLockReason.Manual);
+        }
+        else
+        {
+            Assert.True(session.RecordKindChange(item, ItemKind.Login, [], confirmed: true));
+        }
+
+        Assert.True(AuditReader.TryRead(path, out var lines, out _, out var problem), problem);
+        Assert.Equal(id, lines.First(line => line.Tool == AuditTools.KindChange).VaultId);
+        using var last = JsonDocument.Parse(File.ReadLines(path).Last());
+        Assert.Equal(lockImmediately ? AuditLineSignature.LockedTool : AuditTools.KindChange, last.RootElement.GetProperty("tool").GetString());
+        Assert.Equal(key, last.RootElement.GetProperty("vault").GetString());
+        Assert.False(last.RootElement.TryGetProperty("vault_id", out _));
     });
 
     /// <summary>A vault at another path asks which it is, naming where it was while keypaste still lists that, and the answer settles what its agents may do.</summary>

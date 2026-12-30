@@ -150,6 +150,7 @@ public sealed class EntryActivity
     /// <param name="session">What the owner released this session.</param>
     /// <param name="now">The time the recent window is measured from.</param>
     /// <param name="reach">What each attached agent can name without having asked yet.</param>
+    /// <param name="vaultId">The ID kept for this vault in the agent rules, or null while there is none.</param>
     /// <returns>The picture.</returns>
     public static EntryActivity Build(
         IReadOnlyList<AuditEntry> audit,
@@ -157,29 +158,35 @@ public sealed class EntryActivity
         ApproverActivity live,
         IReadOnlyList<ReleaseSeen> session,
         DateTimeOffset now,
-        IReadOnlyList<AgentReach>? reach = null) =>
-        Build(Fold(audit, vaultKey), live, session, now, reach);
+        IReadOnlyList<AgentReach>? reach = null,
+        string? vaultId = null) =>
+        Build(Fold(audit, vaultKey, vaultId), live, session, now, reach);
 
     /// <summary>Folds this vault's granted audit lines into who received each entry and when the person's browser filled it, which a refresh that read no new line can reuse.</summary>
     /// <param name="audit">Audit entries read so far.</param>
     /// <param name="vaultKey">The open vault's identity key.</param>
+    /// <param name="vaultId">The ID kept for this vault in the agent rules, or null while there is none.</param>
     /// <returns>What the lines released.</returns>
-    public static AuditReleases Fold(IReadOnlyList<AuditEntry> audit, string vaultKey)
+    public static AuditReleases Fold(IReadOnlyList<AuditEntry> audit, string vaultKey, string? vaultId = null)
     {
         ArgumentNullException.ThrowIfNull(audit);
         ArgumentNullException.ThrowIfNull(vaultKey);
 
         var folded = new AuditReleases();
-        var stopped = StoppedReads.In(audit);
+        bool Here(AuditEntry line) => line.BelongsTo(vaultKey, vaultId, includeUnnamed: true);
+        var stopped = StoppedReads.In(audit.Where(Here));
 
         foreach (var entry in audit)
         {
-            FoldChange(folded, entry, vaultKey);
+            if (!entry.Granted || entry.At is not { } at || !Here(entry))
+            {
+                continue;
+            }
+
+            FoldChange(folded, entry, at);
 
             // A listing, a search, a terminal's edit or lookup, an agent's item change, a merge, a kind change and a rule's change or end name items but release nothing, so none is a use. A command's own read is the person's, not an agent's.
-            if (!entry.Granted
-                || stopped.Contains(entry.Request)
-                || entry.At is not { } at
+            if (stopped.Contains(entry.Request)
                 || string.Equals(entry.Tool, AuditTools.List, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.Find, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.Edit, StringComparison.Ordinal)
@@ -188,8 +195,7 @@ public sealed class EntryActivity
                 || string.Equals(entry.Tool, AuditTools.Merge, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.KindChange, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.AccessChange, StringComparison.Ordinal)
-                || entry is { Tool: AuditTools.Credential, Actor: AuditActor.Terminal }
-                || (entry.Vault.Length > 0 && !string.Equals(entry.Vault, vaultKey, StringComparison.Ordinal)))
+                || entry is { Tool: AuditTools.Credential, Actor: AuditActor.Terminal })
             {
                 continue;
             }
@@ -428,13 +434,8 @@ public sealed class EntryActivity
     }
 
     // A granted line that changed items: an agent's change or save, a terminal's edit, or a merge.
-    private static void FoldChange(AuditReleases folded, AuditEntry entry, string vaultKey)
+    private static void FoldChange(AuditReleases folded, AuditEntry entry, DateTimeOffset at)
     {
-        if (!entry.Granted || entry.At is not { } at || (entry.Vault.Length > 0 && !string.Equals(entry.Vault, vaultKey, StringComparison.Ordinal)))
-        {
-            return;
-        }
-
         EntryChange? change = entry.Tool switch
         {
             AuditTools.ItemChange or AuditTools.Save or AuditTools.Set => new EntryChange(at, entry.Label.Length > 0 ? entry.Label : entry.Client, EntryChangeWay.Agent),

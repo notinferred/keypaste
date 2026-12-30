@@ -377,10 +377,12 @@ public sealed class AuditLog : IDisposable
 
                 foreach (var each in records)
                 {
-                    var record = WithoutRepeating(each, timestamp, tailStream);
+                    var owner = AuditSigners.For(Path, each.Vault);
+                    var named = owner?.VaultId is { } id ? each with { VaultId = id } : each;
+                    var record = WithoutRepeating(named, timestamp, tailStream);
                     sequence++;
 
-                    if (!TrySigner(record, out var signer, out error))
+                    if (!TrySigner(owner, record, out var signer, out error))
                     {
                         return false;
                     }
@@ -445,7 +447,7 @@ public sealed class AuditLog : IDisposable
     {
         if (!HoldsLongList(record, out var list)
             || !string.Equals(_longListsOf, DayOfFile(timestamp, file), StringComparison.Ordinal)
-            || !_longLists.TryGetValue(list.Fingerprint(record.Vault), out var earlier))
+            || !_longLists.TryGetValue(list.Fingerprint(record.Vault, record.VaultId), out var earlier))
         {
             return record;
         }
@@ -479,7 +481,7 @@ public sealed class AuditLog : IDisposable
                 _longListsOf = day;
             }
 
-            _longLists.TryAdd(list.Fingerprint(record.Vault), record.Request!);
+            _longLists.TryAdd(list.Fingerprint(record.Vault, record.VaultId), record.Request!);
         }
     }
 
@@ -534,19 +536,14 @@ public sealed class AuditLog : IDisposable
 
     /// <summary>The audit key of the vault a line concerns, when an owner in this process holds that vault unlocked.</summary>
     /// <returns>False, refusing the line, when that owner could not give its key.</returns>
-    private bool TrySigner(AuditRecord record, out AuditCheckpointKey? signer, out string error)
+    private static bool TrySigner(AuditSigners.Registration? owner, AuditRecord record, out AuditCheckpointKey? signer, out string error)
     {
         signer = null;
         error = string.Empty;
 
-        if (AuditSigners.For(Path, record.Vault) is not { } key)
-        {
-            return true;
-        }
-
         try
         {
-            signer = key();
+            signer = owner?.Key();
             return true;
         }
         catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or CryptographicException)
@@ -893,6 +890,8 @@ public sealed class AuditLog : IDisposable
             writer.WriteEndArray();
 
             WriteOptional(writer, "session", record.Session);
+            // Older readers find a checkpoint or compaction seal immediately after the path key.
+            WriteOptional(writer, "vault_id", record.VaultId);
             WriteOptional(writer, "vault", record.Vault);
             WriteOptional(writer, "released_from", record.ReleasedFrom);
             WriteOptional(writer, "origin", record.Origin);

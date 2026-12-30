@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
@@ -16,6 +17,7 @@ public sealed class AuditSigningTests : IDisposable
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-signing-tests-").FullName;
     private readonly Vault _vault;
     private readonly OwnerLog _log;
+    private readonly SessionLifetime _lifetime = new("session-one");
 
     public AuditSigningTests()
     {
@@ -31,9 +33,106 @@ public sealed class AuditSigningTests : IDisposable
 
     public void Dispose()
     {
+        _lifetime.Dispose();
         _log.Dispose();
         _vault.Dispose();
         Directory.Delete(_directory, recursive: true);
+    }
+
+    /// <summary>A proposed ID, even one the person tried to save, names no line until the rules keep it.</summary>
+    [Fact]
+    public async Task Only_lines_after_the_rules_are_kept_gain_the_vault_id()
+    {
+        var file = AgentRulesFile.For(_directory, Identity);
+        var rules = new SealedAgentRules(file, () => _vault, _lifetime.RulesWrite, edit => OwnersWrite.To(_vault, edit));
+        Assert.True(rules.TryRead(out var defaults, out var problem), problem);
+        var proposed = LinkedAccess.Read(_vault, Identity, defaults.Sentences);
+        Assert.Equal(_vault.NewAccessId, proposed.Vault);
+        var before = File.ReadAllBytes(VaultPath);
+        var signing = Signing();
+        await signing.Checked;
+        Append(signing, 1);
+        Assert.False(File.Exists(file.Path));
+        Assert.False(File.Exists(file.HomeIdPath));
+        Assert.Equal(before, File.ReadAllBytes(VaultPath));
+
+        Assert.True(rules.TryChange(held => held, out problem), problem);
+        var refused = new SealedAgentRules(file, () => _vault, _lifetime.RulesWrite, edit => OwnersWrite.To(_vault, saving =>
+        {
+            var applied = edit(saving);
+            Assert.True(file.TryReadNext(out var pending));
+            Assert.Equal(proposed.Vault, Assert.Single(pending.Rules.Sentences.Vaults).Id);
+            Assert.True(rules.TryRead(out _, out var failure), failure);
+            Assert.Null(_lifetime.RulesWrite.KeptAccessId(Identity.Key));
+            return applied;
+        }, new AgentSave(AgentSaveOutcome.Failed, "not saved")));
+        Assert.False(refused.TryChange(Keep, out _));
+        Append(signing, 1);
+        var earlier = _log.Text();
+        Assert.DoesNotContain("vault_id", earlier, StringComparison.Ordinal);
+
+        Assert.True(rules.TryChange(Keep, out problem), problem);
+        Append(signing, 1);
+        signing.Seal();
+        Assert.StartsWith(earlier, _log.Text(), StringComparison.Ordinal);
+        Assert.All(_log.Lines().TakeLast(2), line =>
+        {
+            Assert.Equal(Identity.Key, line.GetProperty("vault").GetString());
+            Assert.Equal(proposed.Vault, line.GetProperty("vault_id").GetString());
+        });
+        var report = AuditChainVerifier.Verify(_log.Path, null, [Key()], AuditAnchor.Read(_vault, _directory));
+        Assert.Equal((AuditChainVerdict.Intact, AuditAnchorCheck.Holds, 5), (report.Verdict, report.AnchorCheck, report.SignedRecords));
+
+        var edited = Lines();
+        edited[^2] = edited[^2].Replace(_vault.NewAccessId, AccessStatement.NewId(), StringComparison.Ordinal);
+        Rewrite(Rechained(edited));
+        var changed = AuditChainVerifier.Verify(_log.Path, checkpoints: Key());
+        Assert.Equal(AuditChainVerdict.Broken, changed.Verdict);
+        Assert.Contains(changed.Findings, finding => finding.Line == 4 && finding.Fault == AuditChainFault.Forged);
+
+        AgentRules Keep(AgentRules held) => held with { Sentences = proposed.Sentences };
+    }
+
+    /// <summary>Two homes keep independent IDs for the same file. A command in each reads only its home's, even after reopening.</summary>
+    [Fact]
+    public void A_command_names_the_vault_by_the_id_its_own_home_kept()
+    {
+        var other = Directory.CreateDirectory(Path.Combine(_directory, "other")).FullName;
+        var first = Keep(_vault, _directory);
+        using var second = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        var there = Keep(second, other);
+        Assert.NotEqual(first, there);
+        using var again = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        using var log = new OwnerLog(other);
+        var here = new RulesWrite();
+        var away = new RulesWrite();
+        FieldRelease.ReadRecordedTypes(again, _directory, Identity, here);
+        FieldRelease.ReadRecordedTypes(again, other, VaultIdentity.Of(other, VaultPath), away);
+        Assert.Null(away.KeptAccessId(Identity.Key));
+        Assert.Null(here.KeptAccessId(VaultIdentity.Of(other, VaultPath).Key));
+        Write(_directory, _log, here, first);
+        Write(other, log, away, there);
+
+        string Keep(Vault vault, string home)
+        {
+            var identity = VaultIdentity.Of(home, VaultPath);
+            var writing = new RulesWrite();
+            var rules = new SealedAgentRules(AgentRulesFile.For(home, identity), () => vault, writing, edit => OwnersWrite.To(vault, edit));
+            Assert.True(rules.TryChange(held => held with { Sentences = LinkedAccess.Read(vault, identity, held.Sentences).Sentences }, out var problem), problem);
+            return Assert.IsType<string>(writing.KeptAccessId(identity.Key));
+        }
+
+        void Write(string home, OwnerLog owner, RulesWrite writing, string expected)
+        {
+            var identity = VaultIdentity.Of(home, VaultPath);
+            using var signing = VaultAuditSigning.WhileOpen(owner.Path, again, identity, writing);
+            Assert.True(owner.Log.TryAppend(Request(0) with { Vault = identity.Key }, out var failure), failure);
+            var line = Assert.Single(owner.Lines());
+            Assert.Equal(identity.Key, line.GetProperty("vault").GetString());
+            Assert.Equal(expected, line.GetProperty("vault_id").GetString());
+            var key = Assert.IsType<AuditCheckpointKey>(AuditCheckpointKey.Read(again, identity));
+            Assert.Equal(AuditChainVerdict.Intact, AuditChainVerifier.Verify(owner.Path, checkpoints: key).Verdict);
+        }
     }
 
     [Fact]
@@ -151,7 +250,8 @@ public sealed class AuditSigningTests : IDisposable
         Assert.True(AuditCheckpoint.WriteNewKey(other));
         other.Save();
         var mine = Signing();
-        var theirs = new AuditSigning(() => _log.Log, () => other, otherIdentity, _log.Path, "session-one");
+        using var otherLifetime = new SessionLifetime("session-two");
+        var theirs = new AuditSigning(() => _log.Log, () => other, otherIdentity, _log.Path, otherLifetime);
         theirs.Start();
         await Task.WhenAll(mine.Checked, theirs.Checked);
 
@@ -197,7 +297,7 @@ public sealed class AuditSigningTests : IDisposable
         using var fresh = ClaimedVault.Create(path, EnvStoreTests.MasterPassword);
         fresh.Save();
         var written = File.ReadAllBytes(path);
-        var signing = new AuditSigning(() => _log.Log, () => fresh, identity, _log.Path, "session-one");
+        var signing = new AuditSigning(() => _log.Log, () => fresh, identity, _log.Path, _lifetime);
         signing.Start();
         await signing.Checked;
 
@@ -230,7 +330,7 @@ public sealed class AuditSigningTests : IDisposable
         var identity = VaultIdentity.Of(_directory, path);
         using var fresh = ClaimedVault.Create(path, EnvStoreTests.MasterPassword);
         fresh.Save();
-        new AuditSigning(() => _log.Log, () => fresh, identity, _log.Path, "session-one").Start();
+        new AuditSigning(() => _log.Log, () => fresh, identity, _log.Path, _lifetime).Start();
 
         SaveElsewhere(path, "THEIRS");
         var theirs = File.ReadAllBytes(path);
@@ -534,7 +634,7 @@ public sealed class AuditSigningTests : IDisposable
 
     private AuditSigning Signing()
     {
-        var signing = new AuditSigning(() => _log.Log, () => _vault, Identity, _log.Path, "session-one");
+        var signing = new AuditSigning(() => _log.Log, () => _vault, Identity, _log.Path, _lifetime);
         signing.Start();
         return signing;
     }

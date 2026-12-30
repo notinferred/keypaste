@@ -161,7 +161,7 @@ public sealed class SessionServer : IDisposable
 
         var gate = new ApprovalGate(options.Channel, options.Clock, options.Limits, options.Turns);
 
-        var signing = new AuditSigning(options.Audit, () => options.UnlockedFor(lifetime), options.Vault, options.AuditPath, lifetime.Id);
+        var signing = new AuditSigning(options.Audit, () => options.UnlockedFor(lifetime), options.Vault, options.AuditPath, lifetime);
         signing.Start();
         signing.Checked.ContinueWith(
             _ =>
@@ -186,7 +186,9 @@ public sealed class SessionServer : IDisposable
             {
                 ExpiryReminderDays = options.ExpiryReminderDays,
                 Waiting = () => lifetime.Waiting,
-                ReleasedBefore = () => options.AuditPath is { } log && AuditReader.TryRead(log, out var lines, out _, out _) ? EntryActivity.Fold(lines, options.Vault.Key) : new AuditReleases(),
+                ReleasedBefore = () => options.AuditPath is { } log && AuditReader.TryRead(log, out var lines, out _, out _)
+                    ? EntryActivity.Fold(lines, options.Vault.Key, lifetime.RulesWrite.KeptAccessId(options.Vault.Key))
+                    : new AuditReleases(),
             };
 
             var editor = options.WriteEdit is { } write
@@ -271,7 +273,9 @@ public sealed class SessionServer : IDisposable
             options.Vault.Key));
 
         IReadOnlyList<EarlierAgent> Used() =>
-            options.AuditPath is { } path && AuditReader.TryRead(path, out var lines, out _, out _) ? EarlierAgents.In(lines, options.Vault.Key) : [];
+            options.AuditPath is { } path && AuditReader.TryRead(path, out var lines, out _, out _)
+                ? EarlierAgents.In(lines, options.Vault.Key, options.Lifetime.RulesWrite.KeptAccessId(options.Vault.Key))
+                : [];
     }
 
     /// <summary>What the line for rewriting a rules file an earlier keypaste wrote says.</summary>

@@ -70,6 +70,37 @@ public sealed class LogViewModelTests : IDisposable
         Assert.All(model.Rows, row => Assert.Contains("may have been given in part or whole", row.Source.Reason, StringComparison.Ordinal));
     }
 
+    /// <summary>Activity shows the whole home, with today's item names only where the open vault can answer for them.</summary>
+    [Fact]
+    public void Activity_uses_the_open_vaults_names_across_a_move_and_leaves_the_rest_as_written()
+    {
+        const string old = "fedcba9876543210";
+        var line = new AuditRecord
+        {
+            Tool = AuditTools.Credential,
+            Client = AuditClient.UnnamedAgent,
+            Args = new AuditArgs { Entry = "env/dev/OLD", EntryKind = EntryAddressKind.Path, Item = "00112233445566778899AABBCCDDEEFF" },
+            Decision = AuditDecision.Granted,
+            Method = AuditMethod.Prompt,
+            Reason = TempAuditHome.Reason,
+            Vault = _vault,
+        };
+        ReleasedAuditLog.Append(_home.LogPath, line with { Vault = old }, line);
+        _home.Checkpoint(Key(_vaultKey, _vault));
+        var before = File.ReadAllBytes(_home.LogPath);
+        using var moved = AuditSigners.Register(_home.LogPath, old, () => Key(_vaultKey, old), () => "kept");
+        using var other = AuditSigners.Register(_home.LogPath, _vault, () => Key(_vaultKey, _vault), () => "other");
+        _home.Write(line with { Vault = old }, line);
+
+        var model = new LogViewModel(_home.Home, checkpointKey: () => Key(_vaultKey, _vault),
+            names: lines => AuditNames.Read(lines, _vault, _ => "env/dev/NOW", _ => null, "kept"));
+
+        Assert.False(model.IsBroken);
+        Assert.Equal(["OLD", "NOW", "NOW", "OLD"], model.Rows.OrderBy(row => row.Source.Line).Select(row => row.Secrets));
+        Assert.All(model.Rows, row => Assert.Equal("env/dev/OLD", row.Source.Entry));
+        Assert.Equal(before, File.ReadAllBytes(_home.LogPath)[..before.Length]);
+    }
+
     [Fact]
     public void The_rows_are_the_core_readers_records_newest_first()
     {

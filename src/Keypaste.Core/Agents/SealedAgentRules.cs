@@ -157,6 +157,12 @@ public sealed class SealedAgentRules(
                 continue;
             }
 
+            if (open is not null)
+            {
+                // An earlier file's conversion and another file's blocks can name a vault this file hasn't kept.
+                _writing.Remember(open, _file.VaultKey, holds && read is { Present: true, Earlier: null } ? read.Rules.Sentences : null, ended);
+            }
+
             if (!readable)
             {
                 rules = null;
@@ -610,6 +616,7 @@ public sealed class SealedAgentRules(
 
             if (_vault() is { } written)
             {
+                _writing.Remember(written, _file.VaultKey, next.Sentences);
                 written.Types.Written(next.Records, next.RecordsFull);
             }
 

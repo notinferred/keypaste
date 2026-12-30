@@ -2,6 +2,7 @@ using System.CommandLine;
 using Keypaste.Cli.Commands;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
@@ -66,7 +67,7 @@ internal static class VaultSession
     }
 
     private static int OpenUnder(
-        string path, ParseResult line, CliContext context, VaultClaim? claim, Func<Vault, int> body, bool namesHardwareKeys = false)
+        string path, ParseResult line, CliContext context, VaultClaim? claim, Func<Vault, int> body, bool namesHardwareKeys = false, RulesWrite? writing = null)
     {
         if (!File.Exists(path))
         {
@@ -106,10 +107,12 @@ internal static class VaultSession
             }
 
             ProjectUpkeep.Attach(vault);
-            FieldRelease.ReadRecordedTypes(vault, context.Environment.Get(KeypasteHome.EnvironmentVariable), path);
+            var identity = VaultIdentity.Of(home, path);
+            writing ??= new RulesWrite();
+            FieldRelease.ReadRecordedTypes(vault, home, identity, writing);
 
             // A line this command writes about the vault it unlocked is signed, as the app's owner signs it.
-            using var signing = VaultAuditSigning.WhileOpen(KeypasteHome.AuditPath(home), vault, VaultIdentity.Of(home, path));
+            using var signing = VaultAuditSigning.WhileOpen(KeypasteHome.AuditPath(home), vault, identity, writing);
             WarnIfOlder(vault, context);
             var exit = body(vault);
             Announce(vault, context);
@@ -530,7 +533,7 @@ internal static class VaultSession
     /// </para>
     /// <para>
     /// What escapes the callback is <b>data</b> — values the caller already had a right to read —
-    /// never a lifetime. <see cref="Open"/>'s <c>using var vault</c> is untouched, so no
+    /// never a lifetime. <see cref="OpenUnder"/>'s <c>using var vault</c> is untouched, so no
     /// <see cref="Vault"/> can outlive the method that created it and CA2000 is still satisfied by
     /// construction rather than by suppression.
     /// </para>
@@ -539,24 +542,25 @@ internal static class VaultSession
     /// <param name="path">The vault file.</param>
     /// <param name="line">The parsed command line, for <c>--keyfile</c>.</param>
     /// <param name="context">Where prompts and errors go.</param>
-    /// <param name="load">Reads the vault. Returns an exit code, and what to hand on.</param>
+    /// <param name="load">Reads the vault with this unlock's rules. Returns an exit code, and what to hand on.</param>
     /// <param name="use">Runs after the vault has been disposed.</param>
     internal static int OpenThen<T>(
         string path,
         ParseResult line,
         CliContext context,
-        Func<Vault, (int Exit, T? Loaded)> load,
+        Func<Vault, RulesWrite, (int Exit, T? Loaded)> load,
         Func<T, int> use)
         where T : class
     {
         T? loaded = null;
 
-        var exit = Open(path, line, context, vault =>
+        var writing = new RulesWrite();
+        var exit = OpenUnder(path, line, context, claim: null, vault =>
         {
-            var (code, value) = load(vault);
+            var (code, value) = load(vault, writing);
             loaded = value;
             return code;
-        });
+        }, writing: writing);
 
         // By this line the vault has been disposed and the master password buffer zeroed.
         return exit == ExitCode.Success && loaded is not null ? use(loaded) : exit;
