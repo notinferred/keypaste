@@ -81,6 +81,7 @@ public sealed class SeveralVaultsWindowTests
             Assert.Equal("shop.example", rebuilt.Generators.Shown!.Place!.Name);
             Assert.False(rebuilt.IsCovered);
 
+            await Until(() => rebuilt.Generators.IsSettling ? null : rebuilt);
             var applying = rebuilt.Generators.Shown.UseCommand.ExecuteAsync(null);
             var given = await Until(() => page.Ask() is { } applied ? applied.Kept : null);
             page.End(PageGeneratorEnd.Given);

@@ -161,6 +161,9 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
     /// <summary>Whether the app asked, so its window waits behind this one.</summary>
     internal bool IsOverApp { get; }
 
+    /// <summary>Whether what is pressed now may have been meant for what the person was in before.</summary>
+    internal bool IsSettling => _generators.IsSettling;
+
     /// <summary>The page that waits for the value, so the window stands over its browser, or null.</summary>
     internal PageGenerator? Page { get; }
 
@@ -203,7 +206,7 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
         }
 
         _use = null;
-        Place = new GeneratorPlace("alert-triangle", name, why, isMachineName) { Lead = string.Empty };
+        Place = new GeneratorPlace("alert-triangle", name, why, isMachineName) { Lead = string.Empty, IsSite = Page is not null };
         Said = $"{name} {why}";
         OnPropertyChanged(nameof(Uses));
         OnPropertyChanged(nameof(Note));
@@ -293,7 +296,8 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
             return;
         }
 
-        if (_generators.Preferences is { } preferences && Generator.Choices is { } recipe)
+        // A page's rules are its own, so what is changed from them is no choice for the next password.
+        if (Page?.Limits.Start is null && _generators.Preferences is { } preferences && Generator.Choices is { } recipe)
         {
             _lastValid = (_lastValid ?? preferences.Current.Generator ?? GeneratorOptions.Default).WithRecipe(recipe);
         }

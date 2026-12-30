@@ -81,6 +81,9 @@
     <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
     <Setter Property="MaxWidth" Value="{StaticResource KpGeneratorPlaceNameMost}" />
   </Style>
+  <Style Selector="Border.generator-place > Grid > TextBlock.name.site">
+    <Setter Property="TextTrimming" Value="LeadingCharacterEllipsis" />
+  </Style>
   <Style Selector="Border.generator-place > Grid > TextBlock.detail">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="Margin" Value="{StaticResource KpGeneratorPlaceDetailGap}" />

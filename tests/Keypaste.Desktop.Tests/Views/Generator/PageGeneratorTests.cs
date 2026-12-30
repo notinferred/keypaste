@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
@@ -98,7 +100,7 @@ public sealed class PageGeneratorTests
     public Task A_second_page_takes_the_window_which_says_so_and_a_press_meant_for_the_first_never_fills_it() => On((shell, open) =>
     {
         open("https://shop.example/signup", null);
-        var second = open("https://other.example/join", null);
+        var second = Opened(shell, "https://other.example/join", null);
 
         Assert.Equal("other.example", Place(shell).Name);
         Assert.Equal("Nothing was filled on shop.example.", shell.Named<TextBlock>("GeneratorNote").Text);
@@ -130,6 +132,71 @@ public sealed class PageGeneratorTests
         RenderedShell.Drain();
         Apply(shell);
         Assert.Equal(12, page.Ask()?.Value.Length);
+    });
+
+    [Theory]
+    [InlineData("maxlength: 8; allowed: digit;", false)]
+    [InlineData(null, true)]
+    public Task Only_a_window_that_starts_from_the_persons_own_settings_remembers_them(string? rules, bool remembered) => On((shell, open) =>
+    {
+        var generators = shell.Shell.Generators;
+        generators.Close();
+        var before = generators.Preferences!.Current.Generator;
+        open("https://shop.example/signup", rules);
+        generators.Shown!.Generator.AvoidsLookalikes = true;
+        shell.Tap(shell.Named<Button>("CloseGenerator"));
+
+        Assert.Equal(remembered, generators.Preferences.Current.Generator != before);
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        shell.Settle();
+        Assert.Equal(PasswordGenerator.DefaultLength, generators.Shown.Value.MaskedLength);
+        Assert.Equal(remembered, generators.Shown.Generator.AvoidsLookalikes);
+    });
+
+    [Fact]
+    public Task Nothing_pressed_as_it_opens_applies_and_a_key_held_since_before_does_not_until_let_go() => On((shell, _) =>
+    {
+        var page = Opened(shell, "https://shop.example/signup", null);
+        shell.Named<Button>("UseGenerated").Command!.Execute(null);
+        shell.Settle();
+        Assert.Null(page.Ask());
+
+        // Its repeats come as presses of their own, with no release.
+        shell.Front.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        shell.Clock.Advance(Generators.Settles);
+        shell.Front.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        shell.Settle();
+        Assert.Null(page.Ask());
+
+        shell.Front.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        shell.Front.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        shell.Settle();
+        Assert.NotNull(page.Ask());
+    });
+
+    [Fact]
+    public Task A_long_site_is_cut_at_its_start_so_whose_it_is_always_shows() => On((shell, open) =>
+    {
+        const string site = "accounts.google.com.signin.oauth.identifier.continue.session.evil.example";
+        var page = open($"https://{site}/", null);
+        AssertEndShown(shell);
+
+        page.End(PageGeneratorEnd.Left);
+        shell.Settle();
+        AssertEndShown(shell);
+
+        open($"https://{site}/", null);
+        open("https://other.example/", null);
+        Assert.Equal("Nothing was filled on evil.example.", shell.Named<TextBlock>("GeneratorNote").Text);
+
+        static void AssertEndShown(RenderedShell shell)
+        {
+            var name = shell.Named<TextBlock>("GeneratorPlaceName");
+            var drawn = string.Concat(name.TextLayout.TextLines[0].TextRuns.Select(run => run.Text.ToString()));
+            Assert.Equal(site, name.Text);
+            Assert.EndsWith(".evil.example", drawn, StringComparison.Ordinal);
+            Assert.DoesNotContain("accounts", drawn, StringComparison.Ordinal);
+        }
     });
 
     [Fact]
@@ -182,17 +249,22 @@ public sealed class PageGeneratorTests
     {
         using var shell = new RenderedShell("keypaste-page-generator-");
         shell.Keyboard.App = _browser;
-        test(shell, Open);
-
-        PageGenerator Open(string url, string? rules)
+        test(shell, (url, rules) =>
         {
-            Assert.True(LoginLookup.TryRead(url, null, httpAuthentication: false, out var lookup, out _));
-            Assert.True(PagePasswordRules.TryRead(lookup.Page.Host, rules ?? string.Empty, null, null, string.Empty, out var limits, out _));
-            var vault = VaultIdentity.Of(shell.Session.Home, shell.Session.VaultPath!);
-            var page = new PageGenerator("laptop", "Chrome", lookup.Page, vault, limits, shell.Clock);
-            shell.Shell.Generators.OpenFor(page, shell.Session, shell.Shell.Clipboard);
-            shell.Settle();
+            var page = Opened(shell, url, rules);
+            shell.Clock.Advance(Generators.Settles);
             return page;
-        }
+        });
     });
+
+    private static PageGenerator Opened(RenderedShell shell, string url, string? rules)
+    {
+        Assert.True(LoginLookup.TryRead(url, null, httpAuthentication: false, out var lookup, out _));
+        Assert.True(PagePasswordRules.TryRead(lookup.Page.Host, rules ?? string.Empty, null, null, string.Empty, out var limits, out _));
+        var vault = VaultIdentity.Of(shell.Session.Home, shell.Session.VaultPath!);
+        var page = new PageGenerator("laptop", "Chrome", lookup.Page, vault, limits, shell.Clock);
+        shell.Shell.Generators.OpenFor(page, shell.Session, shell.Shell.Clipboard);
+        shell.Settle();
+        return page;
+    }
 }

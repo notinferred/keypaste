@@ -12,11 +12,11 @@ namespace Keypaste.Desktop.ViewModels.Generator;
 /// <param name="clock">What times the pause after a request takes another's place.</param>
 internal sealed partial class Generators(DesktopPreferences? preferences = null, TimeProvider? clock = null) : ObservableObject
 {
-    /// <summary>How long Apply waits after a request takes another's place, so a press meant for the first never fills the second.</summary>
+    /// <summary>How long Apply waits after the window opens for a page or a request takes another's place, so a press meant for what was there before never fills it.</summary>
     internal static readonly TimeSpan Settles = TimeSpan.FromSeconds(1);
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
-    private long? _tookPlaceAt;
+    private long? _settlesFrom;
 
     internal DesktopPreferences? Preferences => preferences;
 
@@ -33,13 +33,13 @@ internal sealed partial class Generators(DesktopPreferences? preferences = null,
     /// <summary>Asks the open window to come forward as it is.</summary>
     internal event Action? CameForward;
 
-    /// <summary>Whether Apply still waits because another request had the window a moment ago.</summary>
-    internal bool IsSettling => _tookPlaceAt is { } at && _clock.GetElapsedTime(at) < Settles;
+    /// <summary>Whether Apply still waits because the person was in a browser or another request had the window a moment ago.</summary>
+    internal bool IsSettling => _settlesFrom is { } at && _clock.GetElapsedTime(at) < Settles;
 
     internal void Open(GeneratorWindowViewModel opened)
     {
         var previous = Shown;
-        _tookPlaceAt = previous is null ? null : _clock.GetTimestamp();
+        _settlesFrom = previous is null && opened.Page is null ? null : _clock.GetTimestamp();
         Shown = opened;
         previous?.Dispose();
     }
@@ -57,7 +57,7 @@ internal sealed partial class Generators(DesktopPreferences? preferences = null,
             clipboard,
             made => GeneratorHistoryViewModel.KeepAsync(session, made, null, pairing: page.Pairing),
             new GeneratorUse(
-                new GeneratorPlace("globe", page.Site, UseText.InVault(UseText.InBrowser(page.Browser), VaultName(session))),
+                new GeneratorPlace("globe", page.Site, UseText.InVault(UseText.InBrowser(page.Browser), VaultName(session))) { IsSite = true },
                 value => value.GeneratedHistoryIds?.LastOrDefault() is { } kept && page.TryApply(value.Compose(), kept))
             {
                 Page = page,
@@ -65,7 +65,7 @@ internal sealed partial class Generators(DesktopPreferences? preferences = null,
                 Dropped = page.Close,
             })
         {
-            Earlier = Shown is { Page: { Site: var site }, Uses: true } ? site : null,
+            Earlier = Shown is { Page: { Domain: var domain }, Uses: true } ? domain : null,
         };
         Open(opened);
         _ = TellOnceEndedAsync(page, opened);

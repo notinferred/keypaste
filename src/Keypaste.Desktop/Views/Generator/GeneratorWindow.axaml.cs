@@ -248,6 +248,12 @@ internal sealed partial class GeneratorWindow : SheetWindow
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        // A key held since the browser says nothing of it here but its repeats, so one seen this early waits to be let go.
+        if (_shown is { IsSettling: true } && e.Key is Key.Enter or Key.Space)
+        {
+            _held.Add(e.Key);
+        }
+
         if (_held.Contains(e.Key))
         {
             e.Handled = true;
