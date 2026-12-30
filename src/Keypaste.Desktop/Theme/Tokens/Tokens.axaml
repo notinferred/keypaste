@@ -1382,9 +1382,9 @@
   <Thickness x:Key="KpAgentsCellPad">14,0</Thickness>
   <!-- The tray's mark while requests wait: the part of the mark's own box the bundled tray images fill, and in its units the radius of the number's
        disc, which touches the box's right and bottom, the gap cut around it, and the text of one digit and of 9+. -->
-  <Rect x:Key="KpTrayMarkBox">0.863,1.376,32.273,32.273</Rect>
-  <x:Double x:Key="KpTrayDiscRadius">8.2</x:Double>
-  <x:Double x:Key="KpTrayDiscGap">1.5</x:Double>
-  <x:Double x:Key="KpTrayDigitText">13.5</x:Double>
-  <x:Double x:Key="KpTrayMoreText">10.5</x:Double>
+  <Rect x:Key="KpTrayMarkBox">4.561,4.569,24.878,24.878</Rect>
+  <x:Double x:Key="KpTrayDiscRadius">6.32</x:Double>
+  <x:Double x:Key="KpTrayDiscGap">1.156</x:Double>
+  <x:Double x:Key="KpTrayDigitText">10.41</x:Double>
+  <x:Double x:Key="KpTrayMoreText">8.09</x:Double>
 </ResourceDictionary>

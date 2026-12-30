@@ -158,7 +158,8 @@ public sealed class AppTrayTests
         var drawn = Alpha(new MemoryStream(AppTrayBadge.Png(darkInk, 1, 64)));
         var rest = Enumerable.Range(0, 64 * 64).Where(at => at % 64 < 28 || at / 64 < 28).ToList();
         Assert.Contains(rest, at => bundled[at] == 255);
-        Assert.All(rest, at => Assert.InRange(Math.Abs(bundled[at] - drawn[at]), 0, 64));
+        // The two renderers differ by under 3/8 of a pixel's ink along an edge; a mark out of place by half a pixel differs by more.
+        Assert.All(rest, at => Assert.InRange(Math.Abs(bundled[at] - drawn[at]), 0, 96));
 
         var numbers = Enumerable.Range(1, 10).Select(count => Convert.ToHexString(AppTrayBadge.Png(darkInk, count, 16))).ToList();
         Assert.Equal(10, numbers.Distinct().Count());
