@@ -26,7 +26,7 @@ keypaste.com's product labels map onto these states:
 
 ## Published releases
 
-The current release of the desktop app, command and MCP bridge is [1.1.0](../CHANGELOG.md#110). Its downloads are at `https://dl.keypaste.com/v1.1.0/`.
+The current release of the desktop app, command and MCP bridge is [1.1.1](../CHANGELOG.md#111). Its downloads are at `https://dl.keypaste.com/v1.1.1/`.
 
 | Release | Implemented | Packaged | Published | Installation-verified |
 |---|---|---|---|---|

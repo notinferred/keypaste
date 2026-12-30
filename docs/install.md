@@ -26,10 +26,10 @@ Without Homebrew, use these commands on Apple silicon. On Intel, replace `osx-ar
 
 <!-- install:macos -->
 ```sh
-curl -fLO https://dl.keypaste.com/v1.1.0/keypaste-1.1.0-osx-arm64.tar.gz
-curl -fLO https://dl.keypaste.com/v1.1.0/keypaste-1.1.0-osx-arm64.tar.gz.sha256
-shasum -a 256 -c keypaste-1.1.0-osx-arm64.tar.gz.sha256 &&
-  tar -xzf keypaste-1.1.0-osx-arm64.tar.gz &&
+curl -fLO https://dl.keypaste.com/v1.1.1/keypaste-1.1.1-osx-arm64.tar.gz
+curl -fLO https://dl.keypaste.com/v1.1.1/keypaste-1.1.1-osx-arm64.tar.gz.sha256
+shasum -a 256 -c keypaste-1.1.1-osx-arm64.tar.gz.sha256 &&
+  tar -xzf keypaste-1.1.1-osx-arm64.tar.gz &&
   mkdir -p ~/.local/bin && mv keypaste libargon2.1.dylib ~/.local/bin/
 ```
 <!-- /install:macos -->
@@ -91,10 +91,10 @@ To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md) to remove 
 
 <!-- install:linux -->
 ```sh
-curl -fLO https://dl.keypaste.com/v1.1.0/keypaste-1.1.0-linux-x64.tar.gz
-curl -fLO https://dl.keypaste.com/v1.1.0/keypaste-1.1.0-linux-x64.tar.gz.sha256
-sha256sum -c keypaste-1.1.0-linux-x64.tar.gz.sha256 &&
-  tar -xzf keypaste-1.1.0-linux-x64.tar.gz &&
+curl -fLO https://dl.keypaste.com/v1.1.1/keypaste-1.1.1-linux-x64.tar.gz
+curl -fLO https://dl.keypaste.com/v1.1.1/keypaste-1.1.1-linux-x64.tar.gz.sha256
+sha256sum -c keypaste-1.1.1-linux-x64.tar.gz.sha256 &&
+  tar -xzf keypaste-1.1.1-linux-x64.tar.gz &&
   mkdir -p ~/.local/bin && mv keypaste ~/.local/bin/
 ```
 <!-- /install:linux -->
@@ -128,9 +128,9 @@ Without Scoop, use these commands on x64. On Windows on Arm, replace `win-x64` w
 
 <!-- install:windows -->
 ```powershell
-$a = "keypaste-1.1.0-win-x64.zip"
-Invoke-WebRequest -OutFile $a "https://dl.keypaste.com/v1.1.0/$a"
-Invoke-WebRequest -OutFile "$a.sha256" "https://dl.keypaste.com/v1.1.0/$a.sha256"
+$a = "keypaste-1.1.1-win-x64.zip"
+Invoke-WebRequest -OutFile $a "https://dl.keypaste.com/v1.1.1/$a"
+Invoke-WebRequest -OutFile "$a.sha256" "https://dl.keypaste.com/v1.1.1/$a.sha256"
 $want = (Get-Content "$a.sha256" -Raw).Split()[0]
 if ((Get-FileHash $a -Algorithm SHA256).Hash -eq $want) { Expand-Archive $a -DestinationPath . } else { Write-Error "checksum mismatch: delete $a and download it again" }
 ```

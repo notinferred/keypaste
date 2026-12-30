@@ -1,6 +1,6 @@
 # Features
 
-What keypaste can do and when each feature first shipped. **1.1.0** is the current release of the app, command and bridge. The [browser extension](#browser-extension) ships separately. [RELEASE](RELEASE.md#published-releases) records each published release.
+What keypaste can do and when each feature first shipped. **1.1.1** is the current release of the app, command and bridge. The [browser extension](#browser-extension) ships separately. [RELEASE](RELEASE.md#published-releases) records each published release.
 
 See [how keypaste protects you](security-model.md), [what can go wrong](../THREATS.md) and [what to check before updating](../CHANGELOG.md).
 
