@@ -173,6 +173,33 @@ public sealed class AgentRulesUpgradeAnswerTests : IDisposable
             [.. AgentRulesUpgrade.FromSecond(AgentRules.Defaults with { Sentences = AccessMaps.Over([], said) }).Sentences.Access.Skip(AccessSentences.Defaults.Access.Count)];
     }
 
+    /// <summary>
+    /// The one refusal the upgrade turns into a question: an agent's own yes to use keys, once for commands alone, says nothing of web requests,
+    /// so there it goes by all agents, who are asked in one environment of a project that refuses them. Commands stay refused.
+    /// </summary>
+    [Fact]
+    public void A_web_request_all_agents_are_asked_about_is_asked_of_an_agent_with_a_yes_of_its_own()
+    {
+        var (project, stage) = (AccessMaps.PlaceIn(_vault, "v1", "shop"), AccessMaps.PlaceIn(_vault, "v1", "shop", "dev"));
+        var written = AccessMaps.Over(
+            [_known],
+            [
+                new("never", Who.AllAgents, AccessActions.Use, project, null, AccessRule.Block),
+                new("ask", Who.AllAgents, AccessActions.Use, stage, null, AccessRule.Ask),
+                new("yes", _askers[1], AccessActions.Use, new AccessPlace { Vault = "v1", Stages = StageKind.Any }, null, AccessRule.Allow),
+            ]);
+        var upgraded = AgentRulesUpgrade.FromSecond(AgentRules.Defaults with { Sentences = written }).Sentences;
+
+        Assert.Equal((AccessRule.Block, AccessRule.Block), Used(written));
+        Assert.Equal((AccessRule.Block, AccessRule.Ask), Used(upgraded));
+
+        (AccessRule Commands, AccessRule Web) Used(AccessSentences sentences)
+        {
+            var access = LinkedAccess.Read(_vault, _identity, sentences);
+            return (Answer(access, _askers[1], AccessActions.Commands, "dev-key", "KEY", _kinds[0], _now), Answer(access, _askers[1], AccessActions.WebRequests, "dev-key", "KEY", _kinds[0], _now));
+        }
+    }
+
     private void Happen(Since since)
     {
         string problem;
