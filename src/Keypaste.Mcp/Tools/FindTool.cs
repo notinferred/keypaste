@@ -524,7 +524,7 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
         listing.Availability == VaultAvailability.Unrecorded ? Recorded(denial(AuditMethod.Failed, McpAudit.Unrecorded))
         : listing.Recorded || listing.Recording || Recorded(denial(listing.RefusalMethod, listing.AuditReason ?? listing.Reason));
 
-    private bool Recorded(AuditRecord record) => audit.TryAppend(record, out _);
+    private bool Recorded(AuditRecord record) => McpAudit.Append(audit, record);
 
     /// <summary>Tells each vault's owner which of its items were shown, and returns the vaults that did not record it.</summary>
     private static async Task<List<VaultAnswer>> UnrecordedAsync(IReadOnlyList<VaultAnswer> answers, FoundPage page, CancellationToken cancellationToken)

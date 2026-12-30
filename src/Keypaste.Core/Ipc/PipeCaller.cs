@@ -51,14 +51,7 @@ internal static class PipeCaller
             return caller with { Asker = null };
         }
 
-        var asker = isKeypaste && request.Asker is { } peer ? RunningProgram.Of(peer) : null;
-
-        return caller with
-        {
-            Asker = asker is null
-                ? AuditCaller.Of(null, null, null, null)
-                : AuditCaller.Of(asker.Pid, asker.Path, asker.Signature is { } signature ? StateOf(signature.State) : null, asker.Signature?.Signer),
-        };
+        return caller with { Asker = AuditCaller.AskerOf(isKeypaste ? request.Asker : null) };
     }
 
     private static bool IsKeypaste(string? path)
@@ -88,20 +81,11 @@ internal static class PipeCaller
         try
         {
             var (state, signer) = signatures.Check(path, token);
-            return AuditCaller.Of(pid, path, StateOf(state), signer);
+            return AuditCaller.Of(pid, path, AuditCaller.StateOf(state), signer);
         }
         catch (Exception)
         {
             return AuditCaller.Of(pid, path, CallerSignature.Unknown, null);
         }
     }
-
-    private static CallerSignature StateOf(SignatureState state) => state switch
-    {
-        SignatureState.NotSigned => CallerSignature.NotSigned,
-        SignatureState.AdHoc => CallerSignature.AdHoc,
-        SignatureState.Invalid => CallerSignature.Invalid,
-        SignatureState.Valid => CallerSignature.Valid,
-        _ => CallerSignature.Unknown,
-    };
 }

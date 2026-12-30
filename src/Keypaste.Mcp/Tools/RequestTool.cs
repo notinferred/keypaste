@@ -96,7 +96,7 @@ internal abstract class RequestTool(ServerOptions options, BridgeVaults vaults, 
     /// <summary>The answer or the refusal, once this bridge has written the line no owner did.</summary>
     private CallToolResult Said(Verdict verdict, AgentRequest asked, Asker asker)
     {
-        if (!verdict.AppOwnsLine && !audit.TryAppend(asked.Line(verdict, verdict.Route is { } route ? route.Key : vaults.SoleKey), out _))
+        if (!verdict.AppOwnsLine && !McpAudit.Append(audit, asked.Line(verdict, verdict.Route is { } route ? route.Key : vaults.SoleKey)))
         {
             return ToolResults.Refuse(ToolText.AuditUnavailable);
         }

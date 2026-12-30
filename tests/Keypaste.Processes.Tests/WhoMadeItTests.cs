@@ -44,6 +44,20 @@ public sealed class WhoMadeItTests
         Assert.All(lines, line => Assert.True(IsThisTest(line.GetProperty("caller").GetProperty("asker")), line.ToString()));
     }
 
+    [Fact]
+    public void A_line_the_bridge_writes_with_no_app_to_ask_names_the_tool_too()
+    {
+        using var workspace = new Workspace();
+        workspace.Add(_entry, _secret);
+        using var bridge = McpBridge.Start(workspace, label: _label);
+
+        Assert.True(McpBridge.IsError(bridge.Call("ask", new JsonObject { ["ids"] = new JsonArray($"{_entry}#password"), ["reason"] = "Deploy the build" })));
+
+        var line = Workspace.Lines(workspace.BridgeLog)[^1];
+        Assert.Equal("denied", line.GetProperty("decision").GetString());
+        Assert.True(IsThisTest(line.GetProperty("caller").GetProperty("asker")), line.ToString());
+    }
+
     private static bool IsThisTest(JsonElement asker) =>
         OperatingSystem.IsLinux() ? !asker.EnumerateObject().Any() : asker.GetProperty("pid").GetInt32() == Environment.ProcessId;
 }

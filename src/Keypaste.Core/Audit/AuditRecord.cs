@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Keypaste.Local;
 
 namespace Keypaste.Core.Audit;
 
@@ -347,6 +348,24 @@ public sealed record AuditCaller(int? Pid, string? Path, CallerSignature? Signat
     /// <returns>The caller.</returns>
     public static AuditCaller Of(int? pid, string? path, CallerSignature? signature, string? signer) =>
         new(pid, Clean(path, PathLength), signature, Clean(signer, SignerLength));
+
+    /// <summary>The AI tool at the other end of a bridge's input, read from the system now.</summary>
+    /// <param name="peer">Who the bridge found there, or null.</param>
+    /// <returns>The tool, with nothing read when nobody was found or the process is gone.</returns>
+    public static AuditCaller AskerOf(InputPeer? peer) =>
+        peer is not null && RunningProgram.Of(peer) is { } asker
+            ? Of(asker.Pid, asker.Path, asker.Signature is { } signature ? StateOf(signature.State) : null, asker.Signature?.Signer)
+            : Of(null, null, null, null);
+
+    /// <summary>The state as a line records it.</summary>
+    internal static CallerSignature StateOf(SignatureState state) => state switch
+    {
+        SignatureState.NotSigned => CallerSignature.NotSigned,
+        SignatureState.AdHoc => CallerSignature.AdHoc,
+        SignatureState.Invalid => CallerSignature.Invalid,
+        SignatureState.Valid => CallerSignature.Valid,
+        _ => CallerSignature.Unknown,
+    };
 
     private static string? Clean(string? value, int maximumLength) =>
         value is null || DisplayTextSanitizer.Sanitize(value.ReplaceLineEndings(" ").Replace('\t', ' '), maximumLength).Text is not { Length: > 0 } text ? null : text;
