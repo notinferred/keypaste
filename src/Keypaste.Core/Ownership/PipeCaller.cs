@@ -12,25 +12,34 @@ namespace Keypaste.Core.Ownership;
 /// </remarks>
 /// <param name="Caller">The program on the connection.</param>
 /// <param name="IsKeypaste">Whether it runs keypaste's own code.</param>
-/// <param name="Found">On macOS, the one AI tool found at its input, or null while none has been found.</param>
+/// <param name="Found">On macOS, the one AI tool found at its input before the last request, or null.</param>
 internal sealed record PipeCaller(AuditCaller Caller, bool IsKeypaste, InputPeer? Found) : IPipeCaller
 {
     private static readonly AsyncLocal<AuditCaller?> _current = new();
 
-    /// <summary>The connection's peer, kept so the tool at a keypaste bridge's input can be looked for again on macOS while none has been found.</summary>
+    // How often the bridge's input is read before it is taken to have no single holder: a tool that starts a program shares it for a moment.
+    private const int _looks = 3;
+
+    private static readonly TimeSpan _betweenLooks = TimeSpan.FromMilliseconds(20);
+
+    /// <summary>The connection's peer, whose input is read again on macOS before every request.</summary>
     internal PipePeer? Bridge { get; init; }
 
-    // On macOS a tool found is kept, so a later look never swaps in another; while none is found (two held the input for a moment as the
-    // tool started, say) the empty asker must not pass for one, or the connection would stay unknown for life.
-    bool IPipeCaller.AskerFound => OperatingSystem.IsMacOS() ? Found is not null : Caller.Asker is not null;
+    /// <summary>What keypaste's own program is known by.</summary>
+    internal KeypasteBinaries Binaries { get; init; } = KeypasteBinaries.ForThisProcess;
 
+    /// <summary>What the bridge last said is at its input, off macOS.</summary>
+    internal InputPeer? Said { get; init; }
+
+    // Another program can take the end over between two requests, so none keeps the last one's asker. The tool's file is read once for each.
     IPipeCaller IPipeCaller.Through(AttachRequest request)
     {
-        var found = OperatingSystem.IsMacOS() && Found is null && IsKeypaste && request.Client is not null && Bridge is { } bridge
-            ? MacAsker(bridge)
-            : Found;
+        var found = OperatingSystem.IsMacOS() && IsKeypaste && request.Client is not null && Bridge is { } bridge ? MacAsker(bridge) : null;
+        var isSame = OperatingSystem.IsMacOS() ? found is not null && found == Found : request.Asker == Said;
 
-        return this with { Caller = Through(Caller, IsKeypaste, request, found), Found = found };
+        return isSame && Caller.Asker is not null && request.Client is not null
+            ? this
+            : this with { Caller = Through(Caller, IsKeypaste, request, found), Found = found, Said = request.Asker };
     }
 
     void IPipeCaller.SetCurrent() => Current = Caller;
@@ -54,19 +63,19 @@ internal sealed record PipeCaller(AuditCaller Caller, bool IsKeypaste, InputPeer
         return Signed(peer.Pid, peer.Path, peer.Token, signatures);
     }
 
-    /// <summary>The program connected to <paramref name="pipe"/>, whether it is keypaste's own, and on macOS the AI tool the system says holds that bridge's input; never throws.</summary>
+    /// <summary>The program connected to <paramref name="pipe"/>, and whether it is keypaste's own; never throws.</summary>
     internal static PipeCaller Identify(NamedPipeServerStream pipe)
     {
         var peer = PipePeer.Of(pipe);
         var isKeypaste = KeypasteBinaries.ForThisProcess.Runs(peer);
-        return new PipeCaller(Signed(peer.Pid, peer.Path, peer.Token, CodeSignatures.System), isKeypaste, isKeypaste ? MacAsker(peer) : null) { Bridge = peer };
+        return new PipeCaller(Signed(peer.Pid, peer.Path, peer.Token, CodeSignatures.System), isKeypaste, null) { Bridge = peer };
     }
 
     /// <summary>The caller with the AI tool that asks through it, once it attaches as a bridge.</summary>
     /// <param name="caller">The program on the connection.</param>
     /// <param name="isKeypaste">Whether it is keypaste's own, whose word on its input is taken only where the system cannot be asked directly.</param>
     /// <param name="request">Its attachment.</param>
-    /// <param name="found">On macOS, the AI tool the app itself found at the bridge's input (<see cref="Identify"/>); null off macOS, where the bridge's own word is used.</param>
+    /// <param name="found">On macOS, the AI tool the app itself found at the bridge's input; null off macOS, where the bridge's own word is used.</param>
     /// <returns>The caller, its asker with nothing read when it could not be found or checked, and none for what is no bridge.</returns>
     internal static AuditCaller Through(AuditCaller caller, bool isKeypaste, AttachRequest request, InputPeer? found)
     {
@@ -82,7 +91,7 @@ internal sealed record PipeCaller(AuditCaller Caller, bool IsKeypaste, InputPeer
     }
 
     /// <summary>The single holder of the other end of a keypaste bridge's own standard input, confirmed to be the same unexeced keypaste after the read; null off macOS and whenever it cannot be told.</summary>
-    private static InputPeer? MacAsker(PipePeer bridge)
+    private InputPeer? MacAsker(PipePeer bridge)
     {
         if (!OperatingSystem.IsMacOS() || bridge is not { Pid: { } pid, Token: not null })
         {
@@ -91,9 +100,15 @@ internal sealed record PipeCaller(AuditCaller Caller, bool IsKeypaste, InputPeer
 
         var holder = InputPeer.HolderOfInput(pid);
 
+        for (var look = 1; holder is null && look < _looks; look++)
+        {
+            Thread.Sleep(_betweenLooks);
+            holder = InputPeer.HolderOfInput(pid);
+        }
+
         // The bridge is read again against its pinned token: an exec in between changes the audit token's generation, so the
         // pinned token no longer names the running code and this reads false. Still the same run and still keypaste, or nobody.
-        return holder is not null && KeypasteBinaries.ForThisProcess.Runs(bridge) ? holder : null;
+        return holder is not null && Binaries.Runs(bridge) ? holder : null;
     }
 
     private static AuditCaller Signed(int? pid, string? path, MacAuditToken? token, ICodeSignatures? signatures)

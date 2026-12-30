@@ -12,15 +12,11 @@ internal static class MacInput
     private const int _afUnix = 1;
     private const int _sockStream = 1;
 
-    /// <summary>Blocks holding standard input until it closes, so a started child keeps whatever file descriptor it was given as its input.</summary>
+    /// <summary>Holds whatever it was given as its input until it is ended.</summary>
     internal static int Hold()
     {
-        using var input = Console.OpenStandardInput();
-        var buffer = new byte[256];
-        while (input.Read(buffer) > 0)
-        {
-        }
-
+        // Not until its input ends: what it is given can be the end of a pipe that only writes, whose read fails at once.
+        Thread.Sleep(TimeSpan.FromMinutes(1));
         return 0;
     }
 

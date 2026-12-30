@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.IO.Pipes;
 using Keypaste.Infrastructure;
-using Keypaste.Local;
 using Keypaste.Messages.Requests;
 using Outgoing = Keypaste.Messages.Ipc.ApproverProtocol.Outgoing;
 
@@ -224,7 +223,6 @@ public sealed class ApproverListener : IDisposable
         {
             // Off the accept loop, since a signature check and the comparison with keypaste's own program read the caller's file.
             var caller = await Task.Run(() => _identify(pipe), cancellationToken).ConfigureAwait(false);
-            InputPeer? asker = null;
             caller.SetCurrent();
             next = framer.ReadAsync(cancellationToken).AsTask();
 
@@ -243,10 +241,8 @@ public sealed class ApproverListener : IDisposable
                 {
                     hearsPlaces = ApproverProtocol.HearsPlaces(frame);
 
-                    // A bridge attaches before each request, so the tool is looked for again only until one is found, when another program is at its input, or when it names a different one.
-                    if (ApproverProtocol.TryDecode(frame, out AttachRequest? attach) && (!caller.AskerFound || attach.Client is null || attach.Asker != asker))
+                    if (ApproverProtocol.TryDecode(frame, out AttachRequest? attach))
                     {
-                        asker = attach.Asker;
                         caller = await Task.Run(() => caller.Through(attach), cancellationToken).ConfigureAwait(false);
                         caller.SetCurrent();
                     }

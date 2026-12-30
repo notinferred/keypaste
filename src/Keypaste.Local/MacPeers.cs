@@ -21,6 +21,7 @@ internal static class MacPeers
     private const int _taskAuditToken = 15;
     private const int _taskAuditTokenWords = 8;
     private const int _spareProcesses = 256;
+    private const int _spareDescriptors = 16;
 
     /// <summary>The process that last used the other end of a socket, or null when the descriptor is no connected socket.</summary>
     internal static MacAuditToken? OfSocket(int descriptor)
@@ -123,17 +124,7 @@ internal static class MacPeers
 
     private static bool HoldsSocket(int pid, ulong connectedSocket, int size)
     {
-        var bytes = proc_pidinfo(pid, _listDescriptors, 0, null, 0);
-
-        if (bytes <= 0)
-        {
-            return false;
-        }
-
-        var descriptors = new Descriptor[(bytes / Marshal.SizeOf<Descriptor>()) + 1];
-        bytes = proc_pidinfo(pid, _listDescriptors, 0, descriptors, descriptors.Length * Marshal.SizeOf<Descriptor>());
-
-        foreach (var descriptor in descriptors.AsSpan(0, Math.Max(bytes, 0) / Marshal.SizeOf<Descriptor>()))
+        foreach (var descriptor in DescriptorsOf(pid))
         {
             if (descriptor.Type == _socketType && proc_pidfdinfo(pid, descriptor.Number, _socketInformation, out SocketInformation held, size) == size && held.SocketObject == connectedSocket)
             {
@@ -176,27 +167,42 @@ internal static class MacPeers
         }
     }
 
+    // Asked again with more room when the list fills it, since one left out could be a second holder.
     private static ReadOnlySpan<int> Processes()
     {
-        var bytes = proc_listpids(_allProcesses, 0, null, 0);
-        var pids = new int[(Math.Max(bytes, 0) / sizeof(int)) + _spareProcesses];
-        bytes = proc_listpids(_allProcesses, 0, pids, pids.Length * sizeof(int));
-        return pids.AsSpan(0, Math.Max(bytes, 0) / sizeof(int));
+        for (var room = (Math.Max(proc_listpids(_allProcesses, 0, null, 0), 0) / sizeof(int)) + _spareProcesses; ; room *= 2)
+        {
+            var pids = new int[room];
+            var count = Math.Max(proc_listpids(_allProcesses, 0, pids, room * sizeof(int)), 0) / sizeof(int);
+
+            if (count < room)
+            {
+                return pids.AsSpan(0, count);
+            }
+        }
+    }
+
+    private static ReadOnlySpan<Descriptor> DescriptorsOf(int pid)
+    {
+        var size = Marshal.SizeOf<Descriptor>();
+
+        for (var room = (proc_pidinfo(pid, _listDescriptors, 0, null, 0) / size) + _spareDescriptors; room > _spareDescriptors; room *= 2)
+        {
+            var descriptors = new Descriptor[room];
+            var count = Math.Max(proc_pidinfo(pid, _listDescriptors, 0, descriptors, room * size), 0) / size;
+
+            if (count < room)
+            {
+                return descriptors.AsSpan(0, count);
+            }
+        }
+
+        return [];
     }
 
     private static bool Holds(int pid, ulong pipe, int size)
     {
-        var bytes = proc_pidinfo(pid, _listDescriptors, 0, null, 0);
-
-        if (bytes <= 0)
-        {
-            return false;
-        }
-
-        var descriptors = new Descriptor[(bytes / Marshal.SizeOf<Descriptor>()) + 1];
-        bytes = proc_pidinfo(pid, _listDescriptors, 0, descriptors, descriptors.Length * Marshal.SizeOf<Descriptor>());
-
-        foreach (var descriptor in descriptors.AsSpan(0, Math.Max(bytes, 0) / Marshal.SizeOf<Descriptor>()))
+        foreach (var descriptor in DescriptorsOf(pid))
         {
             if (descriptor.Type == _pipeType && proc_pidfdinfo(pid, descriptor.Number, _pipeInformation, out PipeInformation held, size) == size && held.Handle == pipe)
             {

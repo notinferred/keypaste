@@ -119,15 +119,24 @@ public sealed class AskingToolTests
             Assert.Equal(controller.Id, one.Pid);
             Assert.Equal(Reporter.Path, RunningProgram.Of(one)?.Path);
 
+            // Read again before each request, so whoever takes the input over is never the tool found before.
+            var token = OperatingSystem.IsMacOS() ? MacPeers.TokenOf(bridge) : null;
+            var peer = new PipePeer(bridge, SystemProcessTree.Instance.Read(bridge)!.Path, token);
+            IPipeCaller caller = new PipeCaller(AuditCaller.Of(bridge, peer.Path, null, null), IsKeypaste: true, Found: null) { Bridge = peer, Binaries = new KeypasteBinaries([peer.Path!]) };
+            caller = Asking(caller, controller.Id);
+            Assert.Same(caller, Asking(caller, controller.Id));
+
             // Two holders: a second program shares that end while it is held, and no one holder can be named.
             controller.StandardInput.WriteLine("share");
             Line(controller, "shared");
             Assert.Null(InputPeer.HolderOfInput(bridge));
+            caller = Asking(caller, null);
 
             // One again: once the sharer is gone, the single holder is named once more.
             controller.StandardInput.WriteLine("unshare");
             Line(controller, "unshared");
             Assert.Equal(controller.Id, InputPeer.HolderOfInput(bridge)?.Pid);
+            Asking(caller, controller.Id);
 
             controller.StandardInput.WriteLine("quit");
         }
@@ -138,6 +147,13 @@ public sealed class AskingToolTests
                 controller.Kill(entireProcessTree: true);
             }
         }
+    }
+
+    private static IPipeCaller Asking(IPipeCaller caller, int? expected)
+    {
+        var now = caller.Through(new AttachRequest("/v.kdbx") { Client = new AttachClient("claude-code", null, "claude-code") });
+        Assert.Equal(expected, ((PipeCaller)now).Caller.Asker?.Pid);
+        return now;
     }
 
     private static string Line(System.Diagnostics.Process process, string starting)

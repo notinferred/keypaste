@@ -3,10 +3,7 @@ namespace Keypaste.Messages.Ipc;
 /// <summary>What the owner knows about the program connected to its pipe.</summary>
 public interface IPipeCaller
 {
-    /// <summary>Whether the tool asking through the caller has been found, so there is no reason to look for it again.</summary>
-    bool AskerFound { get; }
-
-    /// <summary>Identifies the tool asking through the caller when it attaches as a bridge.</summary>
+    /// <summary>Identifies the tool asking through the caller, each time it attaches as a bridge, which it does before every request.</summary>
     /// <param name="request">The attachment.</param>
     /// <returns>The caller for requests on that attachment.</returns>
     IPipeCaller Through(AttachRequest request);
