@@ -15,7 +15,7 @@ On the first save after you unlock, keypaste copies the vault unless it already 
 
 Copies beside the vault are lost with its disk.
 
-1. In **Settings › This vault**, click **Export an encrypted copy…**.
+1. In **Settings › This vault**, click **Export…**.
 2. Save it on another disk, such as a USB drive. It opens with the same master password.
 
 ## Restore a backup

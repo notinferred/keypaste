@@ -13,7 +13,7 @@ Let an AI tool such as Claude Code, Codex or Cursor ask keypaste for a key, and 
 2. Pick your tool and click **Continue**. For one that isn't listed, pick **Another** and give it a name.
 3. keypaste shows the command it will run, or the lines it will add and the file they go in.
 4. Click **Run it for me**. For a tool you named yourself, copy the lines into its MCP settings.
-5. Start a new session in the tool, or restart it. Until it first asks, Agents says **Not loaded yet**.
+5. Start a new session in the tool, or restart it. Until it first asks, Agents says **Not loaded**.
 
 A tool that is already set up but has not been used with this vault says so. One click connects it here. If the vault is read-only, make its file writable first.
 

@@ -65,7 +65,7 @@ public sealed class HeldVaultRefusalTests : IDisposable
             (holder, verb) switch
             {
                 (OwnerKind.DesktopApp, "unlock-methods") => "Change its master password or key file there, in Settings › This vault › Unlock methods › Change…, or run `keypaste lock` and try again.",
-                (OwnerKind.DesktopApp, "import") => "Import into it there, with File › Import…, or run `keypaste lock` and try again.",
+                (OwnerKind.DesktopApp, "import") => "Import into it there, with File › Import from another app…, or run `keypaste lock` and try again.",
                 (OwnerKind.DesktopApp, _) => "Make the change there, or run `keypaste lock` and try again.",
                 _ => "Run `keypaste lock` and try again.",
             },
