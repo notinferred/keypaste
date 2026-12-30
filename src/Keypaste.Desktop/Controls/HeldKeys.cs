@@ -36,6 +36,11 @@ internal sealed class HeldKeys : AvaloniaObject
     /// <summary>The keys down in the window of <paramref name="part"/>, wherever they were pressed.</summary>
     internal static IReadOnlyCollection<Key> In(Visual part) => WindowOf(part)?.GetValue(_downProperty)?.ToArray() ?? [];
 
+    /// <summary>The keys down in the window a key was last pressed in, for a window that opens under them.</summary>
+    internal static IReadOnlyCollection<Key> Now() => _last is { } last && last.TryGetTarget(out var window) ? In(window) : [];
+
+    private static WeakReference<Window>? _last;
+
     /// <summary>Has each key down in the window of <paramref name="part"/> do nothing more there until it is let go.</summary>
     internal static void HaveAnswered(Visual part)
     {
@@ -65,6 +70,7 @@ internal sealed class HeldKeys : AvaloniaObject
             }
 
             down.Add(e.Key);
+            _last = new WeakReference<Window>(window);
         }
     }
 

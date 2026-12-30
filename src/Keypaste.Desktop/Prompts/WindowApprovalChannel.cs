@@ -37,6 +37,7 @@ namespace Keypaste.Desktop.Prompts;
 /// <param name="clipboard">Where a value the person types is pasted from, or null for none.</param>
 /// <param name="screen">What this channel shares with the other open vaults' channels, or null for a screen of its own.</param>
 /// <param name="vault">The vault's name each prompt shows, or null while it need not name one.</param>
+/// <param name="generator">Opens the generator for a value a card asks for, or null where there is none.</param>
 internal sealed class WindowApprovalChannel(
     TimeProvider clock,
     TimeSpan answerWindow,
@@ -44,7 +45,8 @@ internal sealed class WindowApprovalChannel(
     RequestNotices? notices = null,
     Func<Clipboard.IAppClipboard>? clipboard = null,
     SharedPromptScreen? screen = null,
-    Func<string?>? vault = null) : IApprovalChannel
+    Func<string?>? vault = null,
+    CardGenerator? generator = null) : IApprovalChannel
 {
     private static readonly TimeSpan _tick = TimeSpan.FromSeconds(1);
 
@@ -64,7 +66,7 @@ internal sealed class WindowApprovalChannel(
 
         // Disposed in the finally below, on the UI thread, where the window it is bound to lives; CA2000 cannot see that handoff.
 #pragma warning disable CA2000
-        var request = new AgentCardViewModel(question.Ask, question.Access, _clock, clipboard?.Invoke(), question.OtherValue, question.CanKeep);
+        var request = new AgentCardViewModel(question.Ask, question.Access, _clock, clipboard?.Invoke(), question.OtherValue, question.CanKeep) { Generator = generator };
 #pragma warning restore CA2000
 
         if (CardOutlook.Current is { } outlook)

@@ -580,14 +580,13 @@ public sealed class EntryFieldsTests : IDisposable
         var raised = new List<string>();
         detail.PropertyChanged += (_, e) => raised.Add(e.PropertyName ?? string.Empty);
         var asked = new List<string>();
-        detail.RotateCommand.CanExecuteChanged += (_, _) => asked.Add("rotate");
+        detail.GeneratePasswordCommand.CanExecuteChanged += (_, _) => asked.Add("generate");
         detail.SaveCommand.CanExecuteChanged += (_, _) => asked.Add("save");
         detail.AddEditedFieldCommand.CanExecuteChanged += (_, _) => asked.Add("add field");
 
         detail.EditCommand.Press();
 
-        Assert.Equal(["add field", "rotate", "save"], asked.Order(StringComparer.Ordinal));
-        Assert.False(detail.RotateCommand.CanExecute(null));
+        Assert.Equal(["add field", "generate", "save"], asked.Order(StringComparer.Ordinal));
         Assert.Contains(nameof(EntryDetailViewModel.HasOwnPrimary), raised);
         Assert.Contains(nameof(EntryDetailViewModel.IsEditing), raised);
         Assert.Contains(nameof(EntryDetailViewModel.TitleProblem), raised);

@@ -44,55 +44,62 @@ public sealed class EntryRotateTests : IDisposable
         _fixture.Dispose();
     }
 
+    /// <summary>Rotate opens the one generator for the item: nothing changes until its value is applied and saved.</summary>
     [Fact]
-    public void Rotate_AsksFirst_ThenReplaces_AndUpdatesRotated()
+    public void Rotate_opens_the_generator_and_changes_the_password_only_on_Save()
     {
         var detail = _entries.Detail!;
+        var name = new EntryName("api", "token");
         Assert.NotEmpty(detail.Created);
         Assert.Equal(detail.Created, detail.Rotated);
 
-        detail.RotateCommand.Press();
+        detail.GeneratePasswordCommand.Press();
+        var opened = detail.Generators.Shown!;
+        Assert.Equal("token", opened.Place!.Name);
+        var made = opened.Reveal()!;
+        opened.UseCommand.Press();
+        Assert.Equal(_old, _session.Unlocked!.Find(name)!.Password);
 
-        Assert.True(detail.IsConfirmingRotate);
-        Assert.Equal("Rotate token's password? Change it where you use it too.", detail.RotatePrompt);
-        Assert.Equal(_old, _session.Unlocked!.Find(new EntryName("api", "token"))!.Password);
+        detail.SaveCommand.Press();
 
-        detail.ConfirmRotateCommand.Press();
-
-        Assert.False(detail.IsConfirmingRotate);
-        var rotated = _session.Unlocked.Find(new EntryName("api", "token"))!.Password;
-        Assert.NotEqual(_old, rotated);
-        Assert.Equal(20, rotated.Length);
-        Assert.Contains(_session.Unlocked.ReadHistory(new EntryName("api", "token"))!, revision => revision.Fields.Password == _old);
-        Assert.Equal(VaultSaveStatus.Saved, _session.Unlocked.SaveState().Status);
+        Assert.Equal(made, _session.Unlocked.Find(name)!.Password);
+        Assert.Contains(_session.Unlocked.ReadHistory(name)!, revision => revision.Fields.Password == _old);
         Assert.EndsWith("today", detail.Rotated, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Rotate_Cancel_ChangesNothing()
+    public void Closing_the_generator_Rotate_opened_changes_nothing()
     {
         var detail = _entries.Detail!;
+        detail.GeneratePasswordCommand.Press();
+        detail.Generators.Shown!.CancelCommand.Execute(null);
 
-        detail.RotateCommand.Press();
-        detail.CancelRotateCommand.Press();
-
-        Assert.False(detail.IsConfirmingRotate);
+        Assert.Null(detail.Generators.Shown);
+        Assert.False(detail.IsEditing);
         Assert.Equal(_old, _session.Unlocked!.Find(new EntryName("api", "token"))!.Password);
+        Assert.Empty(_session.Unlocked.ReadGeneratorHistory());
     }
 
     [Fact]
-    public void Rotate_ChangedOnDisk_Reports()
+    public void Closing_the_generator_leaves_an_edit_already_open()
     {
-        using (var other = ClaimedVault.Open(_fixture.Path_, TempVault.Password))
-        {
-            other.AddEntry(new VaultEntry { Title = "elsewhere", Password = "x" });
-            other.Save();
-        }
-
         var detail = _entries.Detail!;
-        detail.RotateCommand.Press();
-        detail.ConfirmRotateCommand.Press();
+        detail.EditCommand.Press();
+        detail.DraftUsername = "typed";
+        detail.GeneratePasswordCommand.Press();
+        detail.Generators.Shown!.CancelCommand.Execute(null);
 
-        Assert.Contains("Something else changed this vault", _entries.Error, StringComparison.Ordinal);
+        Assert.True(detail.IsEditing);
+        Assert.Equal("typed", detail.DraftUsername);
+    }
+
+    [Fact]
+    public void Generate_on_a_field_still_without_a_name_says_it_is_new()
+    {
+        var detail = _entries.Detail!;
+        detail.BeginAddFieldCommand.Press();
+        detail.EditedFields[^1].GenerateCommand.Execute(null);
+
+        Assert.Equal("new field", detail.Generators.Shown!.Place!.Detail);
     }
 }

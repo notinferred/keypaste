@@ -10,15 +10,15 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
     // A project's variable is an ordinary item tagged into it, so the Project kind only lays out the items made before that, and is never offered.
     private static readonly TemplateChoice _project = new(ItemTemplate.Project, "Project", "braces");
 
-    /// <summary>Every template New item offers, in New's order (final 310): the common kinds, then the rest.</summary>
+    /// <summary>Every template New item offers, in New's order: the common kinds, then the rest.</summary>
     internal static IReadOnlyList<TemplateChoice> All { get; } =
     [
         new(ItemTemplate.Login, "Login", "globe"),
-        new(ItemTemplate.Password, "Password", "password"),
-        new(ItemTemplate.Note, "Note", "file-text"),
-        new(ItemTemplate.Database, "Database", "database"),
-        new(ItemTemplate.Card, "Card", "credit-card"),
         new(ItemTemplate.ApiKey, "API key", "key"),
+        new(ItemTemplate.Database, "Database", "database"),
+        new(ItemTemplate.Note, "Note", "file-text"),
+        new(ItemTemplate.Card, "Card", "credit-card"),
+        new(ItemTemplate.Password, "Password", "password"),
         new(ItemTemplate.Identity, "Identity", "id-card"),
         new(ItemTemplate.SshKey, "SSH key", "private-key"),
         new(ItemTemplate.Server, "Server", "server"),
@@ -26,8 +26,11 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
         new(ItemTemplate.Blank, "Blank item", "plus"),
     ];
 
-    /// <summary>The common kinds, as New's menu lists them (final 310): Login, Password, Note, Database and Card.</summary>
-    internal static IReadOnlyList<TemplateChoice> Common { get; } = [.. All.Take(5)];
+    /// <summary>The common kinds, which New's menu lists itself.</summary>
+    internal static IReadOnlyList<TemplateChoice> Common { get; } = [.. All.Take(4)];
+
+    /// <summary>The rest, under New's More.</summary>
+    internal static IReadOnlyList<TemplateChoice> Rest { get; } = [.. All.Skip(4)];
 
     /// <summary>The templates that keep a kind, which an item's Change kind offers.</summary>
     internal static IReadOnlyList<TemplateChoice> Kept { get; } = [.. All.Where(choice => choice.Kind != ItemKind.None)];

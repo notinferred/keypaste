@@ -783,12 +783,12 @@ public sealed class ProjectTableViewModelTests : IDisposable
     {
         var cell = _on.Cell("SESSION_SECRET", "dev");
         Table.Generate(cell);
-        var made = _on.Project.GeneratorPopover!.Reveal();
+        var made = _on.Project.Generators.Shown!.Reveal();
         Assert.Equal("made-up-session-dev", cell.Read());
         Assert.False(Table.HasChanges);
 
-        await _on.Project.GeneratorPopover.UseCommand.ExecuteAsync(null);
-        Assert.Null(_on.Project.GeneratorPopover);
+        await _on.Project.Generators.Shown.UseCommand.ExecuteAsync(null);
+        Assert.Null(_on.Project.Generators.Shown);
         cell = _on.Cell("SESSION_SECRET", "dev");
         Assert.Equal(made, cell.Read());
         Assert.True(cell.IsChanged);
@@ -808,9 +808,9 @@ public sealed class ProjectTableViewModelTests : IDisposable
     public void Closing_the_generator_leaves_the_cell_as_it_was()
     {
         Table.Generate(_on.Cell("SESSION_SECRET", "dev"));
-        _on.Project.GeneratorPopover!.CancelCommand.Execute(null);
+        _on.Project.Generators.Shown!.CancelCommand.Execute(null);
 
-        Assert.Null(_on.Project.GeneratorPopover);
+        Assert.Null(_on.Project.Generators.Shown);
         Assert.False(Table.HasChanges);
     }
 
@@ -820,9 +820,9 @@ public sealed class ProjectTableViewModelTests : IDisposable
         Assert.Equal(WriteOutcome.Saved, _on.Session.Write(vault => vault.RememberGeneratorSettings(ProjectTableSample.Resend, SecretRecipe.For(PasswordRecipe.Default with { Length = 41 })), _ => true).Outcome);
 
         Table.Generate(_on.Cell("RESEND_API_KEY", "dev"));
-        var made = _on.Project.GeneratorPopover!.Reveal();
+        var made = _on.Project.Generators.Shown!.Reveal();
         Assert.Equal(41, made!.Length);
-        await _on.Project.GeneratorPopover.UseCommand.ExecuteAsync(null);
+        await _on.Project.Generators.Shown.UseCommand.ExecuteAsync(null);
 
         Assert.Equal(made, _on.Cell("RESEND_API_KEY", "dev").Read());
         Assert.Equal(made, _on.Cell("RESEND_API_KEY", "staging").Read());
@@ -834,11 +834,63 @@ public sealed class ProjectTableViewModelTests : IDisposable
     {
         Table.AddKey("NEW_SECRET");
         Table.GenerateForNewKey("staging");
-        var made = _on.Project.GeneratorPopover!.Reveal();
-        await _on.Project.GeneratorPopover.UseCommand.ExecuteAsync(null);
+        var made = _on.Project.Generators.Shown!.Reveal();
+        await _on.Project.Generators.Shown.UseCommand.ExecuteAsync(null);
 
         Assert.Equal(made, Table.NewKey!.ValueFor("staging").Compose());
         Assert.False(Table.NewKey.ValueFor("dev").HasValue);
+    }
+
+    /// <summary>The place is checked again at Apply: one that a change from elsewhere gave another login, or took away, is filled with nothing.</summary>
+    [Theory]
+    [InlineData("another login")]
+    [InlineData("removed")]
+    [InlineData("used in one more place")]
+    public async Task Apply_fills_nothing_once_the_place_changed(string change)
+    {
+        Table.Generate(_on.Cell("RESEND_API_KEY", "dev"));
+        var opened = _on.Project.Generators.Shown!;
+        var made = opened.Reveal();
+        Assert.Equal(WriteOutcome.Saved, _on.Session.Write(
+            vault =>
+            {
+                ProjectTableSample.Apply(vault, "shopfront", [change switch
+                {
+                    "another login" => ProjectTableSample.From("RESEND_API_KEY", "dev", ProjectTableSample.Stripe, "password"),
+                    "removed" => new ProjectTableChange(ProjectTableChangeKind.RemoveKey, "RESEND_API_KEY"),
+                    _ => ProjectTableSample.From("RESEND_API_KEY", "prod", ProjectTableSample.Resend, "API key"),
+                }]);
+                return true;
+            },
+            _ => true).Outcome);
+        _on.Project.Reload();
+
+        await opened.UseCommand.ExecuteAsync(null);
+
+        Assert.False(_on.Table.HasChanges);
+        Assert.Same(opened, _on.Project.Generators.Shown);
+        Assert.Equal(made, opened.Reveal());
+        Assert.False(opened.Uses);
+        Assert.Equal("RESEND_API_KEY changed, so nothing was filled.", opened.Said);
+    }
+
+    /// <summary>The window names every place Apply changes, not only the one it was opened at.</summary>
+    [Fact]
+    public void The_generator_names_every_place_it_changes()
+    {
+        Table.Generate(_on.Cell("RESEND_API_KEY", "dev"));
+        var detail = _on.Project.Generators.Shown!.Place!.Detail;
+        Assert.Contains("dev", detail, StringComparison.Ordinal);
+        Assert.Contains("Resend", detail, StringComparison.Ordinal);
+        Assert.Contains("staging", detail, StringComparison.Ordinal);
+
+        Table.Generate(_on.Cell("SESSION_SECRET", "dev"));
+        Assert.EndsWith("› dev", _on.Project.Generators.Shown!.Place!.Detail, StringComparison.Ordinal);
+
+        Table.AddKey("NEW_SECRET");
+        Table.NewKey!.IsSame = true;
+        Table.GenerateForNewKey("dev");
+        Assert.EndsWith("› All environments", _on.Project.Generators.Shown!.Place!.Detail, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -848,7 +900,7 @@ public sealed class ProjectTableViewModelTests : IDisposable
         _on.Session.Lock(VaultLockReason.Manual);
         _on.Project.Reload();
 
-        Assert.Null(_on.Project.GeneratorPopover);
+        Assert.Null(_on.Project.Generators.Shown);
     }
 
     [Fact]

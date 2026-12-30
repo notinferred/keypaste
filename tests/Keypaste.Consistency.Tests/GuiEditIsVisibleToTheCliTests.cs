@@ -59,7 +59,8 @@ public sealed class GuiEditIsVisibleToTheCliTests
 
         // A new item's password starts empty; Generate fills it, as a person presses it.
         var form = NewItemForm.Open(screen.Model, "api");
-        form.GenerateCommand.Execute(null);
+        form.OpenGeneratorCommand.Execute(null);
+        await form.Generators.Shown!.UseCommand.ExecuteAsync(null);
         await screen.Model.ConfirmAddCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
@@ -91,7 +92,8 @@ public sealed class GuiEditIsVisibleToTheCliTests
 
         var form = NewItemForm.Open(screen.Model, "api");
         form.Generator.UseWords = true;
-        form.GenerateCommand.Execute(null);
+        form.OpenGeneratorCommand.Execute(null);
+        await form.Generators.Shown!.UseCommand.ExecuteAsync(null);
         await screen.Model.ConfirmAddCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);

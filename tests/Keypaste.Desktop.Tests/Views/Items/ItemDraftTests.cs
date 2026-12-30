@@ -388,7 +388,7 @@ public sealed class ItemDraftTests
         {
             var number = detail.EmptyTemplateRows.Single(field => field.Name == KindFieldNames.Number).Editor!;
             number.GenerateCommand.Press();
-            detail.GeneratorPopover!.UseCommand.Press();
+            detail.Generators.Shown!.UseCommand.Press();
             shell.Settle();
             Assert.True(number.Value.IsGenerated);
             Assert.Null(detail.UnsavedDraft);

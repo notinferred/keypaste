@@ -61,9 +61,7 @@ internal static partial class ScreenDrawing
         "final-2026-12-13/screens/201-share-sheet.html",
         "final-2026-12-13/screens/203-receive-share.html",
         "final-2026-12-13/screens/204-import-sheet.html",
-        "final-2026-12-13/screens/209-generator.html",
         "final-2026-12-13/screens/212-update-ready.html",
-        "app-additions-2026-12-17/screens/A16-generator-passphrase-advanced.html",
         "app-additions-2026-12-17/screens/A17-generator-history.html",
         "app-additions-2026-12-17/screens/A18-new-item-suggestions.html",
         "final-2026-12-13/screens/310-menu-new.html",
@@ -292,6 +290,11 @@ internal static partial class ScreenDrawing
         if (sample.Sheet is { Conditions: null } sheet && SheetOf(sample) is null && sheet.Title != Keypaste.Desktop.Resources.Strings.GeneratorHistory && sheet.Title != Keypaste.Desktop.Resources.Strings.TouchYourYubiKey)
         {
             return $"its sheet \"{sheet.Title}\" isn't a saved search's, the one sheet the seeder opens";
+        }
+
+        if (sample.Generator is not null)
+        {
+            return "its generator is a popover, and the app's is a window of its own";
         }
 
         if (sample.Tables?.Any(row => row.StartsWith("Generated ", StringComparison.Ordinal)) == true)
@@ -655,7 +658,7 @@ internal static partial class ScreenDrawing
             }
 
             ShowSearch(window, shell, sample);
-            ShowGenerator(shell, entries, sample);
+            ShowGenerator(shell, sample);
             ShowFileStatus(shell, sample);
 
             if (act?.Invoke(shell, entries) == true)
@@ -997,45 +1000,10 @@ internal static partial class ScreenDrawing
     }
 
     /// <summary>
-    /// What the sample shows of the generator: the popover open at the field being edited, or on its own with none, set to the choices,
-    /// rows and More it draws; or the generator history's sheet, asking before it clears where the sample says so.
+    /// The generator history's sheet where the sample shows it, asking before it clears where the sample says so.
     /// </summary>
-    private static void ShowGenerator(ShellViewModel shell, EntriesViewModel entries, DrawnSample sample)
+    private static void ShowGenerator(ShellViewModel shell, DrawnSample sample)
     {
-        if (sample.Generator is { } drawn)
-        {
-            if (sample.Fields?.Any(field => field.Editing) == true)
-            {
-                entries.Detail!.OpenGeneratorCommand.Press();
-            }
-            else
-            {
-                shell.OpenGeneratorCommand.Press();
-            }
-
-            var popover = (shell.GeneratorPopover ?? entries.Detail!.GeneratorPopover)!;
-            var generator = popover.Generator;
-
-            foreach (var (words, on) in (drawn.On ?? []).Select(words => (words, true)).Concat((drawn.Off ?? []).Select(words => (words, false))))
-            {
-                Choose(generator, words, on);
-            }
-
-            foreach (var row in drawn.Rows ?? [])
-            {
-                Set(generator, row[0], row[1]);
-            }
-
-            if (drawn.Advanced)
-            {
-                popover.OpenMoreCommand.Press();
-            }
-            else if (drawn.Rows is { Count: > 0 })
-            {
-                popover.OpenSettingsCommand.Press();
-            }
-        }
-
         if (sample.Sheet?.Title == Keypaste.Desktop.Resources.Strings.GeneratorHistory)
         {
             shell.OpenGeneratorHistoryCommand.Press();
@@ -1150,52 +1118,7 @@ internal static partial class ScreenDrawing
     }
 
     // A choice the generator draws on or off, by the app's own words for it.
-    private static void Choose(GeneratorViewModel generator, string words, bool on)
-    {
-        Dictionary<string, Action<bool>> choices = new(StringComparer.Ordinal)
-        {
-            [Keypaste.Desktop.Resources.Strings.Password] = chosen => generator.UseWords = !chosen,
-            [Keypaste.Desktop.Resources.Strings.Passphrase] = chosen => generator.UseWords = chosen,
-            [Keypaste.Desktop.Resources.Strings.UppercaseRange] = chosen => generator.Uppercase = chosen,
-            [Keypaste.Desktop.Resources.Strings.LowercaseRange] = chosen => generator.Lowercase = chosen,
-            [Keypaste.Desktop.Resources.Strings.DigitsRange] = chosen => generator.Digits = chosen,
-            [Keypaste.Desktop.Resources.Strings.SymbolsRange] = chosen => generator.Symbols = chosen,
-            [Keypaste.Desktop.Resources.Strings.FirstCapital] = chosen => generator.Capitalize = chosen,
-            [Keypaste.Desktop.Resources.Strings.AddANumber] = chosen => generator.AddNumber = chosen,
-            [Keypaste.Desktop.Resources.Strings.AvoidLookalikes] = chosen => generator.AvoidsLookalikes = chosen,
-        };
-
-        if (!choices.TryGetValue(words, out var choose))
-        {
-            throw new InvalidOperationException($"the generator has no choice \"{words}\"");
-        }
-
-        choose(on);
-    }
-
     // A setting's row by the app's own label for it: a slider's number, or what goes between the words.
-    private static void Set(GeneratorViewModel generator, string label, string value)
-    {
-        int Number(string text) => int.Parse(text, CultureInfo.InvariantCulture);
-
-        if (label == Keypaste.Desktop.Resources.Strings.Length)
-        {
-            generator.Length = Number(value);
-        }
-        else if (label == Keypaste.Desktop.Resources.Strings.Words)
-        {
-            generator.WordCount = Number(value);
-        }
-        else if (label == Keypaste.Desktop.Resources.Strings.Between)
-        {
-            generator.Separator = value;
-        }
-        else
-        {
-            throw new InvalidOperationException($"the generator has no setting \"{label}\"");
-        }
-    }
-
     /// <summary>The lines under one of the search menu's headings, up to the next heading.</summary>
     private static IEnumerable<string> MenuGroup(DrawnSample sample, string heading)
     {

@@ -5,7 +5,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Keypaste.Desktop.Controls;
-using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -13,9 +12,8 @@ using Keypaste.Desktop.ViewModels.Shell;
 namespace Keypaste.Desktop.Views.Shell;
 
 /// <summary>
-/// The title bar's New menu (final 310): the common kinds, then Project…, Folder…, Import… and Generate password, with several vaults unlocked
-/// under a heading naming the vault it adds to; opening 4 px under New, raised on a shadow, pointed at the shell as it opens. The other templates
-/// are in File › New item by kind.
+/// The title bar's New menu: the common kinds, More with the rest, then Project…, Folder… and Import…, with several vaults unlocked
+/// under a heading naming the vault it adds to; opening 4 px under New, raised on a shadow, pointed at the shell as it opens.
 /// </summary>
 internal static class NewItemMenu
 {
@@ -54,27 +52,33 @@ internal static class NewItemMenu
 
         foreach (var kind in TemplateChoice.Common)
         {
-            var row = new MenuItem { Name = "CommonKind", Header = kind.Label, Icon = new KpIcon { Icon = kind.Icon }, CommandParameter = kind.Template };
-            AutomationProperties.SetName(row, kind.Label);
-            menu.Items.Add(row);
+            menu.Items.Add(Row(kind));
         }
 
+        var more = new MenuItem { Name = "MoreKinds", Header = Strings.MoreKinds, Icon = new KpIcon { Icon = "ellipsis" } };
+
+        foreach (var kind in TemplateChoice.Rest)
+        {
+            more.Items.Add(Row(kind));
+        }
+
+        menu.Items.Add(more);
         menu.Items.Add(new Separator());
         menu.Items.Add(new MenuItem { Name = "NewProject", Header = Strings.NewMenuProject, Icon = new KpIcon { Icon = "box" } });
         menu.Items.Add(new MenuItem { Name = "NewFolder", Header = Strings.NewMenuFolder, Icon = new KpIcon { Icon = "folder" } });
         menu.Items.Add(new MenuItem { Name = "Import", Header = Strings.NewMenuImport, Icon = new KpIcon { Icon = "download" } });
-        menu.Items.Add(new MenuItem
-        {
-            Name = "Generate",
-            Header = Strings.GeneratePassword,
-            Icon = new KpIcon { Icon = "wand-2" },
-            InputGesture = DrawnSystem.IsMac ? new KeyGesture(Key.G, KeyModifiers.Meta | KeyModifiers.Alt) : null,
-        });
 
-        foreach (var row in menu.Items.OfType<MenuItem>().Where(row => row.InputGesture is null))
+        foreach (var row in menu.Items.Concat(more.Items).OfType<MenuItem>().Where(row => row != more))
         {
             row.PropertyChanged += SayReturn;
         }
+    }
+
+    private static MenuItem Row(TemplateChoice kind)
+    {
+        var row = new MenuItem { Name = "CommonKind", Header = kind.Label, Icon = new KpIcon { Icon = kind.Icon }, CommandParameter = kind.Template };
+        AutomationProperties.SetName(row, kind.Label);
+        return row;
     }
 
     // The chosen row says the key that takes it, as the menu opens with its first row chosen.
@@ -111,8 +115,13 @@ internal static class NewItemMenu
                 case "Import":
                     item.Command = shell.ImportCommand;
                     break;
-                case "Generate":
-                    item.Command = shell.OpenGeneratorCommand;
+                case "MoreKinds":
+                    foreach (var kind in item.Items.OfType<MenuItem>())
+                    {
+                        kind.Command = shell.NewItemOfKindCommand;
+                    }
+
+                    item.IsEnabled = shell.CanAdd;
                     break;
                 default:
                     item.Command = shell.NewItemOfKindCommand;

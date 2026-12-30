@@ -53,7 +53,8 @@ public sealed class GeneratedPassphraseTests : IDisposable
             // A new item's password starts empty; Generate fills it.
             var form = NewItemForm.Open(context.Entries, "database");
             form.Generator.UseWords = true;
-            form.GenerateCommand.Execute(null);
+            form.OpenGeneratorCommand.Execute(null);
+            form.Generators.Shown!.UseCommand.Press();
             context.Entries.ConfirmAddCommand.Press();
 
             Assert.Null(context.Entries.Error);
@@ -70,7 +71,8 @@ public sealed class GeneratedPassphraseTests : IDisposable
             var form = NewItemForm.Open(context.Entries, "database");
             form.Generator.UseWords = true;
             form.Generator.Separator = "_";
-            form.GenerateCommand.Execute(null);
+            form.OpenGeneratorCommand.Execute(null);
+            form.Generators.Shown!.UseCommand.Press();
             context.Entries.ConfirmAddCommand.Press();
 
             Assert.Null(context.Entries.Error);
@@ -83,25 +85,24 @@ public sealed class GeneratedPassphraseTests : IDisposable
     }
 
     /// <summary>
-    /// A word count the core refuses writes nothing and says so.
+    /// A word count the core refuses makes no value and says so.
     /// </summary>
     /// <remarks>
     /// The alternative an implementation falls into is generating the default instead, which hands
     /// somebody who asked for four words a six-word passphrase and never mentions it.
     /// </remarks>
     [Fact]
-    public void A_refused_word_count_writes_nothing_and_reports_it()
+    public void A_refused_word_count_makes_nothing_to_apply_and_says_so()
     {
         using (var context = New())
         {
             var form = NewItemForm.Open(context.Entries, "database");
             form.Generator.UseWords = true;
             form.Generator.WordCount = 3;
-            form.GenerateCommand.Execute(null);
-            context.Entries.ConfirmAddCommand.Press();
-
-            Assert.Equal(form.Generator.Error, Assert.Single(context.Notices));
-            Assert.True(context.Entries.IsAdding);
+            form.OpenGeneratorCommand.Execute(null);
+            Assert.NotNull(form.Generators.Shown!.Problem);
+            Assert.False(form.Generators.Shown.UseCommand.CanExecute(null));
+            Assert.False(form.Password.HasValue);
         }
 
         using var reopened = ClaimedVault.Open(_vaultPath, Master);

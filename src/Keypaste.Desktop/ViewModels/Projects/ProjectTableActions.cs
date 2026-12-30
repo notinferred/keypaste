@@ -32,8 +32,8 @@ internal sealed record ProjectTableActions
     /// <summary>Shows a change made after the project was left on whatever is in view.</summary>
     internal Action ChangedElsewhere { get; init; } = () => { };
 
-    /// <summary>Opens the generator for the field a value is in, or for one no item holds yet, and hands over the value chosen.</summary>
-    internal Action<ProjectLogin?, Action<SecretField>> Generate { get; init; } = (_, _) => { };
+    /// <summary>Opens the generator for the field a value is in, or for one no item holds yet, naming its key and every place it changes, and hands over the value chosen.</summary>
+    internal Action<ProjectLogin?, string, string, Func<SecretField, bool>> Generate { get; init; } = (_, _, _, _) => { };
 
     /// <summary>Opens the import check on text that was pasted.</summary>
     internal Action<string> Import { get; init; } = _ => { };

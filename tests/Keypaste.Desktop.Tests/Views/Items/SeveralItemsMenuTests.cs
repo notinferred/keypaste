@@ -153,7 +153,7 @@ public sealed class SeveralItemsMenuTests
         string[] ofOne =
         [
             Strings.CopyUsername, Strings.CopyPassword, Strings.CopyUrl, Strings.CopyReference, Strings.OpenUrl, Strings.EditFieldsLabel, Strings.Share, Strings.Rotate,
-            Strings.GenerateANewPasswordLabel, Strings.ShowHistory, Strings.AddFieldLabel, Strings.AddAttachmentLabel, Strings.CopyThisRevisionsPassword, Strings.RestoreThisRevision,
+            Strings.ShowHistory, Strings.AddFieldLabel, Strings.AddAttachmentLabel, Strings.CopyThisRevisionsPassword, Strings.RestoreThisRevision,
             .. TemplateChoice.Kept.Where(kind => kind.Label != entries.Detail.KindLabel).Select(kind => kind.Label),
             .. code ? new[] { Strings.CopyTheTOTPCode, Strings.ReplaceTheOneTimeCode, Strings.RemoveTheOneTimeCode } : [Strings.AddOneTimeCode],
         ];

@@ -68,7 +68,7 @@ public sealed class SecretsUntoldTests
         ["an item"] = (kept => Task.FromResult(Item(kept).Window), ["EntriesView.RevealedValue[lines]", "EntriesView.RevealedValue[lines note]", "EntriesView.GeneratedPasswordValue"]),
         ["an earlier version"] = (EarlierVersion, ["EntriesView.RevisionPassword", "EntriesView.RevisionHiddenNotes"]),
         ["a deleted item"] = (Deleted, ["TrashView.RevealedValue[lines]"]),
-        ["the generator"] = (kept => InShell(kept, shell => shell.Shell.OpenGeneratorCommand.Execute(null)), ["GeneratorPopover.GeneratedValue"]),
+        ["the generator"] = (kept => InShell(kept, shell => shell.Shell.OpenGeneratorCommand.Execute(null)), ["GeneratorWindow.GeneratedValue"]),
         ["the generator's history"] = (kept => InShell(kept, shell => shell.Shell.OpenGeneratorHistoryCommand.Execute(null)), ["GeneratorHistoryView.HistoryValue"]),
         ["share with a passphrase typed"] = (kept => Sharing(kept, SharePassphraseChoice.Typed), ["ShareDialogView.TypedPassphrase"]),
         ["share with a passphrase generated"] = (kept => Sharing(kept, SharePassphraseChoice.Generated), ["ShareDialogView.GeneratedPassphrase"]),
@@ -368,7 +368,7 @@ public sealed class SecretsUntoldTests
         shell.Window.Width = 1400;
         open(shell);
         shell.Settle();
-        return Task.FromResult<TopLevel>(shell.Window);
+        return Task.FromResult<TopLevel>(shell.Front);
     }
 
     private static Task<TopLevel> InField(Kept kept, string name) => InShell(kept, shell => shell.OpenField(name));

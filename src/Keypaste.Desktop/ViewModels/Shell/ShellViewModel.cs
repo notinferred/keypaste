@@ -91,7 +91,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         IVaultFilePicker? picker = null,
         Action<string, string?, int?>? openInPlace = null,
         IWebLauncher? web = null,
-        bool isInView = true)
+        bool isInView = true,
+        Generators? generators = null)
     {
         ArgumentNullException.ThrowIfNull(session);
 
@@ -103,6 +104,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Home = home;
         Authority = authority;
         Preferences = preferences ?? new DesktopPreferences(home);
+        Generators = generators ?? new Generators(Preferences);
+        Generators.VaultName = vault => AddsToOneOfSeveralVaults ? SectionOf(vault).Title : null;
+        Generators.PropertyChanged += OnGeneratorChanged;
         SidebarHidden = Preferences.Current.SidebarHidden;
         Tables = TableStates.Read(Preferences.Current.TableSorts);
         _clock = clock ?? TimeProvider.System;
@@ -120,9 +124,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Toasts = new ToastStack(_clock, Post) { IsInView = isInView };
         PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(HasImport) or nameof(HasShare) or nameof(HasReceived) or nameof(HasDiscardPrompt) or nameof(HasGeneratorPopover) or nameof(HasGeneratorHistory))
+            if (e.PropertyName is nameof(HasImport) or nameof(HasShare) or nameof(HasReceived) or nameof(HasDiscardPrompt) or nameof(HasGenerator) or nameof(HasGeneratorHistory))
             {
-                Toasts.IsHeld = HasImport || HasShare || HasReceived || HasDiscardPrompt || HasGeneratorPopover || HasGeneratorHistory;
+                Toasts.IsHeld = HasImport || HasShare || HasReceived || HasDiscardPrompt || HasGenerator || HasGeneratorHistory;
             }
 
             if (e.PropertyName is nameof(SearchPlaceholder) or nameof(SelectedSidebarRow))
@@ -830,6 +834,15 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
+    // Asked in the window the generator stands over, so the generator goes first.
+    partial void OnDiscardPromptChanging(string? value)
+    {
+        if (value is not null)
+        {
+            Generators.Close();
+        }
+    }
+
     /// <summary>What "Discard …?" names while it is asked over the window, or null.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasDiscardPrompt))]
@@ -1185,7 +1198,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 name => OpenEntry(name, itemsVault),
                 new ProjectConnections
                 {
-                    GeneratorPreferences = Preferences,
+                    Generators = Generators,
                     ChangedElsewhere = ShowChangeInView,
                     Files = ProjectFiles ?? new KeptProjectFiles(OpenOf(itemsVault)?.EnvFiles),
                     Say = (said, details, undo) => ShowToast(said, ToastTone.Success, undo, details),
@@ -1446,7 +1459,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         var home = VaultForItems;
         var others = OthersListed(home);
         var inView = ReferenceEquals(home.Session, _session);
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title, namesVault: _itemsVault.IsLocked) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, WidenSearch = () => UnlockedSections.Count > 1 ? () => SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults) : null, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = WithdrawOffer, SavedCopy = ShowSavedCopy, KeepUntilSaved = KeepUntilSaved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title, namesVault: _itemsVault.IsLocked) { Generators = Generators, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, WidenSearch = () => UnlockedSections.Count > 1 ? () => SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults) : null, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = WithdrawOffer, SavedCopy = ShowSavedCopy, KeepUntilSaved = KeepUntilSaved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;
@@ -1716,42 +1729,47 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private HttpMessageHandler ServiceTransport => ServiceTransportOver(Preferences.Internet, ShareTransport);
 
-    /// <summary>Generate password…, as the generator's popover under the title bar's New, over whatever screen is showing.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasGeneratorPopover))]
-    internal partial GeneratorPopoverViewModel? GeneratorPopover { get; private set; }
+    /// <summary>The app's one generator window, which outlives the shell where the app gives it.</summary>
+    internal Generators Generators { get; }
 
-    internal bool HasGeneratorPopover => GeneratorPopover is not null;
+    private GeneratorWindowViewModel? _generator;
+
+    private void OnGeneratorChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => OnPropertyChanged(nameof(HasGenerator));
+
+    /// <summary>Whether the generator is open for the app, which waits behind it.</summary>
+    internal bool HasGenerator => Generators.Shown is { IsOverApp: true };
 
     /// <summary>Whether a place's sheet shows over the window, as the window's panel for them tells.</summary>
     internal bool HasOpenSheet { get; set; }
 
-    /// <summary>Whether New item, Edit, the item pane's question about a type or before a field is deleted, or a form's generator is open, none of them a sheet over the window, which the menus wait behind as they do behind a dialog.</summary>
+    /// <summary>Whether New item, Edit, the item pane's question about a type or before a field is deleted is open, none of them a sheet over the window, which the menus wait behind as they do behind a dialog.</summary>
     internal bool HasOpenForm =>
         EntriesInView is { IsAdding: true }
-        || EntriesInView?.Detail is { IsEditing: true } or { ShowsLoosening: true } or { IsRemovingField: true }
-        || EntriesInView?.NewItem?.GeneratorPopover is not null
-        || EntriesInView?.Detail?.GeneratorPopover is not null
-        || ProjectsInView?.OpenProject?.GeneratorPopover is not null;
+        || EntriesInView?.Detail is { IsEditing: true } or { ShowsLoosening: true } or { IsRemovingField: true };
 
     /// <summary>Whether a dialog, a sheet or a form covers the window, which nothing may move the focus or the page out from under.</summary>
     internal bool IsCovered =>
-        HasImport || HasShare || HasReceived || HasDiscardPrompt || HasGeneratorPopover || HasGeneratorHistory || HasOpenForm || HasOpenSheet || HasHandedPrompt || HasFolderPrompt || HasSmartGroupEditor || IsWaitingForTouch || !CanAskRemoval;
+        HasImport || HasShare || HasReceived || HasDiscardPrompt || HasGenerator || HasGeneratorHistory || HasOpenForm || HasOpenSheet || HasHandedPrompt || HasFolderPrompt || HasSmartGroupEditor || IsWaitingForTouch || !CanAskRemoval;
 
-    [RelayCommand]
+    /// <summary>What Generate's tooltip says: its name and, where it has one, its shortcut, or why the vault keeps no value.</summary>
+    internal string GenerateTip => VaultForItems.Session.Changes.ReadOnlyNote
+        ?? (DrawnSystem.IsMac ? $"{Strings.GeneratePassword}  ⌥⌘G" : Strings.GeneratePassword);
+
+    [RelayCommand(CanExecute = nameof(CanAdd))]
     private void OpenGenerator()
     {
-        if (_disposed || GeneratorPopover is not null)
+        if (_disposed || Generators.IsOpenFor(null))
         {
             return;
         }
 
-        // The vault in view keeps what the popover makes, as it is the one the person is working in.
+        // The vault in view keeps what the window makes, as it is the one the person is working in.
         var vault = ShownSession;
-        GeneratorPopover = new GeneratorPopoverViewModel(Clipboard, value => GeneratorHistoryViewModel.KeepAsync(vault, value, null), CloseGenerator, Preferences, OpenGeneratorHistory);
+        _generator = new GeneratorWindowViewModel(Generators, Clipboard, value => GeneratorHistoryViewModel.KeepAsync(vault, value, null), history: OpenGeneratorHistory) { KeptIn = Generators.VaultName(vault) };
+        Generators.Open(_generator);
     }
 
-    /// <summary>Generate ▾ › History…: the vault's generator history, as a dialog over whatever screen is showing.</summary>
+    /// <summary>File › Generator history…, and History in the generator: the vault's generator history, as a dialog over whatever screen is showing.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasGeneratorHistory))]
     internal partial GeneratorHistoryViewModel? GeneratorHistory { get; private set; }
@@ -1766,20 +1784,13 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             return;
         }
 
-        CloseGenerator();
+        Generators.Close(_generator);
+        Generators.ShowApp?.Invoke();
         GeneratorHistory = new GeneratorHistoryViewModel(ShownSession, Clipboard, CloseGeneratorHistory);
     }
 
     [RelayCommand]
     private void CloseGeneratorHistory() => GeneratorHistory = null;
-
-    [RelayCommand]
-    private void CloseGenerator()
-    {
-        var generator = GeneratorPopover;
-        GeneratorPopover = null;
-        generator?.Dispose();
-    }
 
     /// <summary>A share link opened in keypaste, while its sheet is open, or null.</summary>
     [ObservableProperty]
@@ -1903,7 +1914,16 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// Asks in the receive sheet before <paramref name="leave"/> drops a share whose link will not open again, running
     /// <paramref name="then"/> once the person agrees; false where nothing would be lost, and the caller goes ahead.
     /// </summary>
-    internal bool AsksBeforeDroppingShare(ShareLeave leave, Action then, Action? stayed = null) => Received?.AskBeforeLeaving(leave, then, stayed) == true;
+    internal bool AsksBeforeDroppingShare(ShareLeave leave, Action then, Action? stayed = null)
+    {
+        if (Received is null)
+        {
+            return false;
+        }
+
+        Generators.Close();
+        return Received.AskBeforeLeaving(leave, then, stayed);
+    }
 
     /// <summary>Whether closing the shell now would lose a received share for good, which a lock that cannot ask then says.</summary>
     internal bool DropsShare => Received?.LosesOnClose == true;
@@ -2062,7 +2082,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         return Content is EntriesViewModel entries && entries.IsShowing(name, vault) && !IsCovered;
     }
 
-    /// <summary>Items with <paramref name="name"/> selected and in its edit, the generator open for a new password, as the item's Generate a new password… opens it.</summary>
+    /// <summary>Items with <paramref name="name"/> selected and in its edit, the generator open for a new password, as the item's Rotate opens it.</summary>
     internal void ChangePassword(EntryName name, AppVaultSession vault) => ShowItem(name, vault, changePassword: true);
 
     private void ShowItem(EntryName name, AppVaultSession vault, bool changePassword)
@@ -3052,7 +3072,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         KeepDraft();
         CloseShare();
         CloseReceived();
-        CloseGenerator();
+        Generators.PropertyChanged -= OnGeneratorChanged;
+        Generators.Close();
         CloseGeneratorHistory();
 
         _statusTimer?.Dispose();

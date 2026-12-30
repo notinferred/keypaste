@@ -131,6 +131,8 @@ internal sealed partial class ShellView : UserControl
             _shell.IsNarrow = _width < WindowChrome.RailBelow;
         }
 
+        // With the list and the item stacked, Generate keeps only its icon.
+        this.FindControl<Button>("GenerateButton")!.Classes.Set("icon", _width < WindowChrome.StackBelow);
         PlacePanes();
         CentreSearch();
     }
@@ -898,7 +900,7 @@ internal sealed partial class ShellView : UserControl
         .Where(sheet => sheet.Classes.Contains("sheet") && sheet.IsEffectivelyVisible)
         .Max(sheet => sheet.TranslatePoint(new Point(0, sheet.Bounds.Height), this)?.Y);
 
-    /// <summary>Centres the search on the window, at its width, while the title bar's ends leave room for it; a narrower window gives it the room between them.</summary>
+    /// <summary>Centres the search on the window, narrower where the title bar's ends leave less room; a window that stacks its panes gives it the room between them.</summary>
     private void CentreSearch()
     {
         var title = this.FindControl<Grid>("TitleColumns")!;
@@ -910,10 +912,10 @@ internal sealed partial class ShellView : UserControl
         var trailing = title.Margin.Right + end.Bounds.Width + end.Margin.Right + (WindowChrome.ActionsAtEnd ? actions : 0) + room;
         var side = Math.Max(leading, trailing);
 
-        // At its width at the window's centre where both ends leave room; else in the room between them, as wide as it has.
-        if (Bounds.Width - (2 * side) >= WindowChrome.SearchWidth)
+        // At the window's centre, at its width or the room both ends leave; once the list and the item stack, in all the room between them.
+        if (Bounds.Width - (2 * side) >= WindowChrome.SearchWidth || Bounds.Width >= WindowChrome.StackBelow)
         {
-            search.Width = WindowChrome.SearchWidth + (2 * WindowChrome.SearchRingInset);
+            search.Width = Math.Min(WindowChrome.SearchWidth, Bounds.Width - (2 * side)) + (2 * WindowChrome.SearchRingInset);
             search.Margin = default;
             search.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
         }

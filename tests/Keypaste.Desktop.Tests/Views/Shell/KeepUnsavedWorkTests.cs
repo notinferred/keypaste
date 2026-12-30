@@ -26,7 +26,7 @@ public sealed class KeepUnsavedWorkTests
 
     private static readonly string[] _confirmingForms =
     [
-        "new item", "rotate",
+        "new item",
         "new project",
         "restore revision",
     ];
@@ -135,10 +135,6 @@ public sealed class KeepUnsavedWorkTests
 
         switch (name)
         {
-            case "rotate":
-                pane.RotateCommand.Press();
-                return new Form(() => pane.IsConfirmingRotate, () => { });
-
             case "delete item":
                 entries.DeleteCommand.Press();
                 var deleting = entries;

@@ -14,13 +14,11 @@ namespace Keypaste.Desktop.ViewModels.Generator;
 /// </para>
 /// <para>
 /// <b>It holds no secret.</b> A recipe is settings, so this survives a lock with nothing to clear. How strong a value is
-/// belongs to the value, which the popover estimates; these settings only say what can be generated.
+/// belongs to the value, which the window estimates; these settings only say what can be generated.
 /// </para>
 /// </remarks>
 internal sealed partial class GeneratorViewModel : ObservableObject
 {
-    private const bool _symbolsByDefault = true;
-
     private string _separator = PasswordGenerator.DefaultSeparator.ToString();
 
     // What an item's saved settings ask for that no choice here says, such as the only symbols its site takes. They stay in force and stay saved.
@@ -103,9 +101,6 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         }
     }
 
-    /// <summary>Draws symbols again, as a new generator does, once the item is no longer a database.</summary>
-    internal void TakeBackSymbols() => Symbols = _symbolsByDefault;
-
     /// <summary>Whether to draw words from the list rather than characters from an alphabet.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(UseCharacters), nameof(Error))]
@@ -137,7 +132,7 @@ internal sealed partial class GeneratorViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Error))]
-    internal partial bool Symbols { get; set; } = _symbolsByDefault;
+    internal partial bool Symbols { get; set; } = true;
 
     /// <summary>Whether the characters that read alike, such as 0 and O, are left out.</summary>
     [ObservableProperty]

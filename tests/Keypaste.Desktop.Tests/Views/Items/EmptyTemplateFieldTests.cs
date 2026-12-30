@@ -35,7 +35,7 @@ public sealed class EmptyTemplateFieldTests
         shell.Settle();
         var row = detail.EmptyTemplateRows.Single(field => field.Name == KindFieldNames.Number).Editor!;
         row.GenerateCommand.Press();
-        detail.GeneratorPopover!.UseCommand.Press();
+        detail.Generators.Shown!.UseCommand.Press();
         shell.Settle();
 
         Assert.True(row.Value.IsGenerated);

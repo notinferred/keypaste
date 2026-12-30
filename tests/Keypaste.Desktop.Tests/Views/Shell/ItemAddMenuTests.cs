@@ -18,7 +18,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views.Shell;
 
 /// <summary>
-/// The title bar's New is the one add control: it opens a menu of the common kinds, then Project…, Folder…, Import… and Generate password (⌥⌘G), naming the vault only while several are unlocked (final 310); ⌘N opens the same menu with Login chosen.
+/// The title bar's New is the one add control: it opens a menu of the common kinds, More with the rest, then Project…, Folder… and Import…, naming the vault only while several are unlocked; ⌘N opens the same menu with Login chosen.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class ItemAddMenuTests
@@ -88,7 +88,7 @@ public sealed class ItemAddMenuTests
         drawn.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
         drawn.KeyReleaseQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
         RenderedShell.Drain();
-        Assert.Equal([ItemTemplate.Password], menu.Items.OfType<MenuItem>().Where(item => item.InputGesture == new KeyGesture(Key.Enter)).Select(item => item.CommandParameter));
+        Assert.Equal([ItemTemplate.ApiKey], menu.Items.OfType<MenuItem>().Where(item => item.InputGesture == new KeyGesture(Key.Enter)).Select(item => item.CommandParameter));
 
         drawn.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         drawn.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
@@ -143,22 +143,22 @@ public sealed class ItemAddMenuTests
         Assert.False(heading.Focusable);
         Assert.Equal(Avalonia.Automation.Peers.AutomationControlType.Text, Avalonia.Automation.AutomationProperties.GetControlTypeOverride(heading));
 
-        string[] rest = [Strings.NewMenuProject, Strings.NewMenuFolder, Strings.NewMenuImport, Strings.GeneratePassword];
-        Assert.Equal(["Login", "Password", "Note", "Database", "Card"], TemplateChoice.Common.Select(kind => kind.Label));
-        Assert.Equal(TemplateChoice.Common.Select(kind => kind.Label).Concat(rest), rows.Select(row => row.Header));
+        string[] rest = [Strings.NewMenuProject, Strings.NewMenuFolder, Strings.NewMenuImport];
+        Assert.Equal(["Login", "API key", "Database", "Note"], TemplateChoice.Common.Select(kind => kind.Label));
+        Assert.Equal(TemplateChoice.Common.Select(kind => kind.Label).Append(Strings.MoreKinds).Concat(rest), rows.Select(row => row.Header));
         Assert.All(rows, row => Assert.IsType<KpIcon>(row.Icon));
         Assert.Equal(rows.Select(row => row.Header), Menus.Rows(menu).Where(row => row.IsVisible).Select(row => row.Header));
 
-        // No row carries ⌘N, which opens this menu; Generate password carries ⌥⌘G, as the app's command does.
-        Assert.DoesNotContain(rows, row => row.InputGesture?.Key == Key.N);
-        Assert.All(rows.SkipLast(1).Where(row => !row.IsSelected), row => Assert.Null(row.InputGesture));
-        Assert.Equal(OperatingSystem.IsMacOS() ? new KeyGesture(Key.G, _command | KeyModifiers.Alt) : null, rows[^1].InputGesture);
-        var file = shell.Commands.Menus.Single(group => group.Header == Strings.FileMenu).Entries;
-        Assert.Equal(rows[^1].InputGesture, file.OfType<AppCommand>().Single(command => command.Header == AppCommands.GenerateHeader).Keys is [var generate, ..] ? generate : null);
+        // No row carries ⌘N, which opens this menu, and none generates: that is the title bar's own button.
+        Assert.All(rows.Where(row => !row.IsSelected), row => Assert.Null(row.InputGesture));
 
-        // The other templates stay a click away, in File's New item by kind.
+        // The other kinds are under More.
+        var more = rows.Single(row => row.Name == "MoreKinds").Items.OfType<MenuItem>().ToList();
+        Assert.Equal(["Card", "Password", "Identity", "SSH key", "Server", "Wi-Fi", "Blank item"], more.Select(row => row.Header));
+        Assert.All(more, row => Assert.True(row.Command?.CanExecute(row.CommandParameter)));
+
         Menus.Choose(menu, rows[1]);
-        Assert.Equal(ItemTemplate.Password, items.NewItem!.Template);
+        Assert.Equal(ItemTemplate.ApiKey, items.NewItem!.Template);
         Assert.False(menu.IsOpen);
     });
 

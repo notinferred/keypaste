@@ -607,14 +607,14 @@ public sealed class FilesByDragTests
         var other = AnotherVault(shell.Home, "other.kdbx");
         shell.Shell.OpenGeneratorCommand.Press();
         WindowInput.Drain();
-        Assert.True(shell.Shell.HasGeneratorPopover);
+        Assert.True(shell.Shell.HasGenerator);
 
         shell.Shell.AskOpenHanded(other, () => { });
 
         Assert.False(shell.Shell.HasHandedPrompt);
         Assert.Empty(shell.Shell.Toasts.Shown);
 
-        shell.Shell.GeneratorPopover!.CancelCommand.Press();
+        shell.Shell.Generators.Shown!.CancelCommand.Press();
         Assert.Contains(shell.Shell.Toasts.Shown, toast => toast.Message.Contains("left other.kdbx unopened", StringComparison.Ordinal));
     });
 

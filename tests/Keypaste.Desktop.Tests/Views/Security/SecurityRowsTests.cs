@@ -207,10 +207,10 @@ public sealed class SecurityRowsTests
         var items = Assert.IsType<EntriesViewModel>(shell.Shell.Content);
         Assert.Equal("Mail", items.Selected?.Title);
         Assert.True(items.Detail!.IsEditing);
-        Assert.NotNull(items.Detail.NewPasswordGenerator);
+        Assert.NotNull(items.Detail.Generators.Shown);
         Assert.True(shell.Named<Button>("UseGenerated").IsEffectivelyVisible);
 
-        items.Detail.GeneratorPopover!.CancelCommand.Execute(null);
+        items.Detail.Generators.Shown!.CancelCommand.Execute(null);
         items.Detail.CancelCommand.Execute(null);
         RenderedShell.Drain();
     });

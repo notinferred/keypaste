@@ -62,7 +62,7 @@ A `change` asks to move an item to Trash, mark it expired, or delete it for good
 
 ### Values keypaste doesn't hold
 
-An agent's `ask` for a project's key without a value opens "Add STRIPE_KEY", where you type the value, or let Generate make one, and choose Save or Not now ([the tools](mcp.md#a-value-keypaste-doesnt-hold)). It opens with nothing focused, and Tab goes to the value field first. The agent isn't given the value, and asks for it like any other key's. Where another environment has one, its value is offered too, but never production's and never for production.
+An agent's `ask` for a project's key without a value opens "Add STRIPE_KEY", where you type the value, or make one with Generate, and choose Save or Not now ([the tools](mcp.md#a-value-keypaste-doesnt-hold)). It opens with nothing focused, and Tab goes to the value field first. The agent isn't given the value, and asks for it like any other key's. Where another environment has one, its value is offered too, but never production's and never for production.
 
 ### A value an agent hands over
 

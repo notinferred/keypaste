@@ -42,12 +42,14 @@ internal sealed class Shortcuts : IDisposable
     /// <param name="session">The session <c>Ctrl/Cmd+L</c> locks.</param>
     /// <param name="unlock">The unlock screen, while it is showing.</param>
     /// <param name="shell">The unlocked shell, while it is showing.</param>
+    /// <param name="isInGenerator">Whether the generator's window has the keyboard.</param>
     internal Shortcuts(
         Window window,
         AppVaultSession session,
         Func<UnlockViewModel?> unlock,
-        Func<ShellViewModel?> shell)
-        : this(window, new AppCommands(new AppCommandHost { Session = session, Unlock = unlock, Shell = shell, Window = () => window }))
+        Func<ShellViewModel?> shell,
+        Func<bool>? isInGenerator = null)
+        : this(window, new AppCommands(new AppCommandHost { Session = session, Unlock = unlock, Shell = shell, Window = () => window, IsInGenerator = isInGenerator }))
     {
     }
 

@@ -261,32 +261,6 @@ public sealed class FloatingNoticeTests
         Assert.Empty(shell.Shell.Toasts.Shown);
     });
 
-    [Fact]
-    public Task A_new_item_a_password_cannot_be_made_for_says_so_in_the_floating_notice_and_the_form_keeps_its_place() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-notice-new-item-generator-");
-        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        entries.BeginAddOfKindCommand.Press(ItemTemplate.Login);
-        RenderedShell.Drain();
-        var form = entries.NewItem!;
-        form.Title = "fabrikam";
-        form.Generator.UseWords = true;
-        form.Generator.WordCount = 3;
-        form.GenerateCommand.Execute(null);
-        shell.Frame();
-        var content = Placed(shell, "ContentArea");
-        var rows = Placed(shell, "NewItemRows");
-
-        entries.ConfirmAddCommand.Press();
-        shell.Frame();
-
-        // The rows keep their place under the header: no line in the form says it, and the title's box gains no room under it.
-        Assert.True(entries.IsAdding);
-        Assert.Equal(form.Generator.Error, Assert.Single(shell.Shell.Toasts.Shown).Message);
-        AssertFloats(shell, form.Generator.Error!, content);
-        Assert.Equal(rows, Placed(shell, "NewItemRows"));
-    });
-
     /// <summary>The notice's words show in the toasts at the window's foot and nowhere in the screen, whose content area has not moved.</summary>
     private static void AssertFloats(RenderedShell shell, string said, Rect before)
     {

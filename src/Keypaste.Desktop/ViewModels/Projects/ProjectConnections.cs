@@ -1,5 +1,5 @@
-using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
@@ -7,7 +7,7 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <summary>What the window connects every project it opens to, given when Projects is made, since the first project opens with it.</summary>
 internal sealed record ProjectConnections
 {
-    internal DesktopPreferences? GeneratorPreferences { get; init; }
+    internal Generators Generators { get; init; } = new();
 
     /// <summary>Told when a change is saved, or taken back by that button, after its project was left, so the screen now in view shows it; none tells nobody.</summary>
     internal Action? ChangedElsewhere { get; init; }

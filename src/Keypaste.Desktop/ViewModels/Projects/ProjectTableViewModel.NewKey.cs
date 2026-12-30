@@ -57,12 +57,15 @@ internal sealed partial class ProjectTableViewModel
     {
         if (NewKey is { } adding && !IsSaving)
         {
-            _actions.Generate(null, made =>
+            _actions.Generate(null, adding.Name.Trim(), adding.IsSame ? Strings.AllEnvironments : environment, made =>
             {
-                if (ReferenceEquals(adding, NewKey))
+                if (!ReferenceEquals(adding, NewKey) || IsSaving)
                 {
-                    adding.ValueFor(environment).TakeFrom(made);
+                    return false;
                 }
+
+                adding.ValueFor(environment).TakeFrom(made);
+                return true;
             });
         }
     }

@@ -131,13 +131,9 @@ public sealed class ProjectTableTests
         Menus.Choose(cell.Menu!, Menus.Item(cell.Menu!, "CellGenerate"));
         shell.Settle();
 
-        var popover = Assert.Single(shell.Window.GetVisualDescendants().OfType<Keypaste.Desktop.Views.Generator.GeneratorPopover>());
-        Assert.True(popover.IsVisible);
+        Assert.IsType<Keypaste.Desktop.Views.Generator.GeneratorWindow>(shell.Front);
         Assert.True(shell.Shell.IsCovered, "the app's menus still act behind the generator");
-        var card = shell.Named<Control>("GeneratorCard");
-        var (at, hangs) = (cell.TranslatePoint(new Point(cell.Bounds.Width, cell.Bounds.Height), shell.Window)!.Value, card.TranslatePoint(new Point(card.Bounds.Width, 0), shell.Window)!.Value);
-        Assert.Equal(at.X, hangs.X, 1);
-        Assert.InRange(hangs.Y - at.Y, 0, 8);
+        Assert.Equal(("SESSION_SECRET", true), (shell.Shell.Generators.Shown!.Place!.Name, shell.Shell.Generators.Shown.Place.Detail.EndsWith("staging", StringComparison.Ordinal)));
         Assert.False(table.HasChanges);
 
         shell.Tap(shell.Named<Button>("UseGenerated"));
@@ -189,7 +185,7 @@ public sealed class ProjectTableTests
         shell.Settle();
         Assert.Null(table.Editing);
         Assert.False(table.HasChanges);
-        var made = shell.Shell.ProjectsInView!.OpenProject!.GeneratorPopover!.Reveal();
+        var made = shell.Shell.ProjectsInView!.OpenProject!.Generators.Shown!.Reveal();
         shell.Tap(shell.Named<Button>("UseGenerated"));
         shell.Settle();
 
@@ -236,7 +232,7 @@ public sealed class ProjectTableTests
         Press(shell, PhysicalKey.ArrowDown);
         WindowInput.Enter(shell.Window);
         shell.Settle();
-        Assert.NotNull(shell.Shell.ProjectsInView!.OpenProject!.GeneratorPopover);
+        Assert.NotNull(shell.Shell.ProjectsInView!.OpenProject!.Generators.Shown);
         Assert.Null(table.Editing);
 
         string? Holder() => (shell.Window.FocusManager?.GetFocusedElement() as Control)?.Name;
@@ -563,6 +559,70 @@ public sealed class ProjectTableTests
 
         Assert.Equal(keepsVault ? "made-up-session-dev" : "made-up-new", Core.Projects.ProjectTable.ReadValue(shell.Session.Unlocked!, "shopfront", "SESSION_SECRET", "dev"));
         Assert.Equal(!leaves, table.HasChanges);
+    });
+
+    /// <summary>A question about Lock or Quit is asked in the app's window, so the generator over it goes first and the changes stay.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_question_about_Lock_or_Quit_takes_the_generators_place(bool locks) => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        table.Type("SESSION_SECRET", "dev", "made-up-new");
+        table.Generate(table.Find("STRIPE_SECRET_KEY")!["prod"]);
+        shell.Settle();
+        Assert.NotSame(shell.Window, shell.Front);
+
+        if (locks)
+        {
+            shell.PressCommand(PhysicalKey.L);
+        }
+        else
+        {
+            Assert.True(shell.Shell.AsksBeforeDroppingForm(() => { }));
+        }
+
+        shell.Settle();
+        Assert.Same(shell.Window, shell.Front);
+        Assert.True(shell.Shell.HasDiscardPrompt);
+        Assert.True(shell.Session.IsUnlocked);
+        Assert.Equal(1, table.ChangeCount);
+        Assert.True(shell.Window.FocusManager!.GetFocusedElement() is Visual focused && !shell.Named<Border>("ContentArea").IsVisualAncestorOf(focused), "the keyboard is behind the question");
+    });
+
+    /// <summary>Asked from the generator while the app's window is closed, the question brings that window up.</summary>
+    [Fact]
+    public Task A_question_about_Lock_opens_the_apps_window() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        table.Type("SESSION_SECRET", "dev", "made-up-new");
+        var opened = 0;
+        var commands = new AppCommands(new AppCommandHost { Session = shell.Session, Shell = () => shell.Shell, Unlock = () => null, OpenWindow = () => opened++ });
+        commands.All.Single(command => command.Header == Strings.LockLabel).Run();
+        Assert.Equal((true, 1), (shell.Shell.HasDiscardPrompt, opened));
+    });
+
+    /// <summary>Generate password from the menu bar has no place to fill, whatever the open generator was for.</summary>
+    [Fact]
+    public Task The_menu_bars_Generate_never_keeps_a_projects_place() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        table.Generate(table.Find("STRIPE_SECRET_KEY")!["prod"]);
+        shell.Settle();
+        Assert.True(shell.Shell.Generators.Shown!.Uses);
+
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        shell.Settle();
+
+        var alone = shell.Shell.Generators.Shown!;
+        Assert.Equal((false, false), (alone.Uses, alone.HasPlace));
+        WindowInput.Enter(shell.Front);
+        shell.Settle();
+        Assert.False(table.HasChanges);
+
+        // Pressed again, it comes forward with the same value.
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        Assert.Same(alone, shell.Shell.Generators.Shown);
     });
 
     [Fact]

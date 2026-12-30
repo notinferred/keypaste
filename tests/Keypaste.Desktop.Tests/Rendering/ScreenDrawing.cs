@@ -43,6 +43,7 @@ using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.Theme.Controls;
 using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Search;
@@ -53,6 +54,7 @@ using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Suggestions;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Generator;
 using Keypaste.Desktop.Views.Search;
 using Keypaste.Desktop.Views.Security;
 using Keypaste.Desktop.Views.Settings;
@@ -1560,14 +1562,14 @@ internal static partial class ScreenDrawing
         entries.NewItem.Username = string.Empty;
 
         window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "NewEntryGenerate" && button.IsEffectivelyVisible).Focus();
-        entries.NewItem!.OpenGeneratorCommand.Execute(null);
-        LetThePopoverSettle();
-        Save(window, output, "13f-secrets-new-generator");
-        window.Width = 720 * InterfaceZoom.Factor;
-        Save(window, output, "13g-secrets-new-generator-720");
-        window.Width = newItemWidth;
-        entries.NewItem.CloseGeneratorCommand.Execute(null);
-        LetThePopoverSettle();
+        using (var generator = new GeneratorWindows(entries.Generators, () => null))
+        {
+            entries.NewItem!.OpenGeneratorCommand.Execute(null);
+            Save(generator.Window!, output, "13f-secrets-new-generator");
+            entries.Generators.Close();
+        }
+
+        WindowInput.Drain();
 
         // A login with one custom field added, as the target draws it.
         entries.NewItem.AddFieldCommand.Execute(null);
@@ -1688,10 +1690,6 @@ internal static partial class ScreenDrawing
 
         window.Width = _width;
         window.Height = _height;
-        entries.Detail!.RotateCommand.Press();
-        Save(window, output, "17-secrets-rotate");
-        entries.Detail.CancelRotateCommand.Press();
-
         entries.DeleteCommand.Press();
         WindowInput.Drain();
         Assert.True(entries.OffersRestore, "the delete's notice offers no Restore");
@@ -1757,41 +1755,41 @@ internal static partial class ScreenDrawing
 
         // Generate on the saved password opens Edit with the popover at its Generate: a ready password, its settings, a passphrase and More.
         entries.Detail.GeneratePasswordCommand.Press();
-        entries.Detail.CloseGeneratorCommand.Press();
+        entries.Detail.Generators.Close();
         WindowInput.Drain();
         window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ReplacementPasswordGenerate" && button.IsEffectivelyVisible).Focus();
+        using var generators = new GeneratorWindows(shell.Generators, () => null);
         entries.Detail.OpenGeneratorCommand.Press();
-        LetThePopoverSettle();
-        Save(window, output, "20b-secrets-edit-generated");
-        var popover = entries.Detail.GeneratorPopover!;
-        popover.OpenSettingsCommand.Press();
-        Save(window, output, "20g-generator-settings");
-        popover.OpenMoreCommand.Press();
+        Save(generators.Window!, output, "20b-secrets-edit-generated");
+        var popover = entries.Detail.Generators.Shown!;
         popover.Generator.UseWords = true;
         popover.Generator.Capitalize = true;
-        Save(window, output, "20e-generator-passphrase");
+        Save(generators.Window!, output, "20e-generator-passphrase");
         popover.Generator.UseWords = false;
         popover.Generator.AvoidsLookalikes = true;
-        Save(window, output, "20f-generator-more");
+        Save(generators.Window!, output, "20f-generator-lookalikes");
 
         // Settings nothing meets: the reason, and no value to use.
         var (uppercase, lowercase, digits, symbols) = (popover.Generator.Uppercase, popover.Generator.Lowercase, popover.Generator.Digits, popover.Generator.Symbols);
         popover.Generator.Uppercase = popover.Generator.Lowercase = popover.Generator.Digits = popover.Generator.Symbols = false;
         Assert.NotNull(popover.Generator.Error);
-        Save(window, output, "20g-generator-nothing-chosen");
+        Save(generators.Window!, output, "20g-generator-nothing-chosen");
         (popover.Generator.Uppercase, popover.Generator.Lowercase, popover.Generator.Digits, popover.Generator.Symbols) = (uppercase, lowercase, digits, symbols);
         popover.UseCommand.Press();
-        LetThePopoverSettle();
+        WindowInput.Drain();
         entries.Detail.SaveCommand.Press();
         Save(window, output, "20h-details-generated-passwords");
 
-        shell.OpenGeneratorCommand.Press();
-        LetThePopoverSettle();
         Save(window, output, "13b-secrets-generate");
-        shell.GeneratorPopover!.Generator.UseWords = true;
-        Save(window, output, "13c-secrets-generate-words");
-        shell.CloseGeneratorCommand.Press();
-        LetThePopoverSettle();
+        shell.OpenGeneratorCommand.Press();
+        Save(generators.Window!, output, "13b-secrets-generator-20");
+        shell.Generators.Shown!.Generator.Length = GeneratorViewModel.MaximumLength;
+        Save(generators.Window!, output, "13b-secrets-generator-256");
+        shell.Generators.Shown.Generator.Length = PasswordGenerator.DefaultLength;
+        shell.Generators.Shown!.Generator.UseWords = true;
+        Save(generators.Window!, output, "13c-secrets-generate-words");
+        shell.Generators.Close();
+        WindowInput.Drain();
 
         shell.OpenGeneratorHistoryCommand.Press();
         Save(window, output, "13d-generator-history");
@@ -3290,15 +3288,6 @@ internal static partial class ScreenDrawing
         value.Copy();
         WindowInput.Drain();
         LetTheToastFadeIn();
-    }
-
-    /// <summary>The generator popover enters over 150 ms and leaves over 100 ms of the render clock's real time, as the toast fades in, so a frame waits it out.</summary>
-    private static void LetThePopoverSettle()
-    {
-        WindowInput.Drain();
-        Thread.Sleep(TimeSpan.FromMilliseconds(200));
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        WindowInput.Drain();
     }
 
     /// <summary>The clipboard toast's fade runs on the render clock's real time, which forced ticks barely move, so its frame waits it out.</summary>

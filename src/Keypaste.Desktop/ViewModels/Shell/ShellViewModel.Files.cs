@@ -144,7 +144,7 @@ internal sealed partial class ShellViewModel
     }
 
     private bool TakesNoFile =>
-        _disposed || HasImport || HasDiscardPrompt || HasHandedPrompt || HasShare || HasGeneratorPopover || HasGeneratorHistory || IsWaitingForTouch || Authority?.IsAsking == true;
+        _disposed || HasImport || HasDiscardPrompt || HasHandedPrompt || HasShare || HasGenerator || HasGeneratorHistory || IsWaitingForTouch || Authority?.IsAsking == true;
 
     private static string Shown(string text) => DisplayTextSanitizer.Sanitize(text).Text;
 

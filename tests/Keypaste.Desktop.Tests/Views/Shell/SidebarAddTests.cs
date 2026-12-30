@@ -40,19 +40,19 @@ public sealed class SidebarAddTests
         Assert.Equal(Strings.NewLabel, AutomationProperties.GetName(shell.Named<Button>(_newName)));
 
         var (menu, _) = shell.OpenMenu(_newName);
-        Menus.Choose(menu, menu.Items.OfType<MenuItem>().First(row => row.IsVisible && Equals(row.CommandParameter, ItemTemplate.Card)));
+        Menus.Choose(menu, menu.Items.OfType<MenuItem>().First(row => row.IsVisible && Equals(row.CommandParameter, ItemTemplate.Note)));
         RenderedShell.Drain();
 
         var form = Assert.IsType<EntriesViewModel>(shell.Shell.Content).NewItem;
-        Assert.Equal(ItemTemplate.Card, form?.Template);
+        Assert.Equal(ItemTemplate.Note, form?.Template);
     });
 
-    /// <summary>The search keeps its width at the window's centre as the window narrows to the breakpoints, where macOS's title bar leaves it room.</summary>
+    /// <summary>The search keeps to the window's centre as the window narrows to the breakpoints, giving up width to Generate, New and Lock.</summary>
     [Theory]
-    [InlineData(1280)]
-    [InlineData(1100)]
-    [InlineData(860)]
-    public Task The_search_stays_centred_on_the_window_as_it_narrows(int width) => HeadlessSession.On(() =>
+    [InlineData(1280, true)]
+    [InlineData(1100, true)]
+    [InlineData(860, false)]
+    public Task The_search_stays_centred_on_the_window_as_it_narrows(int width, bool isWhole) => HeadlessSession.On(() =>
     {
         var was = DrawnSystem.Current;
         DrawnSystem.Current = DesktopSystem.MacOS;
@@ -66,7 +66,8 @@ public sealed class SidebarAddTests
 
             var field = shell.Named<SearchField>("TitleSearch");
             var left = field.TranslatePoint(default, shell.Window)!.Value.X;
-            Assert.Equal(WindowChrome.SearchWidth, field.Bounds.Width, 0.5);
+            Assert.InRange(field.Bounds.Width, isWhole ? WindowChrome.SearchWidth - 0.5 : 300, WindowChrome.SearchWidth + 0.5);
+            Assert.Equal(!isWhole, field.Bounds.Width < WindowChrome.SearchWidth - 0.5);
             Assert.Equal(width / 2.0, left + (field.Bounds.Width / 2), 0.5);
         }
         finally
@@ -142,7 +143,9 @@ public sealed class SidebarAddTests
             var search = shell.Named<SearchBarView>("SearchBar");
             var newButton = shell.Named<Button>(_newName);
             var lockButton = shell.Named<Button>(_lockName);
-            Assert.Equal(WindowChrome.BarPad, Left(newButton), 0.5);
+            var generate = shell.Named<Button>("GenerateButton");
+            Assert.Equal(WindowChrome.BarPad, Left(generate), 0.5);
+            Assert.True(Left(generate) < Left(newButton), "Generate comes before New");
             Assert.True(Left(newButton) < Left(lockButton) && Left(lockButton) + lockButton.Bounds.Width < Left(search), "New and Lock are not at the bar's left");
             Assert.Equal(640, Left(search) + (search.Bounds.Width / 2), 0.5);
 
@@ -164,6 +167,25 @@ public sealed class SidebarAddTests
             InterfaceZoom.ActualSize();
             DrawnSystem.Current = was;
         }
+    });
+
+    /// <summary>Generate says its word while there is room and keeps its icon once the list and the item stack, always under its whole name.</summary>
+    [Fact]
+    public Task Generate_shrinks_to_its_icon_in_a_narrow_window() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-title-bar-generate-");
+        shell.Window.Width = 1280;
+        shell.Settle();
+        var generate = shell.Named<Button>("GenerateButton");
+        var word = generate.GetVisualDescendants().OfType<TextBlock>().Single();
+        Assert.Equal((Strings.Generate, true), (word.Text, word.IsEffectivelyVisible));
+        Assert.StartsWith(Strings.GeneratePassword, (string)ToolTip.GetTip(generate)!, StringComparison.Ordinal);
+
+        shell.Window.Width = WindowChrome.StackBelow - 1;
+        shell.Settle();
+        Assert.False(word.IsEffectivelyVisible);
+        Assert.Equal(new Size(30, 30), generate.Bounds.Size);
+        Assert.Equal(Strings.GeneratePassword, AutomationProperties.GetName(generate));
     });
 
     [Fact]
@@ -190,7 +212,7 @@ public sealed class SidebarAddTests
         Assert.False(projects.IsAdding);
     });
 
-    /// <summary>What the removed toolbar held stays in reach: New's Project…, Folder…, Import… and Generate password, each the File menu's own command.</summary>
+    /// <summary>What the removed toolbar held stays in reach: New's Project…, Folder… and Import… and the title bar's Generate, each the File menu's own command.</summary>
     [Fact]
     public Task News_menu_holds_project_folder_import_and_the_generator() => HeadlessSession.On(() =>
     {
@@ -206,10 +228,9 @@ public sealed class SidebarAddTests
         shell.Shell.FolderPrompt!.CancelCommand.Execute(null);
         RenderedShell.Drain();
 
-        (menu, _) = shell.OpenMenu(_newName);
-        Menus.Choose(menu, Menus.Item(menu, "Generate"));
+        shell.Tap(shell.Named<Button>("GenerateButton"));
         RenderedShell.Drain();
-        Assert.True(shell.Shell.HasGeneratorPopover);
+        Assert.True(shell.Shell.HasGenerator);
     });
 
     [Fact]

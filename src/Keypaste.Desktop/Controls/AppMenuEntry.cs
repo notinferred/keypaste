@@ -37,6 +37,9 @@ internal sealed record AppCommand(string Header, IReadOnlyList<KeyGesture> Keys,
     /// <summary>Whether holding its chord down runs it once, since each repeat would change the vault again.</summary>
     internal bool OncePerPress { get; init; }
 
+    /// <summary>Whether it waits because the generator is in front, whose keys are its own.</summary>
+    internal Func<bool>? Waits { get; set; }
+
     /// <summary>The chord its menu item shows, if any.</summary>
     internal KeyGesture? Shown => Keys.Count > 0 ? Keys[0] : null;
 
@@ -63,8 +66,10 @@ internal sealed record AppCommand(string Header, IReadOnlyList<KeyGesture> Keys,
 
     /// <summary>Whether a chord of <paramref name="key"/> with exactly <paramref name="modifiers"/> runs it now.</summary>
     internal bool RunsOnChord(Key key, KeyModifiers modifiers) =>
-        Keys.Any(chord => chord.Key == key && chord.KeyModifiers == modifiers) && (ChordCanRun ?? CanRun)();
+        Keys.Any(chord => chord.Key == key && chord.KeyModifiers == modifiers) && (ChordCanRun ?? CanRun)() && !IsWaiting;
 
     /// <summary>A command for its menu item, on exactly while it can run.</summary>
-    internal RelayCommand MenuCommand() => new(Run, CanRun);
+    internal RelayCommand MenuCommand() => new(Run, () => CanRun() && !IsWaiting);
+
+    private bool IsWaiting => Waits?.Invoke() == true;
 }

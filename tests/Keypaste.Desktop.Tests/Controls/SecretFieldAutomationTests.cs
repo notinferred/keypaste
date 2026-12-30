@@ -468,7 +468,6 @@ public sealed class SecretFieldAutomationTests
         internal void BeginAdd()
         {
             var form = NewItemForm.Open(Model);
-            form.GeneratePassword = false;
             Drain();
         }
 

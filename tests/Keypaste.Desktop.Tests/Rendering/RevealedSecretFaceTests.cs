@@ -59,7 +59,7 @@ public sealed class RevealedSecretFaceTests
         shell.Shell.OpenGeneratorCommand.Execute(null);
         shell.Settle();
         Check("the generator", secrets: 1, named: "GeneratedValue");
-        shell.Shell.CloseGeneratorCommand.Execute(null);
+        shell.Shell.Generators.Close();
 
         shell.Shell.OpenGeneratorHistoryCommand.Execute(null);
         shell.Settle();
@@ -76,7 +76,7 @@ public sealed class RevealedSecretFaceTests
 
         void Check(string where, int secrets, int notes = 0, string? named = null)
         {
-            var cells = shell.Window.GetVisualDescendants().OfType<RevealedValue>().Where(cell => cell.IsEffectivelyVisible && cell.Source is not null && (named is null || cell.Name == named)).ToList();
+            var cells = shell.Front.GetVisualDescendants().OfType<RevealedValue>().Where(cell => cell.IsEffectivelyVisible && cell.Source is not null && (named is null || cell.Name == named)).ToList();
             var shown = new List<(bool Note, string Face)>();
 
             foreach (var cell in cells)

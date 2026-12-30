@@ -163,8 +163,9 @@ public sealed class HistoryDroppedTests
         using var shell = TooLarge();
         var detail = shell.OpenPane();
 
-        detail.RotateCommand.Press();
-        detail.ConfirmRotateCommand.Press();
+        detail.GeneratePasswordCommand.Press();
+        detail.Generators.Shown!.UseCommand.Press();
+        detail.SaveCommand.Press();
         shell.Settle();
 
         Assert.Equal(HistoryWords.NotKept, Assert.Single(shell.Shell.Toasts.Shown).Message);

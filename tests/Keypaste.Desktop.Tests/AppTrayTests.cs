@@ -19,6 +19,7 @@ public sealed class AppTrayTests
         var generated = 0;
         var settings = 0;
         var unlocked = true;
+        var canGenerate = true;
         var quit = false;
 
         using var tray = new AppTray(
@@ -27,6 +28,7 @@ public sealed class AppTrayTests
             () => generated++,
             () => unlocked = false,
             () => unlocked,
+            () => canGenerate,
             () => settings++,
             () => quit = true,
             () => AppTray.Status(unlocked ? ["Personal"] : []),
@@ -37,6 +39,12 @@ public sealed class AppTrayTests
         Assert.Equal(["Personal unlocked", "-", AppTray.OpenHeader, AppTray.GenerateHeader, AppTray.LockHeader, "-", AppTray.SettingsHeader, "-", AppTray.QuitHeader], rows);
         Assert.False(items["Personal unlocked"].IsEnabled, "the status row answers a click");
         Assert.True(items[AppTray.LockHeader].IsEnabled);
+        Assert.True(items[AppTray.GenerateHeader].IsEnabled);
+
+        // A vault that can't be changed keeps no value, so none is offered.
+        canGenerate = false;
+        tray.Refresh();
+        Assert.False(items[AppTray.GenerateHeader].IsEnabled);
 
         items[AppTray.LockHeader].Command!.Press();
         tray.Refresh();
@@ -74,7 +82,7 @@ public sealed class AppTrayTests
     public Task The_icon_is_listed_on_the_application_from_its_first_showing_until_disposed() => HeadlessSession.On(() =>
     {
         var application = Application.Current!;
-        var tray = new AppTray(application, () => { }, () => { }, () => { }, () => false, () => { }, () => { }, () => "Locked", () => 0);
+        var tray = new AppTray(application, () => { }, () => { }, () => { }, () => false, () => true, () => { }, () => { }, () => "Locked", () => 0);
 
         tray.Show(false);
         Assert.Null(tray.Icon);
@@ -95,7 +103,7 @@ public sealed class AppTrayTests
     [Fact]
     public Task The_icon_takes_the_ink_the_tray_asks_for() => HeadlessSession.On(() =>
     {
-        using var tray = new AppTray(Application.Current!, () => { }, () => { }, () => { }, () => false, () => { }, () => { }, () => "Locked", () => 0);
+        using var tray = new AppTray(Application.Current!, () => { }, () => { }, () => { }, () => false, () => true, () => { }, () => { }, () => "Locked", () => 0);
         tray.Show(true);
         var light = tray.Icon!.Icon;
 
@@ -115,7 +123,7 @@ public sealed class AppTrayTests
     public Task The_requests_waiting_are_counted_on_the_icon_until_none_waits() => HeadlessSession.On(() =>
     {
         var waiting = 0;
-        using var tray = new AppTray(Application.Current!, () => { }, () => { }, () => { }, () => true, () => { }, () => { }, () => "Personal unlocked", () => waiting);
+        using var tray = new AppTray(Application.Current!, () => { }, () => { }, () => { }, () => true, () => true, () => { }, () => { }, () => "Personal unlocked", () => waiting);
         tray.Show(true);
         var state = tray.Menu.Items.OfType<NativeMenuItem>().First();
         var plain = tray.Icon!.Icon;
@@ -142,7 +150,7 @@ public sealed class AppTrayTests
     [Fact]
     public Task An_icon_shown_while_requests_wait_carries_their_number() => HeadlessSession.On(() =>
     {
-        using var tray = new AppTray(Application.Current!, () => { }, () => { }, () => { }, () => true, () => { }, () => { }, () => "Personal unlocked", () => 2);
+        using var tray = new AppTray(Application.Current!, () => { }, () => { }, () => { }, () => true, () => true, () => { }, () => { }, () => "Personal unlocked", () => 2);
         tray.Show(true);
         Assert.Equal("keypaste, 2 requests waiting", tray.Icon!.ToolTipText);
     });

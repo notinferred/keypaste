@@ -54,6 +54,9 @@ internal sealed class AppCommandHost
 
     internal Action? OpenWindow { get; init; }
 
+    /// <summary>Whether the generator's window has the keyboard, which leaves the app only Lock and Quit.</summary>
+    internal Func<bool>? IsInGenerator { get; init; }
+
     /// <summary>Brings keypaste in front of the app in use, for what the person picks while another app has the keyboard.</summary>
     internal Action? ComeForward { get; init; }
 
@@ -176,7 +179,10 @@ internal sealed class AppCommands : IShellMenus
                 // A received share that will not open again, and changes not saved, are asked about first.
                 if (host.Shell() is { } shell)
                 {
-                    shell.LockAtPersonsAct(Lock);
+                    if (shell.LockAtPersonsAct(Lock))
+                    {
+                        host.OpenWindow?.Invoke();
+                    }
                 }
                 else
                 {
@@ -194,8 +200,8 @@ internal sealed class AppCommands : IShellMenus
             Folder(Strings.NewItemByKind, [.. TemplateChoice.All.Select(kind => new AppCommand(kind.MenuLabel, [], () => Unmodal() is { CanAdd: true }, () => Unmodal()?.NewItemOfKindCommand.Press(kind.Template)))]),
             newProject,
             Routed(Strings.NewFolderLabel, Unmodal, shell => shell.NewFolderCommand),
-            // ⌥⌘G on macOS, as New's menu and the tray name it; elsewhere none, since Windows reports AltGr as Ctrl+Alt.
-            new AppCommand(GenerateHeader, Mac ? Chord(Key.G, KeyModifiers.Alt) : [], () => Unmodal() is not null, () => Unmodal()?.OpenGeneratorCommand.Press()),
+            // ⌥⌘G on macOS, as Generate's tooltip and the tray name it; elsewhere none, since Windows reports AltGr as Ctrl+Alt.
+            new AppCommand(GenerateHeader, Mac ? Chord(Key.G, KeyModifiers.Alt) : [], () => Unmodal() is { CanAdd: true }, () => Unmodal()?.OpenGeneratorCommand.Press()),
             new AppCommand(Strings.GeneratorHistoryMenuLabel, [], () => Unmodal() is not null, () => Unmodal()?.OpenGeneratorHistoryCommand.Press()),
             _line,
             _openVault,
@@ -322,8 +328,7 @@ internal sealed class AppCommands : IShellMenus
         var copyUrl = Routed(Strings.CopyUrl, OnlyItem, detail => detail.CopyUrlCommand) with { Icon = "globe" };
         var copyReference = Routed(Strings.CopyReference, OnlyItem, detail => detail.CopyReferenceCommand) with { Icon = "link" };
         var openUrl = Routed(Strings.OpenUrl, OnlyItem, detail => detail.OpenUrlCommand);
-        var rotate = Routed(Strings.Rotate, OnlyItem, detail => detail.RotateCommand);
-        var generatePassword = Routed(Strings.GenerateANewPasswordLabel, OnlyItem, detail => detail.GeneratePasswordCommand);
+        var rotate = Routed(Strings.Rotate, OnlyItem, detail => detail.GeneratePasswordCommand);
         var addTotp = Routed(Strings.AddOneTimeCode, () => OnlyItemOutOfEdit() is { CanAddTotp: true } detail ? detail : null, detail => detail.BeginSetTotpCommand);
         var replaceTotp = Routed(Strings.ReplaceTheOneTimeCode, () => OnlyItemOutOfEdit() is { CanAddTotp: false } detail ? detail : null, detail => detail.BeginSetTotpCommand);
         var removeTotp = Routed(Strings.RemoveTheOneTimeCode, OnlyItemOutOfEdit, detail => detail.BeginRemoveTotpCommand);
@@ -445,7 +450,7 @@ internal sealed class AppCommands : IShellMenus
         var item = new AppMenuGroup(Strings.ItemMenu,
         [
             FromSearch(copyUsername, SearchCopy.Username), FromSearch(copyPassword, SearchCopy.Password), FromSearch(copyTotp, SearchCopy.OneTimeCode), copyUrl, copyReference, openUrl, _line,
-            editFields, changeKind, duplicate, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line,
+            editFields, changeKind, duplicate, share, rotate, addTotp, replaceTotp, removeTotp, history, _line,
             addField, addAttachment,
             FolderOfOnlyItem(Strings.Field, copyField, generateField, pasteKey, importKey, typePopover, _line, removeField),
             FolderOfOnlyItem(Strings.Attachment, saveAttachment, replaceAttachment, _line, removeAttachment),
@@ -480,6 +485,11 @@ internal sealed class AppCommands : IShellMenus
             lockNow,
             new AppCommand(_openVault.Header, [], CanOpenVault, OpenVaultFromDock),
         ];
+
+        foreach (var held in All.Where(entry => entry != lockNow && entry != quit))
+        {
+            held.Waits = host.IsInGenerator;
+        }
     }
 
     /// <summary>The search shortcut's and Search…'s: Items with an empty search holding the keyboard, unless a dialog holds the window.</summary>

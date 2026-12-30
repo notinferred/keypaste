@@ -281,15 +281,25 @@ internal sealed partial class ProjectTableViewModel
         EndEdit();
         var (key, environment) = (cell.Row.Name, cell.Environment);
 
-        // Keeping the value in the generator's history saves the vault, which can have the table read again under the generator.
-        _actions.Generate(PlaceOf(cell), made =>
+        var (place, changes) = (PlaceOf(cell), ChangedBy(cell));
+
+        // The table can be read again under the generator, so the cell is found again and must still be the place that was named.
+        _actions.Generate(place, key, changes, made =>
         {
-            if (Find(key)?[environment] is { TakesValues: true } now && !IsSaving)
+            if (Find(key)?[environment] is not { TakesValues: true } now || IsSaving
+                || !(place?.IsSameField(PlaceOf(now)) ?? PlaceOf(now) is null) || ChangedBy(now) != changes)
             {
-                Give(now, made);
+                return false;
             }
+
+            Give(now, made);
+            return true;
         });
     }
+
+    /// <summary>What a new value for a cell changes: its environment, and with a login's value the login and each other place that uses it.</summary>
+    private string ChangedBy(TableCell cell) =>
+        cell.HasValue && cell.Login is { } login ? $"{cell.ShownEnvironment} · {UseText.ChangesToo(PlacesOf(login, cell))}" : cell.ShownEnvironment;
 
     /// <summary>The item's field a cell's value is in, or null where no one item holds it.</summary>
     private static ProjectLogin? PlaceOf(TableCell cell) =>

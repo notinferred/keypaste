@@ -330,7 +330,6 @@ public sealed class ItemKindTests : IDisposable
 
         Assert.Equal(ItemTemplate.Database, form.Template);
         Assert.Equal(("PostgreSQL", "DB.acme.internal", string.Empty), (form.Engine?.Name, form.Host, form.Username));
-        Assert.False(form.GeneratePassword);
         Assert.False(form.Password.HasValue);
         Assert.Equal(
             [("Port", "5432"), ("Database", "billing")],
@@ -432,12 +431,20 @@ public sealed class ItemKindTests : IDisposable
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_db);
-        Assert.False(detail.Generator.Symbols);
+        Assert.False(Offered());
 
         detail.ChangeKindCommand.Press(TemplateChoice.Of(ItemTemplate.Login));
 
         Assert.Equal(EntryKind.Login, detail.Kind);
-        Assert.True(detail.Generator.Symbols);
+        Assert.True(Offered());
+
+        bool Offered()
+        {
+            detail.GeneratePasswordCommand.Press();
+            var symbols = detail.Generators.Shown!.Generator.Symbols;
+            detail.CancelCommand.Press();
+            return symbols;
+        }
     }
 
     private const string _pasted = "rediss://default:old-pw@cache.example.com:6380/0";

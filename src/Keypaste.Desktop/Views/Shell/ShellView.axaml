@@ -151,7 +151,7 @@
 
     <Grid RowDefinitions="Auto,*,Auto">
 
-      <!-- The title bar: draggable everywhere but its controls. The search sits at the window's centre; New and Lock at the right on macOS, at the left elsewhere. -->
+      <!-- The title bar: draggable everywhere but its controls. The search sits at the window's centre; Generate, New and Lock at the right on macOS, at the left elsewhere. -->
       <Border Grid.Row="0"
               Name="TitleBar"
               Classes="title-bar"
@@ -168,8 +168,16 @@
             <!-- The idle warning's first line, said once as the warning comes, while the ticking text stays quiet. -->
             <Border Grid.Column="1" ctl:Announcer.Says="{Binding CountdownAnnouncement}" />
 
-            <!-- New and Lock: the first column on Windows and Linux, the last on macOS (WindowChrome.ActionsAtStart). -->
+            <!-- Generate, New and Lock: the first column on Windows and Linux, the last on macOS (WindowChrome.ActionsAtStart). -->
             <StackPanel Grid.Column="0" Name="TitleActions" Classes="title-actions" IsVisible="{Binding ShowsVaultActions}">
+              <Button Name="GenerateButton" Classes="outline" WindowDecorationProperties.ElementRole="User"
+                      Command="{Binding OpenGeneratorCommand}"
+                      ToolTip.Tip="{Binding GenerateTip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{x:Static res:Strings.GeneratePassword}">
+                <StackPanel Classes="icon-words">
+                  <ctl:KpIcon Icon="wand-2" />
+                  <TextBlock Text="{x:Static res:Strings.Generate}" />
+                </StackPanel>
+              </Button>
               <Button Name="NewButton" Classes="primary" WindowDecorationProperties.ElementRole="User"
                       IsEnabled="{Binding CanAdd}" ToolTip.Tip="{Binding NewTip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{x:Static res:Strings.NewLabel}">
                 <StackPanel Classes="icon-words">
@@ -608,20 +616,10 @@
       </ctl:SheetBackdrop.View>
     </ctl:SheetBackdrop>
 
-    <!-- The one generator's popover: on its own from Generate ▾, or at a field of New item, the open item or a project. -->
-    <!-- Its DataContext is its own choice of the four, so each reads the shell's. -->
-    <gen:GeneratorPopover>
-      <gen:GeneratorPopover.DataContext>
-        <MultiBinding Converter="{x:Static shell:FirstOpen.Generator}">
-          <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).GeneratorPopover" />
-          <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).EntriesInView.NewItem.GeneratorPopover" />
-          <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).EntriesInView.Detail.GeneratorPopover" />
-          <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ProjectsInView.OpenProject.GeneratorPopover" />
-        </MultiBinding>
-      </gen:GeneratorPopover.DataContext>
-    </gen:GeneratorPopover>
+    <!-- The app waits behind the generator's window. -->
+    <Border Name="GeneratorShade" Classes="backdrop" IsVisible="{Binding HasGenerator}" />
 
-    <!-- Generate ▾ › History…: the vault's generator history, modal over the whole window. -->
+    <!-- The generator's History: the vault's generator history, modal over the whole window. -->
     <Border Classes="backdrop" IsVisible="{Binding HasGeneratorHistory}">
       <gen:GeneratorHistoryView DataContext="{Binding GeneratorHistory}" />
     </Border>

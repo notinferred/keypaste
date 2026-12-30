@@ -5,7 +5,6 @@ using Keypaste.Core.Ownership;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Navigation;
-using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -45,7 +44,6 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// </remarks>
 internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSource, IItemForm, ICountsCopies
 {
-    private SecretField? _generatedInto;
 
     // The settings the popover last made the new password by, which Save remembers on the item whatever another field was given since.
     private SecretRecipe? _passwordRecipe;
@@ -55,7 +53,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     // Set by Dispose, so a save that ends after the pane closed changes nothing on it.
     private bool _disposed;
-    private GeneratorPopoverViewModel? _generatorPopover;
+    private GeneratorWindowViewModel? _generator;
     private readonly AppVaultSession _session;
     private readonly string? _vaultKey;
     private readonly SessionLifetime? _unlock;
@@ -108,9 +106,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         CopyReferenceCommand = new AsyncRelayCommand(CopyReferenceAsync, () => Reference is not null);
         CopyUrlCommand = new AsyncRelayCommand(CopyUrlAsync, () => Url.Length > 0);
         SaveCommand = new AsyncRelayCommand(SaveEditAsync, () => IsEditing && !IsSaving);
-        RotateCommand = Changes.Command(() => IsConfirmingRotate = true, () => HasPassword && !IsConfirmingRotate && !IsEditing);
-        ConfirmRotateCommand = new AsyncRelayCommand(ConfirmRotateAsync, () => IsConfirmingRotate);
-        CancelRotateCommand = new RelayCommand(() => IsConfirmingRotate = false, () => IsConfirmingRotate);
         BeginAddFieldCommand = Changes.Command(() => LeavingFieldForm(() =>
         {
             if (OpenEdit())
@@ -118,19 +113,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
                 AddEditedField();
             }
         }));
-        GenerateIntoCommand = new RelayCommand<SecretField>(GenerateInto);
-        OpenGeneratorCommand = new RelayCommand(() => OpenGeneratorFor(NewPassword), () => IsEditing);
-        OpenFieldGeneratorCommand = new RelayCommand<SecretField>(field => OpenGeneratorFor(field));
-        CloseGeneratorCommand = new RelayCommand(CloseGenerator);
+        OpenGeneratorCommand = new RelayCommand(() => OpenGeneratorFor(NewPassword, endsEdit: false), () => IsEditing);
+        OpenFieldGeneratorCommand = new RelayCommand<SecretField>(field => OpenGeneratorFor(field, endsEdit: false));
         GeneratePasswordCommand = Changes.Command(GeneratePassword, () => HasPassword);
-        // While the panel is open, its Apply is what changes these choices, and the value it hands over is the one shown.
-        Generator.PropertyChanged += (_, _) =>
-        {
-            if (_generatorPopover is null && _generatedInto is { IsGenerated: true } field)
-            {
-                GenerateInto(field);
-            }
-        };
         ConfirmRemoveFieldCommand = new AsyncRelayCommand(ConfirmRemoveFieldAsync, () => RemovingField is not null);
         CancelRemoveFieldCommand = new RelayCommand(() => RemovingField = null, () => RemovingField is not null && !IsDeletingField);
         ConfirmRemoveFieldCommand.PropertyChanged += (_, e) =>
@@ -532,8 +517,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal Func<string?> SetTotpDraft => () => IsSettingTotp && NewTotp.HasValue ? "this one-time code" : null;
 
-    /// <summary>Whether a form in the pane shows its own primary button: an edit, a rotate, or adding a one-time code.</summary>
-    internal bool HasOwnPrimary => IsEditing || IsConfirmingRotate || IsSettingTotp;
+    /// <summary>Whether a form in the pane shows its own primary button: an edit or adding a one-time code.</summary>
+    internal bool HasOwnPrimary => IsEditing || IsSettingTotp;
 
     /// <summary>The field the remove confirmation is for, or null.</summary>
     [ObservableProperty]
@@ -916,15 +901,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         return null;
     }
 
-    internal DesktopPreferences? GeneratorPreferences { get; init; }
+    /// <summary>The generator's window, which each Generate in the pane opens.</summary>
+    internal Generators Generators { get; init; } = new();
 
     /// <summary>What a value generated in the pane's forms is made of.</summary>
     internal GeneratorViewModel Generator { get; } = new();
 
-    /// <summary>Generate, beside a form's secret field: a generated value in place of what the field holds.</summary>
-    internal RelayCommand<SecretField> GenerateIntoCommand { get; }
-
-    /// <summary>Generate, on the saved password: Edit fields with the generator open, whose Apply fills the new password that Save writes and history keeps the old one of.</summary>
+    /// <summary>Rotate, on the saved password: Edit fields with the generator open, whose Apply fills the new password that Save writes and history keeps the old one of.</summary>
     internal RelayCommand GeneratePasswordCommand { get; }
 
     /// <summary>Generate, on a protected field: Edit with the generator open for that field, whose Apply fills the value Save writes and history keeps the old one of.</summary>
@@ -932,24 +915,21 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         ArgumentNullException.ThrowIfNull(row);
 
-        LeavingFieldForm(() => GenerateIntoField(row));
+        LeavingFieldForm(() => OpenEditFor(() => row.Editor?.Value));
     }
 
-    private void GenerateIntoField(EntryFieldRow row)
-    {
-        if (OpenEdit() && row.Editor is { } field)
-        {
-            OpenGeneratorFor(field.Value);
-        }
-    }
+    private void GeneratePassword() => LeavingFieldForm(() => OpenEditFor(() => NewPassword));
 
-    private void GeneratePassword() => LeavingFieldForm(() =>
+    // An edit opened only for the generator goes with it, unless its value was applied.
+    private void OpenEditFor(Func<SecretField?> field)
     {
+        var wasEditing = IsEditing;
+
         if (OpenEdit())
         {
-            OpenGeneratorFor(NewPassword);
+            OpenGeneratorFor(field(), endsEdit: !wasEditing);
         }
-    });
+    }
 
     /// <summary>Generate, beside the new password: the generator, whose Apply puts its value in the field.</summary>
     internal RelayCommand OpenGeneratorCommand { get; }
@@ -957,48 +937,15 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Generate, beside a field form's value: the generator, whose Apply puts its value in that field.</summary>
     internal RelayCommand<SecretField> OpenFieldGeneratorCommand { get; }
 
-    /// <summary>The generator while it is open for the new password, else null.</summary>
-    internal GeneratorPopoverViewModel? NewPasswordGenerator => GeneratorFor(NewPassword);
+    /// <summary>Whether the generator is open for one of the pane's fields.</summary>
+    internal bool HasGenerator => _generator is not null && ReferenceEquals(Generators.Shown, _generator);
 
-    private GeneratorPopoverViewModel? GeneratorFor(SecretField field) =>
-        _generatorPopover is { } panel && ReferenceEquals(panel.Target, field) ? panel : null;
-
-    internal RelayCommand CloseGeneratorCommand { get; }
-
-    /// <summary>The generator open for one of the pane's fields, or null while it is closed.</summary>
-    internal GeneratorPopoverViewModel? GeneratorPopover
+    private void OpenGeneratorFor(SecretField? field, bool endsEdit)
     {
-        get => _generatorPopover;
-        private set
-        {
-            if (SetProperty(ref _generatorPopover, value))
-            {
-                OnPropertyChanged(nameof(HasGeneratorPopover));
-                OnPropertyChanged(nameof(NewPasswordGenerator));
-            }
-        }
-    }
-
-    internal bool HasGeneratorPopover
-    {
-        get => _generatorPopover is not null;
-        set
-        {
-            if (!value)
-            {
-                CloseGenerator();
-            }
-        }
-    }
-
-    private void OpenGeneratorFor(SecretField? field)
-    {
-        if (field is null || GeneratorFor(field) is not null)
+        if (field is null || Generators.IsOpenFor(field))
         {
             return;
         }
-
-        CloseGenerator();
 
         // The item's settings are its password's, which starts from them whatever another field was given in this edit.
         // Another field's generated value keeps its own settings until replaced.
@@ -1008,15 +955,37 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             : field.IsGenerated ? null
             : _usedInEdit ? Generator.Recipe
             : remembered;
-        GeneratorPopover = new GeneratorPopoverViewModel(_clipboard, Generator, field, value => KeepGeneratedAsync(field, value),
-            value => UseGenerated(field, value), CloseGenerator, GeneratorPreferences, saved, database: Kind == EntryKind.Database, replaced: forPassword ? remembered : null);
+        _generator = new GeneratorWindowViewModel(
+            Generators,
+            _clipboard,
+            value => KeepGeneratedAsync(field, value),
+            new GeneratorUse(new GeneratorPlace(EntryKinds.Icon(Kind), DisplayTitle, UseText.InVault(EditedRowOf(field)?.DisplayName ?? Strings.Password, Generators.VaultName(_session))), value => UseGenerated(field, value))
+            {
+                Target = field,
+                Choices = Generator,
+                Saved = saved,
+                Database = Kind == EntryKind.Database,
+                Replaced = forPassword ? remembered : null,
+                Dropped = endsEdit ? DropUntouchedEdit : null,
+            });
+        Generators.Open(_generator);
     }
+
+    private void DropUntouchedEdit()
+    {
+        if (!_disposed && IsEditing && EditDraft() is null)
+        {
+            DiscardEdit();
+        }
+    }
+
+    // The custom field that holds it, or null for the password.
+    private EditedFieldRow? EditedRowOf(SecretField field) => AllEditedFields.FirstOrDefault(row => row.Holds(field));
 
     // A custom field's value is kept under the field's name, so Details never offers it as the password.
     private async Task<string?> KeepGeneratedAsync(SecretField field, SecretField value)
     {
-        var forField = ReferenceEquals(field, NewPassword) ? null : AllEditedFields.FirstOrDefault(row => row.Holds(field))?.Name;
-        var problem = await GeneratorHistoryViewModel.KeepAsync(_session, value, _uuid, forField).ConfigureAwait(true);
+        var problem = await GeneratorHistoryViewModel.KeepAsync(_session, value, _uuid, EditedRowOf(field)?.Name).ConfigureAwait(true);
 
         if (!_disposed)
         {
@@ -1026,10 +995,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         return problem;
     }
 
-    private void UseGenerated(SecretField field, SecretField value)
+    private bool UseGenerated(SecretField field, SecretField value)
     {
         field.TakeFrom(value);
-        _generatedInto = field;
         _usedInEdit = true;
 
         if (ReferenceEquals(field, NewPassword))
@@ -1038,22 +1006,10 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         Report(null);
+        return true;
     }
 
-    private void CloseGeneratorFor(SecretField field)
-    {
-        if (GeneratorFor(field) is not null)
-        {
-            CloseGenerator();
-        }
-    }
-
-    private void CloseGenerator()
-    {
-        var panel = GeneratorPopover;
-        GeneratorPopover = null;
-        panel?.Dispose();
-    }
+    private void CloseGenerator() => Generators.Close(_generator);
 
     private SecretRecipe? ReadGeneratorSettings()
     {
@@ -1063,7 +1019,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     partial void OnIsEditingChanged(bool value)
     {
-        if (!value && _generatorPopover is { } panel && (ReferenceEquals(panel.Target, NewPassword) || AllEditedFields.Any(row => row.Holds(panel.Target))))
+        if (!value)
         {
             CloseGenerator();
         }
@@ -1074,51 +1030,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         OnPropertyChanged(nameof(HasTitleProblem));
         OnPropertyChanged(nameof(RenameAgentNote));
         AddEditedFieldCommand.NotifyCanExecuteChanged();
-    }
-
-    private void GenerateInto(SecretField? field)
-    {
-        if (field is null)
-        {
-            return;
-        }
-
-        var wasWithdrawn = IsWithdrawn(field);
-        _generatedInto = field;
-
-        if (Generator.Recipe is { } recipe)
-        {
-            field.Generate(recipe);
-
-            if (_passwordRecipe is not null && ReferenceEquals(field, NewPassword))
-            {
-                _passwordRecipe = recipe;
-            }
-
-            if (wasWithdrawn)
-            {
-                Report(null);
-            }
-        }
-        else
-        {
-            field.Withdraw();
-            Report(Generator.Error);
-        }
-    }
-
-    private static bool IsWithdrawn(SecretField field) => field.IsGenerated && !field.HasValue;
-
-    // A form whose generated value the generator's choices no longer make writes nothing until they make one again.
-    private bool RefusesWithdrawn(SecretField field)
-    {
-        if (!IsWithdrawn(field))
-        {
-            return false;
-        }
-
-        Report(Generator.Error);
-        return true;
     }
 
     /// <summary>Asks whether to remove one field.</summary>
@@ -1190,22 +1101,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Called last when a form here closes, which may replace this pane.</summary>
     internal Action? FormClosed { get; set; }
-
-    /// <summary>Replaces the password with a generated one, after asking.</summary>
-    internal RelayCommand RotateCommand { get; }
-
-    internal AsyncRelayCommand ConfirmRotateCommand { get; }
-
-    internal RelayCommand CancelRotateCommand { get; }
-
-    /// <summary>Whether the pane is asking whether to rotate.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasOwnPrimary))]
-    [NotifyCanExecuteChangedFor(nameof(RotateCommand), nameof(ConfirmRotateCommand), nameof(CancelRotateCommand))]
-    internal partial bool IsConfirmingRotate { get; private set; }
-
-    /// <summary>What the confirm row asks: whose password, and where else it must change.</summary>
-    internal string RotatePrompt => UseText.RotatePassword(DisplayTitle, WebAddress.TryOpenable(Url, out var address) ? address.Host : null);
 
     /// <summary>When the entry was created, as the metadata row shows it.</summary>
     [ObservableProperty]
@@ -1607,7 +1502,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal partial string Username { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OpensUrl), nameof(ShowsUrlNote), nameof(DisplayUrl), nameof(HasUrl), nameof(RotatePrompt), nameof(DisplayTitle), nameof(SetupFinish))]
+    [NotifyPropertyChangedFor(nameof(OpensUrl), nameof(ShowsUrlNote), nameof(DisplayUrl), nameof(HasUrl), nameof(DisplayTitle), nameof(SetupFinish))]
     [NotifyCanExecuteChangedFor(nameof(CopyUrlCommand), nameof(OpenUrlCommand))]
     internal partial string Url { get; private set; }
 
@@ -1625,7 +1520,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// </remarks>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MaskedLength), nameof(HasPassword), nameof(DotsInMonospace))]
-    [NotifyCanExecuteChangedFor(nameof(CopyPasswordCommand), nameof(RotateCommand), nameof(GeneratePasswordCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CopyPasswordCommand), nameof(GeneratePasswordCommand))]
     internal partial int PasswordLength { get; private set; }
 
     internal bool HasUsername => Username.Length > 0;
@@ -1678,7 +1573,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsTotp), nameof(ShowsTotpProblem), nameof(CanAddTotp), nameof(CanRemoveTotp), nameof(HasOwnPrimary), nameof(ShowsEnvironments), nameof(ShowsOrigins), nameof(IsViewing), nameof(OffersSecureAddress))]
     [NotifyPropertyChangedFor(nameof(PasswordChanged), nameof(NotesChanged))]
-    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(CancelCommand), nameof(SaveCommand), nameof(RotateCommand), nameof(GeneratePasswordCommand), nameof(OpenGeneratorCommand), nameof(BeginSetTotpCommand), nameof(BeginRemoveTotpCommand), nameof(UseSecureAddressCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(CancelCommand), nameof(SaveCommand), nameof(GeneratePasswordCommand), nameof(OpenGeneratorCommand), nameof(BeginSetTotpCommand), nameof(BeginRemoveTotpCommand), nameof(UseSecureAddressCommand))]
     internal partial bool IsEditing { get; private set; }
 
     /// <summary>Whether the pane shows the item rather than its in-place editor.</summary>
@@ -2052,47 +1947,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             Report(e.Message);
         }
-    }
-
-    private async Task ConfirmRotateAsync()
-    {
-        IsConfirmingRotate = false;
-
-        var name = Name;
-        var path = _entryPath;
-        ReplacedVersions? replaced = null;
-        var write = await SavingAsync(WriteInThisUnlockAsync(
-            vault =>
-            {
-                replaced = ReplacedVersions.Of(vault, name);
-                return EntryRotation.Rotate(vault, name, SecretRecipe.Default);
-            },
-            outcome => outcome == RotateOutcome.Rotated)).ConfigureAwait(true);
-        var problem = write.Outcome == WriteOutcome.NothingToSave
-            ? $"'{path}' could not be rotated here. Generate a new password in its edit form instead."
-            : write.Problem("make your change again");
-
-        // Said even when the pane closed meanwhile, since the change was not made; only the pane's refresh is skipped.
-        if (problem is not null)
-        {
-            Report(problem);
-            return;
-        }
-
-        if (_session.HasLost(replaced))
-        {
-            TellHistoryLost();
-        }
-
-        if (_disposed)
-        {
-            return;
-        }
-
-        Reload();
-        ReadTimes();
-        History.Refresh();
-        Report(null);
     }
 
     private void ReadFieldsAndTags()
@@ -2536,7 +2390,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         // One form at a time: Edit holds every field, so the pane's smaller forms close, a draft in them already asked about.
         RemovingField = null;
         PendingKindChange = null;
-        IsConfirmingRotate = false;
         CloseTotpForms();
 
         _editOpenedWith = (Title, Username, Url);
@@ -2562,7 +2415,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private EditedFieldRow NewEditedField(EntryField? field, PresetField? preset = null, string? text = null)
     {
-        var made = new EditedFieldRow(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, row => EditedFieldAsksType?.Invoke(row), EditSecrets, AddPastedFields, preset, text, Layout.Kind) { Picks = PickFields };
+        var made = new EditedFieldRow(field, _clipboard, EditedRowChanged, RemoveEditedField, field => OpenGeneratorFor(field, endsEdit: false), MoveEditedField, row => EditedFieldAsksType?.Invoke(row), EditSecrets, AddPastedFields, preset, text, Layout.Kind) { Picks = PickFields };
         made.PropertyChanged += (_, e) =>
         {
             if (IsEditing && e.PropertyName is nameof(EditedFieldRow.IsChanged))
@@ -2624,7 +2477,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private void RemoveEditedField(EditedFieldRow row)
     {
-        CloseGeneratorFor(row.Value);
+        if (_generator is { } open && row.Holds(open.Target))
+        {
+            CloseGenerator();
+        }
+
         EditedFields.Remove(row);
         if (Fields.FirstOrDefault(shown => shown.Editor == row) is { } field)
         {
@@ -2820,11 +2677,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return;
         }
 
-        if (RefusesWithdrawn(NewPassword) || AllEditedFields.Any(row => RefusesWithdrawn(row.Value)))
-        {
-            return;
-        }
-
         // Bind approval to the row and the exact change shown, even if the edit changes while the question is open.
         var looser = AllEditedFields.Where(row => !row.IsNew && row.TypeChanged && !row.LooseningConfirmed)
             .Select(row => (Row: row, Name: row.Name.Trim(), row.Type, Looser: TypeLoosening.Of(_session, _uuid, row.OpenedName!, row.OpenedType, row.Type)))
@@ -2859,7 +2711,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         var others = OtherUserChanges();
-        // Only a password the popover made, and nobody typed over, says which settings the item last used.
+        // Only a password the generator made, and nobody typed over, says which settings the item last used.
         var usedRecipe = NewPassword.IsGenerated ? _passwordRecipe : null;
         var name = Name;
         var path = _entryPath;

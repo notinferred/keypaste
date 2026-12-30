@@ -1,10 +1,10 @@
 using System.ComponentModel;
-using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.ViewModels.Generator;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
 
@@ -19,6 +19,8 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     private readonly TimeProvider _clock;
     private readonly ClipboardCountdown? _clipboard;
     private readonly Func<string?>? _otherValue;
+    private readonly GeneratorViewModel _choices = new();
+    private GeneratorWindowViewModel? _generator;
 
     /// <summary>A card for a request.</summary>
     /// <param name="ask">The request.</param>
@@ -143,7 +145,10 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>What the empty field says where the value takes the place of one that is there.</summary>
     internal string? ValuePlaceholder => Ask.IsOverAKey ? Strings.NewValue : null;
 
-    /// <summary>Fills the value with one keypaste makes.</summary>
+    /// <summary>Opens the generator for this card, or null where a card stands without the app.</summary>
+    internal CardGenerator? Generator { get; init; }
+
+    /// <summary>Opens the generator, whose Apply fills the value, hidden, for Save to keep.</summary>
     internal RelayCommand GenerateCommand { get; }
 
     /// <summary>Fills the value with the other environment's.</summary>
@@ -259,6 +264,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
+        _generator?.LosePlace($"{Agent}’s request", "ended");
         Value?.Dispose();
         _clipboard?.Dispose();
     }
@@ -266,7 +272,27 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     private void Generate()
     {
         HasBegun = true;
-        Value?.Generate(SecretRecipe.Default);
+
+        if (Generator is not { } generator || Value is not { } value || generator.Generators.IsOpenFor(value) || generator.Clipboard() is not { } clipboard)
+        {
+            return;
+        }
+
+        var key = Ask.Keys[0].Name;
+        _generator = new GeneratorWindowViewModel(
+            generator.Generators,
+            clipboard,
+            made => GeneratorHistoryViewModel.KeepAsync(generator.Session, made, null, key),
+            new GeneratorUse(new GeneratorPlace("box", ShownName.Of(key), UseText.InVault($"{Word.Join(FirstLine)}, for {Agent}’s request", generator.Generators.VaultName(generator.Session)), IsMachineName: true), GeneratorUse.Into(value))
+            {
+                Target = value,
+                Choices = _choices,
+                FromCard = true,
+            })
+        {
+            Closed = generator.GiveBack,
+        };
+        generator.Generators.Open(_generator);
     }
 
     private void UseOther()

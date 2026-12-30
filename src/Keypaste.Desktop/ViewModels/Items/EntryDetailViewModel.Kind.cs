@@ -49,19 +49,7 @@ internal sealed partial class EntryDetailViewModel
         }
     }
 
-    partial void OnKindChanged(EntryKind oldValue, EntryKind newValue)
-    {
-        if (newValue == EntryKind.Database)
-        {
-            Generator.LeaveOutSymbolsForDatabase();
-        }
-        else if (oldValue == EntryKind.Database)
-        {
-            Generator.TakeBackSymbols();
-        }
-
-        LayoutChanged();
-    }
+    partial void OnKindChanged(EntryKind value) => LayoutChanged();
 
     /// <summary>Whether a tag only says what the item is, a card's or an identity's, which no chip shows but every write keeps.</summary>
     internal static bool IsKindTag(string tag) =>

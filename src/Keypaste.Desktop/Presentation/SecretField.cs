@@ -69,9 +69,6 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     // The preview and the form share the history IDs returned by successful saves of this generated value.
     internal HashSet<string>? GeneratedHistoryIds { get; private set; }
 
-    /// <summary>A key typed or pasted replaced a generated value.</summary>
-    internal event EventHandler? GeneratedValueReplaced;
-
     /// <summary>A paste added what was on the clipboard, which a field that reads its value, such as a connection string, reads then.</summary>
     internal event EventHandler? Pasted;
 
@@ -131,9 +128,6 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
     // What a passphrase's draw carries. KeePass's estimator doesn't know its words come from a list, so it rates one far above this, and one past 256 characters not at all.
     private uint? _wordBits;
-
-    /// <summary>Whether the value is a passphrase the generator made, whole.</summary>
-    internal bool IsPassphrase => _wordBits is not null;
 
     /// <summary>KeePass's estimate of the value's bits, no higher than a passphrase's own draw, or null when it is empty.</summary>
     internal uint? EstimateBits()
@@ -406,20 +400,6 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         Changed();
     }
 
-    /// <summary>Empties a generated value the generator's choices no longer make, keeping it generated so those choices stay shown and fill it again.</summary>
-    internal void Withdraw()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _buffer.Clear();
-        Note = string.Empty;
-        IsGenerated = true;
-        Changed();
-    }
-
     /// <inheritdoc/>
     public Task Paste() => PasteAt(Length);
 
@@ -516,7 +496,6 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         }
 
         IsGenerated = false;
-        GeneratedValueReplaced?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
