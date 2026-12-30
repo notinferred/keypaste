@@ -2795,11 +2795,11 @@ internal static partial class ScreenDrawing
 
         // An environment renamed so that it stops being protected, and to a name another has.
         project.BeginRenameEnvironment("prod");
-        project.EnvironmentRenameTo = "release";
+        project.Naming!.Name = "release";
         Save(window, output, "49h-env-environment-rename-unprotected");
-        project.EnvironmentRenameTo = "staging";
+        project.Naming!.Name = "staging";
         Save(window, output, "49g-env-environment-rename-taken");
-        project.CancelRenameEnvironmentCommand.Execute(null);
+        project.StopNaming();
 
         project.Copy.CopyAsync("prod").GetAwaiter().GetResult();
         WindowInput.Drain();

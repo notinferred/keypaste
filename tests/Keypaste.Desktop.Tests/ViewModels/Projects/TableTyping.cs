@@ -1,5 +1,6 @@
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.ViewModels.Projects;
+using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Projects;
 
@@ -12,7 +13,7 @@ internal static class TableTyping
         if (table.Find(key) is not { } row)
         {
             table.AddKey(key);
-            table.NewKey!.ValueFor(environment).TypeOver(value);
+            table.NewKey!.For(environment).TypeOver(value);
 
             if (!table.FinishNewKey())
             {
@@ -33,6 +34,31 @@ internal static class TableTyping
     {
         project.Table.Type(key, environment, value);
         return project.Table.SaveAllAsync();
+    }
+
+    /// <summary>Gives an environment a new name, as its menu's Rename… does.</summary>
+    /// <returns>Why not, or null.</returns>
+    internal static async Task<string?> RenameEnvironmentAsync(this EnvProjectViewModel project, string from, string to)
+    {
+        project.BeginRenameEnvironment(from);
+        var naming = project.Naming!;
+        naming.Name = to;
+        await naming.ConfirmCommand.ExecuteAsync(null);
+        return naming.Problem;
+    }
+
+    /// <summary>Copies one environment's value of a key to another, as its menu does.</summary>
+    internal static void CopyFrom(this ProjectTableViewModel table, TableCell to, TableCell from) => Assert.True(table.CopyOneAsync(TableCopy.Of(to, from)).IsCompletedSuccessfully);
+
+    /// <summary>The new key's value, with only this environment ticked to get it.</summary>
+    internal static SecretField For(this NewKeyRow adding, string environment)
+    {
+        foreach (var each in adding.Environments)
+        {
+            adding.Tick(each, each == environment);
+        }
+
+        return adding.Value;
     }
 
     internal static void TypeOver(this SecretField field, string value)

@@ -741,30 +741,6 @@ internal static class UseText
         ? Listed(names)
         : $"{string.Join(", ", names.Take(3))} {AndMore(names.Count - 3)}";
 
-    /// <summary>"Remove the prod stage?"</summary>
-    internal static string RemoveStage(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemoveStageValue, stage);
-
-    /// <summary>What removing a stage no value was typed in does.</summary>
-    internal static string RemovesStage(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemovesStageValue, stage);
-
-    /// <summary>What removing a stage does to the values typed in it.</summary>
-    internal static string RemovesStageToTrash(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemovesStageToTrashValue, stage);
-
-    /// <summary>The same in a vault that keeps no Trash.</summary>
-    internal static string RemovesStageErasing(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemovesStageErasingValue, stage);
-
-    /// <summary>A value typed in the stage: "typed in prod · to Trash".</summary>
-    internal static string TypedInToTrash(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TypedInToTrashValue, stage);
-
-    /// <summary>The same in a vault that keeps no Trash: "typed in prod · erased".</summary>
-    internal static string TypedInErased(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TypedInErasedValue, stage);
-
-    /// <summary>"Remove prod", the button.</summary>
-    internal static string RemoveNamed(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemoveValue, stage);
-
-    /// <summary>"Removed prod."</summary>
-    internal static string RemovedStage(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemovedStageValue, stage);
-
     /// <summary>What a list's last line counts: <c>and 2 more</c>.</summary>
     internal static string AndMore(int count) => string.Format(CultureInfo.CurrentCulture, Strings.AndValueMore, Count(count));
 
@@ -1423,11 +1399,13 @@ internal static class UseText
 
     internal static string SameAs(IReadOnlyList<string> environments) => string.Format(CultureInfo.CurrentCulture, Strings.SameAsValue, And(environments));
 
+    internal static string SameAsShort(IReadOnlyList<string> environments) => string.Format(CultureInfo.CurrentCulture, Strings.SameAsShortValue, And(environments));
+
+    internal static string AddKeyIn(string key, string environment) => string.Format(CultureInfo.CurrentCulture, Strings.AddKeyInValue, key, environment);
+
     internal static string FromLogin(string login) => string.Format(CultureInfo.CurrentCulture, Strings.FromLoginValue, login);
 
     internal static string ChangesToo(IReadOnlyList<string> places) => string.Format(CultureInfo.CurrentCulture, Strings.ChangesTooValue, And(places));
-
-    internal static string EnvironmentsShown(int shown, int all) => string.Format(CultureInfo.CurrentCulture, Strings.EnvironmentsShownValue, Count(shown), Count(all));
 
     internal static string NoKeyMatches(string query) => string.Format(CultureInfo.CurrentCulture, Strings.NoKeyMatchesValue, query);
 
@@ -1437,11 +1415,80 @@ internal static class UseText
 
     internal static string AlreadyHere(string name) => string.Format(CultureInfo.CurrentCulture, Strings.AlreadyHereValue, name);
 
-    internal static string ShowOnly(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.ShowOnlyValue, environment);
+    internal static string KeyEverywhere(string key) => string.Format(CultureInfo.CurrentCulture, Strings.KeyEverywhereValue, key);
 
-    internal static string HideEnvironment(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.HideEnvironmentValue, environment);
+    internal static string OpenKeyInAll(string key) => string.Format(CultureInfo.CurrentCulture, Strings.OpenKeyInAllValue, key);
 
-    internal static string ShowEnvironment(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.ShowEnvironmentValue, environment);
+    internal static string SameSecret(int count) => string.Format(CultureInfo.CurrentCulture, Strings.SameSecretValue, Count(count));
+
+    internal static string In(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.InEnvironmentValue, environment);
+
+    internal static string CountIn(int count, string environment) => string.Format(CultureInfo.CurrentCulture, Strings.CountInEnvironmentValue, Count(count), environment);
+
+    internal static string DeleteEnvironmentLabel(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteEnvironmentLabelValue, environment);
+
+    internal static string EnvironmentStays(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.EnvironmentStaysValue, environment);
+
+    internal static string RenameHint(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.RenameHintValue, environment);
+
+    internal static string CreatedEnvironment(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.CreatedEnvironmentValue, environment);
+
+    internal static string FileStaysOnDisk(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.FileStaysOnDiskValue, environment);
+
+    internal static string UsedWithoutAsking(string environment, bool ends) => string.Format(CultureInfo.CurrentCulture, ends ? Strings.UsedWithoutAskingValue : Strings.UsedWithoutAskingStaysValue, environment);
+
+    internal static string ValuesCounted(int count) => Plural(count, Strings.ValuesCountedValueOne, Strings.ValuesCountedValue);
+
+    internal static string FilesCounted(int count) => Plural(count, Strings.FilesCountedValueOne, Strings.FilesCountedValue);
+
+    internal static string UnsavedCounted(int count) => Plural(count, Strings.UnsavedCountedValueOne, Strings.UnsavedCountedValue);
+
+    internal static string StillOnDisk(IReadOnlyList<string> files) => string.Format(CultureInfo.CurrentCulture, files.Count == 1 ? Strings.StillOnDiskValueOne : Strings.StillOnDiskValue, And(files));
+
+    internal static string PutItIn(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.PutItInValue, environment);
+
+    internal static string ValueOf(string key) => string.Format(CultureInfo.CurrentCulture, Strings.ValueOfValue, key);
+
+    internal static string NoValuesYet(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.NoValuesYetValue, environment);
+
+    internal static string CopyKeyFrom(string key, string environment) => string.Format(CultureInfo.CurrentCulture, Strings.CopyKeyFromValue, key, environment);
+
+    internal static string CopyValuesTo(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.CopyValuesToValue, environment);
+
+    internal static string MissingIn(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.MissingInValue, environment);
+
+    internal static string ReplacesValue(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.ReplacesValueValue, environment);
+
+    internal static string ReplacesLink(string environment, string login) => string.Format(CultureInfo.CurrentCulture, Strings.ReplacesLinkValue, environment, login);
+
+    internal static string LinkedInBoth(string login) => string.Format(CultureInfo.CurrentCulture, Strings.LinkedInBothValue, login);
+
+    internal static string LaterChangesStay(string source, string environment) => string.Format(CultureInfo.CurrentCulture, Strings.LaterChangesStayValue, source, environment);
+
+    internal static string LinkedReachBoth(string logins, string source, string environment) => string.Format(CultureInfo.CurrentCulture, Strings.LinkedReachBothValue, logins, source, environment);
+
+    internal static string UsesRealSecrets(string environment, string source) => string.Format(CultureInfo.CurrentCulture, Strings.UsesRealSecretsValue, environment, source);
+
+    internal static string SharesSecrets(string environment, string source) => string.Format(CultureInfo.CurrentCulture, Strings.SharesSecretsValue, environment, source);
+
+    internal static string SameSecretAsPicked(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.SameSecretAsPickedValue, environment);
+
+    internal static string FromARealSecret(string source, string environment) => string.Format(CultureInfo.CurrentCulture, Strings.FromARealSecretValue, source, environment);
+
+    internal static string HoldsThemOnDisk(IReadOnlyList<string> files) => string.Format(CultureInfo.CurrentCulture, files.Count == 1 ? Strings.HoldsThemOnDiskValueOne : Strings.HoldsThemOnDiskValue, And(files));
+
+    internal static string AlreadyTheSame(int count) => Plural(count, Strings.AlreadyTheSameValueOne, Strings.AlreadyTheSameValue);
+
+    internal static string CopyCounted(int count) => Plural(count, Strings.CopyCountedValueOne, Strings.CopyCountedValue);
+
+    /// <summary>"Delete staging?"</summary>
+    internal static string DeletePlace(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.DeletePlaceValue, environment);
+
+    internal static string MoreEnvironments(int count) => string.Format(CultureInfo.CurrentCulture, Strings.MoreEnvironmentsValue, Count(count));
+
+    internal static string EnvironmentInView(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.EnvironmentInViewValue, environment);
+
+    internal static string KeepsEnvironmentIn(string environment, string files) => string.Format(CultureInfo.CurrentCulture, Strings.KeepsEnvironmentInValue, environment, files);
 
     internal static string CopyKeyIn(string key, string environment) => string.Format(CultureInfo.CurrentCulture, Strings.CopyKeyInValue, key, environment);
 
@@ -1563,8 +1610,6 @@ internal static class UseText
 
     internal static string ImportedKeys(int count) => Plural(count, Strings.ImportedKeysValueOne, Strings.ImportedKeysValue);
 
-    internal static string AlreadyTheSame(int count) => Plural(count, Strings.AlreadyTheSameValueOne, Strings.AlreadyTheSameValue);
-
     /// <summary>"Line 7 couldn't be read", or the lines, those that follow one another as "7–12".</summary>
     internal static string LinesLeftOut(IReadOnlyList<(int First, int Last)> lines)
     {
@@ -1595,6 +1640,9 @@ internal static class UseText
 
     /// <summary>What "Discard …?" names for a project whose save hasn't ended.</summary>
     internal static string YourChangesTo(string project) => string.Format(CultureInfo.CurrentCulture, Strings.YourChangesToValue, project);
+
+    /// <summary>Why some changes wait after a save, naming where: "PORT in staging".</summary>
+    internal static string ChangedSinceEdited(IReadOnlyList<string> where) => string.Format(CultureInfo.CurrentCulture, Strings.ChangedSinceEditedValue, FirstNames(where));
 
     /// <summary>Why an Undo did nothing: something its save changed was changed since.</summary>
     internal static string CantBeUndone(string changed) => string.Format(CultureInfo.CurrentCulture, Strings.CantBeUndoneValue, changed);

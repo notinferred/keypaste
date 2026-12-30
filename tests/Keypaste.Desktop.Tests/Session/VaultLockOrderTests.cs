@@ -79,7 +79,7 @@ public sealed class VaultLockOrderTests
             else
             {
                 table.AddKey("NEW_KEY");
-                table.NewKey!.Values["dev"].Load("made-up-new");
+                table.NewKey!.For("dev").Load("made-up-new");
             }
         }
         else

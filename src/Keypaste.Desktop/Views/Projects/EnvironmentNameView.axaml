@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.EnvironmentNameView"
+             x:DataType="vm:EnvironmentNameViewModel"
+             AutomationProperties.Name="{Binding Title}">
+
+  <!-- An environment's name typed at the button that asked for it, what is wrong with it under its line in place of the hint. -->
+  <StackPanel Classes="table-popover environment-name" ctl:FormKeys.Confirm="{Binding ConfirmCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+    <TextBlock Classes="caption" Text="{Binding Title}" />
+    <Border Classes="name-line" Classes.wrong="{Binding HasProblem}">
+      <TextBox x:Name="EnvironmentName" Classes="bare mono" Text="{Binding Name}" DataValidationErrors.HasErrors="{Binding HasProblem}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Hint}" />
+    </Border>
+    <TextBlock x:Name="EnvironmentNameHint" Classes="caption" TextWrapping="Wrap" Text="{Binding Hint}" IsVisible="{Binding HasNoProblem}" />
+    <TextBlock x:Name="EnvironmentNameProblem" Classes="caption danger" TextWrapping="Wrap" Text="{Binding Problem}" ctl:Announcer.Says="{Binding Problem}" IsVisible="{Binding HasProblem}" />
+    <StackPanel Classes="environment-name-foot">
+      <Button x:Name="CancelEnvironmentName" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
+      <Button x:Name="ConfirmEnvironmentName" Classes="primary" Content="{Binding ActionLabel}" Command="{Binding ConfirmCommand}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

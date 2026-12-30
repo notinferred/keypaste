@@ -17,10 +17,10 @@ namespace Keypaste.Desktop.Views.Projects;
 /// <summary>One value of a project's table: what it is, what is particular to it, and what can be done with it under the pointer or the keyboard.</summary>
 internal sealed class TableCellView : Border
 {
-    // With more environments than this a column has no room for the word.
-    private const int _mostWithWords = 4;
-
     private readonly TableGrid _grid;
+
+    // Whether it is an open key's line, which has room to say in words what is particular to it.
+    private readonly bool _isLine;
     private RevealedValue? _hidden;
     private StackPanel? _actions;
     private Button? _more;
@@ -33,10 +33,12 @@ internal sealed class TableCellView : Border
 
     internal ButtonMenu? Menu { get; private set; }
 
-    internal TableCellView(TableGrid grid)
+    internal TableCellView(TableGrid grid, bool isLine)
     {
         _grid = grid;
+        _isLine = isLine;
         Classes.Add("table-cell");
+        Classes.Set("line", isLine);
         Focusable = true;
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Bubble);
         AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Bubble);
@@ -96,19 +98,36 @@ internal sealed class TableCellView : Border
 
         if (cell.HasValue)
         {
-            if (Signs(cell) is { } signs)
+            if ((_isLine ? Said(cell) : Signs(cell)) is { } signs)
             {
                 DockPanel.SetDock(signs, Dock.Right);
                 line.Children.Add(signs);
             }
 
-            if (!cell.NeedsAChoice)
+            if (cell.IsEmpty)
+            {
+                line.Children.Add(new TextBlock { Classes = { "table-empty" }, Text = Strings.ValueEmpty });
+            }
+            else if (!cell.NeedsAChoice)
             {
                 line.Children.Add(Value(cell));
             }
         }
         else if (!cell.Row.IsRemoved)
         {
+            if (_isLine && cell.TakesEdits)
+            {
+                _actions = new StackPanel { Classes = { "line-actions" }, Children = { Act("AddLineValue", Strings.AddTheValue, "plus", UseText.AddKeyIn(cell.Row.ShownName, cell.ShownEnvironment), () => Table?.BeginEdit(cell)) } };
+
+                if (ProjectTableViewModel.SourcesOf(cell).Count > 0)
+                {
+                    _actions.Children.Add(Act("CopyLineValue", Strings.CopyFromLabel, "copy", UseText.CopyKeyFrom(cell.Row.ShownName, cell.ShownEnvironment), OpenSources));
+                }
+
+                DockPanel.SetDock(_actions, Dock.Right);
+                line.Children.Add(_actions);
+            }
+
             line.Children.Add(new TextBlock { Classes = { "table-missing" }, Text = Strings.ValueMissing });
             line.Children.Add(new StackPanel
             {
@@ -130,7 +149,7 @@ internal sealed class TableCellView : Border
 
         if (cell.MoreLines > 0)
         {
-            var chip = Chip(cell.MoreLines, Table?.Shown.Count > _mostWithWords);
+            var chip = Chip(cell.MoreLines);
             DockPanel.SetDock(chip, Dock.Right);
             value.Children.Add(chip);
         }
@@ -149,9 +168,9 @@ internal sealed class TableCellView : Border
     }
 
     /// <summary>How many lines follow the one that shows.</summary>
-    private static Border Chip(int lines, bool isShort)
+    private static Border Chip(int lines)
     {
-        var chip = new Border { Classes = { "more-lines" }, Child = new TextBlock { Text = isShort ? UseText.Plus(lines) : UseText.PlusLines(lines) } };
+        var chip = new Border { Classes = { "more-lines" }, Child = new TextBlock { Text = UseText.PlusLines(lines) } };
         ToolTip.SetTip(chip, UseText.MoreLines(lines));
         return chip;
     }
@@ -164,12 +183,6 @@ internal sealed class TableCellView : Border
         {
             signs.Children.Add(new TextBlock { Classes = { "table-problem" }, Text = problem });
         }
-        else if (cell.SameAs is { Count: > 0 } same)
-        {
-            var words = new TextBlock { Text = UseText.EqualTo(same) };
-            ToolTip.SetTip(words, UseText.SameAs(same));
-            signs.Children.Add(words);
-        }
 
         if (cell.LoginName is { } login)
         {
@@ -179,6 +192,67 @@ internal sealed class TableCellView : Border
         }
 
         return signs.Children.Count > 0 ? signs : null;
+    }
+
+    /// <summary>On an open key's line, what is particular to the value by name: who has the same one, what stops it and the login it comes from.</summary>
+    private static StackPanel? Said(TableCell cell)
+    {
+        var said = new StackPanel { Classes = { "table-signs" } };
+
+        if (cell.SameAs is { Count: > 0 } same)
+        {
+            said.Children.Add(new TextBlock { Text = UseText.SameAsShort(same) });
+        }
+
+        if (cell.Problem is { } problem)
+        {
+            said.Children.Add(new TextBlock { Classes = { "table-problem" }, Text = problem });
+        }
+
+        if (cell.LoginName is { } login)
+        {
+            said.Children.Add(new StackPanel { Classes = { "table-signs" }, Children = { new KpIcon { Icon = "key", Classes = { "small" } }, new TextBlock { Text = login } } });
+        }
+
+        return said.Children.Count > 0 ? said : null;
+    }
+
+    private static Button Act(string name, string words, string icon, string label, Action run)
+    {
+        var act = new Button
+        {
+            Name = name,
+            Classes = { "sm" },
+            Content = new StackPanel { Classes = { "icon-words" }, Children = { new KpIcon { Icon = icon, Classes = { "small" } }, new TextBlock { Text = words } } },
+            Command = new RelayCommand(run),
+        };
+        AutomationProperties.SetName(act, label);
+        return act;
+    }
+
+    /// <summary>Walks the buttons at the value's end with the arrow keys, from the value itself with <paramref name="from"/> null; Escape goes back to it.</summary>
+    /// <returns>Whether the key was for that.</returns>
+    internal bool StepAction(Button? from, Key key)
+    {
+        if (key is not (Key.Left or Key.Right or Key.Escape))
+        {
+            return false;
+        }
+
+        ShowActions();
+        List<Button> actions = [.. _actions?.Children.OfType<Button>() ?? []];
+        var at = from is null ? 0 : actions.IndexOf(from) + (key == Key.Left ? -1 : 1);
+
+        if (key == Key.Escape || at < 0)
+        {
+            Focus(NavigationMethod.Directional);
+        }
+        else if (at < actions.Count)
+        {
+            actions[at].Focus(NavigationMethod.Directional);
+        }
+
+        return true;
     }
 
     // Built for the cell in use alone: a screen of cells has hundreds of buttons that nobody presses.
@@ -305,7 +379,7 @@ internal sealed class TableCellView : Border
         return menu;
     }
 
-    // The generator hangs from what has the keyboard, which is the cell's once what asked for it has closed.
+    // The generator gives the keyboard back to what had it, which is the cell once what asked for it has closed.
     internal void Generate(ProjectTableViewModel table, TableCell cell, bool byKeyboard)
     {
         var how = byKeyboard ? NavigationMethod.Directional : NavigationMethod.Pointer;
@@ -342,9 +416,38 @@ internal sealed class TableCellView : Border
         }
     }
 
+    /// <summary>Opens the environments whose value of the key this one can take a copy of, with what sharing it means under them.</summary>
+    internal void OpenSources()
+    {
+        if (Table is not { } table || Cell is not { TakesEdits: true } cell || ProjectTableViewModel.SourcesOf(cell) is not { Count: > 0 } sources)
+        {
+            return;
+        }
+
+        var menu = new ButtonMenu { Placement = PlacementMode.BottomEdgeAlignedRight };
+
+        foreach (var source in sources)
+        {
+            var from = source.LoginName is { } login ? new StackPanel { Classes = { "environment-words" }, Children = { new KpIcon { Icon = "key", Classes = { "small" } }, new TextBlock { Text = login } } } : null;
+            var copy = TableCopy.Of(cell, source);
+            menu.Items.Add(MenuChoice.Of("CopySource", source.ShownEnvironment, null, isOpen: false, new RelayCommand(() =>
+            {
+                _ = table.CopyOneAsync(copy);
+                _grid.FocusSpot();
+            }), from));
+        }
+
+        menu.Items.Add(new Separator());
+        menu.Items.Add(new MenuItem { Name = "CopyNote", Classes = { "heading", "why" }, Header = table.CopyNote(cell), Focusable = false });
+        menu.Closed += (_, _) => Classes.Remove("open");
+        Classes.Add("open");
+        Menu = menu;
+        menu.ShowAt(this);
+    }
+
     /// <summary>Opens the logins whose fields can give this cell its value.</summary>
-    internal void ChooseLogin(ProjectTableViewModel table, TableCell cell) =>
-        Open(new LoginPickerView { DataContext = new LoginPickerViewModel(table, cell, () => Opened?.Hide()) });
+    internal void ChooseLogin(ProjectTableViewModel table, TableCell cell, IReadOnlyList<TableCell>? all = null) =>
+        Open(new LoginPickerView { DataContext = new LoginPickerViewModel(table, cell, all ?? [cell], () => Opened?.Hide()) });
 
     private void ShowValues(ProjectTableViewModel table, string kind, TableCell cell, IReadOnlyList<ValueChoice> values) =>
         Open(new ValueChoicesView { DataContext = new ValueChoicesViewModel(table, kind, cell, values, () => Opened?.Hide()) });
@@ -391,7 +494,7 @@ internal sealed class TableCellView : Border
 
         if (Cell is { } cell)
         {
-            _grid.Take(cell);
+            _grid.Take(cell.Row.Name, cell.Environment);
         }
 
         ShowActions();

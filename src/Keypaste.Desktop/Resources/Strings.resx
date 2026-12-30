@@ -1538,7 +1538,6 @@
   <data name="CouldntReadFileValue" xml:space="preserve"><value>Couldn’t read {0}. Check that you can open it, then try again.</value></data>
   <data name="KeepEditing" xml:space="preserve"><value>Keep editing</value></data>
   <data name="RenameEnvironmentLabel" xml:space="preserve"><value>Rename…</value></data>
-  <data name="RemoveEnvironmentLabel" xml:space="preserve"><value>Remove environment…</value></data>
   <data name="RenameEnvironmentValue" xml:space="preserve"><value>Rename {0}</value></data>
   <data name="EnvironmentsAndKeysValue" xml:space="preserve"><value>{0}, {1}</value></data>
   <data name="OneEnvironment" xml:space="preserve"><value>1 environment</value></data>
@@ -1597,19 +1596,12 @@
   <data name="ValueWasntTurnedOn" xml:space="preserve"><value>{0} wasn't turned on</value></data>
   <data name="WorthALookWheneverYouLike" xml:space="preserve"><value>Worth a look, whenever you like</value></data>
   <data name="TheCopiedValueIsStillThere" xml:space="preserve"><value>Another app is using the clipboard, so the copied value is still on it. keypaste keeps trying to clear it.</value></data>
-  <data name="RemoveStageValue" xml:space="preserve"><value>Remove the {0} environment?</value></data>
-  <data name="RemovesStageValue" xml:space="preserve"><value>Removes {0}. The items its values come from stay.</value></data>
-  <data name="RemovesStageToTrashValue" xml:space="preserve"><value>Removes {0} and moves the values typed in it to Trash.</value></data>
-  <data name="RemovesStageErasingValue" xml:space="preserve"><value>Removes {0} and erases the values typed in it.</value></data>
-  <data name="TypedInToTrashValue" xml:space="preserve"><value>typed in {0} · to Trash</value></data>
-  <data name="TypedInErasedValue" xml:space="preserve"><value>typed in {0} · erased</value></data>
   <data name="LinkedValues" xml:space="preserve"><value>{0} linked values</value></data>
   <data name="LinkedValuesOne" xml:space="preserve"><value>{0} linked value</value></data>
   <data name="TheirItemsStay" xml:space="preserve"><value>their items stay</value></data>
   <data name="ItsItemStays" xml:space="preserve"><value>its item stays</value></data>
   <data name="AgentsMayDoMoreWithIt" xml:space="preserve"><value>agents may do more with it</value></data>
   <data name="WhatAgentsMayDoChanged" xml:space="preserve"><value>What agents may do changed while this was open, so nothing was removed. Look at it again.</value></data>
-  <data name="RemovedStageValue" xml:space="preserve"><value>Removed {0}.</value></data>
   <data name="ItemIsInStageValue" xml:space="preserve"><value>{0} is in {1} now.</value></data>
   <data name="Apply" xml:space="preserve"><value>Apply</value></data>
   <data name="AvoidLookalikes" xml:space="preserve"><value>Avoid look-alikes, such as 0 and O</value></data>
@@ -1631,28 +1623,92 @@
   <data name="UseIt" xml:space="preserve"><value>Use</value></data>
   <data name="TypeAValue" xml:space="preserve"><value>Type a value</value></data>
   <data name="CellMissing" xml:space="preserve"><value>missing</value></data>
-  <data name="CellHidden" xml:space="preserve"><value>hidden</value></data>
-  <data name="CellChanged" xml:space="preserve"><value>changed</value></data>
+  <data name="CellChanged" xml:space="preserve"><value>not saved</value></data>
   <data name="LinkIsBroken" xml:space="preserve"><value>Broken link</value></data>
   <data name="NotUsable" xml:space="preserve"><value>Can’t be used</value></data>
-  <data name="AllEnvironments" xml:space="preserve"><value>All environments</value></data>
-  <data name="ShowAllEnvironments" xml:space="preserve"><value>Show all</value></data>
-  <data name="AllKeys" xml:space="preserve"><value>All</value></data>
+  <data name="AllEnvironments" xml:space="preserve"><value>All</value></data>
   <data name="SameSecret" xml:space="preserve"><value>Same secret</value></data>
   <data name="NothingIsMissing" xml:space="preserve"><value>Nothing is missing</value></data>
   <data name="NoSecretIsTheSame" xml:space="preserve"><value>No secret is the same in two environments</value></data>
   <data name="ShowAllKeys" xml:space="preserve"><value>Show all keys</value></data>
   <data name="FindAKey" xml:space="preserve"><value>Find a key</value></data>
-  <data name="WhichKeysShow" xml:space="preserve"><value>Which keys show</value></data>
   <data name="Environment" xml:space="preserve"><value>Environment</value></data>
   <data name="Environments" xml:space="preserve"><value>Environments</value></data>
   <data name="NewEnvironment" xml:space="preserve"><value>New environment</value></data>
-  <data name="NewEnvironmentName" xml:space="preserve"><value>Name of the new environment</value></data>
-  <data name="EnvironmentNameRule" xml:space="preserve"><value>Use up to 64 letters, numbers, _ and -</value></data>
+  <data name="EnvironmentNameRule" xml:space="preserve"><value>Use lowercase letters, numbers and -, up to 32</value></data>
+  <data name="NewEnvironmentHint" xml:space="preserve"><value>Lowercase letters, numbers and -, up to 32. It starts with no values.</value></data>
+  <data name="KeptInAnEnvHere" xml:space="preserve"><value>kept in a .env here</value></data>
+  <data name="Create" xml:space="preserve"><value>Create</value></data>
+  <data name="MoreEnvironmentsValue" xml:space="preserve"><value>{0} more</value></data>
+  <data name="EnvironmentInViewValue" xml:space="preserve"><value>Environment: {0}</value></data>
+  <data name="ValueIn" xml:space="preserve"><value>Value in</value></data>
+  <data name="KeepsEnvironmentInValue" xml:space="preserve"><value>keypaste keeps {0} in {1}. Open On this computer</value></data>
+  <data name="OpenInAll" xml:space="preserve"><value>Open in All</value></data>
+  <data name="CellHasValue" xml:space="preserve"><value>has a value</value></data>
+  <data name="CellEmpty" xml:space="preserve"><value>empty</value></data>
+  <data name="CellNotUsable" xml:space="preserve"><value>can’t be used</value></data>
+  <data name="ValueEmpty" xml:space="preserve"><value>Empty</value></data>
+  <data name="KeyEverywhereValue" xml:space="preserve"><value>{0} in every environment</value></data>
+  <data name="OpenKeyInAllValue" xml:space="preserve"><value>{0}, open in All</value></data>
+  <data name="SameSecretValue" xml:space="preserve"><value>Same secret {0}</value></data>
+  <data name="InEnvironmentValue" xml:space="preserve"><value>in {0}</value></data>
+  <data name="CountInEnvironmentValue" xml:space="preserve"><value>{0} in {1}</value></data>
+  <data name="SameAsShortValue" xml:space="preserve"><value>Same as {0}</value></data>
+  <data name="AddKeyInValue" xml:space="preserve"><value>Add {0} in {1}</value></data>
+  <data name="DeleteEnvironmentLabelValue" xml:space="preserve"><value>Delete {0}…</value></data>
+  <data name="EnvironmentStaysValue" xml:space="preserve"><value>{0} can’t be renamed or deleted: a command uses it when it names no environment.</value></data>
+  <data name="RenameHintValue" xml:space="preserve"><value>Folders and agents’ settings follow the new name. Change it yourself in scripts that say --stage {0}.</value></data>
+  <data name="CreatedEnvironmentValue" xml:space="preserve"><value>Created {0}</value></data>
+  <data name="RedoCreate" xml:space="preserve"><value>create it again</value></data>
+  <data name="ToTrash" xml:space="preserve"><value>to Trash</value></data>
+  <data name="Erased" xml:space="preserve"><value>erased</value></data>
+  <data name="VaultKeepsNoTrash" xml:space="preserve"><value>This vault keeps no Trash.</value></data>
+  <data name="Dropped" xml:space="preserve"><value>dropped</value></data>
+  <data name="ValuesCountedValueOne" xml:space="preserve"><value>{0} value</value></data>
+  <data name="ValuesCountedValue" xml:space="preserve"><value>{0} values</value></data>
+  <data name="UnsavedCountedValueOne" xml:space="preserve"><value>{0} unsaved change</value></data>
+  <data name="UnsavedCountedValue" xml:space="preserve"><value>{0} unsaved changes</value></data>
+  <data name="FileStaysOnDiskValue" xml:space="preserve"><value>The file stays on disk with {0}’s values. keypaste stops updating it.</value></data>
+  <data name="UsedWithoutAskingValue" xml:space="preserve"><value>Reads {0} without asking. That ends.</value></data>
+  <data name="UsedWithoutAskingStaysValue" xml:space="preserve"><value>Reads {0} without asking, by a rule that isn’t only for {0}. That rule stays.</value></data>
+  <data name="NothingInEnvironment" xml:space="preserve"><value>It has no values, and nothing here uses it.</value></data>
+  <data name="ItsValuesAreInTrash" xml:space="preserve"><value>Its values are in Trash.</value></data>
+  <data name="StillOnDiskValueOne" xml:space="preserve"><value>{0} is still on disk.</value></data>
+  <data name="StillOnDiskValue" xml:space="preserve"><value>{0} are still on disk.</value></data>
+  <data name="PutItIn" xml:space="preserve"><value>Put it in</value></data>
+  <data name="PutItInValue" xml:space="preserve"><value>Put it in {0}</value></data>
+  <data name="ValueOfValue" xml:space="preserve"><value>Value of {0}</value></data>
+  <data name="ChooseWhereItGoes" xml:space="preserve"><value>Choose where the value goes</value></data>
+  <data name="CopyFromLabel" xml:space="preserve"><value>Copy from…</value></data>
+  <data name="CopyFromWord" xml:space="preserve"><value>From</value></data>
+  <data name="CopyValuesFromLabel" xml:space="preserve"><value>Copy values from…</value></data>
+  <data name="NoValuesYetValue" xml:space="preserve"><value>{0} has no values yet.</value></data>
+  <data name="CopyKeyFromValue" xml:space="preserve"><value>Copy {0} to {1} from…</value></data>
+  <data name="CopyValuesToValue" xml:space="preserve"><value>Copy values to {0}</value></data>
+  <data name="MissingInValue" xml:space="preserve"><value>Missing in {0}</value></data>
+  <data name="ReplacesValueValue" xml:space="preserve"><value>Replaces {0}’s value</value></data>
+  <data name="ReplacesLinkValue" xml:space="preserve"><value>Replaces {0}’s link to {1}</value></data>
+  <data name="LinkedInBothValue" xml:space="preserve"><value>Linked to {0} in both</value></data>
+  <data name="LaterChangesStayValue" xml:space="preserve"><value>Nothing is saved until you press Save. A later change in {0} doesn’t reach {1}.</value></data>
+  <data name="LinkedReachBothValue" xml:space="preserve"><value>Nothing is saved until you press Save. A change to {0} reaches both. Any other later change in {1} doesn’t reach {2}.</value></data>
+  <data name="UsesRealSecretsValue" xml:space="preserve"><value>{0} will use {1}’s real secrets.</value></data>
+  <data name="SharesSecretsValue" xml:space="preserve"><value>{0} will use the same secrets as {1}.</value></data>
+  <data name="SameSecretAsPickedValue" xml:space="preserve"><value>{0} will use the same secret as the one you pick.</value></data>
+  <data name="FromARealSecretValue" xml:space="preserve"><value>From {0}, {1} will use a real secret.</value></data>
+  <data name="ItsEnvHoldsIt" xml:space="preserve"><value>Its .env will hold it on disk.</value></data>
+  <data name="BothUseTheSame" xml:space="preserve"><value>Both will use the same secret.</value></data>
+  <data name="HoldsThemOnDiskValueOne" xml:space="preserve"><value>{0} will hold them on disk after you save.</value></data>
+  <data name="HoldsThemOnDiskValue" xml:space="preserve"><value>{0} will hold them on disk after you save.</value></data>
+  <data name="CopyCountedValueOne" xml:space="preserve"><value>Copy {0} value</value></data>
+  <data name="CopyCountedValue" xml:space="preserve"><value>Copy {0} values</value></data>
+  <data name="DeletePlaceValue" xml:space="preserve"><value>Delete {0}?</value></data>
+  <data name="FilesCountedValueOne" xml:space="preserve"><value>{0} file</value></data>
+  <data name="FilesCountedValue" xml:space="preserve"><value>{0} files</value></data>
+  <data name="ChangedSinceEditedValue" xml:space="preserve"><value>Not saved: {0}. The vault changed there since your edit. Open the changes to compare, then try again to replace it.</value></data>
+  <data name="ValuesChangedSince" xml:space="preserve"><value>The values changed since they were shown, so nothing was copied. Look at them again.</value></data>
   <data name="NewKeyLabel" xml:space="preserve"><value>New key</value></data>
   <data name="NewKeyPlaceholder" xml:space="preserve"><value>NAME</value></data>
   <data name="NewKeyName" xml:space="preserve"><value>Name of the new key</value></data>
-  <data name="SameInAll" xml:space="preserve"><value>Same in all</value></data>
   <data name="AddKey" xml:space="preserve"><value>Add</value></data>
   <data name="OrPasteAWholeEnv" xml:space="preserve"><value>Or paste a whole .env as the name</value></data>
   <data name="TypeAName" xml:space="preserve"><value>Type a name</value></data>
@@ -1676,7 +1732,7 @@
   <data name="Values" xml:space="preserve"><value>Values</value></data>
   <data name="OnThisComputer" xml:space="preserve"><value>On this computer</value></data>
   <data name="KeyInEnvironmentValue" xml:space="preserve"><value>{0} in {1}</value></data>
-  <data name="CellIsValue" xml:space="preserve"><value>{0}, {1}: {2}</value></data>
+  <data name="CellIsValue" xml:space="preserve"><value>{0}, {1}, {2}</value></data>
   <data name="MoreLinesValueOne" xml:space="preserve"><value>{0} more line</value></data>
   <data name="MoreLinesValue" xml:space="preserve"><value>{0} more lines</value></data>
   <data name="PlusLinesValueOne" xml:space="preserve"><value>+{0} line</value></data>
@@ -1686,7 +1742,6 @@
   <data name="EqualToOthersValue" xml:space="preserve"><value>= {0} others</value></data>
   <data name="FromLoginValue" xml:space="preserve"><value>From {0}</value></data>
   <data name="ChangesTooValue" xml:space="preserve"><value>Changes {0} too</value></data>
-  <data name="EnvironmentsShownValue" xml:space="preserve"><value>{0} of {1} environments</value></data>
   <data name="NoKeyMatchesValue" xml:space="preserve"><value>No key matches {0}</value></data>
   <data name="AddKeyNamedValue" xml:space="preserve"><value>Add {0}</value></data>
   <data name="UndoKeyValue" xml:space="preserve"><value>Undo {0}</value></data>
@@ -1699,9 +1754,6 @@
   <data name="SaveChangesToValueOne" xml:space="preserve"><value>Save {0} change to {1}?</value></data>
   <data name="SaveChangesToValue" xml:space="preserve"><value>Save {0} changes to {1}?</value></data>
   <data name="AlreadyHereValue" xml:space="preserve"><value>{0} is already here</value></data>
-  <data name="ShowOnlyValue" xml:space="preserve"><value>Show only {0}</value></data>
-  <data name="HideEnvironmentValue" xml:space="preserve"><value>Hide {0}</value></data>
-  <data name="ShowEnvironmentValue" xml:space="preserve"><value>Show {0}</value></data>
   <data name="CopyKeyInValue" xml:space="preserve"><value>Copy {0} in {1}</value></data>
   <data name="KeyIsGoingValue" xml:space="preserve"><value>{0}, removed when you save</value></data>
   <data name="KeepKeyValue" xml:space="preserve"><value>Keep {0}</value></data>

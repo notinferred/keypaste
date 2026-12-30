@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
-using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -228,5 +227,5 @@ public sealed class ProjectsJourneyTests
     }
 
     private static TableCellView Cell(Window window, string key, string environment) =>
-        window.GetVisualDescendants().OfType<TableCellView>().Single(view => view.Cell is { } cell && cell.Row.Name == key && cell.Environment == environment);
+        window.TableCell(key, environment);
 }

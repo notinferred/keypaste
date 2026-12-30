@@ -54,7 +54,7 @@ public sealed class TableOrderTests : IDisposable
         Assert.Null(Table.Find("PAY_KEY"));
         Table.AddKey("PAY_KEY");
         Assert.True(Table.FinishNewKey());
-        var picker = new LoginPickerViewModel(Table, _on.Cell("PAY_KEY", "prod"), () => { });
+        var picker = new LoginPickerViewModel(Table, _on.Cell("PAY_KEY", "prod"), [_on.Cell("PAY_KEY", "prod")], () => { });
         Assert.Single(picker.Logins, login => login.Title == "Stripe").Fields.Single(field => field.Name == "Secret key").Use.Execute(null);
         Table.Type("PAY_KEY", "prod", "made-up-stripe-new");
         Assert.True(await Table.SaveAllAsync());
@@ -70,7 +70,7 @@ public sealed class TableOrderTests : IDisposable
     [InlineData(false)]
     public async Task Undo_takes_back_a_value_in_an_environment_added_with_it(bool withAnother)
     {
-        Assert.Null(Table.AddEnvironment("preview"));
+        Assert.Null(await Table.CreateAsync("preview"));
         Table.Type("SESSION_SECRET", "preview", "made-up-preview");
 
         if (withAnother)
@@ -82,8 +82,9 @@ public sealed class TableOrderTests : IDisposable
         Assert.Equal("made-up-preview", _on.Saved("SESSION_SECRET", "preview"));
 
         Assert.NotNull(_on.Said[^1].Action);
-        await _on.UndoAsync(() => !Table.Environments.Contains("preview"));
+        await _on.UndoAsync(() => !_on.Cell("SESSION_SECRET", "preview").HasValue);
 
+        Assert.Contains("preview", Table.Environments);
         Assert.Null(_on.Saved("SESSION_SECRET", "preview"));
         Assert.Equal("made-up-session-shared", _on.Saved("SESSION_SECRET", "prod"));
     }
@@ -91,7 +92,7 @@ public sealed class TableOrderTests : IDisposable
     [Fact]
     public async Task Undo_leaves_an_added_environment_that_holds_something_else_since()
     {
-        Assert.Null(Table.AddEnvironment("preview"));
+        Assert.Null(await Table.CreateAsync("preview"));
         Table.Type("SESSION_SECRET", "preview", "made-up-preview");
         Assert.True(await Table.SaveAllAsync());
         Elsewhere(new ProjectTableChange(ProjectTableChangeKind.SetValue, "NODE_ENV", "preview", "made-up-since"));
@@ -109,11 +110,11 @@ public sealed class TableOrderTests : IDisposable
         Table.AddKey("NAME_ONLY");
         Assert.True(Table.FinishNewKey());
         Assert.True(await Table.SaveAllAsync());
-        Assert.Null(Table.AddEnvironment("preview"));
+        Assert.Null(await Table.CreateAsync("preview"));
         Table.Type("NAME_ONLY", "preview", "made-up-preview");
         Assert.True(await Table.SaveAllAsync());
 
-        await _on.UndoAsync(() => !Table.Environments.Contains("preview"));
+        await _on.UndoAsync(() => Table.Find("NAME_ONLY") is { } key && key.Cells.All(cell => !cell.HasValue));
 
         Assert.Null(_on.Problem);
         Assert.NotNull(Table.Find("NAME_ONLY"));
@@ -176,23 +177,6 @@ public sealed class TableOrderTests : IDisposable
         Assert.Null(_on.Saved("SESSION_SECRET", "dev"));
     }
 
-    [Fact]
-    public async Task A_key_being_added_takes_the_environments_Undo_brings_back()
-    {
-        Assert.Null(Table.AddEnvironment("preview"));
-        Table.DiscardCommand.Execute(null);
-        Table.AddKey("NEW_KEY");
-        Table.NewKey!.Values["prod"].Load("made-up-new-key");
-
-        _on.Said[^1].Action!.Run();
-
-        Assert.Contains("preview", Table.Environments);
-        Table.NewKey!.Values["preview"].Load("made-up-preview");
-        Assert.True(Table.FinishNewKey());
-        Assert.True(await Table.SaveAllAsync());
-        Assert.Equal(("made-up-new-key", "made-up-preview"), (_on.Saved("NEW_KEY", "prod"), _on.Saved("NEW_KEY", "preview")));
-    }
-
     /// <summary>A save ends on its own thread before the window learns of it, and a lock can come between the two.</summary>
     [Fact]
     public Task A_save_that_failed_is_told_once_when_the_lock_comes_before_the_window_learns_of_it() => HeadlessSession.On(async () =>
@@ -228,7 +212,7 @@ public sealed class TableOrderTests : IDisposable
         var saving = on.Table.SaveAllAsync();
         held.WaitUntilReached();
         on.Table.NewKey!.Name = "TYPED_SINCE";
-        on.Table.NewKey.Values["prod"].Load("made-up-typed-since");
+        on.Table.NewKey.For("prod").Load("made-up-typed-since");
 
         Assert.True(on.Table.HoldsUnwritten);
 
@@ -252,7 +236,7 @@ public sealed class TableOrderTests : IDisposable
         var saving = on.Table.SaveAllAsync();
         held.WaitUntilReached();
         on.Table.NewKey!.Name = "ADDED_SINCE";
-        on.Table.NewKey.Values["prod"].Load("made-up-added-since");
+        on.Table.NewKey.For("prod").Load("made-up-added-since");
         Assert.True(on.Table.FinishNewKey());
         Assert.True(on.Table.HoldsUnwritten);
 
@@ -304,7 +288,7 @@ public sealed class TableOrderTests : IDisposable
         var project = sets.OpenProject!;
         project.Table.Type("SESSION_SECRET", "prod", "made-up-session-new");
         project.Table.AddKey("NEW_KEY");
-        project.Table.NewKey!.Values["dev"].Load("made-up-new-key");
+        project.Table.NewKey!.For("dev").Load("made-up-new-key");
 
         project.BeginRenameCommand.Execute(null);
         project.RenameTo = "storefront";
@@ -313,7 +297,7 @@ public sealed class TableOrderTests : IDisposable
         var renamed = sets.OpenProject!;
         Assert.Equal("storefront", renamed.Name);
         Assert.Equal("made-up-session-new", renamed.Table.Find("SESSION_SECRET")!["prod"].Read());
-        Assert.Equal(("NEW_KEY", "made-up-new-key"), (renamed.Table.NewKey?.Name, renamed.Table.NewKey?.Values["dev"].Compose()));
+        Assert.Equal(("NEW_KEY", "made-up-new-key"), (renamed.Table.NewKey?.Name, renamed.Table.NewKey?.For("dev").Compose()));
         Assert.True(await renamed.Table.SaveAllAsync());
         Assert.Equal(("made-up-session-new", "made-up-new-key"), (_on.Saved("SESSION_SECRET", "prod", "storefront"), _on.Saved("NEW_KEY", "dev", "storefront")));
         Assert.Null(_on.Saved("SESSION_SECRET", "prod"));
@@ -369,20 +353,16 @@ public sealed class TableOrderTests : IDisposable
     });
 
     [Fact]
-    public async Task An_environment_made_under_a_name_another_had_gets_a_value_of_its_own()
+    public async Task A_new_keys_tick_follows_a_renamed_environment_and_not_its_old_name()
     {
         Table.AddKey("NEW_KEY");
-        Table.NewKey!.Values["staging"].Load("made-up-staging");
-        _on.Project.BeginRenameEnvironment("staging");
-        _on.Project.EnvironmentRenameTo = "qa";
-        await _on.Project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+        Table.NewKey!.For("staging").Load("made-up-staging");
+        await _on.Project.RenameEnvironmentAsync("staging", "qa");
+        Assert.Null(await Table.CreateAsync("staging"));
 
-        Assert.Null(Table.AddEnvironment("staging"));
-
-        Assert.Equal((true, false), (Table.NewKey.Values["qa"].HasValue, Table.NewKey.Values["staging"].HasValue));
-        Table.NewKey.Values["staging"].Load("made-up-other");
+        Assert.Equal(["qa"], Table.Environments.Where(Table.NewKey!.GoesTo));
         Assert.True(Table.FinishNewKey());
-        Assert.Equal(("made-up-staging", "made-up-other"), (_on.Cell("NEW_KEY", "qa").Read(), _on.Cell("NEW_KEY", "staging").Read()));
+        Assert.Equal(("made-up-staging", null), (_on.Cell("NEW_KEY", "qa").Read(), _on.Cell("NEW_KEY", "staging").Read()));
     }
 
     /// <summary>A merge can read the table again as soon as a write has ended, before what follows it here.</summary>
@@ -406,9 +386,7 @@ public sealed class TableOrderTests : IDisposable
         Table.Type("SESSION_SECRET", "staging", "made-up-session-new");
         ReadAsTheWriteEnds();
 
-        _on.Project.BeginRenameEnvironment("staging");
-        _on.Project.EnvironmentRenameTo = "testing";
-        await _on.Project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+        await _on.Project.RenameEnvironmentAsync("staging", "testing");
 
         Assert.DoesNotContain("staging", Table.Environments);
         Assert.Equal("made-up-session-new", _on.Cell("SESSION_SECRET", "testing").Read());
@@ -422,7 +400,7 @@ public sealed class TableOrderTests : IDisposable
     public async Task A_key_being_typed_stays_when_something_else_is_begun(string begun)
     {
         Table.AddKey("NEW_KEY");
-        Table.NewKey!.Values["prod"].Load("made-up-new-key");
+        Table.NewKey!.For("prod").Load("made-up-new-key");
 
         switch (begun)
         {
@@ -431,7 +409,7 @@ public sealed class TableOrderTests : IDisposable
             default: Assert.True(Table.PasteAsName("ONE=made-up-1\nTWO=made-up-2\n")); break;
         }
 
-        Assert.Equal(("NEW_KEY", "made-up-new-key"), (Table.NewKey?.Name, Table.NewKey?.Values["prod"].Compose()));
+        Assert.Equal(("NEW_KEY", "made-up-new-key"), (Table.NewKey?.Name, Table.NewKey?.For("prod").Compose()));
     }
 
     /// <summary>As a cell's, so the environment comes back as an unsaved change.</summary>
@@ -439,7 +417,7 @@ public sealed class TableOrderTests : IDisposable
     public async Task A_new_keys_value_stays_when_its_environment_is_taken_out_elsewhere()
     {
         Table.AddKey("NEW_KEY");
-        Table.NewKey!.Values["staging"].Load("made-up-new-key");
+        Table.NewKey!.For("staging").Load("made-up-new-key");
         using (EnvProjectViewModel elsewhere = new(_on.Session, _on.Project.Clipboard, ProjectTableSample.Shopfront, _ => { }))
         {
             elsewhere.BeginRemoveEnvironment("staging");

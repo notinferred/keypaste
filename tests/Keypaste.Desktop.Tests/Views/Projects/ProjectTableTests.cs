@@ -52,26 +52,93 @@ public sealed class ProjectTableTests
     });
 
     [Fact]
-    public Task The_arrows_walk_the_cells_and_one_Tab_reaches_the_table() => HeadlessSession.On(() =>
+    public Task The_arrows_walk_the_keys_and_an_open_keys_lines_and_one_Tab_reaches_the_table() => HeadlessSession.On(() =>
     {
-        using var shell = Open(out _);
-        Cell(shell, "EMAIL_FROM", "dev").Focus(NavigationMethod.Directional);
+        using var shell = Open(out var table);
+        var grid = shell.Named<TableGrid>("Table");
+        grid.Focus("EMAIL_FROM", null);
+        Assert.Single(shell.Window.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.TableKeyButton>(), key => key.IsTabStop);
         Press(shell, PhysicalKey.ArrowRight);
+        Assert.Equal("EMAIL_FROM", table.OpenedKey);
         Press(shell, PhysicalKey.ArrowDown);
-        Assert.Equal(("JWT_SIGNING_KEY", "staging"), Where(shell));
+        Press(shell, PhysicalKey.ArrowDown);
+        Assert.Equal(("EMAIL_FROM", "staging"), grid.Spot);
+        Assert.Same(Cell(shell, "EMAIL_FROM", "staging"), shell.Window.FocusManager!.GetFocusedElement());
 
-        Assert.Equal("staging", Assert.Single(Cells(shell), cell => cell.IsTabStop).Cell?.Environment);
-
+        Press(shell, PhysicalKey.ArrowRight);
+        Assert.IsType<Button>(shell.Window.FocusManager.GetFocusedElement());
+        Press(shell, PhysicalKey.Escape);
+        Assert.Equal("staging", Focused(shell)?.Cell?.Environment);
         Press(shell, PhysicalKey.Delete);
         Assert.False(Focused(shell)!.Cell!.HasValue);
 
-        static (string?, string?) Where(RenderedShell shell) => (Focused(shell)?.Cell?.Row.Name, Focused(shell)?.Cell?.Environment);
+        Press(shell, PhysicalKey.Escape);
+        Assert.Equal(("EMAIL_FROM", null), grid.Spot);
+        Press(shell, PhysicalKey.Escape);
+        Assert.Null(table.OpenedKey);
+        Press(shell, PhysicalKey.ArrowDown);
+        Assert.Equal(("JWT_SIGNING_KEY", null), grid.Spot);
+        Assert.IsType<Keypaste.Desktop.Controls.TableKeyButton>(shell.Window.FocusManager.GetFocusedElement());
+    });
+
+    /// <summary>From one environment to the same key in every other is one press, and back is one, on the same row.</summary>
+    [Fact]
+    public Task A_keys_name_opens_it_in_every_environment_and_the_way_back_keeps_its_row() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        table.Open("staging");
+        shell.Settle();
+        var grid = shell.Named<TableGrid>("Table");
+        grid.Focus("SESSION_SECRET", "staging");
+        Press(shell, PhysicalKey.ArrowLeft);
+        var name = Assert.IsType<Keypaste.Desktop.Controls.TableKeyButton>(shell.Window.FocusManager!.GetFocusedElement());
+        Assert.Equal("SESSION_SECRET, open in All", AutomationProperties.GetName(name));
+
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+        Assert.Equal((true, "SESSION_SECRET"), (table.IsAll, table.OpenedKey));
+        name = Assert.IsType<Keypaste.Desktop.Controls.TableKeyButton>(shell.Window.FocusManager.GetFocusedElement());
+        var peer = Assert.IsAssignableFrom<Avalonia.Automation.Provider.IExpandCollapseProvider>(ControlAutomationPeer.CreatePeerForElement(name));
+        Assert.Equal(ExpandCollapseState.Expanded, peer.ExpandCollapseState);
+
+        table.Open("prod");
+        shell.Settle();
+        Assert.Equal("SESSION_SECRET", grid.Spot?.Key);
+        Assert.Equal(["prod"], Cells(shell).Select(cell => cell.Cell!.Environment).Distinct());
+    });
+
+    /// <summary>With every environment in view a mark says what each has, and never a value; an empty value isn't a missing one.</summary>
+    [Fact]
+    public Task Every_environment_shows_marks_and_a_press_on_a_missing_one_is_ready_to_type_in() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table, seed: vault =>
+        {
+            ProjectTableSample.Fill(vault);
+            ProjectTableSample.Apply(vault, ProjectTableSample.Shopfront, [.. ProjectTableSample.Key(["dev"], "NODE_ENV", string.Empty)]);
+        });
+        Assert.Empty(Cells(shell));
+        var marks = shell.Window.GetVisualDescendants().OfType<TableMark>().Select(AutomationProperties.GetName).ToList();
+        Assert.Contains("NODE_ENV, dev, empty", marks);
+        Assert.Contains("NODE_ENV, staging, has a value", marks);
+        Assert.Contains("STRIPE_SECRET_KEY, prod, missing", marks);
+        Assert.Equal(2, table.MissingCount);
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text?.Contains("acme.dev", StringComparison.Ordinal) == true);
+
+        WindowInput.Tap(shell.Window, shell.Window.GetVisualDescendants().OfType<TableMark>().Single(mark => AutomationProperties.GetName(mark) == "STRIPE_SECRET_KEY, prod, missing"));
+        shell.Settle();
+        Assert.Same(table.Find("STRIPE_SECRET_KEY")!["prod"], table.Editing);
+        WindowInput.Type(shell.Window, "made-up");
+        WindowInput.Enter(shell.Window);
+        Assert.Equal("STRIPE_SECRET_KEY, prod, has a value, not saved", table.Find("STRIPE_SECRET_KEY")!["prod"].Label);
+        Assert.Equal("in prod", table.ChangesWhere);
     });
 
     [Fact]
     public Task The_table_ends_at_its_last_row_under_a_notice_too() => HeadlessSession.On(() =>
     {
         using var shell = Open(out var table);
+        table.Open("dev");
+        shell.Settle();
         var grid = shell.Named<TableGrid>("Table");
         var height = grid.Bounds.Height;
 
@@ -119,11 +186,12 @@ public sealed class ProjectTableTests
         Assert.Contains("staging", table.AlsoChanges, StringComparison.Ordinal);
     });
 
-    /// <summary>The app's one generator hangs from the cell, over the window as at an item's field, and the keyboard goes back to the cell with the value in it.</summary>
+    /// <summary>The app's one generator opens over the window as at an item's field, and the keyboard goes back to the cell with the value in it.</summary>
     [Fact]
     public Task Generate_opens_the_apps_one_generator_at_the_cell() => HeadlessSession.On(() =>
     {
         using var shell = Open(out var table);
+        table.Open("staging");
         var cell = Cell(shell, "SESSION_SECRET", "staging");
         cell.Focus();
         cell.OpenMenu();
@@ -153,8 +221,6 @@ public sealed class ProjectTableTests
         shell.Settle();
         table.AddKey(string.Empty);
         shell.Settle();
-        Whole();
-
         table.NewKey!.Name = "NODE_ENV";
         Assert.False(table.FinishNewKey());
         shell.Settle();
@@ -219,7 +285,9 @@ public sealed class ProjectTableTests
         Press(shell, PhysicalKey.ArrowRight);
         Assert.Equal("UseLogin", Holder());
         Press(shell, PhysicalKey.ArrowRight);
-        Assert.Equal("UseLogin", Holder());
+        Press(shell, PhysicalKey.ArrowRight);
+        Assert.Equal("CopyFrom", Holder());
+        Press(shell, PhysicalKey.ArrowLeft);
         Press(shell, PhysicalKey.ArrowLeft);
         Assert.Equal("GenerateValue", Holder());
         Press(shell, PhysicalKey.ArrowUp);
@@ -268,23 +336,6 @@ public sealed class ProjectTableTests
         var asked = new Avalonia.Input.TextInput.TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
         shell.Named<Keypaste.Desktop.Controls.SecretEditor>("CellEditor").RaiseEvent(asked);
         Assert.Null(asked.Client);
-    });
-
-    [Fact]
-    public Task A_new_keys_Generate_fills_the_value_the_keyboard_was_last_in() => HeadlessSession.On(() =>
-    {
-        using var shell = Open(out var table);
-        table.AddKey("NEW_SECRET");
-        shell.Settle();
-        var staging = shell.Window.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.SecretEditor>().Single(editor => Avalonia.Automation.AutomationProperties.GetName(editor) == "NEW_SECRET in staging");
-        staging.Focus();
-        shell.Tap(shell.Named<Button>("NewKeyGenerate"));
-        shell.Settle();
-        shell.Tap(shell.Named<Button>("UseGenerated"));
-        shell.Settle();
-
-        Assert.True(table.NewKey!.ValueFor("staging").HasValue);
-        Assert.False(table.NewKey.ValueFor("dev").HasValue);
     });
 
     [Fact]
@@ -347,28 +398,6 @@ public sealed class ProjectTableTests
     });
 
     [Fact]
-    public Task Same_in_all_repeats_the_first_value_hidden_whatever_it_is() => HeadlessSession.On(() =>
-    {
-        using var shell = Open(out var table);
-        table.AddKey("SEARCH_ENABLED");
-        var adding = table.NewKey!;
-        adding.IsSame = true;
-        adding.ValueFor("dev").Load("true");
-        shell.Settle();
-        Assert.True(shell.Named<CheckBox>("NewKeySame").IsChecked);
-        Assert.All(Following(shell), value => Assert.True(value.IsMasked));
-
-        adding.Name = "SEARCH_SECRET";
-        adding.ValueFor("dev").Load("made-up-secret");
-        shell.Settle();
-        Assert.All(Following(shell), value => Assert.True(value.IsMasked));
-        Assert.DoesNotContain(Following(shell), value => value.Text.Contains("made-up", StringComparison.Ordinal));
-
-        static List<TableValue> Following(RenderedShell shell) =>
-            [.. shell.Window.GetVisualDescendants().OfType<TableNewKey>().Single().GetVisualDescendants().OfType<TableValueView>().Where(view => view.IsVisible).Select(view => Assert.IsType<TableValue>(view.DataContext))];
-    });
-
-    [Fact]
     public Task A_shown_secret_hides_when_another_is_shown_and_no_name_holds_one() => HeadlessSession.On(() =>
     {
         using var shell = Open(out var table);
@@ -403,21 +432,22 @@ public sealed class ProjectTableTests
         Assert.DoesNotContain("made-up", secret, StringComparison.Ordinal);
     });
 
-    /// <summary>Each box stands under its own environment's heading, whatever columns come or go while a key is typed, and Add key writes it there.</summary>
+    /// <summary>The value goes where it is ticked to, whatever environments come, go or are renamed while a key is typed, and its box keeps the keyboard.</summary>
     [Theory]
     [InlineData("removed", "dev,prod")]
-    [InlineData("hidden", "dev,prod")]
-    [InlineData("alone", "prod")]
-    [InlineData("back", "dev,staging,prod")]
     [InlineData("renamed", "dev,qa,prod")]
-    public Task A_new_keys_boxes_stay_under_their_own_headings(string change, string expected) => HeadlessSession.On(async () =>
+    [InlineData("alone", "dev,staging,prod")]
+    public Task A_new_keys_ticks_follow_the_environments(string change, string expected) => HeadlessSession.On(async () =>
     {
         using var shell = Open(out var table);
         var project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
         table.AddKey("NEW_KEY");
         shell.Settle();
-        Box(shell, "prod").Focus();
+        var box = shell.Named<Keypaste.Desktop.Controls.SecretEditor>("NewKeyValue");
+        box.Focus();
         WindowInput.Type(shell.Window, "made-up-");
+        table.NewKey!.Tick("prod", true);
+        table.NewKey.Tick("dev", false);
 
         switch (change)
         {
@@ -426,80 +456,54 @@ public sealed class ProjectTableTests
                 await project.ConfirmRemovalCommand.ExecuteAsync(null);
                 break;
             case "renamed":
-                project.BeginRenameEnvironment("staging");
-                project.EnvironmentRenameTo = "qa";
-                await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
-                break;
-            case "alone":
-                table.ShowOnlyCommand.Execute("prod");
+                await project.RenameEnvironmentAsync("staging", "qa");
                 break;
             default:
-                table.ToggleColumnCommand.Execute("staging");
+                table.OpenCommand.Execute("prod");
                 break;
         }
 
         shell.Settle();
+        var ticks = shell.Window.GetVisualDescendants().OfType<CheckBox>().Where(tick => tick.Name == "NewKeyGoesTo").ToList();
+        Assert.Equal(expected.Split(',').Select(environment => $"Put it in {environment}"), ticks.Select(AutomationProperties.GetName));
+        Assert.Equal(["Put it in prod"], ticks.Where(tick => tick.IsChecked == true).Select(AutomationProperties.GetName));
 
-        if (change == "back")
-        {
-            table.ToggleColumnCommand.Execute("staging");
-            shell.Settle();
-        }
-
-        var environments = expected.Split(',');
-        Assert.Equal(environments, table.Shown);
-        Assert.Equal(environments, Boxes(shell).Select(BoxName));
-
-        if (change != "alone")
-        {
-            Assert.Equal(environments, Boxes(shell).Select(box => HeadingOver(shell, box)));
-        }
-
-        Box(shell, "prod").Focus();
+        shell.Named<Keypaste.Desktop.Controls.SecretEditor>("NewKeyValue").Focus();
         WindowInput.Type(shell.Window, "prod");
         WindowInput.Enter(shell.Window);
         shell.Settle();
-
         Assert.Equal([.. table.Environments.Select(environment => environment == "prod" ? "made-up-prod" : null)], table.Find("NEW_KEY")!.Cells.Select(cell => cell.Read()));
         Assert.True(await table.SaveAllAsync());
         Assert.Equal("made-up-prod", table.ReadSaved(table.Find("NEW_KEY")!["prod"]));
     });
 
-    /// <summary>One value for them all stays typed in a box that shows, through a rename and a hidden column.</summary>
+    /// <summary>What an open key's line was is gone with its environment, so Tab still reaches the table, on the key.</summary>
     [Fact]
-    public Task The_value_for_every_environment_always_has_a_box() => HeadlessSession.On(async () =>
+    public Task The_keyboard_goes_to_the_key_when_the_line_it_was_on_is_gone() => HeadlessSession.On(() =>
     {
         using var shell = Open(out var table);
-        var project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
-        table.ToggleColumnCommand.Execute("dev");
-        table.AddKey("NEW_KEY");
-        table.NewKey!.IsSame = true;
-        table.NewKey.ValueFor("staging").Load("made-up-for-all");
-
-        project.BeginRenameEnvironment("staging");
-        project.EnvironmentRenameTo = "qa";
-        await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
-        shell.Settle();
-        Assert.Equal(["qa"], Boxes(shell).Select(BoxName));
-
-        table.ToggleColumnCommand.Execute("qa");
-        shell.Settle();
-        Assert.Equal(["prod"], Boxes(shell).Select(BoxName));
-
-        table.ShowEveryCommand.Execute(null);
-        project.BeginRemoveEnvironment("prod");
-        await project.ConfirmRemovalCommand.ExecuteAsync(null);
-        shell.Settle();
-        Assert.Equal(["dev"], Boxes(shell).Select(BoxName));
-        Assert.Equal("made-up-for-all", table.NewKey.Values["dev"].Compose());
-        Assert.False(table.NewKey.Values["prod"].HasValue);
-
-        table.NewKey.IsSame = false;
+        Cell(shell, "SESSION_SECRET", "staging").Focus();
+        Assert.Equal(WriteOutcome.Saved, shell.Session.Write(vault => StageRemoval.Preview(vault, table.Project, "staging").TryApply(vault, out _), _ => true).Outcome);
         table.Reload();
-        Assert.Equal(["dev", "qa"], table.Environments);
+        shell.Settle();
 
-        Assert.True(table.FinishNewKey());
-        Assert.All(table.Find("NEW_KEY")!.Cells, cell => Assert.Equal("made-up-for-all", cell.Read()));
+        Assert.Equal(("SESSION_SECRET", null), shell.Named<TableGrid>("Table").Spot);
+        Assert.Single(shell.Window.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.TableKeyButton>(), key => key.IsTabStop);
+    });
+
+    /// <summary>What says to choose where a value goes stands beside the ticks that do it.</summary>
+    [Fact]
+    public Task A_value_with_nowhere_to_go_shows_the_ticks_it_asks_for() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        table.AddKey("NEW_KEY");
+        table.NewKey!.Tick("dev", false);
+        table.NewKey.Value.Load("made-up");
+        Assert.False(table.FinishNewKey());
+        shell.Settle();
+
+        Assert.True(shell.Named<TextBlock>("NewKeyNote").IsEffectivelyVisible);
+        Assert.Equal(3, shell.Window.GetVisualDescendants().OfType<CheckBox>().Count(tick => tick.Name == "NewKeyGoesTo" && tick.IsEffectivelyVisible));
     });
 
     [Fact]
@@ -512,13 +516,16 @@ public sealed class ProjectTableTests
         Press(shell, PhysicalKey.Tab);
         WindowInput.Type(shell.Window, "made-up-dev");
         Press(shell, PhysicalKey.Tab);
-        WindowInput.Type(shell.Window, "made-up-staging");
+        Press(shell, PhysicalKey.Tab);
+        Assert.Equal("Put it in staging", AutomationProperties.GetName((Control)shell.Window.FocusManager!.GetFocusedElement()!));
+        Press(shell, PhysicalKey.Space);
         WindowInput.Enter(shell.Window);
         shell.Settle();
 
         Assert.Null(table.NewKey);
-        Assert.Equal(["made-up-dev", "made-up-staging", null], table.Find("ALGOLIA_APP_ID")!.Cells.Select(cell => cell.Read()));
-        Assert.Equal("ALGOLIA_APP_ID", Focused(shell)?.Cell?.Row.Name);
+        Assert.Equal(["made-up-dev", "made-up-dev", null], table.Find("ALGOLIA_APP_ID")!.Cells.Select(cell => cell.Read()));
+        Assert.Equal("ALGOLIA_APP_ID", table.OpenedKey);
+        Assert.Equal(("ALGOLIA_APP_ID", null), shell.Named<TableGrid>("Table").Spot);
     });
 
     [Fact]
@@ -735,21 +742,9 @@ public sealed class ProjectTableTests
         return value;
     }
 
-    private static List<Keypaste.Desktop.Controls.SecretEditor> Boxes(RenderedShell shell) =>
-        [.. shell.Window.GetVisualDescendants().OfType<TableNewKey>().Single().GetVisualDescendants().OfType<Keypaste.Desktop.Controls.SecretEditor>().Where(box => box.IsVisible).OrderBy(box => Left(shell, box))];
-
-    private static Keypaste.Desktop.Controls.SecretEditor Box(RenderedShell shell, string environment) => Boxes(shell).Single(box => BoxName(box) == environment);
-
-    private static string BoxName(Control box) => AutomationProperties.GetName(box)!["NEW_KEY in ".Length..];
-
-    private static string HeadingOver(RenderedShell shell, Control box) =>
-        shell.Window.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("table-environment")).MinBy(button => Math.Abs(Left(shell, button) - Left(shell, box)))!.Content!.ToString()!;
-
-    private static double Left(RenderedShell shell, Control part) => part.TranslatePoint(default, shell.Window)!.Value.X;
-
     private static IEnumerable<TableCellView> Cells(RenderedShell shell) => shell.Window.GetVisualDescendants().OfType<TableCellView>().Where(cell => cell.Cell is not null);
 
-    private static TableCellView Cell(RenderedShell shell, string key, string environment) => Cells(shell).Single(cell => cell.Cell!.Row.Name == key && cell.Cell.Environment == environment);
+    private static TableCellView Cell(RenderedShell shell, string key, string environment) => shell.Window.TableCell(key, environment);
 
     private static TableCellView? Focused(RenderedShell shell) => shell.Window.FocusManager!.GetFocusedElement() as TableCellView;
 

@@ -503,7 +503,14 @@ internal sealed class Driver(string home)
         {
             // New key: its name, the value typed into its environment, then Save.
             open.Table.AddKey(key);
-            Type(open.Table.NewKey!.ValueFor(environment));
+            var adding = open.Table.NewKey!;
+
+            foreach (var each in adding.Environments)
+            {
+                adding.Tick(each, each == environment);
+            }
+
+            Type(adding.Value);
 
             if (!open.Table.FinishNewKey())
             {
@@ -611,7 +618,7 @@ internal sealed class Driver(string home)
 
             var open = screen.OpenProject ?? throw new DriverException($"'{project}' did not open: {screen.Error}");
 
-            if (!open.Table.Environments.Contains(environment) && open.Table.AddEnvironment(environment) is { } problem)
+            if (!open.Table.Environments.Contains(environment) && open.Table.CreateAsync(environment).GetAwaiter().GetResult() is { } problem)
             {
                 return Refused(problem);
             }

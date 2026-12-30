@@ -64,7 +64,7 @@ public sealed class ProjectsInSearchTests
 
         bar.ChooseCommand.Execute(stage);
         shell.Settle();
-        Assert.Equal(("shopfront", "staging"), (Open(shell)?.Name, Open(shell)?.Table.Only));
+        Assert.Equal(("shopfront", "staging"), (Open(shell)?.Name, Open(shell)?.Table.InView));
     });
 
     /// <summary>However many projects share an environment's name, items keep their place in the menu.</summary>

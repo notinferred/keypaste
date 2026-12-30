@@ -270,7 +270,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
                 OnProjectOf(project);
                 break;
             case ProjectStage stage:
-                OnProjectOf(stage.Project, project => project.Table.ShowOnly(stage.Environment));
+                OnProjectOf(stage.Project, project => project.Table.Open(stage.Environment));
                 break;
             default:
                 Search = string.Empty;

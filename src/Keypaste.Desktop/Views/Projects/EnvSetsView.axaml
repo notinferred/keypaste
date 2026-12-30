@@ -126,14 +126,14 @@
     </ctl:SheetBox>
   </ctl:WindowSheet>
 
-  <!-- Delete project… and Remove environment… ask first, in one sheet over the window: what goes and what stays; Cancel first and
+  <!-- Delete project… and an environment's Delete… ask first, in one sheet over the window: what goes and what stays; Cancel first and
        holding the keyboard, and the button that removes never answers Return. -->
   <ctl:WindowSheet Name="RemovalSheet" TakesKeyboard="True" IsOpen="{Binding OpenProject.IsConfirmingRemoval, FallbackValue=False}">
     <ctl:SheetBox Classes="sheet">
       <StackPanel Classes="sheet-body" DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel"
                   ctl:FormKeys.Cancel="{Binding CancelRemovalCommand, FallbackValue={x:Null}}">
         <TextBlock Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Removal.Question, FallbackValue={x:Null}}" ctl:Announcer.Says="{Binding Removal.Question, FallbackValue={x:Null}}" />
-        <ctl:Note>
+        <ctl:Note IsVisible="{Binding Removal.HasStatement, FallbackValue=False}">
           <Grid Classes="note-row" ColumnDefinitions="Auto,*">
             <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
             <TextBlock Grid.Column="1" Classes="primary" TextWrapping="Wrap" Text="{Binding Removal.Statement, FallbackValue={x:Null}}" />
@@ -146,7 +146,10 @@
                 <Border Classes="boxed-row flush">
                   <Grid Classes="sheets-lands" ColumnDefinitions="Auto,*,Auto">
                     <ctl:KpIcon Icon="{Binding Icon}" />
-                    <TextBlock Grid.Column="1" Classes="lands" Classes.words="{Binding !IsName}" Classes.path="{Binding IsPath}" Text="{Binding Name}" ToolTip.Tip="{Binding Tip}" />
+                    <StackPanel Grid.Column="1" Classes="lands-lines" Classes.two="{Binding HasDetail}">
+                      <TextBlock Classes="lands" Classes.words="{Binding !IsName}" Classes.path="{Binding IsPath}" Text="{Binding Name}" ToolTip.Tip="{Binding Tip}" />
+                      <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+                    </StackPanel>
                     <TextBlock Grid.Column="2" Classes="amount" Text="{Binding Amount}" />
                   </Grid>
                 </Border>
@@ -154,6 +157,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </ctl:BoxedTable>
+        <TextBlock x:Name="RemovalProblem" Classes="caption danger" TextWrapping="Wrap" Text="{Binding RemovalProblem}" ctl:Announcer.Says="{Binding RemovalProblem}" IsVisible="{Binding HasRemovalProblem}" />
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
           <StackPanel Grid.Column="1">
             <Button Name="CancelRemoval" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRemovalCommand, FallbackValue={x:Null}}" />
@@ -161,6 +165,13 @@
           </StackPanel>
         </Grid>
       </StackPanel>
+    </ctl:SheetBox>
+  </ctl:WindowSheet>
+
+  <!-- Copy values from… another environment, unsaved until Save. -->
+  <ctl:WindowSheet Name="CopyValuesSheet" TakesKeyboard="True" IsOpen="{Binding OpenProject.IsCopyingValues, FallbackValue=False}">
+    <ctl:SheetBox Classes="sheet import-check">
+      <projects:CopyValuesView DataContext="{Binding OpenProject.CopyingValues, FallbackValue={x:Null}}" />
     </ctl:SheetBox>
   </ctl:WindowSheet>
 
@@ -181,30 +192,6 @@
           <StackPanel Grid.Column="1">
             <Button Name="CancelCopy" Content="{x:Static res:Strings.Cancel}" Command="{Binding Copy.CancelCopyCommand, FallbackValue={x:Null}}" />
             <Button Name="ConfirmCopy" Classes="primary" Content="{Binding Copy.CopyAction, FallbackValue={x:Null}}" Command="{Binding Copy.ConfirmCopyCommand, FallbackValue={x:Null}}" />
-          </StackPanel>
-        </Grid>
-      </StackPanel>
-    </ctl:SheetBox>
-  </ctl:WindowSheet>
-
-  <!-- An environment's new name, and what the name changes for agents before it is kept. -->
-  <ctl:WindowSheet Name="RenameSheet" TakesKeyboard="True" IsOpen="{Binding OpenProject.IsRenamingEnvironment, FallbackValue=False}">
-    <ctl:SheetBox Classes="sheet">
-      <StackPanel Classes="sheet-body" DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel"
-                  ctl:FormKeys.Confirm="{Binding ConfirmRenameEnvironmentCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding CancelRenameEnvironmentCommand, FallbackValue={x:Null}}">
-        <TextBlock Name="RenameQuestion" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding RenameEnvironmentQuestion, FallbackValue={x:Null}}" />
-        <StackPanel Classes="labelled">
-          <TextBlock Classes="label" Text="{x:Static res:Strings.Name}" />
-          <TextBox Name="EnvironmentRename" Classes="field mono" Text="{Binding EnvironmentRenameTo, FallbackValue={x:Null}}"
-                   DataValidationErrors.HasErrors="{Binding HasEnvironmentRenameProblem, FallbackValue=False}" ctl:FocusOn.Request="{Binding EnvironmentRenameFocusRequest, FallbackValue={x:Null}}"
-                   AutomationProperties.Name="{x:Static res:Strings.Name}" />
-          <TextBlock Name="EnvironmentRenameProblem" Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding HasEnvironmentRenameProblem, FallbackValue=False}"
-                     Text="{Binding EnvironmentRenameProblem, FallbackValue={x:Null}}" ctl:Announcer.Says="{Binding EnvironmentRenameProblem, FallbackValue={x:Null}}" />
-        </StackPanel>
-        <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
-          <StackPanel Grid.Column="1">
-            <Button Name="CancelRenameEnvironment" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRenameEnvironmentCommand, FallbackValue={x:Null}}" />
-            <Button Name="ConfirmRenameEnvironment" Classes="primary" Content="{x:Static res:Strings.Rename}" Command="{Binding ConfirmRenameEnvironmentCommand, FallbackValue={x:Null}}" />
           </StackPanel>
         </Grid>
       </StackPanel>

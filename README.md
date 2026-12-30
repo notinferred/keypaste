@@ -27,7 +27,7 @@ Your passwords are in one app, your API keys are in `.env` files, and your AI ag
 |---|---|
 | **A vault you own** | One KeePass file, with no account. KeePassXC opens it too. |
 | **Logins in your browser** | Fill logins and one-time codes in [Chrome](https://chromewebstore.google.com/detail/keypaste/kabnajpeogcbndlfgibmhiichfkgpdla), [Edge](https://microsoftedge.microsoft.com/addons/detail/fnecgepocmpbfaplbgmoolfkaphlbfpc) and [Firefox](https://addons.mozilla.org/firefox/addon/keypaste/). |
-| **Keys for every environment** | See dev, staging and production side by side, and write the `.env` your program loads. |
+| **Keys for every environment** | See which keys dev, staging and production have, and write the `.env` your program loads. |
 | **Share links** | Send a login or key through a link that opens only as often as you allow, then expires. |
 
 ## Your agent asks. You decide.

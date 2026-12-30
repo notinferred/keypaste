@@ -169,7 +169,7 @@ internal sealed partial class ProjectFilesViewModel
     }
 
     // The file has its environment's values, whether or not they are the latest; before it is confirmed or kept, nobody here can say.
-    private static bool HoldsValues(ProjectFolder folder) => folder.Stop is not (EnvFileStop.FolderGone or EnvFileStop.FileDeleted or EnvFileStop.NotConfirmed or EnvFileStop.NotKept or EnvFileStop.EnvironmentGone);
+    internal static bool HoldsValues(ProjectFolder folder) => folder.Stop is not (EnvFileStop.FolderGone or EnvFileStop.FileDeleted or EnvFileStop.NotConfirmed or EnvFileStop.NotKept or EnvFileStop.EnvironmentGone);
 
     private async Task SettleAsync(ProjectFolder folder)
     {

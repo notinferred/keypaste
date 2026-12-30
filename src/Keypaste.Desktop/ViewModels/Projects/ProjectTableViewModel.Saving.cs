@@ -10,12 +10,12 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 // Every unsaved change: what it is, the one Save that writes them, Discard, and Undo after either.
 internal sealed partial class ProjectTableViewModel
 {
-    // Environments added here that hold nothing yet, each a change until it is saved.
+    // Environments taken out elsewhere since something was typed for them here, each made again by the save.
     private readonly List<string> _added = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanChange))]
-    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(DiscardCommand), nameof(AddKeyCommand), nameof(CancelNewKeyCommand), nameof(ConfirmNewKeyCommand), nameof(ConfirmEnvironmentCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(DiscardCommand), nameof(AddKeyCommand), nameof(CancelNewKeyCommand), nameof(ConfirmNewKeyCommand))]
     internal partial bool IsSaving { get; private set; }
 
     internal bool CanChange => !IsSaving;
@@ -47,9 +47,44 @@ internal sealed partial class ProjectTableViewModel
     /// <param name="environment">The environment.</param>
     internal bool HoldsUnsavedIn(string environment) =>
         _keys.SelectMany(key => key.Cells).Any(cell => cell.Environment == environment && (cell.Row.IsRemoved ? cell.Saved.HasValue : cell.Draft is not null))
-        || (NewKey is { } adding && adding.Values.ContainsKey(environment) && adding.ValueFor(environment).HasValue);
+        || (NewKey is { Value.HasValue: true } adding && adding.GoesTo(environment));
+
+    /// <summary>The keys whose value in an environment isn't saved.</summary>
+    internal IReadOnlyList<string> UnsavedIn(string environment) =>
+    [
+        .. _keys.Where(key => !key.IsRemoved && key[environment].Draft is not null).Select(key => key.ShownName),
+        .. NewKey is { Value.HasValue: true } adding && adding.GoesTo(environment) ? [string.IsNullOrWhiteSpace(adding.Name) ? Strings.NewKeyLabel : EntryNameSanitizer.Sanitize(adding.Name).Text] : Array.Empty<string>(),
+    ];
 
     internal string ChangesLabel => UseText.Changes(ChangeCount);
+
+    /// <summary>How many changes each environment gets, since one Save writes them all whichever is in view; null where none gets any.</summary>
+    internal string? ChangesWhere
+    {
+        get
+        {
+            List<(string Name, int Count)> changed = [.. Environments
+                .Select(environment => (EntryNameSanitizer.Sanitize(environment).Text, _keys.Select(key => key[environment]).Count(cell => cell.Row.IsRemoved ? cell.Saved.HasValue : cell.Draft is not null)))
+                .Where(changed => changed.Item2 > 0)];
+            return changed switch
+            {
+                [] => null,
+                [var only] => UseText.In(only.Name),
+                _ => string.Join(", ", changed.Select(each => UseText.CountIn(each.Count, each.Name))),
+            };
+        }
+    }
+
+    /// <summary>Why the last Save wrote nothing, or null; the changes stay.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSaveProblem), nameof(ShowsChangesWhere), nameof(SaveLabel))]
+    internal partial string? SaveProblem { get; private set; }
+
+    internal bool HasSaveProblem => SaveProblem is not null;
+
+    internal bool ShowsChangesWhere => !HasSaveProblem;
+
+    internal string SaveLabel => HasSaveProblem ? Strings.TryAgain : Strings.Save;
 
     /// <summary>Whether New key is what the page asks for next: not while something is open or waits to be saved.</summary>
     internal bool AsksForAKey => !HasChanges && NewKey is null && Editing is null;
@@ -221,10 +256,12 @@ internal sealed partial class ProjectTableViewModel
 
             foreach (var cell in key.Cells.Where(cell => cell.Draft is not null))
             {
+                IReadOnlyList<ProjectHeld> held = [.. WrittenWith(cell).Select(each => new ProjectHeld(each.Row.Name, each.Environment, each.Draft!.Held))];
+
                 switch (cell.Draft!)
                 {
                     case { Value: null }:
-                        changes.Add(new(new ProjectTableChange(ProjectTableChangeKind.RemoveValue, key.Name, cell.Environment)));
+                        changes.Add(new(new ProjectTableChange(ProjectTableChangeKind.RemoveValue, key.Name, cell.Environment) { Held = held }));
                         break;
 
                     // One login's value typed in several places is one change to that login.
@@ -232,22 +269,22 @@ internal sealed partial class ProjectTableViewModel
                         if (!written.Exists(login.IsSameField))
                         {
                             written.Add(login);
-                            changes.Add(HeldChange.Writing(new(ProjectTableChangeKind.SetValue, key.Name, cell.Environment, Login: login), draft.Value!, _clipboard));
+                            changes.Add(HeldChange.Writing(new(ProjectTableChangeKind.SetValue, key.Name, cell.Environment, Login: login) { Held = held }, draft.Value!, _clipboard));
                         }
 
                         if (!login.IsSameField(cell.Saved.Login))
                         {
-                            changes.Add(new(new ProjectTableChange(ProjectTableChangeKind.UseLogin, key.Name, cell.Environment, Login: login)));
+                            changes.Add(new(new ProjectTableChange(ProjectTableChangeKind.UseLogin, key.Name, cell.Environment, Login: login) { Held = held }));
                         }
 
                         break;
 
                     case { Login: { } login }:
-                        changes.Add(new(new ProjectTableChange(ProjectTableChangeKind.UseLogin, key.Name, cell.Environment, Login: login)));
+                        changes.Add(new(new ProjectTableChange(ProjectTableChangeKind.UseLogin, key.Name, cell.Environment, Login: login) { Held = held }));
                         break;
 
-                    case { Value: { } value }:
-                        changes.Add(HeldChange.Writing(new(ProjectTableChangeKind.SetValue, key.Name, cell.Environment), value, _clipboard));
+                    case { Value: { } value, Type: var type }:
+                        changes.Add(HeldChange.Writing(new(ProjectTableChangeKind.SetValue, key.Name, cell.Environment) { Type = type, Held = held }, value, _clipboard));
                         break;
                 }
             }
@@ -261,8 +298,13 @@ internal sealed partial class ProjectTableViewModel
         return changes;
     }
 
+    // The cells whose changes are saved together or not at all: every one a login's value was typed in, as that is one value.
+    private IEnumerable<TableCell> WrittenWith(TableCell cell) => cell.Draft is { ChangesLogin: true, Login: { } login }
+        ? _keys.Where(key => !key.IsRemoved).SelectMany(key => key.Cells).Where(other => other.Draft is { ChangesLogin: true } draft && login.IsSameField(draft.Login))
+        : [cell];
+
     // A project with nothing in it shows the environments it starts with, which the first save makes.
-    internal List<HeldChange> Beginning() => _isUnmade ? [.. Environments.Except(_added, StringComparer.Ordinal).Select(environment => new HeldChange(new(ProjectTableChangeKind.AddEnvironment, string.Empty, environment)))] : [];
+    internal List<HeldChange> Beginning() => _isUnmade ? [.. Environments.Except(_added, StringComparer.Ordinal).Select(environment => new HeldChange(new(ProjectTableChangeKind.AddEnvironment, string.Empty, environment) { Starts = true }))] : [];
 
     /// <summary>Saves the environments a project starts with, for something other than a value to be kept for one of them.</summary>
     /// <returns>Whether the project is in the vault.</returns>
@@ -311,29 +353,46 @@ internal sealed partial class ProjectTableViewModel
         }
 
         IsSaving = true;
+        SaveProblem = null;
         var count = ChangeCount;
         var changes = Pending();
         var taken = _taken = new Taken([.. _added], [.. _keys.Where(key => key.IsNew || key.IsRemoved).Select(key => key.Name)], Drafts().ToHashSet());
         HashSet<string> reached = [.. _keys.Where(key => key.IsChanged).SelectMany(key => key.IsRemoved ? Environments : key.Cells.Where(cell => cell.Draft is not null).Select(cell => cell.Environment))];
+        HashSet<(string Key, string Environment)> waiting = [];
 
         try
         {
-            if (await WriteAsync(changes, Strings.RedoSave).ConfigureAwait(true) is not (true, var undo))
+            // Beside Save while there is one; a lock meanwhile takes the page away.
+            if (await WriteAsync(changes, Strings.RedoSave, problem => { SaveProblem = problem; _actions.Report(_disposed ? problem : null); }, waiting).ConfigureAwait(true) is not (true, var undo))
             {
                 return false;
             }
 
             ShowsChanges = false;
+            var asks = waiting.Count == 0 ? null : UseText.ChangedSinceEdited([.. waiting.Select(cell => UseText.KeyIn(EntryNameSanitizer.Sanitize(cell.Key).Text, EntryNameSanitizer.Sanitize(cell.Environment).Text))]);
 
             // The vault may have locked on the way, with everything here cleared.
             if (!_disposed)
             {
+                List<TableCell> kept = [.. _keys.SelectMany(key => key.Cells).Where(cell => waiting.Contains((cell.Row.Name, cell.Environment)))];
+                taken.Drafts.ExceptWith(kept.Select(cell => cell.Draft).OfType<TableDraft>());
                 Forget(taken);
                 Load();
+                kept.ForEach(cell => Now(cell)?.TakeAsSeen());
+                SaveProblem = asks;
+            }
+            else if (asks is not null)
+            {
+                _actions.Report(asks);
+            }
+
+            if (undo is null)
+            {
+                return false;
             }
 
             var offer = Undoing(undo);
-            SayWritten(UseText.SavedChanges(count), await _actions.Saved(reached).ConfigureAwait(true), offer);
+            SayWritten(UseText.SavedChanges(Math.Max(1, count - waiting.Count)), await _actions.Saved(reached).ConfigureAwait(true), offer);
             _actions.ProjectsChanged();
             return !HoldsWork;
         }
@@ -347,23 +406,33 @@ internal sealed partial class ProjectTableViewModel
 
     /// <summary>Writes changes as one edit, or says the problem.</summary>
     /// <returns>Whether they are saved, and what takes them back, or null where nothing does.</returns>
-    internal async Task<(bool Saved, ProjectUndo? Undo)> WriteAsync(IReadOnlyList<HeldChange> changes, string redo)
+    /// <param name="changes">The changes.</param>
+    /// <param name="redo">What the problem says to do again.</param>
+    /// <param name="refused">Told the problem, or null to say it over the page.</param>
+    /// <param name="waiting">Gets each cell that no longer held what its change was made over, whose change was not written.</param>
+    internal async Task<(bool Saved, ProjectUndo? Undo)> WriteAsync(IReadOnlyList<HeldChange> changes, string redo, Action<string>? refused = null, HashSet<(string Key, string Environment)>? waiting = null)
     {
         await RenamedAsync().ConfigureAwait(true);
         var project = Project;
         var write = await _session.WriteForAsync(
             _unlock,
-            vault => changes.Count == 0 ? (Changed: false, Undo: null) : (Changed: true, Undo: ProjectUndo.Apply(vault, project, [.. changes.Select(change => change.Compose())])),
-            written => written.Changed,
+            vault =>
+            {
+                var changed = ProjectTableEdit.ChangedSince(vault, project, changes.SelectMany(change => change.Shape.Held)).ToHashSet();
+                var (held, writes) = (changes.Where(change => change.Shape.Held.Any(changed.Contains)).ToList(), changes.Where(change => !change.Shape.Held.Any(changed.Contains)).ToList());
+                waiting?.UnionWith(held.SelectMany(change => change.Shape.Held).Select(cell => (cell.Key, cell.Environment)));
+                return writes.Count == 0 ? null : ProjectUndo.Apply(vault, project, [.. writes.Select(change => change.Compose())]);
+            },
+            undo => undo is not null,
             DroppedEdit).ConfigureAwait(true);
 
         if (write.Outcome is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
         {
-            _actions.Report(EntryNameSanitizer.SanitizeProse(write.Problem(redo) ?? Strings.NotSaved, 1024).Text);
+            (refused ?? _actions.Report)(EntryNameSanitizer.SanitizeProse(write.Problem(redo) ?? Strings.NotSaved, 1024).Text);
             return (false, null);
         }
 
-        var undo = write.Value.Undo;
+        var undo = write.Value;
         var marked = changes.Where(change => change.Shape.Kind == ProjectTableChangeKind.MarkNotSecret).Select(change => change.Shape.Key).ToHashSet(StringComparer.Ordinal);
         _actions.Report(await GiveToAgentsHereAsync(marked).ConfigureAwait(true));
 
@@ -634,6 +703,7 @@ internal sealed partial class ProjectTableViewModel
         List<TableKeyRow>? discarded = [.. _keys.Where(key => key.IsChanged)];
 
         ShowsChanges = false;
+        SaveProblem = null;
         _placed = [.. _keys.Select(key => key.Name)];
         _keys.RemoveAll(discarded.Contains);
         _added.Clear();
@@ -710,27 +780,53 @@ internal sealed partial class ProjectTableViewModel
 
     internal string LeaveQuestion => UseText.SaveChangesTo(Math.Max(ChangeCount, 1), DisplayName);
 
-    /// <summary>Adds an environment with nothing in it, unsaved.</summary>
+    /// <summary>Saves an environment with nothing in it, beside what is unsaved here, and puts it in view.</summary>
     /// <param name="name">Its name.</param>
-    /// <returns>Why not, or null when it was added.</returns>
-    internal string? AddEnvironment(string name)
+    /// <returns>Why not, or null when it was made.</returns>
+    internal async Task<string?> CreateAsync(string name)
     {
-        var environment = name.Trim();
-
-        if (Environments.Contains(environment, StringComparer.Ordinal))
+        if (IsSaving)
         {
-            return UseText.AlreadyHere(EntryNameSanitizer.Sanitize(environment).Text);
+            await WriteEnded.ConfigureAwait(true);
         }
 
-        if (!EnvProfileNames.IsValid(environment, out _) || !ProjectTag.TryFor(Project, environment, out _, out _))
+        if (RefusedName(name) is { } refused)
         {
-            return Strings.EnvironmentNameRule;
+            return refused;
         }
 
         EndEdit();
-        _added.Add(environment);
-        _only = null;
-        Load();
-        return null;
+
+        IsSaving = true;
+        string? problem = null;
+        using var added = new HeldChange(new ProjectTableChange(ProjectTableChangeKind.AddEnvironment, string.Empty, name));
+
+        try
+        {
+            if (await WriteAsync([.. Beginning(), added], Strings.RedoCreate, said => problem = said).ConfigureAwait(true) is not (true, var undo))
+            {
+                return problem;
+            }
+
+            if (!_disposed)
+            {
+                Load();
+                Open(name);
+            }
+
+            _actions.Say(UseText.CreatedEnvironment(EntryNameSanitizer.Sanitize(name).Text), null, Undoing(undo));
+            _actions.ProjectsChanged();
+            return null;
+        }
+        finally
+        {
+            EndSaving();
+        }
     }
+
+    /// <summary>Why a new environment can't have a name, or null.</summary>
+    internal string? RefusedName(string name) =>
+        Environments.Contains(name, StringComparer.Ordinal) ? UseText.AlreadyHere(EntryNameSanitizer.Sanitize(name).Text)
+        : !EnvProfileNames.IsValid(name, out _) || !ProjectTag.TryFor(Project, name, out _, out _) ? Strings.EnvironmentNameRule
+        : null;
 }

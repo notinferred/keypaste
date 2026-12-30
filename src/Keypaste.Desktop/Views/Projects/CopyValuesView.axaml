@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.CopyValuesView"
+             x:DataType="vm:CopyValuesViewModel">
+
+  <!-- An environment's values copied to another: where from, what a protected one at either end means, then the keys by name and what each copy does. -->
+  <StackPanel Classes="sheet-body" ctl:FormKeys.Confirm="{Binding ConfirmCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+    <TextBlock Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Title}" ctl:Announcer.Says="{Binding Title}" />
+    <Grid Classes="import-target copy-from" ColumnDefinitions="Auto,*">
+      <TextBlock Text="{x:Static res:Strings.CopyFromWord}" />
+      <Border Grid.Column="1" Classes="table-filter" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static res:Strings.CopyFromWord}">
+        <ItemsControl x:Name="CopySources" ItemsSource="{Binding Choices}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:EnvironmentChoice">
+              <RadioButton Classes="segment table-tab env" Content="{Binding Name}" IsChecked="{Binding IsChosen, Mode=OneWay}" Command="{Binding Choose}" AutomationProperties.Name="{Binding Name}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+    </Grid>
+    <ctl:Note Classes="warn" IsVisible="{Binding HasWarning}">
+      <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+        <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
+        <TextBlock x:Name="CopyWarning" Grid.Column="1" Classes="primary" TextWrapping="Wrap" ctl:MachineRuns.InText="True" Text="{Binding Warning}" ctl:Announcer.Says="{Binding Warning}" />
+      </Grid>
+    </ctl:Note>
+    <ctl:BoxedTable>
+      <ScrollViewer Classes="import-lines" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <StackPanel>
+          <ItemsControl x:Name="CopyRows" ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:CopyValueRow">
+                <Border Classes="import-line">
+                  <CheckBox Classes="copy-key" IsChecked="{Binding IsTicked}" AutomationProperties.Name="{Binding Label}">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                      <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Note}" />
+                    </Grid>
+                  </CheckBox>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border Classes="import-line" IsVisible="{Binding HasSame}">
+            <TextBlock Classes="same" Text="{Binding Same}" />
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </ctl:BoxedTable>
+    <TextBlock x:Name="CopyAfter" Classes="caption" TextWrapping="Wrap" Text="{Binding After}" />
+    <TextBlock x:Name="CopyProblem" Classes="caption danger" TextWrapping="Wrap" Text="{Binding Problem}" ctl:Announcer.Says="{Binding Problem}" IsVisible="{Binding HasProblem}" />
+    <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+      <StackPanel Grid.Column="1">
+        <Button x:Name="CancelCopyValues" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
+        <Button x:Name="ConfirmCopyValues" Classes="primary" Content="{Binding Action}" Command="{Binding ConfirmCommand}" />
+      </StackPanel>
+    </Grid>
+  </StackPanel>
+</UserControl>

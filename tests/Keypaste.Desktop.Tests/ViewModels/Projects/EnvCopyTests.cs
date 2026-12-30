@@ -96,7 +96,7 @@ public sealed class EnvCopyTests : IDisposable
 
         project.Table.Discard();
         project.Table.AddKey("NEW_KEY");
-        project.Table.NewKey!.ValueFor("prod").TypeOver("typed-only");
+        project.Table.NewKey!.For("prod").TypeOver("typed-only");
         Assert.Null(await NoteAsync("dev"));
         Assert.Equal(Strings.SavedValuesOnly, await NoteAsync("prod"));
 

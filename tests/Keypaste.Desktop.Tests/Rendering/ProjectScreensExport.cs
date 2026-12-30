@@ -12,6 +12,7 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Session;
+using Keypaste.Desktop.Tests.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.Views.Projects;
 using Xunit;
@@ -45,6 +46,7 @@ public sealed class ProjectScreensExport
         InterfaceZoom.Set(100);
         PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Dark);
 
+        DrawEnvironments();
         DrawTable();
         DrawChanges();
         DrawNewKey();
@@ -54,6 +56,132 @@ public sealed class ProjectScreensExport
 
         Assert.True(_failures.Count == 0, string.Join("\n\n", _failures));
     });
+
+    private void DrawEnvironments()
+    {
+        const string stripe = "STRIPE_SECRET_KEY";
+        Draw("EN9-all", _ => { });
+        Draw("EN9-all-opened", on => on.Table.OpenInAll(stripe));
+        Draw("EN9-all-opened-same", on => on.Table.OpenInAll("SESSION_SECRET"));
+        Draw("EN9-all-editing", on => on.Table.BeginEdit(on.Table.Find("SENTRY_AUTH_TOKEN")!["staging"]));
+        Draw("EN9-all-adding", on => on.Table.BeginEdit(on.Table.Find(stripe)!["prod"]));
+        Draw("EN9-all-missing", on => on.Press("ShowMissing"));
+        Draw("EN9-all-same-secret", on => on.Press("ShowSame"));
+        Draw("EN9-all-empty-and-broken", on => on.Table.OpenInAll("SENTRY_AUTH_TOKEN"), also: vault =>
+        {
+            ProjectTableSample.Apply(vault, ProjectTableSample.Shopfront, [.. ProjectTableSample.Key(["dev"], "SENTRY_AUTH_TOKEN", string.Empty)]);
+            vault.RemoveEntry(ProjectTableSample.Resend);
+        });
+        Draw("EN9-narrow-all", _ => { }, width: 720);
+        Draw("EN9-narrow-opened", on => on.Table.OpenInAll(stripe), width: 720);
+        Draw("EN9-narrow-list", on => on.OpenFlyout("ChooseEnvironment"), width: 720);
+        Draw("EN10-one", on => on.Table.Open("staging"));
+        Draw("EN10-one-unsaved", on =>
+        {
+            on.Table.Open("staging");
+            Type(on.Table, "SENTRY_AUTH_TOKEN", "staging", "made-up-7");
+            Type(on.Table, "SESSION_SECRET", "prod", "made-up-8");
+        });
+        Draw("EN10-one-pointer", on =>
+        {
+            on.Table.Open("staging");
+            RenderedShell.Drain();
+            on.App.Window.GetVisualDescendants().OfType<TableRowView>().Last(row => row.IsVisible && row.Key.Focusable).Key.Focus(NavigationMethod.Directional);
+        });
+        Draw("EN10-narrow-one", on => on.Table.Open("staging"), width: 720);
+        Draw("EN11-menu", on =>
+        {
+            on.Table.Open("staging");
+            RenderedShell.Drain();
+            on.OpenFlyout("EnvironmentMore");
+        });
+        Draw("EN11-new", on =>
+        {
+            on.Press("NewEnvironment");
+            on.Project.Naming!.Name = "qa";
+        });
+        Draw("EN11-menu-dev", on =>
+        {
+            on.Table.Open("dev");
+            RenderedShell.Drain();
+            on.OpenFlyout("EnvironmentMore");
+        });
+        Draw("EN11-created", on => Drawn.Wait(on.Table.CreateAsync("qa")));
+        Draw("EN11-copy-values", on =>
+        {
+            Drawn.Wait(on.Table.CreateAsync("qa"));
+            on.Project.BeginCopyValuesCommand.Execute(null);
+        });
+        Draw("EN11-copy-values-from-prod", on =>
+        {
+            on.Files.Set(ProjectTableSample.Shopfront, Folder("shopfront"), Folder("shopfront-staging", "staging"));
+            on.Table.Open("staging");
+            on.Project.BeginCopyValuesCommand.Execute(null);
+            on.Project.CopyingValues!.Choices.Single(choice => choice.Name == "prod").Choose.Execute(null);
+        });
+        Draw("EN11-copy-values-changed", on =>
+        {
+            on.Table.Open("staging");
+            on.Project.BeginCopyValuesCommand.Execute(null);
+            on.Table.Type("STRIPE_WEBHOOK_SECRET", "staging", "made-up-meanwhile");
+            on.Project.CopyingValues!.ConfirmCommand.Execute(null);
+        });
+        Draw("EN9-all-copy-from", on =>
+        {
+            on.Table.OpenInAll("STRIPE_WEBHOOK_SECRET");
+            RenderedShell.Drain();
+            var cell = on.Cell("STRIPE_WEBHOOK_SECRET", "staging");
+            cell.OpenSources();
+            on.Over(cell.Menu);
+        });
+        Draw("EN11-rename", on =>
+        {
+            on.Table.Open("staging");
+            RenderedShell.Drain();
+            on.Project.BeginRenameEnvironment("staging");
+            on.Project.Naming!.Name = "preview";
+        });
+        Draw("EN11-delete", on =>
+        {
+            on.Files.Set(ProjectTableSample.Shopfront, Folder("shopfront"), Folder("shopfront-staging", "staging"));
+            on.Table.Open("staging");
+            Type(on.Table, "SENTRY_AUTH_TOKEN", "staging", "made-up-7");
+            on.Project.BeginRemoveEnvironment("staging");
+        }, also: vault => TestRules.Keep(vault, rules => rules.SayingIn(vault, AccessActions.Read, AccessRule.Allow, TestRules.Environment(vault, ProjectTableSample.Shopfront, "staging"), "Claude Code")));
+        Draw("EN11-delete-wider-rule", on =>
+        {
+            on.Table.Open("staging");
+            on.Project.BeginRemoveEnvironment("staging");
+        }, also: vault => TestRules.Keep(vault, rules => rules.SayingIn(vault, AccessActions.Read, AccessRule.Allow, TestRules.Environment(vault, ProjectTableSample.Shopfront, "staging") with { Stage = null }, "Claude Code")));
+        Draw("EN11-save-waits", on =>
+        {
+            on.Table.Open("staging");
+            Type(on.Table, "STRIPE_WEBHOOK_SECRET", "staging", "made-up-typed");
+            Assert.Equal(WriteOutcome.Saved, on.App.Session.Write(vault => { ProjectTableSample.Apply(vault, ProjectTableSample.Shopfront, [.. ProjectTableSample.Key(["staging"], "STRIPE_WEBHOOK_SECRET", "made-up-elsewhere")]); return true; }, _ => true).Outcome);
+            on.Table.Reload();
+            Drawn.Wait(on.Table.SaveAllAsync());
+        });
+        Draw("EN13-seven", _ => { }, "seven", also: Seven);
+        Draw("EN13-seven-opened", on => on.Table.OpenInAll("SIGN_IN_WITH_APPLE_SERVICE_ACCOUNT_PRIVATE_KEY"), "seven", also: Seven);
+        Draw("EN13-seven-one", on => on.Table.Open("customer-preview-europe-west-one"), "seven", also: Seven);
+        Draw("EN13-narrow-seven-opened", on => on.Table.OpenInAll("API_URL"), "seven", 720, Seven);
+        InterfaceZoom.Set(200);
+        Draw("EN14-text-200", on => on.Table.OpenInAll(stripe), width: 1440, height: 900);
+        Draw("EN14-text-200-one", on => on.Table.Open("staging"), width: 1440, height: 900);
+        InterfaceZoom.Set(100);
+        Draw("EN13-one-environment", _ => { }, "alone", also: vault => ProjectTableSample.Apply(vault, "alone", [.. ProjectTableSample.Key(["dev"], "API_URL", "http://localhost:8080"), .. ProjectTableSample.Key(["dev"], "SESSION_SECRET", "made-up-a")]));
+    }
+
+    private static void Seven(Vault vault)
+    {
+        string[] seven = ["dev", "customer-preview-europe-west-one", "customer-preview-europe-west-two", "load-test", "staging", "prod-europe-west", "prod-us-east"];
+        ProjectTableSample.Apply(vault, "seven",
+        [
+            .. ProjectTableSample.Key(seven, "API_URL", [.. seven]),
+            .. ProjectTableSample.Key(seven[..5], "SIGN_IN_WITH_APPLE_SERVICE_ACCOUNT_PRIVATE_KEY", [.. seven[..5]]),
+            .. ProjectTableSample.Key(seven[2..], "SESSION_SECRET", [.. seven[2..]]),
+        ]);
+    }
 
     private void DrawTable()
     {
@@ -114,12 +242,7 @@ public sealed class ProjectScreensExport
             on.Table.Reload();
             on.Table.Clear(on.Table.Find("STRIPE_TOKEN")!["prod"]);
         });
-        Draw("PR2-table-one-environment", on => on.Table.ShowOnly("prod"));
-        Draw("PR2-table-environments", on =>
-        {
-            on.Table.ToggleColumn("staging");
-            on.OpenFlyout("ChooseEnvironments");
-        });
+        Draw("PR2-table-one-environment", on => on.Table.Open("prod"));
         Draw("PR2-table-five-environments", _ => { }, ProjectTableSample.MobileApi);
         Draw("PR2-table-nothing-found", on => on.Table.Query = "algolia_app_id");
         Draw("PR2-table-narrow", _ => { }, width: 540);
@@ -182,14 +305,30 @@ public sealed class ProjectScreensExport
     private void DrawNewKey()
     {
         Draw("PR4-new-key-empty", on => on.Press("NewKey"));
-        Draw("PR4-new-key-same-in-all", on =>
+        Draw("EN12-new-key-in-all", on =>
         {
             on.Press("NewKey");
-            var adding = on.Table.NewKey!;
-            adding.Name = "SEARCH_ENABLED";
-            adding.IsSame = true;
-            adding.ValueFor("dev").Load("true");
+            on.Table.NewKey!.Name = "SEARCH_API_KEY";
+            on.Table.NewKey.Value.Load("made-up-search");
+            on.Table.NewKey.Tick("staging", true);
+            RenderedShell.Drain();
+            on.App.Named<Keypaste.Desktop.Controls.SecretEditor>("NewKeyValue").Focus();
         });
+        Draw("EN12-new-key-one", on =>
+        {
+            on.Table.Open("staging");
+            on.Table.AddKey("SEARCH_API_KEY");
+            on.Table.NewKey!.Value.Load("made-up-search");
+        });
+        Draw("EN12-new-key-nowhere", on =>
+        {
+            on.Table.AddKey("SEARCH_API_KEY");
+            on.Table.NewKey!.Value.Load("made-up-search");
+            on.Table.NewKey.Tick("dev", false);
+            on.Table.FinishNewKey();
+        });
+        Draw("EN12-new-key-narrow", on => on.Table.AddKey("SEARCH_API_KEY"), width: 720);
+        Draw("EN12-new-key-seven-narrow", on => on.Table.AddKey("SEARCH_API_KEY"), "seven", 720, Seven);
         Draw("PR4-new-key-already-here", on =>
         {
             on.Press("NewKey");
@@ -201,7 +340,7 @@ public sealed class ProjectScreensExport
             on.Press("NewKey");
             var adding = on.Table.NewKey!;
             adding.Name = "SEARCH_ENABLED";
-            adding.ValueFor("dev").Load("true");
+            adding.For("dev").Load("true");
             on.Table.FinishNewKey();
         });
     }
@@ -356,7 +495,7 @@ public sealed class ProjectScreensExport
         table.EndEdit();
     }
 
-    private void Draw(string name, Action<Drawn> arrange, string project = ProjectTableSample.Shopfront, int width = 1280, Action<Vault>? also = null)
+    private void Draw(string name, Action<Drawn> arrange, string project = ProjectTableSample.Shopfront, int width = 1280, Action<Vault>? also = null, int height = 800)
     {
         try
         {
@@ -366,7 +505,7 @@ public sealed class ProjectScreensExport
                 also?.Invoke(vault);
             });
             app.Window.Width = width;
-            app.Window.Height = 800;
+            app.Window.Height = height;
             app.Window.SetRenderScaling(2);
             var projects = app.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
 
@@ -415,8 +554,7 @@ public sealed class ProjectScreensExport
 
         internal List<TopLevel> Popups { get; } = [];
 
-        internal TableCellView Cell(string key, string environment) => App.Window.GetVisualDescendants().OfType<TableCellView>()
-            .Single(view => view.Cell is { } cell && cell.Row.Name == key && cell.Environment == environment);
+        internal TableCellView Cell(string key, string environment) => App.Window.TableCell(key, environment);
 
         internal void Press(string name)
         {

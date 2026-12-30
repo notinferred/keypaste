@@ -261,21 +261,38 @@ public sealed class ProjectTableViewModelTests : IDisposable
         Assert.Throws<ObjectDisposedException>(() => change.Compose());
     }
 
-    [Fact]
-    public async Task Undo_brings_back_an_added_environment_with_what_was_typed_in_it()
+    /// <summary>An environment is saved as it is made, beside what is unsaved, and its Undo takes out only it, only while nothing is in it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_new_environment_is_saved_at_once_and_Undo_takes_it_out_while_it_is_empty(bool isFilled)
     {
-        Assert.Null(Table.AddEnvironment("preview"));
-        Table.Type("SESSION_SECRET", "preview", "made-up-preview");
-        var changes = Table.ChangeCount;
-        Table.DiscardCommand.Execute(null);
-        Assert.DoesNotContain("preview", Table.Environments);
+        Table.Type("SESSION_SECRET", "dev", "made-up-unsaved");
+        Assert.NotNull(await Table.CreateAsync("staging"));
+        Assert.NotNull(await Table.CreateAsync("not a name"));
+        Assert.Null(await Table.CreateAsync("preview"));
 
-        await _on.UndoAsync(() => Table.ChangeCount == changes);
+        Assert.Equal(("preview", 1), (Table.InView, Table.ChangeCount));
+        Assert.Equal("made-up-session-dev", _on.Saved("SESSION_SECRET", "dev"));
+        Assert.Equal("Created preview", _on.Said[^1].Words);
+        using (var again = new EnvProjectViewModel(_on.Session, _on.Project.Clipboard, ProjectTableSample.Shopfront, _ => { }))
+        {
+            Assert.Equal(["dev", "preview", "staging", "prod"], again.Table.Environments);
+        }
 
-        Assert.All(Table.Keys, key => Assert.Equal(Table.Environments, key.Cells.Select(cell => cell.Environment)));
-        Assert.Equal("made-up-preview", _on.Cell("SESSION_SECRET", "preview").Read());
-        Assert.True(await Table.SaveAllAsync());
-        Assert.Equal("made-up-preview", _on.Saved("SESSION_SECRET", "preview"));
+        var undo = _on.Said[^1].Action!;
+
+        if (isFilled)
+        {
+            Table.Type("NODE_ENV", "preview", "made-up");
+            Assert.True(await Table.SaveAllAsync());
+        }
+
+        undo.Run();
+        await Eventually.HoldsAsync(() => isFilled ? _on.Warned.Count > 0 : !Table.Environments.Contains("preview"), TimeSpan.FromSeconds(10), "Undo did nothing");
+        Assert.Equal(isFilled, Table.Environments.Contains("preview"));
+        Assert.Equal(!isFilled, Table.IsAll);
+        Assert.Equal(isFilled ? 0 : 1, Table.ChangeCount);
     }
 
     /// <summary>The window builds its screens again when its own vault locks, and a project of another vault goes on as it was.</summary>
@@ -284,10 +301,10 @@ public sealed class ProjectTableViewModelTests : IDisposable
     {
         FakeClipboard windows = new();
         using ClipboardCountdown clipboard = new(windows, new ManualClock(AppClock.Start));
-        Assert.Null(Table.AddEnvironment("preview"));
+        Assert.Null(await Table.CreateAsync("preview"));
         Table.Type("SESSION_SECRET", "preview", "made-up-preview");
         Table.AddKey("NEW_KEY");
-        var typing = Table.NewKey!.Values["preview"];
+        var typing = Table.NewKey!.For("preview");
         typing.Load("made-up-new-key");
         var changes = Table.ChangeCount;
         List<string> said = [];
@@ -313,14 +330,15 @@ public sealed class ProjectTableViewModelTests : IDisposable
         var draft = _on.Cell("SESSION_SECRET", "preview").Draft!.Value!;
         await draft.PasteAt(0);
         Assert.Equal((0, 2), (_on.Clipboard.ReadCount, windows.ReadCount));
-        Assert.Null(Table.AddEnvironment("later"));
+        Assert.Null(await Table.CreateAsync("later"));
         next.Reload();
-        await Table.NewKey!.Values["later"].PasteAt(0);
+        Table.NewKey!.Tick("later", true);
+        await Table.NewKey.Value.PasteAt(0);
         Assert.Equal((0, 3), (_on.Clipboard.ReadCount, windows.ReadCount));
         Assert.True(await next.Table.SaveAllAsync());
         Assert.NotNull(_on.Saved("SESSION_SECRET", "preview"));
         Assert.NotNull(_on.Saved("NEW_KEY", "preview"));
-        Assert.Equal((0, 1), (_on.Said.Count, said.Count));
+        Assert.Equal((1, 2), (_on.Said.Count, said.Count));
 
         next.Table.Type("SESSION_SECRET", "dev", "made-up-later");
         var later = _on.Cell("SESSION_SECRET", "dev").Draft!.Value!;
@@ -458,7 +476,8 @@ public sealed class ProjectTableViewModelTests : IDisposable
                 on.Table.Type("LOGIN_CODE", "prod", "made-up-own");
                 break;
             case "the first key of an environment":
-                Assert.Null(on.Table.AddEnvironment("preview"));
+                Assert.Null(await on.Table.CreateAsync("preview"));
+                before = Items(on);
                 on.Table.Type("SESSION_SECRET", "preview", "made-up-preview");
                 break;
             case "a login loses one of two keys":
@@ -637,7 +656,7 @@ public sealed class ProjectTableViewModelTests : IDisposable
     }
 
     private static void UseStripe(TableFixture on, string key) =>
-        new LoginPickerViewModel(on.Table, on.Cell(key, "prod"), () => { }).Logins.Single(login => login.Title == "Stripe")
+        new LoginPickerViewModel(on.Table, on.Cell(key, "prod"), [on.Cell(key, "prod")], () => { }).Logins.Single(login => login.Title == "Stripe")
             .Fields.Single(field => field.Name == "Secret key").Use.Execute(null);
 
     private const string _prodTag = "env:shopfront:prod";
@@ -651,7 +670,7 @@ public sealed class ProjectTableViewModelTests : IDisposable
     [Fact]
     public async Task A_field_of_a_login_fills_a_missing_cell_and_stays_the_logins()
     {
-        var picker = new LoginPickerViewModel(Table, _on.Cell("STRIPE_SECRET_KEY", "prod"), () => { });
+        var picker = new LoginPickerViewModel(Table, _on.Cell("STRIPE_SECRET_KEY", "prod"), [_on.Cell("STRIPE_SECRET_KEY", "prod")], () => { });
         var open = Assert.Single(picker.Logins, login => login.IsOpen);
         Assert.Equal("Stripe", open.Title);
 
@@ -674,6 +693,8 @@ public sealed class ProjectTableViewModelTests : IDisposable
         Table.Type("STRIPE_SECRET_KEY", "prod", "made-up-stripe-prod");
         Assert.Equal(1, Table.MissingCount);
         Assert.Equal(2, Table.Rows.Count);
+        Table.ChooseCommand.Execute(TableFilter.Missing);
+        Assert.Equal(TableFilter.None, Table.Filter);
         Table.ChooseCommand.Execute(TableFilter.Missing);
         Assert.Equal(["STRIPE_WEBHOOK_SECRET"], Table.Rows.Select(row => row.Name));
 
@@ -703,53 +724,75 @@ public sealed class ProjectTableViewModelTests : IDisposable
     }
 
     [Fact]
-    public void One_environment_shows_alone_and_a_hidden_one_loses_its_column_only()
+    public void One_environment_is_in_view_or_every_one_and_one_that_is_gone_leaves_them_all()
     {
-        Table.ShowOnly("prod");
+        Assert.True(Table.IsAll);
+        Table.Open("prod");
         Assert.Equal(["prod"], Table.Shown);
+        Assert.Equal((1, 1, 0), (Table.MissingCount, Table.MissingIn("staging"), Table.MissingIn("dev")));
 
-        Table.ShowEvery();
-        Table.ToggleColumn("staging");
-        Assert.Equal(["dev", "prod"], Table.Shown);
-        Assert.Equal(["dev", "staging", "prod"], Table.Environments);
+        Table.Open(null);
+        Assert.Equal(["dev", "staging", "prod"], Table.Shown);
 
-        Table.ToggleColumn("dev");
-        Table.ToggleColumn("prod");
-        Assert.Equal(["prod"], Table.Shown);
+        Table.Open("no-such");
+        Assert.True(Table.IsAll);
     }
 
     [Fact]
-    public async Task A_new_key_takes_a_value_for_each_environment_and_leaves_the_rest_missing()
+    public async Task A_project_opens_where_it_was_last_and_follows_a_renamed_environment()
+    {
+        Table.Open("staging");
+        Assert.Equal("staging", Reopened());
+        Assert.DoesNotContain("staging", File.ReadAllText(Path.Combine(_on.Home, "projects-in-view.txt")), StringComparison.Ordinal);
+
+        await _on.Project.RenameEnvironmentAsync("staging", "preview");
+        Assert.Equal("preview", Reopened());
+
+        Table.Open(null);
+        Assert.Null(Reopened());
+
+        string? Reopened()
+        {
+            using var again = new EnvProjectViewModel(_on.Session, _on.Project.Clipboard, ProjectTableSample.Shopfront, _ => { });
+            return again.Table.InView;
+        }
+    }
+
+    /// <summary>One value goes to each ticked environment and is each one's own from then on; the one in view starts ticked, and with every one in view the first that isn't protected.</summary>
+    [Fact]
+    public async Task A_new_key_gives_its_value_to_the_ticked_environments_and_leaves_the_rest_missing()
+    {
+        Table.Open("prod");
+        Table.AddKey("ALGOLIA_APP_ID");
+        Assert.Equal(["prod"], Table.Environments.Where(Table.NewKey!.GoesTo));
+        Table.CancelNewKey();
+        Table.Open(null);
+        Table.AddKey("ALGOLIA_APP_ID");
+        var adding = Table.NewKey!;
+        Assert.Equal(["dev"], Table.Environments.Where(adding.GoesTo));
+        adding.Tick("staging", true);
+        adding.Value.TypeOver("made-up-same");
+        Assert.True(Table.FinishNewKey());
+
+        Assert.Equal((1, "ALGOLIA_APP_ID", "ALGOLIA_APP_ID"), (Table.ChangeCount, Table.Rows[0].Name, Table.OpenedKey));
+        Assert.True(await Table.SaveAllAsync());
+        Assert.Equal(["made-up-same", "made-up-same", null], Table.Environments.Select(environment => _on.Saved("ALGOLIA_APP_ID", environment)));
+
+        Assert.True(await _on.Project.SaveAsync("staging", "ALGOLIA_APP_ID", "made-up-own"));
+        Assert.Equal("made-up-same", _on.Saved("ALGOLIA_APP_ID", "dev"));
+    }
+
+    [Fact]
+    public void A_new_keys_value_with_no_environment_ticked_goes_nowhere_and_says_so()
     {
         Table.AddKey("ALGOLIA_APP_ID");
         var adding = Table.NewKey!;
-        Assert.False(adding.IsSame);
-        adding.ValueFor("dev").TypeOver("made-up-dev");
-        adding.ValueFor("prod").TypeOver("made-up-prod");
-        Assert.True(Table.FinishNewKey());
-
-        Assert.Equal(1, Table.ChangeCount);
-        Assert.Equal("ALGOLIA_APP_ID", Table.Rows[0].Name);
-        Assert.True(await Table.SaveAllAsync());
-
-        Assert.Equal("made-up-dev", _on.Saved("ALGOLIA_APP_ID", "dev"));
-        Assert.Null(_on.Saved("ALGOLIA_APP_ID", "staging"));
-        Assert.Equal("made-up-prod", _on.Saved("ALGOLIA_APP_ID", "prod"));
-    }
-
-    [Fact]
-    public async Task Same_in_all_gives_every_environment_the_first_value_and_no_link_between_them()
-    {
-        Table.AddKey("ALGOLIA_APP_ID");
-        Table.NewKey!.IsSame = true;
-        Table.NewKey.ValueFor("prod").TypeOver("made-up-same");
-        Assert.True(await Table.SaveAllAsync());
-        Assert.All(Table.Environments, environment => Assert.Equal("made-up-same", _on.Saved("ALGOLIA_APP_ID", environment)));
-
-        Assert.True(await _on.Project.SaveAsync("prod", "ALGOLIA_APP_ID", "made-up-own"));
-
-        Assert.Equal("made-up-same", _on.Saved("ALGOLIA_APP_ID", "dev"));
-        Assert.Equal("made-up-own", _on.Saved("ALGOLIA_APP_ID", "prod"));
+        adding.Tick("dev", false);
+        Assert.True(adding.CanAdd);
+        adding.Value.TypeOver("made-up");
+        Assert.False(adding.CanAdd);
+        Assert.False(Table.FinishNewKey());
+        Assert.NotNull(adding.Problem);
     }
 
     [Theory]
@@ -759,11 +802,11 @@ public sealed class ProjectTableViewModelTests : IDisposable
     public void A_name_that_is_taken_or_no_program_can_read_says_so_and_adds_nothing(string name, string? words)
     {
         Table.AddKey(name);
-        Table.NewKey!.ValueFor("dev").TypeOver("x");
+        Table.NewKey!.For("dev").TypeOver("x");
 
         Assert.False(Table.FinishNewKey());
 
-        Assert.NotNull(Table.NewKey.Problem);
+        Assert.NotNull(Table.NewKey!.Problem);
         Assert.StartsWith(words ?? string.Empty, Table.NewKey.Problem, StringComparison.Ordinal);
         Assert.False(Table.HasChanges);
     }
@@ -830,15 +873,14 @@ public sealed class ProjectTableViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Generate_fills_a_new_keys_value_and_no_other()
+    public async Task Generate_fills_a_new_keys_value()
     {
         Table.AddKey("NEW_SECRET");
-        Table.GenerateForNewKey("staging");
+        Table.GenerateForNewKey();
         var made = _on.Project.Generators.Shown!.Reveal();
         await _on.Project.Generators.Shown.UseCommand.ExecuteAsync(null);
 
-        Assert.Equal(made, Table.NewKey!.ValueFor("staging").Compose());
-        Assert.False(Table.NewKey.ValueFor("dev").HasValue);
+        Assert.Equal(made, Table.NewKey!.Value.Compose());
     }
 
     /// <summary>The place is checked again at Apply: one that a change from elsewhere gave another login, or took away, is filled with nothing.</summary>
@@ -846,6 +888,7 @@ public sealed class ProjectTableViewModelTests : IDisposable
     [InlineData("another login")]
     [InlineData("removed")]
     [InlineData("used in one more place")]
+    [InlineData("another value")]
     public async Task Apply_fills_nothing_once_the_place_changed(string change)
     {
         Table.Generate(_on.Cell("RESEND_API_KEY", "dev"));
@@ -854,6 +897,11 @@ public sealed class ProjectTableViewModelTests : IDisposable
         Assert.Equal(WriteOutcome.Saved, _on.Session.Write(
             vault =>
             {
+                if (change == "another value")
+                {
+                    return vault.EditItem(ProjectTableSample.Resend, new ItemEdit { Fields = [new FieldEdit("API key", "API key", "changed-elsewhere")] }).Outcome == ItemEditOutcome.Edited;
+                }
+
                 ProjectTableSample.Apply(vault, "shopfront", [change switch
                 {
                     "another login" => ProjectTableSample.From("RESEND_API_KEY", "dev", ProjectTableSample.Stripe, "password"),
@@ -888,9 +936,25 @@ public sealed class ProjectTableViewModelTests : IDisposable
         Assert.EndsWith("› dev", _on.Project.Generators.Shown!.Place!.Detail, StringComparison.Ordinal);
 
         Table.AddKey("NEW_SECRET");
-        Table.NewKey!.IsSame = true;
-        Table.GenerateForNewKey("dev");
-        Assert.EndsWith("› All environments", _on.Project.Generators.Shown!.Place!.Detail, StringComparison.Ordinal);
+        Assert.True(Table.NewKey!.GoesTo("dev"));
+        Table.NewKey.Tick("staging", true);
+        Table.GenerateForNewKey();
+        Assert.EndsWith("› dev, staging", _on.Project.Generators.Shown!.Place!.Detail, StringComparison.Ordinal);
+    }
+
+    /// <summary>A new key's value is filled only while it goes to the environments the window named.</summary>
+    [Fact]
+    public async Task Apply_fills_no_new_key_once_its_environments_changed()
+    {
+        Table.AddKey("NEW_SECRET");
+        Table.GenerateForNewKey();
+        var opened = _on.Project.Generators.Shown!;
+        Table.NewKey!.Tick("prod", true);
+
+        await opened.UseCommand.ExecuteAsync(null);
+
+        Assert.False(Table.NewKey.Value.HasValue || opened.Uses);
+        Assert.Equal("NEW_SECRET changed, so nothing was filled.", opened.Said);
     }
 
     [Fact]
@@ -931,21 +995,6 @@ public sealed class ProjectTableViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task An_environment_added_is_a_change_until_it_is_saved_with_nothing_in_it()
-    {
-        Assert.NotNull(Table.AddEnvironment("staging"));
-        Assert.NotNull(Table.AddEnvironment("not a name"));
-        Assert.Null(Table.AddEnvironment("preview"));
-        Assert.Equal(1, Table.ChangeCount);
-
-        Assert.True(await Table.SaveAllAsync());
-
-        Assert.Contains("preview", Table.Environments);
-        Assert.True(Table.IsSaved("preview"));
-        Assert.All(Table.Keys, key => Assert.False(key["preview"].HasValue));
-    }
-
-    [Fact]
     public void A_lock_saves_nothing_and_clears_what_was_typed()
     {
         Table.BeginEdit(_on.Cell("SESSION_SECRET", "dev"));
@@ -970,7 +1019,7 @@ public sealed class ProjectTableViewModelTests : IDisposable
 
         Assert.False(await Table.SaveAllAsync());
 
-        Assert.NotNull(_on.Problem);
+        Assert.NotNull(Table.SaveProblem);
         Assert.True(Table.HasChanges);
     }
 

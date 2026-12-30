@@ -42,6 +42,12 @@ internal sealed partial class ProjectTableViewModel
             return;
         }
 
+        // While every environment is in view, a value is typed on its line under the key.
+        if (IsAll && OpenedKey != cell.Row.Name)
+        {
+            ToggleKey(cell.Row);
+        }
+
         var text = new SecretField(_clipboard) { TakesLines = true };
         text.Load(cell.Read() ?? string.Empty);
         Editing = cell;
@@ -143,7 +149,7 @@ internal sealed partial class ProjectTableViewModel
         _beforeEdit.Clear();
         text.Dispose();
 
-        if (!restore && Filter != TableFilter.All)
+        if (!restore && Filter != TableFilter.None)
         {
             _staying.Add(cell.Row.Name);
         }
@@ -218,11 +224,11 @@ internal sealed partial class ProjectTableViewModel
         return copy;
     }
 
-    private void Stage(TableCell cell, SecretField? value, ProjectLogin? login = null, bool changesLogin = false)
+    private void Stage(TableCell cell, SecretField? value, ProjectLogin? login = null, bool changesLogin = false, FieldType? type = null)
     {
         var saved = cell.Saved;
         var isSame = value is null ? !saved.HasValue
-            : saved.HasValue && saved.Mark == MarkOf(value) && (login is null ? saved.Login is null : login.IsSameField(saved.Login));
+            : saved.HasValue && saved.Mark == MarkOf(value) && (login is null ? saved.Login is null : login.IsSameField(saved.Login)) && (type is null || type == saved.Copy?.Type);
 
         if (isSame)
         {
@@ -230,14 +236,14 @@ internal sealed partial class ProjectTableViewModel
         }
         else
         {
-            cell.Hold(value, login, changesLogin);
+            cell.Hold(value, login, changesLogin, type);
         }
     }
 
     /// <summary>Marks a change made without typing: the row stays in view whatever the filter, and everything that counts changes says so.</summary>
     private void Staged(TableCell cell)
     {
-        if (Filter != TableFilter.All)
+        if (Filter != TableFilter.None)
         {
             _staying.Add(cell.Row.Name);
         }
@@ -280,14 +286,13 @@ internal sealed partial class ProjectTableViewModel
 
         EndEdit();
         var (key, environment) = (cell.Row.Name, cell.Environment);
+        var (place, changes, held) = (PlaceOf(cell), ChangedBy(cell), cell.Saved.Version);
 
-        var (place, changes) = (PlaceOf(cell), ChangedBy(cell));
-
-        // The table can be read again under the generator, so the cell is found again and must still be the place that was named.
+        // The table can be read again under the generator, so the cell is found again and must still be the place that was named, holding what it did.
         _actions.Generate(place, key, changes, made =>
         {
             if (Find(key)?[environment] is not { TakesValues: true } now || IsSaving
-                || !(place?.IsSameField(PlaceOf(now)) ?? PlaceOf(now) is null) || ChangedBy(now) != changes)
+                || !(place?.IsSameField(PlaceOf(now)) ?? PlaceOf(now) is null) || ChangedBy(now) != changes || now.Saved.Version != held)
             {
                 return false;
             }
@@ -462,4 +467,6 @@ internal sealed partial class ProjectTableViewModel
             Arrange();
         }
     }
+
+    internal IReadOnlyList<LoginChoice> LoginsFor(TableCell cell) => Read(vault => LoginChoice.For(vault, Project, cell.Row.Name), []) ?? [];
 }

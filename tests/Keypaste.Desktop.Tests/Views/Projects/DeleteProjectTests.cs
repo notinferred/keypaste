@@ -47,7 +47,7 @@ public sealed class DeleteProjectTests
         });
         var screen = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
         screen.OpenCommand.Press("shop");
-        screen.OpenProject!.Table.ShowOnly(stage);
+        screen.OpenProject!.Table.Open(stage);
 
         screen.OpenProject.BeginDeleteCommand.Press();
 
@@ -102,7 +102,7 @@ public sealed class DeleteProjectTests
 
         Assert.Equal(["billing"], Names(shell.Session));
         Assert.Equal(RenderedShell.EnvValue, shell.Session.Read(vault => EnvResolution.List(vault, "billing", "dev").Variables.Single().Value, null));
-        Assert.NotNull(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).Error);
+        Assert.NotNull(project.RemovalProblem);
     });
 
     [Fact]

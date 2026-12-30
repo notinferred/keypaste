@@ -1,87 +1,84 @@
+using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
-/// <summary>The table's row for a key being added: its name and a value for each environment, or one for them all.</summary>
+/// <summary>The table's row for a key being added: its name, one value, and the environments that get it.</summary>
 internal sealed partial class NewKeyRow : ObservableObject, IDisposable
 {
-    private readonly Dictionary<string, SecretField> _values = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _formerNames = new(StringComparer.Ordinal);
-    private ClipboardCountdown _clipboard;
+    private readonly HashSet<string> _ticked = new(StringComparer.Ordinal);
 
-    internal NewKeyRow(ClipboardCountdown clipboard, IReadOnlyList<string> environments, IReadOnlyList<string> shown, string name)
+    /// <param name="clipboard">The clipboard its value is pasted from.</param>
+    /// <param name="environments">The project's environments.</param>
+    /// <param name="inView">The one in view, which gets the value at first, or null for the first that isn't protected.</param>
+    /// <param name="name">Its name so far.</param>
+    internal NewKeyRow(ClipboardCountdown clipboard, IReadOnlyList<string> environments, string? inView, string name)
     {
-        _clipboard = clipboard;
-        Follow(environments, null);
-        Show(shown is [] ? environments : shown);
+        Value = new SecretField(clipboard) { TakesLines = true };
+        Environments = environments;
         Name = name;
+
+        _ticked.UnionWith((inView is null ? environments.Where(environment => !EnvProfileNames.IsProtected(environment)).Concat(environments) : [inView]).Take(1));
     }
 
-    /// <summary>Takes a value for each environment the table has, keeping what is typed for one under its new name.</summary>
+    internal IReadOnlyList<string> Environments { get; private set; }
+
+    /// <summary>Follows the environments the table has, a renamed one with its tick.</summary>
     internal void Follow(IReadOnlyList<string> environments, (string From, string To)? renamed)
     {
-        if (renamed is { } name && _values.TryGetValue(name.From, out var typed))
+        if (renamed is { } name && _ticked.Remove(name.From))
         {
-            // Under both names, as the row drawn until now still asks for the old one.
-            _values[name.To] = typed;
-            _formerNames.Remove(name.To);
-            _formerNames.Add(name.From);
-            First = First == name.From ? name.To : First;
+            _ticked.Add(name.To);
         }
 
-        foreach (var environment in environments)
-        {
-            // One that is made under a name another had before gets a value of its own.
-            if (_formerNames.Remove(environment) || !_values.ContainsKey(environment))
-            {
-                _values[environment] = new SecretField(_clipboard) { TakesLines = true };
-            }
-        }
-
-        OffersSame = environments.Count > 1;
+        _ticked.IntersectWith(environments);
+        Environments = environments;
+        Told();
     }
 
-    /// <summary>Takes the first environment in view for the one whose value the others take, once that one isn't in view, with the value they take.</summary>
-    internal void Show(IReadOnlyList<string> shown)
+    /// <summary>Takes an environment's tick away, as the person took the environment out.</summary>
+    internal void Leave(string environment)
     {
-        if (shown is not [var next, ..] || (First is { } current && shown.Contains(current, StringComparer.Ordinal)))
-        {
-            return;
-        }
-
-        if (IsSame && First is { } first && _values[first].HasValue)
-        {
-            _values[next].TakeFrom(_values[first]);
-        }
-
-        First = next;
+        _ticked.Remove(environment);
+        Told();
     }
 
-    /// <summary>The environments a value is typed for, by the names they have now; none by name while one value goes into them all.</summary>
-    internal IEnumerable<string> TypedIn => IsSame ? [] : _values.Where(value => value.Value.HasValue && !_formerNames.Contains(value.Key)).Select(value => value.Key);
+    internal bool GoesTo(string environment) => _ticked.Contains(environment);
+
+    /// <summary>Whether any environment gets the value.</summary>
+    internal bool GoesSomewhere => _ticked.Count > 0;
+
+    /// <summary>Has an environment get the value, or not.</summary>
+    internal void Tick(string environment, bool goes)
+    {
+        if (goes ? _ticked.Add(environment) : _ticked.Remove(environment))
+        {
+            Told();
+        }
+    }
+
+    private void Told()
+    {
+        Problem = null;
+        OnPropertyChanged(nameof(Environments));
+        OnPropertyChanged(nameof(CanAdd));
+    }
+
+    /// <summary>The environments a value is typed for.</summary>
+    internal IEnumerable<string> TypedIn => Value.HasValue ? _ticked : [];
 
     /// <summary>Pastes from the clipboard of the screen it is shown on next.</summary>
-    internal void MoveTo(ClipboardCountdown next)
-    {
-        _clipboard = next;
-
-        foreach (var value in _values.Values)
-        {
-            value.MoveTo(next);
-        }
-    }
+    internal void MoveTo(ClipboardCountdown next) => Value.MoveTo(next);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAdd))]
     internal partial string Name { get; set; }
 
     partial void OnNameChanged(string value) => Problem = null;
 
-    /// <summary>Whether the first value goes into every environment. Off until ticked, so a dev value reaches prod only when asked to.</summary>
-    [ObservableProperty]
-    internal partial bool IsSame { get; set; }
-
-    internal bool OffersSame { get; private set; }
+    /// <summary>The value every ticked environment gets.</summary>
+    internal SecretField Value { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasProblem))]
@@ -89,21 +86,10 @@ internal sealed partial class NewKeyRow : ObservableObject, IDisposable
 
     internal bool HasProblem => Problem is not null;
 
-    /// <summary>The environment in view whose value the others take when they are the same.</summary>
-    internal string? First { get; private set; }
+    /// <summary>Whether there is a name and, once a value is typed, somewhere for it to go.</summary>
+    internal bool CanAdd => !string.IsNullOrWhiteSpace(Name) && (GoesSomewhere || !Value.HasValue);
 
-    internal IReadOnlyDictionary<string, SecretField> Values => _values;
+    internal bool IsBlank => string.IsNullOrWhiteSpace(Name) && !Value.HasValue;
 
-    /// <summary>The value an environment would get.</summary>
-    internal SecretField ValueFor(string environment) => IsSame && First is { } first ? Values[first] : Values[environment];
-
-    internal bool IsBlank => string.IsNullOrWhiteSpace(Name) && Values.Values.All(value => !value.HasValue);
-
-    public void Dispose()
-    {
-        foreach (var value in Values.Values)
-        {
-            value.Dispose();
-        }
-    }
+    public void Dispose() => Value.Dispose();
 }

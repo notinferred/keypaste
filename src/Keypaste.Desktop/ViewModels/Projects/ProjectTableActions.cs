@@ -26,6 +26,12 @@ internal sealed record ProjectTableActions
     /// <summary>What a save did to the .env files it reaches, for its notice; null when it reached none.</summary>
     internal Func<IReadOnlyCollection<string>, Task<SaveNote?>> Saved { get; init; } = _ => Task.FromResult<SaveNote?>(null);
 
+    /// <summary>The .env files here that keep an environment.</summary>
+    internal Func<string, IReadOnlyList<string>> KeptIn { get; init; } = _ => [];
+
+    /// <summary>Shows the project's folders on this computer.</summary>
+    internal Action ShowFolders { get; init; } = () => { };
+
     /// <summary>Has the list of projects read again, once a save adds or takes away what it counts.</summary>
     internal Action ProjectsChanged { get; init; } = () => { };
 

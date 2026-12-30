@@ -9,7 +9,7 @@ using Keypaste.Desktop.Session;
 namespace Keypaste.Desktop.ViewModels.Projects;
 
 /// <summary>
-/// A project as one table: its keys down and its environments across. A cell is changed in place, and every change waits, marked, until one
+/// A project's values: every environment, or the one in view. A cell is changed in place, and every change waits, marked, until one
 /// Save writes them all in one edit of the vault.
 /// </summary>
 /// <remarks>
@@ -24,8 +24,6 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     private ProjectTableActions _actions;
     private readonly ValueMarks _marks = new();
     private readonly RevealTime _changesShown;
-    private readonly HashSet<string> _hidden = new(StringComparer.Ordinal);
-
     // Rows a filter would drop once they are filled in stay until the filter is chosen again, so a row never leaves under the hand.
     private readonly HashSet<string> _staying = new(StringComparer.Ordinal);
     private static readonly string[] _starting = [EnvProfileNames.Default, "prod"];
@@ -55,9 +53,9 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         VaultChanges.Follow(AddKeyCommand);
         VaultChanges.Follow(ClearCommand);
         VaultChanges.Follow(GenerateCommand);
-        VaultChanges.Follow(NameEnvironmentCommand);
         VaultChanges.Follow(PasteCommand);
         VaultChanges.Follow(RemoveKeyCommand);
+        _inView = Read(vault => ProjectsInView.Read(vault, Project, session.Home), null);
         Load();
     }
 
@@ -80,12 +78,10 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     /// <summary>Goes on, with all that is unsaved in it, on the screen that replaces its own.</summary>
     /// <param name="clipboard">That screen's clipboard.</param>
     /// <param name="actions">What it asks of that screen.</param>
-    /// <param name="environmentMenu">What that screen adds to an environment's menu.</param>
-    internal void MoveTo(ClipboardCountdown clipboard, ProjectTableActions actions, Func<string, IReadOnlyList<TableMenuChoice>> environmentMenu)
+    internal void MoveTo(ClipboardCountdown clipboard, ProjectTableActions actions)
     {
         _clipboard = clipboard;
         _actions = actions;
-        EnvironmentMenu = environmentMenu;
 
         NewKey?.MoveTo(clipboard);
 
@@ -116,8 +112,8 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
 
     internal IReadOnlyList<string> Environments { get; private set; } = [];
 
-    /// <summary>The environments with a column, in the table's order.</summary>
-    internal IReadOnlyList<string> Shown => Only is { } only ? [only] : [.. Environments.Where(environment => !_hidden.Contains(environment))];
+    /// <summary>The environments with a column: every one, or the one in view.</summary>
+    internal IReadOnlyList<string> Shown => InView is { } environment ? [environment] : Environments;
 
     /// <summary>The keys the search and the filter leave.</summary>
     internal IReadOnlyList<TableKeyRow> Rows { get; private set; } = [];
@@ -144,21 +140,20 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsAll), nameof(ShowsMissing), nameof(ShowsSame))]
+    [NotifyPropertyChangedFor(nameof(ShowsMissing), nameof(ShowsSame))]
     internal partial TableFilter Filter { get; private set; }
-
-    internal bool ShowsAll => Filter == TableFilter.All;
 
     internal bool ShowsMissing => Filter == TableFilter.Missing;
 
     internal bool ShowsSame => Filter == TableFilter.SameSecret;
 
+    /// <summary>Has only the keys a filter finds show, or every key again when it is on already.</summary>
     [RelayCommand]
     internal void Choose(TableFilter filter)
     {
         EndEdit();
         _staying.Clear();
-        Filter = filter;
+        Filter = Filter == filter ? TableFilter.None : filter;
         Arrange();
     }
 
@@ -168,17 +163,32 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
 
     internal bool HasMissing => MissingCount > 0;
 
+    /// <summary>Whether Missing would leave some keys out, or is on.</summary>
+    internal bool OffersMissing => HasSeveral && (ShowsMissing || (HasMissing && (IsAll || MissingCount < _keys.Count)));
+
+    internal int SameCount => _keys.Count(HasSame);
+
+    internal string SameLabel => SameCount > 0 ? UseText.SameSecret(SameCount) : Strings.SameSecret;
+
+    /// <summary>Whether Same secret, which compares environments, would find any, or is on.</summary>
+    internal bool OffersSame => IsAll && (ShowsSame || SameCount > 0);
+
+    private static bool HasSame(TableKeyRow key) => !key.IsRemoved && key.Cells.Any(cell => cell.SameAs.Count > 0);
+
     internal bool HasSeveral => Environments.Count > 1;
 
-    /// <summary>The environment shown alone: the one chosen, or in a narrow window the first until another is.</summary>
-    internal string? Only => _only is { } only && Environments.Contains(only, StringComparer.Ordinal) ? only : IsNarrow && Environments.Count > 0 ? Environments[0] : null;
+    private string? _inView;
 
-    private string? _only;
+    /// <summary>The environment in view, or null while every one is. One that is alone, or in a project with no key, is always in view, as every one of them would say nothing more.</summary>
+    internal string? InView => _inView is { } environment && Environments.Contains(environment, StringComparer.Ordinal) ? environment : OffersAll || Environments.Count == 0 ? null : Environments[0];
 
-    /// <summary>Whether the header switches between environments instead of heading a column each.</summary>
-    internal bool HasTabs => Only is not null && Environments.Count > 1;
+    /// <summary>Whether every environment can be in view.</summary>
+    internal bool OffersAll => HasSeveral && (_keys.Count > 0 || NewKey is not null);
 
-    /// <summary>Whether the window has room for one environment only.</summary>
+    /// <summary>Whether every environment is in view.</summary>
+    internal bool IsAll => InView is null;
+
+    /// <summary>Whether the window is narrow.</summary>
     internal bool IsNarrow
     {
         get;
@@ -186,59 +196,72 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         {
             if (field != value)
             {
-                EndEdit();
                 field = value;
                 Arrange();
             }
         }
     }
 
-    internal bool IsColumnHidden(string environment) => _only is { } only ? !string.Equals(only, environment, StringComparison.Ordinal) : _hidden.Contains(environment);
-
-    internal string EnvironmentsLabel =>
-        _only is not null ? UseText.EnvironmentsShown(1, Environments.Count)
-        : _hidden.Count > 0 ? UseText.EnvironmentsShown(Environments.Count - _hidden.Count, Environments.Count)
-        : Strings.AllEnvironments;
-
+    /// <summary>Puts one environment in view, or every one, and keeps it as what this project opens on here.</summary>
+    /// <param name="environment">The environment, or null for every one.</param>
     [RelayCommand]
-    internal void ShowOnly(string? environment)
+    internal void Open(string? environment)
     {
         EndEdit();
-        _only = environment;
+        HideRevealed();
+        _inView = environment;
+        OpenedKey = null;
+
+        KeepInView();
         Arrange();
     }
 
-    [RelayCommand]
-    internal void ShowEvery()
+    private void KeepInView() => Read(vault => { ProjectsInView.Keep(vault, Project, InView, _session.Home); return true; }, false);
+
+    /// <summary>What says the environment in view has nothing in it while another has, or null.</summary>
+    internal string? NoValuesYet => HasSeveral && InView is { } environment && MissingIn(environment) == _keys.Count(key => !key.IsRemoved) && CopyValuesViewModel.SourcesFor(this, environment).Any() ? UseText.NoValuesYet(EntryNameSanitizer.Sanitize(environment).Text) : null;
+
+    internal bool HasNoValuesYet => NoValuesYet is not null;
+
+    /// <summary>The key open under its row while every environment is in view, or null.</summary>
+    internal string? OpenedKey { get; private set; }
+
+    /// <summary>Opens a key under its row, or closes it; one is open at a time.</summary>
+    internal void ToggleKey(TableKeyRow row)
     {
+        var opens = OpenedKey != row.Name;
         EndEdit();
-        _only = null;
-        _hidden.Clear();
+        HideRevealed();
+        OpenedKey = opens ? row.Name : null;
         Arrange();
     }
 
-    /// <summary>Hides or shows one environment's column; the last one in view stays.</summary>
-    /// <param name="environment">The environment.</param>
-    [RelayCommand]
-    internal void ToggleColumn(string environment)
+    /// <summary>Puts every environment in view with one key open.</summary>
+    /// <param name="key">The key.</param>
+    internal void OpenInAll(string key)
     {
-        EndEdit();
-        HashSet<string> hidden = _only is { } only ? [.. Environments.Where(each => each != only)] : [.. _hidden];
-
-        if (!hidden.Remove(environment))
+        if (!IsAll)
         {
-            hidden.Add(environment);
+            Open(null);
         }
 
-        if (hidden.Count < Environments.Count)
+        if (OpenedKey != key && Find(key) is { } row)
         {
-            _only = null;
-            _hidden.Clear();
-            _hidden.UnionWith(hidden);
+            ToggleKey(row);
         }
-
-        Arrange();
     }
+
+    /// <summary>The .env files here that keep an environment.</summary>
+    internal IReadOnlyList<string> KeptIn(string environment) => _actions.KeptIn(environment);
+
+    [RelayCommand]
+    private void ShowFolders() => _actions.ShowFolders();
+
+    /// <summary>Has the headings say which .env files here keep the environment in view now.</summary>
+    internal void TellFolders() => LayoutChanged?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>How many keys an environment lacks.</summary>
+    internal int MissingIn(string environment) => _keys.Count(key => !key.IsRemoved && !key[environment].HasValue);
 
     /// <summary>Why nothing shows under the filter or the search, or null.</summary>
     internal string? Nothing =>
@@ -254,7 +277,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     internal bool NothingIsGood => HasNothing && Query.Trim().Length == 0;
 
     /// <summary>The key a search that found nothing could add, or null.</summary>
-    internal string? OfferedName => HasNothing && Filter == TableFilter.All && EnvConvention.IsValidKey(Query.Trim(), out _) ? Query.Trim().ToUpperInvariant() : null;
+    internal string? OfferedName => HasNothing && Filter == TableFilter.None && EnvConvention.IsValidKey(Query.Trim(), out _) ? Query.Trim().ToUpperInvariant() : null;
 
     internal bool OffersName => OfferedName is not null;
 
@@ -266,7 +289,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     private void ShowAllKeys()
     {
         _staying.Clear();
-        Filter = TableFilter.All;
+        Filter = TableFilter.None;
         Query = string.Empty;
         Arrange();
     }
@@ -319,12 +342,14 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
             return;
         }
 
+        _missing = table.Missing;
         _readsAfterSaving = false;
         _leaving = [];
         Loosening = null;
         var placed = _placed ?? [.. _keys.Select(key => key.Name)];
         _placed = null;
         List<TableKeyRow> before = [.. _keys, .. broughtBack ?? []];
+        var wasUnmade = _isUnmade;
         _isUnmade = table.Environments.Count == 0;
         var held = _isUnmade ? _starting : table.Environments;
 
@@ -357,12 +382,22 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         _keys = placed.Count == 0 ? loaded : [.. loaded.OrderBy(row => placed.IndexOf(row.Name))];
         FollowEdit();
         _keys.ForEach(row => row.Say());
+
+        // A project gets the ID this is kept by as it is first saved.
+        if (wasUnmade && !_isUnmade)
+        {
+            KeepInView();
+        }
+
         Arrange();
     }
 
+    // What each environment holds of a key the project lacks, for the cells of one being added.
+    private IReadOnlyDictionary<string, ProjectTableCell> _missing = new Dictionary<string, ProjectTableCell>(StringComparer.Ordinal);
+
     private TableKeyRow Row(ProjectTableKey key, bool isNew) => new(
         this,
-        key with { Cells = [.. Environments.Select(environment => key.Cells.FirstOrDefault(cell => string.Equals(cell.Environment, environment, StringComparison.Ordinal)) ?? new ProjectTableCell(environment))] },
+        key with { Cells = [.. Environments.Select(environment => key.Cells.FirstOrDefault(cell => string.Equals(cell.Environment, environment, StringComparison.Ordinal)) ?? _missing.GetValueOrDefault(environment) ?? new ProjectTableCell(environment))] },
         isNew);
 
     /// <summary>Whether the vault has the environment, rather than only an unsaved change that adds it.</summary>
@@ -376,12 +411,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
             cell.Put(null);
         }
 
-        if (NewKey is { } adding && adding.Values.TryGetValue(environment, out var typed))
-        {
-            // A value for every environment is handed on before the one it was typed for is cleared.
-            adding.Show([.. Shown.Concat(Environments).Where(other => other != environment)]);
-            typed.Clear();
-        }
+        NewKey?.Leave(environment);
     }
 
     /// <summary>Follows the project's new name once it is saved, with all that is unsaved here.</summary>
@@ -391,16 +421,10 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         DroppedEdit = DroppedEdit.Of(_session.Identity, DisplayName);
     }
 
-    /// <summary>Follows an environment's new name once it is saved: what is typed in it, and whether its column shows.</summary>
+    /// <summary>Follows an environment's new name once it is saved: what is typed in it, and whether it is in view.</summary>
     internal void Renamed(string from, string to)
     {
-        _only = _only == from ? to : _only;
-
-        if (_hidden.Remove(from))
-        {
-            _hidden.Add(to);
-        }
-
+        _inView = _inView == from ? to : _inView;
         _renamed = (from, to);
         Load();
         _renamed = null;
@@ -413,6 +437,12 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
             if (In(row, cell) is { } same)
             {
                 same.Put(cell.Release());
+
+                // A key or an environment that is gone is listed as a new one, so what is typed there replaces nothing.
+                if ((row.IsNew && !old.IsNew) || !_missing.ContainsKey(same.Environment))
+                {
+                    same.TakeAsSeen();
+                }
             }
         }
 
@@ -446,7 +476,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     {
         _ when _staying.Contains(key.Name) => true,
         TableFilter.Missing => IsMissing(key),
-        TableFilter.SameSecret => Shown.Any(environment => key[environment].SameAs.Count > 0),
+        TableFilter.SameSecret => HasSame(key),
         _ => true,
     };
 
@@ -462,10 +492,18 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
             return;
         }
 
-        NewKey?.Show(Shown);
+        // What depended on something that is gone goes with it.
+        if ((Filter == TableFilter.Missing && !HasSeveral) || (Filter == TableFilter.SameSecret && !IsAll))
+        {
+            _staying.Clear();
+            Filter = TableFilter.None;
+        }
+
+        SaveProblem = HasChanges ? SaveProblem : null;
         ReadLoosening();
         var query = Query.Trim();
         Rows = [.. _keys.Where(key => Matches(key, query) && Fits(key))];
+        OpenedKey = IsAll && Rows.Any(row => row.Name == OpenedKey && !row.IsRemoved) ? OpenedKey : null;
         OnPropertyChanged(string.Empty);
         LayoutChanged?.Invoke(this, EventArgs.Empty);
     }

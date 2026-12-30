@@ -101,6 +101,14 @@ public static class KeypasteHome
     public static string DismissedEnvChangesPath(string? fromEnvironment) =>
         Path.Combine(Resolve(fromEnvironment), DismissedEnvChangesFileName);
 
+    /// <summary>Which environment of each project was last in view on this machine.</summary>
+    public const string ProjectsInViewFileName = "projects-in-view.txt";
+
+    /// <summary>Resolves what was last in view of each project. The file is not created.</summary>
+    /// <remarks>It holds random identifiers alone, a project's and its environment's on each line.</remarks>
+    public static string ProjectsInViewPath(string? fromEnvironment) =>
+        Path.Combine(Resolve(fromEnvironment), ProjectsInViewFileName);
+
     /// <summary>The recommendations dismissed on this machine.</summary>
     public const string RecommendationsFileName = "recommendations.json";
 

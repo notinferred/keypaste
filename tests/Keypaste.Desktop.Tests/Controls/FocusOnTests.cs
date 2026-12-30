@@ -14,7 +14,7 @@ public sealed class FocusOnTests
     [Theory]
     [InlineData("NewProjectName")]
     [InlineData("RenameTo")]
-    [InlineData("EnvironmentRename")]
+    [InlineData("EnvironmentName")]
     public Task A_box_takes_the_keyboard_each_time_it_is_asked(string box) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-asked-", vault => ProjectVariables.Set(vault, "billing", "staging", "SENTRY_DSN", "sample"));
@@ -23,7 +23,9 @@ public sealed class FocusOnTests
 
         for (var time = 1; time <= 2; time++)
         {
-            project.CancelRenameEnvironmentCommand.Execute(null);
+            project.StopNaming();
+            shell.Settle();
+            project.Table.Open("staging");
             shell.Settle();
             Assert.True(shell.Named<TextBox>("TitleSearch").Focus());
             shell.Settle();

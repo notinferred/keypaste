@@ -292,7 +292,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         var project = screen.OpenProject!;
 
         project.Table.AddKey(key);
-        project.Table.NewKey!.ValueFor("dev").TypeOver("value-for-" + key);
+        project.Table.NewKey!.Value.TypeOver("value-for-" + key);
 
         var guiRefused = !project.Table.FinishNewKey();
 

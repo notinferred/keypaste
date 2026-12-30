@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.VisualTree;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Preferences;
@@ -10,7 +9,6 @@ using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
-using Keypaste.Desktop.Views.Projects;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
 using Xunit;
@@ -127,7 +125,7 @@ public sealed class ProjectEnvFileJourneyTests
         async Task ChangeAsync(string environment, string value)
         {
             Press(main, Named<ToggleButton>(main, "ValuesTab"));
-            WindowInput.Tap(main, main.GetVisualDescendants().OfType<TableCellView>().Single(view => view.Cell is { } cell && cell.Row.Name == "API_KEY" && cell.Environment == environment));
+            WindowInput.Tap(main, main.TableCell("API_KEY", environment));
             WindowInput.Type(main, value);
             Key(main, PhysicalKey.Enter, RawInputModifiers.None);
             Assert.Equal(1, project.Table.ChangeCount);

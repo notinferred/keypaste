@@ -59,18 +59,26 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Clipboard = clipboard;
         Name = name;
         CancelRenameCommand = SheetCancel.Of(CancelRename, ConfirmRenameCommand);
-        CancelRenameEnvironmentCommand = SheetCancel.Of(CancelRenameEnvironment, ConfirmRenameEnvironmentCommand);
         CancelRemovalCommand = SheetCancel.Of(() => Removal = null, ConfirmRemovalCommand);
 
         Changes.Follow(BeginDeleteCommand);
         Changes.Follow(BeginRenameCommand);
+        Changes.Follow(BeginNewEnvironmentCommand);
+        Changes.Follow(BeginCopyValuesCommand);
         Changes.Follow(ImportFileCommand);
         Changes.Changed += OnCanChange;
 
         var actions = Actions();
         Table = table ?? new ProjectTableViewModel(session, clipboard, name, actions);
-        Table.MoveTo(clipboard, actions, EnvironmentMenu);
+        Table.MoveTo(clipboard, actions);
         Files = new ProjectFilesViewModel(_connections.Files, Table, picker, actions) { CheckFile = CheckFileAsync };
+        Files.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Files.Folders))
+            {
+                Table.TellFolders();
+            }
+        };
         Agents = new ProjectAgentsViewModel(session, Table, Files);
         Copy = new EnvCopyMenu(session, clipboard, name, report, _announce, Table.HoldsUnsavedIn);
 
@@ -157,7 +165,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     internal bool IsLockedOut => Table.IsLockedOut;
 
     /// <summary>What leaving would lose, or null.</summary>
-    internal string? UnsavedDraft => Table.HoldsWork ? Table.LeaveQuestion : RenameDraft ?? EnvironmentRenameDraft;
+    internal string? UnsavedDraft => Table.HoldsWork ? Table.LeaveQuestion : RenameDraft ?? Naming?.Draft;
 
     private ProjectTableActions Actions() => new()
     {
@@ -169,6 +177,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         ProjectsChanged = _projectsChanged,
         ChangedElsewhere = () => _connections.ChangedElsewhere?.Invoke(),
         Saved = environments => Files!.UpdateAsync(environments),
+        KeptIn = environment => Files is null ? [] : KeptIn(environment),
+        ShowFolders = () => ShowPage(ProjectPage.Here),
         Import = text => _ = CheckAsync(text, null),
         Generate = OpenGenerator,
     };
@@ -205,7 +215,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             CloseGenerator();
             Removal = null;
             CancelRename();
-            CancelRenameEnvironment();
+            StopNaming();
+            CopyingValues = null;
             RecordNotice = null;
             CopyNotice = null;
             return;

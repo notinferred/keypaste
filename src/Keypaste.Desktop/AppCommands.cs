@@ -975,8 +975,8 @@ internal sealed class AppCommands : IShellMenus
         where T : class =>
         _context is not null ? _context as T : (Focus() as Visual)?.GetSelfAndVisualAncestors().OfType<StyledElement>().Select(element => element.DataContext).OfType<T>().FirstOrDefault();
 
-    /// <summary>The environment of the cell the keyboard is on, or the one shown alone.</summary>
-    private string? EnvironmentInView() => Cell()?.Environment ?? Project()?.Table.Only;
+    /// <summary>The environment of the cell the keyboard is on, or the one in view.</summary>
+    private string? EnvironmentInView() => Cell()?.Environment ?? Project()?.Table.InView;
 
     private TableCell? Cell() => Project() is not null ? Target<TableCell>() : null;
 

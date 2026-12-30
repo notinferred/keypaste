@@ -374,13 +374,14 @@ public sealed class StageRename
 /// </remarks>
 public sealed class StageRemoval
 {
-    private StageRemoval(string project, string stage, IReadOnlyList<EntryName> toTrash, IReadOnlyList<ProjectTagged> toUntag, bool recycles, string? refusal)
+    private StageRemoval(string project, string stage, IReadOnlyList<EntryName> toTrash, IReadOnlyList<ProjectTagged> toUntag, IReadOnlyList<StageContent> contents, bool recycles, string? refusal)
     {
         Project = project;
         Stage = stage;
         Recycles = recycles;
         ToTrash = toTrash;
         ToUntag = toUntag;
+        Contents = contents;
         Refusal = refusal;
     }
 
@@ -398,6 +399,9 @@ public sealed class StageRemoval
 
     /// <summary>The other items in the stage, which lose its tag and stay where they are.</summary>
     public IReadOnlyList<ProjectTagged> ToUntag { get; }
+
+    /// <summary>What is in the stage: its values, the files of the items that go, whether or not a program reads them, and any other item that goes with something in it.</summary>
+    public IReadOnlyList<StageContent> Contents { get; }
 
     /// <summary>Why it cannot be removed, or null.</summary>
     public string? Refusal { get; }
@@ -419,7 +423,7 @@ public sealed class StageRemoval
             : tagged.Count == 0 ? $"no item is in {EntryNameSanitizer.Sanitize(project).Text}/{stage}" : null;
         var (trash, untag) = ProjectEdit.Part(vault, tagged, entry => IsOwn(vault, entry, project, stage));
 
-        return new StageRemoval(project, stage, trash, untag, vault.RecyclesItems, refusal);
+        return new StageRemoval(project, stage, trash, untag, ContentsOf(vault, project, stage, trash), vault.RecyclesItems, refusal);
     }
 
     /// <summary>Removes the stage as previewed, or nothing when the vault no longer holds what the preview read.</summary>
@@ -438,7 +442,7 @@ public sealed class StageRemoval
             return false;
         }
 
-        if (!now.ToTrash.SequenceEqual(ToTrash) || !now.ToUntag.SequenceEqual(ToUntag) || now.Recycles != Recycles)
+        if (!now.ToTrash.SequenceEqual(ToTrash) || !now.ToUntag.SequenceEqual(ToUntag) || !now.Contents.SequenceEqual(Contents) || now.Recycles != Recycles)
         {
             problem = $"{EntryNameSanitizer.Sanitize(Project).Text}/{Stage} changed since this was shown, so nothing was removed; look at it again";
             return false;
@@ -458,6 +462,26 @@ public sealed class StageRemoval
 
         problem = string.Empty;
         return true;
+    }
+
+    private static IReadOnlyList<StageContent> ContentsOf(Vault vault, string project, string stage, IReadOnlyList<EntryName> trash)
+    {
+        var snapshot = vault.ReadEnvSnapshot();
+        var going = trash.Select(entry => entry.Uuid).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        List<StageContent> named =
+        [
+            .. EnvResolution.List(vault, project, stage).Sources.Select(source => new StageContent(source.Key, source.HeldBy.Uuid, going.Contains(source.HeldBy.Uuid), IsFile: false)),
+            .. trash.SelectMany(entry => (vault.Attachments(entry) ?? []).Select(file => new StageContent(file.Name, entry.Uuid, Goes: true, IsFile: true))),
+            .. EnvResolution.Members(snapshot, project, stage, out _, files: true).Where(member => member.IsFile && !going.Contains(member.Source.HeldBy.Uuid))
+                .Select(member => new StageContent(member.Key, member.Source.HeldBy.Uuid, Goes: false, IsFile: true)),
+        ];
+        var held = named.Select(content => content.Item).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return
+        [
+            .. named,
+            .. snapshot.Entries.Where(entry => going.Contains(entry.Uuid) && !held.Contains(entry.Uuid) && !ProjectTable.IsEmptyOwn(entry, project))
+                .Select(entry => new StageContent(entry.Name.Title, entry.Uuid, Goes: true, IsFile: false)),
+        ];
     }
 
     private static bool IsOwn(Vault vault, EntryName entry, string project, string stage) =>

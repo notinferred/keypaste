@@ -8,6 +8,12 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <param name="ChangesLogin">Whether the value was typed over the login's, so saving changes the login.</param>
 internal sealed record TableDraft(ProjectLogin? Login = null, bool ChangesLogin = false) : IDisposable
 {
+    /// <summary>The type of the value it is a copy of, or null for one that was typed.</summary>
+    internal Core.FieldType? Type { get; init; }
+
+    /// <summary>What the vault held there when it was made, or when the person was last told that had changed.</summary>
+    internal ProjectCellVersion Held { get; init; } = new();
+
     /// <summary>The new value, or null when the environment is to have none.</summary>
     internal SecretField? Value { get; init; }
 

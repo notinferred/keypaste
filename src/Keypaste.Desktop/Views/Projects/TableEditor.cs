@@ -127,6 +127,12 @@ internal sealed class TableEditor : StackPanel
             }
 
             _offers.Children.Add(Offer("UseLogin", Strings.UseOneFromALogin, "key", ChooseLogin));
+
+            if (ProjectTableViewModel.SourcesOf(Cell).Count > 0)
+            {
+                _offers.Children.Add(Offer("CopyFrom", Strings.CopyFromLabel, "copy", CopyFrom));
+            }
+
             _under = new Border { Classes = { "table-under", "offers" }, Child = _offers };
             _under.AddHandler(KeyDownEvent, OnOfferKey, RoutingStrategies.Tunnel);
         }
@@ -170,6 +176,12 @@ internal sealed class TableEditor : StackPanel
     {
         _table.EndEdit();
         _grid.OpenLogins(Cell);
+    }
+
+    private void CopyFrom()
+    {
+        _table.EndEdit();
+        _grid.OpenSources(Cell);
     }
 
     private void OnKey(object? sender, KeyEventArgs e)

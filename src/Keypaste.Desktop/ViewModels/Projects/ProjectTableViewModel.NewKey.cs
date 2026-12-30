@@ -28,7 +28,7 @@ internal sealed partial class ProjectTableViewModel
         else
         {
             NewKey?.Dispose();
-            NewKey = new NewKeyRow(_clipboard, Environments, Shown, name ?? string.Empty);
+            NewKey = new NewKeyRow(_clipboard, Environments, InView, name ?? string.Empty);
         }
 
         Arrange();
@@ -51,23 +51,29 @@ internal sealed partial class ProjectTableViewModel
         Arrange();
     }
 
-    /// <summary>Opens the generator for the new key's value in an environment.</summary>
-    /// <param name="environment">The environment.</param>
-    internal void GenerateForNewKey(string environment)
+    /// <summary>Opens the generator for the new key's value, naming the environments that get it.</summary>
+    internal void GenerateForNewKey()
     {
-        if (NewKey is { } adding && !IsSaving)
+        if (NewKey is not { } adding || IsSaving)
         {
-            _actions.Generate(null, adding.Name.Trim(), adding.IsSame ? Strings.AllEnvironments : environment, made =>
-            {
-                if (!ReferenceEquals(adding, NewKey) || IsSaving)
-                {
-                    return false;
-                }
-
-                adding.ValueFor(environment).TakeFrom(made);
-                return true;
-            });
+            return;
         }
+
+        var goesTo = GoesTo();
+
+        // The environments can change under the generator, so they must still be the ones that were named.
+        _actions.Generate(null, adding.Name.Trim(), goesTo, made =>
+        {
+            if (!ReferenceEquals(adding, NewKey) || IsSaving || GoesTo() != goesTo)
+            {
+                return false;
+            }
+
+            adding.Value.TakeFrom(made);
+            return true;
+        });
+
+        string GoesTo() => string.Join(", ", adding.Environments.Where(adding.GoesTo).Select(environment => EntryNameSanitizer.Sanitize(environment).Text));
     }
 
     [RelayCommand(CanExecute = nameof(CanSave))]
@@ -96,6 +102,7 @@ internal sealed partial class ProjectTableViewModel
         adding.Problem = name.Length == 0 ? Strings.TypeAName
             : !EnvConvention.IsValidKey(name, out _) || FieldNameRules.IsStandard(name) || !FieldNameRules.IsWritable(name, out _) ? Strings.KeyNameRule
             : _keys.Find(key => string.Equals(key.Name, name, StringComparison.OrdinalIgnoreCase)) is { } taken ? UseText.AlreadyHere(taken.ShownName)
+            : !adding.CanAdd ? Strings.ChooseWhereItGoes
             : null;
 
         if (adding.Problem is not null)
@@ -105,14 +112,14 @@ internal sealed partial class ProjectTableViewModel
 
         var row = Row(new ProjectTableKey(name, false, []), isNew: true);
 
-        foreach (var cell in row.Cells.Where(cell => adding.ValueFor(cell.Environment).HasValue))
+        foreach (var cell in row.Cells.Where(cell => adding.Value.HasValue && adding.GoesTo(cell.Environment)))
         {
-            Stage(cell, adding.ValueFor(cell.Environment));
+            Stage(cell, adding.Value);
         }
 
         _keys.Insert(0, row);
 
-        if (Filter != TableFilter.All)
+        if (Filter != TableFilter.None)
         {
             _staying.Add(name);
         }
@@ -120,6 +127,7 @@ internal sealed partial class ProjectTableViewModel
         NewKey = null;
         adding.Dispose();
         Added = row;
+        OpenedKey = IsAll ? name : null;
         Told([row]);
         return true;
     }
@@ -146,10 +154,10 @@ internal sealed partial class ProjectTableViewModel
             return true;
         }
 
-        if (read.Variables is [var only] && NewKey is { First: { } first } adding)
+        if (read.Variables is [var only] && NewKey is { } adding)
         {
             adding.Name = only.Key;
-            adding.Values[first].Load(only.Value);
+            adding.Value.Load(only.Value);
             return true;
         }
 

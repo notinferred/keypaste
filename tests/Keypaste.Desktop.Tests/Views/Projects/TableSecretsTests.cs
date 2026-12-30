@@ -58,14 +58,16 @@ public sealed class TableSecretsTests
         project.Table.AddKey("NEW_SECRET");
         shell.Settle();
 
-        foreach (var environment in project.Table.Shown)
-        {
-            var box = Assert.Single(shell.Window.GetVisualDescendants().OfType<SecretEditor>(), editor => ControlAutomationPeer.CreatePeerForElement(editor).GetName() == $"NEW_SECRET in {environment}");
-            box.Focus();
-            WindowInput.Type(shell.Window, _secret);
-            Assert.Equal(_secret, project.Table.NewKey!.ValueFor(environment).Compose());
-        }
+        var box = Assert.Single(shell.Window.GetVisualDescendants().OfType<SecretEditor>(), editor => ControlAutomationPeer.CreatePeerForElement(editor).GetName() == "Value of NEW_SECRET");
+        box.Focus();
+        WindowInput.Type(shell.Window, _secret);
+        Assert.Equal(_secret, project.Table.NewKey!.Value.Compose());
+        Assert.True(box.ShowsValue);
 
+        // Dots once the keyboard leaves it.
+        shell.Named<TextBox>("NewKeyName").Focus();
+        shell.Settle();
+        Assert.False(box.ShowsValue);
         AutomationSurface.AssertNothingExposes(shell.Window, _secret);
     });
 
@@ -135,7 +137,7 @@ public sealed class TableSecretsTests
     public Task The_box_of_earlier_values_hides_them(string how) => HeadlessSession.On(() =>
     {
         using var shell = Open(out _);
-        var cell = shell.Window.GetVisualDescendants().OfType<TableCellView>().Single(each => each.Cell is { Row.Name: "SESSION_SECRET", Environment: "dev" });
+        var cell = shell.Window.TableCell("SESSION_SECRET", "dev");
         cell.OpenMenu();
         shell.Settle();
         var menu = cell.Menu!;
@@ -224,13 +226,13 @@ public sealed class TableSecretsTests
         shell.Settle();
         var value = cell.GetVisualDescendants().OfType<RevealedValue>().Single();
         Assert.Equal(_secret, value.Rendered);
-        Assert.StartsWith("SESSION_SECRET, dev: ", ControlAutomationPeer.CreatePeerForElement(cell).GetName(), StringComparison.Ordinal);
+        Assert.StartsWith("SESSION_SECRET, dev, ", ControlAutomationPeer.CreatePeerForElement(cell).GetName(), StringComparison.Ordinal);
         AutomationSurface.AssertNothingExposes(shell.Window, _secret);
         value.EndReveal();
     }
 
     private static TableCellView Cell(RenderedShell shell) =>
-        shell.Window.GetVisualDescendants().OfType<TableCellView>().Single(view => view.Cell is { Environment: "dev", Row.Name: "SESSION_SECRET" });
+        shell.Window.TableCell("SESSION_SECRET", "dev");
 
     private static RenderedShell Open(out EnvProjectViewModel project)
     {
