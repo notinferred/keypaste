@@ -7,8 +7,8 @@ namespace Keypaste.Local;
 /// <remarks>
 /// <para>
 /// The process is found by its audit token, and its check covers the code the system holds it running under as
-/// well as its file. Without a requirement, a valid signature says only that the code is intact under it; the team
-/// ID says whose it is, and an ad hoc signature names nobody.
+/// well as its file. A valid signature alone says only that the code is intact under it, and anyone can write any team ID
+/// into one, so the ID is given only when Apple issued the signer's certificate to that team. An ad hoc signature names nobody.
 /// </para>
 /// <para>
 /// <c>DllImport</c> rather than <c>LibraryImport</c> for the reason <c>NativeSignals</c> gives: every
@@ -79,7 +79,7 @@ public sealed class MacCodeSignatures : ICodeSignatures
                 return new(SignatureState.AdHoc, null);
             }
 
-            return new(SignatureState.Valid, TextOf(CFDictionaryGetValue(information, symbols.Team)));
+            return new(SignatureState.Valid, TextOf(CFDictionaryGetValue(information, symbols.Team)) is { } team && IsIssuedTo(code, team) ? team : null);
         }
         finally
         {
@@ -87,6 +87,30 @@ public sealed class MacCodeSignatures : ICodeSignatures
             Release(code);
             Release(attributes);
             Release(audit);
+        }
+    }
+
+    /// <summary>Whether the running code meets the requirement that its signer's certificate comes from Apple and names <paramref name="team"/>.</summary>
+    internal static bool IsIssuedTo(nint code, string team)
+    {
+        // The ID goes into the requirement's own language, so nothing but an ID may.
+        if (team.Length == 0 || !team.All(char.IsAsciiLetterOrDigit))
+        {
+            return false;
+        }
+
+        nint text = 0;
+        nint requirement = 0;
+
+        try
+        {
+            text = CFStringCreateWithCString(0, System.Text.Encoding.UTF8.GetBytes($"anchor apple generic and certificate leaf[subject.OU] = \"{team}\"\0"), _utf8);
+            return text != 0 && SecRequirementCreateWithString(text, 0, out requirement) == 0 && SecCodeCheckValidity(code, 0, requirement) == 0;
+        }
+        finally
+        {
+            Release(requirement);
+            Release(text);
         }
     }
 
@@ -125,10 +149,16 @@ public sealed class MacCodeSignatures : ICodeSignatures
     private static extern bool CFStringGetCString(nint text, [Out] byte[] buffer, nint size, uint encoding);
 
     [DllImport(_coreFoundation)]
+    private static extern nint CFStringCreateWithCString(nint allocator, byte[] text, uint encoding);
+
+    [DllImport(_coreFoundation)]
     private static extern void CFRelease(nint reference);
 
     [DllImport(_security)]
     private static extern int SecCodeCopyGuestWithAttributes(nint host, nint attributes, uint flags, out nint guest);
+
+    [DllImport(_security)]
+    private static extern int SecRequirementCreateWithString(nint text, uint flags, out nint requirement);
 
     [DllImport(_security)]
     private static extern int SecCodeCheckValidity(nint code, uint flags, nint requirement);
