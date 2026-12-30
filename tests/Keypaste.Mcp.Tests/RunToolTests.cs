@@ -133,7 +133,10 @@ public sealed class RunToolTests : IDisposable
         Assert.Contains("[keypaste:DEPLOY_KEY]\nsame=yes\n", stdout, StringComparison.Ordinal);
         var path = stdout.Split('\n').Single(line => line.StartsWith("path=", StringComparison.Ordinal))["path=".Length..];
         Assert.DoesNotContain(Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("key-" + _core)), stdout, StringComparison.Ordinal);
-        Assert.False(OperatingSystem.IsWindows() ? Directory.GetFiles(@"\\.\pipe\").Contains(path, StringComparer.OrdinalIgnoreCase) : Path.Exists(path));
+        // On Linux the path is a descriptor's number, which may since name another file.
+        Assert.False(OperatingSystem.IsWindows() ? Directory.GetFiles(@"\\.\pipe\").Contains(path, StringComparer.OrdinalIgnoreCase)
+            : OperatingSystem.IsLinux() ? new FileInfo(path).LinkTarget?.StartsWith("/memfd:keypaste-file", StringComparison.Ordinal) == true
+            : Path.Exists(path));
         AssertNoValue(TextOf(result));
         AssertNoValue(owner.Log.Text());
     }
