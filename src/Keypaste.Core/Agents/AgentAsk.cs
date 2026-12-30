@@ -17,7 +17,7 @@ public enum AskedFor
     /// <summary>Save a key it sends.</summary>
     Save = 3,
 
-    /// <summary>Mark that an item needs updating. It is only recorded, so only a program that isn't the tool it says has a card for it, and it isn't made where the person refuses changes.</summary>
+    /// <summary>Mark that an item needs updating. It is only recorded, so only a program the agent's yeses don't count for has a card for it, and it isn't made where the person refuses changes.</summary>
     MarkForUpdate = 4,
 
     /// <summary>Send an item to Trash.</summary>

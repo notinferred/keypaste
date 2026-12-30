@@ -9,7 +9,7 @@ using Keypaste.Messages.Requests;
 namespace Keypaste.Core.Ownership;
 
 /// <summary>
-/// Checks an agent's change against the item's rules before prompting. The needs-update tag needs a prompt only from a program another maker signed.
+/// Checks an agent's change against the item's rules before prompting. The needs-update tag needs a prompt only from a program the agent's yeses don't count for.
 /// </summary>
 /// <remarks>
 /// Ordered as <see cref="SessionSaver"/> is: the item is resolved and checked before anyone is asked, only where the agent's
@@ -159,7 +159,7 @@ public sealed class SessionItemChanger
 
         string says;
         Decided made;
-        var asks = change.Asks || access.Asker.Maker.Check == MakerCheck.Differs;
+        var asks = change.Asks || access is { Who.Name: not null, HasItsYeses: false };
 
         var client = ConnectedClient.Named(request.ClientLabel, request.ClientName);
 

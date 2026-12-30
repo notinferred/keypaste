@@ -27,7 +27,7 @@ public enum ItemChangeKind
 /// <param name="Expires">With <see cref="ItemChangeKind.MarkExpired"/>, the day given, or null for now.</param>
 public readonly record struct ItemChange(ItemChangeKind Kind, DateOnly? Expires)
 {
-    /// <summary>Whether the change needs approval unless a rule already allows it. The rest need it only from a program another maker signed than the tool's it says.</summary>
+    /// <summary>Whether the change needs approval unless a rule already allows it. The rest need it only from a program the agent's yeses don't count for.</summary>
     public bool Asks => Kind is not (ItemChangeKind.MarkNeedsUpdate or ItemChangeKind.ClearNeedsUpdate);
 }
 
