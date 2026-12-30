@@ -14,7 +14,7 @@ Every part of an export that cannot be copied is named, with why.
 
 ## In the desktop app
 
-File › Import… opens a sheet that asks whether the file is a KeePass file or another app's export, and which file, warning that an export holds every secret in plain text; Continue counts what comes in by kind and names the folder it goes into, `imports`, before anything is written.
+File › Import from another app… opens a sheet that asks whether the file is a KeePass file or another app's export, and which file, warning that an export holds every secret in plain text; Continue counts what comes in by kind and names the folder it goes into, `imports`, before anything is written.
 
 ## In a terminal
 
@@ -27,7 +27,7 @@ keypaste import old.kdbx --vault mine.kdbx --into old
 
 Items land under a group named after the file, or the one `--into` names. `--skip-existing` skips an exported item whose title your vault already has, rather than keeping both. A KeePass file's key file is found beside it as `<name>.keyx` or `<name>.key`, or named with `--source-keyfile`.
 
-While the app holds the vault, `keypaste import` is refused, and says to import with the app's File › Import…, or run `keypaste lock` first.
+While the app holds the vault, `keypaste import` is refused, and says to import with the app's File › Import from another app…, or run `keypaste lock` first.
 
 ## Keep a KeePass file where it is
 

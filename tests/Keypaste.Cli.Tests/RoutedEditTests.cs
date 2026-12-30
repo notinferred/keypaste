@@ -498,7 +498,7 @@ public sealed class RoutedEditTests : IDisposable
         Assert.Contains(
             verb == "access"
                 ? "Change its master password or key file there, in Settings › This vault › Unlock methods › Change…, or run `keypaste lock` and try again."
-                : "Import into it there, with File › Import…, or run `keypaste lock` and try again.",
+                : "Import into it there, with File › Import from another app…, or run `keypaste lock` and try again.",
             _harness.Err,
             StringComparison.Ordinal);
         Assert.DoesNotContain(CliHarness.MasterPasswordPrompt, _harness.Prompt.PromptsSeen);
