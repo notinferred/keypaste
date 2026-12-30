@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Renders every platform icon from the Iris mark, assets/brand/iris.svg, each on its platform's grid.
 
-The mark is one master at every size: its whole 64-unit view box, clear space included, scaled once. Where the icon's
+The mark is one master at every size, sized by its own box: an icon takes its space from where it sits, so the view box's clear
+space, which a logo needs, is left out. Unboxed, the mark fills the canvas; on a tile it is 90% of the tile's width. Where the icon's
 surroundings are unknown, as for an app icon in Windows' Explorer, Start and taskbar, a Linux launcher or the Dock, the mark
 is light ink on keypaste's dark tile (DESIGN 1.8b's opaque export). A tray icon stays unboxed, light or dark ink, which
 the running app picks from the system theme; macOS's menu bar takes a template image it inks itself. This writes
@@ -37,6 +38,7 @@ MACOS_ICNS = ROOT / "packaging" / "macos" / "keypaste.icns"
 # The brand's light ink, and keypaste's window colour as the dark ink and the tile.
 LIGHT_INK, DARK_INK, TILE = "#F2F2F0", "#03060C", "#03060C"
 TILE_RADIUS = 15
+MARK_ON_TILE = 0.9
 SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
 TRAY_SIZES = [16, 20, 24, 32, 40, 48, 64]
 SUPERSAMPLE = 16
@@ -99,8 +101,14 @@ def contours(d):
     return shapes
 
 
+def mark_box(shapes):
+    """The mark's own centre and width on its view box."""
+    xs, ys = zip(*(point for shape in shapes for point in shape))
+    return (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(xs) - min(xs)
+
+
 def render(shapes, size, ink, tile=None, radius=TILE_RADIUS, supersample=SUPERSAMPLE):
-    """The mark at size px in ink, its view box filling the canvas, on a rounded tile when one is given."""
+    """The mark at size px in ink, centred and as wide as the canvas, or on a rounded tile when one is given."""
     big = size * supersample
     unit = big / 64
     image = Image.new("RGBA", (big, big), (0, 0, 0, 0))
@@ -108,9 +116,11 @@ def render(shapes, size, ink, tile=None, radius=TILE_RADIUS, supersample=SUPERSA
         ImageDraw.Draw(image).rounded_rectangle((0, 0, big - 1, big - 1), radius=radius * unit, fill=tile)
     # Even-odd: each contour toggles coverage; the blades are apart, so each fills whole.
     mask = Image.new("1", (big, big), 0)
+    cx, cy, width = mark_box(shapes)
+    scale = (MARK_ON_TILE if tile else 1) * big / width
     for shape in shapes:
         contour = Image.new("1", (big, big), 0)
-        ImageDraw.Draw(contour).polygon([(x * unit, y * unit) for x, y in shape], fill=1)
+        ImageDraw.Draw(contour).polygon([(big / 2 + (x - cx) * scale, big / 2 + (y - cy) * scale) for x, y in shape], fill=1)
         mask = ImageChops.logical_xor(mask, contour)
     image.paste(Image.new("RGBA", (big, big), ink), (0, 0), mask.convert("L"))
     return image.resize((size, size), Image.Resampling.LANCZOS)
@@ -169,15 +179,16 @@ def share_margin(size, share):
     return round(size * (1 - share) / 2)
 
 
-def linux_svg(d):
-    """The launcher icon as a drawing at 256 px: the tile on GNOME's grid, the mark's view box filling it."""
+def linux_svg(d, shapes):
+    """The launcher icon as a drawing at 256 px: the tile on GNOME's grid, the mark on it."""
+    cx, cy, width = mark_box(shapes)
     offset = 64 * (1 - LINUX_TILE) / 2
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64" role="img" aria-label="keypaste">\n'
         "  <!-- Written by scripts/render-app-icon.py from assets/brand/iris.svg; regenerate rather than edit. -->\n"
         f'  <g transform="translate({offset:g} {offset:g}) scale({LINUX_TILE:g})">\n'
         f'    <rect width="64" height="64" rx="{TILE_RADIUS}" fill="{TILE}"/>\n'
-        f'    <path fill="{LIGHT_INK}" d="{d}"/>\n'
+        f'    <path fill="{LIGHT_INK}" transform="translate(32 32) scale({MARK_ON_TILE * 64 / width:.6g}) translate({-cx:.6g} {-cy:.6g})" d="{d}"/>\n'
         "  </g>\n</svg>\n"
     )
 
@@ -190,7 +201,7 @@ def main():
         (ASSETS / f"keypaste-tray-{name}.ico").write_bytes(ico([render(shapes, size, ink) for size in TRAY_SIZES]))
         render(shapes, 64, ink).save(ASSETS / f"keypaste-tray-{name}.png", format="PNG", optimize=True)
     render(shapes, 64, "#000000").save(ASSETS / "keypaste-menu-bar.png", format="PNG", optimize=True)
-    LINUX_SVG.write_text(linux_svg(d), encoding="utf-8", newline="\n")
+    LINUX_SVG.write_text(linux_svg(d, shapes), encoding="utf-8", newline="\n")
     on_canvas(shapes, 256, share_margin(256, LINUX_TILE)).save(LINUX_PNG, format="PNG", optimize=True)
     macos = [on_canvas(shapes, size, share_margin(size, MACOS_TILE), MACOS_RADIUS, MACOS_SHADOW) for size in ICNS_TYPES]
     MACOS_ICNS.parent.mkdir(exist_ok=True)
