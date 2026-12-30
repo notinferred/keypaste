@@ -36,7 +36,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     internal const string OptionsField = KindFieldNames.Options;
 
     /// <summary>The Secret field a database keeps its connection string in, whole, as it was pasted or typed.</summary>
-    internal const string ConnectionStringField = "Connection string";
+    internal const string ConnectionStringField = DatabaseEngines.ConnectionStringField;
 
     /// <summary>The plain field a database user's item says what the user is for in.</summary>
     internal const string AccessField = KindFieldNames.Access;
@@ -508,7 +508,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             Engine = engine;
         }
 
-        var (sslMode, options) = DatabaseEngines.TakeSslMode(parts.Options);
+        var (sslMode, options) = DatabaseEngines.TakeSslMode(parts);
         FillCustomField(PortField, parts.Port);
         FillCustomField(DatabaseField, parts.Database);
         FillCustomField(DatabaseEngines.SslModeField, sslMode);
@@ -724,7 +724,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             return null;
         }
 
-        bool Holds(string name) => CustomFields.Any(custom => custom.IsPreset && custom.Name == name && custom.ComposeValue().Trim().Length > 0);
+        string Held(string name) => CustomFields.FirstOrDefault(custom => custom.IsPreset && custom.Name == name)?.ComposeValue().Trim() ?? string.Empty;
+        bool Holds(string name) => Held(name).Length > 0;
 
         return DatabaseEngines.UrlTemplate(
             engine,
@@ -735,7 +736,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
                 Holds(DatabaseField),
                 Holds(DatabaseEngines.SslModeField))
             {
-                Options = CustomFields.FirstOrDefault(custom => custom.IsPreset && custom.Name == OptionsField)?.ComposeValue().Trim() ?? string.Empty,
+                TurnsTlsOff = DatabaseEngines.TurnsTlsOff(Held(DatabaseEngines.SslModeField)),
+                Options = Held(OptionsField),
             });
     }
 
@@ -809,7 +811,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         || OneTimeCode.HasValue
         || ConnectionString.HasValue
         || (Password.HasValue && !Password.IsGenerated)
-            ? "this new item"
+            ? _draftName
             : null;
 
     /// <inheritdoc/>
@@ -924,7 +926,24 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     public string? UnsavedChanges => UnsavedDraft;
 
     /// <inheritdoc/>
+    public string? ChangesBeingSaved => IsWriting ? _draftName : null;
+
+    private const string _draftName = "this new item";
+
+    /// <inheritdoc/>
     public bool IsWriting => IsSaving;
+
+    /// <inheritdoc/>
+    public Task WriteEnded => _writeEnded.Task;
+
+    private TaskCompletionSource _writeEnded = Ended();
+
+    private static TaskCompletionSource Ended()
+    {
+        var ended = new TaskCompletionSource();
+        ended.SetResult();
+        return ended;
+    }
 
     // Set while the form waits off the screen for its save.
     private Action<bool>? _saveEnded;
@@ -1090,6 +1109,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
 
         var unlock = _unlock;
         var typesUnrecorded = default(string);
+        // Whoever waits goes on only after this method has shown how the save ended.
+        var ended = _writeEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         IsSaving = true;
         var saved = false;
         WriteResult<bool> write;
@@ -1126,6 +1147,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         {
             IsSaving = false;
             _saveFailed = !saved && !_closed;
+            ended.SetResult();
         }
 
         _saveEnded?.Invoke(saved);

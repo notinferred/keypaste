@@ -36,7 +36,7 @@ public sealed class CoreDumpTests
             "ci-probe",
             "--approver",
             pipe));
-        var started = bridge.Process.Error[0];
+        var started = bridge.Process.WaitForError("^(unlimited|[0-9]+)$");
         Assert.SkipWhen(started == "0", "The hard core dump limit here is zero, so keypaste has no limit to lower.");
 
         var run = McpRunTests.Result(

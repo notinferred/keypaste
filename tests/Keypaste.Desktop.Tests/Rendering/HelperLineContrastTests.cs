@@ -75,6 +75,7 @@ public sealed class HelperLineContrastTests
         Measure(new Window { Width = 600, Height = 300, Content = sheet }, "a sheet");
 
         Assert.Contains(Resources.Strings.KeypasteCantRecoverThisPassword, measured);
+        Assert.Contains("A backup needs the password it had, and every key it needed then.", measured);
         Assert.Contains("Send the two separately.", measured);
         Assert.Contains("Click a name or value to edit it", measured);
         Assert.True(measured.Count >= 4, $"only {measured.Count} helper lines were found: {string.Join(" | ", measured)}");

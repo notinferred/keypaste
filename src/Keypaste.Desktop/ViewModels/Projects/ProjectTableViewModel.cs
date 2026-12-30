@@ -501,29 +501,26 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     [RelayCommand]
     internal async Task CopyAsync(TableCell? cell)
     {
-        if (cell is { HasValue: true, NeedsAChoice: false } && Filled(cell) is { } value)
+        if (cell is { HasValue: true, NeedsAChoice: false } && Given(cell, "copied") is { } value)
         {
             await CopyCountedAsync(cell, () => _clipboard.CopyAsync(value, cell.Row.ShownName)).ConfigureAwait(true);
         }
     }
 
-    private string? Filled(TableCell cell)
+    /// <summary>What a cell gives as its item's page would, a one-time code its current code, or null once why it gives nothing was reported.</summary>
+    /// <param name="cell">The cell.</param>
+    /// <param name="refused">What then doesn't happen to it.</param>
+    internal string? Given(TableCell cell, string refused)
     {
-        // A reference no one can follow has no value, and what is stored says why.
-        var read = cell.Read();
-        var value = read ?? (cell is { Draft: null, Saved.Source: { } stored } ? Read(vault => vault.ReadField(stored.HeldBy, stored.Field), null) : null);
-
-        // What is typed here and in no item yet has no item's fields to fill it in from.
-        if (value is null || (cell.Login?.Item ?? (cell.Draft is null ? cell.Saved.Source?.HeldBy : null)) is not { } item)
-        {
-            return value ?? Unread();
-        }
-
-        PlaceholderFill? fill;
+        PlaceholderFill? given;
 
         try
         {
-            fill = Read(vault => vault.FillPlaceholders(item, value), null);
+            given = Read(
+                vault => cell.Draft is not { } draft ? ProjectTable.Give(vault, Project, cell.Row.Name, cell.Environment, Clock.GetUtcNow())
+                    : draft.Value?.Compose() is { } value ? ProjectTable.GiveUnsaved(vault, value, cell.Type, draft.Login?.Field ?? cell.Row.Name, draft.Login?.Item, Clock.GetUtcNow())
+                    : null,
+                null);
         }
         catch (VaultException e)
         {
@@ -531,20 +528,29 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
             return null;
         }
 
-        if (fill?.Refusal is { } refusal)
+        if (given?.Refusal is { } refusal)
         {
-            _actions.Report(DisplayTextSanitizer.Sanitize($"{cell.Row.ShownName} {refusal}, so it was not copied.").Text + " Edit the item so keypaste can fill it in.");
+            // A type that gives nothing isn't something to correct.
+            var correct = FieldRelease.Reaches(cell.Type) ? " Edit the item so keypaste can fill it in." : string.Empty;
+            _actions.Report(DisplayTextSanitizer.Sanitize($"{cell.Row.ShownName} {refusal}, so it was not {refused}.").Text + correct);
             return null;
         }
 
-        return read is null ? Unread() : fill?.Value ?? Unread();
-
-        string? Unread()
+        if (given?.Value is not { } leaves)
         {
             _actions.Report("That value could not be read. The vault may have locked: unlock it, then try again.");
             return null;
         }
+
+        return leaves;
     }
+
+    /// <summary>A login's field's type as the vault decides it for a saved value; a reference, which gives nothing, once the field is gone.</summary>
+    internal FieldType TypeOf(ProjectLogin login) => Read<FieldType?>(
+        vault => ReadField(vault, login) is null ? null
+            : FieldNameRules.IsStandard(login.Field) ? FieldType.Secret
+            : vault.TypeOfCustom(login.Item, login.Field),
+        null) ?? FieldType.Reference;
 
     public void Dispose()
     {

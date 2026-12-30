@@ -378,7 +378,8 @@ internal sealed partial class ProjectTableViewModel
         [.. EarlierOf(cell).Select(earlier => new ValueChoice(
             earlier.Value,
             PersonTime.DayOrClock(new DateTimeOffset(DateTime.SpecifyKind(earlier.Until, DateTimeKind.Utc)).ToLocalTime(), DateTimeOffset.Now),
-            () => UseEarlier(cell, earlier)))];
+            () => UseEarlier(cell, earlier),
+            FieldRelease.GivesStored(cell.Saved.Type)))];
 
     /// <summary>What each item says where several hold the key with different values. Using one leaves that value alone, once saved.</summary>
     /// <param name="cell">The cell.</param>
@@ -397,7 +398,7 @@ internal sealed partial class ProjectTableViewModel
         {
             var title = EntryNameSanitizer.Sanitize(holding.Item.Title).Text;
             var alike = held.Where(other => other.Item.Title == holding.Item.Title).ToList();
-            choices.Add(new ValueChoice(holding.Value, alike.Count > 1 ? string.Create(CultureInfo.CurrentCulture, $"{title} ({alike.IndexOf(holding) + 1})") : title, () => UseHolding(cell, holding)));
+            choices.Add(new ValueChoice(holding.Value, alike.Count > 1 ? string.Create(CultureInfo.CurrentCulture, $"{title} ({alike.IndexOf(holding) + 1})") : title, () => UseHolding(cell, holding), FieldRelease.GivesStored(holding.Type)));
         }
 
         return choices;

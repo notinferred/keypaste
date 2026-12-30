@@ -681,7 +681,7 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.RefreshCommand.PressAsync();
 
         var row = Assert.Single(screen.Rows);
-        Assert.Equal("Opened or revoked", row.State);
+        Assert.Equal("Link ended. Reason unknown.", row.State);
         Assert.Empty(row.When);
         Assert.Equal("Remove", row.RevokeLabel);
     }
@@ -750,7 +750,7 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.RefreshCommand.PressAsync();
 
         var row = Assert.Single(screen.Rows);
-        Assert.Equal("Opened or revoked", row.State);
+        Assert.Equal("Link ended. Reason unknown.", row.State);
         Assert.Equal("Not opened yet", row.Receipt);
     }
 
@@ -874,12 +874,12 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.CreateCommand.PressAsync();
         _server.OpenAll(gone);
         await screen.RefreshCommand.PressAsync();
-        Assert.Equal("Opened or revoked", screen.Rows.Single(row => row.Id == gone).State);
+        Assert.Equal("Link ended. Reason unknown.", screen.Rows.Single(row => row.Id == gone).State);
 
         screen.Selected = screen.Rows.First(row => row.Id != gone);
         await screen.RevokeCommand.PressAsync();
 
-        Assert.Equal(["Active · 0 of 1 views", "Opened or revoked"], screen.Rows.Select(row => row.State).Order(StringComparer.Ordinal));
+        Assert.Equal(["Active · 0 of 1 views", "Link ended. Reason unknown."], screen.Rows.Select(row => row.State).Order(StringComparer.Ordinal));
         Assert.Equal("Remove", screen.Rows.Single(row => row.Id == gone).RevokeLabel);
         Assert.StartsWith("Checked ", screen.CheckedText, StringComparison.Ordinal);
 
@@ -887,7 +887,7 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.RefreshCommand.PressAsync();
 
         Assert.Equal("Couldn't check the links", screen.CheckedText);
-        Assert.Equal(["Opened or revoked", "Status unknown"], screen.Rows.Select(row => row.State).Order(StringComparer.Ordinal));
+        Assert.Equal(["Link ended. Reason unknown.", "Status unknown"], screen.Rows.Select(row => row.State).Order(StringComparer.Ordinal));
     }
 
     /// <summary>Checked alone is said only once every link answered.</summary>

@@ -1171,7 +1171,7 @@ internal sealed partial class App : Application, IDisposable
     // Changes not saved in a project are answered about before the lock that another file needs.
     private void LockThen(Action<UnlockViewModel> then)
     {
-        if (_shell?.AsksBeforeDroppingTable(Lock) != true)
+        if (_shell?.AsksBeforeDroppingTable(Lock, leave: ShellViewModel.TableLeave.Lock) != true)
         {
             Lock();
         }
@@ -1397,20 +1397,70 @@ internal sealed partial class App : Application, IDisposable
     }
 
     // A share first, whose question ends in leaving; a form typed in the window behind it is then asked about in turn.
-    private bool AskedBeforeQuitting(Action then, Action? stayed = null) =>
-        AskedBeforeDroppingShare(ShareLeave.Quit, () => AskThenQuit(then, stayed), stayed) || AskedBeforeDroppingForm(then, stayed);
-
-    private void AskThenQuit(Action then, Action? stayed)
+    private bool AskedBeforeQuitting(Action then, Action? stayed = null, bool waits = true, bool saving = false)
     {
-        if (!AskedBeforeDroppingForm(then, stayed))
+        return (waits && WaitsForSave(then, stayed)) || AskedBeforeDroppingShare(ShareLeave.Quit, () => AskThenQuit(then, Stay, saving), Stay) || AskedBeforeDroppingForm(then, Stay, saving);
+
+        void Stay()
+        {
+            _copies.ForEach(copy => copy.EndQuit());
+            stayed?.Invoke();
+        }
+    }
+
+    // Whether a quit already waits for a form's save, so a second one adds nothing.
+    private bool _waitsForSave;
+
+    /// <summary>Has the person's quit wait, no longer than for the clipboard, for a form's or a project's save, and then ask about whatever it would lose, the form of a save that failed or still waits among it.</summary>
+    private bool WaitsForSave(Action then, Action? stayed)
+    {
+        if (_shell?.SavesUnderWay is not { } saving)
+        {
+            return false;
+        }
+
+        if (_waitsForSave)
+        {
+            stayed?.Invoke();
+        }
+        else
+        {
+            _waitsForSave = true;
+            // Given back meanwhile, so the two waits are never added up.
+            _copies.ForEach(copy => copy.BeginQuit());
+            _ = AskAfterAsync();
+        }
+
+        return true;
+
+        async Task AskAfterAsync()
+        {
+            await WaitForAsync(saving).ConfigureAwait(true);
+            _waitsForSave = false;
+
+            // A logout may have come meanwhile, which asks none of this.
+            if (!_quitting && !_shuttingDown && !AskedBeforeQuitting(then, stayed, waits: false, saving: true))
+            {
+                then();
+            }
+        }
+    }
+
+    // A quit and a logout wait for saves no longer than for the clipboard, counted from the first of them.
+    private async Task WaitForAsync(Task saves) =>
+        await saves.WaitAsync(_copies.Select(copy => copy.QuitLeft).Append(ClipboardCountdown.QuitWaits).Min(), Clock).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+
+    private void AskThenQuit(Action then, Action? stayed, bool saving)
+    {
+        if (!AskedBeforeDroppingForm(then, stayed, saving))
         {
             then();
         }
     }
 
-    private bool AskedBeforeDroppingForm(Action then, Action? stayed)
+    private bool AskedBeforeDroppingForm(Action then, Action? stayed, bool saving)
     {
-        if (_shell?.AsksBeforeDroppingForm(then, stayed) != true)
+        if (_shell?.AsksBeforeDroppingForm(then, stayed, saving) != true)
         {
             return false;
         }
@@ -1628,7 +1678,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         // A quit the system asked for, such as the Dock's, asks about a received share, a new item and an edit as Quit does; the person's Quit already asked.
-        if (!_quitting && !_shuttingDown && AskedBeforeQuitting(QuitNow))
+        if (!_quitting && !_shuttingDown && AskedBeforeQuitting(QuitNow, waits: AskedByPerson(e)))
         {
             // A logout or a restart, which nobody may be there for, only opens the window.
             if (AskedByPerson(e))
@@ -1659,13 +1709,15 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
+        // The person's quit has waited for these already, or was told to leave them.
+        var saves = _quitting ? null : _shell?.SavesUnderWay;
         _shuttingDown = true;
         _clearingCopies = true;
         e.Cancel = true;
 
         _ = UiThread.InvokeAsync(async () =>
         {
-            await GiveBackClipboardAsync().ConfigureAwait(true);
+            await Task.WhenAll(GiveBackClipboardAsync(), WaitForAsync(saves ?? Task.CompletedTask)).ConfigureAwait(true);
             _clearingCopies = false;
             await QuitAsync().ConfigureAwait(true);
 
@@ -1852,7 +1904,7 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Keeps an imported file in place: locks the open vault and puts that file on the unlock screen.</summary>
     private void OpenInPlace(string path, string? keyfile, int? hardwareKeySlot)
     {
-        if (_shell?.AsksBeforeDroppingTable(Lock) != true)
+        if (_shell?.AsksBeforeDroppingTable(Lock, leave: ShellViewModel.TableLeave.Lock) != true)
         {
             Lock();
         }
@@ -2089,7 +2141,7 @@ internal sealed partial class App : Application, IDisposable
             Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable),
             anchor.Authority,
             Clipboards(_window),
-            TimeProvider.System,
+            Clock,
             UiThread.Post,
             _preferences,
             notice,

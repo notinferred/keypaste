@@ -46,6 +46,17 @@ internal sealed partial class KeePassInterop
     /// <summary>What one save produced: the bytes, and what they hold as the vault held it while they were made.</summary>
     private sealed record Produced(byte[] Bytes, HashSet<PwUuid> Entries, long? SaveCount);
 
+    /// <summary>Makes the items what the file will hold, which a save does to them with no new date.</summary>
+    /// <exception cref="VaultException">An item holds a value the file can't.</exception>
+    private void SettleForTheFile()
+    {
+        KeepInferredKinds();
+        SettleUnstorable();
+        GiveLineEndsTheFileKeeps();
+        MarkRecords();
+        ProtectProjectValues();
+    }
+
     /// <summary>The vault as KDBX bytes, proven to open again, under the new key for a key change, before they can replace the file.</summary>
     /// <remarks>
     /// <para>
@@ -81,11 +92,7 @@ internal sealed partial class KeePassInterop
                 {
                     key = _database.MasterKey;
                     _database.RootGroup.CustomData.Set(_saveCountKey, ((_saveCount ?? 0) + 1).ToString(CultureInfo.InvariantCulture));
-                    KeepInferredKinds();
-                    SettleUnstorable();
-                    GiveLineEndsTheFileKeeps();
-                    MarkRecords();
-                    ProtectProjectValues();
+                    SettleForTheFile();
                     seen = version();
 
                     // Each attempt asks a hardware key for a touch, so with one attached the second attempt is already the last.

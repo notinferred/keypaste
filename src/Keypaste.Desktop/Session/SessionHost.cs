@@ -135,6 +135,9 @@ internal sealed class SessionHost : IDisposable
     /// <summary>Raised, on whichever thread answered it, when a person chose Always allow on a card and it could not be kept, with why.</summary>
     internal event EventHandler<string>? AlwaysAllowNotKept;
 
+    /// <summary>Raised, on the thread that made it, when a change to the rules holds and its line could not be written.</summary>
+    internal event EventHandler? RulesChangeUnrecorded;
+
     /// <summary>The endpoint being served, or null.</summary>
     internal string? Endpoint { get; private set; }
 
@@ -494,7 +497,7 @@ internal sealed class SessionHost : IDisposable
             return;
         }
 
-        var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _started, _line, () => RulesChanged?.Invoke(this, EventArgs.Empty), _unanswered, _saveEnded, why => AlwaysAllowNotKept?.Invoke(this, why));
+        var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _started, _line, () => RulesChanged?.Invoke(this, EventArgs.Empty), _unanswered, _saveEnded, why => AlwaysAllowNotKept?.Invoke(this, why), () => RulesChangeUnrecorded?.Invoke(this, EventArgs.Empty));
         _hosted = hosted;
 
         // The authority answering agents merges another program's save, so its withdrawal and its line are the merge's.
@@ -689,7 +692,8 @@ internal sealed class SessionHost : IDisposable
             Action? rulesChanged = null,
             UnansweredRequests? unanswered = null,
             Action<SaveEnd>? saveEnded = null,
-            Action<string>? alwaysAllowNotKept = null)
+            Action<string>? alwaysAllowNotKept = null,
+            Action? rulesChangeUnrecorded = null)
         {
             var auditPath = KeypasteHome.AuditPath(session.Home);
             AuditOpener? audit = new(auditPath, session.Clock, auditWritten);
@@ -747,6 +751,11 @@ internal sealed class SessionHost : IDisposable
                 if (alwaysAllowNotKept is not null)
                 {
                     server.Authority.AlwaysAllowNotKept += (_, why) => alwaysAllowNotKept(why);
+                }
+
+                if (rulesChangeUnrecorded is not null)
+                {
+                    server.Authority.RulesChangeUnrecorded += (_, _) => rulesChangeUnrecorded();
                 }
 
                 var (endpoint, failure) = BindForAgents(server, approverOverride, vault);

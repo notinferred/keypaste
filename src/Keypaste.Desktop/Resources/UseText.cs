@@ -1592,6 +1592,12 @@ internal static class UseText
     /// <summary>What agents may then do with items that leave an environment.</summary>
     internal static string AgentsMayDoMoreWith(IReadOnlyList<string> items) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsMayDoMoreWithValue, FirstNames(items));
 
+    /// <summary>What "Discard …?" names for a project whose save hasn't ended.</summary>
+    internal static string YourChangesTo(string project) => string.Format(CultureInfo.CurrentCulture, Strings.YourChangesToValue, project);
+
+    /// <summary>Why an Undo did nothing: something its save changed was changed since.</summary>
+    internal static string CantBeUndone(string changed) => string.Format(CultureInfo.CurrentCulture, Strings.CantBeUndoneValue, changed);
+
     internal static string CountMissing(int count) => string.Format(CultureInfo.CurrentCulture, Strings.CountMissingValue, Count(count));
 
     internal static string From(string place) => string.Format(CultureInfo.CurrentCulture, Strings.ShareFromValue, place);

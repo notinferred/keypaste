@@ -518,7 +518,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return null;
         }
 
-        return ChangesOutsideFieldRows() || AllEditedFields.Any(row => row.HoldsTyping) ? "your changes to this item" : null;
+        return ChangesOutsideFieldRows() || AllEditedFields.Any(row => row.HoldsTyping) ? _editName : null;
     };
 
     /// <summary>Changes shared by the leave prompt and Save. The prompt checks typing in each row, while Save also keeps generated values.</summary>
@@ -669,8 +669,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal bool ShowsEnvironments => Environments.Count > 0 && (IsVariable || !IsProjectItem);
 
     /// <summary>
-    /// Each field whose value an agent supplied, while it is still that value: "STRIPE_KEY: Supplied by claude-code on 6 Dec 2026;
-    /// rotate it". Names and dates, never a value.
+    /// Each field whose value an agent supplied, while it is still that value: "STRIPE_KEY: Sent by claude-code on 6 Dec 2026".
+    /// Names and dates, never a value.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsOrigins))]
@@ -1676,9 +1676,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsTotp), nameof(ShowsTotpProblem), nameof(CanAddTotp), nameof(CanRemoveTotp), nameof(HasOwnPrimary), nameof(ShowsEnvironments), nameof(ShowsOrigins), nameof(IsViewing))]
+    [NotifyPropertyChangedFor(nameof(ShowsTotp), nameof(ShowsTotpProblem), nameof(CanAddTotp), nameof(CanRemoveTotp), nameof(HasOwnPrimary), nameof(ShowsEnvironments), nameof(ShowsOrigins), nameof(IsViewing), nameof(OffersSecureAddress))]
     [NotifyPropertyChangedFor(nameof(PasswordChanged), nameof(NotesChanged))]
-    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(CancelCommand), nameof(SaveCommand), nameof(RotateCommand), nameof(GeneratePasswordCommand), nameof(OpenGeneratorCommand), nameof(BeginSetTotpCommand), nameof(BeginRemoveTotpCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(CancelCommand), nameof(SaveCommand), nameof(RotateCommand), nameof(GeneratePasswordCommand), nameof(OpenGeneratorCommand), nameof(BeginSetTotpCommand), nameof(BeginRemoveTotpCommand), nameof(UseSecureAddressCommand))]
     internal partial bool IsEditing { get; private set; }
 
     /// <summary>Whether the pane shows the item rather than its in-place editor.</summary>
@@ -2265,7 +2265,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Whether a change made here is being saved, while the edit takes no more input and Cancel waits for it.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(SaveCommand), nameof(CancelCommand), nameof(CancelSetTotpCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(SaveCommand), nameof(CancelCommand), nameof(CancelSetTotpCommand), nameof(UseSecureAddressCommand))]
     internal partial bool IsSaving { get; private set; }
 
     /// <summary>Raised before a save turns the pane off and before its fields are drawn again, either of which would leave the keyboard on nothing.</summary>

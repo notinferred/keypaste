@@ -21,6 +21,11 @@ public static class FieldRelease
     public static bool Reaches(FieldType type) =>
         type is not (FieldType.File or FieldType.Reference) && FieldTypes.Of(type).Release is ReleaseForm.Value or ReleaseForm.CurrentCode;
 
+    /// <summary>Whether what a field of this type gives on such a path is its value as stored.</summary>
+    /// <param name="type">The field's type.</param>
+    /// <returns>False for a one-time code, which gives its current code, and for every type <see cref="Reaches"/> refuses.</returns>
+    public static bool GivesStored(FieldType type) => Reaches(type) && FieldTypes.Of(type).Release == ReleaseForm.Value;
+
     /// <summary>Whether a field of this type can reach a run: as <see cref="Reaches"/> says, and a File, which the run is served from memory (law 4).</summary>
     /// <param name="type">The field's type.</param>
     /// <returns>True for a type <see cref="Reaches"/> accepts and for a File.</returns>

@@ -8,6 +8,9 @@ namespace Keypaste.Core;
 /// <param name="DatabaseInQuery">Whether its URL names the database as an option rather than as the path.</param>
 public sealed record DatabaseEngine(string Name, string Scheme, string DefaultPort, string? SslOption, bool DatabaseInQuery = false)
 {
+    /// <summary>The scheme that asks for TLS, for an engine whose URL says it there and not in an option; null for the rest.</summary>
+    public string? TlsScheme { get; init; }
+
     /// <summary>The name, as a menu shows it.</summary>
     /// <returns><see cref="Name"/>.</returns>
     public override string ToString() => Name;
@@ -39,6 +42,9 @@ public static class DatabaseEngines
     /// <summary>The variable a Database item's connection URL is kept in, as projects read it.</summary>
     public const string UrlField = "DATABASE_URL";
 
+    /// <summary>The custom field a pasted connection string is kept in, whole.</summary>
+    public const string ConnectionStringField = "Connection string";
+
     /// <summary>Every engine, the commonest first, as the Engine menu lists them.</summary>
     public static IReadOnlyList<DatabaseEngine> All { get; } =
     [
@@ -48,7 +54,7 @@ public static class DatabaseEngines
         new("SQL Server", "sqlserver", "1433", "encrypt", DatabaseInQuery: true),
         new("MongoDB", "mongodb", "27017", "tls"),
         new("MongoDB SRV", "mongodb+srv", string.Empty, "tls"),
-        new("Redis", "redis", "6379", null),
+        new("Redis", "redis", "6379", null) { TlsScheme = "rediss" },
     ];
 
     private static readonly Dictionary<string, string> _schemes = new(StringComparer.Ordinal)
@@ -66,6 +72,27 @@ public static class DatabaseEngines
     };
 
     private static readonly string[] _sslOptions = ["sslmode", "ssl-mode"];
+
+    private static readonly string[] _tlsOff = ["disable", "disabled", "off", "false", "no", "none", "0"];
+
+    /// <summary>The SSL mode a connection string sets by its scheme alone, as <c>rediss</c> does.</summary>
+    public const string TlsRequired = "require";
+
+    /// <summary>Whether an SSL mode turns TLS off, such as <c>disable</c>.</summary>
+    /// <param name="mode">What the SSL mode field holds.</param>
+    /// <returns><see langword="true"/> only for a word that says off, so one keypaste doesn't know keeps the connection encrypted.</returns>
+    public static bool TurnsTlsOff(string mode) => _tlsOff.Contains(mode?.Trim(), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Reads the SSL mode a connection string sets, by its scheme or among its options.</summary>
+    /// <param name="connection">The connection string's parts.</param>
+    /// <returns>The SSL mode, or empty, and the other options as written.</returns>
+    public static (string SslMode, string Others) TakeSslMode(DatabaseConnection connection)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+
+        var (mode, others) = TakeSslMode(connection.Options);
+        return (ForScheme(connection.Scheme)?.TlsScheme is { } secure && secure == connection.Scheme ? TlsRequired : mode, others);
+    }
 
     /// <summary>The engine an <c>Engine</c> field names, matched in any case.</summary>
     /// <param name="name">What the field holds.</param>
@@ -147,7 +174,9 @@ public static class DatabaseEngines
         var path = parts.HasDatabase && !engine.DatabaseInQuery ? $"/{{S:{DatabaseField}}}" : string.Empty;
         var query = options.Count > 0 ? (path.Length > 0 || engine.DatabaseInQuery ? "?" : "/?") + string.Join('&', options) : string.Empty;
 
-        return $"{engine.Scheme}://{user}{{S:{IndexedEntry.HostField}}}{port}{path}{query}";
+        var scheme = parts.HasSslMode && !parts.TurnsTlsOff && engine.TlsScheme is { } secure ? secure : engine.Scheme;
+
+        return $"{scheme}://{user}{{S:{IndexedEntry.HostField}}}{port}{path}{query}";
     }
 
     /// <summary>
@@ -171,11 +200,68 @@ public static class DatabaseEngines
         return (Names(url, "{USERNAME}") && !TakenAsWritten(entry.Username)) || (Names(url, "{PASSWORD}") && !TakenAsWritten(entry.Password));
     }
 
+    /// <summary>
+    /// What an item's DATABASE_URL says of TLS, for an engine whose scheme says it. It is <see cref="DatabaseUrlTls.Lost"/> where the connection
+    /// string kept beside it asks for TLS and the URL doesn't, as 1.1.1 and earlier wrote a pasted <c>rediss://</c>; an SSL mode that turns TLS
+    /// off is the person's choice, so then it isn't. No value leaves Core.
+    /// </summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="name">The item.</param>
+    /// <returns>What it says; <see cref="DatabaseUrlTls.Unsaid"/> for any other engine or URL.</returns>
+    /// <exception cref="VaultException">More than one item answers to that name.</exception>
+    public static DatabaseUrlTls TlsOf(Vault vault, EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(name);
+
+        if (Named(vault.ReadField(name, EngineField)) is not { TlsScheme: { } secure } engine)
+        {
+            return DatabaseUrlTls.Unsaid;
+        }
+
+        var scheme = SchemeOf(vault.ReadField(name, UrlField));
+
+        return scheme == secure ? DatabaseUrlTls.Asked
+            : scheme == engine.Scheme && SchemeOf(vault.ReadField(name, ConnectionStringField)) == secure && !TurnsTlsOff(vault.ReadField(name, SslModeField) ?? string.Empty) ? DatabaseUrlTls.Lost
+            : DatabaseUrlTls.Unsaid;
+    }
+
+    /// <summary>Has a DATABASE_URL that lost TLS ask for it, and changes nothing else in it. Call <see cref="Vault.Save"/> to persist it.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="name">The item.</param>
+    /// <returns><see langword="false"/> when <see cref="TlsOf"/> no longer says it is lost, so nothing changed.</returns>
+    /// <exception cref="VaultException">More than one item answers to that name.</exception>
+    public static bool RestoreTls(Vault vault, EntryName name)
+    {
+        if (TlsOf(vault, name) != DatabaseUrlTls.Lost || Named(vault.ReadField(name, EngineField)) is not { TlsScheme: { } secure } engine || vault.ReadField(name, UrlField) is not { } url)
+        {
+            return false;
+        }
+
+        var end = url.IndexOf("://", StringComparison.Ordinal);
+        return vault.EditItem(name, new ItemEdit { Fields = [new FieldEdit(UrlField, UrlField, url[..(end - engine.Scheme.Length)] + secure + url[end..])] }).Outcome == ItemEditOutcome.Edited;
+    }
+
+    private static string? SchemeOf(string? url) => DatabaseConnection.TryParse(url)?.Scheme;
+
     private static bool Names(string url, string placeholder) => url.Contains(placeholder, StringComparison.OrdinalIgnoreCase);
 
     // RFC 3986's unreserved characters and sub-delims, which a URL's user and password take as written; ':' is left out, since a user's ends at one.
     private static bool TakenAsWritten(string value) =>
         value.All(character => char.IsAsciiLetterOrDigit(character) || "-._~!$&'()*+,;=".Contains(character, StringComparison.Ordinal));
+}
+
+/// <summary>What a DATABASE_URL says of TLS by its scheme.</summary>
+public enum DatabaseUrlTls
+{
+    /// <summary>Nothing: its scheme asks for none, or its engine doesn't say it there.</summary>
+    Unsaid = 0,
+
+    /// <summary>It asks for TLS.</summary>
+    Asked = 1,
+
+    /// <summary>It asks for none, though the connection string it was made from does.</summary>
+    Lost = 2,
 }
 
 /// <summary>Which parts of a Database item hold a value, for <see cref="DatabaseEngines.UrlTemplate"/>.</summary>
@@ -186,6 +272,9 @@ public static class DatabaseEngines
 /// <param name="HasSslMode">Whether it names an SSL mode.</param>
 public readonly record struct DatabaseUrlParts(bool HasUsername, bool HasPassword, bool HasPort, bool HasDatabase, bool HasSslMode)
 {
+    /// <summary>Whether its SSL mode turns TLS off (<see cref="DatabaseEngines.TurnsTlsOff"/>), for an engine whose scheme says so.</summary>
+    public bool TurnsTlsOff { get; init; }
+
     /// <summary>The other options a pasted string set, such as <c>authSource=admin&amp;replicaSet=rs0</c>, kept in the URL as written.</summary>
     public string Options { get; init; } = string.Empty;
 }

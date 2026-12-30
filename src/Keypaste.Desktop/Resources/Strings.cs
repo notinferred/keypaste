@@ -9,6 +9,7 @@ public static class Strings
     /// <summary>Where the words come from; a test swaps it to draw a language that does not exist.</summary>
     internal static ResourceManager Manager { get; set; } = new("Keypaste.Desktop.Resources.Strings", typeof(Strings).Assembly);
 
+    public static string ABackupNeedsThePasswordAndKeysItHad => Manager.GetString("ABackupNeedsThePasswordAndKeysItHad", CultureInfo.CurrentUICulture)!;
     public static string ACommandUsed => Manager.GetString("ACommandUsed", CultureInfo.CurrentUICulture)!;
     public static string ACopyBesideTheFileAtEachSave => Manager.GetString("ACopyBesideTheFileAtEachSave", CultureInfo.CurrentUICulture)!;
     public static string ACopyIsKeptIn => Manager.GetString("ACopyIsKeptIn", CultureInfo.CurrentUICulture)!;
@@ -73,6 +74,8 @@ public static class Strings
     public static string AddYubiKey => Manager.GetString("AddYubiKey", CultureInfo.CurrentUICulture)!;
     public static string AddedOnValue => Manager.GetString("AddedOnValue", CultureInfo.CurrentUICulture)!;
     public static string AddedValue => Manager.GetString("AddedValue", CultureInfo.CurrentUICulture)!;
+    public static string AddressChangedSince => Manager.GetString("AddressChangedSince", CultureInfo.CurrentUICulture)!;
+    public static string AddressNotEncrypted => Manager.GetString("AddressNotEncrypted", CultureInfo.CurrentUICulture)!;
     public static string AgentAccess => Manager.GetString("AgentAccess", CultureInfo.CurrentUICulture)!;
     public static string AgentAccessStrip => Manager.GetString("AgentAccessStrip", CultureInfo.CurrentUICulture)!;
     public static string AgentCouldNeverGetNowAsksValue => Manager.GetString("AgentCouldNeverGetNowAsksValue", CultureInfo.CurrentUICulture)!;
@@ -194,6 +197,8 @@ public static class Strings
     public static string Cancel => Manager.GetString("Cancel", CultureInfo.CurrentUICulture)!;
     public static string CannotSaveEveryVaultsSearch => Manager.GetString("CannotSaveEveryVaultsSearch", CultureInfo.CurrentUICulture)!;
     public static string CantBeTakenValue => Manager.GetString("CantBeTakenValue", CultureInfo.CurrentUICulture)!;
+    public static string CantBeUndoneProject => Manager.GetString("CantBeUndoneProject", CultureInfo.CurrentUICulture)!;
+    public static string CantBeUndoneValue => Manager.GetString("CantBeUndoneValue", CultureInfo.CurrentUICulture)!;
     public static string CantRead => Manager.GetString("CantRead", CultureInfo.CurrentUICulture)!;
     public static string CantReadEnvValue => Manager.GetString("CantReadEnvValue", CultureInfo.CurrentUICulture)!;
     public static string CantReadIt => Manager.GetString("CantReadIt", CultureInfo.CurrentUICulture)!;
@@ -1772,6 +1777,7 @@ public static class Strings
     public static string UseKeypasteFromTheTerminal => Manager.GetString("UseKeypasteFromTheTerminal", CultureInfo.CurrentUICulture)!;
     public static string UseKeys => Manager.GetString("UseKeys", CultureInfo.CurrentUICulture)!;
     public static string UseOneFromALogin => Manager.GetString("UseOneFromALogin", CultureInfo.CurrentUICulture)!;
+    public static string UseTheSecureAddress => Manager.GetString("UseTheSecureAddress", CultureInfo.CurrentUICulture)!;
     public static string UseThisVaultForAgentsAndTheXb47c9a => Manager.GetString("UseThisVaultForAgentsAndTheXb47c9a", CultureInfo.CurrentUICulture)!;
     public static string UseTouchId => Manager.GetString("UseTouchId", CultureInfo.CurrentUICulture)!;
     public static string UseValue => Manager.GetString("UseValue", CultureInfo.CurrentUICulture)!;
@@ -1934,6 +1940,7 @@ public static class Strings
     public static string YourAccountMakesShareLinks => Manager.GetString("YourAccountMakesShareLinks", CultureInfo.CurrentUICulture)!;
     public static string YourBlocksStayed => Manager.GetString("YourBlocksStayed", CultureInfo.CurrentUICulture)!;
     public static string YourBrowser => Manager.GetString("YourBrowser", CultureInfo.CurrentUICulture)!;
+    public static string YourChangesToValue => Manager.GetString("YourChangesToValue", CultureInfo.CurrentUICulture)!;
     public static string YourComputerAsksForAnAdministratorsPassword => Manager.GetString("YourComputerAsksForAnAdministratorsPassword", CultureInfo.CurrentUICulture)!;
     public static string YourHardwareKeyAsksForATouchWhenItSaves => Manager.GetString("YourHardwareKeyAsksForATouchWhenItSaves", CultureInfo.CurrentUICulture)!;
     public static string YourOwn => Manager.GetString("YourOwn", CultureInfo.CurrentUICulture)!;

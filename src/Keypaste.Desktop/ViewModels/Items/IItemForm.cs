@@ -12,8 +12,14 @@ internal interface IItemForm : IDisposable
     /// <summary>What closing the form would lose, as "Discard …?" names it; null when nothing typed would be, or while it is being saved.</summary>
     string? UnsavedChanges { get; }
 
+    /// <summary>What a save under way holds, named as <see cref="UnsavedChanges"/> names it; null while nothing is being saved.</summary>
+    string? ChangesBeingSaved { get; }
+
     /// <summary>Whether what the form holds is being written.</summary>
     bool IsWriting { get; }
+
+    /// <summary>Ends once the write under way has landed or failed and the form shows which; ended already while nothing is written.</summary>
+    Task WriteEnded { get; }
 
     /// <summary>The unlock the form was opened under has ended, so the vault it was for is locked or was opened again since.</summary>
     bool IsLockedOut { get; }

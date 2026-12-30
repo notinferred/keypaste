@@ -114,7 +114,7 @@ public sealed class BrowserUnlockCardTests
         await Until(() => running.Shell.Toasts.Lost.Any(DroppedEditTests.IsNewItemNotice));
 
         // The window's own notices keep the system's time.
-        await Task.Delay(ToastStack.DurationOf(Strings.NewItemNotSavedAtLock) + TimeSpan.FromSeconds(1), Token);
+        running.Clock.Advance(ToastStack.DurationOf(Strings.NewItemNotSavedAtLock) + TimeSpan.FromSeconds(1));
         WindowInput.Drain();
         Assert.False(running.Main.IsActive);
 
@@ -249,7 +249,7 @@ public sealed class BrowserUnlockCardTests
         await Until(() => !acme.Session.IsUnlocked);
         Assert.True(running.Shell.Toasts.Shown.Count <= 1);
         AssertInView();
-        await Task.Delay(ToastStack.DurationOf(Strings.NewItemNotSavedAtLock) + TimeSpan.FromSeconds(1), Token);
+        running.Clock.Advance(ToastStack.DurationOf(Strings.NewItemNotSavedAtLock) + TimeSpan.FromSeconds(1));
         WindowInput.Drain();
         Assert.Empty(running.Shell.Toasts.Shown);
 

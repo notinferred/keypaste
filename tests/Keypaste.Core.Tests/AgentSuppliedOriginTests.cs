@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -25,7 +26,7 @@ public sealed class AgentSuppliedOriginTests : IDisposable
     public void Dispose() => _owner.Dispose();
 
     [Fact]
-    public async Task The_saved_field_records_who_supplied_it_and_when_and_Details_says_to_rotate_it()
+    public async Task The_saved_field_records_who_supplied_it_and_when_and_Details_says_who_sent_it()
     {
         var reply = await _owner.SaveAsync(new SaveRequest { Item = "work/stripe", Field = "STRIPE_KEY", Reason = "new key", Exposure = ["**"], Value = _supplied });
 
@@ -34,8 +35,7 @@ public sealed class AgentSuppliedOriginTests : IDisposable
         var origin = Assert.Single(_owner.Reopened(vault => vault.FieldOrigins(_stripe)));
         Assert.Equal(("STRIPE_KEY", FieldOrigin.Supplied, "claude-code"), (origin.Field, origin.Kind, origin.By));
         Assert.Equal(DateOnly.FromDateTime(_owner.Clock.GetLocalNow().DateTime), origin.On);
-        Assert.StartsWith("Supplied by claude-code on ", origin.Shown, StringComparison.Ordinal);
-        Assert.EndsWith("; rotate it", origin.Shown, StringComparison.Ordinal);
+        Assert.Equal($"Sent by claude-code on {origin.On.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}", origin.Shown);
     }
 
     /// <summary>Two items of the stage sharing a folder and title stopped every new value an agent saved there.</summary>

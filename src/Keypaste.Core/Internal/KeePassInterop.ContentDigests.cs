@@ -21,6 +21,21 @@ internal sealed partial class KeePassInterop
 
         internal byte[] Of(PwEntry entry) => Digest(entry, customData: true);
 
+        /// <summary>An entry's digest with what a merge settles by its own rules too: which custom fields are protected, its kind, its links to projects and its hidden notes.</summary>
+        internal byte[] OfWhole(PwEntry entry)
+        {
+            _hmac.AppendData("whole"u8);
+            Add(string.Join('\n', entry.Strings.Where(field => field.Value.IsProtected && !PwDefs.IsStandardField(field.Key)).Select(field => field.Key).Order(StringComparer.Ordinal)));
+
+            foreach (string name in (string[])[ItemKinds.CustomDataKey, Projects.ItemIdentity.CustomDataKey, _hiddenNotes])
+            {
+                Add(entry.CustomData.Get(name) ?? string.Empty);
+            }
+
+            // Ends the digest begun above.
+            return Digest(entry, customData: true);
+        }
+
         /// <summary>An entry's digest without its custom data, which KeePassXC leaves out of the versions it keeps in history.</summary>
         internal byte[] OfHistoryCopy(PwEntry entry) => Digest(entry, customData: false);
 

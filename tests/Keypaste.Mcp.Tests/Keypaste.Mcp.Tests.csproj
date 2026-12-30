@@ -34,6 +34,7 @@
     <Compile Include="../Keypaste.Core.Tests/ServedOwner.cs" Link="ServedOwner.cs" />
     <!-- A pipe this process may not connect to, for what an agent is told when the app turns its bridge away. -->
     <Compile Include="../Keypaste.Core.Tests/RefusingPipe.cs" Link="RefusingPipe.cs" />
+    <Compile Include="../Keypaste.Core.Tests/LeftSocket.cs" Link="LeftSocket.cs" />
     <!-- Every vault these tests create takes a token Argon2 cost. -->
     <Compile Include="../Keypaste.Core.Tests/CheapKeyDerivation.cs" Link="CheapKeyDerivation.cs" />
   </ItemGroup>

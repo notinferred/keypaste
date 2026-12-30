@@ -48,10 +48,19 @@ public sealed class DatabaseItemTests : IDisposable
     [InlineData("PostgreSQL", true, false, false, true, false, "postgresql://{USERNAME}@{S:Host}/{S:Database}")]
     [InlineData("MySQL", true, true, true, false, true, "mysql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/?ssl-mode={S:SSL mode}")]
     [InlineData("SQL Server", true, true, true, true, true, "sqlserver://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}?database={S:Database}&encrypt={S:SSL mode}")]
-    [InlineData("Redis", false, true, true, true, true, "redis://:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}")]
+    [InlineData("Redis", false, true, true, true, true, "rediss://:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}")]
     [InlineData("MongoDB SRV", true, true, false, true, false, "mongodb+srv://{USERNAME}:{PASSWORD}@{S:Host}/{S:Database}")]
     public void The_url_names_each_part_the_item_holds_in_its_engines_shape(string engine, bool user, bool password, bool port, bool database, bool ssl, string expected) =>
         Assert.Equal(expected, DatabaseEngines.UrlTemplate(DatabaseEngines.Named(engine)!, new DatabaseUrlParts(user, password, port, database, ssl)));
+
+    /// <summary>Redis's URL says TLS by its scheme, so its SSL mode decides which it has; a mode that isn't plainly off keeps TLS.</summary>
+    [Theory]
+    [InlineData("disable", "redis://{S:Host}")]
+    [InlineData(" Off ", "redis://{S:Host}")]
+    [InlineData("require", "rediss://{S:Host}")]
+    [InlineData("verify-full", "rediss://{S:Host}")]
+    public void A_Redis_url_is_encrypted_unless_its_SSL_mode_turns_that_off(string mode, string expected) =>
+        Assert.Equal(expected, DatabaseEngines.UrlTemplate(DatabaseEngines.Named("Redis")!, new DatabaseUrlParts(false, false, false, false, true) { TurnsTlsOff = DatabaseEngines.TurnsTlsOff(mode) }));
 
     /// <summary>A pasted string's other options stay in the URL as written, after the SSL mode, joined as a URL's query joins them.</summary>
     [Theory]

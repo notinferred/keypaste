@@ -881,6 +881,20 @@
                         </Grid>
                       </ctl:Note>
 
+                      <!-- DATABASE_URL lost the encryption the pasted address asked for: one line saying so, and the button that puts it back, gone while the vault can't be changed. -->
+                      <ctl:Note x:Name="AddressNotEncrypted" IsVisible="{Binding OffersSecureAddress}">
+                        <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto">
+                          <ctl:KpIcon Classes="muted small" Icon="info" />
+                          <TextBlock Grid.Column="1" Text="{x:Static res:Strings.AddressNotEncrypted}" TextWrapping="Wrap" />
+                          <Button x:Name="UseSecureAddress"
+                                  Grid.Column="2"
+                                  Classes="link"
+                                  Content="{x:Static res:Strings.UseTheSecureAddress}"
+                                  Command="{Binding UseSecureAddressCommand}"
+                                  IsVisible="{Binding !IsReadOnlyVault}" />
+                        </Grid>
+                      </ctl:Note>
+
                       <!-- Rotate asks first: the old value stays in history and the new one is never shown here. -->
                       <ctl:Note IsVisible="{Binding IsConfirmingRotate}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRotateCommand}" ctl:FormKeys.Cancel="{Binding CancelRotateCommand}">
                         <!-- The question and its answers share a line where both fit. -->
@@ -1405,7 +1419,7 @@
                       </StackPanel>
                     </ctl:FieldRow>
 
-                    <!-- Each field whose value an agent supplied, until the value changes: who, when, and to rotate it. Never a value. docs/security-model.md's guarantees and THREATS T-79
+                    <!-- Each field whose value an agent supplied, until the value changes: who and when. Never a value. docs/security-model.md's guarantees and THREATS T-79
                          promise this line in Details. -->
                     <ctl:FieldRow x:Name="OriginsCard" Classes="boxed item-field top-label" Label="{x:Static res:Strings.SuppliedByAnAgent}" IsVisible="{Binding ShowsOrigins}">
                       <ItemsControl x:Name="OriginLines" ItemsSource="{Binding Origins}" HorizontalAlignment="Right">

@@ -6,11 +6,17 @@ using Keypaste.Core;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
+using Keypaste.Core.Projects;
 using Keypaste.Core.Removal;
+using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
@@ -458,6 +464,296 @@ public sealed class DroppedEditTests
             await ClosingTheMainWindowTests.Until(() => app.Vaults is null);
             Assert.True(notes.IsZeroed);
         });
+
+    /// <summary>A quit while a form is being saved waits for the save: one that lands lets keypaste quit, and one that fails asks about what it left unsaved.</summary>
+    [Theory]
+    [InlineData("new", true)]
+    [InlineData("new", false)]
+    [InlineData("edit", true)]
+    [InlineData("edit", false)]
+    public Task Quit_waits_for_a_forms_save_and_asks_when_it_fails(string kind, bool fails) =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            ClosingTheMainWindowTests.Attach(lifetime);
+            var preferences = new DesktopPreferences(fixture.Home);
+            preferences.Update(settings => settings with { StayInTray = false, CloseAsked = true });
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences, QuickUnlockKeys = () => null };
+            app.Launch(lifetime);
+            var main = lifetime.MainWindow!;
+            main.Show();
+            await UnlockAsync(main, fixture.Path_);
+            var shell = Current(main);
+            var entries = shell.EntriesInView!;
+
+            if (kind == "new")
+            {
+                Tests.ViewModels.Items.NewItemForm.Open(entries, "typed-title");
+            }
+            else
+            {
+                entries.Selected = entries.Rows.Single();
+                entries.Detail!.EditCommand.Press();
+                entries.Detail.DraftUsername = "typed-username";
+            }
+
+            var form = entries.OpenForm!;
+            var session = shell.Anchor;
+            session.Unlocked!.AfterSerializing = bytes => fails ? throw new VaultException("There is not enough space on the disk.") : bytes;
+
+            // Another write holds the queue, so the save is still waiting when the person quits.
+            using var release = new ManualResetEventSlim();
+            var holding = session.WritingAsync(() => release.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
+            var saving = kind == "new" ? entries.ConfirmAddCommand.ExecuteAsync(null) : entries.Detail!.SaveCommand.ExecuteAsync(null);
+            Assert.True(form.IsWriting);
+            var quit = app.Menus!.All.Single(command => command.Header == Resources.Strings.QuitKeypaste);
+
+            // Not Drain, which waits for the save this holds.
+            quit.Run();
+            main.Close();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(main.IsVisible);
+            Assert.NotNull(app.Vaults);
+            Assert.False(shell.HasDiscardPrompt);
+            release.Set();
+            Assert.True(await holding);
+            await saving;
+
+            if (fails)
+            {
+                await ClosingTheMainWindowTests.Until(() => shell.HasDiscardPrompt);
+                Assert.Equal(kind == "new" ? "Discard this new item?" : "Discard your changes to this item?", shell.DiscardPrompt);
+                shell.KeepDraftCommand.Press();
+                Assert.Same(form, entries.OpenForm);
+                Assert.NotNull(form.UnsavedChanges);
+                Assert.NotNull(app.Vaults);
+
+                quit.Run();
+                Rendering.WindowInput.Drain();
+                shell.ConfirmDiscardCommand.Press();
+            }
+
+            await ClosingTheMainWindowTests.Until(() => app.Vaults is null);
+            Assert.False(shell.HasDiscardPrompt);
+
+            using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
+            Assert.Equal(!fails, kind == "new"
+                ? file.Find(new EntryName(string.Empty, "typed-title")) is not null
+                : file.ReadEntries().Any(entry => entry.Username == "typed-username"));
+        });
+
+    /// <summary>A save that stalls holds a quit no longer than the clipboard does. Quit then asks, since closing can lose what the save still waits to write.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Quit_asks_about_a_save_that_stalls(bool stays) => WhileAFormSaves(async (app, lifetime, clock, _) =>
+    {
+        app.Menus!.All.Single(command => command.Header == Resources.Strings.QuitKeypaste).Run();
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(app.Vaults);
+
+        clock.Advance(Desktop.Clipboard.ClipboardCountdown.QuitWaits);
+
+        var shell = Current(lifetime.MainWindow!);
+        await Eventually.HoldsAsync(() => { Dispatcher.UIThread.RunJobs(); return shell.HasDiscardPrompt || app.Vaults is null; }, TimeSpan.FromSeconds(10), "the quit still waits");
+        Assert.Equal("Discard this new item?", shell.DiscardPrompt);
+
+        if (stays)
+        {
+            shell.KeepDraftCommand.Press();
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotNull(app.Vaults);
+            Assert.True(shell.EntriesInView!.NewItem!.IsWriting);
+            return;
+        }
+
+        shell.ConfirmDiscardCommand.Press();
+
+        await Eventually.HoldsAsync(() => { Dispatcher.UIThread.RunJobs(); return app.Vaults is null; }, TimeSpan.FromSeconds(10), "the vault stayed open behind a stalled save");
+    });
+
+    /// <summary>A logout or a shutdown waits for a stalled save no longer than a quit does and installs no update. One that comes while the person's own quit waits adds nothing to it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_logout_while_a_form_saves_ends_the_app_in_time_and_installs_nothing(bool quitting) => WhileAFormSaves(async (app, lifetime, clock, updater) =>
+    {
+        if (quitting)
+        {
+            app.Menus!.All.Single(command => command.Header == Resources.Strings.QuitKeypaste).Run();
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotNull(app.Vaults);
+            clock.Advance(Desktop.Clipboard.ClipboardCountdown.QuitWaits - TimeSpan.FromSeconds(1));
+        }
+
+        lifetime.TryShutdown();
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(app.Vaults);
+        clock.Advance(quitting ? TimeSpan.FromSeconds(1) : Desktop.Clipboard.ClipboardCountdown.QuitWaits);
+
+        await Holds(() => app.Vaults is null, "a logout waited for the save");
+        Assert.Empty(updater.Finished);
+    });
+
+    /// <summary>A project's save that stalls holds no lock at all, and a quit no longer than a form's does. The notice after the unlock names what a lock kept from being written.</summary>
+    [Theory]
+    [InlineData("lock")]
+    [InlineData("lock, answered with Save")]
+    [InlineData("quit")]
+    [InlineData("quit, answered with Save")]
+    [InlineData("logout")]
+    public Task A_projects_save_that_stalls_never_holds_a_lock_or_a_quit(string leave) => WithASaveHeld(ProjectTableSample.Fill, shell =>
+    {
+        shell.Current = Destinations.Of(DestinationKind.EnvSets);
+        var projects = (EnvSetsViewModel)shell.Content!;
+        projects.OpenCommand.Execute(ProjectTableSample.Shopfront);
+        var table = projects.OpenProject!.Table;
+        table.Type("SESSION_SECRET", "dev", "made-up-new");
+
+        if (!leave.EndsWith("Save", StringComparison.Ordinal))
+        {
+            _ = table.SaveAllAsync();
+            Assert.True(table.IsSaving);
+        }
+    }, async (app, lifetime, clock, updater, release) =>
+    {
+        var shell = Current(lifetime.MainWindow!);
+        var session = shell.Anchor;
+        List<string?> lost = [];
+        session.NotSavedAtLock += (_, dropped) => lost.Add(dropped.Item);
+
+        if (leave == "logout")
+        {
+            var path = session.VaultPath!;
+            lifetime.TryShutdown();
+            Dispatcher.UIThread.RunJobs();
+            release.Set();
+            await Holds(() => app.Vaults is null, "a logout waited after the save");
+            Assert.Empty(updater.Finished);
+            using var file = ClaimedVault.Open(path, TempVault.Password);
+            Assert.Equal("made-up-new", ProjectTable.ReadValue(file, ProjectTableSample.Shopfront, "SESSION_SECRET", "dev"));
+            return;
+        }
+
+        var isQuit = leave.StartsWith("quit", StringComparison.Ordinal);
+        app.Menus!.All.First(command => command.Header == (isQuit ? Resources.Strings.QuitKeypaste : Resources.Strings.LockLabel)).Run();
+        Dispatcher.UIThread.RunJobs();
+
+        if (leave.EndsWith("Save", StringComparison.Ordinal))
+        {
+            Assert.True(shell.OffersSave);
+            shell.SaveDraftCommand.Execute(null);
+        }
+
+        if (leave != "lock")
+        {
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(session.IsUnlocked);
+            clock.Advance(Desktop.Clipboard.ClipboardCountdown.QuitWaits);
+        }
+
+        if (isQuit)
+        {
+            await Holds(() => shell.HasDiscardPrompt || app.Vaults is null, "the quit still waits");
+            Assert.Equal("Discard your changes to shopfront?", shell.DiscardPrompt);
+            shell.ConfirmDiscardCommand.Press();
+            await Holds(() => app.Vaults is null, "the vault stayed open behind a stalled save");
+            return;
+        }
+
+        await Holds(() => !session.IsUnlocked, "the lock waited for the save");
+        release.Set();
+        await Holds(() => lost.Count > 0, "nothing said the change was lost");
+        Assert.Equal(["shopfront"], lost);
+    });
+
+    /// <summary>A quit waits for what is being written and never writes what the person hasn't saved: it asks about that.</summary>
+    [Fact]
+    public Task A_quit_while_a_key_is_marked_saves_none_of_the_other_changes() => WithASaveHeld(ProjectTableSample.Fill, shell =>
+    {
+        shell.Current = Destinations.Of(DestinationKind.EnvSets);
+        var projects = (EnvSetsViewModel)shell.Content!;
+        projects.OpenCommand.Execute(ProjectTableSample.Shopfront);
+        var table = projects.OpenProject!.Table;
+        table.RemoveKey(table.Find("SESSION_SECRET")!);
+        _ = table.SetNotSecretAsync(table.Find("SENTRY_AUTH_TOKEN")!, notSecret: true);
+        Assert.True(table.IsSaving);
+    }, async (app, lifetime, _, _, release) =>
+    {
+        var shell = Current(lifetime.MainWindow!);
+        app.Menus!.All.Single(command => command.Header == Resources.Strings.QuitKeypaste).Run();
+        Dispatcher.UIThread.RunJobs();
+        release.Set();
+
+        await Holds(() => shell.HasDiscardPrompt || app.Vaults is null, "the quit still waits");
+        Assert.True(shell.OffersSave);
+        using var read = shell.Anchor.Read();
+        Assert.NotNull(ProjectTable.ReadValue(read.Vault!, ProjectTableSample.Shopfront, "SESSION_SECRET", "dev"));
+        Assert.True(NotSecretKeys.Has(read.Vault!, ProjectTableSample.Shopfront, "SENTRY_AUTH_TOKEN"));
+    });
+
+    private static Task Holds(Func<bool> holds, string why) =>
+        Eventually.HoldsAsync(() => { Dispatcher.UIThread.RunJobs(); return holds(); }, TimeSpan.FromSeconds(10), why);
+
+    // Runs with a new item whose save is held in the queue until the end.
+    private static Task WhileAFormSaves(Func<App, ClassicDesktopStyleApplicationLifetime, ManualClock, QuitIntoUpdateTests.ReadyUpdater, Task> then) => WithASaveHeld(null, shell =>
+    {
+        var entries = shell.EntriesInView!;
+        _ = entries.ConfirmAddCommand.ExecuteAsync(null);
+        Assert.True(entries.NewItem!.IsWriting);
+    }, (app, lifetime, clock, updater, _) => then(app, lifetime, clock, updater), shell => Tests.ViewModels.Items.NewItemForm.Open(shell.EntriesInView!, "typed-title"));
+
+    // Runs with a ready update and the vault's writes held in the queue until the end, or until the test lets them go.
+    private static Task WithASaveHeld(Action<Vault>? seed, Action<ShellViewModel> save, Func<App, ClassicDesktopStyleApplicationLifetime, ManualClock, QuitIntoUpdateTests.ReadyUpdater, ManualResetEventSlim, Task> then, Action<ShellViewModel>? before = null) => HeadlessSession.On(async () =>
+    {
+        using var fixture = new TempVault();
+
+        if (seed is not null)
+        {
+            using var vault = ClaimedVault.Open(fixture.Path_, TempVault.Password);
+            seed(vault);
+            vault.Save();
+        }
+
+        using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+        ClosingTheMainWindowTests.Attach(lifetime);
+        var clock = new ManualClock(AppClock.Start);
+        var updater = new QuitIntoUpdateTests.ReadyUpdater();
+        var preferences = new DesktopPreferences(fixture.Home);
+        preferences.Update(settings => settings with { InstallUpdatesAutomatically = true });
+        preferences.KeepUpdateRecords(new FoundRelease("1.0.1", clock.GetUtcNow() - TimeSpan.FromHours(49)), null);
+        using var app = new App
+        {
+            KeyDerivation = CheapKeyDerivation.Policy,
+            Preferences = preferences,
+            QuickUnlockKeys = () => null,
+            Clock = clock,
+            UpdaterFor = (_, _) => updater,
+            AskedByPerson = _ => false,
+        };
+        app.Launch(lifetime);
+        var main = lifetime.MainWindow!;
+        main.Show();
+        clock.Advance(AppUpdates.FirstCheck);
+        await ClosingTheMainWindowTests.Until(() => app.Updates!.IsReady);
+        await UnlockAsync(main, fixture.Path_);
+        before?.Invoke(Current(main));
+        var release = new ManualResetEventSlim();
+        _ = Current(main).Anchor.WritingAsync(() => release.Wait(TimeSpan.FromSeconds(30), CancellationToken.None));
+        save(Current(main));
+
+        try
+        {
+            await then(app, lifetime, clock, updater, release);
+        }
+        finally
+        {
+            // Not awaited, since an app that has ended leaves the window's thread running nothing more.
+            release.Set();
+        }
+    });
 
     /// <summary>A lock that closes the quit's question answers it as staying, whether the window stays, is built again or goes back to the unlock screen, so what the quit was for is taken back.</summary>
     [Theory]

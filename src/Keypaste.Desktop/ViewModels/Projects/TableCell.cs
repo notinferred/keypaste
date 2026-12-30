@@ -161,7 +161,13 @@ internal sealed class TableCell : ObservableObject, IRevealSource, ICountsCopies
 
     public int MaskedLength => HasValue ? Mask.StoredDots : 0;
 
-    public string? Reveal() => Read()?.Split('\n', 2)[0].TrimEnd('\r');
+    /// <summary>The type of the value it will hold once saved: a login's field's, typed over or not, and for one of its own the one the key keeps.</summary>
+    internal FieldType Type => Draft is { Login: { } login } ? _table.TypeOf(login) : Saved.Type;
+
+    /// <summary>Whether Copy and Reveal give anything of it, as on its item's page: never a private key, a passkey or a file.</summary>
+    internal bool Gives => FieldRelease.Reaches(Type);
+
+    public string? Reveal() => !Gives ? null : (FieldRelease.GivesStored(Type) ? Read() : _table.Given(this, "shown"))?.Split('\n', 2)[0].TrimEnd('\r');
 
     public void Conceal()
     {

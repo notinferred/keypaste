@@ -77,6 +77,37 @@ internal sealed partial class EntryDetailViewModel
     [ObservableProperty]
     internal partial bool DatabaseUrlBreaks { get; private set; }
 
+    /// <summary>Whether the item's DATABASE_URL lost the encryption the pasted address asked for (<see cref="DatabaseUrlTls.Lost"/>).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OffersSecureAddress))]
+    [NotifyCanExecuteChangedFor(nameof(UseSecureAddressCommand))]
+    internal partial bool AddressLostTls { get; private set; }
+
+    /// <summary>Whether the note about it shows, which an open edit's own fields could contradict.</summary>
+    internal bool OffersSecureAddress => AddressLostTls && !IsEditing;
+
+    /// <summary>Use the secure address: DATABASE_URL asks for encryption again, and all else in it stays as it is now.</summary>
+    internal AsyncRelayCommand UseSecureAddressCommand => _useSecureAddress ??= Changes.Command(UseSecureAddressAsync, () => OffersSecureAddress && !IsSaving);
+
+    private AsyncRelayCommand? _useSecureAddress;
+
+    private async Task UseSecureAddressAsync()
+    {
+        ReplacedVersions? before = null;
+        Func<Vault, bool>? undo = null;
+
+        if (await WriteAsync(
+            (vault, name) =>
+            {
+                before = ReplacedVersions.Of(vault, name);
+                return ChangeField(vault, name, DatabaseEngines.UrlField, vault.KeepsNextRevision(name), () => DatabaseEngines.RestoreTls(vault, name), out undo);
+            },
+            Strings.AddressChangedSince).ConfigureAwait(true))
+        {
+            OfferUndo?.Invoke(UseText.FieldReplaced(DatabaseEngines.UrlField, !_session.HasLost(before)), DatabaseEngines.UrlField, undo, false);
+        }
+    }
+
     /// <summary>Whether the server card shows, under the item's own card.</summary>
     internal bool ShowsServer => !IsEditing && Server is not null;
 
@@ -115,9 +146,12 @@ internal sealed partial class EntryDetailViewModel
 
         Server = Kind == EntryKind.Database ? DatabaseServers.Of(vault, Name) : null;
         DatabaseUrlBreaks = Kind == EntryKind.Database && DatabaseEngines.UrlBreaks(vault, Name);
+        var tls = DatabaseEngines.TlsOf(vault, Name);
+        AddressLostTls = tls == DatabaseUrlTls.Lost;
+        var sslMode = Plain(DatabaseEngines.SslModeField) is { Length: > 0 } set ? set : tls != DatabaseUrlTls.Unsaid ? DatabaseEngines.TlsRequired : string.Empty;
         _connection = Server is null
             ? null
-            : new ServerConnection(Plain(DatabaseEngines.EngineField), Plain(IndexedEntry.HostField), Plain(DatabaseEngines.PortField), Plain(DatabaseEngines.DatabaseField), Plain(DatabaseEngines.SslModeField));
+            : new ServerConnection(Plain(DatabaseEngines.EngineField), Plain(IndexedEntry.HostField), Plain(DatabaseEngines.PortField), Plain(DatabaseEngines.DatabaseField), sslMode);
         AddUserCommand.NotifyCanExecuteChanged();
     }
 

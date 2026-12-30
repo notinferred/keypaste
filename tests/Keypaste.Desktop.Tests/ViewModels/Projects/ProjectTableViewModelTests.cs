@@ -1,4 +1,3 @@
-using System.Collections;
 using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
@@ -8,6 +7,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Projects;
@@ -219,31 +219,34 @@ public sealed class ProjectTableViewModelTests : IDisposable
         Assert.Null(_on.Problem);
     }
 
-    /// <summary>A lock lets a write under way finish, so Undo writes back the values it was given and clears them after.</summary>
+    /// <summary>A lock lets a write under way finish, so an Undo that has begun takes the whole save back.</summary>
     [Fact]
-    public async Task Undo_writes_its_values_whole_when_the_vault_locks_as_it_writes()
+    public async Task Undo_finishes_when_the_vault_locks_as_it_writes()
     {
-        using ClipboardCountdown clipboard = new(_on.Clipboard, new ManualClock(AppClock.Start));
-        var back = PutBack(clipboard);
-        var undo = new ReadOnce([back], () => Task.Run(() => _on.Session.Lock(VaultLockReason.Idle)).Wait(TimeSpan.FromSeconds(30)));
+        Table.Type("SESSION_SECRET", "prod", "made-up-session-new");
+        Assert.True(await Table.SaveAllAsync());
+        _on.Session.Unlocked!.AfterSerializing = bytes =>
+        {
+            Task.Run(() => _on.Session.Lock(VaultLockReason.Idle)).Wait(TimeSpan.FromSeconds(30));
+            return bytes;
+        };
 
-        Table.Undoing(undo)!.Run();
-        await Eventually.HoldsAsync(() => back.Value!.IsZeroed, TimeSpan.FromSeconds(30), "Undo kept its values");
+        _on.Said[^1].Action!.Run();
+        await Eventually.HoldsAsync(() => !_on.Session.IsUnlocked, TimeSpan.FromSeconds(30), "it never locked");
         await _on.Session.LockFinished;
 
-        Assert.False(_on.Session.IsUnlocked);
-        Assert.Equal("made-up-put-back", _on.Saved("SESSION_SECRET", "prod"));
+        Assert.Equal("made-up-session-shared", _on.Saved("SESSION_SECRET", "prod"));
     }
 
     [Fact]
-    public void A_vault_that_locked_as_it_saved_offers_no_Undo_and_keeps_no_value()
+    public async Task A_vault_that_locked_as_it_saved_offers_no_Undo()
     {
-        using ClipboardCountdown clipboard = new(_on.Clipboard, new ManualClock(AppClock.Start));
-        var back = PutBack(clipboard);
+        using var change = new HeldChange(new ProjectTableChange(ProjectTableChangeKind.RemoveKey, "NODE_ENV"));
+        var (_, undo) = await Table.WriteAsync([change], Resources.Strings.RedoSave);
+        Assert.NotNull(undo);
         _on.Session.Lock(VaultLockReason.Idle);
 
-        Assert.Null(Table.Undoing([back]));
-        Assert.True(back.Value!.IsZeroed);
+        Assert.Null(Table.Undoing(undo));
     }
 
     [Fact]
@@ -328,24 +331,6 @@ public sealed class ProjectTableViewModelTests : IDisposable
     private static HeldChange PutBack(ClipboardCountdown clipboard) =>
         HeldChange.Writing(new ProjectTableChange(ProjectTableChangeKind.SetValue, "SESSION_SECRET", "prod"), "made-up-put-back", clipboard);
 
-    // Runs an action as a write first reads its changes, which is after it started and before it composes a value.
-    private sealed class ReadOnce(IReadOnlyList<HeldChange> changes, Action reading) : IReadOnlyList<HeldChange>
-    {
-        private Action? _reading = reading;
-
-        public HeldChange this[int index] => changes[index];
-
-        public int Count => changes.Count;
-
-        public IEnumerator<HeldChange> GetEnumerator()
-        {
-            Interlocked.Exchange(ref _reading, null)?.Invoke();
-            return changes.GetEnumerator();
-        }
-
-        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-    }
-
     [Fact]
     public void The_changes_show_old_and_new_with_secrets_hidden_until_they_are_revealed()
     {
@@ -412,6 +397,255 @@ public sealed class ProjectTableViewModelTests : IDisposable
         Assert.False(dev.HasValue);
         Assert.False(_on.Cell("RESEND_API_KEY", "staging").IsChanged);
         Assert.Equal("made-up-resend-key", _on.Cell("RESEND_API_KEY", "staging").Read());
+    }
+
+    /// <summary>Undo leaves every item as it was before the save: the same item, in the same place, with the same tags, fields, values and types, and nothing made on the way.</summary>
+    [Theory]
+    [InlineData("a login loses one of two keys")]
+    [InlineData("a login loses both keys")]
+    [InlineData("a login loses one key and another login gives the other")]
+    [InlineData("a login's own value is typed over")]
+    [InlineData("two items gave the key")]
+    [InlineData("an item in two environments leaves one")]
+    [InlineData("an item in two environments loses its key")]
+    [InlineData("a one-time code goes to the Trash")]
+    [InlineData("a one-time code is deleted for good")]
+    [InlineData("a one-time code leaves an item that stays")]
+    [InlineData("an item too large for its history")]
+    [InlineData("the first key of an environment")]
+    public async Task Undo_puts_back_exactly_what_the_save_changed(string save)
+    {
+        using var on = new TableFixture(seed: vault =>
+        {
+            TagResend(vault, save.StartsWith("two items", StringComparison.Ordinal) ? "SESSION_SECRET" : "MAIL_KEY");
+            vault.CreateVariableItem(_code, _prodTag, new FieldWrite("LOGIN_CODE", _setupKey, Type: FieldType.OneTimeCode));
+            vault.SetRecyclesDeletedEntries(!save.EndsWith("for good", StringComparison.Ordinal));
+
+            if (save.EndsWith("stays", StringComparison.Ordinal) || save.EndsWith("history", StringComparison.Ordinal))
+            {
+                Assert.True(vault.SetFields(_code, [new FieldWrite("LOGIN_REGION", "made-up-region")]));
+            }
+
+            if (save.EndsWith("history", StringComparison.Ordinal))
+            {
+                TooLargeForHistory.Make(vault, _code);
+            }
+
+            if (save.StartsWith("an item in two", StringComparison.Ordinal))
+            {
+                Assert.True(vault.AddTag(_code, "env:shopfront"));
+            }
+        });
+        var before = Items(on);
+
+        switch (save)
+        {
+            case "a login loses one key and another login gives the other":
+                on.Table.RemoveKey(on.Table.Find("MAIL_KEY")!);
+                UseStripe(on, "MAIL_REGION");
+                break;
+            case "a login loses both keys":
+                on.Table.RemoveKey(on.Table.Find("MAIL_KEY")!);
+                on.Table.RemoveKey(on.Table.Find("MAIL_REGION")!);
+                break;
+            case "a login's own value is typed over":
+                on.Table.Type("MAIL_KEY", "prod", "made-up-typed");
+                break;
+            case "two items gave the key":
+                on.Table.RemoveKey(on.Table.Find("SESSION_SECRET")!);
+                break;
+            case "an item in two environments leaves one":
+                on.Table.Type("LOGIN_CODE", "prod", "made-up-own");
+                break;
+            case "the first key of an environment":
+                Assert.Null(on.Table.AddEnvironment("preview"));
+                on.Table.Type("SESSION_SECRET", "preview", "made-up-preview");
+                break;
+            case "a login loses one of two keys":
+                on.Table.RemoveKey(on.Table.Find("MAIL_KEY")!);
+                break;
+            default:
+                on.Table.RemoveKey(on.Table.Find("LOGIN_CODE")!);
+                break;
+        }
+
+        Assert.True(await on.Table.SaveAllAsync());
+        Assert.NotEqual(before, Items(on));
+
+        on.Said[^1].Action!.Run();
+        await on.Session.WritingAsync(() => true);
+
+        Assert.Equal(before, Items(on));
+        Assert.Empty(on.Warned);
+        Assert.Null(on.Problem);
+    }
+
+    /// <summary>Undo changes nothing once an item its save touched, or what gives its keys, is no longer as the save left it, and says which, though the project was left.</summary>
+    [Theory]
+    [InlineData("another item holds what it took out", "LOGIN_CODE")]
+    [InlineData("the item moved to another environment", "LOGIN_CODE")]
+    [InlineData("the item was brought back, changed and deleted again", "LOGIN_CODE")]
+    [InlineData("the item was deleted for good", "LOGIN_CODE")]
+    [InlineData("the key was given another value", "LOGIN_CODE")]
+    [InlineData("the key was marked again", "NODE_ENV")]
+    [InlineData("the login was changed", "Resend")]
+    [InlineData("a field of the login was given another type here", "Resend")]
+    [InlineData("another item gives the login's other key", "MAIL_REGION")]
+    [InlineData("the environment was renamed", "the project")]
+    public async Task Undo_changes_nothing_once_what_the_save_left_was_changed(string since, string changed)
+    {
+        var isLogin = since.Contains("login", StringComparison.Ordinal);
+        var stays = since is "another item holds what it took out" or "the item moved to another environment";
+        using var on = new TableFixture(seed: vault =>
+        {
+            TagResend(vault);
+            vault.SetFields(ProjectTableSample.Resend, [new FieldWrite("Home region", "made-up", Protect: false, Type: FieldType.Text)]);
+            vault.CreateVariableItem(_code, _prodTag, new FieldWrite("LOGIN_CODE", _setupKey, Type: FieldType.OneTimeCode));
+
+            if (stays)
+            {
+                Assert.True(vault.SetFields(_code, [new FieldWrite("LOGIN_REGION", "made-up-region")]));
+            }
+
+            if (since == "another item holds what it took out")
+            {
+                Assert.True(vault.AddTag(_code, "env:shopfront"));
+            }
+        });
+
+        if (since == "another item holds what it took out")
+        {
+            on.Table.Type("LOGIN_CODE", "prod", "made-up-ordinary");
+        }
+        else
+        {
+            on.Table.RemoveKey(on.Table.Find(isLogin ? "MAIL_KEY" : since == "the environment was renamed" ? "LOGIN_CODE" : changed)!);
+        }
+
+        Assert.True(await on.Table.SaveAllAsync());
+        var undo = on.Said[^1].Action!;
+        var bin = on.Session.Read(vault => vault.ReadRecycled().Where(entry => entry.Title == "LOGIN_CODE").Select(entry => entry.Id).ToList(), []);
+
+        if (since == "a field of the login was given another type here")
+        {
+            Assert.Null(await on.Session.WritingAsync(() => on.Session.ConfirmTypes(ProjectTableSample.Resend, [("Home region", FieldType.Secret)])));
+        }
+
+        Assert.True((await on.Session.WriteAsync(
+            vault =>
+            {
+                switch (since)
+                {
+                    case "a field of the login was given another type here":
+                        return true;
+                    case "another item gives the login's other key":
+                        vault.CreateVariableItem(new EntryName(EnvConvention.GroupPath("shopfront"), "made-up-other"), _prodTag, new FieldWrite("MAIL_REGION", "made-up-later"));
+                        return true;
+                    case "the environment was renamed":
+                        return StageRename.Preview(vault, "shopfront", "prod", "qa").TryApply(vault, out _);
+                    case "another item holds what it took out":
+                        return vault.RemoveField(_code, "LOGIN_CODE");
+                    case "the item moved to another environment":
+                        return vault.RemoveTags(_code, [_prodTag]) && vault.AddTag(_code, "env:shopfront");
+                    case "the item was brought back, changed and deleted again":
+                        vault.RestoreRecycled(bin.Single());
+                        vault.SetFields(_code, [new FieldWrite("LOGIN_CODE", "KRSXG5CTMVRXEZLU")]);
+                        return vault.RemoveEntry(_code) == DeletionOutcome.Recycled;
+                    case "the item was deleted for good":
+                        return vault.PurgeRecycled(bin.Single());
+                    case "the key was marked again":
+                        ProjectTableEdit.Apply(vault, "shopfront", [new ProjectTableChange(ProjectTableChangeKind.SetValue, "NODE_ENV", "dev", "made-up"), new ProjectTableChange(ProjectTableChangeKind.MarkNotSecret, "NODE_ENV")]);
+                        return true;
+                    case "the login was changed":
+                        return vault.SetFields(ProjectTableSample.Resend, [new FieldWrite("MAIL_REGION", "made-up-later")]);
+                    default:
+                        ProjectTableEdit.Apply(vault, "shopfront", [new ProjectTableChange(ProjectTableChangeKind.SetValue, "LOGIN_CODE", "prod", "made-up-later")]);
+                        return true;
+                }
+            },
+            done => done)).Value);
+        var before = Items(on);
+        on.Project.Dispose();
+
+        undo.Run();
+        await on.Session.WritingAsync(() => true);
+        await Eventually.HoldsAsync(() => on.Warned.Count > 0 || Items(on) != before, TimeSpan.FromSeconds(10), "Undo said nothing");
+
+        Assert.Equal(before, Items(on));
+        Assert.Equal($"This can't be undone: {changed} was changed after that save.", Assert.Single(on.Warned).Words);
+    }
+
+    /// <summary>What Undo needs holds the values as they were, so nothing keeps it once the vault locks, its notice goes or it has run, the last write the session remembers included.</summary>
+    [Theory]
+    [InlineData("the vault locks")]
+    [InlineData("the notice goes")]
+    [InlineData("Undo has run")]
+    public async Task What_Undo_holds_is_let_go(string ends)
+    {
+        var (held, offer) = await Save();
+        Assert.True(held.IsAlive);
+
+        switch (ends)
+        {
+            case "the vault locks":
+                _on.Session.Lock(VaultLockReason.Idle);
+                await _on.Session.LockFinished;
+                break;
+            case "the notice goes":
+                offer.Gone?.Invoke();
+                break;
+            default:
+                offer.Run();
+                await Eventually.HoldsAsync(() => _on.Saved("SESSION_SECRET", "prod") == "made-up-session-shared", TimeSpan.FromSeconds(10), "it was not taken back");
+                break;
+        }
+
+        await Eventually.HoldsAsync(() => { GC.Collect(); GC.WaitForPendingFinalizers(); return !held.IsAlive; }, TimeSpan.FromSeconds(5), "something still holds it");
+        GC.KeepAlive(offer);
+
+        async Task<(WeakReference Held, ToastAction Offer)> Save()
+        {
+            using var change = HeldChange.Writing(new ProjectTableChange(ProjectTableChangeKind.SetValue, "SESSION_SECRET", "prod"), "made-up-session-new", _on.Project.Clipboard);
+            var (_, undo) = await Table.WriteAsync([change], Resources.Strings.RedoSave);
+            return (new WeakReference(undo), Table.Undoing(undo)!);
+        }
+    }
+
+    /// <summary>A key hidden again and brought back by Undo is given to agents here as it was, with nothing left to confirm.</summary>
+    [Fact]
+    public async Task Undoing_Make_secret_gives_agents_here_the_key_again()
+    {
+        await Table.SetNotSecretAsync(Table.Find("SENTRY_AUTH_TOKEN")!, notSecret: true);
+        await Table.SetNotSecretAsync(Table.Find("SENTRY_AUTH_TOKEN")!, notSecret: false);
+
+        await _on.UndoAsync(() => Table.Find("SENTRY_AUTH_TOKEN") is { IsNotSecret: true });
+
+        Assert.False(Table.WaitsForAgentsHere(Table.Find("SENTRY_AUTH_TOKEN")!));
+        Assert.Null(_on.Problem);
+    }
+
+    private static readonly EntryName _code = new(EnvConvention.GroupPath("shopfront"), "LOGIN_CODE");
+
+    // Every item outside the Trash whole, but for its times and history.
+    private static string Items(TableFixture on)
+    {
+        using var read = on.Session.Read();
+        var vault = read.Vault!;
+        return string.Join('\n', vault.ReadTags()
+            .Select(item => $"{vault.EntryUuid(item.Name)} {item.Name} [{string.Join(' ', item.Tags.Order(StringComparer.Ordinal))}] {string.Join(' ', vault.Fields(item.Name)!.Select(field => $"{field.Name}={vault.ReadField(item.Name, field.Name)} {field.Type} {field.IsProtected}"))} {vault.Find(item.Name)?.Password}")
+            .Order(StringComparer.Ordinal));
+    }
+
+    private static void UseStripe(TableFixture on, string key) =>
+        new LoginPickerViewModel(on.Table, on.Cell(key, "prod"), () => { }).Logins.Single(login => login.Title == "Stripe")
+            .Fields.Single(field => field.Name == "Secret key").Use.Execute(null);
+
+    private const string _prodTag = "env:shopfront:prod";
+
+    private static void TagResend(Vault vault, string key = "MAIL_KEY")
+    {
+        vault.SetFields(ProjectTableSample.Resend, [new FieldWrite(key, "made-up-mail"), new FieldWrite("MAIL_REGION", "made-up-region")]);
+        Assert.True(vault.AddTag(ProjectTableSample.Resend, _prodTag));
     }
 
     [Fact]
@@ -695,5 +929,145 @@ public sealed class ProjectTableViewModelTests : IDisposable
 
         await Eventually.HoldsAsync(() => _on.Clipboard.Content == "made-up-session-dev", TimeSpan.FromSeconds(5), "it was not copied");
         Assert.True(_on.Clipboard.ContentWasSetAsASecret);
+    }
+
+    private const string _setupKey = "JBSWY3DPEHPK3PXP";
+
+    /// <summary>A one-time code's cell copies and shows its current code, as its item's page does, wherever the setup key is kept; editing it still holds the setup key.</summary>
+    [Theory]
+    [InlineData("the project's own")]
+    [InlineData("a link to a login")]
+    [InlineData("a login in the project")]
+    [InlineData("a login chosen, not saved")]
+    [InlineData("a login chosen, then typed over")]
+    [InlineData("a login another copy marked a secret")]
+    public async Task A_one_time_code_gives_its_current_code_and_never_its_setup_key(string from)
+    {
+        using var on = new TableFixture(seed: vault =>
+        {
+            var login = ProjectTableSample.Resend with { Uuid = vault.EntryUuid(ProjectTableSample.Resend) };
+            vault.SetFields(login, [new FieldWrite("Setup", _setupKey, Type: from == "a login another copy marked a secret" ? FieldType.Secret : FieldType.OneTimeCode)]);
+
+            switch (from)
+            {
+                case "the project's own":
+                    vault.CreateVariableItem(new EntryName(EnvConvention.GroupPath("shopfront"), "LOGIN_CODE"), "env:shopfront", new FieldWrite("LOGIN_CODE", _setupKey, Type: FieldType.OneTimeCode));
+                    break;
+                case "a link to a login":
+                    ProjectTableSample.Apply(vault, "shopfront", [ProjectTableSample.From("LOGIN_CODE", "dev", ProjectTableSample.Resend, "Setup")]);
+                    break;
+                case "a login in the project":
+                    vault.SetFields(login, [new FieldWrite("LOGIN_CODE", _setupKey, Type: FieldType.OneTimeCode)]);
+                    Assert.True(vault.AddTag(login, "env:shopfront"));
+                    break;
+                default:
+                    ProjectTableSample.Apply(vault, "shopfront", [.. ProjectTableSample.Key(["dev"], "LOGIN_CODE", "made-up")]);
+                    break;
+            }
+        });
+
+        var setupKey = _setupKey;
+
+        if (from is "a login chosen, not saved" or "a login chosen, then typed over" or "a login another copy marked a secret")
+        {
+            if (from == "a login another copy marked a secret")
+            {
+                using var knowing = on.Session.Read();
+                knowing.Vault!.Types.Load(new Dictionary<string, FieldType> { [Core.Agents.AgentRules.RecordKey(knowing.Vault.EntryUuid(ProjectTableSample.Resend)!, "Setup")] = FieldType.OneTimeCode }, full: false);
+            }
+
+            using (var read = on.Session.Read())
+            {
+                on.Table.UseLogin(on.Cell("LOGIN_CODE", "dev"), new ProjectLogin(ProjectTableSample.Resend with { Uuid = read.Vault!.EntryUuid(ProjectTableSample.Resend) }, "Setup"));
+            }
+        }
+
+        if (from == "a login chosen, then typed over")
+        {
+            setupKey = "KRSXG5CTMVRXEZLU";
+            on.Table.Type("LOGIN_CODE", "dev", setupKey);
+        }
+
+        using var spec = Core.Totp.TotpSpec.FromField(setupKey, "Setup", out _);
+        var code = spec!.Code(on.Session.Clock).Value;
+        var cell = on.Cell("LOGIN_CODE", "dev");
+
+        Assert.Equal(code, cell.Reveal());
+        await on.Table.CopyAsync(cell);
+
+        await Eventually.HoldsAsync(() => on.Clipboard.Content is not null, TimeSpan.FromSeconds(5), "it was not copied");
+        Assert.Equal(code, on.Clipboard.Content);
+        Assert.True(on.Clipboard.ContentWasSetAsASecret);
+        Assert.Null(on.Problem);
+
+        on.Table.ShowsChanges = true;
+        on.Table.RevealChangesCommand.Execute(null);
+        Assert.All(on.Table.Changes.SelectMany(change => change.Lines), line => Assert.True(line.After.IsMasked));
+
+        on.Table.BeginEdit(cell);
+        Assert.Equal(_setupKey.Length, on.Table.EditText!.MaskedLength);
+        on.Table.EndEdit();
+    }
+
+    /// <summary>What an item's page never gives, the table doesn't either, and Copy says why; a certificate's text leaves as a run gets it.</summary>
+    [Theory]
+    [InlineData(FieldType.PrivateKey, "SPECIAL is a private key, which keypaste never releases as stored, so it was not copied.")]
+    [InlineData(FieldType.Passkey, "SPECIAL is a passkey, which keypaste never releases as stored, so it was not copied.")]
+    [InlineData(FieldType.File, "SPECIAL is a file, which keypaste serves only to a run, or gives an agent that asks for it, so it was not copied.")]
+    [InlineData(FieldType.Certificate, null)]
+    public async Task A_type_that_never_leaves_is_neither_shown_nor_copied(FieldType type, string? said)
+    {
+        const string stored = "made-up-stored";
+        using var on = new TableFixture(seed: vault =>
+        {
+            var item = new EntryName(EnvConvention.GroupPath("shopfront"), "SPECIAL");
+
+            if (type != FieldType.File)
+            {
+                vault.CreateVariableItem(item, "env:shopfront", new FieldWrite("SPECIAL", stored, Type: type));
+                return;
+            }
+
+            vault.CreateVariableItem(item, "env:shopfront");
+            using var content = new MemoryStream([1, 2, 3]);
+            Assert.True(vault.AddAttachment(item, "SPECIAL", content, out _));
+        });
+        var cell = on.Cell("SPECIAL", "dev");
+
+        Assert.Equal(said is null, cell.Gives);
+        Assert.Equal(said is null ? stored : null, cell.Reveal());
+        await on.Table.CopyAsync(cell);
+
+        Assert.Equal(said, on.Problem);
+        await Eventually.HoldsAsync(() => said is not null || on.Clipboard.Content == stored, TimeSpan.FromSeconds(5), "it was not copied");
+        Assert.Equal(said is null ? stored : null, on.Clipboard.Content);
+    }
+
+    /// <summary>Beside the table, a setup key stays dots where other secrets show: in the changes waiting for Save and among a cell's earlier values.</summary>
+    [Fact]
+    public async Task A_setup_key_stays_hidden_in_the_changes_and_the_earlier_values()
+    {
+        const string replaced = "KRSXG5CTMVRXEZLU";
+        using var on = new TableFixture(seed: vault =>
+            vault.CreateVariableItem(new EntryName(EnvConvention.GroupPath("shopfront"), "LOGIN_CODE"), "env:shopfront", new FieldWrite("LOGIN_CODE", _setupKey, Type: FieldType.OneTimeCode)));
+        on.Table.Type("LOGIN_CODE", "dev", replaced);
+        on.Table.Type("SESSION_SECRET", "dev", "made-up-shown");
+        on.Table.ShowsChanges = true;
+        on.Table.RevealChangesCommand.Execute(null);
+
+        var lines = on.Table.Changes.ToDictionary(change => change.Name, change => change.Lines.Single(), StringComparer.Ordinal);
+        Assert.Equal((true, true), (lines["LOGIN_CODE"].Before.IsMasked, lines["LOGIN_CODE"].After.IsMasked));
+        Assert.Equal("made-up-shown", lines["SESSION_SECRET"].After.Text);
+
+        Assert.True(await on.Table.SaveAllAsync());
+        Assert.Equal(replaced, on.Saved("LOGIN_CODE", "dev"));
+        var cell = on.Cell("LOGIN_CODE", "dev");
+        using var spec = Core.Totp.TotpSpec.FromField(replaced, "LOGIN_CODE", out _);
+        Assert.Equal(spec!.Code(on.Session.Clock).Value, cell.Reveal());
+
+        using var earlier = new ValueChoicesViewModel(on.Table, "Earlier values", cell, on.Table.EarlierChoices(cell), () => { }) { Reveals = true };
+        Assert.True(Assert.Single(earlier.Rows).Value.IsMasked);
+        using var others = new ValueChoicesViewModel(on.Table, "Earlier values", on.Cell("SESSION_SECRET", "dev"), on.Table.EarlierChoices(on.Cell("SESSION_SECRET", "dev")), () => { }) { Reveals = true };
+        Assert.False(others.Rows[0].Value.IsMasked);
     }
 }

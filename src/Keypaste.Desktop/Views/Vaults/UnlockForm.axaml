@@ -275,6 +275,7 @@
         <TextBlock Name="NewStrength" Classes="fw-help" Text="{Binding NewStrength}" ctl:Announcer.Says="{Binding NewStrength}" />
         <TextBlock Grid.Column="1" Classes="fw-help" HorizontalAlignment="Right" Text="{x:Static res:Strings.KeypasteCantRecoverThisPassword}" />
       </Grid>
+      <TextBlock Name="BackupsNeedIt" Classes="fw-help" Text="{x:Static res:Strings.ABackupNeedsThePasswordAndKeysItHad}" />
 
       <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.TypeItAgain}" />
       <ctl:MaskedInput Name="ConfirmPassword"

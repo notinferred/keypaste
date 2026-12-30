@@ -440,6 +440,106 @@ public sealed class ItemKindTests : IDisposable
         Assert.True(detail.Generator.Symbols);
     }
 
+    private const string _pasted = "rediss://default:old-pw@cache.example.com:6380/0";
+
+    /// <summary>Only a Redis item made from a secure address whose URL lost that is told so, and not one whose SSL mode the person turned off.</summary>
+    [Theory]
+    [InlineData("Redis", "redis://{USERNAME}:{PASSWORD}@{S:Host}", _pasted, "", true)]
+    [InlineData("Redis", "REDIS://cache.example.com", "REDISS://cache.example.com", "verify-full", true)]
+    [InlineData("Redis", "redis://:{PASSWORD}@{S:Host}/{S:Database}", "jdbc:rediss://cache.example.com/0", "", true)]
+    [InlineData("Redis", "redis://cache.example.com", _pasted, "disable", false)]
+    [InlineData("Redis", "rediss://cache.example.com", _pasted, "", false)]
+    [InlineData("Redis", "redis://cache.example.com", "redis://cache.example.com", "", false)]
+    [InlineData("Redis", "redis://cache.example.com", null, "", false)]
+    [InlineData("PostgreSQL", "redis://cache.example.com", _pasted, "", false)]
+    public void Only_an_address_that_lost_its_encryption_is_told(string engine, string url, string? pasted, string sslMode, bool told)
+    {
+        var cache = Cache(engine, url, pasted, sslMode);
+        using var context = new UnlockedScreens(_vaultPath, _master);
+
+        var detail = context.Open(cache);
+
+        Assert.Equal((told, told), (detail.OffersSecureAddress, detail.UseSecureAddressCommand.CanExecute(null)));
+        Assert.False(context.Open(_db).OffersSecureAddress);
+    }
+
+    /// <summary>What the person changed in the address since stays: only its scheme changes, as one revision Undo takes back.</summary>
+    [Fact]
+    public async Task Using_the_secure_address_changes_the_encryption_alone()
+    {
+        const string edited = "redis://reader:{PASSWORD}@new.example.com:7000/2?client_name=redis://app";
+        var cache = Cache("Redis", edited, _pasted, string.Empty);
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(cache);
+        var fields = Values();
+        var revisions = context.Vault.ReadHistory(cache)!.Count;
+        var saves = 0;
+        context.Session.Saved += (_, _) => saves++;
+
+        await detail.UseSecureAddressCommand.PressAsync();
+
+        Assert.Equal("rediss://reader:{PASSWORD}@new.example.com:7000/2?client_name=redis://app", context.Vault.ReadField(cache, DatabaseEngines.UrlField));
+        Assert.Equal(fields.Where(field => field.Name != DatabaseEngines.UrlField), Values().Where(field => field.Name != DatabaseEngines.UrlField));
+        Assert.True(context.Vault.Fields(cache)!.Single(field => field.Name == DatabaseEngines.UrlField).IsProtected);
+        Assert.Equal((1, revisions + 1), (saves, context.Vault.ReadHistory(cache)!.Count));
+        Assert.False(detail.OffersSecureAddress);
+        Assert.Null(context.Entries.Error);
+        Assert.Equal("DATABASE_URL replaced · the old one is kept in History", context.Entries.Notice);
+
+        await context.Entries.UndoCommand.PressAsync();
+
+        Assert.Equal(fields, Values());
+        Assert.True(context.Entries.Detail!.OffersSecureAddress);
+
+        List<(string Name, string? Value)> Values() => [.. context.Vault.Fields(cache)!.Select(field => (field.Name, context.Vault.ReadField(cache, field.Name)))];
+    }
+
+    /// <summary>Another user of the server gets an encrypted address, before the item's own is corrected and after, and none of its other options.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Another_user_never_gets_the_address_that_lost_its_encryption(bool corrected)
+    {
+        var cache = Cache("Redis", "redis://:{PASSWORD}@{S:Host}?client_name=app", _pasted, string.Empty);
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(cache);
+
+        if (corrected)
+        {
+            await detail.UseSecureAddressCommand.PressAsync();
+        }
+
+        detail.AddUserCommand.Press();
+        var form = context.Entries.NewItem!;
+        form.Title = "cache reader";
+        form.Username = "reader";
+        context.Entries.ConfirmAddCommand.Press();
+
+        Assert.Equal("rediss://{USERNAME}@{S:Host}", context.Vault.ReadField(new EntryName(string.Empty, "cache reader"), DatabaseEngines.UrlField));
+    }
+
+    // As 1.1.1 saved an address pasted into New item.
+    private EntryName Cache(string engine, string url, string? pasted, string sslMode)
+    {
+        var name = new EntryName(string.Empty, "cache");
+        using var vault = ClaimedVault.Open(_vaultPath, _master);
+        List<FieldWrite> fields = [new(DatabaseEngines.EngineField, engine, Protect: false), new(IndexedEntry.HostField, "cache.example.com", Protect: false), new(DatabaseEngines.UrlField, url, Protect: true)];
+
+        if (pasted is not null)
+        {
+            fields.Add(new(DatabaseEngines.ConnectionStringField, pasted, Protect: true));
+        }
+
+        if (sslMode.Length > 0)
+        {
+            fields.Add(new(DatabaseEngines.SslModeField, sslMode, Protect: false));
+        }
+
+        vault.CreateEntry(new VaultEntry { Title = name.Title, GroupPath = string.Empty, Password = "old-pw", Kind = ItemKind.Database }, fields, []);
+        vault.Save();
+        return name;
+    }
+
     /// <summary>A Database item whose user or password the URL would take only encoded says so under its rows, naming neither the value nor the character.</summary>
     [Fact]
     public void A_database_url_a_password_would_break_is_flagged_in_the_pane()

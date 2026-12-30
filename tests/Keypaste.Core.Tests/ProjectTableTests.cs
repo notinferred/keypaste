@@ -165,6 +165,75 @@ public sealed class ProjectTableTests : IDisposable
         IEnumerable<(string, string)> Leaving(ProjectTableChange change) => ProjectTableEdit.Leaving(_vault, _project, [change]).SelectMany(item => item.Tags.Select(tag => (item.Entry.Title, tag)));
     }
 
+    /// <summary>What a save left is known from its file too, as a merge of another program's save opens it again; a delete for good is outlived by the item back under its ID.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_save_is_taken_back_in_a_vault_opened_again(bool recycles)
+    {
+        _vault.SetRecyclesDeletedEntries(recycles);
+        Apply(Set("BANNER", "dev", "made-up\r\nlines"), new ProjectTableChange(ProjectTableChangeKind.MarkNotSecret, "BANNER"));
+        _vault.Save();
+        var before = Whole(_vault);
+        var undo = ProjectUndo.Apply(_vault, _project,
+        [
+            new ProjectTableChange(ProjectTableChangeKind.RemoveKey, "BANNER"),
+            Set("API_URL", "dev", "https://other.acme.test"),
+            Set("LATER", "preview", "made-up-later"),
+            Use("SESSION_SECRET", "prod", new ProjectLogin(Stripe, "Secret key")),
+        ])!;
+        _vault.Save();
+
+        using var opened = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        opened.AddEntry(new VaultEntry { Title = "Another" });
+        Assert.True(undo.TryApply(opened, out var changed), changed);
+        opened.RemoveEntry(new EntryName(string.Empty, "Another"));
+        opened.Save();
+
+        using var again = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        Assert.Equal(before, Whole(again));
+        Assert.False(undo.TryApply(again, out _));
+
+        static List<string> Whole(Vault vault) =>
+            [.. vault.ReadTags().Select(item => $"{vault.EntryUuid(item.Name)} {item.Name} {string.Join(' ', item.Tags)} {string.Join(' ', vault.Fields(item.Name)!.Select(field => $"{field.Name}={vault.ReadField(item.Name, field.Name)} {field.Type} {field.IsProtected}"))}").Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>Undo would replace the whole login, so what another program changed in it under the same dates is a change since too.</summary>
+    [Theory]
+    [InlineData("nothing", true)]
+    [InlineData("a field's protection", false)]
+    [InlineData("a field's type", false)]
+    [InlineData("the kind of item", false)]
+    public void A_change_that_dates_nothing_stops_an_Undo_too(string since, bool undoes)
+    {
+        _vault.SetFields(_stripe, [new FieldWrite("Region", "made-up\r\nregion", Protect: false, Type: FieldType.Text)]);
+        var undo = ProjectUndo.Apply(_vault, _project, [new ProjectTableChange(ProjectTableChangeKind.SetValue, "PAY_KEY", "dev", "made-up-new\r\nlines", new ProjectLogin(Stripe, "password")), Set("LINES", "dev", "made-up\r\nlines")])!;
+        _vault.Save();
+        var stripe = _vault.EntryUuid(_stripe)!;
+
+        ForeignEdit.InFile(VaultPath, EnvStoreTests.MasterPassword, database =>
+        {
+            var login = database.RootGroup.GetEntries(true).Single(entry => entry.Uuid.ToHexString() == stripe);
+
+            switch (since)
+            {
+                case "a field's protection":
+                    login.Strings.Set("Region", new KeePassLib.Security.ProtectedString(true, login.Strings.ReadSafe("Region")));
+                    break;
+                case "a field's type":
+                    login.CustomData.Set("keypaste.fields", login.CustomData.Get("keypaste.fields").Replace("\"text\"", "\"note\"", StringComparison.OrdinalIgnoreCase));
+                    break;
+                case "the kind of item":
+                    login.CustomData.Set("keypaste.kind", "server");
+                    break;
+            }
+        });
+
+        using var opened = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        Assert.Equal(undoes, undo.TryApply(opened, out var changed));
+        Assert.Equal(undoes ? null : "Stripe", changed);
+    }
+
     [Fact]
     public void A_key_whose_last_value_goes_keeps_its_name_with_no_value_anywhere()
     {

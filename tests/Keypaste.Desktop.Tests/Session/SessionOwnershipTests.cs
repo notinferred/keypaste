@@ -406,6 +406,48 @@ public sealed class SessionOwnershipTests
         }
     }
 
+    /// <summary>
+    /// A change to the rules holds though its line can't be written, so the person is told each time: also when a line written right
+    /// after ends the failure before the app looks, and when the failure was told already.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_rule_change_whose_line_cannot_be_written_is_told_each_time(bool toldBefore)
+    {
+        using var fixture = new TempVault();
+        fixture.Sees();
+        var log = KeypasteHome.AuditPath(fixture.Home);
+        var clock = new ManualClock(AppClock.Start);
+#pragma warning disable CA2000
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
+#pragma warning restore CA2000
+        Unlock(authority.Session, fixture.Path_, TempVault.Password);
+        using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
+        using VaultAgents agents = new(authority, log, clock, action => action());
+        await ListedRequestAsync(authority, fixture.Path_);
+
+        using (new FileStream(log + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            if (toldBefore)
+            {
+                await RefusedRequestAsync(authority, fixture.Path_);
+                clock.Advance(TimeSpan.FromMinutes(1));
+                clock.Advance(TimeSpan.FromMinutes(1));
+                Assert.Empty(shell.Toasts.Shown);
+            }
+
+            Assert.Null(await agents.SaveAsync(access => access.Sentences with { Suggestions = [] }));
+        }
+
+        await ListedRequestAsync(authority, fixture.Path_);
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        var shown = Assert.Single(shell.Toasts.Shown);
+        Assert.True(shown.IsWarning);
+        Assert.Contains("can't write its audit log", shown.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>A lock and unlock while the log still cannot be written is the same failure, told once.</summary>
     [Fact]
     public async Task A_log_that_still_cannot_be_written_after_a_relock_does_not_pop_up_again()

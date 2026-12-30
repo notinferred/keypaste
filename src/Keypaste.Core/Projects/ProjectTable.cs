@@ -40,6 +40,9 @@ public sealed record ProjectTableCell(string Environment)
     /// <summary>The login the value comes from, or null when it is the environment's own.</summary>
     public ProjectLogin? Login { get; init; }
 
+    /// <summary>The value's type, its login's field's where it comes from one, which decides what leaves of it.</summary>
+    public FieldType Type { get; init; } = FieldType.Secret;
+
     /// <summary>Whether the value is a file, which is changed on its item.</summary>
     public bool IsFile { get; init; }
 
@@ -131,6 +134,7 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
                 Mark = value is null ? null : marks.Of(value),
                 Login = isSplit ? null : LoginOf(member, project),
                 IsFile = member.IsFile,
+                Type = TypeOf(member),
                 Problems = judgement?.Problems ?? [],
                 Holders = judgement?.Holders ?? [],
             };
@@ -150,10 +154,67 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(environment);
 
+        return MemberOf(vault, project, key, environment) is { IsFile: false } only ? ValueOf(only) : null;
+    }
+
+    /// <summary>What a key gives a person who copies or shows it: as its type is released anywhere no agent rule decides (<see cref="FieldRelease"/>), so a one-time code its current code.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="environment">The environment.</param>
+    /// <param name="now">The moment a current code is computed for.</param>
+    /// <returns>The value, or why nothing; null where the environment has no one value for the key.</returns>
+    public static PlaceholderFill? Give(Vault vault, string project, string key, string environment, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(environment);
+
+        return MemberOf(vault, project, key, environment) switch
+        {
+            null => null,
+            { IsFile: true } => PlaceholderFill.Refused(FieldRelease.Refusal(FieldType.File)),
+            // A KeePass placeholder that is no link says what every other copy of one says.
+            var member when member.Entry.References.GetValueOrDefault(member.Field) is { } followed =>
+                followed.Problem == ReferenceProblem.NotFollowed && KeePassPlaceholders.Fill(member.Value, () => member.Entry.Placeholders) is { Refusal: not null } unfilled
+                    ? unfilled
+                    : EnvResolution.Through(followed, now),
+            var member => EnvResolution.Own(member.Entry.TypeOf(member.Field), member.Field, member.Value, () => member.Entry.Placeholders, now, forEnvironment: false),
+        };
+    }
+
+    /// <summary>What a value that is not saved yet gives a person who copies or shows it, as <see cref="Give"/> gives a saved one.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="value">The value.</param>
+    /// <param name="type">Its type.</param>
+    /// <param name="field">The field it is or will be in.</param>
+    /// <param name="login">The login it comes from, whose fields its placeholders fill in from; null for one typed here, which has none.</param>
+    /// <param name="now">The moment a current code is computed for.</param>
+    /// <returns>The value, or why nothing; null when the login is gone.</returns>
+    public static PlaceholderFill? GiveUnsaved(Vault vault, string value, FieldType type, string field, EntryName? login, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(value);
+        ArgumentNullException.ThrowIfNull(field);
+
+        if (!FieldRelease.TryGive(type, field, value, now, out var given, out var refusal))
+        {
+            return PlaceholderFill.Refused(refusal);
+        }
+
+        return login is null || !FieldRelease.GivesStored(type) ? PlaceholderFill.Filled(given, [given]) : vault.FillPlaceholders(login, given);
+    }
+
+    private static EnvMember? MemberOf(Vault vault, string project, string key, string environment)
+    {
         var snapshot = vault.ReadEnvSnapshot();
         return EnvResolution.Settle(snapshot, project, environment, EnvResolution.Members(snapshot, project, environment, out _, files: true), [], [])
-            .FindAll(found => string.Equals(found.Key, key, StringComparison.Ordinal)) is [{ IsFile: false } only] ? ValueOf(only) : null;
+            .FindAll(found => string.Equals(found.Key, key, StringComparison.Ordinal)) is [var only] ? only : null;
     }
+
+    private static FieldType TypeOf(EnvMember member) =>
+        member.IsFile ? FieldType.File : member.Entry.References.GetValueOrDefault(member.Field)?.Type ?? member.Entry.TypeOf(member.Field);
 
     /// <summary>What each item says of a key where several hold it in one environment.</summary>
     /// <param name="vault">The open vault.</param>
@@ -174,7 +235,7 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
                where string.Equals(member.Key, key, StringComparison.Ordinal)
                let value = ValueOf(member)
                where value is not null
-               select new ProjectHolding(member.Source.HeldBy, value, LoginOf(member, project)),
+               select new ProjectHolding(member.Source.HeldBy, value, LoginOf(member, project)) { Type = TypeOf(member) },
         ];
     }
 

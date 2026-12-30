@@ -937,6 +937,12 @@
   <data name="NeverExpires" xml:space="preserve"><value>Never</value></data>
   <data name="ExpiresNever" xml:space="preserve"><value>Remove the expiry</value></data>
   <data name="OpenThisUser" xml:space="preserve"><value>Open this user's item</value></data>
+  <data name="AddressNotEncrypted" xml:space="preserve"><value>This address isn't encrypted, but the original one is.</value></data>
+  <data name="UseTheSecureAddress" xml:space="preserve"><value>Use the secure address</value></data>
+  <data name="AddressChangedSince" xml:space="preserve"><value>The address changed since, so nothing was changed here.</value></data>
+  <data name="YourChangesToValue" xml:space="preserve"><value>your changes to {0}</value></data>
+  <data name="CantBeUndoneValue" xml:space="preserve"><value>This can't be undone: {0} was changed after that save.</value></data>
+  <data name="CantBeUndoneProject" xml:space="preserve"><value>This can't be undone: the project was changed after that save.</value></data>
   <data name="DatabaseUrlBreaks" xml:space="preserve"><value>The user or password holds a character such as @, : or / that DATABASE_URL takes only percent-encoded, so the URL that leaves keypaste won't work. Change the password, or write DATABASE_URL with that value encoded.</value></data>
   <data name="UsersOnThisServer" xml:space="preserve"><value>Users on this server</value></data>
   <data name="MoveToFolder" xml:space="preserve"><value>Move to folder</value></data>
@@ -1095,7 +1101,7 @@
   <data name="ChangedWithinDays" xml:space="preserve"><value>Changed within (days)</value></data>
   <data name="HasAOneTimeCode" xml:space="preserve"><value>Has a one-time code</value></data>
   <data name="HasAnAttachment" xml:space="preserve"><value>Has an attachment</value></data>
-  <data name="SuppliedByAnAgent" xml:space="preserve"><value>Supplied by an agent</value></data>
+  <data name="SuppliedByAnAgent" xml:space="preserve"><value>Sent by an agent</value></data>
   <data name="TrustedSignInFrames" xml:space="preserve"><value>Allowed sign-in frames</value></data>
   <data name="NeverSaveOnTheseSites" xml:space="preserve"><value>Never save on these sites</value></data>
   <data name="AddedOnValue" xml:space="preserve"><value>Added {0}</value></data>
@@ -1374,6 +1380,7 @@
   <data name="AKeePassFileOnThisComputer" xml:space="preserve"><value>A KeePass file that KeePassXC opens too.</value></data>
   <data name="SavedIn" xml:space="preserve"><value>Saved in</value></data>
   <data name="KeypasteCantRecoverThisPassword" xml:space="preserve"><value>keypaste can’t recover this password</value></data>
+  <data name="ABackupNeedsThePasswordAndKeysItHad" xml:space="preserve"><value>A backup needs the password it had, and every key it needed then.</value></data>
   <data name="TypeItAgain" xml:space="preserve"><value>Type it again</value></data>
   <data name="Continue" xml:space="preserve"><value>Continue</value></data>
   <data name="OpenAnotherVault" xml:space="preserve"><value>Open another vault…</value></data>

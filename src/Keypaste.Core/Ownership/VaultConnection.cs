@@ -43,7 +43,7 @@ public static class VaultConnection
     /// <param name="name">The endpoint.</param>
     /// <param name="cancellationToken">Cancels the attempt.</param>
     /// <returns>Whether it does, false for a socket a crashed app left; and whether an app is there that this process can't reach.</returns>
-    internal static async ValueTask<(bool Answers, bool OutOfReach)> AnswersAsync(string name, CancellationToken cancellationToken)
+    public static async ValueTask<(bool Answers, bool OutOfReach)> AnswersAsync(string name, CancellationToken cancellationToken)
     {
         // A Windows pipe ends with its app, so one that is there is listened on, and a connect would only take an instance from a request.
         if (OperatingSystem.IsWindows() || !ApproverEndpoint.MayListen(name))
