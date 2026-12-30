@@ -46,9 +46,11 @@ Any program can start keypaste's bridge under a tool's name. What refuses or lim
 | Any other tool, and every tool on Linux | One run of it: the one you confirmed or allowed something in. It lasts across a lock, and ends when that run or keypaste does. A later run asks each time until you allow something again |
 | A tool of the second kind whose settings you gave to any program using its name | Any program, unless its signature says it is another's |
 
-Connecting a tool says that it is yours. A tool connected before keypaste 1.2.0 asks once, at its first request: is this still your tool? Yes keeps its settings. No ends what it did without asking and keeps what refuses it, and it then asks each time. Closing the question answers nothing, and its request is refused.
+Connecting a tool says that it is yours. A tool connected before keypaste 1.2.0 asks once, at its first request: is this still your tool? Where keypaste can check the maker, only the program that maker signed raises that question. Yes keeps its settings. No ends what it did without asking and keeps what refuses it, and it then asks each time. Closing the question answers nothing, and its request is refused.
 
-You can allow a tool of the second kind something on its page only while exactly one run of it is connected, since nothing else tells keypaste which one you mean. A program whose signature isn't its tool's maker's is told no names, and asks each time.
+You can allow a tool of the second kind something on its page only while exactly one run of it is connected and no other that holds its Allows is still open, since nothing else tells keypaste which one you mean. A request offers Always allow by the same rule.
+
+Where keypaste can check the maker, a program it can't tell is that maker's is told no names and asks each time, unless you let any program use the tool's name. That can be the tool itself after an update, so restart it.
 
 ## Until you set anything
 
@@ -57,7 +59,7 @@ You can allow a tool of the second kind something on its page only while exactly
 | Use, read, add and change | Asks |
 | Read a private key, a passkey or a one-time code's setup key | Never |
 | Read a key you marked not secret | Without asking, except where reading values is Never, or where you added Asks for a project, an environment, an item, a key or one tool |
-| Tag an item `needs-update`, or take the tag off | Without asking, except where Move to Trash is Never. A program whose signature isn't its tool's maker's asks |
+| Tag an item `needs-update`, or take the tag off | Without asking, except where Move to Trash is Never. A program its tool's settings [aren't for](#which-program-a-setting-is-for) asks |
 | Names | The title, folder, tags and website of the items in your projects. Other items aren't shown until you add them under Can see |
 
 What an agent gets follows the field's type: a one-time code gives its current code only, and a file is one attachment, by name, at most 5 MiB.

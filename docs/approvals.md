@@ -58,7 +58,7 @@ An `ask` for several values takes them from one item and the items linked to it 
 
 ### Item changes
 
-A `change` asks to move an item to Trash, mark it expired, or delete it for good. Delete is offered only for an item that same agent created through a `save` you approved. It asks unless you set otherwise under [Add and change items](policy.md), and its card offers no Always allow; marking an item expired always asks. Deny holds the item back for a minute. Adding or removing the tag `needs-update` is not asked ([the tools](mcp.md#the-tools)), except from a program whose signature isn't its tool's maker's.
+A `change` asks to move an item to Trash, mark it expired, or delete it for good. Delete is offered only for an item that same agent created through a `save` you approved, both by the program [its settings are for](policy.md#which-program-a-setting-is-for). It asks unless you set otherwise under [Add and change items](policy.md), and its card offers no Always allow; marking an item expired always asks. Deny holds the item back for a minute. Adding or removing the tag `needs-update` is not asked ([the tools](mcp.md#the-tools)), except from a program its tool's settings aren't for.
 
 ### Values keypaste doesn't hold
 
