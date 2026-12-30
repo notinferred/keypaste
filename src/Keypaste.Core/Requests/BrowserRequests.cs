@@ -150,10 +150,10 @@ public static class BrowserFeatures
     public const string Version = "version";
 
     /// <summary>
-    /// A request for a new password may say what the person chose, whose answer is held in memory until a second one says it is used
-    /// (<see cref="BrowserGenerateRequest.Settings"/>, <see cref="BrowserGenerateRequest.Used"/>).
+    /// A request for a new password opens keypaste's generator window, and the page asks what the person applied there
+    /// (<see cref="BrowserGenerateRequest.Window"/>).
     /// </summary>
-    public const string Generator = "generator";
+    public const string GeneratorWindow = "generator-window";
 
     /// <summary>
     /// A new login may be saved with no answer of the person's (<see cref="BrowserWrite.Automatic"/>), and a page may ask keypaste to
@@ -180,7 +180,7 @@ public static class BrowserFeatures
     public const string FillEmail = "fill-email";
 
     /// <summary>Every feature this owner decides.</summary>
-    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, Generator, Saves, Email, Codes, HasCode, NeverSites, FillEmail];
+    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, GeneratorWindow, Saves, Email, Codes, HasCode, NeverSites, FillEmail];
 }
 
 /// <summary>Asks the vault's owner to fill the one login the person picked in a page's list, under the one pairing the relay checked.</summary>
@@ -371,8 +371,8 @@ public sealed record BrowserFillReply(BrowserOutcome Outcome, string Reason)
 }
 
 /// <summary>
-/// Asks the vault's owner for a new password at the person's click in a page's password field, under the one pairing the relay
-/// checked, preset by the rules the page states and those the bundled library records for its site.
+/// Asks the vault's owner to open its generator window at the person's click in a page's password field, under the one pairing the relay
+/// checked, held to the rules the page states and those the bundled library records for its site; or what became of that window.
 /// </summary>
 /// <param name="Pairing">The pairing's id.</param>
 /// <param name="IdentificationKey">The pairing's identification key, in base64.</param>
@@ -391,11 +391,14 @@ public sealed record BrowserGenerateRequest(string Pairing, string Identificatio
     /// <summary>The field's <c>pattern</c> as the page wrote it, or empty.</summary>
     public string Pattern { get; init; } = string.Empty;
 
-    /// <summary>What the person chose in the browser's popup, as <see cref="BrowserGeneratorSettings"/> reads it, or null for a password kept at once.</summary>
-    public string? Settings { get; init; }
+    /// <summary>The window's request a page asks about, by the id opening it answered, or null.</summary>
+    public string? Window { get; init; }
 
-    /// <summary>The id of a password this owner holds that the person applied or copied, which is then kept in the generator history; null asks for a new one.</summary>
-    public string? Used { get; init; }
+    /// <summary>Whether the page stopped waiting for <see cref="Window"/>.</summary>
+    public bool Left { get; init; }
+
+    /// <summary>Whether this opens the window. With neither this nor <see cref="Window"/>, the extension is one that made passwords in the page, which can't wait for the window and gets none.</summary>
+    public bool Opens { get; init; }
 
     /// <summary>The vault this connection attached to.</summary>
     public string Vault { get; init; } = string.Empty;
@@ -408,22 +411,16 @@ public sealed record BrowserGenerateRequest(string Pairing, string Identificatio
     public override string ToString() => $"BrowserGenerateRequest {{ Pairing = {Pairing}, Url = {Url} }}";
 }
 
-/// <summary>The owner's answer to a request for a new password: the password and the generator history's id for it, or why none.</summary>
+/// <summary>The owner's answer to a request for a new password: that its window waits on the person, the password they applied there, or why none.</summary>
 /// <param name="Outcome">What became of the request.</param>
 /// <param name="Reason">keypaste's own words for a refusal, or empty.</param>
 public sealed record BrowserGenerateReply(BrowserOutcome Outcome, string Reason)
 {
-    /// <summary>The password, kept in the generator history before it left, or held in memory until used when settings came with the request; empty for one reported used and unless <see cref="Outcome"/> is <see cref="BrowserOutcome.Done"/>.</summary>
+    /// <summary>The password the person applied, kept in the generator history before it left; empty while they have not, and unless <see cref="Outcome"/> is <see cref="BrowserOutcome.Done"/>.</summary>
     public string Password { get; init; } = string.Empty;
 
-    /// <summary>The generator history's id for it, which a later draft names instead of sending the password back; for one held in memory, the id that says it is used.</summary>
+    /// <summary>With a password, the generator history's id for it, which a later draft names instead of sending the password back; without one, the id the window's request goes by.</summary>
     public string Generated { get; init; } = string.Empty;
-
-    /// <summary>The estimate of a held password's strength in bits, as the app's generator rates it, or null.</summary>
-    public uint? Bits { get; init; }
-
-    /// <summary>What the site takes, for a held password, as <see cref="PagePasswordRules"/> says it; null when it states nothing.</summary>
-    public string? Limits { get; init; }
 
     /// <summary>What the password leaves through; the listener starts it as it writes this reply, and sends no password without one.</summary>
     internal IRelease? Release { get; init; }

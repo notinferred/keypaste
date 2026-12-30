@@ -785,8 +785,9 @@ internal sealed class BrowserGenerateRequestFrame(BrowserGenerateRequest request
     public int? MinLength => request.MinLength;
     public int? MaxLength => request.MaxLength;
     public string Pattern => request.Pattern;
-    public string? Settings => request.Settings;
-    public string? Used => request.Used;
+    public string? Window => request.Window;
+    public bool Left => request.Left;
+    public bool Opens => request.Opens;
 }
 
 internal sealed class BrowserGenerateReplyFrame(BrowserGenerateReply reply)
@@ -797,8 +798,6 @@ internal sealed class BrowserGenerateReplyFrame(BrowserGenerateReply reply)
     public string Reason => reply.Reason;
     public string Password => reply.Password;
     public string Generated => reply.Generated;
-    public uint? Bits => reply.Bits;
-    public string? Limits => reply.Limits;
 }
 
 internal sealed class BrowserSaveRequestFrame(BrowserSaveRequest request)

@@ -890,61 +890,49 @@ public sealed class RelayTests
     }
 
     [Fact]
-    public async Task Generate_password_sends_the_owner_the_page_and_its_field_s_rules_and_seals_the_password_KeePassXC_s_way()
+    public async Task Generate_password_opens_the_owner_s_window_with_the_page_and_its_field_s_rules_and_passes_on_what_was_applied()
     {
         await using var rig = await RelayRig.KeyedAsync();
-        rig.Owner.GenerateReply = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "Tr0ub4dor&3-generated", Generated = "0123456789abcdef0123456789abcdef" };
+        rig.Owner.GenerateReply = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Generated = "w1" };
         var key = Key();
         await CheckAsync(rig, key);
 
-        var answer = await rig.Browser.RequestAsync(
+        var opened = await rig.Browser.RequestAsync(
             "generate-password",
-            new JsonObject { ["url"] = "https://shop.example/signup", ["passwordrules"] = "required: digit;", ["minlength"] = "10", ["maxlength"] = "40", ["pattern"] = "[a-z0-9]+" },
+            new JsonObject { ["url"] = "https://shop.example/signup", ["settings"] = "window", ["passwordrules"] = "required: digit;", ["minlength"] = "10", ["maxlength"] = "40", ["pattern"] = "[a-z0-9]+" },
             Token);
 
         Assert.Equal(
-            new BrowserGenerateRequest(_pairing, key, "https://shop.example/signup") { PasswordRules = "required: digit;", MinLength = 10, MaxLength = 40, Pattern = "[a-z0-9]+", Vault = rig.VaultPath, Session = "session-one" },
+            new BrowserGenerateRequest(_pairing, key, "https://shop.example/signup") { PasswordRules = "required: digit;", MinLength = 10, MaxLength = 40, Pattern = "[a-z0-9]+", Opens = true, Vault = rig.VaultPath, Session = "session-one" },
             Assert.IsType<BrowserGenerateRequest>(rig.Owner.Asked[^1]));
-        Assert.Equal("Tr0ub4dor&3-generated", (string?)answer.Message!["password"]);
-        Assert.Equal("0123456789abcdef0123456789abcdef", (string?)answer.Message["generated"]);
-        Assert.DoesNotContain("Tr0ub4dor", answer.Reply.ToJsonString(), StringComparison.Ordinal);
+        Assert.Equal(("w1", false), ((string?)opened.Message!["window"], opened.Message.AsObject().ContainsKey("password")));
+        Assert.Single(rig.Steps, step => step == "passed");
+
+        rig.Owner.GenerateReply = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "Tr0ub4dor&3-generated", Generated = "g1" };
+        var given = await rig.Browser.RequestAsync("generate-password", new JsonObject { ["url"] = "https://shop.example/signup", ["window"] = "w1", ["left"] = "true" }, Token);
+
+        var asked = Assert.IsType<BrowserGenerateRequest>(rig.Owner.Asked[^1]);
+        Assert.Equal(("w1", true, false), (asked.Window, asked.Left, asked.Opens));
+        Assert.Equal(("Tr0ub4dor&3-generated", "g1"), ((string?)given.Message!["password"], (string?)given.Message["generated"]));
+        Assert.DoesNotContain("Tr0ub4dor", given.Reply.ToJsonString(), StringComparison.Ordinal);
+        Assert.Single(rig.Steps, step => step == "passed");
     }
 
-    [Fact]
-    public async Task Generate_password_carries_the_person_s_choices_and_what_was_used_only_to_an_owner_that_decides_them()
+    [Theory]
+    [InlineData("settings", "password length=20 lower")]
+    [InlineData("used", "g")]
+    [InlineData("passwordrules", "required: digit;")]
+    public async Task Generate_password_from_an_extension_that_made_them_in_the_page_never_opens_the_window(string name, string value)
     {
-        var chosen = new JsonObject { ["url"] = "https://shop.example/", ["settings"] = "password length=20 lower" };
-        await using var olderRig = await RelayRig.KeyedAsync();
-        await CheckAsync(olderRig, Key());
-        var older = olderRig.Owner.Asked.Count;
-
-        Assert.Equal("6", (await olderRig.Browser.RequestAsync("generate-password", chosen.DeepClone().AsObject(), Token)).ErrorCode);
-        Assert.Equal("6", (await olderRig.Browser.RequestAsync("generate-password", new JsonObject { ["url"] = "https://shop.example/", ["used"] = "g" }, Token)).ErrorCode);
-        Assert.Equal(older, olderRig.Owner.Asked.Count);
-
         await using var rig = await RelayRig.KeyedAsync();
-        rig.Owner.Features = [BrowserFeatures.Generator];
-        rig.Owner.GenerateReply = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "held-pw", Generated = "g", Bits = 94, Limits = "max=16 lower" };
+        rig.Owner.GenerateReply = new BrowserGenerateReply(BrowserOutcome.Refused, "too old");
         await CheckAsync(rig, Key());
 
-        var held = await rig.Browser.RequestAsync("generate-password", chosen.DeepClone().AsObject(), Token);
-        Assert.Equal("password length=20 lower", Assert.IsType<BrowserGenerateRequest>(rig.Owner.Asked[^1]).Settings);
-        Assert.Equal(("held-pw", "94", "max=16 lower"), ((string?)held.Message!["password"], (string?)held.Message["bits"], (string?)held.Message["limits"]));
+        var answer = await rig.Browser.RequestAsync("generate-password", new JsonObject { ["url"] = "https://shop.example/", [name] = value }, Token);
 
-        await rig.Browser.RequestAsync("generate-password", new JsonObject { ["url"] = "https://shop.example/", ["used"] = "g" }, Token);
-        Assert.Equal("g", Assert.IsType<BrowserGenerateRequest>(rig.Owner.Asked[^1]).Used);
-
-        // What the owner decides is known only once it has been checked with, so a first request is not refused for it.
-        await using var fresh = await RelayRig.KeyedAsync();
-        fresh.Owner.Features = [BrowserFeatures.Generator];
-        fresh.Owner.GenerateReply = rig.Owner.GenerateReply;
-        var first = new JsonObject { ["url"] = "https://shop.example/", ["settings"] = "password length=20 lower", ["id"] = _pairing, ["key"] = Key() };
-        Assert.Null((await fresh.Browser.RequestAsync("generate-password", first, ExtensionClient.NewNonce(), triggerUnlock: true, Token)).ErrorCode);
-
-        var asked = rig.Owner.Asked.Count;
-        chosen["used"] = "g";
-        Assert.Equal("6", (await rig.Browser.RequestAsync("generate-password", chosen, Token)).ErrorCode);
-        Assert.Equal(asked, rig.Owner.Asked.Count);
+        Assert.Equal("6", answer.ErrorCode);
+        var asked = Assert.IsType<BrowserGenerateRequest>(rig.Owner.Asked[^1]);
+        Assert.Equal((false, null), (asked.Opens, asked.Window));
     }
 
     [Fact]

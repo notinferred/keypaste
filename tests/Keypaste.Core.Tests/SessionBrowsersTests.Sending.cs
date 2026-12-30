@@ -117,28 +117,17 @@ public sealed partial class SessionBrowsersTests
         await using var owner = Owner.Start(this);
         await PairedAsync(owner, "laptop");
         using var raw = await RawAsync(owner);
+        Assert.True(ApproverProtocol.TryDecode(await raw.AskAsync(ApproverProtocol.Encode(Generate("https://shop.example/"))), out BrowserGenerateReply? opened));
+        Apply(_page!, "made-by-the-person");
         OnNextLine(_lifetime.End);
 
-        var sent = await raw.AskAsync(ApproverProtocol.Encode(Generate("https://shop.example/")));
+        var sent = await raw.AskAsync(ApproverProtocol.Encode(Ask("https://shop.example/", opened.Generated)));
 
+        Assert.Equal(PageGeneratorEnd.Left, await _page!.Ended);
         Assert.True(ApproverProtocol.TryDecode(sent, out BrowserGenerateReply? reply));
         Assert.Equal((BrowserOutcome.Locked, string.Empty, string.Empty), (reply.Outcome, reply.Password, reply.Generated));
         Assert.Single(_vault.ReadGeneratorHistory());
         AssertStopped("generate", "vault-locked");
-    }
-
-    /// <summary>Keeping a generated password can merge another program's save, which is no reason to keep it from the page.</summary>
-    [Fact]
-    public async Task A_generated_password_whose_own_save_merges_another_programs_is_sent()
-    {
-        await using var owner = Owner.Start(this);
-        await using var link = await PairedLinkAsync(owner);
-        OnNextLine(() => _lifetime.Withdraw(SessionWithdrawal.Merge));
-
-        var made = await link.GenerateAsync(Generate("https://shop.example/"), Token);
-
-        Assert.Equal(BrowserOutcome.Done, made!.Outcome);
-        Assert.NotEmpty(made.Password);
     }
 
     private static void Withdraw(SessionLifetime lifetime, bool reload)

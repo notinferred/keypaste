@@ -59,12 +59,12 @@ public interface IBrowserRequests
     /// <returns>Whether keypaste was brought forward, and why not.</returns>
     ValueTask<BrowserReply> ShowAsync(BrowserShowRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken);
 
-    /// <summary>Generates a password at the person's click, kept in the generator history before it leaves.</summary>
+    /// <summary>Opens the generator window at the person's click, and gives the page what they apply there.</summary>
     /// <param name="request">The pairing, its key, the page and its field's rules.</param>
     /// <param name="browser">The build the connection attached as.</param>
     /// <param name="connectionId">The connection it came on.</param>
     /// <param name="cancellationToken">Cancelled when the connection goes, or a lock or reload withdraws the request.</param>
-    /// <returns>The password, or why none.</returns>
+    /// <returns>That the window waits, the password, or why none.</returns>
     ValueTask<BrowserGenerateReply> GenerateAsync(BrowserGenerateRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken);
 
     /// <summary>Writes a login a page's form held, as the person answered, recorded before the vault is saved.</summary>

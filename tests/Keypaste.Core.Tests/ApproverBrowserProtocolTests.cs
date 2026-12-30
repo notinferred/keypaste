@@ -444,15 +444,15 @@ public sealed class ApproverBrowserProtocolTests
         Assert.True(ApproverProtocol.TryDecode(Sent.Frame(filled), out BrowserCodeReply? decodedFilled));
         Assert.Equal((generate, save, code), (decodedGenerate, decodedSave, decodedCode));
 
-        var chosen = generate with { Settings = "password length=20 lower" };
-        var used = generate with { Used = "g" };
-        var held = generated with { Bits = 120, Limits = "max=16 lower" };
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(chosen), out BrowserGenerateRequest? decodedChosen));
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(used), out BrowserGenerateRequest? decodedUsed));
-        Assert.True(ApproverProtocol.TryDecode(Sent.Frame(held), out BrowserGenerateReply? decodedHeld));
-        Assert.Equal((chosen, used, held), (decodedChosen, decodedUsed, decodedHeld));
-        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(chosen with { Used = "g" }), out BrowserGenerateRequest? _));
-        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(generate with { Settings = new string('a', BrowserGeneratorSettings.LongestText + 1) }), out BrowserGenerateRequest? _));
+        var opens = generate with { Opens = true };
+        var asks = generate with { Window = "w", Left = true };
+        var waits = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Generated = "w" };
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(opens), out BrowserGenerateRequest? decodedOpens));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(asks), out BrowserGenerateRequest? decodedAsks));
+        Assert.True(ApproverProtocol.TryDecode(Sent.Frame(waits), out BrowserGenerateReply? decodedWaits));
+        Assert.Equal((opens, asks, waits), (decodedOpens, decodedAsks, decodedWaits));
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(asks with { Opens = true }), out BrowserGenerateRequest? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(generate with { Left = true }), out BrowserGenerateRequest? _));
         Assert.Equal((generated, written, filled), (decodedGenerated, decodedWritten, decodedFilled));
         Assert.Equal(ApproverMessageKind.BrowserGenerate, ApproverProtocol.KindOf(ApproverProtocol.Encode(generate)));
         Assert.Equal(ApproverMessageKind.BrowserSave, ApproverProtocol.KindOf(ApproverProtocol.Encode(save)));

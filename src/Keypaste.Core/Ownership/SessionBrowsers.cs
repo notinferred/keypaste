@@ -31,7 +31,8 @@ namespace Keypaste.Core.Ownership;
 /// or why not. Null in an owner with no window, which refuses it.
 /// </param>
 /// <param name="showLogin">Brings keypaste forward with one item shown, by its vault's path and its name, answering as <paramref name="show"/> does.</param>
-public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<PairingVault>>? unlocked = null, Func<IReadOnlyList<string>>? locked = null, Func<BrowserShow, string, NewLoginPage, string, CancellationToken, Task<string?>>? show = null, Func<string, EntryName, CancellationToken, Task<string?>>? showLogin = null)
+/// <param name="generate">Opens the generator window for a page, answering as <paramref name="show"/> does.</param>
+public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<PairingVault>>? unlocked = null, Func<IReadOnlyList<string>>? locked = null, Func<BrowserShow, string, NewLoginPage, string, CancellationToken, Task<string?>>? show = null, Func<string, EntryName, CancellationToken, Task<string?>>? showLogin = null, Func<PageGenerator, CancellationToken, Task<string?>>? generate = null)
 {
     private const string _noWindow = "this keypaste has no window to show";
 
@@ -54,18 +55,12 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     /// <summary>The window <see cref="ProposalsPerPairing"/> counts in.</summary>
     public static readonly TimeSpan PairingProposalWindow = TimeSpan.FromHours(1);
 
-    /// <summary>How many passwords one pairing may have generated within <see cref="ProposalWindow"/>, so a flood cannot push the person's own out of the generator history.</summary>
+    /// <summary>How many times one pairing may open the generator window within <see cref="ProposalWindow"/>, so a page cannot keep bringing it up.</summary>
     public const int GenerationsPerPairing = 20;
-
-    /// <summary>How many passwords one pairing may have made and held in memory within <see cref="ProposalWindow"/>; a slider drawn along its length asks for one at each stop.</summary>
-    public const int HeldPerPairing = 300;
 
     /// <summary>How many times one pairing may be told within <see cref="ProposalWindow"/> whether a page's logins have a one-time code, as no line records it (THREATS.md T-59).</summary>
     /// <remarks>The extension asks once for a page that shows a code field and seldom again, so a person's own browsing stays far below it.</remarks>
     public const int HasCodePerPairing = 60;
-
-    /// <summary>How many passwords this process holds in memory for browsers until used; a new one past it lets the oldest go.</summary>
-    internal const int MostHeld = 16;
 
     /// <summary>How long after a login was shown for a browser the next one may be, in all browsers, so none keeps putting keypaste over the app in use.</summary>
     public static readonly TimeSpan ShowsLoginEvery = TimeSpan.FromSeconds(3);
@@ -77,9 +72,9 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     private readonly Dictionary<string, List<DateTimeOffset>> _generations = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Pairing, string Origin), List<(string Id, string Vault, DateTimeOffset At)>> _generated = [];
     private readonly Dictionary<(string Pairing, string Origin), BrowserLastWrite> _lastWrites = [];
-    private readonly List<HeldPassword> _held = [];
+    private readonly HashSet<string> _toldToUpdate = new(StringComparer.Ordinal);
+    private PageGenerator? _page;
     private ITimer? _recentExpiry;
-    private readonly Dictionary<string, List<DateTimeOffset>> _holds = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<DateTimeOffset>> _hasCodes = new(StringComparer.Ordinal);
 
     private readonly ConcurrentDictionary<string, DateTimeOffset> _uses = new(StringComparer.Ordinal);
@@ -89,6 +84,7 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     private readonly Func<IReadOnlyList<string>> _locked = locked ?? (() => []);
     private readonly Func<BrowserShow, string, NewLoginPage, string, CancellationToken, Task<string?>>? _show = show;
     private readonly Func<string, EntryName, CancellationToken, Task<string?>>? _showLogin = showLogin;
+    private readonly Func<PageGenerator, CancellationToken, Task<string?>>? _generate = generate;
     private readonly List<SessionBrowsers> _serving = [];
     private long? _loginShown;
     private readonly Lock _gate = new();
@@ -387,12 +383,6 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     /// <returns>Whether it is within <see cref="GenerationsPerPairing"/>, and was counted.</returns>
     internal bool TryGenerate(string pairing, DateTimeOffset now) => TryCount(_generations, pairing, GenerationsPerPairing, now);
 
-    /// <summary>Counts a password one pairing has had made to hold, or says it is one too many.</summary>
-    /// <param name="pairing">The pairing's name.</param>
-    /// <param name="now">The time now.</param>
-    /// <returns>Whether it is within <see cref="HeldPerPairing"/>, and was counted.</returns>
-    internal bool TryHold(string pairing, DateTimeOffset now) => TryCount(_holds, pairing, HeldPerPairing, now);
-
     /// <summary>Counts an answer to whether a page's logins have a one-time code, or says it is one too many.</summary>
     /// <param name="pairing">The pairing's name.</param>
     /// <param name="now">The time now.</param>
@@ -420,69 +410,75 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
         }
     }
 
-    /// <summary>Holds a password in memory until the page it was made for reports it used, its vault locks, or <see cref="RecentWindow"/> passes.</summary>
-    internal void Hold(HeldPassword held, TimeProvider clock)
+    /// <summary>Opens keypaste's generator window for a page, which takes the window from any page that waited on it.</summary>
+    /// <returns>Null once it is up, or why not.</returns>
+    internal async Task<string?> OpenGeneratorAsync(PageGenerator page, CancellationToken cancellationToken)
+    {
+        PageGenerator? earlier;
+
+        lock (_gate)
+        {
+            (earlier, _page) = (_page, page);
+        }
+
+        earlier?.End(PageGeneratorEnd.Left);
+        var refusal = _generate is null ? _noWindow : await _generate(page, cancellationToken).ConfigureAwait(false);
+
+        if (refusal is not null)
+        {
+            page.End(PageGeneratorEnd.Left);
+        }
+
+        return refusal;
+    }
+
+    /// <summary>The page still waiting on the window by this id, for the pairing and origin that opened it, or null.</summary>
+    internal PageGenerator? Waiting(string pairing, string origin, string id)
     {
         lock (_gate)
         {
-            while (_held.Count >= MostHeld)
-            {
-                _held[0].Value.Dispose();
-                _held.RemoveAt(0);
-            }
-
-            _held.Add(held);
-            ExpireRecent(clock);
+            return _page is { Ended.IsCompleted: false } page && page.Id == id && page.Pairing == pairing && page.Origin == origin ? page : null;
         }
     }
 
-    // Lets go of the held passwords and last writes that are due, and looks again when the oldest left will be.
+    /// <summary>Whether a pairing whose extension is too old for the window has yet to be told so, once while keypaste runs.</summary>
+    internal bool TellsToUpdate(string pairing)
+    {
+        lock (_gate)
+        {
+            return _toldToUpdate.Add(pairing);
+        }
+    }
+
+    // Forgets the last writes that are due, and looks again when the oldest left will be.
     private void ExpireRecent(TimeProvider clock)
     {
         lock (_gate)
         {
             var now = clock.GetUtcNow();
-            LetGo(old => now - old.At >= RecentWindow);
             ForgetWrites((_, write) => now - write.At >= RecentWindow);
             _recentExpiry?.Dispose();
-            _recentExpiry = _held.Count + _lastWrites.Count == 0 ? null
-                : clock.CreateTimer(_ => ExpireRecent(clock), null, _held.Select(old => old.At).Concat(_lastWrites.Values.Select(write => write.At)).Min() + RecentWindow - now, Timeout.InfiniteTimeSpan);
+            _recentExpiry = _lastWrites.Count == 0 ? null
+                : clock.CreateTimer(_ => ExpireRecent(clock), null, _lastWrites.Values.Min(write => write.At) + RecentWindow - now, Timeout.InfiniteTimeSpan);
         }
     }
 
-    /// <summary>Takes a held password back for the pairing and page it was made for, or null; whoever takes it disposes it or holds it again.</summary>
-    internal HeldPassword? TakeHeld(string pairing, string origin, string id, DateTimeOffset now)
-    {
-        lock (_gate)
-        {
-            LetGo(old => now - old.At >= RecentWindow);
-            var found = _held.Find(held => held.Id == id && held.Pairing == pairing && held.Origin == origin);
-
-            if (found is not null)
-            {
-                _held.Remove(found);
-            }
-
-            return found;
-        }
-    }
-
-    /// <summary>Clears every password held for a vault and every write an undo there could take back, as it locks.</summary>
+    /// <summary>Ends a page's wait on a vault and forgets every write an undo there could take back, as it locks.</summary>
     internal void LetGoOf(string vault)
     {
         lock (_gate)
         {
-            LetGo(held => held.Vault == vault);
+            EndPage(page => page.Vault.Key == vault);
             ForgetWrites((_, write) => write.Vault == vault);
         }
     }
 
-    /// <summary>Clears every password held for a pairing, as it is removed.</summary>
+    /// <summary>Ends a pairing's wait on the window and forgets its writes, as it is removed.</summary>
     internal void LetGoOfPairing(string pairing)
     {
         lock (_gate)
         {
-            LetGo(held => held.Pairing == pairing);
+            EndPage(page => page.Pairing == pairing);
             ForgetWrites((of, _) => of == pairing);
         }
     }
@@ -495,12 +491,11 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
         }
     }
 
-    private void LetGo(Predicate<HeldPassword> gone)
+    private void EndPage(Predicate<PageGenerator> gone)
     {
-        foreach (var held in _held.FindAll(gone))
+        if (_page is { } page && gone(page))
         {
-            held.Value.Dispose();
-            _held.Remove(held);
+            page.End(PageGeneratorEnd.Left);
         }
     }
 
@@ -560,19 +555,6 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
 
     private static TimeSpan HoldBack(int refusals) =>
         refusals > 7 ? LongestHoldBack : TimeSpan.FromTicks(Math.Min(FirstHoldBack.Ticks << (refusals - 1), LongestHoldBack.Ticks));
-}
-
-/// <summary>A password made for a page and held in this process's memory until it is used; nothing of it is written before then.</summary>
-/// <param name="Id">The random id the page's extension says it by.</param>
-/// <param name="Pairing">The pairing's name.</param>
-/// <param name="Origin">The page's origin.</param>
-/// <param name="Vault">The identity key of the vault whose history will keep it.</param>
-/// <param name="Source">Where its rules came from, in a log line's words.</param>
-/// <param name="Value">The password.</param>
-/// <param name="At">When it was made.</param>
-internal sealed record HeldPassword(string Id, string Pairing, string Origin, string Vault, string Source, SecretBuffer Value, DateTimeOffset At)
-{
-    public override string ToString() => $"HeldPassword {{ Pairing = {Pairing}, Origin = {Origin} }}";
 }
 
 /// <summary>The last save or update a pairing made on a page, which its undo takes back.</summary>
@@ -1318,23 +1300,19 @@ public sealed class SessionBrowsers : IBrowserRequests
 
     /// <inheritdoc/>
     /// <remarks>
-    /// The recipe comes from <see cref="PagePasswordRules"/>. The password is kept in this vault's generator history, and that
-    /// write recorded with the page's origin, before it leaves; one whose line or save fails is not sent (THREATS.md T-71).
-    /// With settings, the password is instead held in memory, and kept and recorded the same way once a second request says it is used.
-    /// A pairing may have <see cref="OwnerPairings.GenerationsPerPairing"/> generated in <see cref="OwnerPairings.ProposalWindow"/>;
-    /// a request past it is refused unrecorded, so a flood writes no line for each.
+    /// Opening the window releases and records nothing. A page that asks again is told it waits, until the person applied a password, which the
+    /// window kept in the generator history first; that one is recorded with the page's origin and leaves through its <see cref="Release"/>
+    /// (THREATS.md T-71). A pairing may open the window <see cref="OwnerPairings.GenerationsPerPairing"/> times in
+    /// <see cref="OwnerPairings.ProposalWindow"/>; a request past it is refused unrecorded, so a flood writes no line for each.
     /// </remarks>
-    public ValueTask<BrowserGenerateReply> GenerateAsync(BrowserGenerateRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
+    public async ValueTask<BrowserGenerateReply> GenerateAsync(BrowserGenerateRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(browser);
 
-        return ValueTask.FromResult(Generate(request, browser));
-    }
+        var through = (_lifetime, _lifetime.Waiting);
 
-    private BrowserGenerateReply Generate(BrowserGenerateRequest request, BrowserIdentity browser)
-    {
-        if (!TryAdmit(request.Pairing, request.IdentificationKey, browser, out var pairing, out var outcome, out var reason))
+        if (!TryAdmit(request.Pairing, request.IdentificationKey, browser, out var pairing, out var outcome, out var reason, isUse: request.Window is null))
         {
             return new BrowserGenerateReply(outcome, reason);
         }
@@ -1344,181 +1322,108 @@ public sealed class SessionBrowsers : IBrowserRequests
             return new BrowserGenerateReply(BrowserOutcome.Refused, "keypaste generates no password for this page");
         }
 
-        var origin = lookup.Page.ToString();
+        return request.Window is { } window
+            ? Applied(window, request.Left, browser, pairing.Id, lookup.Page.ToString(), through)
+            : await OpenGeneratorAsync(request, lookup.Page, browser, pairing.Id, cancellationToken).ConfigureAwait(false);
+    }
 
-        if (request.Settings is not null)
+    private async ValueTask<BrowserGenerateReply> OpenGeneratorAsync(BrowserGenerateRequest request, WebOrigin page, BrowserIdentity browser, string pairing, CancellationToken cancellationToken)
+    {
+        if (!request.Opens && !_pairings.TellsToUpdate(pairing))
         {
-            return Hold(request, browser, pairing.Id, lookup.Page.Host, origin);
+            return new BrowserGenerateReply(BrowserOutcome.Refused, "keypaste's extension in this browser is too old to make a password");
         }
 
-        if (!_pairings.TryGenerate(pairing.Id, _clock.GetUtcNow()))
+        if (!_pairings.TryGenerate(pairing, _clock.GetUtcNow()))
         {
             return new BrowserGenerateReply(BrowserOutcome.Refused, $"this browser asked for too many passwords; ask again in {Minutes(OwnerPairings.ProposalWindow)}");
         }
 
-        if (request.Used is { } used)
+        if (!PagePasswordRules.TryRead(page.Host, request.PasswordRules, request.MinLength, request.MaxLength, request.Pattern, out var limits, out var error))
         {
-            return Use(used, request, browser, pairing.Id, origin);
-        }
-
-        if (!PagePasswordRules.TryRecipe(lookup.Page.Host, request.PasswordRules, request.MinLength, request.MaxLength, request.Pattern, out var recipe, out var source, out var error))
-        {
-            _recorder.Recorded(ItemLine(browser, pairing.Id, BrowserAct.Generate, null, origin, AuditDecision.Denied, AuditMethod.InvalidRequest, $"no password meets {error}"));
+            _recorder.Recorded(ItemLine(browser, pairing, BrowserAct.Generate, null, page.ToString(), AuditDecision.Denied, AuditMethod.InvalidRequest, $"no password meets {error}"));
             return new BrowserGenerateReply(BrowserOutcome.Refused, $"no password meets {error}");
         }
 
-        using var value = new SecretBuffer();
-        Make(SecretRecipe.For(recipe), value);
-        var (kept, refusal) = Keep(value, browser, pairing.Id, origin, source);
+        // The pairings own it from here, and it clears itself as it ends; CA2000 cannot see that handoff.
+#pragma warning disable CA2000
+        var waiting = new PageGenerator(pairing, browser.Browser, page, _vault, limits, _clock);
+#pragma warning restore CA2000
 
-        if (kept is null)
+        if (!request.Opens)
         {
-            return refusal!;
+            waiting.End(PageGeneratorEnd.Outdated);
         }
 
-        // Its wait begins once it is kept, since keeping it can merge another program's save, which withdraws what waited before.
-        var release = new Release(_lifetime, _lifetime.Waiting);
+        var refusal = await _pairings.OpenGeneratorAsync(waiting, cancellationToken).ConfigureAwait(false);
+
+        // A lock or a pairing's removal ends what waits then, so one that came just before it waited is answered here.
+        if (!_lifetime.IsLive || !_pairings.File.Lists(pairing, browser, request.IdentificationKey))
+        {
+            waiting.End(PageGeneratorEnd.Left);
+            return new BrowserGenerateReply(_lifetime.IsLive ? BrowserOutcome.NotPaired : BrowserOutcome.Locked, _lifetime.IsLive ? "this browser isn't paired" : "the vault is locked");
+        }
+
+        return refusal is null && request.Opens
+            ? new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Generated = waiting.Id }
+            : new BrowserGenerateReply(BrowserOutcome.Refused, refusal ?? "keypaste's extension in this browser is too old to make a password");
+    }
+
+    /// <summary>What the person applied in the window for the page that opened it: nothing yet, the password, or that it waits no more.</summary>
+    private BrowserGenerateReply Applied(string window, bool left, BrowserIdentity browser, string pairing, string origin, (SessionLifetime, CancellationToken) through)
+    {
+        if (_pairings.Waiting(pairing, origin, window) is not { } page)
+        {
+            return new BrowserGenerateReply(BrowserOutcome.Refused, "keypaste's window no longer makes a password for this page");
+        }
+
+        if (left)
+        {
+            page.End(PageGeneratorEnd.Left);
+            return new BrowserGenerateReply(BrowserOutcome.Done, string.Empty);
+        }
+
+        if (page.Ask() is not { } applied)
+        {
+            return new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Generated = page.Id };
+        }
+
+        if (Serving().FirstOrDefault(vault => vault._vault.Key == page.Vault.Key) is not { } owner || owner._unlockedFor(owner._lifetime) is null)
+        {
+            page.End(PageGeneratorEnd.Left);
+            return new BrowserGenerateReply(BrowserOutcome.Locked, "the vault is locked");
+        }
+
+        var release = new Release(owner._lifetime, owner._lifetime.Waiting) { Through = through };
+
+        if (!release.Stands)
+        {
+            page.End(PageGeneratorEnd.Left);
+            var (stop, why) = release.StoppedBefore("the password was filled");
+            return new BrowserGenerateReply(SessionAuthority.BrowserRefusal(stop), why);
+        }
+
+        if (!_recorder.Recorded(owner.ItemLine(browser, pairing, BrowserAct.Generate, null, origin, AuditDecision.Granted, AuditMethod.Prompt, "the person applied it in keypaste's generator")))
+        {
+            page.End(PageGeneratorEnd.Unrecorded);
+            return new BrowserGenerateReply(BrowserOutcome.Refused, RequestRecorder.Unopened);
+        }
+
         release.Recorded(
             _recorder,
-            given: static () => { },
-            unsent: (stop, why) => ItemLine(browser, pairing.Id, BrowserAct.Generate, null, origin, AuditDecision.Denied, stop, why),
-            endsSent: true);
-        return new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = new string(value.Value), Generated = kept, Release = release };
-    }
-
-    /// <summary>Generates a password keypaste would also save, since chance can spell what it refuses, such as <c>%word%</c>. A page whose rules leave hardly anything else gets the last try.</summary>
-    private static void Make(SecretRecipe recipe, SecretBuffer value)
-    {
-        for (var tries = 0; tries == 0 || (tries < 100 && KeePassPlaceholders.StandsForAnotherValue(new string(value.Value))); tries++)
-        {
-            value.Clear();
-            PasswordGenerator.Append(recipe, value);
-        }
-    }
-
-    /// <summary>Makes a password from the person's choices and the site's rules, and holds it unwritten and unrecorded until <see cref="Use"/>.</summary>
-    private BrowserGenerateReply Hold(BrowserGenerateRequest request, BrowserIdentity browser, string pairing, string host, string origin)
-    {
-        var now = _clock.GetUtcNow();
-        var release = new Release(_lifetime, _lifetime.Waiting);
-
-        if (!_pairings.TryHold(pairing, now))
-        {
-            return new BrowserGenerateReply(BrowserOutcome.Refused, $"this browser asked for too many passwords; ask again in {Minutes(OwnerPairings.ProposalWindow)}");
-        }
-
-        if (!BrowserGeneratorSettings.TryParse(request.Settings!, out var settings))
-        {
-            return new BrowserGenerateReply(BrowserOutcome.Refused, "keypaste doesn't know these generator settings");
-        }
-
-        if (!PagePasswordRules.TryRecipe(host, request.PasswordRules, request.MinLength, request.MaxLength, request.Pattern, settings, out var recipe, out var limits, out var source, out var error))
-        {
-            return new BrowserGenerateReply(BrowserOutcome.Refused, $"no password meets {error}");
-        }
-
-        // The pairings own it once held, and dispose it when it is let go; CA2000 cannot see that handoff.
-#pragma warning disable CA2000
-        var held = new HeldPassword(Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)), pairing, origin, _vault.Key, source, new SecretBuffer(), now);
-#pragma warning restore CA2000
-        Make(recipe, held.Value);
-        release.HeldUnrecorded();
-        var reply = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty)
-        {
-            Password = new string(held.Value.Value),
-            Generated = held.Id,
-            Bits = PasswordStrength.EstimateBits(held.Value.Value, recipe),
-            Limits = limits,
-            Release = release,
-        };
-        _pairings.Hold(held, _clock);
-
-        return LetGoOnceOver(this, request, browser) ?? reply;
-    }
-
-    // A lock or a pairing's removal lets go of what is held then, so one that came just before the hold is answered here.
-    private BrowserGenerateReply? LetGoOnceOver(SessionBrowsers owner, BrowserGenerateRequest request, BrowserIdentity browser)
-    {
-        if (!owner._lifetime.IsLive)
-        {
-            _pairings.LetGoOf(owner._vault.Key);
-            return new BrowserGenerateReply(BrowserOutcome.Locked, "the vault is locked");
-        }
-
-        if (!_pairings.File.Lists(request.Pairing, browser, request.IdentificationKey))
-        {
-            _pairings.LetGoOfPairing(request.Pairing);
-            return new BrowserGenerateReply(BrowserOutcome.NotPaired, "this browser isn't paired");
-        }
-
-        return null;
-    }
-
-    /// <summary>Keeps a held password the person applied or copied, in the vault it was made with, before the page gets it.</summary>
-    private BrowserGenerateReply Use(string id, BrowserGenerateRequest request, BrowserIdentity browser, string pairing, string origin)
-    {
-        var held = _pairings.TakeHeld(pairing, origin, id, _clock.GetUtcNow());
-
-        if (held is null)
-        {
-            const string why = "keypaste holds no such password for this page";
-            _recorder.Recorded(ItemLine(browser, pairing, BrowserAct.Generate, null, origin, AuditDecision.Denied, AuditMethod.OutOfScope, why));
-            return new BrowserGenerateReply(BrowserOutcome.Refused, why);
-        }
-
-        if (Serving().FirstOrDefault(vault => vault._vault.Key == held.Vault) is not { } owner || owner._unlockedFor(owner._lifetime) is null)
-        {
-            held.Value.Dispose();
-            return new BrowserGenerateReply(BrowserOutcome.Locked, "the vault is locked");
-        }
-
-        string? kept;
-        BrowserGenerateReply? refusal;
-
-        try
-        {
-            (kept, refusal) = owner.Keep(held.Value, browser, pairing, origin, held.Source);
-        }
-        catch
-        {
-            held.Value.Dispose();
-            throw;
-        }
-
-        if (kept is null)
-        {
-            // Still the password on the person's screen, so pressing again can keep it.
-            _pairings.Hold(held, _clock);
-            return LetGoOnceOver(owner, request, browser) ?? refusal!;
-        }
-
-        held.Value.Dispose();
-        return new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Generated = kept };
-    }
-
-    /// <summary>Keeps a password in this vault's generator history and records it, and remembers it for the page's draft login.</summary>
-    private (string? Kept, BrowserGenerateReply? Refusal) Keep(SecretBuffer value, BrowserIdentity browser, string pairing, string origin, string source)
-    {
-        string? kept = null;
-
-        var written = LoggedWrite.Run(
-            _write,
-            _lifetime,
-            open =>
+            given: () =>
             {
-                kept = open.KeepGeneratedForBrowser(value, pairing);
-                return true;
+                _pairings.Generated(pairing, origin, applied.Kept, page.Vault.Key, _clock.GetUtcNow());
+                page.End(PageGeneratorEnd.Given);
+                _narrate?.Invoke($"filled a generated password on {origin} for {pairing}");
             },
-            () => _recorder.Recorded(ItemLine(browser, pairing, BrowserAct.Generate, null, origin, AuditDecision.Granted, AuditMethod.Answered, $"generated a password from {source}, kept in the generator history")));
-
-        if (!written.Made || kept is null)
-        {
-            return (null, new BrowserGenerateReply(BrowserOutcome.Refused, written.Unrecorded ? LoggedWrite.Unrecorded : $"the generator history was not saved: {written.SaveReason}"));
-        }
-
-        _pairings.Generated(pairing, origin, kept, _vault.Key, _clock.GetUtcNow());
-        _narrate?.Invoke($"generated a password on {origin} for {pairing}");
-        return (kept, null);
+            unsent: (stop, why) =>
+            {
+                page.End(PageGeneratorEnd.Left);
+                return owner.ItemLine(browser, pairing, BrowserAct.Generate, null, origin, AuditDecision.Denied, stop, why);
+            },
+            endsSent: true);
+        return new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = applied.Value, Generated = applied.Kept, Release = release };
     }
 
     /// <inheritdoc/>

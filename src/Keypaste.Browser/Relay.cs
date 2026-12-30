@@ -2,7 +2,6 @@ using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
-using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ipc;
@@ -524,21 +523,17 @@ internal sealed class Relay : IAsyncDisposable
     }
 
     /// <summary>
-    /// Asks for a new password at the person's click, sending the owner the tab's page and the field's <c>passwordrules</c>,
-    /// <c>minlength</c>, <c>maxlength</c> and <c>pattern</c>, which keypaste's extension adds to KeePassXC's message as strings;
-    /// answered with KeePassXC's <c>password</c> and keypaste's <c>generated</c>, the history's id a draft names.
+    /// Asks the owner to open its generator window at the person's click, with <c>settings</c> <c>window</c>, sending the tab's page and the
+    /// field's <c>passwordrules</c>, <c>minlength</c>, <c>maxlength</c> and <c>pattern</c>, each a string; answered with the id the window's
+    /// request goes by as <c>window</c>. A later message naming that <c>window</c> is answered with it again while the person has applied
+    /// nothing, then once with KeePassXC's <c>password</c> and keypaste's <c>generated</c>, the history's id a draft names; with <c>left</c>
+    /// the page waits no more. Anything else is an extension that made passwords in the page, which the owner tells the person to update.
     /// </summary>
     private async Task<byte[]> GeneratePasswordAsync(Dictionary<string, string> inner, byte[] replyNonce, bool knock, string? requestId, CancellationToken stop)
     {
-        if (!TryLength(inner, "minlength", out var minimum) || !TryLength(inner, "maxlength", out var maximum))
-        {
-            return Error(GeneratePassword, ExtensionError.ActionCancelledOrDenied, requestId);
-        }
+        var window = inner.GetValueOrDefault("window");
 
-        var settings = inner.GetValueOrDefault("settings");
-        var used = inner.GetValueOrDefault("used");
-
-        if ((settings is not null && used is not null) || settings?.Length > BrowserGeneratorSettings.LongestText || used?.Length > AttachClient.MaximumLength)
+        if (!TryLength(inner, "minlength", out var minimum) || !TryLength(inner, "maxlength", out var maximum) || window is { Length: 0 or > AttachClient.MaximumLength })
         {
             return Error(GeneratePassword, ExtensionError.ActionCancelledOrDenied, requestId);
         }
@@ -550,21 +545,15 @@ internal sealed class Relay : IAsyncDisposable
             return refusal!;
         }
 
-        // Asked of the owner this page was just checked with: one that doesn't know them would make a password the person didn't ask for,
-        // or a second one where one was used.
-        if ((settings is not null || used is not null) && !Decides(BrowserFeatures.Generator))
-        {
-            return Error(GeneratePassword, ExtensionError.ActionCancelledOrDenied, requestId);
-        }
-
         var request = new BrowserGenerateRequest(page.Paired.Id, page.Paired.Key, page.Url)
         {
             PasswordRules = inner.GetValueOrDefault("passwordrules") ?? string.Empty,
             MinLength = minimum,
             MaxLength = maximum,
             Pattern = inner.GetValueOrDefault("pattern") ?? string.Empty,
-            Settings = settings,
-            Used = used,
+            Window = window,
+            Left = window is not null && inner.GetValueOrDefault("left") == True,
+            Opens = window is null && inner.GetValueOrDefault("settings") == "window",
             Vault = VaultPath,
             Session = page.Session,
         };
@@ -575,25 +564,20 @@ internal sealed class Relay : IAsyncDisposable
             return Error(GeneratePassword, ExtensionError.ActionCancelledOrDenied, requestId);
         }
 
+        if (request.Opens)
+        {
+            _link?.PassForeground(_options.PassForeground);
+        }
+
         var reply = await ExchangeAsync((link, token) => link.GenerateAsync(request, token), stop).ConfigureAwait(false);
 
         return reply switch
         {
+            { Outcome: BrowserOutcome.Done, Password.Length: 0 } => Sealed(GeneratePassword, replyNonce, writer => writer.WriteString("window", reply.Generated)),
             { Outcome: BrowserOutcome.Done } => Sealed(GeneratePassword, replyNonce, writer =>
             {
                 writer.WriteString("password", reply.Password);
                 writer.WriteString("generated", reply.Generated);
-
-                // As strings, since a message's members are read as strings on both sides.
-                if (reply.Bits is { } bits)
-                {
-                    writer.WriteString("bits", bits.ToString(CultureInfo.InvariantCulture));
-                }
-
-                if (reply.Limits is { Length: > 0 } limits)
-                {
-                    writer.WriteString("limits", limits);
-                }
             }),
             _ => Refusal(GeneratePassword, reply?.Outcome, requestId),
         };

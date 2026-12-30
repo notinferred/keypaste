@@ -615,6 +615,22 @@ public static class PasswordGenerator
         recipe.Append(buffer);
     }
 
+    /// <summary>Appends a secret keypaste would also save from a page, since chance can spell what it refuses, such as <c>%word%</c>. A recipe that leaves hardly anything else gets the last try.</summary>
+    /// <param name="recipe">What to generate.</param>
+    /// <param name="buffer">The buffer, which holds this secret alone afterwards.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="buffer"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The recipe is invalid.</exception>
+    public static void Make(SecretRecipe recipe, SecretBuffer buffer)
+    {
+        ArgumentNullException.ThrowIfNull(buffer);
+
+        for (var tries = 0; tries == 0 || (tries < 100 && KeePassPlaceholders.StandsForAnotherValue(new string(buffer.Value))); tries++)
+        {
+            buffer.Clear();
+            Append(recipe, buffer);
+        }
+    }
+
     /// <summary>Every character of one class, before any exclusion.</summary>
     internal static string SourceOf(PasswordAlphabet single) => single switch
     {

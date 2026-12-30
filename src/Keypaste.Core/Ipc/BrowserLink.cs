@@ -130,7 +130,17 @@ public sealed class BrowserLink : IAsyncDisposable
         return Reply(await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false));
     }
 
-    /// <summary>Asks the owner for a new password at the person's click.</summary>
+    /// <summary>Lets the owner come in front with a window the person just asked for, as <see cref="ForegroundRight"/> does.</summary>
+    /// <param name="pass">Passes the right to whoever is at the other end.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="pass"/> is null.</exception>
+    public void PassForeground(Action<NamedPipeClientStream> pass)
+    {
+        ArgumentNullException.ThrowIfNull(pass);
+
+        pass(_pipe);
+    }
+
+    /// <summary>Asks the owner to open its generator window at the person's click, or what the person applied there.</summary>
     /// <param name="request">The pairing, its key, the page and its field's rules, and the attachment it is made under.</param>
     /// <param name="cancellationToken">Cancels the exchange, which spends the link.</param>
     /// <returns>The reply, or null when the owner could not be reached or understood.</returns>
