@@ -85,8 +85,8 @@ internal sealed class AccessRows
     /// <summary>Every action.</summary>
     internal static AccessActions Every { get; } = Enum.GetValues<AccessActions>().Aggregate((all, one) => all | one);
 
-    /// <summary>The actions a page compares: all but making and replacing secrets, which no row shows and no agent can do.</summary>
-    internal static AccessActions Shown { get; } = Every & ~(AccessActions.Make | AccessActions.Replace);
+    /// <summary>The actions a page compares: all but making and replacing secrets and sending web requests, which no row shows and no agent can do.</summary>
+    internal static AccessActions Shown { get; } = Every & ~(AccessActions.Make | AccessActions.Replace | AccessActions.WebRequests);
 
     /// <summary>What the page tries.</summary>
     internal IReadOnlyList<AccessSpot> Spots { get; }
@@ -166,7 +166,8 @@ internal sealed class AccessRows
 
     private bool IsMine(AccessSentence sentence) => sentence.Who == _who || (_isAlone && sentence.Who == Who.AllAgents);
 
-    private static IEnumerable<AccessActions> SinglesOf(AccessActions actions) => Enum.GetValues<AccessActions>().Where(action => int.PopCount((int)action) == 1 && actions.HasFlag(action));
+    // Using keys is shown by what commands get.
+    private static IEnumerable<AccessActions> SinglesOf(AccessActions actions) => Enum.GetValues<AccessActions>().Where(action => int.PopCount((int)action) == 1 && action != AccessActions.WebRequests && actions.HasFlag(action));
 
     private AccessRequest Request(LinkedAccess access, AccessSpot spot, AccessActions action, RuledType kind) => spot.Item is { } item
         ? access.Request(_who, action, item, spot.Field, kind)!
@@ -240,7 +241,7 @@ internal sealed class AccessRows
     private Scope General(string name, AccessActions actions, AccessPlace place, params RuledType[] kinds) => new([new Word(name)], actions, place, kinds)
     {
         IsGeneral = true,
-        By = Holding(Said.Where(sentence => IsMine(sentence) && (sentence.Actions & actions) != 0 && IsSame(sentence.Place, place) && (sentence.Kind is { } kind ? kinds.Contains(kind) : kinds.Length == 0))),
+        By = Holding(Said.Where(sentence => IsMine(sentence) && Speaks(sentence, actions) && IsSame(sentence.Place, place) && (sentence.Kind is { } kind ? kinds.Contains(kind) : kinds.Length == 0))),
     };
 
     // What is said of a place and a kind, one row for all that is: an agent's own holds over all agents', and one with an end over a lasting one.
@@ -263,19 +264,9 @@ internal sealed class AccessRows
             }
         }
 
-        foreach (var group in groups)
+        foreach (var by in groups.Select(Holding).OfType<AccessSentence>().Where(by => withWide || !IsShownWide(by, about)))
         {
-            var parts = SinglesOf(about).Select(action => (Action: action, By: Holding(group.Where(sentence => sentence.Actions.HasFlag(action))))).Where(part => part.By is not null).ToList();
-            var isWhole = parts.Count == SinglesOf(about).Count() && parts.TrueForAll(part => (part.By!.Answer, part.By.End, part.By.Who) == (parts[0].By!.Answer, parts[0].By!.End, parts[0].By!.Who));
-
-            foreach (var (actions, by) in isWhole ? [(about, parts[0].By!)] : parts.Select(part => (part.Action, part.By!)))
-            {
-                if (withWide || !isWhole || !IsShownWide(by, about))
-                {
-                    var place = Named(by);
-                    yield return new Scope(isWhole ? place : [new Word(actions == AccessActions.Commands ? "Run commands" : "Send web requests"), .. IsWide(by.Place) && by is { Kind: null, Place.Stages: null } ? [] : InPlace(by.Place, place)], actions, by.Place, by.Kind is { } kind ? [kind] : []) { By = by };
-                }
-            }
+            yield return new Scope(Named(by), about, by.Place, by.Kind is { } kind ? [kind] : []) { By = by };
         }
     }
 
@@ -284,7 +275,7 @@ internal sealed class AccessRows
 
     // Making that a sentence allows or refuses along with using is what the row for using says.
     private static bool Speaks(AccessSentence sentence, AccessActions about) =>
-        (sentence.Actions & about) != 0 && (about != AccessActions.Make || (sentence.Actions & AccessActions.Use) == 0);
+        SinglesOf(sentence.Actions & about).Any() && (about != AccessActions.Make || (sentence.Actions & AccessActions.Use) == 0);
 
     // The rows there always are say it.
     private static bool IsShownWide(AccessSentence sentence, AccessActions about) => IsWide(sentence.Place) && (sentence, about) switch
@@ -326,11 +317,11 @@ internal sealed class AccessRows
             return row;
         }
 
-        // A never for one place says it there, and so does any answer for a group of fields. Then what decides both ways of using a key stands for the row before what decides one.
+        // A never for one place says it there, and so does any answer for a group of fields.
         var open = its.FindAll(probe => !rows.Exists(other => other is { IsOwn: true, Kinds.Count: 0 } && (other.Answer == AccessRule.Block || other.Place.Fields is not null) && Rank(other.Place) > Rank(row.Place) && Covers(other, probe, other.Answer == AccessRule.Block)));
         // What nothing is said of stands for it before a project, an item or a kind something is.
         var plain = Narrowed(Narrowed(open, probe => probe.Kind == _rest), probe => probe.Spot is { Project: null, Item: null, Folder: null });
-        var first = plain.Find(probe => ByOf(row, probe) is not { } by || by.Actions.HasFlag(row.Actions)) ?? plain.FirstOrDefault() ?? its[0];
+        var first = plain.FirstOrDefault() ?? its[0];
         var answer = row.IsOwn && its.Exists(probe => AnswerOf(row, probe) == row.Answer) ? row.Answer
             : row.IsGeneral ? AnswerOf(row, first)
             : LinkedAccess.Strictest(its.Select(probe => DecidedOf(row, probe))).Answer;
@@ -376,17 +367,15 @@ internal sealed class AccessRows
         // Adding and changing has no row for what has to be named, so a yes says it leaves that out.
         var namesAll = row.Answer == AccessRule.Block || (row.Answer == AccessRule.Allow && row.Kinds.Count == 0 && (row.Actions & (AccessActions.Use | AccessActions.Read)) == 0);
         var isPrivateKeysAsking = row is { IsGeneral: true, Actions: AccessActions.Use, Kinds.Count: > 0, Answer: AccessRule.Ask };
-        // A row for one way of using keys isn't answered by one for both, which says nothing of that way, and one that says all environments names each that differs.
+        // One that says all environments names each that differs.
         var isProject = row.Place is { Stage: null, Item: null, Folder: null } && (row.Place.Project ?? row.Place.Names?.Project) is not null;
-        List<AccessRow> alike = [.. rows.Where(other => (other.Actions == row.Actions || !other.Actions.HasFlag(row.Actions)) && !(isProject && other.Place.Stage is not null))];
+        List<AccessRow> alike = [.. rows.Where(other => !(isProject && other.Place.Stage is not null))];
         List<AccessProbe> its = [.. probes.Where(probe => IsOf(row, alike, probe, namesAll) && !IsSaid(probe))];
         var others = its.Where(probe => AnswerOf(row, probe) != row.Answer).ToHashSet();
         List<string> names = [];
 
         Whole(its.GroupBy(probe => probe.Kind).ToList(), KindOf);
         Whole(its.GroupBy(probe => probe.Spot.Part, StringComparer.Ordinal).ToList(), part => part);
-        Whole(its.GroupBy(probe => probe.Action).ToList(), WayOf);
-        Whole(its.GroupBy(probe => (probe.Action, probe.Spot.Part)).ToList(), one => one.Part.Length > 0 ? $"{WayOf(one.Action)} for {one.Part}" : string.Empty);
 
         if (row.IsWide)
         {
@@ -396,7 +385,7 @@ internal sealed class AccessRows
 
         Whole(its.GroupBy(probe => probe.Spot.Whole).ToList(), NameOfSpot, isSplit: true);
         Whole(its.GroupBy(probe => probe.Spot).ToList(), spot => spot.Part.Length > 0 ? $"{spot.Part} in {NameOfSpot(spot)}" : NameOfSpot(spot), isSplit: true);
-        names.AddRange(others.GroupBy(probe => (probe.Spot, probe.Kind)).Select(left => NameOfLeft(left.Key.Spot, left.Key.Kind, [.. left.Select(probe => probe.Action).Distinct()])));
+        names.AddRange(others.GroupBy(probe => (probe.Spot, probe.Kind)).Select(left => NameOfLeft(left.Key.Spot, left.Key.Kind)));
         return [.. names.Distinct(StringComparer.Ordinal)];
 
         // Each group that gets another answer throughout is named once and left out of what follows.
@@ -413,28 +402,21 @@ internal sealed class AccessRows
         // A kind nothing is said of was tried for all of those, so its own name would say too little.
         string KindOf(RuledType kind) => kind == _rest ? "other kinds of value" : kind.Shown;
 
-        static string WayOf(AccessActions action) => action == AccessActions.Commands ? "commands" : "web requests";
-
-        string NameOfLeft(AccessSpot spot, RuledType kind, AccessActions[] ways)
+        string NameOfLeft(AccessSpot spot, RuledType kind)
         {
             var what = (kind == _rest, spot.Part) switch { (true, var part) => part, (false, "") => KindOf(kind), (false, var part) => $"{KindOf(kind)} among {part}" };
-            var way = ways.Length == 1 && ways[0] != row.Actions ? WayOf(ways[0]) : string.Empty;
-            var named = way.Length > 0 && what.Length > 0 ? $"{way} for {what}" : way + what;
-            return named.Length > 0 ? $"{named} in {NameOfSpot(spot)}" : NameOfSpot(spot);
+            return what.Length > 0 ? $"{what} in {NameOfSpot(spot)}" : NameOfSpot(spot);
         }
 
         string NameOfSpot(AccessSpot spot) => spot.Project is { } project && row.IsWide ? $"{ShownName.Of(project)} {spot.Name}" : spot.Name;
 
-        bool IsNeverForSome(AccessRow other) => other.Answer == AccessRule.Block && other.Actions != row.Actions;
-
-        // A row about something narrower says it already, and beside a row that asks so does a Never for one way of using keys. A Never for a group
-        // of fields reaches into every place, where it can leave nothing to ask about, so each row it cuts into names it too. Private keys that ask
-        // leave every Never to its own row, since naming those fields here would read as if private keys were passwords.
+        // A row about something narrower says it already. A Never for a group of fields reaches into every place, where it can leave nothing to
+        // ask about, so each row it cuts into names it too. Private keys that ask leave every Never to its own row, since naming those fields here would read as if private keys were passwords.
         bool IsSaid(AccessProbe probe) => alike.Exists(other => other.Key != row.Key
             && ((isPrivateKeysAsking && other.Answer == AccessRule.Block)
                 || (other is not { Answer: AccessRule.Block, Place.Fields: not null }
-                    && ((Rank(other.Place) > Rank(row.Place) && (row.Kinds.Count == 0 || other.Kinds.Count > 0)) || (row.Answer == AccessRule.Ask && IsNeverForSome(other)))))
-            && other.Actions.HasFlag(probe.Action) && IsOf(other, rows, probe, other.Answer == AccessRule.Block) && other.Answer == AnswerOf(row, probe));
+                    && Rank(other.Place) > Rank(row.Place) && (row.Kinds.Count == 0 || other.Kinds.Count > 0)))
+            && IsOf(other, rows, probe, other.Answer == AccessRule.Block) && other.Answer == AnswerOf(row, probe));
     }
 
     private static int Rank(AccessPlace place) => place switch

@@ -99,7 +99,7 @@ public static class YesWords
             return AskWords.Names([.. terms.Sentences.Select(sentence => NameOf(ask, sentence.Place))], AskWords.LineLength);
         }
 
-        return ask.Lasting is AccessActions.Use or AccessActions.Read && terms.Yes.Size == YesSize.Environment ? [.. Places(terms), new Word(" keys")] : Places(terms);
+        return ask.Lasting is AccessActions.Commands or AccessActions.Read && terms.Yes.Size == YesSize.Environment ? [.. Places(terms), new Word(" keys")] : Places(terms);
     }
 
     // A yes for two environments writes a sentence for each and names both.

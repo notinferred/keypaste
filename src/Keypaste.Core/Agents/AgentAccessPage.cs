@@ -94,7 +94,7 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
         };
 
         var privateKeys = rows.Single(row => row is { IsGeneral: true, Kinds.Count: > 0 });
-        var wide = access.Sentences.Access.Where(sentence => IsMine(sentence) && sentence.Kind is null && AccessRows.IsWide(sentence.Place) && sentence.Place.Vault == access.Vault && (sentence.Actions & AccessActions.Use) == AccessActions.Use).ToList();
+        var wide = access.Sentences.Access.Where(sentence => IsMine(sentence) && sentence.Kind is null && AccessRows.IsWide(sentence.Place) && sentence.Place.Vault == access.Vault && (sentence.Actions & AccessActions.Commands) != 0).ToList();
 
         return Best(access, before, from writer in Writers from way in ways from written in Both(writer, way) select written, IsNamed, IsNamed, when == WhenItAsks.Never ? AccessRule.Allow : AccessRule.Ask,
             after => new AgentAccessPage(new Fixed(reader, after), who, isAlone, now, itemName).When() == when);
@@ -112,9 +112,9 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
 
             // An agent's own answer stands before all agents', so theirs for private keys is given to it as well.
             var given = isKept && by != Who.AllAgents && privateKeys.Answer == AccessRule.Allow
-                ? privateKeys.Kinds.Aggregate(cleared, (kept, kind) => reader.Read(kept).With(new AccessSentence(AccessStatement.NewId(), by, AccessActions.Use, privateKeys.Place, kind, AccessRule.Allow) { End = privateKeys.End }))
+                ? privateKeys.Kinds.Aggregate(cleared, (kept, kind) => reader.Read(kept).With(new AccessSentence(AccessStatement.NewId(), by, Meant(AccessActions.Use, AccessRule.Allow), privateKeys.Place, kind, AccessRule.Allow) { End = privateKeys.End }))
                 : cleared;
-            return way.Aggregate(given, (kept, one) => reader.Read(kept).With(new AccessSentence(AccessStatement.NewId(), by, one.Actions, one.Place, null, one.Answer)));
+            return way.Aggregate(given, (kept, one) => reader.Read(kept).With(new AccessSentence(AccessStatement.NewId(), by, Meant(one.Actions, one.Answer), one.Place, null, one.Answer)));
         }
 
         // A never refuses private keys and the like too, and an ask holds them back. This choice says nothing of them, so it stays for those.
@@ -305,7 +305,7 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
         }
 
         AccessSentences Say(Who by, AccessSentences cleared) => (row.Kinds.Count == 0 ? [null] : row.Kinds.Cast<RuledType?>())
-            .Aggregate(cleared, (sentences, kind) => reader.Read(sentences).With(new AccessSentence(AccessStatement.NewId(), by, row.Actions, row.Place, kind, answer) { End = end }));
+            .Aggregate(cleared, (sentences, kind) => reader.Read(sentences).With(new AccessSentence(AccessStatement.NewId(), by, Meant(row.Actions, answer), row.Place, kind, answer) { End = end }));
 
         // An agent's own answer beats all agents' for anything inside it, so what each more exact row says there is given to it as well.
         AccessSentences Kept(AccessSentences written)
@@ -313,7 +313,7 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
             var after = RowsOf(reader.Read(written), before.Spots).Probes(row.Actions, before);
             var lost = before.Probes(row.Actions).Where((probe, index) => probe.Now.Answer != after[index].Now.Answer && !IsNamed(probe)).ToList();
             return others.Where(other => other.IsOwn && lost.Exists(probe => before.IsMoreExact(other, row, probe)))
-                .SelectMany(other => (other.Kinds.Count == 0 ? [null] : other.Kinds.Cast<RuledType?>()).Select(kind => new AccessSentence(AccessStatement.NewId(), who, other.Actions, other.Place, kind, other.Answer) { End = other.End }))
+                .SelectMany(other => (other.Kinds.Count == 0 ? [null] : other.Kinds.Cast<RuledType?>()).Select(kind => new AccessSentence(AccessStatement.NewId(), who, Meant(other.Actions, other.Answer), other.Place, kind, other.Answer) { End = other.End }))
                 .Aggregate(written, (sentences, sentence) => reader.Read(sentences).With(sentence));
         }
     }
@@ -375,6 +375,9 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
                 .Where(sentence => sentence.Actions != AccessActions.None),
         ],
     };
+
+    // A yes to use keys is for commands alone, the only way there is; what asks or refuses is meant for any way.
+    private static AccessActions Meant(AccessActions actions, AccessRule answer) => answer == AccessRule.Allow ? actions & ~AccessActions.WebRequests : actions;
 
     private bool IsMine(AccessSentence sentence) =>
         !sentence.IsDefault && !sentence.HasEnded && sentence.End?.HasPassed(now) != true && IsHere(sentence.Place) && (sentence.Who == who || (isAlone && sentence.Who == Who.AllAgents));

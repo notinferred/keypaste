@@ -158,7 +158,8 @@ public sealed class AgentYesTests : IDisposable
     private static string Labels(AccessActions action) => action switch
     {
         AccessActions.Read => "Read values",
-        AccessActions.Commands or AccessActions.WebRequests => "Use",
+        AccessActions.Commands => "Use",
+        AccessActions.WebRequests => "Send web requests",
         AccessActions.Save => "Save keys it was given",
         AccessActions.Edit => "Move to Trash",
         AccessActions.Replace => "Replace secrets",

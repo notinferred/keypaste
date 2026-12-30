@@ -95,7 +95,7 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
     private static readonly RuledType[] _privateKeys = [new(FieldType.PrivateKey), new(FieldType.Passkey)];
 
     /// <summary>Whether it can cover private keys and passkeys, a switch of its own.</summary>
-    public bool OffersPrivateKeys => Yes.Size == YesSize.Sight && Yes.Ask.Lasting == AccessActions.Use;
+    public bool OffersPrivateKeys => Yes.Size == YesSize.Sight && Yes.Ask.Lasting == AccessActions.Commands;
 
     /// <summary>Works out what a yes comes to.</summary>
     /// <param name="yes">The yes.</param>
@@ -131,7 +131,7 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
             new(AccessStatement.NewId(), yes.ForAllAgents ? Who.AllAgents : ask.Who, actions, place, kind, AccessRule.Allow) { End = yes.Until };
 
         AccessRule AnswerAt(LinkedAccess access, AskedPlace place, AccessActions action) =>
-            access.RequestForNewItem(ask.Who, action == AccessActions.Use ? AccessActions.Commands : action, RequestSubject.OfField("password"), new RuledType(FieldType.Secret), place.Tags, []).Decide(now).Answer;
+            access.RequestForNewItem(ask.Who, action, RequestSubject.OfField("password"), new RuledType(FieldType.Secret), place.Tags, []).Decide(now).Answer;
     }
 
     /// <summary>What decides once these sentences are kept.</summary>

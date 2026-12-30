@@ -70,7 +70,7 @@ public sealed class AgentAccessPageTests : IDisposable
     [Fact]
     public void Each_row_names_the_fields_a_never_on_the_page_takes_from_it()
     {
-        Convert(new EarlierRule(null, EarlierCategory.Variable, AccessRule.Block), new EarlierRule(null, EarlierCategory.Password, AccessRule.Block));
+        ConvertFor(canRun: true, new EarlierRule(null, EarlierCategory.Variable, AccessRule.Block), new EarlierRule(null, EarlierCategory.Password, AccessRule.Block));
 
         Assert.Equal(
             ["Development: Asks once, except passwords and project keys", "Production: Asks once, except passwords and project keys", "Everything else: Asks, except passwords"],
@@ -469,7 +469,7 @@ public sealed class AgentAccessPageTests : IDisposable
     public void Every_never_carried_over_has_a_row_and_is_lifted_there(bool isAlone)
     {
         _vault.Keep(Page(isAlone: isAlone).See(SeenChoice.Everything)(_vault.Current));
-        Convert([.. Enum.GetValues<EarlierCategory>().Select(category => new EarlierRule(isAlone ? null : _claude.Name, category, AccessRule.Block))]);
+        ConvertFor(canRun: true, [.. Enum.GetValues<EarlierCategory>().Select(category => new EarlierRule(isAlone ? null : _claude.Name, category, AccessRule.Block))]);
         string[] groups = ["Passwords", "Custom fields", "Project keys", "Card fields", "Identity fields"];
         Assert.Equal(groups.Select(name => $"{name}: Never"), Given(AccessActions.Use).Take(5).Select(Line));
         Assert.Equal("Development: Asks once", Line(Page(isAlone: isAlone).CanUse().Single(row => Word.Join(row.Name) == "Development")));
@@ -484,7 +484,7 @@ public sealed class AgentAccessPageTests : IDisposable
             }
         }
 
-        Assert.All(Decisions().Where(one => one.Key.Action is AccessActions.Commands or AccessActions.WebRequests), one => Assert.Equal(AccessRule.Ask, one.Value));
+        Assert.All(Decisions().Where(one => one.Key.Action == AccessActions.Commands), one => Assert.Equal(AccessRule.Ask, one.Value));
 
         List<AccessRow> Given(AccessActions action) => [.. (action == AccessActions.Use ? Page(isAlone: isAlone).CanUse() : Page(isAlone: isAlone).Doing(action)).Where(row => row.IsOwn && row.Answer == AccessRule.Block)];
     }
@@ -493,8 +493,8 @@ public sealed class AgentAccessPageTests : IDisposable
     public void An_agents_own_never_for_a_group_of_fields_is_named_on_its_page()
     {
         Convert(new EarlierRule(_claude.Name, EarlierCategory.Password, AccessRule.Block));
-        Assert.Equal(["Passwords: Never", "Run commands: Never", "Read values into the conversation for passwords: Never"], Page(isAlone: false).Overrides().Select(Line).Take(3));
-        Assert.Equal(WhenItAsks.PerProject, Page(isAlone: false).When());
+        Assert.Equal(["Passwords: Never", "Everything: Never", "Read values into the conversation for passwords: Never"], Page(isAlone: false).Overrides().Select(Line).Take(3));
+        Assert.Equal(WhenItAsks.Picked, Page(isAlone: false).When());
     }
 
     /// <summary>The Never rows say what they hold back, so the row for private keys repeats it only once those are allowed.</summary>
@@ -510,18 +510,26 @@ public sealed class AgentAccessPageTests : IDisposable
         Assert.Equal((AccessRule.Allow, "except passwords and card fields"), (Page().CanUse()[^1].Answer, Page().CanUse()[^1].Except));
     }
 
-    /// <summary>A row that asks leaves a Never for commands to its own row, and one that says never names the way that is allowed.</summary>
-    [Fact]
-    public void A_never_for_commands_is_not_said_again_by_rows_that_ask()
+    /// <summary>A yes from a page is for commands alone, and what it asks or refuses is for a web request too, which no row speaks of.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_yes_to_use_keys_is_for_commands_and_an_ask_or_never_for_any_way(bool isAlone)
     {
-        Say(_claude, AccessActions.Commands, AccessPlace.Everywhere, null, AccessRule.Block);
-        Assert.Contains("Run commands: Never", Page().CanUse().Select(Line));
-        Assert.All(Page().CanUse(), row => Assert.Equal(string.Empty, row.Except));
+        _vault.Keep(Page(isAlone: isAlone).See(SeenChoice.Everything)(_vault.Current));
+        _vault.Keep(Page(isAlone: isAlone).Ask(WhenItAsks.Never)(_vault.Current));
+        _vault.Keep(Page(isAlone: isAlone).Answer(Page(isAlone: isAlone).CanUse()[^1], AccessRule.Allow, null)(_vault.Current));
+        _vault.Keep(Page(isAlone: isAlone).Add(In("dev"), AccessRule.Allow, null)(_vault.Current));
+        _vault.Keep(Page(isAlone: isAlone).Add(In("production"), AccessRule.Block, null)(_vault.Current));
 
-        _vault.Keep(Page().See(SeenChoice.Everything)(_vault.Current));
-        Say(_claude, AccessActions.WebRequests, AccessPlace.Everywhere, new RuledType(FieldType.PrivateKey), AccessRule.Allow);
-        Say(_claude, AccessActions.WebRequests, AccessPlace.Everywhere, new RuledType(FieldType.Passkey), AccessRule.Allow);
-        Assert.Equal((AccessRule.Block, "except web requests"), (Page().CanUse()[^1].Answer, Page().CanUse()[^1].Except));
+        var said = _vault.Current.Sentences.Access.Where(sentence => !sentence.IsDefault).ToList();
+        Assert.All(said, sentence => Assert.Equal(sentence.Answer == AccessRule.Allow ? AccessActions.Commands : AccessActions.Use, sentence.Actions));
+        Assert.Equal((4, 1), (said.Count(sentence => sentence.Answer == AccessRule.Allow), said.Count(sentence => sentence.Answer == AccessRule.Block)));
+        Assert.Equal(WhenItAsks.Never, Page(isAlone: isAlone).When());
+        Assert.All(Page(isAlone: isAlone).CanUse().Where(row => row.Answer == AccessRule.Allow), row => Assert.DoesNotContain("web", row.Except, StringComparison.Ordinal));
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), (Web("dev"), Web("production")));
+
+        AccessRule Web(string environment) => Request(_claude, Spots.Single(spot => spot.Name == environment), AccessActions.WebRequests, new RuledType(FieldType.Secret)).Decide(_now).Answer;
     }
 
     [Theory]
@@ -753,7 +761,7 @@ public sealed class AgentAccessPageTests : IDisposable
     // Making and replacing secrets are left out: no row shows them, no agent can do either, and a request for one asks at most.
     private Dictionary<Probe, AccessRule> Decisions(Who? who = null) => (
         from at in Spots
-        from action in new[] { AccessActions.Commands, AccessActions.WebRequests, AccessActions.Read }.Concat(AgentAccessPage.Changes)
+        from action in new[] { AccessActions.Commands, AccessActions.Read }.Concat(AgentAccessPage.Changes)
         from kind in new[] { FieldType.Secret, FieldType.Text, FieldType.PrivateKey, FieldType.Passkey }
         select (Probe: new Probe(at.Name, action, kind), Request(who ?? _claude, at, action, new RuledType(kind)).Decide(_now).Answer))
         .ToDictionary(one => one.Probe, one => one.Answer);
@@ -807,19 +815,19 @@ public sealed class AgentAccessPageTests : IDisposable
     private bool Covers(AccessRow row, Probe probe) =>
         Names(row, probe) && (row.Kinds.Count > 0 || row.Answer == AccessRule.Block || probe.Kind is not (FieldType.PrivateKey or FieldType.Passkey));
 
-    // A row for something narrower: a place inside the other's, or a kind of value or one way of using it there. One nobody gave takes nothing from one that was.
+    // A row for something narrower: a place inside the other's, or a kind of value there. One nobody gave takes nothing from one that was.
     private static bool IsMoreExact(AccessRow row, AccessRow other)
     {
         var isPlace = IsInside(row.Place, other.Place);
         var isSame = Rank(row.Place) == Rank(other.Place) && row.Place.Fields == other.Place.Fields;
         var isKind = other.Kinds.Count == 0 && row.Kinds.Count > 0;
         return row.Key != other.Key && (row.IsOwn || !other.IsOwn) && (isPlace || isSame) && (other.Kinds.Count == 0 || row.Kinds.Count > 0)
-            && (isPlace || isKind || (row.Actions != other.Actions && other.Actions.HasFlag(row.Actions)));
+            && (isPlace || isKind);
     }
 
-    // Whether another row says what a probe gets: one for a narrower place or for the kind of value, or a never for one way beside a row that asks.
+    // Whether another row says what a probe gets: one for a narrower place or for the kind of value.
     private bool IsSaid(List<AccessRow> rows, AccessRow? row, Probe probe, AccessRule answer) => rows.Exists(other =>
-        other.Key != row?.Key && Covers(other, probe) && (other.Answer == answer || Tells(other, probe)) && (row is null || IsMoreExact(other, row) || Rank(other.Place) > Rank(row.Place) || (row.Answer == AccessRule.Ask && other.Answer == AccessRule.Block && other.Actions != row.Actions) || (row.Place.Fields is not null && (other.Place.Stages is not null || other.Place.Fields is not null))));
+        other.Key != row?.Key && Covers(other, probe) && (other.Answer == answer || Tells(other, probe)) && (row is null || IsMoreExact(other, row) || Rank(other.Place) > Rank(row.Place) || (row.Place.Fields is not null && (other.Place.Stages is not null || other.Place.Fields is not null))));
 
     // Whether what a row leaves out has something a probe is about in it.
     private bool Tells(AccessRow row, Probe probe)
@@ -829,7 +837,6 @@ public sealed class AgentAccessPageTests : IDisposable
         [
             new RuledType(probe.Kind).Shown,
             .. _vault.Current.Sentences.Access.All(sentence => sentence.Kind?.Type != probe.Kind) ? ["other kinds of value"] : (string[])[],
-            .. probe.Action == AccessActions.Commands ? ["commands"] : probe.Action == AccessActions.WebRequests ? ["web requests"] : (string[])[],
             .. at.Key?.Item == _login.Item ? ["Northwind"] : (string[])[],
             .. PartsOf(at) is { Length: > 0 } parts ? parts.Select(part => part.ToLowerInvariant()) : ["other fields"],
             .. at.Project is null ? ["what is in no project"] : new[] { at.Project, at.Environment!, IsProduction(at) ? "production" : "development" },

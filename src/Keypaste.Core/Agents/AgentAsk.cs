@@ -150,7 +150,7 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>What Always allow would answer from then on; nothing where a yes is only ever for this one time.</summary>
     public AccessActions Lasting => For switch
     {
-        AskedFor.Command or AskedFor.Pick => AccessActions.Use,
+        AskedFor.Command or AskedFor.Pick => AccessActions.Commands,
         AskedFor.Read when Keys.Count == 1 => AccessActions.Read,
         AskedFor.PickToRead => AccessActions.Read,
         AskedFor.Save when !IsOverAKey => AccessActions.Save,
