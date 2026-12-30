@@ -189,7 +189,7 @@ jobs:
         env:
           VERSION: ${{ needs.origin.outputs.version }}
           RID: ${{ matrix.rid }}
-          UBUNTU_IMAGE: ubuntu@sha256:261d8cb462e9e7dba34577fd5e443220b1d9cc650157958bbab4523a5c5124e2 # 24.04
+          UBUNTU_IMAGE: ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 # 24.04
           DEBIAN_IMAGE: debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 # 13-slim
           FEDORA_IMAGE: fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5 # 43
         run: |

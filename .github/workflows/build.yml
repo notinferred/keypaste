@@ -81,16 +81,7 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           git fetch --no-tags origin "$BASE" "$HEAD"
-          commits="$(git rev-list "$BASE..$HEAD")"
-          missing=0
-          for sha in ${commits:?the pull request adds no commit}; do
-            # The trailer must name the author, ignoring case since mail addresses do.
-            author="$(git show -s --format='%an <%ae>' "$sha")"
-            grep -qiFx -- "$author" <<< "$(git show -s --format='%(trailers:key=Signed-off-by,valueonly=true)' "$sha")" && continue
-            missing=1
-            echo "::error::$(git show -s --format='%h %s' "$sha") is not signed off by its author, $author; use 'git commit -s', or 'git rebase --signoff' for a branch"
-          done
-          exit "$missing"
+          bash scripts/require-signoff.sh "$BASE" "$HEAD"
 
       - name: Check the workflows
         shell: bash
