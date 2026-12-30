@@ -64,23 +64,22 @@ public sealed class KeypasteBinariesTests : IDisposable
     [Fact]
     public void A_program_that_swaps_its_file_for_keypastes_is_not_taken_for_it()
     {
-        // Each runs until it is ended, waiting for its input. A byte after its end makes the second another program on Windows.
-        var (genuineProgram, otherProgram) = OperatingSystem.IsWindows() ? (Environment.GetEnvironmentVariable("ComSpec")!, Environment.GetEnvironmentVariable("ComSpec")!) : ("/bin/cat", "/usr/bin/tee");
-        var keypaste = Copy(genuineProgram, "shipped/keypaste.exe");
-        var stranger = Copy(otherProgram, "elsewhere/keypaste.exe");
-
-        if (OperatingSystem.IsWindows())
-        {
-            File.AppendAllText(stranger, "x");
-        }
+        // Not a system program, whose copy macOS ends as it starts.
+        var keypaste = Copy("shipped");
+        var stranger = Copy("elsewhere");
+        MakeAnother(stranger);
 
         var binaries = new KeypasteBinaries([keypaste]);
 
-        using var genuine = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(keypaste) { RedirectStandardInput = true })!;
-        using var posing = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(stranger) { RedirectStandardInput = true })!;
+        using var genuine = Started(keypaste);
+        using var posing = Started(stranger);
 
         try
         {
+            // One replaced before it runs would be ended by macOS or run the other's code.
+            Assert.Equal("runs", genuine.StandardOutput.ReadLine());
+            Assert.Equal("runs", posing.StandardOutput.ReadLine());
+
             // Windows lets a program that runs be renamed, not replaced.
             File.Move(stranger, stranger + ".old");
             File.Copy(keypaste, stranger);
@@ -102,12 +101,33 @@ public sealed class KeypasteBinariesTests : IDisposable
         static PipePeer Peer(int pid, string path) => new(pid, path, OperatingSystem.IsMacOS() ? MacPeers.TokenOf(pid) : null);
     }
 
-    private string Copy(string program, string relative)
+    private static System.Diagnostics.Process Started(string program) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(program, ["--print", "runs", "--sleep", "60"]) { RedirectStandardOutput = true })!;
+
+    // The same program with other code: a byte after its end, or on macOS, which runs none whose signature is broken, another signature.
+    private static void MakeAnother(string program)
     {
-        var path = Path.Combine(_folder, relative);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.Copy(program, path);
-        return path;
+        if (!OperatingSystem.IsMacOS())
+        {
+            File.AppendAllText(program, "x");
+            return;
+        }
+
+        using var signing = System.Diagnostics.Process.Start("/usr/bin/codesign", ["--force", "--sign", "-", "--identifier", "another", program]);
+        signing.WaitForExit();
+        Assert.Equal(0, signing.ExitCode);
+    }
+
+    private string Copy(string folder)
+    {
+        var directory = Directory.CreateDirectory(Path.Combine(_folder, folder)).FullName;
+
+        foreach (var file in Directory.EnumerateFiles(Path.GetDirectoryName(Reporter.Path)!))
+        {
+            File.Copy(file, Path.Combine(directory, Path.GetFileName(file)));
+        }
+
+        return Path.Combine(directory, Path.GetFileName(Reporter.Path));
     }
 
     private string Write(string relative, byte[] bytes)
