@@ -4,6 +4,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 using Outgoing = Keypaste.Core.Ipc.ApproverProtocol.Outgoing;
+using Keypaste.Local;
 
 namespace Keypaste.Core.Ipc;
 
@@ -45,8 +46,8 @@ namespace Keypaste.Core.Ipc;
 /// </para>
 /// <para>
 /// Each connection's program is named once, as it is accepted, and every line written while answering it names
-/// that program (<see cref="PipeCaller"/>); its prompts name the app it runs in when it is keypaste's own program
-/// (Approval's <c>RequesterIdentity</c>). Nothing is refused for either.
+/// that program (<see cref="PipeCaller"/>); when that is keypaste's own bridge, they name the AI tool
+/// at the other end of its input too, which prompts say the maker of. Nothing is refused for either.
 /// </para>
 /// <para>
 /// A listener may answer only some kinds of request, as the app's launch endpoint does, and then ends a
@@ -217,7 +218,9 @@ public sealed class ApproverListener : IDisposable
         try
         {
             // Off the accept loop, since a signature check and the comparison with keypaste's own program read the caller's file.
-            (PipeCaller.Current, PipeCaller.Lineage) = await Task.Run(() => PipeCaller.Identify(pipe), cancellationToken).ConfigureAwait(false);
+            var (caller, isKeypaste) = await Task.Run(() => PipeCaller.Identify(pipe), cancellationToken).ConfigureAwait(false);
+            InputPeer? asker = null;
+            PipeCaller.Current = caller;
             next = framer.ReadAsync(cancellationToken).AsTask();
 
             while (await next.ConfigureAwait(false) is { } frame)
@@ -234,6 +237,13 @@ public sealed class ApproverListener : IDisposable
                 if (kind == ApproverMessageKind.Attach)
                 {
                     hearsPlaces = ApproverProtocol.HearsPlaces(frame);
+
+                    // A bridge attaches before each request, so the tool is checked again only once another program is at its input.
+                    if (ApproverProtocol.TryDecode(frame, out AttachRequest? attach) && (PipeCaller.Current?.Asker is null || attach.Client is null || attach.Asker != asker))
+                    {
+                        asker = attach.Asker;
+                        PipeCaller.Current = await Task.Run(() => PipeCaller.Through(caller, isKeypaste, attach), cancellationToken).ConfigureAwait(false);
+                    }
                 }
 
                 try

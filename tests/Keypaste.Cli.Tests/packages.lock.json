@@ -135,6 +135,7 @@
         "type": "Project",
         "dependencies": {
           "Keypaste.Core": "[1.1.2, )",
+          "Keypaste.Local": "[1.1.2, )",
           "ModelContextProtocol.Core": "[1.4.1, )"
         }
       },

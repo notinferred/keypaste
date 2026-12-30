@@ -20,6 +20,9 @@ public sealed record ConnectedClient(
     /// <summary>The folder it said it runs in, or null; display only (T-3).</summary>
     public string? Folder { get; init; }
 
+    /// <summary>Who made the program at the other end of its bridge's input.</summary>
+    public AgentMaker Maker { get; init; } = AgentMaker.Unknown;
+
     /// <summary>Whether it has asked for anything in this session; without, the AI tool only has keypaste loaded.</summary>
     public bool HasAsked { get; init; }
 

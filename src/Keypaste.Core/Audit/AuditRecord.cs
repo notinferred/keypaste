@@ -327,6 +327,12 @@ public enum CallerSignature
 /// <param name="Signer">The signer's Windows certificate subject or macOS team ID, sanitized and capped, or null.</param>
 public sealed record AuditCaller(int? Pid, string? Path, CallerSignature? Signature, string? Signer)
 {
+    /// <summary>
+    /// For keypaste's own bridge, the program at the other end of its input, which is the AI tool that asks; null when it was not
+    /// found or not read, and for every other caller.
+    /// </summary>
+    public AuditCaller? Asker { get; init; }
+
     /// <summary>The longest executable path kept.</summary>
     public const int PathLength = DisplayTextSanitizer.MaximumLength;
 

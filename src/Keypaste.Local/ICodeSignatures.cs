@@ -9,3 +9,13 @@ public interface ICodeSignatures
     /// <returns>The state, and the signer or null.</returns>
     CodeSignature Check(string executable, MacAuditToken? running);
 }
+
+/// <summary>This system's code signatures.</summary>
+public static class CodeSignatures
+{
+    /// <summary>What checks them, or null where the system has no code signing.</summary>
+    public static ICodeSignatures? System { get; } =
+        OperatingSystem.IsWindows() ? new WindowsCodeSignatures()
+        : OperatingSystem.IsMacOS() ? new MacCodeSignatures()
+        : null;
+}

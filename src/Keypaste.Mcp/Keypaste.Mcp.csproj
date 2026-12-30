@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../Keypaste.Core/Keypaste.Core.csproj" />
+    <ProjectReference Include="../Keypaste.Local/Keypaste.Local.csproj" />
   </ItemGroup>
 
   <ItemGroup>

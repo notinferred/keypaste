@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Local;
 using Keypaste.Mcp.Tools;
 
 namespace Keypaste.Mcp;
@@ -90,14 +91,15 @@ internal sealed class BridgeVaults : IAsyncDisposable
     /// <param name="inputEnded">Cancelled once the client has closed the bridge's standard input.</param>
     /// <param name="closedApp">Starts the app installed with the bridge when keypaste is closed, or null to start nothing.</param>
     /// <param name="identity">Who the client says it is, read on each attach for the owners' display alone (THREATS.md T-3), or null to say nothing.</param>
-    internal static BridgeVaults Connect(ServerOptions options, CancellationToken inputEnded, ClosedApp? closedApp = null, Func<AttachClient?>? identity = null)
+    /// <param name="asker">Reads who holds the other end of this bridge's input, or null to name nobody.</param>
+    internal static BridgeVaults Connect(ServerOptions options, CancellationToken inputEnded, ClosedApp? closedApp = null, Func<AttachClient?>? identity = null, Func<InputPeer?>? asker = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
 #pragma warning disable CA2000 // Each connection goes into its route, and DisposeAsync disposes every route's.
         VaultRoute Route(BridgeVault? vault)
         {
-            var connection = new ApproverConnection(vault?.PipeName, vault?.Path ?? string.Empty) { InputEnded = inputEnded, LockedAppName = vault?.LockedAppName, Home = vault is null ? null : options.Home, ClosedApp = closedApp, Identity = identity, Exposure = options.Exposure.Globs };
+            var connection = new ApproverConnection(vault?.PipeName, vault?.Path ?? string.Empty) { InputEnded = inputEnded, LockedAppName = vault?.LockedAppName, Home = vault is null ? null : options.Home, ClosedApp = closedApp, Identity = identity, Asker = asker, Exposure = options.Exposure.Globs };
             return new VaultRoute(vault, connection, new ApproverEntryNameSource(connection, options, vault));
         }
 #pragma warning restore CA2000

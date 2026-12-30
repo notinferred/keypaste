@@ -4,6 +4,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
+using Keypaste.Local;
 
 namespace Keypaste.Mcp;
 
@@ -146,6 +147,9 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     /// <summary>Who this bridge's client says it is, sent on every attach so the owner can count it; null sends nothing.</summary>
     /// <remarks>Display only (THREATS.md T-3): read when attaching, because the handshake that names the client comes after this connection is built.</remarks>
     internal Func<AttachClient?>? Identity { private get; init; }
+
+    /// <summary>Who holds the other end of this bridge's input, read on every attach since that end can pass to another program; null names nobody.</summary>
+    internal Func<InputPeer?>? Asker { private get; init; }
 
     /// <summary>Who this bridge's client says it is now, or null when it says nothing.</summary>
     internal AttachClient? Client => Identity?.Invoke();
@@ -604,7 +608,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
                 return (null, null, outOfReach ? ApproverOutcome.OutOfReach : ApproverOutcome.Unreachable);
             }
 
-            var attached = await client.AttachAsync(new AttachRequest(vaultPath) { Client = Client, Exposure = Exposure, Bridge = _bridge, Waited = waited }, cancellationToken).ConfigureAwait(false);
+            var attached = await client.AttachAsync(new AttachRequest(vaultPath) { Client = Client, Exposure = Exposure, Bridge = _bridge, Asker = Asker?.Invoke(), Waited = waited }, cancellationToken).ConfigureAwait(false);
 
             if (attached is not null)
             {

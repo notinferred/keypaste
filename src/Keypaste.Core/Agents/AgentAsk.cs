@@ -1,3 +1,5 @@
+using Keypaste.Core.Clients;
+
 namespace Keypaste.Core.Agents;
 
 /// <summary>What an agent asks for.</summary>
@@ -108,6 +110,9 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
 
     /// <summary>The environment the keys are in, or are to be in; null for a key in no project.</summary>
     public AskedPlace? In { get; init; }
+
+    /// <summary>Who made the program that asks.</summary>
+    public AgentMaker Maker { get; init; } = AgentMaker.Unknown;
 
     /// <summary>The command.</summary>
     public string What { get; init; } = string.Empty;

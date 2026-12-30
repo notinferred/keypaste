@@ -22,7 +22,7 @@ internal sealed class KeypasteBinaries
     }
 
     /// <summary>The <c>keypaste</c> beside this program, or this program when it is <c>keypaste</c> itself.</summary>
-    internal static KeypasteBinaries ForThisProcess { get; } = new(
+    internal static KeypasteBinaries ForThisProcess { get; set; } = new(
         new[]
         {
             Path.Combine(AppContext.BaseDirectory, CliProgram.ExecutableName),

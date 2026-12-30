@@ -7,7 +7,7 @@
     <KeypasteReferences Condition="'$(MSBuildProjectName)' == 'Keypaste.Local'">Keypaste.Infrastructure</KeypasteReferences>
     <KeypasteReferences Condition="'$(MSBuildProjectName)' == 'Keypaste.Core'">KeePassLib;Keypaste.Infrastructure;Keypaste.Local</KeypasteReferences>
     <KeypasteReferences Condition="'$(MSBuildProjectName)' == 'Keypaste.Desktop'">Keypaste.Core</KeypasteReferences>
-    <KeypasteReferences Condition="'$(MSBuildProjectName)' == 'Keypaste.Mcp'">Keypaste.Core</KeypasteReferences>
+    <KeypasteReferences Condition="'$(MSBuildProjectName)' == 'Keypaste.Mcp'">Keypaste.Core;Keypaste.Local</KeypasteReferences>
     <KeypasteReferences Condition="'$(MSBuildProjectName)' == 'Keypaste.Browser'">Keypaste.Core</KeypasteReferences>
     <KeypasteReferences Condition="'$(MSBuildProjectName)' == 'Keypaste.Cli'">Keypaste.Core;Keypaste.Mcp;Keypaste.Browser</KeypasteReferences>
     <KeypasteReachesRelay Condition="'$(MSBuildProjectName)' == 'Keypaste.Cli' or '$(MSBuildProjectName)' == 'Keypaste.Browser.Tests' or '$(MSBuildProjectName)' == 'Keypaste.FakeBrowser'">true</KeypasteReachesRelay>

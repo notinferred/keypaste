@@ -179,7 +179,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                         pair.Value.Client.Version,
                         pair.Value.Client.Label,
                         pair.Value.AttachedAt,
-                        pair.Value.LastRequestAt) { Exposure = pair.Value.Exposure, Folder = pair.Value.Client.Folder, HasAsked = pair.Value.HasAsked })
+                        pair.Value.LastRequestAt) { Exposure = pair.Value.Exposure, Folder = pair.Value.Client.Folder, HasAsked = pair.Value.HasAsked, Maker = AgentMaker.Of(pair.Value.Client.Label, pair.Value.Asker) })
                     .OrderByDescending(client => client.LastRequestAt)
                     .ThenBy(client => client.ConnectionId, StringComparer.Ordinal),
             ];
@@ -245,6 +245,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             HasAsked = before?.HasAsked ?? false,
             Exposure = request.Exposure ?? [],
             Bridge = request.Bridge,
+            Asker = PipeCaller.Current?.Asker,
             Waited = request.Waited,
             Browser = browser,
             HandsOver = request.HandsOver,
@@ -2303,6 +2304,9 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         /// <summary>What the connections of its bridge have in common, or null when it said nothing.</summary>
         internal string? Bridge { get; init; }
+
+        /// <summary>The program at the other end of its bridge's input, as this owner checked it, or null outside a connection.</summary>
+        internal AuditCaller? Asker { get; init; }
 
         /// <summary>How long the call it attached for had already waited for the unlock.</summary>
         internal TimeSpan Waited { get; init; }

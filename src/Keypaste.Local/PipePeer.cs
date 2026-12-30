@@ -25,9 +25,6 @@ public sealed record PipePeer(int? Pid, string? Path, MacAuditToken? Token)
 {
     private const int _solSocket = 1;
     private const int _soPeerCredentials = 17;
-    private const int _solLocal = 0;
-    private const int _localPeerToken = 6;
-    private const int _macPathBytes = 4096;
     private const uint _queryLimitedInformation = 0x1000;
 
     /// <summary>The program connected to <paramref name="pipe"/>; never throws.</summary>
@@ -45,12 +42,12 @@ public sealed record PipePeer(int? Pid, string? Path, MacAuditToken? Token)
         {
             if (OperatingSystem.IsMacOS())
             {
-                token = TokenOf(pipe.SafePipeHandle);
+                token = MacPeers.OfSocket((int)pipe.SafePipeHandle.DangerousGetHandle());
 
                 if (token is { } peer)
                 {
-                    pid = audit_token_to_pid(peer);
-                    path = MacPathOf(peer);
+                    pid = MacPeers.PidOf(peer);
+                    path = MacPeers.PathOf(peer);
                 }
             }
             else
@@ -83,19 +80,6 @@ public sealed record PipePeer(int? Pid, string? Path, MacAuditToken? Token)
         }
 
         return null;
-    }
-
-    private static MacAuditToken? TokenOf(SafePipeHandle handle)
-    {
-        var length = (uint)Marshal.SizeOf<MacAuditToken>();
-        return getsockopt((int)handle.DangerousGetHandle(), _solLocal, _localPeerToken, out MacAuditToken token, ref length) == 0 ? token : null;
-    }
-
-    private static string? MacPathOf(MacAuditToken token)
-    {
-        var buffer = new byte[_macPathBytes];
-        var length = proc_pidpath_audittoken(ref token, buffer, (uint)buffer.Length);
-        return length > 0 ? System.Text.Encoding.UTF8.GetString(buffer, 0, length) : null;
     }
 
     private static string? PathOf(int pid)
@@ -145,15 +129,6 @@ public sealed record PipePeer(int? Pid, string? Path, MacAuditToken? Token)
 
     [DllImport("libc", EntryPoint = "getsockopt", SetLastError = true)]
     private static extern int getsockopt(int socket, int level, int option, out PeerCredentials value, ref uint length);
-
-    [DllImport("libc", EntryPoint = "getsockopt", SetLastError = true)]
-    private static extern int getsockopt(int socket, int level, int option, out MacAuditToken value, ref uint length);
-
-    [DllImport("libc", EntryPoint = "proc_pidpath_audittoken", SetLastError = true)]
-    private static extern int proc_pidpath_audittoken(ref MacAuditToken token, [Out] byte[] buffer, uint size);
-
-    [DllImport("/usr/lib/libbsm.0.dylib", EntryPoint = "audit_token_to_pid")]
-    private static extern int audit_token_to_pid(MacAuditToken token);
 
     [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

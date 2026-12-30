@@ -134,6 +134,9 @@ public sealed record AuditEntry
     /// <summary>The command a run line names, sanitized, or empty.</summary>
     public string Command { get; init; } = string.Empty;
 
+    /// <summary>For a request through keypaste's bridge, the signature of the AI tool that asked as it was found then, or null on a line written before it was recorded.</summary>
+    public AuditCaller? Asker { get; init; }
+
     /// <summary>Whether this record was granted.</summary>
     public bool Granted => string.Equals(Decision, "granted", StringComparison.Ordinal);
 
@@ -542,6 +545,19 @@ public static class AuditReader
         }
     }
 
+    // Null for a line written before the tool was recorded; one with nothing read of it says it was not found or could not be checked.
+    private static AuditCaller? AskerOf(JsonElement root)
+    {
+        if (!root.TryGetProperty("caller", out var caller) || caller.ValueKind != JsonValueKind.Object || !caller.TryGetProperty("asker", out var asker) || asker.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        // The signer as written, since a maker is matched whole; it is never shown.
+        var signer = Raw(asker, "signer");
+        return new AuditCaller(null, null, AuditLog.SignatureOf(Raw(asker, "signature")), signer.Length > 0 ? signer : null);
+    }
+
     /// <summary>The record a parsed line holds, or null when it is not one.</summary>
     /// <param name="root">The parsed line.</param>
     /// <param name="number">Its physical line.</param>
@@ -608,6 +624,7 @@ public static class AuditReader
             Located = ShownOf(root, "located", sanitized),
             Answered = ShownOf(root, "answered", sanitized),
             Command = Text(root, "command"),
+            Asker = AskerOf(root),
             Summary = SummaryOf(root),
             Removal = RemovalOf(root),
         };

@@ -729,6 +729,27 @@ public sealed class AuditLogTests : IDisposable
         Assert.Equal(AuditChainVerdict.Intact, AuditChainVerifier.Verify(LogPath).Verdict);
     }
 
+    /// <summary>The AI tool behind keypaste's bridge is written beside the bridge and read back; one that could not be found is written as such, and an older line says nothing of one.</summary>
+    [Fact]
+    public void TheToolBehindABridge_IsWrittenBesideIt_AndReadBack()
+    {
+        const string Signer = "CN=\"Anthropic, PBC\", O=\"Anthropic, PBC\", L=San Francisco, S=California, C=US, OID.2.5.4.15=Private Organization";
+        var bridge = AuditCaller.Of(7, "/opt/keypaste", CallerSignature.Valid, "KEYPASTE01");
+
+        using (var log = Open())
+        {
+            Assert.True(log.TryAppend(Denial() with { Caller = bridge with { Asker = AuditCaller.Of(40, "/opt/claude", CallerSignature.Valid, Signer) } }, out var error), error);
+            Assert.True(log.TryAppend(Denial() with { Caller = bridge with { Asker = AuditCaller.Of(null, null, null, null) } }, out error), error);
+            Assert.True(log.TryAppend(Denial() with { Caller = bridge }, out error), error);
+        }
+
+        Assert.True(AuditReader.TryRead(LogPath, out var entries, out _, out var failure), failure);
+        Assert.Equal(
+            [new AuditCaller(null, null, CallerSignature.Valid, Signer), new AuditCaller(null, null, null, null), null],
+            entries.OrderBy(entry => entry.Line).Select(entry => entry.Asker));
+        Assert.Equal(AuditChainVerdict.Intact, AuditChainVerifier.Verify(LogPath).Verdict);
+    }
+
     /// <summary>A record that fits only without its caller is written without it rather than refused.</summary>
     [Fact]
     public void ARecordThatFitsOnlyWithoutItsCaller_LosesItsCaller()
