@@ -1,0 +1,119 @@
+name: build
+
+# The only thing a merge waits for: every project compiles for every system, with the analyzers and banned symbols, the
+# format and the rules hold, and the scripts and workflows are sound. What tests behaviour is test.yml's, after the merge.
+on:
+  pull_request:
+  # Nobody waits for this one: a release takes only a commit that was built itself (scripts/require-ready.sh).
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+  NUGET_XMLDOC_MODE: skip
+  # Reused MSBuild nodes retain artifact handles and can block later Windows builds.
+  MSBUILDDISABLENODEREUSE: '1'
+
+jobs:
+  # The app's Windows target compiles on Linux too, so one machine compiles every system's code.
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: ./.github/actions/setup
+        with:
+          nuget-cache: save
+          native-libraries: save
+
+      - name: Compile every project, then check the notices and the rules
+        shell: bash
+        run: bash scripts/verify.sh build
+
+  # dotnet format reports what the build cannot, import order and this. qualification, once for every project.
+  format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: ./.github/actions/setup
+
+      - name: Check every project's format
+        shell: bash
+        run: bash scripts/verify.sh format
+
+  scripts:
+    name: sign-off, scripts + workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+          # The release matrix verifier checks published targets against repository history.
+          fetch-depth: 0
+
+      # Only the commits the pull request adds, since the history before sign-off began is unsigned.
+      - name: Every commit in this pull request is signed off by its author
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags origin "$BASE" "$HEAD"
+          commits="$(git rev-list "$BASE..$HEAD")"
+          missing=0
+          for sha in ${commits:?the pull request adds no commit}; do
+            # The trailer must name the author, ignoring case since mail addresses do.
+            author="$(git show -s --format='%an <%ae>' "$sha")"
+            grep -qiFx -- "$author" <<< "$(git show -s --format='%(trailers:key=Signed-off-by,valueonly=true)' "$sha")" && continue
+            missing=1
+            echo "::error::$(git show -s --format='%h %s' "$sha") is not signed off by its author, $author; use 'git commit -s', or 'git rebase --signoff' for a branch"
+          done
+          exit "$missing"
+
+      - name: Check the workflows
+        shell: bash
+        run: bash scripts/verify.sh workflows
+
+      - name: Run the offline script fixtures
+        shell: bash
+        run: bash scripts/verify.sh scripts
+
+      - name: Pack and check the Claude Desktop extension
+        shell: bash
+        run: |
+          version="$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' Directory.Build.props)"
+          bash scripts/build-claude-desktop-extension.sh "$version" "$RUNNER_TEMP/claude-desktop"
+
+  ok:
+    name: build ok
+    if: always()
+    needs: [compile, format, scripts]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Fail unless every job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq -e 'map_values(.result) | debug | all(.[]; . == "success")' <<< "$NEEDS"

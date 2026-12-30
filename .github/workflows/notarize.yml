@@ -2,10 +2,10 @@ name: notarize
 # release.yml finds the finish that notarized its packages by this name, since a run's inputs can't be listed.
 run-name: notarize ${{ inputs.mode }} ci run ${{ inputs.ci_run }} release run ${{ inputs.release_run }}
 
-# Notarizes the macOS code a ci run signed, and a release run's CLI if named: submit records Apple's submission IDs, and
+# Notarizes the macOS code a run signed, and a release run's CLI if named: submit records Apple's submission IDs, and
 # finish asks Apple once, then staples the tickets, checks the result as Gatekeeper meets it and uploads the notarized
 # packages. release.yml calls it with submit-and-finish, which waits in one job until Apple has answered every one, so a
-# release goes on to publish by itself; the two dispatches remain for notarizing a ci run outside a release.
+# release goes on to publish by itself; the two dispatches remain for notarizing a run outside a release.
 
 on:
   workflow_dispatch:
@@ -16,7 +16,7 @@ on:
         options: [submit, finish]
         required: true
       ci_run:
-        description: The ci.yml run whose signed macOS bundle, DMG and payload are notarized
+        description: The test.yml or release.yml run whose signed macOS bundle, DMG and payload are notarized
         type: string
         required: true
       release_run:

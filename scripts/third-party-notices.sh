@@ -63,7 +63,7 @@ cli_packages() {
 
 desktop_packages() {
   local tfm=net11.0
-  # As ci.yml publishes it: the Windows package is the Windows target.
+  # As package.yml publishes it: the Windows package is the Windows target.
   case "$1" in
     win-*)
       tfm="$WINDOWS_TFM"

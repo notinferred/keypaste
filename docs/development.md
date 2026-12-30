@@ -52,23 +52,22 @@ From the repository root, use `bash scripts/verify.sh` followed by one of these 
 | Argument | When to use it |
 |---|---|
 | `test Keypaste.Core.Tests.ApprovalGateTests` | Build and run one class. Include its namespace. |
-| `plan` | See which areas the branch affects. |
-| `prepush` | Check affected areas before pushing to a release branch or a branch headed for one. |
+| `build` | Compile everything and check the notices and rules, as a merge requires. |
 | `compat` | Check both directions with `keepassxc-cli` installed. |
 
 Add `--list` to preview a test run. On Windows and macOS, tests build Argon2 with `curl` and the C compiler from Visual Studio or Xcode. Browser and browser host tests also build libsodium with `curl`, OpenSSL 3 and `make` with a C compiler or Visual Studio. [Extension tests](../scripts/verify.sh) need Linux, Node.js and npm. Playwright installs browser system packages.
 
-For a branch headed straight for `main`, run the affected classes locally. Sign off each commit as described in [Contributing](../CONTRIBUTING.md#send-a-change). The [sign-off check](../.github/workflows/dco.yml) compares the trailer with the commit author.
+Run the affected classes before you push. Sign off each commit as described in [Contributing](../CONTRIBUTING.md#send-a-change). The [sign-off check](../.github/workflows/build.yml) compares the trailer with the commit author.
 
 ## CI
 
-[Continuous integration](../.github/workflows/ci.yml) selects jobs using [the changed paths](../scripts/plan-areas.txt). An unknown path triggers a full check. A pull request into `main` waits for `ci ok`. For a `release/` branch in this repository, that check uses the push run at the same commit. Forks run the full checks. Weekly runs add wider coverage.
+A merge waits for one check, `build ok` ([build.yml](../.github/workflows/build.yml)): everything compiles, and the format, rules and scripts hold. After the merge, [test.yml](../.github/workflows/test.yml) runs every test on every system. It keeps what failed, and the changes since that job last passed, in one issue labelled `what-to-fix`. When merges come faster than a run, one run covers several.
 
 ### Checklist for CI changes
 
 - Explain which jobs change and why. Give each job only the permissions it needs. Keep secrets out of fork builds and signing keys in signing and release jobs.
 - Pin third-party actions to a commit. Give each release check a `--selftest` that exercises its refusals with fixtures.
-- Run `gh workflow run ci.yml --ref <branch> -f tag_tier=true` on the final branch commit. Test release-only changes with a release candidate.
+- Run `gh workflow run test.yml --ref <branch>` on the final branch commit. GitHub can dispatch a new workflow only once it is on `main` or has run. Test release-only changes with a release candidate.
 
 ### Spending
 
@@ -76,4 +75,4 @@ Push a complete change together. Read the failing job's first error before rerun
 
 ## Releases
 
-The [release workflow](../.github/workflows/release.yml) waits for the tag's own checks. It publishes the tested desktop packages and checks the command archives it builds separately. Published files stay put. A fix ships under a new version. See [release and recovery instructions](RELEASE.md) before changing an installation claim or withdrawing a download.
+The [release workflow](../.github/workflows/release.yml) takes only a commit with nothing to fix. It signs, checks and installs the packages it builds before it publishes them. Published files stay put. A fix ships under a new version. See [release and recovery instructions](RELEASE.md) before changing an installation claim or withdrawing a download.

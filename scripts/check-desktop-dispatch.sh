@@ -9,7 +9,7 @@
 #   - an install without published desktop packages for the requested runner;
 #   - a rehearsal that names a tag or a version, since it takes its packages and CLI/MCP from a branch build;
 #   - an install whose ci run ID is not a number;
-#   - a dev install whose ci run is not a successful ci.yml run, and a rehearsal's that did not build this commit,
+#   - a dev install whose ci run is not a successful test.yml run, and a rehearsal's that did not build this commit,
 #     unless the ci run is the calling run itself, which is still going.
 #
 # Usage:
@@ -130,7 +130,7 @@ install() {
   if [ "$run_id" != "${GITHUB_RUN_ID:-}" ] && { [ "$dev" = true ] || [ "$rehearsal" = true ]; }; then
     run="$(ci_run "$run_id")"
     IFS=$'\t' read -r path conclusion sha <<< "$run"
-    [ "$path" = .github/workflows/ci.yml ] || die "run $run_id is $path, not ci.yml"
+    [ "$path" = .github/workflows/test.yml ] || die "run $run_id is $path, not test.yml"
     [ "$conclusion" = success ] || die "ci run $run_id concluded $conclusion, not success"
     if [ "$dev" = true ]; then
       echo "ci run $run_id built $sha; this dev run acts on it with $GITHUB_SHA's scripts and is never evidence" >&2
@@ -173,7 +173,7 @@ FAKE
   export KEYPASTE_RELEASE_DEFINITION="$work/targets.json" KEYPASTE_FAKE_GH_LOG="$work/gh.log"
   export GITHUB_REPOSITORY=o/r GITHUB_RUN_ID=500 GITHUB_SHA=aaaa
   local tab=$'\t'
-  export KEYPASTE_FAKE_RUN=".github/workflows/ci.yml${tab}success${tab}aaaa"
+  export KEYPASTE_FAKE_RUN=".github/workflows/test.yml${tab}success${tab}aaaa"
 
   expect() { # expect <accept|refuse> <name> <text> -- command...
     local verdict="$1" name="$2" text="$3" rc=0
@@ -298,20 +298,20 @@ FAKE
   expect accept rehearsal-of-the-calling-run "version=" -- bash "$SELF" install true false '' 500
   asked_gh calling-run-asks-no-run no
   expect refuse rehearsal-other-commit "built bbbb, and this rehearsal runs at aaaa" -- \
-    env KEYPASTE_FAKE_RUN=".github/workflows/ci.yml${tab}success${tab}bbbb" bash "$SELF" install true false '' 42
+    env KEYPASTE_FAKE_RUN=".github/workflows/test.yml${tab}success${tab}bbbb" bash "$SELF" install true false '' 42
   expect refuse rehearsal-failed-run "concluded failure, not success" -- \
-    env KEYPASTE_FAKE_RUN=".github/workflows/ci.yml${tab}failure${tab}aaaa" bash "$SELF" install true false '' 42
+    env KEYPASTE_FAKE_RUN=".github/workflows/test.yml${tab}failure${tab}aaaa" bash "$SELF" install true false '' 42
   expect refuse rehearsal-unfinished-run "concluded none, not success" -- \
-    env KEYPASTE_FAKE_RUN=".github/workflows/ci.yml${tab}none${tab}aaaa" bash "$SELF" install true false '' 42
-  expect refuse rehearsal-other-workflow "is .github/workflows/release.yml, not ci.yml" -- \
+    env KEYPASTE_FAKE_RUN=".github/workflows/test.yml${tab}none${tab}aaaa" bash "$SELF" install true false '' 42
+  expect refuse rehearsal-other-workflow "is .github/workflows/release.yml, not test.yml" -- \
     env KEYPASTE_FAKE_RUN=".github/workflows/release.yml${tab}success${tab}aaaa" bash "$SELF" install true false '' 42
   expect refuse rehearsal-missing-run "could not read run 42" -- \
     env KEYPASTE_FAKE_RUN=missing bash "$SELF" install true false '' 42
 
   expect accept dev-other-commit "version=" -- \
-    env KEYPASTE_FAKE_RUN=".github/workflows/ci.yml${tab}success${tab}bbbb" bash "$SELF" install true true '' 42
+    env KEYPASTE_FAKE_RUN=".github/workflows/test.yml${tab}success${tab}bbbb" bash "$SELF" install true true '' 42
   expect refuse dev-failed-run "concluded failure, not success" -- \
-    env KEYPASTE_FAKE_RUN=".github/workflows/ci.yml${tab}failure${tab}bbbb" bash "$SELF" install true true '' 42
+    env KEYPASTE_FAKE_RUN=".github/workflows/test.yml${tab}failure${tab}bbbb" bash "$SELF" install true true '' 42
 
   echo "$cases cases, $failures failed"
   [ "$failures" = 0 ]

@@ -175,7 +175,7 @@
       "archive_pattern": "keypaste-app-{version}-{rid}.{ext}",
       "publishes": "packages",
       "origin": "https://dl.keypaste.com/v{version}/",
-      "workflow": ".github/workflows/ci.yml",
+      "workflow": ".github/workflows/package.yml",
       "provenance": {
         "repository": "notinferred/keypaste",
         "workflow": ".github/workflows/release.yml",

@@ -4,7 +4,7 @@
 #
 #   identity <policy>     Prints identity=<SHA-1 or -> for $GITHUB_OUTPUT, as the definition's macOS signing policy
 #                         says. Under developer-id the identity is imported from MACOS_CERTIFICATE_P12 and
-#                         MACOS_CERTIFICATE_PASSWORD into a temporary keychain. A tag, or a dispatch outside ci.yml's
+#                         MACOS_CERTIFICATE_PASSWORD into a temporary keychain. A tag, or a dispatch outside package.yml's
 #                         unsigned package job (KEYPASTE_SIGNS=false), refuses without it; any other run without it,
 #                         such as a branch push or a fork's pull request, signs ad hoc and says so.
 #   submit <path>         Submits a .dmg, a .zip of keypaste.app, or a directory of loose code, zipped, with the App
@@ -28,7 +28,7 @@ temp="${RUNNER_TEMP:?macos-signing.sh runs on a runner}"
 readonly KEYCHAIN="$temp/keypaste-signing.keychain-db"
 readonly NOTARY="$temp/keypaste-notary"
 
-# ci.yml's unsigned package job is given no certificate on a dispatch unless a person asks for a signing rehearsal.
+# package.yml's unsigned package job is given no certificate on a dispatch unless a person asks for a signing rehearsal.
 needs_developer_id() {
   [ "${GITHUB_REF_TYPE:-}" = tag ] || { [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ] && [ "${KEYPASTE_SIGNS:-}" != false ]; }
 }

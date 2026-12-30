@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Takes the macOS packages a release publishes from the notarize.yml job its run called, and refuses them unless they
 # are this release's own, notarized as Gatekeeper meets them. Nothing notarize.yml uploaded is believed for coming from
-# that job: the DMG must seal the same code directory as the one ci.yml attested for the tag, and the CLI archive must
+# that job: the DMG must seal the same code directory as the one package.yml attested for the tag, and the CLI archive must
 # be this run's own bytes.
 #
 # Usage:
 #   require-notarized-macos.sh check <version> <rid> <app-dir> <cli-dir> <notarized-dir> <out-dir>
-#       On macOS. The ci run's DMG is the one ci.yml attested for v<version>; the notarized DMG seals the same code
+#       On macOS. The ci run's DMG is the one package.yml attested for v<version>; the notarized DMG seals the same code
 #       directory, carries its stapled ticket and Gatekeeper accepts it; the notarized CLI archive is byte for byte
 #       the one in cli-dir, and its code runs quarantined. Copies the notarized DMG and a .sha256 into out-dir.
 #   require-notarized-macos.sh --selftest
@@ -48,7 +48,7 @@ check() {
   archive="$(cli_archive "$version" "$rid")" || exit 1
   original="$app_dir/$dmg" notarized="$notarized_dir/$dmg"
 
-  attested "$original" "$version" "$rid" || die "$dmg from the ci run is not the one ci.yml attested for v$version"
+  attested "$original" "$version" "$rid" || die "$dmg from the ci run is not the one package.yml attested for v$version"
   [ -f "$notarized" ] || die "the notarize run holds no $dmg"
   signed="$(cdhash_of "$original")" sealed="$(cdhash_of "$notarized")"
   [ -n "$signed" ] || die "$dmg from the ci run carries no code directory"
@@ -66,7 +66,7 @@ check() {
   mkdir -p "$out"
   cp "$notarized" "$out/$dmg"
   printf '%s  %s\n' "$(sha256_of "$out/$dmg")" "$dmg" > "$out/$dmg.sha256"
-  echo "ok: $dmg is ci.yml's attested image, notarized and stapled; $archive is this run's, notarized" >&2
+  echo "ok: $dmg is package.yml's attested image, notarized and stapled; $archive is this run's, notarized" >&2
 }
 
 selftest() {
@@ -108,11 +108,11 @@ selftest() {
 
   local args=("$v" "$rid" "$work/app" "$work/cli" "$work/notarized" "$work/out")
   stage
-  expect pass takes-the-notarized-image "is ci.yml's attested image" -- check "${args[@]}"
+  expect pass takes-the-notarized-image "is package.yml's attested image" -- check "${args[@]}"
   [ "$(cat "$work/out/$dmg")" = "image and ticket" ] && [ "$(cut -d' ' -f1 < "$work/out/$dmg.sha256")" = "$(sha256_of "$work/out/$dmg")" ] \
     || { echo "::error::the notarized image and its .sha256 did not reach the output"; failures=$((failures + 1)); }
   stage; touch "$work/unattested"
-  expect refuse refuses-an-unattested-image "is not the one ci.yml attested" -- check "${args[@]}"
+  expect refuse refuses-an-unattested-image "is not the one package.yml attested" -- check "${args[@]}"
   stage; echo BBBB > "$work/notarized/$dmg.cdhash"
   expect refuse refuses-another-image "seals code directory BBBB" -- check "${args[@]}"
   stage; rm "$work/notarized/$dmg"

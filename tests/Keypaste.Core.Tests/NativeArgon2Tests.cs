@@ -28,7 +28,6 @@ namespace Keypaste.Core.Tests;
 /// </remarks>
 [Collection(nameof(NativeArgon2Alone))]
 [Trait("Level", "Unit")]
-[Trait("Needs", "CultureFree")]
 public sealed class NativeArgon2Tests
 {
     private static readonly byte[] _message = SHA256.HashData("keypaste native argon2 message"u8);

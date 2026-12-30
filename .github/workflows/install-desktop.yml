@@ -1,22 +1,22 @@
 name: install-desktop
-run-name: ${{ inputs.rehearsal && format('install-desktop rehearsal of ci run {0} (not release evidence)', inputs.ci_run_id) || format('install-desktop {0}', inputs.tag) }}
+run-name: ${{ inputs.rehearsal && format('install-desktop rehearsal of test run {0} (not release evidence)', inputs.ci_run_id) || format('install-desktop {0}', inputs.tag) }}
 
 # Installs a tag's attested desktop candidates on fresh runners and exercises the installed app from
 # outside its process, then checks that a new terminal runs the keypaste the MSI put on the user PATH
 # or Settings linked. On macOS the DMG is quarantined as a browser download, and Gatekeeper must refuse
-# the copy in /Applications before the documented override clears it. The candidates are ci.yml's workflow
+# the copy in /Applications before the documented override clears it. The candidates are package.yml's workflow
 # artifacts from that tag's run, and the CLI/MCP is the same tag's published release; both are verified before
 # anything is installed.
 #
-# A rehearsal installs instead the -dryrun packages of a successful ci.yml run at this run's own commit, with
+# A rehearsal installs instead the -dryrun packages of a successful test.yml run at this run's own commit, with
 # the CLI/MCP from that run's archive beside them. Nothing in it is attested, so it is never release evidence;
 # a candidate is tagged only after its rehearsal passes.
 #
 # In the same installed app, exercise-desktop-acts.sh then performs the desktop acts, with KeePassXC, Claude Code
 # at install-real-tools.sh's pin and, on Linux, xterm for the app's Run, none of which the app needs, and the job
-# summary carries each act's verdict. ci.yml's install-acts job calls this with dev, on the Linux package its own run
+# summary carries each act's verdict. test.yml's installed job calls this with dev, on the Linux package its own run
 # built, installed as a rehearsal installs them and acted on with the same commit's scripts. A dispatch with rehearsal
-# and dev does the same with any successful ci run's packages and the dispatched ref's scripts, on one runner or all,
+# and dev does the same with any successful test run's packages and the dispatched ref's scripts, on one runner or all,
 # with no new package build. Neither is evidence of anything.
 
 on:
@@ -27,16 +27,16 @@ on:
         required: false
         type: string
       ci_run_id:
-        description: "The ci.yml run whose app-<rid> artifacts are the candidates: the tag's, or for a rehearsal a successful run at this branch's commit."
+        description: "The run whose app-<rid> artifacts are the candidates: the tag's, or for a rehearsal a successful run at this branch's commit."
         required: true
         type: string
       rehearsal:
-        description: "Install the packages a branch's ci run built; never release evidence."
+        description: "Install the packages a branch's test run built; never release evidence."
         required: false
         type: boolean
         default: false
       dev:
-        description: With rehearsal, any successful ci run's packages, at any commit, acted on with this ref's scripts; never evidence
+        description: With rehearsal, any successful test run's packages, at any commit, acted on with this ref's scripts; never evidence
         required: false
         type: boolean
         default: false
@@ -54,16 +54,16 @@ on:
   workflow_call:
     inputs:
       ci_run_id:
-        description: The ci.yml run whose packages are installed and acted on; the calling run itself, or a successful one
+        description: The run whose packages are installed and acted on; the calling run itself, or a successful one
         required: true
         type: string
       rehearsal:
-        description: Install the -dryrun packages a branch's ci run built
+        description: Install the -dryrun packages a branch's test run built
         required: false
         type: boolean
         default: true
       dev:
-        description: Any ci run's packages, acted on with this ref's scripts; never evidence
+        description: Any test run's packages, acted on with this ref's scripts; never evidence
         required: false
         type: boolean
         default: true
@@ -72,11 +72,6 @@ on:
         required: false
         type: string
         default: all
-      advisory:
-        description: A failure here fails neither the caller's job nor its run, while the caller's verdict holds it advisory
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -84,12 +79,12 @@ permissions:
   attestations: read
 
 jobs:
-  # Only ci.yml's two self-calls already know their runners and the run that built the packages.
+  # Only test.yml's own call already knows their runners and the run that built the packages.
   inputs:
     name: dispatch inputs
     if: >-
       ${{ !inputs.rehearsal || inputs.ci_run_id != github.run_id || inputs.tag || inputs.back_to ||
-          (inputs.runner != 'ubuntu-24.04' && inputs.runner != 'windows-and-linux') }}
+          inputs.runner != 'windows-and-linux' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -101,7 +96,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check the tag, its version and the ci run
+      - name: Check the tag, its version and the test run
         id: check
         shell: bash
         env:
@@ -120,19 +115,18 @@ jobs:
     if: ${{ !cancelled() && (needs.inputs.result == 'success' || needs.inputs.result == 'skipped') }}
     strategy:
       fail-fast: false
-      # ci checks Linux x64 and adds Windows x64 for design captures on a tag-tier run.
+      # test.yml's call holds one machine.
+      max-parallel: ${{ needs.inputs.result == 'skipped' && 1 || 6 }}
       matrix:
         include: >-
           ${{ fromJSON(
           needs.inputs.result == 'skipped' &&
-          (inputs.runner == 'windows-and-linux' && '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"},{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"}]'
-          || '[{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"}]')
+          '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"},{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"}]'
           || needs.inputs.outputs.desktop
           ) }}
     runs-on: ${{ matrix.os }}
     # About twice the slowest green job with the acts, Windows' at 10 to 12 minutes.
     timeout-minutes: 25
-    continue-on-error: ${{ inputs.advisory == true }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -146,7 +140,7 @@ jobs:
           run-id: ${{ inputs.ci_run_id }}
           github-token: ${{ github.token }}
 
-      # A tag's build never carries -dryrun, the suffix ci.yml gives a branch build's packages.
+      # A tag's build never carries -dryrun, the suffix package.yml gives a branch build's packages.
       - name: Read the rehearsal's package version
         id: rv
         if: inputs.rehearsal
@@ -381,7 +375,8 @@ jobs:
   # repository metadata, signed with a throwaway key, as https://dl.keypaste.com. One runner of each CPU, no desktop.
   linux-packages:
     name: install-desktop (deb and rpm, ${{ matrix.rid }})
-    needs: inputs
+    # After install only so that test.yml's call holds one machine.
+    needs: [inputs, install]
     if: ${{ !cancelled() && (needs.inputs.result == 'skipped' || (needs.inputs.result == 'success' && needs.inputs.outputs.linux != '[]')) }}
     strategy:
       fail-fast: false
@@ -390,7 +385,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     # Unmeasured: above three image pulls, installs with their dependencies and removals, until green runs give a time.
     timeout-minutes: 20
-    continue-on-error: ${{ inputs.advisory == true }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

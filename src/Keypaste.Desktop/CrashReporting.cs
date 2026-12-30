@@ -18,7 +18,7 @@ namespace Keypaste.Desktop;
 /// </remarks>
 internal sealed class CrashReporting : IDisposable
 {
-    /// <summary>The assembly metadata only ci.yml's packages carry, naming api.keypaste.com.</summary>
+    /// <summary>The assembly metadata only package.yml's packages carry, naming api.keypaste.com.</summary>
     internal const string EndpointMetadata = "KeypasteCrashEndpoint";
 
     private readonly DesktopPreferences _preferences;
@@ -92,7 +92,7 @@ internal sealed class CrashReporting : IDisposable
         : CrashSender.TryResolveEndpoint(fromEnvironment, out var loopback) ? loopback
         : null;
 
-    /// <summary>api.keypaste.com when the assembly is one ci.yml packaged, which names it in <see cref="EndpointMetadata"/>; otherwise null.</summary>
+    /// <summary>api.keypaste.com when the assembly is one package.yml packaged, which names it in <see cref="EndpointMetadata"/>; otherwise null.</summary>
     internal static Uri? PackagedEndpoint(Assembly assembly)
     {
         ArgumentNullException.ThrowIfNull(assembly);

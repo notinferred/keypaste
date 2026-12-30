@@ -19,7 +19,6 @@ namespace Keypaste.Core.Tests;
 [Collection(nameof(SavesTimedAlone))]
 [Trait("Level", "Integration")]
 [Trait("Needs", "Alone")]
-[Trait("Needs", "CultureFree")]
 public sealed class SaveTimingTests : IDisposable
 {
     private const string _notWindows =

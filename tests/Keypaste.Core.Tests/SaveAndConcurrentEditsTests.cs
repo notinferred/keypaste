@@ -10,7 +10,6 @@ namespace Keypaste.Core.Tests;
 /// so a hardware key, which keeps its answer for the same challenge, is still asked once (D.6).
 /// </summary>
 [Trait("Level", "Integration")]
-[Trait("Needs", "CultureFree")]
 public sealed class SaveAndConcurrentEditsTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

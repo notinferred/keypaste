@@ -9,7 +9,7 @@
 #        verify-browser-fill.sh --branded, on a GitHub-hosted Windows, macOS or Linux runner, after `node extension/build.js`:
 #          the runner's own Chrome, Edge and Firefox, with its geckodriver, and Brave and LibreWolf pinned below, keypaste turned on in each
 #          browser's real places for this user. Preinstalled browsers change with the runner's image, so this runs in
-#          ci.yml's weekly branded-browsers job, whose failure is a warning and no gate of any run.
+#          test.yml's weekly branded-browsers job, whose failure is a warning and no gate of any run.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

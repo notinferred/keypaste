@@ -14,7 +14,6 @@ namespace Keypaste.Core.Tests;
 /// a token one only where a test passes <see cref="CheapKeyDerivation.Policy"/>.
 /// </summary>
 [Trait("Level", "Integration")]
-[Trait("Needs", "CultureFree")]
 public sealed class KeyDerivationCostTests : IDisposable
 {
     private const string _master = "correct horse battery staple";

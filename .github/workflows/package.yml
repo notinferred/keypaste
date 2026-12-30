@@ -1,0 +1,372 @@
+name: package
+
+# The desktop packages of every target the definition lists, built in one place: test.yml installs and opens unsigned
+# ones, and release.yml publishes the ones signed and attested on its tag. A dispatch rehearses signing.
+on:
+  workflow_call:
+    inputs:
+      signed:
+        description: Sign with keypaste's identity, and attest on a tag; only a v* tag and main are admitted
+        type: boolean
+        required: true
+    secrets:
+      MACOS_CERTIFICATE_P12:
+        required: true
+      MACOS_CERTIFICATE_PASSWORD:
+        required: true
+  workflow_dispatch:
+    inputs:
+      signing_rehearsal:
+        description: Sign the Windows payload and installer with a runner-trusted certificate and upload nothing, and on main give the macOS package the Developer ID
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+  NUGET_XMLDOC_MODE: skip
+  # Reused MSBuild nodes retain artifact handles and can block later Windows builds.
+  MSBUILDDISABLENODEREUSE: '1'
+
+jobs:
+  targets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - name: Resolve the desktop targets this workflow packages
+        id: targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          n="$(jq -r '.components.app.targets | length' release-targets.json)"
+          case "$n" in
+            ''|*[!0-9]*) echo "::error::release-targets.json did not answer with a target count"; exit 1 ;;
+          esac
+          [ "$n" -ge 1 ] || { echo "::error::release-targets.json packages no app targets"; exit 1; }
+          targets="$(jq -c '[.components.app.targets[] | {os: .runner, rid, archive, msi: ([.packages[]? | select(.kind == "msi")] | length > 0), appimage: ([.packages[]? | select(.kind == "appimage")] | length > 0), linux_packages: ([.packages[]? | select(.kind == "deb")] | length > 0), dmg: ([.packages[]? | select(.kind == "dmg")] | length > 0)}]' release-targets.json)"
+          kept="$(jq length <<< "$targets")"
+          [ "$kept" = "$n" ] || { echo "::error::only $kept of $n app targets reached the package matrix"; exit 1; }
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+          echo "$kept of $n targets: $targets"
+
+  # Two jobs run one list of steps, so that only a run that signs and attests holds the permissions for it: package-signed,
+  # where the caller asks for it. Every other run packages unsigned in package, where a signing rehearsal also runs;
+  # KEYPASTE_SIGNS=false tells sign-windows.sh that keypaste's identity does not sign there, even on main or a tag.
+  package:
+    name: package (${{ matrix.rid }})
+    needs: targets
+    if: ${{ !inputs.signed }}
+    strategy:
+      # test.yml calls this one, and says why it takes one machine at a time.
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.targets.outputs.targets) }}
+    runs-on: ${{ matrix.os }}
+    # macos-15-intel publishes the payload in about 12 minutes, where the other runners take about 5.
+    timeout-minutes: ${{ matrix.os == 'macos-15-intel' && 30 || 13 }}
+    permissions:
+      contents: read
+    env:
+      KEYPASTE_SIGNS: 'false'
+      # The installer can open the app, whose crash reports are on by default.
+      KEYPASTE_CRASH_URL: none
+    steps: &package-steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+
+      # The pinned sources and packaging tools this job downloads, as .github/actions/setup keeps a set, without its
+      # NuGet and native caches.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/keypaste-pinned
+          key: pinned-${{ runner.os }}-packaging-${{ hashFiles('scripts/build-libsodium.sh', 'scripts/build-argon2.sh', 'scripts/install-keepassxc.sh', 'scripts/install-real-tools.sh', 'scripts/verify-browser-fill.sh', 'scripts/verify-extension-load.sh') }}
+          restore-keys: pinned-${{ runner.os }}-packaging-
+
+      - name: Install the native toolchain for the bridge (Linux)
+        if: runner.os == 'Linux'
+        run: bash scripts/apt-install.sh --no-install-recommends clang zlib1g-dev
+
+      # The payload's checks before anything signs it; scripts/package-desktop.sh names them.
+      - name: Publish the payload and check it
+        id: v
+        shell: bash
+        run: bash scripts/package-desktop.sh '${{ matrix.rid }}' payload
+
+      - name: Restore the pinned signing dlib
+        if: startsWith(matrix.rid, 'win-')
+        shell: bash
+        run: scripts/sign-windows.sh --restore-dlib
+
+      - name: Resolve the signing policy
+        id: signing
+        if: startsWith(matrix.rid, 'win-')
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "policy=$(jq -r '.components.app.signing.policy' release-targets.json | tr -d '\r')" | tee -a "$GITHUB_OUTPUT"
+          scripts/sign-windows.sh --identity | tee -a "$GITHUB_OUTPUT"
+
+      - name: Sign in to Azure for Artifact Signing
+        if: startsWith(matrix.rid, 'win-') && !inputs.signing_rehearsal && steps.signing.outputs.identity == 'keypaste' && steps.signing.outputs.policy == 'authenticode'
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.KEYPASTE_SIGNING_CLIENT_ID }}
+          tenant-id: ${{ vars.KEYPASTE_SIGNING_TENANT_ID }}
+          allow-no-subscriptions: true
+
+      - name: Create the runner-trusted rehearsal identity
+        id: rehearsal
+        if: startsWith(matrix.rid, 'win-') && inputs.signing_rehearsal
+        shell: bash
+        run: scripts/rehearse-windows-signing.sh identity | tee -a "$GITHUB_OUTPUT"
+
+      - name: Sign the payload as the definition's policy says
+        if: startsWith(matrix.rid, 'win-')
+        shell: bash
+        env:
+          REHEARSAL: ${{ steps.rehearsal.outputs.trusted }}
+          KEYPASTE_SIGNING_ENDPOINT: ${{ vars.KEYPASTE_SIGNING_ENDPOINT }}
+          KEYPASTE_SIGNING_ACCOUNT: ${{ vars.KEYPASTE_SIGNING_ACCOUNT }}
+          KEYPASTE_SIGNING_PROFILE: ${{ vars.KEYPASTE_SIGNING_PROFILE }}
+          KEYPASTE_SIGNING_CLIENT_ID: ${{ vars.KEYPASTE_SIGNING_CLIENT_ID }}
+          KEYPASTE_SIGNING_TENANT_ID: ${{ vars.KEYPASTE_SIGNING_TENANT_ID }}
+        run: |
+          set -euo pipefail
+          out="artifacts/app/${{ matrix.rid }}"
+          if [ -n "$REHEARSAL" ]; then
+            scripts/sign-windows.sh --component app --rehearsal "$REHEARSAL" "$out"
+            scripts/verify-windows-signature.sh "$REHEARSAL" "$out/keypaste-app.exe" "$out/keypaste-app.dll" "$out/Keypaste.Core.dll" "$out/Keypaste.Infrastructure.dll" "$out/KeePassLib.dll" "$out/keypaste.exe" "$out/argon2.dll"
+            "$out/keypaste-app.exe" --selftest
+          else
+            scripts/sign-windows.sh --component app "$out"
+          fi
+
+      # Under developer-id a tag refuses without the identity; notarize.yml notarizes what this signs. Only
+      # package-signed, or a rehearsal dispatched on main, is given the certificate; any other run signs
+      # its macOS code ad hoc.
+      - name: Take the macOS signing identity as the definition's policy says
+        id: macos-signing
+        if: matrix.dmg
+        shell: bash
+        env:
+          MACOS_CERTIFICATE_P12: ${{ (inputs.signed || (inputs.signing_rehearsal && github.ref == 'refs/heads/main')) && secrets.MACOS_CERTIFICATE_P12 || '' }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ (inputs.signed || (inputs.signing_rehearsal && github.ref == 'refs/heads/main')) && secrets.MACOS_CERTIFICATE_PASSWORD || '' }}
+        run: scripts/macos-signing.sh identity "$(jq -r '.components.app.signing.macos' release-targets.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Sign the macOS payload
+        if: matrix.dmg
+        shell: bash
+        env:
+          IDENTITY: ${{ steps.macos-signing.outputs.identity }}
+        run: scripts/sign-macos.sh "artifacts/app/${{ matrix.rid }}" "$IDENTITY"
+
+      # The archive, its checks, and the AppImage, .deb, .rpm and repository metadata, or the app bundle and DMG, the target declares.
+      - name: Package and hash
+        id: package
+        shell: bash
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          REPORTED: ${{ steps.v.outputs.reported }}
+          KEYPASTE_MACOS_IDENTITY: ${{ steps.macos-signing.outputs.identity }}
+        run: bash scripts/package-desktop.sh '${{ matrix.rid }}' package
+
+      - name: Build and check the internal installer the definition declares
+        if: matrix.msi
+        shell: bash
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          REPORTED: ${{ steps.v.outputs.reported }}
+          REHEARSAL: ${{ steps.rehearsal.outputs.trusted }}
+          UNTRUSTED: ${{ steps.rehearsal.outputs.untrusted }}
+          KEYPASTE_SIGNING_ENDPOINT: ${{ vars.KEYPASTE_SIGNING_ENDPOINT }}
+          KEYPASTE_SIGNING_ACCOUNT: ${{ vars.KEYPASTE_SIGNING_ACCOUNT }}
+          KEYPASTE_SIGNING_PROFILE: ${{ vars.KEYPASTE_SIGNING_PROFILE }}
+          KEYPASTE_SIGNING_CLIENT_ID: ${{ vars.KEYPASTE_SIGNING_CLIENT_ID }}
+          KEYPASTE_SIGNING_TENANT_ID: ${{ vars.KEYPASTE_SIGNING_TENANT_ID }}
+        run: |
+          set -euo pipefail
+          msi="$(scripts/build-windows-installer.sh artifacts/stage "$VERSION" "$REPORTED" artifacts/dist)"
+          name="$(basename "$msi")"
+          if [ -n "$REHEARSAL" ]; then
+            scripts/sign-windows.sh --component app --rehearsal "$REHEARSAL" "artifacts/dist/$name"
+            scripts/rehearse-windows-signing.sh refusals "$REHEARSAL" "$UNTRUSTED" artifacts/app/${{ matrix.rid }}/keypaste-app.exe "artifacts/dist/$name"
+          else
+            scripts/sign-windows.sh --component app "artifacts/dist/$name"
+          fi
+
+          hash="$(sha256sum < "artifacts/dist/$name" | cut -d' ' -f1)"
+          [ "${#hash}" -eq 64 ] || { echo "::error::bad checksum '$hash' for $name"; exit 1; }
+          printf '%s  %s\n' "$hash" "$name" > "artifacts/dist/$name.sha256"
+          (cd artifacts/dist && sha256sum -c "$name.sha256")
+
+      # Attested so a published desktop download can be checked like the CLI's.
+      - name: Attest the desktop archive
+        if: inputs.signed && github.ref_type == 'tag' && steps.rehearsal.outputs.trusted == ''
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: artifacts/dist/keypaste-app-*.${{ matrix.archive }}
+
+      - name: Attest the internal installer
+        if: inputs.signed && github.ref_type == 'tag' && matrix.msi && steps.rehearsal.outputs.trusted == ''
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: artifacts/dist/keypaste-app-*.msi
+
+      - name: Attest the AppImage
+        if: inputs.signed && github.ref_type == 'tag' && matrix.appimage && steps.rehearsal.outputs.trusted == ''
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: artifacts/dist/keypaste-app-*.AppImage
+
+      # The .deb and the .rpm; the linux repository job attests the metadata naming every CPU's.
+      - name: Attest the Linux system packages
+        if: inputs.signed && github.ref_type == 'tag' && matrix.linux_packages && steps.rehearsal.outputs.trusted == ''
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            artifacts/dist/keypaste-app-*.deb
+            artifacts/dist/keypaste-app-*.rpm
+
+      - name: Attest the internal DMG
+        if: inputs.signed && github.ref_type == 'tag' && matrix.dmg && steps.rehearsal.outputs.trusted == ''
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: artifacts/dist/keypaste-app-*.dmg
+
+      - name: Remove the macOS signing identity
+        if: always() && matrix.dmg
+        shell: bash
+        run: scripts/macos-signing.sh cleanup
+
+      - name: Remove the rehearsal certificates
+        if: always() && steps.rehearsal.outputs.trusted != ''
+        shell: bash
+        run: scripts/rehearse-windows-signing.sh cleanup '${{ steps.rehearsal.outputs.trusted }}' '${{ steps.rehearsal.outputs.untrusted }}'
+
+      - if: steps.rehearsal.outputs.trusted == ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-${{ matrix.rid }}
+          path: artifacts/dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+      # notarize.yml submits and staples this bundle, the DMG's input, beside the app-* artifact's DMG and payload.
+      - if: matrix.dmg && steps.rehearsal.outputs.trusted == ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-bundle-${{ matrix.rid }}
+          path: ${{ steps.package.outputs.zip }}
+          if-no-files-found: error
+          retention-days: 7
+
+  package-signed:
+    name: package-signed (${{ matrix.rid }})
+    needs: targets
+    if: ${{ inputs.signed }}
+    strategy:
+      fail-fast: false
+      # A release's builds take its other 3 machines; test.yml's weekly run takes one at a time.
+      max-parallel: ${{ github.ref_type == 'tag' && 3 || 1 }}
+      matrix:
+        include: ${{ fromJSON(needs.targets.outputs.targets) }}
+    runs-on: ${{ matrix.os }}
+    # macos-15-intel publishes the payload in about 12 minutes, where the other runners take about 5.
+    timeout-minutes: ${{ matrix.os == 'macos-15-intel' && 30 || 13 }}
+    # The release environment admits only v* tags and main, so Azure trusts its one subject instead of one per tag.
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      # The installer can open the app, whose crash reports are on by default.
+      KEYPASTE_CRASH_URL: none
+    steps: *package-steps
+
+  # The one apt and dnf repository metadata archive, from every Linux target's .deb and .rpm as its package job built them,
+  # unsigned: sign-linux-repo.sh checks it before it signs. It keeps the linux-x64 name it had before arm64 joined.
+  linux-repository:
+    name: package (linux repository)
+    needs: package
+    runs-on: ubuntu-24.04
+    # Unmeasured: two downloads, a package install and the metadata of four packages, until green runs give a time.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps: &linux-repository-steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: app-linux-*
+          path: ${{ runner.temp }}/packages
+          merge-multiple: true
+
+      - name: Build the repository metadata and check it
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/apt-install.sh --no-install-recommends apt-utils createrepo-c
+          # The definition's name around a placeholder version gives what comes before and after it.
+          named="$(scripts/verify-desktop-candidate.sh --name VERSION linux-x64 deb)"
+          found="$(find "$RUNNER_TEMP/packages" -maxdepth 1 -type f -name "${named%%VERSION*}*${named#*VERSION}")"
+          [ "$(printf '%s' "$found" | grep -c .)" = 1 ] || { echo "::error::the package jobs left no single linux-x64 .deb"; exit 1; }
+          version="$(basename "$found")"; version="${version#"${named%%VERSION*}"}"; version="${version%"${named#*VERSION}"}"
+          packages=()
+          for rid in $(jq -r '.components.app.targets[] | select([.packages[]? | select(.kind == "deb")] | length > 0) | .rid' release-targets.json); do
+            for kind in deb rpm; do
+              name="$(scripts/verify-desktop-candidate.sh --name "$version" "$rid" "$kind")"
+              (cd "$RUNNER_TEMP/packages" && sha256sum -c "$name.sha256")
+              packages+=("$RUNNER_TEMP/packages/$name")
+            done
+          done
+          archive="$(bash scripts/build-linux-packages.sh --repository "$version" artifacts/dist "${packages[@]}")"
+          bash scripts/verify-linux-packages.sh --repository "$archive" "$version" "${packages[@]}"
+          name="$(basename "$archive")"
+          (cd artifacts/dist && sha256sum "$name" > "$name.sha256" && sha256sum -c "$name.sha256")
+
+      - name: Attest the repository metadata
+        if: inputs.signed && github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: artifacts/dist/keypaste-app-*-repository.tar.gz
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-linux-repository
+          path: artifacts/dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  linux-repository-signed:
+    name: package-signed (linux repository)
+    needs: package-signed
+    runs-on: ubuntu-24.04
+    # Unmeasured: two downloads, a package install and the metadata of four packages, until green runs give a time.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps: *linux-repository-steps

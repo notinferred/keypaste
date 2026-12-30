@@ -19,7 +19,7 @@
 # earlier check failed, and is a contradiction when the action completed and the evidence disagrees. Anything but
 # pass fails, except a gatekeeper check on a runner whose assessments stay disabled, which records unassessed.
 #
-# A rehearsal installs a branch build instead: ci.yml names its packages <version>-dryrun and attests
+# A rehearsal installs a branch build instead: package.yml names its packages <version>-dryrun and attests
 # none, so the candidate is checked only against the .sha256 beside it and its check is rehearsal, never pass.
 # That check alone may then be rehearsal; the run is never release evidence.
 #
@@ -27,7 +27,7 @@
 #   exercise-desktop-install.sh <rid> <candidate-file> <version> <cli-dir> <output-dir>
 #   exercise-desktop-install.sh --classify <output-dir>
 #   exercise-desktop-install.sh --selftest
-# Environment: REHEARSAL  the ci.yml run whose -dryrun package <candidate-file> is, for a rehearsal
+# Environment: REHEARSAL  the test.yml run whose -dryrun package <candidate-file> is, for a rehearsal
 set -euo pipefail
 
 # A run this exercise kills must not reach keypaste.com's route: no loopback here, so nothing sends.
@@ -105,7 +105,7 @@ classify() {
 
   if [ "$(fact_of "$dir" rehearsal)" = true ]; then
     if judge verify-candidate; then result=rehearsal; why="a branch build intact against its .sha256; not attested, so this run is not release evidence: $detail"
-    elif [ -n "$record" ]; then result=contradiction; why="the candidate is not the branch build ci.yml hashed: $detail"
+    elif [ -n "$record" ]; then result=contradiction; why="the candidate is not the branch build package.yml hashed: $detail"
     fi
   elif judge verify-candidate; then result=pass; why="$detail"
   elif [ -n "$record" ]; then result=contradiction; why="the candidate is not the attested build: $detail"
@@ -228,7 +228,7 @@ refusals() {
 
 checks() { if [ "$1" = macos ]; then echo "${CHECKS[*]:0:2} gatekeeper ${CHECKS[*]:2}"; else echo "${CHECKS[*]}"; fi; }
 
-# A rehearsal's candidate: ci.yml's package for this RID under the branch build's -dryrun version, intact
+# A rehearsal's candidate: package.yml's package for this RID under the branch build's -dryrun version, intact
 # against the .sha256 that job wrote beside it. Nothing attests a branch build.
 verify_branch_build() {
   local name recorded
@@ -496,7 +496,7 @@ run_all() {
   local verify=(bash "$ROOT/scripts/verify-desktop-candidate.sh" "$CANDIDATE" "$VERSION" "$RID")
   BINARY_VERSION="$VERSION"
   if [ -n "${REHEARSAL:-}" ]; then
-    case "$REHEARSAL" in *[!0-9]*) die "REHEARSAL names a ci.yml run, and '$REHEARSAL' is not a run ID" ;; esac
+    case "$REHEARSAL" in *[!0-9]*) die "REHEARSAL names a test.yml run, and '$REHEARSAL' is not a run ID" ;; esac
     case "$VERSION" in *-dryrun) ;; *) die "a rehearsal installs a branch build, whose version ends -dryrun, not $VERSION" ;; esac
     BINARY_VERSION="${VERSION%-dryrun}"
     verify=(verify_branch_build)
@@ -551,7 +551,7 @@ selftest() {
     local dir="$work/$1"
     mkdir -p "$dir"
     printf '%s\n' \
-      '{"action":"verify-candidate","status":"ok","detail":"ok: built by ci.yml"}' \
+      '{"action":"verify-candidate","status":"ok","detail":"ok: built by package.yml"}' \
       '{"action":"fixture","status":"ok","detail":"vault made"}' \
       '{"action":"install","status":"ok","detail":"msiexec /i exited 0"}' \
       '{"action":"window","status":"ok","detail":"window keypaste"}' \

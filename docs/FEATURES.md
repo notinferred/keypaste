@@ -201,9 +201,7 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 
 | Run | Against |
 |---|---|
-| Every `ci` run that tests the backend on Linux, every merge's branch or queue run among them | Ubuntu 24.04's packaged KeePassXC 2.7.6 |
-| Every run but a branch push, `main`'s merge queue included | Also the pinned Windows KeePassXC |
-| Dispatch and release runs | The pinned Windows and macOS KeePassXC 2.8.0 |
+| After every merge | Ubuntu 24.04's packaged KeePassXC 2.7.6, and the pinned Windows and macOS KeePassXC 2.8.0 |
 
 | Workflow | CLI | Desktop |
 |---|---|---|

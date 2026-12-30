@@ -88,4 +88,4 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -a -s -m 'Regenerate lock files and third-party notices'
           git push origin "HEAD:$BRANCH"
           # A push with this job's token starts no workflow, and a dispatched run does not count as the pull request's.
-          echo "::notice::close and reopen the pull request, so ci tests this commit"
+          echo "::notice::close and reopen the pull request, so build.yml checks this commit"

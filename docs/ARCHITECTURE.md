@@ -31,7 +31,7 @@ Both solutions write into `artifacts/`.
 - **Only `Core/Internal/` touches KeePassLib.** Core references it under the `KeePass` extern alias, which only `Internal/` files declare ([law 6](security-model.md#security-laws)).
 - **Banned symbols.** Each `src` project's `BannedSymbols.txt`, plus the shared `src/BannedSymbols.*.txt`, bans the network outside the share, account, crash, update and site icon clients, file writes in the front ends, and a vault or the keypaste account in the bridge and the relay ([law 11](security-model.md#security-laws)). An exception needs a `#pragma` that `BanExemptionsTests` lists. Those clients send over a transport from `Core/Online/InternetAccess.cs`, which refuses each request while Offline mode is on; `InternetAccessRulesTests` finds a connection opened anywhere else in `src`.
 - **Project references.** `Directory.Build.targets` holds which project may reference which, and that only the CLI links libsodium.
-- **Culture.** In Core, Infrastructure and the desktop, `.editorconfig` and Meziantou.Analyzer require every culture-sensitive call to say ordinal, invariant or current. `verify.sh backend` runs Core's tests under Turkish, German and Arabic, except the few that read no culture.
+- **Culture.** In Core, Infrastructure and the desktop, `.editorconfig` and Meziantou.Analyzer require every culture-sensitive call to say ordinal, invariant or current. `verify.sh cultures` runs Core's tests under Turkish, German and Arabic.
 - **Source rule tests** (`*SourceRulesTests`, `DispatchOrderTests`) hold what the compiler cannot see, each saying why.
 
 ## Processes
@@ -309,8 +309,8 @@ The desktop app's look is built in layers, each depending only on the ones below
 | Across process boundaries | `Keypaste.Processes.Tests`, and the `Process` classes of the other projects |
 | The headless desktop | The `UI` classes of `Keypaste.Desktop.Tests` |
 | Shipped processes end to end | `verify-mcp-stdio.sh`, `verify-approval-e2e.sh`, `verify-policy-e2e.sh`, `verify-log-chain.sh`, which `verify.sh aot` runs on the NativeAOT binary |
-| Real AI tools | `verify-real-tools.sh`, ci's `tools` jobs only |
-| Programs that read a `.env` | `verify-env-readers.sh`, ci's `tools` jobs only |
+| Real AI tools | `verify-real-tools.sh`, `test.yml`'s `tools` jobs only |
+| Programs that read a `.env` | `verify-env-readers.sh`, `test.yml`'s `tools` jobs only |
 | Published transcripts | `verify-demo.sh` |
 | Extension and browser fill | `verify-extension-load.sh`, `verify-browser-fill.sh` |
 | Gate helpers | `scripts/lib/common.sh`, `scripts/lib/kpxc.sh` |
@@ -330,5 +330,5 @@ Unshipped helpers the tests and gates drive:
 
 - `release-targets.json` defines the release targets; the `build-*.sh`, `publish-*.sh`, `sign-windows.sh`, `release-completion.sh` and `require-*.sh` scripts implement [RELEASE](RELEASE.md).
 - `packaging/claude-desktop/` is the Claude Desktop extension, a launcher for the installed `keypaste mcp`. Nothing publishes it yet.
-- `.github/workflows/` holds `ci.yml` (backend, desktop, extension and packaging), `release.yml`, `update-feed.yml`, `install*.yml`, `upgrade-desktop.yml`, `dco.yml` and `dependency-notices.yml`. [Development](development.md#ci) explains how CI selects jobs.
+- `.github/workflows/` holds `build.yml`, which a merge waits for, `test.yml`, which says what to fix after it, `package.yml`, which both `test.yml` and `release.yml` call for the desktop packages, `release.yml`, `notarize.yml`, `update-feed.yml`, `publish-linux-repo.yml`, `install*.yml`, `upgrade-desktop.yml` and `dependency-notices.yml` ([Development](development.md#ci)).
 - The app builds without the website or online services. Shared test data lives in `tests/vectors/`.
