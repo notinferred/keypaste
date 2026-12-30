@@ -33,7 +33,7 @@ public sealed class PageGeneratorTests
 
         shell.Tap(shell.Named<Button>("CloseGenerator"));
 
-        Assert.Equal(PageGeneratorEnd.Closed, page.Ended.Result);
+        AssertEnded(PageGeneratorEnd.Closed, page);
         Assert.Null(page.Ask());
         Assert.Null(shell.Shell.Generators.Shown);
         Assert.Equal(_browser, shell.Keyboard.GivenTo);
@@ -86,7 +86,7 @@ public sealed class PageGeneratorTests
         shell.Clock.Advance(PageGenerator.Lease);
         RenderedShell.Drain();
 
-        Assert.Equal(PageGeneratorEnd.Left, page.Ended.Result);
+        AssertEnded(PageGeneratorEnd.Left, page);
         Assert.Equal(("shop.example", "stopped waiting, so nothing was filled."), Place(shell));
         Assert.False(shell.Named<Button>("UseGenerated").IsEffectivelyVisible);
         Assert.True(shell.Shell.Generators.Shown!.HasValue);
@@ -156,6 +156,12 @@ public sealed class PageGeneratorTests
         Assert.True(page.Ended.IsCompleted);
         Assert.Null(page.Ask());
     });
+
+    private static void AssertEnded(PageGeneratorEnd how, PageGenerator page)
+    {
+        Assert.True(page.Ended.IsCompleted);
+        Assert.Equal(how, page.Ended.Result);
+    }
 
     private static void Apply(RenderedShell shell)
     {

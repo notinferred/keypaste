@@ -7,7 +7,9 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Home;
 using Keypaste.Core.Requests;
+using Keypaste.Core.Web;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
@@ -63,6 +65,36 @@ public sealed class SeveralVaultsWindowTests
 
             var detail = await Until(() => rebuilt.Content is EntriesViewModel { Detail: { } shown } ? shown : null);
             Assert.Equal("github", detail.Title);
+        });
+
+    [Fact]
+    public Task A_page_that_wants_a_password_opens_the_generator_for_its_own_vault_and_none_for_a_locked_one() =>
+        WithOneLockedBesideAnother(async (app, _, acme, rebuilt) =>
+        {
+            var locked = app.Vaults!.Listed.Single(vault => !vault.Session.IsUnlocked);
+            using var refused = Page(app.Vaults.PathOf(locked.Session)!);
+            using var page = Page(app.Vaults.PathOf(acme.Session)!);
+
+            Assert.Equal("the vault is locked", await app.Vaults.Pairings.OpenGeneratorAsync(refused, CancellationToken.None));
+            Assert.Null(rebuilt.Generators.Shown);
+            Assert.Null(await app.Vaults.Pairings.OpenGeneratorAsync(page, CancellationToken.None));
+            Assert.Equal("shop.example", rebuilt.Generators.Shown!.Place!.Name);
+            Assert.False(rebuilt.IsCovered);
+
+            var applying = rebuilt.Generators.Shown.UseCommand.ExecuteAsync(null);
+            var given = await Until(() => page.Ask() is { } applied ? applied.Kept : null);
+            page.End(PageGeneratorEnd.Given);
+            await applying;
+
+            Assert.Null(rebuilt.Generators.Shown);
+            Assert.Equal(given, Assert.Single(acme.Session.Unlocked!.ReadGeneratorHistory()).Id);
+
+            PageGenerator Page(string path)
+            {
+                Assert.True(LoginLookup.TryRead("https://shop.example/signup", null, httpAuthentication: false, out var lookup, out LookupRefusal _));
+                Assert.True(PagePasswordRules.TryRead("shop.example", string.Empty, null, null, string.Empty, out var limits, out string _));
+                return new PageGenerator("laptop", "Chrome", lookup.Page, VaultIdentity.Of(app.Vaults.Home, path), limits, TimeProvider.System);
+            }
         });
 
     [Fact]
