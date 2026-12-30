@@ -93,7 +93,7 @@ public sealed partial class SessionAuthority
             return waiting(waits ? StaysOpen : NotAnsweredYet, earlier.Late.Reason);
         }
 
-#pragma warning disable CA2000 // Outlives this call with the question it was left with, and holds no timer.
+#pragma warning disable CA2000 // Never disposed: a lock may cancel it as this call ends, and it holds no timer.
         var stop = new CancellationTokenSource();
 #pragma warning restore CA2000
         var left = late.NextLeft;
@@ -105,10 +105,7 @@ public sealed partial class SessionAuthority
 
             if (await Task.WhenAny(work, left).ConfigureAwait(false) == work)
             {
-                using (stop)
-                {
-                    return await work.ConfigureAwait(false);
-                }
+                return await work.ConfigureAwait(false);
             }
         }
 

@@ -8,7 +8,7 @@ Released December 30, 2026.
 - **Commands in the activity log.** `get`, `show --reveal` and `project export` now log each value before giving it, and give nothing if they can't.
 - **One-time codes in a project.** A project's table now shows and copies the current code, never the setup key. It no longer shows or copies a private key or a passkey.
 - **Databases.** Choose the engine, then fill in only what it uses, or press **Paste address**. `DATABASE_URL` now always follows the fields, and a password with `/` or `@`, IPv6 and a secure Redis work in it. An older item whose connections differ asks which is right.
-- **Lock.** It no longer waits for a project that is being saved.
+- **Lock.** It no longer waits for a project that is being saved, and no longer closes keypaste when an AI tool's request ends at the same moment.
 - **Quit.** It waits up to five seconds for a save, then asks before closing.
 - **Undo in a project.** It puts back exactly what that save changed. If any of it was changed since, it changes nothing and says what was.
 - **Environments in a project.** A row over the table shows which environment is in view, and creates, renames, copies and deletes them at any window size. **All** shows where each key is missing instead of every value side by side.

@@ -618,6 +618,41 @@ public sealed class LateAnswerTests : IDisposable
         Assert.Empty(_gate.Open);
     }
 
+    /// <summary>A lock cancels every call under way and ends the app if that throws, so a call that ends at that instant must not make it throw.</summary>
+    [Fact]
+    public async Task A_save_that_ends_as_it_is_cancelled_never_fails_who_cancels()
+    {
+        using var call = new CancellationTokenSource();
+        Thread? canceller = null;
+        TaskCompletionSource<ApprovalAnswer>? card = null;
+
+        // Run on the cancelling thread after it took the call's callback and before it runs it, which is when the save ends.
+        var inTheCall = new AsyncLocal<bool>(changed =>
+        {
+            if (changed.CurrentValue && Thread.CurrentThread == canceller)
+            {
+                card!.TrySetResult(ApprovalAnswer.Denied);
+                Thread.Sleep(300);
+            }
+        })
+        { Value = true };
+
+        var asked = SaveAsync(token: call.Token);
+        card = await _person.NextAsync();
+        Exception? thrown = null;
+
+        using (ExecutionContext.SuppressFlow())
+        {
+            canceller = new Thread(() => thrown = Record.Exception(call.Cancel));
+            canceller.Start();
+        }
+
+        Assert.True(canceller.Join(_patience));
+        Assert.Null(thrown);
+        Assert.Equal(AuditDecision.Denied, (await asked).Decision);
+        Assert.True(inTheCall.Value);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -1017,14 +1052,14 @@ public sealed class LateAnswerTests : IDisposable
         replaced.Dispose();
     }
 
-    private async Task<SaveReply> SaveAsync(string? value = null, bool waits = true, string item = "work/github", string field = "password")
+    private async Task<SaveReply> SaveAsync(string? value = null, bool waits = true, string item = "work/github", string field = "password", CancellationToken? token = null)
     {
         await AttachedAsync(_connection);
 
         return await _authority.SaveAsync(
             new SaveRequest { Item = item, Field = field, Value = value, Waits = waits, Reason = "rotate", Exposure = ["**"], ClientName = "Claude Code", ClientLabel = "claude-code", Vault = VaultPath, Session = _session },
             _connection,
-            Token);
+            token ?? Token);
     }
 
     private async Task<(AuditMethod Method, string Reason)> AnsweredAsync(string request)
