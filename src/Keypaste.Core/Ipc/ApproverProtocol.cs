@@ -6,9 +6,8 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Online;
 using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
-
-using static Keypaste.Core.Ipc.ApproverWire;
 using Keypaste.Local;
+using static Keypaste.Core.Ipc.ApproverWire;
 
 namespace Keypaste.Core.Ipc;
 

@@ -17,9 +17,15 @@ public sealed record InputPeer(int Pid, long Started, MacAuditToken? Token)
     private const int _soPeerCredentials = 17;
     private const int _standardInput = -10;
 
+    // Windows names who made the pipe, which never changes, and answers only while no read of it is waiting.
+    private static readonly Lazy<InputPeer?> _onWindows = new(Read);
+
     /// <summary>Who holds the other end of this process's standard input.</summary>
+    /// <remarks>On Windows it is read once, so a process asks this first before it reads its input.</remarks>
     /// <returns>The program, or null when the input is no pipe or socket, its other end is closed, or the system does not say.</returns>
-    public static InputPeer? OfThisProcess()
+    public static InputPeer? OfThisProcess() => OperatingSystem.IsWindows() ? _onWindows.Value : Read();
+
+    private static InputPeer? Read()
     {
         try
         {

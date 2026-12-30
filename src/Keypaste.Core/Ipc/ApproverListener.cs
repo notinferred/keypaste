@@ -3,8 +3,8 @@ using System.IO.Pipes;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
-using Outgoing = Keypaste.Core.Ipc.ApproverProtocol.Outgoing;
 using Keypaste.Local;
+using Outgoing = Keypaste.Core.Ipc.ApproverProtocol.Outgoing;
 
 namespace Keypaste.Core.Ipc;
 

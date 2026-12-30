@@ -4,9 +4,9 @@ using System.Security.Cryptography;
 using System.Text;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
-using Keypaste.Local;
 using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
+using Keypaste.Local;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
