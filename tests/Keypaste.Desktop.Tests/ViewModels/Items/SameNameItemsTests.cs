@@ -123,8 +123,9 @@ public sealed class SameNameItemsTests : IDisposable
         {
             var detail = OpenByUsername(context, username);
 
-            detail.RotateCommand.Press();
-            detail.ConfirmRotateCommand.Press();
+            detail.GeneratePasswordCommand.Press();
+            detail.Generators.Shown!.UseCommand.Press();
+            detail.SaveCommand.Press();
 
             Assert.Null(context.Entries.Error);
         }

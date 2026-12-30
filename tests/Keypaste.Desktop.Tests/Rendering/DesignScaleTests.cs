@@ -108,7 +108,7 @@ public sealed partial class DesignScaleTests
     private static readonly Dictionary<string, string> _iconSizesOffTheScale = new()
     {
         ["KpDropPointerIconSize"] = "The pointer drawn over a drop is 28.",
-        ["KpGeneratorValueIconSize"] = "The actions beside the generator's value are 15.",
+        ["KpGeneratorIconSize"] = "The icons in the generator's window are 18, as it is drawn.",
         ["KpSearchScopeChevronSize"] = "The search scope's chevron is 11.",
         ["KpTileIconSize"] = "An item's icon on its tile is 18, as the design's sizes list it.",
         ["KpToastClockSize"] = "A toast's clock is 13.",

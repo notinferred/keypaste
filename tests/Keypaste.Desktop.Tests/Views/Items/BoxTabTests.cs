@@ -407,7 +407,7 @@ public sealed class BoxTabTests
         shell.Named<SecretEditor>("ReplacementPassword").Focus(NavigationMethod.Tab);
         RenderedShell.Drain();
         Choose(OpenBoxMenu(shell), "Generate a password");
-        Assert.True(entries.Detail!.HasGeneratorPopover, "Generate opened nothing");
+        Assert.True(entries.Detail!.HasGenerator, "Generate opened nothing");
         Press(shell, PhysicalKey.Escape);
         shell.Settle();
         Assert.Equal("ReplacementPassword", Focused(shell).Name);

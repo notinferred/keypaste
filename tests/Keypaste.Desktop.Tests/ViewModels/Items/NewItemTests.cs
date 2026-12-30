@@ -76,7 +76,8 @@ public sealed class NewItemTests : IDisposable
         var form = NewItemForm.Open(_entries, "gitlab");
         // The password starts empty; Generate fills it.
         Assert.False(form.Password.HasValue);
-        form.GenerateCommand.Execute(null);
+        form.OpenGeneratorCommand.Execute(null);
+        form.Generators.Shown!.UseCommand.Press();
         form.Username = "me";
         form.Url = "https://gitlab.com";
         form.Notes = "the work account";
@@ -119,7 +120,6 @@ public sealed class NewItemTests : IDisposable
         form.Host = "build.example.com";
         form.PresetCustomFields.Single().Value = "2222";
         form.Username = "admin";
-        form.GeneratePassword = false;
         Type(form.Password, "box-pw");
         _entries.ConfirmAddCommand.Press();
 
@@ -145,7 +145,9 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal([NewItemViewModel.PortField, NewItemViewModel.DatabaseField], form.PresetCustomFields.Select(field => field.Name));
         Assert.Equal([DatabaseEngines.SslModeField, DatabaseEngines.UrlField], form.TrailCustomFields.Select(field => field.Name));
 
-        form.GenerateCommand.Execute(null);
+        form.OpenGeneratorCommand.Execute(null);
+
+        form.Generators.Shown!.UseCommand.Press();
         form.Host = "db.acme.internal";
         form.Username = "app_rw";
         form.PresetCustomFields.Single(field => field.Name == NewItemViewModel.DatabaseField).Value = "billing";
@@ -204,7 +206,6 @@ public sealed class NewItemTests : IDisposable
         var form = NewItemForm.Open(_entries, template: ItemTemplate.Wifi);
 
         Assert.True(form.ShowsPassword);
-        Assert.False(form.GeneratePassword);
         Assert.False(form.Password.HasValue);
         Assert.Null(form.UnsavedDraft);
     }
@@ -247,7 +248,6 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal(pasted.Length, form.ConnectionString.MaskedLength);
         Assert.NotNull(form.UnsavedDraft);
         Assert.Equal(("db.example.com", "app", "PostgreSQL"), (form.Host, form.Username, form.Engine?.Name));
-        Assert.False(form.GeneratePassword);
         Assert.Equal(
             [(NewItemViewModel.PortField, "5432"), (NewItemViewModel.DatabaseField, "billing"), (DatabaseEngines.SslModeField, "require"), (NewItemViewModel.OptionsField, "connect_timeout=10")],
             form.CustomFields.Where(field => !field.IsBuilt && field.ComposeValue().Length > 0).Select(field => (field.Name, field.ComposeValue())));
@@ -308,7 +308,6 @@ public sealed class NewItemTests : IDisposable
         Assert.DoesNotContain(pasted, form.ConnectionStringNote, StringComparison.Ordinal);
         Assert.True(form.ConnectionString.HasValue);
         Assert.Equal((string.Empty, string.Empty), (form.Host, form.Username));
-        Assert.False(form.GeneratePassword);
         _entries.ConfirmAddCommand.Press();
 
         Assert.Equal(pasted, Reopened(new EntryName(string.Empty, "odd db")).Read(NewItemViewModel.ConnectionStringField));
@@ -515,11 +514,12 @@ public sealed class NewItemTests : IDisposable
     public void The_generator_starts_from_the_password_and_changes_it_only_on_Apply()
     {
         var form = NewItemForm.Open(_entries);
-        form.GenerateCommand.Execute(null);
+        form.OpenGeneratorCommand.Execute(null);
+        form.Generators.Shown!.UseCommand.Press();
         var before = form.Password.Compose();
         form.OpenGeneratorCommand.Execute(null);
 
-        var panel = form.GeneratorPopover!;
+        var panel = form.Generators.Shown!;
         Assert.True(panel.Uses);
         Assert.Same(form.Password, panel.Target);
         Assert.Equal(before, panel.Reveal());
@@ -529,17 +529,17 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal(12, panel.MaskedLength);
 
         panel.CancelCommand.Execute(null);
-        Assert.False(form.HasGeneratorPopover);
+        Assert.False(form.Generators.Shown is not null);
         Assert.Equal(before, form.Password.Compose());
         Assert.NotEqual(12, form.Generator.Length);
 
         form.OpenGeneratorCommand.Execute(null);
-        panel = form.GeneratorPopover!;
+        panel = form.Generators.Shown!;
         panel.Generator.Length = 12;
         var chosen = panel.Reveal();
         panel.UseCommand.Press();
 
-        Assert.False(form.HasGeneratorPopover);
+        Assert.False(form.Generators.Shown is not null);
         Assert.Equal(chosen, form.Password.Compose());
         Assert.True(form.Password.IsGenerated);
         Assert.Equal(12, form.Generator.Length);
@@ -551,7 +551,7 @@ public sealed class NewItemTests : IDisposable
     {
         var form = NewItemForm.Open(_entries, "mastodon");
         form.OpenGeneratorCommand.Execute(null);
-        var popover = form.GeneratorPopover!;
+        var popover = form.Generators.Shown!;
         popover.Generator.UseWords = true;
         var chosen = popover.Reveal();
         popover.UseCommand.Press();
@@ -580,7 +580,7 @@ public sealed class NewItemTests : IDisposable
     {
         var form = NewItemForm.Open(_entries);
         form.OpenGeneratorCommand.Execute(null);
-        var panel = form.GeneratorPopover!;
+        var panel = form.Generators.Shown!;
 
         panel.Generator.Uppercase = false;
         panel.Generator.Lowercase = false;
@@ -924,7 +924,6 @@ public sealed class NewItemTests : IDisposable
     {
         var form = NewItemForm.Open(_entries, "billing", ItemTemplate.Login);
         form.Username = "app";
-        form.GeneratePassword = false;
         Type(form.Password, "typed-pw-1");
         form.Url = "https://billing.example.com";
         form.AddFieldCommand.Press();
@@ -939,7 +938,7 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal(("app", "https://billing.example.com"), (form.Username, form.Url));
         Assert.True(form.ShowsUrl && form.ShowsHost && form.ShowsEngine && form.ShowsConnectionString);
         Assert.False(form.ShowsOneTimeCode);
-        Assert.True(form.Password.HasValue && !form.Password.IsGenerated && !form.GeneratePassword);
+        Assert.True(form.Password.HasValue && !form.Password.IsGenerated);
         Assert.Equal("Kept from Login: Website.", form.CarriedOver);
         var region = Assert.Single(form.AddedCustomFields);
         Assert.Equal(("Region", "eu-west-1", false), (region.Name, region.ComposeValue(), region.IsCarried));
@@ -1001,12 +1000,11 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal("billing", item.Read(NewItemViewModel.DatabaseField));
     }
 
-    /// <summary>A card's number, a hidden field, carried to a login stays masked; a generated password follows the next kind, which for a Wi-Fi network waits to be typed.</summary>
+    /// <summary>A card's number, a hidden field, carried to a login stays masked; an applied password stays, and goes only where the kind has none.</summary>
     [Fact]
-    public void Switching_kind_keeps_a_card_number_masked_and_a_generated_password_follows_the_kind()
+    public void Switching_kind_keeps_a_card_number_masked_and_an_applied_password_as_it_is()
     {
         var form = NewItemForm.Open(_entries, "visa", ItemTemplate.Card);
-        form.GenerateCommand.Execute(null);
         form.CustomFields.Single(field => field.Name == KindFieldNames.Number).Fill("4111111111111111");
 
         form.SwitchTemplateCommand.Execute(ItemTemplate.Login);
@@ -1015,12 +1013,14 @@ public sealed class NewItemTests : IDisposable
         Assert.True(number.TakesSecret);
         Assert.Equal(string.Empty, number.Value);
         Assert.Equal(16, number.Secret.MaskedLength);
-        Assert.True(form.Password.IsGenerated && form.GeneratePassword);
+        form.OpenGeneratorCommand.Execute(null);
+        form.Generators.Shown!.UseCommand.Press();
+        var applied = form.Password.Compose();
 
+        form.SwitchTemplateCommand.Execute(ItemTemplate.Database);
+        Assert.Equal(applied, form.Password.Compose());
         form.SwitchTemplateCommand.Execute(ItemTemplate.Wifi);
-
-        Assert.False(form.Password.HasValue);
-        Assert.False(form.GeneratePassword);
+        Assert.Equal(applied, form.Password.Compose());
         Assert.False(form.ShowsUsername);
         Assert.Equal(16, form.AddedCustomFields.Single(field => field.Name == KindFieldNames.Number).Secret.MaskedLength);
 

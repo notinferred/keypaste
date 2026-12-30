@@ -69,7 +69,6 @@ public sealed class ExistingSecretTests : IDisposable
         using (var context = New())
         {
             var form = NewItemForm.Open(context.Entries, "api");
-            form.GeneratePassword = false;
             Enter(form.Password, _typed);
             context.Entries.ConfirmAddCommand.Press();
 
@@ -87,7 +86,6 @@ public sealed class ExistingSecretTests : IDisposable
             context.Clipboard.Plant(_pasted);
 
             var form = NewItemForm.Open(context.Entries, "api");
-            form.GeneratePassword = false;
             await form.Password.Paste();
             context.Entries.ConfirmAddCommand.Press();
 
@@ -110,7 +108,6 @@ public sealed class ExistingSecretTests : IDisposable
             context.Clipboard.Plant(_pasted);
 
             var form = NewItemForm.Open(context.Entries, "api");
-            form.GeneratePassword = false;
             Enter(form.Password, _typed);
             await form.Password.Paste();
             context.Entries.ConfirmAddCommand.Press();
@@ -131,7 +128,6 @@ public sealed class ExistingSecretTests : IDisposable
         context.Clipboard.Plant("before\u0007after");
 
         var form = NewItemForm.Open(context.Entries);
-        form.GeneratePassword = false;
         await form.Password.Paste();
 
         Assert.False(form.Password.HasValue);
@@ -145,7 +141,6 @@ public sealed class ExistingSecretTests : IDisposable
         context.Clipboard.Plant(string.Empty);
 
         var form = NewItemForm.Open(context.Entries);
-        form.GeneratePassword = false;
         await form.Password.Paste();
 
         Assert.False(form.Password.HasValue);
@@ -161,7 +156,6 @@ public sealed class ExistingSecretTests : IDisposable
         using (var context = New())
         {
             var form = NewItemForm.Open(context.Entries, "api");
-            form.GeneratePassword = false;
             context.Entries.ConfirmAddCommand.Press();
 
             Assert.Null(context.Entries.Error);
@@ -217,21 +211,6 @@ public sealed class ExistingSecretTests : IDisposable
         Assert.Equal("the-old-one", Reread("github"));
     }
 
-    [Fact]
-    public void Turning_generation_back_on_replaces_what_was_typed_with_a_generated_password()
-    {
-        using var context = New();
-
-        var form = NewItemForm.Open(context.Entries);
-        form.GeneratePassword = false;
-        Enter(form.Password, _typed);
-
-        form.GeneratePassword = true;
-
-        Assert.True(form.Password.IsGenerated);
-        Assert.Equal(Keypaste.Core.PasswordGenerator.DefaultLength, form.Password.MaskedLength);
-        Assert.DoesNotContain(_typed, form.Password.Compose(), StringComparison.Ordinal);
-    }
 
     [Fact]
     public void The_buffer_is_empty_after_the_entry_is_saved()
@@ -239,7 +218,6 @@ public sealed class ExistingSecretTests : IDisposable
         using var context = New();
 
         var form = NewItemForm.Open(context.Entries, "api");
-        form.GeneratePassword = false;
         Enter(form.Password, _typed);
         context.Entries.ConfirmAddCommand.Press();
 
@@ -253,7 +231,6 @@ public sealed class ExistingSecretTests : IDisposable
         using var context = New();
 
         var form = NewItemForm.Open(context.Entries);
-        form.GeneratePassword = false;
         Enter(form.Password, _typed);
         context.Entries.CancelAddCommand.Press();
 
@@ -280,7 +257,6 @@ public sealed class ExistingSecretTests : IDisposable
         var detail = Github(context);
 
         var form = NewItemForm.Open(context.Entries);
-        form.GeneratePassword = false;
         Enter(form.Password, _typed);
 
         detail.EditCommand.Press();

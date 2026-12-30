@@ -24,11 +24,13 @@ internal sealed class AppTray : IDisposable
 
     private readonly Application _application;
     private readonly Func<bool> _canLock;
+    private readonly Func<bool> _canGenerate;
     private readonly Func<string> _status;
     private readonly Func<int> _waiting;
     private readonly NativeMenuItem _state;
     private readonly NativeMenuItem _open;
     private readonly NativeMenuItem _lock;
+    private readonly NativeMenuItem _generate;
     private TrayIcon? _icon;
     private bool _darkInk;
     private int _shown;
@@ -38,17 +40,19 @@ internal sealed class AppTray : IDisposable
     /// <param name="generate">Opens the password generator.</param>
     /// <param name="lockNow">Locks every open vault.</param>
     /// <param name="canLock">Whether a vault is open to lock.</param>
+    /// <param name="canGenerate">Whether a generated password can be kept, or an unlock asked for first.</param>
     /// <param name="settings">Opens Settings.</param>
     /// <param name="quit">Quits keypaste.</param>
     /// <param name="status">The status row's words: what is unlocked, or that everything is locked.</param>
     /// <param name="waiting">How many requests wait for the person's answer.</param>
-    internal AppTray(Application application, Action open, Action generate, Action lockNow, Func<bool> canLock, Action settings, Action quit, Func<string> status, Func<int> waiting)
+    internal AppTray(Application application, Action open, Action generate, Action lockNow, Func<bool> canLock, Func<bool> canGenerate, Action settings, Action quit, Func<string> status, Func<int> waiting)
     {
         ArgumentNullException.ThrowIfNull(application);
         ArgumentNullException.ThrowIfNull(open);
         ArgumentNullException.ThrowIfNull(generate);
         ArgumentNullException.ThrowIfNull(lockNow);
         ArgumentNullException.ThrowIfNull(canLock);
+        ArgumentNullException.ThrowIfNull(canGenerate);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(quit);
         ArgumentNullException.ThrowIfNull(status);
@@ -56,6 +60,7 @@ internal sealed class AppTray : IDisposable
 
         _application = application;
         _canLock = canLock;
+        _canGenerate = canGenerate;
         _status = status;
         _waiting = waiting;
 
@@ -63,7 +68,7 @@ internal sealed class AppTray : IDisposable
         var command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
         _state = new NativeMenuItem(status()) { IsEnabled = false };
         _open = new NativeMenuItem(OpenHeader) { Command = new RelayCommand(open), Gesture = new KeyGesture(Key.O, command) };
-        var generating = new NativeMenuItem(GenerateHeader) { Command = new RelayCommand(generate), Gesture = new KeyGesture(Key.G, command | KeyModifiers.Alt) };
+        _generate = new NativeMenuItem(GenerateHeader) { Command = new RelayCommand(generate), Gesture = new KeyGesture(Key.G, command | KeyModifiers.Alt) };
         _lock = new NativeMenuItem(LockHeader) { Command = new RelayCommand(lockNow, canLock), Gesture = new KeyGesture(Key.L, command) };
         var opening = new NativeMenuItem(SettingsHeader) { Command = new RelayCommand(settings), Gesture = new KeyGesture(Key.OemComma, command) };
         var quitting = new NativeMenuItem(QuitHeader) { Command = new RelayCommand(quit), Gesture = new KeyGesture(Key.Q, command) };
@@ -72,7 +77,7 @@ internal sealed class AppTray : IDisposable
         Menu.Add(_state);
         Menu.Add(new NativeMenuItemSeparator());
         Menu.Add(_open);
-        Menu.Add(generating);
+        Menu.Add(_generate);
         Menu.Add(_lock);
         Menu.Add(new NativeMenuItemSeparator());
         Menu.Add(opening);
@@ -168,11 +173,12 @@ internal sealed class AppTray : IDisposable
     // What a pointer resting on the icon sees and a screen reader says of it.
     private string Says() => _shown > 0 ? UseText.TrayWaiting(_shown) : "keypaste";
 
-    /// <summary>Lock is offered only while a vault is open; the status row says what is unlocked, and it and the icon how many requests wait.</summary>
+    /// <summary>Lock is offered only while a vault is open, and Generate password unless the open vault can't keep one; the status row says what is unlocked, and it and the icon how many requests wait.</summary>
     internal void Refresh()
     {
         var waiting = _waiting();
         _lock.IsEnabled = _canLock();
+        _generate.IsEnabled = _canGenerate();
         _state.Header = waiting > 0 ? $"{_status()} · {UseText.RequestsWaiting(waiting)}" : _status();
 
         if (_shown == waiting)

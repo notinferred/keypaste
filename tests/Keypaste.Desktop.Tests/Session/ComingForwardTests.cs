@@ -1,15 +1,18 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.VisualTree;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Generator;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
 using Xunit;
@@ -192,9 +195,54 @@ public sealed class ComingForwardTests
         return Task.CompletedTask;
     });
 
-    private static async Task<EntriesViewModel> NewLoginAsync(Running running, string home)
+    /// <summary>Generate password in the icon's menu opens the generator alone, and a lock from the app's own chord in it closes it.</summary>
+    [Fact]
+    public Task The_icons_Generate_opens_the_generator_without_the_apps_window() => With(async (running, vault) =>
+    {
+        await UnlockAsync(running, vault);
+        running.App.Main!.Hide();
+
+        ClosingTheMainWindowTests.Item(running.App, AppTray.GenerateHeader).Command!.Press();
+        WindowInput.Drain();
+        var generator = Assert.IsType<GeneratorWindow>(Assert.Single(running.Lifetime.Windows, window => window.IsVisible));
+        Assert.Null(generator.Owner);
+        Assert.Equal(1, running.Came);
+        var value = generator.GetVisualDescendants().OfType<SelectableReveal>().Single();
+        Assert.True(value.IsRevealed);
+
+        await running.App.Vaults!.LockAllAsync(VaultLockReason.Manual);
+        WindowInput.Drain();
+        Assert.False(generator.IsVisible);
+        Assert.False(value.IsRevealed);
+    });
+
+    /// <summary>With every vault locked, Generate password asks for the unlock and goes on to the generator after it.</summary>
+    [Fact]
+    public Task The_icons_Generate_goes_on_after_the_unlock_it_asked_for() => With(async (running, vault) =>
+    {
+        await UnlockAsync(running, vault, () => ClosingTheMainWindowTests.Item(running.App, AppTray.GenerateHeader).Command!.Press());
+        WindowInput.Drain();
+        Assert.Contains(running.Lifetime.Windows, window => window is GeneratorWindow { IsVisible: true });
+    });
+
+    /// <summary>Quit gives the clipboard back, so the generator that could copy again goes first.</summary>
+    [Fact]
+    public Task Quit_closes_the_generator_before_it_gives_the_clipboard_back() => With(async (running, vault) =>
+    {
+        await UnlockAsync(running, vault);
+        ClosingTheMainWindowTests.Item(running.App, AppTray.GenerateHeader).Command!.Press();
+        WindowInput.Drain();
+        var generator = running.Lifetime.Windows.OfType<GeneratorWindow>().Single();
+
+        ClosingTheMainWindowTests.Item(running.App, AppTray.QuitHeader).Command!.Press();
+
+        Assert.False(generator.IsVisible);
+    });
+
+    private static async Task UnlockAsync(Running running, string home, Action? closed = null)
     {
         ClosingTheMainWindowTests.LaunchAndCloseToTray(running.App, running.Lifetime);
+        closed?.Invoke();
         var unlock = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(Root(running)).DataContext);
         Assert.True(unlock.Offer(Path.Combine(home, "agents.kdbx")));
 
@@ -205,6 +253,11 @@ public sealed class ComingForwardTests
 
         await unlock.UnlockAsync();
         await ClosingTheMainWindowTests.Until(() => Root(running) is ShellView);
+    }
+
+    private static async Task<EntriesViewModel> NewLoginAsync(Running running, string home)
+    {
+        await UnlockAsync(running, home);
         _ = running.App.Vaults!.Pairings.ShowAsync(BrowserShow.NewLogin, "agents", NewLoginPage.Of("https://github.com/login"), "Chrome", TestContext.Current.CancellationToken);
         await ClosingTheMainWindowTests.Until(() => Items(running) is { NewItem: not null });
         return Items(running)!;

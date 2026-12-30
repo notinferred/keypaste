@@ -74,7 +74,7 @@ public sealed class SecretsScreenTests : IDisposable
     }
 
     [Fact]
-    public void A_login_shows_where_it_lives_and_what_rotating_it_changes()
+    public void A_login_shows_where_it_lives()
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
 
@@ -84,7 +84,6 @@ public sealed class SecretsScreenTests : IDisposable
         Assert.Equal(EntryKind.Login, detail.Kind);
         Assert.Equal("Work", detail.Location);
         Assert.True(detail.HasKeePassId);
-        Assert.Equal("Rotate github's password? Change it on github.com too.", detail.RotatePrompt);
     }
 
     [Fact]
@@ -98,18 +97,6 @@ public sealed class SecretsScreenTests : IDisposable
         Assert.True(context.Entries.ShowsListEmpty);
         Assert.Equal("No results for ‘nothing-is-called-this’", context.Entries.ListEmptyNote);
         Assert.False(context.Entries.ShowsPlaceholder);
-    }
-
-    [Fact]
-    public void An_entry_under_env_is_rotated_as_a_password()
-    {
-        using var context = new UnlockedScreens(_vaultPath, _master);
-
-        context.Entries.Selected = context.Entries.Rows.Single(row => row.GroupPath == "env/acme-api/prod");
-        var detail = context.Entries.Detail!;
-
-        Assert.EndsWith("password? Change it where you use it too.", detail.RotatePrompt, StringComparison.Ordinal);
-        Assert.DoesNotContain(_value, detail.RotatePrompt, StringComparison.Ordinal);
     }
 
     [Fact]

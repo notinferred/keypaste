@@ -98,7 +98,7 @@ Item names are data: anyone who can edit the vault can use them for prompt injec
 When it doesn't, keypaste asks you on its own card, never in the conversation: "Add STRIPE_KEY", with the project and environment it goes to, that it isn't shown to the agent, and the agent's reason. What you type is masked, revealed only by its eye, and never filled in by the agent.
 
 - **Save** puts what you typed in the vault as that key, in an item of its own when no item has it. The agent isn't shown the value; it is told the key's id, `kp://<project>/<environment>/<KEY>`, and asks for the value like any other key's.
-- **Generate** fills the field with a new password. Nothing is saved before you press Save.
+- **Generate** opens the generator, whose Apply fills the field, hidden. The key changes only when you press Save; a value you apply or copy stays in the generator history.
 - **Use dev's value** fills in the value another environment of the project has. Production's value is never offered elsewhere, and another environment's is never offered for production.
 - **Not now** saves nothing and ends that one request; the agent is told not to ask again, and its next request for a value keypaste doesn't hold, whatever it names, is held back for a minute.
 

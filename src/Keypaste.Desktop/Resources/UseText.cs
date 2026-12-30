@@ -178,8 +178,6 @@ internal static class UseText
     /// <summary>A generated password's Delete, naming it by its time.</summary>
     internal static string Delete(string label) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteValue, label);
 
-    internal static string PasswordQuality(string strength) => string.Format(CultureInfo.CurrentCulture, Strings.PasswordQuality, strength);
-
     /// <summary>The strength meter's bits beside it.</summary>
     internal static string Bits(uint bits) => Plural(bits, Strings.BitsCountOne, Strings.BitsCount);
 
@@ -429,9 +427,12 @@ internal static class UseText
 
     internal static string AlsoOn(string items) => string.Format(CultureInfo.CurrentCulture, Strings.AlsoOnValue, items);
 
-    internal static string RotatePassword(string item, string? host) => host is null
-        ? string.Format(CultureInfo.CurrentCulture, Strings.RotateValuePassword, item)
-        : string.Format(CultureInfo.CurrentCulture, Strings.RotateValuePasswordOnValue, item, host);
+    internal static string For(string name) => string.Format(CultureInfo.CurrentCulture, Strings.ForValue, name);
+
+    /// <summary>What a value is for, with its vault where several are open.</summary>
+    internal static string InVault(string what, string? vault) => vault is null ? what : $"{what} · {vault}";
+
+    internal static string UsedValuesAreKeptIn(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.UsedValuesAreKeptInValue, vault);
 
     internal static string CopyInto(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.CopyIntoValue, vault);
 

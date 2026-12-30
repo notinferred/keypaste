@@ -2,10 +2,10 @@ using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Platform;
-using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
 
@@ -381,7 +381,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>Clears the search box, which the shell owns.</summary>
     internal Action? ClearSearchBox { get; set; }
 
-    internal DesktopPreferences? GeneratorPreferences { get; init; }
+    internal Generators Generators { get; init; } = new();
 
     /// <summary>Hides any value on screen before the open item is read again; the shell's.</summary>
     internal Action? EndReveals { get; init; }
@@ -1256,7 +1256,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         Error = null;
-        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { GeneratorPreferences = GeneratorPreferences, Clock = Clock, VaultName = NamesVaults ? _titleOf(session) : null, CertificateWarnDays = WarnDays };
+        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { Generators = Generators, Clock = Clock, VaultName = NamesVaults ? _titleOf(session) : null, CertificateWarnDays = WarnDays };
         Connect(detail, session);
         TellPaneAboutItsName(detail);
         return detail;
@@ -1572,7 +1572,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         Error = null;
         NewItem = new NewItemViewModel(_session, _clipboard, template)
         {
-            GeneratorPreferences = GeneratorPreferences,
+            Generators = Generators,
             Clock = Clock,
             Post = _post ?? (run => run()),
             Toast = Toast,

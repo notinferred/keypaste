@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Agents;
@@ -311,21 +312,122 @@ public sealed class AgentCardTests
         Assert.Equal(typed, card.Composed());
     });
 
-    /// <summary>Generate only fills the field: the card stays open, and the value goes nowhere before the person's own press.</summary>
+    /// <summary>Generate opens the one generator window and the request waits: Apply fills the field, hidden, and only the person's own Save answers.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task Generate_fills_the_field_and_answers_nothing(bool isOver) => Shown(on => on.AddCron() with { KeyHasValue = isOver }, (_, card, window, clock) =>
+    public Task Generate_opens_the_generator_whose_Apply_fills_the_field_and_answers_nothing(bool isOver) => WithGenerator(on => on.AddCron() with { KeyHasValue = isOver }, (shell, card, window, clock) =>
     {
         clock.Advance(PromptWindow.FrontDelay);
-        Assert.False(Named<Button>(window, "AllowOnce").IsEffectivelyEnabled);
         WindowInput.Tap(window, Named<Button>(window, "Generate"));
-        Assert.False(card.IsAnswered);
-        Assert.True(card.Value!.MaskedLength > 0);
-        Assert.True(Named<Button>(window, "AllowOnce").IsEffectivelyEnabled);
+        shell.Settle();
+        var opened = shell.Shell.Generators.Shown!;
+        Assert.Equal(("CRON_SECRET", false), (opened.Place!.Name, opened.IsOverApp));
+        Assert.Contains("request", opened.Place.Detail, StringComparison.Ordinal);
+        Assert.False(shell.Shell.IsCovered);
+        Assert.True(card.HasBegun);
+        Assert.False(card.IsAnswered || card.Value!.HasValue);
+        Assert.False(Named<Button>(window, "AllowOnce").IsEffectivelyEnabled);
+        var made = opened.Reveal()!;
 
-        WindowInput.Tap(window, Named<Button>(window, "Deny"));
-        Assert.Equal(ApprovalAnswer.Denied, Answered(card));
+        shell.Tap(shell.Named<Button>("UseGenerated"));
+
+        Assert.Null(shell.Shell.Generators.Shown);
+        Assert.False(card.IsAnswered);
+        Assert.True(card.Value!.Holds(made));
+        AutomationSurface.AssertNothingExposes(window, made);
+        Assert.Single(shell.Session.Unlocked!.ReadGeneratorHistory());
+
+        // What Apply brought in front answers nothing until the person's own press on it.
+        clock.Advance(PromptViewModel.ArmingDelay);
+        WindowInput.Tap(window, Named<Button>(window, "AllowOnce"));
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, Answered(card));
+        Assert.Equal(made, card.Composed());
+    });
+
+    /// <summary>Opened again on the value it applied, the window shows the settings that made it.</summary>
+    [Fact]
+    public Task Opened_again_from_the_card_it_shows_the_values_own_settings() => WithGenerator(on => on.AddCron(), (shell, card, window, clock) =>
+    {
+        card.GenerateCommand.Execute(null);
+        shell.Shell.Generators.Shown!.Generator.UseWords = true;
+        shell.Shell.Generators.Shown.Generator.WordCount = 8;
+        shell.Shell.Generators.Shown.UseCommand.Press();
+
+        // Another generator since leaves other settings on this device.
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        shell.Shell.Generators.Shown!.Generator.UseWords = false;
+        shell.Shell.Generators.Close();
+
+        card.GenerateCommand.Execute(null);
+        Assert.Equal((true, 8), (shell.Shell.Generators.Shown!.Generator.UseWords, shell.Shell.Generators.Shown.Generator.WordCount));
+        Assert.True(card.Value!.Holds(shell.Shell.Generators.Shown.Reveal()!));
+    });
+
+    /// <summary>A Return still held from the card's Generate applies nothing until it is let go and pressed anew.</summary>
+    [Fact]
+    public Task Return_held_from_the_cards_Generate_does_not_apply() => WithGenerator(on => on.AddCron(), (shell, card, window, clock) =>
+    {
+        clock.Advance(PromptWindow.FrontDelay);
+        Assert.True(Named<Button>(window, "Generate").Focus(NavigationMethod.Tab));
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Settle();
+        Assert.NotNull(shell.Shell.Generators.Shown);
+        shell.Front.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Settle();
+        Assert.NotNull(shell.Shell.Generators.Shown);
+        Assert.False(card.Value!.HasValue);
+
+        shell.Front.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        WindowInput.Enter(shell.Front);
+        shell.Settle();
+        Assert.True(card.Value.HasValue);
+    });
+
+    [Fact]
+    public Task Closing_the_generator_leaves_the_card_as_it_was() => WithGenerator(on => on.AddCron(), (shell, card, window, clock) =>
+    {
+        card.GenerateCommand.Execute(null);
+        shell.Settle();
+        shell.Tap(shell.Named<Button>("CloseGenerator"));
+        Assert.False(card.IsAnswered || card.Value!.HasValue);
+        Assert.Empty(shell.Session.Unlocked!.ReadGeneratorHistory());
+    });
+
+    /// <summary>A request that ends while the generator is open can take no value: Apply goes, and the value stays to copy.</summary>
+    [Fact]
+    public Task A_request_that_ends_first_leaves_only_Copy() => WithGenerator(on => on.AddCron(), (shell, card, window, clock) =>
+    {
+        card.GenerateCommand.Execute(null);
+        shell.Settle();
+        var opened = shell.Shell.Generators.Shown!;
+        card.Dispose();
+        shell.Settle();
+
+        Assert.Same(opened, shell.Shell.Generators.Shown);
+        Assert.False(shell.Named<Button>("UseGenerated").IsEffectivelyVisible);
+        Assert.False(opened.UseCommand.CanExecute(null));
+        Assert.EndsWith("request ended", opened.Said, StringComparison.Ordinal);
+        Assert.Equal("ended", shell.Named<TextBlock>("GeneratorPlaceDetail").Text);
+        Assert.True(shell.Named<Button>("CopyGenerated").IsFocused);
+        shell.Tap(shell.Named<Button>("CopyGenerated"));
+        Assert.Equal(opened.Reveal(), shell.Clipboard.Content);
+    });
+
+    private static Task WithGenerator(Func<AgentCardSample, AgentAsk> ask, Action<RenderedShell, AgentCardViewModel, Window, ManualClock> check) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-card-generator-");
+        using AgentCardSample on = new();
+        Window? front = null;
+        using AgentCardViewModel card = new(ask(on), on.Access, on.Clock)
+        {
+            Generator = new CardGenerator(shell.Shell.Generators, shell.Session, () => shell.Shell.Clipboard, () => ((PromptWindow)front!).BringForward()),
+        };
+        Shown(card, (window, clock) =>
+        {
+            front = window;
+            check(shell, card, window, clock);
+        });
     });
 
     /// <summary>A vault that can't be saved keeps no answer, so its card gives this time's yes alone.</summary>

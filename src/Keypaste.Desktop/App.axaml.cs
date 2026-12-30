@@ -38,12 +38,15 @@ using Keypaste.Desktop.Theme.Controls;
 using Keypaste.Desktop.Theme.Patterns;
 using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Suggestions;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Generator;
 using Keypaste.Desktop.Views.Sheets;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
@@ -86,6 +89,12 @@ internal sealed partial class App : Application, IDisposable
     private MainWindow? _window;
     private UnlockViewModel? _unlock;
     private ShellViewModel? _shell;
+
+    private Generators? _generators;
+    private GeneratorWindows? _generatorWindows;
+
+    // When Generate password was asked for from the menu bar or tray with every vault locked, or null.
+    private long? _generateOnceOpen;
     private IClassicDesktopStyleApplicationLifetime? _desktop;
     private AppTray? _tray;
     private SearchShortcut? _searchShortcut;
@@ -217,6 +226,8 @@ internal sealed partial class App : Application, IDisposable
             LeavesKeyboard = () => preferences.KeepsTyping,
             AnswerKeys = () => _searchShortcut is { State: SearchShortcutState.Registered, Chosen: { } chord } shortcut ? ShortcutText.Global(chord, shortcut.Mac) : null,
         };
+        var generators = new Generators(preferences, Clock) { ShowApp = OpenWindow };
+        _generators = generators;
         var saves = new SaveNotices(TimeProvider.System, prompts, OpenWindow);
         _saves = saves;
         _unanswered = new UnansweredRequests { BringForward = () => _ = prompts.BringForward() };
@@ -237,7 +248,8 @@ internal sealed partial class App : Application, IDisposable
                     requestNotices,
                     () => _window is { } window ? Clipboards(window) : NoClipboard.Instance,
                     prompts,
-                    () => OpenVaults.NameShown(session)),
+                    () => OpenVaults.NameShown(session),
+                    new CardGenerator(generators, session, () => _shell?.Clipboard, () => _ = prompts.BringForward())),
                 AppAuthority.RequestLock(session, UiThread.Post),
                 Unexpected,
                 vaults.Turns,
@@ -303,6 +315,18 @@ internal sealed partial class App : Application, IDisposable
         }
 
         _activity = Observe(_window, _vaults, TimeProvider.System, () => _shell?.ClearCountdown());
+
+        // Work in the generator keeps the vault open, and Lock and Quit work from there too.
+        _generatorWindows = new GeneratorWindows(generators, () => _window, made =>
+        {
+            var activity = Observe(made, _vaults, TimeProvider.System, () => _shell?.ClearCountdown());
+            var chords = new Shortcuts(made, _commands!);
+            made.Closed += (_, _) =>
+            {
+                activity.Dispose();
+                chords.Dispose();
+            };
+        });
         _updates = new AppUpdates(UpdaterFor?.Invoke(KeypasteHome.Resolve(home), preferences.Internet), preferences, Clock, UiThread.Post)
         {
             Relaunch = QuitIntoUpdate,
@@ -361,9 +385,10 @@ internal sealed partial class App : Application, IDisposable
         _tray = new AppTray(
             this,
             OpenWindowAtPersonsAct,
-            () => { OpenWindowAtPersonsAct(); _shell?.OpenGeneratorCommand.Press(); },
+            GenerateAtPersonsAct,
             LockAtPersonsAct,
             () => _vaults?.CanLock == true,
+            () => _shell?.CanAdd != false,
             () => { OpenWindowAtPersonsAct(); _shell?.OpenSettings(SettingsSectionChoice.General); },
             Quit,
             () => AppTray.Status(_vaults is { } vaults ? [.. vaults.Unlocked.Select(vault => Path.GetFileNameWithoutExtension(vaults.PathOf(vault.Session) ?? string.Empty))] : []),
@@ -717,6 +742,20 @@ internal sealed partial class App : Application, IDisposable
         WakeUnlock();
     }
 
+    /// <summary>Generate password in the menu bar's or tray's menu: the generator alone, or after the unlock where every vault is locked.</summary>
+    private void GenerateAtPersonsAct()
+    {
+        if (_shell is { } shell && shell.OpenGeneratorCommand.CanExecute(null))
+        {
+            ComeForwardForPerson();
+            shell.OpenGeneratorCommand.Execute(null);
+            return;
+        }
+
+        _generateOnceOpen = _shell is null ? Clock.GetTimestamp() : null;
+        OpenWindowAtPersonsAct();
+    }
+
     private void WakeUnlock()
     {
         _unlock?.Wake();
@@ -893,6 +932,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         _requested?.WindowClosed();
+        _generateOnceOpen = null;
 
         var unlocked = _vaults?.Unlocked.Count > 0;
 
@@ -1124,6 +1164,7 @@ internal sealed partial class App : Application, IDisposable
             Quit = Quit,
             OpenAnother = OpenAnother,
             OpenWindow = OpenWindow,
+            IsInGenerator = () => _generatorWindows?.IsInFront == true,
             ComeForward = ComeForwardForPerson,
             ShowPrompt = () => _vaults?.ShowPrompt() == true,
             OpenWeb = OpenWeb,
@@ -1636,14 +1677,16 @@ internal sealed partial class App : Application, IDisposable
     /// <param name="session">The session <c>Ctrl/Cmd+L</c> locks.</param>
     /// <param name="unlock">The unlock screen, while it is showing.</param>
     /// <param name="shell">The unlocked shell, while it is showing.</param>
+    /// <param name="isInGenerator">Whether the generator's window has the keyboard.</param>
     /// <returns>The binding, which the application owns for its lifetime.</returns>
     /// <remarks><c>internal</c> for the reason <see cref="Compose"/> is: a test runs what launch runs.</remarks>
     internal static Shortcuts Bind(
         Window window,
         AppVaultSession session,
         Func<UnlockViewModel?> unlock,
-        Func<ShellViewModel?> shell) =>
-        new(window, session, unlock, shell);
+        Func<ShellViewModel?> shell,
+        Func<bool>? isInGenerator = null) =>
+        new(window, session, unlock, shell, isInGenerator);
 
     /// <summary>
     /// Takes a secret back off the clipboard before the process goes away.
@@ -1713,6 +1756,7 @@ internal sealed partial class App : Application, IDisposable
         var saves = _quitting ? null : _shell?.SavesUnderWay;
         _shuttingDown = true;
         _clearingCopies = true;
+        _generators?.Close();
         e.Cancel = true;
 
         _ = UiThread.InvokeAsync(async () =>
@@ -1776,6 +1820,7 @@ internal sealed partial class App : Application, IDisposable
 
             _tray?.Refresh();
             _shell?.SiteIcons?.Forget();
+            _generators?.Close();
 
             // A card left up to say its request expired goes with the lock, as the requests still asking did.
             vaults.Turns.DismissHeld();
@@ -2148,7 +2193,8 @@ internal sealed partial class App : Application, IDisposable
             Pickers(_window),
             OpenInPlace,
             WebLaunchers(_window),
-            isInView: !KeyboardHold.GetIsElsewhere(_window))
+            isInView: !KeyboardHold.GetIsElsewhere(_window),
+            generators: _generators)
         {
             CaptureWarning = _captureWarning,
             ShareTransport = ShareTransport,
@@ -2190,6 +2236,18 @@ internal sealed partial class App : Application, IDisposable
         {
             _heldLink = null;
             _shell.TakeLink(held);
+        }
+
+        RefreshTray();
+
+        if (_generateOnceOpen is { } asked)
+        {
+            _generateOnceOpen = null;
+
+            if (Clock.GetElapsedTime(asked) <= SearchWaitsForUnlock)
+            {
+                UiThread.Post(() => _shell?.OpenGeneratorCommand.Press());
+            }
         }
     }
 
@@ -2478,6 +2536,7 @@ internal sealed partial class App : Application, IDisposable
     public void Dispose()
     {
         InterfaceZoom.Changed -= KeepWindowLayout;
+        _generatorWindows?.Dispose();
         _awayLock?.Dispose();
         _awayLock = null;
         _away = null;

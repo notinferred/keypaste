@@ -4,7 +4,6 @@ using Keypaste.Core.Browser;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
-using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -55,7 +54,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     private string? _titleRefusal;
     private bool _keyNameRefused;
     // A new item's password starts empty, waiting for one typed or Generate (DESIGN, New item: fields empty with placeholders).
-    private bool _generatePassword;
     private bool _takesSetupKey;
     private RelayCommand? _addSetupKey;
 
@@ -73,7 +71,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     private bool _hasEngine;
     private bool _hasConnectionString;
     private bool _hasKey;
-    private GeneratorPopoverViewModel? _generatorPopover;
+    private GeneratorWindowViewModel? _generator;
     private UsernameSuggestions _usernames;
 
     /// <param name="vault">The vault in view, which it is saved in.</param>
@@ -106,23 +104,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         ConnectionString.Pasted += (_, _) => FillFromConnectionString();
         ConnectionString.PropertyChanged += (_, _) => OnPropertyChanged(nameof(ShowsConnectionStringHelp));
         OneTimeCode.PropertyChanged += (_, _) => OnPropertyChanged(nameof(TakesSetupKey));
-        GenerateCommand = new RelayCommand(Generate);
         OpenGeneratorCommand = new RelayCommand(OpenGenerator, () => ShowsPassword);
-        CloseGeneratorCommand = new RelayCommand(CloseGenerator);
         AddFieldCommand = new RelayCommand(AddField);
         SwitchTemplateCommand = new RelayCommand<ItemTemplate>(SwitchTemplate, template => _template is { } now && now != template);
 
-        // A password Generate filled stops being regenerated once the person types or pastes over it.
-        Password.GeneratedValueReplaced += (_, _) => SetProperty(ref _generatePassword, false, nameof(GeneratePassword));
         Password.PropertyChanged += (_, _) => RefreshDatabaseUrl();
-        Generator.PropertyChanged += (_, _) =>
-        {
-            if (_generatePassword && ShowsPassword)
-            {
-                FillPassword();
-            }
-        };
-
         ChooseTemplate(template);
     }
 
@@ -161,16 +147,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         _template = template;
         var choice = TemplateChoice.Of(template);
         ApplyTemplate(choice);
-
-        if (template == ItemTemplate.Database)
-        {
-            Generator.LeaveOutSymbolsForDatabase();
-        }
-
-        if (_hasPassword && _generatePassword)
-        {
-            FillPassword();
-        }
 
         OnPropertyChanged(nameof(Template));
         OnPropertyChanged(nameof(SelectedTemplate));
@@ -279,7 +255,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             KeyValueProblem = null;
         }
 
-        // A password the person entered stays; one keypaste generated follows the next kind, as a new form of it would start.
+        // A password the person entered stays, in a row of its own where the kind has none; one applied from the generator is dropped there.
         var typedPassword = _hasPassword && Password.HasValue && !Password.IsGenerated;
         _hasUsername = next.Fields.Contains(NewItemField.Username) || Username.Trim().Length > 0;
         _hasPassword = next.Fields.Contains(NewItemField.Password) || typedPassword;
@@ -332,31 +308,15 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         if (_hasEngine)
         {
             Engine ??= DatabaseEngines.All[0];
-            Generator.LeaveOutSymbolsForDatabase();
         }
         else
         {
             Engine = null;
-
-            if (from == ItemTemplate.Database)
-            {
-                Generator.TakeBackSymbols();
-            }
         }
 
-        if (!typedPassword)
+        if (!_hasPassword)
         {
-            // A generated password follows the next kind, as Generate filled it; a Wi-Fi network's is the one its router already has, so it waits to be typed.
-            SetProperty(ref _generatePassword, _generatePassword && template != ItemTemplate.Wifi, nameof(GeneratePassword));
-
-            if (_hasPassword && _generatePassword)
-            {
-                FillPassword();
-            }
-            else
-            {
-                Password.Clear();
-            }
+            Password.Clear();
         }
 
         _carried = carried;
@@ -575,58 +535,28 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
 
     internal RelayCommand OpenGeneratorCommand { get; }
 
-    internal RelayCommand CloseGeneratorCommand { get; }
-
-    /// <summary>The generator opened from the password field, or null while it is closed.</summary>
-    internal GeneratorPopoverViewModel? GeneratorPopover
-    {
-        get => _generatorPopover;
-        private set
-        {
-            if (SetProperty(ref _generatorPopover, value))
-            {
-                OnPropertyChanged(nameof(HasGeneratorPopover));
-            }
-        }
-    }
-
-    internal bool HasGeneratorPopover
-    {
-        get => _generatorPopover is not null;
-        set
-        {
-            if (!value)
-            {
-                CloseGenerator();
-            }
-        }
-    }
-
     private void OpenGenerator()
     {
-        if (GeneratorPopover is not null)
+        if (Generators.IsOpenFor(Password))
         {
             return;
         }
 
-        GeneratorPopover = new GeneratorPopoverViewModel(_clipboard, Generator, Password, KeepGeneratedAsync, UseGenerated, CloseGenerator, GeneratorPreferences, database: _template == ItemTemplate.Database);
+        var title = Title.Trim();
+        _generator = new GeneratorWindowViewModel(
+            Generators,
+            _clipboard,
+            value => GeneratorHistoryViewModel.KeepAsync(_vault, value, null),
+            new GeneratorUse(new GeneratorPlace(SelectedTemplate?.Icon ?? "key", title.Length > 0 ? title : Strings.NewItem, UseText.InVault(Strings.Password, Generators.VaultName(_vault))), GeneratorUse.Into(Password))
+            {
+                Target = Password,
+                Choices = Generator,
+                Database = _template == ItemTemplate.Database,
+            });
+        Generators.Open(_generator);
     }
 
-    private Task<string?> KeepGeneratedAsync(SecretField value) =>
-        GeneratorHistoryViewModel.KeepAsync(_vault, value, null);
-
-    private void UseGenerated(SecretField value)
-    {
-        SetProperty(ref _generatePassword, true, nameof(GeneratePassword));
-        Password.TakeFrom(value);
-    }
-
-    private void CloseGenerator()
-    {
-        var panel = GeneratorPopover;
-        GeneratorPopover = null;
-        panel?.Dispose();
-    }
+    private void CloseGenerator() => Generators.Close(_generator);
 
     /// <summary>The template the form is for: the one it opened with, or the kind it was switched to.</summary>
     internal ItemTemplate? Template => _template;
@@ -731,7 +661,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             engine,
             new DatabaseUrlParts(
                 _hasUsername && Username.Trim().Length > 0,
-                _hasPassword && (Password.HasValue || _generatePassword),
+                _hasPassword && Password.HasValue,
                 Holds(PortField),
                 Holds(DatabaseField),
                 Holds(DatabaseEngines.SslModeField))
@@ -758,7 +688,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         FillCustomField(PortField, server.Port);
         FillCustomField(DatabaseField, server.Database);
         FillCustomField(DatabaseEngines.SslModeField, server.SslMode);
-        GeneratePassword = false;
+        Password.Clear();
         _presetHost = Host;
         _presetFields = [.. CustomFields.Select(custom => (custom.Name, custom.Value))];
         FieldsChanged();
@@ -861,36 +791,12 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     [ObservableProperty]
     internal partial string Notes { get; set; } = string.Empty;
 
-    /// <summary>Whether the password field holds a generated password, which it does unless the person enters their own.</summary>
-    internal bool GeneratePassword
-    {
-        get => _generatePassword;
-        set
-        {
-            if (!SetProperty(ref _generatePassword, value))
-            {
-                return;
-            }
-
-            if (value)
-            {
-                FillPassword();
-            }
-            else
-            {
-                Password.Clear();
-            }
-        }
-    }
-
-    /// <summary>Generate, beside the password: a new generated password, replacing what the field holds.</summary>
-    internal RelayCommand GenerateCommand { get; }
-
-    internal DesktopPreferences? GeneratorPreferences { get; init; }
+    /// <summary>The generator's window, which Generate beside the password opens.</summary>
+    internal Generators Generators { get; init; } = new();
 
     internal GeneratorViewModel Generator { get; } = new();
 
-    /// <summary>The password: generated, or typed or pasted once <see cref="GeneratePassword"/> is off.</summary>
+    /// <summary>The password: typed, pasted or applied from the generator.</summary>
     internal SecretField Password { get; }
 
     /// <summary>An API key's value.</summary>
@@ -1058,12 +964,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             return null;
         }
 
-        var password = string.Empty;
-
-        if (ShowsPassword && !TryNewPassword(out password))
-        {
-            return null;
-        }
+        // Empty is allowed: KDBX permits an entry with no password.
+        var password = ShowsPassword ? Password.Compose() : string.Empty;
 
         string? oneTimeCode = null;
 
@@ -1282,44 +1184,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         {
             // More than one item answers to it, so it is taken too.
             return true;
-        }
-    }
-
-    private bool TryNewPassword(out string password)
-    {
-        if (_generatePassword && Generator.Recipe is null)
-        {
-            password = string.Empty;
-            Toast?.Invoke(Generator.Error ?? string.Empty, ToastTone.Warning);
-            return false;
-        }
-
-        // Empty is allowed: KDBX permits an entry with no password.
-        password = Password.Compose();
-        return true;
-    }
-
-    private void Generate()
-    {
-        if (_generatePassword)
-        {
-            FillPassword();
-        }
-        else
-        {
-            GeneratePassword = true;
-        }
-    }
-
-    private void FillPassword()
-    {
-        if (Generator.Recipe is { } recipe)
-        {
-            Password.Generate(recipe);
-        }
-        else
-        {
-            Password.Clear();
         }
     }
 }

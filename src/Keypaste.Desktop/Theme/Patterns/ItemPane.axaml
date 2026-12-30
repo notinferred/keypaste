@@ -520,9 +520,6 @@
   <Style Selector="StackPanel.form-body">
     <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
-  <Style Selector="DockPanel.ask-line">
-    <Setter Property="HorizontalSpacing" Value="{StaticResource KpItemHeaderSpacing}" />
-  </Style>
   <Style Selector="StackPanel.form-buttons">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />

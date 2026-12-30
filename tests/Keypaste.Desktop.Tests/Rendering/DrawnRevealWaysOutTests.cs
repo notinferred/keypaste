@@ -60,20 +60,20 @@ public sealed class DrawnRevealWaysOutTests
         shell.Toggle(shell.ToggleOf(opened.Cell));
 
         // The eye's tip opens on a real-time timer while the pointer rests on it, and an open tip takes the next click.
-        WindowInput.Leave(shell.Window);
-        var shown = shell.Frame();
-        Assert.True(shown.Shows(opened.Drawn, style, shown.Of(opened.Cell, shell.Window)), "the value is not drawn before leaving");
+        WindowInput.Leave(shell.Front);
+        var shown = DrawnFrame.Capture(shell.Front);
+        Assert.True(shown.Shows(opened.Drawn, style, shown.Of(opened.Cell, shell.Front)), "the value is not drawn before leaving");
         Assert.Equal(opened.Value, opened.Cell.Rendered);
 
         Leave(shell, opened, way);
         RenderedShell.Drain();
 
-        var after = shell.Frame();
+        var after = DrawnFrame.Capture(shell.Front);
         Assert.False(after.Shows(opened.Drawn, style, after.Everywhere), "the value is still in the frame");
         Assert.False(opened.Cell.IsRevealed);
         Assert.DoesNotContain(opened.Value, opened.Cell.Rendered, StringComparison.Ordinal);
         AssertInNoStyledProperty(opened.Cell, opened.Value);
-        AutomationSurface.AssertNothingExposes(shell.Window, opened.Value);
+        AutomationSurface.AssertNothingExposes(shell.Front, opened.Value);
 
         if (way == "another value")
         {
@@ -83,7 +83,7 @@ public sealed class DrawnRevealWaysOutTests
         else
         {
             Assert.Null(RevealedValue.Shown);
-            Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<RevealButton>(), button => (AutomationProperties.GetName(button) ?? string.Empty).StartsWith("Hide", StringComparison.Ordinal));
+            Assert.DoesNotContain(shell.Front.GetVisualDescendants().OfType<RevealButton>(), button => (AutomationProperties.GetName(button) ?? string.Empty).StartsWith("Hide", StringComparison.Ordinal));
         }
 
         opened.AssertForgotten?.Invoke(way);
@@ -105,23 +105,23 @@ public sealed class DrawnRevealWaysOutTests
         RenderedShell.Drain();
         Thread.Sleep(TimeSpan.FromMilliseconds(200));
         RenderedShell.Drain();
-        var popover = shell.Shell.GeneratorPopover!;
+        var popover = shell.Shell.Generators.Shown!;
         var cell = shell.Named<RevealedValue>("GeneratedValue");
         var value = popover.Reveal()!;
         var style = TextStyle.Of(cell);
 
         Assert.True(cell.IsRevealed);
-        var shown = shell.Frame();
-        Assert.True(shown.Shows(value, style, shown.Of(cell, shell.Window)), "the preview is not drawn as the popover opens");
-        AutomationSurface.AssertNothingExposes(shell.Window, value);
+        var shown = DrawnFrame.Capture(shell.Front);
+        Assert.True(shown.Shows(value, style, shown.Of(cell, shell.Front)), "the preview is not drawn as the popover opens");
+        AutomationSurface.AssertNothingExposes(shell.Front, value);
 
         Leave(shell, new Opened(cell, value, value, null), way);
         RenderedShell.Drain();
 
-        var after = shell.Frame();
+        var after = DrawnFrame.Capture(shell.Front);
         Assert.False(after.Shows(value, style, after.Everywhere), "the preview is still in the frame");
         Assert.False(cell.IsRevealed);
-        AutomationSurface.AssertNothingExposes(shell.Window, value);
+        AutomationSurface.AssertNothingExposes(shell.Front, value);
 
         if (way == "lock")
         {
@@ -129,10 +129,10 @@ public sealed class DrawnRevealWaysOutTests
             return;
         }
 
-        popover.RegenerateCommand.Execute(null);
+        popover.MakeAnotherCommand.Execute(null);
         RenderedShell.Drain();
         var next = popover.Reveal()!;
-        var later = shell.Frame();
+        var later = DrawnFrame.Capture(shell.Front);
 
         Assert.False(cell.IsRevealed);
         Assert.False(later.Shows(next, style, later.Everywhere), "a new value showed again on its own after the preview was hidden");
@@ -144,18 +144,18 @@ public sealed class DrawnRevealWaysOutTests
         using var shell = new RenderedShell("keypaste-ways-out-", seed: SeedItems);
         var opened = Open(shell, "generated");
         var style = TextStyle.Of(opened.Cell);
-        var dialog = shell.Shell.GeneratorPopover!;
+        var dialog = shell.Shell.Generators.Shown!;
 
         shell.Toggle(shell.ToggleOf(opened.Cell));
-        var shown = shell.Frame();
-        Assert.True(shown.Shows(opened.Value, style, shown.Of(opened.Cell, shell.Window)), "the value is not drawn before regenerating");
+        var shown = DrawnFrame.Capture(shell.Front);
+        Assert.True(shown.Shows(opened.Value, style, shown.Of(opened.Cell, shell.Front)), "the value is not drawn before regenerating");
 
         shell.Tap(shell.Named<Button>("RegenerateGenerated"));
 
         var next = dialog.Reveal()!;
         Assert.NotEqual(opened.Value, next);
-        var redrawn = shell.Frame();
-        Assert.True(redrawn.Shows(next, style, redrawn.Of(opened.Cell, shell.Window)), "the new value is not drawn");
+        var redrawn = DrawnFrame.Capture(shell.Front);
+        Assert.True(redrawn.Shows(next, style, redrawn.Of(opened.Cell, shell.Front)), "the new value is not drawn");
         Assert.False(redrawn.Shows(opened.Value, style, redrawn.Everywhere), "the old value is still in the frame");
         opened.Cell.EndReveal();
     });
@@ -180,7 +180,7 @@ public sealed class DrawnRevealWaysOutTests
                 Thread.Sleep(TimeSpan.FromMilliseconds(200));
                 RenderedShell.Drain();
                 shell.Named<RevealedValue>("GeneratedValue").EndReveal();
-                var dialog = shell.Shell.GeneratorPopover!;
+                var dialog = shell.Shell.Generators.Shown!;
                 var generated = dialog.Reveal()!;
                 return new Opened(shell.Named<RevealedValue>("GeneratedValue"), generated, generated, way =>
                 {
@@ -204,28 +204,28 @@ public sealed class DrawnRevealWaysOutTests
                 shell.Toggle(shell.ToggleOf(opened.Cell));
                 break;
             case "window focus":
-                WindowInput.Deactivate(shell.Window);
+                WindowInput.Deactivate(shell.Front);
                 break;
             case "minimize":
-                shell.Window.WindowState = WindowState.Minimized;
+                shell.Front.WindowState = WindowState.Minimized;
                 RenderedShell.Drain();
-                shell.Window.WindowState = WindowState.Normal;
+                shell.Front.WindowState = WindowState.Normal;
                 break;
             case "window hidden":
-                shell.Window.Hide();
+                shell.Front.Hide();
                 RenderedShell.Drain();
-                shell.Window.Show();
+                shell.Front.Show();
                 break;
             case "lock":
                 shell.PressLock();
                 Assert.True(shell.IsLocked);
                 break;
             case "cancel":
-                shell.TapOutside();
+                shell.Tap(shell.Named<Button>("CloseGenerator"));
                 break;
             case "escape":
-                shell.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-                shell.Window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+                shell.Front.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+                shell.Front.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
                 break;
             case "another place":
                 shell.Show<SettingsViewModel>(DestinationKind.Settings);

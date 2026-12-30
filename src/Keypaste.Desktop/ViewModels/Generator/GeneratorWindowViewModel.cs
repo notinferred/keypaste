@@ -2,15 +2,13 @@ using System.ComponentModel;
 using Keypaste.Core;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Clipboard;
-using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Generator;
 
 /// <summary>
-/// The generator's popover: a ready value and Apply, which puts it in the field the popover opened at, or Copy when opened on its
-/// own. Its settings open on request: length and characters first, then More, with its strength, passphrases and the rest.
+/// The generator's window: a ready value, its strength and every setting. Apply puts it in the place the window names, and Copy copies it.
 /// </summary>
 /// <remarks>
 /// The value lives in a <see cref="SecretField"/>, drawn from the generator straight into its buffer, and leaves it only
@@ -18,25 +16,24 @@ namespace Keypaste.Desktop.ViewModels.Generator;
 /// screen. Its strength is KeePass's estimate of the value itself, the one Recommendations rates every password with, and for a
 /// passphrase never more than its draw carries.
 /// </remarks>
-internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRevealSource, IDisposable
+internal sealed partial class GeneratorWindowViewModel : ObservableObject, IRevealSource, IDisposable
 {
-
     // The bar is full at this many bits, which a default 20-character password clears.
     private const double _fullBarBits = 128;
 
-    private readonly DesktopPreferences? _preferences;
-    private GeneratorOptions? _lastValid;
+    private readonly Generators _generators;
     private readonly ClipboardCountdown _clipboard;
-    private readonly Action _close;
-    private readonly GeneratorViewModel? _choices;
-    private readonly Action<SecretField>? _use;
+    private readonly Func<SecretField, Task<string?>> _keep;
     private readonly Action? _history;
     private readonly bool _replacesRules;
-    private readonly Func<SecretField, Task<string?>> _keep;
+    private GeneratorUse? _use;
+    private GeneratorOptions? _lastValid;
     private bool _disposed;
 
     // Whether the value on screen is in the generator history already, so copying it again keeps no second entry.
     private bool _kept;
+
+    private bool _copied;
 
     // Counts the values shown, so a keep that ends after the value changed neither marks nor lets out the new one.
     private int _shown;
@@ -47,100 +44,76 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     // The keep under way for the value shown, or null.
     private Task<bool>? _keeping;
 
-    /// <summary>Generate password…, on its own: a value to copy, kept in the generator history when copied.</summary>
+    /// <param name="generators">The window this is shown in.</param>
     /// <param name="clipboard">The clipboard that clears itself.</param>
-    /// <param name="keep">Keeps a value in the generator history, and says what stopped it, or null once kept.</param>
-    /// <param name="close">Closes the popover.</param>
-    /// <param name="preferences">This device's generator options.</param>
-    /// <param name="history">Opens the generator history in the popover's place.</param>
-    internal GeneratorPopoverViewModel(ClipboardCountdown clipboard, Func<SecretField, Task<string?>> keep, Action close, DesktopPreferences? preferences = null, Action? history = null)
-    {
-        ArgumentNullException.ThrowIfNull(clipboard);
-        ArgumentNullException.ThrowIfNull(keep);
-        ArgumentNullException.ThrowIfNull(close);
-
-        _clipboard = clipboard;
-        _keep = keep;
-        _close = close;
-        _preferences = preferences;
-        _history = history;
-        Generator = new GeneratorViewModel();
-        if (preferences?.Current.Generator is { } options)
-        {
-            Generator.TakeOptions(options);
-        }
-
-        Value = new SecretField(clipboard);
-        Generator.PropertyChanged += OnOptionsChanged;
-        Regenerate();
-    }
-
-    /// <summary>The popover a form's field opens: its own value drawn by a copy of the form's settings, which Apply hands to the field with those settings and Close leaves.</summary>
-    /// <param name="clipboard">The clipboard that clears itself.</param>
-    /// <param name="choices">The form's settings, which the popover starts from and Apply sets to its own.</param>
-    /// <param name="target">The form's field, which stays the form's: a generated value it holds is the one the popover starts with.</param>
     /// <param name="keep">Keeps a value used or copied in the generator history, and says what stopped it, or null once kept.</param>
-    /// <param name="use">Puts the value in the form's field.</param>
-    /// <param name="close">Closes the popover.</param>
-    /// <param name="preferences">This device's generator options.</param>
-    /// <param name="saved">The item's or the field's own settings, which replace the other choices in just that mode.</param>
-    /// <param name="database">Whether a new password must start without URL punctuation.</param>
-    /// <param name="replaced">What the item remembers and Save replaces with the settings applied here, or null where Save leaves it.</param>
-    internal GeneratorPopoverViewModel(
-        ClipboardCountdown clipboard,
-        GeneratorViewModel choices,
-        SecretField target,
-        Func<SecretField, Task<string?>> keep,
-        Action<SecretField> use,
-        Action close,
-        DesktopPreferences? preferences = null,
-        SecretRecipe? saved = null,
-        bool database = false,
-        SecretRecipe? replaced = null)
+    /// <param name="use">Where the value goes, or null for one that is only copied.</param>
+    /// <param name="history">Opens the generator history in the window's place.</param>
+    internal GeneratorWindowViewModel(Generators generators, ClipboardCountdown clipboard, Func<SecretField, Task<string?>> keep, GeneratorUse? use = null, Action? history = null)
     {
+        ArgumentNullException.ThrowIfNull(generators);
         ArgumentNullException.ThrowIfNull(clipboard);
-        ArgumentNullException.ThrowIfNull(choices);
-        ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(keep);
-        ArgumentNullException.ThrowIfNull(use);
-        ArgumentNullException.ThrowIfNull(close);
 
+        _generators = generators;
         _clipboard = clipboard;
         _keep = keep;
-        _close = close;
-        _choices = choices;
         _use = use;
-        Target = target;
-        _replacesRules = GeneratorViewModel.HoldsRules(replaced);
-        _preferences = preferences;
-        Generator = new GeneratorViewModel();
-        if (!target.IsGenerated && preferences?.Current.Generator is { } options)
+        _history = history;
+        _replacesRules = GeneratorViewModel.HoldsRules(use?.Replaced);
+        Target = use?.Target;
+        Place = use?.Place;
+        IsAlone = use is null;
+        IsOverApp = use is not { FromCard: true };
+        Value = new SecretField(clipboard);
+        Start(use, Target is { IsGenerated: true });
+        Generator.PropertyChanged += OnOptionsChanged;
+        clipboard.PropertyChanged += OnClipboardChanged;
+
+        if (Target is { IsGenerated: true, HasValue: true } holding)
         {
-            Generator.TakeOptions(options);
+            Value.TakeFrom(holding);
+            ValueMoved();
         }
         else
         {
-            // One form can serve several items in turn, so only a value it generated brings an item's rules along.
-            Generator.TakeChoicesFrom(choices, withRules: target.IsGenerated);
+            Regenerate();
         }
 
+        Said = string.Join(' ', ((string?[])[Place is { } at ? $"{UseText.For(at.Name)}, {at.Detail}." : null, Strings.PasswordReady]).OfType<string>());
+    }
+
+    private void Start(GeneratorUse? use, bool holdsGenerated)
+    {
+        if (!holdsGenerated && _generators.Preferences?.Current.Generator is { } options)
+        {
+            Generator.TakeOptions(options);
+        }
+        else if (use?.Choices is { } choices)
+        {
+            // One form can serve several items in turn, so only a value it generated brings an item's rules along.
+            Generator.TakeChoicesFrom(choices, withRules: holdsGenerated);
+        }
+
+        var forDatabase = !holdsGenerated && use is { Database: true };
+
         // The device's separator was chosen for other passwords; one saved on the item stays, as its own choice.
-        if (!target.IsGenerated && database)
+        if (forDatabase)
         {
             Generator.LeaveOutOtherSeparatorForDatabase();
         }
 
-        if (saved is { } recipe)
+        if (use?.Saved is { } recipe)
         {
             // A passphrase has no rules of its own, so the item's come first and are there again once Password is chosen.
-            if (replaced is { } remembered)
+            if (use.Replaced is { } remembered)
             {
                 Generator.TakeRecipe(remembered);
             }
 
             Generator.TakeRecipe(recipe);
         }
-        else if (!target.IsGenerated && database)
+        else if (forDatabase)
         {
             Generator.UseWords = false;
             Generator.LeaveOutSymbolsForDatabase();
@@ -151,19 +124,6 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
                 Generator.LeaveOutSymbolsForDatabase();
             }
         }
-
-        Value = new SecretField(clipboard);
-        Generator.PropertyChanged += OnOptionsChanged;
-
-        if (target is { IsGenerated: true, HasValue: true })
-        {
-            Value.TakeFrom(target);
-            ValueMoved();
-        }
-        else
-        {
-            Regenerate();
-        }
     }
 
     /// <inheritdoc/>
@@ -172,54 +132,80 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     /// <inheritdoc/>
     public bool ChangesByHand => true;
 
-    internal GeneratorViewModel Generator { get; }
+    internal GeneratorViewModel Generator { get; } = new();
 
     internal SecretField Value { get; }
 
     /// <summary>Whether there is a value on screen; the settings may have refused to make one.</summary>
     internal bool HasValue => Value.HasValue;
 
-    /// <summary>What a passphrase on screen has between its words, where its lines end, or null for a password.</summary>
-    internal char? BreaksAfter => Value.IsPassphrase && Generator.Separator is [var separator] ? separator : null;
-
-    /// <summary>The form's field the popover was opened at, or null on its own.</summary>
+    /// <summary>The form's field the window was opened at, or null where there is none.</summary>
     internal SecretField? Target { get; }
 
-    /// <summary>Whether Apply hands the value to a form's field; on its own, the popover copies it instead.</summary>
+    /// <summary>Where the value goes, or null with nothing to fill.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPlace))]
+    internal partial GeneratorPlace? Place { get; private set; }
+
+    internal bool HasPlace => Place is not null;
+
+    /// <summary>Whether Apply hands the value over; with nothing to fill, it is only copied.</summary>
     internal bool Uses => _use is not null;
 
-    /// <summary>Whether the popover stands alone, so Copy is its action and the history is a step away.</summary>
-    internal bool StandsAlone => !Uses;
+    /// <summary>Whether it was opened with no place to fill, which it stays; one whose place has gone isn't it.</summary>
+    internal bool IsAlone { get; }
 
-    /// <summary>Whether the settings are open. A value the settings refuse opens them, since only they can put it right.</summary>
+    /// <summary>Whether the app asked, so its window waits behind this one.</summary>
+    internal bool IsOverApp { get; }
+
+    /// <summary>Gives the keyboard back to whoever asked, once the window has closed.</summary>
+    internal Action? Closed { get; init; }
+
+    internal bool OffersHistory => _history is not null;
+
+    /// <summary>What the foot says: why there is no value, why it wasn't kept, that it was copied, that applying a passphrase replaces the item's saved rules, or which vault keeps it.</summary>
+    internal string? Note => Problem
+        ?? (_copied && _clipboard.Message is { } copied ? string.Join(". ", ((string?[])[copied, _clipboard.Countdown]).OfType<string>()) : null)
+        ?? (_replacesRules && Uses && Generator.UseWords ? Strings.ReplacesSavedRules : null)
+        ?? (KeptIn is { } vault ? UseText.UsedValuesAreKeptIn(vault) : null);
+
+    /// <summary>The vault whose history keeps a value with no place of its own, where several are open.</summary>
+    internal string? KeptIn { get; init; }
+
+    /// <summary>What stopped a value from being made or kept, or null.</summary>
+    internal string? Problem => Generator.Error ?? KeepProblem;
+
+    internal bool HasProblem => Problem is not null;
+
+    /// <summary>What a screen reader is told: where the value goes as the window opens, a new value, then the foot's note without its running count.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OffersMore), nameof(OffersHistory))]
-    internal partial bool IsSettingsOpen { get; private set; }
+    internal partial string? Said { get; private set; }
 
-    /// <summary>Whether every setting is open, with the strength; a passphrase has no shorter form.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OffersMore))]
-    internal partial bool IsMoreOpen { get; private set; }
+    /// <summary>The place has gone, such as an agent's request that ended: the value stays, to copy.</summary>
+    /// <param name="name">What has gone.</param>
+    /// <param name="why">What became of it.</param>
+    /// <param name="isMachineName">Whether the name is a key's.</param>
+    internal void LosePlace(string name, string why, bool isMachineName = false)
+    {
+        if (_disposed || _use is null)
+        {
+            return;
+        }
 
-    internal bool OffersMore => IsSettingsOpen && !IsMoreOpen;
-
-    internal bool OffersHistory => _history is not null && !IsSettingsOpen;
-
-    /// <summary>What the settings would change, for the value on screen.</summary>
-    internal string SettingsLabel => Generator.UseWords ? Strings.ChangeWordsOrSeparator : Strings.ChangeLengthOrCharacters;
-
-    /// <summary>That applying a passphrase replaces the item's saved rules, or null where it leaves them or there are none.</summary>
-    internal string? RulesNote => _replacesRules && Generator.UseWords ? Strings.ReplacesSavedRules : null;
+        _use = null;
+        Place = new GeneratorPlace("alert-triangle", name, why, isMachineName) { Lead = string.Empty };
+        Said = $"{name} {why}";
+        OnPropertyChanged(nameof(Uses));
+        OnPropertyChanged(nameof(Note));
+        UseCommand.NotifyCanExecuteChanged();
+    }
 
     /// <summary>The estimate of the value on screen, or null while there is none.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasStrength), nameof(Strength), nameof(Quality), nameof(StrengthCount), nameof(StrengthTip), nameof(StrengthShare), nameof(IsWeak), nameof(IsGood), nameof(IsStrong))]
+    [NotifyPropertyChangedFor(nameof(HasStrength), nameof(Strength), nameof(StrengthCount), nameof(StrengthTip), nameof(StrengthShare), nameof(IsWeak), nameof(IsGood), nameof(IsStrong))]
     internal partial uint? StrengthBits { get; private set; }
 
     internal bool HasStrength => StrengthBits is not null;
-
-    /// <summary>The strength said in full, under the meter.</summary>
-    internal string Quality => StrengthBits is null ? string.Empty : UseText.PasswordQuality(Strength);
 
     /// <summary>The estimate in bits, beside the meter that says what it is of.</summary>
     internal string StrengthCount => StrengthBits is { } bits ? UseText.Bits(bits) : string.Empty;
@@ -277,32 +263,29 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
 
         _disposed = true;
         Generator.PropertyChanged -= OnOptionsChanged;
+        _clipboard.PropertyChanged -= OnClipboardChanged;
         Conceal();
         Value.Dispose();
         StrengthBits = null;
         if (_lastValid is { } options)
         {
-            _preferences?.KeepGenerator(options);
+            _generators.Preferences?.KeepGenerator(options);
         }
+
+        _use?.Dropped?.Invoke();
     }
 
     private void OnOptionsChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(GeneratorViewModel.UseWords))
-        {
-            OnPropertyChanged(nameof(SettingsLabel));
-            OnPropertyChanged(nameof(RulesNote));
-        }
-
         // Each actual setting invalidates Error once.
         if (e.PropertyName != nameof(GeneratorViewModel.Error))
         {
             return;
         }
 
-        if (_preferences is not null && Generator.Choices is { } recipe)
+        if (_generators.Preferences is { } preferences && Generator.Choices is { } recipe)
         {
-            _lastValid = (_lastValid ?? _preferences.Current.Generator ?? GeneratorOptions.Default).WithRecipe(recipe);
+            _lastValid = (_lastValid ?? preferences.Current.Generator ?? GeneratorOptions.Default).WithRecipe(recipe);
         }
 
         Regenerate();
@@ -311,7 +294,6 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     // Settings the generator refuses leave nothing to hand over, so no value made with earlier ones stays usable.
     private bool CanGenerate() => Generator.Error is null;
 
-    [RelayCommand(CanExecute = nameof(CanGenerate))]
     private void Regenerate()
     {
         if (_disposed)
@@ -326,10 +308,6 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
         else
         {
             Value.Clear();
-            if (!IsSettingsOpen)
-            {
-                OpenSettings();
-            }
         }
 
         ValueMoved();
@@ -339,23 +317,43 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     {
         Conceal();
         _kept = false;
+        _copied = false;
         _keeping = null;
         _shown++;
         KeepProblem = null;
         StrengthBits = Value.EstimateBits();
         OnPropertyChanged(nameof(MaskedLength));
-        OnPropertyChanged(nameof(BreaksAfter));
+        TellNote();
         Changed?.Invoke(this, EventArgs.Empty);
-        RegenerateCommand.NotifyCanExecuteChanged();
+        MakeAnotherCommand.NotifyCanExecuteChanged();
         CopyCommand.NotifyCanExecuteChanged();
         UseCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>What stopped the value from being kept in the generator history, or null; nothing leaves the popover until it is kept.</summary>
+    private void OnClipboardChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_copied)
+        {
+            OnPropertyChanged(nameof(Note));
+        }
+    }
+
+    private void TellNote()
+    {
+        OnPropertyChanged(nameof(Note));
+        OnPropertyChanged(nameof(HasProblem));
+
+        if (Problem is not null || _copied)
+        {
+            Said = Problem ?? _clipboard.Message;
+        }
+    }
+
+    /// <summary>What stopped the value from being kept in the generator history, or null; nothing leaves the window until it is kept.</summary>
     [ObservableProperty]
     internal partial string? KeepProblem { get; private set; }
 
-    // A value leaves the popover only once the history holds it, and is kept once however often it leaves.
+    // A value leaves the window only once the history holds it, and is kept once however often it leaves.
     private Task<bool> KeepAsync()
     {
         if (_kept)
@@ -384,6 +382,7 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
 
         KeepProblem = problem;
         _kept = problem is null;
+        TellNote();
         return _kept && !_disposed;
     }
 
@@ -400,41 +399,50 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
         }
 
         await _clipboard.CopyAsync(Value.Compose(), Strings.GeneratedValueName).ConfigureAwait(true);
+
+        if (!_disposed && shown == _shown)
+        {
+            _copied = true;
+            TellNote();
+        }
     }
 
     private bool CanUse() => _use is not null && CanGenerate();
 
-    /// <summary>Keeps the value, then puts it in the form's field with the settings it was made by, and closes.</summary>
+    /// <summary>Keeps the value, then hands it to its place with the settings it was made by, and closes.</summary>
     [RelayCommand(CanExecute = nameof(CanUse))]
     private async Task UseAsync()
     {
-        if (_disposed || _use is null || !Value.HasValue || !await KeepAsync().ConfigureAwait(true))
+        if (_disposed || _generators.IsSettling || !Value.HasValue || !await KeepAsync().ConfigureAwait(true) || _use is not { } use)
         {
             return;
         }
 
-        _choices?.TakeChoicesFrom(Generator, withRules: true);
-        _use(Value);
-        _close();
+        // Keeping the value saves the vault, and another change can arrive meanwhile, so the place is looked at again here.
+        use.Choices?.TakeChoicesFrom(Generator, withRules: true);
+
+        if (!use.Apply(Value))
+        {
+            LosePlace(use.Place.Name, Strings.PlaceChanged, use.Place.IsMachineName);
+            return;
+        }
+
+        _use = null;
+        Cancel();
     }
 
-    [RelayCommand]
-    private void OpenSettings()
+    /// <summary>New value: another one, with the same settings.</summary>
+    [RelayCommand(CanExecute = nameof(CanGenerate))]
+    private void MakeAnother()
     {
-        IsMoreOpen = Generator.UseWords;
-        IsSettingsOpen = true;
-    }
-
-    [RelayCommand]
-    private void OpenMore()
-    {
-        IsMoreOpen = true;
-        IsSettingsOpen = true;
+        Regenerate();
+        Said = null;
+        Said = Strings.NewPasswordReady;
     }
 
     [RelayCommand]
     private void OpenHistory() => _history?.Invoke();
 
     [RelayCommand]
-    private void Cancel() => _close();
+    private void Cancel() => _generators.Close(this);
 }

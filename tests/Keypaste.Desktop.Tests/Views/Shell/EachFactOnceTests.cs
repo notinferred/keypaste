@@ -94,7 +94,7 @@ public sealed class EachFactOnceTests
 
         Choose(PressMenu(FieldMenu(shell, "API_TOKEN")), "Generate value…");
         Assert.True(detail.IsEditing, entries.Error);
-        Assert.Same(detail.EditorOf("API_TOKEN").Value, detail.GeneratorPopover?.Target);
+        Assert.Same(detail.EditorOf("API_TOKEN").Value, detail.Generators.Shown?.Target);
         detail.CancelCommand.Press();
         RenderedShell.Drain();
 
@@ -377,7 +377,7 @@ public sealed class EachFactOnceTests
 
         Assert.True(detail.IsEditing);
         Assert.False(detail.IsSettingTotp);
-        Assert.Same(detail.EditorOf("API_TOKEN").Value, detail.GeneratorPopover?.Target);
+        Assert.Same(detail.EditorOf("API_TOKEN").Value, detail.Generators.Shown?.Target);
     });
 
     /// <summary>A type chosen in Type rebuilds the rows, and the keyboard stays on the field it acted on.</summary>
@@ -407,7 +407,6 @@ public sealed class EachFactOnceTests
         RenderedShell.Drain();
         var detail = entries.Detail!;
 
-        Assert.False(detail.RotateCommand.CanExecute(null));
         var (menu, _) = shell.OpenMenu("EntryMenu");
         Assert.DoesNotContain(menu.Items.OfType<MenuItem>(), item => item.Name == "RotateFromPane" && item.IsVisible);
         menu.Hide();

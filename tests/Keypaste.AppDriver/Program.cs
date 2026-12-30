@@ -425,7 +425,6 @@ internal sealed class Driver(string home)
             }
             else if (form.ShowsPassword && _newPassword.Length > 0)
             {
-                form.GeneratePassword = false;
                 Type(form.Password);
             }
 

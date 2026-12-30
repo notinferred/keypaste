@@ -202,7 +202,6 @@ internal static partial class ScreenDrawing
         ["1102-add-field-guess"] = new(WithoutAdded, Show: drawing => AddKey(drawing)),
         ["1104-add-field-recommended"] = new(WithoutAdded, Show: OpenTypeMenu),
         ["A10-login-item--delete-field"] = new(Show: drawing => drawing.Entries.Detail!.UrlField.RemoveCommand!.Press()),
-        ["A10-login-item--rotate"] = new(Show: drawing => drawing.Entries.Detail!.RotateCommand.Press()),
         ["A10-login-item--paste-env-one"] = new(WithoutPasted, Show: PasteLines),
         ["A10-login-item--paste-env-lines"] = new(WithoutPasted, Show: PasteLines),
         ["A10-login-item--paste-env-added"] = new(WithoutPasted, Show: drawing =>
@@ -441,7 +440,7 @@ internal static partial class ScreenDrawing
         AddKey(drawing);
         var chip = drawing.Window.GetVisualDescendants().OfType<Button>().Last(button => button.Name == "EditedFieldType" && button.IsEffectivelyVisible);
         WindowInput.Tap(drawing.Window, chip);
-        LetThePopoverSettle();
+        WindowInput.Drain();
         drawing.Over.Add(TopLevel.GetTopLevel((Control)((Popover)chip.Flyout!).Content!)!);
     }
 

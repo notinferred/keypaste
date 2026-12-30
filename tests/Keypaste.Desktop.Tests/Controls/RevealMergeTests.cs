@@ -12,6 +12,7 @@ using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Generator;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
@@ -92,20 +93,22 @@ public sealed class RevealMergeTests
 #pragma warning restore CA2000
         using var shell = Shell(authority, fixture, clock);
         var (window, entries) = Showing(shell);
+        using var generator = new GeneratorWindows(shell.Generators, () => window);
         var (cellName, value) = Prepare(shell, entries, surface);
         WindowInput.Drain();
-        var cell = window.GetVisualDescendants().OfType<RevealedValue>().Single(candidate => candidate.Name == cellName);
+        var front = generator.Window!;
+        var cell = front.GetVisualDescendants().OfType<RevealedValue>().Single(candidate => candidate.Name == cellName);
         var style = TextStyle.Of(cell);
 
         cell.BeginReveal();
         WindowInput.Drain();
-        var shown = DrawnFrame.Capture(window);
+        var shown = DrawnFrame.Capture(front);
         Assert.True(shown.Shows(value, style, shown.Everywhere), "the value is not drawn before the merge");
 
         Elsewhere(fixture, "kept the item");
         await Merged(shell, clock);
 
-        var after = DrawnFrame.Capture(window);
+        var after = DrawnFrame.Capture(front);
         Assert.False(after.Shows(value, style, after.Everywhere), "the value is still in the frame");
         Assert.False(cell.IsRevealed);
         Assert.Null(RevealedValue.Shown);
@@ -120,7 +123,7 @@ public sealed class RevealMergeTests
         {
             default:
                 shell.OpenGeneratorCommand.Press();
-                return ("GeneratedValue", shell.GeneratorPopover!.Reveal()!);
+                return ("GeneratedValue", shell.Generators.Shown!.Reveal()!);
         }
     }
 

@@ -852,7 +852,7 @@
                   <!-- The fields, in place of which the history shows (DESIGN 208). -->
                   <StackPanel Classes="item-body" IsVisible="{Binding !History.IsOpen}">
                     <StackPanel Classes="fields-block">
-                    <!-- What asks or tells before the rows: Save's lines, the server update, a shared title, Rotate's ask and the delete form. -->
+                    <!-- What asks or tells before the rows: Save's lines, the server update, a shared title and the delete form. -->
                       <ctl:Note x:Name="SaveLines" IsVisible="{Binding IsConfirmingSave}" ctl:ShowInView.OnShow="True">
                         <ItemsControl ItemsSource="{Binding SaveLines}">
                           <ItemsControl.ItemTemplate>
@@ -893,18 +893,6 @@
                                   Command="{Binding UseSecureAddressCommand}"
                                   IsVisible="{Binding !IsReadOnlyVault}" />
                         </Grid>
-                      </ctl:Note>
-
-                      <!-- Rotate asks first: the old value stays in history and the new one is never shown here. -->
-                      <ctl:Note IsVisible="{Binding IsConfirmingRotate}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRotateCommand}" ctl:FormKeys.Cancel="{Binding CancelRotateCommand}">
-                        <!-- The question and its answers share a line where both fit. -->
-                        <DockPanel Classes="ask-line">
-                          <StackPanel DockPanel.Dock="Right" Classes="form-buttons" VerticalAlignment="Center">
-                            <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRotateCommand}" />
-                            <Button x:Name="ConfirmRotate" Classes="primary" Content="{x:Static res:Strings.Rotate}" Command="{Binding ConfirmRotateCommand}" />
-                          </StackPanel>
-                          <TextBlock Text="{Binding RotatePrompt}" TextWrapping="Wrap" VerticalAlignment="Center" Classes="primary size-13" />
-                        </DockPanel>
                       </ctl:Note>
 
                       <!-- The screen's form about this entry: deleting it. -->

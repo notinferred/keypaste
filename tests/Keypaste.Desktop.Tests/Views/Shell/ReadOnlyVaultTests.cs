@@ -48,7 +48,7 @@ public sealed class ReadOnlyVaultTests
             ("New item", entries.BeginAddCommand, null), ("New of a kind", entries.BeginAddOfKindCommand, ItemTemplate.Login), ("Duplicate", entries.DuplicateCommand, null),
             ("Delete", entries.DeleteCommand, null), ("Move to…", entries.BeginMoveCommand, null), ("a folder in Move to", entries.MoveToCommand, string.Empty), ("New folder for chosen", entries.NewFolderForChosenItemsCommand, null),
             ("Edit", detail.EditCommand, null), ("Star", detail.ToggleFavoriteCommand, null), ("Checks", detail.ToggleChecksCommand, null), ("Browser fill", detail.ToggleBrowserFillCommand, null),
-            ("Add field", detail.BeginAddFieldCommand, null), ("Delete field", detail.DeleteFieldCommand, field), ("Delete the username", detail.UsernameField.RemoveCommand!, null), ("Add a note", detail.AddNoteCommand, null), ("Rotate", detail.RotateCommand, null),
+            ("Add field", detail.BeginAddFieldCommand, null), ("Delete field", detail.DeleteFieldCommand, field), ("Delete the username", detail.UsernameField.RemoveCommand!, null), ("Add a note", detail.AddNoteCommand, null),
             ("Generate a password", detail.GeneratePasswordCommand, null), ("Set a code", detail.BeginSetTotpCommand, null), ("Change kind", detail.ChangeKindCommand, TemplateChoice.Kept[0]), ("Add attachment", detail.Attachments.AddCommand, null),
             ("Remove a field", field.RemoveCommand!, null), ("Generate a value", field.GenerateCommand, null), ("Tick", tick.ToggleCommand, null),
         ],
@@ -184,9 +184,9 @@ public sealed class ReadOnlyVaultTests
         return (
         [
             ("New project", shell.Shell.NewProjectCommand, null), ("New folder", shell.Shell.NewFolderCommand, null), ("New saved search", shell.Shell.NewSmartGroupCommand, null), ("New of a kind", shell.Shell.NewItemOfKindCommand, ItemTemplate.Login),
-            ("Import", shell.Shell.ImportCommand, null), ("Import .env", shell.Shell.ImportEnvCommand, null), ("Share", shell.Shell.ShareCommand, _item),
+            ("Import", shell.Shell.ImportCommand, null), ("Import .env", shell.Shell.ImportEnvCommand, null), ("Share", shell.Shell.ShareCommand, _item), ("Generator", shell.Shell.OpenGeneratorCommand, null),
         ],
-        [("Export", shell.Shell.ExportCommand, null), ("Lock", shell.Shell.LockCommand, null), ("Generator", shell.Shell.OpenGeneratorCommand, null)]);
+        [("Export", shell.Shell.ExportCommand, null), ("Lock", shell.Shell.LockCommand, null)]);
     });
 
     [Fact]

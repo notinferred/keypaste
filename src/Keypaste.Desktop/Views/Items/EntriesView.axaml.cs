@@ -188,8 +188,8 @@ internal sealed partial class EntriesView : UserControl
                     return;
                 }
 
-                // Generate can open Edit and the generator together. The popover already has the keyboard.
-                if (_detail.HasGeneratorPopover)
+                // Generate can open Edit and the generator together. Its window has the keyboard.
+                if (_detail.HasGenerator)
                 {
                     return;
                 }

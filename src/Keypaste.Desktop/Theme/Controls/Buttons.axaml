@@ -32,6 +32,15 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
+  <!-- In a button, menu row or tab with an icon and a word, the word moves half a pixel down: the face's capitals sit 0.034 em above the middle of
+       their line, while the icon is centred. At 100% the text is drawn from whole pixels, so there it moves one. -->
+  <Style Selector=":is(Button) > StackPanel.icon-label > TextBlock, :is(Button) > StackPanel.icon-words > TextBlock, MenuItem:icon /template/ ContentPresenter#PART_HeaderPresenter">
+    <Setter Property="RenderTransform" Value="translateY(0.5px)" />
+  </Style>
+  <Style Selector="Button.outline.icon > StackPanel.icon-words > TextBlock">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+
   <Style Selector="Button.quiet > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpButtonQuietGap}" />
@@ -95,6 +104,26 @@
       <Style Selector="^.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource AccentButtonBackgroundPressed}" />
         <Setter Property="Foreground" Value="{DynamicResource AccentButtonForegroundPressed}" />
+      </Style>
+
+      <!-- An action beside a filled main button, found without looking like a second one. -->
+      <Style Selector="^.outline /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource KpOutline}" />
+        <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+      </Style>
+      <Style Selector="^.outline:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+      <Style Selector="^.outline:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KpSwitchOff}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+      <Style Selector="^.outline:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
       </Style>
 
       <Style Selector="^.danger /template/ ContentPresenter#PART_ContentPresenter">

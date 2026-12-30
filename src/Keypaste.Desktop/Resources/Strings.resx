@@ -76,8 +76,6 @@
   <data name="CloseVault" xml:space="preserve"><value>Close vault</value></data>
   <data name="AllVaults" xml:space="preserve"><value>All vaults</value></data>
   <data name="OpenAsItsOwnVault" xml:space="preserve"><value>Open as its own vault</value></data>
-  <data name="RotateValuePassword" xml:space="preserve"><value>Rotate {0}'s password? Change it where you use it too.</value></data>
-  <data name="RotateValuePasswordOnValue" xml:space="preserve"><value>Rotate {0}'s password? Change it on {1} too.</value></data>
   <data name="ShowBackup" xml:space="preserve"><value>Show backup</value></data>
   <data name="StrengthStrong" xml:space="preserve"><value>Strong</value></data>
   <data name="StrengthWeak" xml:space="preserve"><value>Weak</value></data>
@@ -99,7 +97,6 @@
   <data name="Security" xml:space="preserve"><value>Security</value></data>
   <data name="ServerPlace" xml:space="preserve"><value>Server</value></data>
   <data name="OtherPlace" xml:space="preserve"><value>Other</value></data>
-  <data name="GenerateANewPasswordLabel" xml:space="preserve"><value>Generate a new password…</value></data>
   <data name="Copy" xml:space="preserve"><value>Copy</value></data>
   <data name="CopyLatestHash" xml:space="preserve"><value>Copy latest hash</value></data>
   <data name="CopyPassword" xml:space="preserve"><value>Copy password</value></data>
@@ -999,7 +996,6 @@
   <data name="StrengthGood" xml:space="preserve"><value>Good</value></data>
   <data name="AboutBitsOnThisValue" xml:space="preserve"><value>About {0} bits on this value</value></data>
   <data name="AboutBitsOnThisValueOne" xml:space="preserve"><value>About {0} bit on this value</value></data>
-  <data name="Use" xml:space="preserve"><value>Use</value></data>
   <data name="UppercaseLetters" xml:space="preserve"><value>Upper case</value></data>
   <data name="LowercaseLetters" xml:space="preserve"><value>Lower case</value></data>
   <data name="UppercaseRange" xml:space="preserve"><value>A–Z</value></data>
@@ -1624,15 +1620,11 @@
   <data name="RemovedStageValue" xml:space="preserve"><value>Removed {0}.</value></data>
   <data name="ItemIsInStageValue" xml:space="preserve"><value>{0} is in {1} now.</value></data>
   <data name="Apply" xml:space="preserve"><value>Apply</value></data>
-  <data name="ChangeLengthOrCharacters" xml:space="preserve"><value>Change length or characters</value></data>
-  <data name="ChangeWordsOrSeparator" xml:space="preserve"><value>Change words or separator</value></data>
-  <data name="More" xml:space="preserve"><value>More</value></data>
   <data name="AvoidLookalikes" xml:space="preserve"><value>Avoid look-alikes, such as 0 and O</value></data>
   <data name="Between" xml:space="preserve"><value>Between</value></data>
   <data name="FirstCapital" xml:space="preserve"><value>First Capital</value></data>
   <data name="BitsCount" xml:space="preserve"><value>{0} bits</value></data>
   <data name="BitsCountOne" xml:space="preserve"><value>{0} bit</value></data>
-  <data name="PasswordQuality" xml:space="preserve"><value>Password quality: {0}</value></data>
   <data name="PointBetweenWords" xml:space="preserve"><value>A full stop between the words</value></data>
   <data name="LineBetweenWords" xml:space="preserve"><value>An underscore between the words</value></data>
   <data name="CommaBetweenWords" xml:space="preserve"><value>A comma between the words</value></data>
@@ -1996,4 +1988,12 @@ A command already started can still finish.</value></data>
   <data name="SetUpPromptLines" xml:space="preserve"><value>Set up keypaste, my password vault, as an MCP server for you. Show me these lines and ask me before you add them to {0}. Keep everything else in that file:</value></data>
   <data name="ThenTellMeToValue" xml:space="preserve"><value>Then tell me to {0}.</value></data>
   <data name="ThenTellMeItIsDone" xml:space="preserve"><value>Then tell me it&apos;s done.</value></data>
+  <data name="For" xml:space="preserve"><value>For</value></data>
+  <data name="ForValue" xml:space="preserve"><value>For {0}</value></data>
+  <data name="UsedValuesAreKeptInValue" xml:space="preserve"><value>Used values are kept in {0}'s history</value></data>
+  <data name="PasswordReady" xml:space="preserve"><value>A password is ready.</value></data>
+  <data name="NewPasswordReady" xml:space="preserve"><value>New password ready</value></data>
+  <data name="Characters" xml:space="preserve"><value>Characters</value></data>
+  <data name="MoreKinds" xml:space="preserve"><value>More</value></data>
+  <data name="PlaceChanged" xml:space="preserve"><value>changed, so nothing was filled.</value></data>
 </root>

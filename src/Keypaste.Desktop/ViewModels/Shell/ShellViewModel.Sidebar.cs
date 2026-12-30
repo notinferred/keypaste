@@ -688,8 +688,9 @@ internal sealed partial class ShellViewModel
         OnPropertyChanged(nameof(NewItemHeading));
         OnPropertyChanged(nameof(CanAdd));
         OnPropertyChanged(nameof(NewTip));
+        OnPropertyChanged(nameof(GenerateTip));
 
-        foreach (var command in (IRelayCommand[])[NewItemOfKindCommand, NewProjectCommand, NewFolderCommand, NewSmartGroupCommand, ImportCommand, ImportEnvCommand, ShareCommand])
+        foreach (var command in (IRelayCommand[])[NewItemOfKindCommand, OpenGeneratorCommand, NewProjectCommand, NewFolderCommand, NewSmartGroupCommand, ImportCommand, ImportEnvCommand, ShareCommand])
         {
             command.NotifyCanExecuteChanged();
         }

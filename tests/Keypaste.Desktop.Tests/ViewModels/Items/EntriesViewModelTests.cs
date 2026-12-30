@@ -102,7 +102,8 @@ public sealed class EntriesViewModelTests : IDisposable
         using var context = New();
 
         var form = NewItemForm.Open(context.Entries, "database");
-        form.GenerateCommand.Execute(null);
+        form.OpenGeneratorCommand.Execute(null);
+        form.Generators.Shown!.UseCommand.Press();
         context.Entries.ConfirmAddCommand.Press();
 
         Assert.Null(context.Entries.Error);
@@ -121,7 +122,6 @@ public sealed class EntriesViewModelTests : IDisposable
         using var context = New();
 
         var form = NewItemForm.Open(context.Entries, "blank");
-        form.GeneratePassword = false;
         context.Entries.ConfirmAddCommand.Press();
 
         using var reopened = ClaimedVault.Open(_vaultPath, Master);

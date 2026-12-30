@@ -46,7 +46,6 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         using var screen = Entries(fixture);
 
         var form = NewItemForm.Open(screen.Model, "api");
-        form.GeneratePassword = false;
         Enter(form.Password, _typed);
         await screen.Model.ConfirmAddCommand.ExecuteAsync(null);
 
@@ -65,7 +64,6 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         screen.Clipboard.Plant(_pasted);
 
         var form = NewItemForm.Open(screen.Model, "api");
-        form.GeneratePassword = false;
         await form.Password.Paste();
         await screen.Model.ConfirmAddCommand.ExecuteAsync(null);
 

@@ -19,12 +19,14 @@ using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.Tests.Views.Items;
+using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Generator;
 using Keypaste.Desktop.Views.Projects;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
@@ -63,6 +65,7 @@ internal sealed class RenderedShell : IDisposable
 
     private readonly string _directory;
     private readonly Shortcuts _shortcuts;
+    private readonly GeneratorWindows? _generator;
     private readonly CrashReporting _crashes;
     private readonly SearchShortcut _search;
     private OpenVaults? _vaults;
@@ -114,10 +117,17 @@ internal sealed class RenderedShell : IDisposable
         system.Taken.Add(GlobalChord.Default(OperatingSystem.IsMacOS()));
         _search = new SearchShortcut(system, preferences, () => { });
 #pragma warning restore CA2000
-        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: Clock, preferences: preferences, picker: picker) { Crashes = _crashes, Vaults = _vaults, ProjectFiles = keepsFiles ? null : Files, GlobalSearch = _search, ComputerRemoval = computerRemoval ?? (() => null), SiteIcons = siteIcons?.Invoke(preferences), ShareTransport = shareTransport, AgentsOf = _ => (_agents ??= new AgentsSample(), _agents) };
-        _shortcuts = App.Bind(Window, Session, () => _unlock, () => _shell);
+        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: Clock, preferences: preferences, picker: picker, generators: new Generators(preferences, Clock)) { Crashes = _crashes, Vaults = _vaults, ProjectFiles = keepsFiles ? null : Files, GlobalSearch = _search, ComputerRemoval = computerRemoval ?? (() => null), SiteIcons = siteIcons?.Invoke(preferences), ShareTransport = shareTransport, AgentsOf = _ => (_agents ??= new AgentsSample(), _agents) };
+        _shortcuts = App.Bind(Window, Session, () => _unlock, () => _shell, () => _generator?.IsInFront == true);
         Root.Content = new ShellView { DataContext = _shell, Commands = _shortcuts.Commands };
         Session.Locked += OnLocked;
+        _generator = new GeneratorWindows(_shell.Generators, () => Window, made =>
+        {
+            made.Clock = Clock;
+            made.SetValue(CopyableValue.ClockProperty, Window.GetValue(CopyableValue.ClockProperty));
+            var chords = new Shortcuts(made, _shortcuts.Commands);
+            made.Closed += (_, _) => chords.Dispose();
+        });
 
         Window.Show();
 
@@ -183,6 +193,9 @@ internal sealed class RenderedShell : IDisposable
 
     internal MainWindow Window { get; }
 
+    /// <summary>The generator's window while it is open, else the app's: the one a person's keys and clicks reach.</summary>
+    internal Window Front => _generator?.Window ?? (Window)Window;
+
     internal AppCommands Commands => _shortcuts.Commands;
 
     internal ShellViewModel Shell => _shell ?? throw new InvalidOperationException("the shell has locked");
@@ -222,7 +235,6 @@ internal sealed class RenderedShell : IDisposable
                 Window.Width = 1400;
                 var adding = Show<EntriesViewModel>(DestinationKind.Entries);
                 var form = NewItemForm.Open(adding);
-                form.GeneratePassword = false;
                 break;
 
             case "NewItemKeyValue":
@@ -299,7 +311,7 @@ internal sealed class RenderedShell : IDisposable
     /// <summary>Clicks <paramref name="control"/>, and returns once a save it started has finished, as a person waits for Saved.</summary>
     internal void Tap(Visual control)
     {
-        WindowInput.Tap(Window, control);
+        WindowInput.Tap(TopLevel.GetTopLevel(control) ?? Window, control);
         Settle();
     }
 
@@ -337,7 +349,7 @@ internal sealed class RenderedShell : IDisposable
             Drain();
         }
 
-        var toggles = Window.GetVisualDescendants().OfType<RevealButton>()
+        var toggles = (TopLevel.GetTopLevel(cell) ?? Window).GetVisualDescendants().OfType<RevealButton>()
             .Where(toggle => toggle.IsEffectivelyVisible && (ReferenceEquals(toggle.Target, cell) || (toggle.Target is null && ReferenceEquals(toggle.TargetSource, cell.Source))));
         return Assert.Single(toggles);
     }
@@ -354,8 +366,18 @@ internal sealed class RenderedShell : IDisposable
     /// <summary>Presses <paramref name="key"/> with this system's command key, ⌘ or Ctrl.</summary>
     internal void PressCommand(PhysicalKey key)
     {
-        Window.KeyPressQwerty(key, _command);
-        Window.KeyReleaseQwerty(key, _command);
+        var front = Front;
+
+        try
+        {
+            front.KeyPressQwerty(key, _command);
+        }
+        catch (ObjectDisposedException) when (front != Window && !front.IsVisible)
+        {
+            // A lock closes the generator's window under the key that asked for it.
+        }
+
+        Front.KeyReleaseQwerty(key, _command);
     }
 
     /// <summary>Runs the window's work until a person's lock, which runs off the UI thread, has put the unlock screen up.</summary>
@@ -373,7 +395,7 @@ internal sealed class RenderedShell : IDisposable
     internal T Named<T>(string name)
         where T : Control
     {
-        var named = Window.GetVisualDescendants().OfType<T>().Where(control => control.Name == name).ToList();
+        var named = Window.GetVisualDescendants().Concat(_generator?.Window?.GetVisualDescendants() ?? []).OfType<T>().Where(control => control.Name == name).ToList();
         return named.Count == 1 ? named[0] : Assert.Single(named, control => control.IsEffectivelyVisible);
     }
 
@@ -385,6 +407,7 @@ internal sealed class RenderedShell : IDisposable
         _agents?.Dispose();
         Session.Locked -= OnLocked;
         _shortcuts.Dispose();
+        _generator?.Dispose();
         _shell?.Dispose();
         _unlock?.Dispose();
         _crashes.Dispose();

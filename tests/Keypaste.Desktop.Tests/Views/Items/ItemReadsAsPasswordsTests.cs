@@ -390,6 +390,6 @@ public sealed class ItemReadsAsPasswordsTests
         shell.Tap(shell.Named<Button>("ChangePassword"));
         RenderedShell.Drain();
         Assert.True(entries.Detail!.IsEditing);
-        Assert.Same(entries.Detail.NewPassword, entries.Detail.GeneratorPopover?.Target);
+        Assert.Same(entries.Detail.NewPassword, entries.Detail.Generators.Shown?.Target);
     });
 }

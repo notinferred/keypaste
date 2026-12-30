@@ -98,8 +98,8 @@ public sealed class ShownTextTests
         RenderedShell.Drain();
         var detail = entries.Detail!;
         detail.GeneratePasswordCommand.Execute(null);
-        var generated = detail.NewPasswordGenerator!.Reveal()!;
-        detail.NewPasswordGenerator!.UseCommand.Press();
+        var generated = detail.Generators.Shown!.Reveal()!;
+        detail.Generators.Shown!.UseCommand.Press();
         detail.SaveCommand.Press();
         RenderedShell.Drain();
         Assert.Single(detail.GeneratedPasswords);

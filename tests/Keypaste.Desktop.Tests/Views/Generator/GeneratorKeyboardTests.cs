@@ -14,45 +14,28 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views.Generator;
 
 /// <summary>
-/// The generator from the keyboard (209, A16, A17): Tab walks the popover in reading order and stays in it, every stop named by what it
+/// The generator from the keyboard (209, A16, A17): Tab walks the window in reading order and stays in it, every stop named by what it
 /// is, never by a value; the history takes Tab through each kept value's eye, Copy and Delete, then Clear history and Close.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class GeneratorKeyboardTests
 {
     [Fact]
-    public Task The_popover_takes_Tab_in_reading_order_and_keeps_it() => HeadlessSession.On(() =>
+    public Task The_window_takes_Tab_in_reading_order_and_keeps_it() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-generator-keys-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         items.BeginAddCommand.Execute(null);
         RenderedShell.Drain();
         shell.Named<Button>("NewEntryGenerate").Focus(NavigationMethod.Tab);
-        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Front.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Front.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         RenderedShell.Drain();
 
         // Opened from the keyboard, it takes the keyboard on Apply, with the ring, so Return again uses the password.
         Assert.Equal("UseGenerated", Focused(shell).Name);
         var card = shell.Named<SheetBox>("GeneratorCard");
-        AssertWalk("GeneratedValue", "RevealGenerated", "RegenerateGenerated", "CopyGeneratedValue", "OpenGeneratorSettings", "CloseGenerator", "UseGenerated");
-
-        // The link goes as the settings open, and the keyboard moves to the first of them.
-        Press("OpenGeneratorSettings");
-        Assert.Equal("LengthSlider", NameOf(Focused(shell)));
-        AssertWalk("LengthNumber", "UseUppercase", "UseLowercase", "UseDigits", "UseSymbols", "OpenMoreSettings", "CloseGenerator", "UseGenerated", "GeneratedValue", "RevealGenerated", "RegenerateGenerated", "CopyGeneratedValue", "LengthSlider");
-
-        Press("OpenMoreSettings");
-        Assert.Equal("PasswordKind", NameOf(Focused(shell)));
-        AssertWalk("PassphraseKind", "LengthSlider", "LengthNumber", "UseUppercase", "UseLowercase", "UseDigits", "UseSymbols", "AvoidLookalikes", "CloseGenerator", "UseGenerated");
-
-        void Press(string name)
-        {
-            shell.Named<Button>(name).Focus(NavigationMethod.Tab);
-            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-            shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-            RenderedShell.Drain();
-        }
+        AssertWalk("GeneratedValue", "RevealGenerated", "RegenerateGenerated", "CopyGenerated", "PasswordKind", "PassphraseKind", "LengthSlider", "LengthNumber", "UseUppercase", "UseLowercase", "UseDigits", "UseSymbols", "AvoidLookalikes", "CloseGenerator", "UseGenerated");
 
         void AssertWalk(params string[] names)
         {
@@ -65,7 +48,7 @@ public sealed class GeneratorKeyboardTests
 
     /// <summary>A held Return repeats, and the popover opens with the keyboard on Apply, so a repeat must not use a value nobody has seen.</summary>
     [Fact]
-    public Task Return_still_held_from_opening_neither_applies_nor_follows_into_the_settings() => HeadlessSession.On(() =>
+    public Task Return_still_held_from_opening_does_not_apply() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-generator-held-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -75,35 +58,28 @@ public sealed class GeneratorKeyboardTests
         shell.Named<Button>("NewEntryGenerate").Focus(NavigationMethod.Tab);
         Down(3);
         Assert.Equal("UseGenerated", Focused(shell).Name);
-        Assert.NotNull(form.GeneratorPopover);
-        Assert.False(form.Password.HasValue);
-        Up();
-
-        shell.Named<Button>("OpenGeneratorSettings").Focus(NavigationMethod.Tab);
-        Down(3);
-        Assert.Equal("LengthSlider", NameOf(Focused(shell)));
-        Assert.NotNull(form.GeneratorPopover);
+        Assert.NotNull(form.Generators.Shown);
         Assert.False(form.Password.HasValue);
         Up();
 
         // Pressed anew, it applies.
         Down(1);
         Up();
-        Assert.Null(form.GeneratorPopover);
+        Assert.Null(form.Generators.Shown);
         Assert.True(form.Password.HasValue);
 
         void Down(int times)
         {
             for (var i = 0; i < times; i++)
             {
-                shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                shell.Front.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
                 RenderedShell.Drain();
             }
         }
 
         void Up()
         {
-            shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            shell.Front.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             RenderedShell.Drain();
         }
     });
@@ -123,50 +99,47 @@ public sealed class GeneratorKeyboardTests
         shell.Named<Button>("NewEntryGenerate").Focus(NavigationMethod.Tab);
         Press();
         Release();
-        form.GeneratorPopover!.OpenSettingsCommand.Execute(null);
         RenderedShell.Drain();
         Assert.True(shell.Named<Control>(pressed).Focus(NavigationMethod.Tab));
 
         for (var i = 0; i < 3; i++)
         {
             Press();
-            Assert.Null(form.GeneratorPopover);
+            Assert.Null(form.Generators.Shown);
             Assert.Equal("NewEntryGenerate", Focused(shell).Name);
         }
 
         Release();
         Press();
-        Assert.NotNull(form.GeneratorPopover);
+        Assert.NotNull(form.Generators.Shown);
         Release();
 
         void Press()
         {
-            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            shell.Front.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             RenderedShell.Drain();
         }
 
         void Release()
         {
-            shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            shell.Front.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             RenderedShell.Drain();
         }
     });
 
     [Fact]
-    public Task Settings_that_make_no_password_keep_the_keyboard_in_the_popover() => HeadlessSession.On(() =>
+    public Task Settings_that_make_no_password_keep_the_keyboard_in_the_window() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-generator-refused-");
         shell.Shell.OpenGeneratorCommand.Execute(null);
         RenderedShell.Drain();
-        var popover = shell.Shell.GeneratorPopover!;
-        popover.OpenSettingsCommand.Execute(null);
-        RenderedShell.Drain();
+        var popover = shell.Shell.Generators.Shown!;
 
         foreach (var kind in (string[])["UseUppercase", "UseLowercase", "UseDigits", "UseSymbols"])
         {
             shell.Named<ToggleButton>(kind).Focus(NavigationMethod.Tab);
-            shell.Window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
-            shell.Window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            shell.Front.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            shell.Front.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
             RenderedShell.Drain();
         }
 
@@ -187,7 +160,7 @@ public sealed class GeneratorKeyboardTests
         shell.Tap(shell.Named<Button>("OpenHistoryFromGenerator"));
         RenderedShell.Drain();
 
-        Assert.Null(shell.Shell.GeneratorPopover);
+        Assert.Null(shell.Shell.Generators.Shown);
         Assert.NotNull(shell.Shell.GeneratorHistory);
     });
 
@@ -206,16 +179,16 @@ public sealed class GeneratorKeyboardTests
         var layer = AdornerLayer.GetAdornerLayer(close)!;
         Assert.Empty(layer.Children);
         var before = close.Bounds;
-        shell.Window.KeyPressQwerty(PhysicalKey.Tab, modifiers);
-        shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, modifiers);
+        shell.Front.KeyPressQwerty(PhysicalKey.Tab, modifiers);
+        shell.Front.KeyReleaseQwerty(PhysicalKey.Tab, modifiers);
         RenderedShell.Drain();
         Assert.Same(close, Focused(shell));
         Assert.Equal(before, close.Bounds);
         Assert.Single(layer.Children);
         Assert.Same(close, Assert.Single(Walk(shell, 1)));
         Assert.Single(layer.Children);
-        shell.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-        shell.Window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        shell.Front.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        shell.Front.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         RenderedShell.Drain();
         Assert.Null(shell.Shell.GeneratorHistory);
     });
@@ -246,7 +219,7 @@ public sealed class GeneratorKeyboardTests
         Assert.Equal(1, slot.Opacity);
         Assert.All(buttons, button => Assert.Equal((26d, 26d), (button.Bounds.Width, button.Bounds.Height)));
         Assert.Equal(buttons[0].Bounds.Right + 2, buttons[1].Bounds.Left);
-        WindowInput.Leave(shell.Window);
+        WindowInput.Leave(shell.Front);
         Assert.Equal(0, slot.Opacity);
         var stops = Walk(shell, 1);
         Assert.Same(buttons[0], stops[0]);
@@ -274,8 +247,8 @@ public sealed class GeneratorKeyboardTests
 
         for (var step = 0; step < steps; step++)
         {
-            shell.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
-            shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            shell.Front.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            shell.Front.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
             RenderedShell.Drain();
             stops.Add(Focused(shell));
         }
@@ -283,7 +256,7 @@ public sealed class GeneratorKeyboardTests
         return stops;
     }
 
-    private static Control Focused(RenderedShell shell) => Assert.IsAssignableFrom<Control>(shell.Window.FocusManager!.GetFocusedElement());
+    private static Control Focused(RenderedShell shell) => Assert.IsAssignableFrom<Control>(shell.Front.FocusManager!.GetFocusedElement());
 
     private static string? Spoken(Control control) =>
         AutomationProperties.GetName(control) is { Length: > 0 } name ? name : ControlAutomationPeer.CreatePeerForElement(control).GetName();
