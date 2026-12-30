@@ -18,7 +18,6 @@ namespace Keypaste.Core.Tests;
 /// file that references its types.
 /// </remarks>
 [Trait("Level", "Integration")]
-[Trait("Needs", "CultureFree")]
 [Trait("Needs", "Stress")]
 public sealed class KdfFirstUseTests(ITestOutputHelper output)
 {

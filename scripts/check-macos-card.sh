@@ -3,7 +3,7 @@
 # stays in front. The app makes the card without showing it, started by LaunchServices as Finder starts it.
 #
 # AppKit makes an app's windows by the SDK its executable names, and only from macOS 26 on does it put a class of its own
-# on them, so the answer counts for the macOS this runs on. ci.yml asks it on macOS 26 of the bundle its package job made.
+# on them, so the answer counts for the macOS this runs on. test.yml asks it on macOS 26 of the bundle its package job made.
 # The app's own words decide: one that never started, hung, or found no display to make a window for fails.
 #
 # Usage: check-macos-card.sh <keypaste.app>

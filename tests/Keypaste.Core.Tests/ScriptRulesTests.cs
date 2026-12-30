@@ -7,14 +7,11 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// Every script under <c>scripts/</c> is named by some other tracked file and opens with a line saying what it is for, so
-/// nothing there is dead or anonymous. scripts/plan-areas.txt lists every script, and a script names itself, so neither
-/// counts as a caller.
+/// nothing there is dead or anonymous. A script naming itself does not count.
 /// </summary>
 [Trait("Level", "Rules")]
 public sealed class ScriptRulesTests
 {
-    private const string _planTable = "scripts/plan-areas.txt";
-
     [Fact]
     public void Every_script_is_named_by_another_file()
     {
@@ -26,24 +23,23 @@ public sealed class ScriptRulesTests
 
         Assert.True(
             unnamed.Count == 0,
-            "nothing but the plan table names these scripts, so nothing runs them:\n  " + string.Join("\n  ", unnamed)
+            "nothing names these scripts, so nothing runs them:\n  " + string.Join("\n  ", unnamed)
             + "\n\nCall each from a workflow, verify.sh, another script or a project, or name it in a document or in the header"
             + " of the file it writes; or delete it.");
     }
 
     [Fact]
-    public void A_script_named_only_by_the_plan_table_or_itself_is_unnamed()
+    public void A_script_named_only_by_itself_is_unnamed()
     {
         Dictionary<string, string> files = new(StringComparer.Ordinal)
         {
-            [".github/workflows/ci.yml"] = "run: bash scripts/called.sh",
+            [".github/workflows/test.yml"] = "run: bash scripts/called.sh",
             ["scripts/called.sh"] = "#!/usr/bin/env bash\n. \"$(dirname \"$0\")/lib/sourced.sh\"\n",
             ["scripts/lib/sourced.sh"] = "# shellcheck shell=bash\n",
             ["scripts/selfish.sh"] = "#!/usr/bin/env bash\n# Usage: selfish.sh\n",
             ["scripts/stray.py"] = "#!/usr/bin/env python3\n",
             ["scripts/not-stray.py"] = "#!/usr/bin/env python3\n",
             ["docs/notes.md"] = "the not-stray.py of a sentence, and a stray.pyc beside it",
-            [_planTable] = "scripts/selfish.sh  scripts\nscripts/stray.py  scripts\n",
         };
 
         Assert.Equal(["scripts/selfish.sh", "scripts/stray.py"], Unnamed(Scripts(files.Keys), files));
@@ -129,7 +125,7 @@ public sealed class ScriptRulesTests
         {
             var name = script[(script.LastIndexOf('/') + 1)..];
             Regex word = new($@"(?<![\w.-]){Regex.Escape(name)}(?![\w-])");
-            var named = files.Any(file => file.Key != script && file.Key != _planTable
+            var named = files.Any(file => file.Key != script
                 && file.Value.Contains(name, StringComparison.Ordinal) && word.IsMatch(file.Value));
             if (!named)
             {

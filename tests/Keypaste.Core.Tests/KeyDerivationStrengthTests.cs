@@ -7,7 +7,6 @@ namespace Keypaste.Core.Tests;
 /// Argon2id and any higher cost, opens with the same password and keeps the file it replaced whatever the backup floor says.
 /// </summary>
 [Trait("Level", "Integration")]
-[Trait("Needs", "CultureFree")]
 public sealed class KeyDerivationStrengthTests : IDisposable
 {
     private const string _password = "strengthen-password";

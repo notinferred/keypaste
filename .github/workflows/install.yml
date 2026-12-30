@@ -47,7 +47,7 @@ concurrency:
 
 jobs:
   # The only job that asks dl.keypaste.com whether the releases release-targets.json records are
-  # still there. It runs here rather than in ci.yml or the release guard because an origin that cannot
+  # still there. It runs here rather than in build.yml or the release guard because an origin that cannot
   # be reached is not evidence about the definition, and this workflow is already weekly-cron plus
   # dispatch and already network-bound. It tells an unreachable origin from a missing asset with a
   # positive control, and only the second is a failure. Once, on Linux: the origin's answer does not
@@ -63,7 +63,7 @@ jobs:
       installs: ${{ steps.plan.outputs.installs }}
       routes: ${{ steps.plan.outputs.routes }}
     steps:
-      # fetch-depth: 0 for the same reason ci.yml's checks job has it: the release-matrix gate reads
+      # fetch-depth: 0 for the same reason build.yml's scripts job has it: the release-matrix gate reads
       # prior revisions of release-targets.json, and on a depth-1 checkout that history is absent.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

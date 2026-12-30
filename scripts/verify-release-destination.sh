@@ -17,8 +17,8 @@
 #   verify-release-destination.sh                  the fake-aws scenarios (no aws needed)
 #   verify-release-destination.sh --with-real-aws  those, plus three failures asked of the real one
 #
-# --with-real-aws is a mode the caller selects, not a check that skips itself. Both workflows pass
-# it, and a test asserts they still do.
+# --with-real-aws is a mode the caller selects, not a check that skips itself. release.yml's guard
+# passes it.
 #
 # What it cannot hold, said here rather than left to be assumed: the success payloads are the shape
 # S3 documents and Cloudflare's R2 compatibility page describes, not bytes captured from the real
@@ -433,7 +433,7 @@ if [ "$MODE" = '--with-real-aws' ]; then
   real_aws_phases=2
   echo "  ok  the real AWS CLI failed both unreachable endpoints and the publisher refused both"
 else
-  echo '  --  not run: pass --with-real-aws on a machine that has one (both workflows do)'
+  echo '  --  not run: pass --with-real-aws on a machine that has one (release.yml does)'
 fi
 
 # ---- 3. two guards, in opposite directions.

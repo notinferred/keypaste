@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Puts the AI tools keypaste connects on a hosted runner, each at a pinned version, for ci.yml's real-tools job.
+# Puts the AI tools keypaste connects on a hosted runner, each at a pinned version, for test.yml's real-tools job.
 #
 # One owner for every version and digest, as install-keepassxc.sh is for KeePassXC. Every
 # download goes through fetch-pinned-asset.sh against a SHA-256 kept below: the vendor's own where it publishes

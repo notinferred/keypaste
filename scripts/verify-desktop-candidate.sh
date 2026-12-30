@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Refuses a desktop installation candidate unless it is the package ci.yml attested for its tag.
+# Refuses a desktop installation candidate unless it is the package package.yml attested for its tag.
 #
-# ci.yml attests the MSI, AppImage, .deb, .rpm, repository metadata and DMG it builds on a tag and uploads them with a .sha256 beside each,
+# package.yml attests the MSI, AppImage, .deb, .rpm, repository metadata and DMG it builds on a tag and uploads them with a .sha256 beside each,
 # but publishes no Sigstore bundle, so `gh attestation verify` asks GitHub's attestation store and needs
 # a token. The .sha256 comes from the same job and proves only an intact transfer; the
-# attestation is what binds the bytes to the workflow that built them, this repository's ci.yml, at that tag.
+# attestation is what binds the bytes to the workflow that built them, this repository's package.yml, at that tag.
 #
 # What it refuses, before anything is installed:
 #   - a file whose name is none of the definition's package patterns for its version and RID;
@@ -135,7 +135,7 @@ FAKE
 
   # stage <file> [workflow] [ref] [repo]
   stage() {
-    local name="$1" workflow="${2:-notinferred/keypaste/.github/workflows/ci.yml}" ref="${3:-refs/tags/v$v}"
+    local name="$1" workflow="${2:-notinferred/keypaste/.github/workflows/package.yml}" ref="${3:-refs/tags/v$v}"
     local repo="${4:-notinferred/keypaste}"
     rm -rf "$work/dist"; mkdir -p "$work/dist"
     printf 'the bytes of %s\n' "$name" > "$work/dist/$name"
@@ -190,10 +190,10 @@ FAKE
   stage "$msi" notinferred/keypaste/.github/workflows/release.yml
   expect refuse release-workflow "is not attested" -- bash "$SELF" "$work/dist/$msi" "$v" win-x64
 
-  stage "$appimage" notinferred/keypaste/.github/workflows/ci.yml refs/tags/v9.9.8
+  stage "$appimage" notinferred/keypaste/.github/workflows/package.yml refs/tags/v9.9.8
   expect refuse another-tag "is not attested" -- bash "$SELF" "$work/dist/$appimage" "$v" linux-x64
 
-  stage "$appimage" notinferred/other/.github/workflows/ci.yml refs/tags/v$v notinferred/other
+  stage "$appimage" notinferred/other/.github/workflows/package.yml refs/tags/v$v notinferred/other
   expect refuse another-repository "is not attested" -- bash "$SELF" "$work/dist/$appimage" "$v" linux-x64
 
   stage "$msi"

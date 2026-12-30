@@ -41,7 +41,7 @@
 #   exercise-desktop-acts.sh --summary <output-dir>
 #   exercise-desktop-acts.sh --selftest
 # Environment: KPXC_CLI         keepassxc-cli (default: PATH), with KeePassXC's app beside it or KPXC_APP
-#              REHEARSAL        the ci.yml run whose branch build the candidate is, for a rehearsal
+#              REHEARSAL        the test.yml run whose branch build the candidate is, for a rehearsal
 #              PACKAGE_COMMIT   the commit the candidate was built from
 set -euo pipefail
 
