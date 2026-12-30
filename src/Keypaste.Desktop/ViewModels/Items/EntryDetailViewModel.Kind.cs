@@ -106,7 +106,7 @@ internal sealed partial class EntryDetailViewModel
         AddUserRequested?.Invoke(new ServerConnection(
             connection,
             item.EngineName,
-            DatabaseForm.Format(item.Lead == DatabaseLead.Address ? Strings.ConnectionComesFromKept : leaves ? Strings.ConnectionComesFromWithout : Strings.ConnectionComesFrom, title)));
+            item.Lead == DatabaseLead.Address ? UseText.ConnectionComesFromKept(title) : leaves ? UseText.ConnectionComesFromWithout(title) : UseText.ConnectionComesFrom(title)));
     }
 
     private bool CanAddUser => CanChange && Server is not null;

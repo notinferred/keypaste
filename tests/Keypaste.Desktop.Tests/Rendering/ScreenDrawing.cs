@@ -1753,9 +1753,8 @@ internal static partial class ScreenDrawing
         entries.UndoCommand.Press();
         WindowInput.Drain();
 
-        // Generate on the saved password opens Edit with the popover at its Generate: a ready password, its settings, a passphrase and More.
-        entries.Detail.GeneratePasswordCommand.Press();
-        entries.Detail.Generators.Close();
+        // Generate beside the password being edited opens the generator's window: a ready password, its settings and a passphrase.
+        entries.Detail.EditCommand.Press();
         WindowInput.Drain();
         window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ReplacementPasswordGenerate" && button.IsEffectivelyVisible).Focus();
         using var generators = new GeneratorWindows(shell.Generators, () => null);

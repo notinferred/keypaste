@@ -970,7 +970,7 @@ public sealed class GeneratorWindowTests : IDisposable
 
     /// <summary>Use pressed while Copy's keep is still saving waits for that keep rather than keeping the value a second time (D.6).</summary>
     [Fact]
-    public async Task Use_while_Copys_keep_saves_shares_it_and_keeps_the_value_once()
+    public Task Use_while_Copys_keep_saves_shares_it_and_keeps_the_value_once() => HeadlessSession.On(async () =>
     {
         var clipboard = new FakeClipboard();
         using var countdown = new ClipboardCountdown(clipboard, new ManualClock(AppClock.Start));
@@ -990,7 +990,7 @@ public sealed class GeneratorWindowTests : IDisposable
         Assert.NotNull(clipboard.Content);
         Assert.True(field.HasValue);
         Assert.True(popover.Value.IsZeroed);
-    }
+    });
 
     /// <summary>The rules an item saved are its password's, so a passphrase given to another of its fields in the same edit leaves them.</summary>
     [Theory]

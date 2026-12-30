@@ -317,9 +317,9 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
   </Style>
   <Style Selector="TextBlock.generator-note">
-    <Setter Property="MaxHeight" Value="{StaticResource KpGeneratorNoteHeight}" />
     <Setter Property="MaxLines" Value="2" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />

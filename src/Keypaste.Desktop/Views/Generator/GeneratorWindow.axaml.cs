@@ -103,6 +103,17 @@ internal sealed partial class GeneratorWindow : SheetWindow
         base.OnClosing(e);
     }
 
+    // Avalonia hides it with the window it stands over and never brings it back, so it ends there and lets its value go.
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == IsVisibleProperty && change.NewValue is false)
+        {
+            Dispatcher.UIThread.Post(() => _shown?.CancelCommand.Execute(null));
+        }
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
@@ -120,6 +131,12 @@ internal sealed partial class GeneratorWindow : SheetWindow
         if (_app is null)
         {
             shown.Closed?.Invoke();
+            return;
+        }
+
+        // An app put away is not brought back by it.
+        if (_app is not { IsVisible: true, WindowState: not WindowState.Minimized })
+        {
             return;
         }
 

@@ -232,7 +232,7 @@ internal sealed partial class DatabaseForm : ObservableObject, IRevealSource, ID
         : HasSeveralHosts ? Strings.PortsWrittenWithEachServer
         : Port.Length > 0 || IsKept || Engine is not { } engine ? string.Empty
         : engine.DatabaseInQuery && Host.Contains('\\', StringComparison.Ordinal) ? Strings.TheProgramFindsThePort
-        : Format(Strings.EmptyMeansValue, engine.DefaultPort);
+        : UseText.EmptyMeansValue(engine.DefaultPort);
 
     internal string UserPlaceholder => IsRedis ? Strings.UserOftenNotNeeded : Strings.User;
 
@@ -246,7 +246,7 @@ internal sealed partial class DatabaseForm : ObservableObject, IRevealSource, ID
 
     /// <summary>Under the host: how many servers it lists.</summary>
     internal string HostNote => HostProblem is null && !OffersOtherUsers && HasSeveralHosts && Host.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is { Length: > 1 } hosts
-        ? Format(Strings.ServersCount, hosts.Length, hosts[0].Split(':')[0]) : string.Empty;
+        ? UseText.ServersCount(hosts.Length, hosts[0].Split(':')[0]) : string.Empty;
 
     /// <summary>Whether the engine's programs take the server's certificate as a file, and the person's own and its key.</summary>
     internal bool TakesServerCertificate => TakesFields && Engine?.Certificates.Server is not null;
@@ -274,7 +274,7 @@ internal sealed partial class DatabaseForm : ObservableObject, IRevealSource, ID
 
             if (others > 0)
             {
-                holds.Add(others == 1 ? Strings.OtherOptionsOne : Format(Strings.OtherOptionsCount, others));
+                holds.Add(UseText.OtherOptionsCount(others));
             }
 
             return string.Join(", ", holds);
@@ -337,7 +337,7 @@ internal sealed partial class DatabaseForm : ObservableObject, IRevealSource, ID
     }
 
     /// <summary>The address as a screen reader says it, never its secrets.</summary>
-    internal string AddressSpoken => HasAddress ? Format(Strings.AddressSpoken, AddressShown.Replace(Mask, string.Empty, StringComparison.Ordinal)) : AddressShown;
+    internal string AddressSpoken => HasAddress ? UseText.AddressSpoken(AddressShown.Replace(Mask, string.Empty, StringComparison.Ordinal)) : AddressShown;
 
     internal string AddressNote => IsKept ? HasAddress && AddressShown == Mask ? Strings.KeptUnread : IsByHand ? Strings.WrittenByHandRowsShow : Strings.KeptAsPastedRowsShow : HasAddress ? Strings.WrittenFromTheFields : Strings.ProjectsReadItAsDatabaseUrl;
 
@@ -508,7 +508,7 @@ internal sealed partial class DatabaseForm : ObservableObject, IRevealSource, ID
 
         if (engine is null ? mode.Length > 0 : engine.SslOf(mode, options) is null)
         {
-            rows.Add(new DatabaseSslRow(mode.Length > 0 ? Format(Strings.SslKept, DisplayTextSanitizer.Sanitize(mode).Text) : Strings.SslAmongOptions, string.Empty, null));
+            rows.Add(new DatabaseSslRow(mode.Length > 0 ? UseText.SslKept(DisplayTextSanitizer.Sanitize(mode).Text) : Strings.SslAmongOptions, string.Empty, null));
         }
 
         return rows;
@@ -577,7 +577,7 @@ internal sealed partial class DatabaseForm : ObservableObject, IRevealSource, ID
 
         _filling = true;
         SslNote = string.Empty;
-        EngineNote = after is null ? Strings.EngineNotKnown : before is null || before.Name.Split(' ')[0] == after.Name.Split(' ')[0] ? string.Empty : Format(Strings.WasEngineCheckBoth, before.Name);
+        EngineNote = after is null ? Strings.EngineNotKnown : before is null || before.Name.Split(' ')[0] == after.Name.Split(' ')[0] ? string.Empty : UseText.WasEngineCheckBoth(before.Name);
 
         if (Port.Trim() == before?.DefaultPort)
         {
@@ -609,13 +609,13 @@ internal sealed partial class DatabaseForm : ObservableObject, IRevealSource, ID
 
         if (kept is not null && kept.Does != had && had is not (DatabaseSsl.Unset or DatabaseSsl.Off))
         {
-            SslNote = Format(Strings.SslNotCarried, after!.Name, words, Ssl.Label);
+            SslNote = UseText.SslNotCarried(after!.Name, words, Ssl.Label);
         }
 
         if (foreign.Count > 0)
         {
             others = after!.WithoutSsl(others);
-            SslNote = Format(Strings.SslOptionNotTaken, after.Name, string.Join(", ", foreign), Ssl.Label);
+            SslNote = UseText.SslOptionNotTaken(after.Name, string.Join(", ", foreign), Ssl.Label);
         }
 
         Replace(Options, others);
@@ -755,7 +755,7 @@ internal sealed partial class DatabaseForm : ObservableObject, IRevealSource, ID
 
     /// <summary>Says what is wrong with the other options once their box is left: SSL set there too, beside its own row.</summary>
     internal void OptionsLeft() =>
-        OptionsProblem = !IsKept && Rows() is { SslMode.Length: > 0, Engine: { } engine } rows && engine.HasOtherSsl(rows.Options) ? Format(Strings.SslHasItsOwnRow, string.Join(", ", engine.OtherSsl(Options.Compose()))) : null;
+        OptionsProblem = !IsKept && Rows() is { SslMode.Length: > 0, Engine: { } engine } rows && engine.HasOtherSsl(rows.Options) ? UseText.SslHasItsOwnRow(string.Join(", ", engine.OtherSsl(Options.Compose()))) : null;
 
     private string? ProblemOfHost()
     {
@@ -778,8 +778,8 @@ internal sealed partial class DatabaseForm : ObservableObject, IRevealSource, ID
         var port = colon < 0 ? string.Empty : server[(colon + 1)..];
         string Safe(string part) => DisplayTextSanitizer.Sanitize(part).Text;
         var put = host.Contains('@', StringComparison.Ordinal) ? string.Empty
-            : port.Length > 0 && port.All(char.IsAsciiDigit) ? database.Length > 0 ? Format(Strings.PutValueInPortAndDatabase, port, Safe(database)) : Format(Strings.PutValueInPort, port)
-            : database.Length > 0 && port.Length == 0 ? Format(Strings.PutValueInDatabase, Safe(database)) : string.Empty;
+            : port.Length > 0 && port.All(char.IsAsciiDigit) ? database.Length > 0 ? UseText.PutValueInPortAndDatabase(port, Safe(database)) : UseText.PutValueInPort(port)
+            : database.Length > 0 && port.Length == 0 ? UseText.PutValueInDatabase(Safe(database)) : string.Empty;
         return put.Length > 0 ? $"{Strings.OnlyTheServersNameGoesHere} {put}" : Strings.OnlyTheServersNameGoesHere;
     }
 
@@ -883,7 +883,7 @@ internal sealed partial class DatabaseForm : ObservableObject, IRevealSource, ID
     {
         if (read.Gap != DatabaseAddressGap.None)
         {
-            return read.Gap == DatabaseAddressGap.Unread ? Strings.AddressUnread : read.Gap == DatabaseAddressGap.Tunnel ? Format(Strings.AddressThroughSsh, DisplayTextSanitizer.Sanitize(read.Tunnel).Text) : Strings.AddressKeptAsPasted;
+            return read.Gap == DatabaseAddressGap.Unread ? Strings.AddressUnread : read.Gap == DatabaseAddressGap.Tunnel ? UseText.AddressThroughSsh(DisplayTextSanitizer.Sanitize(read.Tunnel).Text) : Strings.AddressKeptAsPasted;
         }
 
         List<string> named =
@@ -899,13 +899,13 @@ internal sealed partial class DatabaseForm : ObservableObject, IRevealSource, ID
             named.Add(Strings.Ssl);
         }
 
-        var what = named.Count > 1 ? Format(Strings.ValueAndValue, string.Join(", ", named[..^1]), named[^1]) : named[0];
+        var what = named.Count > 1 ? UseText.ValueAndValue(string.Join(", ", named[..^1]), named[^1]) : named[0];
         var extra = DatabaseConnection.OptionsOf(DatabaseConnection.QueryOf(Options.Compose())).Count;
 
-        return extra > 0 ? extra == 1 ? Format(Strings.FilledValueOption, what) : Format(Strings.FilledValueOptions, what, Format(Strings.SettingsCount, extra))
-            : read is { Username.Length: 0, Password.Length: 0 } ? Format(Strings.FilledValueNoSignInBoth, what)
-            : read.Password.Length == 0 ? Format(Strings.FilledValueNoSignIn, what, Strings.Password.ToLower(CultureInfo.CurrentCulture))
-            : Format(Strings.FilledValue, what);
+        return extra > 0 ? UseText.FilledValueOptions(what, extra)
+            : read is { Username.Length: 0, Password.Length: 0 } ? UseText.FilledValueNoSignInBoth(what)
+            : read.Password.Length == 0 ? UseText.FilledValueNoSignIn(what, Strings.Password.ToLower(CultureInfo.CurrentCulture))
+            : UseText.FilledValue(what);
     }
 
     private Snapshot Remember()
@@ -956,8 +956,6 @@ internal sealed partial class DatabaseForm : ObservableObject, IRevealSource, ID
         OnPropertyChanged(nameof(CanUndoPaste));
         UndoPasteCommand.NotifyCanExecuteChanged();
     }
-
-    internal static string Format(string words, params object[] values) => string.Format(CultureInfo.CurrentCulture, words, values);
 
     /// <inheritdoc/>
     public void Dispose()

@@ -850,7 +850,6 @@
   <CornerRadius x:Key="KpGeneratorChipRadius">8</CornerRadius>
   <Thickness x:Key="KpGeneratorFootPadding">28,16</Thickness>
   <Thickness x:Key="KpGeneratorButtonPadding">18,0</Thickness>
-  <x:Double x:Key="KpGeneratorNoteHeight">34</x:Double>
   <x:Double x:Key="KpGeneratorButtonIconSize">14</x:Double>
   <Thickness x:Key="KpHairlineBottom">0,0,0,1</Thickness>
   <!-- The generator history (A17): a 560 sheet, its sub line 8 under the title and the table 18 under that (the kit's 6 and 16 under its

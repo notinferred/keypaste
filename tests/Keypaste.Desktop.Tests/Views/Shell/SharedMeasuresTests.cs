@@ -44,7 +44,7 @@ public sealed class SharedMeasuresTests
         WindowInput.Drain();
 
         Assert.Equal(size, text.FontSize);
-        Assert.Equal(1.4 * size, text.TextLayout.Height / 3, 0.15);
+        Assert.Equal(1.4 * size, text.TextLayout.Height / text.TextLayout.TextLines.Count, 0.15);
         window.Close();
     });
 

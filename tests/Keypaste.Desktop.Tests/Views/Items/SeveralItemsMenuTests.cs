@@ -121,7 +121,7 @@ public sealed class SeveralItemsMenuTests
         // One highlighted again: the item's own entries are back.
         Click(shell, "two");
         (more, _) = shell.OpenMenu("EntryMenu");
-        Assert.Equal([Strings.History, Strings.AddTag, Strings.Duplicate, Strings.MoveToEllipsis, Strings.ImportAsVariablesEllipsis, Strings.CopyReference, Strings.MoveToTrash], Shown(Menus.Rows(more)));
+        Assert.Equal([Strings.History, Strings.Rotate, Strings.AddTag, Strings.Duplicate, Strings.MoveToEllipsis, Strings.ImportAsVariablesEllipsis, Strings.CopyReference, Strings.MoveToTrash], Shown(Menus.Rows(more)));
         more.Hide();
     });
 

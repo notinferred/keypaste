@@ -366,18 +366,22 @@ internal sealed class RenderedShell : IDisposable
     /// <summary>Presses <paramref name="key"/> with this system's command key, ⌘ or Ctrl.</summary>
     internal void PressCommand(PhysicalKey key)
     {
-        var front = Front;
+        Send(front => front.KeyPressQwerty(key, _command));
+        Send(front => front.KeyReleaseQwerty(key, _command));
 
-        try
+        void Send(Action<Window> stroke)
         {
-            front.KeyPressQwerty(key, _command);
-        }
-        catch (ObjectDisposedException) when (front != Window && !front.IsVisible)
-        {
-            // A lock closes the generator's window under the key that asked for it.
-        }
+            var front = Front;
 
-        Front.KeyReleaseQwerty(key, _command);
+            try
+            {
+                stroke(front);
+            }
+            catch (ObjectDisposedException) when (front != Window && !front.IsVisible)
+            {
+                // A lock runs off this thread, so it can close the generator's window under either stroke of the key that asked for it.
+            }
+        }
     }
 
     /// <summary>Runs the window's work until a person's lock, which runs off the UI thread, has put the unlock screen up.</summary>

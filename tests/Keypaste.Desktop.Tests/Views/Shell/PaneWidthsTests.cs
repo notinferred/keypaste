@@ -467,7 +467,7 @@ public sealed class PaneWidthsTests
         }
     });
 
-    /// <summary>Centred on the window at its width; in a window too narrow for that, in the room between the title bar's ends, which Windows' wider buttons take more of.</summary>
+    /// <summary>Centred on the window at its width, or narrower where the title bar's ends leave less; once the list and the item stack, in all the room between those ends, which Windows' wider buttons take more of.</summary>
     [Theory]
     [InlineData(false, DesktopSystem.MacOS)]
     [InlineData(true, DesktopSystem.MacOS)]
@@ -491,7 +491,7 @@ public sealed class PaneWidthsTests
 
         var popup = shell.Named<Popup>(filter ? "FilterPopup" : "DropdownPopup");
         var focused = filter ? shell.Named<TextBox>("FormTitle") : search;
-        foreach (var width in new[] { 1280, 1190, 1100, 1099, 860, 1280 })
+        foreach (var width in new[] { 1280, 1190, 1100, 1099, 1000, 860, 859, 1280 })
         {
             shell.Window.Width = width;
             shell.Settle();
@@ -500,16 +500,17 @@ public sealed class PaneWidthsTests
             var field = Bounds(shell, search.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "PART_BorderElement"));
             var menu = Bounds(shell, popup.Child!);
             var place = $"at {width}, field {field}, menu {menu}";
-            if (width > 860 || Math.Abs(field.Width - WindowChrome.SearchWidth) < 0.5)
+            var start = WindowChrome.ActionsAtStart ? Bounds(shell, shell.Named<StackPanel>("TitleActions")).Right : Bounds(shell, shell.Named<Grid>("TitleColumns")).Left;
+            Assert.True(field.Left > start && field.Right < Bounds(shell, shell.Named<StackPanel>("TitleEnd")).Left, place);
+
+            if (width >= WindowChrome.StackBelow || Math.Abs(field.Width - WindowChrome.SearchWidth) < 0.5)
             {
-                Assert.Equal(WindowChrome.SearchWidth, field.Width, 0.5);
+                Assert.True(width >= 1099 ? Math.Abs(field.Width - WindowChrome.SearchWidth) < 0.5 : field.Width < WindowChrome.SearchWidth + 0.5, place);
                 Assert.InRange(Math.Abs((width / 2d) - field.Center.X), 0, 0.5);
             }
             else
             {
-                var start = WindowChrome.ActionsAtStart ? Bounds(shell, shell.Named<StackPanel>("TitleActions")).Right : Bounds(shell, shell.Named<Grid>("TitleColumns")).Left;
                 Assert.Equal(start + Token.Of<double>("KpSearchSideGap") + WindowChrome.SearchRingInset, field.Left, 0.5);
-                Assert.True(field.Right < Bounds(shell, shell.Named<StackPanel>("TitleEnd")).Left, place);
             }
 
             Assert.True(Math.Abs(field.Left - SearchBarView.MenuReach - menu.Left) < 0.01, place);

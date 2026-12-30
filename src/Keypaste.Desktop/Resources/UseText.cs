@@ -1658,4 +1658,60 @@ internal static class UseText
     internal static string AnotherCopyChanged(IReadOnlyList<string> keys) => Plural(keys.Count, Strings.AnotherCopyChangedValueOne, Strings.AnotherCopyChangedValue, And(keys));
 
     internal static string EnvUpdatedIn(IReadOnlyList<string> folders) => string.Format(CultureInfo.CurrentCulture, Strings.EnvUpdatedInValue, And(folders));
+
+    internal static string AddressSpoken(string address) => string.Format(CultureInfo.CurrentCulture, Strings.AddressSpoken, address);
+
+    internal static string AddressThroughSsh(string server) => string.Format(CultureInfo.CurrentCulture, Strings.AddressThroughSsh, server);
+
+    internal static string AnotherUserOn(string host) => string.Format(CultureInfo.CurrentCulture, Strings.AnotherUserOn, host);
+
+    internal static string ConnectionStringStaysUsedBy(string users) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectionStringStaysUsedBy, users);
+
+    internal static string EmptyMeansValue(string port) => string.Format(CultureInfo.CurrentCulture, Strings.EmptyMeansValue, port);
+
+    internal static string FilledValue(string what) => string.Format(CultureInfo.CurrentCulture, Strings.FilledValue, what);
+
+    internal static string FilledValueNoSignIn(string what, string missing) => string.Format(CultureInfo.CurrentCulture, Strings.FilledValueNoSignIn, what, missing);
+
+    internal static string FilledValueNoSignInBoth(string what) => string.Format(CultureInfo.CurrentCulture, Strings.FilledValueNoSignInBoth, what);
+
+    internal static string FilledValueOptions(string what, int count) => string.Format(CultureInfo.CurrentCulture, count == 1 ? Strings.FilledValueOption : Strings.FilledValueOptions, what, count);
+
+    internal static string OtherOptionsCount(int count) => Plural(count, Strings.OtherOptionsOne, Strings.OtherOptionsCount);
+
+    internal static string PutValueInDatabase(string database) => string.Format(CultureInfo.CurrentCulture, Strings.PutValueInDatabase, database);
+
+    internal static string PutValueInPort(string port) => string.Format(CultureInfo.CurrentCulture, Strings.PutValueInPort, port);
+
+    internal static string PutValueInPortAndDatabase(string port, string database) => string.Format(CultureInfo.CurrentCulture, Strings.PutValueInPortAndDatabase, port, database);
+
+    internal static string ServersCount(int count, string first) => string.Format(CultureInfo.CurrentCulture, Strings.ServersCount, count, first);
+
+    internal static string SslHasItsOwnRow(string options) => string.Format(CultureInfo.CurrentCulture, Strings.SslHasItsOwnRow, options);
+
+    internal static string SslKept(string mode) => string.Format(CultureInfo.CurrentCulture, Strings.SslKept, mode);
+
+    internal static string SslNotCarried(string engine, string mode, string chosen) => string.Format(CultureInfo.CurrentCulture, Strings.SslNotCarried, engine, mode, chosen);
+
+    internal static string SslOptionNotTaken(string engine, string options, string chosen) => string.Format(CultureInfo.CurrentCulture, Strings.SslOptionNotTaken, engine, options, chosen);
+
+    internal static string ThroughServer(string server) => string.Format(CultureInfo.CurrentCulture, Strings.ThroughServer, server);
+
+    internal static string ValueAndValue(string first, string last) => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, first, last);
+
+    internal static string WasEngineCheckBoth(string engine) => string.Format(CultureInfo.CurrentCulture, Strings.WasEngineCheckBoth, engine);
+
+    internal static string ConnectionComesFrom(string title) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectionComesFrom, title);
+
+    internal static string ConnectionComesFromKept(string title) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectionComesFromKept, title);
+
+    internal static string ConnectionComesFromWithout(string title) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectionComesFromWithout, title);
+
+    internal static string ThePasswordInItIsCleared(int seconds) => string.Format(CultureInfo.CurrentCulture, Strings.ThePasswordInItIsCleared, Seconds(seconds));
+
+    internal static string AddressMayHoldPassword(int seconds) => string.Format(CultureInfo.CurrentCulture, Strings.AddressMayHoldPassword, Seconds(seconds));
+
+    internal static string SavingTakesRows(string rows) => string.Format(CultureInfo.CurrentCulture, Strings.SavingTakesRows, rows);
+
+    internal static string SavingTakesRowsForGood(string rows) => string.Format(CultureInfo.CurrentCulture, Strings.SavingTakesRowsForGood, rows);
 }

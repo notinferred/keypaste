@@ -90,12 +90,12 @@
             <StackPanel Classes="generator-rows" IsVisible="{Binding Generator.UseCharacters}">
               <StackPanel DataContext="{Binding Generator}" x:DataType="vm:GeneratorViewModel">
                 <Grid Classes="generator-row" ColumnDefinitions="Auto,*,Auto">
-                  <TextBlock Text="{x:Static res:Strings.Length}" />
+                  <TextBlock Classes="label" Text="{x:Static res:Strings.Length}" />
                   <Slider Grid.Column="1" Name="LengthSlider" Minimum="{Binding MinimumLength}" Maximum="{Binding MaximumLength}" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="{x:Static res:Strings.Length}" Value="{Binding Length}" />
                   <NumericUpDown Grid.Column="2" Name="LengthNumber" Classes="generator-input" ClipValueToMinMax="True" Minimum="{Binding MinimumLength}" Maximum="{Binding MaximumLength}" Value="{Binding Length}" AutomationProperties.Name="{x:Static res:Strings.Length}" />
                 </Grid>
                 <Grid Classes="generator-row" ColumnDefinitions="Auto,*">
-                  <TextBlock Text="{x:Static res:Strings.Characters}" />
+                  <TextBlock Classes="label" Text="{x:Static res:Strings.Characters}" />
                   <UniformGrid Grid.Column="1" Classes="generator-sets">
                     <ToggleButton Name="UseUppercase" Classes="generator-chip" IsChecked="{Binding Uppercase}" Content="{x:Static res:Strings.UppercaseRange}" AutomationProperties.Name="{x:Static res:Strings.UppercaseLetters}" ToolTip.Tip="{x:Static res:Strings.UppercaseLetters}" />
                     <ToggleButton Name="UseLowercase" Classes="generator-chip" IsChecked="{Binding Lowercase}" Content="{x:Static res:Strings.LowercaseRange}" AutomationProperties.Name="{x:Static res:Strings.LowercaseLetters}" ToolTip.Tip="{x:Static res:Strings.LowercaseLetters}" />
@@ -113,12 +113,12 @@
             <StackPanel Classes="generator-rows" IsVisible="{Binding Generator.UseWords}">
               <StackPanel DataContext="{Binding Generator}" x:DataType="vm:GeneratorViewModel">
                 <Grid Classes="generator-row" ColumnDefinitions="Auto,*,Auto">
-                  <TextBlock Text="{x:Static res:Strings.Words}" />
+                  <TextBlock Classes="label" Text="{x:Static res:Strings.Words}" />
                   <Slider Grid.Column="1" Name="WordsSlider" Minimum="{Binding MinimumWords}" Maximum="{Binding MaximumWords}" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="{x:Static res:Strings.Words}" Value="{Binding WordCount}" />
                   <NumericUpDown Grid.Column="2" Name="WordsNumber" Classes="generator-input" ClipValueToMinMax="True" Minimum="{Binding MinimumWords}" Maximum="{Binding MaximumWords}" Value="{Binding WordCount}" AutomationProperties.Name="{x:Static res:Strings.Words}" />
                 </Grid>
                 <Grid Classes="generator-row" ColumnDefinitions="Auto,*">
-                  <TextBlock Text="{x:Static res:Strings.Between}" />
+                  <TextBlock Classes="label" Text="{x:Static res:Strings.Between}" />
                   <UniformGrid Grid.Column="1" Classes="generator-sets">
                     <RadioButton Name="PointBetween" GroupName="between" Classes="generator-chip" Content="." IsChecked="{Binding PointBetween}" AutomationProperties.Name="{x:Static res:Strings.PointBetweenWords}" ToolTip.Tip="{x:Static res:Strings.PointBetweenWords}" />
                     <RadioButton Name="LineBetween" GroupName="between" Classes="generator-chip" Content="_" IsChecked="{Binding LineBetween}" AutomationProperties.Name="{x:Static res:Strings.LineBetweenWords}" ToolTip.Tip="{x:Static res:Strings.LineBetweenWords}" />

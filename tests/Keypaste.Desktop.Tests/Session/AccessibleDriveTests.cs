@@ -83,7 +83,7 @@ public sealed partial class AccessibleDriveTests
         Named<IInvokeProvider>(shell, "New key", AutomationControlType.Button).Invoke();
         shell.Settle();
         Named<IValueProvider>(shell, "Name of the new key", AutomationControlType.Edit).SetValue("APP_ADDED");
-        Find(shell, "APP_ADDED in dev", AutomationControlType.Custom).SetFocus();
+        Find(shell, "Value of APP_ADDED", AutomationControlType.Custom).SetFocus();
         RenderedShell.Drain();
         WindowInput.Type(shell.Window, "added-by-keys");
         Press(shell, PhysicalKey.Enter, RawInputModifiers.None);
