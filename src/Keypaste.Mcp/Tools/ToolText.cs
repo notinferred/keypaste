@@ -211,7 +211,8 @@ internal static class ToolText
 
     /// <summary>The denial, with the owner's reason where the request itself was wrong or came too soon after a refusal; its names are the vault's, so it travels as a JSON string.</summary>
     internal static string Refusal(AuditMethod method, string reason) =>
-        method is not (AuditMethod.InvalidRequest or AuditMethod.Cooldown) ? Refusal(method)
+        reason == UnnamedRefusal.Reason ? reason
+        : method is not (AuditMethod.InvalidRequest or AuditMethod.Cooldown) ? Refusal(method)
         : ToolResults.Json(writer =>
         {
             writer.WriteString("status", "not asked");

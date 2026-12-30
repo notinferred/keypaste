@@ -1,0 +1,268 @@
+using Keypaste.Core;
+using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
+using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
+using Keypaste.Core.Ownership;
+using Keypaste.Core.Tests;
+using Keypaste.Mcp.Tools;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+using Xunit;
+
+namespace Keypaste.Mcp.Tests;
+
+/// <summary>
+/// A program that is told no names, through the bridge and a vault's real owner: the person is asked about an item it names itself, and
+/// nothing it reads before they allow it says whether that name is right.
+/// </summary>
+[Trait("Level", "Integration")]
+public sealed class UnnamedProgramTests : IDisposable
+{
+    private const string _label = "claude-code";
+    private const string _secret = "SENTINEL-UNNAMED-41f0";
+
+    private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-unnamed-").FullName;
+
+    public enum Program
+    {
+        /// <summary>One another maker signed than the tool's it says.</summary>
+        AnotherMakers,
+
+        /// <summary>One nobody can say the maker of, under the name of a tool whose maker can be checked.</summary>
+        NotProven,
+
+        /// <summary>One without a name.</summary>
+        NoName,
+    }
+
+    public static TheoryData<Program, string> EachWay()
+    {
+        TheoryData<Program, string> each = [];
+
+        foreach (var program in Enum.GetValues<Program>())
+        {
+            foreach (var way in new[] { "ask", "ask by id", "ask together", "ask a key", "ask keys together", "save", "change", "run", "run by id" })
+            {
+                each.Add(program, way);
+            }
+        }
+
+        return each;
+    }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    /// <summary>What isn't there, what it can't see, what is set to Never and what the person refuses give one reply, and only the last asks them; an item they allow is given that one time.</summary>
+    [Theory]
+    [MemberData(nameof(EachWay))]
+    public async Task One_card_for_what_it_names_and_one_reply_for_the_rest(Program program, string way)
+    {
+        Assert.SkipWhen(program == Program.NotProven && Core.Clients.ToolMaker.CheckedHere(_label) is null, "no maker can be checked here");
+        await using Owner owner = new(_directory, program);
+        await using var harness = new McpHarness(owner.PipeName, owner.VaultPath) { Label = program == Program.NoName ? null : _label };
+        var client = await harness.StartAsync("--expose", "**");
+
+        // An agent without a name runs nothing, whatever it names.
+        var expected = program == Program.NoName && way.StartsWith("run", StringComparison.Ordinal) ? ToolText.RunOff : UnnamedRefusal.Reason;
+        var asksAnyway = way is "ask a key" or "save";
+
+        foreach (var place in new[] { "missing", "hidden", "never" })
+        {
+            var refused = await CallAsync(client, owner, way, place);
+            Assert.Equal((place, expected, true), (place, TextOf(refused), refused.IsError));
+            Assert.True(asksAnyway || owner.Cards == 0, $"a card for {place}");
+        }
+
+        owner.Cards = 0;
+        Assert.Equal(expected, TextOf(await CallAsync(client, owner, way, "shown")));
+        Assert.Equal(expected == ToolText.RunOff ? 0 : 1, owner.Cards);
+
+        if (expected == ToolText.RunOff)
+        {
+            return;
+        }
+
+        owner.Clock.Advance(TimeSpan.FromMinutes(2));
+        owner.Answer = ApprovalAnswer.ApprovedOnce;
+        var allowed = await CallAsync(client, owner, way, "shown");
+        Assert.False(allowed.IsError, TextOf(allowed));
+        Assert.Equal((2, way.StartsWith("ask", StringComparison.Ordinal)), (owner.Cards, TextOf(allowed).Contains(_secret, StringComparison.Ordinal)));
+    }
+
+    /// <summary>Of several vaults that name nothing to it, the program is told to say which one it means, whatever they hold; the one it names is asked, and so is the only one that left names out.</summary>
+    [Fact]
+    public async Task Of_several_vaults_only_the_owner_says_what_one_holds()
+    {
+        await using var harness = McpHarness.OfVaults("Personal", "Acme", "Shared");
+        NamesReply unnamed = new(true, [], "it shows no names", false);
+        NamesReply whole = new(true, [], string.Empty, true);
+        (harness.OwnerOf("Personal").Names, harness.OwnerOf("Acme").Names, harness.OwnerOf("Shared").Names) = (unnamed, unnamed, whole);
+        harness.OwnerOf("Personal").StartApproving();
+        harness.OwnerOf("Acme").StartApproving();
+        harness.OwnerOf("Shared").StartApproving();
+        var client = await harness.StartAsync();
+
+        Assert.Equal(ToolText.VaultAmbiguous(["Personal", "Acme"]), TextOf(await AskAsync(client, null)));
+        Assert.Empty(harness.OwnerOf("Personal").Received);
+
+        Assert.Contains(FakeApprover.Sentinel, TextOf(await AskAsync(client, "Acme")), StringComparison.Ordinal);
+        Assert.Single(harness.OwnerOf("Acme").Received);
+
+        harness.OwnerOf("Acme").Names = whole;
+        Assert.Contains(FakeApprover.Sentinel, TextOf(await AskAsync(client, null)), StringComparison.Ordinal);
+        Assert.Single(harness.OwnerOf("Personal").Received);
+
+        static Task<CallToolResult> AskAsync(McpClient client, string? vault)
+        {
+            Dictionary<string, object?> asked = new() { ["ids"] = new[] { "env/dev/STRIPE_KEY#password" }, ["reason"] = "deploy" };
+
+            if (vault is not null)
+            {
+                asked["vault"] = vault;
+            }
+
+            return client.CallToolAsync(ToolText.AskToolName, asked, cancellationToken: Token).AsTask();
+        }
+    }
+
+    private async Task<CallToolResult> CallAsync(McpClient client, Owner owner, string way, string place)
+    {
+        var item = $"{place}/Login";
+        var id = place == "missing" ? $"k2_{new string('0', EntryHandle.DigestLength)}" : EntryHandle.For(owner.NameOf(place));
+        string[] keys = [$"kp://{place}/dev/API_KEY", $"kp://{place}/dev/API_URL"];
+        Dictionary<string, object?> asked = way switch
+        {
+            "ask" => new() { ["ids"] = new[] { $"{item}#password" } },
+            "ask by id" => new() { ["ids"] = new[] { $"{id}#password" } },
+            "ask together" => new() { ["ids"] = new[] { $"{item}#username", $"{item}#password" } },
+            "ask a key" => new() { ["ids"] = new[] { keys[0] } },
+            "ask keys together" => new() { ["ids"] = keys },
+            "save" => new() { ["item"] = item, ["field"] = "TOKEN", ["value"] = "a made-up token" },
+            "change" => new() { ["id"] = item, ["do"] = "trash" },
+            "run" => new() { ["command"] = Command, ["directory"] = _directory, ["project"] = place, ["environment"] = "dev", ["keys"] = new[] { "API_KEY" } },
+            _ => new() { ["command"] = Command, ["directory"] = _directory, ["env"] = new Dictionary<string, string> { ["LOGIN"] = $"{id}#password" } },
+        };
+        asked["reason"] = "deploy the build";
+        var tool = way.Split(' ')[0] switch { "ask" => ToolText.AskToolName, "save" => ToolText.SaveToolName, "change" => ToolText.ChangeToolName, _ => ToolText.RunToolName };
+        return await client.CallToolAsync(tool, asked, cancellationToken: Token);
+    }
+
+    private static string[] Command => [Reporter.Path, "--print", "ran"];
+
+    private static string TextOf(CallToolResult result) => string.Concat(result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+
+    /// <summary>A vault's owner as the desktop composes one, to which each connection is the program a test says.</summary>
+    private sealed class Owner : IAsyncDisposable, IApprovalChannel
+    {
+        private readonly Vault _vault;
+        private readonly OwnerLog _log;
+        private readonly SessionLifetime _lifetime = new();
+        private readonly SessionServer _server;
+        private readonly ServedOwner _served;
+
+        internal Owner(string directory, Program program)
+        {
+            VaultPath = Path.Combine(directory, "vault.kdbx");
+            _vault = ClaimedVault.Create(VaultPath, "an owner password");
+
+            foreach (var place in new[] { "shown", "hidden", "never" })
+            {
+                _vault.AddEntry(new VaultEntry { GroupPath = place, Title = "Login", Username = "octo", Password = _secret });
+                ProjectVariables.Set(_vault, place, "API_KEY", _secret);
+                ProjectVariables.Set(_vault, place, "API_URL", "https://api.example");
+            }
+
+            _vault.Save();
+            _log = new OwnerLog(Path.Combine(directory, "home"));
+            var who = program == Program.NoName ? Who.AllAgents : Who.Agent(_label);
+            var identity = VaultIdentity.Of(directory, VaultPath);
+            FakeAgentRules rules = new() { Rules = RulesFor(who) };
+            _server = SessionServer.Build(new SessionServerOptions
+            {
+                Vault = identity,
+                Lifetime = _lifetime,
+                CurrentLifetime = () => _lifetime,
+                UnlockedFor = asked => asked.IsLive ? _vault : null,
+                Channel = this,
+                Clock = Clock,
+                Rules = rules,
+                Audit = () => _log.Log,
+                WriteEdit = (_, edit) =>
+                {
+                    edit(_vault);
+                    _vault.Save();
+                    return AgentSave.Saved;
+                },
+            });
+            _served = ServedOwner.ServeTo(new Caller(program), _server.Authority);
+
+            // Shown to the asker, and what is hidden or refused said of the items themselves.
+            AgentRules RulesFor(Who asker)
+            {
+                var held = AgentRules.Defaults with { Agents = [new KnownAgent(_label) { Confirmed = AgentConfirmation.Yes, Maker = "anthropic" }] };
+                held = held with { Sentences = LinkedAccess.Read(_vault, identity, held.Sentences).With(new AccessSentence("first", asker, AccessActions.Save, AccessPlace.Everywhere, null, AccessRule.Ask)) };
+                held = held.Seeing(new SightSentence("shown", asker, AccessPlace.Everywhere, Sight.Shown));
+
+                foreach (var name in _vault.ReadEntries().Select(entry => new EntryName(entry.GroupPath, entry.Title)))
+                {
+                    var uuid = _vault.EntryUuid(name)!;
+                    AccessPlace itself = new() { Item = uuid, Vault = LinkedAccess.Read(_vault, identity, held.Sentences).Vault };
+
+                    if (name.GroupPath.Contains("hidden", StringComparison.Ordinal))
+                    {
+                        held = held.Seeing(new SightSentence($"hidden-{uuid}", asker, itself, Sight.Unlisted));
+                    }
+                    else if (name.GroupPath.Contains("never", StringComparison.Ordinal))
+                    {
+                        held = held.Saying(AccessActions.Read | AccessActions.Use | AccessActions.Save | AccessActions.Replace | AccessActions.Edit, AccessRule.Block, itself, agent: asker.Name);
+                    }
+                }
+
+                return held;
+            }
+        }
+
+        internal string VaultPath { get; }
+
+        internal string PipeName => _served.PipeName;
+
+        internal ManualClock Clock { get; } = new();
+
+        internal ApprovalAnswer Answer { get; set; } = ApprovalAnswer.Denied;
+
+        internal int Cards { get; set; }
+
+        internal EntryName NameOf(string place) => new EntryName(place, "Login") is var name ? name with { Uuid = _vault.EntryUuid(name) } : name;
+
+        public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken)
+        {
+            Cards++;
+            return ValueTask.FromResult(new CardAnswer(Answer) { Value = question.Ask.For == AskedFor.Add ? "typed" : null });
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            _lifetime.End();
+            await _served.DisposeAsync();
+            _server.Dispose();
+            _lifetime.Dispose();
+            _log.Dispose();
+            _vault.Dispose();
+        }
+    }
+
+    private sealed record Caller(Program Program) : IPipeCaller
+    {
+        public IPipeCaller Through(AttachRequest request) => this;
+
+        public void SetCurrent() => PipeCaller.Current = new AuditCaller(900, "/usr/local/bin/keypaste", null, null)
+        {
+            Asker = Program == Program.AnotherMakers ? new AuditCaller(4001, "/opt/tool", CallerSignature.Valid, "ANOTHERTEAM") : new AuditCaller(4001, "/opt/tool", CallerSignature.Unknown, null),
+        };
+    }
+}

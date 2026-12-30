@@ -106,7 +106,7 @@ public sealed class AskingAgentTests : IDisposable
 
         var reply = await ReadAsync(_run, signer: "ANOTHERTEAM");
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (reply.Decision, reply.Method));
+        Assert.Equal((AuditDecision.Denied, "prompt"), (reply.Decision, LoggedMethod()));
         Assert.Null(reply.Value);
         Assert.Single(_channel.Questions);
     }
@@ -117,10 +117,10 @@ public sealed class AskingAgentTests : IDisposable
     [InlineData(Asker.ItsRun, "list names; find names, value; read Allowed; value Allowed; set Prompt; run Allowed; save Allowed; change Allowed; never Blocked")]
     [InlineData(Asker.AnyProgram, "list names; find names, value; read Allowed; value Allowed; set Prompt; run Allowed; save Allowed; change Allowed; never Blocked")]
     [InlineData(Asker.AnotherRun, "list names; find names; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never Blocked")]
-    [InlineData(Asker.UnknownMaker, "list none; find none; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never Blocked")]
+    [InlineData(Asker.UnknownMaker, "list none; find none; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never OutOfScope")]
     [InlineData(Asker.NotTheirs, "list names; find names; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never Blocked")]
-    [InlineData(Asker.Differs, "list none; find none; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never Blocked")]
-    [InlineData(Asker.AnyButDiffers, "list none; find none; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never Blocked")]
+    [InlineData(Asker.Differs, "list none; find none; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never OutOfScope")]
+    [InlineData(Asker.AnyButDiffers, "list none; find none; read Prompt; value Prompt; set Prompt; run Prompt; save Prompt; change Prompt; never OutOfScope")]
     [InlineData(Asker.NoName, "list none; find none; read Prompt; value Prompt; set Prompt; run RunOff; save Prompt; change Prompt; never Prompt")]
     public async Task Each_way_in_goes_by_who_asks(Asker asker, string expected)
     {
@@ -175,7 +175,7 @@ public sealed class AskingAgentTests : IDisposable
         _channel.Answer = ApprovalAnswer.Denied;
 
         var marked = await ChangeAsync(on, agent, "work/Old", ItemChangeRules.MarkNeedsUpdate);
-        Assert.Equal((asks ? AuditDecision.Denied : AuditDecision.Granted, asks ? AuditMethod.Prompt : AuditMethod.Allowed, asks ? 1 : 0), (marked.Decision, marked.Method, Cards));
+        Assert.Equal((asks ? AuditDecision.Denied : AuditDecision.Granted, asks ? "prompt" : "allowed", asks ? 1 : 0), (marked.Decision, LoggedMethod(), Cards));
         Assert.Equal(!asks, _vault.Tags(old)!.Contains(ItemChangeRules.NeedsUpdateTag));
 
         if (asks)
@@ -208,21 +208,21 @@ public sealed class AskingAgentTests : IDisposable
         _server.Gate.KeepsUnanswered = true;
         var on = await AttachAsync(run, signer, agent, bridge: "one");
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.TimedOut), await AskWithoutWaitingAsync(on));
+        Assert.Equal((AuditDecision.Denied, "timed-out"), await AskWithoutWaitingAsync(on));
         await WaitForAsync(() => Cards == 1);
 
         // Another program that gives the same bridge is asked about anew. The maker's own is the same tool, so it isn't one.
         var stranger = await AttachAsync(new InputPeer(4009, 99, null), signer == "ANOTHERTEAM" ? null : "ANOTHERTEAM", agent, bridge: "one");
-        Assert.Equal((AuditDecision.Denied, AuditMethod.TimedOut), await AskWithoutWaitingAsync(stranger));
+        Assert.Equal((AuditDecision.Denied, "timed-out"), await AskWithoutWaitingAsync(stranger));
         await WaitForAsync(() => Cards == 2);
 
         var collected = await ReadOnAsync(on, "work/GitHub", agent, waits: false);
         Assert.Equal((AuditDecision.Granted, _value, 2), (collected.Decision, collected.Value, Cards));
 
-        async Task<(AuditDecision, AuditMethod)> AskWithoutWaitingAsync(Attached by)
+        async Task<(AuditDecision, string?)> AskWithoutWaitingAsync(Attached by)
         {
             var reply = await ReadOnAsync(by, "work/GitHub", agent, waits: false);
-            return (reply.Decision, reply.Method);
+            return (reply.Decision, LoggedMethod());
         }
     }
 
@@ -376,7 +376,8 @@ public sealed class AskingAgentTests : IDisposable
         var stranger = await AttachAsync(_otherRun, signer, _agent, signature: signature);
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), await AnswerAsync(ReadOnAsync(stranger, "work/GitHub", _agent)));
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), await AnswerAsync(ReadOnAsync(stranger, "home/Bank", _agent)));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope), await AnswerAsync(ReadOnAsync(stranger, "home/Bank", _agent)));
+        Assert.Equal("blocked", LoggedMethod());
         Assert.Equal((1, 0), (Cards, _channel.ToolQuestions.Count));
         Assert.Equal(rules, File.ReadAllText(RulesPath));
 
@@ -495,7 +496,8 @@ public sealed class AskingAgentTests : IDisposable
             asked.Add(ReadAsync(_otherRun, null, CallerSignature.Invalid).AsTask());
         }
 
-        Assert.Equal(AuditMethod.Busy, (await await Task.WhenAny(asked)).Method);
+        Assert.Equal(UnnamedRefusal.Reason, (await await Task.WhenAny(asked)).Reason);
+        Assert.Equal("busy", LoggedMethod());
         asked.Add(ReadAsync(_run, _anthropic).AsTask());
         await WaitForAsync(() => _server.Authority.Line.WaitingForReload.Count == WaitingToUnlock.MostPerRequester + 1);
 
@@ -770,7 +772,8 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Equal(AuditDecision.Granted, (await SaveAsync(stranger, _agent, "work/Theirs", "password")).Decision);
         Assert.Equal((_agent, null), (_vault.AgentThatCreated(new EntryName("work", "Mine")), _vault.AgentThatCreated(new EntryName("work", "Theirs"))));
 
-        Assert.Equal(AuditMethod.InvalidRequest, (await ChangeAsync(stranger, _agent, "work/Mine", ItemChangeRules.Delete)).Method);
+        Assert.Equal(AuditDecision.Denied, (await ChangeAsync(stranger, _agent, "work/Mine", ItemChangeRules.Delete)).Decision);
+        Assert.Equal("invalid-request", LoggedMethod());
         Assert.Equal(AuditMethod.InvalidRequest, (await ChangeAsync(tool, _agent, "work/Theirs", ItemChangeRules.Delete)).Method);
         Assert.Equal(AuditDecision.Granted, (await ChangeAsync(tool, _agent, "work/Mine", ItemChangeRules.Delete)).Decision);
     }
@@ -809,8 +812,10 @@ public sealed class AskingAgentTests : IDisposable
             .Saying(AccessActions.Read, AccessRule.Block).SayingIn(_vault, AccessActions.Read, AccessRule.Allow, github, agent: _agent));
 
         Assert.Equal(AuditMethod.Allowed, (await ReadAsync(_run, _anthropic)).Method);
-        Assert.Equal(AuditMethod.Blocked, (await ReadAsync(_otherRun, "ANOTHERTEAM")).Method);
-        Assert.Equal(AuditMethod.Blocked, (await ReadAsync(_otherRun, null)).Method);
+        Assert.Equal(AuditDecision.Denied, (await ReadAsync(_otherRun, "ANOTHERTEAM")).Decision);
+        Assert.Equal("blocked", LoggedMethod());
+        Assert.Equal(AuditDecision.Denied, (await ReadAsync(_otherRun, null)).Decision);
+        Assert.Equal("blocked", LoggedMethod());
         Assert.Equal(0, Cards);
     }
 
@@ -933,6 +938,9 @@ public sealed class AskingAgentTests : IDisposable
         new ItemChangeRequest { Entry = entry, Change = change, Reason = "unused", Exposure = ["**"], ClientLabel = agent, Vault = VaultPath, Session = on.Session },
         on.Connection,
         Token);
+
+    /// <summary>How the last request was decided, which a program that is told no names isn't told.</summary>
+    private string? LoggedMethod() => _log.Lines()[^1].GetProperty("method").GetString();
 
     private static async Task WaitForAsync(Func<bool> holds)
     {

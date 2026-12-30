@@ -58,7 +58,7 @@ public sealed partial class SessionAuthority
 
         bool Record(ValueReply reply, string? origin) => _recorder.Recorded(LineOf(reply, origin));
 
-        return await FinishedLaterAsync(
+        var finished = await FinishedLaterAsync(
             connectionId,
             ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, Waits = true }),
             request.Reason,
@@ -66,6 +66,10 @@ public sealed partial class SessionAuthority
             DecidedAsync,
             (reason, seen) => Answer(Refused(AuditMethod.TimedOut, reason) with { Session = lifetime.Id }, seen),
             cancellationToken).ConfigureAwait(false);
+
+        return finished.Decision == AuditDecision.Denied && IsUnnamed(asker, request.Exposure, finished.Method)
+            ? Refused(UnnamedRefusal.Method, UnnamedRefusal.Reason) with { Session = finished.Session, Recorded = finished.Recorded }
+            : finished;
 
         async ValueTask<ValueReply> DecidedAsync(CancellationToken stopped)
         {

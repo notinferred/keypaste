@@ -94,9 +94,6 @@ public sealed record RunRequest
 /// <param name="Reason">keypaste's own words.</param>
 public sealed record RunReply(EnvResolved Set, AuditMethod Method, string Reason)
 {
-    /// <summary>What a program that is told no names reads in place of a refusal's <see cref="Reason"/>, entries and problems, which name items it didn't; null where it may read them. Never sent, and the audit line keeps them.</summary>
-    internal string? Told { get; init; }
-
     /// <summary>Each variable's type and what a release of it gives, for the audit line; never sent.</summary>
     internal string? Typed { get; init; }
 

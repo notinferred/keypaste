@@ -19,7 +19,7 @@ internal static class VaultNames
             return ([], null);
         }
 
-        var (entries, refusal) = await ReadAsync(route, cancellationToken).ConfigureAwait(false);
+        var (entries, _, refusal) = await ReadAsync(route, cancellationToken).ConfigureAwait(false);
 
         return entries is null ? ([], refusal) : (Near(key, entries), null);
     }
@@ -38,12 +38,12 @@ internal static class VaultNames
             : ToolText.NoValueYet(missing);
     }
 
-    /// <summary>The handle of the one item that holds each key, or why the keys cannot be asked for together.</summary>
+    /// <summary>The handle of the one item that holds each key, without a key the owner's names leave out, which it finds itself; or why the keys cannot be asked for together.</summary>
     internal static async ValueTask<(IReadOnlyDictionary<EnvReference, string> Handles, Verdict? Refusal)> HoldersAsync(
         VaultRoute route, IReadOnlyList<EnvReference> keys, CancellationToken cancellationToken)
     {
         Dictionary<EnvReference, string> handles = [];
-        var (entries, refusal) = await ReadAsync(route, cancellationToken).ConfigureAwait(false);
+        var (entries, areAll, refusal) = await ReadAsync(route, cancellationToken).ConfigureAwait(false);
 
         if (entries is null)
         {
@@ -52,9 +52,16 @@ internal static class VaultNames
 
         foreach (var key in keys)
         {
-            if (Holders(key, entries) is [var only])
+            var holders = Holders(key, entries);
+
+            if (holders is [var only])
             {
                 handles[key] = EntryHandle.For(only.Name);
+                continue;
+            }
+
+            if (holders.Count == 0 && !areAll)
+            {
                 continue;
             }
 
@@ -67,11 +74,11 @@ internal static class VaultNames
         return (handles, null);
     }
 
-    /// <summary>What the item under each handle is called now, so that a rename since the search never sends a request to another item.</summary>
+    /// <summary>What the item under each handle is called now, so that a rename since the search never sends a request to another item. One the owner's names leave out is missing, for the owner to find.</summary>
     internal static async ValueTask<(IReadOnlyDictionary<string, EntryName> Names, Verdict? Refusal)> NamesAsync(
         VaultRoute route, IReadOnlyList<string> handles, CancellationToken cancellationToken)
     {
-        var (entries, refusal) = await ReadAsync(route, cancellationToken).ConfigureAwait(false);
+        var (entries, areAll, refusal) = await ReadAsync(route, cancellationToken).ConfigureAwait(false);
         Dictionary<string, EntryName> names = new(StringComparer.Ordinal);
 
         if (entries is null)
@@ -84,7 +91,7 @@ internal static class VaultNames
             names[EntryHandle.For(entry.Name)] = entry.Name;
         }
 
-        return names.Count == handles.Count
+        return names.Count == handles.Count || !areAll
             ? (names, null)
             : (names, new Verdict(AuditMethod.OutOfScope, "a handle names no item this agent can see through this bridge"));
     }
@@ -125,18 +132,18 @@ internal static class VaultNames
         ];
     }
 
-    private static async ValueTask<(IReadOnlyList<ListedEntry>? Entries, Verdict? Refusal)> ReadAsync(VaultRoute route, CancellationToken cancellationToken)
+    private static async ValueTask<(IReadOnlyList<ListedEntry>? Entries, bool AreAll, Verdict? Refusal)> ReadAsync(VaultRoute route, CancellationToken cancellationToken)
     {
         var names = route.Names is ApproverEntryNameSource source ? source.Waiting() : route.Names;
         var listing = await names.ListAsync(cancellationToken, locates: true).ConfigureAwait(false);
 
         if (listing.Availability != VaultAvailability.Available)
         {
-            return (null, listing.Availability == VaultAvailability.Unrecorded
+            return (null, false, listing.Availability == VaultAvailability.Unrecorded
                 ? new Verdict(AuditMethod.Failed, McpAudit.Unrecorded, ToolText.AuditUnavailable, listing.Session)
                 : new Verdict(listing.RefusalMethod, listing.AuditReason ?? listing.Reason, listing.Reason, listing.Session) { AppOwnsLine = listing.Recorded || listing.Recording });
         }
 
-        return (listing.Names, null);
+        return (listing.Names, listing.Complete, null);
     }
 }

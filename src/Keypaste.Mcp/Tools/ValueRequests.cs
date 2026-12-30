@@ -180,7 +180,7 @@ internal sealed class SetAsk(Asker asker, IReadOnlyList<KeyAddress> addresses, s
                 return refused;
             }
 
-            _items = [.. addresses.Select(address => address.Key is { } key ? new SetItem(held.Handles[key], key.Key) : new SetItem(address.Item, address.Field))];
+            _items = [.. addresses.Select(address => address.Key is { } key ? new SetItem(held.Handles.GetValueOrDefault(key, address.Id), key.Key) : new SetItem(address.Item, address.Field))];
         }
 
         var exchange = await route.Connection.RequestSetAsync(
@@ -229,5 +229,5 @@ internal sealed class SetAsk(Asker asker, IReadOnlyList<KeyAddress> addresses, s
         RequestRecords.SetRefused(asker.Client, null, _items, Reason, verdict.Method, verdict.Reason, [], asker.Exposure, verdict.Session, vaultKey);
 
     internal override string Refusal(Verdict verdict) =>
-        verdict.Method == AuditMethod.OutOfScope ? ToolText.NotTogether : base.Refusal(verdict);
+        verdict.Method == AuditMethod.OutOfScope && verdict.Reason != UnnamedRefusal.Reason ? ToolText.NotTogether : base.Refusal(verdict);
 }

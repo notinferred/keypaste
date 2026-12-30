@@ -79,7 +79,7 @@ public sealed class AgentAccess : IAgentSight
     /// <summary>Whether the program can be the tool it says, or the person lets any program use that name.</summary>
     internal bool IsRecognized { get; }
 
-    /// <summary>Whether it is told names, and so may be told of an item it didn't name itself.</summary>
+    /// <summary>Whether it is told names; one that isn't reads <see cref="UnnamedRefusal"/> for whatever it names itself and doesn't get.</summary>
     internal bool IsToldNames => Names == this;
 
     /// <summary>Whether the person confirmed it without a maker, and another run of it than the one its yeses hold for asks.</summary>
@@ -141,8 +141,10 @@ public sealed class AgentAccess : IAgentSight
     private bool IsInLimit(EntryName name, IEnumerable<string> tags, string field) =>
         !ReservedGroups.IsReserved(name.GroupPath) && (_limit is null || _limit.Permits(name, tags, field));
 
+    // Where the person said nothing for all agents, what they show the agent alone is not refused to a program held to both.
     private bool IsShown(IReadOnlyList<MappedItem> items, RequestSubject field) =>
-        items.All(item => _heldTo.All(who => Linked.RequestFor(who, AccessActions.Read, item, field, new RuledType(FieldType.Text)).Sees(Now).Sight == Sight.Shown));
+        items.All(item => _heldTo.All(who => Linked.RequestFor(who, AccessActions.Read, item, field, new RuledType(FieldType.Text)).Sees(Now) is var seen
+            && (seen.Sight == Sight.Shown || (who != Who && seen.By is null))));
 
     /// <summary>How the sentences decide one key: an ask where they say yes to an agent whose yeses don't count, unless one without a name reads a value marked "not secret".</summary>
     /// <param name="asked">What is asked for.</param>

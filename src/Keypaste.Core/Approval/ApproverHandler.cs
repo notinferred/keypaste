@@ -709,7 +709,7 @@ public sealed partial class ApproverHandler
 
                 if (!Reaches(sight, source))
                 {
-                    return Refused(AuditMethod.OutOfScope, $"the field is a reference to {source.Shown}, which this agent can't reach", EntryName.Shown(name)) with { Item = _source.ItemId(name), Told = sight.IsToldNames ? null : "the field is a reference to an item this agent can't reach" };
+                    return Refused(AuditMethod.OutOfScope, $"the field is a reference to {source.Shown}, which this agent can't reach", EntryName.Shown(name)) with { Item = _source.ItemId(name) };
                 }
 
                 var judged = await DecideAsync(request with { Field = source.Field }, sight, source.Item, allowed, cancellationToken, through).ConfigureAwait(false);

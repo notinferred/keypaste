@@ -12,7 +12,7 @@ Your vault is an encrypted file on your computer. Here's what can leave it.
 
 By default, agents can find items in your projects. A search can reveal titles, groups, field names, project and environment tags, site origins (such as `https://example.com`) and usernames the agent may read without asking. It leaves out ordinary tags and URL paths.
 
-Connect a named tool in each vault it needs. An unnamed tool needs no connection, can't run commands and is told no names. It can ask for an item it names itself, at most what **All agents** can see. Its setup can narrow that further. Where keypaste can check a tool's maker, a program under that tool's name gets no names either unless its signature is that maker's or you let any program use the name, and asks each time.
+Connect a named tool in each vault it needs. An unnamed tool needs no connection, can't run commands and is told no names. It can ask for an item it names itself, at most what **All agents** can see. Its setup can narrow that further. Where keypaste can check a tool's maker, a program under that tool's name gets no names either unless its signature is that maker's or you let any program use the name, and asks each time. Until you allow what a program without names asks for, its reply is the same whether the item exists, is hidden, is set to **Never** or was denied. The activity log says which.
 
 - **Read** and **Use** normally ask. A project key marked **not secret** can be read without asking unless a stricter rule applies. A reference must pass checks at both ends.
 - A request for a one-time code normally returns the current code. Reading its setup key, a private key or a passkey starts at **Never**. Only a rule covering that kind of value can allow it.

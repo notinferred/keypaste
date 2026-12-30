@@ -58,7 +58,7 @@ public sealed partial class ApproverHandler
 
         foreach (var item in request.Items)
         {
-            if (!_source.TryResolve(item.Entry, out var name, out var failure))
+            if (!_source.TryResolve(HolderOf(item.Entry, sight), out var name, out var failure))
             {
                 if (failure != CredentialFailure.Ambiguous)
                 {
@@ -166,6 +166,20 @@ public sealed partial class ApproverHandler
             : !sight.Permits(name, _source.Tags(name), field) ? _onlyPart
             : null;
     }
+
+    // A bridge that was told no names, or not all, can't say which item holds a project's key, and names the key itself.
+    private string HolderOf(string entry, AgentAccess sight) =>
+        KpReferences.TryParse(entry, out var parsed, out _) && parsed is EnvReference key && _lister.TryList(sight, out var names, out _)
+        && names.Select(listed => (listed.Name, Reach: sight.Reach(listed.Name, listed.Tags), Listed: listed))
+            .Where(each => each.Reach != ExposureReach.None && AccessIndex.KeysOf(each.Listed.Within(each.Reach)).Any(held => (held.Project, held.Profile, held.Key) == (key.Project, key.Profile, key.Key)))
+            .ToList() is [var only] ? EntryHandle.For(only.Name) : entry;
+
+    /// <summary>An item's reference with its name where a bridge that wasn't told it gives the item's handle, for the vault to resolve; any other as it is.</summary>
+    /// <param name="reference">The reference.</param>
+    internal KpReference? Located(KpReference? reference) =>
+        reference is EntryReference { Entry: { GroupPath: "", Title: var handle } } named && EntryHandle.LooksLikeHandle(handle) && _source.TryResolve(handle, out var name, out _)
+            ? named with { Entry = new EntryName(name.GroupPath, name.Title) }
+            : reference;
 
     /// <summary>
     /// Refuses a set naming an item that is neither its anchor nor one a search that found the anchor links to it, among the items the

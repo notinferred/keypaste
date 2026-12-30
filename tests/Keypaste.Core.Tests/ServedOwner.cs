@@ -54,6 +54,13 @@ internal sealed class ServedOwner : IAsyncDisposable
         return new ServedOwner(name, new ApproverListener(name, answering ?? authority, PipeCaller.Identify), authority);
     }
 
+    /// <summary>Serves <paramref name="authority"/> to <paramref name="caller"/>, whoever connects.</summary>
+    internal static ServedOwner ServeTo(IPipeCaller caller, SessionAuthority authority)
+    {
+        var name = NewPipeName();
+        return new ServedOwner(name, new ApproverListener(name, authority, _ => caller), authority);
+    }
+
     /// <summary>Serves an owner composed as the desktop composes one, through <see cref="SessionServer.Listen"/>.</summary>
     internal static ServedOwner Listen(SessionServerOptions options, string? pipeName = null)
     {
