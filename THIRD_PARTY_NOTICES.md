@@ -158,39 +158,39 @@ Licence texts and any third-party notices a package bundles follow the table, ea
 
 | Package | Version | Ships in | Native code | Licence | Copyright | Project |
 |---|---|---|---|---|---|---|
-| Avalonia | 12.1.5 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
+| Avalonia | 12.2.2 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
 | Avalonia.Angle.Windows.Natives | 2.1.27548.20260419 | Desktop (win-arm64, win-x64) | yes | See its text below | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/ |
-| Avalonia.Desktop | 12.1.5 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
-| Avalonia.FreeDesktop | 12.1.5 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
-| Avalonia.FreeDesktop.AtSpi | 12.1.5 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
-| Avalonia.HarfBuzz | 12.1.5 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
-| Avalonia.Native | 12.1.5 | Desktop | yes | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
-| Avalonia.Remote.Protocol | 12.1.5 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
-| Avalonia.Skia | 12.1.5 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
-| Avalonia.Themes.Fluent | 12.1.5 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
-| Avalonia.Win32 | 12.1.5 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
-| Avalonia.X11 | 12.1.5 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
+| Avalonia.Desktop | 12.2.2 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
+| Avalonia.FreeDesktop | 12.2.2 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
+| Avalonia.FreeDesktop.AtSpi | 12.2.2 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
+| Avalonia.HarfBuzz | 12.2.2 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
+| Avalonia.Native | 12.2.2 | Desktop | yes | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
+| Avalonia.Remote.Protocol | 12.2.2 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
+| Avalonia.Skia | 12.2.2 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
+| Avalonia.Themes.Fluent | 12.2.2 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
+| Avalonia.Win32 | 12.2.2 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
+| Avalonia.X11 | 12.2.2 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
 | CommunityToolkit.Diagnostics | 8.4.2 | Desktop | no | MIT | (c) .NET Foundation and Contributors. All rights reserved. | https://github.com/CommunityToolkit/dotnet |
 | CommunityToolkit.Mvvm | 8.4.2 | Desktop | no | MIT | (c) .NET Foundation and Contributors. All rights reserved. | https://github.com/CommunityToolkit/dotnet |
 | HarfBuzzSharp | 8.3.1.3 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
 | HarfBuzzSharp.NativeAssets.Linux | 8.3.1.3 | Desktop (linux-arm64, linux-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
 | HarfBuzzSharp.NativeAssets.macOS | 8.3.1.3 | Desktop (osx-arm64, osx-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
 | HarfBuzzSharp.NativeAssets.Win32 | 8.3.1.3 | Desktop (win-arm64, win-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
-| MicroCom.Runtime | 0.11.6 | Desktop | no | MIT | Copyright 2021 © Nikita Tsukanov | https://github.com/kekekeks/MicroCom |
-| Microsoft.Bcl.AsyncInterfaces | 10.0.12 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| MicroCom.Runtime | 0.11.7 | Desktop | no | MIT | Copyright 2021 © Nikita Tsukanov | https://github.com/kekekeks/MicroCom |
+| Microsoft.Bcl.AsyncInterfaces | 10.0.16 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Microsoft.Bcl.HashCode | 6.0.0 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/maintenance-packages |
-| Microsoft.Extensions.AI.Abstractions | 10.5.2 | CLI; Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
-| Microsoft.Extensions.Configuration | 10.0.12 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
-| Microsoft.Extensions.Configuration.Binder | 10.0.12 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
-| Microsoft.Extensions.Configuration.FileExtensions | 10.0.12 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
-| Microsoft.Extensions.Configuration.Json | 10.0.12 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
-| Microsoft.Extensions.DependencyInjection | 10.0.12 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
-| Microsoft.Extensions.FileProviders.Physical | 10.0.12 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
-| Microsoft.Extensions.FileSystemGlobbing | 10.0.12 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
-| Microsoft.Extensions.Logging | 10.0.12 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
-| Microsoft.Extensions.Logging.Configuration | 10.0.12 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
-| Microsoft.Extensions.Logging.Console | 10.0.12 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
-| Microsoft.Extensions.Options.ConfigurationExtensions | 10.0.12 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.Extensions.AI.Abstractions | 11.1.0 | CLI; Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.Extensions.Configuration | 10.0.16 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.Extensions.Configuration.Binder | 10.0.16 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.Extensions.Configuration.FileExtensions | 10.0.16 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.Extensions.Configuration.Json | 10.0.16 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.Extensions.DependencyInjection | 10.0.16 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.Extensions.FileProviders.Physical | 10.0.16 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.Extensions.FileSystemGlobbing | 10.0.16 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.Extensions.Logging | 10.0.16 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.Extensions.Logging.Configuration | 10.0.16 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.Extensions.Logging.Console | 10.0.16 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.Extensions.Options.ConfigurationExtensions | 10.0.16 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Microsoft.NETCore.App.Runtime.linux-arm64 | 11.0.1 | Desktop (linux-arm64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Microsoft.NETCore.App.Runtime.linux-x64 | 11.0.1 | Desktop (linux-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Microsoft.NETCore.App.Runtime.NativeAOT.linux-arm64 | 11.0.1 | CLI (linux-arm64); Desktop (linux-arm64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
@@ -205,18 +205,18 @@ Licence texts and any third-party notices a package bundles follow the table, ea
 | Microsoft.NETCore.App.Runtime.win-arm64 | 11.0.1 | Desktop (win-arm64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Microsoft.NETCore.App.Runtime.win-x64 | 11.0.1 | Desktop (win-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Microsoft.Windows.SDK.NET.Ref | 10.0.19041.87 | Desktop (win-arm64, win-x64) | no | Terms at <https://aka.ms/WinSDKLicenseURL> | © Microsoft Corporation. All rights reserved. | https://aka.ms/WinSDKProjectURL |
-| ModelContextProtocol.Core | 1.4.1 | CLI; Desktop | no | Apache-2.0 | © Model Context Protocol a Series of LF Projects, LLC. | https://csharp.sdk.modelcontextprotocol.io/ |
-| Polly.Core | 8.9.0 | CLI; Desktop | no | BSD-3-Clause | Copyright (c) 2015-2026, App vNext | https://github.com/App-vNext/Polly |
+| ModelContextProtocol.Core | 2.5.0 | CLI; Desktop | no | Apache-2.0 | © Model Context Protocol a Series of LF Projects, LLC. | https://csharp.sdk.modelcontextprotocol.io/ |
+| Polly.Core | 8.9.1 | CLI; Desktop | no | BSD-3-Clause | Copyright (c) 2015-2026, App vNext | https://github.com/App-vNext/Polly |
 | SkiaSharp | 3.119.4 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
 | SkiaSharp.NativeAssets.Linux | 3.119.4 | Desktop (linux-arm64, linux-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
 | SkiaSharp.NativeAssets.macOS | 3.119.4 | Desktop (osx-arm64, osx-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
 | SkiaSharp.NativeAssets.Win32 | 3.119.4 | Desktop (win-arm64, win-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
 | System.CommandLine | 2.0.14 | CLI; Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/command-line-api |
 | System.Formats.Cbor | 11.0.1 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
-| Tmds.DBus.Protocol | 0.94.1 | Desktop | no | MIT | Tom Deseyn | https://github.com/tmds/Tmds.DBus.git |
-| Yubico.Core | 1.18.0 | Desktop | no | See its text below | Copyright (c) Yubico 2026 | https://github.com/Yubico/Yubico.NET.SDK |
-| Yubico.NativeShims | 1.18.0 | Desktop | yes | Not stated by the package | Not stated by the package | https://github.com/Yubico/Yubico.NET.SDK |
-| Yubico.YubiKey | 1.18.0 | Desktop | no | See its text below | Copyright (c) Yubico 2026 | https://github.com/Yubico/Yubico.NET.SDK |
+| Tmds.DBus.Protocol | 0.95.2 | Desktop | no | MIT | Tom Deseyn | https://tmds.github.io/Tmds.DBus |
+| Yubico.Core | 1.18.3 | Desktop | no | See its text below | Copyright (c) Yubico 2026 | https://github.com/Yubico/Yubico.NET.SDK |
+| Yubico.NativeShims | 1.18.1 | Desktop | yes | Not stated by the package | Not stated by the package | https://github.com/Yubico/Yubico.NET.SDK |
+| Yubico.YubiKey | 1.18.3 | Desktop | no | See its text below | Copyright (c) Yubico 2026 | https://github.com/Yubico/Yubico.NET.SDK |
 
 ### Licence and notice texts
 
@@ -3266,6 +3266,112 @@ not be used in advertising or otherwise to promote the sale, use or other
 dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 
+License notice for ICU
+-------------------------------
+
+https://github.com/dotnet/icu/blob/58e2e000169550ff39d0aaae7e105377279e9b75/icu/icu4c/LICENSE
+
+For the main ICU license, see "License notice for Unicode data" above.
+
+Third-Party Software Licenses
+
+This section contains third-party software notices and/or additional
+terms for licensed third-party software components included within ICU
+libraries.
+
+----------------------------------------------------------------------
+
+ICU License - ICU 1.8.1 to ICU 57.1
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright (c) 1995-2016 International Business Machines Corporation and others
+All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, and/or sell copies of the Software, and to permit persons
+to whom the Software is furnished to do so, provided that the above
+copyright notice(s) and this permission notice appear in all copies of
+the Software and that both the above copyright notice(s) and this
+permission notice appear in supporting documentation.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF THIRD PARTY RIGHTS. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR
+HOLDERS INCLUDED IN THIS NOTICE BE LIABLE FOR ANY CLAIM, OR ANY
+SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES, OR ANY DAMAGES WHATSOEVER
+RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
+CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
+CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder
+shall not be used in advertising or otherwise to promote the sale, use
+or other dealings in this Software without prior written authorization
+of the copyright holder.
+
+All trademarks and registered trademarks mentioned herein are the
+property of their respective owners.
+
+----------------------------------------------------------------------
+
+Time Zone Database
+
+  ICU uses the public domain data and code derived from Time Zone
+Database for its time zone support. The ownership of the TZ database
+is explained in BCP 175: Procedure for Maintaining the Time Zone
+Database section 7.
+
+ # 7.  Database Ownership
+ #
+ #    The TZ database itself is not an IETF Contribution or an IETF
+ #    document.  Rather it is a pre-existing and regularly updated work
+ #    that is in the public domain, and is intended to remain in the
+ #    public domain.  Therefore, BCPs 78 [RFC5378] and 79 [RFC3979] do
+ #    not apply to the TZ Database or contributions that individuals make
+ #    to it.  Should any claims be made and substantiated against the TZ
+ #    Database, the organization that is providing the IANA
+ #    Considerations defined in this RFC, under the memorandum of
+ #    understanding with the IETF, currently ICANN, may act in accordance
+ #    with all competent court orders.  No ownership claims will be made
+ #    by ICANN or the IETF Trust on the database or the code.  Any person
+ #    making a contribution to the database or code waives all rights to
+ #    future claims in that contribution or in the TZ Database.
+
+----------------------------------------------------------------------
+
+Google double-conversion
+
+Copyright 2006-2011, the V8 project authors. All rights reserved.
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+      copyright notice, this list of conditions and the following
+      disclaimer in the documentation and/or other materials provided
+      with the distribution.
+    * Neither the name of Google Inc. nor the names of its
+      contributors may be used to endorse or promote products derived
+      from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
 License notice for zlib-ng
 -----------------------
 
@@ -4371,7 +4477,7 @@ Algorithms", Cassio Neri and Lorenz Schneider. https://arxiv.org/pdf/2102.06959.
 License notice for amd/aocl-libm-ose
 -------------------------------
 
-Copyright (C) 2008-2020 Advanced Micro Devices, Inc. All rights reserved.
+Copyright (C) 2008-2022 Advanced Micro Devices, Inc. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification,
 are permitted provided that the following conditions are met:
