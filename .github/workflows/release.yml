@@ -313,7 +313,7 @@ jobs:
 
       - name: Sign in to Azure for Artifact Signing
         if: runner.os == 'Windows' && steps.signing.outputs.identity == 'keypaste' && steps.signing.outputs.policy == 'authenticode'
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ vars.KEYPASTE_SIGNING_CLIENT_ID }}
           tenant-id: ${{ vars.KEYPASTE_SIGNING_TENANT_ID }}
@@ -805,7 +805,7 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         env:
-          UBUNTU_IMAGE: ubuntu@sha256:261d8cb462e9e7dba34577fd5e443220b1d9cc650157958bbab4523a5c5124e2 # 24.04
+          UBUNTU_IMAGE: ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 # 24.04
           DEBIAN_IMAGE: debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 # 13-slim
           FEDORA_IMAGE: fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5 # 43
         run: |

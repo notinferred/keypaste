@@ -1,6 +1,7 @@
 using Keypaste.Core.Home;
 using Keypaste.Core.Online;
 using Keypaste.Core.Tests;
+using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
 
@@ -29,3 +30,7 @@ internal sealed class AppsHomeAccount : IDisposable
 
     public void Dispose() => new AccountStore(Home).Forget();
 }
+
+// An app a test launches signs in, and opens shares as, this one home's account, so tests that rely on it take turns.
+[CollectionDefinition(nameof(ProcessHomeAccount))]
+public sealed class ProcessHomeAccount;
