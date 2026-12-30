@@ -2348,7 +2348,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         [
             .. _attached.Values
                 .Where(attached => attached.Asking.Name == agent && attached.Asking.Maker.Check != MakerCheck.Differs && attached.Session == Live()?.Id)
-                .Select(attached => attached.Asking.Run).Distinct(),
+                .Select(attached => attached.Asking.Run).Distinct().Where(run => run is null || Runs.IsLive(run)),
         ];
         return new ConnectedRuns(runs is [var only] ? only : null, runs.Count);
     }

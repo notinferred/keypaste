@@ -641,9 +641,10 @@ public sealed class SealedAgentRules(
     /// <param name="vault">The detached vault, which no one else saves.</param>
     /// <param name="writing">The change under way in the unlock that is ending.</param>
     /// <param name="problem">Why nothing was written, otherwise empty.</param>
+    /// <param name="runs">The runs agents without a maker are allowed things in; null for those this process knows of.</param>
     /// <returns>Whether every type seen is recorded.</returns>
     /// <remarks>A save that is refused, fails or is ended by the close leaves them unrecorded; the next unlock sees the types the vault stores then.</remarks>
-    public static bool TryRecordSeenAtClose(AgentRulesFile file, Vault vault, RulesWrite writing, out string problem)
+    public static bool TryRecordSeenAtClose(AgentRulesFile file, Vault vault, RulesWrite writing, out string problem, AgentRuns? runs = null)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(vault);
@@ -652,7 +653,8 @@ public sealed class SealedAgentRules(
             file,
             () => vault,
             writing,
-            edit => vault.SaveOnly(edit) ? AgentSave.Saved : new AgentSave(AgentSaveOutcome.Refused, "the vault holds other unsaved changes"));
+            edit => vault.SaveOnly(edit) ? AgentSave.Saved : new AgentSave(AgentSaveOutcome.Refused, "the vault holds other unsaved changes"),
+            runs: runs);
 
         return rules.TryRecordSeen(out problem);
     }
