@@ -90,7 +90,7 @@
             <StackPanel Classes="agent-card-fills">
               <Button Name="Generate" Command="{Binding GenerateCommand}">
                 <StackPanel Classes="icon-words">
-                  <ctl:KpIcon Icon="wand-2" />
+                  <ctl:KpIcon Icon="dice" />
                   <TextBlock Text="{x:Static res:Strings.Generate}" />
                 </StackPanel>
               </Button>

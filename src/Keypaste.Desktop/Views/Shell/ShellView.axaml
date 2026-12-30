@@ -174,7 +174,7 @@
                       Command="{Binding OpenGeneratorCommand}"
                       ToolTip.Tip="{Binding GenerateTip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{x:Static res:Strings.GeneratePassword}">
                 <StackPanel Classes="icon-words">
-                  <ctl:KpIcon Icon="wand-2" />
+                  <ctl:KpIcon Icon="dice" />
                   <TextBlock Text="{x:Static res:Strings.Generate}" />
                 </StackPanel>
               </Button>

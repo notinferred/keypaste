@@ -44,16 +44,16 @@ public sealed class ContextMenuTests
         Assert.Equal("github", entries.Selected?.Title);
         // The item's copies, then the ⋯ menu's rows (311): right-click offers what the ⋯ menu does.
         Assert.Equal(
-            ["Copy username", "Copy password", "Copy the one-time code", "Copy website", "-", "History", "Add tag", "Duplicate", "Move to folder", "Import as variables…", "Copy reference", "-", "Move to Trash"],
+            ["Copy username", "Copy password", "Copy the one-time code", "Copy website", "-", "History", "Rotate", "Add tag", "Duplicate", "Move to folder", "Import as variables…", "Copy reference", "-", "Move to Trash"],
             Headers(menu));
         // github holds no .env text, so Import as variables is listed and off, as the ⋯ menu lists it.
         string[] offHere = ["Copy the one-time code", "Import as variables…"];
         Assert.All(menu.Items.OfType<MenuItem>().Where(item => !offHere.Contains(item.Header as string)), item => Assert.True(item.IsEffectivelyEnabled, $"{item.Header} is off"));
         Assert.All(menu.Items.OfType<MenuItem>().Where(item => offHere.Contains(item.Header as string)), item => Assert.False(item.IsEffectivelyEnabled, $"{item.Header} is on"));
         var shared = menu.Items.OfType<MenuItem>().Skip(4).Select(Appearance).ToList();
-        Assert.Equal(["history", "tag", "copy", "folder-input", "braces", "link", "trash"], shared.Select(command => command.Icon));
+        Assert.Equal(["history", "dice", "tag", "copy", "folder-input", "braces", "link", "trash"], shared.Select(command => command.Icon));
         Assert.Equal(["trash"], shared.Where(command => command.Danger).Select(command => command.Icon));
-        Assert.Equal([null, null, AppCommands.DuplicateShown, null, null, null, AppCommands.DeleteShown], shared.Select(command => command.Keys));
+        Assert.Equal([null, null, null, AppCommands.DuplicateShown, null, null, null, AppCommands.DeleteShown], shared.Select(command => command.Keys));
         menu.Hide();
 
         var (more, _) = shell.OpenMenu("EntryMenu");
@@ -79,7 +79,7 @@ public sealed class ContextMenuTests
         var kinds = shell.Commands.Menus.Single(group => group.Header == "Item").Entries.OfType<AppSubmenu>().Single(submenu => submenu.Header == "Change kind").Entries().OfType<AppCommand>().ToList();
 
         // In New's order (310): the common kinds first, then the rest.
-        Assert.Equal(["Login", "Note", "Database", "Card", "API key", "Identity", "SSH key", "Server", "Wi-Fi"], kinds.Select(item => item.Header));
+        Assert.Equal(["Login", "API key", "Database", "Note", "Card", "Identity", "SSH key", "Server", "Wi-Fi"], kinds.Select(item => item.Header));
         kinds.Single(item => item.Header == "API key").Run();
         shell.Settle();
 

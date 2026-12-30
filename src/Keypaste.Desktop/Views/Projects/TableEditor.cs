@@ -123,7 +123,7 @@ internal sealed class TableEditor : StackPanel
 
             if (Cell.TakesGenerated)
             {
-                _offers.Children.Add(Offer("GenerateValue", Strings.Generate, "wand-2", Generate));
+                _offers.Children.Add(Offer("GenerateValue", Strings.Generate, "dice", Generate));
             }
 
             _offers.Children.Add(Offer("UseLogin", Strings.UseOneFromALogin, "key", ChooseLogin));

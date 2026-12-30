@@ -21,9 +21,9 @@
   <StreamGeometry x:Key="Icon.certificate">M 5.5 9 a 6.5 6.5 0 1 0 13 0 6.5 6.5 0 1 0 -13 0 Z M 7.75 13.918 L 6 21.5 l 6 -2.5 6 2.5 L 16.25 13.918 M 9 9 l 2 2 4 -4</StreamGeometry>
   <StreamGeometry x:Key="Icon.check">M 4 12.5 L 9.5 18 20 6.5</StreamGeometry>
   <StreamGeometry x:Key="Icon.chevron-down">M 5.5 9 L 12 15.5 18.5 9</StreamGeometry>
-  <StreamGeometry x:Key="Icon.chevron-up">M 5.5 15.5 L 12 9 18.5 15.5</StreamGeometry>
   <StreamGeometry x:Key="Icon.chevron-left">M 15 5.5 L 8.5 12 l 6.5 6.5</StreamGeometry>
   <StreamGeometry x:Key="Icon.chevron-right">M 9 5.5 L 15.5 12 9 18.5</StreamGeometry>
+  <StreamGeometry x:Key="Icon.chevron-up">M 5.5 15 L 12 8.5 l 6.5 6.5</StreamGeometry>
   <StreamGeometry x:Key="Icon.chevrons-up-down">M 7 8.5 l 5 -5 5 5 M 7 15.5 l 5 5 5 -5</StreamGeometry>
   <StreamGeometry x:Key="Icon.circle-check">M 2.5 12 a 9.5 9.5 0 1 0 19 0 a 9.5 9.5 0 1 0 -19 0 Z M 7.5 12.5 l 3 3 6 -7</StreamGeometry>
   <StreamGeometry x:Key="Icon.circle-dot">M 2.5 12 a 9.5 9.5 0 1 0 19 0 a 9.5 9.5 0 1 0 -19 0 Z M 9.5 12 a 2.5 2.5 0 1 0 5 0 a 2.5 2.5 0 1 0 -5 0 Z</StreamGeometry>
@@ -33,9 +33,10 @@
   <StreamGeometry x:Key="Icon.cpu">M 7.5 5.5 h 9 q 2 0 2 2 v 9 q 0 2 -2 2 h -9 q -2 0 -2 -2 v -9 q 0 -2 2 -2 Z M 10.5 9.5 h 3 q 1 0 1 1 v 3 q 0 1 -1 1 h -3 q -1 0 -1 -1 v -3 q 0 -1 1 -1 Z M 9 2.5 v 3 m 6 -3 v 3 M 21.5 9 l -3 0 m 3 6 l -3 0 M 15 21.5 l 0 -3 m -6 3 l 0 -3 M 2.5 15 l 3 0 m -3 -6 l 3 0</StreamGeometry>
   <StreamGeometry x:Key="Icon.credit-card">M 5 5 h 14 q 2.5 0 2.5 2.5 v 9 q 0 2.5 -2.5 2.5 h -14 q -2.5 0 -2.5 -2.5 v -9 q 0 -2.5 2.5 -2.5 Z M 2.5 10 h 19 M 6.5 15 H 10</StreamGeometry>
   <StreamGeometry x:Key="Icon.database">M 3.5 6 a 8.5 3.5 0 1 0 17 0 8.5 3.5 0 1 0 -17 0 Z M 3.5 6 v 12 a 8.5 3.5 0 0 0 17 0 V 6 M 3.5 12 a 8.5 3.5 0 0 0 17 0</StreamGeometry>
+  <StreamGeometry x:Key="Icon.dice">M 6 3 h 12 q 3 0 3 3 v 12 q 0 3 -3 3 h -12 q -3 0 -3 -3 v -12 q 0 -3 3 -3 Z M 6.9 7.5 a 0.6 0.6 0 1 0 1.2 0 0.6 0.6 0 1 0 -1.2 0 M 15.9 7.5 a 0.6 0.6 0 1 0 1.2 0 0.6 0.6 0 1 0 -1.2 0 M 11.4 12 a 0.6 0.6 0 1 0 1.2 0 0.6 0.6 0 1 0 -1.2 0 M 6.9 16.5 a 0.6 0.6 0 1 0 1.2 0 0.6 0.6 0 1 0 -1.2 0 M 15.9 16.5 a 0.6 0.6 0 1 0 1.2 0 0.6 0.6 0 1 0 -1.2 0</StreamGeometry>
   <StreamGeometry x:Key="Icon.download">M 12 2.5 v 12 m -5 -5 l 5 5 5 -5 M 4 15.5 V 18 q 0 2.5 2.5 2.5 h 11 Q 20 20.5 20 18 v -2.5</StreamGeometry>
-  <StreamGeometry x:Key="Icon.ellipsis">M 5.3 12 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0 M 11.8 12 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0 M 18.3 12 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0</StreamGeometry>
-  <StreamGeometry x:Key="Icon.ellipsis.small">M 5 12 a 0.5 0.5 0 1 0 1 0 0.5 0.5 0 1 0 -1 0 M 11.5 12 a 0.5 0.5 0 1 0 1 0 0.5 0.5 0 1 0 -1 0 M 18 12 a 0.5 0.5 0 1 0 1 0 0.5 0.5 0 1 0 -1 0</StreamGeometry>
+  <StreamGeometry x:Key="Icon.ellipsis">M 5.8 12 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0 M 11.8 12 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0 M 17.8 12 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0</StreamGeometry>
+  <StreamGeometry x:Key="Icon.ellipsis.small">M 5.5 12 a 0.5 0.5 0 1 0 1 0 0.5 0.5 0 1 0 -1 0 M 11.5 12 a 0.5 0.5 0 1 0 1 0 0.5 0.5 0 1 0 -1 0 M 17.5 12 a 0.5 0.5 0 1 0 1 0 0.5 0.5 0 1 0 -1 0</StreamGeometry>
   <StreamGeometry x:Key="Icon.ethernet-port">M 6 3.5 h 12 q 3 0 3 3 v 11 q 0 3 -3 3 h -12 q -3 0 -3 -3 v -11 q 0 -3 3 -3 Z M 7 9.5 h 2 V 7 h 6 v 2.5 h 2 v 6.5 H 7 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.external-link">M 10 4.5 H 6 q -2.5 0 -2.5 2.5 v 11 q 0 2.5 2.5 2.5 h 11 q 2.5 0 2.5 -2.5 v -4 M 10.5 13.5 L 21 3 m -7 0 h 7 v 7</StreamGeometry>
   <StreamGeometry x:Key="Icon.eye">M 2 12 C 4.5 7.5 8 5.5 12 5.5 S 19.5 7.5 22 12 C 19.5 16.5 16 18.5 12 18.5 S 4.5 16.5 2 12 Z M 9 12 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z</StreamGeometry>
@@ -81,8 +82,8 @@
   <StreamGeometry x:Key="Icon.minus">M 4 12 h 16</StreamGeometry>
   <StreamGeometry x:Key="Icon.moon">M 20.5 15 A 9.5 9.5 0 0 1 9 3.5 9 9 0 1 0 20.5 15 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.network">M 10 3 h 4 q 1 0 1 1 v 3 q 0 1 -1 1 h -4 q -1 0 -1 -1 v -3 q 0 -1 1 -1 Z M 3.5 16 h 4 q 1 0 1 1 v 3 q 0 1 -1 1 h -4 q -1 0 -1 -1 v -3 q 0 -1 1 -1 Z M 16.5 16 h 4 q 1 0 1 1 v 3 q 0 1 -1 1 h -4 q -1 0 -1 -1 v -3 q 0 -1 1 -1 Z M 12 8 v 4 M 5.5 16 v -4 h 13 v 4</StreamGeometry>
-  <StreamGeometry x:Key="Icon.one-time-code">M 4 13.5 a 8 8 0 1 0 16 0 8 8 0 1 0 -16 0 Z M 9.5 2.5 h 5 M 12 2.5 v 3 M 17.657 7.843 l 2.5 -2.5 M 8.05 11.5 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0 M 11.8 11.5 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0 M 15.55 11.5 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0 M 8.05 15.5 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0 M 11.8 15.5 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0 M 15.55 15.5 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0</StreamGeometry>
-  <StreamGeometry x:Key="Icon.one-time-code.small">M 3.375 13.5 a 8.625 8.625 0 1 0 17.25 0 8.625 8.625 0 1 0 -17.25 0 Z M 9.5 2.5 h 5 M 12 2.5 V 4.875 M 18.099 7.401 l 2.5 -2.5 M 7.7 11.25 a 0.3 0.3 0 1 0 0.6 0 0.3 0.3 0 1 0 -0.6 0 M 11.7 11.25 a 0.3 0.3 0 1 0 0.6 0 0.3 0.3 0 1 0 -0.6 0 M 15.7 11.25 a 0.3 0.3 0 1 0 0.6 0 0.3 0.3 0 1 0 -0.6 0 M 7.7 15.75 a 0.3 0.3 0 1 0 0.6 0 0.3 0.3 0 1 0 -0.6 0 M 11.7 15.75 a 0.3 0.3 0 1 0 0.6 0 0.3 0.3 0 1 0 -0.6 0 M 15.7 15.75 a 0.3 0.3 0 1 0 0.6 0 0.3 0.3 0 1 0 -0.6 0</StreamGeometry>
+  <StreamGeometry x:Key="Icon.one-time-code">M 4 13.5 a 8 8 0 1 0 16 0 8 8 0 1 0 -16 0 Z M 9.5 2.5 h 5 M 12 2.5 v 3 M 17.657 7.843 l 2.5 -2.5 M 7.3 11.25 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0 M 11.8 11.25 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0 M 16.3 11.25 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0 M 7.3 15.75 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0 M 11.8 15.75 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0 M 16.3 15.75 a 0.2 0.2 0 1 0 0.4 0 0.2 0.2 0 1 0 -0.4 0</StreamGeometry>
+  <StreamGeometry x:Key="Icon.one-time-code.small">M 3.375 13.5 a 8.625 8.625 0 1 0 17.25 0 8.625 8.625 0 1 0 -17.25 0 Z M 9.5 2.5 h 5 M 12 2.5 V 4.875 M 18.099 7.401 l 2.5 -2.5 M 7.25 11.125 a 0.375 0.375 0 1 0 0.75 0 0.375 0.375 0 1 0 -0.75 0 M 11.625 11.125 a 0.375 0.375 0 1 0 0.75 0 0.375 0.375 0 1 0 -0.75 0 M 16 11.125 a 0.375 0.375 0 1 0 0.75 0 0.375 0.375 0 1 0 -0.75 0 M 7.25 15.875 a 0.375 0.375 0 1 0 0.75 0 0.375 0.375 0 1 0 -0.75 0 M 11.625 15.875 a 0.375 0.375 0 1 0 0.75 0 0.375 0.375 0 1 0 -0.75 0 M 16 15.875 a 0.375 0.375 0 1 0 0.75 0 0.375 0.375 0 1 0 -0.75 0</StreamGeometry>
   <StreamGeometry x:Key="Icon.panel-left">M 5 4 h 14 q 2.5 0 2.5 2.5 v 11 q 0 2.5 -2.5 2.5 h -14 q -2.5 0 -2.5 -2.5 v -11 q 0 -2.5 2.5 -2.5 Z M 9 4 v 16</StreamGeometry>
   <StreamGeometry x:Key="Icon.passkey">M 4 7.5 a 4 4 0 1 0 8 0 4 4 0 1 0 -8 0 Z M 2.5 20.5 v -1 q 0 -5 5.5 -5 h 1.25 M 14.5 15.5 L 18.5 11.5 H 21.5 V 14.25 l -1.25 1.25 h -1.5 V 17 l -1.5 1.5 a 3.125 3.125 0 1 1 -2.75 -3 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.passkey.small">M 4 7.5 a 4 4 0 1 0 8 0 4 4 0 1 0 -8 0 Z M 2.5 20.5 v -1 q 0 -5 5.5 -5 h 1.25 M 15 15.25 l 3.75 -3.75 h 3 v 2.75 l -1.25 1.25 h -1.5 v 1.5 l -1.25 1.25 a 3.125 3.125 0 1 1 -2.75 -3 Z</StreamGeometry>
@@ -119,8 +120,7 @@
   <StreamGeometry x:Key="Icon.usb">M 8.5 9 h 7 q 3 0 3 3 v 6 q 0 3 -3 3 h -7 q -3 0 -3 -3 v -6 q 0 -3 3 -3 Z M 8.5 9 V 3 h 7 v 6 M 10 14 h 4</StreamGeometry>
   <StreamGeometry x:Key="Icon.user">M 7.5 7.5 a 4.5 4.5 0 1 0 9 0 4.5 4.5 0 1 0 -9 0 Z M 4.5 21 v -1 q 0 -5 7.5 -5 t 7.5 5 v 1</StreamGeometry>
   <StreamGeometry x:Key="Icon.users">M 4 7.5 a 4 4 0 1 0 8 0 4 4 0 1 0 -8 0 Z M 2.5 20.5 v -1 q 0 -5 5.5 -5 t 5.5 5 v 1 M 15.5 3.5 a 4 4 0 1 1 0 8 M 16.5 14.5 q 5 0.5 5 5 v 1</StreamGeometry>
-  <StreamGeometry x:Key="Icon.vault">M 6 3 h 12 q 3 0 3 3 v 11 q 0 3 -3 3 h -12 q -3 0 -3 -3 v -11 q 0 -3 3 -3 Z M 8 11.5 a 4 4 0 1 0 8 0 a 4 4 0 1 0 -8 0 Z M 7 20 v 1.5 M 17 20 v 1.5 M 12 11.5 L 14.561 8.427</StreamGeometry>
-  <StreamGeometry x:Key="Icon.wand-2">M 2.5 18.5 L 15 6 l 3 3 L 5.5 21.5 Z M 12 9 l 3 3 M 6 3 v 4 M 4 5 h 4 M 19 15 v 5 m -2.5 -2.5 h 5</StreamGeometry>
+  <StreamGeometry x:Key="Icon.vault">M 6.5 3 h 12 Q 21 3 21 5.5 v 13 q 0 2.5 -2.5 2.5 h -12 Q 4 21 4 18.5 v -13 Q 4 3 6.5 3 Z M 2 7.5 h 2 M 2 16.5 h 2 M 8.25 12 a 4.25 4.25 0 1 0 8.5 0 4.25 4.25 0 1 0 -8.5 0 Z M 12.5 7.75 L 12.5 12 M 16.181 14.125 L 12.5 12 M 8.819 14.125 L 12.5 12</StreamGeometry>
   <StreamGeometry x:Key="Icon.wifi">M 2 8.5 a 15 15 0 0 1 20 0 M 5 12 a 10.5 10.5 0 0 1 14 0 M 8 15.5 a 6 6 0 0 1 8 0 M 11.65 18.5 a 0.35 0.35 0 1 0 0.7 0 0.35 0.35 0 1 0 -0.7 0</StreamGeometry>
   <StreamGeometry x:Key="Icon.x">M 5.5 5.5 l 13 13 m 0 -13 l -13 13</StreamGeometry>
 

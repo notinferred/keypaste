@@ -325,7 +325,7 @@ internal sealed class TableCellView : Border
 
             if (cell.TakesGenerated)
             {
-                items.Add(Item("CellGenerate", Strings.Generate, "wand-2", () => Generate(table, cell, _openedByKeyboard), changes));
+                items.Add(Item("CellGenerate", Strings.Generate, "dice", () => Generate(table, cell, _openedByKeyboard), changes));
             }
 
             if (cell.TakesValues)

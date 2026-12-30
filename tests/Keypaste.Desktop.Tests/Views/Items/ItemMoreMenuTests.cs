@@ -30,18 +30,25 @@ public sealed class ItemMoreMenuTests
         var (menu, _) = shell.OpenMenu("EntryMenu");
         var rows = Menus.Rows(menu).Where(row => row.IsVisible).ToList();
         Assert.Equal(
-            [Strings.History, Strings.AddTag, Strings.Duplicate, Strings.MoveToEllipsis, Strings.ImportAsVariablesEllipsis, Strings.CopyReference, entries.Detail!.DeleteLabel],
+            [Strings.History, Strings.Rotate, Strings.AddTag, Strings.Duplicate, Strings.MoveToEllipsis, Strings.ImportAsVariablesEllipsis, Strings.CopyReference, entries.Detail!.DeleteLabel],
             rows.Select(row => row.Header as string));
         Assert.DoesNotContain(rows, row => row.Header as string == Strings.Share);
 
         // github holds no .env text: the row stays in its place and can't run.
         Assert.False(rows.Single(row => row.Name == "ImportAsVariables").IsEffectivelyEnabled);
+
+        // Rotate opens the one generator for the password, and an item without one has nothing to rotate.
+        rows.Single(row => row.Name == "RotateFromPane").Command!.Execute(null);
         menu.Hide();
+        shell.Settle();
+        Assert.NotNull(shell.Shell.Generators.Shown);
+        shell.Shell.Generators.Close();
         shell.Settle();
 
         entries.Selected = entries.Rows.Single(row => row.Title == "settings.env");
         RenderedShell.Drain();
         (menu, _) = shell.OpenMenu("EntryMenu");
+        Assert.False(Menus.Rows(menu).Single(row => row.Name == "RotateFromPane").IsVisible);
         var import = Menus.Rows(menu).Single(row => row.Name == "ImportAsVariables");
         Assert.True(import.IsEffectivelyEnabled);
         import.Command!.Execute(null);

@@ -182,7 +182,7 @@
                     <ctl:FieldRow.Actions>
                       <Button x:Name="NewEntryGenerate" Classes="ghost row-action" Command="{Binding OpenGeneratorCommand}" ctl:BoxMenu.IsAction="True" ctl:BoxMenu.Leads="True" ctl:BoxMenu.Tip="{x:Static res:Strings.GenerateAPassword}" AutomationProperties.Name="{x:Static res:Strings.GenerateAPassword}">
                         <StackPanel Classes="icon-label">
-                          <ctl:KpIcon Classes="small" Icon="wand-2" />
+                          <ctl:KpIcon Classes="small" Icon="dice" />
                           <TextBlock Text="{x:Static res:Strings.Generate}" />
                         </StackPanel>
                       </Button>

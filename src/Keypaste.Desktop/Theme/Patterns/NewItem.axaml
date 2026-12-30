@@ -91,7 +91,7 @@
     <Setter Property="ctl:LineScroll.IsOn" Value="True" />
   </Style>
 
-  <!-- Generate in the password's row: quiet, 26 high, the wand before its word. -->
+  <!-- Generate in the password's row: quiet, 26 high, the dice before its word. -->
   <Style Selector="Button.row-action">
     <Setter Property="Height" Value="{StaticResource KpRowActionHeight}" />
     <Setter Property="MinHeight" Value="0" />
