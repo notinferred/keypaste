@@ -612,7 +612,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         Database!.Load(server.Connection, server.EngineName, kept: null, withPassword: false);
         Database.Say(server.Note);
         Database.Opened();
-        _subLine = DatabaseForm.Format(Strings.AnotherUserOn, DisplayTextSanitizer.Sanitize(server.Connection.Host).Text);
+        _subLine = UseText.AnotherUserOn(DisplayTextSanitizer.Sanitize(server.Connection.Host).Text);
         OnPropertyChanged(nameof(SubLine));
         FieldsChanged();
     }

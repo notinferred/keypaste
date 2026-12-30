@@ -759,6 +759,7 @@ public static class Strings
     public static string HoldsThemOnDiskValue => Manager.GetString("HoldsThemOnDiskValue", CultureInfo.CurrentUICulture)!;
     public static string HoldsThemOnDiskValueOne => Manager.GetString("HoldsThemOnDiskValueOne", CultureInfo.CurrentUICulture)!;
     public static string Host => Manager.GetString("Host", CultureInfo.CurrentUICulture)!;
+    public static string HostExample => Manager.GetString("HostExample", CultureInfo.CurrentUICulture)!;
     public static string HostAndPort => Manager.GetString("HostAndPort", CultureInfo.CurrentUICulture)!;
     public static string HostPortAndTheRest => Manager.GetString("HostPortAndTheRest", CultureInfo.CurrentUICulture)!;
     public static string HowASaveEnded => Manager.GetString("HowASaveEnded", CultureInfo.CurrentUICulture)!;
@@ -1553,7 +1554,6 @@ public static class Strings
     public static string SetUpPromptLines => Manager.GetString("SetUpPromptLines", CultureInfo.CurrentUICulture)!;
     public static string Settings => Manager.GetString("Settings", CultureInfo.CurrentUICulture)!;
     public static string SettingsAndAgentRules => Manager.GetString("SettingsAndAgentRules", CultureInfo.CurrentUICulture)!;
-    public static string SettingsCount => Manager.GetString("SettingsCount", CultureInfo.CurrentUICulture)!;
     public static string SettingsLabel => Manager.GetString("SettingsLabel", CultureInfo.CurrentUICulture)!;
     public static string SettingsScreens => Manager.GetString("SettingsScreens", CultureInfo.CurrentUICulture)!;
     public static string SetupKey => Manager.GetString("SetupKey", CultureInfo.CurrentUICulture)!;

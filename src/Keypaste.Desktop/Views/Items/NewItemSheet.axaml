@@ -142,7 +142,7 @@
                   <ctl:FieldRow Classes="item-field draft adaptive top-label" Label="{x:Static res:Strings.Host}" IsVisible="{Binding ShowsHost}">
                     <StackPanel>
                       <ctl:FieldCell Classes="in-place no-slot">
-                        <TextBox x:Name="NewItemHost" Classes="bare lines" Text="{Binding Host}" ctl:EditorSwap.Paste="{Binding HostPaste.PasteCommand}" PlaceholderText="server.example.com" AutomationProperties.Name="{x:Static res:Strings.Host}" />
+                        <TextBox x:Name="NewItemHost" Classes="bare lines" Text="{Binding Host}" ctl:EditorSwap.Paste="{Binding HostPaste.PasteCommand}" PlaceholderText="{x:Static res:Strings.HostExample}" AutomationProperties.Name="{x:Static res:Strings.Host}" />
                       </ctl:FieldCell>
                       <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding HostPaste.Note.Length}" ctl:Announcer.Says="{Binding HostPaste.Note}" Text="{Binding HostPaste.Note}" />
                     </StackPanel>

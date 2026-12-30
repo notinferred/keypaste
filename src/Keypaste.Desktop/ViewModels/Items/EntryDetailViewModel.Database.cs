@@ -63,9 +63,11 @@ internal sealed partial class EntryDetailViewModel
     internal string VersionsNote => IsEditing ? Strings.ChooseOneConnectionFirst : _hasUrl ? Strings.NothingWasChangedChooseOne : Strings.NothingWasChangedChooseOneNoUrl;
 
     /// <summary>What the press beside Copy address does with the clipboard.</summary>
-    internal string AddressCopyNote => DatabaseForm.Format(HasPassword ? Strings.ThePasswordInItIsCleared : Strings.AddressMayHoldPassword, (int)_clipboard.ClearsAfter.TotalSeconds);
+    internal string AddressCopyNote => HasPassword
+        ? UseText.ThePasswordInItIsCleared((int)_clipboard.ClearsAfter.TotalSeconds)
+        : UseText.AddressMayHoldPassword((int)_clipboard.ClearsAfter.TotalSeconds);
 
-    internal string AddressSpoken => DatabaseForm.Format(Strings.AddressSpoken, AddressShown.Replace(DatabaseForm.Mask, string.Empty, StringComparison.Ordinal));
+    internal string AddressSpoken => UseText.AddressSpoken(AddressShown.Replace(DatabaseForm.Mask, string.Empty, StringComparison.Ordinal));
 
     /// <summary>Hands the whole address over while it is shown.</summary>
     internal IRevealSource AddressSource => _addressSource ??= new AddressReveal(this);
@@ -213,7 +215,7 @@ internal sealed partial class EntryDetailViewModel
 
         if (item.Versions.Any(version => version.Connection is { Gap: not DatabaseAddressGap.None }))
         {
-            Add(Strings.AlsoSays, one => one.Gap switch { DatabaseAddressGap.None => string.Empty, DatabaseAddressGap.Tunnel => DatabaseForm.Format(Strings.ThroughServer, one.Tunnel), _ => Strings.AFormOfItsOwn });
+            Add(Strings.AlsoSays, one => one.Gap switch { DatabaseAddressGap.None => string.Empty, DatabaseAddressGap.Tunnel => UseText.ThroughServer(one.Tunnel), _ => Strings.AFormOfItsOwn });
         }
 
         // The same password that a program may misread is what sets the two apart.
@@ -312,7 +314,7 @@ internal sealed partial class EntryDetailViewModel
 
             if (item.Versions.Any(other => other.Source == chosen && other.Connection is null) && RowsHeld(item.Stored) is { Length: > 0 } rows)
             {
-                said.Add(DatabaseForm.Format(KeepsHistory() ? Strings.SavingTakesRows : Strings.SavingTakesRowsForGood, rows));
+                said.Add(KeepsHistory() ? UseText.SavingTakesRows(rows) : UseText.SavingTakesRowsForGood(rows));
             }
         }
 
@@ -372,7 +374,7 @@ internal sealed partial class EntryDetailViewModel
 
             var change = FieldRenameChange.Preview(vault, Name, DatabaseEngines.ConnectionStringField);
             List<string> users = [.. change?.References ?? [], .. change?.Placeholders ?? []];
-            return users.Count > 0 ? DatabaseForm.Format(Strings.ConnectionStringStaysUsedBy, DisplayTextSanitizer.Sanitize(string.Join(", ", users)).Text) : null;
+            return users.Count > 0 ? UseText.ConnectionStringStaysUsedBy(DisplayTextSanitizer.Sanitize(string.Join(", ", users)).Text) : null;
         }
         catch (VaultException e)
         {
