@@ -97,7 +97,9 @@ public sealed class PointerTests
         var cell = shell.Window.TableCell("NODE_ENV", "dev");
         Assert.Equal(Pointers.Beam, Pointers.Over(shell.Window, cell));
         shell.Hover(cell);
-        Assert.Equal(Pointers.Arrow, Pointers.Over(shell.Window, cell.GetVisualDescendants().OfType<Button>().First(button => button.IsEffectivelyVisible)));
+        var action = cell.GetVisualDescendants().OfType<Button>().First(button => button.IsEffectivelyVisible);
+        Assert.Equal(Pointers.Arrow, Pointers.Over(shell.Window, action));
+        Assert.Equal(Pointers.Beam, Pointers.Over(shell.Window, action, new Point(action.Bounds.Width / 2, -1)));
 
         TableMark Mark(bool isMissing) => shell.Window.GetVisualDescendants().OfType<TableMark>().First(mark => mark.Classes.Contains("missing") == isMissing);
     });

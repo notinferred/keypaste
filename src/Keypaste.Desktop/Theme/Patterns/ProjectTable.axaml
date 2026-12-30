@@ -570,7 +570,6 @@
     <Setter Property="Height" Value="{StaticResource KpTableActionsHeight}" />
     <Setter Property="Margin" Value="{StaticResource KpTableActionsMargin}" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Cursor" Value="Arrow" />
   </Style>
   <Style Selector=":is(Border).table-cell.changed StackPanel.table-actions">
     <Setter Property="Background" Value="{DynamicResource KpTableActionsChanged}" />
