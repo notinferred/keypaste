@@ -15,6 +15,7 @@ using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Generator;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
 using Xunit;
@@ -87,6 +88,19 @@ public sealed class QuitWithACopyTests
         Assert.Equal(refused, running.Clipboard.Content is not null);
     });
 
+    /// <summary>The generator's window outlives every shell, and holds nothing of the one it stood over.</summary>
+    [Fact]
+    public Task A_lock_with_the_generator_open_lets_go_of_the_shell() => HeadlessSession.On(async () =>
+    {
+        using var running = await Running.StartAsync();
+        var shell = running.ShellUnderTheGenerator();
+
+        await running.App.Authority!.Session.LockAsync(VaultLockReason.Idle);
+        await Until(() => running.Root.Content is UnlockView);
+
+        await Freed(shell);
+    });
+
     /// <summary>A window that is hidden or minimized isn't drawn, and still holds nothing of the vault that locks behind it.</summary>
     [Theory]
     [InlineData(false)]
@@ -120,10 +134,12 @@ public sealed class QuitWithACopyTests
         }
 
         var item = running.FirstItemOf(other);
+        Assert.Equal(Path.GetFileNameWithoutExtension(second.Path_), running.NameInGenerator(other));
         PutAway(running, minimized);
 
         running.App.Vaults.LockAlone(other);
         await Freed(item);
+        Assert.Null(running.NameInGenerator(running.App.Vaults.InView));
 
         Assert.IsType<ShellView>(running.Root.Content);
     });
@@ -331,6 +347,22 @@ public sealed class QuitWithACopyTests
         // Not inlined, so no caller's frame keeps the shell.
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal WeakReference Shell() => new(((ShellView)Root.Content!).DataContext);
+
+        /// <summary>The shell, with the generator open over it.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal WeakReference ShellUnderTheGenerator()
+        {
+            var shell = (ShellViewModel)((ShellView)Root.Content!).DataContext!;
+            shell.OpenGeneratorCommand.Press();
+            WindowInput.Drain();
+            Assert.Contains(_lifetime.Windows, window => window is GeneratorWindow { IsVisible: true });
+            return new WeakReference(shell);
+        }
+
+        /// <summary>What the generator calls <paramref name="vault"/>, or null where it names none.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal string? NameInGenerator(OpenVault vault) =>
+            ((ShellViewModel)((ShellView)Root.Content!).DataContext!).Generators.VaultName(vault.Session);
 
         /// <summary>The first row of <paramref name="vault"/>'s list, which the window has drawn.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]

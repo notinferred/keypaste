@@ -105,7 +105,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Authority = authority;
         Preferences = preferences ?? new DesktopPreferences(home);
         Generators = generators ?? new Generators(Preferences);
-        Generators.VaultName = vault => AddsToOneOfSeveralVaults ? SectionOf(vault).Title : null;
         Generators.PropertyChanged += OnGeneratorChanged;
         SidebarHidden = Preferences.Current.SidebarHidden;
         Tables = TableStates.Read(Preferences.Current.TableSorts);

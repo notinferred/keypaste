@@ -226,7 +226,7 @@ internal sealed partial class App : Application, IDisposable
             LeavesKeyboard = () => preferences.KeepsTyping,
             AnswerKeys = () => _searchShortcut is { State: SearchShortcutState.Registered, Chosen: { } chord } shortcut ? ShortcutText.Global(chord, shortcut.Mac) : null,
         };
-        var generators = new Generators(preferences, Clock) { ShowApp = OpenWindow };
+        var generators = new Generators(preferences, Clock) { ShowApp = OpenWindow, VaultName = session => _vaults?.NameAmongSeveral(session) };
         _generators = generators;
         var saves = new SaveNotices(TimeProvider.System, prompts, OpenWindow);
         _saves = saves;

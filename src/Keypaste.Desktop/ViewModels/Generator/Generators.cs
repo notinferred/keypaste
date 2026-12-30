@@ -22,10 +22,10 @@ internal sealed partial class Generators(DesktopPreferences? preferences = null,
     internal partial GeneratorWindowViewModel? Shown { get; private set; }
 
     /// <summary>The name of the vault a session keeps its values in while several are open, else null.</summary>
-    internal Func<AppVaultSession, string?> VaultName { get; set; } = _ => null;
+    internal Func<AppVaultSession, string?> VaultName { get; init; } = _ => null;
 
     /// <summary>Brings the app's own window forward, for what the generator opens in it.</summary>
-    internal Action? ShowApp { get; set; }
+    internal Action? ShowApp { get; init; }
 
     /// <summary>Asks the open window to come forward as it is.</summary>
     internal event Action? CameForward;

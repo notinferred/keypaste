@@ -14,6 +14,7 @@ using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Generator;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
 using Xunit;
@@ -69,6 +70,8 @@ public sealed class LastPictureTests
         {
             Assert.True(IsBlank(away), "a hidden window kept a picture");
         }
+
+        Assert.Null(running.Generator);
     });
 
     [Theory]
@@ -86,6 +89,11 @@ public sealed class LastPictureTests
 
         await Until(() => IsBlank(running.Picture()));
         Assert.IsType<ShellView>(running.Root.Content);
+
+        // The generator over the window goes with it: left hidden it would keep its value, and cover the app once that is back.
+        Assert.Null(running.Generator);
+        Assert.False(running.IsBehindGenerator);
+        Assert.False(running.Main.IsVisible);
     });
 
     [Fact]
@@ -109,7 +117,7 @@ public sealed class LastPictureTests
     [InlineData("item", false)]
     [InlineData("revealed", true)]
     [InlineData("edit", true)]
-    [InlineData("generator", true)]
+    [InlineData("generator", false)]
     [InlineData("share", true)]
     public Task A_minimized_window_shows_the_icon_at_once_only_with_a_value_on_it_and_always_after_a_lock(string screen, bool atOnce) => HeadlessSession.On(async () =>
     {
@@ -230,6 +238,11 @@ public sealed class LastPictureTests
 
         internal Window Main => _lifetime.MainWindow!;
 
+        /// <summary>The generator's own window while it is open.</summary>
+        internal GeneratorWindow? Generator => _lifetime.Windows.OfType<GeneratorWindow>().SingleOrDefault();
+
+        internal bool IsBehindGenerator => Shell.HasGenerator;
+
         internal ContentControl Root => Main.FindControl<ContentControl>("Root")!;
 
         private ShellViewModel Shell => (ShellViewModel)((ShellView)Root.Content!).DataContext!;
@@ -300,7 +313,7 @@ public sealed class LastPictureTests
                 case "generator":
                     typeof(ShellViewModel).GetMethod("OpenGenerator", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Shell, null);
                     WindowInput.Drain();
-                    Assert.Contains(Main.GetVisualDescendants().OfType<SelectableReveal>(), value => value is { Name: "GeneratedValue", IsRevealed: true });
+                    Assert.Contains(Generator!.GetVisualDescendants().OfType<SelectableReveal>(), value => value is { Name: "GeneratedValue", IsRevealed: true });
                     break;
                 case "share":
                     Shell.OpenShare(new EntryName(string.Empty, _title));

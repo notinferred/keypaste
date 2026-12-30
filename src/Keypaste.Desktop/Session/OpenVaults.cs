@@ -404,6 +404,10 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
         return session.VaultPath is { } path ? Path.GetFileNameWithoutExtension(path) : null;
     }
 
+    /// <summary>The name that tells <paramref name="session"/>'s vault from the others unlocked, scrubbed as its heading is, or null while it is the only one.</summary>
+    internal string? NameAmongSeveral(AppVaultSession session) =>
+        Unlocked.Count > 1 && NameShown(session) is { } name ? EntryNameSanitizer.Sanitize(name).Text : null;
+
     /// <summary>The checkpoint keys of the unlocked vaults other than <paramref name="session"/>'s, read now, each a copy the caller zeroes.</summary>
     internal IReadOnlyList<AuditCheckpointKey> KeysBesides(AppVaultSession session)
     {
