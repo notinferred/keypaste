@@ -32,7 +32,7 @@ internal static class ImportCommand
     /// Where the app imports, which the CLI leaves to it while it has the vault open: another vault's password never crosses to
     /// the app (THREATS.md T-10).
     /// </summary>
-    internal const string InApp = "Import into it there, with File › Import…";
+    internal const string InApp = "Import into it there, with File › Import from another app…";
 
     private const string _none = "none";
 
