@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-'use strict';
-
 // Holds the generator's window to coming in front of a browser with the keyboard, and to giving it back to the page as it closes. Only a real
 // screen can say so: a page in a real Chromium has the focus, its extension starts a native host as keypaste's does its relay, and that host
 // asks a process of its own, tests/Keypaste.AppDriver, for the app's real window. The page says by document.hasFocus() whether it has the
@@ -8,6 +6,7 @@
 //
 // Usage: node scripts/check-generator-window.js <Keypaste.AppDriver> <chromium>
 //        On a GitHub-hosted runner alone: it opens windows. On Linux, inside Xvfb with a window manager running.
+'use strict';
 
 const { spawn, execFileSync } = require('node:child_process');
 const crypto = require('node:crypto');
