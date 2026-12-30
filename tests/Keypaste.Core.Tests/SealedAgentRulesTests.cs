@@ -1053,6 +1053,8 @@ public sealed class SealedAgentRulesTests : IDisposable
 
     private async ValueTask<string> AttachAsync(string agent = _agent)
     {
+        // The tool itself, as its maker signed it, so that only the rules decide.
+        PipeCaller.Current = new AuditCaller(900, "/usr/local/bin/keypaste", null, null) { Asker = new AuditCaller(4001, "/opt/tool", CallerSignature.Valid, "Q6L2SF6YDW") };
         var connection = $"conn-{Guid.NewGuid():N}";
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", agent) }, connection, Token);
         Assert.True(attached.Attached, attached.Reason);

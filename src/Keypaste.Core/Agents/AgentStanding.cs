@@ -15,7 +15,7 @@ public enum AllowHolds
     /// <summary>None can be set: no run of it is connected, or the system doesn't say which program it is.</summary>
     NotConnected = 3,
 
-    /// <summary>None can be set: several runs are connected, and nothing tells which one is meant.</summary>
+    /// <summary>None can be set: several runs are open, and nothing tells which one is meant. One that holds the agent's Allows counts though it isn't connected.</summary>
     SeveralConnected = 4,
 
     /// <summary>None can be set until the person says that it is their tool.</summary>

@@ -84,7 +84,7 @@ public sealed partial class SessionAuthority
             }
 
             var decided = await JudgedAsync(
-                AgentOn(connectionId, request.ClientLabel, request.ClientName),
+                AgentOn(asker, request.ClientName),
                 lifetime,
                 Refused,
                 reply => reply is { Method: AuditMethod.VaultChanged, Recorded: false },

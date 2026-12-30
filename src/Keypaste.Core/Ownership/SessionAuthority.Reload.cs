@@ -24,9 +24,9 @@ public sealed partial class SessionAuthority
         internal static Requester Terminal => new(UnlockWaitKind.Terminal, _terminalRequester);
     }
 
-    // An agent can call itself something else in each request, so without a label its places are counted by its bridge or connection.
-    private Requester AgentOn(string connectionId, string? label, string? name) =>
-        new(UnlockWaitKind.Agent, ConnectedClient.Named(label, name), AgentNames.IsNamed(label) ? null : AskedBy(connectionId));
+    // An agent can call itself something else in each request, so without a label its places are counted by its bridge or connection, and with one by the program that gives it.
+    private Requester AgentOn(AskingAgent asker, string? name) =>
+        new(UnlockWaitKind.Agent, ConnectedClient.Named(asker.Label, name), asker.Name is null ? AskedBy(asker.ConnectionId) : asker.Key);
 
     /// <summary>
     /// Judges a request once no other program's save waits to be reloaded, and again after a reload that came while it was judged.

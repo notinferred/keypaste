@@ -11,6 +11,9 @@ public sealed record AgentQuestion(AgentAsk Ask, IAccessReader Access)
     /// <summary>Whether Always allow can be kept, which a vault opened to read only can't.</summary>
     public bool CanKeep { get; init; } = true;
 
+    /// <summary>Why Always allow can't be kept for the run that asks, as the agent's page says it, or null where that isn't why.</summary>
+    public AllowHolds? NotKeptFor { get; init; }
+
     /// <summary>Reads the other environment's value (<see cref="AgentAsk.AlsoIn"/>) once the person asks for it.</summary>
     public Func<string?>? OtherValue { get; init; }
 

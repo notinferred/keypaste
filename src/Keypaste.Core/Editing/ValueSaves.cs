@@ -164,7 +164,7 @@ public static class ValueSaves
             }
         }
 
-        // Only the save of an agent the person confirmed is marked, so that agent alone may later ask to delete the item for good (T-57).
+        // Only the save of a program the agent's yeses count for is marked, so that agent alone may later ask to delete the item for good (T-57).
         if (now.Creates && now.Holder is { } created && createdBy is not null)
         {
             vault.MarkAgentCreated(created, createdBy);

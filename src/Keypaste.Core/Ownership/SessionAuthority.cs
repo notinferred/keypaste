@@ -318,7 +318,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         var reply = request.Waits
             ? await JudgedAsync(
-                AgentOn(connectionId, attachment?.Client?.Label, attachment?.Client?.Name),
+                AgentOn(asker, attachment?.Client?.Name),
                 lifetime,
                 Refused,
                 judged => judged.Refusal == AuditMethod.VaultChanged,
@@ -380,7 +380,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         var reply = request.Waits
             ? await JudgedAsync(
-                AgentOn(connectionId, attachment?.Client?.Label, attachment?.Client?.Name),
+                AgentOn(asker, attachment?.Client?.Name),
                 lifetime,
                 Refused,
                 judged => judged.Refusal == AuditMethod.VaultChanged,
@@ -488,7 +488,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, Waits = true }),
                 request.Reason,
                 request.Waits,
-                () => JudgedAsync(AgentOn(connectionId, request.ClientLabel, request.ClientName), lifetime, CredentialRefused, reply => reply.Method == AuditMethod.VaultChanged, Judge, cancellationToken),
+                () => JudgedAsync(AgentOn(asker, request.ClientName), lifetime, CredentialRefused, reply => reply.Method == AuditMethod.VaultChanged, Judge, cancellationToken),
                 CredentialRefused).ConfigureAwait(false);
         }
         else
@@ -523,7 +523,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             _environments?.Narrate?.Invoke($"refused {delivered.Entry} for {client}: {_unrecordedNarration}");
         }
 
-        return answered;
+        return answered.Told is { } told ? answered with { Reason = told } : answered;
     }
 
     /// <inheritdoc/>
@@ -590,7 +590,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             request.Reason,
             request.Waits,
             () => JudgedAsync(
-                AgentOn(connectionId, request.ClientLabel, request.ClientName),
+                AgentOn(asker, request.ClientName),
                 lifetime,
                 (method, reason) => SetRefused(method, reason, []),
                 judged => judged.Method == AuditMethod.VaultChanged,
@@ -981,7 +981,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             }
 
             var decided = await JudgedAsync(
-                AgentOn(connectionId, request.ClientLabel, request.ClientName),
+                AgentOn(asker, request.ClientName),
                 lifetime,
                 Refused,
                 reply => reply is { Method: AuditMethod.VaultChanged, Recorded: false },
@@ -1053,7 +1053,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             }
 
             var decided = await JudgedAsync(
-                AgentOn(connectionId, request.ClientLabel, request.ClientName),
+                AgentOn(asker, request.ClientName),
                 lifetime,
                 Refused,
                 judged => judged is { Reply.Method: AuditMethod.VaultChanged, Recorded: false },
@@ -1206,7 +1206,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             request.Reason,
             request.Waits,
             () => JudgedAsync(
-                AgentOn(connectionId, request.ClientLabel, request.ClientName),
+                AgentOn(asker, request.ClientName),
                 admitted,
                 Unanswered,
                 reply => reply.Method == AuditMethod.VaultChanged,
@@ -1248,7 +1248,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             _environments?.Narrate?.Invoke($"refused a run for {client}: {_unrecordedNarration}");
         }
 
-        return answered;
+        return answered.Told is { } told ? RunRefused(request, answered.Set.Outcome, answered.Method, told) with { Session = answered.Session, Recorded = answered.Recorded } : answered;
     }
 
     private async ValueTask<RunReply> DecideRunAsync(
@@ -1321,6 +1321,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         IReadOnlyList<string> items = [];
         AuditDecider? decider = null;
         string? refused = null;
+        string? unnamed = null;
         var refusedMethod = AuditMethod.InvalidRequest;
         DecidedRule? allowedBy = null;
 
@@ -1418,6 +1419,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 if (source is not null && !_inner.Reaches(access, source))
                 {
                     (refused, refusedMethod) = ($"{EntryNameSanitizer.Sanitize(field).Text} is a reference to {source.Shown}, which this agent can't reach", AuditMethod.OutOfScope);
+                    unnamed = "a variable is a reference to an item this agent can't reach";
                     return false;
                 }
 
@@ -1595,7 +1597,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 environments,
                 cancellationToken).ConfigureAwait(false) is { } pickRefused)
             {
-                return Refuse(EnvOutcome.Declined, pickRefused.Method, pickRefused.Reason, shown) with { Items = items };
+                return Told(Refuse(EnvOutcome.Declined, pickRefused.Method, pickRefused.Reason, shown) with { Items = items });
             }
 
             // An Always allow given while picking decides the run too.
@@ -1629,7 +1631,12 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         if (refused is not null)
         {
-            return Refuse(EnvOutcome.Declined, refusedMethod, refused, shown) with { Items = items, Typed = typedLine, Decided = decider };
+            return Told(Refuse(EnvOutcome.Declined, refusedMethod, refused, shown) with { Items = items, Typed = typedLine, Decided = decider });
+        }
+
+        if (resolved.Outcome == EnvOutcome.Unusable)
+        {
+            unnamed = "a variable of the set can't be used";
         }
 
         // Refused before anybody could be asked, such as for a type no run takes: the reason names only what this agent can see (T-4).
@@ -1644,14 +1651,16 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             if (sources.Any(IsWithheld))
             {
-                return Refuse(EnvOutcome.Declined, AuditMethod.Blocked, resolved.Refusal);
+                return Told(Refuse(EnvOutcome.Declined, AuditMethod.Blocked, resolved.Refusal));
             }
         }
 
         var reason = resolved.Outcome == EnvOutcome.Declined ? answer == ApprovalAnswer.Cooldown ? refusedLately : Declined(answer) : resolved.Refusal;
         var outcomeMethod = resolved.Outcome == EnvOutcome.Declined ? answer.ToAuditMethod() : MethodOf(resolved.Outcome);
 
-        return new RunReply(resolved, outcomeMethod, reason) { Entries = shown, Items = items, Typed = typedLine };
+        return Told(new RunReply(resolved, outcomeMethod, reason) { Entries = shown, Items = items, Typed = typedLine });
+
+        RunReply Told(RunReply reply) => access.IsToldNames ? reply : reply with { Told = unnamed ?? reply.Reason };
     }
 
     /// <summary>A run reply refused before anything was released.</summary>

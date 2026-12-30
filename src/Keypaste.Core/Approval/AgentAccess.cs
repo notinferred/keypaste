@@ -21,6 +21,7 @@ namespace Keypaste.Core.Approval;
 /// Any program can give a connected agent's name, so a yes, its own or all agents', counts only for the program the person has in mind
 /// (<see cref="AgentStanding"/>). For any other nothing goes unasked, and it is refused as though no yes were there, since one can lift a
 /// never. A program its maker's check says is another's is held to what refuses the agent and to what refuses all agents, and is told no names.
+/// Where this system can check who made the tool of that name, neither is a program nobody can say that of, unless the person chose any program.
 /// </para>
 /// </remarks>
 public sealed class AgentAccess : IAgentSight
@@ -28,6 +29,7 @@ public sealed class AgentAccess : IAgentSight
     private readonly EntryExposure? _limit;
     private readonly KnownAgent? _known;
     private readonly IReadOnlyList<Who> _heldTo;
+    private readonly bool _mayBeTheTool;
 
     /// <param name="linked">What is set, read against the open vault.</param>
     /// <param name="rules">The agents connected in it.</param>
@@ -45,11 +47,13 @@ public sealed class AgentAccess : IAgentSight
         _limit = Who.Name is null ? EntryExposure.LimitOf(line) : null;
         _known = Who.Name is { } name ? rules.Agents.FirstOrDefault(agent => string.Equals(agent.Name, name, StringComparison.Ordinal)) : null;
         IsConnected = Who.Name is null || _known is not null;
+        _mayBeTheTool = asker.Maker.Check != MakerCheck.Differs && (Who.Name is not { } named || ToolMaker.CheckedHere(named) is not { } made || ToolMaker.Proven(asker.Maker) == made);
         HasItsYeses = _known is not null && asker.Maker.Check != MakerCheck.Differs && (_known.IsAnyProgram || (_known.IsConfirmed
             && (_known.Maker is { } maker ? ToolMaker.Proven(asker.Maker)?.Token == maker : _known.Run is not null && _known.Run == asker.Run)));
         _heldTo = Who.Name is not null && asker.Maker.Check == MakerCheck.Differs ? [Who, Who.AllAgents] : [Who];
         Linked = HasItsYeses || Who.Name is null ? linked : ((IAccessReader)linked).Read(linked.Sentences.WithoutYeses());
-        Names = Who.Name is null || _known is { SawLess: true } || asker.Maker.Check == MakerCheck.Differs ? new Nothing() : this;
+        IsRecognized = _mayBeTheTool || (_known is { IsAnyProgram: true } && asker.Maker.Check != MakerCheck.Differs);
+        Names = Who.Name is null || _known is { SawLess: true } || !IsRecognized ? new Nothing() : this;
     }
 
     /// <summary>What decides for a connected agent once it is known to be the person's tool, whatever program asks now.</summary>
@@ -66,14 +70,23 @@ public sealed class AgentAccess : IAgentSight
     /// <summary>Whether what the person lets the agent and all agents do without asking counts for the program that asks.</summary>
     internal bool HasItsYeses { get; }
 
-    /// <summary>Whether the person has to say first whether it is their tool. A program another maker signed never asks them, and nothing is asked that couldn't be kept.</summary>
-    internal bool NeedsConfirming => _known is { Confirmed: AgentConfirmation.NotAsked, IsAnyProgram: false } && Asker.Maker.Check != MakerCheck.Differs && !Rules.AsksUnlessBlocked;
+    /// <summary>Whether the person has to say first whether it is their tool. Where the tool's maker can be checked only a program that maker signed asks them, and nothing is asked that couldn't be kept.</summary>
+    internal bool NeedsConfirming => _known is not null && Rules.AwaitsAnswer(_known.Name, _known.Connection) && _mayBeTheTool && !Rules.AsksUnlessBlocked;
+
+    /// <summary>The agent's ID in the rules, which another connection of it doesn't have.</summary>
+    internal string? Connection => _known?.Connection;
+
+    /// <summary>Whether the program can be the tool it says, or the person lets any program use that name.</summary>
+    internal bool IsRecognized { get; }
+
+    /// <summary>Whether it is told names, and so may be told of an item it didn't name itself.</summary>
+    internal bool IsToldNames => Names == this;
 
     /// <summary>Whether the person confirmed it without a maker, and another run of it than the one its yeses hold for asks.</summary>
     internal bool IsForAnotherRun => _known is { IsForARun: true } && !HasItsYeses && Asker.Maker.Check != MakerCheck.Differs;
 
-    /// <summary>The agent the program that asks is taken for, which an item it saved is marked as created by; null for one nobody confirmed.</summary>
-    internal string? KnownAs => _known is { IsConfirmed: true } or { IsAnyProgram: true } && Asker.Maker.Check != MakerCheck.Differs ? Who.Name : null;
+    /// <summary>The agent the program that asks is taken for, which an item it saved is marked as created by; null for one its yeses don't count for, since its name proves nothing.</summary>
+    internal string? KnownAs => HasItsYeses ? Who.Name : null;
 
     /// <summary>What decides.</summary>
     public LinkedAccess Linked { get; }
@@ -93,7 +106,7 @@ public sealed class AgentAccess : IAgentSight
     internal bool IsConnected { get; }
 
     /// <summary>
-    /// What it is told the names of: what it can see, or nothing for one without a name, for a program that isn't the tool it says, and while
+    /// What it is told the names of: what it can see, or nothing for one without a name, for a program that isn't recognized as the tool it says, and while
     /// the rules aren't used for one that saw less than a newly connected agent does by them. It can still ask for what it names itself.
     /// </summary>
     internal IAgentSight Names { get; }

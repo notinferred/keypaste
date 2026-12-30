@@ -284,6 +284,12 @@ public sealed record AgentRules
     /// <exception cref="ArgumentException">The agent isn't connected.</exception>
     public AgentRules LettingAnyProgram(string name, bool isAny) => With(Known(name) with { IsAnyProgram = isAny });
 
+    /// <summary>Whether the person has still to say if an agent is their tool, as when they were asked: a choice they made of it since, or another connection of it, ends that question.</summary>
+    /// <param name="name">Its label.</param>
+    /// <param name="connection">Its ID when they were asked.</param>
+    internal bool AwaitsAnswer(string name, string? connection) =>
+        _agents.Any(agent => Same(agent.Name, name) && agent is { Confirmed: AgentConfirmation.NotAsked, IsAnyProgram: false } && Same(agent.Connection ?? string.Empty, connection ?? string.Empty));
+
     /// <summary>These rules once the person said that an agent is their tool: what was set for it holds for the maker proven, or else for the run that asked.</summary>
     internal AgentRules Confirming(string name, string? maker, InputPeer? run) =>
         With(Known(name) with { Confirmed = AgentConfirmation.Yes, Maker = maker, Run = maker is null ? run : null });

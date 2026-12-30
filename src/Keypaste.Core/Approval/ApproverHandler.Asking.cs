@@ -97,9 +97,12 @@ public sealed partial class ApproverHandler
             ExpiryReminderDays = ExpiryReminderDays(),
         };
 
+        var canKeep = CanKeepFor(access);
+
         return new AgentQuestion(ask, access.Linked)
         {
-            CanKeep = _source.KeepsRules && CanKeepFor(access),
+            CanKeep = _source.KeepsRules && canKeep,
+            NotKeptFor = !canKeep && access.IsForAnotherRun ? StandingOf(access.Rules, access.Who.Name!)?.Allows : null,
             Asker = access.Asker,
             Versions = string.Join('\n', each.Select(key => key.Item is { } item && _source.ItemNamed(item) is { } held ? _source.Facts(held).Version : string.Empty)),
         };

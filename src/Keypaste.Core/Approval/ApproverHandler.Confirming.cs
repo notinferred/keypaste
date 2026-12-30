@@ -47,17 +47,20 @@ public sealed partial class ApproverHandler
         }
 
         // Nothing is asked whose answer couldn't be kept, so in a read-only vault such an agent asks each time.
-        if (!access.NeedsConfirming || !_source.KeepsRules)
+        while (access.NeedsConfirming && _source.KeepsRules)
         {
-            return (access, null);
+            if (await ConfirmedAsync(asker, line, cancellationToken).ConfigureAwait(false) is { } unconfirmed)
+            {
+                return (null, unconfirmed);
+            }
+
+            if (!TryAccess(asker, line, out access, out refusal))
+            {
+                return (null, refusal);
+            }
         }
 
-        if (await ConfirmedAsync(asker, line, cancellationToken).ConfigureAwait(false) is { } unconfirmed)
-        {
-            return (null, unconfirmed);
-        }
-
-        return TryAccess(asker, line, out access, out refusal) ? (access, null) : (null, refusal);
+        return (access, null);
     }
 
     private async ValueTask<CredentialReply?> ConfirmedAsync(AskingAgent asker, IReadOnlyList<string> line, CancellationToken cancellationToken)
@@ -144,10 +147,17 @@ public sealed partial class ApproverHandler
             }
 
             var isTheirs = said == ToolAnswer.Yes;
-            var problem = Remember(rules => isTheirs ? rules.Confirming(name, maker?.Token, asker.Run) : rules.Rejecting(name));
+            var isOutdated = false;
+            var problem = Remember(rules =>
+            {
+                isOutdated = !rules.AwaitsAnswer(name, access.Connection);
+                return isOutdated ? throw new InvalidOperationException("its settings changed while the question was up")
+                    : isTheirs ? rules.Confirming(name, maker?.Token, asker.Run) : rules.Rejecting(name);
+            });
             ToolAnswered?.Invoke(this, new ToolAnswered(name, isTheirs, problem));
             _narrate?.Invoke(problem is null ? $"the person said {name} {(isTheirs ? "is" : "isn't")} their tool" : $"could not keep what the person said of {name}: {problem}");
-            return problem is not null ? Refused(AuditMethod.Failed, $"what the person said of this tool could not be kept: {problem}")
+            return isOutdated ? null
+                : problem is not null ? Refused(AuditMethod.Failed, $"what the person said of this tool could not be kept: {problem}")
                 : isTheirs ? null
                 : Refused(AuditMethod.Prompt, "the person said this isn't their tool");
         }
@@ -171,7 +181,7 @@ public sealed partial class ApproverHandler
             return null;
         }
 
-        var runs = Connected(agent);
+        var runs = RunsFor(known);
         var holds = known.IsAnyProgram ? AllowHolds.ForAnyProgram
             : !known.IsConfirmed ? AllowHolds.NotConfirmed
             : known.Maker is not null ? AllowHolds.ForItsMaker
@@ -185,13 +195,20 @@ public sealed partial class ApproverHandler
             IsAnyProgram = known.IsAnyProgram,
             CanBeAnyProgram = ToolMaker.CheckedHere(agent) is null,
             Run = known.Run?.Pid,
-            Connected = runs.Count,
+            Connected = Connected(agent).Count,
         };
+    }
+
+    // A run that holds the agent's Allows and isn't connected counts beside a connected one, since an Allow for that one would end them.
+    private ConnectedRuns RunsFor(KnownAgent known)
+    {
+        var runs = Connected(known.Name);
+        return runs.Only is { } only && known.Run is { } holder && holder != only ? new ConnectedRuns(null, runs.Count + 1) : runs;
     }
 
     /// <summary>Whether an Always allow on this agent's card would hold for the program that asks. While the rules aren't used none is kept, and the answer says why.</summary>
     private bool CanKeepFor(AgentAccess access) =>
-        access.Who.Name is not { } name || access.HasItsYeses || access.Rules.AsksUnlessBlocked || (access.IsForAnotherRun && access.Asker.Run is { } run && Connected(name).Only == run);
+        access.Who.Name is not { } name || access.HasItsYeses || access.Rules.AsksUnlessBlocked || (access.IsForAnotherRun && access.Asker.Run is { } run && RunsFor(access.Rules.Agents.First(agent => agent.Name == name)).Only == run);
 
     /// <summary>
     /// The rules a change comes to, each Allow it adds for an agent without a maker holding for one run: the one that asked, or the agent's one
@@ -231,11 +248,11 @@ public sealed partial class ApproverHandler
 
             if (agent.IsForARun)
             {
-                var runs = Connected(agent.Name);
+                var runs = RunsFor(agent);
                 changed = changed.Tying(
                     agent.Name,
-                    (isAskers ? asker!.Run : runs.Only) ?? throw new ArgumentException(runs.Count > 1
-                        ? "several runs of this tool are connected, and keypaste can't tell which one you mean"
+                    (!isAskers ? runs.Only : agent.Run is null || agent.Run == asker!.Run ? asker!.Run : null) ?? throw new ArgumentException(runs.Count > 1
+                        ? "several runs of this tool are open, and keypaste can't tell which one you mean"
                         : "no run of this tool is connected that keypaste can tell from another program"),
                     held);
             }

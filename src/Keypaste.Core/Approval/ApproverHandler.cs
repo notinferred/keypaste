@@ -83,6 +83,9 @@ public sealed partial class ApproverHandler
     /// <summary>keypaste's own sentence for a pick a person made in an earlier version and gave until the vault locked, which the activity log reads.</summary>
     public const string PickedUntilLocked = "a person picked this item and gives it to this agent for that name until the vault locks";
 
+    /// <summary>What a program is told in place of names while nothing shows that it is the tool it says.</summary>
+    internal const string NotRecognized = "keypaste can't tell that this program is the tool it says it is, so it shows it no names. Ask the person to restart this tool, then call again.";
+
     /// <summary>Raised, on the thread that changed them, after the rules changed, by a card's answer as by a change made elsewhere.</summary>
     public event EventHandler? RulesChanged;
 
@@ -479,7 +482,7 @@ public sealed partial class ApproverHandler
         ];
 
         // A bridge that serves several vaults asks one whose names aren't all told, rather than say no vault holds what the agent named.
-        return ValueTask.FromResult(new NamesReply(true, seen, string.Empty, Complete: sight.Names == sight));
+        return ValueTask.FromResult(new NamesReply(true, seen, sight.IsRecognized ? string.Empty : NotRecognized, Complete: sight.IsToldNames));
     }
 
     /// <summary>Searches the items its bridge's exposure reaches, linking each only to others it reaches.</summary>
@@ -516,7 +519,7 @@ public sealed partial class ApproverHandler
 
         var page = AccessIndex.Find(admitted, query, request.Limit);
 
-        return ValueTask.FromResult(new FindReply(true, page.Found, string.Empty, page.Passed + page.Found.Count >= page.Matched)
+        return ValueTask.FromResult(new FindReply(true, page.Found, sight.IsRecognized ? string.Empty : NotRecognized, page.Passed + page.Found.Count >= page.Matched)
         {
             Matched = page.Matched,
             Passed = page.Passed,
@@ -706,7 +709,7 @@ public sealed partial class ApproverHandler
 
                 if (!Reaches(sight, source))
                 {
-                    return Refused(AuditMethod.OutOfScope, $"the field is a reference to {source.Shown}, which this agent can't reach", EntryName.Shown(name)) with { Item = _source.ItemId(name) };
+                    return Refused(AuditMethod.OutOfScope, $"the field is a reference to {source.Shown}, which this agent can't reach", EntryName.Shown(name)) with { Item = _source.ItemId(name), Told = sight.IsToldNames ? null : "the field is a reference to an item this agent can't reach" };
                 }
 
                 var judged = await DecideAsync(request with { Field = source.Field }, sight, source.Item, allowed, cancellationToken, through).ConfigureAwait(false);

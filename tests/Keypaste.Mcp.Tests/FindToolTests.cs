@@ -64,6 +64,23 @@ public sealed class FindToolTests
         Assert.Equal(ToolText.NotConnected, TextOf(result));
     }
 
+    /// <summary>A program its vault's owner shows no names says why, by a search and by an overview, instead of that nothing matches.</summary>
+    [Theory]
+    [InlineData("stripe")]
+    [InlineData(null)]
+    public async Task A_vault_that_shows_no_names_says_why(string? text)
+    {
+        const string why = "Ask the person to restart this tool.";
+        await using var approver = new FakeApprover { Found = new FindReply(true, [], why, true), Names = new NamesReply(true, [], why, false) };
+        approver.Start();
+        await using var harness = new McpHarness(approver.PipeName);
+        var client = await harness.StartAsync();
+
+        var result = await FindAsync(client, text is null ? [] : new() { ["text"] = text });
+
+        Assert.Equal(why, TextOf(result));
+    }
+
     /// <summary>An expired key is said to be, and one that expires later is not.</summary>
     [Fact]
     public async Task AnExpiredKey_IsNamedAsExpired()

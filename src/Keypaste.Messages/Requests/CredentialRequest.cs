@@ -87,6 +87,9 @@ public sealed record CredentialReply
     /// <summary>keypaste's own one-line explanation. Trusted text, unlike the agent's reason.</summary>
     public required string Reason { get; init; }
 
+    /// <summary>What a program that is told no names reads in place of <see cref="Reason"/>, which names an item it didn't; null where it may read that. Never sent, and the audit line keeps the reason.</summary>
+    internal string? Told { get; init; }
+
     /// <summary>The entry the request resolved to, sanitized, or null when it resolved to none.</summary>
     public string? Entry { get; init; }
 
