@@ -43,6 +43,16 @@ internal static class Program
             return 2;
         }
 
+        if (args[0] == "--hold")
+        {
+            return MacInput.Hold();
+        }
+
+        if (args[0] == "--input-topology")
+        {
+            return MacInput.Topology(overSocket: args.Length > 1 && args[1] == "socket");
+        }
+
         return args[0].StartsWith("--", StringComparison.Ordinal) ? Steps(args) : Report(args);
     }
 

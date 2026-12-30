@@ -95,27 +95,65 @@ public sealed class AskingToolTests
         }
     }
 
-    /// <summary>The app reads who holds a process's standard input itself: this test starts a child whose input it alone holds, and is named as that single holder.</summary>
-    [Fact]
-    public void The_single_holder_of_a_processs_input_is_read_from_the_system()
+    /// <summary>The app reads who holds a process's standard input itself, and tells one holder from two: a tool starting may share that input for a moment, and only its single real holder names it.</summary>
+    [Theory]
+    [InlineData("socket")]
+    [InlineData("pipe")]
+    public void The_single_holder_of_a_processs_input_is_read_from_the_system(string over)
     {
         Assert.SkipWhen(!OperatingSystem.IsMacOS(), "the app reads the holder from the system only on macOS");
 
-        using var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/bin/cat") { RedirectStandardInput = true })!;
+        using var controller = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Reporter.Path, ["--input-topology", over])
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+        })!;
 
         try
         {
-            var holder = InputPeer.HolderOfInput(child.Id);
+            var bridge = int.Parse(Line(controller, "bridge "), System.Globalization.CultureInfo.InvariantCulture);
 
-            Assert.NotNull(holder);
-            Assert.Equal(Environment.ProcessId, holder.Pid);
-            Assert.Equal(RunningProgram.Of(holder)?.Path, Environment.ProcessPath);
+            // One holder: the controller alone holds the other end of the child's input, and names it.
+            var one = InputPeer.HolderOfInput(bridge);
+            Assert.NotNull(one);
+            Assert.Equal(controller.Id, one.Pid);
+            Assert.Equal(Reporter.Path, RunningProgram.Of(one)?.Path);
+
+            // Two holders: a second program shares that end while it is held, and no one holder can be named.
+            controller.StandardInput.WriteLine("share");
+            Line(controller, "shared");
+            Assert.Null(InputPeer.HolderOfInput(bridge));
+
+            // One again: once the sharer is gone, the single holder is named once more.
+            controller.StandardInput.WriteLine("unshare");
+            Line(controller, "unshared");
+            Assert.Equal(controller.Id, InputPeer.HolderOfInput(bridge)?.Pid);
+
+            controller.StandardInput.WriteLine("quit");
         }
         finally
         {
-            child.Kill();
-            child.WaitForExit();
+            if (!controller.WaitForExit(5000))
+            {
+                controller.Kill(entireProcessTree: true);
+            }
         }
+    }
+
+    private static string Line(System.Diagnostics.Process process, string starting)
+    {
+        var deadline = System.Diagnostics.Stopwatch.StartNew();
+
+        while (deadline.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            if (process.StandardOutput.ReadLine() is { } line && line.StartsWith(starting, StringComparison.Ordinal))
+            {
+                return line[starting.Length..];
+            }
+        }
+
+        Assert.Fail($"the helper never printed a line starting '{starting}'");
+        return string.Empty;
     }
 
     [Fact]
