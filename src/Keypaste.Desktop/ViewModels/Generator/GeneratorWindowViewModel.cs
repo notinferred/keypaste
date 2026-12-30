@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Keypaste.Core;
+using Keypaste.Core.Browser;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
@@ -64,7 +65,9 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
         Target = use?.Target;
         Place = use?.Place;
         IsAlone = use is null;
-        IsOverApp = use is not { FromCard: true };
+        Page = use?.Page;
+        IsOverApp = use is not { FromCard: true } and not { Page: not null };
+        Generator = new GeneratorViewModel { WhyNot = Page is null ? null : Page.Limits.WhyNot };
         Value = new SecretField(clipboard);
         Start(use, Target is { IsGenerated: true });
         Generator.PropertyChanged += OnOptionsChanged;
@@ -132,7 +135,7 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
     /// <inheritdoc/>
     public bool ChangesByHand => true;
 
-    internal GeneratorViewModel Generator { get; } = new();
+    internal GeneratorViewModel Generator { get; }
 
     internal SecretField Value { get; }
 
@@ -158,15 +161,25 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
     /// <summary>Whether the app asked, so its window waits behind this one.</summary>
     internal bool IsOverApp { get; }
 
+    /// <summary>Whether what is pressed now may have been meant for what the person was in before.</summary>
+    internal bool IsSettling => _generators.IsSettling;
+
+    /// <summary>The page that waits for the value, so the window stands over its browser, or null.</summary>
+    internal PageGenerator? Page { get; }
+
+    /// <summary>The place that lost the window to this one, where nothing was filled, or null.</summary>
+    internal string? Earlier { get; init; }
+
     /// <summary>Gives the keyboard back to whoever asked, once the window has closed.</summary>
     internal Action? Closed { get; init; }
 
     internal bool OffersHistory => _history is not null;
 
-    /// <summary>What the foot says: why there is no value, why it wasn't kept, that it was copied, that applying a passphrase replaces the item's saved rules, or which vault keeps it.</summary>
+    /// <summary>What the foot says: why there is no value, why it wasn't kept, that it was copied, that applying a passphrase replaces the item's saved rules, that a page lost the window to this one, or which vault keeps it.</summary>
     internal string? Note => Problem
         ?? (_copied && _clipboard.Message is { } copied ? string.Join(". ", ((string?[])[copied, _clipboard.Countdown]).OfType<string>()) : null)
         ?? (_replacesRules && Uses && Generator.UseWords ? Strings.ReplacesSavedRules : null)
+        ?? (Earlier is { } earlier ? UseText.NothingFilledOn(earlier) : null)
         ?? (KeptIn is { } vault ? UseText.UsedValuesAreKeptIn(vault) : null);
 
     /// <summary>The vault whose history keeps a value with no place of its own, where several are open.</summary>
@@ -193,7 +206,7 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
         }
 
         _use = null;
-        Place = new GeneratorPlace("alert-triangle", name, why, isMachineName) { Lead = string.Empty };
+        Place = new GeneratorPlace("alert-triangle", name, why, isMachineName) { Lead = string.Empty, IsSite = Page is not null };
         Said = $"{name} {why}";
         OnPropertyChanged(nameof(Uses));
         OnPropertyChanged(nameof(Note));
@@ -283,7 +296,8 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
             return;
         }
 
-        if (_generators.Preferences is { } preferences && Generator.Choices is { } recipe)
+        // A page's rules are its own, so what is changed from them is no choice for the next password.
+        if (Page?.Limits.Start is null && _generators.Preferences is { } preferences && Generator.Choices is { } recipe)
         {
             _lastValid = (_lastValid ?? preferences.Current.Generator ?? GeneratorOptions.Default).WithRecipe(recipe);
         }
@@ -424,6 +438,12 @@ internal sealed partial class GeneratorWindowViewModel : ObservableObject, IReve
         if (!use.Apply(Value))
         {
             LosePlace(use.Place.Name, Strings.PlaceChanged, use.Place.IsMachineName);
+            return;
+        }
+
+        // A page takes the value as it next asks, and says by its end whether it did.
+        if (use.Page is { } page && await page.Ended.ConfigureAwait(true) != PageGeneratorEnd.Given)
+        {
             return;
         }
 

@@ -98,25 +98,6 @@ public sealed class ReleaseTests : IDisposable
         Assert.Equal(1, _given);
     }
 
-    /// <summary>A password held in memory until used is on no line, so stopping it as it is sent writes none either.</summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void One_held_unrecorded_is_checked_as_it_is_sent_and_writes_no_line(bool stops)
-    {
-        var release = new Release(_lifetime, _lifetime.Waiting);
-        release.HeldUnrecorded();
-
-        if (stops)
-        {
-            _lifetime.End();
-        }
-
-        Assert.Equal(stops ? new ReleaseStop(AuditMethod.VaultLocked, "the vault was locked before this was sent", Recorded: false) : null, release.Start());
-        Assert.Throws<InvalidOperationException>(() => release.HandOver());
-        Assert.Empty(_unsent);
-    }
-
     /// <summary>A reply that gives a value and carries no release has no bytes to send; the listener's own tests hold the same for one value, a fill and a code.</summary>
     [Fact]
     public void A_reply_that_gives_a_value_without_a_release_is_never_encoded()

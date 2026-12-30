@@ -32,8 +32,6 @@ public sealed partial class SessionBrowsersTests : IDisposable
     private readonly ApproverFixture _fixture = new();
     private readonly OwnerLog _log;
     private readonly SessionLifetime _lifetime = new("session-one");
-    private AgentSave? _writeRefusal;
-    private Exception? _writeFailure;
     private Action? _duringWrite;
     private (string Vault, string Title)? _shownLogin;
     private Vault _vault;
@@ -1058,9 +1056,7 @@ public sealed partial class SessionBrowsersTests : IDisposable
         _duringWrite = null;
         during?.Invoke();
 
-        return _writeFailure is { } failure ? throw failure
-        : _writeRefusal is { } refusal ? refusal
-        : !ReferenceEquals(asked, _lifetime) || !_lifetime.IsLive ? new AgentSave(AgentSaveOutcome.Locked, "the vault is locked")
+        return !ReferenceEquals(asked, _lifetime) || !_lifetime.IsLive ? new AgentSave(AgentSaveOutcome.Locked, "the vault is locked")
         : _isMerging ? OwnersWrite.Merging(_vault, apply, Swap)
         : OwnersWrite.To(_vault, apply);
     }
@@ -1096,6 +1092,10 @@ public sealed partial class SessionBrowsersTests : IDisposable
             var pairings = new OwnerPairings(BrowserPairings.In(Path.Combine(test._directory, "home")), besides, locked, (_, _, _, _, _) => Task.FromResult(showRefusal), (path, login, _) =>
             {
                 test._shownLogin = (path, login.Title);
+                return Task.FromResult(showRefusal);
+            }, (page, _) =>
+            {
+                test._page = page;
                 return Task.FromResult(showRefusal);
             });
             var browsers = new SessionBrowsers(

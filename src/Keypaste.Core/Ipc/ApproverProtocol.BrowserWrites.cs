@@ -122,9 +122,11 @@ public static partial class ApproverProtocol
             || pattern.Length > LongestPageRule
             || !TryOptionalLength(root, "min_length", out var minimum)
             || !TryOptionalLength(root, "max_length", out var maximum)
-            || !TryOptionalText(root, "settings", BrowserGeneratorSettings.LongestText, out var settings)
-            || !TryOptionalText(root, "used", AttachClient.MaximumLength, out var used)
-            || (settings is not null && used is not null))
+            || !TryOptionalText(root, "window", AttachClient.MaximumLength, out var window)
+            || !TryOptionalBoolean(root, "left", out var left)
+            || !TryOptionalBoolean(root, "opens", out var opens)
+            || (left && window is null)
+            || (opens && window is not null))
         {
             return false;
         }
@@ -135,8 +137,9 @@ public static partial class ApproverProtocol
             MinLength = minimum,
             MaxLength = maximum,
             Pattern = pattern,
-            Settings = settings,
-            Used = used,
+            Window = window,
+            Left = left,
+            Opens = opens,
             Vault = vault,
             Session = session,
         };
@@ -165,14 +168,12 @@ public static partial class ApproverProtocol
                 || !TryString(root, "reason", out var reason)
                 || !TryString(root, "password", out var password)
                 || !TryString(root, "generated", out var generated)
-                || (outcome != BrowserOutcome.Done && (password.Length > 0 || generated.Length > 0))
-                || !TryOptionalLength(root, "bits", out var bits)
-                || !TryOptionalText(root, "limits", BrowserGeneratorSettings.LongestText, out var limits))
+                || (outcome != BrowserOutcome.Done && (password.Length > 0 || generated.Length > 0)))
             {
                 return false;
             }
 
-            reply = new BrowserGenerateReply(outcome, reason) { Password = password, Generated = generated, Bits = (uint?)bits, Limits = limits };
+            reply = new BrowserGenerateReply(outcome, reason) { Password = password, Generated = generated };
             return true;
         }
     }

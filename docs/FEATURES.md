@@ -191,7 +191,7 @@ Extension 1.1.0 is available from the Chrome Web Store, Microsoft Edge Add-ons a
 | A fill gives only the fields the page shows. On the same site you can continue a sign-in within two minutes of each fill. | App 1.0.1 and extension 1.0.3 ([T-59]) |
 | The field icon, shortcut or browser menu can fill the only matching login without showing a list. | Extension 1.1.0 ([T-59]) |
 | An email-only field can use the login's email. A code field leaves out logins known to have no code. | App and extension 1.1.0 ([T-59]) |
-| Try passwords and passphrases in the browser. Only Apply and Copy add them to generator history. | App and extension 1.1.0 ([T-71]) |
+| A new password for a page is made in the app's generator window, and the page gets it only on Apply. | App 1.1.2 and extension 1.2.0 ([T-71]) |
 | An HTTPS sign-in frame on the same site fills like the page. A frame from another site gets only its own logins after approval. Apple's sign-in on iCloud is built in. Remove approvals in Settings › Browser. | App 1.0.1 and extension 1.0.3 ([T-80]) |
 | New logins can save automatically after sign-in or sign-up. Updates still ask. Paired browsers share the sites where you chose Never save on this site. Remove a site in Settings › Browser. | App and extension 1.1.0 ([T-68]) |
 

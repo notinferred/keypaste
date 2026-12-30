@@ -2041,6 +2041,11 @@ A command already started can still finish.</value></data>
   <data name="Characters" xml:space="preserve"><value>Characters</value></data>
   <data name="MoreKinds" xml:space="preserve"><value>More</value></data>
   <data name="PlaceChanged" xml:space="preserve"><value>changed, so nothing was filled.</value></data>
+  <data name="PageLeft" xml:space="preserve"><value>stopped waiting, so nothing was filled.</value></data>
+  <data name="PageUnrecorded" xml:space="preserve"><value>got nothing, since the activity log couldn’t be written.</value></data>
+  <data name="InBrowserValue" xml:space="preserve"><value>in {0}</value></data>
+  <data name="UpdateInBrowserValue" xml:space="preserve"><value>can’t be filled until you update keypaste in {0}.</value></data>
+  <data name="NothingFilledOnValue" xml:space="preserve"><value>Nothing was filled on {0}.</value></data>
   <data name="AnotherDatabase" xml:space="preserve"><value>Another database</value></data>
   <data name="ChooseTheDatabase" xml:space="preserve"><value>Choose the database</value></data>
   <data name="PasteAddress" xml:space="preserve"><value>Paste address</value></data>

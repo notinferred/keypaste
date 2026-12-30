@@ -262,9 +262,10 @@ internal sealed partial class App : Application, IDisposable
             preferences,
             turns,
 
-            // A page's list asks to bring keypaste forward: the window, a locked vault's unlock, or New login in the site's vault.
+            // A page's list asks to bring keypaste forward: the window, a locked vault's unlock, New login in the site's vault, or the generator.
             ShowAskedAsync,
-            ShowLoginAsync);
+            ShowLoginAsync,
+            (page, cancellationToken) => ShowOnUiThreadAsync(() => ShowGenerator(page), cancellationToken));
 #pragma warning restore CA2000
         _session = _vaults.InView.Session;
         _authority = _vaults.InView.Authority;
@@ -326,7 +327,7 @@ internal sealed partial class App : Application, IDisposable
                 activity.Dispose();
                 chords.Dispose();
             };
-        });
+        }, WindowKeyboard);
         _updates = new AppUpdates(UpdaterFor?.Invoke(KeypasteHome.Resolve(home), preferences.Internet), preferences, Clock, UiThread.Post)
         {
             Relaunch = QuitIntoUpdate,
@@ -2333,6 +2334,19 @@ internal sealed partial class App : Application, IDisposable
         return isShown ? null
             : shell.IsCovered ? "keypaste has something else open, which comes first"
             : "the vault no longer holds that login";
+    }
+
+    /// <summary>Opens the generator for a page over its browser, leaving the app's window as it is.</summary>
+    /// <returns>Null once shown, or why not.</returns>
+    private string? ShowGenerator(Core.Browser.PageGenerator page)
+    {
+        if (_shell is not { } shell || _vaults?.Holding(page.VaultPath) is not { Session: { IsUnlocked: true } session })
+        {
+            return "the vault is locked";
+        }
+
+        shell.Generators.OpenFor(page, session, shell.Clipboard);
+        return null;
     }
 
     private void ShowNewLogin(string vault, Core.Browser.NewLoginPage page)

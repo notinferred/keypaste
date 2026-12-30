@@ -1,4 +1,3 @@
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
@@ -87,9 +86,8 @@ public sealed partial class SessionBrowsersTests
     {
         await using var owner = Owner.Start(this);
         await using var link = await PairedLinkAsync(owner);
-        var made = (await link.GenerateAsync(Choose("https://shop.example/"), Token))!;
-        var used = (await link.GenerateAsync(Used("https://shop.example/", made.Generated), Token))!;
-        var draft = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Draft, "dana") with { Generated = used.Generated }, Token);
+        var made = (await MadeAsync(link, "https://shop.example/"))!;
+        var draft = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Draft, "dana") with { Generated = made.Generated }, Token);
 
         var saved = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "dana", made.Password), Token);
 
@@ -825,281 +823,6 @@ public sealed partial class SessionBrowsersTests
     }
 
     [Fact]
-    public async Task A_generated_password_meets_the_page_s_rules_and_is_kept_in_the_generator_history_before_it_leaves()
-    {
-        await using var owner = Owner.Start(this);
-        await using var link = await PairedLinkAsync(owner);
-        var before = _log.Lines().Count;
-
-        var reply = await link.GenerateAsync(Generate("https://shop.example/signup") with { PasswordRules = "required: digit; allowed: lower; maxlength: 12;" }, Token);
-
-        Assert.Equal(BrowserOutcome.Done, reply?.Outcome);
-        Assert.Equal(12, reply!.Password.Length);
-        Assert.All(reply.Password, c => Assert.True(char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c)));
-        Assert.Contains(reply.Password, char.IsAsciiDigit);
-        using var reopened = ClaimedVault.Open(VaultPath, _master);
-        var kept = Assert.Single(reopened.ReadGeneratorHistory());
-        Assert.Equal(reply.Generated, kept.Id);
-        using (var value = reopened.ReadGenerated(kept.Id)!)
-        {
-            Assert.Equal(reply.Password, new string(value.Value));
-        }
-
-        Assert.DoesNotContain(reopened.ReadEntries(), entry => entry.Password == reply.Password);
-        var line = Assert.Single(_log.Lines().Skip(before));
-        Assert.Equal(("generate", "granted", "answered"), Field(line));
-        Assert.Contains("the page's rules", line.GetProperty("reason").GetString(), StringComparison.Ordinal);
-        Assert.DoesNotContain(reply.Password, _log.Text(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task A_password_made_from_the_person_s_choices_is_written_nowhere_until_it_is_used()
-    {
-        await using var owner = Owner.Start(this);
-        await using var link = await PairedLinkAsync(owner);
-        var before = _log.Lines().Count;
-
-        var first = await link.GenerateAsync(Choose("https://shop.example/signup"), Token);
-        var second = await link.GenerateAsync(Choose("https://shop.example/signup") with { PasswordRules = "maxlength: 12; allowed: lower, digit;" }, Token);
-
-        Assert.Equal((BrowserOutcome.Done, 20, null), (first!.Outcome, first.Password.Length, first.Limits is { Length: > 0 } ? first.Limits : null));
-        Assert.Equal((12, "max=12 lower digits"), (second!.Password.Length, second.Limits));
-        Assert.Equal(PasswordStrength.EstimateBits(first.Password), first.Bits);
-        Assert.Empty(_vault.ReadGeneratorHistory());
-        Assert.Equal(before, _log.Lines().Count);
-
-        var used = await link.GenerateAsync(Used("https://shop.example/other-page", second.Generated), Token);
-
-        Assert.Equal((BrowserOutcome.Done, string.Empty), (used!.Outcome, used.Password));
-        using var reopened = ClaimedVault.Open(VaultPath, _master);
-        var kept = Assert.Single(reopened.ReadGeneratorHistory());
-        Assert.Equal((used.Generated, "laptop"), (kept.Id, kept.Browser));
-        using (var value = reopened.ReadGenerated(kept.Id)!)
-        {
-            Assert.Equal(second.Password, new string(value.Value));
-        }
-
-        var line = Assert.Single(_log.Lines().Skip(before));
-        Assert.Equal(("generate", "granted", "answered"), Field(line));
-        Assert.DoesNotContain(second.Password, _log.Text(), StringComparison.Ordinal);
-
-        // The id the history gave names it for a draft login, as one kept at once does.
-        var drafted = await link.SaveLoginAsync(Write("https://shop.example/signup", BrowserWrite.Draft, "dana") with { Generated = used.Generated }, Token);
-        Assert.Equal(BrowserWritten.Drafted, drafted?.Written);
-    }
-
-    [Fact]
-    public async Task A_held_password_is_used_once_and_only_from_its_own_site_and_in_time()
-    {
-        await using var owner = Owner.Start(this);
-        await using var link = await PairedLinkAsync(owner);
-        var held = (await link.GenerateAsync(Choose("https://shop.example/"), Token))!.Generated;
-        var late = (await link.GenerateAsync(Choose("https://shop.example/"), Token))!.Generated;
-
-        Assert.Equal(BrowserOutcome.Refused, (await link.GenerateAsync(Used("https://evil.example/", held), Token))?.Outcome);
-        Assert.Equal(BrowserOutcome.Done, (await link.GenerateAsync(Used("https://shop.example/", held), Token))?.Outcome);
-        Assert.Equal(BrowserOutcome.Refused, (await link.GenerateAsync(Used("https://shop.example/", held), Token))?.Outcome);
-        _fixture.Clock.Advance(OwnerPairings.RecentWindow);
-        Assert.Equal(BrowserOutcome.Refused, (await link.GenerateAsync(Used("https://shop.example/", late), Token))?.Outcome);
-        Assert.Single(_vault.ReadGeneratorHistory());
-    }
-
-    [Fact]
-    public async Task A_held_password_the_vault_could_not_keep_is_still_there_to_use_again_and_a_lock_clears_it()
-    {
-        await using var owner = Owner.Start(this);
-        await using var link = await PairedLinkAsync(owner);
-        var held = (await link.GenerateAsync(Choose("https://shop.example/"), Token))!;
-        var other = (await link.GenerateAsync(Choose("https://shop.example/"), Token))!;
-
-        _writeRefusal = new AgentSave(AgentSaveOutcome.Failed, "the disk is full");
-        var refused = await link.GenerateAsync(Used("https://shop.example/", held.Generated), Token);
-        _writeRefusal = null;
-
-        Assert.Equal((BrowserOutcome.Refused, string.Empty), (refused!.Outcome, refused.Generated));
-        Assert.DoesNotContain(held.Password, refused.Reason, StringComparison.Ordinal);
-        Assert.Equal(BrowserOutcome.Done, (await link.GenerateAsync(Used("https://shop.example/", held.Generated), Token))?.Outcome);
-        Assert.Single(_vault.ReadGeneratorHistory());
-
-        _lifetime.End();
-
-        Assert.Null(owner.Pairings.TakeHeld("laptop", "https://shop.example:443", other.Generated, _fixture.Clock.GetUtcNow()));
-    }
-
-    [Fact]
-    public async Task A_failure_nobody_foresaw_while_a_held_password_is_kept_clears_it()
-    {
-        await using var owner = Owner.Start(this);
-        await using var link = await PairedLinkAsync(owner);
-        var made = (await link.GenerateAsync(Choose("https://shop.example/"), Token))!;
-        var held = owner.Pairings.TakeHeld("laptop", "https://shop.example:443", made.Generated, _fixture.Clock.GetUtcNow())!;
-        owner.Pairings.Hold(held, _fixture.Clock);
-        _writeFailure = new IOException("the disk went away");
-
-        var reply = await link.GenerateAsync(Used("https://shop.example/", made.Generated), Token);
-
-        Assert.NotEqual(BrowserOutcome.Done, reply?.Outcome);
-        Assert.True(held.Value.IsZeroed);
-        Assert.Empty(_vault.ReadGeneratorHistory());
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_password_that_could_not_be_kept_is_not_held_again_once_its_vault_locked_or_its_pairing_went_meanwhile(bool locks)
-    {
-        await using var owner = Owner.Start(this);
-        await using var link = await PairedLinkAsync(owner);
-        var made = (await link.GenerateAsync(Choose("https://shop.example/"), Token))!;
-        var held = owner.Pairings.TakeHeld("laptop", "https://shop.example:443", made.Generated, _fixture.Clock.GetUtcNow())!;
-        owner.Pairings.Hold(held, _fixture.Clock);
-        var removed = false;
-        _duringWrite = () =>
-        {
-            if (locks)
-            {
-                _lifetime.End();
-            }
-            else
-            {
-                removed = owner.Browsers.Remove("laptop").Removed;
-            }
-
-            _writeRefusal = new AgentSave(AgentSaveOutcome.Failed, "the disk is full");
-        };
-
-        await link.GenerateAsync(Used("https://shop.example/", made.Generated), Token);
-
-        Assert.NotEqual(locks, removed);
-        Assert.True(held.Value.IsZeroed);
-    }
-
-    [Fact]
-    public void Held_passwords_are_cleared_as_their_vault_locks_as_newer_ones_come_as_their_pairing_goes_and_by_themselves_in_time()
-    {
-        var clock = _fixture.Clock;
-        var pairings = new OwnerPairings(BrowserPairings.In(Path.GetDirectoryName(VaultPath)!));
-        List<HeldPassword> held = [.. Enumerable.Range(0, OwnerPairings.MostHeld + 1).Select(i => Hold(i % 2 == 0 ? "one" : "two"))];
-
-        Assert.True(held[0].Value.IsZeroed);
-        Assert.False(held[1].Value.IsZeroed);
-
-        pairings.LetGoOf("one");
-        Assert.All(held, one => Assert.Equal(one.Vault == "one", one.Value.IsZeroed));
-
-        // Nothing else asks for one: the time alone clears them, each at its own.
-        clock.Advance(OwnerPairings.RecentWindow / 2);
-        var later = Hold("one");
-        clock.Advance(OwnerPairings.RecentWindow / 2);
-        Assert.All(held, one => Assert.True(one.Value.IsZeroed));
-        Assert.False(later.Value.IsZeroed);
-        clock.Advance(OwnerPairings.RecentWindow / 2);
-        Assert.True(later.Value.IsZeroed);
-
-        var gone = Hold("one");
-        pairings.Forget("another");
-        Assert.False(gone.Value.IsZeroed);
-        pairings.Forget("laptop");
-        Assert.True(gone.Value.IsZeroed);
-
-        HeldPassword Hold(string vault)
-        {
-            // The pairings own it once held; CA2000 cannot see that handoff.
-#pragma warning disable CA2000
-            var one = new HeldPassword("id", "laptop", "https://shop.example", vault, "the page's rules", new SecretBuffer(), clock.GetUtcNow());
-#pragma warning restore CA2000
-            one.Value.Append("held-secret");
-            pairings.Hold(one, clock);
-            return one;
-        }
-    }
-
-    [Fact]
-    public async Task Held_passwords_are_limited_in_rate_and_refused_settings_hold_none()
-    {
-        await using var owner = Owner.Start(this);
-        await using var link = await PairedLinkAsync(owner);
-
-        Assert.Equal(BrowserOutcome.Refused, (await link.GenerateAsync(Choose("https://shop.example/") with { Settings = "password length=20 <b>" }, Token))?.Outcome);
-
-        for (var i = 1; i < OwnerPairings.HeldPerPairing; i++)
-        {
-            Assert.Equal(BrowserOutcome.Done, (await link.GenerateAsync(Choose("https://shop.example/"), Token))?.Outcome);
-        }
-
-        Assert.Equal(BrowserOutcome.Refused, (await link.GenerateAsync(Choose("https://shop.example/"), Token))?.Outcome);
-        Assert.Empty(_vault.ReadGeneratorHistory());
-    }
-
-    [Theory]
-    [InlineData("", "", null, null, 20, "keypaste's default")]
-    [InlineData("", "[a-z0-9]{8,10}", null, null, 10, "the page's pattern")]
-    [InlineData("", "", null, 16, 16, "keypaste's default")]
-    public async Task A_page_without_rules_gets_its_pattern_s_or_keypaste_s_default_held_to_its_lengths(string rules, string pattern, int? minLength, int? maxLength, int length, string source)
-    {
-        await using var owner = Owner.Start(this);
-        await using var link = await PairedLinkAsync(owner);
-        var before = _log.Lines().Count;
-
-        var reply = await link.GenerateAsync(Generate("https://unknown-site.example/") with { PasswordRules = rules, Pattern = pattern, MinLength = minLength, MaxLength = maxLength }, Token);
-
-        Assert.Equal(length, reply?.Password.Length);
-        Assert.Contains(source, Assert.Single(_log.Lines().Skip(before)).GetProperty("reason").GetString(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Rules_no_password_can_meet_generate_nothing_and_keep_nothing()
-    {
-        await using var owner = Owner.Start(this);
-        await using var link = await PairedLinkAsync(owner);
-
-        var reply = await link.GenerateAsync(Generate("https://shop.example/") with { MaxLength = 6 }, Token);
-
-        Assert.Equal(BrowserOutcome.Refused, reply?.Outcome);
-        Assert.Empty(reply!.Password);
-        Assert.Empty(_vault.ReadGeneratorHistory());
-    }
-
-    [Fact]
-    public async Task Generating_is_limited_in_rate_per_pairing_so_a_flood_cannot_push_the_person_s_own_out_of_the_history()
-    {
-        string own;
-        using (var value = new SecretBuffer())
-        {
-            value.Append("the-person-s-own-value");
-            own = _vault.KeepGenerated(value, itemUuid: null);
-            _vault.Save();
-        }
-
-        await using var owner = Owner.Start(this);
-        await using var link = await PairedLinkAsync(owner);
-
-        for (var i = 0; i < OwnerPairings.GenerationsPerPairing; i++)
-        {
-            Assert.Equal(BrowserOutcome.Done, (await link.GenerateAsync(Generate("https://shop.example/"), Token))?.Outcome);
-        }
-
-        var held = await link.GenerateAsync(Generate("https://shop.example/"), Token);
-
-        for (var window = 0; window < 8; window++)
-        {
-            _fixture.Clock.Advance(OwnerPairings.ProposalWindow);
-
-            for (var i = 0; i < OwnerPairings.GenerationsPerPairing; i++)
-            {
-                await link.GenerateAsync(Generate("https://shop.example/"), Token);
-            }
-        }
-
-        Assert.Equal(BrowserOutcome.Refused, held?.Outcome);
-        using var reopened = ClaimedVault.Open(VaultPath, _master);
-        var history = reopened.ReadGeneratorHistory();
-        Assert.Contains(history, value => value.Id == own);
-        Assert.Equal(Vault.BrowserGeneratorHistoryCap, history.Count(value => value.Browser is not null));
-        Assert.All(history.Where(value => value.Id != own), value => Assert.Equal("laptop", value.Browser));
-    }
-
-    [Fact]
     public async Task Undo_is_refused_once_the_login_changed_after_the_browser_s_write_and_changes_nothing()
     {
         var github = AddLogin("web", "GitHub", "dana", "old-s3cret", "https://github.com");
@@ -1124,7 +847,7 @@ public sealed partial class SessionBrowsersTests
     {
         await using var owner = Owner.Start(this);
         await using var link = await PairedLinkAsync(owner);
-        var generated = await link.GenerateAsync(Generate("https://shop.example/signup"), Token);
+        var generated = await MadeAsync(link, "https://shop.example/signup");
         var before = _log.Lines().Count;
 
         var drafted = await link.SaveLoginAsync(Write("https://shop.example/signup", BrowserWrite.Draft, "dana") with { Generated = generated!.Generated }, Token);
@@ -1155,7 +878,7 @@ public sealed partial class SessionBrowsersTests
     {
         await using var owner = Owner.Start(this);
         await using var link = await PairedLinkAsync(owner);
-        var generated = await link.GenerateAsync(Generate("https://shop.example/signup"), Token);
+        var generated = await MadeAsync(link, "https://shop.example/signup");
         var drafted = await link.SaveLoginAsync(Write("https://shop.example/signup", BrowserWrite.Draft, string.Empty) with { Generated = generated!.Generated }, Token);
 
         var saved = await link.SaveLoginAsync(Write("https://shop.example/welcome", BrowserWrite.Save, "dana@shop", generated.Password), Token);
@@ -1173,7 +896,7 @@ public sealed partial class SessionBrowsersTests
     {
         await using var owner = Owner.Start(this);
         await using var link = await PairedLinkAsync(owner);
-        var generated = await link.GenerateAsync(Generate("https://shop.example/signup"), Token);
+        var generated = await MadeAsync(link, "https://shop.example/signup");
 
         var otherSite = await link.SaveLoginAsync(Write("https://evil.example/", BrowserWrite.Draft, "dana") with { Generated = generated!.Generated }, Token);
         var made = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Draft, "dana") with { Generated = "0123456789abcdef0123456789abcdef" }, Token);
@@ -1337,7 +1060,7 @@ public sealed partial class SessionBrowsersTests
         _fixture.Channel.AnswerLoginChoice = _ => new LoginChoiceAnswer(ApprovalAnswer.ApprovedOnce, LoginChoiceAction.SaveNew, null);
         await using var owner = Owner.Start(this);
         await using var link = await PairedLinkAsync(owner);
-        var generated = write == BrowserWrite.Draft ? (await link.GenerateAsync(Generate("https://shop.example/"), Token))!.Generated : string.Empty;
+        var generated = write == BrowserWrite.Draft ? (await MadeAsync(link, "https://shop.example/"))!.Generated : string.Empty;
         var before = _log.Lines().Count;
 
         var reply = await link.SaveLoginAsync(
@@ -1365,7 +1088,7 @@ public sealed partial class SessionBrowsersTests
         var shop = AddLogin("web", "Shop", "dana", "kept", "https://shop.example");
         await using var owner = Owner.Start(this);
         await using var link = await PairedLinkAsync(owner);
-        var generated = write == BrowserWrite.Draft ? (await link.GenerateAsync(Generate("https://shop.example/"), Token))!.Generated : string.Empty;
+        var generated = write == BrowserWrite.Draft ? (await MadeAsync(link, "https://shop.example/"))!.Generated : string.Empty;
 
         var reply = await link.SaveLoginAsync(Write("https://shop.example/", write, username, password) with { Uuid = write == BrowserWrite.Update ? shop : string.Empty, Generated = generated }, Token);
 
@@ -1393,24 +1116,6 @@ public sealed partial class SessionBrowsersTests
         Assert.Equal(BrowserOutcome.Done, (await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Save, "sam", "\U0001F600"), Token))?.Outcome);
     }
 
-    /// <summary>The page's rules here make about half of what the generator gives hold <c>%word%</c>, which keypaste refuses to save.</summary>
-    [Theory]
-    [InlineData(null)]
-    [InlineData("password length=40 lower symbols")]
-    public async Task A_password_made_for_a_page_is_never_one_keypaste_refuses_to_save(string? settings)
-    {
-        await using var owner = Owner.Start(this);
-        await using var link = await PairedLinkAsync(owner);
-
-        for (var made = 0; made < OwnerPairings.GenerationsPerPairing; made++)
-        {
-            var reply = await link.GenerateAsync(Generate("https://shop.example/") with { Settings = settings, PasswordRules = "minlength: 40; maxlength: 40; required: lower; required: [%];" }, Token);
-
-            Assert.Equal((BrowserOutcome.Done, 40), (reply?.Outcome, reply?.Password.Length));
-            Assert.False(KeePassPlaceholders.StandsForAnotherValue(reply!.Password));
-        }
-    }
-
     public static TheoryData<BrowserWrite, string, string?> PagesWithNoWebAddress()
     {
         TheoryData<BrowserWrite, string, string?> rows = [];
@@ -1435,7 +1140,7 @@ public sealed partial class SessionBrowsersTests
         _fixture.Channel.AnswerLoginChoice = _ => new LoginChoiceAnswer(ApprovalAnswer.ApprovedOnce, LoginChoiceAction.SaveNew, null);
         await using var owner = Owner.Start(this);
         await using var link = await PairedLinkAsync(owner);
-        var generated = write == BrowserWrite.Draft ? (await link.GenerateAsync(Generate("https://shop.example/"), Token))!.Generated : string.Empty;
+        var generated = write == BrowserWrite.Draft ? (await MadeAsync(link, "https://shop.example/"))!.Generated : string.Empty;
 
         var reply = await link.SaveLoginAsync(
             Write(page, write, "sam", write == BrowserWrite.Draft ? string.Empty : "pw") with { SubmitUrl = form, Uuid = write == BrowserWrite.Update ? shop : string.Empty, Generated = generated },
@@ -1805,7 +1510,7 @@ public sealed partial class SessionBrowsersTests
     /// <summary>Keeps a draft login on shop.example with a password keypaste generated for it.</summary>
     private async Task<(string Uuid, string Password)> DraftAsync(BrowserLink link, string username)
     {
-        var made = (await link.GenerateAsync(Generate("https://shop.example/"), Token))!;
+        var made = (await MadeAsync(link, "https://shop.example/"))!;
         var draft = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Draft, username) with { Generated = made.Generated }, Token);
         Assert.Equal(BrowserOutcome.Done, draft?.Outcome);
         return (draft!.Uuid, made.Password);
@@ -1825,12 +1530,6 @@ public sealed partial class SessionBrowsersTests
         Assert.True(_vault.SetFields(new EntryName(string.Empty, "Shop"), [new FieldWrite("HOST", host)]));
         _vault.Save();
     }
-
-    private BrowserGenerateRequest Choose(string url) => Generate(url) with { Settings = "password length=20 upper lower digits symbols" };
-
-    private BrowserGenerateRequest Used(string url, string id) => Generate(url) with { Used = id };
-
-    private BrowserGenerateRequest Generate(string url) => new("laptop", _key, url) { Vault = VaultPath, Session = "session-one" };
 
     private BrowserCodeRequest Code(string url, string item) => new("laptop", _key, url, item) { Vault = VaultPath, Session = "session-one" };
 }

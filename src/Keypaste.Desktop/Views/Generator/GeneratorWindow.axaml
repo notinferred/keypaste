@@ -38,7 +38,7 @@
             <Grid ColumnDefinitions="Auto,Auto,Auto,*" DataContext="{Binding Place}" x:DataType="vm:GeneratorPlace">
               <ctl:KpIcon Icon="{Binding Icon}" />
               <TextBlock Grid.Column="1" Text="{Binding Lead}" />
-              <TextBlock Grid.Column="2" Name="GeneratorPlaceName" Classes="name" Classes.mono="{Binding IsMachineName}" Text="{Binding Name}" ToolTip.Tip="{Binding Name}" />
+              <TextBlock Grid.Column="2" Name="GeneratorPlaceName" Classes="name" Classes.mono="{Binding IsMachineName}" Classes.site="{Binding IsSite}" Text="{Binding Name}" ToolTip.Tip="{Binding Name}" />
               <TextBlock Grid.Column="3" Name="GeneratorPlaceDetail" Classes="detail" Text="{Binding Detail}" ToolTip.Tip="{Binding Detail}" />
             </Grid>
           </Border>

@@ -286,6 +286,21 @@ public sealed class CardFrameTests
         }
     });
 
+    [Fact]
+    public Task A_long_site_on_the_sign_in_frame_card_wraps_and_shows_whole() => HeadlessSession.On(() =>
+    {
+        const string site = "accounts.google.com.signin.oauth.identifier.continue.session.evil.example";
+        var window = Shown(new FrameTrustWindow(new FrameTrustViewModel(Frame() with { Frame = site, Top = site })));
+
+        foreach (var name in (string[])["FrameText", "TopText"])
+        {
+            var lines = window.FindControl<TextBlock>(name)!.TextLayout.TextLines;
+            Assert.Equal(site, string.Concat(lines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString())));
+        }
+
+        window.Close();
+    });
+
     /// <summary>A headline longer than 48 characters is cut to 47 and an ellipsis, so no name a requester gives moves the answers (THREATS T-2); a terminal's card alone wraps its item, to three lines.</summary>
     [Fact]
     public Task A_headline_past_48_characters_is_cut_to_48() => HeadlessSession.On(() =>

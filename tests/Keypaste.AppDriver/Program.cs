@@ -7,6 +7,7 @@ using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
@@ -15,6 +16,7 @@ using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Security;
@@ -133,6 +135,17 @@ internal static class Program
     {
         NetworkWatch.StartFromEnvironment();
         IcuFallback.Apply();
+
+        // A browser starts its host with the extension's address; neither part touches a vault or a home.
+        if (args is [var caller, ..] && caller.StartsWith("chrome-extension://", StringComparison.Ordinal))
+        {
+            return await ShownGenerator.PressAsync().ConfigureAwait(false);
+        }
+
+        if (args is ["generator-window"])
+        {
+            return ShownGenerator.Run();
+        }
 
         var home = Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable);
 
@@ -967,6 +980,8 @@ internal sealed class Driver(string home)
 #pragma warning disable CA2000
         var session = new AppVaultSession(KeyDerivationPolicy.Production, TimeProvider.System, AppVaultSession.MaximumIdleTimeout, home);
         var context = SynchronizationContext.Current;
+        using var countdown = new ClipboardCountdown(NoClipboard.Instance, TimeProvider.System);
+        var generators = new Generators();
         using var authority = new AppAuthority(
             session,
             Environment.GetEnvironmentVariable(ApproverEndpoint.EnvironmentVariable),
@@ -978,7 +993,16 @@ internal sealed class Driver(string home)
                 Console.Out.WriteLine("locked");
             })),
             PromptScreen.Unexpected,
-            screen: screen?.Shared);
+            screen: screen?.Shared,
+            pairings: new OwnerPairings(BrowserPairings.In(home), generate: (page, _) =>
+            {
+                Post(context, () =>
+                {
+                    generators.OpenFor(page, session, countdown);
+                    Console.Out.WriteLine($"generator browser={page.Browser} site={page.Site}");
+                });
+                return Task.FromResult<string?>(null);
+            }));
 #pragma warning restore CA2000
         using var agents = new AgentsScreen(authority, home);
         session.Merged += (_, merged) => Console.Out.WriteLine(Merged(session, merged));
@@ -1063,6 +1087,11 @@ internal sealed class Driver(string home)
 
                 case ["unpair", ..]:
                     Unpair(authority, command["unpair ".Length..]);
+                    break;
+
+                case ["apply"]:
+                    await (generators.Shown?.UseCommand.ExecuteAsync(null) ?? Task.CompletedTask).ConfigureAwait(true);
+                    Console.Out.WriteLine(generators.Shown is null ? "applied" : "not applied");
                     break;
 
                 case ["frames"]:

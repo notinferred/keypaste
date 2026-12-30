@@ -4907,7 +4907,7 @@ public sealed class Vault : IDisposable
     /// <param name="value">The value.</param>
     /// <param name="pairing">The browser pairing it was generated for.</param>
     /// <returns>The kept value's id.</returns>
-    internal string KeepGeneratedForBrowser(SecretBuffer value, string pairing)
+    public string KeepGeneratedForBrowser(SecretBuffer value, string pairing)
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(pairing);

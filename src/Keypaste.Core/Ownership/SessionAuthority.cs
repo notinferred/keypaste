@@ -2000,7 +2000,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             (browsers, browser, token) => browsers.GenerateAsync(request, browser, connectionId, token),
             static (outcome, reason) => new BrowserGenerateReply(outcome, reason),
             cancellationToken,
-            new BrowserWait(BrowserAct.Generate, request.Pairing, request.Url)).ConfigureAwait(false);
+            request.Window is null ? new BrowserWait(BrowserAct.Generate, request.Pairing, request.Url) : null).ConfigureAwait(false);
 
         return reply.Outcome == BrowserOutcome.Done ? reply : reply with { Password = string.Empty, Generated = string.Empty };
     }

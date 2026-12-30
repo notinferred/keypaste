@@ -470,6 +470,23 @@ jobs:
         shell: bash
         run: bash scripts/verify-browser-fill.sh --branded
 
+      # Only a real screen can say whether the generator takes the keyboard from a browser and gives it back.
+      - name: Bring the generator's window over a browser, and give the page its keyboard back
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd extension && npx playwright install chromium)
+          chromium="$(cd extension && node -p 'require("@playwright/test").chromium.executablePath()')"
+          driver=artifacts/bin/Keypaste.AppDriver/release/Keypaste.AppDriver
+          if [ "$RUNNER_OS" = Linux ]; then
+            bash scripts/apt-install.sh --no-install-recommends xvfb openbox
+            xvfb-run -a bash -c 'openbox & sleep 1; exec node scripts/check-generator-window.js "$@"' check "$driver" "$chromium"
+          else
+            if [ "$RUNNER_OS" = Windows ]; then driver="$driver.exe"; fi
+            node scripts/check-generator-window.js "$driver" "$chromium"
+          fi
+
   # The repeated tests at four times their counts, too long for every run.
   scaled-tests:
     name: scaled-tests (${{ matrix.os }})

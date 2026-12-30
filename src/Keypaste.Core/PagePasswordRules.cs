@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
 namespace Keypaste.Core;
@@ -21,149 +22,26 @@ namespace Keypaste.Core;
 /// </remarks>
 public static class PagePasswordRules
 {
-    /// <summary>The recipe for a page's password field.</summary>
+    /// <summary>What a page's password field takes.</summary>
     /// <param name="host">The page's host, from the tab's address.</param>
     /// <param name="passwordRules">The field's <c>passwordrules</c>, or empty.</param>
     /// <param name="minLength">The field's <c>minlength</c>, or null.</param>
     /// <param name="maxLength">The field's <c>maxlength</c>, or null.</param>
     /// <param name="pattern">The field's <c>pattern</c>, or empty.</param>
-    /// <param name="recipe">The recipe.</param>
-    /// <param name="source">Where its rules came from, in words a log line completes, such as <c>the page's rules</c>.</param>
-    /// <param name="error">Why no password can meet them, or empty.</param>
-    /// <returns>Whether a recipe meets them.</returns>
-    public static bool TryRecipe(
+    /// <param name="limits">What it takes.</param>
+    /// <param name="error">Why no password can meet its rules, or empty.</param>
+    /// <returns>Whether a password meets them.</returns>
+    public static bool TryRead(
         string host,
         string passwordRules,
         int? minLength,
         int? maxLength,
         string pattern,
-        out PasswordRecipe recipe,
-        out string source,
-        out string error) =>
-        TryRead(host, passwordRules, minLength, maxLength, pattern, out recipe, out _, out source, out error);
-
-    /// <summary>The recipe for a page's password field with what the person chose in the browser's popup, held to what the site takes.</summary>
-    /// <param name="host">The page's host, from the tab's address.</param>
-    /// <param name="passwordRules">The field's <c>passwordrules</c>, or empty.</param>
-    /// <param name="minLength">The field's <c>minlength</c>, or null.</param>
-    /// <param name="maxLength">The field's <c>maxlength</c>, or null.</param>
-    /// <param name="pattern">The field's <c>pattern</c>, or empty.</param>
-    /// <param name="settings">What the person chose.</param>
-    /// <param name="recipe">The recipe.</param>
-    /// <param name="limits">What the site takes, such as <c>min=8 max=16 upper lower digits</c>, or empty when it states nothing.</param>
-    /// <param name="source">Where the site's rules came from, in words a log line completes.</param>
-    /// <param name="error">Why nothing can meet both, or empty.</param>
-    /// <returns>Whether a recipe meets both.</returns>
-    public static bool TryRecipe(
-        string host,
-        string passwordRules,
-        int? minLength,
-        int? maxLength,
-        string pattern,
-        BrowserGeneratorSettings settings,
-        out SecretRecipe recipe,
-        out string limits,
-        out string source,
+        [NotNullWhen(true)] out PagePasswordLimits? limits,
         out string error)
     {
-        ArgumentNullException.ThrowIfNull(settings);
-
-        recipe = default;
-        limits = string.Empty;
-
-        if (!TryRead(host, passwordRules, minLength, maxLength, pattern, out var site, out var rules, out source, out error))
-        {
-            return false;
-        }
-
-        limits = rules is null ? string.Empty : Limits(site, rules);
-
-        if (settings.Words is { } words)
-        {
-            recipe = SecretRecipe.For(words);
-            return words.TryValidate(out error) && (rules is null || Takes(words, rules, out error));
-        }
-
-        var chosen = Chosen(site, rules, settings.Characters);
-        recipe = SecretRecipe.For(chosen);
-        return chosen.TryValidate(out error);
-    }
-
-    // The person's kinds among those the site takes, with any kind back that a rule of the site can't be met without.
-    private static PasswordRecipe Chosen(PasswordRecipe site, PasswordRules? rules, PasswordRecipe asked)
-    {
-        var alphabet = site.Alphabet & asked.Alphabet;
-
-        foreach (var rule in rules?.Required ?? [])
-        {
-            var meets = PasswordGenerator.Classes.Where(single => (site.Alphabet & single) != 0
-                && site.Characters(single) is { Length: > 0 } characters
-                && characters.All(c => rule.Contains(c, StringComparison.Ordinal))).ToList();
-
-            if (meets.Count > 0 && !meets.Any(single => (alphabet & single) != 0))
-            {
-                alphabet |= meets[0];
-            }
-        }
-
-        var shortest = Math.Max(rules?.MinimumLength ?? 0, PasswordGenerator.MinimumLength);
-        var longest = Math.Min(rules?.MaximumLength ?? PasswordGenerator.MaximumLength, PasswordGenerator.MaximumLength);
-
-        return site with
-        {
-            Length = Math.Clamp(asked.Length, shortest, longest),
-            Alphabet = alphabet,
-            SymbolSet = (alphabet & PasswordAlphabet.Symbols) != 0 ? site.SymbolSet : null,
-            ExcludeLookalikes = asked.ExcludeLookalikes,
-        };
-    }
-
-    // A passphrase is drawn whole, so the site must take the longest one its settings can make and every character any of them can hold.
-    private static bool Takes(PassphraseRecipe words, PasswordRules rules, out string error)
-    {
-        var longest = (words.WordCount * WordList.LongestWord) + words.WordCount - 1 + (words.AddNumber ? 1 : 0);
-        var shortest = (words.WordCount * WordList.ShortestWord) + words.WordCount - 1;
-        var lower = PasswordGenerator.SourceOf(PasswordAlphabet.Lowercase);
-        var upper = PasswordGenerator.SourceOf(PasswordAlphabet.Uppercase);
-        var digits = PasswordGenerator.SourceOf(PasswordAlphabet.Digits);
-        var holds = WordList.Characters + words.Separator + (words.Capitalize ? upper : string.Empty) + (words.AddNumber ? digits : string.Empty);
-
-        // Every passphrase holds each of these: some lower-case letter, its separator, and a capital or a digit where asked for.
-        bool Meets(string rule) => rule.Contains(words.Separator, StringComparison.Ordinal)
-            || lower.All(c => rule.Contains(c, StringComparison.Ordinal))
-            || (words.Capitalize && upper.All(c => rule.Contains(c, StringComparison.Ordinal)))
-            || (words.AddNumber && digits.All(c => rule.Contains(c, StringComparison.Ordinal)));
-
-        error = longest > (rules.MaximumLength ?? int.MaxValue) || shortest < (rules.MinimumLength ?? 0) || rules.MaximumRepeating is not null || rules.MaximumSequential is not null
-            || !holds.All(c => rules.Allowed.Contains(c, StringComparison.Ordinal)) || !rules.Required.All(Meets)
-                ? "a passphrase the site takes"
-                : string.Empty;
-        return error.Length == 0;
-    }
-
-    private static string Limits(PasswordRecipe site, PasswordRules rules)
-    {
-        List<string> said = [];
-
-        if (rules.MinimumLength is { } shortest)
-        {
-            said.Add(string.Create(CultureInfo.InvariantCulture, $"min={shortest}"));
-        }
-
-        if (rules.MaximumLength is { } longest)
-        {
-            said.Add(string.Create(CultureInfo.InvariantCulture, $"max={longest}"));
-        }
-
-        foreach (var (single, name) in new[] { (PasswordAlphabet.Uppercase, "upper"), (PasswordAlphabet.Lowercase, "lower"), (PasswordAlphabet.Digits, "digits"), (PasswordAlphabet.Symbols, "symbols") })
-        {
-            if ((site.Alphabet & single) != 0)
-            {
-                said.Add(name);
-            }
-        }
-
-        return string.Join(' ', said);
+        limits = TryRead(host, passwordRules, minLength, maxLength, pattern, out var recipe, out var rules, out error) ? new PagePasswordLimits(recipe, rules) : null;
+        return limits is not null;
     }
 
     private static bool TryRead(
@@ -174,7 +52,6 @@ public static class PagePasswordRules
         string pattern,
         out PasswordRecipe recipe,
         out PasswordRules? parsed,
-        out string source,
         out string error)
     {
         ArgumentNullException.ThrowIfNull(host);
@@ -184,6 +61,7 @@ public static class PagePasswordRules
         recipe = default;
         parsed = null;
         string? rules;
+        string source;
 
         if (passwordRules.Trim().Length > 0)
         {
@@ -259,7 +137,7 @@ public static class PagePasswordRules
     /// A class may hold <c>a-z</c>, <c>A-Z</c>, <c>0-9</c>, printable ASCII listed one by one, <c>\d</c>, <c>\w</c> and <c>\s</c>-free
     /// shorthands <c>.</c> and <c>\S</c>; a negated class, an alternation or a group of any other kind is not read.
     /// </remarks>
-    public static bool TryConvertPattern(string pattern, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? rules)
+    public static bool TryConvertPattern(string pattern, [NotNullWhen(true)] out string? rules)
     {
         ArgumentNullException.ThrowIfNull(pattern);
 

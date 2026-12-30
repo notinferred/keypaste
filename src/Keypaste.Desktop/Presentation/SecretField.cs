@@ -80,8 +80,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
             return;
         }
 
-        _buffer.Clear();
-        PasswordGenerator.Append(recipe, _buffer);
+        PasswordGenerator.Make(recipe, _buffer);
         Note = string.Empty;
         IsGenerated = true;
         Changed(historyIds: new HashSet<string>(StringComparer.Ordinal), wordBits: recipe.Kind == SecretRecipeKind.Words ? (uint)recipe.Bits : null);

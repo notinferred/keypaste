@@ -189,7 +189,7 @@ internal static class Program
                 "get-logins" => ("get-logins", Page([])),
                 "pick" => ("get-login", Page(new JsonObject { ["uuid"] = listed ?? string.Empty })),
                 "totp" => ("get-totp", Page(new JsonObject { ["uuid"] = listed ?? string.Empty })),
-                "generate" => ("generate-password", Page(parts is [_, var rules, ..] ? new JsonObject { ["passwordrules"] = rules } : [])),
+                "generate" => ("generate-password", Page(parts is [_, var rules, ..] ? new JsonObject { ["settings"] = "window", ["passwordrules"] = rules } : new JsonObject { ["settings"] = "window" })),
                 "draft" => ("keep-draft", Page(new JsonObject { ["login"] = parts.ElementAtOrDefault(1) ?? string.Empty, ["generated"] = generated ?? string.Empty })),
                 "save" or "update" or "choose" => ("set-login", Page(new JsonObject
                 {
@@ -208,6 +208,13 @@ internal static class Program
             if (verb == "get-logins" && answer.Message?["entries"] is JsonArray { Count: > 0 } entries)
             {
                 listed = (string?)entries[0]?["uuid"];
+            }
+
+            // The person applies a password in keypaste's own window, and the page asks until they have.
+            while (action == "generate-password" && (string?)answer.Message?["window"] is { } window)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(400), cancellationToken).ConfigureAwait(false);
+                answer = await client.RequestAsync(action, Page(new JsonObject { ["window"] = window }), cancellationToken).ConfigureAwait(false);
             }
 
             if (action == "generate-password" && (string?)answer.Message?["generated"] is { } kept)

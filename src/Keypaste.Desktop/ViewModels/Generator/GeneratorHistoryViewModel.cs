@@ -36,8 +36,9 @@ internal sealed partial class GeneratorHistoryViewModel : ObservableObject
     /// <param name="value">The value.</param>
     /// <param name="itemUuid">The item it was generated for, or null.</param>
     /// <param name="field">The item's custom field it was generated for, or null for its password.</param>
+    /// <param name="pairing">The browser pairing whose page it was generated for, or null.</param>
     /// <remarks>Copy the value before the save leaves this thread, since closing the popover clears it.</remarks>
-    internal static async Task<string?> KeepAsync(AppVaultSession session, SecretField value, string? itemUuid, string? field = null)
+    internal static async Task<string?> KeepAsync(AppVaultSession session, SecretField value, string? itemUuid, string? field = null, string? pairing = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(value);
@@ -61,7 +62,7 @@ internal sealed partial class GeneratorHistoryViewModel : ObservableObject
 
         using SecretBuffer copy = new();
         copy.Append(value.Compose());
-        var kept = await session.WriteAsync(vault => vault.KeepGenerated(copy, itemUuid, field), _ => true).ConfigureAwait(true);
+        var kept = await session.WriteAsync(vault => pairing is null ? vault.KeepGenerated(copy, itemUuid, field) : vault.KeepGeneratedForBrowser(copy, pairing), _ => true).ConfigureAwait(true);
         if (kept.Outcome != WriteOutcome.Saved || kept.Value is not { } id)
         {
             return kept.Problem("generate it again") ?? Strings.GeneratedValueNotKept;

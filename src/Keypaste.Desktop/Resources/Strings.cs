@@ -789,6 +789,7 @@ public static class Strings
     public static string ImportedKeysValue => Manager.GetString("ImportedKeysValue", CultureInfo.CurrentUICulture)!;
     public static string ImportedKeysValueOne => Manager.GetString("ImportedKeysValueOne", CultureInfo.CurrentUICulture)!;
     public static string InAnAddressCharactersAreEncoded => Manager.GetString("InAnAddressCharactersAreEncoded", CultureInfo.CurrentUICulture)!;
+    public static string InBrowserValue => Manager.GetString("InBrowserValue", CultureInfo.CurrentUICulture)!;
     public static string InDays => Manager.GetString("InDays", CultureInfo.CurrentUICulture)!;
     public static string InEnvironmentValue => Manager.GetString("InEnvironmentValue", CultureInfo.CurrentUICulture)!;
     public static string InFolderValue => Manager.GetString("InFolderValue", CultureInfo.CurrentUICulture)!;
@@ -1178,6 +1179,7 @@ public static class Strings
     public static string NotTicked => Manager.GetString("NotTicked", CultureInfo.CurrentUICulture)!;
     public static string NotUsable => Manager.GetString("NotUsable", CultureInfo.CurrentUICulture)!;
     public static string Notes => Manager.GetString("Notes", CultureInfo.CurrentUICulture)!;
+    public static string NothingFilledOnValue => Manager.GetString("NothingFilledOnValue", CultureInfo.CurrentUICulture)!;
     public static string NothingHasAskedKeypasteForAValueYet => Manager.GetString("NothingHasAskedKeypasteForAValueYet", CultureInfo.CurrentUICulture)!;
     public static string NothingInEnvironment => Manager.GetString("NothingInEnvironment", CultureInfo.CurrentUICulture)!;
     public static string NothingInThisLogMatchesThisFilter => Manager.GetString("NothingInThisLogMatchesThisFilter", CultureInfo.CurrentUICulture)!;
@@ -1268,6 +1270,8 @@ public static class Strings
     public static string OtherOptionsOne => Manager.GetString("OtherOptionsOne", CultureInfo.CurrentUICulture)!;
     public static string OtherPlace => Manager.GetString("OtherPlace", CultureInfo.CurrentUICulture)!;
     public static string OverridesEnvValue => Manager.GetString("OverridesEnvValue", CultureInfo.CurrentUICulture)!;
+    public static string PageLeft => Manager.GetString("PageLeft", CultureInfo.CurrentUICulture)!;
+    public static string PageUnrecorded => Manager.GetString("PageUnrecorded", CultureInfo.CurrentUICulture)!;
     public static string PairInTheExtension => Manager.GetString("PairInTheExtension", CultureInfo.CurrentUICulture)!;
     public static string PairedBrowsers => Manager.GetString("PairedBrowsers", CultureInfo.CurrentUICulture)!;
     public static string PartlyTicked => Manager.GetString("PartlyTicked", CultureInfo.CurrentUICulture)!;
@@ -1897,6 +1901,7 @@ public static class Strings
     public static string UpdateEllipsis => Manager.GetString("UpdateEllipsis", CultureInfo.CurrentUICulture)!;
     public static string UpdateExtensionAtValue => Manager.GetString("UpdateExtensionAtValue", CultureInfo.CurrentUICulture)!;
     public static string UpdateFirefoxExtension => Manager.GetString("UpdateFirefoxExtension", CultureInfo.CurrentUICulture)!;
+    public static string UpdateInBrowserValue => Manager.GetString("UpdateInBrowserValue", CultureInfo.CurrentUICulture)!;
     public static string UpdateKeypasteOnYourOtherDevicesFirst => Manager.GetString("UpdateKeypasteOnYourOtherDevicesFirst", CultureInfo.CurrentUICulture)!;
     public static string UpdateKeypasteToChangeWhatIsHidden => Manager.GetString("UpdateKeypasteToChangeWhatIsHidden", CultureInfo.CurrentUICulture)!;
     public static string UpdateLogin => Manager.GetString("UpdateLogin", CultureInfo.CurrentUICulture)!;
