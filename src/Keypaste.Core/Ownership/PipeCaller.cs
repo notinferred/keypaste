@@ -12,14 +12,26 @@ namespace Keypaste.Core.Ownership;
 /// </remarks>
 /// <param name="Caller">The program on the connection.</param>
 /// <param name="IsKeypaste">Whether it runs keypaste's own code.</param>
-/// <param name="Found">On macOS, the AI tool found at its input, or null.</param>
+/// <param name="Found">On macOS, the one AI tool found at its input, or null while none has been found.</param>
 internal sealed record PipeCaller(AuditCaller Caller, bool IsKeypaste, InputPeer? Found) : IPipeCaller
 {
     private static readonly AsyncLocal<AuditCaller?> _current = new();
 
-    bool IPipeCaller.HasAsker => Caller.Asker is not null;
+    /// <summary>The connection's peer, kept so the tool at a keypaste bridge's input can be looked for again on macOS while none has been found.</summary>
+    internal PipePeer? Bridge { get; init; }
 
-    IPipeCaller IPipeCaller.Through(AttachRequest request) => this with { Caller = Through(Caller, IsKeypaste, request, Found) };
+    // On macOS a tool found is kept, so a later look never swaps in another; while none is found (two held the input for a moment as the
+    // tool started, say) the empty asker must not pass for one, or the connection would stay unknown for life.
+    bool IPipeCaller.AskerFound => OperatingSystem.IsMacOS() ? Found is not null : Caller.Asker is not null;
+
+    IPipeCaller IPipeCaller.Through(AttachRequest request)
+    {
+        var found = OperatingSystem.IsMacOS() && Found is null && IsKeypaste && request.Client is not null && Bridge is { } bridge
+            ? MacAsker(bridge)
+            : Found;
+
+        return this with { Caller = Through(Caller, IsKeypaste, request, found), Found = found };
+    }
 
     void IPipeCaller.SetCurrent() => Current = Caller;
 
@@ -47,7 +59,7 @@ internal sealed record PipeCaller(AuditCaller Caller, bool IsKeypaste, InputPeer
     {
         var peer = PipePeer.Of(pipe);
         var isKeypaste = KeypasteBinaries.ForThisProcess.Runs(peer);
-        return new PipeCaller(Signed(peer.Pid, peer.Path, peer.Token, CodeSignatures.System), isKeypaste, isKeypaste ? MacAsker(peer) : null);
+        return new PipeCaller(Signed(peer.Pid, peer.Path, peer.Token, CodeSignatures.System), isKeypaste, isKeypaste ? MacAsker(peer) : null) { Bridge = peer };
     }
 
     /// <summary>The caller with the AI tool that asks through it, once it attaches as a bridge.</summary>

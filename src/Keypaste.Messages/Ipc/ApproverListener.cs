@@ -243,8 +243,8 @@ public sealed class ApproverListener : IDisposable
                 {
                     hearsPlaces = ApproverProtocol.HearsPlaces(frame);
 
-                    // A bridge attaches before each request, so the tool is checked again only once another program is at its input.
-                    if (ApproverProtocol.TryDecode(frame, out AttachRequest? attach) && (!caller.HasAsker || attach.Client is null || attach.Asker != asker))
+                    // A bridge attaches before each request, so the tool is looked for again only until one is found, when another program is at its input, or when it names a different one.
+                    if (ApproverProtocol.TryDecode(frame, out AttachRequest? attach) && (!caller.AskerFound || attach.Client is null || attach.Asker != asker))
                     {
                         asker = attach.Asker;
                         caller = await Task.Run(() => caller.Through(attach), cancellationToken).ConfigureAwait(false);
