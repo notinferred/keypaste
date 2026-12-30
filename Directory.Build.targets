@@ -4,7 +4,8 @@
        It runs before any other target, so it sees only the references a project declares. -->
   <PropertyGroup>
     <KeypasteReferences Condition="'$(MSBuildProjectName)' == 'Keypaste.Infrastructure'">-</KeypasteReferences>
-    <KeypasteReferences Condition="'$(MSBuildProjectName)' == 'Keypaste.Core'">KeePassLib;Keypaste.Infrastructure</KeypasteReferences>
+    <KeypasteReferences Condition="'$(MSBuildProjectName)' == 'Keypaste.Local'">Keypaste.Infrastructure</KeypasteReferences>
+    <KeypasteReferences Condition="'$(MSBuildProjectName)' == 'Keypaste.Core'">KeePassLib;Keypaste.Infrastructure;Keypaste.Local</KeypasteReferences>
     <KeypasteReferences Condition="'$(MSBuildProjectName)' == 'Keypaste.Desktop'">Keypaste.Core</KeypasteReferences>
     <KeypasteReferences Condition="'$(MSBuildProjectName)' == 'Keypaste.Mcp'">Keypaste.Core</KeypasteReferences>
     <KeypasteReferences Condition="'$(MSBuildProjectName)' == 'Keypaste.Browser'">Keypaste.Core</KeypasteReferences>

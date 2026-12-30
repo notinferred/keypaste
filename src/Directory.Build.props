@@ -6,6 +6,7 @@
   <PropertyGroup>
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Core'">NoNetwork;OneUpperCase;NoVaultPath</KeypasteBans>
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Infrastructure'">OneUpperCase</KeypasteBans>
+    <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Local'">NoNetwork;OneUpperCase</KeypasteBans>
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Desktop'">NoKeePassLib;NoNetwork;NoFileWrites</KeypasteBans>
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Cli'">NoKeePassLib;NoNetwork;NoCrashReports;NoFileWrites;NoVaultPath</KeypasteBans>
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Mcp'">NoKeePassLib;NoNetwork;NoCrashReports;NoVault;NoFileWrites;NoVaultPath</KeypasteBans>
@@ -17,13 +18,13 @@
     <NuGetLockFilePath>$(MSBuildThisFileDirectory)../locks/$(MSBuildProjectName)/packages.lock.json</NuGetLockFilePath>
   </PropertyGroup>
 
-  <!-- The desktop process has a real culture, and Core and Infrastructure run in it; .editorconfig turns on the culture rules this package adds to the SDK's. -->
+  <!-- The desktop process has a real culture, and Core, Infrastructure and Local run in it; .editorconfig turns on the culture rules this package adds to the SDK's. -->
   <PropertyGroup>
     <MeziantouAnalysisMode>None</MeziantouAnalysisMode>
-    <!-- The SDK's culture rules stay silent under invariant globalization. These two are libraries, so this reaches the analyzers and no program's runtime configuration. -->
-    <InvariantGlobalization Condition="'$(MSBuildProjectName)' == 'Keypaste.Core' Or '$(MSBuildProjectName)' == 'Keypaste.Infrastructure'">false</InvariantGlobalization>
+    <!-- The SDK's culture rules stay silent under invariant globalization. These three are libraries, so this reaches the analyzers and no program's runtime configuration. -->
+    <InvariantGlobalization Condition="'$(MSBuildProjectName)' == 'Keypaste.Core' Or '$(MSBuildProjectName)' == 'Keypaste.Infrastructure' Or '$(MSBuildProjectName)' == 'Keypaste.Local'">false</InvariantGlobalization>
   </PropertyGroup>
-  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Keypaste.Core' Or '$(MSBuildProjectName)' == 'Keypaste.Infrastructure' Or '$(MSBuildProjectName)' == 'Keypaste.Desktop'">
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Keypaste.Core' Or '$(MSBuildProjectName)' == 'Keypaste.Infrastructure' Or '$(MSBuildProjectName)' == 'Keypaste.Local' Or '$(MSBuildProjectName)' == 'Keypaste.Desktop'">
     <PackageReference Include="Meziantou.Analyzer" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers" />
     <Using Include="System.FormattableString" Static="true" />
   </ItemGroup>

@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-namespace Keypaste.Core.Ipc;
+namespace Keypaste.Local;
 
 /// <summary>A running process as the operating system describes it.</summary>
 /// <param name="Pid">Its id.</param>
@@ -10,13 +10,13 @@ namespace Keypaste.Core.Ipc;
 /// <param name="Parent">The id of the process that started it, or null.</param>
 /// <param name="Started">When it started, in the system's own units, which only compare with another process's; null when unknown.</param>
 /// <param name="Terminal">Its controlling terminal's device number on Linux and macOS, or null when it has none, on Windows, or when the system did not say.</param>
-internal sealed record ProcessFacts(int Pid, string? Path, int? Parent, long? Started, long? Terminal = null);
+public sealed record ProcessFacts(int Pid, string? Path, int? Parent, long? Started, long? Terminal = null);
 
 /// <summary>Reads processes by id, so a pipe's caller can be traced to the app that started it.</summary>
-internal interface IProcessTree
+public interface IProcessTree
 {
     /// <summary>The process with <paramref name="pid"/>, or null when it is gone or cannot be read.</summary>
-    ProcessFacts? Of(int pid);
+    ProcessFacts? Read(int pid);
 }
 
 /// <summary>
@@ -27,16 +27,17 @@ internal interface IProcessTree
 /// A parent's id can be reused once it exits, so a start time is read with each process and a caller compares them.
 /// <c>DllImport</c> rather than <c>LibraryImport</c> for the reason <c>NativeSignals</c> gives.
 /// </remarks>
-internal sealed class SystemProcessTree : IProcessTree
+public sealed class SystemProcessTree : IProcessTree
 {
-    internal static SystemProcessTree Instance { get; } = new();
+    /// <summary>The one reader.</summary>
+    public static SystemProcessTree Instance { get; } = new();
 
     private const int _procPidTbsdInfo = 3;
     private const int _macPathBytes = 4096;
     private const uint _queryLimitedInformation = 0x1000;
 
     /// <inheritdoc/>
-    public ProcessFacts? Of(int pid)
+    public ProcessFacts? Read(int pid)
     {
         if (pid <= 0)
         {

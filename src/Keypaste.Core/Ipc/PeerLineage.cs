@@ -1,3 +1,5 @@
+using Keypaste.Local;
+
 namespace Keypaste.Core.Ipc;
 
 /// <summary>Who is on the other end of an owner's pipe: whether it is keypaste's own program, and the programs that started it, nearest first.</summary>
@@ -47,12 +49,12 @@ internal sealed record PeerLineage(string? Executable, bool IsKeypaste, IReadOnl
         }
 
         List<string> ancestors = [];
-        var current = tree.Of(id);
+        var current = tree.Read(id);
         List<ProcessFacts> chain = current is null ? [] : [current];
 
         while (current is { Parent: > 1 and var parentId } && ancestors.Count < MaximumDepth)
         {
-            if (tree.Of(parentId) is not { Path: { } parentPath } parent || !StartedNoLater(parent, current))
+            if (tree.Read(parentId) is not { Path: { } parentPath } parent || !StartedNoLater(parent, current))
             {
                 break;
             }

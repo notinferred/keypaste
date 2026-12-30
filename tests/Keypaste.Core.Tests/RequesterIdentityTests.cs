@@ -2,6 +2,7 @@ using System.IO.Pipes;
 using System.Security.Cryptography;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Ipc;
+using Keypaste.Local;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -97,13 +98,13 @@ public sealed class RequesterIdentityTests : IDisposable
     [Fact]
     public void The_system_names_this_process_and_its_parent()
     {
-        var self = SystemProcessTree.Instance.Of(Environment.ProcessId);
+        var self = SystemProcessTree.Instance.Read(Environment.ProcessId);
 
         Assert.NotNull(self);
         Assert.Equal(PathIdentity.Canonical(Environment.ProcessPath!), PathIdentity.Canonical(self.Path!), StringComparer.FromComparison(PathIdentity.Comparison));
         Assert.True(self.Parent > 0);
-        Assert.True(SystemProcessTree.Instance.Of(self.Parent!.Value) is { Started: { } parentStarted } && parentStarted <= self.Started);
-        Assert.Null(SystemProcessTree.Instance.Of(-1));
+        Assert.True(SystemProcessTree.Instance.Read(self.Parent!.Value) is { Started: { } parentStarted } && parentStarted <= self.Started);
+        Assert.Null(SystemProcessTree.Instance.Read(-1));
     }
 
     /// <summary>A run a task runner starts is still the terminal's, so concurrently or make under Terminal asks once and not each time.</summary>
@@ -141,6 +142,6 @@ public sealed class RequesterIdentityTests : IDisposable
 
     private sealed class FakeTree(params ProcessFacts[] processes) : IProcessTree
     {
-        public ProcessFacts? Of(int pid) => processes.FirstOrDefault(process => process.Pid == pid);
+        public ProcessFacts? Read(int pid) => processes.FirstOrDefault(process => process.Pid == pid);
     }
 }

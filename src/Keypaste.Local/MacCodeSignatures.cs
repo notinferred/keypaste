@@ -1,8 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using Keypaste.Core.Audit;
 
-namespace Keypaste.Core.Ipc;
+namespace Keypaste.Local;
 
 /// <summary>A running program's code signature, through Security.framework's dynamic code checks, and its team ID.</summary>
 /// <remarks>
@@ -17,7 +16,7 @@ namespace Keypaste.Core.Ipc;
 /// </para>
 /// </remarks>
 [SupportedOSPlatform("macos")]
-internal sealed class MacCodeSignatures : ICodeSignatures
+public sealed class MacCodeSignatures : ICodeSignatures
 {
     private const string _security = "/System/Library/Frameworks/Security.framework/Security";
     private const string _coreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
@@ -41,11 +40,11 @@ internal sealed class MacCodeSignatures : ICodeSignatures
     });
 
     /// <inheritdoc/>
-    public (CallerSignature State, string? Signer) Check(string executable, MacAuditToken? running)
+    public CodeSignature Check(string executable, MacAuditToken? running)
     {
         if (running is not { } token)
         {
-            return (CallerSignature.Unknown, null);
+            return new(SignatureState.Unknown, null);
         }
 
         var symbols = _symbols.Value;
@@ -58,29 +57,29 @@ internal sealed class MacCodeSignatures : ICodeSignatures
         {
             if (attributes == 0 || SecCodeCopyGuestWithAttributes(0, attributes, 0, out code) != 0)
             {
-                return (CallerSignature.Unknown, null);
+                return new(SignatureState.Unknown, null);
             }
 
             var status = SecCodeCheckValidity(code, 0, 0);
 
             if (status != 0)
             {
-                return (status == _unsigned ? CallerSignature.NotSigned : CallerSignature.Invalid, null);
+                return new(status == _unsigned ? SignatureState.NotSigned : SignatureState.Invalid, null);
             }
 
             if (SecCodeCopySigningInformation(code, _signingInformation, out information) != 0 || information == 0)
             {
-                return (CallerSignature.Valid, null);
+                return new(SignatureState.Valid, null);
             }
 
             var flags = CFDictionaryGetValue(information, symbols.Flags);
 
             if (flags != 0 && CFNumberGetValue(flags, _sInt32, out var value) && (value & _adHocFlag) != 0)
             {
-                return (CallerSignature.AdHoc, null);
+                return new(SignatureState.AdHoc, null);
             }
 
-            return (CallerSignature.Valid, TextOf(CFDictionaryGetValue(information, symbols.Team)));
+            return new(SignatureState.Valid, TextOf(CFDictionaryGetValue(information, symbols.Team)));
         }
         finally
         {

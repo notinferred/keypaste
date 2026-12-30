@@ -1,9 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Cryptography.X509Certificates;
-using Keypaste.Core.Audit;
 
-namespace Keypaste.Core.Ipc;
+namespace Keypaste.Local;
 
 /// <summary>A program's Authenticode signature, through <c>WinVerifyTrust</c>, and its signer's subject.</summary>
 /// <remarks>
@@ -17,7 +16,7 @@ namespace Keypaste.Core.Ipc;
 /// </para>
 /// </remarks>
 [SupportedOSPlatform("windows")]
-internal sealed class WindowsCodeSignatures : ICodeSignatures
+public sealed class WindowsCodeSignatures : ICodeSignatures
 {
     private const int _noSignature = unchecked((int)0x800B0100);
     private const uint _noInterface = 2;
@@ -30,7 +29,7 @@ internal sealed class WindowsCodeSignatures : ICodeSignatures
     private static readonly Guid _genericVerifyV2 = new("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
 
     /// <inheritdoc/>
-    public (CallerSignature State, string? Signer) Check(string executable, MacAuditToken? running)
+    public CodeSignature Check(string executable, MacAuditToken? running)
     {
         ArgumentNullException.ThrowIfNull(executable);
 
@@ -60,9 +59,9 @@ internal sealed class WindowsCodeSignatures : ICodeSignatures
 
             return status switch
             {
-                0 => (CallerSignature.Valid, SignerOf(executable)),
-                _noSignature => (CallerSignature.NotSigned, null),
-                _ => (CallerSignature.Invalid, null),
+                0 => new(SignatureState.Valid, SignerOf(executable)),
+                _noSignature => new(SignatureState.NotSigned, null),
+                _ => new(SignatureState.Invalid, null),
             };
         }
         finally
