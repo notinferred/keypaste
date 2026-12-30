@@ -35,6 +35,7 @@ public sealed class SystemProcessTree : IProcessTree
     private const int _procPidTbsdInfo = 3;
     private const int _macPathBytes = 4096;
     private const uint _queryLimitedInformation = 0x1000;
+    private const uint _stillActive = 259;
 
     /// <inheritdoc/>
     public ProcessFacts? Read(int pid)
@@ -63,6 +64,13 @@ public sealed class SystemProcessTree : IProcessTree
 
         // The command name is in parentheses and may hold spaces or parentheses itself, so fields are counted after the last ')'.
         var fields = stat[(stat.LastIndexOf(')', StringComparison.Ordinal) + 2)..].Split(' ');
+
+        // An ended process stays listed until its parent collects it.
+        if (fields[0] is "Z" or "X")
+        {
+            return null;
+        }
+
         var parent = int.Parse(fields[1], CultureInfo.InvariantCulture);
         var started = long.Parse(fields[19], CultureInfo.InvariantCulture);
         var terminal = long.Parse(fields[4], CultureInfo.InvariantCulture);
@@ -105,6 +113,12 @@ public sealed class SystemProcessTree : IProcessTree
 
         try
         {
+            // An ended process can still be opened while another program holds a handle to it.
+            if (GetExitCodeProcess(process, out var exitCode) && exitCode != _stillActive)
+            {
+                return null;
+            }
+
             int? parent = NtQueryInformationProcess(process, 0, out var basic, Marshal.SizeOf<WindowsBasicInformation>(), out _) == 0
                 ? (int)basic.InheritedFromUniqueProcessId
                 : null;
@@ -164,6 +178,11 @@ public sealed class SystemProcessTree : IProcessTree
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetProcessTimes(nint process, out long creation, out long exit, out long kernel, out long user);
+
+    [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetExitCodeProcess(nint process, out uint exitCode);
 
     [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

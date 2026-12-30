@@ -15,7 +15,7 @@ namespace Keypaste.Core.Agents;
 /// <param name="isLive">Whether a run still goes on, or null to ask the system.</param>
 public sealed class AgentRuns(Func<InputPeer, bool>? isLive = null)
 {
-    private readonly Func<InputPeer, bool> _isLive = isLive ?? (run => RunningProgram.Of(run, SystemProcessTree.Instance, signatures: null) is not null);
+    private readonly Func<InputPeer, bool> _isLive = isLive ?? RunningProgram.IsLive;
     private readonly Lock _gate = new();
     private readonly Dictionary<(string Vault, string Agent, string? Connection), Tie> _ties = [];
     private readonly Dictionary<(string Agent, InputPeer Run), AgentMaker> _makers = [];

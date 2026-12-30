@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Ownership;
@@ -64,6 +66,62 @@ public sealed class AskingToolTests
         {
             Assert.True(MacAuditToken.TryParse(named.ToHex(), out var read) && read == named);
             Assert.Null(RunningProgram.Of(peer with { Token = null }));
+        }
+    }
+
+    /// <summary>A program whose file is deleted or replaced while it runs, as one that updates itself is, still goes on, and ends once its process does.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_running_program_goes_on_without_its_file(bool isReplaced)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows() && !isReplaced, "Windows doesn't delete the file of a running program");
+        var directory = Directory.CreateTempSubdirectory("keypaste-asking-tool-").FullName;
+        var program = Path.Combine(directory, Path.GetFileName(Reporter.Path));
+
+        foreach (var file in Directory.GetFiles(Path.GetDirectoryName(Reporter.Path)!))
+        {
+            File.Copy(file, Path.Combine(directory, Path.GetFileName(file)));
+        }
+
+        using var child = Process.Start(new ProcessStartInfo(program, ["--print", "ready", "--sleep", "60"]) { UseShellExecute = false, RedirectStandardOutput = true })!;
+
+        try
+        {
+            Assert.Equal("ready", await child.StandardOutput.ReadLineAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+            var peer = new InputPeer(child.Id, SystemProcessTree.Instance.Read(child.Id)!.Started!.Value, OperatingSystem.IsMacOS() ? MacPeers.TokenOf(child.Id) : null);
+            AgentRuns runs = new();
+            Assert.True(runs.IsLive(peer));
+
+            if (isReplaced)
+            {
+                File.Move(program, program + ".old");
+                File.Copy(Reporter.Path, program);
+
+                if (!OperatingSystem.IsWindows())
+                {
+                    File.Delete(program + ".old");
+                }
+            }
+            else
+            {
+                File.Delete(program);
+            }
+
+            Assert.True(runs.IsLive(peer));
+            Assert.Equal(child.Id, AuditCaller.AskerOf(peer).Pid);
+            Assert.False(runs.IsLive(peer with { Started = peer.Started + 1 }));
+            Assert.Null(RunningProgram.Of(peer with { Started = peer.Started + 1 }));
+
+            child.Kill();
+            await child.WaitForExitAsync(TestContext.Current.CancellationToken);
+            Assert.False(runs.IsLive(peer));
+        }
+        finally
+        {
+            child.Kill();
+            await child.WaitForExitAsync(CancellationToken.None);
+            Directory.Delete(directory, recursive: true);
         }
     }
 
