@@ -41,6 +41,9 @@ public sealed record ItemEdit
     /// <summary>The tags to remove; one the item does not carry is skipped.</summary>
     public IReadOnlyList<string> RemovedTags { get; init; } = [];
 
+    /// <summary>Whether a Database item's DATABASE_URL is written from its fields from now on, or kept as its text; null to leave it as it is.</summary>
+    public bool? AddressFollowsFields { get; init; }
+
     /// <summary>When the item expires, as KeePass's own expiry keeps it, or null to keep what it has.</summary>
     public ItemExpiry? Expires { get; init; }
 

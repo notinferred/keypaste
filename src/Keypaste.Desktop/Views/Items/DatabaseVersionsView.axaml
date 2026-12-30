@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:itemsvm="using:Keypaste.Desktop.ViewModels.Items"
+             x:Class="Keypaste.Desktop.Views.Items.DatabaseVersionsView"
+             x:DataType="itemsvm:EntryDetailViewModel">
+
+  <!-- The connections an older item holds, a column each and a row for each part, marked where they differ. A password is only said to be the same one or not. -->
+  <StackPanel Classes="db-versions">
+    <TextBlock Classes="db-versions-heading" Text="{Binding VersionsHeading}" TextWrapping="Wrap" />
+    <TextBlock Classes="caption" Text="{Binding VersionsNote}" TextWrapping="Wrap" />
+    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" Grid.IsSharedSizeScope="True">
+      <ItemsControl Grid.Column="1" ItemsSource="{Binding VersionColumns}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="itemsvm:DatabaseVersionColumn">
+            <StackPanel Classes="db-version-head">
+              <TextBlock Classes="primary" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="db-note" Text="{Binding Where}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <ItemsControl Grid.Row="1" Grid.ColumnSpan="2" ItemsSource="{Binding VersionRows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="itemsvm:DatabaseVersionRow">
+            <Border Classes="db-version-row" AutomationProperties.Name="{Binding Spoken}">
+              <Grid ColumnDefinitions="Auto,*">
+                <StackPanel Classes="mark-words db-version-label">
+                  <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                  <ctl:KpIcon Classes="warn small" Icon="alert-triangle" IsVisible="{Binding Differs}" VerticalAlignment="Center" />
+                </StackPanel>
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}" VerticalAlignment="Center">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String"><TextBlock Classes="db-version-cell" Text="{Binding}" ToolTip.Tip="{Binding}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <ItemsControl Grid.Row="2" Grid.Column="1" ItemsSource="{Binding VersionColumns}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="itemsvm:DatabaseVersionColumn">
+            <WrapPanel Classes="db-version-acts">
+              <Button Classes="use-version" Content="{x:Static res:Strings.UseThisOne}" Command="{Binding UseCommand}" AutomationProperties.Name="{Binding UseSpoken}" />
+              <Button Classes="icon ghost sm copy-version" Command="{Binding CopyCommand}" ToolTip.Tip="{x:Static res:Strings.Copy}" AutomationProperties.Name="{Binding CopySpoken}"><ctl:KpIcon Classes="small" Icon="copy" /></Button>
+            </WrapPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <!-- Keeps the headings and buttons over the cells: the names' column is as wide as its fixed width. -->
+      <Border Classes="db-version-label" />
+    </Grid>
+  </StackPanel>
+</UserControl>

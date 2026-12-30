@@ -726,10 +726,10 @@ public static class EnvResolution
     private static bool PassesThrough(FollowedReference followed, HashSet<string?> items, string field) =>
         followed.Steps.Any(step => items.Contains(step.Item) && string.Equals(step.Field, field, StringComparison.Ordinal))
         || (followed.Source is { } source && items.Contains(source.Uuid)
-            && KeePassPlaceholders.Reads(followed.Value, () => followed.Fields!).Contains(field));
+            && KeePassPlaceholders.Reads(followed.Value, () => followed.Fields!, followed.Field).Contains(field));
 
     /// <summary>
-    /// Each key once where the items holding it agree: one item when their values are equal as stored, or the item the project's record
+    /// Each key once where the items holding it agree: one item when what they give is equal, or the item the project's record
     /// says the person picked for this stage; every holder of a key whose values differ and nobody picked, named in <paramref name="clashes"/>.
     /// </summary>
     /// <param name="snapshot">The vault read, its records with it.</param>
@@ -751,7 +751,7 @@ public static class EnvResolution
             EnvMember? chosen = null;
             var picked = false;
 
-            if (holders.TrueForAll(holder => string.Equals(holder.Value, holders[0].Value, StringComparison.Ordinal)))
+            if (Agree(holders))
             {
                 chosen = holders[0];
             }
@@ -785,6 +785,13 @@ public static class EnvResolution
         }
 
         return dropped.Count == 0 ? members : [.. members.Where(member => !dropped.Contains(member))];
+
+        // The same text on two items gives two values where it fills in from each item's own fields.
+        static bool Agree(List<EnvMember> holders) =>
+            holders.TrueForAll(holder => string.Equals(holder.Value, holders[0].Value, StringComparison.Ordinal))
+            && (holders[0].IsFile || !KeePassPlaceholders.HoldsPlaceholder(holders[0].Value) || holders.Select(Given).Distinct(StringComparer.Ordinal).Count() == 1);
+
+        static string? Given(EnvMember member) => KeePassPlaceholders.Fill(member.Value, () => member.Entry.Placeholders, field: member.Field).Value;
 
         static EnvHolder Holder(EnvMember member) => new(member.Source, member.Entry.Uuid ?? string.Empty);
     }
@@ -872,7 +879,7 @@ public static class EnvResolution
             return PlaceholderFill.Refused(FieldRelease.Refusal(type));
         }
 
-        var fill = KeePassPlaceholders.Fill(stored, placeholders);
+        var fill = KeePassPlaceholders.Fill(stored, placeholders, field: field);
 
         if (fill.Value is not { } value)
         {
@@ -915,7 +922,7 @@ public static class EnvResolution
 
         return FieldTypes.Of(followed.Type).Release == ReleaseForm.CurrentCode
             ? PlaceholderFill.Filled(given, [given])
-            : KeePassPlaceholders.Fill(given, () => followed.Fields!);
+            : KeePassPlaceholders.Fill(given, () => followed.Fields!, field: followed.Field);
     }
 
     /// <summary>

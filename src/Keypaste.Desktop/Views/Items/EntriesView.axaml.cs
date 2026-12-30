@@ -680,6 +680,7 @@ internal sealed partial class EntriesView : UserControl
             _detail.EditedFieldAdded -= FocusEditedFieldName;
             _detail.EditedFieldRefused -= FocusEditedFieldName;
             _detail.EditRowAsked -= FocusAskedRow;
+            _detail.DatabaseRefused -= FocusDatabase;
             _detail.EditedFieldMoved -= FocusMovedField;
             _detail.EditedFieldAsksType -= OpenTypes;
             _detail.PropertyChanged -= OnDetailChanged;
@@ -702,12 +703,15 @@ internal sealed partial class EntriesView : UserControl
             _detail.EditedFieldAdded += FocusEditedFieldName;
             _detail.EditedFieldRefused += FocusEditedFieldName;
             _detail.EditRowAsked += FocusAskedRow;
+            _detail.DatabaseRefused += FocusDatabase;
             _detail.EditedFieldMoved += FocusMovedField;
             _detail.EditedFieldAsksType += OpenTypes;
             _detail.PropertyChanged += OnDetailChanged;
             _detail.Redrawing += HoldKeyboard;
         }
     }
+
+    private void FocusDatabase(Core.DatabaseProblem problem) => Dispatcher.UIThread.Post(() => this.GetVisualDescendants().OfType<DatabaseFormView>().FirstOrDefault(form => form.IsEffectivelyVisible)?.Focus(problem));
 
     // Below Loaded, so it runs after the handoffs that opening Edit and closing a menu post at Loaded, which take the title.
     private void FocusEditedFieldName(EditedFieldRow added) => FocusInRow(added, "EditedFieldName");

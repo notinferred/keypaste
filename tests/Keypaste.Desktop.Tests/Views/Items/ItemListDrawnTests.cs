@@ -369,7 +369,7 @@ public sealed class ItemListDrawnTests
         RenderedShell.Drain();
 
         string[] editors = ["DraftUsername", "ReplacementPassword", "DraftUrl"];
-        string[] seldom = [.. editors, "TitleProblem", "TitleSaveProblem", "RenameAgentNote", "VariableLine", "SaveState", "AgentsGetLine", "DatabaseUrlBreaks", "ServerCard", "GeneratedPasswordsCard", "HistoryForm"];
+        string[] seldom = [.. editors, "TitleProblem", "TitleSaveProblem", "RenameAgentNote", "VariableLine", "SaveState", "AgentsGetLine", "ServerCard", "GeneratedPasswordsCard", "HistoryForm"];
         Assert.DoesNotContain(Named(), seldom.Contains);
 
         entries.Detail!.EditCommand.Press();

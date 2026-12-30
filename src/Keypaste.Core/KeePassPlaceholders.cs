@@ -53,6 +53,10 @@ public static partial class KeePassPlaceholders
     private const string _long = "fills it past 1 MiB";
     private const string _differs = "KeePassXC 2.7 and 2.8 fill in differently inside braces that name no placeholder";
 
+    private const string _notAnAddress = "keypaste can't write an address from";
+
+    private const string _host = "{S:" + IndexedEntry.HostField;
+
     private static readonly char[] _braces = ['{', '}'];
 
     private static readonly KeyValuePair<string, string>[] _fills =
@@ -160,15 +164,16 @@ public static partial class KeePassPlaceholders
     /// <param name="value">The value as the vault holds it.</param>
     /// <param name="fields">Reads the item's fields, called at most once and only when a placeholder could fill in.</param>
     /// <param name="draftField">The field being edited, if any. A reference back to it is a loop.</param>
+    /// <param name="field">The field the value is stored in, if any: a database's DATABASE_URL is written from its fields where they lead.</param>
     /// <returns>The filled value and what was filled in, or the refusal.</returns>
-    internal static PlaceholderFill Fill(string value, Func<PlaceholderFields> fields, string? draftField = null)
+    internal static PlaceholderFill Fill(string value, Func<PlaceholderFields> fields, string? draftField = null, string? field = null)
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(fields);
 
         var filling = new Filling(fields, draftField);
 
-        return filling.Text(value, 1) is { } filled
+        return filling.Stored(field, value, 1) is { } filled
             ? PlaceholderFill.Filled(filled.Text, filling.Parts)
             : PlaceholderFill.Refused(filling.Refusal!);
     }
@@ -176,15 +181,26 @@ public static partial class KeePassPlaceholders
     /// <summary>The item's fields <see cref="Fill"/> reads for a value, at any depth, up to the one that refuses it: a change to any of them changes what the value gives.</summary>
     /// <param name="value">The value as the vault holds it.</param>
     /// <param name="fields">Reads the item's fields, called at most once and only when a placeholder could fill in.</param>
+    /// <param name="field">The field the value is stored in, as <see cref="Fill"/> takes it.</param>
     /// <returns>Their names, such as <c>Password</c> or <c>API_KEY</c>.</returns>
-    internal static IReadOnlySet<string> Reads(string value, Func<PlaceholderFields> fields)
+    internal static IReadOnlySet<string> Reads(string value, Func<PlaceholderFields> fields, string? field)
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(fields);
 
         var filling = new Filling(fields, null);
-        filling.Text(value, 1);
+        filling.Stored(field, value, 1);
         return filling.Reads;
+    }
+
+    /// <summary>A Database item's connection as its fields hold it, each filled in, and the address written from it, which everything that leaves is.</summary>
+    /// <param name="fields">The item's fields.</param>
+    /// <returns>The connection, or null where a field can't leave, and the address or why there is none.</returns>
+    internal static (DatabaseConnection? Connection, PlaceholderFill Address) Database(PlaceholderFields fields)
+    {
+        var filling = new Filling(() => fields, null);
+        var connection = filling.Connection(1, out _);
+        return (connection, connection is not null && filling.Address(1) is { } address ? PlaceholderFill.Filled(address.Text, filling.Parts) : PlaceholderFill.Refused(filling.Refusal!));
     }
 
     /// <summary>The placeholders a value an edit writes plants, judged by name before any value is read.</summary>
@@ -520,7 +536,10 @@ public static partial class KeePassPlaceholders
 
         /// <summary>Fills in a text whose placeholders sit at this level, the value's own at 1.</summary>
         /// <returns>The filled text, or null once <see cref="Refusal"/> is set.</returns>
-        internal FilledText? Text(string text, int level)
+        /// <param name="text">The text.</param>
+        /// <param name="level">How deep it sits.</param>
+        /// <param name="encode">How each filled part is written into it, or null for as it is.</param>
+        internal FilledText? Text(string text, int level, Func<string, string>? encode = null)
         {
             var builder = new StringBuilder();
             var height = 0;
@@ -552,7 +571,7 @@ public static partial class KeePassPlaceholders
                     return Refuse(placeholder, _long);
                 }
 
-                builder.Append(filled.Text);
+                builder.Append(encode is null ? filled.Text : encode(filled.Text));
                 height = Math.Max(height, filled.Height + 1);
             }
 
@@ -566,7 +585,71 @@ public static partial class KeePassPlaceholders
             return last is not null && builder.Length > MaximumLength ? Refuse(last, _long) : new FilledText(builder.ToString(), height);
         }
 
-        private FilledText? Resolve(Placeholder placeholder, int level)
+        /// <summary>A field's stored text filled in: written from the item's fields for the DATABASE_URL that follows them.</summary>
+        internal FilledText? Stored(string? field, string text, int level, Func<string, string>? encode = null) =>
+            field == DatabaseEngines.UrlField && text.Contains(_host, StringComparison.Ordinal) && Fields.IsAddress(text) ? Address(level) : Text(text, level, encode);
+
+        /// <summary>A Database item's connection, each field filled in; null once one refuses.</summary>
+        internal DatabaseConnection? Connection(int level, out int height)
+        {
+            var tallest = 0;
+            var refused = false;
+
+            string Part(string field, string? keyword = null, Func<string, string>? encode = null)
+            {
+                if (refused || !Fields.Has(field))
+                {
+                    return string.Empty;
+                }
+
+                var filled = Resolve(new Placeholder(keyword, field), level, encode);
+                refused = filled is null;
+                tallest = Math.Max(tallest, (filled?.Height ?? 0) + 1);
+                return filled?.Text ?? string.Empty;
+            }
+
+            var engine = DatabaseEngines.Named(Part(DatabaseEngines.EngineField));
+            var ssl = Part(DatabaseEngines.SslModeField).Trim();
+            var connection = new DatabaseConnection(
+                Part(IndexedEntry.HostField).Trim(),
+                Part(DatabaseEngines.PortField).Trim(),
+                Part("UserName", "{USERNAME}"),
+                Part("Password", "{PASSWORD}"),
+                Part(DatabaseEngines.DatabaseField),
+                DatabaseConnection.QueryOf(Part(KindFieldNames.Options, encode: DatabaseConnection.Encode)))
+            {
+                Engine = engine,
+                SslMode = engine?.WordFor(ssl) ?? ssl,
+            };
+
+            height = tallest;
+            return refused ? null : connection;
+        }
+
+        /// <summary>A Database item's address, written from its fields by <see cref="DatabaseConnection.Write"/>.</summary>
+        internal FilledText? Address(int level)
+        {
+            if (Connection(level, out var height) is not { } connection)
+            {
+                return null;
+            }
+
+            if (connection.Write() is not { } address)
+            {
+                var wrong = connection.Problem is DatabaseProblem.Engine ? DatabaseEngines.EngineField : connection.Problem is DatabaseProblem.Port or DatabaseProblem.PortElsewhere ? DatabaseEngines.PortField : IndexedEntry.HostField;
+                return Refuse(new Placeholder(null, wrong), _notAnAddress);
+            }
+
+            // A run's output can hold a secret as the address spells it.
+            foreach (var spelled in _parts.Select(DatabaseConnection.Encode).Where(spelled => !_parts.Contains(spelled) && address.Contains(spelled, StringComparison.Ordinal)).ToList())
+            {
+                _parts.Add(spelled);
+            }
+
+            return address.Length > MaximumLength ? Refuse(new Placeholder(null, IndexedEntry.HostField), _long) : new FilledText(address, height);
+        }
+
+        private FilledText? Resolve(Placeholder placeholder, int level, Func<string, string>? encode = null)
         {
             if (placeholder.Refused is { } why)
             {
@@ -600,7 +683,7 @@ public static partial class KeePassPlaceholders
                 return Refuse(placeholder, _loops);
             }
 
-            var filled = Text(value, level + 1);
+            var filled = Stored(field, value, level + 1, encode);
             _open.Remove(field);
 
             if (filled is not null)

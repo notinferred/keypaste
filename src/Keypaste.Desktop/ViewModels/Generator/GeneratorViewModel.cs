@@ -88,7 +88,7 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         _rules = characters with { Excluded = namesLookalikes ? string.Concat(excluded.Except(PasswordGenerator.Lookalikes)) : excluded };
     }
 
-    /// <summary>Makes letters and digits alone, since a database's password fills into its DATABASE_URL unencoded.</summary>
+    /// <summary>Makes letters and digits alone, since other KeePass apps fill a database's password into its DATABASE_URL unencoded.</summary>
     internal void LeaveOutSymbolsForDatabase() => Symbols = false;
 
     /// <summary>Takes the separators this device remembers back to the ones a DATABASE_URL holds as they are.</summary>

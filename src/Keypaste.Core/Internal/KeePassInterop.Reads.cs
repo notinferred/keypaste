@@ -763,6 +763,7 @@ internal sealed partial class KeePassInterop
                 FieldNames = names,
                 PlainFields = plain,
                 HiddenPlainFields = hidden,
+                Address = members.Count > 0 ? AddressOf(entry) : null,
                 LaidOutFields = laidOut,
                 FieldTypes = TypesOf(entry, groupPath, shown),
                 References = members.Count > 0 ? FollowedOf(entry) : new Dictionary<string, FollowedReference>(StringComparer.Ordinal),

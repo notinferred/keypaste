@@ -385,12 +385,12 @@ internal static partial class ScreenDrawing
     /// only its placeholder or the words a row says in a value's place (Add setup key…, Built from the fields above.); a hidden one takes a
     /// value of its own, and a connection string drawn in the clear is pasted, as a person fills it.
     /// </summary>
-    private static void FillNewItem(NewItemViewModel form, DrawnSample sample, FakeClipboard clipboard)
+    private static void FillNewItem(NewItemViewModel form, DrawnSample sample)
     {
         foreach (var field in sample.Fields ?? [])
         {
             // A row being typed is typed once the window shows it, so its suggestions open as a person's typing opens them.
-            if (field.Editing || field.Placeholder || field.Value is not { Length: > 0 } value || value == Keypaste.Desktop.Resources.Strings.AddSetupKey || value == Keypaste.Desktop.Resources.Strings.BuiltFromTheFields)
+            if (field.Editing || field.Placeholder || field.Value is not { Length: > 0 } value || value == Keypaste.Desktop.Resources.Strings.AddSetupKey)
             {
                 continue;
             }
@@ -410,17 +410,18 @@ internal static partial class ScreenDrawing
                     form.Notes = value;
                     break;
                 case "Host":
-                    form.Host = value;
+                    if (form.Database is { } server)
+                    {
+                        server.Host = value;
+                    }
+                    else
+                    {
+                        form.Host = value;
+                    }
+
                     break;
                 case "Engine":
-                    form.Engine = Keypaste.Core.DatabaseEngines.All.First(engine => engine.ToString() == value);
-                    break;
-                case "Connection string" when field.Hidden:
-                    form.ConnectionString.Load("demo-connection-string");
-                    break;
-                case "Connection string":
-                    clipboard.Plant(value);
-                    form.ConnectionString.Paste().Finish();
+                    form.Database!.EngineChoice = value;
                     break;
                 default:
                     form.CustomFields.First(custom => custom.Name == field.Name).Value = value;
@@ -611,7 +612,7 @@ internal static partial class ScreenDrawing
             if (NewItemOf(sample) is { } template)
             {
                 entries.BeginAddOfKindCommand.Execute(template);
-                FillNewItem(entries.NewItem!, sample, clipboard);
+                FillNewItem(entries.NewItem!, sample);
             }
             else if (sample.Item is not null)
             {

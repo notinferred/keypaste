@@ -37,8 +37,9 @@ internal sealed partial class KeePassInterop
     /// <param name="fields">Its custom fields, whose order and types are stored when any carries a type.</param>
     /// <param name="tags">Its tags.</param>
     /// <param name="createGroup">Whether a missing group is created, as <see cref="AddEntry"/> creates one.</param>
+    /// <param name="addressFollows">Whether a Database item's DATABASE_URL is written from its fields or kept as its text; null to say nothing.</param>
     /// <exception cref="VaultException">The group is missing and not to be created, or names more than one, or the entry's name is taken. Nothing is changed.</exception>
-    internal void CreateEntry(VaultEntry entry, IReadOnlyList<FieldWrite> fields, IReadOnlyList<string> tags, bool createGroup = false)
+    internal void CreateEntry(VaultEntry entry, IReadOnlyList<FieldWrite> fields, IReadOnlyList<string> tags, bool createGroup = false, bool? addressFollows = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -79,6 +80,11 @@ internal sealed partial class KeePassInterop
         if (fields.Any(write => write.Type is not null))
         {
             StoreLayout(pwEntry, fields.Select(LayoutOf));
+        }
+
+        if (addressFollows is { } follows)
+        {
+            MarkAddress(pwEntry, follows);
         }
 
         foreach (string tag in tags)

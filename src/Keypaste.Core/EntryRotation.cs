@@ -49,7 +49,18 @@ public static class EntryRotation
         using var generated = new SecretBuffer();
         PasswordGenerator.Append(recipe, generated);
 
-        return vault.UpdateEntry(name, found with { Password = new string(generated.Value) })
+        var password = new string(generated.Value);
+
+        // An older database whose address says what its fields do follows them from now on, since the new password may need encoding in it.
+        if (vault.AddressFollowsFields(name) is null && DatabaseItem.Read(vault, name) is { Lead: DatabaseLead.Fields } item && vault.ReadField(name, DatabaseEngines.UrlField) is not null
+            && (item.Stored with { Password = password }).Template() is { } address)
+        {
+            return vault.EditItem(name, new ItemEdit { Password = password, Fields = [new FieldEdit(DatabaseEngines.UrlField, DatabaseEngines.UrlField, address, Protect: true)], AddressFollowsFields = true }).Outcome == ItemEditOutcome.Edited
+                ? RotateOutcome.Rotated
+                : RotateOutcome.NotFound;
+        }
+
+        return vault.UpdateEntry(name, found with { Password = password })
             ? RotateOutcome.Rotated
             : RotateOutcome.NotFound;
     }

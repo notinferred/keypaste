@@ -1,0 +1,197 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!--
+    A database's rows, the same places read and edited (Views/Items/DatabaseFormView, and EntriesView for a saved one).
+    Classes:
+      FieldRow.db          one row, 56 high: its name, its box, a line of room under it, and the app's space to the next
+      Border.db-box        a box to type or choose in; short, a port's; tall, an address written by hand
+      TextBlock.db-note    what is said under a box, on one line
+      Grid.db-first        the first row: Paste address or Copy address, and what the press did
+      Grid.db-address      the address, two lines of room that grow down
+      Button.db-choice     one database in New's list
+  -->
+  <Style Selector="Border.fields ctl|FieldRow.item-field.db">
+    <Setter Property="MinHeight" Value="{StaticResource KpDatabaseRowHeight}" />
+    <Setter Property="AlignCell" Value="False" />
+  </Style>
+  <Style Selector="Border.fields ctl|FieldRow.item-field.db /template/ Grid#Columns">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="Border.fields ctl|FieldRow.item-field.db /template/ Border#Rule">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Border.fields ctl|FieldRow.item-field.db:focus-within /template/ Border#Surface, Border.fields ctl|FieldRow.item-field.db:error /template/ Border#Surface,
+                   Border.fields ctl|FieldRow.item-field.db:error:keyboard-edit /template/ Border#ErrorFocus">
+    <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
+  </Style>
+  <Style Selector="Border.fields ctl|FieldRow.item-field.db /template/ DockPanel#LabelLine">
+    <Setter Property="Height" Value="{StaticResource KpInputHeight}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="Border.fields ctl|FieldRow.item-field.db /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+  </Style>
+
+  <!-- A darker ground than an item's own, so the muted words under the boxes stay readable over the backdrop's brightest part. -->
+  <Style Selector="Panel.item-pane.db-ground">
+    <Setter Property="Background" Value="{DynamicResource KpDatabaseGround}" />
+  </Style>
+  <Style Selector="Border.new-item.db-ground">
+    <Setter Property="Background" Value="{DynamicResource KpDatabaseGround}" />
+  </Style>
+
+  <Style Selector="Border.db-box">
+    <Setter Property="Height" Value="{StaticResource KpInputHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpFieldPadding}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="Background" Value="{DynamicResource KpDatabaseBox}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpDatabaseBoxRing}" />
+  </Style>
+  <Style Selector="Border.db-box:focus-within">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpDatabaseBoxFocus}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.db:error Border.db-box">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpDatabaseBoxError}" />
+  </Style>
+  <Style Selector="Border.db-box.short">
+    <Setter Property="Width" Value="{StaticResource KpDatabasePortWidth}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Border.db-box.tall">
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="MinHeight" Value="{StaticResource KpDatabaseRowHeight}" />
+  </Style>
+  <Style Selector="Border.db-box TextBox, Border.db-box ctl|MaskedInput, Border.db-box AutoCompleteBox">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.db-box ComboBox.db-pick">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.db-beside">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpHealthSpacing}" />
+  </Style>
+  <Style Selector="Panel.db-under">
+    <Setter Property="Height" Value="{StaticResource KpDatabaseNoteHeight}" />
+    <Setter Property="Margin" Value="{StaticResource KpDatabaseNoteMargin}" />
+  </Style>
+  <Style Selector="TextBlock.db-note">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpDatabaseNoteHeight}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.db-note.danger">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="CheckBox.db-others">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Height" Value="{StaticResource KpDatabaseNoteHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpFieldRowColumnGap}" />
+  </Style>
+  <Style Selector="TextBlock.db-word">
+    <Setter Property="Margin" Value="{StaticResource KpFieldPadding}" />
+  </Style>
+
+  <Style Selector="Grid.db-first">
+    <Setter Property="MinHeight" Value="{StaticResource KpDatabaseFirstHeight}" />
+  </Style>
+  <Style Selector="Grid.db-first > Button">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="Grid.db-first TextBlock.caption">
+    <Setter Property="Margin" Value="{StaticResource KpDatabaseFirstNote}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Border.db-rule">
+    <Setter Property="Height" Value="{StaticResource KpHairlineHeight}" />
+    <Setter Property="Background" Value="{DynamicResource KpLine}" />
+  </Style>
+  <Style Selector="Grid.db-address">
+    <Setter Property="Margin" Value="{StaticResource KpDatabaseAddressMargin}" />
+  </Style>
+  <Style Selector="Panel.db-address-text">
+    <Setter Property="MinHeight" Value="{StaticResource KpDatabaseAddressRoom}" />
+  </Style>
+  <Style Selector="Panel.db-address-text > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
+  </Style>
+  <Style Selector="Panel.db-address-text > TextBlock.words">
+    <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <!-- The masked address is the words beside it, so the full one draws nothing until it is shown. -->
+  <Style Selector="Panel.db-address-text > ctl|RevealedValue">
+    <Setter Property="MaskBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.db-link">
+    <Setter Property="Margin" Value="{StaticResource KpFieldRowColumnGap}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+  </Style>
+  <Style Selector="StackPanel.add-choices">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpFieldSlotSpacing}" />
+  </Style>
+  <!-- A choice's fill reaches into the pane's margin, which only the scroll viewport clips. -->
+  <Style Selector="ItemsControl#DatabaseChoiceList, ItemsControl#DatabaseChoiceList ContentPresenter">
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
+  <Style Selector="Button.menu-row.db-choice">
+    <Setter Property="MinHeight" Value="{StaticResource KpDatabaseChoiceHeight}" />
+    <Setter Property="Margin" Value="{StaticResource KpFieldRowReach}" />
+    <Setter Property="Padding" Value="{StaticResource KpFieldPadding}" />
+  </Style>
+  <Style Selector="StackPanel#DatabaseChoices Border.db-rule">
+    <Setter Property="Margin" Value="{StaticResource KpDatabaseApart}" />
+  </Style>
+  <Style Selector="Button.db-choice ctl|KpIcon.another, Button.db-choice.another ctl|KpIcon.engine">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Button.db-choice.another ctl|KpIcon.another">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="Grid.db-first.after-choices">
+    <Setter Property="Margin" Value="{StaticResource KpDatabaseAfterChoices}" />
+  </Style>
+  <Style Selector="Button.field-add.db-advanced">
+    <Setter Property="Margin" Value="{StaticResource KpDatabaseApart}" />
+  </Style>
+
+  <!-- A saved database's rows stand where its form's do, so Edit moves nothing. -->
+  <Style Selector="Border.fields.db-read ctl|FieldRow.item-field:not(.db):not(.add-row)">
+    <Setter Property="MinHeight" Value="{StaticResource KpDatabaseRowHeight}" />
+  </Style>
+  <Style Selector="Border.fields.db-read ctl|FieldRow.item-field:not(.db):not(.add-row) /template/ Border#Rule">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+
+  <Style Selector="StackPanel.db-versions">
+    <Setter Property="Spacing" Value="{StaticResource KpFieldSlotSpacing}" />
+  </Style>
+  <Style Selector="TextBlock.db-versions-heading">
+    <Setter Property="FontWeight" Value="{DynamicResource KpWeightTitle}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="StackPanel.db-version-label, Border.db-version-label">
+    <Setter Property="Width" Value="{StaticResource KpDatabaseVersionName}" />
+  </Style>
+  <Style Selector="Border.db-version-row">
+    <Setter Property="MinHeight" Value="{StaticResource KpFieldHeight}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpDatabaseVersionLine}" />
+  </Style>
+  <Style Selector="StackPanel.db-version-head, TextBlock.db-version-cell, WrapPanel.db-version-acts">
+    <Setter Property="Margin" Value="{StaticResource KpDatabaseVersionCell}" />
+  </Style>
+  <Style Selector="WrapPanel.db-version-acts">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpFieldSlotSpacing}" />
+  </Style>
+</Styles>

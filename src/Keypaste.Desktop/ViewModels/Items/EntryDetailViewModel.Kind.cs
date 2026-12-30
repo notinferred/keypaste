@@ -11,7 +11,6 @@ internal sealed partial class EntryDetailViewModel
 {
     private DateTimeOffset? _expires;
     private DateTime? _editOpenedExpires;
-    private ServerConnection? _connection;
 
     /// <summary>The template the item's kind follows, which orders its rows and chooses the ones Edit offers.</summary>
     internal TemplateChoice Layout => TemplateChoice.For(Kind);
@@ -23,7 +22,12 @@ internal sealed partial class EntryDetailViewModel
     internal IReadOnlyList<EntryFieldRow> LeadFields => Placed(leads: true);
 
     /// <summary>The template's own fields the item holds, drawn under its password in the template's order.</summary>
-    internal IReadOnlyList<EntryFieldRow> TrailFields => Placed(leads: false);
+    internal IReadOnlyList<EntryFieldRow> TrailFields => [.. Placed(leads: false).Where(row => !StandsUnderAddress(row))];
+
+    /// <summary>What a database's user is for, under its address.</summary>
+    internal IReadOnlyList<EntryFieldRow> UnderAddressFields => [.. Placed(leads: false).Where(StandsUnderAddress)];
+
+    private bool StandsUnderAddress(EntryFieldRow row) => IsDatabase && row.Name == KindFieldNames.Access;
 
     /// <summary>The fields the pane draws: <see cref="Fields"/> without the ones the one-time code row already shows a code from.</summary>
     /// <remarks>KeePassXC's passkey parts are drawn as the one passkey row they make up.</remarks>
@@ -32,9 +36,15 @@ internal sealed partial class EntryDetailViewModel
     // A passkey signs in as the password does, so it stands under it, ahead of the template's own fields there.
     private (bool Leads, int Order)? PlaceOf(EntryFieldRow row) => row.Type == FieldType.Passkey ? (false, -1) : Layout.Place(row.Name);
 
+    // The address row says what these hold, and an unread paste has its own.
+    private bool IsShownAsAddress(string name) =>
+        (Lead is DatabaseLead.Fields or DatabaseLead.Address && AddressShown.Length > 0 && name is DatabaseEngines.UrlField or KindFieldNames.Options)
+        || (Lead == DatabaseLead.Paste && name == DatabaseEngines.ConnectionStringField)
+        || (Lead == DatabaseLead.Undecided && FormHoldsTheConnection && _connectionFields.Contains(name));
+
     private List<EntryFieldRow> Placed(bool leads) =>
     [
-        .. Shown
+        .. Shown.Where(row => !IsShownAsAddress(row.Name))
             .Select(row => (Row: row, Place: PlaceOf(row)))
             .Where(placed => placed.Place?.Leads == leads)
             .OrderBy(placed => placed.Place!.Value.Order)
@@ -43,7 +53,7 @@ internal sealed partial class EntryDetailViewModel
 
     private void LayoutChanged()
     {
-        foreach (var name in new[] { nameof(Layout), nameof(UsernameLabel), nameof(LeadFields), nameof(TrailFields), nameof(ListedFields), nameof(HasListedFields), nameof(ShowsExpiryEdit) })
+        foreach (var name in new[] { nameof(Layout), nameof(UsernameLabel), nameof(LeadFields), nameof(TrailFields), nameof(UnderAddressFields), nameof(ListedFields), nameof(HasListedFields), nameof(ShowsExpiryEdit) })
         {
             OnPropertyChanged(name);
         }
@@ -60,41 +70,6 @@ internal sealed partial class EntryDetailViewModel
     [NotifyPropertyChangedFor(nameof(ShowsServer), nameof(ServerUsers), nameof(ServerAddress), nameof(ServerCount))]
     [NotifyCanExecuteChangedFor(nameof(AddUserCommand))]
     internal partial DatabaseServer? Server { get; private set; }
-
-    /// <summary>Whether the item's DATABASE_URL would leave broken, since its user or password holds a character a URL takes only encoded.</summary>
-    [ObservableProperty]
-    internal partial bool DatabaseUrlBreaks { get; private set; }
-
-    /// <summary>Whether the item's DATABASE_URL lost the encryption the pasted address asked for (<see cref="DatabaseUrlTls.Lost"/>).</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OffersSecureAddress))]
-    [NotifyCanExecuteChangedFor(nameof(UseSecureAddressCommand))]
-    internal partial bool AddressLostTls { get; private set; }
-
-    /// <summary>Whether the note about it shows, which an open edit's own fields could contradict.</summary>
-    internal bool OffersSecureAddress => AddressLostTls && !IsEditing;
-
-    /// <summary>Use the secure address: DATABASE_URL asks for encryption again, and all else in it stays as it is now.</summary>
-    internal AsyncRelayCommand UseSecureAddressCommand => _useSecureAddress ??= Changes.Command(UseSecureAddressAsync, () => OffersSecureAddress && !IsSaving);
-
-    private AsyncRelayCommand? _useSecureAddress;
-
-    private async Task UseSecureAddressAsync()
-    {
-        ReplacedVersions? before = null;
-        Func<Vault, bool>? undo = null;
-
-        if (await WriteAsync(
-            (vault, name) =>
-            {
-                before = ReplacedVersions.Of(vault, name);
-                return ChangeField(vault, name, DatabaseEngines.UrlField, vault.KeepsNextRevision(name), () => DatabaseEngines.RestoreTls(vault, name), out undo);
-            },
-            Strings.AddressChangedSince).ConfigureAwait(true))
-        {
-            OfferUndo?.Invoke(UseText.FieldReplaced(DatabaseEngines.UrlField, !_session.HasLost(before)), DatabaseEngines.UrlField, undo, false);
-        }
-    }
 
     /// <summary>Whether the server card shows, under the item's own card.</summary>
     internal bool ShowsServer => !IsEditing && Server is not null;
@@ -120,26 +95,26 @@ internal sealed partial class EntryDetailViewModel
     [RelayCommand(CanExecute = nameof(CanAddUser))]
     private void AddUser()
     {
-        if (_connection is { } connection)
+        if (ReadConnection() is not { } item)
         {
-            AddUserRequested?.Invoke(connection);
+            return;
         }
+
+        // A field that fills in from another would copy what it fills in from, so it goes as stored.
+        var (connection, leaves) = (item.Lead == DatabaseLead.Fields ? item.Stored : item.Connection).ForAnotherUser();
+        var title = DisplayTextSanitizer.Sanitize(Title).Text;
+        AddUserRequested?.Invoke(new ServerConnection(
+            connection,
+            item.EngineName,
+            DatabaseForm.Format(item.Lead == DatabaseLead.Address ? Strings.ConnectionComesFromKept : leaves ? Strings.ConnectionComesFromWithout : Strings.ConnectionComesFrom, title)));
     }
 
-    private bool CanAddUser => CanChange && Server is not null && _connection is not null;
+    private bool CanAddUser => CanChange && Server is not null;
 
     private void ReadServer(Vault vault)
     {
-        string Plain(string field) => Fields.FirstOrDefault(row => row.Name == field && row.ShowsInClear)?.Value?.Trim() ?? string.Empty;
-
+        ReadDatabase(vault);
         Server = Kind == EntryKind.Database ? DatabaseServers.Of(vault, Name) : null;
-        DatabaseUrlBreaks = Kind == EntryKind.Database && DatabaseEngines.UrlBreaks(vault, Name);
-        var tls = DatabaseEngines.TlsOf(vault, Name);
-        AddressLostTls = tls == DatabaseUrlTls.Lost;
-        var sslMode = Plain(DatabaseEngines.SslModeField) is { Length: > 0 } set ? set : tls != DatabaseUrlTls.Unsaid ? DatabaseEngines.TlsRequired : string.Empty;
-        _connection = Server is null
-            ? null
-            : new ServerConnection(Plain(DatabaseEngines.EngineField), Plain(IndexedEntry.HostField), Plain(DatabaseEngines.PortField), Plain(DatabaseEngines.DatabaseField), sslMode);
         AddUserCommand.NotifyCanExecuteChanged();
     }
 
@@ -176,29 +151,10 @@ internal sealed partial class EntryDetailViewModel
     [RelayCommand]
     private void ClearExpires() => DraftExpires = null;
 
-    /// <summary>Whether Save offers to change the other users on the server too: the host or the port typed differs from the one the edit opened with.</summary>
-    internal bool OffersServerUpdate => IsEditing && OtherUsers.Count > 0 && ServerRowsChanged();
-
-    /// <summary>What the offer says: how many other users it changes.</summary>
-    internal string ServerUpdateLabel => UseText.UpdateOtherUsers(OtherUsers.Count);
-
-    /// <summary>Whether Save changes the other users' host and port to this item's too.</summary>
-    [ObservableProperty]
-    internal partial bool UpdateOtherUsers { get; set; }
-
-    private List<DatabaseUser> OtherUsers => Server is null ? [] : [.. Server.Users.Where(user => user.Name.Uuid != _uuid)];
-
-    private bool ServerRowsChanged() => ServerRows().Any(row => row.TextChanged);
-
-    private IEnumerable<EditedFieldRow> ServerRows() =>
-        EditedLeadFields.Where(row => row.OpenedName is IndexedEntry.HostField or DatabaseEngines.PortField && row.TakesText);
-
     private void EditedRowChanged()
     {
         SaveLines = [];
         ForgetSolvedProblem();
-        OnPropertyChanged(nameof(OffersServerUpdate));
-        OnPropertyChanged(nameof(ServerUpdateLabel));
     }
 
     /// <summary>Fills Edit with the item's rows as its kind lays them out: its template's own fields, each where the template puts it, then the rest.</summary>
@@ -219,7 +175,7 @@ internal sealed partial class EntryDetailViewModel
             AddTemplateRow(preset, EditedLeadFields, empty);
         }
 
-        foreach (var passkey in TrailFields.Where(row => layout.Preset(row.Name) is null))
+        foreach (var passkey in Placed(leads: false).Where(row => layout.Preset(row.Name) is null))
         {
             EditedTrailFields.Add(EditedRow(passkey, preset: null));
         }
@@ -236,16 +192,20 @@ internal sealed partial class EntryDetailViewModel
 
         _editOpenedExpires = _expires?.ToLocalTime().Date;
         DraftExpires = _editOpenedExpires;
-        UpdateOtherUsers = false;
         OnPropertyChanged(nameof(EditsUsername));
         OnPropertyChanged(nameof(EditsPassword));
         OnPropertyChanged(nameof(EditsUrl));
-        OnPropertyChanged(nameof(OffersServerUpdate));
     }
 
     // A template's field the item lacks is offered empty, so a card made blank or changed to a card takes its Number here.
     private void AddTemplateRow(PresetField preset, ObservableCollection<EditedFieldRow> rows, IReadOnlyList<EmptyTemplateRow> empty)
     {
+        // The database's own form holds its connection.
+        if (IsDatabase && IsConnectionField(preset.Name))
+        {
+            return;
+        }
+
         if (Shown.FirstOrDefault(row => row.Name == preset.Name) is { } held)
         {
             rows.Add(EditedRow(held, preset));
@@ -287,34 +247,16 @@ internal sealed partial class EntryDetailViewModel
             ? null
             : new ItemExpiry(DraftExpires is { } day ? new DateTimeOffset(DateTime.SpecifyKind(day.Date.AddDays(1).AddSeconds(-1), DateTimeKind.Local)) : null);
 
-    /// <summary>The edits Update the other users makes, read when it is chosen: each other user's host and port set to what this edit gives them.</summary>
-    private List<(EntryName Name, List<(string Field, string Value)> Values)> OtherUserChanges()
+    /// <summary>The other users Save moves to this edit's host and port, and those, when it is chosen.</summary>
+    private (IReadOnlyList<EntryName> Names, string Host, string Port) OtherUserChanges() =>
+        DatabaseEdit is { UpdatesOtherUsers: true, OffersOtherUsers: true } form ? (_movable, form.Host.Trim(), form.TakesPort ? form.Port.Trim() : string.Empty) : ([], string.Empty, string.Empty);
+
+    private IReadOnlyList<EntryName> _movable = [];
+
+    // Those whose fields are their connection and whose port is written the same, since a program can take an unwritten one from elsewhere.
+    private void ReadMovable()
     {
-        if (!UpdateOtherUsers || !OffersServerUpdate)
-        {
-            return [];
-        }
-
-        List<(string, string)> values = [.. ServerRows().Where(row => row.TextChanged && row.Text.Trim().Length > 0).Select(row => (row.OpenedName!, row.Text.Trim()))];
-
-        return [.. OtherUsers.Select(user => (user.Name, values))];
-    }
-
-    /// <summary>Writes one other user's new host and port in the same save as the edit, each field keeping its protection; one it lacks is added plain, as its template writes it.</summary>
-    private static void WriteOtherUser(Vault vault, EntryName name, List<(string Field, string Value)> values)
-    {
-        if (values.Count == 0)
-        {
-            return;
-        }
-
-        var held = vault.Fields(name) ?? [];
-
-        vault.EditItem(name, new ItemEdit
-        {
-            Fields = [.. values.Select(value => held.Any(field => field.Name == value.Field)
-                ? new FieldEdit(value.Field, value.Field, value.Value, Protect: null)
-                : new FieldEdit(null, value.Field, value.Value, Protect: false))],
-        });
+        using var read = _session.Read();
+        _movable = read.Vault is not { } vault || Server is null ? [] : [.. Server.Users.Where(user => user.Name.Uuid != _uuid && user.HasSamePort && DatabaseItem.Read(vault, user.Name)?.Lead == DatabaseLead.Fields).Select(user => user.Name)];
     }
 }

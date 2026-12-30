@@ -85,7 +85,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             AskedFor.Command => Use(ask, key, what),
             AskedFor.Read when ask.Keys.Count > 1 => Several(ask, agent),
             AskedFor.Read => Single(ask, key, agent),
-            AskedFor.Add or AskedFor.Save when ask.IsOverAKey => new($"Replace {named}?", [[new Word("in "), .. changed.Words]], changed.LeavesOut || !ask.NameOf(key).SaysItem),
+            AskedFor.Add or AskedFor.Save when ask.IsOverAKey => new($"Replace {named}?", [[new Word("in "), .. changed.Words], .. AddressLine(ask, key)], changed.LeavesOut || !ask.NameOf(key).SaysItem),
             AskedFor.Add => new($"Add {named}", [[new Word("to "), .. changed.Words]], changed.LeavesOut || !ask.NameOf(key).SaysItem),
             AskedFor.Save => new($"Save {named}?", [[new Word("to "), .. changed.Words]], changed.LeavesOut || !ask.NameOf(key).SaysItem),
             AskedFor.Trash => new("Move this item to Trash?", [[Name(key.Title, LineLength)], [new Word("in "), .. changed.Words]], changed.LeavesOut),
@@ -122,6 +122,18 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         [var one, var other] when Both(one, other, _projectLength, _environmentLength) is var both => both.Length <= _bothLength ? both : Both(one, other, _shortProjectLength, _shortest),
         [var at, ..] => $"{ShownName.Of(at.Project, _projectLength)} {ShownName.Of(at.Environment)}",
     };
+
+    // Whether the item gives an address yet or not, what is said holds.
+    private static IEnumerable<IReadOnlyList<Word>> AddressLine(AgentAsk ask, AskedKey key)
+    {
+        var signsIn = key.Field.Key == RequestSubject.OfField(Requests.SaveRequestRules.Password).Key;
+        return ask.Address switch
+        {
+            AddressChange.Changes => [[new Word(signsIn ? "This changes how DATABASE_URL signs in." : "This changes where DATABASE_URL connects.")]],
+            AddressChange.Joins => [[new Word(signsIn ? "This is how this database is signed in to." : "This is part of where this database connects.")]],
+            _ => [],
+        };
+    }
 
     // What the two have in common is said once.
     private static string Both(AskedPlace one, AskedPlace other, int project, int environment)

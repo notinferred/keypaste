@@ -69,7 +69,10 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
 
     /// <summary>What a placeholder in one of its values may fill in from.</summary>
     /// <remarks>A placeholder never fills in a reference's source here: a run is decided by the items its variables name, so a value reaching another item through a placeholder is refused.</remarks>
-    internal PlaceholderFields Placeholders => PlaceholderFields.Of(Entry, Fields, FieldNames, FieldTypes, PlainFields, hidden: HiddenPlainFields);
+    internal PlaceholderFields Placeholders => PlaceholderFields.Of(Entry, Fields, FieldNames, FieldTypes, PlainFields, hidden: HiddenPlainFields, address: Address);
+
+    /// <summary>The DATABASE_URL text its fields stand for, when they do; read only when a project tag names the entry.</summary>
+    internal DatabaseTemplate? Address { get; init; }
 
     /// <summary>Each of its fields whose whole value is a reference, by name, followed to its source; read only when a project tag names the entry.</summary>
     internal IReadOnlyDictionary<string, FollowedReference> References { get; init; } = new Dictionary<string, FollowedReference>(StringComparer.Ordinal);

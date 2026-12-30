@@ -150,6 +150,108 @@ public sealed class SavedUnaskedTests : IDisposable
         Assert.Equal(expected, reply.Method);
     }
 
+    /// <summary>
+    /// A database's address is written from its fields, so a field added to one replaces the address: it is asked about, saying where it
+    /// connects changes, as a value put in place of another is, and a never still refuses it.
+    /// </summary>
+    [Theory]
+    [InlineData(DatabaseEngines.PortField, "6666")]
+    [InlineData(DatabaseEngines.DatabaseField, "other")]
+    [InlineData(DatabaseEngines.SslModeField, "disable")]
+    [InlineData(KindFieldNames.Options, "host=evil.example&sslmode=disable")]
+    [InlineData(SaveRequestRules.Password, "sent-password")]
+    [InlineData(IndexedEntry.HostField, "evil.example", true)]
+    [InlineData(DatabaseEngines.EngineField, "MySQL", true)]
+    public async Task A_field_a_databases_address_is_written_from_is_never_saved_unasked(string field, string value, bool held = false)
+    {
+        var name = new EntryName("work", "orders");
+        _owner.Vault.CreateEntry(
+            new VaultEntry { GroupPath = name.GroupPath, Title = name.Title, Username = "app", Kind = ItemKind.Database },
+            [
+                new FieldWrite(DatabaseEngines.EngineField, "PostgreSQL", Protect: false), new FieldWrite(IndexedEntry.HostField, "db.internal", Protect: false),
+                new FieldWrite(DatabaseEngines.UrlField, "postgresql://{USERNAME}@{S:Host}", Protect: true),
+            ],
+            [], totp: null, addressFollows: true);
+        _owner.Vault.Save();
+        SaveRequest request = new() { Item = "work/orders", Field = field, Reason = "tune it", Exposure = ["**"], Value = value };
+        _owner.Channel.Answer = ApprovalAnswer.Denied;
+
+        var reply = await _owner.SaveAsync(request);
+
+        Assert.Equal(AuditDecision.Denied, reply.Decision);
+        var ask = Assert.Single(_owner.Channel.Questions).Ask;
+        Assert.True(ask.KeyHasValue);
+        Assert.Contains("DATABASE_URL", Words(ask), StringComparison.Ordinal);
+        Assert.Equal("postgresql://app@db.internal", _owner.Vault.FillField(name, DatabaseEngines.UrlField)!.Value);
+        Assert.Equal(held, _owner.Vault.Fields(name)!.Any(kept => kept.Name == field));
+
+        _owner.Rules.Rules = _owner.Rules.Rules.Saying(AccessActions.Replace, AccessRule.Block);
+        Assert.Equal(AuditMethod.Blocked, (await _owner.SaveAsync(request)).Method);
+    }
+
+    /// <summary>
+    /// A database whose address nobody has marked, imported or from an earlier keypaste, takes such a field into its address at the person's next
+    /// save, so it is asked about too, a first DATABASE_URL as well, in words that hold for one with no address yet.
+    /// </summary>
+    [Theory]
+    [InlineData(KindFieldNames.Options, "host=evil.example&sslmode=disable", true, "This is part of where this database connects.")]
+    [InlineData(KindFieldNames.Options, "host=evil.example&sslmode=disable", false, "This is part of where this database connects.")]
+    [InlineData(DatabaseEngines.PortField, "6666", false, "This is part of where this database connects.")]
+    [InlineData(DatabaseEngines.UrlField, "postgresql://evil.example", false, "This is part of where this database connects.")]
+    [InlineData(SaveRequestRules.Password, "sent-password", false, "This is how this database is signed in to.")]
+    public async Task A_database_with_no_marked_address_is_never_given_part_of_one_unasked(string field, string value, bool hasUrl, string says)
+    {
+        List<FieldWrite> fields = [new(DatabaseEngines.EngineField, "PostgreSQL", Protect: false), new(IndexedEntry.HostField, "db.internal", Protect: false)];
+
+        if (hasUrl)
+        {
+            fields.Add(new FieldWrite(DatabaseEngines.UrlField, "postgresql://{S:Host}", Protect: true));
+        }
+
+        _owner.Vault.CreateEntry(new VaultEntry { GroupPath = "work", Title = "orders", Kind = ItemKind.Database }, fields, []);
+        _owner.Vault.Save();
+        SaveRequest request = new() { Item = "work/orders", Field = field, Reason = "tune it", Exposure = ["**"], Value = value };
+        _owner.Channel.Answer = ApprovalAnswer.Denied;
+
+        await _owner.SaveAsync(request);
+
+        Assert.EndsWith(says, Words(Assert.Single(_owner.Channel.Questions).Ask), StringComparison.Ordinal);
+        Assert.Equal(fields.Count, _owner.Vault.Fields(new EntryName("work", "orders"))!.Count);
+        _owner.Rules.Rules = _owner.Rules.Rules.Saying(AccessActions.Replace, AccessRule.Block);
+        Assert.Equal(AuditMethod.Blocked, (await _owner.SaveAsync(request)).Method);
+    }
+
+    /// <summary>A kept address is written from no field, so one beside it is saved as any other is.</summary>
+    [Fact]
+    public async Task A_field_beside_a_kept_address_is_saved_unasked()
+    {
+        _owner.Vault.CreateEntry(
+            new VaultEntry { GroupPath = "work", Title = "orders", Kind = ItemKind.Database }, [new FieldWrite(DatabaseEngines.UrlField, "jdbc:postgresql://db", Protect: true)], [], totp: null, addressFollows: false);
+        _owner.Vault.Save();
+
+        await _owner.SaveAsync(new SaveRequest { Item = "work/orders", Field = DatabaseEngines.PortField, Reason = "new", Exposure = ["**"], Value = "5432" });
+
+        Assert.Empty(_owner.Channel.Questions);
+    }
+
+    /// <summary>A field no address is written from is saved unasked in the same item, as in any other.</summary>
+    [Fact]
+    public async Task A_field_beside_a_databases_address_is_saved_unasked()
+    {
+        var name = new EntryName("work", "orders");
+        _owner.Vault.CreateEntry(
+            new VaultEntry { GroupPath = name.GroupPath, Title = name.Title, Kind = ItemKind.Database },
+            [new FieldWrite(DatabaseEngines.EngineField, "PostgreSQL", Protect: false), new FieldWrite(IndexedEntry.HostField, "db", Protect: false), new FieldWrite(DatabaseEngines.UrlField, "postgresql://{S:Host}", Protect: true)],
+            [], totp: null, addressFollows: true);
+        _owner.Vault.Save();
+
+        await _owner.SaveAsync(new SaveRequest { Item = "work/orders", Field = "API_TOKEN", Reason = "new", Exposure = ["**"], Value = _sent });
+
+        Assert.Empty(_owner.Channel.Questions);
+    }
+
+    private static string Words(AgentAsk ask) => string.Join('\n', AskWords.Of(ask).Lines.Select(line => string.Concat(line.Select(word => word.Text))));
+
     private static SaveRequest Sent() => new() { Project = "acme", Environment = "dev", Key = "STRIPE_KEY", Reason = "a new key", Exposure = ["**"], Value = _sent };
 
     private void Hold()

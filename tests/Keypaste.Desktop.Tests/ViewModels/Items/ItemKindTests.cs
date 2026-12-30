@@ -60,7 +60,7 @@ public sealed class ItemKindTests : IDisposable
         vault.CreateEntry(
             new VaultEntry { Title = name.Title, GroupPath = string.Empty, Username = user, Password = "pw-" + user, Kind = ItemKind.Database },
             [
-                new FieldWrite(DatabaseEngines.UrlField, "postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}", Protect: true),
+                new FieldWrite(DatabaseEngines.UrlField, "postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}?sslmode={S:SSL mode}", Protect: true),
                 new FieldWrite("Access", access, Protect: false),
                 new FieldWrite(DatabaseEngines.SslModeField, "verify-full", Protect: false),
                 new FieldWrite(DatabaseEngines.DatabaseField, "billing", Protect: false),
@@ -71,7 +71,7 @@ public sealed class ItemKindTests : IDisposable
             tags);
 
     [Theory]
-    [InlineData("Database", "Engine,Host,Port,Database", "SSL mode,Options,DATABASE_URL,Connection string,Access")]
+    [InlineData("Database", "Engine,Host,Port", "Database,SSL mode,Options,DATABASE_URL,Connection string,Access")]
     [InlineData("Server", "Host,Port", "")]
     [InlineData("Card", "Cardholder name,Brand,Number,Expiration date,Security code,PIN", "")]
     [InlineData("Identity", "Name title,First name,Middle name,Last name,Company,Email,Phone,Address,City,State,Postal code,Country", "")]
@@ -93,8 +93,11 @@ public sealed class ItemKindTests : IDisposable
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_db);
 
-        Assert.Equal(["Engine", "Host", "Port", "Database"], detail.LeadFields.Select(row => row.Name));
-        Assert.Equal(["SSL mode", "DATABASE_URL", "Access"], detail.TrailFields.Select(row => row.Name));
+        Assert.Equal(["Engine", "Host", "Port"], detail.LeadFields.Select(row => row.Name));
+        Assert.Equal(["Database", "SSL mode"], detail.TrailFields.Select(row => row.Name));
+        Assert.Equal(["Access"], detail.UnderAddressFields.Select(row => row.Name));
+        Assert.Equal(("SSL", "Always, and check its certificate and name"), (detail.TrailFields[1].DisplayName, detail.TrailFields[1].DisplayValue));
+        Assert.Equal((true, $"postgresql://app_rw:{DatabaseForm.Mask}@DB.acme.internal:5432/billing"), (detail.ShowsAddress, detail.AddressShown.Split('?')[0]));
         Assert.Empty(detail.ListedFields);
         Assert.False(detail.HasListedFields);
         Assert.Equal("User", detail.UsernameLabel);
@@ -208,7 +211,7 @@ public sealed class ItemKindTests : IDisposable
     [InlineData("Visa", false, false, false, "Cardholder name,Number,Expiration date,Security code", "")]
     [InlineData("home wifi", false, true, false, "Network name", "")]
     [InlineData("github", true, true, true, "", "")]
-    [InlineData("billing-db · app_rw", true, true, false, "Engine,Host,Port,Database", "SSL mode,DATABASE_URL,Access")]
+    [InlineData("billing-db · app_rw", true, true, false, "", "Access")]
     public void Edit_offers_only_the_rows_the_kind_uses(string title, bool username, bool password, bool url, string lead, string trail)
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
@@ -275,25 +278,270 @@ public sealed class ItemKindTests : IDisposable
         Assert.Equal("it@acme.dev", context.Vault.ReadField(_wifi, "Email"));
     }
 
-    /// <summary>An item made before keypaste stopped keeping a pasted string keeps its Connection string, and an edit leaves it alone.</summary>
+    /// <summary>Older items whose connections differ stand side by side, a password only as the same one or another; choosing one fills Edit, and only Save writes.</summary>
     [Fact]
-    public void An_old_database_item_keeps_its_connection_string_through_an_edit()
+    public void Connections_that_differ_stand_side_by_side_until_one_is_chosen_and_saved()
     {
+        const string pasted = "postgres://app:other-pw@old.acme.internal/app";
+        const string url = "postgresql://{USERNAME}:{PASSWORD}@{S:Host}/{S:Database}";
+        var three = new EntryName(string.Empty, "three");
+
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            Database(vault, three, "app", "db2.acme.internal", string.Empty, []);
+            Assert.True(vault.SetFields(three, [new FieldWrite(DatabaseEngines.UrlField, url, Protect: true), new FieldWrite(DatabaseEngines.ConnectionStringField, pasted, Protect: true)]));
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(three);
+        var revisions = context.Vault.ReadHistory(three)!.Count;
+
+        Assert.True(detail.ShowsVersions);
+        Assert.Equal("This item holds three different connections", detail.VersionsHeading);
+        Assert.Equal(["The fields", "DATABASE_URL", "Connection string"], detail.VersionColumns.Select(column => column.Name));
+        var rows = detail.VersionRows.ToDictionary(row => row.Label);
+        Assert.Equal(["The saved one", "The saved one", "Another one"], rows["Password"].Cells);
+        Assert.Equal(["5432", "Not set", "Not set"], rows["Port"].Cells);
+        Assert.Equal([true, true, true, true, false], new[] { "Host", "Port", "Password", "SSL", "User" }.Select(label => rows[label].Differs));
+        Assert.DoesNotContain(detail.VersionRows.SelectMany(row => row.Cells), cell => cell.Contains("pw", StringComparison.Ordinal));
+        Assert.False(detail.ShowsAddress || detail.ShowsUsernameRow || detail.ShowsPasswordRow);
+        Assert.Empty(detail.LeadFields);
+
+        // Edit without a choice changes only what isn't the connection.
+        detail.EditCommand.Press();
+        Assert.Null(detail.DatabaseEdit);
+        detail.NewNotes.Replace("a note");
+        detail.SaveCommand.Press();
+        Assert.Equal(url, context.Vault.ReadField(three, DatabaseEngines.UrlField));
+        Assert.True(detail.ShowsVersions);
+
+        detail.VersionColumns[2].UseCommand.Press();
+        Assert.Equal(("old.acme.internal", "app", true), (detail.DatabaseEdit!.Host, detail.DatabaseEdit.DatabaseName, detail.NewPassword.Holds("other-pw")));
+        Assert.Equal("Filled from Connection string. Saving writes DATABASE_URL again. Saving removes Connection string, which stays in the item's history.", detail.DatabaseEdit.PasteNote);
+        detail.CancelCommand.Press();
+        Assert.Equal(url, context.Vault.ReadField(three, DatabaseEngines.UrlField));
+
+        detail.VersionColumns[0].UseCommand.Press();
+        detail.SaveCommand.Press();
+        Assert.Null(context.Entries.Error);
+        Assert.Equal("postgresql://app:pw-app@db2.acme.internal:5432/billing?sslmode=verify-full", DatabaseItem.Read(context.Vault, three)!.Address);
+        Assert.Null(context.Vault.ReadField(three, DatabaseEngines.ConnectionStringField));
+        Assert.True(detail.ShowsAddress);
+        Assert.Equal(revisions + 2, context.Vault.ReadHistory(three)!.Count);
+    }
+
+    /// <summary>Choosing an address that can't be read takes the rows out of the item, so the form names them before Save, which keeps them in history.</summary>
+    [Fact]
+    public void Choosing_an_address_that_cant_be_read_says_which_rows_go()
+    {
+        const string address = "postgresql://app:5ecr?t@db.internal/app";
+
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            Assert.True(vault.SetFields(_db, [new FieldWrite(DatabaseEngines.UrlField, address, Protect: true)]));
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_db);
+        detail.VersionColumns[1].UseCommand.Press();
+
+        Assert.Contains("Saving takes Host, Port, Database, SSL out of the item, since keypaste can't read them in this address. The item's history keeps them.", detail.DatabaseEdit!.PasteNote, StringComparison.Ordinal);
+        Assert.Equal((string.Empty, string.Empty), (detail.DatabaseEdit.Port, detail.DatabaseEdit.DatabaseName));
+        detail.SaveCommand.Press();
+        Assert.Equal(address, context.Vault.ReadField(_db, DatabaseEngines.UrlField));
+        Assert.Null(context.Vault.ReadField(_db, IndexedEntry.HostField));
+        Assert.Equal("pw-app_rw", context.Vault.Find(_db)!.Password);
+    }
+
+    /// <summary>A pasted string something else reads stays through a save, and the form names what reads it.</summary>
+    [Fact]
+    public void A_pasted_string_something_reads_stays_through_a_save()
+    {
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            Assert.True(vault.SetFields(_old, [new FieldWrite(DatabaseEngines.EngineField, "PostgreSQL", Protect: false), new FieldWrite(DatabaseEngines.DatabaseField, "app", Protect: false), new FieldWrite("MIGRATE_URL", "{S:Connection string}", Protect: true)]));
+            vault.Save();
+        }
+
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_old);
-
-        Assert.Equal(["Connection string"], detail.TrailFields.Select(row => row.Name));
-        Assert.False(detail.TrailFields[0].ShowsInClear);
+        Assert.Equal(DatabaseLead.Fields, detail.Lead);
 
         detail.EditCommand.Press();
-        Assert.Equal(["SSL mode", "Connection string", "Access"], detail.EditedTrailFields.Select(row => row.Name));
-        detail.EditedLeadFields.Single(row => row.Name == "Host").Text = "new.acme.internal";
+        Assert.Equal("Connection string stays, since MIGRATE_URL uses it.", detail.DatabaseEdit!.PasteNote);
+        detail.SaveCommand.Press();
+
+        Assert.NotNull(context.Vault.ReadField(_old, DatabaseEngines.ConnectionStringField));
+        Assert.True(context.Vault.AddressFollowsFields(_old));
+    }
+
+    /// <summary>A text nobody can read is kept, shown hidden with Copy, and goes only once the person fills in a connection.</summary>
+    [Fact]
+    public async Task An_unread_paste_is_kept_until_it_is_replaced()
+    {
+        var name = new EntryName(string.Empty, "warehouse");
+
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            vault.CreateEntry(new VaultEntry { Title = name.Title, Kind = ItemKind.Database }, [new FieldWrite(DatabaseEngines.ConnectionStringField, "dsn hunter2", Protect: true)], []);
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(name);
+        Assert.True(detail.ShowsPasteOnly);
+        Assert.Equal("dsn hunter2", detail.AddressSource.Reveal());
+        await detail.CopyAddressCommand.PressAsync();
+        Assert.Null(context.Entries.Error);
+
+        detail.EditCommand.Press();
+        detail.NewNotes.Replace("a note");
+        detail.SaveCommand.Press();
+        Assert.Equal("dsn hunter2", context.Vault.ReadField(name, DatabaseEngines.ConnectionStringField));
+
+        detail.EditCommand.Press();
+        detail.DatabaseEdit!.EngineChoice = "PostgreSQL";
+        detail.DatabaseEdit.Host = "wh.internal";
+        detail.SaveCommand.Press();
+        Assert.Null(context.Vault.ReadField(name, DatabaseEngines.ConnectionStringField));
+        Assert.Equal("postgresql://wh.internal", DatabaseItem.Read(context.Vault, name)!.Address);
+    }
+
+    /// <summary>An address written by hand keeps its placeholders through an edit, and its parts never reach the fields as placeholders of themselves.</summary>
+    [Fact]
+    public void An_address_written_by_hand_keeps_its_placeholders()
+    {
+        const string byHand = "postgresql://{USERNAME}:{PASSWORD}@{S:Host}/{S:Database}?options=-c%20search_path%3Dnews";
+
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_db, new ItemEdit { Fields = [new FieldEdit(DatabaseEngines.UrlField, DatabaseEngines.UrlField, byHand)], AddressFollowsFields = false }).Outcome);
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_db);
+        Assert.Equal((DatabaseLead.Address, false), (detail.Lead, detail.AddressHoldsPassword));
+        Assert.Equal($"postgresql://app_rw:{DatabaseForm.Mask}@DB.acme.internal/billing?{DatabaseForm.Mask}", detail.AddressShown);
+
+        detail.EditCommand.Press();
+        Assert.Null(detail.EditDraft());
+        Assert.True(detail.DatabaseEdit!.KeptAddress.Holds(byHand));
+        detail.DatabaseEdit.KeptAddress.Replace(byHand + "&connect_timeout=5");
+        Assert.True(detail.NewPassword.Holds("pw-app_rw"));
         detail.SaveCommand.Press();
 
         Assert.Null(context.Entries.Error);
-        Assert.Equal("postgres://app:old-pw@old.acme.internal/app", context.Vault.ReadField(_old, NewItemViewModel.ConnectionStringField));
-        Assert.Contains(new EntryField(NewItemViewModel.ConnectionStringField, true, false) { Type = FieldType.Secret, IsTypeGuessed = true }, context.Vault.Fields(_old)!);
-        Assert.Equal("new.acme.internal", context.Vault.ReadField(_old, IndexedEntry.HostField));
+        Assert.Equal(byHand + "&connect_timeout=5", context.Vault.ReadField(_db, DatabaseEngines.UrlField));
+        Assert.Equal(("DB.acme.internal", "billing", "pw-app_rw"), (context.Vault.ReadField(_db, IndexedEntry.HostField), context.Vault.ReadField(_db, DatabaseEngines.DatabaseField), context.Vault.Find(_db)!.Password));
+        Assert.False(context.Vault.AddressFollowsFields(_db));
+    }
+
+    /// <summary>A new list of hosts, each with its port, takes the port apart from the other users too, and an item whose address was kept is left as it is.</summary>
+    [Fact]
+    public void Updating_the_other_users_leaves_each_with_an_address()
+    {
+        const string kept = "jdbc:postgresql://db.acme.internal:5432/billing";
+
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_migrator, new ItemEdit { Fields = [new FieldEdit(DatabaseEngines.UrlField, DatabaseEngines.UrlField, kept)], AddressFollowsFields = false }).Outcome);
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_db);
+        detail.EditCommand.Press();
+        Assert.Equal(1, detail.DatabaseEdit!.OtherUsers);
+        detail.DatabaseEdit.Host = "one:5440,two:5440";
+        detail.DatabaseEdit.UpdatesOtherUsers = true;
+        detail.SaveCommand.Press();
+
+        Assert.Null(context.Entries.Error);
+        Assert.Equal("postgresql://app_ro:pw-app_ro@one:5440,two:5440/billing?sslmode=verify-full", DatabaseItem.Read(context.Vault, _readOnly)!.Address);
+        Assert.Null(context.Vault.ReadField(_readOnly, DatabaseEngines.PortField));
+        Assert.Equal(("db.acme.internal", kept), (context.Vault.ReadField(_migrator, IndexedEntry.HostField), DatabaseItem.Read(context.Vault, _migrator)!.Address));
+    }
+
+    /// <summary>Edit writes the address and the other options protected, though another app left them bare.</summary>
+    [Fact]
+    public void Edit_protects_the_address_and_the_other_options()
+    {
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            Assert.True(vault.SetFields(_db, [new FieldWrite(DatabaseEngines.UrlField, vault.ReadField(_db, DatabaseEngines.UrlField)! + "&a=b", Protect: false), new FieldWrite(KindFieldNames.Options, "a=b", Protect: false)]));
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_db);
+        detail.EditCommand.Press();
+        detail.DatabaseEdit!.Options.Replace("a=c");
+        detail.SaveCommand.Press();
+
+        Assert.Null(context.Entries.Error);
+        Assert.All([DatabaseEngines.UrlField, KindFieldNames.Options], name => Assert.True(context.Vault.Fields(_db)!.Single(field => field.Name == name).IsProtected, name));
+    }
+
+    /// <summary>Another user gets the server's certificate and other settings, and never the certificate, key or option that signs this user in.</summary>
+    [Fact]
+    public void Another_user_gets_all_the_connection_needs_but_what_signs_in()
+    {
+        var name = new EntryName(string.Empty, "billing");
+        const string address = "postgresql://app:pw@billing.internal:5433/billing?sslmode=verify-full&sslrootcert=/ca.pem&sslcert=/me.pem&sslkey=/me.key&sslpassword=hunter2&connect_timeout=5";
+        var read = DatabaseConnection.TryParse(address)!;
+
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            vault.CreateEntry(
+                new VaultEntry { Title = name.Title, Username = "app", Password = "pw", Kind = ItemKind.Database },
+                [
+                    new FieldWrite(DatabaseEngines.EngineField, "PostgreSQL", Protect: false), new FieldWrite(IndexedEntry.HostField, read.Host, Protect: false), new FieldWrite(DatabaseEngines.PortField, read.Port, Protect: false),
+                    new FieldWrite(DatabaseEngines.DatabaseField, "billing", Protect: false), new FieldWrite(DatabaseEngines.SslModeField, "verify-full", Protect: false),
+                    new FieldWrite(KindFieldNames.Options, read.Options, Protect: true), new FieldWrite(DatabaseEngines.UrlField, read.Template()!, Protect: true),
+                ],
+                [], totp: null, addressFollows: true);
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        context.Open(name).AddUserCommand.Press();
+        var form = context.Entries.NewItem!;
+
+        Assert.Equal($"postgresql://billing.internal:5433/billing?sslmode=verify-full&sslrootcert=/ca.pem&{DatabaseForm.Mask}", form.Database!.AddressShown);
+        Assert.Equal("The connection comes from billing, without the settings that signed its user in. The user and password are missing.", form.Database.PasteNote);
+        form.Title = "billing reports";
+        form.Database.Username = "reports";
+        context.Entries.ConfirmAddCommand.Press();
+
+        Assert.Equal("postgresql://reports@billing.internal:5433/billing?sslmode=verify-full&sslrootcert=/ca.pem&connect_timeout=5", DatabaseItem.Read(context.Vault, new EntryName(string.Empty, "billing reports"))!.Address);
+    }
+
+    /// <summary>Every change made in Edit is in the address at once: engine, user, password, port, database, SSL and options, a first one or a last one.</summary>
+    [Fact]
+    public void Editing_a_database_writes_its_address_again()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_elsewhere);
+        detail.EditCommand.Press();
+        var form = detail.DatabaseEdit!;
+        Assert.False(form.IsChanged);
+        Assert.Null(detail.EditDraft());
+
+        form.EngineChoice = "MySQL";
+        form.Username = "re porter";
+        detail.NewPassword.Replace("a/b@c");
+        form.DatabaseName = string.Empty;
+        form.Options.Replace("charset=utf8mb4");
+        Assert.Equal($"mysql://re%20porter:{DatabaseForm.Mask}@reports.acme.internal/?ssl-mode=VERIFY_IDENTITY&{DatabaseForm.Mask}", form.AddressShown);
+        detail.SaveCommand.Press();
+
+        Assert.Null(context.Entries.Error);
+        Assert.Equal("mysql://re%20porter:a%2Fb%40c@reports.acme.internal/?ssl-mode=VERIFY_IDENTITY&charset=utf8mb4", detail.AddressSource.Reveal());
+        Assert.Equal("mysql://{USERNAME}:{PASSWORD}@{S:Host}/?ssl-mode={S:SSL mode}&charset=utf8mb4", context.Vault.ReadField(_elsewhere, DatabaseEngines.UrlField));
+        Assert.DoesNotContain(context.Vault.Fields(_elsewhere)!, field => field.Name is DatabaseEngines.PortField or DatabaseEngines.DatabaseField);
     }
 
     [Fact]
@@ -329,16 +577,16 @@ public sealed class ItemKindTests : IDisposable
         var form = context.Entries.NewItem!;
 
         Assert.Equal(ItemTemplate.Database, form.Template);
-        Assert.Equal(("PostgreSQL", "DB.acme.internal", string.Empty), (form.Engine?.Name, form.Host, form.Username));
+        var database = form.Database!;
+        Assert.Equal(("PostgreSQL", "DB.acme.internal", "5432", "billing", string.Empty), (database.EngineChoice, database.Host, database.Port, database.DatabaseName, database.Username));
+        Assert.Equal("Always, and check its certificate and name", database.Ssl!.Label);
+        Assert.Equal("The connection comes from billing-db · app_rw. Only the user and password are missing.", database.PasteNote);
+        Assert.Equal("Another user on DB.acme.internal", form.SubLine);
         Assert.False(form.Password.HasValue);
-        Assert.Equal(
-            [("Port", "5432"), ("Database", "billing")],
-            form.PresetCustomFields.Select(field => (field.Name, field.Value)));
-        Assert.Equal("verify-full", form.TrailCustomFields.Single(field => field.Name == DatabaseEngines.SslModeField).Value);
         Assert.Null(form.UnsavedDraft);
 
         form.Title = "billing-db · analyst";
-        form.Username = "analyst";
+        database.Username = "analyst";
         context.Entries.ConfirmAddCommand.Press();
 
         var created = new EntryName(string.Empty, "billing-db · analyst");
@@ -353,13 +601,13 @@ public sealed class ItemKindTests : IDisposable
         var detail = context.Open(_db);
 
         detail.EditCommand.Press();
-        Assert.False(detail.OffersServerUpdate);
+        Assert.False(detail.DatabaseEdit!.OffersOtherUsers);
 
-        detail.EditedLeadFields.Single(row => row.Name == "Host").Text = "db2.acme.internal";
-        Assert.True(detail.OffersServerUpdate);
-        Assert.Equal("Update the other users (2) to this host and port", detail.ServerUpdateLabel);
+        detail.DatabaseEdit.Host = "db2.acme.internal";
+        Assert.True(detail.DatabaseEdit.OffersOtherUsers);
+        Assert.Equal("Update the other users (2) to this host and port", detail.DatabaseEdit.OtherUsersLabel);
 
-        detail.UpdateOtherUsers = true;
+        detail.DatabaseEdit.UpdatesOtherUsers = true;
         detail.SaveCommand.Press();
 
         Assert.Null(context.Entries.Error);
@@ -375,7 +623,7 @@ public sealed class ItemKindTests : IDisposable
         var detail = context.Open(_db);
 
         detail.EditCommand.Press();
-        detail.EditedLeadFields.Single(row => row.Name == "Host").Text = "db2.acme.internal";
+        detail.DatabaseEdit!.Host = "db2.acme.internal";
         detail.SaveCommand.Press();
 
         Assert.Equal("db2.acme.internal", context.Vault.ReadField(_db, IndexedEntry.HostField));
@@ -407,22 +655,60 @@ public sealed class ItemKindTests : IDisposable
         Assert.False(context.Open(_card).ShowsExpiryEdit);
     }
 
+    /// <summary>A port cleared for this user is cleared for the others it is moved with, so none keeps the old one with the new host; an emptied host is no new one.</summary>
     [Fact]
-    public void Updating_the_other_users_never_empties_their_host_or_port()
+    public void Updating_the_other_users_gives_them_the_same_port_or_none()
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_db);
 
         detail.EditCommand.Press();
-        detail.EditedLeadFields.Single(row => row.Name == "Host").Text = "db2.acme.internal";
-        detail.EditedLeadFields.Single(row => row.Name == "Port").Text = string.Empty;
-        detail.UpdateOtherUsers = true;
+        detail.DatabaseEdit!.Host = "db2.acme.internal";
+        detail.DatabaseEdit.Port = string.Empty;
+        detail.DatabaseEdit.UpdatesOtherUsers = true;
         detail.SaveCommand.Press();
 
         Assert.Null(context.Entries.Error);
-        Assert.Equal(string.Empty, context.Vault.ReadField(_db, DatabaseEngines.PortField));
-        Assert.All([_readOnly, _migrator], name => Assert.Equal(("db2.acme.internal", "5432"), (context.Vault.ReadField(name, IndexedEntry.HostField), context.Vault.ReadField(name, DatabaseEngines.PortField))));
+        Assert.All([_db, _readOnly, _migrator], name => Assert.Equal(("db2.acme.internal", null), (context.Vault.ReadField(name, IndexedEntry.HostField), context.Vault.ReadField(name, DatabaseEngines.PortField))));
+        Assert.Equal("postgresql://app_ro:pw-app_ro@db2.acme.internal/billing?sslmode=verify-full", DatabaseItem.Read(context.Vault, _readOnly)!.Address);
         Assert.All([_readOnly, _migrator], name => Assert.False(context.Vault.Fields(name)!.Single(field => field.Name == IndexedEntry.HostField).IsProtected));
+    }
+
+    /// <summary>A database's Generate, in New and in Edit, opens the one window for its password, whose Apply fills the row and the address.</summary>
+    [Fact]
+    public void A_databases_Generate_fills_its_password_from_the_one_window()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_db);
+        detail.EditCommand.Press();
+        detail.DatabaseEdit!.OpenGeneratorCommand.Execute(null);
+
+        var shown = detail.Generators.Shown!;
+        Assert.Same(detail.NewPassword, shown.Target);
+        shown.UseCommand.Press();
+
+        Assert.Null(detail.Generators.Shown);
+        Assert.True(detail.DatabaseEdit.Password.IsGenerated && detail.DatabaseEdit.IsChanged is false && detail.EditDraft() is not null);
+        detail.SaveCommand.Press();
+        var saved = context.Vault.Find(_db)!.Password;
+        Assert.NotEqual("pw-app_rw", saved);
+        Assert.Equal($"postgresql://app_rw:{saved}@DB.acme.internal:5432/billing?sslmode=verify-full", DatabaseItem.Read(context.Vault, _db)!.Address);
+    }
+
+    /// <summary>Paste address while Rotate's window is open closes that window and keeps the edit it opened, even where only the password differs.</summary>
+    [Fact]
+    public async Task An_address_pasted_beside_Rotates_window_keeps_the_edit()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_db);
+        detail.GeneratePasswordCommand.Press();
+        Assert.NotNull(detail.Generators.Shown);
+
+        context.Clipboard.Plant("postgresql://app_rw:n3w-pw@DB.acme.internal:5432/billing?sslmode=verify-full");
+        await detail.DatabaseEdit!.PasteCommand.PressAsync();
+
+        Assert.Null(detail.Generators.Shown);
+        Assert.True(detail.IsEditing && detail.NewPassword.Holds("n3w-pw"));
     }
 
     /// <summary>Symbols are left out of a database's generated password only while the item is a database; changed to another kind, the generator's default is back.</summary>
@@ -445,122 +731,5 @@ public sealed class ItemKindTests : IDisposable
             detail.CancelCommand.Press();
             return symbols;
         }
-    }
-
-    private const string _pasted = "rediss://default:old-pw@cache.example.com:6380/0";
-
-    /// <summary>Only a Redis item made from a secure address whose URL lost that is told so, and not one whose SSL mode the person turned off.</summary>
-    [Theory]
-    [InlineData("Redis", "redis://{USERNAME}:{PASSWORD}@{S:Host}", _pasted, "", true)]
-    [InlineData("Redis", "REDIS://cache.example.com", "REDISS://cache.example.com", "verify-full", true)]
-    [InlineData("Redis", "redis://:{PASSWORD}@{S:Host}/{S:Database}", "jdbc:rediss://cache.example.com/0", "", true)]
-    [InlineData("Redis", "redis://cache.example.com", _pasted, "disable", false)]
-    [InlineData("Redis", "rediss://cache.example.com", _pasted, "", false)]
-    [InlineData("Redis", "redis://cache.example.com", "redis://cache.example.com", "", false)]
-    [InlineData("Redis", "redis://cache.example.com", null, "", false)]
-    [InlineData("PostgreSQL", "redis://cache.example.com", _pasted, "", false)]
-    public void Only_an_address_that_lost_its_encryption_is_told(string engine, string url, string? pasted, string sslMode, bool told)
-    {
-        var cache = Cache(engine, url, pasted, sslMode);
-        using var context = new UnlockedScreens(_vaultPath, _master);
-
-        var detail = context.Open(cache);
-
-        Assert.Equal((told, told), (detail.OffersSecureAddress, detail.UseSecureAddressCommand.CanExecute(null)));
-        Assert.False(context.Open(_db).OffersSecureAddress);
-    }
-
-    /// <summary>What the person changed in the address since stays: only its scheme changes, as one revision Undo takes back.</summary>
-    [Fact]
-    public async Task Using_the_secure_address_changes_the_encryption_alone()
-    {
-        const string edited = "redis://reader:{PASSWORD}@new.example.com:7000/2?client_name=redis://app";
-        var cache = Cache("Redis", edited, _pasted, string.Empty);
-        using var context = new UnlockedScreens(_vaultPath, _master);
-        var detail = context.Open(cache);
-        var fields = Values();
-        var revisions = context.Vault.ReadHistory(cache)!.Count;
-        var saves = 0;
-        context.Session.Saved += (_, _) => saves++;
-
-        await detail.UseSecureAddressCommand.PressAsync();
-
-        Assert.Equal("rediss://reader:{PASSWORD}@new.example.com:7000/2?client_name=redis://app", context.Vault.ReadField(cache, DatabaseEngines.UrlField));
-        Assert.Equal(fields.Where(field => field.Name != DatabaseEngines.UrlField), Values().Where(field => field.Name != DatabaseEngines.UrlField));
-        Assert.True(context.Vault.Fields(cache)!.Single(field => field.Name == DatabaseEngines.UrlField).IsProtected);
-        Assert.Equal((1, revisions + 1), (saves, context.Vault.ReadHistory(cache)!.Count));
-        Assert.False(detail.OffersSecureAddress);
-        Assert.Null(context.Entries.Error);
-        Assert.Equal("DATABASE_URL replaced · the old one is kept in History", context.Entries.Notice);
-
-        await context.Entries.UndoCommand.PressAsync();
-
-        Assert.Equal(fields, Values());
-        Assert.True(context.Entries.Detail!.OffersSecureAddress);
-
-        List<(string Name, string? Value)> Values() => [.. context.Vault.Fields(cache)!.Select(field => (field.Name, context.Vault.ReadField(cache, field.Name)))];
-    }
-
-    /// <summary>Another user of the server gets an encrypted address, before the item's own is corrected and after, and none of its other options.</summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Another_user_never_gets_the_address_that_lost_its_encryption(bool corrected)
-    {
-        var cache = Cache("Redis", "redis://:{PASSWORD}@{S:Host}?client_name=app", _pasted, string.Empty);
-        using var context = new UnlockedScreens(_vaultPath, _master);
-        var detail = context.Open(cache);
-
-        if (corrected)
-        {
-            await detail.UseSecureAddressCommand.PressAsync();
-        }
-
-        detail.AddUserCommand.Press();
-        var form = context.Entries.NewItem!;
-        form.Title = "cache reader";
-        form.Username = "reader";
-        context.Entries.ConfirmAddCommand.Press();
-
-        Assert.Equal("rediss://{USERNAME}@{S:Host}", context.Vault.ReadField(new EntryName(string.Empty, "cache reader"), DatabaseEngines.UrlField));
-    }
-
-    // As 1.1.1 saved an address pasted into New item.
-    private EntryName Cache(string engine, string url, string? pasted, string sslMode)
-    {
-        var name = new EntryName(string.Empty, "cache");
-        using var vault = ClaimedVault.Open(_vaultPath, _master);
-        List<FieldWrite> fields = [new(DatabaseEngines.EngineField, engine, Protect: false), new(IndexedEntry.HostField, "cache.example.com", Protect: false), new(DatabaseEngines.UrlField, url, Protect: true)];
-
-        if (pasted is not null)
-        {
-            fields.Add(new(DatabaseEngines.ConnectionStringField, pasted, Protect: true));
-        }
-
-        if (sslMode.Length > 0)
-        {
-            fields.Add(new(DatabaseEngines.SslModeField, sslMode, Protect: false));
-        }
-
-        vault.CreateEntry(new VaultEntry { Title = name.Title, GroupPath = string.Empty, Password = "old-pw", Kind = ItemKind.Database }, fields, []);
-        vault.Save();
-        return name;
-    }
-
-    /// <summary>A Database item whose user or password the URL would take only encoded says so under its rows, naming neither the value nor the character.</summary>
-    [Fact]
-    public void A_database_url_a_password_would_break_is_flagged_in_the_pane()
-    {
-        using (var vault = ClaimedVault.Open(_vaultPath, _master))
-        {
-            Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_readOnly, new ItemEdit { Password = "p@ss/" + _secret }).Outcome);
-            vault.Save();
-        }
-
-        using var context = new UnlockedScreens(_vaultPath, _master);
-
-        Assert.True(context.Open(_readOnly).DatabaseUrlBreaks);
-        Assert.False(context.Open(_db).DatabaseUrlBreaks);
-        Assert.False(context.Open(_login).DatabaseUrlBreaks);
     }
 }

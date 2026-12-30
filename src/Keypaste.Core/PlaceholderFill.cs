@@ -53,6 +53,16 @@ internal sealed record PlaceholderRefusal(string Placeholder, string Ending)
 /// <param name="Refused">The first one that refuses the value wherever it would leave, or null when none does.</param>
 internal sealed record PlantedPlaceholders(IReadOnlyList<string> Fills, PlaceholderRefusal? Refused);
 
+/// <summary>A Database item's DATABASE_URL while its fields are the connection: the text KeePass apps fill in, which keypaste writes from the fields instead.</summary>
+/// <param name="Text">DATABASE_URL as stored.</param>
+/// <param name="Options">Its Options field, or null where it has none.</param>
+internal sealed record DatabaseTemplate(string Text, string? Options)
+{
+    /// <summary>Its type only, since the options can hold a secret.</summary>
+    /// <returns>The type's name.</returns>
+    public override string ToString() => nameof(DatabaseTemplate);
+}
+
 /// <summary>What a placeholder in one item's value may fill in from: its standard fields, its custom fields keypaste releases by name, and its known plain fields.</summary>
 /// <remarks>Every custom field's name is kept, so a refusal can tell a field keypaste never releases from one the item lacks.</remarks>
 internal sealed class PlaceholderFields
@@ -61,8 +71,11 @@ internal sealed class PlaceholderFields
     private readonly HashSet<string> _names;
     private readonly HashSet<string> _plain;
 
-    private PlaceholderFields(Dictionary<string, string> values, HashSet<string> names, HashSet<string> plain)
+    private readonly string? _address;
+
+    private PlaceholderFields(Dictionary<string, string> values, HashSet<string> names, HashSet<string> plain, string? address)
     {
+        _address = address;
         _values = values;
         _names = names;
         _plain = plain;
@@ -85,6 +98,7 @@ internal sealed class PlaceholderFields
     /// hold fills in nothing.
     /// </param>
     /// <param name="hidden">Those of <paramref name="plainFields"/> that are hidden, whose value is a secret once filled in; null for none.</param>
+    /// <param name="address">Its DATABASE_URL when the item's fields are its connection, or null.</param>
     /// <returns>The fields.</returns>
     internal static PlaceholderFields Of(
         VaultEntry entry,
@@ -93,7 +107,8 @@ internal sealed class PlaceholderFields
         IReadOnlyDictionary<string, FieldType> types,
         IEnumerable<KeyValuePair<string, string>>? plainFields = null,
         IReadOnlyDictionary<string, FollowedReference>? references = null,
-        IReadOnlySet<string>? hidden = null)
+        IReadOnlySet<string>? hidden = null,
+        DatabaseTemplate? address = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(fields);
@@ -116,6 +131,12 @@ internal sealed class PlaceholderFields
         foreach (var (name, value) in fields.Where(field => CredentialFields.IsCustom(field.Key) && (GivesValue(field.Key) || FieldReferences.IsReference(field.Value))))
         {
             values[name] = value;
+        }
+
+        // A project's reading leaves Options out, since no project variable is named so; the address needs it.
+        if (address?.Options is { } options)
+        {
+            values.TryAdd(KindFieldNames.Options, options);
         }
 
         HashSet<string> plain = new(StringComparer.Ordinal);
@@ -151,7 +172,7 @@ internal sealed class PlaceholderFields
             }
         }
 
-        return new PlaceholderFields(values, [.. values.Keys, .. unfollowed, .. names], plain);
+        return new PlaceholderFields(values, [.. values.Keys, .. unfollowed, .. names], plain, address?.Text);
     }
 
     /// <summary>An item's fields known by name only, each read as empty, for judging a value before it is written by the rule <see cref="Of"/> fills it by.</summary>
@@ -175,6 +196,11 @@ internal sealed class PlaceholderFields
     /// <param name="field">The field's name.</param>
     /// <returns><see langword="true"/> for a field <see cref="KnownPlainFields"/> names that is not hidden.</returns>
     internal bool IsPlain(string field) => _plain.Contains(field);
+
+    /// <summary>Whether a value is the item's DATABASE_URL while its fields are the connection, so it is written from them.</summary>
+    /// <param name="value">The value as stored.</param>
+    /// <returns><see langword="true"/> when it is.</returns>
+    internal bool IsAddress(string value) => _address is not null && string.Equals(value, _address, StringComparison.Ordinal);
 
     /// <summary>Whether the item has a field of this name, a standard one or any custom one, matched exactly.</summary>
     /// <param name="field">The field's name.</param>

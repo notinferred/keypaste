@@ -687,8 +687,6 @@
     <value>Unlock a vault to finish signing in.</value>
   </data>
   <data name="ConnectionString" xml:space="preserve"><value>Connection string</value></data>
-  <data name="PasteAConnectionStringToFillTheFields" xml:space="preserve"><value>Paste one to fill in the fields.</value></data>
-  <data name="ConnectionStringNotRead" xml:space="preserve"><value>Not a connection string keypaste reads. Kept as pasted.</value></data>
   <data name="StrongPassword" xml:space="preserve"><value>Strong password</value></data>
   <data name="StrongPasswordExplanation" xml:space="preserve"><value>Long and unpredictable enough to resist guessing, and no other item uses it.</value></data>
   <data name="SaveEllipsis" xml:space="preserve"><value>Save…</value></data>
@@ -930,17 +928,12 @@
   <data name="UpdateTheOtherUsersValueOne" xml:space="preserve"><value>Update the other user ({0}) to this host and port</value></data>
   <data name="AddAnotherUser" xml:space="preserve"><value>Add another user…</value></data>
   <data name="AddAnotherUserTip" xml:space="preserve"><value>A new Database item with this server's connection, its user and password left blank</value></data>
-  <data name="BuiltFromTheFields" xml:space="preserve"><value>Built from the fields above.</value></data>
   <data name="NeverExpires" xml:space="preserve"><value>Never</value></data>
   <data name="ExpiresNever" xml:space="preserve"><value>Remove the expiry</value></data>
   <data name="OpenThisUser" xml:space="preserve"><value>Open this user's item</value></data>
-  <data name="AddressNotEncrypted" xml:space="preserve"><value>This address isn't encrypted, but the original one is.</value></data>
-  <data name="UseTheSecureAddress" xml:space="preserve"><value>Use the secure address</value></data>
-  <data name="AddressChangedSince" xml:space="preserve"><value>The address changed since, so nothing was changed here.</value></data>
   <data name="YourChangesToValue" xml:space="preserve"><value>your changes to {0}</value></data>
   <data name="CantBeUndoneValue" xml:space="preserve"><value>This can't be undone: {0} was changed after that save.</value></data>
   <data name="CantBeUndoneProject" xml:space="preserve"><value>This can't be undone: the project was changed after that save.</value></data>
-  <data name="DatabaseUrlBreaks" xml:space="preserve"><value>The user or password holds a character such as @, : or / that DATABASE_URL takes only percent-encoded, so the URL that leaves keypaste won't work. Change the password, or write DATABASE_URL with that value encoded.</value></data>
   <data name="UsersOnThisServer" xml:space="preserve"><value>Users on this server</value></data>
   <data name="MoveToFolder" xml:space="preserve"><value>Move to folder</value></data>
   <data name="NewFolderLabel" xml:space="preserve"><value>New folder…</value></data>
@@ -1309,7 +1302,6 @@
   <data name="NewMenuFolder" xml:space="preserve"><value>Folder…</value></data>
   <data name="NewMenuImport" xml:space="preserve"><value>Import…</value></data>
   <data name="GeneratePassword" xml:space="preserve"><value>Generate password</value></data>
-  <data name="PasteAConnectionString" xml:space="preserve"><value>Paste a connection string</value></data>
   <data name="DatabaseName" xml:space="preserve"><value>Database name</value></data>
   <data name="Generate" xml:space="preserve"><value>Generate</value></data>
   <data name="LockingAndPrivacy" xml:space="preserve"><value>Locking and privacy</value></data>
@@ -1996,4 +1988,129 @@ A command already started can still finish.</value></data>
   <data name="Characters" xml:space="preserve"><value>Characters</value></data>
   <data name="MoreKinds" xml:space="preserve"><value>More</value></data>
   <data name="PlaceChanged" xml:space="preserve"><value>changed, so nothing was filled.</value></data>
+  <data name="AnotherDatabase" xml:space="preserve"><value>Another database</value></data>
+  <data name="ChooseTheDatabase" xml:space="preserve"><value>Choose the database</value></data>
+  <data name="PasteAddress" xml:space="preserve"><value>Paste address</value></data>
+  <data name="UndoPaste" xml:space="preserve"><value>Undo paste</value></data>
+  <data name="CopyAddress" xml:space="preserve"><value>Copy address</value></data>
+  <data name="FillsEveryFieldFromTheClipboard" xml:space="preserve"><value>Fills every field below from the clipboard.</value></data>
+  <data name="HaveItsAddress" xml:space="preserve"><value>Have its address? keypaste reads the database from it too.</value></data>
+  <data name="FilledValue" xml:space="preserve"><value>Filled {0}. Everything in the address has its place.</value></data>
+  <data name="FilledValueOptions" xml:space="preserve"><value>Filled {0}. {1} without a row of their own are under Advanced.</value></data>
+  <data name="FilledValueOption" xml:space="preserve"><value>Filled {0}. 1 setting without a row of its own is under Advanced.</value></data>
+  <data name="FilledValueNoSignIn" xml:space="preserve"><value>Filled {0}. This address has no {1}, so the earlier one is gone.</value></data>
+  <data name="FilledValueNoSignInBoth" xml:space="preserve"><value>Filled {0}. This address has no user or password, so the earlier ones are gone.</value></data>
+  <data name="SettingsCount" xml:space="preserve"><value>{0} settings</value></data>
+  <data name="AddressThroughSsh" xml:space="preserve"><value>It goes through an SSH server, {0}, which has no row here, so it is kept as pasted.</value></data>
+  <data name="AddressKeptAsPasted" xml:space="preserve"><value>Programs read this form of address in their own ways, so it is kept as pasted.</value></data>
+  <data name="NotADatabaseAddress" xml:space="preserve"><value>What you copied isn't a database address keypaste can read. Nothing was changed.</value></data>
+  <data name="WrittenFromTheFields" xml:space="preserve"><value>Written from the fields. Projects read it as DATABASE_URL.</value></data>
+  <data name="ProjectsReadItAsDatabaseUrl" xml:space="preserve"><value>Projects read it as DATABASE_URL.</value></data>
+  <data name="AppearsOnceThereIsAHost" xml:space="preserve"><value>Appears once there is a host.</value></data>
+  <data name="AppearsOnceTheHostIsRight" xml:space="preserve"><value>Appears once the host is right.</value></data>
+  <data name="AppearsOnceThePortIsRight" xml:space="preserve"><value>Appears once the port is right.</value></data>
+  <data name="KeptAsPastedRowsShow" xml:space="preserve"><value>Kept as pasted. The rows above only show what it says.</value></data>
+  <data name="WrittenByHandRowsShow" xml:space="preserve"><value>Written by hand. The rows above only show what it says.</value></data>
+  <data name="WriteItFromTheFields" xml:space="preserve"><value>Write it from the fields</value></data>
+  <data name="WriteTheAddressByHand" xml:space="preserve"><value>Write the address by hand</value></data>
+  <data name="NoAddressForThisEngine" xml:space="preserve"><value>None yet. If it speaks another database's language, choose that one as Engine.</value></data>
+  <data name="EngineNotKnown" xml:space="preserve"><value>keypaste doesn't know this one, so it can't write its address.</value></data>
+  <data name="EngineName" xml:space="preserve"><value>Its name</value></data>
+  <data name="InAnAddressCharactersAreEncoded" xml:space="preserve"><value>In an address, characters such as / and @ in a password are written %2F and %40.</value></data>
+  <data name="ConnectBy" xml:space="preserve"><value>Connect by</value></data>
+  <data name="HostAndPort" xml:space="preserve"><value>Host and port</value></data>
+  <data name="ClusterName" xml:space="preserve"><value>Cluster name</value></data>
+  <data name="Cluster" xml:space="preserve"><value>Cluster</value></data>
+  <data name="AddressStartsWithSrv" xml:space="preserve"><value>The address starts with mongodb+srv.</value></data>
+  <data name="AClusterHasNoPort" xml:space="preserve"><value>A cluster name has no port.</value></data>
+  <data name="PortsWrittenWithEachServer" xml:space="preserve"><value>Written with each server above.</value></data>
+  <data name="EmptyMeansValue" xml:space="preserve"><value>Empty means {0}.</value></data>
+  <data name="TheProgramFindsThePort" xml:space="preserve"><value>The program finds the port of a named instance.</value></data>
+  <data name="APortIsANumber" xml:space="preserve"><value>A port is a number from 1 to 65535.</value></data>
+  <data name="OnlyTheServersNameGoesHere" xml:space="preserve"><value>Only the server's name goes here.</value></data>
+  <data name="PutValueInPort" xml:space="preserve"><value>Put {0} in Port.</value></data>
+  <data name="PutValueInPortAndDatabase" xml:space="preserve"><value>Put {0} in Port and {1} in Database.</value></data>
+  <data name="PutValueInDatabase" xml:space="preserve"><value>Put {0} in Database.</value></data>
+  <data name="AWholeAddressPressPaste" xml:space="preserve"><value>This is a whole address. Press Paste address above to fill every field from it.</value></data>
+  <data name="ServersCount" xml:space="preserve"><value>{0} servers. A port goes after each name here, such as {1}:27018.</value></data>
+  <data name="UserOftenNotNeeded" xml:space="preserve"><value>Not needed on most servers</value></data>
+  <data name="DatabaseNumber" xml:space="preserve"><value>Database number</value></data>
+  <data name="Ssl" xml:space="preserve"><value>SSL</value></data>
+  <data name="SslUnset" xml:space="preserve"><value>Not set, the program decides</value></data>
+  <data name="SslUnsetOff" xml:space="preserve"><value>Not set, usually off</value></data>
+  <data name="SslUnsetOn" xml:space="preserve"><value>Not set, on for a cluster name</value></data>
+  <data name="SslOff" xml:space="preserve"><value>Off</value></data>
+  <data name="SslWhenAsked" xml:space="preserve"><value>Only if the server asks for it</value></data>
+  <data name="SslOnlyWhatIsAsked" xml:space="preserve"><value>Only what the server asks for</value></data>
+  <data name="SslWhenOffered" xml:space="preserve"><value>If the server has it</value></data>
+  <data name="SslAlways" xml:space="preserve"><value>Always</value></data>
+  <data name="SslAlwaysUnchecked" xml:space="preserve"><value>Always, without checking the server</value></data>
+  <data name="SslCheckedCertificate" xml:space="preserve"><value>Always, and check its certificate</value></data>
+  <data name="SslCheckedName" xml:space="preserve"><value>Always, and check its certificate and name</value></data>
+  <data name="SslFromFirstMessage" xml:space="preserve"><value>Always, from the first message</value></data>
+  <data name="SslKept" xml:space="preserve"><value>As saved: {0}</value></data>
+  <data name="SslAmongOptions" xml:space="preserve"><value>Set among the other options</value></data>
+  <data name="WasEngineCheckBoth" xml:space="preserve"><value>Was {0}. Check SSL and Other options before saving.</value></data>
+  <data name="SslNotCarried" xml:space="preserve"><value>{0} has no "{1}", so "{2}" is chosen. Check that it connects.</value></data>
+  <data name="Advanced" xml:space="preserve"><value>Advanced</value></data>
+  <data name="ServersCertificate" xml:space="preserve"><value>Server's certificate</value></data>
+  <data name="YourCertificate" xml:space="preserve"><value>Your certificate</value></data>
+  <data name="YourCertificatesKey" xml:space="preserve"><value>Your certificate's key</value></data>
+  <data name="OtherOptions" xml:space="preserve"><value>Other options</value></data>
+  <data name="OtherOptionsHint" xml:space="preserve"><value>name=value, with &amp; between them. Hidden, since one can hold a secret.</value></data>
+  <data name="SignInDatabase" xml:space="preserve"><value>Sign-in database</value></data>
+  <data name="ReplicaSet" xml:space="preserve"><value>Replica set</value></data>
+  <data name="OtherOptionsOne" xml:space="preserve"><value>1 other option</value></data>
+  <data name="OtherOptionsCount" xml:space="preserve"><value>{0} other options</value></data>
+  <data name="ConnectionComesFrom" xml:space="preserve"><value>The connection comes from {0}. Only the user and password are missing.</value></data>
+  <data name="ConnectionComesFromWithout" xml:space="preserve"><value>The connection comes from {0}, without the settings that signed its user in. The user and password are missing.</value></data>
+  <data name="ConnectionComesFromKept" xml:space="preserve"><value>The rows come from {0}, whose address is kept as pasted. What only the address says is not here.</value></data>
+  <data name="AnotherUserOn" xml:space="preserve"><value>Another user on {0}</value></data>
+  <data name="CopyWithoutThePassword" xml:space="preserve"><value>Copy without the password</value></data>
+  <data name="CopyAsServerPairs" xml:space="preserve"><value>Copy as Server=…;</value></data>
+  <data name="ThePasswordInItIsCleared" xml:space="preserve"><value>The password in it is cleared from the clipboard after {0} seconds.</value></data>
+  <data name="AddressMayHoldPassword" xml:space="preserve"><value>It is a secret, so it is cleared from the clipboard after {0} seconds.</value></data>
+  <data name="AddressSpoken" xml:space="preserve"><value>{0}, password hidden</value></data>
+  <data name="CopyPastedText" xml:space="preserve"><value>Copy pasted text</value></data>
+  <data name="APasteKeypasteCantRead" xml:space="preserve"><value>An earlier paste keypaste can't read. It is kept as it was, and programs don't get it.</value></data>
+  <data name="ItemHoldsTwoConnections" xml:space="preserve"><value>This item holds two different connections</value></data>
+  <data name="ItemHoldsThreeConnections" xml:space="preserve"><value>This item holds three different connections</value></data>
+  <data name="NothingWasChangedChooseOne" xml:space="preserve"><value>Nothing has been changed, and programs still get DATABASE_URL as it is. Choose the one that is right; you can check it before you save.</value></data>
+  <data name="NothingWasChangedChooseOneNoUrl" xml:space="preserve"><value>Nothing has been changed. Choose the one that is right; you can check it before you save.</value></data>
+  <data name="TheFields" xml:space="preserve"><value>The fields</value></data>
+  <data name="HostPortAndTheRest" xml:space="preserve"><value>Host, Port and the rest</value></data>
+  <data name="WhatProgramsGet" xml:space="preserve"><value>What programs get</value></data>
+  <data name="FromAnEarlierPaste" xml:space="preserve"><value>From an earlier paste</value></data>
+  <data name="UseThisOne" xml:space="preserve"><value>Use this one</value></data>
+  <data name="NotSet" xml:space="preserve"><value>Not set</value></data>
+  <data name="TheSavedOne" xml:space="preserve"><value>The saved one</value></data>
+  <data name="AnotherOne" xml:space="preserve"><value>Another one</value></data>
+  <data name="TheSavedOneNotEncoded" xml:space="preserve"><value>The saved one, not encoded</value></data>
+  <data name="CantBeRead" xml:space="preserve"><value>Can't be read</value></data>
+  <data name="NoneValue" xml:space="preserve"><value>None</value></data>
+  <data name="FilledFromTheFields" xml:space="preserve"><value>Filled from the fields.</value></data>
+  <data name="FilledFromDatabaseUrl" xml:space="preserve"><value>Filled from DATABASE_URL.</value></data>
+  <data name="FilledFromTheConnectionString" xml:space="preserve"><value>Filled from Connection string.</value></data>
+  <data name="SavingWritesTheAddress" xml:space="preserve"><value>Saving writes DATABASE_URL again.</value></data>
+  <data name="SavingRemovesTheConnectionString" xml:space="preserve"><value>Saving removes Connection string, which stays in the item's history.</value></data>
+  <data name="ConnectionStringStaysNoHistory" xml:space="preserve"><value>This vault keeps no history, so Connection string stays.</value></data>
+  <data name="ConnectionStringStaysUsedBy" xml:space="preserve"><value>Connection string stays, since {0} uses it.</value></data>
+  <data name="ChooseOneConnectionFirst" xml:space="preserve"><value>Choose one of its connections first to change the rest.</value></data>
+  <data name="PasteFromClipboardFailed" xml:space="preserve"><value>Nothing was pasted. Copy an address, then press Paste address again.</value></data>
+  <data name="Address" xml:space="preserve"><value>Address</value></data>
+  <data name="Database" xml:space="preserve"><value>Database</value></data>
+  <data name="Port" xml:space="preserve"><value>Port</value></data>
+  <data name="TheAddress" xml:space="preserve"><value>The address</value></data>
+  <data name="TheAddressCantBeWritten" xml:space="preserve"><value>The address can't be written yet. Edit the item and check its host and port.</value></data>
+  <data name="WrittenFromTheFieldsOnceSaved" xml:space="preserve"><value>Written from the fields. Projects read it as DATABASE_URL once you save an edit.</value></data>
+  <data name="AlsoSays" xml:space="preserve"><value>Also says</value></data>
+  <data name="ThroughServer" xml:space="preserve"><value>Through SSH server {0}</value></data>
+  <data name="AFormOfItsOwn" xml:space="preserve"><value>Its own form</value></data>
+  <data name="CopyWithoutThePasswordOrOtherOptions" xml:space="preserve"><value>Copy without the password or other options</value></data>
+  <data name="AddressUnread" xml:space="preserve"><value>keypaste can't tell this address's parts apart, so it is kept as pasted and shown nowhere. A ?, @ or : in a password must be encoded.</value></data>
+  <data name="KeptUnread" xml:space="preserve"><value>Kept as pasted. keypaste can't tell its parts apart, so it shows none of it.</value></data>
+  <data name="SslHasItsOwnRow" xml:space="preserve"><value>SSL has its own row above. Take {0} out of here.</value></data>
+  <data name="SslOptionNotTaken" xml:space="preserve"><value>{0} doesn't take {1}, so it is out of Other options and "{2}" is chosen. Check that it connects.</value></data>
+  <data name="SavingTakesRows" xml:space="preserve"><value>Saving takes {0} out of the item, since keypaste can't read them in this address. The item's history keeps them.</value></data>
+  <data name="SavingTakesRowsForGood" xml:space="preserve"><value>Saving takes {0} out of the item for good, since keypaste can't read them in this address and this vault keeps no history.</value></data>
 </root>

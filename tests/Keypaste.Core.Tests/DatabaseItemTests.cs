@@ -4,7 +4,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// A Database item's DATABASE_URL is placeholders that fill in from its own fields wherever it leaves keypaste: its unprotected
+/// A Database item's DATABASE_URL is written from its own fields wherever it leaves keypaste, and an older one fills in as it did: its unprotected
 /// Host, Port, Database and SSL mode fill in as an env-named field does, a protected one or any other plain field still refuses
 /// it, and its items group by server, one item per user.
 /// </summary>
@@ -43,67 +43,299 @@ public sealed class DatabaseItemTests : IDisposable
         Directory.Delete(_directory, recursive: true);
     }
 
-    [Theory]
-    [InlineData("PostgreSQL", true, true, true, true, true, "postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}?sslmode={S:SSL mode}")]
-    [InlineData("PostgreSQL", true, false, false, true, false, "postgresql://{USERNAME}@{S:Host}/{S:Database}")]
-    [InlineData("MySQL", true, true, true, false, true, "mysql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/?ssl-mode={S:SSL mode}")]
-    [InlineData("SQL Server", true, true, true, true, true, "sqlserver://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}?database={S:Database}&encrypt={S:SSL mode}")]
-    [InlineData("Redis", false, true, true, true, true, "rediss://:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}")]
-    [InlineData("MongoDB SRV", true, true, false, true, false, "mongodb+srv://{USERNAME}:{PASSWORD}@{S:Host}/{S:Database}")]
-    public void The_url_names_each_part_the_item_holds_in_its_engines_shape(string engine, bool user, bool password, bool port, bool database, bool ssl, string expected) =>
-        Assert.Equal(expected, DatabaseEngines.UrlTemplate(DatabaseEngines.Named(engine)!, new DatabaseUrlParts(user, password, port, database, ssl)));
+    private void Follow() => Assert.Equal(ItemEditOutcome.Edited, _vault.EditItem(_billing, new ItemEdit { AddressFollowsFields = true }).Outcome);
 
-    /// <summary>Redis's URL says TLS by its scheme, so its SSL mode decides which it has; a mode that isn't plainly off keeps TLS.</summary>
-    [Theory]
-    [InlineData("disable", "redis://{S:Host}")]
-    [InlineData(" Off ", "redis://{S:Host}")]
-    [InlineData("require", "rediss://{S:Host}")]
-    [InlineData("verify-full", "rediss://{S:Host}")]
-    public void A_Redis_url_is_encrypted_unless_its_SSL_mode_turns_that_off(string mode, string expected) =>
-        Assert.Equal(expected, DatabaseEngines.UrlTemplate(DatabaseEngines.Named("Redis")!, new DatabaseUrlParts(false, false, false, false, true) { TurnsTlsOff = DatabaseEngines.TurnsTlsOff(mode) }));
+    private void Set(string field, string value) => Assert.True(_vault.SetFields(_billing, [new FieldWrite(field, value, Protect: field is KindFieldNames.Options or DatabaseEngines.UrlField)]));
 
-    /// <summary>A pasted string's other options stay in the URL as written, after the SSL mode, joined as a URL's query joins them.</summary>
-    [Theory]
-    [InlineData("MongoDB", "authSource=admin&replicaSet=rs0", "mongodb://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}?tls={S:SSL mode}&authSource=admin&replicaSet=rs0")]
-    [InlineData("SQL Server", "TrustServerCertificate=True;Application Name=billing", "sqlserver://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}?database={S:Database}&encrypt={S:SSL mode}&TrustServerCertificate=True&Application Name=billing")]
-    [InlineData("MySQL", "", "mysql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}?ssl-mode={S:SSL mode}")]
-    public void The_url_keeps_the_other_options(string engine, string options, string expected) =>
-        Assert.Equal(expected, DatabaseEngines.UrlTemplate(DatabaseEngines.Named(engine)!, new DatabaseUrlParts(true, true, true, true, true) { Options = options }));
+    private string? Copied() => _vault.FillField(_billing, DatabaseEngines.UrlField)!.Value;
 
     /// <summary>
-    /// A placeholder fills in unencoded, as KeePassXC fills it, and keypaste does not fill in KeePass's {T-CONV:…} that would encode it,
-    /// so a user or password holding a character a URL reserves breaks the URL: the item says so, never which value or character.
+    /// Once an item's fields are its connection, a run, a copy and an agent's read get the address written from them as they are now, whichever
+    /// app changed them: a new user, password, port, database, engine, SSL mode or option, each encoded.
+    /// </summary>
+    [Fact]
+    public void Its_address_follows_its_fields_everywhere_it_leaves()
+    {
+        Follow();
+        Assert.Equal(ItemEditOutcome.Edited, _vault.EditItem(_billing, new ItemEdit { Username = "app@corp", Password = "p/a:s@s%" }).Outcome);
+        Set(IndexedEntry.HostField, "2001:db8::7");
+        Set(DatabaseEngines.PortField, "6432");
+        Set(DatabaseEngines.DatabaseField, "my db");
+        Set(KindFieldNames.Options, "application_name={USERNAME}");
+        _vault.Save();
+        const string address = "postgresql://app%40corp:p%2Fa%3As%40s%25@[2001:db8::7]:6432/my%20db?sslmode=verify-full&application_name=app%40corp";
+
+        Assert.Equal(address, Copied());
+        Assert.Contains(new EnvVariable(DatabaseEngines.UrlField, address), EnvResolution.Resolve(_vault, "billing", "prod", new ManualClock()).Variables);
+        Assert.Equal(SavedRead.Current, _vault.ReadSavedFill(_billing, DatabaseEngines.UrlField, _template, out var agent));
+        Assert.Equal(address, agent!.Value);
+
+        Set(DatabaseEngines.EngineField, "MySQL");
+        Set(DatabaseEngines.SslModeField, "REQUIRED");
+        Assert.Equal("mysql://app%40corp:p%2Fa%3As%40s%25@[2001:db8::7]:6432/my%20db?ssl-mode=REQUIRED&application_name=app%40corp", Copied());
+    }
+
+    /// <summary>What a run's output is scrubbed of holds the password as the address spells it, and an agent's rules hear of every field the address reads.</summary>
+    [Fact]
+    public void An_encoded_secret_is_scrubbed_and_every_field_read_is_told()
+    {
+        Follow();
+        Assert.Equal(ItemEditOutcome.Edited, _vault.EditItem(_billing, new ItemEdit { Password = "p/a@s" }).Outcome);
+        Set(KindFieldNames.Options, "sslpassword=q1w2");
+        _vault.Save();
+
+        var fills = EnvResolution.Resolve(_vault, "billing", "prod", new ManualClock()).Fills.Select(fill => fill.Value).ToList();
+
+        Assert.Contains("p/a@s", fills);
+        Assert.Contains("p%2Fa%40s", fills);
+        Assert.Contains("sslpassword=q1w2", fills);
+        Assert.Contains(KindFieldNames.Options, _vault.FilledFields(_billing, DatabaseEngines.UrlField).Select(read => read.Field));
+    }
+
+    /// <summary>A port or an engine another app broke refuses the address, naming the field and never its value.</summary>
+    [Theory]
+    [InlineData(DatabaseEngines.PortField, "54a2")]
+    [InlineData(DatabaseEngines.EngineField, "CockroachDB")]
+    [InlineData(IndexedEntry.HostField, "db/other")]
+    public void A_field_no_address_can_hold_refuses_it(string field, string value)
+    {
+        Follow();
+        Set(field, value);
+
+        var fill = _vault.FillField(_billing, DatabaseEngines.UrlField)!;
+
+        Assert.Null(fill.Value);
+        Assert.Equal($"holds the KeePass placeholder {{S:{field}}}, which keypaste can't write an address from", fill.Refusal);
+    }
+
+    /// <summary>An address changed by hand, here or in another app, is not written over by the fields: it leaves as it is until the person chooses.</summary>
+    [Fact]
+    public void An_address_changed_by_hand_leaves_as_it_is()
+    {
+        Follow();
+        Set(DatabaseEngines.UrlField, "postgresql://other@{S:Host}/x");
+
+        Assert.Null(_vault.AddressFollowsFields(_billing));
+        Assert.Equal("postgresql://other@db.acme.internal/x", Copied());
+        Assert.Equal(DatabaseLead.Undecided, DatabaseItem.Read(_vault, _billing)!.Lead);
+    }
+
+    /// <summary>What is stored for KeePass apps is placeholders, each part in its place, and the other options as text, since keypaste 1.1.0 fills in no field but the plain ones.</summary>
+    [Theory]
+    [InlineData("PostgreSQL", "h", "1", "u", "p", "d", "require", "a=b", "postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}?sslmode={S:SSL mode}&a=b")]
+    [InlineData("PostgreSQL", "::1", "", "u", "", "d", "", "", "postgresql://{USERNAME}@[{S:Host}]/{S:Database}")]
+    [InlineData("MySQL", "h", "1", "u", "p", "", "REQUIRED", "", "mysql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/?ssl-mode={S:SSL mode}")]
+    [InlineData("SQL Server", "h", "1", "u", "p", "d", "true", "a=b", "sqlserver://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}?database={S:Database}&encrypt={S:SSL mode}&a=b")]
+    [InlineData("Redis", "h", "", "", "p", "2", "require", "", "rediss://:{PASSWORD}@{S:Host}/{S:Database}")]
+    [InlineData("Redis", "h", "", "", "", "", "off", "", "redis://{S:Host}")]
+    [InlineData("MongoDB SRV", "h", "", "u", "p", "d", "", "", "mongodb+srv://{USERNAME}:{PASSWORD}@{S:Host}/{S:Database}")]
+    public void The_stored_address_is_placeholders(string engine, string host, string port, string user, string password, string database, string ssl, string options, string expected) =>
+        Assert.Equal(expected, new DatabaseConnection(host, port, user, password, database, options) { Engine = DatabaseEngines.Named(engine), SslMode = ssl }.Template());
+
+    /// <summary>
+    /// An older item whose fields, DATABASE_URL and pasted string say the same looks like a new one; one where any differs, or whose password a
+    /// program could misread, is undecided. Reading it writes nothing, and programs get what they got.
+    /// </summary>
+    [Fact]
+    public void An_older_item_says_whether_its_connections_agree()
+    {
+        var modified = _vault.ReadTimes(_billing)!.Modified;
+        Assert.Equal(DatabaseLead.Fields, DatabaseItem.Read(_vault, _billing)!.Lead);
+        Assert.Null(_vault.AddressFollowsFields(_billing));
+        Assert.Equal(modified, _vault.ReadTimes(_billing)!.Modified);
+
+        Set(DatabaseEngines.ConnectionStringField, $"postgres://app_rw:{_password}@db.acme.internal:5432/billing?sslmode=verify-full");
+        Assert.True(DatabaseItem.Read(_vault, _billing)!.HasSpentPaste);
+
+        Set(DatabaseEngines.ConnectionStringField, $"postgres://app_rw:{_password}@old.acme.internal:5432/billing?sslmode=verify-full");
+        var differs = DatabaseItem.Read(_vault, _billing)!;
+        Assert.Equal((DatabaseLead.Undecided, 3, false), (differs.Lead, differs.Versions.Count, differs.HasSpentPaste));
+
+        Set(DatabaseEngines.ConnectionStringField, "something keypaste can't read");
+        Assert.Equal(DatabaseLead.Fields, DatabaseItem.Read(_vault, _billing)!.Lead);
+
+        Assert.Equal(ItemEditOutcome.Edited, _vault.EditItem(_billing, new ItemEdit { Password = "a/b" }).Outcome);
+        Assert.Equal(DatabaseLead.Undecided, DatabaseItem.Read(_vault, _billing)!.Lead);
+        Assert.Equal("postgresql://app_rw:a/b@db.acme.internal:5432/billing?sslmode=verify-full", Copied());
+    }
+
+    /// <summary>Changing the password of an older item whose address agrees with its fields leaves a working address whatever the new one holds.</summary>
+    [Fact]
+    public void A_rotated_password_leaves_an_older_items_address_working()
+    {
+        Assert.Equal(RotateOutcome.Rotated, EntryRotation.Rotate(_vault, _billing, SecretRecipe.Default));
+
+        var item = DatabaseItem.Read(_vault, _billing)!;
+        Assert.Equal(DatabaseLead.Fields, item.Lead);
+        Assert.True(_vault.AddressFollowsFields(_billing));
+        Assert.Equal(_vault.Find(_billing)!.Password, DatabaseConnection.TryParse(item.Address)!.Password);
+        Assert.Single(_vault.ReadHistory(_billing)!);
+    }
+
+    /// <summary>An older Redis item whose address lost the encryption its pasted string asked for is undecided too, never changed unasked.</summary>
+    [Fact]
+    public void An_older_Redis_address_that_lost_its_encryption_is_undecided()
+    {
+        var name = new EntryName(string.Empty, "cache");
+        _vault.CreateEntry(
+            new VaultEntry { Title = name.Title, Password = "pw", Kind = ItemKind.Database },
+            [
+                new FieldWrite(DatabaseEngines.EngineField, "Redis", Protect: false), new FieldWrite(IndexedEntry.HostField, "cache.acme.internal", Protect: false),
+                new FieldWrite(DatabaseEngines.UrlField, "redis://:{PASSWORD}@{S:Host}", Protect: true), new FieldWrite(DatabaseEngines.ConnectionStringField, "rediss://:pw@cache.acme.internal", Protect: true),
+            ],
+            []);
+
+        var item = DatabaseItem.Read(_vault, name)!;
+
+        Assert.Equal(DatabaseLead.Undecided, item.Lead);
+        Assert.False(item.Versions[1].Connection!.SaysTheSameSsl(item.Versions[2].Connection!));
+        Assert.Equal("redis://:{PASSWORD}@{S:Host}", _vault.ReadField(name, DatabaseEngines.UrlField));
+    }
+
+    private EntryName Make(string title, string address, params FieldWrite[] more)
+    {
+        var name = new EntryName(string.Empty, title);
+        var read = DatabaseConnection.TryParse(address)!;
+        List<FieldWrite> fields = [new(DatabaseEngines.EngineField, read.Engine!.Name, Protect: false), new(IndexedEntry.HostField, read.Host, Protect: false), new(DatabaseEngines.UrlField, read.Template()!, Protect: true), .. more];
+        fields.AddRange(new[] { (DatabaseEngines.PortField, read.Port), (DatabaseEngines.DatabaseField, read.Database), (DatabaseEngines.SslModeField, read.SslMode) }.Where(field => field.Item2.Length > 0).Select(field => new FieldWrite(field.Item1, field.Item2, Protect: false)));
+
+        if (read.Options.Length > 0)
+        {
+            fields.Add(new FieldWrite(KindFieldNames.Options, read.Options, Protect: true));
+        }
+
+        _vault.CreateEntry(new VaultEntry { Title = title, Username = read.Username, Password = read.Password, Kind = ItemKind.Database }, fields, ["env:shop:dev"], totp: null, addressFollows: true);
+        return name;
+    }
+
+    /// <summary>Two databases of one stage clash where the addresses they give differ, though the text stored for both is the same.</summary>
+    [Fact]
+    public void Two_databases_of_a_stage_agree_only_when_their_addresses_do()
+    {
+        Make("one", "postgresql://one/orders");
+        Make("two", "postgresql://two/orders");
+        _vault.Save();
+
+        var resolved = EnvResolution.Resolve(_vault, "shop", "dev", new ManualClock());
+        Assert.Equal(DatabaseEngines.UrlField, Assert.Single(resolved.Clashes).Key);
+
+        Assert.True(_vault.SetFields(new EntryName(string.Empty, "two"), [new FieldWrite(IndexedEntry.HostField, "one", Protect: false)]));
+        _vault.Save();
+        Assert.Contains(new EnvVariable(DatabaseEngines.UrlField, "postgresql://one/orders"), EnvResolution.Resolve(_vault, "shop", "dev", new ManualClock()).Variables);
+    }
+
+    /// <summary>The address the pane shows and copies is the one a run gets, a field that fills in from another encoded in it alike.</summary>
+    [Fact]
+    public void The_items_own_address_is_the_one_everything_else_gets()
+    {
+        var name = Make("reader", "postgresql://r%26d@db/orders?application_name=x");
+        Assert.True(_vault.SetFields(name, [new FieldWrite(KindFieldNames.Options, "application_name={USERNAME}", Protect: true)]));
+        _vault.Save();
+
+        Assert.Equal("postgresql://r%26d@db/orders?application_name=r%26d", DatabaseItem.Read(_vault, name)!.Address);
+        Assert.Contains(new EnvVariable(DatabaseEngines.UrlField, "postgresql://r%26d@db/orders?application_name=r%26d"), EnvResolution.Resolve(_vault, "shop", "dev", new ManualClock()).Variables);
+    }
+
+    /// <summary>What can hold a secret is protected whenever keypaste writes it, whatever another app left it as.</summary>
+    [Fact]
+    public void An_address_is_protected_whenever_it_is_written()
+    {
+        var name = Make("bare", "postgresql://app:pw@db/orders?application_name=x");
+        Assert.True(_vault.SetFields(name, [new FieldWrite(DatabaseEngines.UrlField, _vault.ReadField(name, DatabaseEngines.UrlField)!, Protect: false)]));
+        Assert.True(DatabaseItem.Move(_vault, name, "db2", string.Empty));
+        Assert.True(_vault.Fields(name)!.Single(field => field.Name == DatabaseEngines.UrlField).IsProtected);
+
+        Assert.True(_vault.SetFields(_billing, [new FieldWrite(DatabaseEngines.UrlField, _template, Protect: false)]));
+        Assert.Equal(RotateOutcome.Rotated, EntryRotation.Rotate(_vault, _billing, SecretRecipe.Default));
+        Assert.True(_vault.Fields(_billing)!.Single(field => field.Name == DatabaseEngines.UrlField).IsProtected);
+    }
+
+    /// <summary>A database imported with fields alone has an address to copy, though no project reads one yet.</summary>
+    [Fact]
+    public void An_item_with_fields_alone_has_an_address_to_copy()
+    {
+        var name = Make("imported", "postgresql://db:5433/orders");
+        Assert.Equal(ItemEditOutcome.Edited, _vault.EditItem(name, new ItemEdit { Fields = [new FieldEdit(DatabaseEngines.UrlField, null)] }).Outcome);
+
+        Assert.Equal("postgresql://db:5433/orders", DatabaseItem.Read(_vault, name)!.Address);
+        Assert.Null(_vault.ReadField(name, DatabaseEngines.UrlField));
+    }
+
+    /// <summary>Only DATABASE_URL is written from the fields; another field holding the same text fills in as text.</summary>
+    [Fact]
+    public void Another_field_with_the_same_text_is_not_the_address()
+    {
+        var name = Make("reports", "postgresql://db", new FieldWrite("REPORT_URL", "postgresql://{S:Host}", Protect: true));
+        Assert.True(_vault.SetFields(name, [new FieldWrite(DatabaseEngines.EngineField, "MySQL", Protect: false)]));
+        _vault.Save();
+
+        var variables = EnvResolution.Resolve(_vault, "shop", "dev", new ManualClock()).Variables;
+
+        Assert.Contains(new EnvVariable("REPORT_URL", "postgresql://db"), variables);
+        Assert.Contains(new EnvVariable(DatabaseEngines.UrlField, "mysql://db"), variables);
+    }
+
+    /// <summary>A pasted string added since, or one that goes through an SSH server, says something the fields don't, so it isn't spent.</summary>
+    [Fact]
+    public void A_paste_that_says_something_else_is_never_spent()
+    {
+        var name = Make("current", "postgresql://current/orders", new FieldWrite(DatabaseEngines.ConnectionStringField, "postgresql://previous/orders", Protect: true));
+        Assert.False(DatabaseItem.Read(_vault, name)!.HasSpentPaste);
+        Assert.True(_vault.SetFields(name, [new FieldWrite(DatabaseEngines.ConnectionStringField, "postgresql://current/orders", Protect: true)]));
+        Assert.True(DatabaseItem.Read(_vault, name)!.HasSpentPaste);
+
+        var older = new EntryName(string.Empty, "older");
+        _vault.CreateEntry(
+            new VaultEntry { Title = older.Title, Kind = ItemKind.Database },
+            [
+                new FieldWrite(DatabaseEngines.EngineField, "PostgreSQL", Protect: false), new FieldWrite(IndexedEntry.HostField, "db", Protect: false), new FieldWrite(DatabaseEngines.DatabaseField, "orders", Protect: false),
+                new FieldWrite(DatabaseEngines.UrlField, "postgresql://db/orders", Protect: true), new FieldWrite(DatabaseEngines.ConnectionStringField, "postgresql+ssh://deploy@jump/db/orders", Protect: true),
+            ],
+            []);
+        Assert.Equal(DatabaseLead.Undecided, DatabaseItem.Read(_vault, older)!.Lead);
+    }
+
+    /// <summary>
+    /// What is stored fills in for keypaste 1.1.0 as its own did: only the user, the password and the plain fields it releases are placeholders,
+    /// and every other option is text, since it refuses an address naming any other field.
     /// </summary>
     [Theory]
-    [InlineData("app_rw", "a1B2c3", false)]
-    [InlineData("app_rw", "p@ss", true)]
-    [InlineData("app_rw", "a:b", true)]
-    [InlineData("app_rw", "a/b", true)]
-    [InlineData("app_rw", "50%", true)]
-    [InlineData("app rw", "a1", true)]
-    [InlineData("app_rw", "a-b.c_d~e!$&'()*+,;=", false)]
-    public void A_user_or_password_a_url_takes_encoded_breaks_the_url(string username, string password, bool breaks)
+    [InlineData("postgresql://app:pw@db.internal:5432/orders?sslmode=require")]
+    [InlineData("postgresql://db/orders?application_name=shop&options=-c%20search_path%3Dnews")]
+    [InlineData("sqlserver://sa:pw@sql.internal:1433?database=orders&encrypt=true&TrustServerCertificate=true")]
+    [InlineData("mongodb://a.internal:27017,b.internal/orders?replicaSet=rs0")]
+    [InlineData("rediss://:pw@cache.internal:6380/0")]
+    public void The_stored_address_fills_in_for_1_1_0(string address)
     {
-        Assert.Equal(ItemEditOutcome.Edited, _vault.EditItem(_billing, new ItemEdit { Username = username, Password = password }).Outcome);
+        var read = DatabaseConnection.TryParse(address)!;
+        var released = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["{USERNAME}"] = read.Username,
+            ["{PASSWORD}"] = read.Password,
+            ["{S:Host}"] = read.Host,
+            ["{S:Port}"] = read.Port,
+            ["{S:Database}"] = read.Database,
+            ["{S:SSL mode}"] = read.SslMode,
+        };
 
-        Assert.Equal(breaks, DatabaseEngines.UrlBreaks(_vault, _billing));
+        var filled = released.Aggregate(read.Template()!, (text, field) => text.Replace(field.Key, field.Value, StringComparison.Ordinal));
+
+        Assert.DoesNotContain('{', filled);
+        Assert.Equal(address, filled);
     }
 
+    /// <summary>A kept address leads and its fields only show what it says; a pasted text nobody can read is all an item with nothing else holds.</summary>
     [Fact]
-    public void A_url_without_the_user_or_password_or_no_url_breaks_nothing()
+    public void A_kept_address_leads_and_an_unread_paste_is_all_there_is()
     {
-        Assert.Equal(ItemEditOutcome.Edited, _vault.EditItem(_billing, new ItemEdit { Password = "p@ss" }).Outcome);
-        Assert.True(_vault.SetFields(_billing, [new FieldWrite(DatabaseEngines.UrlField, "postgresql://{USERNAME}@{S:Host}", Protect: true)]));
+        const string tunnel = "postgresql+ssh://deploy@bastion.internal/app:pw@db.internal/newsletter";
+        _vault.CreateEntry(new VaultEntry { Title = "kept", Kind = ItemKind.Database }, [new FieldWrite(DatabaseEngines.UrlField, tunnel, Protect: true)], [], totp: null, addressFollows: false);
+        _vault.CreateEntry(new VaultEntry { Title = "paste", Kind = ItemKind.Database }, [new FieldWrite(DatabaseEngines.ConnectionStringField, "who knows", Protect: true)], []);
 
-        Assert.False(DatabaseEngines.UrlBreaks(_vault, _billing));
+        var kept = DatabaseItem.Read(_vault, new EntryName(string.Empty, "kept"))!;
+        Assert.Equal((DatabaseLead.Address, "db.internal", tunnel), (kept.Lead, kept.Connection.Host, kept.Address));
+        Assert.Equal(DatabaseLead.Paste, DatabaseItem.Read(_vault, new EntryName(string.Empty, "paste"))!.Lead);
     }
-
-    [Theory]
-    [InlineData("sslmode=require&connect_timeout=10", "require", "connect_timeout=10")]
-    [InlineData("ssl-mode=REQUIRED", "REQUIRED", "")]
-    [InlineData("charset=utf8mb4", "", "charset=utf8mb4")]
-    public void The_ssl_mode_comes_out_of_the_other_options(string options, string mode, string others) =>
-        Assert.Equal((mode, others), DatabaseEngines.TakeSslMode(options));
 
     /// <summary>The URL leaves filled in from the item's own plain fields, as KeePassXC fills it in, under a run and a copy alike.</summary>
     [Fact]

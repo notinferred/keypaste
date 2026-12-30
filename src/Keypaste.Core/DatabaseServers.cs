@@ -6,7 +6,11 @@ namespace Keypaste.Core;
 /// <param name="Access">The first line of its Access field: what the user is for; empty when it says nothing.</param>
 /// <param name="Stages">The stages its project tags put it in, as <c>project:stage</c> or the project alone.</param>
 /// <param name="Expires">When KeePass's expiry says it expires, or null for never.</param>
-public sealed record DatabaseUser(EntryName Name, string Username, string Access, IReadOnlyList<string> Stages, DateTimeOffset? Expires);
+public sealed record DatabaseUser(EntryName Name, string Username, string Access, IReadOnlyList<string> Stages, DateTimeOffset? Expires)
+{
+    /// <summary>Whether its port is written as the asking item's is, not left to mean the same usual one.</summary>
+    public bool HasSamePort { get; init; } = true;
+}
 
 /// <summary>Database items that reach one server: the same engine, host and port, each one user's credentials.</summary>
 /// <param name="Engine">The engine its items name, or empty.</param>
@@ -25,7 +29,7 @@ public sealed record DatabaseServer(string Engine, string Host, string Port, IRe
 /// </summary>
 /// <remarks>
 /// Only the unprotected Engine, Host, Port and Access fields and the username are read; a protected Host keeps the item out
-/// of every server, since its value is then secret. A host and an engine match in any case, as DNS does; a port as written.
+/// of every server, since its value is then secret. A host and an engine match in any case, as DNS does; a port left out is the engine's usual one.
 /// keypaste never connects to the server.
 /// </remarks>
 public static class DatabaseServers
@@ -53,7 +57,7 @@ public static class DatabaseServers
         {
             if (Read(vault, other) is { } read && read.Reaches(asking))
             {
-                users.Add((read.User, other.Title));
+                users.Add((read.User with { HasSamePort = read.Port == asking.Port }, other.Title));
             }
         }
 
@@ -98,6 +102,8 @@ public static class DatabaseServers
         internal bool Reaches(Connection other) =>
             string.Equals(Engine, other.Engine, StringComparison.OrdinalIgnoreCase)
             && string.Equals(Host, other.Host, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(Port, other.Port, StringComparison.Ordinal);
+            && string.Equals(UsualPort, other.UsualPort, StringComparison.Ordinal);
+
+        private string UsualPort => Port.Length > 0 ? Port : DatabaseEngines.Named(Engine)?.DefaultPort ?? string.Empty;
     }
 }

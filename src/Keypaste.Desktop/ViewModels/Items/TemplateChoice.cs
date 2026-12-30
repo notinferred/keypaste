@@ -89,18 +89,18 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
         ItemTemplate.Database =>
         [
             new(DatabaseEngines.EngineField, false, StartsInForm: false), new(NewItemViewModel.HostField, false, StartsInForm: false),
-            new(NewItemViewModel.PortField, false, "5432"), new(NewItemViewModel.DatabaseField, false, Strings.DatabaseName),
+            new(NewItemViewModel.PortField, false, StartsInForm: false),
         ],
         _ => [],
     };
 
-    /// <summary>The template's own custom fields drawn under the password, in order: a database's SSL mode, URL and Access.</summary>
+    /// <summary>The template's own custom fields drawn under the password, in order: a database's name, SSL mode, address and Access.</summary>
     internal IReadOnlyList<PresetField> Trail => Template switch
     {
         ItemTemplate.Database =>
         [
-            new(DatabaseEngines.SslModeField, false, "require"), new(NewItemViewModel.OptionsField, true, StartsInForm: false),
-            new(DatabaseEngines.UrlField, true, IsBuilt: true), new(NewItemViewModel.ConnectionStringField, true, StartsInForm: false),
+            new(NewItemViewModel.DatabaseField, false, StartsInForm: false), new(DatabaseEngines.SslModeField, false, StartsInForm: false),
+            new(NewItemViewModel.OptionsField, true, StartsInForm: false), new(DatabaseEngines.UrlField, true, StartsInForm: false), new(NewItemViewModel.ConnectionStringField, true, StartsInForm: false),
             new(NewItemViewModel.AccessField, false, StartsInForm: false, IsMultiline: true),
         ],
         _ => [],
@@ -156,12 +156,12 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
         return trail >= 0 ? (false, trail) : null;
     }
 
-    /// <summary>Whether Edit offers a template's field the item lacks, empty: every one but a value the New form builds, a database's other settings or connection string, which only a paste writes, and a name of the set the template does not offer.</summary>
+    /// <summary>Whether Edit offers a template's field the item lacks, empty: every one but a database's other settings, address or connection string, which its own form writes, and a name of the set the template does not offer.</summary>
     internal static bool EditOffersEmpty(PresetField preset)
     {
         ArgumentNullException.ThrowIfNull(preset);
 
-        return !preset.IsBuilt && !preset.OnlyWhenHeld && preset.Name is not (NewItemViewModel.OptionsField or NewItemViewModel.ConnectionStringField);
+        return !preset.OnlyWhenHeld && preset.Name is not (NewItemViewModel.OptionsField or DatabaseEngines.UrlField or NewItemViewModel.ConnectionStringField);
     }
 
     /// <summary>The template's own field of this name, or null.</summary>

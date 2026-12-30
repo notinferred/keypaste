@@ -331,7 +331,7 @@ public static class EnvReferenceResolution
 
         if (KeePassPlaceholders.Holds(value))
         {
-            if (vault.ReadSavedFill(named, value, out var fill) != SavedRead.Current || fill is null)
+            if (vault.ReadSavedFill(named, reference.Field, value, out var fill) != SavedRead.Current || fill is null)
             {
                 return (null, _stale, null, []);
             }

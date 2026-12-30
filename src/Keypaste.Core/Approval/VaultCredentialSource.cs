@@ -485,7 +485,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return TryCompute(field, stored, out value, out failure);
         }
 
-        if (!TryFill(name, stored, out var text, out failure, out unfilled))
+        if (!TryFill(name, field, stored, out var text, out failure, out unfilled))
         {
             return false;
         }
@@ -698,7 +698,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
     }
 
     /// <summary>The field's text with its own entry's placeholders filled in from the saved file, read only when it holds one.</summary>
-    private bool TryFill(EntryName name, string stored, out string text, out CredentialFailure failure, out string unfilled)
+    private bool TryFill(EntryName name, string field, string stored, out string text, out CredentialFailure failure, out string unfilled)
     {
         text = stored;
         failure = CredentialFailure.None;
@@ -719,7 +719,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
 
         try
         {
-            failure = Failure(vault.ReadSavedFill(name, stored, out fill));
+            failure = Failure(vault.ReadSavedFill(name, field, stored, out fill));
         }
         catch (Exception)
         {

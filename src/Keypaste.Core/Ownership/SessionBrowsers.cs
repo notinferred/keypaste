@@ -1974,7 +1974,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 
             var read = FieldReferences.IsReference(address)
                 ? vault.ReadSavedReference(item.Name, field, out var followed) == SavedRead.Current && followed is not null ? EnvResolution.Through(followed, _clock.GetUtcNow()) : null
-                : vault.ReadSavedFill(item.Name, address, out var filled) == SavedRead.Current ? filled : null;
+                : vault.ReadSavedFill(item.Name, null, address, out var filled) == SavedRead.Current ? filled : null;
 
             return read?.Value is not { } led || lookup.MayBeOnSite(led);
         }

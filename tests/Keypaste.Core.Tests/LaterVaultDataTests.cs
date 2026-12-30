@@ -503,6 +503,55 @@ public sealed class LaterVaultDataTests : IDisposable
         Assert.Equal("kept", Data("keypaste.later"));
     }
 
+    private static readonly EntryName _database = new(string.Empty, "database");
+
+    private void AddDatabase(bool? follows, string url = "postgresql://{S:Host}") => Change(VaultPath, vault => vault.CreateEntry(
+        new VaultEntry { Title = _database.Title, Kind = ItemKind.Database },
+        [new FieldWrite(DatabaseEngines.EngineField, "PostgreSQL", Protect: false), new FieldWrite(IndexedEntry.HostField, "db", Protect: false), new FieldWrite(DatabaseEngines.UrlField, url, Protect: true)],
+        [], totp: null, addressFollows: follows));
+
+    private static void SetUrl(Vault vault, string url, bool? follows) =>
+        Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_database, new ItemEdit { Fields = [new FieldEdit(DatabaseEngines.UrlField, DatabaseEngines.UrlField, url)], AddressFollowsFields = follows }).Outcome);
+
+    /// <summary>What a person said of a database's address stays with that address: a merge that takes another copy's address takes nothing said of this one.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_was_said_of_an_address_never_joins_another_one_in_a_merge(bool saidInVault)
+    {
+        AddDatabase(follows: null);
+        File.Copy(VaultPath, CopyPath);
+        var (said, other) = saidInVault ? (VaultPath, CopyPath) : (CopyPath, VaultPath);
+        Change(said, vault => SetUrl(vault, "jdbc:postgresql://db", follows: false));
+        Change(other, vault => SetUrl(vault, "postgresql://other", follows: null));
+        Merge();
+
+        using var merged = Open();
+        Assert.Equal("postgresql://other", merged.ReadField(_database, DatabaseEngines.UrlField));
+        Assert.Null(merged.AddressFollowsFields(_database));
+        Assert.Equal(DatabaseLead.Undecided, DatabaseItem.Read(merged, _database)!.Lead);
+    }
+
+    /// <summary>A version KeePassXC kept says nothing of its address, so restoring it leaves nothing said of the address restored.</summary>
+    [Fact]
+    public void Restoring_a_version_brings_nothing_said_of_a_later_address()
+    {
+        AddDatabase(follows: null, "postgresql://other");
+        Change(VaultPath, vault => SetUrl(vault, "jdbc:postgresql://db", follows: false));
+        AtLater(VaultPath, () => ForeignEdit.Apply(VaultPath, _master, _database.Title, _clock.GetUtcNow().UtcDateTime, entry =>
+        {
+            foreach (var key in entry.History.GetAt(0).CustomData.Select(item => item.Key).ToList())
+            {
+                entry.History.GetAt(0).CustomData.Remove(key);
+            }
+        }));
+        Change(VaultPath, vault => Assert.True(vault.RestoreRevision(_database, vault.ReadHistory(_database)!.Count - 1)));
+
+        using var restored = Open();
+        Assert.Equal("postgresql://other", restored.ReadField(_database, DatabaseEngines.UrlField));
+        Assert.Null(restored.AddressFollowsFields(_database));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -7,7 +7,7 @@ Not released yet.
 - **Locking while a key is on its way.** Locking now also stops several values at once, a command not yet cleared to start, and a browser's login or code. Restart your AI tools after updating, or they can't read several values at once or run commands.
 - **Commands in the activity log.** `get`, `show --reveal` and `project export` now log each value before giving it, and give nothing if they can't.
 - **One-time codes in a project.** A project's table now shows and copies the current code, never the setup key. It no longer shows or copies a private key or a passkey.
-- **Secure Redis addresses.** A pasted `rediss://` address stays encrypted in `DATABASE_URL`. An item made from one earlier offers the secure address.
+- **Databases.** Choose the engine, then fill in only what it uses, or press **Paste address**. `DATABASE_URL` now always follows the fields, and a password with `/` or `@`, IPv6 and a secure Redis work in it. An older item whose connections differ asks which is right.
 - **Lock.** It no longer waits for a project that is being saved.
 - **Quit.** It waits up to five seconds for a save, then asks before closing.
 - **Undo in a project.** It puts back exactly what that save changed. If any of it was changed since, it changes nothing and says what was.
