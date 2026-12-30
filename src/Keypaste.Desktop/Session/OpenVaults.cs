@@ -52,6 +52,7 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     /// <param name="turns">The one prompt queue every open vault's gate takes its turn from, which the prompt on screen counts behind it, or null for one of its own.</param>
     /// <param name="showForBrowser">Brings keypaste forward for what the person pressed in a page's list, as <see cref="OwnerPairings.ShowAsync"/> says, or null where nothing has a window.</param>
     /// <param name="showLoginForBrowser">Brings keypaste forward with one item shown, by its vault's path, or null where nothing has a window.</param>
+    /// <param name="generateForBrowser">Opens the generator window for a page, or null where nothing has a window.</param>
     internal OpenVaults(
         AppVaultSession inView,
         Func<AppVaultSession> newSession,
@@ -59,7 +60,8 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
         DesktopPreferences? preferences = null,
         PromptTurns? turns = null,
         Func<BrowserShow, string, NewLoginPage, string, CancellationToken, Task<string?>>? showForBrowser = null,
-        Func<string, EntryName, CancellationToken, Task<string?>>? showLoginForBrowser = null)
+        Func<string, EntryName, CancellationToken, Task<string?>>? showLoginForBrowser = null,
+        Func<PageGenerator, CancellationToken, Task<string?>>? generateForBrowser = null)
     {
         ArgumentNullException.ThrowIfNull(inView);
         ArgumentNullException.ThrowIfNull(newSession);
@@ -69,7 +71,7 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
         _serve = serve;
         _preferences = preferences;
         Turns = turns ?? new PromptTurns();
-        Pairings = new OwnerPairings(BrowserPairings.In(inView.Home), PairingVaults, LockedNames, showForBrowser, showLoginForBrowser);
+        Pairings = new OwnerPairings(BrowserPairings.In(inView.Home), PairingVaults, LockedNames, showForBrowser, showLoginForBrowser, generateForBrowser);
         InView = Place(inView);
 
         if (_preferences is not null)

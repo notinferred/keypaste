@@ -28,6 +28,9 @@ internal sealed partial class GeneratorViewModel : ObservableObject
     {
     }
 
+    /// <summary>Why the page the value goes to would refuse what some settings make, or null where nothing but the generator limits them.</summary>
+    internal Func<SecretRecipe, string?>? WhyNot { get; init; }
+
     /// <summary>Restores both modes before the generator starts listening for changes.</summary>
     internal void TakeOptions(GeneratorOptions options)
     {
@@ -215,6 +218,11 @@ internal sealed partial class GeneratorViewModel : ObservableObject
     {
         get
         {
+            if (WhyNot?.Invoke(Asked) is not null)
+            {
+                return null;
+            }
+
             if (!UseWords)
             {
                 return CharacterRecipe.TryValidate(out _) ? SecretRecipe.For(CharacterRecipe) : null;
@@ -293,8 +301,15 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         AddNumber = AddNumber,
     };
 
+    private SecretRecipe Asked => UseWords ? SecretRecipe.For(WordRecipe) : SecretRecipe.For(CharacterRecipe);
+
     private string Refusal()
     {
+        if (WhyNot?.Invoke(Asked) is { } why)
+        {
+            return why;
+        }
+
         if (!UseWords)
         {
             return CharacterRecipe.TryValidate(out var refusal) ? string.Empty : SavedRuleRefusal() ?? refusal;

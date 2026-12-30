@@ -1,5 +1,8 @@
+using Keypaste.Core.Browser;
+using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels.Generator;
@@ -39,6 +42,49 @@ internal sealed partial class Generators(DesktopPreferences? preferences = null,
         _tookPlaceAt = previous is null ? null : _clock.GetTimestamp();
         Shown = opened;
         previous?.Dispose();
+    }
+
+    /// <summary>Opens the window for a page that asked in a browser. Its site is the browser's word, never the page's.</summary>
+    /// <param name="page">The page's wait, which ends with the window or by itself.</param>
+    /// <param name="session">The vault that keeps what is applied.</param>
+    /// <param name="clipboard">The app's clipboard.</param>
+    internal void OpenFor(PageGenerator page, AppVaultSession session, ClipboardCountdown clipboard)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        var opened = new GeneratorWindowViewModel(
+            this,
+            clipboard,
+            made => GeneratorHistoryViewModel.KeepAsync(session, made, null, pairing: page.Pairing),
+            new GeneratorUse(
+                new GeneratorPlace("globe", page.Site, UseText.InVault(UseText.InBrowser(page.Browser), VaultName(session))),
+                value => value.GeneratedHistoryIds?.LastOrDefault() is { } kept && page.TryApply(value.Compose(), kept))
+            {
+                Page = page,
+                Saved = page.Limits.Start,
+                Dropped = page.Close,
+            })
+        {
+            Earlier = Shown is { Page: { Site: var site }, Uses: true } ? site : null,
+        };
+        Open(opened);
+        _ = TellOnceEndedAsync(page, opened);
+    }
+
+    private static async Task TellOnceEndedAsync(PageGenerator page, GeneratorWindowViewModel opened)
+    {
+        var why = await page.Ended.ConfigureAwait(true) switch
+        {
+            PageGeneratorEnd.Left => Strings.PageLeft,
+            PageGeneratorEnd.Unrecorded => Strings.PageUnrecorded,
+            PageGeneratorEnd.Outdated => UseText.UpdateIn(page.Browser),
+            _ => null,
+        };
+
+        if (why is not null)
+        {
+            opened.LosePlace(page.Site, why);
+        }
     }
 
     /// <summary>Brings the window forward unchanged where it is already open for this field, or for null where it is open with no place to fill.</summary>

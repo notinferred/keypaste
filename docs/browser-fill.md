@@ -66,9 +66,11 @@ Click the field icon, use the [fill shortcut](#5-a-sign-in-split-across-pages) o
 
 - **One-time codes.** Click in a code field and pick a login to fill its current code. The list leaves out logins known to have no code. Where the site has one box per digit, the extension fills them in order.
 - **The code icon.** On a page with a code field, the extension can check for a possible match before you click. It checks again after a lock or unlock and, after a negative answer, when you return to the page. The icon disappears only when every vault is open and keypaste finds no code for the site.
-- **A new password.** Click in a new-password field or right-click and choose **Make a password**. The generator shows the password. It starts at 20 characters, subject to the field's limits. keypaste tries the field's `passwordrules` first, then its own site rules, then a simple `pattern`. A site's rules can weaken the suggestion, so check its strength before using it.
-- **Generator settings.** Change the length or characters. Choose **More** to see the strength or try a passphrase. Only **Apply** or **Copy** puts a value in generator history and records the action in the log.
-- **Drafts.** Apply or Enter fills the password and its confirmation. On a sign-up form keypaste keeps a draft until you save or cancel. Saving or generating for a different username leaves a named draft alone and adds a second login.
+- **A new password.** Click the icon in a new-password field, or right-click and choose **Make a password**. keypaste's [generator](desktop.md#new-item-and-the-generator) opens over the browser and names the site. The page gets nothing until you press **Apply**. **Close** gives it nothing. A click in the field itself only offers the button that opens the generator.
+- **What the site takes.** keypaste tries the field's `passwordrules` first, then its own site rules, then a simple `pattern`. The generator starts from them and says when a setting can't go there. A site's rules can weaken the password, so check its strength before using it.
+- **When nothing is filled.** If the page goes, its field changes or another page asks, the window says that nothing was filled. The password stays there to copy. Locking closes the window.
+- **Older versions.** An extension before 1.2.0 can't use the window. keypaste says to update it. With an older keypaste, the extension says to update keypaste.
+- **Drafts.** Apply fills the password and its confirmation. On a sign-up form keypaste keeps a draft until you save or cancel. Saving or generating for a different username leaves a named draft alone and adds a second login.
 - **Automatic saving.** By default, a new login can save when the page shows a way to sign out or confirms sign-up. A notice offers Edit and Undo. Turn off **Save new logins by themselves** in the extension's settings to be asked first. A missing username, a possible match in an open vault or a conflicting draft still needs your answer.
 - **Saving a login.** After you submit a password you typed or generated, the save bar or toolbar popup can ask whether to save it. A sign-in with a username keypaste recognises gets no save offer. This also applies to an email keypaste filled for that username. A sign-up can keep both username and email. New logins take the site's name and go in No folder.
 - **Password changes.** Updates always ask. The bar or toolbar popup offers **Update** when just one login matches the site and its username matches too. Otherwise **Choose in keypaste…** lets you pick the account or save a new login.
@@ -93,13 +95,13 @@ Click the field icon, use the [fill shortcut](#5-a-sign-in-split-across-pages) o
 - The surrounding page can draw over the frame. Allow a frame only on a page you trust. Approval applies to that browser's pairing. In Settings › Browser › Allowed sign-in frames, choose Stop allowing to make keypaste ask again.
 - When the shortcut looks for a login field outside the frame you're typing in, it skips frames that need your approval.
 
-In 10 minutes a paired browser can preview 300 passwords and keep 20 with Apply or Copy. It can propose 5 saves, updates or drafts per origin (scheme, host and port) in 10 minutes and 30 across sites in an hour. A refused automatic save counts only toward the hourly limit. keypaste refuses further requests until the limit passes.
+In 10 minutes a paired browser can open the generator 20 times. It can propose 5 saves, updates or drafts per origin (scheme, host and port) in 10 minutes and 30 across sites in an hour. A refused automatic save counts only toward the hourly limit. keypaste refuses further requests until the limit passes.
 
 ## What is logged
 
 The [audit log](audit-log.md) records the page's origin before a login or code leaves keypaste. Both a list choice and a direct fill of the only match show as `picked`. A later part of that sign-in shows as `continued`. For a frame, the log names its page too. Activity log shows your browser's fills and pairings as yours. After 30 days, lookups become one line per pairing per day.
 
-The log also records sign-in frame choices, passwords kept from the generator, saves, updates, drafts, discarded drafts and Undo. An automatic save shows as `saved-unasked`. If keypaste can't record a change, it doesn't save it.
+The log also records sign-in frame choices, passwords applied for a page, saves, updates, drafts, discarded drafts and Undo. An automatic save shows as `saved-unasked`. If keypaste can't record a change, it doesn't save it.
 
 ## Limits
 

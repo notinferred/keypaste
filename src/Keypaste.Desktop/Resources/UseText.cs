@@ -434,6 +434,12 @@ internal static class UseText
 
     internal static string UsedValuesAreKeptIn(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.UsedValuesAreKeptInValue, vault);
 
+    internal static string InBrowser(string browser) => string.Format(CultureInfo.CurrentCulture, Strings.InBrowserValue, browser);
+
+    internal static string UpdateIn(string browser) => string.Format(CultureInfo.CurrentCulture, Strings.UpdateInBrowserValue, browser);
+
+    internal static string NothingFilledOn(string site) => string.Format(CultureInfo.CurrentCulture, Strings.NothingFilledOnValue, site);
+
     internal static string CopyInto(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.CopyIntoValue, vault);
 
     internal static string ChangedElsewhere(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.ValueChangedElsewhere, vault);

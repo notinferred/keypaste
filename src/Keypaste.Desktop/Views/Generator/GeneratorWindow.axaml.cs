@@ -7,6 +7,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.Views.Sheets;
 
@@ -77,6 +78,25 @@ internal sealed partial class GeneratorWindow : SheetWindow
 
         _returnTo = app.FocusManager?.GetFocusedElement();
         _ = ShowDialog(app);
+    }
+
+    /// <summary>Shows it over the browser a page asked in, with the keyboard, which goes back there as it closes.</summary>
+    internal void OpenOverBrowser(IWindowKeyboard keyboard)
+    {
+        var browser = keyboard.InUse() ?? 0;
+        _held = [.. HeldKeys.Now()];
+
+        // Another app the person went to meanwhile is the one they came from.
+        void Note(nint app) => browser = app == 0 ? browser : app;
+
+        Closing += (_, _) =>
+        {
+            if (keyboard.Holds(this))
+            {
+                keyboard.GiveBack(browser);
+            }
+        };
+        keyboard.Show(this, Note);
     }
 
     private void Begin()

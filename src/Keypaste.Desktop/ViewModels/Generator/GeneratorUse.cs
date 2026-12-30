@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Browser;
 using Keypaste.Desktop.Presentation;
 
 namespace Keypaste.Desktop.ViewModels.Generator;
@@ -25,6 +26,9 @@ internal sealed record GeneratorUse(GeneratorPlace Place, Func<SecretField, bool
 
     /// <summary>Whether a card asked, which stands beside the app rather than in it.</summary>
     internal bool FromCard { get; init; }
+
+    /// <summary>The page that waits for the value in a browser, or null for a place in keypaste.</summary>
+    internal PageGenerator? Page { get; init; }
 
     /// <summary>Fills a form's own field, which goes only with its form and the window with it.</summary>
     internal static Func<SecretField, bool> Into(SecretField field) => value =>

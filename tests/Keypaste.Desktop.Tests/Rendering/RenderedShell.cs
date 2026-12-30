@@ -14,6 +14,7 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.Tests.Platform;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels.Items;
@@ -66,6 +67,9 @@ internal sealed class RenderedShell : IDisposable
     private readonly string _directory;
     private readonly Shortcuts _shortcuts;
     private readonly GeneratorWindows? _generator;
+
+    /// <summary>The keyboard a window over a browser takes and gives back.</summary>
+    internal FakeWindowKeyboard Keyboard { get; } = new();
     private readonly CrashReporting _crashes;
     private readonly SearchShortcut _search;
     private OpenVaults? _vaults;
@@ -127,7 +131,7 @@ internal sealed class RenderedShell : IDisposable
             made.SetValue(CopyableValue.ClockProperty, Window.GetValue(CopyableValue.ClockProperty));
             var chords = new Shortcuts(made, _shortcuts.Commands);
             made.Closed += (_, _) => chords.Dispose();
-        });
+        }, Keyboard);
 
         Window.Show();
 
