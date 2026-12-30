@@ -9,7 +9,7 @@ using Keypaste.Messages.Requests;
 namespace Keypaste.Core.Ownership;
 
 /// <summary>
-/// Checks an agent's change against the item's rules before prompting. The needs-update tag never needs a prompt.
+/// Checks an agent's change against the item's rules before prompting. The needs-update tag needs a prompt only from a program another maker signed.
 /// </summary>
 /// <remarks>
 /// Ordered as <see cref="SessionSaver"/> is: the item is resolved and checked before anyone is asked, only where the agent's
@@ -149,7 +149,7 @@ public sealed class SessionItemChanger
             return Refused(AuditMethod.InvalidRequest, check.Refusal ?? "no item answers to that name", where);
         }
 
-        var what = change.Kind switch { ItemChangeKind.MoveToTrash => AskedFor.Trash, ItemChangeKind.Delete => AskedFor.DeleteForever, ItemChangeKind.MarkExpired => AskedFor.Expire, _ => AskedFor.MarkForUpdate };
+        var what = change.Kind switch { ItemChangeKind.MoveToTrash => AskedFor.Trash, ItemChangeKind.Delete => AskedFor.DeleteForever, ItemChangeKind.MarkExpired => AskedFor.Expire, ItemChangeKind.ClearNeedsUpdate => AskedFor.ClearForUpdate, _ => AskedFor.MarkForUpdate };
         var decided = decider.DecideItem(access, what, name with { Uuid = item.Uuid });
 
         if (decided.Rule == AccessRule.Block)
@@ -159,10 +159,11 @@ public sealed class SessionItemChanger
 
         string says;
         Decided made;
+        var asks = change.Asks || access.Asker.Maker.Check == MakerCheck.Differs;
 
         var client = ConnectedClient.Named(request.ClientLabel, request.ClientName);
 
-        if (change.Asks)
+        if (asks)
         {
             says = $"{ItemChangeRules.Says(change, EntryName.Shown(item))} for {client}";
             var keys = decider.KeysOf(access, item, SaveRequestRules.Password, new RuledType(FieldType.Secret), isNotSecret: false);
@@ -224,10 +225,9 @@ public sealed class SessionItemChanger
             }
 
             var shown = EntryName.Shown(item);
-            var tag = change.Kind == ItemChangeKind.MarkNeedsUpdate ? "Tag" : "Untag";
 
-            says = $"{tag} {shown} {ItemChangeRules.NeedsUpdateTag} for {client}, unasked";
-            made = new Decided(new ItemChangeReply(AuditDecision.Granted, AuditMethod.Allowed, $"an agent may do this without asking: {tag} {shown} {ItemChangeRules.NeedsUpdateTag}") { Item = where }, where, item.Uuid);
+            says = $"{ItemChangeRules.Says(change, shown)} for {client}, unasked";
+            made = new Decided(new ItemChangeReply(AuditDecision.Granted, AuditMethod.Allowed, $"an agent may do this without asking: {ItemChangeRules.Says(change, shown)}") { Item = where }, where, item.Uuid);
         }
 
         Decided? done = null;
@@ -238,7 +238,7 @@ public sealed class SessionItemChanger
         }
         finally
         {
-            if (!change.Asks && done?.Recorded != true)
+            if (!asks && done?.Recorded != true)
             {
                 GiveBackTagTurn(EntryHandle.For(item));
             }
@@ -257,7 +257,7 @@ public sealed class SessionItemChanger
                 lifetime,
                 open => (late = ItemChanges.Apply(open, change, access.KnownAs, check, _clock.GetUtcNow(), zone)) is null,
                 () => record(made));
-            var allowed = made.By is null && change.Asks ? "a person allowed the change" : "the change was checked";
+            var allowed = made.By is null && asks ? "a person allowed the change" : "the change was checked";
 
             if (written.Late)
             {

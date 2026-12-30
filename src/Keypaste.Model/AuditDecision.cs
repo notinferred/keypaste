@@ -153,7 +153,7 @@ public enum AuditMethod
 
     /// <summary>
     /// Released without asking because the field's category is Allow for every agent: a URL, a username shown, or a rule the person
-    /// confirmed; or an item's needs-update tag added or removed, which every agent may do without asking.
+    /// confirmed; or an item's needs-update tag added or removed, which an agent may do without asking.
     /// </summary>
     /// <remarks>Nobody was shown this request, so it is never written as <see cref="Prompt"/>.</remarks>
     Allowed = 33,

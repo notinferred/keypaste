@@ -154,6 +154,37 @@ public sealed class AskingAgentTests : IDisposable
         }
     }
 
+    /// <summary>A program another maker signed asks before it adds or removes the needs-update tag, which any other does unasked.</summary>
+    [Theory]
+    [InlineData(Asker.Differs, true)]
+    [InlineData(Asker.AnyButDiffers, true)]
+    [InlineData(Asker.ItsMakers, false)]
+    [InlineData(Asker.AnotherRun, false)]
+    [InlineData(Asker.NotTheirs, false)]
+    public async Task A_program_that_is_not_the_tool_asks_to_tag_an_item(Asker asker, bool asks)
+    {
+        var (run, signer) = Prepare(asker);
+        var on = await AttachAsync(run, signer, _agent);
+        EntryName old = new("work", "Old");
+        _channel.Answer = ApprovalAnswer.Denied;
+
+        var marked = await ChangeAsync(on, _agent, "work/Old", ItemChangeRules.MarkNeedsUpdate);
+        Assert.Equal((asks ? AuditDecision.Denied : AuditDecision.Granted, asks ? AuditMethod.Prompt : AuditMethod.Allowed, asks ? 1 : 0), (marked.Decision, marked.Method, Cards));
+        Assert.Equal(!asks, _vault.Tags(old)!.Contains(ItemChangeRules.NeedsUpdateTag));
+
+        if (asks)
+        {
+            Assert.Equal(AskedFor.MarkForUpdate, _channel.LastAsk!.For);
+            Assert.True(_vault.AddTag(old, ItemChangeRules.NeedsUpdateTag));
+            _vault.Save();
+            Unlock();
+            _channel.Answer = ApprovalAnswer.ApprovedOnce;
+            var cleared = await ChangeAsync(await AttachAsync(run, signer, _agent), _agent, "work/Old", ItemChangeRules.ClearNeedsUpdate);
+            Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, AskedFor.ClearForUpdate), (cleared.Decision, cleared.Method, _channel.LastAsk!.For));
+            Assert.DoesNotContain(ItemChangeRules.NeedsUpdateTag, _vault.Tags(old)!);
+        }
+    }
+
     /// <summary>An answer given after the agent's call ended is collected by the program that asked, and by no other that says it is on the same bridge.</summary>
     [Theory]
     [InlineData(Asker.ItsMakers)]

@@ -93,7 +93,9 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             AskedFor.Expire => new($"Mark {ShownName.Of(key.Title)} as expired{(ask.Expires is { } day ? $" on {day.ToString(day.Year == ask.At.Year ? "d MMMM" : "d MMMM yyyy", CultureInfo.InvariantCulture)}" : string.Empty)}?", [[new Word("in "), .. changed.Words]], changed.LeavesOut),
             AskedFor.PickToRead => new($"Which one should {agent} see?", [[new Word("Its "), FieldOf(key), new Word(" goes into the conversation.")]], ReadAlike(rows)),
             AskedFor.Pick => new("Which one should it use?", [], ReadAlike(rows)),
-            _ => throw new ArgumentException("A mark for an update has no card.", nameof(ask)),
+            AskedFor.MarkForUpdate => new($"Mark {ShownName.Of(key.Title)} as needing an update?", [[new Word("in "), .. changed.Words]], changed.LeavesOut),
+            AskedFor.ClearForUpdate => new($"Mark {ShownName.Of(key.Title)} as not needing an update?", [[new Word("in "), .. changed.Words]], changed.LeavesOut),
+            _ => throw new ArgumentException("Nobody is asked this.", nameof(ask)),
         };
 
         var leavesOutAKey = LeavesOutAKey(ask, said);
@@ -443,7 +445,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         if (!isPick && ask.Keys is [var one])
         {
             var name = ask.NameOf(one).Text;
-            var isWhole = ask.For is AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire;
+            var isWhole = ask.For is AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire or AskedFor.MarkForUpdate or AskedFor.ClearForUpdate;
             var isSame = string.Equals(name, one.Title, StringComparison.Ordinal);
             Add("Key", isWhole && !isSame ? string.Empty : name, isName: true);
             Add("Item", isSame ? string.Empty : one.Title, isName: false);

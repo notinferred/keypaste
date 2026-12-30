@@ -439,7 +439,7 @@ public static class RequestRecords
 
         var record = Credential(client, request.Entry, request.Change, request.Reason, decision, method, reason, resolved, request.Exposure, session, vault, item);
 
-        // Allowed on an item's change is only its needs-update tag, which keypaste lets every agent set whatever the rules say.
+        // Allowed on an item's change is only its needs-update tag, which keypaste sets for an agent whatever the rules say.
         return record with { Tool = AuditTools.ItemChange, Decided = method == AuditMethod.Allowed ? AuditDecider.Default : null };
     }
 

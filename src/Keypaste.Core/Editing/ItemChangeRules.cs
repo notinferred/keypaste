@@ -27,7 +27,7 @@ public enum ItemChangeKind
 /// <param name="Expires">With <see cref="ItemChangeKind.MarkExpired"/>, the day given, or null for now.</param>
 public readonly record struct ItemChange(ItemChangeKind Kind, DateOnly? Expires)
 {
-    /// <summary>Whether the change needs approval unless a rule already allows it.</summary>
+    /// <summary>Whether the change needs approval unless a rule already allows it. The rest need it only from a program another maker signed than the tool's it says.</summary>
     public bool Asks => Kind is not (ItemChangeKind.MarkNeedsUpdate or ItemChangeKind.ClearNeedsUpdate);
 }
 
@@ -105,17 +105,18 @@ public static class ItemChangeRules
         return null;
     }
 
-    /// <summary>A change the person is asked about, as its line in the log says it.</summary>
+    /// <summary>A change as its line in the log says it.</summary>
     /// <param name="change">The change.</param>
     /// <param name="item">The item, sanitized.</param>
     /// <returns>The words.</returns>
-    /// <exception cref="ArgumentException">The change is made without asking.</exception>
     internal static string Says(ItemChange change, string item) => change.Kind switch
     {
         ItemChangeKind.MoveToTrash => $"Move {item} to Trash",
         ItemChangeKind.MarkExpired when change.Expires is { } day => $"Mark {item} as expired on {day.ToString(DayFormat, CultureInfo.InvariantCulture)}",
         ItemChangeKind.MarkExpired => $"Mark {item} as expired now",
         ItemChangeKind.Delete => $"Delete {item} for good",
-        _ => throw new ArgumentException($"{change.Kind} is made without asking, so no person is shown it.", nameof(change)),
+        ItemChangeKind.MarkNeedsUpdate => $"Tag {item} {NeedsUpdateTag}",
+        ItemChangeKind.ClearNeedsUpdate => $"Untag {item} {NeedsUpdateTag}",
+        _ => throw new ArgumentOutOfRangeException(nameof(change)),
     };
 }

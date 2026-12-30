@@ -57,7 +57,7 @@ You can allow a tool of the second kind something on its page only while exactly
 | Use, read, add and change | Asks |
 | Read a private key, a passkey or a one-time code's setup key | Never |
 | Read a key you marked not secret | Without asking, except where reading values is Never, or where you added Asks for a project, an environment, an item, a key or one tool |
-| Tag an item `needs-update`, or take the tag off | Without asking, except where Move to Trash is Never |
+| Tag an item `needs-update`, or take the tag off | Without asking, except where Move to Trash is Never. A program whose signature isn't its tool's maker's asks |
 | Names | The title, folder, tags and website of the items in your projects. Other items aren't shown until you add them under Can see |
 
 What an agent gets follows the field's type: a one-time code gives its current code only, and a file is one attachment, by name, at most 5 MiB.
