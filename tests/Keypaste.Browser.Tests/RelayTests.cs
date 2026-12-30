@@ -893,6 +893,7 @@ public sealed class RelayTests
     public async Task Generate_password_opens_the_owner_s_window_with_the_page_and_its_field_s_rules_and_passes_on_what_was_applied()
     {
         await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = [BrowserFeatures.GeneratorWindow];
         rig.Owner.GenerateReply = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Generated = "w1" };
         var key = Key();
         await CheckAsync(rig, key);
@@ -918,6 +919,24 @@ public sealed class RelayTests
         Assert.Single(rig.Steps, step => step == "passed");
     }
 
+    /// <summary>An app still running from before the window reads none of what asks for it, and would make a password unseen.</summary>
+    [Theory]
+    [InlineData("settings", "window")]
+    [InlineData("window", "w1")]
+    [InlineData("settings", "password length=20 lower")]
+    [InlineData("passwordrules", "required: digit;")]
+    public async Task Generate_password_never_reaches_an_app_that_opens_no_window(string name, string value)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.GenerateReply = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "made-unseen", Generated = "g" };
+        await CheckAsync(rig, Key());
+
+        var answer = await rig.Browser.RequestAsync("generate-password", new JsonObject { ["url"] = "https://shop.example/", [name] = value }, Token);
+
+        Assert.Equal("6", answer.ErrorCode);
+        Assert.DoesNotContain(rig.Owner.Asked, asked => asked is BrowserGenerateRequest);
+    }
+
     [Theory]
     [InlineData("settings", "password length=20 lower")]
     [InlineData("used", "g")]
@@ -925,6 +944,7 @@ public sealed class RelayTests
     public async Task Generate_password_from_an_extension_that_made_them_in_the_page_never_opens_the_window(string name, string value)
     {
         await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = [BrowserFeatures.GeneratorWindow];
         rig.Owner.GenerateReply = new BrowserGenerateReply(BrowserOutcome.Refused, "too old");
         await CheckAsync(rig, Key());
 
@@ -1283,6 +1303,7 @@ public sealed class RelayTests
         var release = new StoppedRelease(method);
         rig.Owner.FillReply = new BrowserFillReply(BrowserOutcome.Done, string.Empty) { Logins = [new BrowserLogin("dana", "s3cret", "GitHub", "0123456789abcdef0123456789abcdef")], Release = release };
         rig.Owner.CodeReply = new BrowserCodeReply(BrowserOutcome.Done, string.Empty) { Code = "492039", Release = release };
+        rig.Owner.Features = [BrowserFeatures.GeneratorWindow];
         rig.Owner.GenerateReply = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "s3cret", Generated = "g", Release = release };
         await CheckAsync(rig, Key());
 

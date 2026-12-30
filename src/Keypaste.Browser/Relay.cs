@@ -545,6 +545,12 @@ internal sealed class Relay : IAsyncDisposable
             return refusal!;
         }
 
+        // Asked of the owner this page was just checked with: one from before the window reads none of what asks for it, and would make a password unseen.
+        if (!Decides(BrowserFeatures.GeneratorWindow))
+        {
+            return Error(GeneratePassword, ExtensionError.ActionCancelledOrDenied, requestId);
+        }
+
         var request = new BrowserGenerateRequest(page.Paired.Id, page.Paired.Key, page.Url)
         {
             PasswordRules = inner.GetValueOrDefault("passwordrules") ?? string.Empty,
