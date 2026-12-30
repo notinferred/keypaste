@@ -190,7 +190,7 @@ public sealed record AgentRules
 
     /// <summary>
     /// What any of several rules refuse, over the defaults, with every type not recorded counted as at least a Secret: every never, the
-    /// agents they know, and each recorded type no looser than a Secret, the strictest where they differ; nothing they allow is left.
+    /// agents they know with their maker and that one isn't the person's tool, and each recorded type no looser than a Secret, the strictest where they differ; nothing they allow is left.
     /// </summary>
     /// <param name="several">The rules.</param>
     internal static AgentRules OnlyBlocks(IReadOnlyList<AgentRules> several)
@@ -198,7 +198,12 @@ public sealed record AgentRules
         var refused = AccessSentences.OnlyRefusing([.. several.Select(each => each.Sentences)]);
 
         var agents = several.SelectMany(each => each.Agents).GroupBy(agent => agent.Name, StringComparer.Ordinal)
-            .Select(same => new KnownAgent(same.Key) { Connection = same.Select(agent => agent.Connection).FirstOrDefault(id => id is not null) })
+            .Select(same => new KnownAgent(same.Key)
+            {
+                Connection = same.Select(agent => agent.Connection).FirstOrDefault(id => id is not null),
+                Maker = same.Select(agent => agent.Maker).FirstOrDefault(maker => maker is not null),
+                Confirmed = same.Any(agent => agent.Confirmed == AgentConfirmation.No) ? AgentConfirmation.No : AgentConfirmation.NotAsked,
+            })
             .Take(MaximumAgents);
 
         // Of two as strict, the one a never names; a Secret is what an unrecorded field counts as.
@@ -214,9 +219,9 @@ public sealed record AgentRules
     }
 
     /// <summary>These rules with other agents connected as well.</summary>
-    /// <param name="agents">The agents, whose IDs count over the rules' own.</param>
+    /// <param name="agents">The agents, whose IDs count over the rules' own; what else the rules know of them stays.</param>
     internal AgentRules AlsoKnowing(IReadOnlyList<KnownAgent> agents) =>
-        this with { Agents = [.. agents.Concat(_agents).DistinctBy(agent => agent.Name, StringComparer.Ordinal).Take(MaximumAgents)] };
+        this with { Agents = [.. agents.Select(agent => _agents.FirstOrDefault(known => Same(known.Name, agent.Name)) is { } own ? own with { Connection = agent.Connection, SawLess = agent.SawLess } : agent).Concat(_agents).DistinctBy(agent => agent.Name, StringComparer.Ordinal).Take(MaximumAgents)] };
 
     /// <summary>
     /// These rules once they start over: each agent that saw less, and all agents where they did, is shown nothing until the person says what,

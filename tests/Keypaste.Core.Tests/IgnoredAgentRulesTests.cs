@@ -67,6 +67,34 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Equal(kept, File.ReadAllText(RulesOf(_first).Path));
     }
 
+    /// <summary>A vault that starts over from what its earlier rules block still knows each tool's maker and that one isn't the person's, and holds none as confirmed or for any program.</summary>
+    [Fact]
+    public void Starting_over_keeps_a_tools_maker_and_a_no()
+    {
+        Change(rules => rules with
+        {
+            Agents =
+            [
+                new KnownAgent(_agent) { Maker = "anthropic", Confirmed = AgentConfirmation.Yes },
+                new KnownAgent("gemini-cli") { Confirmed = AgentConfirmation.No },
+                new KnownAgent("devin") { Confirmed = AgentConfirmation.Yes, IsAnyProgram = true },
+            ],
+        });
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        KnownAgent[] known = [new(_agent) { Maker = "anthropic" }, new("gemini-cli") { Confirmed = AgentConfirmation.No }, new("devin")];
+
+        Assert.Equal(known, Known());
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out var problem), problem);
+        Assert.Equal(known, Known());
+
+        IEnumerable<KnownAgent> Known()
+        {
+            Assert.True(_rules.TryRead(out var held, out var unread), unread);
+            return TestRules.WithoutConnections(held).Agents.OrderBy(agent => Array.FindIndex(known, each => each.Name == agent.Name));
+        }
+    }
+
     /// <summary>
     /// Once the person says a vault moved, all its earlier rules hold for it where it is, and once they say it is a copy, only what those
     /// refuse; either way new rules are kept for it again.
