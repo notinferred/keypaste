@@ -1,5 +1,11 @@
 # Updating keypaste
 
+## 1.2.0
+
+Not released yet.
+
+- **Who made an AI tool.** On a Mac and Windows, a request, the Agents page and the activity log say who signed Claude Code or Codex, and on Windows Cursor's editor. They warn you when another program uses one of those names. Any other tool, and every tool on Linux, is shown as a name any program can use. Restart your AI tools after updating.
+
 ## 1.1.2
 
 Released December 30, 2026.
