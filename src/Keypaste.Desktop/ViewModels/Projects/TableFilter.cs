@@ -4,7 +4,7 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 internal enum TableFilter
 {
     /// <summary>Every key.</summary>
-    All = 0,
+    None = 0,
 
     /// <summary>The keys an environment in view has no value for.</summary>
     Missing = 1,

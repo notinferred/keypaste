@@ -46,7 +46,7 @@ Set SENTRY_DSN on env/shop/SENTRY_DSN, created and tagged env:shop
 
 It asks for the value, so it stays out of your shell history.
 
-In the app, New key adds one, with a value for each environment.
+In the app, New key adds one.
 
 ## 3. Write the `.env`
 

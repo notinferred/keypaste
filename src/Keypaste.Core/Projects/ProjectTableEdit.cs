@@ -38,6 +38,15 @@ public enum ProjectTableChangeKind
 /// <param name="Login">The login's field to take the value from, or to write the value to.</param>
 public sealed record ProjectTableChange(ProjectTableChangeKind Kind, string Key, string? Environment = null, string? Value = null, ProjectLogin? Login = null)
 {
+    /// <summary>The type the value is written with, that of the value it is a copy of, so a copied setup key or private key is still never shown; null to tell it from the value.</summary>
+    public FieldType? Type { get; init; }
+
+    /// <summary>What the cells it writes held when it was made, for <see cref="ProjectTableEdit.ChangedSince"/>; empty for a change that is not about what a cell held.</summary>
+    public IReadOnlyList<ProjectHeld> Held { get; init; } = [];
+
+    /// <summary>Whether it adds an environment every project starts with, which taking back the save that made the project leaves.</summary>
+    public bool Starts { get; init; }
+
     /// <summary>What it is about, never the value.</summary>
     /// <returns>The change in words.</returns>
     public override string ToString() => $"{Kind} {Key} {Environment}";
@@ -76,7 +85,7 @@ public static class ProjectTableEdit
             switch (change.Kind)
             {
                 case ProjectTableChangeKind.SetValue:
-                    Set(vault, project, change.Key, change.Environment!, change.Value!, change.Login);
+                    Set(vault, project, change.Key, change.Environment!, change.Value!, change.Login, change.Type);
                     break;
 
                 case ProjectTableChangeKind.UseLogin:
@@ -119,6 +128,30 @@ public static class ProjectTableEdit
         KeepEnvironments(vault, project, removed, environments);
     }
 
+    /// <summary>The cells that no longer hold what they did when a change to them was made, by a reading within the write itself.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="held">What the cells held.</param>
+    /// <returns>Each one that changed.</returns>
+    public static IReadOnlyList<ProjectHeld> ChangedSince(Vault vault, string project, IEnumerable<ProjectHeld> held)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(held);
+
+        var snapshot = vault.ReadEnvSnapshot();
+        ProjectPlaces places = new(ProjectRecords.Parse(snapshot.Records));
+        return
+        [
+            .. held.Distinct().GroupBy(cell => cell.Environment, StringComparer.Ordinal).SelectMany(environment =>
+            {
+                var place = ProjectCellVersion.PlaceOf(places, project, environment.Key);
+                var holders = EnvResolution.Members(snapshot, project, environment.Key, out _, files: true).ToLookup(member => member.Key, StringComparer.Ordinal);
+                return environment.Where(cell => !cell.Version.IsStill(ProjectCellVersion.Of(place, holders[cell.Key]), places));
+            }),
+        ];
+    }
+
     /// <summary>The items that changes would take out of an environment, where what agents may do with them can differ.</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="project">The project.</param>
@@ -157,7 +190,7 @@ public static class ProjectTableEdit
     private static bool IsOwn(EnvEntry entry, string project, string environment) =>
         EnvConvention.IsHomeGroup(entry.GroupNames, project) && entry.AlsoIn(project, environment).Count == 0;
 
-    private static void Set(Vault vault, string project, string key, string environment, string value, ProjectLogin? login)
+    private static void Set(Vault vault, string project, string key, string environment, string value, ProjectLogin? login, FieldType? type)
     {
         if (login is not null)
         {
@@ -169,21 +202,22 @@ public static class ProjectTableEdit
         if (OwnHolder(snapshot, project, key, environment) is not { } own)
         {
             Release(vault, project, key, environment);
-            Create(vault, project, key, environment, value, type: null);
+            Create(vault, project, key, environment, value, type);
             return;
         }
 
         var held = own.Entry.TypeOf(own.Field);
-        var notSecret = own.Entry.IsNotSecret(own.Field);
+        var isReference = held == FieldType.Reference || own.Entry.References.ContainsKey(own.Field);
 
         // A value the file protects under a marked key stays hidden, since another app or the person hid it there.
-        if (held == FieldType.Reference || own.Entry.References.ContainsKey(own.Field))
-        {
-            notSecret = NotSecretKeys.Has(vault, project, key);
-            held = FieldType.Reference;
-        }
-
-        Rewrite(vault, own, value, notSecret || held == FieldType.Reference ? NotSecretKeys.TypeFor(notSecret, key, value) : FieldTypes.KeepingLines(held, value), notSecret, picksType: false);
+        var notSecret = type is not null || isReference ? NotSecretKeys.Has(vault, project, key) : own.Entry.IsNotSecret(own.Field);
+        Rewrite(
+            vault,
+            own,
+            value,
+            type is { } given ? NotSecretKeys.TypeFor(notSecret, key, value, given) : NotSecretKeys.TypeTyped(isReference ? null : held, notSecret, key, value),
+            notSecret,
+            picksType: type is not null);
     }
 
     private static void Use(Vault vault, string project, string key, string environment, ProjectLogin login)
@@ -201,8 +235,10 @@ public static class ProjectTableEdit
     }
 
     /// <summary>The one item of the project's own, in this environment alone, that holds the key here: its value is replaced in place, so its history stays with it.</summary>
-    private static EnvMember? OwnHolder(EnvSnapshot snapshot, string project, string key, string environment) =>
-        HoldersOf(snapshot, project, key, environment) is [{ IsFile: false } only] && IsOwn(only.Entry, project, environment) ? only : null;
+    private static EnvMember? OwnHolder(EnvSnapshot snapshot, string project, string key, string environment) => OwnHolder(HoldersOf(snapshot, project, key, environment), project, environment);
+
+    internal static EnvMember? OwnHolder(IReadOnlyList<EnvMember> holders, string project, string environment) =>
+        holders is [{ IsFile: false } only] && IsOwn(only.Entry, project, environment) ? only : null;
 
     private static void Rewrite(Vault vault, EnvMember own, string value, FieldType type, bool notSecret, bool picksType = true)
     {

@@ -34,6 +34,9 @@ public sealed record ProjectTableCell(string Environment)
     /// <summary>How many lines the value has after its first.</summary>
     public int MoreLines { get; init; }
 
+    /// <summary>Whether the value has nothing in it, as <c>NAME=</c> in a .env leaves it, which an app can treat apart from no value.</summary>
+    public bool IsEmpty { get; init; }
+
     /// <summary>The value's <see cref="ValueMarks"/> mark, or null with no readable value.</summary>
     public string? Mark { get; init; }
 
@@ -42,6 +45,15 @@ public sealed record ProjectTableCell(string Environment)
 
     /// <summary>The value's type, its login's field's where it comes from one, which decides what leaves of it.</summary>
     public FieldType Type { get; init; } = FieldType.Secret;
+
+    /// <summary>What a copy of it in another environment is, or null where it gives none.</summary>
+    public ProjectCopy? Copy { get; init; }
+
+    /// <summary>What the environment holds of the key, for a change made over it to tell whether it still does.</summary>
+    public ProjectCellVersion Version { get; init; } = new();
+
+    /// <summary>Whether a value typed over it replaces it on its own item, keeping its type, rather than on a new one.</summary>
+    public bool IsReplacedInPlace { get; init; }
 
     /// <summary>Whether the value is a file, which is changed on its item.</summary>
     public bool IsFile { get; init; }
@@ -72,6 +84,9 @@ public sealed record ProjectTableKey(string Name, bool IsNotSecret, IReadOnlyLis
 /// <param name="Keys">Its keys by name, among them any kept without a value.</param>
 public sealed record ProjectTable(string Project, IReadOnlyList<string> Environments, IReadOnlyList<ProjectTableKey> Keys)
 {
+    /// <summary>What each environment holds of a key the project doesn't have.</summary>
+    public IReadOnlyDictionary<string, ProjectTableCell> Missing { get; init; } = new Dictionary<string, ProjectTableCell>(StringComparer.Ordinal);
+
     /// <summary>Reads a project's table.</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="project">The project.</param>
@@ -88,10 +103,15 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
         var snapshot = vault.ReadEnvSnapshot();
         var matrix = EnvMatrix.Build(snapshot, project, clock.GetUtcNow());
         List<string> environments = [.. matrix.Profiles.Select(profile => profile.Name)];
-        var notSecret = ProjectRecords.NotSecret(ProjectRecords.Parse(snapshot.Records), project);
+        var records = ProjectRecords.Parse(snapshot.Records);
+        var notSecret = ProjectRecords.NotSecret(records, project);
+        ProjectPlaces places = new(records);
+        List<string?> placed = [.. environments.Select(environment => ProjectCellVersion.PlaceOf(places, project, environment))];
+        List<List<EnvMember>> members = [.. environments.Select(environment => EnvResolution.Members(snapshot, project, environment, out _, files: true))];
+        List<ILookup<string, EnvMember>> holders = [.. members.Select(all => all.ToLookup(member => member.Key, StringComparer.Ordinal))];
         var judged = matrix.Rows.ToDictionary(row => row.Key, StringComparer.Ordinal);
         var held = environments
-            .SelectMany((environment, at) => EnvResolution.Settle(snapshot, project, environment, EnvResolution.Members(snapshot, project, environment, out _, files: true), [], [])
+            .SelectMany((environment, at) => EnvResolution.Settle(snapshot, project, environment, [.. members[at]], [], [])
                 .Select(member => (At: at, Member: member)))
             .ToLookup(found => found.Member.Key, StringComparer.Ordinal);
         var kept = snapshot.Entries.Where(entry => entry.IsTaggedInto(project)).Select(entry => KeptName(entry, project)).OfType<string>();
@@ -99,26 +119,32 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
         return new ProjectTable(
             project,
             environments,
-            [.. held.Select(key => key.Key).Concat(kept).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(Key)]);
+            [.. held.Select(key => key.Key).Concat(kept).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(Key)])
+        {
+            Missing = environments.Select((environment, at) => new ProjectTableCell(environment) { Version = ProjectCellVersion.Of(placed[at], []) }).ToDictionary(cell => cell.Environment, StringComparer.Ordinal),
+        };
 
         ProjectTableKey Key(string name)
         {
-            var members = new EnvMember?[environments.Count];
+            var given = new EnvMember?[environments.Count];
 
             foreach (var (at, member) in held[name])
             {
-                members[at] ??= member;
+                given[at] ??= member;
             }
 
             var row = judged.GetValueOrDefault(name);
-            return new ProjectTableKey(name, notSecret.Contains(name), [.. environments.Select((environment, at) => Cell(environment, members[at], row?.Cells[at]))]);
+            return new ProjectTableKey(name, notSecret.Contains(name), [.. environments.Select((environment, at) => Cell(name, environment, at, given[at], row?.Cells[at]))]);
         }
 
-        ProjectTableCell Cell(string environment, EnvMember? member, EnvCell? judgement)
+        ProjectTableCell Cell(string name, string environment, int at, EnvMember? member, EnvCell? judgement)
         {
+            List<EnvMember> holding = [.. holders[at][name]];
+            var version = ProjectCellVersion.Of(placed[at], holding);
+
             if (member is null)
             {
-                return new ProjectTableCell(environment);
+                return new ProjectTableCell(environment) { Version = version };
             }
 
             var isSplit = judgement?.Problems.Any(problem => problem.Kind == EnvProblemKind.OnSeveralItems) == true;
@@ -126,15 +152,19 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
             var hidden = isSplit || member.IsFile || !member.Entry.IsNotSecret(member.Field);
             return new ProjectTableCell(environment)
             {
+                Version = version,
+                IsReplacedInPlace = ProjectTableEdit.OwnHolder(holding, project, environment) is not null,
                 IsHidden = hidden,
                 TakesMark = value is not null && LoginOf(member, project) is null && !NotSecretKeys.IsNeverShown(member.Entry.TypeOf(member.Field)) && !NotSecretKeys.IsNeverShown(NotSecretKeys.TypeOf(member.Key, value)),
                 Source = member.Source,
                 Plain = hidden ? null : value,
                 MoreLines = value is null ? 0 : value.AsSpan().TrimEnd("\r\n").Count('\n'),
+                IsEmpty = value is { Length: 0 },
                 Mark = value is null ? null : marks.Of(value),
                 Login = isSplit ? null : LoginOf(member, project),
                 IsFile = member.IsFile,
                 Type = TypeOf(member),
+                Copy = ProjectCopy.Of(name, notSecret.Contains(name), value, TypeOf(member), LoginOf(member, project), judgement?.Problems ?? []),
                 Problems = judgement?.Problems ?? [],
                 Holders = judgement?.Holders ?? [],
             };
@@ -155,6 +185,22 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
         ArgumentNullException.ThrowIfNull(environment);
 
         return MemberOf(vault, project, key, environment) is { IsFile: false } only ? ValueOf(only) : null;
+    }
+
+    /// <summary>The values one environment holds of several keys, as <see cref="ReadValue"/> gives each, from one reading of the vault.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="environment">The environment.</param>
+    /// <returns>Each key with a value that reads as text.</returns>
+    public static IReadOnlyDictionary<string, string> ReadValues(Vault vault, string project, string environment)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(environment);
+
+        return MembersOf(vault, project, environment).GroupBy(member => member.Key, StringComparer.Ordinal)
+            .Where(key => key.Count() == 1 && !key.First().IsFile && ValueOf(key.First()) is not null)
+            .ToDictionary(key => key.Key, key => ValueOf(key.First())!, StringComparer.Ordinal);
     }
 
     /// <summary>What a key gives a person who copies or shows it: as its type is released anywhere no agent rule decides (<see cref="FieldRelease"/>), so a one-time code its current code.</summary>
@@ -206,11 +252,13 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
         return login is null || !FieldRelease.GivesStored(type) ? PlaceholderFill.Filled(given, [given]) : vault.FillPlaceholders(login, given);
     }
 
-    private static EnvMember? MemberOf(Vault vault, string project, string key, string environment)
+    private static EnvMember? MemberOf(Vault vault, string project, string key, string environment) =>
+        MembersOf(vault, project, environment).FindAll(found => string.Equals(found.Key, key, StringComparison.Ordinal)) is [var only] ? only : null;
+
+    private static List<EnvMember> MembersOf(Vault vault, string project, string environment)
     {
         var snapshot = vault.ReadEnvSnapshot();
-        return EnvResolution.Settle(snapshot, project, environment, EnvResolution.Members(snapshot, project, environment, out _, files: true), [], [])
-            .FindAll(found => string.Equals(found.Key, key, StringComparison.Ordinal)) is [var only] ? only : null;
+        return EnvResolution.Settle(snapshot, project, environment, EnvResolution.Members(snapshot, project, environment, out _, files: true), [], []);
     }
 
     private static FieldType TypeOf(EnvMember member) =>

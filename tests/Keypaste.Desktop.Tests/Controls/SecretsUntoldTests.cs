@@ -78,7 +78,7 @@ public sealed class SecretsUntoldTests
         ["a share's passphrase"] = (kept => Received(kept, "correct horse battery staple now"), ["ReceiveShareView.ReceivePassphrase"]),
         ["a share received"] = (kept => Received(kept, null), ["ReceiveShareView.ReceivedSecret"]),
         ["import a vault"] = (Importing, ["KdbxImportView.ImportPassword"]),
-        ["a new key"] = (kept => InShell(kept, shell => shell.OpenProject().Table.AddKey("NEW_SECRET")), ["TableNewKey.SecretEditor[table-input]"]),
+        ["a new key"] = (kept => InShell(kept, shell => shell.OpenProject().Table.AddKey("NEW_SECRET")), ["TableNewKey.NewKeyValue"]),
         ["a project's value being typed"] = (kept => InShell(kept, shell => shell.OpenEditor("CellEditor")), ["TableEditor.CellEditor"]),
         ["a project"] = (kept => InShell(kept, shell => shell.OpenProject()), ["TableCellView.RevealedValue[]"]),
         ["a project's changes"] = (kept => InShell(kept, Changes), ["TableValueView.RevealedValue[]"]),

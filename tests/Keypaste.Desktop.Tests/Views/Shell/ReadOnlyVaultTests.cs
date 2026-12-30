@@ -156,8 +156,8 @@ public sealed class ReadOnlyVaultTests
             ("New project", screen.BeginAddCommand, null), ("Rename", project.BeginRenameCommand, null), ("Delete", project.BeginDeleteCommand, null),
             ("Import", project.ImportFileCommand, null), ("New key", project.Table.AddKeyCommand, null), ("Remove key", project.Table.RemoveKeyCommand, null),
             ("Clear", project.Table.ClearCommand, null), ("Generate", project.Table.GenerateCommand, null), ("Paste", project.Table.PasteCommand, null),
-            ("New environment", project.Table.NameEnvironmentCommand, null), ("Link a folder", project.Files.LinkCommand, null),
-            .. project.Table.EnvironmentMenu("prod").Skip(1).Select(choice => (choice.Words, (ICommand)choice.Run, (object?)null)),
+            ("New environment", project.BeginNewEnvironmentCommand, null), ("Link a folder", project.Files.LinkCommand, null),
+            .. project.EnvironmentMenu("prod").Where(choice => choice.Icon != "copy").Select(choice => (choice.Words, (ICommand)choice.Run!, (object?)null)),
         ],
         [("Copy a value", project.Table.CopyCommand, null)]);
     });

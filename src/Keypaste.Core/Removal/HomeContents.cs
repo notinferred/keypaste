@@ -50,6 +50,7 @@ public sealed partial class HomeContents
         KeypasteHome.RecentFileName,
         KeypasteHome.RecommendationsFileName,
         KeypasteHome.DismissedEnvChangesFileName,
+        KeypasteHome.ProjectsInViewFileName,
         KeypasteHome.BrowserHostsFileName,
         BrowserPairings.FileName,
         NeverSaveSites.FileName,

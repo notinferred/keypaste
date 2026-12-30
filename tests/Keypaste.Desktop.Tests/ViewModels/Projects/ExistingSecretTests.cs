@@ -276,7 +276,7 @@ public sealed class ExistingSecretTests : IDisposable
         {
             var table = Billing(context).Table;
             table.AddKey("DATABASE_URL");
-            Enter(table.NewKey!.ValueFor("dev"), _typed);
+            Enter(table.NewKey!.For("dev"), _typed);
             Assert.True(table.FinishNewKey());
             Assert.True(await table.SaveAllAsync());
         }
@@ -292,7 +292,7 @@ public sealed class ExistingSecretTests : IDisposable
             context.Clipboard.Plant(_pasted);
             var table = Billing(context).Table;
             table.AddKey("DATABASE_URL");
-            await table.NewKey!.ValueFor("dev").Paste();
+            await table.NewKey!.For("dev").Paste();
             Assert.True(table.FinishNewKey());
             Assert.True(await table.SaveAllAsync());
         }

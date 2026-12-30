@@ -3,6 +3,7 @@ using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Search;
@@ -355,7 +356,7 @@ public sealed class ProjectVariablesTests : IDisposable
         stage.OpenCommand!.Execute(null);
 
         var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
-        Assert.Equal(("billing", "prod"), (project.Name, project.Table.Only));
+        Assert.Equal(("billing", "prod"), (project.Name, project.Table.InView));
     }
 
     /// <summary>A project or stage renamed in Projects is what the item's page and its Details then say.</summary>
@@ -374,9 +375,7 @@ public sealed class ProjectVariablesTests : IDisposable
         project.RenameTo = "payments";
         await project.ConfirmRenameCommand.ExecuteAsync(null);
         project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
-        project.BeginRenameEnvironment("prod");
-        project.EnvironmentRenameTo = "live";
-        await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+        await project.RenameEnvironmentAsync("prod", "live");
 
         shell.OpenEntry(item, _personal);
         var page = Items(shell).Detail!;
@@ -581,7 +580,7 @@ public sealed class ProjectVariablesTests : IDisposable
 
         Assert.Equal("acme", shell.VaultHeading.Title);
         var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
-        Assert.Equal(("shop", "staging"), (project.Name, project.Table.Only));
+        Assert.Equal(("shop", "staging"), (project.Name, project.Table.InView));
     }
 
     [Fact]

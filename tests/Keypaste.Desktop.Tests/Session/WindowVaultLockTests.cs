@@ -107,7 +107,7 @@ public sealed class WindowVaultLockTests
         if (typesMeanwhile)
         {
             shown.AddKey("TYPED_SINCE");
-            shown.NewKey!.Values["dev"].Load("made-up-typed-since");
+            shown.NewKey!.For("dev").Load("made-up-typed-since");
         }
 
         held.Release();
@@ -116,7 +116,7 @@ public sealed class WindowVaultLockTests
 
         Assert.Equal("made-up-new-key", shown.Find("NEW_KEY")?["dev"].Read());
         Assert.True(shown.HasChanges);
-        Assert.Equal(typesMeanwhile ? "made-up-typed-since" : null, shown.NewKey is { } adding ? adding.Values["dev"].Compose() : null);
+        Assert.Equal(typesMeanwhile ? "made-up-typed-since" : null, shown.NewKey is { } adding ? adding.For("dev").Compose() : null);
     });
 
     [Fact]
@@ -129,7 +129,7 @@ public sealed class WindowVaultLockTests
         var saving = window.Table.SaveAllAsync();
         held.WaitUntilReached();
         window.Table.NewKey!.Name = "TYPED_SINCE";
-        window.Table.NewKey.Values["dev"].Load("made-up-typed-since");
+        window.Table.NewKey.For("dev").Load("made-up-typed-since");
         window.LockFirst();
 
         held.Release();
@@ -137,25 +137,22 @@ public sealed class WindowVaultLockTests
         WindowInput.Drain();
 
         Assert.Equal("TYPED_SINCE", window.Shown.NewKey?.Name);
-        Assert.Equal("made-up-typed-since", window.Shown.NewKey!.Values["dev"].Compose());
+        Assert.Equal("made-up-typed-since", window.Shown.NewKey!.For("dev").Compose());
         Assert.Contains(window.Shell.Toasts.Shown, toast => toast.HasOffer);
     });
 
     [Fact]
-    public Task A_new_key_the_same_everywhere_stays_so_and_keeps_its_other_values_when_the_window_changes() => HeadlessSession.On(async () =>
+    public Task A_new_key_keeps_its_value_and_ticks_when_the_window_changes() => HeadlessSession.On(async () =>
     {
         using var window = await TwoVaults.OpenAsync();
         window.Table.AddKey("NEW_KEY");
-        window.Table.NewKey!.Values["dev"].Load("made-up-dev");
-        window.Table.NewKey.Values["prod"].Load("made-up-prod");
-        window.Table.NewKey.IsSame = true;
+        window.Table.NewKey!.Value.Load("made-up-dev");
+        window.Table.NewKey.Tick("prod", true);
 
         window.LockFirst();
 
         var adding = window.Shown.NewKey!;
-        Assert.True(adding.IsSame);
-        adding.IsSame = false;
-        Assert.Equal(("made-up-dev", "made-up-prod"), (adding.ValueFor("dev").Compose(), adding.ValueFor("prod").Compose()));
+        Assert.Equal(("made-up-dev", true, true), (adding.Value.Compose(), adding.GoesTo("dev"), adding.GoesTo("prod")));
     });
 
     /// <summary>An offer belongs to the window it is shown in, so its values go with that window.</summary>

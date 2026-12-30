@@ -2042,7 +2042,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (Content is EnvSetsViewModel { OpenProject: { } open } && string.Equals(open.Name, stage.Project, StringComparison.Ordinal))
         {
-            open.Table.ShowOnly(stage.Environment);
+            open.Table.Open(stage.Environment);
         }
     });
 

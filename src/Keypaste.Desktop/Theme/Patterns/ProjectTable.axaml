@@ -6,10 +6,12 @@
     A project's table and what is around it.
     Classes:
       Grid.project-head                the project's name, what its .env holds and its pages' switches; :is(ToggleButton).project-tab one of them; Grid.project-name the name and its ⋯
-      ctl|TwoEnds.table-tools          what is over the table: StackPanel.tools with the search, filters and environments, and one with Import and New key
-      Border.table-filter              the filters together; :is(ToggleButton).table-tab one of them, or one environment while one shows alone
+      ctl|TwoEnds.table-tools          what is over the table: StackPanel.tools with the search and filters, and one with Import and New key
+      Border.table-filter              the filters together; :is(ToggleButton).table-tab one of them
+      Panel.environments               the row of environments; Border.environment-tab one, .on the one in view
       Border.project-table             the table; Panel.table-head its headings, Border.table-heading one; Panel.table-row a key's row
       Border.table-name                a row's name, which stays while the values scroll under it
+      Border.table-mark                what one environment has of a key while every one is in view; Border.table-lines an open key's lines
       Border.table-cell                a value: missing, changed, refused, removed, and open while its menu or a popover is
       StackPanel.table-actions         what can be done with a value, over its end while it is in use
       Border.more-lines                how many lines follow the one that shows
@@ -17,7 +19,7 @@
       Panel.table-new                  the row a new key is typed in
       StackPanel.table-nothing         why no key shows
       Border.changes-bar               what waits to be saved; Border.changes-list the list it opens
-      table-popover                    the inside of a popover at a cell or a button: logins, earlier values, environments
+      table-popover                    the inside of a popover at a cell or a button: logins, earlier values, an environment's name
       Border.folder-row                a linked folder on On this computer; StackPanel.project-hole the page with none
       Grid.agents-line                 a row of what agents can read; StackPanel.agent-answer one answer: asked, blocked, same
       SheetBox.import-check            the import check; Grid.import-target an environment in it, Border.import-line a key
@@ -52,8 +54,8 @@
     <Setter Property="Spacing" Value="{StaticResource KpProjectTabGap}" />
   </Style>
 
-  <!-- A switch whose chosen one is filled: a page, a filter, or an environment shown alone. -->
-  <Style Selector=":is(ToggleButton).project-tab, :is(ToggleButton).table-tab">
+  <!-- A switch whose chosen one is filled: a page, a filter or an environment. -->
+  <Style Selector=":is(ToggleButton).project-tab, :is(ToggleButton).table-tab, :is(ToggleButton).environment">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
@@ -72,11 +74,11 @@
     </Setter>
   </Style>
   <!-- The theme fills the words of a pressed switch, which here the switch's own fill is for. -->
-  <Style Selector=":is(ToggleButton).project-tab /template/ ContentPresenter#PART_ContentPresenter, :is(ToggleButton).table-tab /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector=":is(ToggleButton).project-tab /template/ ContentPresenter#PART_ContentPresenter, :is(ToggleButton).table-tab /template/ ContentPresenter#PART_ContentPresenter, :is(ToggleButton).environment /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
-  <Style Selector=":is(ToggleButton).project-tab:checked /template/ ContentPresenter#PART_ContentPresenter, :is(ToggleButton).table-tab:checked /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector=":is(ToggleButton).project-tab:checked /template/ ContentPresenter#PART_ContentPresenter, :is(ToggleButton).table-tab:checked /template/ ContentPresenter#PART_ContentPresenter, :is(ToggleButton).environment:checked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector=":is(ToggleButton).project-tab">
@@ -89,7 +91,7 @@
     <Setter Property="Padding" Value="{StaticResource KpTableTabPad}" />
     <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
   </Style>
-  <Style Selector=":is(ToggleButton).project-tab:pointerover, :is(ToggleButton).table-tab:pointerover">
+  <Style Selector=":is(ToggleButton).project-tab:pointerover, :is(ToggleButton).table-tab:pointerover, :is(ToggleButton).environment:pointerover">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
   </Style>
   <Style Selector=":is(ToggleButton).project-tab:checked, :is(ToggleButton).table-tab:checked">
@@ -99,7 +101,7 @@
   <Style Selector=":is(ToggleButton).project-tab:checked ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
-  <Style Selector=":is(ToggleButton).project-tab:focus-visible /template/ Border#Fill, :is(ToggleButton).table-tab:focus-visible /template/ Border#Fill">
+  <Style Selector=":is(ToggleButton).project-tab:focus-visible /template/ Border#Fill, :is(ToggleButton).table-tab:focus-visible /template/ Border#Fill, :is(ToggleButton).environment:focus-visible /template/ Border#Fill">
     <Setter Property="BoxShadow" Value="{DynamicResource KpFocusInset}" />
   </Style>
   <Style Selector=":is(ToggleButton) > StackPanel.icon-words, StackPanel.tab-count">
@@ -115,6 +117,64 @@
   <Style Selector="TextBlock.missing-count">
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
     <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+  </Style>
+
+  <!-- The row of environments: the one in view filled, with its menu inside the fill. -->
+  <Style Selector="DockPanel.project :is(Panel).environments">
+    <Setter Property="Margin" Value="{StaticResource KpTableToolsPad}" />
+  </Style>
+  <Style Selector="Border.environment-tab">
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
+  </Style>
+  <Style Selector="Border.environment-tab.on">
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+  </Style>
+  <Style Selector="StackPanel.environment-line, StackPanel.environment-words">
+    <Setter Property="Orientation" Value="Horizontal" />
+  </Style>
+  <Style Selector="StackPanel.environment-words">
+    <Setter Property="Spacing" Value="{StaticResource KpTableValueGap}" />
+  </Style>
+  <Style Selector="StackPanel.environment-words > :is(Control), StackPanel.environment-line > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.environment-line > Button.table-action">
+    <Setter Property="Margin" Value="{StaticResource KpEnvironmentMorePad}" />
+  </Style>
+  <Style Selector=":is(ToggleButton).environment">
+    <Setter Property="Height" Value="{StaticResource KpButtonHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpEnvironmentPad}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
+  </Style>
+  <Style Selector="StackPanel.environment-words > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+  </Style>
+  <Style Selector="StackPanel.environment-words > TextBlock.environment-missing">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
+  <Style Selector="StackPanel.environment-words > ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="Border.environment-tab.on StackPanel.environment-words > ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
+  <Style Selector="Button.kept-in">
+    <Setter Property="Height" Value="{StaticResource KpTableTabHeight}" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector="Button.kept-in TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+  </Style>
+  <Style Selector="StackPanel.table-popover.environment-name">
+    <Setter Property="Width" Value="{StaticResource KpEnvironmentNameWidth}" />
+    <Setter Property="Margin" Value="{StaticResource KpEnvironmentFormPad}" />
+    <Setter Property="Spacing" Value="{StaticResource KpTableToolsGap}" />
+  </Style>
+  <Style Selector="StackPanel.environment-name-foot">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpTableToolsGap}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
   </Style>
 
   <Style Selector="ctl|TwoEnds.table-tools, Grid.table-tools">
@@ -142,13 +202,30 @@
     <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
     <Setter Property="Padding" Value="{StaticResource KpTableFilterInset}" />
   </Style>
-  <Style Selector="Border.table-filter > StackPanel, StackPanel.table-tabs">
+  <Style Selector="Border.table-filter > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpTableTabsGap}" />
   </Style>
   <Style Selector="DockPanel.project ctl|KpIcon.chevron, StackPanel.import-value > ctl|KpIcon.chevron">
     <Setter Property="Size" Value="{StaticResource KpIconSizeChevron}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+
+  <Style Selector="Border.no-values">
+    <Setter Property="Margin" Value="{StaticResource KpTableToolsPad}" />
+    <Setter Property="Padding" Value="{StaticResource KpNoValuesPad}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
+  </Style>
+  <Style Selector="Border.no-values TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="CheckBox.copy-key">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="CheckBox.copy-key > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpTableNameGap}" />
   </Style>
 
   <Style Selector="Grid.table-area">
@@ -167,6 +244,16 @@
     <Setter Property="BorderThickness" Value="{StaticResource KpTableColumnLine}" />
     <Setter Property="Padding" Value="{StaticResource KpTableHeadingPad}" />
   </Style>
+  <Style Selector=":is(Border).table-heading.mark">
+    <Setter Property="Padding" Value="{StaticResource KpTableMarkHeadPad}" />
+  </Style>
+  <Style Selector=":is(Border).table-heading.mark > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpTableNameLineHeight}" />
+    <Setter Property="TextTrimming" Value="None" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextAlignment" Value="Center" />
+  </Style>
   <Style Selector=":is(Border).table-heading.first">
     <Setter Property="BorderThickness" Value="0" />
   </Style>
@@ -181,28 +268,14 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
-  <Style Selector="Button.table-environment">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
+  <Style Selector="TextBlock.table-environment">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
-    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingValue}" />
-    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
-    <Setter Property="Height" Value="{StaticResource KpTableTabHeight}" />
-    <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Padding" Value="{StaticResource KpTableEnvironmentPad}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="HorizontalContentAlignment" Value="Left" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
-  <Style Selector="StackPanel.table-tabs > :is(ToggleButton).table-tab">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
-    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingValue}" />
-    <Setter Property="Padding" Value="{StaticResource KpTableHeadTabPad}" />
-  </Style>
-  <Style Selector=":is(Border).table-heading:not(:pointerover) Button.table-action:not(:focus-visible):not(:flyout-open)">
-    <Setter Property="Opacity" Value="0" />
+  <Style Selector="TextBlock.value-in">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="Button.icon.table-action">
     <Setter Property="Width" Value="{StaticResource KpHoverButtonSize}" />
@@ -213,13 +286,129 @@
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
+  <!-- A key's name, the whole of its place in the row, which opens the key. -->
+  <Style Selector="ctl|TableKeyButton">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="{StaticResource KpTableNamePad}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Ground" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ctl|TableKeyButton:focus-visible /template/ Border#Ground">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpTableFocusRing}" />
+  </Style>
+  <Style Selector=":is(Panel).table-row.opened Border.name-ground">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpTableChangedLine}" />
+  </Style>
+
+  <!-- What one environment has of a key while every one is in view. -->
+  <Style Selector=":is(Border).table-mark">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpTableCellLine}" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector=":is(Border).table-mark.first">
+    <Setter Property="BorderThickness" Value="{StaticResource KpTableRowLine}" />
+  </Style>
+  <Style Selector=":is(Border).table-mark.removed">
+    <Setter Property="Opacity" Value="{StaticResource KpTableFillOpacity}" />
+    <Setter Property="Cursor" Value="Arrow" />
+  </Style>
+  <Style Selector=":is(Border).table-mark.missing > Border.cell-ground">
+    <Setter Property="Background" Value="{DynamicResource KpTableHatch}" />
+  </Style>
+  <Style Selector=":is(Border).table-mark:pointerover > Border.cell-ground">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+  </Style>
+  <Style Selector=":is(Border).table-mark.changed > Border.cell-ground">
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpTableChangedLine}" />
+  </Style>
+  <Style Selector="StackPanel.mark-words">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpTableSignsGap}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.mark-words > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.mark-words TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="StackPanel.mark-words > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="StackPanel.mark-words > ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+  </Style>
+  <Style Selector=":is(Border).table-mark.refused StackPanel.mark-words > ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
+  <Style Selector=":is(Border).table-mark.refused StackPanel.mark-words > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
+  <Style Selector="TextBlock.table-empty, StackPanel.mark-words > TextBlock.table-empty">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="StackPanel.mark-words > TextBlock.table-missing">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
+
+  <!-- An open key's lines, one for each environment, under its row. -->
+  <Style Selector=":is(Border).table-lines">
+    <Setter Property="Background" Value="{DynamicResource KpTableHeadGround}" />
+  </Style>
+  <Style Selector="Border.table-lines-box">
+    <Setter Property="Background" Value="{DynamicResource KpTableGround}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.table-line-name">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpTableRowLine}" />
+    <Setter Property="Padding" Value="{StaticResource KpTableNamePad}" />
+  </Style>
+  <Style Selector="Border.table-line-name.first-line">
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Border.table-line-name > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpTableNameLineHeight}" />
+  </Style>
+  <Style Selector="StackPanel.line-actions">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpTableSignsGap}" />
+    <Setter Property="Cursor" Value="Arrow" />
+  </Style>
+  <Style Selector="StackPanel.line-actions > Button.sm">
+    <Setter Property="Height" Value="{StaticResource KpTableSmallButton}" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Padding" Value="{StaticResource KpTableEnvironmentPad}" />
+  </Style>
+
   <Style Selector="Border.table-name">
     <Setter Property="Background" Value="{DynamicResource KpTableGround}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="{StaticResource KpTableNameLine}" />
   </Style>
   <!-- A Border with lines on some sides alone draws no shadow, so the marks are on the ground inside it. -->
-  <Style Selector="Border.name-ground">
+  <Style Selector=":is(Panel).table-new Border.name-ground">
     <Setter Property="Padding" Value="{StaticResource KpTableNamePad}" />
   </Style>
   <Style Selector="Grid.table-name-line">
@@ -231,7 +420,22 @@
   <Style Selector="Grid.table-name-line > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
+  <Style Selector="Grid.table-name-line > ctl|KpIcon.key-opens">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
+    <Setter Property="Foreground" Value="Transparent" />
+  </Style>
+  <Style Selector="ctl|TableKeyButton:pointerover Grid.table-name-line > ctl|KpIcon.key-opens, ctl|TableKeyButton:focus-visible Grid.table-name-line > ctl|KpIcon.key-opens">
+    <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+  </Style>
+  <Style Selector="Grid.table-name-line > ctl|KpIcon.key-opens.in-all">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeChevron}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector=":is(Panel).table-row.opened Grid.table-name-line > ctl|KpIcon.key-opens.in-all">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
   <Style Selector="Grid.table-name-line > TextBlock">
+    <Setter Property="LineHeight" Value="{StaticResource KpTableNameLineHeight}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
   </Style>
@@ -258,6 +462,9 @@
   </Style>
   <Style Selector=":is(Border).table-cell.first">
     <Setter Property="BorderThickness" Value="{StaticResource KpTableRowLine}" />
+  </Style>
+  <Style Selector=":is(Border).table-cell.first-line">
+    <Setter Property="BorderThickness" Value="{StaticResource KpTableColumnLine}" />
   </Style>
   <Style Selector=":is(Border).table-cell.missing > Border.cell-ground">
     <Setter Property="Background" Value="{DynamicResource KpTableHatch}" />
@@ -302,7 +509,7 @@
     <Setter Property="MaskBrush" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="TextBlock.table-missing, DockPanel.listed-value > TextBlock.missing">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
   </Style>
   <Style Selector="StackPanel.table-fill">
@@ -319,10 +526,10 @@
   <Style Selector="StackPanel.table-fill > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
   </Style>
-  <Style Selector=":is(Border).table-cell.fillable:pointerover StackPanel.table-fill, :is(Border).table-cell.fillable:focus-visible StackPanel.table-fill">
+  <Style Selector=":is(Border).table-cell.fillable:not(.line):pointerover StackPanel.table-fill, :is(Border).table-cell.fillable:not(.line):focus-visible StackPanel.table-fill, :is(Border).table-mark.fillable:pointerover StackPanel.table-fill">
     <Setter Property="IsVisible" Value="True" />
   </Style>
-  <Style Selector=":is(Border).table-cell.fillable:pointerover TextBlock.table-missing, :is(Border).table-cell.fillable:focus-visible TextBlock.table-missing">
+  <Style Selector=":is(Border).table-cell.fillable:not(.line):pointerover TextBlock.table-missing, :is(Border).table-cell.fillable:not(.line):focus-visible TextBlock.table-missing, :is(Border).table-mark.fillable:pointerover TextBlock.table-missing">
     <Setter Property="IsVisible" Value="False" />
   </Style>
   <Style Selector="Border.more-lines">
@@ -430,16 +637,13 @@
   </Style>
   <Style Selector="Border.table-new-value">
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpTableCellLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpTableRowLine}" />
   </Style>
   <Style Selector="Border.new-value-ground">
     <Setter Property="Padding" Value="{StaticResource KpTableNewValuePad}" />
   </Style>
   <Style Selector="Border.new-value-ground:focus-within, :is(Panel).table-new Border.name-ground:focus-within">
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
-  </Style>
-  <Style Selector="Border.new-value-ground DockPanel.listed-value TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="Border.table-new-foot">
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
@@ -452,15 +656,24 @@
   <Style Selector="Grid.table-new-foot-line > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Grid.table-new-foot-line > CheckBox">
-    <Setter Property="Margin" Value="{StaticResource KpNewKeySameMargin}" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+  <Style Selector="WrapPanel.new-key-ticks">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpTableNameGap}" />
+    <Setter Property="LineSpacing" Value="{StaticResource KpTableTabsGap}" />
   </Style>
-  <Style Selector="Grid.table-new-foot-line > TextBlock">
+  <Style Selector="WrapPanel.new-key-ticks > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="WrapPanel.new-key-ticks > TextBlock, Grid.table-new-foot-line > StackPanel > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="WrapPanel.new-key-ticks TextBlock.mono">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+  </Style>
+  <Style Selector="Grid.table-new-foot-line > StackPanel > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <Style Selector="Grid.table-new-foot-line > TextBlock.danger">
+  <Style Selector="Grid.table-new-foot-line > StackPanel > TextBlock.danger">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
 
@@ -514,6 +727,13 @@
   </Style>
   <Style Selector="Border.changes-bar > Grid > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.changes-where">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+  </Style>
+  <Style Selector="TextBlock.changes-where.danger">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
   <Style Selector="ToggleButton.changes-count">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
@@ -582,15 +802,6 @@
   <Style Selector="StackPanel.table-popover.earlier">
     <Setter Property="Width" Value="{StaticResource KpEarlierValuesWidth}" />
   </Style>
-  <Style Selector="StackPanel.table-popover.environments TextBlock.mono">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
-  </Style>
-  <Style Selector="StackPanel.table-popover.environments > Separator">
-    <Setter Property="Margin" Value="{StaticResource KpEnvironmentsLine}" />
-  </Style>
-  <Style Selector="StackPanel.table-popover.environments">
-    <Setter Property="MinWidth" Value="{StaticResource KpEnvironmentsMenuWidth}" />
-  </Style>
   <Style Selector="DockPanel.table-popover > ctl|SearchField">
     <Setter Property="Background" Value="Transparent" />
   </Style>
@@ -643,9 +854,6 @@
   </Style>
   <Style Selector="Grid.earlier-row">
     <Setter Property="Margin" Value="{StaticResource KpEarlierRowPad}" />
-  </Style>
-  <Style Selector="TextBox.environment-name">
-    <Setter Property="Margin" Value="{StaticResource KpEnvironmentNamePad}" />
   </Style>
 
   <!-- What of a folder needs the person. -->
@@ -785,6 +993,9 @@
   </Style>
   <Style Selector="Grid.import-target">
     <Setter Property="Margin" Value="{StaticResource KpImportTargetMargin}" />
+  </Style>
+  <Style Selector="Grid.import-target.copy-from">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpTableNothingGap}" />
   </Style>
   <Style Selector="Grid.import-target > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />

@@ -5,9 +5,9 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.ViewModels.Projects;
 using Keypaste.Desktop.Tests.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Projects;
-using Keypaste.Desktop.Views.Projects;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Projects;
@@ -32,11 +32,10 @@ public sealed class EnvironmentChangesTests
         shell.Settle();
 
         Assert.True(shell.Named<Button>("CancelRemoval").IsFocused);
-        Assert.Equal("Remove the prod environment?", project.Removal!.Question);
-        Assert.Equal("Removes prod and moves the values typed in it to Trash.", project.Removal.Statement);
+        Assert.Equal("Delete prod?", project.Removal!.Question);
         Assert.Equal(
-            [("A_KEY", "typed in prod · to Trash"), ("B_KEY", "typed in prod · to Trash"), ("1 linked value", "its item stays"), ("Stripe", "agents may do more with it")],
-            project.Removal.Rows.Select(row => (row.Name, row.Amount)));
+            [("2 values", "to Trash", "A_KEY and B_KEY"), ("1 linked value", "its item stays", "STRIPE_SECRET"), ("Stripe", "agents may do more with it", null)],
+            project.Removal.Rows.Select(row => (row.Name, row.Amount, row.Detail)));
 
         await project.ConfirmRemovalCommand.ExecuteAsync(null);
         shell.Settle();
@@ -48,6 +47,38 @@ public sealed class EnvironmentChangesTests
             Assert.Equal(2, vault.ReadRecycled().Count);
             Assert.Empty(vault.Tags(_stripe) ?? []);
         });
+    });
+
+    /// <summary>The question names what else uses the environment: what isn't saved, the folders that keep it and the AI tools that read it without asking; and dev, which stays, says why.</summary>
+    [Fact]
+    public Task Deleting_names_the_unsaved_changes_folders_and_agents_and_dev_says_why_it_stays() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-remove-environment-uses-", vault =>
+        {
+            Seed(vault);
+            TestRules.Keep(vault, rules => rules.SayingIn(vault, Core.Agents.AccessActions.Read, Core.Agents.AccessRule.Allow, TestRules.Environment(vault, "billing", "staging"), "Cursor"));
+        });
+        var project = shell.OpenProject();
+        var folder = Path.Combine(shell.Home, "billing");
+        shell.Files.Set("billing", new ProjectFolder(folder, "staging") { KeepsFile = true });
+        project.Table.Type("PORT", "staging", "9090");
+
+        project.BeginRemoveEnvironment("staging");
+        shell.Settle();
+        var rows = project.Removal!.Rows;
+        Assert.Contains(rows, row => row.Name == "1 unsaved change" && row.Detail == "PORT");
+        Assert.Contains(rows, row => row.IsPath && row.Name.EndsWith(".env", StringComparison.Ordinal) && row.Detail!.StartsWith("The file stays on disk", StringComparison.Ordinal));
+        Assert.Contains(rows, row => row.Name == "Cursor" && row.Detail == "Reads staging without asking. That ends.");
+
+        await project.ConfirmRemovalCommand.ExecuteAsync(null);
+        shell.Settle();
+        Assert.DoesNotContain("staging", project.Table.Environments);
+        Assert.False(project.Table.HasChanges);
+        Assert.Contains(shell.Shell.Toasts.Shown, toast => toast.Message == "Deleted staging." && toast.Details!.Contains("still on disk", StringComparison.Ordinal));
+
+        var dev = project.EnvironmentMenu("dev");
+        Assert.All(dev.TakeLast(2), choice => Assert.Null(choice.Run));
+        Assert.Contains("a command uses it when it names no environment", dev[^1].Why, StringComparison.Ordinal);
     });
 
     [Fact]
@@ -83,7 +114,8 @@ public sealed class EnvironmentChangesTests
 
         Assert.Contains("prod", shell.Session.Read(Environments, []));
         Assert.Equal(0, shell.Session.Read(vault => vault.ReadRecycled().Count, -1));
-        Assert.NotNull(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).Error);
+        Assert.True(project.IsConfirmingRemoval);
+        Assert.Contains(project.RemovalProblem!, shell.Window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text));
     });
 
     [Fact]
@@ -112,13 +144,13 @@ public sealed class EnvironmentChangesTests
         using var shell = new RenderedShell("keypaste-rename-environment-taken-", Seed);
         var project = shell.OpenProject();
         project.BeginRenameEnvironment("staging");
-        project.EnvironmentRenameTo = "prod";
+        project.Naming!.Name = "prod";
 
-        Assert.NotNull(project.EnvironmentRenameProblem);
-        Assert.False(project.ConfirmRenameEnvironmentCommand.CanExecute(null));
+        Assert.NotNull(project.Naming!.Problem);
+        Assert.False(project.Naming!.ConfirmCommand.CanExecute(null));
 
-        project.CancelRenameEnvironmentCommand.Press();
-        Assert.False(project.IsRenamingEnvironment);
+        project.Naming!.CancelCommand.Press();
+        Assert.Null(project.Naming);
         Assert.Contains("staging", project.Table.Environments);
     });
 
@@ -129,11 +161,11 @@ public sealed class EnvironmentChangesTests
         var before = File.ReadAllBytes(shell.Session.VaultPath!);
         var project = shell.OpenProject();
         project.BeginRenameEnvironment("prod");
-        project.EnvironmentRenameTo = "release";
+        project.Naming!.Name = "release";
 
         Assert.Equal(before, File.ReadAllBytes(shell.Session.VaultPath!));
 
-        await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+        await project.Naming!.ConfirmCommand.ExecuteAsync(null);
         shell.Settle();
 
         Assert.Contains("release", project.Table.Environments);
@@ -146,14 +178,14 @@ public sealed class EnvironmentChangesTests
         using var shell = new RenderedShell("keypaste-rename-environment-fails-", Seed);
         var project = shell.OpenProject();
         project.BeginRenameEnvironment("staging");
-        project.EnvironmentRenameTo = "qa";
+        project.Naming!.Name = "qa";
         File.WriteAllText(shell.Session.VaultPath!, "not a vault");
 
-        await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+        await project.Naming!.ConfirmCommand.ExecuteAsync(null);
         shell.Settle();
 
-        Assert.Equal(("staging", "qa"), (project.RenamingEnvironment, project.EnvironmentRenameTo));
-        Assert.NotNull(project.EnvironmentRenameProblem);
+        Assert.Equal((false, "qa"), (project.Naming!.IsNew, project.Naming.Name));
+        Assert.NotNull(project.Naming!.Problem);
         Assert.Contains("staging", shell.Session.Read(Environments, []));
     });
 
@@ -162,18 +194,16 @@ public sealed class EnvironmentChangesTests
     {
         SeedBoth(shell.Session, acme.Session);
         var project = shell.OpenProject();
-        project.BeginRenameEnvironment("prod");
-        project.EnvironmentRenameTo = "release";
-        await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+        await project.RenameEnvironmentAsync("prod", "release");
         shell.Settle();
         Assert.Contains("release", acme.Session.Read(Environments, []));
         Assert.DoesNotContain("release", shell.Session.Read(Environments, []));
 
         project.BeginRenameEnvironment("staging");
-        project.EnvironmentRenameTo = "qa";
+        project.Naming!.Name = "qa";
         var path = acme.Session.VaultPath!;
         shell.Shell.Vaults!.LockAlone(acme);
-        await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+        await project.Naming!.ConfirmCommand.ExecuteAsync(null);
 
         using var reopened = ClaimedVault.Open(path, RenderedShell.Master);
         Assert.Contains("staging", Environments(reopened));
@@ -200,9 +230,7 @@ public sealed class EnvironmentChangesTests
         using var shell = new RenderedShell("keypaste-twins-rename-", Twins);
         var project = shell.OpenProject();
         Assert.All((string[])["HOME_KEY", "TWIN_KEY"], key => Assert.True(project.Table.Find(key)!["prod"].HasValue));
-        project.BeginRenameEnvironment("prod");
-        project.EnvironmentRenameTo = "production";
-        await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+        await project.RenameEnvironmentAsync("prod", "production");
         shell.Settle();
         AssertSaved(shell, vault => Assert.Equal(["HOME_KEY", "TWIN_KEY"], Keys(vault, "billing", "production")));
 
@@ -262,7 +290,7 @@ public sealed class EnvironmentChangesTests
         await table.CopyAsync(cell);
         Assert.Null(shell.Clipboard.Content);
 
-        var view = shell.Window.GetVisualDescendants().OfType<TableCellView>().Single(shown => ReferenceEquals(shown.Cell, cell));
+        var view = shell.Window.TableCell("API_TOKEN", "prod");
         Assert.DoesNotContain(view.GetVisualDescendants(), part => part is RevealedValue);
         view.OpenMenu();
         shell.Settle();

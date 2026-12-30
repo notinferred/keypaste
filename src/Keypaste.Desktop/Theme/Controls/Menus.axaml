@@ -63,6 +63,11 @@
       <TextBlock Classes="section-heading menu-heading" Text="{TemplateBinding Header}" TextTrimming="CharacterEllipsis" />
     </ControlTemplate>
 
+    <!-- Why the rows over it are off, whole on as many lines as it needs. -->
+    <ControlTemplate x:Key="MenuWhy" TargetType="MenuItem">
+      <TextBlock Classes="caption" Text="{TemplateBinding Header}" TextWrapping="Wrap" MaxWidth="{StaticResource KpMenuWhyWidth}" Margin="{StaticResource KpMenuWhyMargin}" />
+    </ControlTemplate>
+
     <ControlTheme x:Key="{x:Type MenuItem}" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
       <Style Selector="^ /template/ ContentControl#PART_IconPresenter">
         <Setter Property="Width" Value="{StaticResource KpMenuIconSize}" />
@@ -96,6 +101,9 @@
         <Setter Property="AutomationProperties.ControlTypeOverride" Value="Text" />
         <Setter Property="MinHeight" Value="{StaticResource KpMenuHeadingHeight}" />
         <Setter Property="Template" Value="{StaticResource MenuHeading}" />
+      </Style>
+      <Style Selector="^.why[Focusable=False]:not(:separator)">
+        <Setter Property="Template" Value="{StaticResource MenuWhy}" />
       </Style>
       <!-- A list of choices supplies a divider as a row headed "-". -->
       <Style Selector="^:separator">

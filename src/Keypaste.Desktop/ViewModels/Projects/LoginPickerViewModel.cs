@@ -7,10 +7,15 @@ internal sealed partial class LoginPickerViewModel : ObservableObject
 {
     private readonly ProjectTableViewModel _table;
     private readonly TableCell _cell;
+    private readonly IReadOnlyList<TableCell> _takers;
     private readonly Action _close;
     private readonly IReadOnlyList<LoginRow> _all;
 
-    internal LoginPickerViewModel(ProjectTableViewModel table, TableCell cell, Action close)
+    /// <param name="table">The table.</param>
+    /// <param name="cell">The cell it opens at.</param>
+    /// <param name="takers">Every cell that takes the login's value.</param>
+    /// <param name="close">Closes it.</param>
+    internal LoginPickerViewModel(ProjectTableViewModel table, TableCell cell, IReadOnlyList<TableCell> takers, Action close)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(cell);
@@ -18,6 +23,7 @@ internal sealed partial class LoginPickerViewModel : ObservableObject
 
         _table = table;
         _cell = cell;
+        _takers = takers;
         _close = close;
         _all = [.. table.LoginsFor(cell).Select(choice => new LoginRow(choice, cell.Login, table.VaultChanges, Use))];
         Logins = _all;
@@ -56,6 +62,10 @@ internal sealed partial class LoginPickerViewModel : ObservableObject
     private void Use(ProjectLogin login)
     {
         _close();
-        _table.UseLogin(_cell, login);
+
+        foreach (var taker in _takers)
+        {
+            _table.UseLogin(taker, login);
+        }
     }
 }

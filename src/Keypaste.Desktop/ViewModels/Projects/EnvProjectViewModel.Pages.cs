@@ -66,18 +66,24 @@ internal sealed partial class EnvProjectViewModel
 
     internal bool IsImporting => Import is not null;
 
-    /// <summary>What the project's screen adds to an environment's menu; dev, which a command uses when it names none, keeps its name.</summary>
-    private IReadOnlyList<TableMenuChoice> EnvironmentMenu(string environment) =>
-    [
-        new TableMenuChoice(Strings.CopyAsDotEnv, "copy", new RelayCommand(() => _ = Copy.CopyAsync(environment))),
-        .. string.Equals(environment, EnvProfileNames.Default, StringComparison.Ordinal) || !Table.IsSaved(environment)
-            ? Array.Empty<TableMenuChoice>()
-            :
-            [
-                new TableMenuChoice(Strings.RenameEnvironmentLabel, "pencil", Changes.Command(() => BeginRenameEnvironment(environment)), StartsGroup: true),
-                new TableMenuChoice(Strings.RemoveEnvironmentLabel, "trash", Changes.Command(() => BeginRemoveEnvironment(environment)), IsDanger: true),
-            ],
-    ];
+    /// <summary>What an environment's menu offers; dev, which a command uses when it names none, keeps its name and stays, and says why.</summary>
+    internal IReadOnlyList<TableMenuChoice> EnvironmentMenu(string environment)
+    {
+        var stays = string.Equals(environment, EnvProfileNames.Default, StringComparison.Ordinal);
+        var shown = EntryNameSanitizer.Sanitize(environment).Text;
+        return
+        [
+            .. OffersCopyValues(environment) ? [new TableMenuChoice(Strings.CopyValuesFromLabel, "layers", Changes.Command(() => BeginCopyValuesCommand.Execute(null)))] : Array.Empty<TableMenuChoice>(),
+            new TableMenuChoice(Strings.CopyAsDotEnv, "copy", new RelayCommand(() => _ = Copy.CopyAsync(environment))),
+            .. stays || Table.IsSaved(environment)
+                ?
+                [
+                    new TableMenuChoice(Strings.RenameEnvironmentLabel, "pencil", stays ? null : Changes.Command(() => BeginRenameEnvironment(environment))) { StartsGroup = true },
+                    new TableMenuChoice(UseText.DeleteEnvironmentLabel(shown), "trash", stays ? null : Changes.Command(() => BeginRemoveEnvironment(environment))) { IsDanger = !stays, Why = stays ? UseText.EnvironmentStays(shown) : null },
+                ]
+                : Array.Empty<TableMenuChoice>(),
+        ];
+    }
 
     /// <summary>Checks the <c>.env</c> text an item holds, in its notes or an attachment.</summary>
     /// <param name="item">The item.</param>
@@ -204,7 +210,7 @@ internal sealed partial class EnvProjectViewModel
     {
         var suffix = file is null ? string.Empty : Path.GetExtension(file).TrimStart('.');
         return Table.Environments.FirstOrDefault(environment => suffix.Length > 0 && (environment.Equals(suffix, StringComparison.OrdinalIgnoreCase) || (environment == "prod" && suffix == "production")))
-            ?? Table.Only ?? Table.Environments[0];
+            ?? Table.InView ?? Table.Environments[0];
     }
 
     private async Task ImportAsync()

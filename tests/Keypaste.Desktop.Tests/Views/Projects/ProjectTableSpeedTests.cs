@@ -1,10 +1,8 @@
 using System.Diagnostics;
 using Avalonia.Headless;
-using Avalonia.VisualTree;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Projects;
-using Keypaste.Desktop.Views.Projects;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Projects;
@@ -84,7 +82,7 @@ public sealed class ProjectTableSpeedTests(ITestOutputHelper output)
 
             foreach (var environment in table.Shown)
             {
-                var cell = shell.Window.GetVisualDescendants().OfType<TableCellView>().Single(view => view.Cell?.Row.Name == table.Rows[3].Name && view.Cell.Environment == environment).Cell!;
+                var cell = shell.Window.TableCell(table.Rows[3].Name, environment).Cell!;
 
                 // Memory left from the openings before is cleared here, or its clearing falls on whichever opening comes next.
                 GC.Collect();
@@ -102,6 +100,25 @@ public sealed class ProjectTableSpeedTests(ITestOutputHelper output)
         static double Middle(List<double> taken) => taken.Order().ElementAt(taken.Count / 2);
 
         static string Each(List<double> taken) => string.Join(" ", taken.Select(ms => $"{ms:0}"));
+    });
+
+    /// <summary>Copying reads the vault once, not once for each key, so a whole environment is copied before a person notices.</summary>
+    [Fact]
+    public Task Five_hundred_values_are_copied_in_under_a_second() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-copy-speed-", vault => ProjectTableSample.FillLarge(vault, "large", 500));
+        var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
+        projects.OpenCommand.Execute("large");
+        var project = projects.OpenProject!;
+        Assert.Null(project.Table.CreateAsync("qa").Finish());
+        project.BeginCopyValuesCommand.Execute(null);
+        var started = Stopwatch.GetTimestamp();
+        project.CopyingValues!.ConfirmCommand.Execute(null);
+        var taken = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+
+        output.WriteLine($"500 values copied in {taken:0} ms");
+        Assert.Equal(500, project.Table.ChangeCount);
+        Assert.True(taken < 1000, $"it took {taken:0} ms");
     });
 
     private static void Draw(RenderedShell shell)

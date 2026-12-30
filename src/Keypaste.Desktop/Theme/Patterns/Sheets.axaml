@@ -325,22 +325,28 @@
     <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsGroupGap}" />
     <Setter Property="Margin" Value="{StaticResource KpBoxedRowInset}" />
   </Style>
-  <Style Selector="Grid.sheets-lands > TextBlock, StackPanel.sheets-loss > TextBlock">
+  <Style Selector="Grid.sheets-lands > TextBlock, StackPanel.lands-lines > TextBlock.lands, StackPanel.sheets-loss > TextBlock">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Grid.sheets-lands > TextBlock.lands">
+  <Style Selector="Grid.sheets-lands > TextBlock.lands, StackPanel.lands-lines > TextBlock.lands">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
-  <Style Selector="Grid.sheets-lands > TextBlock.words">
+  <Style Selector="Grid.sheets-lands > TextBlock.words, StackPanel.lands-lines > TextBlock.lands.words">
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
   </Style>
-  <Style Selector="Grid.sheets-lands > TextBlock.path">
+  <Style Selector="Grid.sheets-lands > TextBlock.path, StackPanel.lands-lines > TextBlock.lands.path">
     <Setter Property="TextTrimming" Value="PrefixCharacterEllipsis" />
+  </Style>
+  <Style Selector="StackPanel.lands-lines">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.lands-lines.two">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsTwoLinesPad}" />
   </Style>
   <Style Selector="Grid.sheets-lands > TextBlock.muted">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />

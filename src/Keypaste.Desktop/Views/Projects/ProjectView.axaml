@@ -68,8 +68,10 @@
             <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
           </StackPanel>
         </ToggleButton>
+        <TextBlock x:Name="ChangesWhere" Grid.Column="1" Classes="changes-where" Text="{Binding ChangesWhere}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ChangesWhere}" IsVisible="{Binding ShowsChangesWhere}" />
+        <TextBlock x:Name="SaveProblem" Grid.Column="1" Classes="changes-where danger" Text="{Binding SaveProblem}" TextWrapping="Wrap" ctl:Announcer.Says="{Binding SaveProblem}" IsVisible="{Binding HasSaveProblem}" />
         <Button x:Name="DiscardChanges" Grid.Column="2" Classes="ghost" Content="{x:Static res:Strings.Discard}" Command="{Binding DiscardCommand}" />
-        <Button x:Name="SaveChanges" Grid.Column="3" Classes="primary" Classes.busy="{Binding IsSaving}" Content="{x:Static res:Strings.Save}" Command="{Binding SaveCommand}" />
+        <Button x:Name="SaveChanges" Grid.Column="3" Classes="primary" Classes.busy="{Binding IsSaving}" Content="{Binding SaveLabel}" Command="{Binding SaveCommand}" />
         <Popup x:Name="ChangesList" PlacementTarget="{Binding #ChangesCount}" Placement="TopEdgeAlignedLeft" VerticalOffset="{StaticResource KpChangesListRise}" IsLightDismissEnabled="True"
                OverlayDismissEventPassThrough="False" IsOpen="{Binding ShowsChanges, Mode=TwoWay}">
           <Border Classes="popover changes-list" ctl:FormKeys.Cancel="{Binding CloseChangesCommand}">
@@ -88,6 +90,7 @@
     <Panel>
       <DockPanel x:Name="ValuesPage" DataContext="{Binding Table}" x:DataType="vm:ProjectTableViewModel" IsVisible="{Binding $parent[projects:ProjectView].((vm:EnvProjectViewModel)DataContext).ShowsValues, FallbackValue=False}"
                  ctl:PasteAnywhere.Command="{Binding PasteCommand}">
+        <projects:EnvironmentRow x:Name="Environments" DockPanel.Dock="Top" DataContext="{Binding $parent[projects:ProjectView].DataContext, FallbackValue={x:Null}}" />
         <!-- An empty project asks for its .env before anything else. -->
         <Panel DockPanel.Dock="Top" IsVisible="{Binding IsEmpty}" Classes="project-empty">
           <Rectangle Classes="drop-env" />
@@ -107,29 +110,13 @@
         <ctl:TwoEnds x:Name="TableTools" DockPanel.Dock="Top" Classes="table-tools" IsVisible="{Binding ShowsTable}">
           <StackPanel Classes="tools">
             <ctl:SearchField x:Name="FindKey" Classes="find-key" Classes.narrow="{Binding IsNarrow}" Text="{Binding Query}" PlaceholderText="{x:Static res:Strings.FindAKey}" AutomationProperties.Name="{x:Static res:Strings.FindAKey}" />
-            <Border Classes="table-filter" AutomationProperties.Name="{x:Static res:Strings.WhichKeysShow}">
-              <StackPanel Orientation="Horizontal">
-                <ToggleButton x:Name="ShowAll" Classes="table-tab" Content="{x:Static res:Strings.AllKeys}" IsChecked="{Binding ShowsAll, Mode=OneWay}" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:TableFilter.All}" />
-                <ToggleButton x:Name="ShowMissing" Classes="table-tab" IsChecked="{Binding ShowsMissing, Mode=OneWay}" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:TableFilter.Missing}" AutomationProperties.Name="{Binding MissingLabel}">
-                  <StackPanel Classes="tab-count">
-                    <TextBlock Text="{x:Static res:Strings.ValueMissing}" />
-                    <TextBlock Classes="missing-count" Text="{Binding MissingCount}" IsVisible="{Binding HasMissing}" />
-                  </StackPanel>
-                </ToggleButton>
-                <ToggleButton x:Name="ShowSame" Classes="table-tab" Content="{x:Static res:Strings.SameSecret}" IsVisible="{Binding HasSeveral}" IsChecked="{Binding ShowsSame, Mode=OneWay}" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:TableFilter.SameSecret}" />
+            <ToggleButton x:Name="ShowMissing" Classes="project-tab" IsVisible="{Binding OffersMissing}" IsChecked="{Binding ShowsMissing, Mode=OneWay}" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:TableFilter.Missing}" AutomationProperties.Name="{Binding MissingLabel}">
+              <StackPanel Classes="tab-count">
+                <TextBlock Text="{x:Static res:Strings.ValueMissing}" />
+                <TextBlock Classes="missing-count" Text="{Binding MissingCount}" IsVisible="{Binding HasMissing}" />
               </StackPanel>
-            </Border>
-            <Button x:Name="ChooseEnvironments" Classes="ghost" IsVisible="{Binding !IsNarrow}">
-              <StackPanel Classes="icon-words">
-                <TextBlock Text="{Binding EnvironmentsLabel}" />
-                <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
-              </StackPanel>
-              <Button.Flyout>
-                <ctl:Popover Placement="BottomEdgeAlignedLeft" VerticalOffset="{StaticResource KpTablePopoverGap}">
-                  <projects:EnvironmentsMenu />
-                </ctl:Popover>
-              </Button.Flyout>
-            </Button>
+            </ToggleButton>
+            <ToggleButton x:Name="ShowSame" Classes="project-tab" Content="{Binding SameLabel}" IsVisible="{Binding OffersSame}" IsChecked="{Binding ShowsSame, Mode=OneWay}" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:TableFilter.SameSecret}" />
           </StackPanel>
           <StackPanel Classes="tools">
             <Button x:Name="ImportEnv" Classes="ghost" Command="{Binding $parent[projects:ProjectView].((vm:EnvProjectViewModel)DataContext).ImportFileCommand, FallbackValue={x:Null}}">
@@ -146,6 +133,19 @@
             </Button>
           </StackPanel>
         </ctl:TwoEnds>
+
+        <!-- An environment with nothing in it offers another's values over the table. -->
+        <Border x:Name="NoValuesYet" DockPanel.Dock="Top" Classes="no-values" IsVisible="{Binding HasNoValuesYet}">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding NoValuesYet}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button x:Name="CopyValues" Grid.Column="1" Command="{Binding $parent[projects:ProjectView].((vm:EnvProjectViewModel)DataContext).BeginCopyValuesCommand, FallbackValue={x:Null}}">
+              <StackPanel Classes="icon-words">
+                <ctl:KpIcon Icon="layers" />
+                <TextBlock Text="{x:Static res:Strings.CopyValuesFromLabel}" />
+              </StackPanel>
+            </Button>
+          </Grid>
+        </Border>
 
         <Grid Classes="table-area" RowDefinitions="Auto,*" IsVisible="{Binding ShowsTable}">
           <projects:TableGrid x:Name="Table" Grid.RowSpan="2" VerticalAlignment="Top" />

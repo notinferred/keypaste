@@ -5,6 +5,9 @@ namespace Keypaste.Core.Agents;
 /// <param name="Answers">Its answer in each environment, in the order asked for.</param>
 public sealed record AgentReading(string? Agent, IReadOnlyList<AgentAnswer> Answers)
 {
+    /// <summary>Whether each answer comes from a rule about that environment alone, which ends with it, rather than one that reaches further.</summary>
+    public IReadOnlyList<bool> AreItsOwn { get; init; } = [];
+
     /// <summary>All agents first, then each agent whose answer differs in some environment, by what decides a key nothing is said of by itself.</summary>
     /// <param name="access">What is set for agents in the vault.</param>
     /// <param name="project">The project.</param>
@@ -18,23 +21,25 @@ public sealed record AgentReading(string? Agent, IReadOnlyList<AgentAnswer> Answ
         var all = environments.Select(environment => Read(Who.AllAgents, environment)).ToList();
         return
         [
-            new AgentReading(null, all),
+            new AgentReading(null, [.. all.Select(read => read.Answer)]) { AreItsOwn = [.. all.Select(read => read.IsItsOwn)] },
             .. from who in access.Askers
                where who != Who.AllAgents
-               let own = environments.Select((environment, at) => Read(who, environment) is var answer && answer == all[at] ? AgentAnswer.Same : answer).ToList()
-               where own.Exists(answer => answer != AgentAnswer.Same)
-               select new AgentReading(who.Name, own),
+               let own = environments.Select((environment, at) => Read(who, environment) is var read && read.Answer == all[at].Answer ? read with { Answer = AgentAnswer.Same } : read).ToList()
+               where own.Exists(read => read.Answer != AgentAnswer.Same)
+               select new AgentReading(who.Name, [.. own.Select(read => read.Answer)]) { AreItsOwn = [.. own.Select(read => read.IsItsOwn)] },
         ];
 
-        AgentAnswer Read(Who who, string environment)
+        (AgentAnswer Answer, bool IsItsOwn) Read(Who who, string environment)
         {
             var decision = access.RequestForNewItem(who, AccessActions.Read, RequestSubject.OfField("KEY"), new RuledType(FieldType.Secret), access.PlaceNamed(project, environment).Tags, access.FoldersNamed(EnvConvention.GroupPath(project))).Decide(now);
-            return decision.Answer switch
+            var by = access.Sentence(decision.By);
+            var answer = decision.Answer switch
             {
                 AccessRule.Allow => AgentAnswer.Allowed,
                 AccessRule.Block => AgentAnswer.Blocked,
-                _ => access.Sentence(decision.By) is AccessSentence { IsDefault: false } said && AccessRows.AsksEachTime(said) ? AgentAnswer.AsksEachTime : AgentAnswer.AsksOnce,
+                _ => by is AccessSentence { IsDefault: false } said && AccessRows.AsksEachTime(said) ? AgentAnswer.AsksEachTime : AgentAnswer.AsksOnce,
             };
+            return (answer, by?.Place.Stage is not null);
         }
     }
 }

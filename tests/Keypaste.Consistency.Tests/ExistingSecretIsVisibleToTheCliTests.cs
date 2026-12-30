@@ -163,7 +163,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         var project = screen.Model.OpenProject!;
 
         project.Table.AddKey("STRIPE_KEY");
-        await project.Table.NewKey!.ValueFor("dev").Paste();
+        await project.Table.NewKey!.Value.Paste();
         Assert.True(project.Table.FinishNewKey());
         await project.Table.SaveAllAsync();
 

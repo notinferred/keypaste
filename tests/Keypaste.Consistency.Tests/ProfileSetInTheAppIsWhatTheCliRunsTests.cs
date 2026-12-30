@@ -38,7 +38,7 @@ public sealed class ProfileSetInTheAppIsWhatTheCliRunsTests
         Assert.Equal(["dev", "prod"], project.Table.Environments);
         Assert.Equal(["DATABASE_URL"], project.Table.Keys.Select(key => key.Name));
 
-        Assert.Null(project.Table.AddEnvironment("staging"));
+        Assert.Null(await project.Table.CreateAsync("staging"));
         Assert.True(await project.SaveAsync("staging", "STRIPE_KEY", _staging), screen.Error);
         Assert.Null(screen.Error);
         Assert.Equal(["dev", "staging", "prod"], project.Table.Environments);

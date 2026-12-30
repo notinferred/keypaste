@@ -9,16 +9,19 @@ public sealed class ProjectUndo
     private readonly string _project;
     private readonly IReadOnlyList<string> _keys;
     private IReadOnlyList<KeePassInterop.EditedItem> _items;
-    private readonly HashSet<string> _environments;
+
+    // The environments the save made that end with it, and those of them whose ID was there before it.
+    private readonly IReadOnlyList<string> _made;
+    private readonly HashSet<string> _placed;
     private readonly HashSet<string> _marked;
     private readonly HashSet<string> _leftMarked;
 
     // Where the save changed which items give a key its value, those that then did.
     private readonly Dictionary<(string Key, string Environment), string> _givers;
 
-    private ProjectUndo(Vault vault, string project, IReadOnlyList<string> keys, IReadOnlyList<KeePassInterop.ItemFound> found, HashSet<string> environments, HashSet<string> marked, Dictionary<(string Key, string Environment), string> givers)
+    private ProjectUndo(Vault vault, string project, IReadOnlyList<string> keys, IReadOnlyList<KeePassInterop.ItemFound> found, IReadOnlyList<string> made, HashSet<string> placed, HashSet<string> marked, Dictionary<(string Key, string Environment), string> givers)
     {
-        (_project, _keys, _environments, _marked) = (project, keys, environments, marked);
+        (_project, _keys, _made, _placed, _marked) = (project, keys, made, placed, marked);
         _items = vault.EditedSince(found);
         _leftMarked = Marked(vault, project);
         var left = Givers(vault.ReadEnvSnapshot(), project);
@@ -29,28 +32,28 @@ public sealed class ProjectUndo
     /// <param name="vault">The open vault.</param>
     /// <param name="project">The project.</param>
     /// <param name="changes">The changes.</param>
-    /// <returns>What takes them back, or null where they only add environments, which hold nothing to take back.</returns>
+    /// <returns>What takes them back.</returns>
     /// <exception cref="VaultException">A name or value is refused, or an item is gone.</exception>
-    public static ProjectUndo? Apply(Vault vault, string project, IReadOnlyList<ProjectTableChange> changes)
+    public static ProjectUndo Apply(Vault vault, string project, IReadOnlyList<ProjectTableChange> changes)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(changes);
 
-        if (changes.All(change => change.Kind == ProjectTableChangeKind.AddEnvironment))
-        {
-            ProjectTableEdit.Apply(vault, project, changes);
-            return null;
-        }
-
         var found = vault.FindItems();
         var snapshot = vault.ReadEnvSnapshot();
-        HashSet<string> environments = [.. ProjectTableEdit.EnvironmentsOf(snapshot, project)];
+        var environments = ProjectTableEdit.EnvironmentsOf(snapshot, project);
+        ProjectPlaces places = new(ProjectRecords.Parse(snapshot.Records));
         var marked = Marked(vault, project);
         List<string> keys = [.. changes.Select(change => change.Key).Where(key => key.Length > 0).Distinct(StringComparer.Ordinal)];
         var givers = Givers(snapshot, project);
         ProjectTableEdit.Apply(vault, project, changes);
-        return new ProjectUndo(vault, project, keys, found, environments, marked, givers);
+        List<string> made =
+        [
+            .. ProjectTableEdit.EnvironmentsOf(vault.ReadEnvSnapshot(), project)
+                .Except([.. environments, .. changes.Where(change => change.Starts).Select(change => change.Environment!)], StringComparer.Ordinal),
+        ];
+        return new ProjectUndo(vault, project, keys, found, made, [.. made.Where(environment => ProjectCellVersion.PlaceOf(places, project, environment) is not null)], marked, givers);
     }
 
     /// <summary>Takes what this computer now knows the items' fields by as what the save left, once the save had it confirm their types.</summary>
@@ -75,8 +78,12 @@ public sealed class ProjectUndo
         var marked = Marked(vault, _project);
         var remarked = _marked.Union(_leftMarked, StringComparer.Ordinal).Where(key => _marked.Contains(key) != _leftMarked.Contains(key)).ToList();
 
+        var ending = _made.Where(environments.Contains).ToList();
+        var made = _items.Select(item => item.Name.Uuid).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         changed = (_givers.Keys.All(at => environments.Contains(at.Environment)) ? null : string.Empty)
             ?? _givers.Where(giver => (givers.GetValueOrDefault(giver.Key) ?? string.Empty) != giver.Value).Select(giver => giver.Key.Key).FirstOrDefault()
+            ?? (ending.Exists(environment => snapshot.Entries.Any(entry => entry.IsTaggedInto(_project, environment) && !made.Contains(entry.Uuid))) ? string.Empty : null)
             ?? remarked.Find(key => marked.Contains(key) != _leftMarked.Contains(key))
             ?? (vault.ChangedSince(_items) is { Name.Title: var title } ? Shown(title) : null);
 
@@ -85,11 +92,10 @@ public sealed class ProjectUndo
             return false;
         }
 
-        // A project the save made keeps the environments it was given, as its page is still open.
-        HashSet<string> staying = [.. environments.Where(environment => _environments.Count == 0 || _environments.Contains(environment))];
+        ending.FindAll(environment => !_placed.Contains(environment)).ForEach(environment => ProjectRecords.Delete(vault, _project, environment));
         vault.TakeBack(_items);
         remarked.ForEach(key => ProjectRecords.Mark(vault, _project, key, _marked.Contains(key)));
-        ProjectTableEdit.KeepEnvironments(vault, _project, [], staying);
+        ProjectTableEdit.KeepEnvironments(vault, _project, [], [.. environments.Except(ending, StringComparer.Ordinal)]);
         return true;
     }
 

@@ -123,12 +123,12 @@ public sealed class ProjectSheetsTests
         Assert.False(project.IsConfirmingRemoval);
 
         project.BeginRenameEnvironment("prod");
-        project.EnvironmentRenameTo = "live";
-        var renaming = project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
-        Assert.True(project.IsRenamingEnvironment);
-        Assert.False(project.CancelRenameEnvironmentCommand.CanExecute(null));
+        project.Naming!.Name = "live";
+        var renaming = project.Naming!.ConfirmCommand.ExecuteAsync(null);
+        Assert.NotNull(project.Naming);
+        Assert.False(project.Naming!.CancelCommand.CanExecute(null));
         Wait(renaming);
-        Assert.False(project.IsRenamingEnvironment);
+        Assert.Null(project.Naming);
     });
 
     [Fact]
@@ -142,7 +142,11 @@ public sealed class ProjectSheetsTests
         [
             ("ImportSheet", () => Wait(project.CheckAsync("SEARCH_LIMIT=20", null))),
             ("RemovalSheet", () => project.BeginDeleteCommand.Press()),
-            ("RenameSheet", () => project.BeginRenameEnvironment("prod")),
+            ("CopyValuesSheet", () =>
+            {
+                project.Table.Open("prod");
+                project.BeginCopyValuesCommand.Execute(null);
+            }),
             ("CopySheet", () => Wait(project.Copy.CopyAsync("prod"))),
             ("FileSheet", () => Stand(folder, () => project.Files.Rows[0].Stop.Execute(null))),
             ("FileSheet", () => Stand(folder with { KeepsFile = false }, () => project.Files.Rows[0].Act!.Execute(null))),

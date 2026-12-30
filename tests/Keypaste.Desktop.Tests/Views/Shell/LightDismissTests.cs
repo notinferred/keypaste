@@ -100,25 +100,25 @@ public sealed class LightDismissTests
         Assert.False(menu.IsOpen);
     });
 
-    // A popover: which environments a project's table shows.
-    private static Button Environments(RenderedShell shell)
+    // A popover: the name of a project's new environment.
+    private static Keypaste.Desktop.Controls.Popover NewEnvironment(RenderedShell shell)
     {
         shell.OpenProject();
         shell.Settle();
-        return shell.Named<Button>("ChooseEnvironments");
+        shell.Tap(shell.Named<Button>("NewEnvironment"));
+        shell.Settle();
+        return shell.Named<Keypaste.Desktop.Views.Projects.EnvironmentRow>("Environments").Naming!;
     }
 
     [Fact]
     public Task A_popover_closes_when_its_window_comes_back_in_front() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-popover-activate-");
-        var type = Environments(shell);
-        type.Flyout!.ShowAt(type);
-        RenderedShell.Drain();
+        var naming = NewEnvironment(shell);
 
         Activate(shell.Window);
 
-        Assert.False(Popup(type.Flyout).IsOpen);
+        Assert.False(Popup(naming).IsOpen);
     });
 
     [Fact]
@@ -139,10 +139,8 @@ public sealed class LightDismissTests
     public Task A_popover_closes_at_a_click_elsewhere_in_the_window() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-popover-");
-        var type = Environments(shell);
-        type.Flyout!.ShowAt(type);
-        RenderedShell.Drain();
-        var popup = Popup(type.Flyout);
+        var naming = NewEnvironment(shell);
+        var popup = Popup(naming);
         Assert.True(popup.IsOpen);
 
         shell.Tap(shell.Named<Border>("Sidebar").IsEffectivelyVisible ? shell.Named<Border>("Sidebar") : shell.Named<ListBox>("RailNav"));

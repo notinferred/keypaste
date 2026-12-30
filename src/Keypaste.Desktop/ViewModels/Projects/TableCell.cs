@@ -31,6 +31,9 @@ internal sealed class TableCell : ObservableObject, IRevealSource, ICountsCopies
 
     internal bool HasValue => Draft is { } draft ? draft.Value is not null : Saved.HasValue;
 
+    /// <summary>Whether its value has nothing in it, which isn't the same as having none.</summary>
+    internal bool IsEmpty => Draft is { } draft ? draft.Value is { HasValue: false } : Saved.IsEmpty;
+
     /// <summary>Whether its value is hidden: always, but for one of a key marked "not secret" that is the environment's own.</summary>
     internal bool IsHidden { get; private set; } = true;
 
@@ -57,7 +60,7 @@ internal sealed class TableCell : ObservableObject, IRevealSource, ICountsCopies
     internal string? Mark => Draft is { } draft ? draft.Value is { } value ? _table.MarkOf(value) : null : Saved.Mark;
 
     /// <summary>The other environments with the same secret: said quietly, since a dev key in prod is a mistake people make.</summary>
-    internal IReadOnlyList<string> SameAs => IsHidden && Mark is { } mark
+    internal IReadOnlyList<string> SameAs => IsHidden && !IsEmpty && Mark is { } mark
         ? [.. Row.Cells.Where(other => !ReferenceEquals(other, this) && other.Mark == mark).Select(other => other.ShownEnvironment)]
         : [];
 
@@ -88,24 +91,19 @@ internal sealed class TableCell : ObservableObject, IRevealSource, ICountsCopies
     /// <summary>Whether a generated value makes sense here: a secret's, not a setting's.</summary>
     internal bool TakesGenerated => IsHidden && TakesValues;
 
-    /// <summary>What a screen reader says of the cell. A secret's value is never in it.</summary>
+    /// <summary>What a screen reader says of the cell: its key, its environment and its state, never its value.</summary>
     internal string Label
     {
         get
         {
-            List<string> said = NeedsAChoice ? [] : [!HasValue ? Strings.CellMissing : IsHidden ? Strings.CellHidden : Plain ?? string.Empty];
+            List<string> said = [.. !HasValue ? [Strings.CellMissing] : Problem is { } problem ? [Strings.CellNotUsable, problem] : IsEmpty ? [Strings.CellEmpty] : new[] { Strings.CellHasValue }];
 
             if (MoreLines > 0)
             {
                 said.Add(UseText.MoreLines(MoreLines));
             }
 
-            if (IsChanged)
-            {
-                said.Add(Strings.CellChanged);
-            }
-
-            if (SameAs is { Count: > 0 } same)
+            if (_table.IsAll && SameAs is { Count: > 0 } same)
             {
                 said.Add(UseText.SameAs(same));
             }
@@ -115,9 +113,9 @@ internal sealed class TableCell : ObservableObject, IRevealSource, ICountsCopies
                 said.Add(UseText.FromLogin(login));
             }
 
-            if (Problem is { } problem)
+            if (IsChanged)
             {
-                said.Add(problem);
+                said.Add(Strings.CellChanged);
             }
 
             return UseText.CellIs(Row.ShownName, ShownEnvironment, said);
@@ -126,6 +124,7 @@ internal sealed class TableCell : ObservableObject, IRevealSource, ICountsCopies
 
     internal void Judge() => IsHidden = !Row.IsNotSecret || Login is not null
         || (Saved is { HasValue: true, IsHidden: true, Login: null })
+        || (Draft?.Type is { } type && !FieldRelease.GivesStored(type))
         || (Draft?.Value is { } value && ProjectTable.Hides(true, Row.Name, value.Compose()));
 
     internal void Put(TableDraft? draft)
@@ -138,11 +137,15 @@ internal sealed class TableCell : ObservableObject, IRevealSource, ICountsCopies
     }
 
     /// <summary>Has the cell hold a copy of a value from now on, or none.</summary>
-    internal void Hold(SecretField? value, ProjectLogin? login, bool changesLogin)
+    internal void Hold(SecretField? value, ProjectLogin? login, bool changesLogin, FieldType? type)
     {
+        var held = Draft?.Held ?? Saved.Version;
         Draft?.Dispose();
-        Draft = new TableDraft(login, changesLogin) { Value = value is null ? null : _table.Copied(value) };
+        Draft = new TableDraft(login, changesLogin) { Held = held, Type = type, Value = value is null ? null : _table.Copied(value) };
     }
+
+    /// <summary>Takes what the vault holds now as what its change is made over, once the person is told of it.</summary>
+    internal void TakeAsSeen() => Draft = Draft is { } draft ? draft with { Held = Saved.Version } : null;
 
     /// <summary>Hands over what the cell will hold, so the same cell of a table read again can take it.</summary>
     internal TableDraft? Release()
@@ -162,7 +165,16 @@ internal sealed class TableCell : ObservableObject, IRevealSource, ICountsCopies
     public int MaskedLength => HasValue ? Mask.StoredDots : 0;
 
     /// <summary>The type of the value it will hold once saved: a login's field's, typed over or not, and for one of its own the one the key keeps.</summary>
-    internal FieldType Type => Draft is { Login: { } login } ? _table.TypeOf(login) : Saved.Type;
+    internal FieldType Type => Draft is { Login: { } login } ? _table.TypeOf(login) : Draft?.Type ?? Saved.Type;
+
+    /// <summary>What a copy of it in another environment is, or null where it gives none.</summary>
+    internal ProjectCopy? Copy => Draft switch
+    {
+        null => Saved.Copy,
+        { Value: null } => null,
+        { Login: { } login } => new ProjectCopy(login, null),
+        { Value: { } value, Type: var type } => ProjectCopy.OfTyped(Saved, Row.Name, Row.IsNotSecret, value.Compose(), type),
+    };
 
     /// <summary>Whether Copy and Reveal give anything of it, as on its item's page: never a private key, a passkey or a file.</summary>
     internal bool Gives => FieldRelease.Reaches(Type);

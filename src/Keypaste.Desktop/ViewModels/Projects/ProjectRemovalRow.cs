@@ -12,6 +12,11 @@ internal sealed record ProjectRemovalRow(string Icon, string Name, string Amount
     /// <summary>Whether the name is a folder's path, which keeps its end when it is too long.</summary>
     internal bool IsPath { get; init; }
 
+    /// <summary>What it means for it, in a line under it, or null.</summary>
+    internal string? Detail { get; init; }
+
+    internal bool HasDetail => Detail is not null;
+
     /// <summary>The whole path, shown when it is pointed at.</summary>
     internal string? Tip => IsPath ? Name : null;
 }

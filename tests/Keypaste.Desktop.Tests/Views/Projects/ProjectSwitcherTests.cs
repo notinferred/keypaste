@@ -233,7 +233,7 @@ public sealed class ProjectSwitcherTests
     {
         using var shell = At(1000, vault => ProjectVariables.Set(vault, "billing", "prod", "STRIPE_KEY", "live"));
         var project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
-        project.Table.ShowOnly("prod");
+        project.Table.Open("prod");
         RenderedShell.Drain();
 
         Assert.True(Name(shell).Focus(NavigationMethod.Tab));
@@ -244,7 +244,7 @@ public sealed class ProjectSwitcherTests
 
         OpenByMouse(shell, "billing");
         Assert.Same(project, ((EnvSetsViewModel)shell.Shell.Content!).OpenProject);
-        Assert.Equal("prod", project.Table.Only);
+        Assert.Equal("prod", project.Table.InView);
     });
 
     [Theory]

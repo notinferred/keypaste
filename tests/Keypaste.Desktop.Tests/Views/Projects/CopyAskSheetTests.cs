@@ -4,7 +4,6 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.Views.Projects;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Projects;
@@ -25,7 +24,7 @@ public sealed class CopyAskSheetTests
         var sheet = shell.Named<WindowSheet>("CopySheet");
         Assert.False(sheet.IsOpen);
 
-        project.Table.EnvironmentMenu("prod").Single(choice => choice.Words == Strings.CopyAsDotEnv).Run.Execute(null);
+        project.EnvironmentMenu("prod").Single(choice => choice.Words == Strings.CopyAsDotEnv).Run!.Execute(null);
         RenderedShell.Drain();
 
         Assert.True(sheet.IsOpen, "Copy as .env on prod opened no sheet");
@@ -55,7 +54,7 @@ public sealed class CopyAskSheetTests
         var copy = shell.Commands.Menus.Single(menu => menu.Header == Strings.Project).Entries.OfType<AppCommand>().Single(command => command.Header == Strings.CopyAsDotEnv);
         Assert.False(copy.CanRun(), "Copy as .env is on with no environment chosen");
 
-        shell.Window.GetVisualDescendants().OfType<TableCellView>().Single(view => view.Cell is { Environment: "prod", Row.Name: "STRIPE_KEY" }).Focus();
+        shell.Window.TableCell("STRIPE_KEY", "prod").Focus();
         Assert.True(copy.CanRun(), "Copy as .env is off in prod");
         copy.Run();
         RenderedShell.Drain();

@@ -110,7 +110,7 @@ public sealed class ReadOnlyProjectTests : IDisposable
         Look(shell);
         Assert.All(Menu(), item => Assert.True(item.Command!.CanExecute(null), item.Name));
 
-        TableCellView View() => shell.Window.GetVisualDescendants().OfType<TableCellView>().Single(shown => ReferenceEquals(shown.Cell, project.Table.Find("API_KEY")!["dev"]));
+        TableCellView View() => shell.Window.TableCell("API_KEY", "dev");
 
         List<MenuItem> Menu()
         {
@@ -133,7 +133,7 @@ public sealed class ReadOnlyProjectTests : IDisposable
         {
             Assert.True(project.Table.SaveCommand.CanExecute(null));
             Assert.False(project.Table.SaveAllAsync().Finish());
-            Assert.Contains(ReadOnlyMark.Why(ReadOnlyMark.File), Problem(shell), StringComparison.Ordinal);
+            Assert.Contains(ReadOnlyMark.Why(ReadOnlyMark.File), project.Table.SaveProblem, StringComparison.Ordinal);
             Assert.Equal("9090", project.Table.Find("PORT")!["dev"].Read());
             Assert.True(project.Table.HasChanges);
         }

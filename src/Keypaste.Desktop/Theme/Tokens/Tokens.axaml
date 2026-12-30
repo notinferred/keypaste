@@ -250,6 +250,8 @@
   <x:Double x:Key="KpButtonQuietGap">4</x:Double>
   <x:Double x:Key="KpStripHeight">34</x:Double>
   <x:Double x:Key="KpMenuHeight">28</x:Double>
+  <x:Double x:Key="KpMenuWhyWidth">230</x:Double>
+  <Thickness x:Key="KpMenuWhyMargin">10,4,10,8</Thickness>
   <x:Double x:Key="KpMenuHeadingHeight">24</x:Double>
   <x:Double x:Key="KpMenuHeadingMaxWidth">280</x:Double>
   <x:Double x:Key="KpMenuIconSize">14</x:Double>
@@ -1259,6 +1261,7 @@
   <!-- A choice's chevron and the gap before it, kept free after a count with no choice, so the counts and the choices' words line up. -->
   <Thickness x:Key="KpSheetsAmountMargin">0,0,7,0</Thickness>
   <Thickness x:Key="KpSheetsAmountPadding">0,0,12,0</Thickness>
+  <Thickness x:Key="KpSheetsTwoLinesPad">0,8</Thickness>
   <Thickness x:Key="KpSheetsLeadMargin">0,18,0,4</Thickness>
   <Thickness x:Key="KpSheetsNoteMargin">0,10,0,0</Thickness>
   <Thickness x:Key="KpSheetsLineMargin">0,16,0,0</Thickness>
@@ -1311,18 +1314,33 @@
   <x:Double x:Key="KpProjectHeadGap">16</x:Double>
   <x:Double x:Key="KpProjectTabGap">6</x:Double>
   <x:Double x:Key="KpTableToolsGap">8</x:Double>
+  <x:Double x:Key="KpEnvironmentsGap">4</x:Double>
+  <!-- What "12 more" with its missing count takes, so the row knows what fits before it knows how many don't. -->
+  <x:Double x:Key="KpEnvironmentsRest">160</x:Double>
+  <x:Double x:Key="KpEnvironmentNameWidth">290</x:Double>
+  <Thickness x:Key="KpNoValuesPad">14,8,8,8</Thickness>
+  <Thickness x:Key="KpEnvironmentPad">10,0</Thickness>
+  <Thickness x:Key="KpEnvironmentMorePad">0,0,2,0</Thickness>
+  <Thickness x:Key="KpEnvironmentFormPad">10,8</Thickness>
   <x:Double x:Key="KpTableFindWidth">190</x:Double>
   <x:Double x:Key="KpTableFindNarrowWidth">160</x:Double>
   <x:Double x:Key="KpTableRowHeight">41</x:Double>
   <x:Double x:Key="KpTableHeadHeight">36</x:Double>
   <x:Double x:Key="KpTableNewRowHeight">45</x:Double>
   <x:Double x:Key="KpTableNameCharacter">7.6</x:Double>
-  <x:Double x:Key="KpTableNameRoom">52</x:Double>
-  <x:Double x:Key="KpTableNameWidth">265</x:Double>
+  <x:Double x:Key="KpTableNameRoom">78</x:Double>
+  <x:Double x:Key="KpTableNameLineHeight">17</x:Double>
+  <x:Double x:Key="KpTableNameLinesRoom">12</x:Double>
+  <x:Double x:Key="KpTableLineNameRoom">28</x:Double>
+  <x:Double x:Key="KpTableLineNameLeast">110</x:Double>
+  <x:Double x:Key="KpTableLineNameMost">280</x:Double>
+  <x:Double x:Key="KpTableLineNameNarrowMost">200</x:Double>
+  <x:Double x:Key="KpTableColumnLeast">136</x:Double>
+  <x:Double x:Key="KpTableMarkLeast">84</x:Double>
+  <x:Double x:Key="KpTableMarkMost">130</x:Double>
   <x:Double x:Key="KpTableActionsHeight">32</x:Double>
   <x:Double x:Key="KpTableSmallButton">26</x:Double>
   <x:Double x:Key="KpMissingCountGap">4</x:Double>
-  <x:Double x:Key="KpTableColumnLeast">136</x:Double>
   <x:Double x:Key="KpTableEditorHeight">40</x:Double>
   <x:Double x:Key="KpTableEditorLeast">300</x:Double>
   <x:Double x:Key="KpTableEditorMost">200</x:Double>
@@ -1345,7 +1363,6 @@
   <x:Double x:Key="KpLoginPickerWidth">288</x:Double>
   <x:Double x:Key="KpLoginPickerHeight">320</x:Double>
   <x:Double x:Key="KpEarlierValuesWidth">308</x:Double>
-  <x:Double x:Key="KpEnvironmentsMenuWidth">198</x:Double>
   <x:Double x:Key="KpDropEnvHeight">340</x:Double>
   <x:Double x:Key="KpDropEnvTitleSize">16</x:Double>
   <Thickness x:Key="KpTableCellPad">12,0</Thickness>
@@ -1359,11 +1376,12 @@
   <Thickness x:Key="KpTableNewValuePad">12</Thickness>
   <x:Double x:Key="KpTablePopoverGap">4</x:Double>
   <x:Double x:Key="KpChangesListRise">-18</x:Double>
-  <Thickness x:Key="KpNewKeySameMargin">0,0,6,0</Thickness>
   <Thickness x:Key="KpTableNamePad">14,0,10,0</Thickness>
-  <Thickness x:Key="KpTableHeadingPad">4,0,6,0</Thickness>
+  <Thickness x:Key="KpTableLinesPad">40,8,14,10</Thickness>
+  <Thickness x:Key="KpTableLinesNarrowPad">16,8,10,10</Thickness>
+  <Thickness x:Key="KpTableMarkHeadPad">5,6</Thickness>
+  <Thickness x:Key="KpTableHeadingPad">12,0,6,0</Thickness>
   <Thickness x:Key="KpTableTabPad">10,0</Thickness>
-  <Thickness x:Key="KpTableHeadTabPad">9,0</Thickness>
   <Thickness x:Key="KpTableFilterInset">2</Thickness>
   <Thickness x:Key="KpTableActionsMargin">0,0,6,0</Thickness>
   <Thickness x:Key="KpTableChipPad">6,1</Thickness>
@@ -1380,7 +1398,6 @@
   <Thickness x:Key="KpChangeGroupPad">8,8,8,10</Thickness>
   <Thickness x:Key="KpLoginFieldsMargin">22,0,0,4</Thickness>
   <Thickness x:Key="KpEarlierRowPad">10,5,6,5</Thickness>
-  <Thickness x:Key="KpEnvironmentNamePad">10,6</Thickness>
   <Thickness x:Key="KpDropEnvMargin">28,20,28,0</Thickness>
   <Thickness x:Key="KpDropEnvTileMargin">0,0,0,16</Thickness>
   <Thickness x:Key="KpDropEnvLineMargin">0,6,0,20</Thickness>
@@ -1409,7 +1426,6 @@
   <Thickness x:Key="KpHandTitleMargin">0,0,0,5</Thickness>
   <x:Double x:Key="KpHandTitleGap">7</x:Double>
   <Thickness x:Key="KpImportFromMargin">0,8,0,0</Thickness>
-  <Thickness x:Key="KpEnvironmentsLine">0,5</Thickness>
   <Thickness x:Key="KpImportTargetMargin">0,0,0,8</Thickness>
   <Thickness x:Key="KpImportLinePad">14,9,14,10</Thickness>
   <Thickness x:Key="KpImportSameMargin">24,0,0,0</Thickness>

@@ -11,6 +11,7 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -476,7 +477,7 @@ public sealed class SecretCopyParityTests
             env.OpenCommand.Press(project);
             Drain();
 
-            return Window.GetVisualDescendants().OfType<TableCellView>().Single(value => value.Cell is { HasValue: true } held && held.Row.Name == key);
+            return Window.TableCell(key, env.OpenProject!.Table.Find(key)!.Cells.First(cell => cell.HasValue).Environment);
         }
 
         private Button FieldCopy(string title, string field)

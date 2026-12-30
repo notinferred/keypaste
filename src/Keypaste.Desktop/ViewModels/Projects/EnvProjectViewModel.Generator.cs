@@ -16,7 +16,7 @@ internal sealed partial class EnvProjectViewModel
     /// <summary>Opens the generator, with the settings of the item that holds the value where it keeps some and this device's otherwise.</summary>
     /// <param name="place">The item's field the value is for, or null while no item holds it.</param>
     /// <param name="key">The key the value is for, or empty while a new one has no name.</param>
-    /// <param name="changes">The environment it is for, and what else changes with it.</param>
+    /// <param name="changes">Each environment it is for, and what else changes with it, or empty for a new key that goes to none yet.</param>
     /// <param name="use">Takes the value chosen where its place is still there, and says whether it did.</param>
     private void OpenGenerator(ProjectLogin? place, string key, string changes, Func<SecretField, bool> use)
     {
@@ -26,7 +26,7 @@ internal sealed partial class EnvProjectViewModel
             Generators,
             Clipboard,
             value => KeepGeneratedAsync(place, value),
-            new GeneratorUse(new GeneratorPlace("box", named ? key : Strings.NewKeyLabel, UseText.InVault($"{Name} › {changes}", Generators.VaultName(_session)), named), use) { Saved = kept });
+            new GeneratorUse(new GeneratorPlace("box", named ? key : Strings.NewKeyLabel, UseText.InVault(changes.Length > 0 ? $"{Name} › {changes}" : Name, Generators.VaultName(_session)), named), use) { Saved = kept });
         Generators.Open(_generator);
     }
 

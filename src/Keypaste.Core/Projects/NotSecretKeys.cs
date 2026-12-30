@@ -102,6 +102,14 @@ public static class NotSecretKeys
         return notSecret || IsNeverShown(type) ? type : FieldTypes.KeepingLines(FieldType.Secret, value);
     }
 
+    /// <summary>The type a value typed in a project's table is written with.</summary>
+    /// <param name="held">The type of the environment's own value it is typed over, or null where it has none.</param>
+    /// <param name="shows">Whether that value shows, or with none, whether the key is marked.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="value">The value.</param>
+    internal static FieldType TypeTyped(FieldType? held, bool shows, string key, string value) =>
+        shows || held is null ? TypeFor(shows, key, value) : FieldTypes.KeepingLines(held.Value, value);
+
     /// <summary>Whether a value written with this type is protected: every one, but a marked key's of a type that shows.</summary>
     internal static bool Protects(bool notSecret, FieldType type) => !notSecret || (type != FieldType.Note && FieldTypes.Of(type).Group != FieldMenuGroup.CanBeShown);
 
