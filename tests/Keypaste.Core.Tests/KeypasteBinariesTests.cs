@@ -60,6 +60,50 @@ public sealed class KeypasteBinariesTests : IDisposable
         Assert.False(isKeypaste);
     }
 
+    /// <summary>A program that puts keypaste's file in its own place once it runs is still not keypaste.</summary>
+    [Fact]
+    public void A_program_that_swaps_its_file_for_keypastes_is_not_taken_for_it()
+    {
+        // Each runs until it is ended: one reads its input, the other waits.
+        var (reads, waits, wait) = OperatingSystem.IsWindows()
+            ? (Path.Combine(Environment.SystemDirectory, "sort.exe"), Path.Combine(Environment.SystemDirectory, "ping.exe"), "-n 60 127.0.0.1")
+            : ("/bin/cat", "/bin/sleep", "60");
+        var keypaste = Copy(reads, "shipped/keypaste.exe");
+        var stranger = Copy(waits, "elsewhere/keypaste.exe");
+        var binaries = new KeypasteBinaries([keypaste]);
+
+        using var genuine = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(keypaste) { RedirectStandardInput = true })!;
+        using var posing = System.Diagnostics.Process.Start(stranger, wait);
+
+        try
+        {
+            // Windows lets a program that runs be renamed, not replaced.
+            File.Move(stranger, stranger + ".old");
+            File.Copy(keypaste, stranger);
+
+            Assert.True(binaries.Holds(stranger));
+            Assert.True(binaries.Runs(Peer(genuine.Id, keypaste)));
+            Assert.False(binaries.Runs(Peer(posing.Id, stranger)));
+        }
+        finally
+        {
+            genuine.Kill();
+            posing.Kill();
+            genuine.WaitForExit();
+            posing.WaitForExit();
+        }
+
+        static PipePeer Peer(int pid, string path) => new(pid, path, OperatingSystem.IsMacOS() ? MacPeers.TokenOf(pid) : null);
+    }
+
+    private string Copy(string program, string relative)
+    {
+        var path = Path.Combine(_folder, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.Copy(program, path);
+        return path;
+    }
+
     private string Write(string relative, byte[] bytes)
     {
         var path = Path.Combine(_folder, relative);

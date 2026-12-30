@@ -21,7 +21,7 @@ public sealed class AskingToolTests
     [InlineData("my-helper", CallerSignature.Valid, _anthropic, "Signed by Anthropic")]
     [InlineData("claude-code", CallerSignature.Valid, "2DC432GLL2", "Not signed by Anthropic. It may be something else.")]
     [InlineData("claude-code", CallerSignature.Valid, null, "Not signed by Anthropic. It may be something else.")]
-    [InlineData("claude-code", CallerSignature.Invalid, _anthropic, "Not signed by Anthropic. It may be something else.")]
+    [InlineData("claude-code", CallerSignature.Invalid, _anthropic, "Any program can use this name.")]
     [InlineData("claude-code", CallerSignature.AdHoc, null, "Not signed by Anthropic. It may be something else.")]
     [InlineData("claude-code", CallerSignature.NotSigned, null, "Not signed by Anthropic. It may be something else.")]
     [InlineData("claude-code", CallerSignature.Valid, "CN=\"x, O=Anthropic, PBC\", O=Someone Else, C=US", "Not signed by Anthropic. It may be something else.")]
@@ -92,6 +92,31 @@ public sealed class AskingToolTests
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(sent with { Asker = null }), out AttachRequest? older));
         Assert.Null(older.Asker);
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(sent with { Asker = new InputPeer(0, 1, null) }), out AttachRequest? _));
+    }
+
+    /// <summary>A real program with a real maker, read as it runs: Node.js, which its foundation signs on macOS and Windows.</summary>
+    [Fact]
+    public void A_signed_program_is_read_with_its_signer_while_it_runs()
+    {
+        Assert.SkipWhen(OperatingSystem.IsLinux(), "Linux has no signature to read");
+        var file = Environment.GetEnvironmentVariable("PATH")!.Split(Path.PathSeparator).Select(folder => Path.Combine(folder, OperatingSystem.IsWindows() ? "node.exe" : "node")).FirstOrDefault(File.Exists);
+        Assert.SkipWhen(file is null, "needs Node.js");
+
+        using var node = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file!, ["-e", "setTimeout(() => {}, 60000)"]))!;
+
+        try
+        {
+            var peer = new InputPeer(node.Id, SystemProcessTree.Instance.Read(node.Id)!.Started!.Value, OperatingSystem.IsMacOS() ? MacPeers.TokenOf(node.Id) : null);
+            var read = AuditCaller.AskerOf(peer);
+            Assert.SkipWhen(read.Signature == CallerSignature.AdHoc, "this Node.js was built by a package manager");
+
+            Assert.Equal(CallerSignature.Valid, read.Signature);
+            Assert.True(ToolMaker.Node.Signed(read.Signer!), read.Signer);
+        }
+        finally
+        {
+            node.Kill();
+        }
     }
 
     private sealed class FakeTree(params ProcessFacts[] processes) : IProcessTree

@@ -90,6 +90,40 @@ public sealed class MacCodeSignatures : ICodeSignatures
         }
     }
 
+    /// <summary>The hash the system knows a program's code by, read from its file, or null when it has none.</summary>
+    internal static byte[]? HashOf(string file)
+    {
+        var path = System.Text.Encoding.UTF8.GetBytes(file);
+        var url = CFURLCreateFromFileSystemRepresentation(0, path, path.Length, false);
+        nint code = 0;
+        nint information = 0;
+
+        try
+        {
+            if (url == 0 || SecStaticCodeCreateWithPath(url, 0, out code) != 0 || SecCodeCopySigningInformation(code, 0, out information) != 0 || information == 0)
+            {
+                return null;
+            }
+
+            var data = CFDictionaryGetValue(information, Marshal.ReadIntPtr(NativeLibrary.GetExport(NativeLibrary.Load(_security), "kSecCodeInfoUnique")));
+
+            if (data == 0)
+            {
+                return null;
+            }
+
+            var hash = new byte[(int)CFDataGetLength(data)];
+            Marshal.Copy(CFDataGetBytePtr(data), hash, 0, hash.Length);
+            return hash;
+        }
+        finally
+        {
+            Release(information);
+            Release(code);
+            Release(url);
+        }
+    }
+
     /// <summary>Whether the running code meets the requirement that its signer's certificate comes from Apple and names <paramref name="team"/>.</summary>
     internal static bool IsIssuedTo(nint code, string team)
     {
@@ -156,6 +190,18 @@ public sealed class MacCodeSignatures : ICodeSignatures
 
     [DllImport(_security)]
     private static extern int SecCodeCopyGuestWithAttributes(nint host, nint attributes, uint flags, out nint guest);
+
+    [DllImport(_coreFoundation)]
+    private static extern nint CFURLCreateFromFileSystemRepresentation(nint allocator, byte[] path, nint length, [MarshalAs(UnmanagedType.U1)] bool isDirectory);
+
+    [DllImport(_coreFoundation)]
+    private static extern nint CFDataGetLength(nint data);
+
+    [DllImport(_coreFoundation)]
+    private static extern nint CFDataGetBytePtr(nint data);
+
+    [DllImport(_security)]
+    private static extern int SecStaticCodeCreateWithPath(nint url, uint flags, out nint code);
 
     [DllImport(_security)]
     private static extern int SecRequirementCreateWithString(nint text, uint flags, out nint requirement);

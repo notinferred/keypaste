@@ -338,7 +338,7 @@ public sealed record AuditCaller(int? Pid, string? Path, CallerSignature? Signat
     public const int PathLength = DisplayTextSanitizer.MaximumLength;
 
     /// <summary>The longest signer kept.</summary>
-    public const int SignerLength = 256;
+    public const int SignerLength = 1024;
 
     /// <summary>The caller as a line records it, its path and signer sanitized, on one line and capped.</summary>
     /// <param name="pid">The process id, or null.</param>

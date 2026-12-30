@@ -703,7 +703,7 @@ public sealed class AuditLogTests : IDisposable
     {
         using (var log = Open())
         {
-            var caller = AuditCaller.Of(4242, "C:\\Program Files\\claude\u202E.exe\n", CallerSignature.Valid, new string('s', 400));
+            var caller = AuditCaller.Of(4242, "C:\\Program Files\\claude\u202E.exe\n", CallerSignature.Valid, new string('s', 2000));
             Assert.True(log.TryAppend(Denial() with { Caller = caller }, out var error), error);
             Assert.True(log.TryAppend(Denial() with { Caller = AuditCaller.Of(7, "/usr/bin/node", null, null) }, out error), error);
             Assert.True(log.TryAppend(Denial(), out error), error);

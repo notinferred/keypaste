@@ -29,6 +29,9 @@ internal sealed class KeypasteBinaries
             Environment.ProcessPath is { } self && string.Equals(Path.GetFileName(self), CliProgram.ExecutableName, PathIdentity.Comparison) ? self : null,
         }.OfType<string>());
 
+    /// <summary>Whether the process on the other end of a pipe runs keypaste's own program; never throws.</summary>
+    internal bool Runs(Keypaste.Local.PipePeer peer) => Keypaste.Local.RunningCode.Is(peer, _known, Holds);
+
     /// <summary>Whether <paramref name="executable"/> is keypaste's own program.</summary>
     /// <exception cref="IOException">The file could not be read.</exception>
     internal bool Holds(string executable)

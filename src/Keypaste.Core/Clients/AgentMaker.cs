@@ -48,8 +48,9 @@ public sealed record AgentMaker(MakerCheck Check, string Name)
             return new AgentMaker(MakerCheck.Matches, maker.Name);
         }
 
+        // A program updated in place while it runs no longer matches its file, so a failed check says nothing either way.
         var cannotTell = expected is null
-            || signature is null or CallerSignature.Unknown
+            || signature is null or CallerSignature.Unknown or CallerSignature.Invalid
             || (expected.MacTeam is null && OperatingSystem.IsMacOS())
             || (tool!.AlsoRunsOnNode && signature == CallerSignature.Valid && signer is not null && ToolMaker.Node.Signed(signer));
 

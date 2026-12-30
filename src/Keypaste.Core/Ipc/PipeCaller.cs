@@ -36,7 +36,7 @@ internal static class PipeCaller
     internal static (AuditCaller Caller, bool IsKeypaste) Identify(NamedPipeServerStream pipe)
     {
         var peer = PipePeer.Of(pipe);
-        return (Signed(peer.Pid, peer.Path, peer.Token, CodeSignatures.System), IsKeypaste(peer.Path));
+        return (Signed(peer.Pid, peer.Path, peer.Token, CodeSignatures.System), KeypasteBinaries.ForThisProcess.Runs(peer));
     }
 
     /// <summary>The caller with the AI tool that asks through it, once it attaches as a bridge.</summary>
@@ -52,18 +52,6 @@ internal static class PipeCaller
         }
 
         return caller with { Asker = AuditCaller.AskerOf(isKeypaste ? request.Asker : null) };
-    }
-
-    private static bool IsKeypaste(string? path)
-    {
-        try
-        {
-            return path is not null && KeypasteBinaries.ForThisProcess.Holds(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
     }
 
     private static AuditCaller Signed(int? pid, string? path, MacAuditToken? token, ICodeSignatures? signatures)
