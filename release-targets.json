@@ -914,7 +914,7 @@
         "win-x64",
         "win-arm64"
       ],
-      "advertised": true,
+      "advertised": false,
       "provenance": true,
       "package_kinds": {
         "linux-x64": [
@@ -957,7 +957,7 @@
         "win-arm64",
         "linux-musl-x64"
       ],
-      "advertised": true,
+      "advertised": false,
       "provenance": true,
       "desktop_extension": true
     },
@@ -975,7 +975,7 @@
         "win-x64",
         "win-arm64"
       ],
-      "advertised": false,
+      "advertised": true,
       "provenance": true,
       "package_kinds": {
         "linux-x64": [
@@ -1018,7 +1018,7 @@
         "win-arm64",
         "linux-musl-x64"
       ],
-      "advertised": false,
+      "advertised": true,
       "provenance": true,
       "desktop_extension": true
     }
