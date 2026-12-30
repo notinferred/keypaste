@@ -23,7 +23,7 @@ namespace Keypaste.Desktop.Tests.Views.Shell;
 [Trait("Level", "UI")]
 public sealed class TitleBarZoomTests
 {
-    // Beside the search in the small window, over it in the large one.
+    // In the bar's own room between the search and Generate in the small window, over the search in the large one.
     private static readonly Point _still = new(800, 22);
 
     [Theory]
@@ -261,7 +261,7 @@ public sealed class TitleBarZoomTests
 
     private sealed class Bar
     {
-        internal const double Small = 1000;
+        internal const double Small = 1100;
         internal const double Large = 1400;
 
         private static readonly FieldInfo _elapsed = typeof(Stopwatch).GetField("_elapsed", BindingFlags.Instance | BindingFlags.NonPublic)!;
