@@ -1,20 +1,22 @@
 using System.Collections.Concurrent;
 using System.IO.Pipes;
 using System.Security.Cryptography;
-using Avalonia;
 using Avalonia.Automation;
-using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Keypaste.Core;
+using Avalonia;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Clients;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
+using Keypaste.Core;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Controls;
@@ -1036,7 +1038,7 @@ public sealed class DesktopApprovalTests
             Assert.Equal(AuditMethod.Prompt, (await second.WaitAsync(_wait, Token))!.Method);
         });
 
-    /// <summary>The head names the agent alone, and pointing at it says what keypaste knows of that name.</summary>
+    /// <summary>The head names the agent and who made it, and pointing at it says what keypaste knows of that name.</summary>
     [Theory]
     [InlineData(true, "The AI tool this connection was set up for. Another program on this computer could use the same name.")]
     [InlineData(false, "The name the agent gave itself; keypaste can't check it.")]
@@ -1049,9 +1051,28 @@ public sealed class DesktopApprovalTests
             WindowInput.Drain();
 
             var requester = window.FindControl<DockPanel>("Requester")!;
-            Assert.Equal("Claude Code", Text(window, "HeadText"));
+            Assert.Equal("Claude Code · Any program can use this name", string.Concat(window.FindControl<TextBlock>("HeadText")!.Inlines!.OfType<Run>().Select(run => run.Text)));
+            Assert.False(window.FindControl<TextBlock>("Maker")!.IsVisible);
             Assert.Equal(said, ToolTip.GetTip(requester));
             Assert.Equal(said, AutomationProperties.GetHelpText(requester));
+            window.Close();
+        });
+
+    /// <summary>A name its maker did not sign is said on a line of its own, whole, and not beside the name.</summary>
+    [Fact]
+    public Task A_borrowed_name_has_a_warning_of_its_own() =>
+        HeadlessSession.On(() =>
+        {
+            using AgentCardSample on = new();
+            var window = new AgentCardWindow(on.Card(on.Migrate() with { Maker = new AgentMaker(MakerCheck.Differs, "Anthropic") }));
+            window.Show();
+            WindowInput.Drain();
+
+            var warning = window.FindControl<TextBlock>("Maker")!;
+            Assert.True(warning.IsEffectivelyVisible);
+            Assert.Equal("Not signed by Anthropic. It may be something else.", warning.Text);
+            Assert.All(warning.TextLayout.TextLines, line => Assert.False(line.HasCollapsed));
+            Assert.Equal("Claude Code", string.Concat(window.FindControl<TextBlock>("HeadText")!.Inlines!.OfType<Run>().Select(run => run.Text)));
             window.Close();
         });
 

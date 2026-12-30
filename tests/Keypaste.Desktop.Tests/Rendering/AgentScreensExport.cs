@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Clients;
 using Keypaste.Core.Upgrades;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
@@ -47,6 +48,7 @@ public sealed class AgentScreensExport
             "AA4-cards-always-allow-use",
             on => [("Choosing what it covers", Step(on.Card(on.Migrate()))), ("This key only", Step(on.Card(on.Migrate()), 0)), ("Everything it can see", Step(on.Card(on.Migrate()), 4))],
             menuOf: 0);
+        Cards("who-made-it", on => [("Signed by its maker", on.Card(on.Migrate() with { Maker = new AgentMaker(MakerCheck.Matches, "Anthropic") })), ("Another program using the name", on.Card(on.Migrate() with { Maker = new AgentMaker(MakerCheck.Differs, "Anthropic") })), ("Nobody can check it", on.Card(on.Migrate()))]);
         Cards("AA4-cards-first-time", on => [("Reading a value", on.Card(on.ReadSite())), ("A private key", on.Card(on.Sign()))]);
         Cards("AA4-cards-other", on => [("A key that isn’t saved", Typed(on.Card(on.AddWebhook()))), ("Something outside its projects", on.Card(on.Pick()))]);
         Cards("AA4-cards-after", on => [("A key the agent hands over", on.Card(on.Save())), ("Nobody answered yet", Waiting(on.Card(on.Seed())))]);

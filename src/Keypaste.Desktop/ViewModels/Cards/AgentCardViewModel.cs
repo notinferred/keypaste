@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Clients;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
@@ -65,6 +66,15 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 
     /// <summary>The mark of the agent's tool, or null for one keypaste doesn't know.</summary>
     internal string? Mark => Marks.OfTool(Ask.Tool);
+
+    /// <summary>Who made it, or that nobody can say.</summary>
+    internal string Maker => Ask.Maker.Words;
+
+    /// <summary>The same after its name, except a warning, which has a line of its own so it is never cut.</summary>
+    internal string HeadMaker => IsNotItsMakers ? string.Empty : $" · {Maker.TrimEnd('.')}";
+
+    /// <summary>Whether it uses a tool's name that its maker did not sign, which is drawn as a warning.</summary>
+    internal bool IsNotItsMakers => Ask.Maker.Check == MakerCheck.Differs;
 
     /// <summary>What it asks, or the second step's heading.</summary>
     internal string Question => IsChoosing ? "Always allow" : Words.Question;
@@ -201,7 +211,9 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     protected override string TimeSaid(string limit) => HasTimer ? $"After {limit} it waits in the list." : "It waits for you.";
 
     /// <inheritdoc/>
-    internal override string RequesterExplained => Ask.Tool is null
+    internal override string RequesterExplained => Ask.Maker.Check == MakerCheck.Matches
+        ? $"{Maker}, as this computer says of the program that asks."
+        : Ask.Tool is null
         ? "The name the agent gave itself; keypaste can't check it."
         : "The AI tool this connection was set up for. Another program on this computer could use the same name.";
 

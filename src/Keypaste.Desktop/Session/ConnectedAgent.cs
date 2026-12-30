@@ -11,6 +11,9 @@ internal sealed record ConnectedAgent(string Name, string? Tool, AgentPresence P
     /// <summary>The folder it says it runs in, short, or null while it doesn't run.</summary>
     internal string? Folder { get; init; }
 
+    /// <summary>Who made the program that asks under its name, or null while no request says.</summary>
+    internal AgentMaker? Maker { get; init; }
+
     /// <summary>What it is called on a screen: its tool's name, or its own.</summary>
     internal string Title => Tool is { } tool && McpClientCatalog.Find(tool) is { } client ? client.DisplayName : Name;
 
@@ -30,7 +33,7 @@ internal sealed record ConnectedAgent(string Name, string? Tool, AgentPresence P
         };
 
         return (card.Label ?? card.Tool?.Id) is { } name
-            ? new ConnectedAgent(name, card.Tool?.Id ?? McpClientCatalog.Find(name)?.Id, presence) { Folder = card.Sessions.Count > 0 ? card.Sessions[0].Folder : null }
+            ? new ConnectedAgent(name, card.Tool?.Id ?? McpClientCatalog.Find(name)?.Id, presence) { Folder = card.Sessions.Count > 0 ? card.Sessions[0].Folder : null, Maker = card.Maker }
             : null;
     }
 }

@@ -18,6 +18,7 @@ internal sealed class AgentDeskApp : IDisposable
     {
         var environment = home.Environment;
         environment["KEYPASTE_DRIVER_PASSWORD"] = Workspace.Master;
+        environment["KEYPASTE_DRIVER_KEYPASTE"] = Built.Keypaste;
         var app = new AgentDeskApp(RunningProcess.Start(Built.AppDriver, environment, "desk", home.Vault));
         Assert.Equal("serving", app.Next());
         return app;

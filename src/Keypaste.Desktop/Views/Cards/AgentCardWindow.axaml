@@ -36,7 +36,7 @@
         <Grid Classes="claim-head-row" ColumnDefinitions="*,Auto">
           <DockPanel Name="Requester" Background="Transparent" ToolTip.Tip="{Binding RequesterExplained}" AutomationProperties.HelpText="{Binding RequesterExplained}">
             <ctl:KpIcon Classes="agent-card-tool" Icon="bot" Mark="{Binding Mark}" />
-            <TextBlock Name="HeadText" Classes="claim-head" Text="{Binding RequesterAgent}" />
+            <TextBlock Name="HeadText" Classes="claim-head"><Run Text="{Binding RequesterAgent}" /><Run Classes="claim-head-app" Text="{Binding HeadMaker}" /></TextBlock>
           </DockPanel>
           <StackPanel IsVisible="{Binding HasPlace}">
             <TextBlock Name="Place" Classes="claim-place count" Text="{Binding Place}" />
@@ -48,6 +48,8 @@
             </Button>
           </StackPanel>
         </Grid>
+
+        <TextBlock Name="Maker" Classes="agent-card-maker" Text="{Binding Maker}" IsVisible="{Binding IsNotItsMakers}" />
 
         <TextBlock Name="Question" Classes="agent-card-question" Text="{Binding Question}" />
 

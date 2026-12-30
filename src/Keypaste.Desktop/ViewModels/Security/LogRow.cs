@@ -492,6 +492,11 @@ internal sealed record LogRow
             lines.Add(unsigned);
         }
 
+        if (entry.Asker is { } asker)
+        {
+            lines.Add(AgentMaker.Of(entry.Label, asker.Signature, asker.Signer).Words);
+        }
+
         if (entry.Reason.Length > 0)
         {
             lines.Add(entry.Reason);

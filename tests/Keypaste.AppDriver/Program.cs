@@ -133,6 +133,12 @@ internal static class Program
 
     private static async Task<int> Main(string[] args)
     {
+        // An installed app has keypaste beside it, which this driver has not.
+        if (Environment.GetEnvironmentVariable("KEYPASTE_DRIVER_KEYPASTE") is { Length: > 0 } keypaste)
+        {
+            Core.Ipc.KeypasteBinaries.ForThisProcess = new Core.Ipc.KeypasteBinaries([keypaste]);
+        }
+
         NetworkWatch.StartFromEnvironment();
         IcuFallback.Apply();
 
@@ -1315,7 +1321,7 @@ internal sealed class Driver(string home)
 
         foreach (var row in history.Rows)
         {
-            Console.Out.WriteLine($"history {row.RowName}");
+            Console.Out.WriteLine($"history {row.RowName} detail={row.Detail?.ReplaceLineEndings(" ")}");
         }
 
         Console.Out.WriteLine("activity end");
@@ -1370,7 +1376,7 @@ internal sealed class Driver(string home)
 
             foreach (var row in screen.Agents)
             {
-                Console.Out.WriteLine($"agent name={row.Agent.Name}");
+                Console.Out.WriteLine($"agent name={row.Agent.Name} maker={row.Agent.Maker?.Words}");
             }
 
             foreach (var found in _access!.Tools)

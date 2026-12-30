@@ -192,9 +192,9 @@ internal sealed class PromptScreen : IDisposable
         Console.Out.WriteLine(window switch
         {
             AgentCardWindow =>
-                $"agent-card client={Text(window, "HeadText")} question={Text(window, "Question")} " +
+                $"agent-card client={((window.DataContext as AgentCardViewModel)?.RequesterAgent)} question={Text(window, "Question")} " +
                 $"says={Line(window, "FirstLine")}; {Line(window, "SecondLine")} always={window.FindControl<Button>("Always")?.IsEffectivelyVisible == true} " +
-                $"reason={Line(window, "ReasonText")}",
+                $"maker={(window.DataContext as AgentCardViewModel)?.Maker} reason={Line(window, "ReasonText")}",
             TerminalEditWindow =>
                 $"edit-prompt command={Text(window, "CommandText")} title={Text(window, "TitleText")} " +
                 $"warning={Text(window, "WarningText")} changes={string.Join("; ", Changes(window))}",
