@@ -12,6 +12,7 @@ Released December 30, 2026.
 - **Quit.** It waits up to five seconds for a save, then asks before closing.
 - **Undo in a project.** It puts back exactly what that save changed. If any of it was changed since, it changes nothing and says what was.
 - **Environments in a project.** A row over the table shows which environment is in view, and creates, renames, copies and deletes them at any window size. **All** shows where each key is missing instead of every value side by side.
+- **A folder's `.env` on Windows.** A save your editor makes just as keypaste writes the file is no longer lost.
 - **Agent settings.** The app tells you each time a change couldn't be written to the activity log.
 - **One password generator.** Every new password now comes from one window. Rotate opens it too, so it no longer replaces a password unseen.
 - **New passwords on websites.** The browser extension now opens keypaste's own generator, and the page gets a password only when you press Apply. Needs extension 1.1.2; update both.

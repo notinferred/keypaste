@@ -145,6 +145,7 @@ internal static class KeptEnvDisk
         var staged = Path.Combine(aside, _next);
         var before = Path.Combine(aside, _before);
         var contents = next.ToArray();
+        var isTaken = false;
 
         try
         {
@@ -177,21 +178,23 @@ internal static class KeptEnvDisk
                 return Settle(staged, path, expected, contents);
             }
 
-            // ReplaceFile keeps the replaced file's own access list, so it is narrowed before the new values are under it.
-            if (OperatingSystem.IsWindows())
-            {
-                new FileInfo(path).SetAccessControl(OwnerOnly());
-            }
+            // Not ReplaceFile, which puts the new file over one a program saves in the moment between the two moves.
+            File.Move(path, before);
 
-            File.Replace(staged, path, before, ignoreMetadataErrors: true);
+            if (MoveWithoutReplacing(staged, path) is not KeptEnvDiskProblem.None and var taken)
+            {
+                isTaken = true;
+                return taken;
+            }
 
             if (Kept(before, expected))
             {
                 return KeptEnvDiskProblem.None;
             }
 
-            // Somebody saved between the last look and the replacement: theirs goes back.
-            File.Move(before, path, overwrite: true);
+            // Somebody saved between the last look and the first move: theirs goes back, or what they saved since then stays.
+            File.Move(path, staged);
+            _ = MoveWithoutReplacing(Holds(staged, contents) ? before : staged, path);
             return KeptEnvDiskProblem.ChangedMeanwhile;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -201,7 +204,7 @@ internal static class KeptEnvDisk
         }
         finally
         {
-            Clear(aside, file => Path.GetFileName(file) is not (_before or _replaced) && (Holds(file, expected) || Holds(file, contents) || Path.GetFileName(file) == _part));
+            Clear(aside, file => (isTaken || Path.GetFileName(file) != _before) && Path.GetFileName(file) != _replaced && (Holds(file, expected) || Holds(file, contents) || Path.GetFileName(file) == _part));
         }
     }
 
@@ -398,7 +401,7 @@ internal static class KeptEnvDisk
     {
         var folder = Path.Combine(Path.GetDirectoryName(path)!, aside);
         return File.Exists(Path.Combine(folder, _replaced)) ? true
-            : File.Exists(Path.Combine(folder, _before)) ? File.Exists(path)
+            : File.Exists(Path.Combine(folder, _before)) ? File.Exists(path) && !File.Exists(Path.Combine(folder, _next))
             : Read(Path.Combine(folder, _next), out var staged) == KeptEnvDiskProblem.None && staged is not null ? !isNew(staged)
             : null;
     }

@@ -1215,6 +1215,19 @@ public sealed partial class KeptEnvFilesTests : IDisposable
         Assert.Equal("A=mine\n", File.ReadAllText(Path.Combine(theirs, "next")));
     }
 
+    /// <summary>A file that never went in still lies beside the one a program saved in its place, and isn't what the folder holds.</summary>
+    [Fact]
+    public void A_write_stopped_because_a_program_saved_first_is_known_not_to_be_made()
+    {
+        File.WriteAllText(EnvPath, "A=mine\n");
+        var aside = Leftover("0011223344556677", ("next", "A=new\n"), ("before", "A=old\n"));
+
+        Assert.False(KeptEnvDisk.WasReplaced(EnvPath, Path.GetFileName(aside), _ => false));
+
+        File.Delete(Path.Combine(aside, "next"));
+        Assert.True(KeptEnvDisk.WasReplaced(EnvPath, Path.GetFileName(aside), _ => false));
+    }
+
     [Fact]
     public void The_only_copy_left_by_a_stopped_replacement_goes_back()
     {
@@ -1659,6 +1672,66 @@ public sealed partial class KeptEnvFilesTests : IDisposable
 
         Assert.True(lost.Count == 0, $"{lost.Count} of 150 saves gone: {string.Join(", ", lost.Take(5))}");
         Assert.Equal([EnvPath], Directory.GetFiles(_folder.Path_));
+    }
+
+    /// <summary>Windows has no one step that changes two files' places, so a program can save in the moment the file is missing.</summary>
+    [Fact]
+    public async Task A_save_made_while_the_file_is_missing_is_never_lost()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "macOS and Linux exchange the two files in one step");
+        var editor = _folder.File_("editor.tmp");
+        List<string> lost = [];
+        var saves = 0;
+
+        for (var i = 0; i < 400; i++)
+        {
+            var was = Encoding.UTF8.GetBytes($"A={i}\n");
+            var edit = $"# edit {i} end";
+            File.WriteAllBytes(EnvPath, was);
+            File.WriteAllText(editor, edit);
+            var isWritten = false;
+            var editing = Task.Factory.StartNew(
+                () =>
+                {
+                    while (!Volatile.Read(ref isWritten))
+                    {
+                        if (!File.Exists(EnvPath))
+                        {
+                            try
+                            {
+                                File.Move(editor, EnvPath, overwrite: false);
+                                return true;
+                            }
+                            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                            {
+                                // The new file came first.
+                            }
+                        }
+                    }
+
+                    return false;
+                },
+                TestContext.Current.CancellationToken,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default);
+            KeptEnvDisk.Replace(EnvPath, was, "A=new\n"u8, _ => KeptEnvDiskProblem.None);
+            Volatile.Write(ref isWritten, true);
+
+            if (await editing)
+            {
+                saves++;
+
+                if (File.ReadAllText(EnvPath) != edit)
+                {
+                    lost.Add(edit);
+                }
+            }
+
+            Array.ForEach(Directory.GetDirectories(_folder.Path_), aside => Directory.Delete(aside, recursive: true));
+        }
+
+        TestContext.Current.TestOutputHelper?.WriteLine($"{saves} saves in the gap, {lost.Count} lost");
+        Assert.True(lost.Count == 0, $"{lost.Count} of {saves} saves gone: {string.Join(", ", lost.Take(5))}");
     }
 
     /// <summary>Gives what the writes left beside the file the age at which a look settles it.</summary>
