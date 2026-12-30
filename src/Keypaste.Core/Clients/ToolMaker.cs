@@ -26,6 +26,11 @@ public sealed record ToolMaker(string Token, string Name, string? MacTeam, strin
     public static ToolMaker? CheckedHere(string agent) =>
         McpClientCatalog.Find(agent)?.Maker is { } maker && (OperatingSystem.IsWindows() || (OperatingSystem.IsMacOS() && maker.MacTeam is not null)) ? maker : null;
 
+    /// <summary>Whether the settings of the tool an agent is named after can be for any program that uses its name: none of its runs, or not all of them, can be checked here.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <returns>Whether they can.</returns>
+    internal static bool CanBeAnyProgram(string agent) => CheckedHere(agent) is null || McpClientCatalog.Find(agent) is { AlsoRunsOnNode: true };
+
     /// <summary>The maker of a token, or null for one this keypaste doesn't know.</summary>
     internal static ToolMaker? OfToken(string? token) => Array.Find(_all, maker => string.Equals(maker.Token, token, StringComparison.Ordinal));
 

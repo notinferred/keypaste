@@ -64,7 +64,7 @@ public sealed record McpClient(
     /// <summary>Who signs the program that starts the bridge, for a tool that was tried and found signed; null for any other, whose maker is then unknown.</summary>
     public ToolMaker? Maker { get; init; }
 
-    /// <summary>Whether a part of the tool runs on Node.js, as Cursor's command line does with the editor's own configuration.</summary>
+    /// <summary>Whether a part of the tool runs on Node.js, as Cursor's command line does with the editor's own configuration, so its maker's signature can't be asked of every run.</summary>
     internal bool AlsoRunsOnNode { get; init; }
 
     /// <summary>The platforms the client runs on.</summary>

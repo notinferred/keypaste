@@ -34,7 +34,7 @@ public sealed record AgentStanding(string Agent, AgentConfirmation Confirmed, Al
     /// <summary>Whether any program that uses its name has what is set for it.</summary>
     public bool IsAnyProgram { get; init; }
 
-    /// <summary>Whether that can be turned on: only for a tool whose maker keypaste can't check on this computer.</summary>
+    /// <summary>Whether that can be turned on: only for a tool some or all of whose runs keypaste can't check on this computer.</summary>
     public bool CanBeAnyProgram { get; init; }
 
     /// <summary>The process number of the run its yeses hold for, or null while they hold for none.</summary>

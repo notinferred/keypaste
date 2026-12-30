@@ -193,7 +193,7 @@ public sealed partial class ApproverHandler
         {
             Maker = ToolMaker.OfToken(known.Maker)?.Name ?? known.Maker,
             IsAnyProgram = known.IsAnyProgram,
-            CanBeAnyProgram = ToolMaker.CheckedHere(agent) is null,
+            CanBeAnyProgram = ToolMaker.CanBeAnyProgram(agent),
             Run = known.Run?.Pid,
             Connected = Connected(agent).Count,
         };
@@ -226,9 +226,9 @@ public sealed partial class ApproverHandler
         {
             if (agent.IsAnyProgram)
             {
-                if (ToolMaker.CheckedHere(agent.Name) is { } maker && !held.Agents.Any(was => was.Name == agent.Name && was.IsAnyProgram))
+                if (!ToolMaker.CanBeAnyProgram(agent.Name) && !held.Agents.Any(was => was.Name == agent.Name && was.IsAnyProgram))
                 {
-                    throw new ArgumentException($"keypaste checks that {maker.Name} made this tool, so its settings aren't for any program");
+                    throw new ArgumentException($"keypaste checks that {ToolMaker.CheckedHere(agent.Name)!.Name} made this tool, so its settings aren't for any program");
                 }
 
                 continue;

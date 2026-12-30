@@ -730,6 +730,22 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Equal(AuditMethod.Allowed, (await ReadOnAsync(await AttachAsync(_otherRun, null, "my-tool"), "work/GitHub", "my-tool")).Method);
     }
 
+    /// <summary>A tool that also runs on Node.js can be given to any program even where its editor's maker is checked, and one another maker signed still gets nothing unasked.</summary>
+    [Fact]
+    public async Task A_tool_that_also_runs_on_Node_can_be_for_any_program()
+    {
+        Set(rules => Shown(rules.ConnectingTool("cursor", ToolMaker.CheckedHere("cursor")?.Token)));
+        _channel.Answer = ApprovalAnswer.Denied;
+        Assert.True(_server.Authority.StandingOf("cursor")!.CanBeAnyProgram);
+
+        Assert.True(_server.Authority.ChangeRules("cursor", rules => rules.LettingAnyProgram("cursor", isAny: true).Saying(AccessActions.Read, AccessRule.Allow, agent: "cursor"), "keypaste app", out var said).Changed, said);
+
+        Assert.Equal(AllowHolds.ForAnyProgram, _server.Authority.StandingOf("cursor")!.Allows);
+        Assert.Equal(AuditMethod.Allowed, (await ReadOnAsync(await AttachAsync(_run, ToolMaker.Node.MacTeam, "cursor"), "work/GitHub", "cursor")).Method);
+        AgentMaker another = new(MakerCheck.Differs, "Anysphere");
+        Assert.False(new AgentAccess(LinkedAccess.Read(_vault, Identity, Read().Sentences), Read(), new AskingAgent("cursor", "other") { Maker = another, Run = _run }, [], DateTimeOffset.UtcNow).HasItsYeses);
+    }
+
     /// <summary>Connecting a tool says it is the person's: a maker checked here is what it is tied to, and any other is tied to no run yet.</summary>
     [Theory]
     [InlineData("anthropic", AuditMethod.Allowed, AllowHolds.ForItsMaker)]

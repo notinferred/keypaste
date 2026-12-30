@@ -44,7 +44,7 @@ Any program can start keypaste's bridge under a tool's name. What refuses or lim
 |---|---|
 | keypaste can check its maker here: Claude Code and Codex on a Mac and Windows, Cursor's editor on Windows | The program its maker signed, whenever it runs |
 | Any other tool, and every tool on Linux | One run of it: the one you confirmed or allowed something in. It lasts across a lock, and ends when that run or keypaste does. A later run asks each time until you allow something again |
-| A tool of the second kind whose settings you gave to any program using its name | Any program, unless its signature says it is another's |
+| A tool of the second kind, or Cursor, whose command line runs on Node.js, whose settings you gave to any program using its name | Any program, unless its signature says it is another's |
 
 Connecting a tool says that it is yours. A tool connected before keypaste 1.2.0 asks once, at its first request: is this still your tool? Where keypaste can check the maker, only the program that maker signed raises that question. Yes keeps its settings. No ends what it did without asking and keeps what refuses it, and it then asks each time. Closing the question answers nothing, and its request is refused.
 
