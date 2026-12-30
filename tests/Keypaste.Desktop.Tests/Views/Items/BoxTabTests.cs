@@ -13,6 +13,7 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.Views.Items;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Items;
@@ -235,9 +236,11 @@ public sealed class BoxTabTests
         using var shell = new RenderedShell("keypaste-tab-kinds-");
         var form = NewItem(shell, Enum.Parse<ItemTemplate>(name)).NewItem;
         Assert.NotNull(form);
+        form.Database?.ChooseEngineCommand.Execute("PostgreSQL");
         form.AddFieldCommand.Press();
         shell.Settle();
-        var rows = shell.Named<Control>("NewItemRows");
+        // A database's own rows stand over the form's.
+        Control[] rows = [shell.Named<Control>("NewItemRows"), .. shell.Window.GetVisualDescendants().OfType<DatabaseFormView>()];
         shell.Named<Control>("NewItemTitle").Focus(NavigationMethod.Tab);
         RenderedShell.Drain();
         List<Control> stops = [];
@@ -248,13 +251,15 @@ public sealed class BoxTabTests
             Press(shell, PhysicalKey.Tab);
         }
 
-        Assert.Equal(["CancelNewItem", "CreateItem", "NewItemTile"], stops[^3..].Select(stop => stop.Name));
-        Assert.Empty(stops.Where(stop => stop is Button and not CheckBox && rows.IsVisualAncestorOf(stop) && stop.Name is not ("AddNewItemField" or "NewItemAddSetupKey")).Select(Stop));
-        var boxes = rows.GetVisualDescendants().OfType<Control>().Where(part => part is (TextBox or SecretEditor or CheckBox or ComboBox) and { IsEffectivelyVisible: true, IsEffectivelyEnabled: true, Focusable: true }).ToList();
+        // What else can be pressed follows Save.
+        string[] after = form.Database is null ? [] : ["PasteAddress", "DatabaseAdvanced"];
+        Assert.Equal(["CancelNewItem", "CreateItem", .. after, "NewItemTile"], stops[^(3 + after.Length)..].Select(stop => stop.Name));
+        Assert.Empty(stops.Where(stop => stop is Button and not CheckBox && rows.Any(part => part.IsVisualAncestorOf(stop)) && stop.Name is not ("AddNewItemField" or "AddNewItemNote" or "NewItemAddSetupKey") && !after.Contains(stop.Name)).Select(Stop));
+        var boxes = rows.SelectMany(part => part.GetVisualDescendants()).OfType<Control>().Where(part => part is (TextBox or SecretEditor or CheckBox or ComboBox) and { IsEffectivelyVisible: true, IsEffectivelyEnabled: true, Focusable: true }).ToList();
         Assert.NotEmpty(boxes);
         Assert.Empty(boxes.Except(stops).Select(Stop));
 
-        foreach (var button in rows.GetVisualDescendants().OfType<Button>().Where(button => BoxMenu.GetIsAction(button) && button.IsEffectivelyVisible))
+        foreach (var button in rows.SelectMany(part => part.GetVisualDescendants()).OfType<Button>().Where(button => BoxMenu.GetIsAction(button) && button.IsEffectivelyVisible))
         {
             var row = button.FindAncestorOfType<FieldRow>()!;
             Assert.True(boxes.Any(box => row.IsVisualAncestorOf(box) && box.ContextFlyout is BoxMenu), $"{Stop(button)} is in no box's menu");

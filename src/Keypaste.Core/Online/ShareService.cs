@@ -610,7 +610,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
 
             if (KeePassPlaceholders.Holds(stored))
             {
-                if (vault.ReadSavedFill(name, stored, out var fill) != SavedRead.Current || fill is null)
+                if (vault.ReadSavedFill(name, shown, stored, out var fill) != SavedRead.Current || fill is null)
                 {
                     return null;
                 }

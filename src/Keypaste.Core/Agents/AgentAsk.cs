@@ -133,6 +133,9 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// </summary>
     public bool? KeyHasValue { get; init; }
 
+    /// <summary>For a save, what a yes does to a database's address, which is written from the field.</summary>
+    public AddressChange Address { get; init; }
+
     /// <summary>When it asked.</summary>
     public DateTimeOffset At { get; init; }
 

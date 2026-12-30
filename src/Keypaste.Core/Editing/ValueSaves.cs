@@ -21,6 +21,9 @@ public sealed record SaveCheck
     /// <summary>Whether saving replaces a value the place already holds.</summary>
     public bool Replaces { get; init; }
 
+    /// <summary>What saving does to a database's address, which is written from the field.</summary>
+    public AddressChange Address { get; init; }
+
     /// <summary>When the holder last changed, where saving replaces a value; null otherwise.</summary>
     internal DateTimeOffset? ChangedAt { get; init; }
 
@@ -29,7 +32,7 @@ public sealed record SaveCheck
 
     /// <summary>Whether two checks describe the same change, so one a person saw still holds.</summary>
     internal bool Matches(SaveCheck other) =>
-        Refusal is null && other.Refusal is null && Creates == other.Creates && Replaces == other.Replaces
+        Refusal is null && other.Refusal is null && Creates == other.Creates && Replaces == other.Replaces && Address == other.Address
         && Holder is { } holder && other.Holder is { } held && holder.Equals(held);
 }
 
@@ -54,6 +57,15 @@ public static class ValueSaves
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(request);
 
+        // A field added to a database puts another address in place of the one it gives, as a field changed there does.
+        var check = CheckField(vault, request, scene);
+        return check is { Refusal: null, Creates: false, Holder: { } holder } && vault.AddressChangedBy(holder, request.Named) is var change and not AddressChange.None
+            ? check with { Replaces = true, Address = change, ChangedAt = vault.ModifiedAt(holder) }
+            : check;
+    }
+
+    private static SaveCheck CheckField(Vault vault, SaveRequest request, EditScene scene)
+    {
         foreach (var edit in Edits(request, _standIn, creates: false).Concat(Edits(request, _standIn, creates: true)))
         {
             if (!edit.TryValidate(out var invalid))

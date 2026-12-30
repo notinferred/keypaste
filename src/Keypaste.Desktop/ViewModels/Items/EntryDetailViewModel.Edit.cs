@@ -321,7 +321,7 @@ internal sealed partial class EntryDetailViewModel
         {
             // Save reserves a name in every casing for new fields. Existing fields keep their exact names.
             var held = Fields.Select(row => row.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var names = Layout.Lead.Concat(Layout.Trail).Where(preset => TemplateChoice.EditOffersEmpty(preset) && !held.Contains(preset.Name)).Select(preset => preset.Name).ToList();
+            var names = Layout.Lead.Concat(Layout.Trail).Where(preset => TemplateChoice.EditOffersEmpty(preset) && !held.Contains(preset.Name) && !(IsDatabase && IsConnectionField(preset.Name))).Select(preset => preset.Name).ToList();
 
             if (!names.SequenceEqual(_emptyTemplateRows.Select(row => row.Name), StringComparer.Ordinal))
             {
@@ -335,10 +335,10 @@ internal sealed partial class EntryDetailViewModel
     private IReadOnlyList<EmptyTemplateRow> _emptyTemplateRows = [];
 
     /// <summary>Whether the username row shows: it holds one, or the item's kind uses one, so Edit can fill it.</summary>
-    internal bool ShowsUsernameRow => HasUsername || AsksFor(NewItemField.Username);
+    internal bool ShowsUsernameRow => ShowsRows && (HasUsername || AsksFor(NewItemField.Username));
 
     /// <summary>Whether the password row shows: it holds one, or the item's kind uses one.</summary>
-    internal bool ShowsPasswordRow => HasPassword || Uses(NewItemField.Password);
+    internal bool ShowsPasswordRow => ShowsRows && (HasPassword || Uses(NewItemField.Password));
 
     /// <summary>Whether the website row shows: it holds one, or the item's kind uses one.</summary>
     internal bool ShowsUrlRow => HasUrl || AsksFor(NewItemField.Url);
@@ -526,6 +526,7 @@ internal sealed partial class EntryDetailViewModel
 
         // Loaded even when empty, so Save knows from the editor alone whether it was changed.
         NewPassword.Load(Reveal() ?? string.Empty);
+        OpenDatabaseEdit();
 
         foreach (var shown in Fields.Where(row => !row.IsReadOnly))
         {

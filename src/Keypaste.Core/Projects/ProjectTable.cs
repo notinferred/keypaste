@@ -177,7 +177,7 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
             { IsFile: true } => PlaceholderFill.Refused(FieldRelease.Refusal(FieldType.File)),
             // A KeePass placeholder that is no link says what every other copy of one says.
             var member when member.Entry.References.GetValueOrDefault(member.Field) is { } followed =>
-                followed.Problem == ReferenceProblem.NotFollowed && KeePassPlaceholders.Fill(member.Value, () => member.Entry.Placeholders) is { Refusal: not null } unfilled
+                followed.Problem == ReferenceProblem.NotFollowed && KeePassPlaceholders.Fill(member.Value, () => member.Entry.Placeholders, field: member.Field) is { Refusal: not null } unfilled
                     ? unfilled
                     : EnvResolution.Through(followed, now),
             var member => EnvResolution.Own(member.Entry.TypeOf(member.Field), member.Field, member.Value, () => member.Entry.Placeholders, now, forEnvironment: false),

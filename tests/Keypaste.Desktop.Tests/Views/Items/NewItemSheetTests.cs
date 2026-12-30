@@ -171,7 +171,7 @@ public sealed class NewItemSheetTests
     });
 
     [Fact]
-    public Task A_new_database_is_the_lists_chosen_row_and_names_its_variable_in_the_monospace() => HeadlessSession.On(() =>
+    public Task A_new_database_is_the_lists_chosen_row() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-new-item-row-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -183,13 +183,9 @@ public sealed class NewItemSheetTests
         var list = shell.Named<ListBox>("Rows");
         var chosen = Assert.Single(list.GetVisualDescendants().OfType<ListBoxItem>(), row => row.IsSelected);
         Assert.IsType<NewItemRow>(chosen.DataContext);
-        Assert.Null(shell.Named<Border>("NewItemDialog").Background);
-
-        var variable = shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(row => row.Label == "DATABASE_URL" && row.IsEffectivelyVisible);
-        Assert.Contains("mono-label", variable.Classes);
-        Assert.All(
-            shell.Window.GetVisualDescendants().OfType<FieldRow>().Where(row => row.Label == "Host" && row.IsEffectivelyVisible),
-            row => Assert.DoesNotContain("mono-label", row.Classes));
+        // A database's boxes stand on a darker ground, for the words under them.
+        var pane = shell.Named<Border>("NewItemDialog");
+        Assert.Equal(pane.FindResource(pane.ActualThemeVariant, "KpDatabaseGround"), pane.Background);
 
         items.CancelAddCommand.Execute(null);
         shell.Settle();
@@ -222,43 +218,40 @@ public sealed class NewItemSheetTests
         Assert.Equal(Application.Current!.FindResource(row.ActualThemeVariant, "KpEditLine"), surface.BoxShadow);
     });
 
-    /// <summary>A database's connection string is a borderless masked row like the rest, still filling the rows under it when one is pasted.</summary>
+    /// <summary>New asks for the database first; its form has only that engine's rows, 56 apart, and a message under one moves none; a refused port takes the keyboard.</summary>
     [Fact]
-    public Task A_databases_connection_string_is_a_borderless_row_that_fills_the_rest() => HeadlessSession.On(async () =>
+    public Task A_new_databases_rows_follow_its_engine_and_a_message_moves_none() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-new-item-connection-");
+        using var shell = new RenderedShell("keypaste-new-item-database-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         items.BeginAddOfKindCommand.Press(ItemTemplate.Database);
-        RenderedShell.Drain();
+        shell.Settle();
+        Assert.False(shell.Named<Button>("CreateItem").IsEffectivelyVisible);
+        var choice = shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("db-choice") && Avalonia.Automation.AutomationProperties.GetName(button) == "MongoDB");
+        Assert.True(shell.Window.GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("db-choice")).IsFocused);
+        choice.Command!.Execute(choice.CommandParameter);
+        shell.Settle();
+        Assert.True(shell.Named<TextBox>("NewItemTitle").IsFocused);
 
-        var connection = shell.Named<MaskedInput>("NewItemConnectionString");
-        Assert.Contains("bare", connection.Classes);
-        AssertBorderless(connection);
-        Assert.Contains("item-field", connection.FindAncestorOfType<FieldRow>()!.Classes);
+        string[] Labels() => [.. shell.Window.GetVisualDescendants().OfType<FieldRow>().Where(row => row.Classes.Contains("db") && row.IsEffectivelyVisible).Select(row => row.Label!)];
+        Assert.Equal(["Engine", "Connect by", "Host", "Port", "User", "Password", "Database", "SSL"], Labels());
 
-        shell.Clipboard.Plant("postgres://app:pw@db.example.com:5432/shop");
-        await items.NewItem!.ConnectionString.Paste();
-        RenderedShell.Drain();
-        Assert.Equal("db.example.com", shell.Named<TextBox>("NewItemHost").Text);
-        Assert.Contains("bare", shell.Named<TextBox>("NewItemHost").Classes);
-    });
+        var form = items.NewItem!;
+        form.Title = "catalog";
+        form.Database!.EngineChoice = "PostgreSQL";
+        form.Database.Host = "db.internal";
+        form.Database.Port = "54a2";
+        shell.Settle();
+        double[] Tops() => [.. shell.Window.GetVisualDescendants().OfType<FieldRow>().Where(row => row.Classes.Contains("db") && row.IsEffectivelyVisible).Select(row => row.TranslatePoint(default, shell.Window)!.Value.Y)];
+        var before = Tops();
+        Assert.All(before.Zip(before.Skip(1)), pair => Assert.Equal(56, pair.Second - pair.First, 0.5));
 
-    /// <summary>The DATABASE_URL a new database builds says in words that it is built from the fields above (A18), never its KeePass placeholders.</summary>
-    [Fact]
-    public Task A_databases_url_preview_names_the_fields_it_is_built_from_in_words() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-new-item-url-preview-");
-        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        items.BeginAddOfKindCommand.Press(ItemTemplate.Database);
-        RenderedShell.Drain();
-        items.NewItem!.Engine = Core.DatabaseEngines.All[0];
-        items.NewItem.Username = "app";
-        RenderedShell.Drain();
+        items.ConfirmAddCommand.Press();
+        shell.Settle();
 
-        var row = shell.Named<ItemsControl>("NewItemTrailFields").GetVisualDescendants().OfType<FieldRow>().Single(field => field.Label == Core.DatabaseEngines.UrlField);
-        var words = row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible && text.Classes.Contains("built")).ToList();
-        Assert.Equal([Strings.BuiltFromTheFields], words.Select(text => text.Text));
-        Assert.DoesNotContain(row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible), text => text.Text?.Contains('{', StringComparison.Ordinal) == true);
+        Assert.Equal(before, Tops());
+        Assert.True(shell.Named<TextBox>("DatabasePort").IsFocused);
+        Assert.Equal("A port is a number from 1 to 65535.", shell.Named<TextBlock>("DatabasePortProblem").Text);
     });
 
     /// <summary>An input in New item is typed borderless in its row, as a field edited in place is: no box or fill round it, only its row's placeholder.</summary>

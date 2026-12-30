@@ -84,6 +84,8 @@ internal sealed partial class NewItemSheet : UserControl
         if (_form is not null)
         {
             _form.Refused -= FocusRefused;
+            _form.DatabaseRefused -= FocusDatabase;
+            _form.PropertyChanged -= OnFormChanged;
         }
 
         _form = _entries?.NewItem;
@@ -91,8 +93,21 @@ internal sealed partial class NewItemSheet : UserControl
         if (_form is not null)
         {
             _form.Refused += FocusRefused;
+            _form.DatabaseRefused += FocusDatabase;
+            _form.PropertyChanged += OnFormChanged;
         }
     }
+
+    // The title comes once the database is chosen, whose list held the keyboard.
+    private void OnFormChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(NewItemViewModel.CanSave))
+        {
+            Dispatcher.UIThread.Post(FocusTitle, DispatcherPriority.Loaded);
+        }
+    }
+
+    private void FocusDatabase(Core.DatabaseProblem problem) => Dispatcher.UIThread.Post(() => this.FindControl<DatabaseFormView>("NewItemDatabase")?.Focus(problem));
 
     // What Save refused takes the keyboard, once the form takes typing again and its row is drawn.
     private void FocusRefused(NewItemPart part, NewItemCustomField? field) =>
@@ -142,6 +157,13 @@ internal sealed partial class NewItemSheet : UserControl
 
     private void FocusTitle()
     {
+        if (_form is { CanSave: false })
+        {
+            // The list is made once the form is laid out.
+            Dispatcher.UIThread.Post(() => this.FindControl<DatabaseFormView>("NewItemDatabase")?.FocusChoices(), DispatcherPriority.Background);
+            return;
+        }
+
         if (this.FindControl<TextBox>("NewItemTitle") is { IsEffectivelyVisible: true } title)
         {
             title.Focus(NavigationMethod.Tab);

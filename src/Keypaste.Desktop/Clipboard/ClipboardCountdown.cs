@@ -189,6 +189,9 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
 
     internal RelayCommand ClearNowCommand { get; }
 
+    /// <summary>How long a copied secret stays, as Settings has it.</summary>
+    internal TimeSpan ClearsAfter => _clearsAfter();
+
     /// <summary>Copies a secret and starts the countdown.</summary>
     /// <param name="secret">The value. Never stored on this object.</param>
     /// <param name="label">What it was — "Password", "STRIPE_KEY". Never a value.</param>

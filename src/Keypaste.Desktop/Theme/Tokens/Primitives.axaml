@@ -11,6 +11,7 @@
   <Color x:Key="KpNight29">#03060C</Color>
   <Color x:Key="KpNight33A92">#EB04070D</Color>
   <Color x:Key="KpNight43A38">#61050911</Color>
+  <Color x:Key="KpNight43A75">#BF050911</Color>
   <Color x:Key="KpNight47A80">#CC060A12</Color>
   <Color x:Key="KpNight55">#070C15</Color>
   <Color x:Key="KpNight73">#0A101B</Color>

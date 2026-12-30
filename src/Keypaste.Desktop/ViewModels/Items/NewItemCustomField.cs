@@ -19,8 +19,6 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
 
     private readonly bool _presetProtected;
 
-    private readonly string _presetExample = string.Empty;
-
     private bool _typeChosen;
 
     // Whether a value is moving to its type's input, which is no typing of its own.
@@ -40,35 +38,15 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
         Name = presetName;
         Revealed = new SecretFieldReveal(Secret);
         RemoveCommand = new RelayCommand(() => _remove(this));
-        PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(Value))
-            {
-                ValueChanged?.Invoke();
-            }
-        };
-        Secret.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(SecretField.MaskedLength))
-            {
-                ValueChanged?.Invoke();
-            }
-        };
     }
 
-    /// <summary>A row for a template's own field, where its template draws it.</summary>
-    internal NewItemCustomField(PresetField preset, bool trails, Action<NewItemCustomField> remove, ClipboardCountdown clipboard, ShownSecrets secrets, Action<NewItemCustomField, IReadOnlyList<PastedLine>> addPasted)
+    /// <summary>A row for a template's own field.</summary>
+    internal NewItemCustomField(PresetField preset, Action<NewItemCustomField> remove, ClipboardCountdown clipboard, ShownSecrets secrets, Action<NewItemCustomField, IReadOnlyList<PastedLine>> addPasted)
         : this(preset.IsProtected, remove, clipboard, secrets, addPasted, preset.Name)
     {
-        _presetExample = preset.Example;
         Example = preset.Example;
         IsMultiline = preset.IsMultiline;
-        IsBuilt = preset.IsBuilt;
-        Trails = trails;
     }
-
-    /// <summary>Raised when its value changes, typed as text or masked.</summary>
-    internal event Action? ValueChanged;
 
     /// <summary>Whether a change of kind brought it from the kind before, whose own field it was.</summary>
     internal bool IsCarried { get; init; }
@@ -105,8 +83,8 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
         }
     }
 
-    /// <summary>Whether it holds a value typed or pasted, not one built from the other fields.</summary>
-    internal bool IsFilled => HasValue;
+    /// <summary>Whether it holds a value.</summary>
+    internal bool IsFilled => Secret.HasValue || Value.Length > 0;
 
     /// <summary>Whether it is protected once saved: a template's as its template says, a named one as its type says.</summary>
     internal bool IsProtected => IsPreset ? _presetProtected : FieldWrite.ProtectsNew(Type);
@@ -175,12 +153,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     }
 
     /// <summary>What its empty input shows as an example, or empty for none.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ValuePlaceholder))]
-    internal partial string Example { get; private set; } = string.Empty;
-
-    /// <summary>Shows <paramref name="example"/> in its empty input, or its template's own when that is empty or null.</summary>
-    internal void ShowExample(string? example) => Example = example is { Length: > 0 } ? example : _presetExample;
+    internal string Example { get; } = string.Empty;
 
     /// <summary>What its empty input says: its template's example, or what to do in a field the person adds.</summary>
     internal string ValuePlaceholder => IsPreset ? Example : Resources.Strings.PasteOrTypeTheValue;
@@ -188,17 +161,11 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     /// <summary>Whether its input takes lines.</summary>
     internal bool IsMultiline { get; }
 
-    /// <summary>Whether its value is built from the form's other fields, as a database's URL is, and shown rather than typed.</summary>
-    internal bool IsBuilt { get; }
-
-    /// <summary>Whether its row is drawn under the password rather than above the username.</summary>
-    internal bool Trails { get; }
-
     /// <summary>Whether its input is a plain text box: a plain field whose value is typed as text, or a Note.</summary>
-    internal bool TakesText => !TypesMasked && !IsBuilt && !TakesDate && !TakesCheckbox;
+    internal bool TakesText => !TypesMasked && !TakesDate && !TakesCheckbox;
 
     /// <summary>Whether its input is masked: a protected field other than a Note, whose value is typed.</summary>
-    internal bool TakesSecret => TypesMasked && !IsBuilt;
+    internal bool TakesSecret => TypesMasked;
 
     /// <summary>Whether its value wraps to its lines, so its name sits level with the first.</summary>
     internal bool HasLines => TakesText || TakesSecret;
@@ -220,10 +187,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     internal bool IsPreset => _presetName.Length > 0;
 
     /// <summary>Whether it is still as it started, a template's field or an added row left empty, which Save leaves out.</summary>
-    internal bool IsUntouched => Name.Trim() == _presetName && !HasValue;
-
-    // A built value is the form's, not typed, so it never makes its row touched.
-    private bool HasValue => !IsBuilt && (Secret.HasValue || Value.Length > 0);
+    internal bool IsUntouched => Name.Trim() == _presetName && !IsFilled;
 
     /// <summary>The value Save writes, from the input its type is typed in.</summary>
     internal string ComposeValue() => Secret.HasValue ? Secret.Compose() : Value;
@@ -236,19 +200,6 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Date), nameof(IsChecked))]
     internal partial string Value { get; set; } = string.Empty;
-
-    /// <summary>Fills its value as a pasted connection string or server does, masked when it is typed masked.</summary>
-    internal void Fill(string value)
-    {
-        if (TypesMasked)
-        {
-            Secret.Replace(value);
-        }
-        else
-        {
-            Value = value;
-        }
-    }
 
     internal SecretField Secret { get; }
 
@@ -286,7 +237,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
 
     internal RelayCommand RemoveCommand { get; }
 
-    internal bool HoldsDraft => Name.Trim() != _presetName || (!IsBuilt && ((Secret.HasValue && !Secret.IsGenerated) || Value.Length > 0));
+    internal bool HoldsDraft => Name.Trim() != _presetName || (Secret.HasValue && !Secret.IsGenerated) || Value.Length > 0;
 
     partial void OnNameChanged(string value)
     {

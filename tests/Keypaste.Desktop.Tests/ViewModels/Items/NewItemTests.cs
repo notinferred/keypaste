@@ -113,7 +113,6 @@ public sealed class NewItemTests : IDisposable
     {
         var form = NewItemForm.Open(_entries, "box", ItemTemplate.Server);
 
-        Assert.Equal("server.example.com", form.HostExample);
         Assert.Equal([(NewItemViewModel.PortField, "22")], form.PresetCustomFields.Select(field => (field.Name, field.Example)));
         Assert.False(form.ShowsOneTimeCode);
 
@@ -131,73 +130,98 @@ public sealed class NewItemTests : IDisposable
     }
 
     /// <summary>
-    /// A database is its engine, host, user and password and a DATABASE_URL of placeholders built from them, which fills in
-    /// wherever it leaves keypaste; its generated password is letters and digits alone, since a placeholder fills in unencoded.
+    /// A new database asks for its engine first, then shows that engine's rows and the address they write as they are typed, its secrets masked;
+    /// its generated password is letters and digits alone, which KeePassXC's unencoded filling takes too.
     /// </summary>
     [Fact]
-    public void A_database_is_its_engine_host_user_password_and_a_url_built_from_them()
+    public void A_database_is_its_engine_first_then_the_rows_that_write_its_address()
     {
         var form = NewItemForm.Open(_entries, "billing db", ItemTemplate.Database);
+        var database = form.Database!;
 
-        Assert.True(form.ShowsEngine);
-        Assert.Equal("PostgreSQL", form.Engine?.Name);
-        Assert.False(form.ShowsOneTimeCode);
-        Assert.Equal([NewItemViewModel.PortField, NewItemViewModel.DatabaseField], form.PresetCustomFields.Select(field => field.Name));
-        Assert.Equal([DatabaseEngines.SslModeField, DatabaseEngines.UrlField], form.TrailCustomFields.Select(field => field.Name));
+        Assert.False(database.HasEngine || form.CanSave);
+        Assert.Equal(["PostgreSQL", "MySQL", "MariaDB", "SQL Server", "MongoDB", "Redis", "Another database"], DatabaseForm.EngineChoices);
+        Assert.False(form.ShowsOneTimeCode || form.ShowsUsernameRow || form.ShowsPasswordRow || form.ShowsHost);
+        Assert.Empty(form.CustomFields);
+        _entries.ConfirmAddCommand.Press();
+        Assert.NotNull(_entries.NewItem);
 
-        form.OpenGeneratorCommand.Execute(null);
-
+        database.ChooseEngineCommand.Execute("MySQL");
+        Assert.True(form.CanSave);
+        Assert.False(database.IsChanged);
+        Assert.Equal("Empty means 3306.", database.PortBeside);
+        Assert.Equal("Appears once there is a host.", database.AddressShown);
+        database.OpenGeneratorCommand.Execute(null);
         form.Generators.Shown!.UseCommand.Press();
-        form.Host = "db.acme.internal";
-        form.Username = "app_rw";
-        form.PresetCustomFields.Single(field => field.Name == NewItemViewModel.DatabaseField).Value = "billing";
-        form.Engine = DatabaseEngines.Named("MySQL");
+        database.Host = "db.acme.internal";
+        database.Username = "app_rw";
+        database.DatabaseName = "billing";
+        Assert.Equal($"mysql://app_rw:{DatabaseForm.Mask}@db.acme.internal/billing", database.AddressShown);
+        Assert.NotNull(form.UnsavedDraft);
 
-        Assert.Equal("3306", form.PresetCustomFields.Single(field => field.Name == NewItemViewModel.PortField).Example);
-        Assert.Equal("mysql://{USERNAME}:{PASSWORD}@{S:Host}/{S:Database}", form.TrailCustomFields.Single(field => field.IsBuilt).Value);
-
-        form.Engine = DatabaseEngines.Named("PostgreSQL");
-        form.PresetCustomFields.Single(field => field.Name == NewItemViewModel.PortField).Value = "5432";
+        database.EngineChoice = "PostgreSQL";
+        database.Port = "6432";
         _entries.ConfirmAddCommand.Press();
 
-        var item = Reopened(new EntryName(string.Empty, "billing db"));
+        var name = new EntryName(string.Empty, "billing db");
+        var item = Reopened(name);
         Assert.Equal(PasswordGenerator.DefaultLength, item.Entry.Password.Length);
         Assert.True(item.Entry.Password.All(char.IsAsciiLetterOrDigit), "a database's generated password is URL-safe");
         Assert.Equal("PostgreSQL", item.Read(DatabaseEngines.EngineField));
-        Assert.DoesNotContain(item.Fields, field => field.Name == NewItemViewModel.AccessField);
         Assert.Equal("postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}", item.Read(DatabaseEngines.UrlField));
         Assert.Contains(new EntryField(DatabaseEngines.UrlField, true, false), item.Fields);
-        Assert.DoesNotContain(item.Fields, field => field.Name == NewItemViewModel.ConnectionStringField);
-        Assert.Equal(
-            $"postgresql://app_rw:{item.Entry.Password}@db.acme.internal:5432/billing",
-            _session.Unlocked!.FillPlaceholders(new EntryName(string.Empty, "billing db"), item.Read(DatabaseEngines.UrlField))!.Value);
+        Assert.True(_session.Unlocked!.AddressFollowsFields(name));
+        Assert.Equal($"postgresql://app_rw:{item.Entry.Password}@db.acme.internal:6432/billing", _session.Unlocked!.FillField(name, DatabaseEngines.UrlField)!.Value);
 
         // What its user may do is written in the saved item's Edit.
         var saved = _entries.Detail!;
         saved.EditCommand.Press();
-        var access = saved.EditedTrailFields.Single(row => row.Name == NewItemViewModel.AccessField);
-        Type(access.Value, "read/write on billing");
+        Type(saved.EditedTrailFields.Single(row => row.Name == NewItemViewModel.AccessField).Value, "read/write on billing");
         saved.SaveCommand.Press();
-        Assert.Equal("read/write on billing", Reopened(new EntryName(string.Empty, "billing db")).Read(NewItemViewModel.AccessField));
+        Assert.Equal("read/write on billing", Reopened(name).Read(NewItemViewModel.AccessField));
     }
 
     [Fact]
-    public void A_database_url_is_written_only_with_a_host()
+    public void A_database_url_is_written_only_with_a_host_and_a_known_engine()
     {
         var form = NewItemForm.Open(_entries, "no host", ItemTemplate.Database);
+        form.Database!.EngineChoice = "PostgreSQL";
         _entries.ConfirmAddCommand.Press();
         Assert.DoesNotContain(Reopened(new EntryName(string.Empty, "no host")).Fields, field => field.Name == DatabaseEngines.UrlField);
 
-        form = NewItemForm.Open(_entries, "with host", ItemTemplate.Database);
-        form.Host = "db.acme.internal";
+        form = NewItemForm.Open(_entries, "ledger", ItemTemplate.Database);
+        form.Database!.EngineChoice = "Another database";
+        form.Database.OtherEngine = "CockroachDB";
+        form.Database.Host = "ledger.internal";
+        Assert.Equal(Resources.Strings.EngineNotKnown, form.Database.EngineNote);
         _entries.ConfirmAddCommand.Press();
-        Assert.Contains(Reopened(new EntryName(string.Empty, "with host")).Fields, field => field.Name == DatabaseEngines.UrlField);
+        var ledger = Reopened(new EntryName(string.Empty, "ledger"));
+        Assert.Equal("CockroachDB", ledger.Read(DatabaseEngines.EngineField));
+        Assert.DoesNotContain(ledger.Fields, field => field.Name == DatabaseEngines.UrlField);
+    }
 
-        // One not wanted is deleted from the saved item.
-        var saved = _entries.Detail!;
-        saved.BeginRemoveField(saved.Fields.Single(field => field.Name == DatabaseEngines.UrlField));
-        saved.ConfirmRemoveFieldCommand.Press();
-        Assert.DoesNotContain(Reopened(new EntryName(string.Empty, "with host")).Fields, field => field.Name == DatabaseEngines.UrlField);
+    /// <summary>A wrong port or host says so at its row once its box is left, and Save writes nothing and goes to it.</summary>
+    [Theory]
+    [InlineData("db.internal", "54a2", DatabaseProblem.Port, "A port is a number from 1 to 65535.")]
+    [InlineData("db.internal:5433/newsletter", "", DatabaseProblem.Host, "Only the server's name goes here. Put 5433 in Port and newsletter in Database.")]
+    [InlineData("postgres://app:hunter2@db.internal/x", "", DatabaseProblem.Host, "This is a whole address. Press Paste address above to fill every field from it.")]
+    [InlineData("app:hunter2@db.internal", "", DatabaseProblem.Host, "Only the server's name goes here.")]
+    public void A_wrong_host_or_port_says_so_at_its_row_and_refuses_the_save(string host, string port, DatabaseProblem problem, string says)
+    {
+        var form = NewItemForm.Open(_entries, "db", ItemTemplate.Database);
+        var database = form.Database!;
+        database.EngineChoice = "PostgreSQL";
+        database.Host = host;
+        database.Port = port;
+        Assert.False(database.HasHostProblem || database.HasPortProblem);
+        DatabaseProblem? refused = null;
+        form.DatabaseRefused += wrong => refused = wrong;
+
+        _entries.ConfirmAddCommand.Press();
+
+        Assert.Equal(problem, refused);
+        Assert.Equal(says, problem == DatabaseProblem.Port ? database.PortProblem : database.HostProblem);
+        Assert.Null(_session.Unlocked!.Find(new EntryName(string.Empty, "db")));
     }
 
     [Fact]
@@ -231,100 +255,277 @@ public sealed class NewItemTests : IDisposable
         Assert.All(presets, held => Assert.Equal(!KnownPlainFields.IsPlain(held.Preset.Name, isProtected: false, held.Kind), held.Preset.IsProtected));
     }
 
-    /// <summary>A pasted string fills the fields, the engine from its scheme and the SSL mode from its options, and is kept whole too, as a Secret, masked in the form.</summary>
+    /// <summary>A pasted address fills every row, the engine too, and isn't kept beside them, since the address the rows write says the same.</summary>
     [Fact]
-    public async Task A_pasted_connection_string_fills_a_database_and_is_kept_whole_as_a_secret()
+    public async Task A_pasted_address_fills_every_row_and_is_not_kept_beside_them()
     {
-        const string pasted = "postgres://app:s3cret@db.example.com:5432/billing?sslmode=require&connect_timeout=10";
         var form = NewItemForm.Open(_entries, "billing db", ItemTemplate.Database);
-        form.Engine = DatabaseEngines.Named("Redis");
-        Assert.True(form.ShowsConnectionString);
 
-        _clipboard.Plant(pasted);
-        await form.ConnectionString.Paste();
+        await Paste(form, "postgres://app:s%2F3cret@db.example.com:5432/billing?sslmode=require&sslrootcert=/etc/ca.pem&connect_timeout=10");
 
-        Assert.Null(form.ConnectionStringNote);
-        Assert.True(form.ConnectionString.HasValue);
-        Assert.Equal(pasted.Length, form.ConnectionString.MaskedLength);
+        var database = form.Database!;
+        Assert.Equal(("PostgreSQL", "db.example.com", "5432", "app", "billing", "Always", "/etc/ca.pem"), (database.EngineChoice, database.Host, database.Port, database.Username, database.DatabaseName, database.Ssl!.Label, database.ServerCertificate));
+        Assert.True(form.Password.Holds("s/3cret") && database.Options.Holds("connect_timeout=10"));
+        Assert.Equal("Filled host, port, user, password, database and SSL. 1 setting without a row of its own is under Advanced.", database.PasteNote);
+        Assert.Equal("Server's certificate, 1 other option", database.AdvancedHolds);
+        Assert.Equal($"postgresql://app:{DatabaseForm.Mask}@db.example.com:5432/billing?sslmode=require&sslrootcert=/etc/ca.pem&{DatabaseForm.Mask}", database.AddressShown);
         Assert.NotNull(form.UnsavedDraft);
-        Assert.Equal(("db.example.com", "app", "PostgreSQL"), (form.Host, form.Username, form.Engine?.Name));
-        Assert.Equal(
-            [(NewItemViewModel.PortField, "5432"), (NewItemViewModel.DatabaseField, "billing"), (DatabaseEngines.SslModeField, "require"), (NewItemViewModel.OptionsField, "connect_timeout=10")],
-            form.CustomFields.Where(field => !field.IsBuilt && field.ComposeValue().Length > 0).Select(field => (field.Name, field.ComposeValue())));
-        Assert.True(form.CustomFields.Single(field => field.Name == NewItemViewModel.OptionsField).TakesSecret);
         _entries.ConfirmAddCommand.Press();
 
-        var item = Reopened(new EntryName(string.Empty, "billing db"));
-        Assert.Equal(("app", "s3cret"), (item.Entry.Username, item.Entry.Password));
-        Assert.Equal("db.example.com", item.Read(NewItemViewModel.HostField));
-        Assert.Equal("5432", item.Read(NewItemViewModel.PortField));
-        Assert.Equal("billing", item.Read(NewItemViewModel.DatabaseField));
-        Assert.Equal("require", item.Read(DatabaseEngines.SslModeField));
-        Assert.Equal("connect_timeout=10", item.Read(NewItemViewModel.OptionsField));
+        var name = new EntryName(string.Empty, "billing db");
+        var item = Reopened(name);
+        Assert.Equal(("app", "s/3cret", "require"), (item.Entry.Username, item.Entry.Password, item.Read(DatabaseEngines.SslModeField)));
         Assert.Contains(new EntryField(NewItemViewModel.OptionsField, true, false), item.Fields);
-        Assert.Equal("postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}?sslmode={S:SSL mode}&connect_timeout=10", item.Read(DatabaseEngines.UrlField));
-        Assert.Equal(pasted, item.Read(NewItemViewModel.ConnectionStringField));
-        var kept = Assert.Single(_session.Unlocked!.Fields(new EntryName(string.Empty, "billing db"))!, field => field.Name == NewItemViewModel.ConnectionStringField);
-        Assert.Equal((FieldType.Secret, false, true), (kept.Type, kept.IsTypeGuessed, kept.IsProtected));
+        Assert.DoesNotContain(item.Fields, field => field.Name == NewItemViewModel.ConnectionStringField);
+        Assert.Equal("postgresql://app:s%2F3cret@db.example.com:5432/billing?sslmode=require&sslrootcert=/etc/ca.pem&connect_timeout=10", _session.Unlocked!.FillField(name, DatabaseEngines.UrlField)!.Value);
     }
 
-    /// <summary>Redis says TLS by its scheme alone, so a URL that lost it would send the password in the clear.</summary>
-    [Theory]
-    [InlineData("rediss://default:s3cret@cache.example.com:6380/0", "rediss")]
-    [InlineData("REDISS://:s3cret@cache.example.com:6380", "rediss")]
-    [InlineData("redis://default:s3cret@cache.example.com:6379/0", "redis")]
-    public async Task A_pasted_Redis_address_keeps_whether_it_is_encrypted(string pasted, string scheme)
-    {
-        var form = NewItemForm.Open(_entries, "cache", ItemTemplate.Database);
-        _clipboard.Plant(pasted);
-        await form.ConnectionString.Paste();
-        Assert.Equal("Redis", form.Engine?.Name);
-        _entries.ConfirmAddCommand.Press();
-
-        var name = new EntryName(string.Empty, "cache");
-        Assert.StartsWith($"{scheme}://", Reopened(name).Read(DatabaseEngines.UrlField), StringComparison.Ordinal);
-        Assert.StartsWith($"{scheme}://", _session.Unlocked!.FillPlaceholders(name, Reopened(name).Read(DatabaseEngines.UrlField))!.Value, StringComparison.Ordinal);
-
-        // Another user of the server connects as this one does.
-        _entries.Selected = _entries.Rows.Single(row => row.Title == "cache");
-        _entries.Detail!.AddUserCommand.Press();
-        var another = _entries.NewItem!;
-        another.Title = "cache reader";
-        another.Username = "reader";
-        _entries.ConfirmAddCommand.Press();
-        Assert.StartsWith($"{scheme}://", Reopened(new EntryName(string.Empty, "cache reader")).Read(DatabaseEngines.UrlField), StringComparison.Ordinal);
-    }
-
+    /// <summary>A second address never keeps the user or password of the first, and Undo paste puts every row back until the next change.</summary>
     [Fact]
-    public async Task A_connection_string_keypaste_cannot_read_fills_nothing_says_so_and_is_kept_as_pasted()
+    public async Task A_second_paste_keeps_nothing_of_the_first_and_Undo_puts_it_back()
     {
-        const string pasted = "not a connection string at all";
+        var form = NewItemForm.Open(_entries, "db", ItemTemplate.Database);
+        var database = form.Database!;
+        await Paste(form, "postgresql://app:first-pw@db.internal:5433/newsletter?sslmode=require&connect_timeout=10");
+
+        await Paste(form, "mysql://shop.internal/shop");
+
+        Assert.Equal(("MySQL", "shop.internal", string.Empty, string.Empty, false, false), (database.EngineChoice, database.Host, database.Port, form.Username, form.Password.HasValue, database.Options.HasValue));
+        Assert.Equal("Filled host and database. This address has no user or password, so the earlier ones are gone.", database.PasteNote);
+
+        Assert.True(database.UndoPasteCommand.CanExecute(null));
+        database.UndoPasteCommand.Execute(null);
+
+        Assert.Equal(("PostgreSQL", "db.internal", "5433", "app", "newsletter", "Always"), (database.EngineChoice, database.Host, database.Port, form.Username, database.DatabaseName, database.Ssl!.Label));
+        Assert.True(form.Password.Holds("first-pw") && database.Options.Holds("connect_timeout=10"));
+        Assert.False(database.UndoPasteCommand.CanExecute(null));
+
+        await Paste(form, "mysql://shop.internal/shop");
+        database.Port = "3307";
+        Assert.False(database.UndoPasteCommand.CanExecute(null));
+    }
+
+    /// <summary>An address the rows can't write is kept exactly, leads, and says why without its secrets; Write it from the fields drops what has no row.</summary>
+    [Fact]
+    public async Task An_address_with_a_part_that_has_no_row_is_kept_as_pasted()
+    {
+        const string tunnel = "postgresql+ssh://deploy:hop-pw@bastion.internal/app:Tq7v@db.internal/newsletter";
+        var form = NewItemForm.Open(_entries, "db", ItemTemplate.Database);
+        await Paste(form, tunnel);
+        var database = form.Database!;
+
+        Assert.True(database.IsKept);
+        Assert.Equal("It goes through an SSH server, deploy@bastion.internal, which has no row here, so it is kept as pasted.", database.PasteNote);
+        Assert.Equal($"postgresql+ssh://deploy@bastion.internal/app:{DatabaseForm.Mask}@db.internal/newsletter", database.AddressShown);
+        Assert.Equal(("db.internal", "app"), (database.Host, database.Username));
+        _entries.ConfirmAddCommand.Press();
+
+        var name = new EntryName(string.Empty, "db");
+        Assert.Equal(tunnel, Reopened(name).Read(DatabaseEngines.UrlField));
+        Assert.False(_session.Unlocked!.AddressFollowsFields(name));
+        Assert.Equal(tunnel, _session.Unlocked!.FillPlaceholders(name, tunnel)!.Value);
+
+        var saved = _entries.Detail!;
+        saved.EditCommand.Press();
+        saved.DatabaseEdit!.WriteFromFieldsCommand.Execute(null);
+        saved.SaveCommand.Press();
+        Assert.True(_session.Unlocked!.AddressFollowsFields(name));
+        Assert.Equal("postgresql://app:Tq7v@db.internal/newsletter", DatabaseItem.Read(_session.Unlocked!, name)!.Address);
+    }
+
+    /// <summary>No change of engine or of how MongoDB is reached turns encryption off, whichever choice was made before.</summary>
+    [Fact]
+    public void A_changed_engine_never_turns_encryption_off()
+    {
+        foreach (var before in DatabaseEngines.All)
+        {
+            foreach (var after in DatabaseEngines.All)
+            {
+                foreach (var choice in before.SslChoices.Where(choice => choice.Does >= DatabaseSsl.Always || (before.IsCluster && choice.Does == DatabaseSsl.Unset)))
+                {
+                    var form = NewItemForm.Open(_entries, template: ItemTemplate.Database).Database!;
+                    form.EngineChoice = before.IsCluster ? "MongoDB" : before.Name;
+                    form.ConnectBy = before.IsCluster ? "Cluster name" : "Host and port";
+                    form.Ssl = form.SslRows.First(row => row.Choice == choice);
+
+                    form.EngineChoice = after.IsCluster ? "MongoDB" : after.Name;
+                    form.ConnectBy = after.IsCluster ? "Cluster name" : "Host and port";
+
+                    Assert.True(form.Ssl!.Choice!.Does >= DatabaseSsl.Always || (after.IsCluster && form.Ssl.Choice.Does == DatabaseSsl.Unset), $"{before.Name} {choice.Does} to {after.Name} {form.Ssl.Choice.Does}");
+                    _entries.CancelAddCommand.Press();
+                }
+            }
+        }
+    }
+
+    /// <summary>An address that can't be read is kept and said to be, with no row filled and none of it shown.</summary>
+    [Fact]
+    public async Task An_address_that_cant_be_read_is_kept_and_fills_no_row()
+    {
+        const string address = "postgresql://app:5ecr?t@db.internal/app";
+        var form = NewItemForm.Open(_entries, "db", ItemTemplate.Database);
+        await Paste(form, address);
+        var database = form.Database!;
+
+        Assert.True(database.IsKept);
+        Assert.Equal((string.Empty, string.Empty, string.Empty, string.Empty, false, DatabaseForm.Mask), (database.Host, database.Port, database.Username, database.DatabaseName, form.Password.HasValue, database.AddressShown));
+        Assert.Equal("keypaste can't tell this address's parts apart, so it is kept as pasted and shown nowhere. A ?, @ or : in a password must be encoded.", database.PasteNote);
+        _entries.ConfirmAddCommand.Press();
+
+        var name = new EntryName(string.Empty, "db");
+        Assert.Equal(address, _session.Unlocked!.ReadField(name, DatabaseEngines.UrlField));
+        Assert.Equal([DatabaseEngines.UrlField, DatabaseEngines.EngineField], _session.Unlocked!.Fields(name)!.Select(field => field.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(DatabaseForm.Mask, _entries.Detail!.AddressShown);
+    }
+
+    /// <summary>An open edit holds no other option in the clear, and typing in a row takes no copy of the password, which here is far larger than all else a key press makes.</summary>
+    [Fact]
+    public async Task Typing_in_a_row_reads_no_password()
+    {
+        const int long_ = 1_000_000;
+        var form = NewItemForm.Open(_entries, "db", ItemTemplate.Database);
+        await Paste(form, "postgresql://app:s3cret@db/orders?sslpassword=0pt-secret");
+        _entries.ConfirmAddCommand.Press();
+        var detail = _entries.Detail!;
+        detail.EditCommand.Press();
+        var edit = detail.DatabaseEdit!;
+        detail.NewPassword.Replace(new string('x', long_));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        edit.Host = "db2";
+        edit.Port = "5433";
+        _ = (edit.AddressShown, edit.AddressSpoken, edit.HasAddress, edit.IsChanged, edit.AdvancedHolds);
+
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, long_);
+        Assert.True(edit.IsChanged);
+        var held = typeof(DatabaseForm).GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Select(field => field.GetValue(edit)).OfType<DatabaseConnection>();
+        Assert.All(held, connection => Assert.DoesNotContain("0pt-secret", connection.Options, StringComparison.Ordinal));
+    }
+
+    /// <summary>SSL is set in its own row, so a second setting typed among the other options is refused there, and never saved under the row.</summary>
+    [Fact]
+    public async Task A_second_ssl_setting_among_the_other_options_is_refused()
+    {
+        var form = NewItemForm.Open(_entries, "db", ItemTemplate.Database);
+        await Paste(form, "postgresql://db/orders?sslmode=verify-full");
+        DatabaseProblem? refused = null;
+        form.DatabaseRefused += wrong => refused = wrong;
+        form.Database!.Options.Replace("connect_timeout=5&sslmode=disable");
+
+        _entries.ConfirmAddCommand.Press();
+
+        Assert.Equal(("OtherSsl", true), (refused?.ToString(), form.Database.ShowsAdvanced));
+        Assert.Equal("SSL has its own row above. Take sslmode out of here.", form.Database.OptionsProblem);
+        Assert.Null(_session.Unlocked!.Find(new EntryName(string.Empty, "db")));
+
+        form.Database.Options.Replace("connect_timeout=5");
+        Assert.Null(form.Database.OptionsProblem);
+        _entries.ConfirmAddCommand.Press();
+        Assert.Equal("postgresql://db/orders?sslmode=verify-full&connect_timeout=5", DatabaseItem.Read(_session.Unlocked!, new EntryName(string.Empty, "db"))!.Address);
+    }
+
+    /// <summary>An SSL setting among the other options that the new engine doesn't take goes, is named, and leaves an encrypted choice in its place.</summary>
+    [Fact]
+    public async Task A_changed_engine_says_which_ssl_option_it_cant_take()
+    {
+        var form = NewItemForm.Open(_entries, "db", ItemTemplate.Database);
+        await Paste(form, "postgresql://db/orders?ssl=true&connect_timeout=5");
+
+        form.Database!.EngineChoice = "MySQL";
+
+        Assert.Equal("Always", form.Database.Ssl!.Label);
+        Assert.Equal("MySQL doesn't take ssl, so it is out of Other options and \"Always\" is chosen. Check that it connects.", form.Database.SslNote);
+        Assert.True(form.Database.Options.Holds("connect_timeout=5"));
+    }
+
+    /// <summary>A database's own spaces are part of its name and its user's, and are saved as pasted.</summary>
+    [Fact]
+    public async Task A_name_or_user_with_spaces_is_kept_as_it_is()
+    {
+        const string address = "postgresql://%20reader%20@db/%20orders%20";
+        var form = NewItemForm.Open(_entries, "db", ItemTemplate.Database);
+        await Paste(form, address);
+        Assert.Equal(address, form.Database!.ComposeAddress());
+        _entries.ConfirmAddCommand.Press();
+
+        Assert.Equal(address, DatabaseItem.Read(_session.Unlocked!, new EntryName(string.Empty, "db"))!.Address);
+    }
+
+    /// <summary>A database made a server and a database again has each of its fields once, so a second address keeps nothing of the first.</summary>
+    [Fact]
+    public async Task A_kind_switched_away_and_back_keeps_one_of_each_field()
+    {
+        var form = NewItemForm.Open(_entries, "db", ItemTemplate.Database);
+        await Paste(form, "postgresql://one/shop?sslmode=require&application_name=first");
+        form.SwitchTemplateCommand.Execute(ItemTemplate.Server);
+        form.SwitchTemplateCommand.Execute(ItemTemplate.Database);
+
+        Assert.Empty(form.CustomFields);
+        form.Database!.EngineChoice = "PostgreSQL";
+        Assert.Equal("postgresql://one/shop?sslmode=require&application_name=first", form.Database.ComposeAddress());
+
+        await Paste(form, "postgresql://two");
+        _entries.ConfirmAddCommand.Press();
+        Assert.Equal("postgresql://two", DatabaseItem.Read(_session.Unlocked!, new EntryName(string.Empty, "db"))!.Address);
+    }
+
+    /// <summary>Undo paste brings back a generated password as the generated one it was, so its save keeps the settings that made it.</summary>
+    [Fact]
+    public async Task Undo_paste_brings_back_a_generated_password_as_generated()
+    {
+        var form = NewItemForm.Open(_entries, "db", ItemTemplate.Database);
+        form.Database!.EngineChoice = "PostgreSQL";
+        form.OpenGeneratorCommand.Execute(null);
+        form.Generators.Shown!.UseCommand.Press();
+        await Paste(form, "postgresql://reader:pw@db/orders");
+        Assert.False(form.Password.IsGenerated);
+
+        form.Database.UndoPasteCommand.Execute(null);
+
+        Assert.True(form.Password.IsGenerated);
+    }
+
+    /// <summary>Text that is no address changes nothing and says so, without repeating it.</summary>
+    [Fact]
+    public async Task What_is_no_address_changes_nothing_and_says_so()
+    {
         var form = NewItemForm.Open(_entries, "odd db", ItemTemplate.Database);
+        form.Database!.EngineChoice = "PostgreSQL";
+        form.Database.Host = "db.internal";
 
-        _clipboard.Plant(pasted);
-        await form.ConnectionString.Paste();
+        await Paste(form, "hunter2 is not an address");
 
-        Assert.Equal(Resources.Strings.ConnectionStringNotRead, form.ConnectionStringNote);
-        Assert.DoesNotContain(pasted, form.ConnectionStringNote, StringComparison.Ordinal);
-        Assert.True(form.ConnectionString.HasValue);
-        Assert.Equal((string.Empty, string.Empty), (form.Host, form.Username));
-        _entries.ConfirmAddCommand.Press();
-
-        Assert.Equal(pasted, Reopened(new EntryName(string.Empty, "odd db")).Read(NewItemViewModel.ConnectionStringField));
+        Assert.Equal((true, Resources.Strings.NotADatabaseAddress, "db.internal"), (form.Database.PasteFailed, form.Database.PasteNote, form.Database.Host));
     }
 
+    /// <summary>A changed engine keeps the server and who signs in, drops the old usual port, and never makes SSL weaker unasked.</summary>
     [Fact]
-    public async Task A_pasted_connection_string_adds_a_row_for_its_options()
+    public async Task A_changed_engine_keeps_the_connection_and_says_what_it_lost()
     {
-        var form = NewItemForm.Open(_entries, "cache", ItemTemplate.Database);
-        Assert.DoesNotContain(form.TrailCustomFields, field => field.Name == NewItemViewModel.OptionsField);
+        var form = NewItemForm.Open(_entries, "db", ItemTemplate.Database);
+        await Paste(form, "postgresql://app:pw@db.internal:5432/news?sslmode=require");
+        var database = form.Database!;
 
-        _clipboard.Plant("Server=tcp:sql.example.com,1433;Database=orders;User Id=sa;Password=pw;Encrypt=True");
-        await form.ConnectionString.Paste();
+        database.EngineChoice = "MySQL";
+        Assert.Equal($"mysql://app:{DatabaseForm.Mask}@db.internal/news?ssl-mode=REQUIRED", database.AddressShown);
+        Assert.Equal("Was PostgreSQL. Check SSL and Other options before saving.", database.EngineNote);
 
-        Assert.Equal(("sql.example.com", "sa", "SQL Server"), (form.Host, form.Username, form.Engine?.Name));
-        Assert.Contains((NewItemViewModel.PortField, "1433"), form.PresetCustomFields.Select(field => (field.Name, field.Value)));
-        Assert.Contains((NewItemViewModel.OptionsField, "Encrypt=True"), form.TrailCustomFields.Select(field => (field.Name, field.ComposeValue())));
+        database.EngineChoice = "SQL Server";
+        Assert.Equal(("Always, and check its certificate and name", "SQL Server has no \"Always\", so \"Always, and check its certificate and name\" is chosen. Check that it connects."), (database.Ssl!.Label, database.SslNote));
+        database.Ssl = database.SslRows.Single(row => row.Label == "Always, without checking the server");
+        Assert.Equal($"sqlserver://app:{DatabaseForm.Mask}@db.internal?database=news&encrypt=true&TrustServerCertificate=true", database.AddressShown);
+
+        database.EngineChoice = "MongoDB";
+        database.ConnectBy = "Cluster name";
+        Assert.Equal("MongoDB SRV", database.EngineName);
+        Assert.False(database.TakesPort);
+        Assert.StartsWith("mongodb+srv://", database.AddressShown, StringComparison.Ordinal);
+    }
+
+    private async Task Paste(NewItemViewModel form, string text)
+    {
+        _clipboard.Plant(text);
+        await form.Database!.PasteCommand.PressAsync();
     }
 
     [Fact]
@@ -655,13 +856,12 @@ public sealed class NewItemTests : IDisposable
             nameof(NewItemViewModel.ShowsUrl),
             nameof(NewItemViewModel.ShowsOneTimeCode),
             nameof(NewItemViewModel.ShowsHost),
-            nameof(NewItemViewModel.ShowsEngine),
             nameof(NewItemViewModel.ShowsKey),
-            nameof(NewItemViewModel.ShowsConnectionString),
-            nameof(NewItemViewModel.ShowsConnectionStringHelp),
+            nameof(NewItemViewModel.ShowsUsernameRow),
+            nameof(NewItemViewModel.ShowsPasswordRow),
+            nameof(NewItemViewModel.OffersNote),
             nameof(NewItemViewModel.ShowsNotes),
             nameof(NewItemViewModel.PresetCustomFields),
-            nameof(NewItemViewModel.TrailCustomFields),
             nameof(NewItemViewModel.AddedCustomFields),
         ];
         Assert.Equal(shown.Order(StringComparer.Ordinal), raised.Order(StringComparer.Ordinal));
@@ -710,6 +910,7 @@ public sealed class NewItemTests : IDisposable
         form.AddFieldCommand.Press();
         form.CustomFields[^1].Name = "Region";
         form.CustomFields[^1].Value = "eu";
+        form.Database?.ChooseEngineCommand.Execute("PostgreSQL");
         _entries.ConfirmAddCommand.Press();
 
         Assert.False(_entries.IsAdding);
@@ -936,17 +1137,17 @@ public sealed class NewItemTests : IDisposable
 
         Assert.Equal(ItemTemplate.Database, form.Template);
         Assert.Equal(("app", "https://billing.example.com"), (form.Username, form.Url));
-        Assert.True(form.ShowsUrl && form.ShowsHost && form.ShowsEngine && form.ShowsConnectionString);
+        Assert.True(form.ShowsUrl && form.Database is { HasEngine: false, Username: "app" });
         Assert.False(form.ShowsOneTimeCode);
         Assert.True(form.Password.HasValue && !form.Password.IsGenerated);
         Assert.Equal("Kept from Login: Website.", form.CarriedOver);
         var region = Assert.Single(form.AddedCustomFields);
         Assert.Equal(("Region", "eu-west-1", false), (region.Name, region.ComposeValue(), region.IsCarried));
-        Assert.Contains(form.PresetCustomFields, field => field.Name == NewItemViewModel.PortField);
         Assert.Contains(form.SwitchTemplates, option => option.Template == ItemTemplate.Database && option.Icon == "check");
 
         Assert.True(form.HasCarriedOver);
 
+        form.Database.EngineChoice = "PostgreSQL";
         _entries.ConfirmAddCommand.Press();
 
         var item = Reopened(new EntryName(string.Empty, "billing"));
@@ -965,26 +1166,23 @@ public sealed class NewItemTests : IDisposable
         const string pasted = "postgres://app:conn-pw@db.example.com:6543/billing?" + options;
         var form = NewItemForm.Open(_entries, "billing db", ItemTemplate.Database);
         _clipboard.Plant(pasted);
-        await form.ConnectionString.Paste();
-        Assert.True(form.CustomFields.Single(field => field.Name == NewItemViewModel.OptionsField).TakesSecret);
+        await form.Database!.PasteCommand.PressAsync();
 
         form.SwitchTemplateCommand.Execute(ItemTemplate.Server);
 
         Assert.Equal(("db.example.com", "app"), (form.Host, form.Username));
         Assert.True(form.Password.HasValue);
-        Assert.False(form.ShowsConnectionString);
+        Assert.Null(form.Database);
         Assert.Equal("6543", form.PresetCustomFields.Single(field => field.Name == NewItemViewModel.PortField).Value);
         var database = form.AddedCustomFields.Single(field => field.Name == NewItemViewModel.DatabaseField);
         Assert.Equal(("billing", false, true), (database.Value, database.IsProtected, database.IsCarried));
         var carriedOptions = form.AddedCustomFields.Single(field => field.Name == NewItemViewModel.OptionsField);
-        var connection = form.AddedCustomFields.Single(field => field.Name == NewItemViewModel.ConnectionStringField);
-        Assert.All([carriedOptions, connection], field =>
+        Assert.All([carriedOptions], field =>
         {
             Assert.Equal(FieldType.Secret, field.Type);
             Assert.True(field.TakesSecret && !field.TakesText);
             Assert.Equal(string.Empty, field.Value);
         });
-        Assert.Equal(pasted.Length, connection.Secret.MaskedLength);
         Assert.DoesNotContain(form.CustomFields, field => field.Value.Contains("conn-pw", StringComparison.Ordinal) || field.Value.Contains(options, StringComparison.Ordinal));
         Assert.StartsWith("Kept from Database: ", form.CarriedOver, StringComparison.Ordinal);
 
@@ -993,7 +1191,6 @@ public sealed class NewItemTests : IDisposable
 
         var item = Reopened(new EntryName(string.Empty, "billing db"));
         Assert.Equal(ItemKind.Server, item.Entry.Kind);
-        Assert.Equal(pasted, item.Read(NewItemViewModel.ConnectionStringField));
         Assert.Equal(options, item.Read(NewItemViewModel.OptionsField));
         var kept = Assert.Single(_session.Unlocked!.Fields(new EntryName(string.Empty, "billing db"))!, field => field.Name == NewItemViewModel.OptionsField);
         Assert.Equal((FieldType.Secret, true), (kept.Type, kept.IsProtected));
@@ -1005,7 +1202,7 @@ public sealed class NewItemTests : IDisposable
     public void Switching_kind_keeps_a_card_number_masked_and_an_applied_password_as_it_is()
     {
         var form = NewItemForm.Open(_entries, "visa", ItemTemplate.Card);
-        form.CustomFields.Single(field => field.Name == KindFieldNames.Number).Fill("4111111111111111");
+        form.CustomFields.Single(field => field.Name == KindFieldNames.Number).Secret.Replace("4111111111111111");
 
         form.SwitchTemplateCommand.Execute(ItemTemplate.Login);
 

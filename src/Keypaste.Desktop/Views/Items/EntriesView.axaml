@@ -548,7 +548,7 @@
       <items:ItemListView x:Name="List" ZIndex="1" />
 
       <!-- What the chosen thing shows, or a choice of one, or, narrow, the Back that replaced the list. -->
-      <Panel Classes="item-pane" Classes.has-back="{Binding #Split.ShowsBack}">
+      <Panel Classes="item-pane" Classes.has-back="{Binding #Split.ShowsBack}" Classes.db-ground="{Binding Detail.IsDatabase, FallbackValue=False}">
         <!-- Beside the item's tile (411), and first in the Tab order, as the list it goes back to is. -->
         <Button x:Name="BackToList"
                 ZIndex="2"
@@ -862,12 +862,6 @@
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
                       </ctl:Note>
-                      <ctl:Note x:Name="ServerUpdate" IsVisible="{Binding OffersServerUpdate}">
-                        <CheckBox x:Name="UpdateOtherUsers" IsChecked="{Binding UpdateOtherUsers}" AutomationProperties.Name="{Binding ServerUpdateLabel}">
-                          <TextBlock Text="{Binding ServerUpdateLabel}" TextWrapping="Wrap" />
-                        </CheckBox>
-                      </ctl:Note>
-
                       <!-- Another item has this title and nothing else tells them apart: one line saying so, and Rename, which opens Edit. -->
                       <ctl:Note x:Name="NothingTellsItApart" IsVisible="{Binding NothingTellsItApart}">
                         <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto">
@@ -878,20 +872,6 @@
                                   Classes="link"
                                   Content="{x:Static res:Strings.Rename}"
                                   Command="{Binding EditCommand}" />
-                        </Grid>
-                      </ctl:Note>
-
-                      <!-- DATABASE_URL lost the encryption the pasted address asked for: one line saying so, and the button that puts it back, gone while the vault can't be changed. -->
-                      <ctl:Note x:Name="AddressNotEncrypted" IsVisible="{Binding OffersSecureAddress}">
-                        <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto">
-                          <ctl:KpIcon Classes="muted small" Icon="info" />
-                          <TextBlock Grid.Column="1" Text="{x:Static res:Strings.AddressNotEncrypted}" TextWrapping="Wrap" />
-                          <Button x:Name="UseSecureAddress"
-                                  Grid.Column="2"
-                                  Classes="link"
-                                  Content="{x:Static res:Strings.UseTheSecureAddress}"
-                                  Command="{Binding UseSecureAddressCommand}"
-                                  IsVisible="{Binding !IsReadOnlyVault}" />
                         </Grid>
                       </ctl:Note>
 
@@ -910,8 +890,33 @@
                           </StackPanel>
                         </ctl:Card>
                       </StackPanel>
-                    <Border Classes="fields" x:Name="ItemFields">
+                    <!-- An older item whose fields, DATABASE_URL and earlier paste say different things: side by side, nothing changed until one is chosen and saved. -->
+                    <ctl:MadeWhenShown IsVisible="{Binding ShowsVersions}">
+                      <items:DatabaseVersionsView x:Name="DatabaseVersions" />
+                    </ctl:MadeWhenShown>
+                    <Border Classes="fields" Classes.db-read="{Binding IsDatabase}" x:Name="ItemFields">
                       <StackPanel>
+                        <!-- A database's first row copies its whole address. -->
+                        <ctl:MadeWhenShown IsVisible="{Binding ShowsAddress}">
+                          <ctl:NameColumns Classes="db-first">
+                            <Button x:Name="CopyAddress" Command="{Binding CopyAddressCommand}" AutomationProperties.Name="{x:Static res:Strings.CopyAddress}">
+                              <StackPanel Classes="mark-words">
+                                <ctl:KpIcon Classes="small" Icon="copy" VerticalAlignment="Center" />
+                                <TextBlock Text="{x:Static res:Strings.CopyAddress}" VerticalAlignment="Center" />
+                              </StackPanel>
+                            </Button>
+                            <TextBlock Grid.Column="1" Classes="caption" Text="{Binding AddressCopyNote}" />
+                          </ctl:NameColumns>
+                        </ctl:MadeWhenShown>
+                        <ctl:MadeWhenShown IsVisible="{Binding ShowsPasteOnly}">
+                          <ctl:NameColumns Classes="db-first">
+                            <Button x:Name="CopyPastedText" Command="{Binding CopyAddressCommand}" Content="{x:Static res:Strings.CopyPastedText}" />
+                            <TextBlock Grid.Column="1" Classes="caption" Text="{x:Static res:Strings.APasteKeypasteCantRead}" />
+                          </ctl:NameColumns>
+                        </ctl:MadeWhenShown>
+                        <ctl:MadeWhenShown IsVisible="{Binding EditsDatabase}">
+                          <items:DatabaseFormView x:Name="ItemDatabase" DataContext="{Binding DatabaseEdit}" />
+                        </ctl:MadeWhenShown>
                         <ctl:GroupedRows>
                         <!-- The item's template's own fields lead in its order, so a database's Engine, Host and Port sit above its user, a card's Number above its notes. -->
                         <ItemsControl x:Name="LeadFields" ItemsSource="{Binding LeadFields}" IsVisible="{Binding LeadFields.Count}" ItemTemplate="{StaticResource ItemFieldRow}">
@@ -926,6 +931,48 @@
                         <ContentControl x:Name="PasswordSaveProblem" DataContext="{Binding PasswordField}" Classes="item-field-problem" ctl:ShowInView.Scrolls="True" IsVisible="{Binding HasSaveProblem}" ctl:Announcer.Says="{Binding SaveProblem}" Content="{Binding SaveProblem}" />
                         <ContentControl Content="{Binding CodeField}" IsVisible="{Binding ShowsCodeRow}" ContentTemplate="{StaticResource ItemFieldRow}" />
 
+                      <!-- The template's fields that follow the password, such as a database's SSL mode, DATABASE_URL and Access. -->
+                        <ItemsControl x:Name="TrailFields" ItemsSource="{Binding TrailFields}" IsVisible="{Binding TrailFields.Count}" ItemTemplate="{StaticResource ItemFieldRow}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+
+                        <!-- The address a database's fields write, its secrets masked until the eye shows them. -->
+                        <ctl:MadeWhenShown IsVisible="{Binding ShowsAddress}">
+                          <StackPanel>
+                          <Border Classes="db-rule" />
+                          <ctl:NameColumns Classes="db-address">
+                            <TextBlock Classes="db-label" Text="{x:Static res:Strings.Address}" />
+                            <StackPanel Grid.Column="1">
+                              <Grid ColumnDefinitions="*,Auto,Auto">
+                                <Panel Classes="db-address-text">
+                                  <TextBlock x:Name="ItemAddress" Classes="mono" IsVisible="{Binding !#ItemAddressFull.IsRevealed}" Text="{Binding AddressShown}" TextWrapping="Wrap" AutomationProperties.Name="{Binding AddressSpoken}" />
+                                  <ctl:RevealedValue x:Name="ItemAddressFull" Classes="lines" Source="{Binding AddressSource}" MaskedLength="{Binding AddressSource.MaskedLength}" AutomationProperties.Name="{Binding AddressSpoken}" />
+                                </Panel>
+                                <ctl:RevealButton x:Name="RevealAddress" Grid.Column="1" Classes="icon ghost sm" Target="{Binding #ItemAddressFull}" Subject="{x:Static res:Strings.Address}" VerticalAlignment="Top" />
+                                <Button x:Name="AddressMenu" Grid.Column="2" Classes="icon ghost sm" VerticalAlignment="Top" AutomationProperties.Name="{x:Static res:Strings.Address}">
+                                  <ctl:KpIcon Classes="small" Icon="ellipsis" />
+                                  <Button.Flyout>
+                                    <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
+                                      <MenuItem Header="{x:Static res:Strings.CopyAddress}" Command="{Binding CopyAddressCommand}"><MenuItem.Icon><ctl:KpIcon Icon="copy" /></MenuItem.Icon></MenuItem>
+                                      <MenuItem Header="{x:Static res:Strings.CopyAsServerPairs}" Command="{Binding CopyAsPairsCommand}" IsVisible="{Binding OffersPairs}"><MenuItem.Icon><ctl:KpIcon Icon="copy" /></MenuItem.Icon></MenuItem>
+                                      <MenuItem Header="{Binding WithoutPasswordLabel}" Command="{Binding CopyWithoutPasswordCommand}" IsVisible="{Binding OffersWithoutPassword}"><MenuItem.Icon><ctl:KpIcon Icon="copy" /></MenuItem.Icon></MenuItem>
+                                    </ctl:ButtonMenu>
+                                  </Button.Flyout>
+                                </Button>
+                              </Grid>
+                              <TextBlock Classes="db-note" IsVisible="{Binding !#ItemAddressFull.IsRevealed}" Text="{Binding AddressNote}" />
+                              <TextBlock Classes="db-note" IsVisible="{Binding #ItemAddressFull.IsRevealed}" Text="{x:Static res:Strings.InAnAddressCharactersAreEncoded}" />
+                            </StackPanel>
+                          </ctl:NameColumns>
+                          </StackPanel>
+                        </ctl:MadeWhenShown>
+                        <ItemsControl x:Name="UnderAddressFields" ItemsSource="{Binding UnderAddressFields}" IsVisible="{Binding UnderAddressFields.Count}" ItemTemplate="{StaticResource ItemFieldRow}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                        </ItemsControl>
                         <!-- The kind's own fields the item does not hold yet, each an empty row Edit fills. -->
                       <ItemsControl x:Name="EmptyTemplateFields" ItemsSource="{Binding EmptyTemplateRows}" IsVisible="{Binding EmptyTemplateRows.Count}">
                         <ItemsControl.ItemsPanel>
@@ -945,18 +992,6 @@
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-
-                      <!-- The template's fields that follow the password, such as a database's SSL mode, DATABASE_URL and Access. -->
-                        <ItemsControl x:Name="TrailFields" ItemsSource="{Binding TrailFields}" IsVisible="{Binding TrailFields.Count}" ItemTemplate="{StaticResource ItemFieldRow}">
-                          <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
-                          </ItemsControl.ItemsPanel>
-                        </ItemsControl>
-
-                        <!-- A placeholder fills in unencoded, so a user or password a URL reserves a character of breaks DATABASE_URL; it names neither. -->
-                        <ctl:MadeWhenShown IsVisible="{Binding DatabaseUrlBreaks}">
-                          <TextBlock x:Name="DatabaseUrlBreaks" Classes="caption url-breaks" TextWrapping="Wrap" Text="{x:Static res:Strings.DatabaseUrlBreaks}" />
-                        </ctl:MadeWhenShown>
 
                         <ContentControl Content="{Binding UrlField}" IsVisible="{Binding ShowsUrlRow}" ContentTemplate="{StaticResource ItemFieldRow}" />
                         <ContentControl x:Name="UrlSaveProblem" DataContext="{Binding UrlField}" Classes="item-field-problem" ctl:ShowInView.Scrolls="True" IsVisible="{Binding HasSaveProblem}" ctl:Announcer.Says="{Binding SaveProblem}" Content="{Binding SaveProblem}" />

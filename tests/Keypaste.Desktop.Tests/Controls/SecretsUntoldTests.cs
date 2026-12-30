@@ -60,7 +60,9 @@ public sealed class SecretsUntoldTests
         ["change the master password"] = (kept => InField(kept, "CurrentPassword"), ["SettingsView.CurrentPassword", "SettingsView.AccessNewPassword", "SettingsView.AccessConfirmPassword"]),
         ["new login"] = (NewLogin, ["NewItemSheet.NewEntryPassword", "NewItemSheet.NewItemOneTimeCode", "NewItemSheet.MaskedInput[bare lines]"]),
         ["new API key"] = (kept => InField(kept, "NewItemKeyValue"), ["NewItemSheet.NewItemKeyValue"]),
-        ["new database"] = (kept => NewItem(kept, ItemTemplate.Database), ["NewItemSheet.NewItemConnectionString"]),
+        ["new database"] = (NewDatabase, ["DatabaseFormView.DatabasePassword", "DatabaseFormView.DatabaseOptions", "DatabaseFormView.DatabaseAddressFull"]),
+        ["a database's address by hand"] = (AddressByHand, ["DatabaseFormView.DatabaseAddressByHand"]),
+        ["a database"] = (kept => Task.FromResult(Item(kept, new EntryName(string.Empty, "orders db")).Window), ["EntriesView.ItemAddressFull"]),
         ["lines pasted in an item"] = (PastedLines, ["PastedLinesView.SecretEditor[in-place]"]),
         ["edit an item"] = (kept => Editing(kept, _item), ["EntriesView.EditedFieldValue", "EntriesView.ReplacementPassword", "EntriesView.DraftNotes"]),
         ["edit a card"] = (kept => Editing(kept, new EntryName(string.Empty, "visa")), ["EntriesView.TemplateFieldValue"]),
@@ -119,7 +121,8 @@ public sealed class SecretsUntoldTests
         var shown = SecretControls.DrawnIn(window, SecretControls.IsRevealed);
         Assert.Empty(_places[place].Draws.Except(boxes.Concat(shown).Select(drawn => drawn.Declared.Key)));
 
-        foreach (var (box, declared) in boxes)
+        // A kept address's rows only show what it says.
+        foreach (var (box, declared) in boxes.Where(box => box.Control.IsEffectivelyEnabled))
         {
             Typed(window, box, declared, kept.TakesKeys);
         }
@@ -157,7 +160,7 @@ public sealed class SecretsUntoldTests
         SecretControls.AssertNoneTold(window, _typed, 3);
     });
 
-    /// <summary>A connection string pasted in New item fills the boxes under it, and its password goes into none that is read.</summary>
+    /// <summary>An address pasted in New item fills the boxes under it, and its password reaches neither one that is read nor the address shown.</summary>
     [Theory]
     [InlineData($"postgres://app:{_typed}@db.acme.dev:5432/shop")]
     [InlineData($"postgres://app@db.acme.dev:5432/shop?password={_typed}")]
@@ -165,10 +168,7 @@ public sealed class SecretsUntoldTests
     {
         using var kept = new Kept();
         var window = await _places["new database"].Open(kept);
-        var box = SecretControls.DrawnIn(window, SecretControls.IsBox).Single(drawn => drawn.Declared.Name == "NewItemConnectionString").Control;
-        WindowInput.Reveal(window, box);
-        WindowInput.Click(window, box);
-        await kept.PasteAsync(window, connection);
+        await kept.PressPasteAsync(window, connection);
 
         Assert.Contains(AutomationSurface.Of((Control)window), told => told.Text == "db.acme.dev");
         SecretControls.AssertNoneTold(window, _typed, 3);
@@ -273,8 +273,12 @@ public sealed class SecretsUntoldTests
             planted?.Invoke(cell);
             Told();
 
-            // Half of it at a time, since a link starts as every link does.
-            SecretControls.AssertNoneTold(window, cell.Rendered, (cell.Rendered.Length + 1) / 2);
+            // Half of it at a time, since a link starts as every link does; a database's address shows all but its secrets, which Told looks for.
+            if (declared.Key != "DatabaseFormView.DatabaseAddressFull")
+            {
+                SecretControls.AssertNoneTold(window, cell.Rendered, (cell.Rendered.Length + 1) / 2);
+            }
+
             cell.EndReveal();
             WindowInput.Drain();
             Told();
@@ -374,6 +378,21 @@ public sealed class SecretsUntoldTests
     private static Task<TopLevel> InField(Kept kept, string name) => InShell(kept, shell => shell.OpenField(name));
 
     private static Task<TopLevel> NewItem(Kept kept, ItemTemplate template) => InShell(kept, shell => NewItemForm.Open(shell.Show<EntriesViewModel>(DestinationKind.Entries), template: template));
+
+    private static Task<TopLevel> NewDatabase(Kept kept) => InShell(kept, shell =>
+    {
+        var form = NewItemForm.Open(shell.Show<EntriesViewModel>(DestinationKind.Entries), template: ItemTemplate.Database).Database!;
+        form.EngineChoice = "PostgreSQL";
+        form.Host = "db.acme.dev";
+        form.ShowsAdvanced = true;
+    });
+
+    private static Task<TopLevel> AddressByHand(Kept kept) => InShell(kept, shell =>
+    {
+        var form = NewItemForm.Open(shell.Show<EntriesViewModel>(DestinationKind.Entries), template: ItemTemplate.Database).Database!;
+        form.EngineChoice = "PostgreSQL";
+        form.WriteByHandCommand.Execute(null);
+    });
 
     private static Task<TopLevel> NewLogin(Kept kept) => InShell(kept, shell =>
     {
@@ -546,6 +565,14 @@ public sealed class SecretsUntoldTests
         vault.AddEntry(new VaultEntry { Title = "visa" });
         vault.AddTag(new EntryName(string.Empty, "visa"), ItemKinds.CardTag);
 
+        vault.CreateEntry(
+            new VaultEntry { Title = "orders db", Username = "app", Password = _stored, Kind = ItemKind.Database },
+            [
+                new FieldWrite(DatabaseEngines.EngineField, "PostgreSQL", Protect: false), new FieldWrite(IndexedEntry.HostField, "db.acme.dev", Protect: false),
+                new FieldWrite(DatabaseEngines.UrlField, "postgresql://{USERNAME}:{PASSWORD}@{S:Host}", Protect: true),
+            ],
+            [], totp: null, addressFollows: true);
+
         var deleted = new EntryName(string.Empty, "deleted item");
         vault.AddEntry(new VaultEntry { Title = deleted.Title, Password = _stored, Notes = _hiddenNote });
         Assert.True(vault.SetNoteHidden(deleted, "Notes", hidden: true));
@@ -570,6 +597,16 @@ public sealed class SecretsUntoldTests
             await window.Clipboard!.SetTextAsync(text);
             _all.OfType<RenderedShell>().Single().Clipboard.Plant(text);
             window.KeyPressQwerty(PhysicalKey.V, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
+            WindowInput.Drain();
+        }
+
+        /// <summary>Presses Paste address with this on the clipboard.</summary>
+        internal async Task PressPasteAsync(TopLevel window, string text)
+        {
+            var shell = _all.OfType<RenderedShell>().Single();
+            await window.Clipboard!.SetTextAsync(text);
+            shell.Clipboard.Plant(text);
+            await shell.Shell.EntriesInView!.NewItem!.Database!.PasteCommand.PressAsync();
             WindowInput.Drain();
         }
 

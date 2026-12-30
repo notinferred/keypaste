@@ -847,6 +847,7 @@ internal sealed partial class KeePassInterop
                 WriteLater(theirs, later.Held);
             }
 
+            KeepAddressMark(theirs, newer, older);
             KeepMergedKind(mine.CustomData.Get(ItemKinds.CustomDataKey), theirKind, theirs, equal);
 
             if (hiddenNotes is { } hidden)

@@ -89,7 +89,7 @@ Each kind has one set of field names, in English, so the same item reads the sam
 
 CXF is the FIDO Alliance's [Credential Exchange Format 1.0](https://fidoalliance.org/specs/cx/cxf-v1.0-ps-20250814.html), the format password managers are adopting to move items between one another. keypaste does not read or write CXF yet; the last column is the member each field corresponds to, so an app moving these items to or from CXF can map them the same way, and a field with no CXF member belongs in the item's `custom-fields`.
 
-Options holds the rest of a pasted connection string, which can carry a password, so it stays protected. `DATABASE_URL` is built from the item's own fields with KeePass placeholders, such as `postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}`, so it never goes stale.
+Options holds a database address's settings that have no field of their own, as its query writes them, and stays protected, since one can carry a password. `DATABASE_URL` holds KeePass placeholders, such as `postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}`, which another KeePass app fills in, and its other options as text, since keypaste 1.1.0 fills in no other field. The entry's custom data `keypaste.address` says `fields` while the fields are the connection, and keypaste then writes the address from them, encoding each part, or `kept` when `DATABASE_URL`'s own text is. A fingerprint of that text follows the word. Without it, or once `DATABASE_URL` changed, keypaste fills `DATABASE_URL` in as written. KeePass apps and keypaste 1.1.1 and earlier fill it in unencoded, so there an address breaks when the user or password holds a character such as `/`, `@` or `:`.
 
 An identity's title, such as Dr, is Name title, because Title is KeePass's standard field for the item's own name.
 
@@ -305,6 +305,7 @@ Custom data is KDBX's place for an app's own key-value data, which other apps ke
 |---|---|---|
 | `keypaste.kind` | Entry | The item's kind ([above](#kind)). |
 | `keypaste.fields` | Entry | Each custom field's type and order ([above](#field-names)). |
+| `keypaste.address` | Entry | Whether a database's address is written from its fields ([above](#field-names)). |
 | `keypaste.identity` | Entry | Which projects and stages the item is in, by ID, beside its tags ([below](#links-to-projects)). |
 | `keypaste.generator-settings` | Entry | The generator settings last used for this item, as JSON. |
 | `keypaste.generated-for`, `keypaste.generated-field` | Entry in `.keypaste/generated` | The UUID of the item and the field a generated password was made for. |

@@ -782,7 +782,7 @@ public sealed class SecretHygieneTests
                 Assert.All(_everySentinel, sentinel => Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal));
             }
 
-            Assert.All([form.Password, form.KeyValue, form.OneTimeCode, form.ConnectionString, .. rows.Select(row => row.Secret)], field => Assert.False(field.HasValue));
+            Assert.All([form.Password, form.KeyValue, form.OneTimeCode, .. rows.Select(row => row.Secret)], field => Assert.False(field.HasValue));
 
             if (locks)
             {
@@ -1049,10 +1049,17 @@ public sealed class SecretHygieneTests
 
         foreach (var row in form.CustomFields)
         {
-            row.Fill(row.IsProtected ? SentinelFieldValue : SentinelPlainFieldValue);
+            if (row.IsProtected)
+            {
+                row.Secret.Replace(SentinelFieldValue);
+            }
+            else
+            {
+                row.Value = SentinelPlainFieldValue;
+            }
         }
 
-        foreach (var field in new[] { form.Password, form.KeyValue, form.OneTimeCode, form.ConnectionString })
+        foreach (var field in new[] { form.Password, form.KeyValue, form.OneTimeCode })
         {
             field.Replace(SentinelPassword);
         }

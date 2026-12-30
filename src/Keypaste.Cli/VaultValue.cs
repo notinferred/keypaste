@@ -57,7 +57,7 @@ internal static class VaultValues
         var stored = !IsStandard(field) ? vault.ReadField(item, field)
             : Stored(entry, field) is { } held && (held.Length > 0 || field == "password") ? held
             : null;
-        var fill = stored is null ? null : vault.FillPlaceholders(item, stored);
+        var fill = stored is null ? null : IsStandard(field) ? vault.FillPlaceholders(item, stored) : vault.FillField(item, field);
         refusal = fill?.Refusal;
         return fill?.Value is { } value ? new(value, new ValueField(item, field)) : null;
     }

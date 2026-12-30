@@ -256,14 +256,14 @@ public sealed class VaultSavedStateTests : IDisposable
         Assert.True(vault.SetFields(_token, [new FieldWrite("API_KEY", "saved")]));
         vault.Save();
 
-        Assert.Equal(SavedRead.Current, vault.ReadSavedFill(_token, "{PASSWORD}:{S:API_KEY}", out var fill));
+        Assert.Equal(SavedRead.Current, vault.ReadSavedFill(_token, null, "{PASSWORD}:{S:API_KEY}", out var fill));
         Assert.NotNull(fill);
         Assert.Equal("v1:saved", fill.Value);
         Assert.Equal(["v1", "saved"], fill.Parts);
 
         Assert.True(vault.SetFields(_token, [new FieldWrite("API_KEY", "unsaved")]));
 
-        Assert.Equal(SavedRead.Unsaved, vault.ReadSavedFill(_token, "{S:API_KEY}", out fill));
+        Assert.Equal(SavedRead.Unsaved, vault.ReadSavedFill(_token, null, "{S:API_KEY}", out fill));
         Assert.Null(fill);
     }
 
@@ -273,7 +273,7 @@ public sealed class VaultSavedStateTests : IDisposable
         using var vault = Seeded();
         ExternalSave(_token, "external");
 
-        Assert.Equal(SavedRead.ChangedOnDisk, vault.ReadSavedFill(_token, "{PASSWORD}", out var fill));
+        Assert.Equal(SavedRead.ChangedOnDisk, vault.ReadSavedFill(_token, null, "{PASSWORD}", out var fill));
         Assert.Null(fill);
     }
 
@@ -283,13 +283,13 @@ public sealed class VaultSavedStateTests : IDisposable
         using var vault = Seeded();
         var missing = new EntryName("env/billing", "MISSING");
 
-        Assert.Equal(SavedRead.Current, vault.ReadSavedFill(missing, "plain {text}", out var fill));
+        Assert.Equal(SavedRead.Current, vault.ReadSavedFill(missing, null, "plain {text}", out var fill));
         Assert.NotNull(fill);
         Assert.Equal("plain {text}", fill.Value);
         Assert.Empty(fill.Parts);
         Assert.Equal("plain {text}", vault.FillPlaceholders(missing, "plain {text}")!.Value);
 
-        Assert.Equal(SavedRead.Current, vault.ReadSavedFill(missing, "{PASSWORD}", out fill));
+        Assert.Equal(SavedRead.Current, vault.ReadSavedFill(missing, null, "{PASSWORD}", out fill));
         Assert.Null(fill);
         Assert.Null(vault.FillPlaceholders(missing, "{PASSWORD}"));
     }
@@ -300,7 +300,7 @@ public sealed class VaultSavedStateTests : IDisposable
         using var vault = Seeded();
         var missing = new EntryName("env/billing", "MISSING");
 
-        Assert.Equal(SavedRead.Current, vault.ReadSavedFill(missing, @"\{PASSWORD\}", out var fill));
+        Assert.Equal(SavedRead.Current, vault.ReadSavedFill(missing, null, @"\{PASSWORD\}", out var fill));
         Assert.Equal("{PASSWORD}", fill?.Value);
     }
 

@@ -1375,8 +1375,9 @@ public sealed class Vault : IDisposable
     /// <param name="fields">Its custom fields, each named once and holding a value.</param>
     /// <param name="tags">Its tags, each named once.</param>
     /// <param name="totp">An <c>otpauth://totp/</c> URI or a base32 setup key, or null for none.</param>
+    /// <param name="addressFollows">Whether a Database item's DATABASE_URL is written from its fields or kept as its text; null to say nothing.</param>
     /// <exception cref="VaultException">Anything the other overload refuses, or <see cref="TotpSpec"/> refuses the setup, naming no value. Nothing is changed.</exception>
-    public void CreateEntry(VaultEntry entry, IReadOnlyList<FieldWrite> fields, IReadOnlyList<string> tags, string? totp)
+    public void CreateEntry(VaultEntry entry, IReadOnlyList<FieldWrite> fields, IReadOnlyList<string> tags, string? totp, bool? addressFollows = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(entry);
@@ -1394,7 +1395,7 @@ public sealed class Vault : IDisposable
             ? fields
             : [.. fields, new FieldWrite(TotpSpec.OtpField, TotpSetup.Compose(totp, entry.Title, out var refusal) ?? throw new VaultException(refusal!), Protect: true)];
 
-        Change(() => _interop.CreateEntry(entry, written, tags), VaultEdit.Of(EntryName.Of(entry)));
+        Change(() => _interop.CreateEntry(entry, written, tags, addressFollows: addressFollows), VaultEdit.Of(EntryName.Of(entry)));
     }
 
     /// <summary>
@@ -1617,7 +1618,7 @@ public sealed class Vault : IDisposable
                 return [];
             }
 
-            read = KeePassPlaceholders.Reads(value, () => fields);
+            read = KeePassPlaceholders.Reads(value, () => fields, stored);
         }
 
         return
@@ -1635,6 +1636,32 @@ public sealed class Vault : IDisposable
             return _interop.ReadTypeOrShape(name, field);
         }
     }
+
+    /// <summary>Whether a Database item's DATABASE_URL is written from its fields (<see langword="true"/>) or kept as its text; null where the item doesn't say, or another app changed it since.</summary>
+    /// <param name="name">The item.</param>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public bool? AddressFollowsFields(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.AddressFollowsFields(name);
+        }
+    }
+
+    /// <summary>
+    /// What a value put in this field does to a Database item's address, which is written from it, even where the field was empty: it changes the
+    /// one the item gives, or joins the one it gets at the person's next save where nothing is said of its address yet.
+    /// </summary>
+    /// <param name="name">The item.</param>
+    /// <param name="field">The field, a custom one's name or <c>password</c>.</param>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal AddressChange AddressChangedBy(EntryName name, string field) =>
+        !DatabaseEngines.ConnectionFields.Contains(field) || Find(name) is not { Kind: ItemKind.Database } ? AddressChange.None
+        : AddressFollowsFields(name) switch { true => AddressChange.Changes, false => AddressChange.None, null => AddressChange.Joins };
 
     /// <summary>Checks for an empty field without reading its value, even when it is protected.</summary>
     /// <param name="name">The entry.</param>
@@ -1930,6 +1957,29 @@ public sealed class Vault : IDisposable
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     public PlaceholderFill? FillPlaceholders(EntryName name, string value) => FillValue(name, value, draftField: null);
 
+    /// <summary>What one custom field gives as it leaves keypaste: <see cref="FillPlaceholders(EntryName, string)"/> of its stored text, which for a DATABASE_URL that follows the item's fields is the address written from them.</summary>
+    /// <param name="name">The item.</param>
+    /// <param name="field">The custom field's name, matched exactly.</param>
+    /// <returns>The value, or why it cannot leave; null when there is no such item or field.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public PlaceholderFill? FillField(EntryName name, string field) => ReadField(name, field) is { } value ? FillValue(name, value, draftField: null, field) : null;
+
+    /// <summary>A Database item's connection as its fields hold it, filled in, and the address written from it.</summary>
+    /// <param name="name">The item.</param>
+    /// <returns>The connection, or null where a field can't leave, and the address or why there is none; null when there is no such item.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public (DatabaseConnection? Connection, PlaceholderFill Address)? FillDatabase(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadPlaceholderFields(name, follow: true, null) is { } fields ? KeePassPlaceholders.Database(fields) : null;
+        }
+    }
+
     /// <summary>Fills a draft for Copy from the open item, refusing any path back to the field being edited.</summary>
     /// <param name="name">The saved item.</param>
     /// <param name="field">The field's name in the saved item, such as <c>Password</c> or <c>API_KEY</c>.</param>
@@ -1942,7 +1992,7 @@ public sealed class Vault : IDisposable
         return FillValue(name, value, field);
     }
 
-    private PlaceholderFill? FillValue(EntryName name, string value, string? draftField)
+    private PlaceholderFill? FillValue(EntryName name, string value, string? draftField, string? field = null)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(value);
@@ -1952,7 +2002,7 @@ public sealed class Vault : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             // The person's own copy, open or terminal read: a placeholder may fill in a reference's source.
-            return Filled(value, () => _interop.ReadPlaceholderFields(name, follow: true, draftField), draftField);
+            return Filled(value, () => _interop.ReadPlaceholderFields(name, follow: true, draftField), draftField, field);
         }
     }
 
@@ -3292,6 +3342,7 @@ public sealed class Vault : IDisposable
 
     /// <summary><see cref="FillPlaceholders(EntryName, string)"/>, but only while this vault holds exactly what its file holds.</summary>
     /// <param name="name">The item the value belongs to.</param>
+    /// <param name="field">The field it is stored in, or null for a value of no field.</param>
     /// <param name="value">The value as the vault holds it.</param>
     /// <param name="fill">
     /// When the answer is <see cref="SavedRead.Current"/>, the value as it leaves keypaste or why it cannot leave,
@@ -3299,7 +3350,7 @@ public sealed class Vault : IDisposable
     /// </param>
     /// <returns>Whether the vault matches its file, and if not, why, as <see cref="ReadSaved(out IReadOnlyList{VaultEntry}?)"/> judges it.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    internal SavedRead ReadSavedFill(EntryName name, string value, out PlaceholderFill? fill)
+    internal SavedRead ReadSavedFill(EntryName name, string? field, string value, out PlaceholderFill? fill)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(value);
@@ -3316,7 +3367,7 @@ public sealed class Vault : IDisposable
                 return read;
             }
 
-            fill = Filled(value, () => _interop.ReadPlaceholderFields(name));
+            fill = Filled(value, () => _interop.ReadPlaceholderFields(name), field: field);
             return SavedRead.Current;
         }
     }
@@ -3438,11 +3489,11 @@ public sealed class Vault : IDisposable
     /// <summary>What a reference gives on a path no agent rule decides, such as browser fill or auto-type (<see cref="EnvResolution.Through"/>).</summary>
     private static PlaceholderFill Through(FollowedReference followed, DateTimeOffset now) => EnvResolution.Through(followed, now);
 
-    private static PlaceholderFill? Filled(string value, Func<PlaceholderFields?> read, string? draftField = null)
+    private static PlaceholderFill? Filled(string value, Func<PlaceholderFields?> read, string? draftField = null, string? field = null)
     {
         if (KeePassPlaceholders.HoldsPlaceholder(value))
         {
-            return read() is { } fields ? KeePassPlaceholders.Fill(value, () => fields, draftField) : null;
+            return read() is { } fields ? KeePassPlaceholders.Fill(value, () => fields, draftField, field) : null;
         }
 
         // At most an escape is left to fill in, and an escape reads no field, so the item is not read.

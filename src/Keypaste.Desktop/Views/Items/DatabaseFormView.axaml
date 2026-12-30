@@ -1,0 +1,255 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:items="using:Keypaste.Desktop.Views.Items"
+             xmlns:itemsvm="using:Keypaste.Desktop.ViewModels.Items"
+             x:Class="Keypaste.Desktop.Views.Items.DatabaseFormView"
+             x:DataType="itemsvm:DatabaseForm"
+             ClipToBounds="False">
+
+  <!-- A database being filled in, the same in New and Edit, drawn by Theme/Patterns/DatabaseForm.axaml: what a paste does, then one row for each thing the
+       database uses, each with a line of room under its box so a message never moves a row, then the address the rows write and what is seldom set. -->
+  <Panel>
+    <!-- New asks for the database first. -->
+    <StackPanel x:Name="DatabaseChoices" IsVisible="{Binding !HasEngine}">
+      <ItemsControl x:Name="DatabaseChoiceList" ItemsSource="{x:Static itemsvm:DatabaseForm.EngineChoices}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <StackPanel>
+              <Border Classes="db-rule" IsVisible="{Binding Converter={x:Static items:DatabaseFormView.IsAnother}}" />
+              <Button Classes="menu-row db-choice" Classes.another="{Binding Converter={x:Static items:DatabaseFormView.IsAnother}}" Command="{Binding $parent[items:DatabaseFormView].((itemsvm:DatabaseForm)DataContext).ChooseEngineCommand, FallbackValue={x:Null}}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding}">
+                <StackPanel Classes="mark-words">
+                  <Panel>
+                    <ctl:KpIcon Classes="engine" Icon="database" />
+                    <ctl:KpIcon Classes="another" Icon="plus" />
+                  </Panel>
+                  <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Border Classes="db-rule" />
+      <ctl:NameColumns Classes="db-first after-choices">
+        <Button x:Name="PasteAddressFirst" Content="{x:Static res:Strings.PasteAddress}" Command="{Binding PasteCommand}" />
+        <TextBlock Grid.Column="1" Classes="caption" IsVisible="{Binding !PasteFailed}" Text="{x:Static res:Strings.HaveItsAddress}" />
+        <TextBlock Grid.Column="1" Classes="caption danger" IsVisible="{Binding PasteFailed}" Text="{Binding PasteNote}" />
+      </ctl:NameColumns>
+    </StackPanel>
+
+    <StackPanel x:Name="DatabaseRows" IsVisible="{Binding HasEngine}">
+      <ctl:NameColumns Classes="db-first">
+        <Button x:Name="PasteAddress" Content="{x:Static res:Strings.PasteAddress}" Command="{Binding PasteCommand}" />
+        <Grid Grid.Column="1" ColumnDefinitions="*,Auto">
+          <TextBlock x:Name="PasteNote" Classes="caption" Classes.danger="{Binding PasteFailed}" TextWrapping="Wrap" ctl:Announcer.Says="{Binding PasteNote}" Text="{Binding PasteNote}" />
+          <Button x:Name="UndoPaste" Grid.Column="1" Classes="link" Content="{x:Static res:Strings.UndoPaste}" Command="{Binding UndoPasteCommand}" IsVisible="{Binding CanUndoPaste}" />
+        </Grid>
+      </ctl:NameColumns>
+      <ctl:FieldRow Classes="item-field draft adaptive db" Label="{x:Static res:Strings.Engine}">
+        <StackPanel>
+          <Border Classes="db-box">
+            <ComboBox x:Name="DatabaseEngine" Classes="quiet db-pick" ItemsSource="{x:Static itemsvm:DatabaseForm.EngineChoices}" SelectedItem="{Binding EngineChoice}" IsEnabled="{Binding TakesFields}" AutomationProperties.Name="{x:Static res:Strings.Engine}" />
+          </Border>
+          <Panel Classes="db-under">
+            <TextBlock Classes="db-note" Text="{Binding EngineNote}" ToolTip.Tip="{Binding EngineNote}" />
+          </Panel>
+        </StackPanel>
+      </ctl:FieldRow>
+      <ctl:FieldRow Classes="item-field draft adaptive db" Label="{x:Static res:Strings.EngineName}" IsVisible="{Binding IsOtherEngine}">
+        <StackPanel>
+          <Border Classes="db-box">
+            <TextBox x:Name="DatabaseEngineName" Classes="bare" Text="{Binding OtherEngine}" IsEnabled="{Binding TakesFields}" AutomationProperties.Name="{x:Static res:Strings.EngineName}" />
+          </Border>
+          <Panel Classes="db-under" />
+        </StackPanel>
+      </ctl:FieldRow>
+      <ctl:FieldRow Classes="item-field draft adaptive db" Label="{x:Static res:Strings.ConnectBy}" IsVisible="{Binding IsMongo}">
+        <StackPanel>
+          <Border Classes="db-box">
+            <ComboBox x:Name="DatabaseConnectBy" Classes="quiet db-pick" ItemsSource="{x:Static itemsvm:DatabaseForm.ConnectChoices}" SelectedItem="{Binding ConnectBy}" IsEnabled="{Binding TakesFields}" AutomationProperties.Name="{x:Static res:Strings.ConnectBy}" />
+          </Border>
+          <Panel Classes="db-under">
+            <TextBlock Classes="db-note" IsVisible="{Binding IsCluster}" Text="{x:Static res:Strings.AddressStartsWithSrv}" />
+          </Panel>
+        </StackPanel>
+      </ctl:FieldRow>
+      <ctl:FieldRow Classes="item-field draft adaptive db" DataValidationErrors.HasErrors="{Binding HasHostProblem}" Label="{Binding HostLabel}">
+        <StackPanel>
+          <Border Classes="db-box">
+            <TextBox x:Name="DatabaseHost" Classes="bare" Text="{Binding Host}" PlaceholderText="{Binding HostPlaceholder}" IsEnabled="{Binding TakesFields}" AutomationProperties.Name="{Binding HostLabel}" />
+          </Border>
+          <Panel Classes="db-under">
+            <TextBlock x:Name="DatabaseHostProblem" Classes="db-note danger" IsVisible="{Binding HasHostProblem}" ctl:Announcer.Says="{Binding HostProblem}" Text="{Binding HostProblem}" ToolTip.Tip="{Binding HostProblem}" />
+            <TextBlock Classes="db-note" Text="{Binding HostNote}" ToolTip.Tip="{Binding HostNote}" />
+            <CheckBox x:Name="UpdateOtherUsers" Classes="db-others" IsVisible="{Binding OffersOtherUsers}" IsChecked="{Binding UpdatesOtherUsers}" AutomationProperties.Name="{Binding OtherUsersLabel}">
+              <TextBlock Classes="db-note" Text="{Binding OtherUsersLabel}" />
+            </CheckBox>
+          </Panel>
+        </StackPanel>
+      </ctl:FieldRow>
+      <ctl:FieldRow Classes="item-field draft adaptive db" DataValidationErrors.HasErrors="{Binding HasPortProblem}" Label="{x:Static res:Strings.Port}">
+        <StackPanel>
+          <StackPanel Classes="db-beside">
+          <Border Classes="db-box short">
+              <TextBox x:Name="DatabasePort" Classes="bare" Text="{Binding Port}" PlaceholderText="{Binding PortPlaceholder}" IsEnabled="{Binding TakesPort}" AutomationProperties.Name="{x:Static res:Strings.Port}" AutomationProperties.HelpText="{Binding PortBeside}" />
+          </Border>
+            <TextBlock Classes="caption" Text="{Binding PortBeside}" VerticalAlignment="Center" />
+          </StackPanel>
+          <Panel Classes="db-under">
+            <TextBlock x:Name="DatabasePortProblem" Classes="db-note danger" IsVisible="{Binding HasPortProblem}" ctl:Announcer.Says="{Binding PortProblem}" Text="{Binding PortProblem}" ToolTip.Tip="{Binding PortProblem}" />
+          </Panel>
+        </StackPanel>
+      </ctl:FieldRow>
+      <ctl:FieldRow Classes="item-field draft adaptive db" Label="{x:Static res:Strings.User}">
+        <StackPanel>
+          <Border Classes="db-box">
+            <ctl:UsernameBox x:Name="DatabaseUser" Classes="bare" ListsAsTyped="True" IsEnabled="{Binding TakesFields}" PlaceholderText="{Binding UserPlaceholder}" Text="{Binding Username, Mode=TwoWay}"
+                             ItemsSource="{Binding Usernames.Used}" Suggest="{Binding SuggestUsernames}" Suggestions="{Binding SuggestedUsernames}" AutomationProperties.Name="{x:Static res:Strings.User}" />
+          </Border>
+          <Panel Classes="db-under" />
+        </StackPanel>
+      </ctl:FieldRow>
+      <ctl:FieldRow Classes="item-field draft adaptive db" Label="{x:Static res:Strings.Password}">
+        <StackPanel>
+          <Border Classes="db-box">
+            <Grid ColumnDefinitions="*,Auto">
+              <ctl:MaskedInput x:Name="DatabasePassword" Classes="bare" Sink="{Binding Password}" MaskedLength="{Binding Password.MaskedLength}" ShowsWhileInFront="{Binding ShowsPassword}" Masked="{Binding Secrets.IsMasked, FallbackValue=False}"
+                               IsEnabled="{Binding TakesFields}" PlaceholderText="{x:Static res:Strings.TypeOrGenerateOne}" AutomationProperties.Name="{x:Static res:Strings.Password}" />
+              <Button x:Name="DatabaseGenerate" Grid.Column="1" Classes="icon ghost sm" IsVisible="{Binding TakesFields}" Command="{Binding OpenGeneratorCommand}" ctl:BoxMenu.IsAction="True" ctl:BoxMenu.Leads="True" ctl:BoxMenu.Tip="{x:Static res:Strings.GenerateAPassword}" AutomationProperties.Name="{x:Static res:Strings.GenerateAPassword}">
+                <ctl:KpIcon Classes="small" Icon="wand-2" />
+              </Button>
+            </Grid>
+          </Border>
+          <Panel Classes="db-under">
+            <TextBlock Classes="db-note" Text="{Binding Password.Note}" ToolTip.Tip="{Binding Password.Note}" />
+          </Panel>
+        </StackPanel>
+      </ctl:FieldRow>
+      <ctl:FieldRow Classes="item-field draft adaptive db" Label="{Binding DatabaseLabel}">
+        <StackPanel>
+          <Border Classes="db-box">
+            <TextBox x:Name="DatabaseName" Classes="bare" Text="{Binding DatabaseName}" PlaceholderText="{Binding DatabasePlaceholder}" IsEnabled="{Binding TakesFields}" AutomationProperties.Name="{Binding DatabaseLabel}" />
+          </Border>
+          <Panel Classes="db-under" />
+        </StackPanel>
+      </ctl:FieldRow>
+      <ctl:FieldRow Classes="item-field draft adaptive db" Label="{x:Static res:Strings.Ssl}">
+        <StackPanel>
+          <Border Classes="db-box">
+            <ComboBox x:Name="DatabaseSsl" Classes="quiet db-pick" ItemsSource="{Binding SslRows}" SelectedItem="{Binding Ssl}" IsEnabled="{Binding TakesFields}" AutomationProperties.Name="{x:Static res:Strings.Ssl}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="itemsvm:DatabaseSslRow">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="mono caption db-word" Text="{Binding Word}" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+              <ComboBox.SelectionBoxItemTemplate>
+                <DataTemplate x:DataType="itemsvm:DatabaseSslRow">
+                  <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </ComboBox.SelectionBoxItemTemplate>
+            </ComboBox>
+          </Border>
+          <Panel Classes="db-under">
+            <TextBlock Classes="db-note" Text="{Binding SslNote}" ToolTip.Tip="{Binding SslNote}" />
+          </Panel>
+        </StackPanel>
+      </ctl:FieldRow>
+
+      <!-- The address: shown, and typed here only when it is written by hand. It has two lines of room and grows down. -->
+      <Border Classes="db-rule" />
+      <ctl:NameColumns Classes="db-address">
+        <TextBlock Classes="db-label" Text="{x:Static res:Strings.Address}" />
+        <StackPanel Grid.Column="1">
+          <Border Classes="db-box tall" IsVisible="{Binding IsByHand}">
+            <ctl:MaskedInput x:Name="DatabaseAddressByHand" Classes="bare lines" Sink="{Binding KeptAddress}" MaskedLength="{Binding KeptAddress.MaskedLength}" ShowsWhileInFront="True" Masked="{Binding Secrets.IsMasked, FallbackValue=False}" AutomationProperties.Name="{x:Static res:Strings.Address}" />
+          </Border>
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !IsByHand}">
+            <Panel Classes="db-address-text">
+              <TextBlock x:Name="DatabaseAddress" Classes="mono" Classes.words="{Binding !HasAddress}" IsVisible="{Binding !#DatabaseAddressFull.IsRevealed}" Text="{Binding AddressShown}" TextWrapping="Wrap" AutomationProperties.Name="{Binding AddressSpoken}" />
+              <ctl:RevealedValue x:Name="DatabaseAddressFull" Classes="lines" Source="{Binding}" MaskedLength="{Binding MaskedLength}" IsVisible="{Binding HasAddress}" AutomationProperties.Name="{Binding AddressSpoken}" />
+            </Panel>
+            <ctl:RevealButton Grid.Column="1" x:Name="RevealDatabaseAddress" Classes="icon ghost sm" Target="{Binding #DatabaseAddressFull}" Subject="{x:Static res:Strings.Address}" IsVisible="{Binding HasAddress}" VerticalAlignment="Top" />
+          </Grid>
+          <WrapPanel>
+            <TextBlock Classes="db-note" Text="{Binding AddressNote}" />
+            <Button x:Name="WriteFromFields" Classes="link db-link" Content="{x:Static res:Strings.WriteItFromTheFields}" Command="{Binding WriteFromFieldsCommand}" IsVisible="{Binding IsKept}" />
+            <Button x:Name="WriteByHand" Classes="link db-link" Content="{x:Static res:Strings.WriteTheAddressByHand}" Command="{Binding WriteByHandCommand}" IsVisible="{Binding OffersByHand}" />
+          </WrapPanel>
+        </StackPanel>
+      </ctl:NameColumns>
+
+      <Button x:Name="DatabaseAdvanced" Classes="field-add db-advanced" Command="{Binding ToggleAdvancedCommand}" AutomationProperties.Name="{x:Static res:Strings.Advanced}" AutomationProperties.HelpText="{Binding AdvancedHolds}">
+        <StackPanel>
+          <ctl:KpIcon Classes="small" Icon="chevron-down" IsVisible="{Binding ShowsAdvanced}" />
+          <ctl:KpIcon Classes="small" Icon="chevron-right" IsVisible="{Binding !ShowsAdvanced}" />
+          <TextBlock Text="{x:Static res:Strings.Advanced}" />
+          <TextBlock Classes="dim" Text="{Binding AdvancedHolds}" />
+        </StackPanel>
+      </Button>
+      <StackPanel IsVisible="{Binding ShowsAdvanced}">
+        <ctl:FieldRow Classes="item-field draft adaptive db" Label="{x:Static res:Strings.ServersCertificate}" IsVisible="{Binding TakesServerCertificate}">
+          <StackPanel>
+            <Border Classes="db-box">
+              <TextBox x:Name="DatabaseServerCertificate" Classes="bare" Text="{Binding ServerCertificate}" PlaceholderText="{x:Static res:Strings.NoneValue}" IsEnabled="{Binding TakesFields}" AutomationProperties.Name="{x:Static res:Strings.ServersCertificate}" />
+            </Border>
+            <Panel Classes="db-under">
+            </Panel>
+          </StackPanel>
+        </ctl:FieldRow>
+        <ctl:FieldRow Classes="item-field draft adaptive db" Label="{x:Static res:Strings.YourCertificate}" IsVisible="{Binding TakesOwnCertificate}">
+          <StackPanel>
+            <Border Classes="db-box">
+              <TextBox x:Name="DatabaseOwnCertificate" Classes="bare" Text="{Binding OwnCertificate}" PlaceholderText="{x:Static res:Strings.NoneValue}" IsEnabled="{Binding TakesFields}" AutomationProperties.Name="{x:Static res:Strings.YourCertificate}" />
+            </Border>
+            <Panel Classes="db-under">
+            </Panel>
+          </StackPanel>
+        </ctl:FieldRow>
+        <ctl:FieldRow Classes="item-field draft adaptive db" Label="{x:Static res:Strings.YourCertificatesKey}" IsVisible="{Binding TakesOwnKey}">
+          <StackPanel>
+            <Border Classes="db-box">
+              <TextBox x:Name="DatabaseOwnKey" Classes="bare" Text="{Binding OwnKey}" PlaceholderText="{x:Static res:Strings.NoneValue}" IsEnabled="{Binding TakesFields}" AutomationProperties.Name="{x:Static res:Strings.YourCertificatesKey}" />
+            </Border>
+            <Panel Classes="db-under">
+            </Panel>
+          </StackPanel>
+        </ctl:FieldRow>
+        <ctl:FieldRow Classes="item-field draft adaptive db" Label="{x:Static res:Strings.SignInDatabase}" IsVisible="{Binding TakesMongoRows}">
+          <StackPanel>
+            <Border Classes="db-box">
+              <TextBox x:Name="DatabaseSignIn" Classes="bare" Text="{Binding SignInDatabase}" PlaceholderText="{x:Static res:Strings.NoneValue}" IsEnabled="{Binding TakesFields}" AutomationProperties.Name="{x:Static res:Strings.SignInDatabase}" />
+            </Border>
+            <Panel Classes="db-under">
+            </Panel>
+          </StackPanel>
+        </ctl:FieldRow>
+        <ctl:FieldRow Classes="item-field draft adaptive db" Label="{x:Static res:Strings.ReplicaSet}" IsVisible="{Binding TakesMongoRows}">
+          <StackPanel>
+            <Border Classes="db-box">
+              <TextBox x:Name="DatabaseReplicaSet" Classes="bare" Text="{Binding ReplicaSet}" PlaceholderText="{x:Static res:Strings.NoneValue}" IsEnabled="{Binding TakesFields}" AutomationProperties.Name="{x:Static res:Strings.ReplicaSet}" />
+            </Border>
+            <Panel Classes="db-under">
+            </Panel>
+          </StackPanel>
+        </ctl:FieldRow>
+        <ctl:FieldRow Classes="item-field draft adaptive db" DataValidationErrors.HasErrors="{Binding HasOptionsProblem}" Label="{x:Static res:Strings.OtherOptions}">
+          <StackPanel>
+            <Border Classes="db-box">
+              <ctl:MaskedInput x:Name="DatabaseOptions" Classes="bare" Sink="{Binding Options}" MaskedLength="{Binding Options.MaskedLength}" IsEnabled="{Binding TakesFields}" PlaceholderText="{x:Static res:Strings.NoneValue}" AutomationProperties.Name="{x:Static res:Strings.OtherOptions}" />
+            </Border>
+            <Panel Classes="db-under">
+              <TextBlock x:Name="DatabaseOptionsProblem" Classes="db-note danger" IsVisible="{Binding HasOptionsProblem}" ctl:Announcer.Says="{Binding OptionsProblem}" Text="{Binding OptionsProblem}" ToolTip.Tip="{Binding OptionsProblem}" />
+              <TextBlock Classes="db-note" IsVisible="{Binding !HasOptionsProblem}" Text="{x:Static res:Strings.OtherOptionsHint}" />
+            </Panel>
+          </StackPanel>
+        </ctl:FieldRow>
+        <Button x:Name="WriteByHandAdvanced" Classes="link" Content="{x:Static res:Strings.WriteTheAddressByHand}" Command="{Binding WriteByHandCommand}" IsVisible="{Binding !IsKept}" />
+      </StackPanel>
+    </StackPanel>
+  </Panel>
+</UserControl>

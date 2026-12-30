@@ -532,6 +532,11 @@ internal sealed partial class KeePassInterop
 
         FollowTags(entry, identified);
 
+        if (edit.AddressFollowsFields is { } follows)
+        {
+            MarkAddress(entry, follows);
+        }
+
         if (edit.Expires is { } expires)
         {
             entry.Expires = expires.At is not null;
@@ -564,7 +569,48 @@ internal sealed partial class KeePassInterop
         || edit.Fields.Any(field => ChangesField(entry, field))
         || edit.AddedTags.Any(tag => !HasTag(entry, tag))
         || edit.RemovedTags.Any(tag => HasTag(entry, tag))
+        || (edit.AddressFollowsFields is { } follows && !string.Equals(entry.CustomData.Get(_address), AddressMark(entry, follows), StringComparison.Ordinal))
         || (edit.Expires is { } expires && ChangesExpiry(entry, expires));
+
+    // What leads a Database item's connection, with the fingerprint of the DATABASE_URL it was said of, so it says nothing of any other text.
+    private const string _address = "keypaste.address";
+    private const string _addressFollows = "fields ";
+    private const string _addressKept = "kept ";
+
+    private static string? AddressMark(PwEntry entry, bool follows) =>
+        entry.Strings.Exists(DatabaseEngines.UrlField) ? (follows ? _addressFollows : _addressKept) + FingerprintOf(entry, DatabaseEngines.UrlField) : null;
+
+    private static bool? AddressFollows(PwEntry entry, string? mark) =>
+        mark is null ? null : mark == AddressMark(entry, follows: true) ? true : mark == AddressMark(entry, follows: false) ? false : null;
+
+    private static void MarkAddress(PwEntry entry, bool follows) => SetAddressMark(entry, AddressMark(entry, follows));
+
+    private static void SetAddressMark(PwEntry entry, string? mark)
+    {
+        if (mark is not null)
+        {
+            entry.CustomData.Set(_address, mark);
+        }
+        else
+        {
+            entry.CustomData.Remove(_address);
+        }
+    }
+
+    // After a merge or a restore: only what was said of the address the entry holds now stays, whichever version said it.
+    private static void KeepAddressMark(PwEntry entry, params PwEntry[] versions) =>
+        SetAddressMark(entry, versions.Prepend(entry).Select(version => version.CustomData.Get(_address)).FirstOrDefault(mark => AddressFollows(entry, mark) is not null));
+
+    /// <summary>Whether an item's DATABASE_URL follows its fields, or is kept as its text; null where nothing says, or it changed since.</summary>
+    /// <param name="name">The item.</param>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal bool? AddressFollowsFields(EntryName name) => Locate(name) is { } found ? AddressFollows(found.Entry, found.Entry.CustomData.Get(_address)) : null;
+
+    /// <summary>The DATABASE_URL text the fields stand for, with the other options its address needs; null for an entry whose address doesn't follow them.</summary>
+    private static DatabaseTemplate? AddressOf(PwEntry entry) =>
+        KindOf(entry) == ItemKind.Database && AddressFollows(entry, entry.CustomData.Get(_address)) == true
+            ? new DatabaseTemplate(ReadField(entry, DatabaseEngines.UrlField), entry.Strings.Get(KindFieldNames.Options)?.ReadString())
+            : null;
 
     private static bool ChangesExpiry(PwEntry entry, ItemExpiry expires) =>
         expires.At is { } at ? !entry.Expires || entry.ExpiryTime != at.UtcDateTime : entry.Expires;
@@ -702,7 +748,8 @@ internal sealed partial class KeePassInterop
             TypesOf(entry, groupPath),
             plain,
             follow ? FollowedOf(entry, draftField) : null,
-            hidden);
+            hidden,
+            AddressOf(entry));
     }
 
     /// <summary>The fields a placeholder of the same item may fill in though no request may name them, and those of them that are hidden.</summary>

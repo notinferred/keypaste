@@ -313,7 +313,7 @@ public static partial class FieldTypeGuesser
     /// <c>scheme://user:password@host</c>, since a token is often the user part, or a <c>Password=</c> or <c>Pwd=</c> pair.
     /// </summary>
     private static bool HoldsPassword(string value) =>
-        UserInfoPattern().IsMatch(value) || BareUserInfoPattern().IsMatch(value) || DatabaseConnection.TryParse(value) is { Password.Length: > 0 };
+        UserInfoPattern().IsMatch(value) || BareUserInfoPattern().IsMatch(value) || DatabaseConnection.TryParse(value) is { Password.Length: > 0 } or { Gap: DatabaseAddressGap.Unread };
 
     /// <summary>
     /// A bare base32 setup key: with spaces and dashes taken out, at least 16 base32 characters in either case before any padding, a length a

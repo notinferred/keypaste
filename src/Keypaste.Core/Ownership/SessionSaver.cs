@@ -143,7 +143,7 @@ public sealed partial class SessionSaver
         var where = request.ForProject ? request.Where : TerminalEdit.PathOf(holder);
         var client = ConnectedClient.Named(request.ClientLabel, request.ClientName);
         var question = decider.Question(access, asked, [decider.KeysOf(access, item, request.Named, decided, place)[0]], new Requester(request.ClientName, request.ClientLabel, request.Reason));
-        question = question with { Ask = question.Ask with { KeyHasValue = check.Replaces, IssuedBy = KnownServices.OfVariable(request.Named), AlsoIn = check.Replaces ? null : offer?.Environment }, OtherValue = check.Replaces ? null : offer?.Read };
+        question = question with { Ask = question.Ask with { KeyHasValue = check.Replaces, Address = check.Address, IssuedBy = KnownServices.OfVariable(request.Named), AlsoIn = check.Replaces ? null : offer?.Environment }, OtherValue = check.Replaces ? null : offer?.Read };
 
         var isAllowed = allowed is not null && allowed.Question.IsSame(question);
         var isAsked = isAllowed || !request.Supplied || check.Replaces || decided.Rule != AccessRule.Allow;

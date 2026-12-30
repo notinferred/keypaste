@@ -15,7 +15,7 @@ internal sealed partial class KeePassInterop
     private static readonly HashSet<string> _knownData = new(StringComparer.Ordinal)
     {
         ItemKinds.CustomDataKey, ItemIdentity.CustomDataKey, SmartGroups.CustomDataKey, VaultFormat.Key,
-        _fieldLayout, _hiddenNotes, _formerNames, _typedFor, _suppliedBy, _agentCreated, _importRecord, _saveCountKey,
+        _fieldLayout, _address, _hiddenNotes, _formerNames, _typedFor, _suppliedBy, _agentCreated, _importRecord, _saveCountKey,
         _anyPageOnDomain, _browserDraft, _generatorSettings, _generatedFor, _generatedField, _generatedForBrowser,
         PwEntry.KeptVersionKey, PwEntry.LegacyKeptVersionKey,
     };

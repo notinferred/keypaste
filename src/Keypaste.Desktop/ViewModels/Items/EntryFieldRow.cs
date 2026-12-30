@@ -105,7 +105,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
 
     /// <summary>The name as the pane draws it.</summary>
     /// <remarks>A passkey's row is named for what it is, since KeePassXC's attribute names are its own.</remarks>
-    internal override string DisplayName => Type == FieldType.Passkey ? Strings.FieldTypePasskey : EntryNameSanitizer.Sanitize(Name).Text;
+    internal override string DisplayName => Type == FieldType.Passkey ? Strings.FieldTypePasskey : SaysSsl ? Strings.Ssl : EntryNameSanitizer.Sanitize(Name).Text;
 
     /// <summary>Whether the field's name is a machine name, such as a variable's, which its row draws in the monospace with its value.</summary>
     internal override bool IsMachineName => Items.EntryRow.IsMachineTitle(DisplayName);
@@ -137,12 +137,16 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     /// <summary>Whether its value shows in the clear as text: Text, URL, Email and Date, and a Note nobody hid.</summary>
     internal bool ShowsInClear { get; }
 
+    // A database's SSL mode is said in plain words, as its list says it.
+    private bool SaysSsl => ShowsInClear && Name == DatabaseEngines.SslModeField && Owner.IsDatabase;
+
     /// <summary>The value of a field that shows in the clear or a checkbox, as the vault holds it; null for every other field, whose value is read only at a reveal or a copy.</summary>
     internal string? Value { get; }
 
     /// <summary>The value as the row draws it: a date in the person's own way of writing one.</summary>
     internal override string DisplayValue => Value switch
     {
+        { Length: > 0 } when SaysSsl => Owner.SslText,
         null => string.Empty,
         _ when Type == FieldType.Date && FieldTypes.TryReadDate(Value, out var date) => date.ToString(FieldTypes.ShownDateFormat, CultureInfo.CurrentCulture),
         _ => DisplayTextSanitizer.SanitizeWhole(Value),

@@ -19,8 +19,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <remarks>
 /// A secret it takes, a password, an API key's value or a one-time code's setup, lives in a <see cref="SecretField"/> and is
 /// read once, when Save is pressed. A database's or a server's host is a plain custom field named
-/// <see cref="HostField"/>, since KeePass has no standard field for one. A pasted connection string fills the fields and is
-/// kept whole too, as a Secret, since it is what the person had.
+/// <see cref="HostField"/>, since KeePass has no standard field for one.
 /// </remarks>
 internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
 {
@@ -46,14 +45,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     private string _presetTitle = string.Empty;
     private string _presetUsername = string.Empty;
     private string _presetUrl = string.Empty;
-    private string _presetHost = string.Empty;
-    private IReadOnlyList<(string Name, string Value)> _presetFields = [];
     private string _folder = string.Empty;
     private bool _closed;
     private bool _titleRefused;
     private string? _titleRefusal;
     private bool _keyNameRefused;
-    // A new item's password starts empty, waiting for one typed or Generate (DESIGN, New item: fields empty with placeholders).
     private bool _takesSetupKey;
     private RelayCommand? _addSetupKey;
 
@@ -68,8 +64,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     private bool _hasOneTimeCode;
     private bool _hasNotes;
     private bool _hasHost;
-    private bool _hasEngine;
-    private bool _hasConnectionString;
     private bool _hasKey;
     private GeneratorWindowViewModel? _generator;
     private UsernameSuggestions _usernames;
@@ -100,15 +94,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         Password = new SecretField(clipboard);
         KeyValue = new SecretField(clipboard);
         OneTimeCode = new SecretField(clipboard);
-        ConnectionString = new SecretField(clipboard);
-        ConnectionString.Pasted += (_, _) => FillFromConnectionString();
-        ConnectionString.PropertyChanged += (_, _) => OnPropertyChanged(nameof(ShowsConnectionStringHelp));
         OneTimeCode.PropertyChanged += (_, _) => OnPropertyChanged(nameof(TakesSetupKey));
         OpenGeneratorCommand = new RelayCommand(OpenGenerator, () => ShowsPassword);
         AddFieldCommand = new RelayCommand(AddField);
         SwitchTemplateCommand = new RelayCommand<ItemTemplate>(SwitchTemplate, template => _template is { } now && now != template);
 
-        Password.PropertyChanged += (_, _) => RefreshDatabaseUrl();
         ChooseTemplate(template);
     }
 
@@ -150,7 +140,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
 
         OnPropertyChanged(nameof(Template));
         OnPropertyChanged(nameof(SelectedTemplate));
-        OnPropertyChanged(nameof(HostExample));
+        OnPropertyChanged(nameof(SubLine));
     }
 
     /// <summary>A kind in the menu the item's icon opens: switches the form to that kind's template, carrying over what was filled in.</summary>
@@ -209,7 +199,15 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             }
         }
 
-        // Rows only some kinds keep: a host, a database's engine and connection string, an API key.
+        // A database's own rows wait for the next kind's as any template's do, its host as a server's.
+        if (Database is { } leaving)
+        {
+            Host = leaving.Host;
+            moved.AddRange(FieldsOf(leaving));
+            SetDatabase(null);
+        }
+
+        // Rows only some kinds keep: a host, an API key.
         if (!next.Fields.Contains(NewItemField.Username) && Username.Trim().Length > 0 && Username.Trim() != _presetUsername)
         {
             carried.Add(was.UsernameLabel);
@@ -227,17 +225,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             carried.Add(HostField);
             Host = string.Empty;
         }
-
-        if (template != ItemTemplate.Database && ConnectionString.HasValue)
-        {
-            var field = new NewItemCustomField(true, RemoveCustomField, _clipboard, Secrets, AddPastedFields) { IsCarried = true, Name = ConnectionStringField };
-            field.Secret.TakeFrom(ConnectionString);
-            CustomFields.Add(field);
-            carried.Add(ConnectionStringField);
-        }
-
-        ConnectionString.Clear();
-        ConnectionStringNote = null;
 
         if (template != ItemTemplate.ApiKey && KeyValue.HasValue)
         {
@@ -262,9 +249,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         _hasUrl = next.Fields.Contains(NewItemField.Url) || Url.Trim().Length > 0;
         _hasOneTimeCode = next.Fields.Contains(NewItemField.OneTimeCode) || OneTimeCode.HasValue;
         _hasNotes = next.Fields.Contains(NewItemField.Notes) || Notes.Trim().Length > 0;
-        _hasHost = keepsHost;
-        _hasEngine = template == ItemTemplate.Database;
-        _hasConnectionString = template == ItemTemplate.Database;
+        _hasHost = template == ItemTemplate.Server;
         _hasKey = template == ItemTemplate.ApiKey;
 
         // A standard field the next kind's template leaves out keeps its row, since every KeePass item has one.
@@ -277,10 +262,33 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         }.Where(standard => standard.Kept && !next.Fields.Contains(standard.Field)).Select(standard => standard.Label));
 
         _template = template;
+        _subLine = null;
 
         foreach (var preset in next.CustomFields)
         {
             AddPreset(preset);
+        }
+
+        if (template == ItemTemplate.Database)
+        {
+            SetDatabase(NewDatabase());
+            Database!.Take(new DatabaseConnection(host, Taken(PortField), Username, string.Empty, Taken(DatabaseField), Taken(OptionsField)) { SslMode = Taken(DatabaseEngines.SslModeField) }, Taken(DatabaseEngines.UrlField) is { Length: > 0 } kept ? kept : null);
+            Host = string.Empty;
+
+            // Each of the connection's fields has one owner, so what another kind kept of it leaves the form's own fields.
+            string Taken(string name)
+            {
+                if (moved.Concat(CustomFields.Where(field => !field.IsPreset)).FirstOrDefault(field => field.Name.Trim() == name) is not { } field)
+                {
+                    return string.Empty;
+                }
+
+                var value = field.ComposeValue();
+                moved.Remove(field);
+                CustomFields.Remove(field);
+                field.Dispose();
+                return value;
+            }
         }
 
         foreach (var field in moved)
@@ -298,20 +306,10 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
                 var custom = new NewItemCustomField(FieldTypeChoice.Masks(type), RemoveCustomField, _clipboard, Secrets, AddPastedFields) { IsCarried = true };
                 CustomFields.Add(custom);
                 custom.Carry(field, type);
-                custom.ValueChanged += RefreshDatabaseUrl;
                 carried.Add(field.Name);
             }
 
             field.Dispose();
-        }
-
-        if (_hasEngine)
-        {
-            Engine ??= DatabaseEngines.All[0];
-        }
-        else
-        {
-            Engine = null;
         }
 
         if (!_hasPassword)
@@ -324,9 +322,9 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         ShowCarried();
         OnPropertyChanged(nameof(Template));
         OnPropertyChanged(nameof(SelectedTemplate));
+        OnPropertyChanged(nameof(SubLine));
         OnPropertyChanged(nameof(SwitchTemplates));
         OnPropertyChanged(nameof(ChangeKindSpoken));
-        OnPropertyChanged(nameof(HostExample));
         SwitchTemplateCommand.NotifyCanExecuteChanged();
         FieldsChanged();
     }
@@ -372,16 +370,13 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
 
     private static readonly string[] _fieldProperties =
     [
-        nameof(ShowsUsername), nameof(ShowsPassword), nameof(ShowsUrl), nameof(ShowsOneTimeCode), nameof(ShowsHost), nameof(ShowsEngine), nameof(ShowsKey), nameof(ShowsConnectionString), nameof(ShowsConnectionStringHelp),
+        nameof(ShowsUsername), nameof(ShowsPassword), nameof(ShowsUrl), nameof(ShowsOneTimeCode), nameof(ShowsHost), nameof(ShowsKey), nameof(ShowsUsernameRow), nameof(ShowsPasswordRow), nameof(OffersNote),
         nameof(ShowsNotes),
-        nameof(PresetCustomFields), nameof(TrailCustomFields), nameof(AddedCustomFields),
+        nameof(PresetCustomFields), nameof(AddedCustomFields),
     ];
 
-    /// <summary>The template's own custom fields drawn above the username, such as a card's Number or a database's Port.</summary>
-    internal IReadOnlyList<NewItemCustomField> PresetCustomFields => [.. CustomFields.Where(custom => custom.IsPreset && !custom.Trails)];
-
-    /// <summary>The template's own custom fields drawn under the password, such as a database's SSL mode and DATABASE_URL.</summary>
-    internal IReadOnlyList<NewItemCustomField> TrailCustomFields => [.. CustomFields.Where(custom => custom.IsPreset && custom.Trails)];
+    /// <summary>The template's own custom fields drawn above the username, such as a card's Number or a server's Port.</summary>
+    internal IReadOnlyList<NewItemCustomField> PresetCustomFields => [.. CustomFields.Where(custom => custom.IsPreset)];
 
     /// <summary>The fields the person added, under Custom fields.</summary>
     internal IReadOnlyList<NewItemCustomField> AddedCustomFields => [.. CustomFields.Where(custom => !custom.IsPreset)];
@@ -401,9 +396,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         _hasUrl = choice.Fields.Contains(NewItemField.Url);
         _hasOneTimeCode = choice.Fields.Contains(NewItemField.OneTimeCode);
         _hasNotes = choice.Fields.Contains(NewItemField.Notes);
-        _hasHost = choice.Template is ItemTemplate.Database or ItemTemplate.Server;
-        _hasEngine = choice.Template == ItemTemplate.Database;
-        _hasConnectionString = choice.Template == ItemTemplate.Database;
+        _hasHost = choice.Template == ItemTemplate.Server;
         _hasKey = choice.Template == ItemTemplate.ApiKey;
 
         foreach (var preset in choice.CustomFields)
@@ -411,21 +404,83 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             AddPreset(preset);
         }
 
-        if (_hasEngine)
-        {
-            Engine = DatabaseEngines.All[0];
-        }
-
+        SetDatabase(choice.Template == ItemTemplate.Database ? NewDatabase() : null);
         FieldsChanged();
+    }
+
+    /// <summary>A database's connection being filled in, or null for any other kind.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSave), nameof(IsDatabase))]
+    internal partial DatabaseForm? Database { get; private set; }
+
+    internal bool IsDatabase => Database is not null;
+
+    /// <summary>Whether the form is far enough to save: a database's is once its engine is chosen.</summary>
+    internal bool CanSave => Database is not { HasEngine: false };
+
+    /// <summary>Add a note, under a database's rows, for a note it doesn't start with.</summary>
+    internal RelayCommand AddNoteCommand => _addNote ??= new RelayCommand(() =>
+    {
+        _hasNotes = true;
+        FieldsChanged();
+    });
+
+    private RelayCommand? _addNote;
+
+    internal bool OffersNote => Database is { HasEngine: true } && !_hasNotes;
+
+    private DatabaseForm NewDatabase()
+    {
+        var made = new DatabaseForm(_clipboard, Password, OpenGeneratorCommand, _usernames);
+        made.PasswordReplaced += CloseGenerator;
+        made.Edited += () => Username = made.Username;
+        made.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(DatabaseForm.HasEngine))
+            {
+                OnPropertyChanged(nameof(CanSave));
+                FieldsChanged();
+            }
+        };
+        return made;
+    }
+
+    private void SetDatabase(DatabaseForm? form)
+    {
+        var old = Database;
+        Database = form;
+        old?.Dispose();
+    }
+
+    // What a database's rows hold as fields another kind can keep, its secrets moved masked.
+    private IEnumerable<NewItemCustomField> FieldsOf(DatabaseForm form)
+    {
+        foreach (var (name, value, protect) in form.ComposeFields().Fields)
+        {
+            if (value is null || name is HostField or DatabaseEngines.EngineField || (name == DatabaseEngines.UrlField && !form.IsKept))
+            {
+                continue;
+            }
+
+            var field = new NewItemCustomField(new PresetField(name, protect), RemoveCustomField, _clipboard, Secrets, AddPastedFields);
+
+            if (protect)
+            {
+                field.Secret.Replace(value);
+            }
+            else
+            {
+                field.Value = value;
+            }
+
+            yield return field;
+        }
     }
 
     private NewItemCustomField AddPreset(PresetField preset)
     {
-        var field = new NewItemCustomField(preset, trails: SelectedTemplate?.Trail.Contains(preset) == true, RemoveCustomField, _clipboard, Secrets, AddPastedFields);
-        // A protected field, such as Options, holds its value masked, and the URL is built from it too.
-        field.ValueChanged += RefreshDatabaseUrl;
+        var field = new NewItemCustomField(preset, RemoveCustomField, _clipboard, Secrets, AddPastedFields);
         CustomFields.Add(field);
-        RefreshDatabaseUrl();
         return field;
     }
 
@@ -436,7 +491,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             OnPropertyChanged(name);
         }
 
-        RefreshDatabaseUrl();
         OpenGeneratorCommand.NotifyCanExecuteChanged();
     }
 
@@ -444,60 +498,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     {
         CustomFields.Add(new NewItemCustomField(false, RemoveCustomField, _clipboard, Secrets, AddPastedFields));
         FieldsChanged();
-    }
-
-    /// <summary>
-    /// Fills the host, port, user, password, database and options from the connection string just pasted, adding a row for options
-    /// when it has some; the string stays whole in its row, and one it cannot read fills nothing and says so.
-    /// </summary>
-    private void FillFromConnectionString()
-    {
-        var parts = DatabaseConnection.TryParse(ConnectionString.Compose());
-
-        if (parts is null)
-        {
-            ConnectionStringNote = Strings.ConnectionStringNotRead;
-            return;
-        }
-
-        ConnectionStringNote = null;
-        Host = parts.Host;
-
-        if (DatabaseEngines.ForScheme(parts.Scheme) is { } engine)
-        {
-            Engine = engine;
-        }
-
-        var (sslMode, options) = DatabaseEngines.TakeSslMode(parts);
-        FillCustomField(PortField, parts.Port);
-        FillCustomField(DatabaseField, parts.Database);
-        FillCustomField(DatabaseEngines.SslModeField, sslMode);
-        FillCustomField(OptionsField, options);
-
-        if (parts.Username.Length > 0)
-        {
-            Username = parts.Username;
-        }
-
-        if (parts.Password.Length > 0)
-        {
-            CloseGenerator();
-            Password.Replace(parts.Password);
-        }
-
-        FieldsChanged();
-    }
-
-    private void FillCustomField(string name, string value)
-    {
-        var field = CustomFields.FirstOrDefault(custom => custom.IsPreset && custom.Name == name);
-
-        if (field is null && value.Length > 0)
-        {
-            field = AddPreset(SelectedTemplate?.Preset(name) ?? new PresetField(name, false));
-        }
-
-        field?.Fill(value);
     }
 
     /// <summary>What times how long the values of a paste under review show.</summary>
@@ -567,58 +567,25 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
 
     internal bool ShowsPassword => _hasPassword;
 
+    /// <summary>Whether the username has its own row here; a database's user and password are among its rows.</summary>
+    internal bool ShowsUsernameRow => _hasUsername && Database is null;
+
+    internal bool ShowsPasswordRow => _hasPassword && Database is null;
+
     internal bool ShowsUrl => _hasUrl;
 
     internal bool ShowsOneTimeCode => _hasOneTimeCode;
 
     internal bool ShowsHost => _hasHost;
 
-    /// <summary>Whether the database's Connection string row shows, where pasting a string fills the rows under it.</summary>
-    internal bool ShowsConnectionString => _hasConnectionString;
-
-    /// <summary>A database's whole connection string, kept as a Secret since it holds the password.</summary>
-    internal SecretField ConnectionString { get; }
-
-    /// <summary>Why the string pasted filled nothing, or null; it names no part of the string.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasConnectionStringNote), nameof(ShowsConnectionStringHelp))]
-    internal partial string? ConnectionStringNote { get; private set; }
-
-    internal bool HasConnectionStringNote => ConnectionStringNote is not null;
-
-    /// <summary>Whether the connection string's row says what pasting one does: while it is empty and nothing is wrong with it.</summary>
-    internal bool ShowsConnectionStringHelp => ShowsConnectionString && !ConnectionString.HasValue && !HasConnectionStringNote;
-
-    /// <summary>An example host: a database's or a server's port has its own row, so its host goes without one.</summary>
-    internal string HostExample => _template == ItemTemplate.Database ? "db.example.com" : "server.example.com";
-
-    /// <summary>Whether a database's Engine row shows, the menu that gives its DATABASE_URL its scheme.</summary>
-    internal bool ShowsEngine => _hasEngine;
-
-    /// <summary>The database's engine, or null for any other kind.</summary>
-    [ObservableProperty]
-    internal partial DatabaseEngine? Engine { get; set; }
-
-    partial void OnEngineChanged(DatabaseEngine? value)
-    {
-        if (CustomFields.FirstOrDefault(custom => custom.IsPreset && custom.Name == PortField) is { } port && SelectedTemplate?.Preset(PortField) is not null)
-        {
-            port.ShowExample(value?.DefaultPort);
-        }
-
-        RefreshDatabaseUrl();
-    }
-
     partial void OnHostChanged(string value)
     {
         HostPaste.Forget();
-        RefreshDatabaseUrl();
     }
 
     partial void OnUsernameChanged(string value)
     {
         UsernamePaste.Forget();
-        RefreshDatabaseUrl();
     }
 
     partial void OnUrlChanged(string value) => UrlPaste.Forget();
@@ -635,64 +602,25 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     internal OneLinePaste KeyNamePaste { get; }
 
     /// <summary>
-    /// Gives the DATABASE_URL field what Save writes there: placeholders that fill in from the item's own fields when the URL leaves
-    /// keypaste, for each part the form holds.
-    /// </summary>
-    private void RefreshDatabaseUrl()
-    {
-        if (CustomFields.FirstOrDefault(custom => custom.IsBuilt) is { } field && DatabaseUrl() is { } url)
-        {
-            field.Value = url;
-        }
-    }
-
-    /// <summary>The DATABASE_URL Save writes, or null while there is no engine to give it a scheme.</summary>
-    private string? DatabaseUrl()
-    {
-        if (!_hasEngine || Engine is not { } engine)
-        {
-            return null;
-        }
-
-        string Held(string name) => CustomFields.FirstOrDefault(custom => custom.IsPreset && custom.Name == name)?.ComposeValue().Trim() ?? string.Empty;
-        bool Holds(string name) => Held(name).Length > 0;
-
-        return DatabaseEngines.UrlTemplate(
-            engine,
-            new DatabaseUrlParts(
-                _hasUsername && Username.Trim().Length > 0,
-                _hasPassword && Password.HasValue,
-                Holds(PortField),
-                Holds(DatabaseField),
-                Holds(DatabaseEngines.SslModeField))
-            {
-                TurnsTlsOff = DatabaseEngines.TurnsTlsOff(Held(DatabaseEngines.SslModeField)),
-                Options = Held(OptionsField),
-            });
-    }
-
-    /// <summary>
-    /// Starts another user's item on the server <paramref name="server"/> names, as Add another user… does: its engine, host,
-    /// port, database and SSL mode copied, its user and password left for the person, so nothing secret is copied.
+    /// Starts another user's item on the server <paramref name="server"/> names, as Add another user… does: all its connection needs is there,
+    /// and its user and password are left for the person.
     /// </summary>
     internal void StartAsUserOf(ServerConnection server)
     {
         ArgumentNullException.ThrowIfNull(server);
 
-        if (DatabaseEngines.Named(server.Engine) is { } engine)
-        {
-            Engine = engine;
-        }
-
-        Host = server.Host;
-        FillCustomField(PortField, server.Port);
-        FillCustomField(DatabaseField, server.Database);
-        FillCustomField(DatabaseEngines.SslModeField, server.SslMode);
-        Password.Clear();
-        _presetHost = Host;
-        _presetFields = [.. CustomFields.Select(custom => (custom.Name, custom.Value))];
+        Database!.Load(server.Connection, server.EngineName, kept: null, withPassword: false);
+        Database.Say(server.Note);
+        Database.Opened();
+        _subLine = DatabaseForm.Format(Strings.AnotherUserOn, DisplayTextSanitizer.Sanitize(server.Connection.Host).Text);
+        OnPropertyChanged(nameof(SubLine));
         FieldsChanged();
     }
+
+    /// <summary>What the line under the title says: the kind, or whose server another user is for.</summary>
+    internal string SubLine => _subLine ?? SelectedTemplate?.Label ?? string.Empty;
+
+    private string? _subLine;
 
     internal bool ShowsKey => _hasKey;
 
@@ -710,6 +638,9 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
 
     /// <summary>Raised with the part Save refused, and the field when it is one's row, so the view gives it the keyboard.</summary>
     internal event Action<NewItemPart, NewItemCustomField?>? Refused;
+
+    /// <summary>Raised with the database's row Save refused, so the view gives it the keyboard.</summary>
+    internal event Action<DatabaseProblem>? DatabaseRefused;
 
     private void Refuse(NewItemPart part, NewItemCustomField? field = null) => Refused?.Invoke(part, field);
 
@@ -734,12 +665,12 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         || Title.Trim() != _presetTitle
         || Username.Trim() != _presetUsername
         || Url.Trim() != _presetUrl
-        || Host.Trim() != _presetHost
+        || Host.Trim().Length > 0
         || new[] { KeyName, Notes }.Any(text => text.Trim().Length > 0)
-        || CustomFields.Any(custom => custom.HoldsDraft && !_presetFields.Contains((custom.Name, custom.Value)))
+        || CustomFields.Any(custom => custom.HoldsDraft)
         || KeyValue.HasValue
         || OneTimeCode.HasValue
-        || ConnectionString.HasValue
+        || Database is { IsChanged: true }
         || (Password.HasValue && !Password.IsGenerated)
             ? _draftName
             : null;
@@ -943,20 +874,24 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             fields.Add(new FieldWrite(HostField, Host.Trim(), Protect: false));
         }
 
-        if (ShowsEngine && Engine is { } engine)
-        {
-            fields.Add(new FieldWrite(DatabaseEngines.EngineField, engine.Name, Protect: false));
-        }
+        bool? addressFollows = null;
 
-        if (ShowsConnectionString && ConnectionString.HasValue)
+        if (Database is { } database)
         {
-            fields.Add(new FieldWrite(ConnectionStringField, ConnectionString.Compose(), Protect: true, FieldType.Secret));
-        }
+            if (!database.HasEngine)
+            {
+                return null;
+            }
 
-        // Its placeholders name the host, so it is written only once there is one to fill in.
-        if (CustomFields.Any(custom => custom.IsBuilt) && Host.Trim().Length > 0 && DatabaseUrl() is { } url)
-        {
-            fields.Add(new FieldWrite(DatabaseEngines.UrlField, url, Protect: true));
+            if (database.Refuses() is { } wrong)
+            {
+                DatabaseRefused?.Invoke(wrong);
+                return null;
+            }
+
+            var (written, follows) = database.ComposeFields();
+            fields.AddRange(written.Where(field => field.Value is not null).Select(field => new FieldWrite(field.Field, field.Value!, field.Protect, field.Protect ? null : FieldType.Text)));
+            addressFollows = follows;
         }
 
         if (!TryCustomFields(fields))
@@ -992,7 +927,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         {
             Title = title,
             GroupPath = groupPath,
-            Username = ShowsUsername ? Username.Trim() : string.Empty,
+            Username = !ShowsUsername ? string.Empty : Database is null ? Username.Trim() : Username,
             Password = password,
             Url = ShowsUrl ? Url.Trim() : string.Empty,
             Notes = Notes,
@@ -1021,7 +956,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         {
             write = await session.WritingAsync(() => Write(vault =>
                 {
-                    vault.CreateEntry(entry, fields, tags, oneTimeCode);
+                    vault.CreateEntry(entry, fields, tags, oneTimeCode, addressFollows);
 
                     // The generated password goes into the item's own generator history, and its settings stay with it.
                     if (keepsPassword is { } recipe && vault.EntryUuid(new EntryName(groupPath, title)) is { } uuid)
@@ -1105,7 +1040,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         Password.Dispose();
         KeyValue.Dispose();
         OneTimeCode.Dispose();
-        ConnectionString.Dispose();
+        SetDatabase(null);
         TitlePaste.Dispose();
         UsernamePaste.Dispose();
         UrlPaste.Dispose();
@@ -1126,13 +1061,10 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         Host = string.Empty;
         KeyName = string.Empty;
         Notes = string.Empty;
-        Engine = null;
         _folder = string.Empty;
         _presetTitle = string.Empty;
         _presetUsername = string.Empty;
         _presetUrl = string.Empty;
-        _presetHost = string.Empty;
-        _presetFields = [];
         _carried = [];
         OnPropertyChanged(nameof(LocationLine));
         OnPropertyChanged(nameof(CarriedOver));

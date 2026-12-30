@@ -125,6 +125,7 @@ internal sealed partial class KeePassInterop
             }
         }
 
+        KeepAddressMark(pwEntry);
         KeepTypes(pwEntry, replaced, former, versionTypes);
 
         // A version KeePassXC kept holds no custom data, so a note hidden now stays hidden whatever the version says.

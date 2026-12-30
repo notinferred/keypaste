@@ -65,49 +65,6 @@ public sealed class ReadOnlyVaultTests
         return ([("Paste a private key", key.PasteKeyCommand!, null), ("Import a file…", key.ImportKeyCommand!, null), ("Replace…", detail.ReplaceCertificateCommand, null)], []);
     });
 
-    /// <summary>An address that lost its encryption is still said, without the button that couldn't put it back.</summary>
-    [Fact]
-    public Task The_secure_address_button_goes_and_comes_back_while_its_note_stays() => HeadlessSession.On(() =>
-    {
-        using var shell = Shell();
-        Assert.Equal(WriteOutcome.Saved, shell.Session.Write(
-            vault =>
-            {
-                vault.CreateEntry(
-                    new VaultEntry { Title = "cache", Kind = ItemKind.Database },
-                    [
-                        new FieldWrite(DatabaseEngines.EngineField, "Redis", Protect: false), new FieldWrite(DatabaseEngines.UrlField, "redis://cache.example.com", Protect: true),
-                        new FieldWrite(DatabaseEngines.ConnectionStringField, "rediss://cache.example.com", Protect: true),
-                    ],
-                    []);
-                return true;
-            },
-            made => made).Outcome);
-        shell.Shell.Current = Destinations.Of(DestinationKind.Settings);
-        shell.Shell.Current = Destinations.Of(DestinationKind.Entries);
-        shell.Settle();
-        var entries = shell.Shell.EntriesInView!;
-        entries.Selected = entries.Rows.Single(row => row.Title == "cache");
-        shell.Settle();
-        var note = shell.Named<Control>("AddressNotEncrypted");
-        var button = shell.Named<Button>("UseSecureAddress");
-        var words = note.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "This address isn't encrypted, but the original one is.");
-        Assert.True(note.IsEffectivelyVisible && button.IsEffectivelyVisible && button.IsEffectivelyEnabled);
-        Assert.Equal("Use the secure address", button.Content);
-        Assert.True(words.Bounds.Right <= button.Bounds.Left, "the words run under the button");
-
-        using (Marked(shell))
-        {
-            shell.Settle();
-            Assert.True(note.IsEffectivelyVisible);
-            Assert.False(button.IsEffectivelyVisible);
-        }
-
-        Look(shell);
-        shell.Settle();
-        Assert.True(button.IsEffectivelyVisible && button.IsEffectivelyEnabled);
-    });
-
     /// <summary>Replace… goes off where it stands, so the header doesn't move as the file is marked.</summary>
     [Fact]
     public Task Replace_stays_in_place_while_it_is_off() => HeadlessSession.On(() =>

@@ -1,9 +1,9 @@
+using Keypaste.Core;
+
 namespace Keypaste.Desktop.ViewModels.Items;
 
-/// <summary>A database's connection as Add another user… copies it: only its known plain fields, never a user or a password.</summary>
-/// <param name="Engine">Its engine, as its Engine field names it.</param>
-/// <param name="Host">Its host.</param>
-/// <param name="Port">Its port, or empty.</param>
-/// <param name="Database">Its database, or empty.</param>
-/// <param name="SslMode">Its SSL mode, or empty.</param>
-internal sealed record ServerConnection(string Engine, string Host, string Port, string Database, string SslMode);
+/// <summary>A database's connection as Add another user… starts from it: everything it needs but who signs in.</summary>
+/// <param name="Connection">The connection, without a user, a password or a setting that signs one in.</param>
+/// <param name="EngineName">Its engine, as the item names it.</param>
+/// <param name="Note">Where it comes from and what was left out, in words.</param>
+internal sealed record ServerConnection(DatabaseConnection Connection, string EngineName, string Note);

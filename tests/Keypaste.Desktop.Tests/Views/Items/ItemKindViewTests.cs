@@ -46,7 +46,7 @@ public sealed class ItemKindViewTests
         Assert.Equal(
             ["PostgreSQL", "db.acme.internal", "5432"],
             lead.GetVisualDescendants().OfType<SelectableTextBlock>().Where(text => text.Name == "PlainFieldValue" && text.IsVisible).Select(text => text.Text));
-        Assert.Contains(shell.Named<ItemsControl>("TrailFields").GetVisualDescendants().OfType<RevealedValue>(), value => value.Name == "FieldValue" && value.IsVisible);
+        Assert.Equal($"postgresql://app_rw:{DatabaseForm.Mask}@db.acme.internal:5432", shell.Named<TextBlock>("ItemAddress").Text);
         Assert.Contains(shell.Named<ItemsControl>("CustomFields").GetVisualDescendants().OfType<RevealedValue>(), value => value.Name == "FieldValue" && value.IsVisible);
         Assert.True(shell.Named<StackPanel>("ServerCard").IsEffectivelyVisible);
         AutomationSurface.AssertNothingExposes(shell.Window, _plainSecret);
@@ -56,7 +56,7 @@ public sealed class ItemKindViewTests
         entries.Detail!.EditCommand.Press();
         RenderedShell.Drain();
 
-        var port = shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "TemplateFieldText" && box.IsEffectivelyVisible && box.DataContext is EditedFieldRow { Name: "Port" });
+        var port = shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "DatabasePort" && box.IsEffectivelyVisible);
         Assert.Equal("5432", port.Text);
         entries.Detail.CancelCommand.Press();
         RenderedShell.Drain();

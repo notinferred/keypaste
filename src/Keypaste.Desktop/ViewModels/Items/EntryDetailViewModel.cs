@@ -44,8 +44,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// </remarks>
 internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSource, IItemForm, ICountsCopies
 {
-
-    // The settings the popover last made the new password by, which Save remembers on the item whatever another field was given since.
+    // The settings the generator last made the new password by, which Save remembers on the item whatever another field was given since.
     private SecretRecipe? _passwordRecipe;
 
     // Whether a Use in this edit moved the generator's settings on from those the item remembers.
@@ -54,6 +53,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     // Set by Dispose, so a save that ends after the pane closed changes nothing on it.
     private bool _disposed;
     private GeneratorWindowViewModel? _generator;
+
+    // Whether the edit was opened only for the generator, so it goes with it unless it holds a change.
+    private bool _generatorOpenedEdit;
     private readonly AppVaultSession _session;
     private readonly string? _vaultKey;
     private readonly SessionLifetime? _unlock;
@@ -115,7 +117,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }));
         OpenGeneratorCommand = new RelayCommand(() => OpenGeneratorFor(NewPassword, endsEdit: false), () => IsEditing);
         OpenFieldGeneratorCommand = new RelayCommand<SecretField>(field => OpenGeneratorFor(field, endsEdit: false));
-        GeneratePasswordCommand = Changes.Command(GeneratePassword, () => HasPassword);
+        GeneratePasswordCommand = Changes.Command(GeneratePassword, () => HasPassword && !AddressHoldsPassword);
         ConfirmRemoveFieldCommand = new AsyncRelayCommand(ConfirmRemoveFieldAsync, () => RemovingField is not null);
         CancelRemoveFieldCommand = new RelayCommand(() => RemovingField = null, () => RemovingField is not null && !IsDeletingField);
         ConfirmRemoveFieldCommand.PropertyChanged += (_, e) =>
@@ -511,7 +513,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         DraftTitle != _editOpenedWith.Title || DraftUsername != _editOpenedWith.Username || DraftUrl != _editOpenedWith.Url
         || NotesChanged || PasswordChanged || DraftTag.Trim().Length > 0
         || _editRemovedFields.Count > 0 || _editOrderChanged || ComposeExpiry() is not null
-        || TagsChanged;
+        || TagsChanged || DatabaseEdit is { IsChanged: true };
 
     private bool TagsChanged => !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags.Where(tag => !IsShownElsewhere(tag)), StringComparer.Ordinal);
 
@@ -819,7 +821,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
                 continue;
             }
 
-            if (Filled(vault => vault.FillPlaceholders(Name, stored), row.DisplayName, "copied") is not { } value)
+            if (Filled(vault => vault.FillField(Name, row.Name), row.DisplayName, "copied") is not { } value)
             {
                 return;
             }
@@ -842,13 +844,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         ArgumentNullException.ThrowIfNull(row);
 
-        if (ReadField(row.Name) is not { Length: > 0 } value)
+        if (ReadField(row.Name) is not { Length: > 0 })
         {
             Report($"{row.DisplayName} is empty, or could not be read. The vault may have locked: unlock it, then try again.");
             return null;
         }
 
-        return Filled(vault => vault.FillPlaceholders(Name, value), row.DisplayName, "copied");
+        return Filled(vault => vault.FillField(Name, row.Name), row.DisplayName, "copied");
     }
 
     /// <summary>A value of this item as it leaves keypaste, its placeholders filled in from the item's own fields.</summary>
@@ -955,6 +957,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             : field.IsGenerated ? null
             : _usedInEdit ? Generator.Recipe
             : remembered;
+        _generatorOpenedEdit = endsEdit;
         _generator = new GeneratorWindowViewModel(
             Generators,
             _clipboard,
@@ -966,14 +969,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
                 Saved = saved,
                 Database = Kind == EntryKind.Database,
                 Replaced = forPassword ? remembered : null,
-                Dropped = endsEdit ? DropUntouchedEdit : null,
+                Dropped = DropUntouchedEdit,
             });
         Generators.Open(_generator);
     }
 
     private void DropUntouchedEdit()
     {
-        if (!_disposed && IsEditing && EditDraft() is null)
+        if (_generatorOpenedEdit && !_disposed && IsEditing && EditDraft() is null)
         {
             DiscardEdit();
         }
@@ -1011,6 +1014,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private void CloseGenerator() => Generators.Close(_generator);
 
+    // The database's form is being filled, which the edit must outlast even when nothing in it differs yet.
+    private void CloseGeneratorKeepingEdit()
+    {
+        _generatorOpenedEdit = false;
+        CloseGenerator();
+    }
+
     private SecretRecipe? ReadGeneratorSettings()
     {
         using var read = _session.Read();
@@ -1025,7 +1035,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         OnPropertyChanged(nameof(ShowsServer));
-        OnPropertyChanged(nameof(OffersServerUpdate));
+        OnPropertyChanged(nameof(ShowsAddress));
+        OnPropertyChanged(nameof(ShowsPasteOnly));
+        OnPropertyChanged(nameof(VersionsNote));
         OnPropertyChanged(nameof(TitleProblem));
         OnPropertyChanged(nameof(HasTitleProblem));
         OnPropertyChanged(nameof(RenameAgentNote));
@@ -1571,9 +1583,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsTotp), nameof(ShowsTotpProblem), nameof(CanAddTotp), nameof(CanRemoveTotp), nameof(HasOwnPrimary), nameof(ShowsEnvironments), nameof(ShowsOrigins), nameof(IsViewing), nameof(OffersSecureAddress))]
+    [NotifyPropertyChangedFor(nameof(ShowsTotp), nameof(ShowsTotpProblem), nameof(CanAddTotp), nameof(CanRemoveTotp), nameof(HasOwnPrimary), nameof(ShowsEnvironments), nameof(ShowsOrigins), nameof(IsViewing))]
     [NotifyPropertyChangedFor(nameof(PasswordChanged), nameof(NotesChanged))]
-    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(CancelCommand), nameof(SaveCommand), nameof(GeneratePasswordCommand), nameof(OpenGeneratorCommand), nameof(BeginSetTotpCommand), nameof(BeginRemoveTotpCommand), nameof(UseSecureAddressCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(CancelCommand), nameof(SaveCommand), nameof(GeneratePasswordCommand), nameof(OpenGeneratorCommand), nameof(BeginSetTotpCommand), nameof(BeginRemoveTotpCommand))]
     internal partial bool IsEditing { get; private set; }
 
     /// <summary>Whether the pane shows the item rather than its in-place editor.</summary>
@@ -2119,7 +2131,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Whether a change made here is being saved, while the edit takes no more input and Cancel waits for it.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(SaveCommand), nameof(CancelCommand), nameof(CancelSetTotpCommand), nameof(UseSecureAddressCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(SaveCommand), nameof(CancelCommand), nameof(CancelSetTotpCommand))]
     internal partial bool IsSaving { get; private set; }
 
     /// <summary>Raised before a save turns the pane off and before its fields are drawn again, either of which would leave the keyboard on nothing.</summary>
@@ -2465,6 +2477,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Raised once with the row whose type the person asked to change, so the view opens the type menu on it.</summary>
     internal event Action<EditedFieldRow>? EditedFieldAsksType;
 
+    /// <summary>Raised with the database's row Save refused, so the view gives it the keyboard.</summary>
+    internal event Action<DatabaseProblem>? DatabaseRefused;
+
     /// <summary>Raised with the row Save refused for its name, so the view gives the name the keyboard.</summary>
     internal event Action<EditedFieldRow>? EditedFieldRefused;
 
@@ -2607,6 +2622,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         NewPassword.EndEdit();
         NewNotes.EndEdit();
         DisposeEditedFields();
+        CloseDatabaseEdit();
         _editOpenedWith = (string.Empty, string.Empty, string.Empty);
         DraftTitle = string.Empty;
         DraftUsername = string.Empty;
@@ -2643,7 +2659,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         ForgetSaveProblem();
 
         // An edit that changed nothing closes without a save.
-        if (!ChangesOutsideFieldRows() && !AllEditedFields.Any(row => row.IsChanged))
+        if (!ChangesOutsideFieldRows() && !WritesConnection && !AllEditedFields.Any(row => row.IsChanged))
         {
             DiscardEdit();
             return;
@@ -2667,6 +2683,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             }
 
             EditedFieldRefused?.Invoke(unnamed);
+            return;
+        }
+
+        if (DatabaseEdit?.Refuses() is { } wrong)
+        {
+            Report(null);
+            DatabaseRefused?.Invoke(wrong);
             return;
         }
 
@@ -2724,7 +2747,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         ItemEditResult Apply(Vault vault)
         {
-            replaced = ReplacedVersions.Of(vault, [name, .. others.Select(other => other.Name)]);
+            replaced = ReplacedVersions.Of(vault, [name, .. others.Names]);
             var result = vault.EditItem(name, edit);
 
             // The other users on the server follow in the same save, each its own revision.
@@ -2735,9 +2758,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
                     vault.RememberGeneratorSettings(result.Name ?? name, recipe, keepRevision: false);
                 }
 
-                foreach (var (other, values) in others)
+                foreach (var other in others.Names)
                 {
-                    WriteOtherUser(vault, other, values);
+                    DatabaseItem.Move(vault, other, others.Host, others.Port);
                 }
             }
 
@@ -2796,7 +2819,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         if (write.Outcome == WriteOutcome.Saved && _session.HasLost(replaced))
         {
-            TellHistoryLost(1 + others.Count);
+            TellHistoryLost(1 + others.Names.Count);
         }
 
         if (_disposed)
@@ -2869,6 +2892,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         var opened = new HashSet<string>(_editOpenedTags, StringComparer.Ordinal);
         var drafted = DraftTags.Select(chip => chip.Tag).ToList();
+        var (connection, follows) = ComposeConnection();
 
         return new ItemEdit
         {
@@ -2877,7 +2901,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Url = DraftUrl != _editOpenedWith.Url ? DraftUrl : null,
             Notes = NotesChanged ? NewNotes.Compose() : null,
             Password = PasswordChanged ? NewPassword.Compose() : null,
-            Fields = [.. _editRemovedFields.Select(name => new FieldEdit(name, null)), .. AllEditedFields.Select(row => row.ToEdit()).OfType<FieldEdit>()],
+            Fields = [.. _editRemovedFields.Select(name => new FieldEdit(name, null)), .. AllEditedFields.Select(row => row.ToEdit()).OfType<FieldEdit>(), .. connection],
+            AddressFollowsFields = follows,
             Order = ComposeOrder(),
             AddedTags = [.. drafted.Where(tag => !opened.Contains(tag))],
             RemovedTags = [.. _editOpenedTags.Where(tag => !IsShownElsewhere(tag) && !drafted.Contains(tag, StringComparer.Ordinal))],

@@ -570,15 +570,12 @@
   <Style Selector="Grid.held-type">
     <Setter Property="Margin" Value="{StaticResource KpHeldTypeMargin}" />
   </Style>
-  <!-- The website row's lines, the note on what opens, and the line on what breaks DATABASE_URL. -->
+  <!-- The website row's lines and the note on what opens. -->
   <Style Selector="StackPanel.url-lines">
     <Setter Property="Spacing" Value="{StaticResource KpUrlLinesSpacing}" />
   </Style>
   <Style Selector="TextBlock.url-note">
     <Setter Property="Margin" Value="{StaticResource KpUrlNoteMargin}" />
-  </Style>
-  <Style Selector="TextBlock.url-breaks">
-    <Setter Property="Margin" Value="{StaticResource KpUrlBreaksMargin}" />
   </Style>
   <!-- The notes' editor as tall as their lines, one line at least, as Edit draws every row at its own height, up to a fixed height that scrolls. -->
   <Style Selector="ctl|SecretEditor.notes-editor">
