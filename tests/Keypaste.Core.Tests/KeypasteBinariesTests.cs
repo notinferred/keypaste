@@ -53,7 +53,7 @@ public sealed class KeypasteBinariesTests : IDisposable
         await using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         await Task.WhenAll(server.WaitForConnectionAsync(Token), client.ConnectAsync(Token));
 
-        var (caller, isKeypaste) = PipeCaller.Identify(server);
+        var (caller, isKeypaste, _) = PipeCaller.Identify(server);
 
         Assert.Equal(Environment.ProcessId, caller.Pid);
         Assert.NotNull(caller.Path);

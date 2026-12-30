@@ -14,6 +14,10 @@ internal static class MacPeers
     private const int _listDescriptors = 1;
     private const int _pipeInformation = 6;
     private const uint _pipeType = 6;
+    private const int _socketInformation = 3;
+    private const uint _socketType = 2;
+    private const int _unixSocket = 3;
+    private const int _standardInput = 0;
     private const int _taskAuditToken = 15;
     private const int _taskAuditTokenWords = 8;
     private const int _spareProcesses = 256;
@@ -30,7 +34,7 @@ internal static class MacPeers
     {
         var size = Marshal.SizeOf<PipeInformation>();
 
-        if (proc_pidfdinfo(Environment.ProcessId, descriptor, _pipeInformation, out var mine, size) != size || mine.PeerHandle == 0)
+        if (proc_pidfdinfo(Environment.ProcessId, descriptor, _pipeInformation, out PipeInformation mine, size) != size || mine.PeerHandle == 0)
         {
             return null;
         }
@@ -54,6 +58,90 @@ internal static class MacPeers
 
         // Read again once named, so an id reused in between names nobody.
         return writer is { } found && TokenOf(found) is { } token && Holds(found, mine.PeerHandle, size) && TokenOf(found) is { } still && still == token ? token : null;
+    }
+
+    /// <summary>The one process that holds the other end of the process <paramref name="pid"/>'s standard input, or null when none or several do, or it is neither a connected socket nor a pipe.</summary>
+    /// <remarks>
+    /// The app reads this of keypaste's own bridge instead of taking the bridge's word, so a program that execs keypaste or shares its
+    /// socket with a keypaste child names whoever really holds that input, normally itself. Several holders, none, or any doubt is nobody.
+    /// </remarks>
+    internal static InputPeer? InputHolderOfProcess(int pid)
+    {
+        if (SingleHolderOfInput(pid) is not { } holder)
+        {
+            return null;
+        }
+
+        // Read again once named, so an id reused in between names nobody.
+        return TokenOf(holder) is { } token && PidOf(token) == holder
+            && SystemProcessTree.Instance.Read(holder) is { Started: { } started }
+            && TokenOf(holder) is { } still && still == token
+                ? new InputPeer(holder, started, token)
+                : null;
+    }
+
+    private static int? SingleHolderOfInput(int pid)
+    {
+        var socketSize = Marshal.SizeOf<SocketInformation>();
+
+        if (proc_pidfdinfo(pid, _standardInput, _socketInformation, out SocketInformation socket, socketSize) == socketSize && socket.Kind == _unixSocket)
+        {
+            return socket.ConnectedSocket == 0 ? null : SingleHolder(holder => HoldsSocket(holder, socket.ConnectedSocket, socketSize));
+        }
+
+        var pipeSize = Marshal.SizeOf<PipeInformation>();
+
+        if (proc_pidfdinfo(pid, _standardInput, _pipeInformation, out PipeInformation pipe, pipeSize) == pipeSize)
+        {
+            return pipe.PeerHandle == 0 ? null : SingleHolder(holder => Holds(holder, pipe.PeerHandle, pipeSize));
+        }
+
+        return null;
+    }
+
+    private static int? SingleHolder(Func<int, bool> holds)
+    {
+        int? one = null;
+
+        foreach (var pid in Processes())
+        {
+            if (pid <= 0 || !holds(pid))
+            {
+                continue;
+            }
+
+            if (one is not null)
+            {
+                return null;
+            }
+
+            one = pid;
+        }
+
+        return one;
+    }
+
+    private static bool HoldsSocket(int pid, ulong connectedSocket, int size)
+    {
+        var bytes = proc_pidinfo(pid, _listDescriptors, 0, null, 0);
+
+        if (bytes <= 0)
+        {
+            return false;
+        }
+
+        var descriptors = new Descriptor[(bytes / Marshal.SizeOf<Descriptor>()) + 1];
+        bytes = proc_pidinfo(pid, _listDescriptors, 0, descriptors, descriptors.Length * Marshal.SizeOf<Descriptor>());
+
+        foreach (var descriptor in descriptors.AsSpan(0, Math.Max(bytes, 0) / Marshal.SizeOf<Descriptor>()))
+        {
+            if (descriptor.Type == _socketType && proc_pidfdinfo(pid, descriptor.Number, _socketInformation, out SocketInformation held, size) == size && held.SocketObject == connectedSocket)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>A process's id.</summary>
@@ -110,7 +198,7 @@ internal static class MacPeers
 
         foreach (var descriptor in descriptors.AsSpan(0, Math.Max(bytes, 0) / Marshal.SizeOf<Descriptor>()))
         {
-            if (descriptor.Type == _pipeType && proc_pidfdinfo(pid, descriptor.Number, _pipeInformation, out var held, size) == size && held.Handle == pipe)
+            if (descriptor.Type == _pipeType && proc_pidfdinfo(pid, descriptor.Number, _pipeInformation, out PipeInformation held, size) == size && held.Handle == pipe)
             {
                 return true;
             }
@@ -137,6 +225,20 @@ internal static class MacPeers
         public ulong PeerHandle;
     }
 
+    /// <summary>macOS's 792-byte <c>struct socket_fdinfo</c>, of which the socket's own handle, its kind and the handle of the socket it is connected to are read.</summary>
+    [StructLayout(LayoutKind.Explicit, Size = 792)]
+    private struct SocketInformation
+    {
+        [FieldOffset(160)]
+        public ulong SocketObject;
+
+        [FieldOffset(256)]
+        public int Kind;
+
+        [FieldOffset(264)]
+        public ulong ConnectedSocket;
+    }
+
     [DllImport("libc", EntryPoint = "getsockopt", SetLastError = true)]
     private static extern int getsockopt(int socket, int level, int option, out MacAuditToken value, ref uint length);
 
@@ -154,6 +256,9 @@ internal static class MacPeers
 
     [DllImport("libc", EntryPoint = "proc_pidfdinfo")]
     private static extern int proc_pidfdinfo(int pid, int descriptor, int flavor, out PipeInformation information, int size);
+
+    [DllImport("libc", EntryPoint = "proc_pidfdinfo")]
+    private static extern int proc_pidfdinfo(int pid, int descriptor, int flavor, out SocketInformation information, int size);
 
     [DllImport("libc", EntryPoint = "mach_task_self")]
     private static extern uint mach_task_self();

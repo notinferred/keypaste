@@ -67,7 +67,7 @@ public sealed class AskingToolTests
     }
 
     [Fact]
-    public void Only_keypastes_own_bridge_is_believed_about_its_input()
+    public void The_asker_comes_from_the_system_on_macos_and_from_the_bridge_elsewhere()
     {
         var self = SystemProcessTree.Instance.Read(Environment.ProcessId)!;
         var peer = new InputPeer(Environment.ProcessId, self.Started!.Value, OperatingSystem.IsMacOS() ? MacPeers.TokenOf(Environment.ProcessId) : null);
@@ -75,10 +75,46 @@ public sealed class AskingToolTests
         var bridge = new AttachRequest("/v.kdbx") { Client = new AttachClient("claude-code", null, "claude-code"), Asker = peer };
         var nobody = AuditCaller.Of(null, null, null, null);
 
-        Assert.Equal(Environment.ProcessId, PipeCaller.Through(caller, isKeypaste: true, bridge).Asker?.Pid);
-        Assert.Equal(nobody, PipeCaller.Through(caller, isKeypaste: false, bridge).Asker);
-        Assert.Equal(nobody, PipeCaller.Through(caller, isKeypaste: true, bridge with { Asker = null }).Asker);
-        Assert.Null(PipeCaller.Through(caller, isKeypaste: true, bridge with { Client = null }).Asker);
+        // No client is never a bridge, so nothing is read, on any system.
+        Assert.Null(PipeCaller.Through(caller, isKeypaste: true, bridge with { Client = null }, peer).Asker);
+
+        if (OperatingSystem.IsMacOS())
+        {
+            // What the app itself found at the bridge's input is used; the asker the bridge put in the attachment is ignored.
+            Assert.Equal(Environment.ProcessId, PipeCaller.Through(caller, isKeypaste: true, bridge with { Asker = null }, peer).Asker?.Pid);
+            Assert.Equal(nobody, PipeCaller.Through(caller, isKeypaste: true, bridge, found: null).Asker);
+            Assert.Equal(nobody, PipeCaller.Through(caller, isKeypaste: false, bridge, found: null).Asker);
+        }
+        else
+        {
+            // Only keypaste's own bridge is believed about its input; another caller is told nothing.
+            Assert.Equal(Environment.ProcessId, PipeCaller.Through(caller, isKeypaste: true, bridge, found: null).Asker?.Pid);
+            Assert.Equal(nobody, PipeCaller.Through(caller, isKeypaste: false, bridge, found: null).Asker);
+            Assert.Equal(nobody, PipeCaller.Through(caller, isKeypaste: true, bridge with { Asker = null }, found: null).Asker);
+        }
+    }
+
+    /// <summary>The app reads who holds a process's standard input itself: this test starts a child whose input it alone holds, and is named as that single holder.</summary>
+    [Fact]
+    public void The_single_holder_of_a_processs_input_is_read_from_the_system()
+    {
+        Assert.SkipWhen(!OperatingSystem.IsMacOS(), "the app reads the holder from the system only on macOS");
+
+        using var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/bin/cat") { RedirectStandardInput = true })!;
+
+        try
+        {
+            var holder = InputPeer.HolderOfInput(child.Id);
+
+            Assert.NotNull(holder);
+            Assert.Equal(Environment.ProcessId, holder.Pid);
+            Assert.Equal(RunningProgram.Of(holder)?.Path, Environment.ProcessPath);
+        }
+        finally
+        {
+            child.Kill();
+            child.WaitForExit();
+        }
     }
 
     [Fact]

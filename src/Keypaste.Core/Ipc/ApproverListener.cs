@@ -218,7 +218,7 @@ public sealed class ApproverListener : IDisposable
         try
         {
             // Off the accept loop, since a signature check and the comparison with keypaste's own program read the caller's file.
-            var (caller, isKeypaste) = await Task.Run(() => PipeCaller.Identify(pipe), cancellationToken).ConfigureAwait(false);
+            var (caller, isKeypaste, foundAsker) = await Task.Run(() => PipeCaller.Identify(pipe), cancellationToken).ConfigureAwait(false);
             InputPeer? asker = null;
             PipeCaller.Current = caller;
             next = framer.ReadAsync(cancellationToken).AsTask();
@@ -242,7 +242,7 @@ public sealed class ApproverListener : IDisposable
                     if (ApproverProtocol.TryDecode(frame, out AttachRequest? attach) && (PipeCaller.Current?.Asker is null || attach.Client is null || attach.Asker != asker))
                     {
                         asker = attach.Asker;
-                        PipeCaller.Current = await Task.Run(() => PipeCaller.Through(caller, isKeypaste, attach), cancellationToken).ConfigureAwait(false);
+                        PipeCaller.Current = await Task.Run(() => PipeCaller.Through(caller, isKeypaste, attach, foundAsker), cancellationToken).ConfigureAwait(false);
                     }
                 }
 
