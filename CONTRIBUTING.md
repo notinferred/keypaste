@@ -12,7 +12,7 @@ For a feature or a change in behavior, say what you're trying to do and what get
 
 ## Code
 
-We don't take code from outside, so only maintainers can open pull requests. keypaste is a security tool: it protects people's passwords and keys, and a harmful change can hide inside a useful one. Writing a change can take minutes, but checking that it's safe takes much longer, and even a careful review can miss something.
+We don't take code from outside, so only approved maintainers can open pull requests. keypaste is a security tool: it protects people's passwords and keys, and a harmful change can hide inside a useful one. Writing a change can take minutes, but checking that it's safe takes much longer, and even a careful review can miss something.
 
 The best help is a clear issue, and that includes a wrong word or a broken link. If you know the cause or a fix, describe it there.
 
