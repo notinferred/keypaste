@@ -462,8 +462,10 @@ public sealed class EntryActivityRowsTests
             return bridge;
         }
 
-        internal Task<CredentialReply?> RequestAsync() =>
-            _client.RequestAsync(
+        internal async Task<CredentialReply?> RequestAsync()
+        {
+            await using var bridge = await AttachBridgeAsync("ci-probe");
+            return await bridge.RequestAsync(
                 new CredentialRequest
                 {
                     Entry = "example",
@@ -475,7 +477,8 @@ public sealed class EntryActivityRowsTests
                     Vault = Fixture.Path_,
                     Session = Session,
                 },
-                Token).AsTask();
+                Token);
+        }
 
         /// <summary>Appends a granted line written <paramref name="ago"/> before now, as a bridge wrote it then.</summary>
         internal void Audit(string entry, string vaultKey, string label = "ci-probe", TimeSpan ago = default, string? item = null) =>
