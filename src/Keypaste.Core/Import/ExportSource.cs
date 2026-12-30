@@ -252,7 +252,7 @@ public sealed class ExportSource : IDisposable
             ("an earlier version", item.History.SelectMany(version => (string[])[version.Username, version.Url, version.Notes])),
         ])
         {
-            if (!texts.All(KeePassInterop.CanHold))
+            if (!texts.All(StoredText.CanHold))
             {
                 losses.Add(Unkept(part));
             }
@@ -327,15 +327,15 @@ public sealed class ExportSource : IDisposable
 
         if (!string.IsNullOrWhiteSpace(item.Totp))
         {
-            using var readable = TotpSpec.Read(new Dictionary<string, string>(StringComparer.Ordinal) { [TotpSpec.OtpField] = item.Totp }, out var refusal);
+            using var readable = TotpSpec.Read(new Dictionary<string, string>(StringComparer.Ordinal) { [CredentialFields.OtpField] = item.Totp }, out var refusal);
 
             if (readable is null)
             {
-                losses.Add(("TOTP", refusal ?? $"The {TotpSpec.OtpField} field is not an otpauth://totp/ URI."));
+                losses.Add(("TOTP", refusal ?? $"The {CredentialFields.OtpField} field is not an otpauth://totp/ URI."));
             }
             else
             {
-                fields.Add(new FieldWrite(TotpSpec.OtpField, item.Totp, Protect: true));
+                fields.Add(new FieldWrite(CredentialFields.OtpField, item.Totp, Protect: true));
             }
         }
 

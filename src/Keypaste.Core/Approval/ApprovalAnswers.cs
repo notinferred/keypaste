@@ -1,5 +1,3 @@
-using Keypaste.Core.Audit;
-
 namespace Keypaste.Core.Approval;
 
 /// <summary>Reading an <see cref="ApprovalAnswer"/> the one safe way.</summary>

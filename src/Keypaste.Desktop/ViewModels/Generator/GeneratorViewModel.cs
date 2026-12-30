@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Resources;
 
@@ -19,7 +18,7 @@ namespace Keypaste.Desktop.ViewModels.Generator;
 /// </remarks>
 internal sealed partial class GeneratorViewModel : ObservableObject
 {
-    private string _separator = PasswordGenerator.DefaultSeparator.ToString();
+    private string _separator = PassphraseRecipe.DefaultSeparator.ToString();
 
     // What an item's saved settings ask for that no choice here says, such as the only symbols its site takes. They stay in force and stay saved.
     private PasswordRecipe _rules = PasswordRecipe.Default;
@@ -86,9 +85,9 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         Symbols = (characters.Alphabet & PasswordAlphabet.Symbols) != 0;
         // A recipe may say the look-alikes by its switch or by naming them.
         var excluded = characters.Excluded ?? string.Empty;
-        var namesLookalikes = PasswordGenerator.Lookalikes.All(alike => excluded.Contains(alike, StringComparison.Ordinal));
+        var namesLookalikes = PasswordRecipe.Lookalikes.All(alike => excluded.Contains(alike, StringComparison.Ordinal));
         AvoidsLookalikes = characters.ExcludeLookalikes || namesLookalikes;
-        _rules = characters with { Excluded = namesLookalikes ? string.Concat(excluded.Except(PasswordGenerator.Lookalikes)) : excluded };
+        _rules = characters with { Excluded = namesLookalikes ? string.Concat(excluded.Except(PasswordRecipe.Lookalikes)) : excluded };
     }
 
     /// <summary>Makes letters and digits alone, since other KeePass apps fill a database's password into its DATABASE_URL unencoded.</summary>
@@ -99,7 +98,7 @@ internal sealed partial class GeneratorViewModel : ObservableObject
     {
         if (HasOtherSeparator)
         {
-            Separator = OtherBetween || _separator.Length != 1 ? PasswordGenerator.DefaultSeparator.ToString() : _separator;
+            Separator = OtherBetween || _separator.Length != 1 ? PassphraseRecipe.DefaultSeparator.ToString() : _separator;
             OtherSeparator = null;
         }
     }
@@ -119,7 +118,7 @@ internal sealed partial class GeneratorViewModel : ObservableObject
     /// <summary>How many characters a password gets.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Error))]
-    internal partial int Length { get; set; } = PasswordGenerator.DefaultLength;
+    internal partial int Length { get; set; } = PasswordRecipe.DefaultLength;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Error))]
@@ -143,15 +142,15 @@ internal sealed partial class GeneratorViewModel : ObservableObject
     internal partial bool AvoidsLookalikes { get; set; }
 
     /// <summary>The fewest characters the generator will produce.</summary>
-    internal static int MinimumLength => PasswordGenerator.MinimumLength;
+    internal static int MinimumLength => PasswordRecipe.MinimumLength;
 
     /// <summary>The most characters the generator will produce.</summary>
-    internal static int MaximumLength => PasswordGenerator.MaximumLength;
+    internal static int MaximumLength => PasswordRecipe.MaximumLength;
 
     /// <summary>How many words a passphrase gets.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Error))]
-    internal partial int WordCount { get; set; } = PasswordGenerator.DefaultWords;
+    internal partial int WordCount { get; set; } = PassphraseRecipe.DefaultWords;
 
     /// <summary>What goes between the words.</summary>
     internal string Separator
@@ -201,10 +200,10 @@ internal sealed partial class GeneratorViewModel : ObservableObject
     internal partial bool AddNumber { get; set; }
 
     /// <summary>The fewest words the generator will produce.</summary>
-    internal static int MinimumWords => PasswordGenerator.MinimumWords;
+    internal static int MinimumWords => PassphraseRecipe.MinimumWords;
 
     /// <summary>The most words the generator will produce.</summary>
-    internal static int MaximumWords => PasswordGenerator.MaximumWords;
+    internal static int MaximumWords => PassphraseRecipe.MaximumWords;
 
     /// <summary>Why the current settings cannot be generated, or null when they can.</summary>
     internal string? Error => Recipe is null && Refusal() is { Length: > 0 } refusal ? UseText.AsSentence(refusal) : null;
@@ -296,7 +295,7 @@ internal sealed partial class GeneratorViewModel : ObservableObject
     private PassphraseRecipe WordRecipe => new()
     {
         WordCount = WordCount,
-        Separator = _separator.Length == 1 ? _separator[0] : PasswordGenerator.DefaultSeparator,
+        Separator = _separator.Length == 1 ? _separator[0] : PassphraseRecipe.DefaultSeparator,
         Capitalize = Capitalize,
         AddNumber = AddNumber,
     };

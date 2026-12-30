@@ -160,7 +160,7 @@ public sealed class AutoTypePlan : IDisposable
     /// </remarks>
     private string? AddField(FieldToken token, AutoTypeItem item)
     {
-        var named = token.Field.AsSpan().IndexOfAny('{', '}') >= 0 || TotpSpec.IsSourceField(token.Field);
+        var named = token.Field.AsSpan().IndexOfAny('{', '}') >= 0 || CredentialFields.IsSourceField(token.Field);
 
         if (named || item.Read(token.Field) is not { } stored)
         {

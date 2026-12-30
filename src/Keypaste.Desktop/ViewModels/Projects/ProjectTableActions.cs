@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.ViewModels.Shell;

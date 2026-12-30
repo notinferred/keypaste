@@ -1,5 +1,4 @@
 using Keypaste.Cli;
-using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
@@ -9,6 +8,7 @@ using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.Tests.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Model;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;

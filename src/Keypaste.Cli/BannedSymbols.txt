@@ -1,5 +1,5 @@
 // A terminal names an item as a person or an agent does, so a name two items answer to stays refused there.
-P:Keypaste.Core.EntryName.Uuid;only the desktop reaches an item by its UUID
+P:Keypaste.Model.EntryName.Uuid;only the desktop reaches an item by its UUID
 // Only Program.cs names the bridge, so no verb, and no verb that opens a vault, runs the MCP SDK's code.
 N:Keypaste.Mcp;only Program.cs hands keypaste mcp to the bridge
 N:ModelContextProtocol;only Program.cs hands keypaste mcp to the bridge
@@ -11,24 +11,24 @@ P:Keypaste.Core.VaultEntry.Username;read it through VaultValues, which gives it 
 P:Keypaste.Core.VaultEntry.Password;read it through VaultValues, which gives it only once it is in the log
 P:Keypaste.Core.VaultEntry.Url;read it through VaultValues, which gives it only once it is in the log
 P:Keypaste.Core.VaultEntry.Notes;read it through VaultValues, which gives it only once it is in the log
-P:Keypaste.Core.EnvVariable.Value;read it through VaultValues, which gives it only once it is in the log
+P:Keypaste.Model.EnvVariable.Value;read it through VaultValues, which gives it only once it is in the log
 P:Keypaste.Core.PlaceholderFill.Value;read it through VaultValues, which gives it only once it is in the log
 T:Keypaste.Core.DotEnvWriter;read it through VaultValues, which gives it only once it is in the log
-M:Keypaste.Core.Vault.ReadField(Keypaste.Core.EntryName,System.String);read it through VaultValues, which gives it only once it is in the log
-M:Keypaste.Core.Vault.ReadSavedField(Keypaste.Core.EntryName,System.String,System.String@);read it through VaultValues, which gives it only once it is in the log
-M:Keypaste.Core.Vault.ReadRevisionField(Keypaste.Core.EntryName,System.Int32,System.String);read it through VaultValues, which gives it only once it is in the log
+M:Keypaste.Core.Vault.ReadField(Keypaste.Model.EntryName,System.String);read it through VaultValues, which gives it only once it is in the log
+M:Keypaste.Core.Vault.ReadSavedField(Keypaste.Model.EntryName,System.String,System.String@);read it through VaultValues, which gives it only once it is in the log
+M:Keypaste.Core.Vault.ReadRevisionField(Keypaste.Model.EntryName,System.Int32,System.String);read it through VaultValues, which gives it only once it is in the log
 M:Keypaste.Core.Vault.ReadRecycledField(Keypaste.Core.RecycledEntryId,System.String);read it through VaultValues, which gives it only once it is in the log
 M:Keypaste.Core.Vault.ReadGenerated(System.String);read it through VaultValues, which gives it only once it is in the log
-M:Keypaste.Core.Vault.ReadTotp(Keypaste.Core.EntryName,System.String@);read it through VaultValues, which gives it only once it is in the log
-M:Keypaste.Core.Vault.ReadFieldTotp(Keypaste.Core.EntryName,System.String,System.String@);read it through VaultValues, which gives it only once it is in the log
-M:Keypaste.Core.Vault.SaveAttachment(Keypaste.Core.EntryName,System.String,System.String,System.String@);read it through VaultValues, which gives it only once it is in the log
+M:Keypaste.Core.Vault.ReadTotp(Keypaste.Model.EntryName,System.String@);read it through VaultValues, which gives it only once it is in the log
+M:Keypaste.Core.Vault.ReadFieldTotp(Keypaste.Model.EntryName,System.String,System.String@);read it through VaultValues, which gives it only once it is in the log
+M:Keypaste.Core.Vault.SaveAttachment(Keypaste.Model.EntryName,System.String,System.String,System.String@);read it through VaultValues, which gives it only once it is in the log
 M:Keypaste.Core.FieldRelease.ForTerminal(Keypaste.Core.FollowedReference,System.DateTimeOffset,System.String@);read it through VaultValues, which gives it only once it is in the log
 T:Keypaste.Core.EnvDotEnvCopy;read it through VaultValues, which gives it only once it is in the log
 P:Keypaste.Core.Upgrades.EnvDifference.Value;read it through VaultValues, which gives it only once it is in the log
 P:Keypaste.Core.Upgrades.EnvDifference.EnvValue;read it through VaultValues, which gives it only once it is in the log
 P:Keypaste.Core.Projects.ProjectHolding.Value;read it through VaultValues, which gives it only once it is in the log
 M:Keypaste.Core.Projects.ProjectTable.ReadValue(Keypaste.Core.Vault,System.String,System.String,System.String);read it through VaultValues, which gives it only once it is in the log
-M:Keypaste.Core.EnvResolved.FillsOf(System.String);read it through VaultValues, which gives it only once it is in the log
-M:Keypaste.Core.Vault.SaveCertificate(Keypaste.Core.EntryName,System.String,System.String,System.String@);read it through VaultValues, which gives it only once it is in the log
-M:Keypaste.Core.EnvImport.TryTextOf(Keypaste.Core.Vault,Keypaste.Core.EntryName,System.String@,System.String@);read it through VaultValues, which gives it only once it is in the log
-M:Keypaste.Core.Vault.PlanAutoType(Keypaste.Core.EntryName,System.String,System.TimeProvider);read it through VaultValues, which gives it only once it is in the log
+M:Keypaste.Model.EnvResolved.FillsOf(System.String);read it through VaultValues, which gives it only once it is in the log
+M:Keypaste.Core.Vault.SaveCertificate(Keypaste.Model.EntryName,System.String,System.String,System.String@);read it through VaultValues, which gives it only once it is in the log
+M:Keypaste.Core.EnvImport.TryTextOf(Keypaste.Core.Vault,Keypaste.Model.EntryName,System.String@,System.String@);read it through VaultValues, which gives it only once it is in the log
+M:Keypaste.Core.Vault.PlanAutoType(Keypaste.Model.EntryName,System.String,System.TimeProvider);read it through VaultValues, which gives it only once it is in the log

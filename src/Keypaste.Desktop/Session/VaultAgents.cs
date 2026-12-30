@@ -3,12 +3,13 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Recent;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Desktop.Session;
 

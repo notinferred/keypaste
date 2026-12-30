@@ -13,6 +13,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Keypaste.Mcp/Keypaste.Mcp.csproj" />
+    <ProjectReference Include="../../src/Keypaste.Model/Keypaste.Model.csproj" />
+    <ProjectReference Include="../../src/Keypaste.Messages/Keypaste.Messages.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -50,6 +52,10 @@
     <Compile Include="../Keypaste.Core.Tests/ClaimedVault.cs" Link="ClaimedVault.cs" />
     <!-- The core's wait for a condition nothing announces. -->
     <Compile Include="../Keypaste.Core.Tests/Eventually.cs" Link="Eventually.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Keypaste.Model" />
   </ItemGroup>
 
 </Project>

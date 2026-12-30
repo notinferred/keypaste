@@ -1,15 +1,15 @@
 using System.Collections.Concurrent;
 using System.IO.Pipes;
 using System.Security.Cryptography;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.FakeBrowser;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
+using Keypaste.Model;
 using Xunit;
 
 namespace Keypaste.Browser.Tests;
@@ -241,7 +241,7 @@ internal sealed class FakeOwner(string pipeName) : IApproverHandler, IAsyncDispo
     internal void Listen()
     {
         _stop = new CancellationTokenSource();
-        _listener = new ApproverListener(pipeName, this);
+        _listener = new ApproverListener(pipeName, this, PipeCaller.Identify);
         _running = _listener.RunAsync(_stop.Token);
     }
 

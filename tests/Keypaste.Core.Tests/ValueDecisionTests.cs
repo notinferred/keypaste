@@ -166,7 +166,7 @@ public sealed class ValueDecisionTests
     {
         Assert.All(["help@example.com", "2027-01-31", "true", "https://example.com/"], value => Assert.Equal(FieldType.Secret, FieldTypeGuesser.Guess("Region", value, isProtected: true)));
         Assert.Equal(FieldType.Note, FieldTypeGuesser.Guess("Remarks", "line one\nline two", isProtected: false));
-        Assert.True(FieldTypes.StartsHidden(new EntryField("Remarks", false, false) { Type = FieldType.Note, IsTypeGuessed = true }, ItemKind.Login));
+        Assert.True(FieldDisplay.StartsHidden(new EntryField("Remarks", false, false) { Type = FieldType.Note, IsTypeGuessed = true }, ItemKind.Login));
     }
 
     /// <summary>A token under a name a template keeps for a plain value stays hidden too.</summary>

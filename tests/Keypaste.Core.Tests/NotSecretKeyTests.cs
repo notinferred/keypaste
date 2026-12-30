@@ -546,7 +546,7 @@ public sealed class NotSecretKeyTests : IDisposable
             Assert.All(entry.VariableFields(_project), variable =>
             {
                 var field = fields.Single(field => field.Name == variable.Key);
-                Assert.True(field.IsProtected && !FieldTypes.ShowsValue(field, ItemKind.None), variable.Key);
+                Assert.True(field.IsProtected && !FieldDisplay.ShowsValue(field, ItemKind.None), variable.Key);
             });
         }
     }

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
-using Keypaste.Core.Totp;
 using Xunit;
 
 namespace Keypaste.Cli.Tests;
@@ -28,8 +27,8 @@ public sealed class GetTotpVerbTests : IDisposable
         vault.AddEntry(new VaultEntry { GroupPath = "web", Title = "Bank", Password = "bank-password" });
         vault.AddEntry(new VaultEntry { GroupPath = "web", Title = "Plain", Password = "plain-password" });
         vault.AddEntry(new VaultEntry { GroupPath = "web", Title = "Counter", Password = "counter-password" });
-        vault.SetFieldsUnchecked(new EntryName("web", "Bank"), [new FieldWrite(TotpSpec.OtpField, $"otpauth://totp/Bank?secret={_seed}&digits=8")]);
-        vault.SetFieldsUnchecked(new EntryName("web", "Counter"), [new FieldWrite(TotpSpec.OtpField, $"otpauth://hotp/Counter?secret={_seed}&counter=1")]);
+        vault.SetFieldsUnchecked(new EntryName("web", "Bank"), [new FieldWrite(CredentialFields.OtpField, $"otpauth://totp/Bank?secret={_seed}&digits=8")]);
+        vault.SetFieldsUnchecked(new EntryName("web", "Counter"), [new FieldWrite(CredentialFields.OtpField, $"otpauth://hotp/Counter?secret={_seed}&counter=1")]);
         vault.Save();
 
         _harness.Prompt.PromptsSeen.Clear();

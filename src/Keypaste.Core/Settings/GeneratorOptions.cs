@@ -43,7 +43,7 @@ public sealed record GeneratorOptions
             return this;
         }
 
-        var excluded = SetOf(password.Excluded + (password.ExcludeLookalikes ? PasswordGenerator.Lookalikes : string.Empty));
+        var excluded = SetOf(password.Excluded + (password.ExcludeLookalikes ? PasswordRecipe.Lookalikes : string.Empty));
         return this with
         {
             UseWords = false,
@@ -150,7 +150,7 @@ public sealed record GeneratorOptions
 
     // Bound hand-edited numbers before the recipe adds the minimums together.
     private static bool MinimumsFit(PasswordRecipe password) =>
-        password.MinimumDigits <= PasswordGenerator.MaximumLength && password.MinimumSymbols <= PasswordGenerator.MaximumLength;
+        password.MinimumDigits <= PasswordRecipe.MaximumLength && password.MinimumSymbols <= PasswordRecipe.MaximumLength;
 
     // Both controls describe sets over printable ASCII. A bit per possible character keeps no pasted sequence.
     private static UInt128 SetOf(string input)

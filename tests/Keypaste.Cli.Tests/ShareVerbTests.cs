@@ -454,8 +454,8 @@ public sealed class ShareVerbTests : IDisposable
     {
         using var vault = ClaimedVault.Open(_cli.VaultPath, _master);
         Assert.True(vault.SetFields(
-            new Keypaste.Core.EntryName("Banking", "Chase"),
-            [new Keypaste.Core.FieldWrite("OPENAI_API_KEY", "sk-proj-SHARED-FIELD-SENTINEL"), new Keypaste.Core.FieldWrite("Recovery codes", "RECOVERY-SENTINEL")]));
+            new Keypaste.Model.EntryName("Banking", "Chase"),
+            [new Keypaste.Model.FieldWrite("OPENAI_API_KEY", "sk-proj-SHARED-FIELD-SENTINEL"), new Keypaste.Model.FieldWrite("Recovery codes", "RECOVERY-SENTINEL")]));
         vault.Save();
     }
 

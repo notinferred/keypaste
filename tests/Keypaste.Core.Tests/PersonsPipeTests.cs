@@ -2,9 +2,8 @@ using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Ipc;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

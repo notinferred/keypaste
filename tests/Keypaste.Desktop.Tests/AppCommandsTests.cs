@@ -2,7 +2,6 @@ using System.Text;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Keypaste.Core;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Install;
 using Keypaste.Core.Internal;

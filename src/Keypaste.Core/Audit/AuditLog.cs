@@ -911,7 +911,7 @@ public sealed class AuditLog : IDisposable
             }
 
             WriteOptional(writer, "request", record.Request);
-            WriteDecider(writer, record.Decided ?? AuditDecider.Of(record.Tool, record.Method));
+            WriteDecider(writer, record.Decided ?? AuditDeciders.Of(record.Tool, record.Method));
 
             if (record.Items is { Count: > 0 } items)
             {

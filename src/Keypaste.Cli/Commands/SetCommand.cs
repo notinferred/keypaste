@@ -3,8 +3,8 @@ using System.Security.Cryptography;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
 using Keypaste.Core.Editing;
-using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Cli.Commands;
 
@@ -391,7 +391,7 @@ internal static class SetCommand
 
             var value = new string(secret.Value);
 
-            if (type is { } given && FieldTypes.Unfit(given, field, value) is { } unfit)
+            if (type is { } given && FieldValueRules.Unfit(given, field, value) is { } unfit)
             {
                 context.Stderr.WriteLine($"keypaste set: the value for {shown} {unfit}; nothing was saved");
                 return null;

@@ -93,7 +93,7 @@ internal static class EndpointLines
     /// <param name="acknowledge">Whether the app needs confirmation that the bridge read its reply before the app can quit.</param>
     /// <param name="sent">Told when the request was written, even if the reply is lost.</param>
     /// <param name="outOfReach">Told when an app is there and this process could not reach it, so no line was sent.</param>
-    /// <param name="orPersonsOwn">As <see cref="Ipc.ApproverClient.ConnectPipeAsync"/> takes it; only for the lock line.</param>
+    /// <param name="orPersonsOwn">As <see cref="Messages.Ipc.ApproverClient.ConnectPipeAsync"/> takes it; only for the lock line.</param>
     /// <param name="connected">Told of the connection once the app has answered the door, before the line is sent.</param>
     /// <returns>The reply, or null when no app answered, the exchange failed, or it was cancelled.</returns>
     internal static async Task<JsonObject?> ExchangeAsync(string name, TimeSpan connectBound, TimeSpan lineBound, JsonObject request, CancellationToken cancellationToken, bool finishOnceSent = false, bool acknowledge = false, Action? sent = null, Action? outOfReach = null, bool orPersonsOwn = false, Action<NamedPipeClientStream>? connected = null)
@@ -103,7 +103,7 @@ internal static class EndpointLines
         try
         {
             // Connected off the pool, for the reason ApproverClient.TryConnectAsync gives: a pool-run connect can expire before it tries the pipe.
-            var (reached, unreached) = await Ipc.ApproverClient.ConnectPipeAsync(name, connectBound, cancellationToken, orPersonsOwn).ConfigureAwait(false);
+            var (reached, unreached) = await Messages.Ipc.ApproverClient.ConnectPipeAsync(name, connectBound, cancellationToken, orPersonsOwn).ConfigureAwait(false);
             await using var pipe = reached;
 
             if (pipe is null)

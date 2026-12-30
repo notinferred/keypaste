@@ -3,14 +3,13 @@ using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;

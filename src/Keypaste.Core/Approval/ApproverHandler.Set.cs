@@ -1,7 +1,7 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Approval;
 
@@ -113,7 +113,7 @@ public sealed partial class ApproverHandler
             {
                 var blocked = $"the set asks for the {field} of {EntryName.Shown(entry)}, and {Blocked(decided)}";
                 _narrate?.Invoke($"refused a set: {blocked}");
-                return SetRefused(AuditMethod.Blocked, blocked, shown) with { Decided = AuditDecider.Of(decided) };
+                return SetRefused(AuditMethod.Blocked, blocked, shown) with { Decided = AuditDeciders.Of(decided) };
             }
 
             if (Lacking(sight, [entry], field) is { } lacking)

@@ -1,5 +1,4 @@
 using CommunityToolkit.Mvvm.Input;
-using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Linking;
 using Keypaste.Desktop.Clipboard;

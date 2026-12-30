@@ -1,8 +1,8 @@
 using System.IO.Pipes;
 using System.Security.Cryptography;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Ownership;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -131,7 +131,7 @@ public sealed class ApproverClientTests
         internal Host(IApproverHandler handler)
         {
             PipeName = NewName();
-            _listener = new ApproverListener(PipeName, handler);
+            _listener = new ApproverListener(PipeName, handler, PipeCaller.Identify);
             _running = _listener.RunAsync(_stop.Token);
         }
 

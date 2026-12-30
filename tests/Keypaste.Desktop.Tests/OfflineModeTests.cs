@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.VisualTree;
-using Keypaste.Core;
 using Keypaste.Core.CrashReports;
 using Keypaste.Core.Home;
 using Keypaste.Core.Settings;

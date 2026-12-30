@@ -1,10 +1,9 @@
 using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
-using Keypaste.Core.Web;
 using Keypaste.Mcp.Tools;
+using Keypaste.Messages.Requests;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Xunit;
@@ -105,7 +104,7 @@ public sealed class FindToolTests
             """{"environments":[{"name":"dev","keys":["DATABASE_URL","STRIPE_KEY"],"without_value":["RESEND_KEY"]},{"name":"prod","keys":["STRIPE_KEY"]}]}""",
             TextOf(result));
         var search = Assert.Single(harness.Approver.SearchesReceived);
-        Assert.Equal(("acme", null, AccessIndex.MaximumResults), (search.Project, search.Text, search.Limit));
+        Assert.Equal(("acme", null, AccessQuery.MaximumResults), (search.Project, search.Text, search.Limit));
         Assert.Empty(harness.AuditLines());
     }
 

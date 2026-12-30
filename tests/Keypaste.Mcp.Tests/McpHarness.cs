@@ -1,11 +1,10 @@
 using System.Text;
-using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Mcp.Tools;
+using Keypaste.Messages.Ipc;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;

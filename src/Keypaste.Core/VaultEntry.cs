@@ -62,3 +62,21 @@ public sealed record VaultEntry
     /// <returns>Never a value.</returns>
     public override string ToString() => Path;
 }
+
+/// <summary>The name taken from an open vault's entry, without any of its values.</summary>
+public static class VaultEntryNames
+{
+    extension(EntryName)
+    {
+        /// <summary>The name of an entry, as it appears in the vault.</summary>
+        /// <param name="entry">The entry to take the name from.</param>
+        /// <returns>The entry's group path and title.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="entry"/> is null.</exception>
+        public static EntryName Of(VaultEntry entry)
+        {
+            ArgumentNullException.ThrowIfNull(entry);
+
+            return new EntryName(entry.GroupPath, entry.Title);
+        }
+    }
+}

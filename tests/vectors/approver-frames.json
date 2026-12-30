@@ -61,6 +61,10 @@
       "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"client_name\":\"claude-code\",\"client_version\":\"1.0.40\",\"client_label\":\"terminal-1\",\"client_folder\":\"/home/dev/api\",\"exposure\":[\"Work/**\"],\"hears_places\":true,\"hands_over\":true,\"hands_over_all\":true}"
     },
     {
+      "name": "AttachRequestFrame.bridge",
+      "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"client_name\":\"client\",\"client_version\":\"1.0\",\"client_label\":\"terminal-1\",\"bridge\":\"0123456789abcdef\",\"asker_pid\":40,\"asker_started\":1798659025281821,\"asker_token\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"waited_seconds\":2,\"hears_places\":true,\"hands_over\":true,\"hands_over_all\":true}"
+    },
+    {
       "name": "AttachRequestFrame.browser",
       "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"browser\":\"browser@keypaste.com\",\"hears_places\":true,\"hands_over\":true,\"hands_over_all\":true}"
     },

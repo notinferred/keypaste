@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Keypaste.Mcp/Keypaste.Mcp.csproj" />
+    <ProjectReference Include="../../src/Keypaste.Messages/Keypaste.Messages.csproj" />
   </ItemGroup>
 
   <ItemGroup>

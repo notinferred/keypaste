@@ -1,8 +1,8 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

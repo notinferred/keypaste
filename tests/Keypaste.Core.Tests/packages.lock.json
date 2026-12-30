@@ -115,6 +115,8 @@
           "KeePassLib": "[1.0.0, )",
           "Keypaste.Infrastructure": "[1.1.2, )",
           "Keypaste.Local": "[1.1.2, )",
+          "Keypaste.Messages": "[1.1.2, )",
+          "Keypaste.Model": "[1.1.2, )",
           "Polly.Core": "[8.9.1, )"
         }
       },
@@ -125,6 +127,18 @@
         }
       },
       "keypaste.local": {
+        "type": "Project"
+      },
+      "keypaste.messages": {
+        "type": "Project",
+        "dependencies": {
+          "Keypaste.Infrastructure": "[1.1.2, )",
+          "Keypaste.Local": "[1.1.2, )",
+          "Keypaste.Model": "[1.1.2, )",
+          "Polly.Core": "[8.9.1, )"
+        }
+      },
+      "keypaste.model": {
         "type": "Project"
       },
       "Microsoft.Testing.Extensions.Telemetry": {

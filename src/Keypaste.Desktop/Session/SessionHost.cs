@@ -6,10 +6,10 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Desktop.Session;
 
@@ -778,7 +778,7 @@ internal sealed class SessionHost : IDisposable
 
             try
             {
-                pipe = ApproverEndpoint.Resolve(null, approverOverride, vault)!;
+                pipe = ApproverEndpoint.Resolve(null, approverOverride, vault.Key)!;
             }
             catch (ArgumentException ex)
             {

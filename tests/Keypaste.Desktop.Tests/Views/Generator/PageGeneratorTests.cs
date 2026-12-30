@@ -149,7 +149,7 @@ public sealed class PageGeneratorTests
         Assert.Equal(remembered, generators.Preferences.Current.Generator != before);
         shell.Shell.OpenGeneratorCommand.Execute(null);
         shell.Settle();
-        Assert.Equal(PasswordGenerator.DefaultLength, generators.Shown.Value.MaskedLength);
+        Assert.Equal(PasswordRecipe.DefaultLength, generators.Shown.Value.MaskedLength);
         Assert.Equal(remembered, generators.Shown.Generator.AvoidsLookalikes);
     });
 

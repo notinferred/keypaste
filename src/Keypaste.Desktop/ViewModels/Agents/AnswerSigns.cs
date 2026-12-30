@@ -1,5 +1,3 @@
-using Keypaste.Core.Agents;
-
 namespace Keypaste.Desktop.ViewModels.Agents;
 
 /// <summary>The signs drawn before an answer's word: one for its answer, or two where the answers inside a row differ.</summary>

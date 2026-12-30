@@ -1,8 +1,7 @@
 using System.Globalization;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Mcp.Tools;
 

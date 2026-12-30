@@ -52,8 +52,8 @@ public sealed class SaveNoticesTests
         WindowInput.Drain();
 
         var window = notices.Shown!;
-        Assert.Equal(("Saved PAYMENTS_KEY", "in shopfront dev", Core.HistoryWords.NotKept), (Text(window, "TitleText"), Detail(window), Text(window, "HistoryNote")));
-        Assert.Equal($"Saved PAYMENTS_KEY in shopfront dev. {Core.HistoryWords.NotKept}", ((SaveNoticeViewModel)window.DataContext!).Spoken);
+        Assert.Equal(("Saved PAYMENTS_KEY", "in shopfront dev", Model.HistoryWords.NotKept), (Text(window, "TitleText"), Detail(window), Text(window, "HistoryNote")));
+        Assert.Equal($"Saved PAYMENTS_KEY in shopfront dev. {Model.HistoryWords.NotKept}", ((SaveNoticeViewModel)window.DataContext!).Spoken);
         _clock.Advance(TimeSpan.FromMinutes(5));
         WindowInput.Drain();
         Assert.Same(window, notices.Shown);

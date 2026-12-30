@@ -1,4 +1,4 @@
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Mcp;
 

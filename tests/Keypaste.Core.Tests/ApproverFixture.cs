@@ -1,7 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Web;
 
 namespace Keypaste.Core.Tests;
 

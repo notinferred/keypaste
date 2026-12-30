@@ -1,5 +1,5 @@
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Core.Ownership;
 

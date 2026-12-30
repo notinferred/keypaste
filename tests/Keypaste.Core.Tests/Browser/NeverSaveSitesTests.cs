@@ -158,11 +158,11 @@ public sealed class NeverSaveSitesTests : IDisposable
     [Fact]
     public void A_full_list_refuses_another_site_and_keeps_what_it_has()
     {
-        Write(Enumerable.Range(0, NeverSaveSites.MaximumCount).Select(n => $"site{n}.com"));
+        Write(Enumerable.Range(0, NeverSaveList.MaximumCount).Select(n => $"site{n}.com"));
 
         Assert.False(_sites.TryAdd("https://one-more.com", _now, _now, out var problem));
         Assert.Equal("the list is full", problem);
-        Assert.Equal(NeverSaveSites.MaximumCount, Listed().Sites.Count);
+        Assert.Equal(NeverSaveList.MaximumCount, Listed().Sites.Count);
         Assert.True(_sites.TryAdd("https://site7.com", _now, _now, out _), "a site already listed was refused by a full list");
     }
 

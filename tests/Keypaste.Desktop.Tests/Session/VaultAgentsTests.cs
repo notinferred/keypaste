@@ -1,18 +1,16 @@
 using System.Text.RegularExpressions;
-using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Recent;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 

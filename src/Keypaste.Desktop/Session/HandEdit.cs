@@ -1,5 +1,3 @@
-using Keypaste.Core;
-
 namespace Keypaste.Desktop.Session;
 
 /// <summary>One key someone changed in a .env by hand.</summary>

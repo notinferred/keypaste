@@ -1,6 +1,6 @@
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
+using Keypaste.Messages.Ipc;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;

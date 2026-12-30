@@ -1,9 +1,7 @@
-using Keypaste.Core;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Local;
 using Keypaste.Mcp.Tools;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Mcp;
 

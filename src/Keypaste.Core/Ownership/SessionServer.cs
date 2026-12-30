@@ -4,10 +4,10 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Ownership;
 
@@ -318,7 +318,7 @@ public sealed class SessionServer : IDisposable
             throw new InvalidOperationException("the vault's endpoint is already bound");
         }
 
-        _listener = new ApproverListener(pipeName, Authority);
+        _listener = new ApproverListener(pipeName, Authority, PipeCaller.Identify);
     }
 
     /// <summary>Accepts connections on the vault's endpoint until cancelled.</summary>

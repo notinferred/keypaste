@@ -36,6 +36,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Keypaste.Desktop/Keypaste.Desktop.csproj" />
     <ProjectReference Include="../../src/Keypaste.Cli/Keypaste.Cli.csproj" />
+    <ProjectReference Include="../../src/Keypaste.Model/Keypaste.Model.csproj" />
   </ItemGroup>
 
   <ItemGroup>

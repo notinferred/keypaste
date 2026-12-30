@@ -3,7 +3,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Editing;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Ownership;
 
@@ -137,7 +137,7 @@ public sealed partial class SessionSaver
 
         if (decided.Rule == AccessRule.Block)
         {
-            return Refused(AuditMethod.Blocked, ApproverHandler.Blocked(decided)) with { Decided = AuditDecider.Of(decided) };
+            return Refused(AuditMethod.Blocked, ApproverHandler.Blocked(decided)) with { Decided = AuditDeciders.Of(decided) };
         }
 
         var where = request.ForProject ? request.Where : TerminalEdit.PathOf(holder);
@@ -206,7 +206,7 @@ public sealed partial class SessionSaver
         var value = request.Value ?? allowed?.Answer.TakeValue() ?? string.Empty;
         var isOutdated = false;
         string? unsaved = null;
-        var made = !isAsked ? new SaveReply(AuditDecision.Granted, AuditMethod.Allowed, $"saved without asking, marked as supplied by the agent: the person {SettingWords.Decided(decided)}") { Decided = AuditDecider.Of(decided) }
+        var made = !isAsked ? new SaveReply(AuditDecision.Granted, AuditMethod.Allowed, $"saved without asking, marked as supplied by the agent: the person {SettingWords.Decided(decided)}") { Decided = AuditDeciders.Of(decided) }
             : request.Supplied ? new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, $"{decider.Kept(allowed!).Approved}, and the value the agent supplied is saved, marked as supplied by it; it was not sent back")
             : new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person entered a value and the vault holds it; the agent was not given it");
         made = made with { Where = where, Replaced = check.Replaces };

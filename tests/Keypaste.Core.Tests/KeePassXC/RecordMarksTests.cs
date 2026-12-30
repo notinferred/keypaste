@@ -81,8 +81,8 @@ public sealed class RecordMarksTests
 
         Assert.Equal("[\"Notes\",\"Runbook\"]", CustomData(KeePassXcVault.Entry(file.Current(), "github"), "keypaste.hidden-notes"));
         using var reopened = file.Open();
-        Assert.True(FieldTypes.StartsHidden(reopened.NotesField(item)!, ItemKind.Login));
-        Assert.True(FieldTypes.StartsHidden(reopened.Fields(item)!.Single(field => field.Name == "Runbook"), ItemKind.Login));
+        Assert.True(FieldDisplay.StartsHidden(reopened.NotesField(item)!, ItemKind.Login));
+        Assert.True(FieldDisplay.StartsHidden(reopened.Fields(item)!.Single(field => field.Name == "Runbook"), ItemKind.Login));
     }
 
     /// <summary>What KeePassXC reads of the vault: each record noted, hidden from browsers and out of reports, the group hidden, and the item's own marks.</summary>

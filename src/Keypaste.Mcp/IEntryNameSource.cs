@@ -1,9 +1,7 @@
-using Keypaste.Core;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Mcp.Tools;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Mcp;
 
@@ -332,5 +330,5 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
     }
 
     /// <summary>What a listing's or a search's reply says about itself.</summary>
-    private readonly record struct Answer(bool VaultUnlocked, Core.Audit.AuditMethod? Refusal, string? Session, bool Recorded);
+    private readonly record struct Answer(bool VaultUnlocked, Model.AuditMethod? Refusal, string? Session, bool Recorded);
 }

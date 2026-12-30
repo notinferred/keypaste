@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text;
-using Keypaste.Core;
 using Keypaste.Core.Tests;
+using Keypaste.Model;
 using Xunit;
 
 namespace Keypaste.Processes.Tests;

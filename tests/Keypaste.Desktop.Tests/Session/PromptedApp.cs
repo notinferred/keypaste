@@ -1,8 +1,6 @@
 using Avalonia.Controls;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Preferences;
@@ -10,6 +8,8 @@ using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 

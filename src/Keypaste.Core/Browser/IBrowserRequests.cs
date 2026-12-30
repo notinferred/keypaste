@@ -1,5 +1,5 @@
 using Keypaste.Core.AuditRecords;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Browser;
 

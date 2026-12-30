@@ -1,5 +1,4 @@
 using Keypaste.Core.Recommendations;
-using Keypaste.Core.Web;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

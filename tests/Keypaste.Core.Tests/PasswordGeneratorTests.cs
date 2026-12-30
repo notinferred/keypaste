@@ -20,16 +20,16 @@ namespace Keypaste.Core.Tests;
 /// The other claim worth stating is the negative one:
 /// <see cref="Nothing_outside_the_requested_alphabet_appears"/> is what stops a recipe quietly
 /// producing a character that breaks a shell, which is the whole reason
-/// <see cref="PasswordGenerator.Symbols"/> is a shorter list than ASCII punctuation.
+/// <see cref="PasswordRecipe.Symbols"/> is a shorter list than ASCII punctuation.
 /// </para>
 /// </remarks>
 [Trait("Level", "Unit")]
 public sealed class PasswordGeneratorTests
 {
     [Theory]
-    [InlineData(PasswordGenerator.MinimumLength)]
-    [InlineData(PasswordGenerator.DefaultLength)]
-    [InlineData(PasswordGenerator.MaximumLength)]
+    [InlineData(PasswordRecipe.MinimumLength)]
+    [InlineData(PasswordRecipe.DefaultLength)]
+    [InlineData(PasswordRecipe.MaximumLength)]
     public void The_password_is_exactly_as_long_as_asked(int length)
     {
         var generated = Generate(PasswordRecipe.Default with { Length = length });
@@ -103,7 +103,7 @@ public sealed class PasswordGeneratorTests
             }
         }
 
-        foreach (var lookalike in PasswordGenerator.Lookalikes)
+        foreach (var lookalike in PasswordRecipe.Lookalikes)
         {
             Assert.DoesNotContain(lookalike, seen);
         }
@@ -163,16 +163,16 @@ public sealed class PasswordGeneratorTests
     }
 
     [Theory]
-    [InlineData(PasswordGenerator.MinimumLength - 1)]
-    [InlineData(PasswordGenerator.MaximumLength + 1)]
+    [InlineData(PasswordRecipe.MinimumLength - 1)]
+    [InlineData(PasswordRecipe.MaximumLength + 1)]
     [InlineData(0)]
     public void A_length_outside_the_bounds_is_refused_by_name(int length)
     {
         var refused = (PasswordRecipe.Default with { Length = length }).TryValidate(out var error);
 
         Assert.False(refused);
-        Assert.Contains(PasswordGenerator.MinimumLength.ToString(System.Globalization.CultureInfo.InvariantCulture), error, StringComparison.Ordinal);
-        Assert.Contains(PasswordGenerator.MaximumLength.ToString(System.Globalization.CultureInfo.InvariantCulture), error, StringComparison.Ordinal);
+        Assert.Contains(PasswordRecipe.MinimumLength.ToString(System.Globalization.CultureInfo.InvariantCulture), error, StringComparison.Ordinal);
+        Assert.Contains(PasswordRecipe.MaximumLength.ToString(System.Globalization.CultureInfo.InvariantCulture), error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -234,7 +234,7 @@ public sealed class PasswordGeneratorTests
     {
         foreach (var c in " '\"`\\$&<>|")
         {
-            Assert.DoesNotContain(c, PasswordGenerator.Symbols);
+            Assert.DoesNotContain(c, PasswordRecipe.Symbols);
         }
     }
 
@@ -245,7 +245,7 @@ public sealed class PasswordGeneratorTests
 
         PasswordGenerator.Append(PasswordRecipe.Default, buffer);
 
-        Assert.Equal(PasswordGenerator.DefaultLength, buffer.Length);
+        Assert.Equal(PasswordRecipe.DefaultLength, buffer.Length);
 
         buffer.Dispose();
         Assert.True(buffer.IsZeroed);
@@ -261,7 +261,7 @@ public sealed class PasswordGeneratorTests
 
         for (var i = 0; i < 100; i++)
         {
-            Assert.All(Generate(recipe), c => Assert.True((alphabet & PasswordGenerator.ClassOf(c)) != 0, $"'{c}' is outside {alphabet}"));
+            Assert.All(Generate(recipe), c => Assert.True((alphabet & PasswordRecipe.ClassOf(c)) != 0, $"'{c}' is outside {alphabet}"));
         }
     }
 
@@ -273,7 +273,7 @@ public sealed class PasswordGeneratorTests
 
         for (var i = 0; i < 200; i++)
         {
-            foreach (var c in Generate(recipe).Where(c => PasswordGenerator.ClassOf(c) == PasswordAlphabet.Symbols))
+            foreach (var c in Generate(recipe).Where(c => PasswordRecipe.ClassOf(c) == PasswordAlphabet.Symbols))
             {
                 symbols.Add(c);
             }
@@ -310,7 +310,7 @@ public sealed class PasswordGeneratorTests
 
             Assert.True(generated.Count(char.IsAsciiDigit) >= 4, $"{generated.Count(char.IsAsciiDigit)} digits in a password asking for 4");
             Assert.True(
-                generated.Count(c => PasswordGenerator.Symbols.Contains(c, StringComparison.Ordinal)) >= 3,
+                generated.Count(c => PasswordRecipe.Symbols.Contains(c, StringComparison.Ordinal)) >= 3,
                 "fewer than 3 symbols in a password asking for 3");
         }
     }
@@ -400,7 +400,7 @@ public sealed class PasswordGeneratorTests
             if (draw.Count(char.IsAsciiDigit) >= 3
                 && draw.Any(char.IsAsciiLetterLower)
                 && draw.Any(char.IsAsciiLetterUpper)
-                && draw.Any(c => PasswordGenerator.Symbols.Contains(c, StringComparison.Ordinal)))
+                && draw.Any(c => PasswordRecipe.Symbols.Contains(c, StringComparison.Ordinal)))
             {
                 met++;
             }
@@ -423,7 +423,7 @@ public sealed class PasswordGeneratorTests
         Append(PasswordAlphabet.Lowercase, "abcdefghijklmnopqrstuvwxyz");
         Append(PasswordAlphabet.Uppercase, "ABCDEFGHIJKLMNOPQRSTUVWXYZ");
         Append(PasswordAlphabet.Digits, "0123456789");
-        Append(PasswordAlphabet.Symbols, PasswordGenerator.Symbols);
+        Append(PasswordAlphabet.Symbols, PasswordRecipe.Symbols);
 
         return everything.ToString();
 
@@ -436,7 +436,7 @@ public sealed class PasswordGeneratorTests
 
             foreach (var c in characters)
             {
-                if (!excludeLookalikes || !PasswordGenerator.Lookalikes.Contains(c, StringComparison.Ordinal))
+                if (!excludeLookalikes || !PasswordRecipe.Lookalikes.Contains(c, StringComparison.Ordinal))
                 {
                     everything.Append(c);
                 }

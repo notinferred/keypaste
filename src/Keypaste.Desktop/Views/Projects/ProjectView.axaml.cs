@@ -5,7 +5,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
-using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Theme.Tokens;

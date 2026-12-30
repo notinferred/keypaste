@@ -1,11 +1,10 @@
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Online;
-using Keypaste.Core.Requests;
-using Keypaste.Core.Web;
+using Keypaste.Local;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -79,6 +78,17 @@ public sealed class ApproverFrameBytesTests
 
         new("AttachRequestFrame", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
             new AttachRequest(_vault) { Client = new AttachClient("claude-code", "1.0.40", "terminal-1") { Folder = "/home/dev/api" }, Exposure = ["Work/**"] })),
+        new("AttachRequestFrame.bridge", typeof(AttachRequestFrame), () =>
+        {
+            Assert.True(MacAuditToken.TryParse(new string('a', MacAuditToken.HexLength), out var token));
+            return ApproverProtocol.Encode(new AttachRequest(_vault)
+            {
+                Client = new AttachClient("client", "1.0", "terminal-1"),
+                Bridge = "0123456789abcdef",
+                Asker = new InputPeer(40, 1798659025281821, token),
+                Waited = TimeSpan.FromMilliseconds(1500),
+            });
+        }),
         new("AttachRequestFrame.browser", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
             new AttachRequest(_vault) { Browser = "browser@keypaste.com" })),
         new("AttachReplyFrame", typeof(AttachReplyFrame), () => ApproverProtocol.Encode(
@@ -509,9 +519,25 @@ public sealed class ApproverFrameBytesTests
         var vectors = Vectors();
         Assert.True(vectors.TryGetValue(name, out var expected), $"tests/vectors/approver-frames.json has no case '{name}'");
 
-        var written = Encoding.UTF8.GetString(_cases.Single(frame => string.Equals(frame.Name, name, StringComparison.Ordinal)).Encode());
+        var written = _cases.Single(frame => string.Equals(frame.Name, name, StringComparison.Ordinal)).Encode();
 
-        Assert.Equal(expected, written);
+        Assert.Equal(Encoding.UTF8.GetBytes(expected), written);
+    }
+
+    [Fact]
+    public void Every_wire_kind_has_a_vector_even_when_two_kinds_share_a_frame_type()
+    {
+        var kinds = typeof(ApproverWire).GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .Where(field => field.IsLiteral && field.Name.EndsWith("Kind", StringComparison.Ordinal))
+            .Select(field => (string)field.GetRawConstantValue()!);
+        var written = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var sample in _cases)
+        {
+            using var frame = JsonDocument.Parse(sample.Encode());
+            written.Add(frame.RootElement.GetProperty("kind").GetString()!);
+        }
+
+        Assert.Equal(kinds.Order(StringComparer.Ordinal), written.Order(StringComparer.Ordinal));
     }
 
     [Fact]

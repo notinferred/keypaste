@@ -1,10 +1,8 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
-using Keypaste.Core;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Mcp.Tools;
+using Keypaste.Messages.Requests;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Xunit;

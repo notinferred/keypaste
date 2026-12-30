@@ -1,5 +1,5 @@
 using Keypaste.Core.Approval;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

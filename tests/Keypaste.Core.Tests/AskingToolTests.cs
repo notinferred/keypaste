@@ -1,7 +1,8 @@
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
 using Keypaste.Local;
+using Keypaste.Messages.Ipc;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

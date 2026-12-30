@@ -1,12 +1,11 @@
 using System.IO.Pipes;
 using System.Net.Sockets;
 using System.Security.Cryptography;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Ipc;
 using Xunit;
 
 namespace Keypaste.Cli.Tests;

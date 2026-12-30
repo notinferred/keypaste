@@ -2,7 +2,6 @@
 using System.CommandLine;
 using System.Globalization;
 using Keypaste.Cli.Styling;
-using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Online;
 using Keypaste.Infrastructure;

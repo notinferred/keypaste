@@ -36,7 +36,7 @@ public sealed class HistoryReadsAsPasswordsTests
     [Fact]
     public Task Closing_the_history_leaves_no_version_in_its_rows() => HeadlessSession.On(() =>
     {
-        var github = new Core.EntryName(string.Empty, "github");
+        var github = new Model.EntryName(string.Empty, "github");
         using var shell = new RenderedShell("keypaste-history-left-", vault =>
         {
             foreach (var number in Enumerable.Range(1, 4))
@@ -146,7 +146,7 @@ public sealed class HistoryReadsAsPasswordsTests
         shell.Tap(shell.Named<Button>("RestoreRevision"));
         RenderedShell.Drain();
 
-        Assert.Equal(RenderedShell.Superseded, shell.Session.Unlocked!.Find(new Core.EntryName(string.Empty, "github"))!.Password);
+        Assert.Equal(RenderedShell.Superseded, shell.Session.Unlocked!.Find(new Model.EntryName(string.Empty, "github"))!.Password);
         Assert.IsType<EntriesViewModel>(shell.Shell.Content);
     });
 }

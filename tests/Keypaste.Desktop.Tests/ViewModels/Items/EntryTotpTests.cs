@@ -44,7 +44,7 @@ public sealed class EntryTotpTests : IDisposable
         }
 
         Assert.True(vault.SetFields(_github, [new FieldWrite("TimeOtp-Secret", _seed), new FieldWrite("TimeOtp-Length", "8")]));
-        vault.SetFieldsUnchecked(_broken, [new FieldWrite(TotpSpec.OtpField, "otpauth://hotp/Broken?secret=GEZDGNBVGY3TQOJQ&counter=1")]);
+        vault.SetFieldsUnchecked(_broken, [new FieldWrite(CredentialFields.OtpField, "otpauth://hotp/Broken?secret=GEZDGNBVGY3TQOJQ&counter=1")]);
         Assert.True(vault.SetTotp(_keePassXc, _seedBase32));
         vault.SetFields(_keePassXc, [new FieldWrite("PIN", "4321")]);
         vault.Save();
@@ -186,8 +186,8 @@ public sealed class EntryTotpTests : IDisposable
         Assert.True(detail.ShowsTotp);
         Assert.Equal(["PIN"], detail.ListedFields.Select(row => row.Name));
         Assert.True(detail.HasListedFields);
-        Assert.Contains(detail.Fields, row => row.Name == TotpSpec.OtpField);
-        Assert.Contains(context.Session.Unlocked!.Fields(_keePassXc)!, field => field.Name == TotpSpec.OtpField);
+        Assert.Contains(detail.Fields, row => row.Name == CredentialFields.OtpField);
+        Assert.Contains(context.Session.Unlocked!.Fields(_keePassXc)!, field => field.Name == CredentialFields.OtpField);
         Assert.True(detail.CanRemoveTotp);
 
         var keePass2 = context.Open(_github);
@@ -204,7 +204,7 @@ public sealed class EntryTotpTests : IDisposable
         var detail = context.Open(_broken);
 
         Assert.True(detail.ShowsTotpProblem);
-        Assert.Equal([TotpSpec.OtpField], detail.ListedFields.Select(row => row.Name));
+        Assert.Equal([CredentialFields.OtpField], detail.ListedFields.Select(row => row.Name));
     }
 
     [Fact]
@@ -254,7 +254,7 @@ public sealed class EntryTotpTests : IDisposable
         Assert.Equal(_codeAt09[2..], detail.Totp.Reveal());
 
         using var vault = ClaimedVault.Open(_vaultPath, _master);
-        Assert.Equal($"otpauth://totp/Plain?secret={_seedBase32}&period=30&digits=6&issuer=Plain", vault.ReadField(_plain, TotpSpec.OtpField));
+        Assert.Equal($"otpauth://totp/Plain?secret={_seedBase32}&period=30&digits=6&issuer=Plain", vault.ReadField(_plain, CredentialFields.OtpField));
         Assert.Single(vault.ReadHistory(_plain)!);
     }
 
@@ -316,11 +316,11 @@ public sealed class EntryTotpTests : IDisposable
         Assert.False(detail.IsRemovingTotp);
         Assert.Null(detail.TotpProblem);
         Assert.True(detail.CanAddTotp);
-        Assert.DoesNotContain(detail.Fields, row => row.Name == TotpSpec.OtpField);
+        Assert.DoesNotContain(detail.Fields, row => row.Name == CredentialFields.OtpField);
 
         using var vault = ClaimedVault.Open(_vaultPath, _master);
-        Assert.Null(vault.ReadField(_broken, TotpSpec.OtpField));
-        Assert.Contains(vault.ReadHistory(_broken)!, revision => revision.CustomFields.Any(field => field.Name == TotpSpec.OtpField));
+        Assert.Null(vault.ReadField(_broken, CredentialFields.OtpField));
+        Assert.Contains(vault.ReadHistory(_broken)!, revision => revision.CustomFields.Any(field => field.Name == CredentialFields.OtpField));
     }
 
     [Fact]

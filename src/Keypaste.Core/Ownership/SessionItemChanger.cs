@@ -4,7 +4,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Editing;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Ownership;
 
@@ -151,7 +151,7 @@ public sealed class SessionItemChanger
 
         if (decided.Rule == AccessRule.Block)
         {
-            return Refused(AuditMethod.Blocked, ApproverHandler.Blocked(decided), where, item.Uuid) with { By = AuditDecider.Of(decided) };
+            return Refused(AuditMethod.Blocked, ApproverHandler.Blocked(decided), where, item.Uuid) with { By = AuditDeciders.Of(decided) };
         }
 
         string says;
@@ -173,7 +173,7 @@ public sealed class SessionItemChanger
             else if (decided.Rule == AccessRule.Allow)
             {
                 says += ", unasked";
-                made = new Decided(new ItemChangeReply(AuditDecision.Granted, AuditMethod.Allowed, $"done without asking: the person {SettingWords.Decided(decided)}") { Item = where }, where, item.Uuid) { By = AuditDecider.Of(decided) };
+                made = new Decided(new ItemChangeReply(AuditDecision.Granted, AuditMethod.Allowed, $"done without asking: the person {SettingWords.Decided(decided)}") { Item = where }, where, item.Uuid) { By = AuditDeciders.Of(decided) };
             }
             else
             {

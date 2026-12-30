@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Keypaste.Browser/Keypaste.Browser.csproj" />
+    <ProjectReference Include="../../src/Keypaste.Model/Keypaste.Model.csproj" />
+    <ProjectReference Include="../../src/Keypaste.Messages/Keypaste.Messages.csproj" />
     <ProjectReference Include="../Keypaste.FakeBrowser/Keypaste.FakeBrowser.csproj" />
   </ItemGroup>
 

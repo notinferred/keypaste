@@ -45,7 +45,7 @@ internal sealed partial class KeePassInterop
         ];
     }
 
-    /// <summary>One custom field with everything <see cref="FieldTypes.StartsHidden"/> reads of it, so the item's page and search are given the same; <see cref="NotesFieldOf"/> is the item's own notes.</summary>
+    /// <summary>One custom field with everything <see cref="FieldDisplay.StartsHidden"/> reads of it, so the item's page and search are given the same; <see cref="NotesFieldOf"/> is the item's own notes.</summary>
     private static EntryField FieldOf(PwEntry entry, LayoutField field, HiddenNotes hidden) =>
         new(field.Name, entry.Strings.Get(field.Name)!.IsProtected, !FieldNameRules.IsWritable(field.Name, out _)) { Type = field.Type, IsTypeGuessed = field.Guessed, IsMarkedHidden = hidden.Hides(field.Name), IsHideKeptByNewer = hidden.Unread is not null };
 

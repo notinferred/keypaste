@@ -1,6 +1,6 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Core.Clients;
 

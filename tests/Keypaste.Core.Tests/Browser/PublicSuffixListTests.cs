@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using Keypaste.Core.Web;
 using Xunit;
 
 namespace Keypaste.Core.Tests.Browser;

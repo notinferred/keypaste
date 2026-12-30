@@ -1,5 +1,3 @@
-using Keypaste.Core.Web;
-
 namespace Keypaste.Core.Browser;
 
 /// <summary>What a new login for a page starts with, read from the address the browser gave for its tab and never from the page.</summary>

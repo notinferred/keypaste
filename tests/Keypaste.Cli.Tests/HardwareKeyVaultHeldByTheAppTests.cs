@@ -3,11 +3,11 @@ using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
+using Keypaste.Messages.Ipc;
 using Xunit;
 
 namespace Keypaste.Cli.Tests;

@@ -1,5 +1,4 @@
 using Keypaste.Core.Agents;
-using Keypaste.Core.Audit;
 
 namespace Keypaste.Core.Ownership;
 

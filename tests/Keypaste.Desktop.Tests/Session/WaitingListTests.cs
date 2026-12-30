@@ -5,7 +5,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
@@ -22,6 +21,7 @@ using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
+using Keypaste.Messages.Ipc;
 using Xunit;
 using static Keypaste.Desktop.Tests.Controls.ButtonStatesTests;
 
@@ -82,7 +82,7 @@ public sealed class WaitingListTests
             {
                 await opened.Task.WaitAsync(_wait, Token);
                 Assert.True(vaults.InView.Session.IsUnlocked);
-                var owner = ApproverEndpoint.Resolve(null, null, VaultIdentity.Of(home.Path, vault));
+                var owner = ApproverEndpoint.Resolve(null, null, VaultIdentity.Of(home.Path, vault).Key);
                 Assert.NotNull(owner);
                 await Until(() => ApproverEndpoint.MayListen(owner));
                 if (!refreshFirst)

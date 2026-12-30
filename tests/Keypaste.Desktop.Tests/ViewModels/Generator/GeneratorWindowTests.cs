@@ -56,7 +56,7 @@ public sealed class GeneratorWindowTests : IDisposable
         field.Generate(recipe);
 
         Assert.True(field.IsGenerated);
-        Assert.Equal(PasswordGenerator.DefaultLength, field.MaskedLength);
+        Assert.Equal(PasswordRecipe.DefaultLength, field.MaskedLength);
 
         field.Type('x');
 
@@ -85,13 +85,13 @@ public sealed class GeneratorWindowTests : IDisposable
         detail.Generators.Shown!.UseCommand.Press();
 
         Assert.True(detail.NewPassword.IsGenerated);
-        Assert.Equal(PasswordGenerator.DefaultLength, detail.NewPassword.MaskedLength);
+        Assert.Equal(PasswordRecipe.DefaultLength, detail.NewPassword.MaskedLength);
 
         detail.SaveCommand.Press();
 
         var after = context.Vault.Find(_checking)!.Password;
         Assert.NotEqual(before, after);
-        Assert.Equal(PasswordGenerator.DefaultLength, after.Length);
+        Assert.Equal(PasswordRecipe.DefaultLength, after.Length);
         var history = context.Vault.ReadHistory(_checking)!;
         Assert.Equal(revisions + 1, history.Count);
         Assert.Contains(history, revision => revision.Fields.Password == before);
@@ -163,7 +163,7 @@ public sealed class GeneratorWindowTests : IDisposable
 
         var written = context.Vault.ReadField(_checking, "PIN");
         Assert.NotEqual("4321", written);
-        Assert.Contains(PasswordGenerator.DefaultSeparator, written!);
+        Assert.Contains(PassphraseRecipe.DefaultSeparator, written!);
     }
 
 
@@ -347,7 +347,7 @@ public sealed class GeneratorWindowTests : IDisposable
         var options = Assert.IsType<Keypaste.Core.Settings.GeneratorOptions>(settings.Generator);
         Assert.Equal(600, settings.IdleTimeoutSeconds);
         Assert.Null(options.Password.SymbolSet);
-        Assert.Equal(PasswordGenerator.Lookalikes.Order(), options.Password.Excluded!.Order());
+        Assert.Equal(PasswordRecipe.Lookalikes.Order(), options.Password.Excluded!.Order());
         Assert.Equal((0, 0), (options.Password.MinimumDigits, options.Password.MinimumSymbols));
         Assert.Equal('\\', options.Passphrase.Separator);
         Assert.True(options.UseWords);
@@ -573,7 +573,7 @@ public sealed class GeneratorWindowTests : IDisposable
         var dialog = shell.Generators.Shown!;
         await dialog.CopyCommand.ExecuteAsync(null);
 
-        Assert.Equal(PasswordGenerator.DefaultLength, clipboard.Content!.Length);
+        Assert.Equal(PasswordRecipe.DefaultLength, clipboard.Content!.Length);
         Assert.True(clipboard.ContentWasSetAsASecret);
 
         dialog.CancelCommand.Execute(null);
@@ -745,7 +745,7 @@ public sealed class GeneratorWindowTests : IDisposable
         Assert.Equal(PasswordStrength.EstimateBits(field.Compose()), field.EstimateBits());
 
         // Past 256 characters KeePass's estimator doesn't run, and the draw still says what it carries.
-        var longest = SecretRecipe.For(PassphraseRecipe.Default with { WordCount = PasswordGenerator.MaximumWords });
+        var longest = SecretRecipe.For(PassphraseRecipe.Default with { WordCount = PassphraseRecipe.MaximumWords });
         do
         {
             field.Generate(longest);
@@ -1023,7 +1023,7 @@ public sealed class GeneratorWindowTests : IDisposable
 
         Assert.False(detail.IsEditing);
         Assert.Equal(rules, context.Vault.ReadGeneratorSettings(_checking));
-        Assert.Contains(PasswordGenerator.DefaultSeparator, context.Vault.ReadField(_checking, "PIN")!);
+        Assert.Contains(PassphraseRecipe.DefaultSeparator, context.Vault.ReadField(_checking, "PIN")!);
 
         void ApplyPassword()
         {

@@ -1,11 +1,10 @@
-using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Desktop.Session;
 

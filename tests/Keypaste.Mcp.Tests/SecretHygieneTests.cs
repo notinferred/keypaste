@@ -290,7 +290,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
     [Fact]
     public async Task OnApproval_TheCurrentTotpCodeComesBack_AndNeverItsSeed()
     {
-        _vault!.SetFieldsUnchecked(new EntryName("env/dev", "STRIPE_KEY"), [new FieldWrite(TotpSpec.OtpField, SentinelTotpUri)]);
+        _vault!.SetFieldsUnchecked(new EntryName("env/dev", "STRIPE_KEY"), [new FieldWrite(CredentialFields.OtpField, SentinelTotpUri)]);
         _vault.Save();
         _human.Answer = ApprovalAnswer.ApprovedOnce;
 
@@ -326,7 +326,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
     [Fact]
     public async Task ATotpCode_IsAskedAboutEveryTime_AndADenialReleasesNothing()
     {
-        _vault!.SetFieldsUnchecked(new EntryName("env/dev", "STRIPE_KEY"), [new FieldWrite(TotpSpec.OtpField, SentinelTotpUri)]);
+        _vault!.SetFieldsUnchecked(new EntryName("env/dev", "STRIPE_KEY"), [new FieldWrite(CredentialFields.OtpField, SentinelTotpUri)]);
         _vault.Save();
         _human.Answer = ApprovalAnswer.ApprovedOnce;
 

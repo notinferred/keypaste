@@ -3,10 +3,9 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Launch;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 using ModelContextProtocol.Protocol;
 
 namespace Keypaste.Mcp.Tools;

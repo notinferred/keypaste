@@ -1,11 +1,9 @@
 using System.Buffers;
 using System.Text;
 using System.Text.Json;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
-using Keypaste.Core.Web;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -1293,7 +1291,7 @@ public sealed class ApproverProtocolTests
     {
         var reply = Reply([], true) with
         {
-            Projects = [.. Enumerable.Range(0, AccessIndex.MaximumProjects + 1).Select(n => new AccessProject($"p{n}", ["dev"], 1))],
+            Projects = [.. Enumerable.Range(0, AccessQuery.MaximumProjects + 1).Select(n => new AccessProject($"p{n}", ["dev"], 1))],
         };
 
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out FindReply? _));
@@ -1317,7 +1315,7 @@ public sealed class ApproverProtocolTests
         FindRequest Asking(int skip, int limit, string? after = null) => new([], "stripe", null, null, null) { Skip = skip, Limit = limit, After = after };
 
         Assert.All(
-            [Asking(-1, 5), Asking(0, 0), Asking(0, AccessIndex.MaximumResults + 1), Asking(5, 5, "work/github")],
+            [Asking(-1, 5), Asking(0, 0), Asking(0, AccessQuery.MaximumResults + 1), Asking(5, 5, "work/github")],
             request => Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request), out FindRequest? _)));
         Assert.All(
             [Reply([Found("Stripe")], true) with { Matched = 0 }, Reply([Found("Stripe")], true) with { Passed = 1 }, Reply([], true) with { Passed = -1 }],
@@ -1402,12 +1400,12 @@ public sealed class ApproverProtocolTests
     [Fact]
     public void AFindReplyBeyondItsCounts_IsRefused()
     {
-        var tooMany = Reply([.. Enumerable.Range(0, AccessIndex.MaximumResults + 1).Select(n => Found($"item {n}", links: 0))], true);
-        var tooLinked = Reply([Found("Stripe", AccessIndex.MaximumLinks + 1)], true);
+        var tooMany = Reply([.. Enumerable.Range(0, AccessQuery.MaximumResults + 1).Select(n => Found($"item {n}", links: 0))], true);
+        var tooLinked = Reply([Found("Stripe", AccessQuery.MaximumLinks + 1)], true);
 
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(tooMany), out FindReply? _));
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(tooLinked), out FindReply? _));
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(tooMany with { Found = [.. tooMany.Found.Take(AccessIndex.MaximumResults)] }), out FindReply? _));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(tooMany with { Found = [.. tooMany.Found.Take(AccessQuery.MaximumResults)] }), out FindReply? _));
     }
 
     private const string _row = """{"group":"g","title":"t","handle":"k2_0123456789abcdef","kind":1,"fields":[],"tags":[],"links":[]""";
@@ -1451,9 +1449,9 @@ public sealed class ApproverProtocolTests
     [Fact]
     public void AnOversizeSearch_SaysItIsNotComplete()
     {
-        var reply = Reply([.. Enumerable.Range(0, AccessIndex.MaximumResults).Select(n => Found($"{n} {new string('x', 4000)}"))], true) with
+        var reply = Reply([.. Enumerable.Range(0, AccessQuery.MaximumResults).Select(n => Found($"{n} {new string('x', 4000)}"))], true) with
         {
-            Projects = [new AccessProject("billing", ["dev"], AccessIndex.MaximumResults), new AccessProject("orphan", ["dev"], 1)],
+            Projects = [new AccessProject("billing", ["dev"], AccessQuery.MaximumResults), new AccessProject("orphan", ["dev"], 1)],
         };
 
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out FindReply? decoded));
@@ -1461,18 +1459,18 @@ public sealed class ApproverProtocolTests
         Assert.False(decoded.Complete);
         Assert.Equal(["billing"], decoded.Projects.Select(project => project.Name));
         Assert.NotEmpty(decoded.Found);
-        Assert.True(decoded.Found.Count < AccessIndex.MaximumResults);
+        Assert.True(decoded.Found.Count < AccessQuery.MaximumResults);
         Assert.Equal(reply.Found[0].Entry, decoded.Found[0].Entry);
     }
 
     [Fact]
     public void ASearchThatFits_SaysItIsComplete()
     {
-        var reply = Reply([.. Enumerable.Range(0, AccessIndex.MaximumResults).Select(n => Found($"item {n}", AccessIndex.MaximumLinks))], true);
+        var reply = Reply([.. Enumerable.Range(0, AccessQuery.MaximumResults).Select(n => Found($"item {n}", AccessQuery.MaximumLinks))], true);
 
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out FindReply? decoded));
 
         Assert.True(decoded.Complete);
-        Assert.Equal(AccessIndex.MaximumResults, decoded.Found.Count);
+        Assert.Equal(AccessQuery.MaximumResults, decoded.Found.Count);
     }
 }

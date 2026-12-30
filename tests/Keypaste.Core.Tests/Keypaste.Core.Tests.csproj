@@ -14,6 +14,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Keypaste.Core/Keypaste.Core.csproj" />
+    <ProjectReference Include="../../src/Keypaste.Model/Keypaste.Model.csproj" />
+    <ProjectReference Include="../../src/Keypaste.Messages/Keypaste.Messages.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -27,6 +29,10 @@
     <ProjectReference Include="../Keypaste.EnvReporter/Keypaste.EnvReporter.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../Keypaste.TxfContender/Keypaste.TxfContender.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../Keypaste.VaultSaver/Keypaste.VaultSaver.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Keypaste.Model" />
   </ItemGroup>
 
 </Project>

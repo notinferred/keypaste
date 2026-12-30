@@ -9,7 +9,7 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 internal sealed record TableDraft(ProjectLogin? Login = null, bool ChangesLogin = false) : IDisposable
 {
     /// <summary>The type of the value it is a copy of, or null for one that was typed.</summary>
-    internal Core.FieldType? Type { get; init; }
+    internal Model.FieldType? Type { get; init; }
 
     /// <summary>What the vault held there when it was made, or when the person was last told that had changed.</summary>
     internal ProjectCellVersion Held { get; init; } = new();

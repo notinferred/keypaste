@@ -1,7 +1,7 @@
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Editing;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Cli;
 

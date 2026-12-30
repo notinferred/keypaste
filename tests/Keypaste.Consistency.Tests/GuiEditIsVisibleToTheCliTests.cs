@@ -1,5 +1,4 @@
 using Keypaste.Cli;
-using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
@@ -7,6 +6,7 @@ using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.Tests.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Model;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;
@@ -68,7 +68,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         Assert.Equal(ExitCode.Success, fixture.Run("get", "api", "--reveal"));
 
         var value = fixture.Cli.Out.Trim();
-        Assert.Equal(PasswordGenerator.DefaultLength, value.Length);
+        Assert.Equal(PasswordRecipe.DefaultLength, value.Length);
 
         // And it is the value the file holds, not merely a string of the right length.
         Assert.Equal(fixture.Unlocked.Find("api")?.Password, value);
@@ -103,8 +103,8 @@ public sealed class GuiEditIsVisibleToTheCliTests
         var value = fixture.Cli.Out.Trim();
         Assert.NotEmpty(value);
 
-        var pieces = value.Split(PasswordGenerator.DefaultSeparator);
-        Assert.Equal(PasswordGenerator.DefaultWords, pieces.Length);
+        var pieces = value.Split(PassphraseRecipe.DefaultSeparator);
+        Assert.Equal(PassphraseRecipe.DefaultWords, pieces.Length);
         Assert.All(pieces, piece => Assert.True(
             WordList.Words.Contains(piece),
             $"'{piece}' is not a word from the vendored list"));

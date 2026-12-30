@@ -1,5 +1,4 @@
 using Keypaste.Core;
-using Keypaste.Core.Audit;
 using Keypaste.Mcp.Tools;
 
 namespace Keypaste.Mcp;

@@ -34,7 +34,7 @@ public sealed class KindFieldNamesTests
     [InlineData(KindFieldNames.PrivateKey)]
     [InlineData(KindFieldNames.Options)]
     [InlineData(DatabaseEngines.UrlField)]
-    public void A_secret_of_the_set_is_protected(string name) => Assert.True(KindFieldNames.IsProtected(name));
+    public void A_secret_of_the_set_is_protected(string name) => Assert.True(FieldDisplay.IsProtected(name));
 
     [Theory]
     [InlineData(KindFieldNames.CardholderName)]
@@ -44,7 +44,7 @@ public sealed class KindFieldNamesTests
     [InlineData(KindFieldNames.PublicKey)]
     [InlineData(KindFieldNames.NetworkName)]
     [InlineData(IndexedEntry.HostField)]
-    public void A_plain_field_of_the_set_is_not(string name) => Assert.False(KindFieldNames.IsProtected(name));
+    public void A_plain_field_of_the_set_is_not(string name) => Assert.False(FieldDisplay.IsProtected(name));
 
     [Theory]
     [InlineData(KindFieldNames.Brand, ItemKind.Card)]

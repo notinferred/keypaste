@@ -148,13 +148,8 @@ public static class SecretInput
         decoded.Clear();
         var line = WithoutOneTrailingLineBreak(text.Value);
 
-        return AcceptLines(HasLines(line) ? text.Value : line, destination);
+        return AcceptLines(FieldTypes.HasLines(line) ? text.Value : line, destination);
     }
-
-    /// <summary>Whether a value holds more than one line.</summary>
-    /// <param name="value">The value.</param>
-    /// <returns>Whether it holds a line break, in any spelling.</returns>
-    public static bool HasLines(ReadOnlySpan<char> value) => value.IndexOfAny('\r', '\n') >= 0;
 
     /// <summary>
     /// Drops one trailing line break, in any of the three spellings, and no more than one.

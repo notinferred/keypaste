@@ -1,10 +1,10 @@
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Ownership;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -109,7 +109,7 @@ public sealed class OtherVersionTests
     private static async Task<JsonDocument?> AskAsync(IApproverHandler handler, byte[] frame)
     {
         var name = ServedOwner.NewPipeName();
-        using var listener = new ApproverListener(name, handler);
+        using var listener = new ApproverListener(name, handler, PipeCaller.Identify);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
         var running = listener.RunAsync(stop.Token);
 

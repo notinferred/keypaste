@@ -281,7 +281,7 @@ internal sealed partial class EntryDetailViewModel
     private void ReadNotesStartHidden(Vault? vault)
     {
         var notes = vault?.NotesField(Name);
-        NotesStartHidden = notes is null || FieldTypes.StartsHidden(notes, ItemKind.None);
+        NotesStartHidden = notes is null || FieldDisplay.StartsHidden(notes, ItemKind.None);
         NotesHideKeptByNewer = notes is { IsHideKeptByNewer: true };
     }
 

@@ -8,9 +8,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
-using Keypaste.Core.Web;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Preferences;
@@ -21,6 +19,7 @@ using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;

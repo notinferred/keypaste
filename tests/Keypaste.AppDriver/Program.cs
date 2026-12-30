@@ -6,7 +6,6 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Tests;
@@ -23,6 +22,8 @@ using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Messages.Ipc;
+using Keypaste.Model;
 
 namespace Keypaste.AppDriver;
 
@@ -136,7 +137,7 @@ internal static class Program
         // An installed app has keypaste beside it, which this driver has not.
         if (Environment.GetEnvironmentVariable("KEYPASTE_DRIVER_KEYPASTE") is { Length: > 0 } keypaste)
         {
-            Core.Ipc.KeypasteBinaries.ForThisProcess = new Core.Ipc.KeypasteBinaries([keypaste]);
+            Core.Ownership.KeypasteBinaries.ForThisProcess = new Core.Ownership.KeypasteBinaries([keypaste]);
         }
 
         NetworkWatch.StartFromEnvironment();

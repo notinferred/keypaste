@@ -9,7 +9,6 @@ using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
-using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.ViewModels.Cards;

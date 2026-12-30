@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Prompts;

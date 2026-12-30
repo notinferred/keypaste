@@ -1,8 +1,7 @@
 using System.Text.Json;
-using Keypaste.Core;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Mcp.Tools;
+using Keypaste.Messages.Requests;
 using ModelContextProtocol.Protocol;
 using Xunit;
 

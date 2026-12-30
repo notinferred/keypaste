@@ -2,8 +2,9 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Editing;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Approval;
 
@@ -727,7 +728,7 @@ public sealed partial class ApproverHandler
         {
             var blocked = Blocked(decided);
             _narrate?.Invoke($"refused {display}: {blocked}");
-            return Refused(AuditMethod.Blocked, blocked, display) with { Item = itemId, Typed = decided.Named, Decided = AuditDecider.Of(decided) };
+            return Refused(AuditMethod.Blocked, blocked, display) with { Item = itemId, Typed = decided.Named, Decided = AuditDeciders.Of(decided) };
         }
 
         // After a Block, whose refusal says nothing about whether the field is there.
@@ -772,7 +773,7 @@ public sealed partial class ApproverHandler
 
         if (decided.Rule == AccessRule.Allow)
         {
-            return Unasked(request, name, itemId, display, cooldownKey, Allowed(decided), AllowedBy(decided), AuditDecider.Of(decided), decided, cancellationToken);
+            return Unasked(request, name, itemId, display, cooldownKey, Allowed(decided), AllowedBy(decided), AuditDeciders.Of(decided), decided, cancellationToken);
         }
 
         _askedAs[cooldownKey] = decided.Type;
@@ -832,7 +833,7 @@ public sealed partial class ApproverHandler
         {
             case 0 when seen.Count > 0:
                 var never = Decide(sight, AskedFor.Read, seen[0], subject);
-                return Refused(AuditMethod.Blocked, $"every item answering to that name is refused; for the first, {Blocked(never)}") with { Decided = AuditDecider.Of(never) };
+                return Refused(AuditMethod.Blocked, $"every item answering to that name is refused; for the first, {Blocked(never)}") with { Decided = AuditDeciders.Of(never) };
             case 0:
                 return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see");
             case 1:

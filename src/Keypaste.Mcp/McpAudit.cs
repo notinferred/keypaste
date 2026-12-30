@@ -1,9 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Keypaste.Core;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
 using Keypaste.Local;
+using Keypaste.Messages.Ipc;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Polly;

@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Core.Online;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Resources;

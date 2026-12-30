@@ -1,5 +1,4 @@
 using Avalonia;
-using Keypaste.Core;
 using Keypaste.Desktop.Theme.Tokens;
 
 namespace Keypaste.Desktop.Views.Projects;

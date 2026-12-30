@@ -2,9 +2,9 @@ using System.CommandLine;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Settings;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Cli.Commands;
 

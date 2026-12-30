@@ -3,7 +3,6 @@ extern alias KeePass;
 using System.Globalization;
 using KeePass::KeePassLib;
 using KeePass::KeePassLib.Security;
-using Keypaste.Core.Totp;
 
 namespace Keypaste.Core.Internal;
 
@@ -21,7 +20,7 @@ internal sealed partial class KeePassInterop
 
     /// <summary>
     /// What an entry's page shows unmasked besides its title, folder, username, website and tags, which the app's search reads: the names of its fields
-    /// and attachments, and the values <see cref="FieldTypes.ShowsValue"/> says are shown. A value that starts hidden is never read, whatever is searched for.
+    /// and attachments, and the values <see cref="FieldDisplay.ShowsValue"/> says are shown. A value that starts hidden is never read, whatever is searched for.
     /// </summary>
     /// <param name="entry">The entry.</param>
     /// <param name="changes">How many changes the vault has seen, since any of them can change what is shown.</param>
@@ -64,7 +63,7 @@ internal sealed partial class KeePassInterop
         var kind = KindOf(entry);
 
         // The page draws a one-time code's and a passkey's stored parts as one row under a name of its own.
-        List<EntryField> fields = [.. ShownFieldsOf(entry, entry).Where(field => !TotpSpec.IsSourceField(field.Name) && !field.Name.StartsWith(CredentialFields.PasskeyPrefix, StringComparison.Ordinal))];
+        List<EntryField> fields = [.. ShownFieldsOf(entry, entry).Where(field => !CredentialFields.IsSourceField(field.Name) && !field.Name.StartsWith(CredentialFields.PasskeyPrefix, StringComparison.Ordinal))];
 
         return new(
             [
@@ -73,7 +72,7 @@ internal sealed partial class KeePassInterop
             ],
             [
                 .. (NotesOf(entry) is { } notes ? fields.Append(notes) : fields)
-                    .Where(field => FieldTypes.ShowsValue(field, kind))
+                    .Where(field => FieldDisplay.ShowsValue(field, kind))
                     .Select(field => new ShownValue(field, entry.Strings.Get(field.Name)!)),
             ]);
     }

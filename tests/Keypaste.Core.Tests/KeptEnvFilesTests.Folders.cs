@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Projects;
 using Xunit;
 

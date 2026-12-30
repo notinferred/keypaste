@@ -4,6 +4,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Model;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;

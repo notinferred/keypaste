@@ -2,7 +2,6 @@ using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
-using Keypaste.Core.Web;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -206,7 +205,7 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
 
         // A project is asked for to see its keys, so its page holds as many items as one reply may.
         var isProject = string.IsNullOrWhiteSpace(query.Text) && query.Host is null;
-        var limit = isProject ? AccessIndex.MaximumResults : AccessIndex.MaximumShown;
+        var limit = isProject ? AccessQuery.MaximumResults : AccessIndex.MaximumShown;
 
         // Each vault goes on from its own place, since a page can take more from one than from another.
         var places = routes.Select((route, at) => (route, at)).ToDictionary(each => each.route, each => from[each.at]);

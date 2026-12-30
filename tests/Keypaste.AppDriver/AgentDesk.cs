@@ -7,7 +7,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
@@ -21,6 +20,7 @@ using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Agents;
 using Keypaste.Desktop.Views.Cards;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.AppDriver;
 

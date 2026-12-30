@@ -816,7 +816,7 @@ internal sealed class OnePassword1PuxReader : IExportReader
             var own = FieldName(section, Text(field, "title", where), id);
             var kindName = _kindNames.TryGetValue(category, out var names) && names.TryGetValue(id, out var named) ? named : null;
             var name = kindName ?? own;
-            var plain = kindName is null || !KindFieldNames.IsProtected(kindName);
+            var plain = kindName is null || !FieldDisplay.IsProtected(kindName);
 
             if (OptionalObject(field, "value", where) is not { } value || !value.EnumerateObject().Any())
             {

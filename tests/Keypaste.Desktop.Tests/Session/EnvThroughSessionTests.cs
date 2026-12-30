@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;

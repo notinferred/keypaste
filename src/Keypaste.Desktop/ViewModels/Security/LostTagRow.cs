@@ -1,5 +1,4 @@
 using System.Globalization;
-using Keypaste.Core;
 using Keypaste.Core.Recommendations;
 using Keypaste.Desktop.Globalization;
 

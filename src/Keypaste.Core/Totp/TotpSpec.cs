@@ -18,9 +18,6 @@ namespace Keypaste.Core.Totp;
 /// </remarks>
 public sealed class TotpSpec : IDisposable
 {
-    /// <summary>KeePassXC's field, holding an <c>otpauth://totp/</c> URI.</summary>
-    public const string OtpField = "otp";
-
     /// <summary>The fewest digits a code may have, as RFC 4226 requires.</summary>
     public const int FewestDigits = 6;
 
@@ -33,10 +30,6 @@ public sealed class TotpSpec : IDisposable
     /// <summary>The longest period, in seconds: one day.</summary>
     public const int LongestPeriod = 86_400;
 
-    private const string _keePass2Prefix = "TimeOtp-";
-
-    // KeePass 2's HOTP: HmacOtp-Secret, its -Hex, -Base32 and -Base64 forms, and HmacOtp-Counter. keypaste computes no HOTP code.
-    private const string _keePass2HotpPrefix = "HmacOtp-";
     private const string _scheme = "otpauth://";
     private const string _decimal = "0123456789";
     private const string _steam = "23456789BCDFGHJKMNPQRTVWXY";
@@ -46,9 +39,6 @@ public sealed class TotpSpec : IDisposable
     private const string _schemeName = "otpauth:";
     private const string _steamEncoder = "steam";
     private const string _steamShortName = "S";
-    private const string _legacySeed = "TOTP Seed";
-    private const string _legacySettings = "TOTP Settings";
-
     private const string _uriSecret = "secret";
     private const string _uriAlgorithm = "algorithm";
     private const string _uriDigits = "digits";
@@ -176,38 +166,6 @@ public sealed class TotpSpec : IDisposable
         _disposed = true;
     }
 
-    /// <summary>
-    /// Whether a custom field is one a TOTP is read from: <c>otp</c>, <c>TOTP Seed</c>, <c>TOTP Settings</c>, or one
-    /// starting <c>TimeOtp-</c>, matched exactly as KeePassXC and KeePass 2 do.
-    /// </summary>
-    /// <param name="name">The field's name.</param>
-    /// <returns><see langword="true"/> when <see cref="Read"/> reads it.</returns>
-    public static bool IsSourceField(string name) =>
-        string.Equals(name, OtpField, StringComparison.Ordinal)
-        || string.Equals(name, _legacySeed, StringComparison.Ordinal)
-        || string.Equals(name, _legacySettings, StringComparison.Ordinal)
-        || name.StartsWith(_keePass2Prefix, StringComparison.Ordinal);
-
-    /// <summary>
-    /// Whether a custom field holds a one-time-password seed or its settings, which no agent, share or reference is ever given as stored:
-    /// a field a TOTP is read from (<see cref="IsSourceField"/>), or KeePass 2's HOTP fields, starting <c>HmacOtp-</c>, which keypaste
-    /// computes no code from. 1.0.0 released the HOTP fields as ordinary custom fields.
-    /// </summary>
-    /// <param name="name">The field's name.</param>
-    /// <returns><see langword="true"/> for a seed field.</returns>
-    public static bool IsSeedField(string name)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-
-        return IsSourceField(name) || name.StartsWith(_keePass2HotpPrefix, StringComparison.Ordinal);
-    }
-
-    /// <summary>The fields KeePassXC 2.8 clears when it sets or removes an item's TOTP: <c>otp</c>, <c>TOTP Seed</c> and <c>TOTP Settings</c>.</summary>
-    internal static IReadOnlyList<string> KeePassXcFields { get; } = [OtpField, _legacySeed, _legacySettings];
-
-    /// <summary>The prefixes <see cref="IsSeedField"/> matches seed fields by: KeePass 2's <c>TimeOtp-</c> and <c>HmacOtp-</c>.</summary>
-    internal static IReadOnlyList<string> SeedFieldPrefixes { get; } = [_keePass2Prefix, _keePass2HotpPrefix];
-
     /// <summary>Whether an item may have a TOTP, judged by which of its seed fields hold anything, so no value is read.</summary>
     /// <param name="holds">Whether the item's custom field of this name holds anything.</param>
     /// <returns>
@@ -218,7 +176,7 @@ public sealed class TotpSpec : IDisposable
     {
         ArgumentNullException.ThrowIfNull(holds);
 
-        return holds(OtpField) || holds(_legacySeed) || holds(_legacySettings) || _keePass2Secrets.Any(holds);
+        return holds(CredentialFields.OtpField) || holds(CredentialFields.LegacySeed) || holds(CredentialFields.LegacySettings) || _keePass2Secrets.Any(holds);
     }
 
     /// <summary>
@@ -226,17 +184,17 @@ public sealed class TotpSpec : IDisposable
     /// item has <c>TOTP Settings</c>, and none when both are empty; otherwise <c>otp</c> when it holds anything, otherwise
     /// KeePass 2's <c>TimeOtp-*</c>.
     /// </summary>
-    /// <param name="fields">The item's custom fields by name; any but those <see cref="IsSourceField"/> accepts are ignored.</param>
+    /// <param name="fields">The item's custom fields by name; any but those <see cref="CredentialFields.IsSourceField"/> accepts are ignored.</param>
     /// <param name="refusal">Why the item's TOTP cannot be computed, naming a field and never a value; null otherwise.</param>
     /// <returns>The spec, which the caller disposes; null when the item has none or it is refused.</returns>
     internal static TotpSpec? Read(Dictionary<string, string> fields, out string? refusal)
     {
         ArgumentNullException.ThrowIfNull(fields);
 
-        var seed = fields.GetValueOrDefault(_legacySeed, string.Empty);
+        var seed = fields.GetValueOrDefault(CredentialFields.LegacySeed, string.Empty);
 
         // KeePassXC reads no other field once the item has TOTP Settings.
-        if (fields.TryGetValue(_legacySettings, out var settings))
+        if (fields.TryGetValue(CredentialFields.LegacySettings, out var settings))
         {
             if (settings.Length == 0 && seed.Length == 0)
             {
@@ -247,9 +205,9 @@ public sealed class TotpSpec : IDisposable
             return FromSettings(settings, seed, out refusal);
         }
 
-        if (fields.TryGetValue(OtpField, out var otp) && !string.IsNullOrWhiteSpace(otp))
+        if (fields.TryGetValue(CredentialFields.OtpField, out var otp) && !string.IsNullOrWhiteSpace(otp))
         {
-            return !IsUri(otp) && IsKeeOtp(otp) ? FromKeeOtp(otp, OtpField, out refusal) : FromUri(otp, out refusal);
+            return !IsUri(otp) && IsKeeOtp(otp) ? FromKeeOtp(otp, CredentialFields.OtpField, out refusal) : FromUri(otp, out refusal);
         }
 
         return FromKeePass2(fields, out refusal);
@@ -263,7 +221,7 @@ public sealed class TotpSpec : IDisposable
     /// Parameter names match exactly, as KeePassXC's <c>QUrlQuery</c> matches them, so <c>Digits</c> is ignored as
     /// <c>issuer</c> is; a name with no <c>=</c> is given empty, and a parameter given twice is refused.
     /// </remarks>
-    internal static TotpSpec? FromUri(string uri, out string? refusal) => FromUri(uri, OtpField, out refusal);
+    internal static TotpSpec? FromUri(string uri, out string? refusal) => FromUri(uri, CredentialFields.OtpField, out refusal);
 
     /// <summary>A TOTP from one custom field typed as a one-time code: an <c>otpauth://totp/</c> URI, or else a bare base32 key read as SHA-1, 6 digits every 30 seconds.</summary>
     /// <param name="value">The field's value.</param>
@@ -386,17 +344,17 @@ public sealed class TotpSpec : IDisposable
 
         if (IsUri(settings))
         {
-            return FromUri(settings, _legacySettings, out refusal);
+            return FromUri(settings, CredentialFields.LegacySettings, out refusal);
         }
 
         if (IsKeeOtp(settings))
         {
-            return FromKeeOtp(settings, _legacySettings, out refusal);
+            return FromKeeOtp(settings, CredentialFields.LegacySettings, out refusal);
         }
 
         if (string.IsNullOrWhiteSpace(seed))
         {
-            return Refuse(out refusal, $"The {_legacySettings} field has no {_legacySeed}.");
+            return Refuse(out refusal, $"The {CredentialFields.LegacySettings} field has no {CredentialFields.LegacySeed}.");
         }
 
         var parts = settings.Split(';');
@@ -409,7 +367,7 @@ public sealed class TotpSpec : IDisposable
             // KeePassXC computes Steam's codes every 30 seconds whatever period the pair names.
             if (!string.IsNullOrWhiteSpace(parts[0]) && !TryWhole(parts[0], _defaultPeriod, _defaultPeriod, _defaultPeriod, out _))
             {
-                return Refuse(out refusal, $"The {_legacySettings} field gives Steam a period other than 30 seconds.");
+                return Refuse(out refusal, $"The {CredentialFields.LegacySettings} field gives Steam a period other than 30 seconds.");
             }
 
             digits = SteamDigits;
@@ -419,22 +377,22 @@ public sealed class TotpSpec : IDisposable
         {
             if (!TryWhole(parts[0], _defaultPeriod, 1, LongestPeriod, out period))
             {
-                return Refuse(out refusal, $"The {_legacySettings} field's period must be a whole number of seconds from 1 to 86400.");
+                return Refuse(out refusal, $"The {CredentialFields.LegacySettings} field's period must be a whole number of seconds from 1 to 86400.");
             }
 
             if (!TryWhole(parts[1], _defaultDigits, FewestDigits, MostDigits, out digits))
             {
-                return Refuse(out refusal, $"The {_legacySettings} field's digits must be 6, 7 or 8.");
+                return Refuse(out refusal, $"The {CredentialFields.LegacySettings} field's digits must be 6, 7 or 8.");
             }
         }
         else if (!string.IsNullOrWhiteSpace(settings))
         {
-            return Refuse(out refusal, $"The {_legacySettings} field is not period;digits, period;S, an otpauth://totp/ URI or KeeOTP's key= form.");
+            return Refuse(out refusal, $"The {CredentialFields.LegacySettings} field is not period;digits, period;S, an otpauth://totp/ URI or KeeOTP's key= form.");
         }
 
         if (Base32(seed) is not { } bytes)
         {
-            return Refuse(out refusal, $"The {_legacySeed} field is not base32.");
+            return Refuse(out refusal, $"The {CredentialFields.LegacySeed} field is not base32.");
         }
 
         refusal = null;

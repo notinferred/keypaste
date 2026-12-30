@@ -1,5 +1,3 @@
-using Keypaste.Core.Web;
-
 namespace Keypaste.Core;
 
 /// <summary>Why a search found an item; a greater value comes first.</summary>

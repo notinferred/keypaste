@@ -154,7 +154,7 @@ public sealed class AccessIndexTests : IDisposable
         var found = Find(entries, new AccessQuery(Text: "service"), limit: 5);
 
         Assert.Equal(5, found.Count);
-        Assert.All(found, one => Assert.Equal(AccessIndex.MaximumLinks, one.Links.Count));
+        Assert.All(found, one => Assert.Equal(AccessQuery.MaximumLinks, one.Links.Count));
         Assert.Equal(["Service 01", "Service 02", "Service 03", "Service 04", "Service 05", "Service 06", "Service 07", "Service 08"], found[0].Links.Select(link => link.Name.Title));
     }
 
@@ -415,7 +415,7 @@ public sealed class AccessIndexTests : IDisposable
 
     private static AccessMatchReason? Why(IndexedEntry entry, string text) => new AccessMatcher(new AccessQuery(Text: text)).Match(entry)?.Reason;
 
-    private static IReadOnlyList<FoundAccess> Find(IReadOnlyList<IndexedEntry> entries, AccessQuery query, int limit = AccessIndex.MaximumResults) =>
+    private static IReadOnlyList<FoundAccess> Find(IReadOnlyList<IndexedEntry> entries, AccessQuery query, int limit = AccessQuery.MaximumResults) =>
         AccessIndex.Find(entries, query, limit).Found;
 
     private static IReadOnlyList<FoundAccess> RelatedTo(IReadOnlyList<IndexedEntry> entries, EntryName name) =>

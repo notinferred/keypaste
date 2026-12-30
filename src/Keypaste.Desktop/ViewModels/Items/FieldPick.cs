@@ -37,7 +37,7 @@ internal sealed record FieldPick(EntryName Item, string Field, string Shown, Fie
                 .. entry.Username.Length > 0 ? [("username", Strings.Username, FieldType.Text)] : Array.Empty<(string, string, FieldType)>(),
                 .. entry.Password.Length > 0 ? [("password", Strings.Password, FieldType.Secret)] : Array.Empty<(string, string, FieldType)>(),
                 .. entry.Url.Length > 0 ? [("url", Strings.URL, FieldType.Url)] : Array.Empty<(string, string, FieldType)>(),
-                .. (vault.Fields(item) ?? []).Where(field => !field.IsReadOnly && CredentialFields.IsAgentCustom(field.Name)).Select(field => (field.Name, EntryNameSanitizer.Sanitize(field.Name).Text, FieldTypes.ShownAs(field, entry.Kind))),
+                .. (vault.Fields(item) ?? []).Where(field => !field.IsReadOnly && CredentialFields.IsAgentCustom(field.Name)).Select(field => (field.Name, EntryNameSanitizer.Sanitize(field.Name).Text, FieldDisplay.ShownAs(field, entry.Kind))),
             ];
 
             foreach (var (field, label, type) in fields.Where(field => titleMatches || field.Label.Contains(query, StringComparison.CurrentCultureIgnoreCase)))

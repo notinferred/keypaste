@@ -4,14 +4,14 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Install;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.FakeBrowser;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
+using Keypaste.Model;
 using Xunit;
 
 namespace Keypaste.Browser.Tests;

@@ -3,8 +3,8 @@ using KeePassLib.Security;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Upgrades;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

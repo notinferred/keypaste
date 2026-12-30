@@ -1,4 +1,3 @@
-using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Mcp.Tools;
 using Xunit;

@@ -1,8 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Keypaste.Core;
-using Keypaste.Core.Audit;
 using Keypaste.Mcp.Tools;
 using ModelContextProtocol.Protocol;
 using Xunit;

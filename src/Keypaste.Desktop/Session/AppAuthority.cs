@@ -1,5 +1,5 @@
 using Keypaste.Core.Approval;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Desktop.Session;
 
@@ -222,7 +222,7 @@ internal sealed class AppAuthority : IDisposable
     internal Core.Ownership.PairingRemoval RemoveFrameTrust(Core.Browser.FrameTrust trust) => _host.RemoveFrameTrust(trust);
 
     /// <summary>The sites where keypaste never offers to save, one list for every browser paired on this computer; null when it can't be read.</summary>
-    internal Core.Browser.NeverSaveList? NeverSaveSites() => _host.NeverSaveSites();
+    internal Model.NeverSaveList? NeverSaveSites() => _host.NeverSaveSites();
 
     /// <summary>Takes a site off the never-save list, so paired browsers may offer to save there again.</summary>
     /// <param name="site">The site, as <see cref="NeverSaveSites"/> named it.</param>

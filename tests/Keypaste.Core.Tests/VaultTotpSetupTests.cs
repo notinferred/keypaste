@@ -39,8 +39,8 @@ public sealed class VaultTotpSetupTests : IDisposable
         using var reopened = ClaimedVault.Open(path, _master);
         using var spec = reopened.ReadTotp(_github, out var refusal);
 
-        Assert.Equal($"otpauth://totp/GitHub?secret={_sha1Base32}&period=30&digits=6&issuer=GitHub", reopened.ReadField(_github, TotpSpec.OtpField));
-        Assert.Contains(new EntryField(TotpSpec.OtpField, true, true), reopened.Fields(_github)!);
+        Assert.Equal($"otpauth://totp/GitHub?secret={_sha1Base32}&period=30&digits=6&issuer=GitHub", reopened.ReadField(_github, CredentialFields.OtpField));
+        Assert.Contains(new EntryField(CredentialFields.OtpField, true, true), reopened.Fields(_github)!);
         Assert.Null(refusal);
         Assert.Equal((TotpAlgorithm.Sha1, 6, TimeSpan.FromSeconds(30)), (spec!.Algorithm, spec.Digits, spec.Period));
         Assert.Equal("287082", spec.Code(_at).Value);
@@ -56,7 +56,7 @@ public sealed class VaultTotpSetupTests : IDisposable
 
         using var spec = vault.ReadTotp(_github, out _);
 
-        Assert.Equal($"otpauth://totp/GitHub?secret={_sha1Base32}&period=30&digits=6&issuer=GitHub", vault.ReadField(_github, TotpSpec.OtpField));
+        Assert.Equal($"otpauth://totp/GitHub?secret={_sha1Base32}&period=30&digits=6&issuer=GitHub", vault.ReadField(_github, CredentialFields.OtpField));
         Assert.Equal("287082", spec!.Code(_at).Value);
     }
 
@@ -69,7 +69,7 @@ public sealed class VaultTotpSetupTests : IDisposable
 
         using var spec = vault.ReadTotp(_github, out _);
 
-        Assert.Equal(_sha256Uri, vault.ReadField(_github, TotpSpec.OtpField));
+        Assert.Equal(_sha256Uri, vault.ReadField(_github, CredentialFields.OtpField));
         Assert.Equal("46119246", spec!.Code(_at).Value);
     }
 
@@ -83,7 +83,7 @@ public sealed class VaultTotpSetupTests : IDisposable
         Assert.True(vault.SetTotp(_github, _sha256Uri));
 
         Assert.Equal(before + 1, vault.ReadHistory(_github)!.Count);
-        Assert.Equal([TotpSpec.OtpField], vault.Fields(_github)!.Select(field => field.Name));
+        Assert.Equal([CredentialFields.OtpField], vault.Fields(_github)!.Select(field => field.Name));
         using (var spec = vault.ReadTotp(_github, out _))
         {
             Assert.Equal("46119246", spec!.Code(_at).Value);
@@ -93,7 +93,7 @@ public sealed class VaultTotpSetupTests : IDisposable
         Assert.Equal(before + 2, vault.ReadHistory(_github)!.Count);
 
         Assert.True(vault.RestoreRevision(_github, 0));
-        Assert.Equal(_sha256Uri, vault.ReadField(_github, TotpSpec.OtpField));
+        Assert.Equal(_sha256Uri, vault.ReadField(_github, CredentialFields.OtpField));
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public sealed class VaultTotpSetupTests : IDisposable
         Assert.Equal(before + 1, vault.ReadHistory(_github)!.Count);
 
         Assert.True(vault.RestoreRevision(_github, 0));
-        Assert.Equal(_sha256Uri, vault.ReadField(_github, TotpSpec.OtpField));
+        Assert.Equal(_sha256Uri, vault.ReadField(_github, CredentialFields.OtpField));
     }
 
     [Fact]
@@ -195,8 +195,8 @@ public sealed class VaultTotpSetupTests : IDisposable
         using var reopened = ClaimedVault.Open(path, _master);
         using var spec = reopened.ReadTotp(created, out _);
 
-        Assert.Equal($"otpauth://totp/GitLab?secret={_sha1Base32}&period=30&digits=6&issuer=GitLab", reopened.ReadField(created, TotpSpec.OtpField));
-        Assert.Contains(new EntryField(TotpSpec.OtpField, true, true), reopened.Fields(created)!);
+        Assert.Equal($"otpauth://totp/GitLab?secret={_sha1Base32}&period=30&digits=6&issuer=GitLab", reopened.ReadField(created, CredentialFields.OtpField));
+        Assert.Contains(new EntryField(CredentialFields.OtpField, true, true), reopened.Fields(created)!);
         Assert.Equal("287082", spec!.Code(_at).Value);
         Assert.Empty(reopened.ReadHistory(created)!);
     }
@@ -219,10 +219,10 @@ public sealed class VaultTotpSetupTests : IDisposable
     {
         using var vault = Seeded(NewVaultPath());
 
-        Assert.Throws<VaultException>(() => vault.SetFields(_github, [new FieldWrite(TotpSpec.OtpField, _sha256Uri)]));
-        Assert.Throws<VaultException>(() => vault.CreateEntry(new VaultEntry { Title = "GitLab", GroupPath = "Work" }, [new FieldWrite(TotpSpec.OtpField, _sha256Uri)], [], null));
+        Assert.Throws<VaultException>(() => vault.SetFields(_github, [new FieldWrite(CredentialFields.OtpField, _sha256Uri)]));
+        Assert.Throws<VaultException>(() => vault.CreateEntry(new VaultEntry { Title = "GitLab", GroupPath = "Work" }, [new FieldWrite(CredentialFields.OtpField, _sha256Uri)], [], null));
         Assert.True(vault.SetTotp(_github, _sha256Uri));
-        Assert.Throws<VaultException>(() => vault.RemoveField(_github, TotpSpec.OtpField));
+        Assert.Throws<VaultException>(() => vault.RemoveField(_github, CredentialFields.OtpField));
     }
 
     private static Vault Seeded(string path)

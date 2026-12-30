@@ -117,12 +117,12 @@ public sealed class PassphraseDistributionTests
     /// <summary>Words from the shipped generator, read back out of its passphrases.</summary>
     private static IEnumerable<string> Generated()
     {
-        for (var i = 0; i < _samples / PasswordGenerator.DefaultWords; i++)
+        for (var i = 0; i < _samples / PassphraseRecipe.DefaultWords; i++)
         {
             using var buffer = new SecretBuffer();
             PasswordGenerator.Append(PassphraseRecipe.Default, buffer);
 
-            foreach (var word in new string(buffer.Value).Split(PasswordGenerator.DefaultSeparator))
+            foreach (var word in new string(buffer.Value).Split(PassphraseRecipe.DefaultSeparator))
             {
                 yield return word;
             }

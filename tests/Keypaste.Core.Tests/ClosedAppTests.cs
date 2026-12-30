@@ -334,7 +334,7 @@ public sealed class ClosedAppTests : IDisposable
 
         try
         {
-            Assert.True(Ipc.ApproverEndpoint.MayListen(AppClaim.EndpointFor(_home)), "the leftover socket file was not found");
+            Assert.True(Messages.Ipc.ApproverEndpoint.MayListen(AppClaim.EndpointFor(_home)), "the leftover socket file was not found");
             Assert.False(AppClaim.IsHeld(_home), "a leftover socket file read as an app running");
 
             using var app = new FakeAppStarter(Listen);

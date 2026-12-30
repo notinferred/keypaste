@@ -46,7 +46,7 @@ internal static class ProjectIdUpgrade
 
             if (group.Count == 0)
             {
-                group.Add(new ProjectRecord(calculated ?? ProjectIds.New(taken), name, [], []));
+                group.Add(new ProjectRecord(calculated ?? ProjectRecord.NewId(taken), name, [], []));
             }
 
             projects.Add(name, (group, calculated));
@@ -72,7 +72,7 @@ internal static class ProjectIdUpgrade
 
                 if (given.Count == 0)
                 {
-                    stages.Add(new ProjectStageId(id ?? ProjectIds.New(taken), stage));
+                    stages.Add(new ProjectStageId(id ?? ProjectRecord.NewId(taken), stage));
                     continue;
                 }
 

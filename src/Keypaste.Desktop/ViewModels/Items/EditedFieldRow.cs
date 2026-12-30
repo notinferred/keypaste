@@ -67,11 +67,11 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
         Preset = preset;
         Name = field?.Name ?? preset?.Name ?? string.Empty;
         IsReadOnly = field?.IsReadOnly ?? false;
-        var shownAs = field is not null ? FieldTypes.ShownAs(field, kind)
+        var shownAs = field is not null ? FieldDisplay.ShownAs(field, kind)
             : preset is not null ? (preset.IsProtected ? FieldType.Secret : FieldType.Text)
             : FieldTypeGuesser.Guess(Name, string.Empty, isProtected: false);
         _openedType = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Note : shownAs;
-        _openedReadable = _openedType == FieldType.Note && field is not null && !FieldTypes.StartsHidden(field, kind);
+        _openedReadable = _openedType == FieldType.Note && field is not null && !FieldDisplay.StartsHidden(field, kind);
         _confirmReads = _openedType == FieldType.Note && field is { IsTypeGuessed: true, IsMarkedHidden: false };
         _openedGuessed = field?.IsTypeGuessed ?? (preset is null);
         Type = _openedType;

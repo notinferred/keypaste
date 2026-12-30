@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Ownership;

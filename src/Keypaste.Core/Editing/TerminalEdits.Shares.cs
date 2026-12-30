@@ -1,6 +1,6 @@
 using System.Globalization;
 using Keypaste.Core.Online;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Editing;
 

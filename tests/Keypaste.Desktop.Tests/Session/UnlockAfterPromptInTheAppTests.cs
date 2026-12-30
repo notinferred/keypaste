@@ -8,7 +8,6 @@ using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Session;
@@ -17,6 +16,7 @@ using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
+using Keypaste.Messages.Requests;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.ClosingTheMainWindowTests;
 
@@ -247,7 +247,7 @@ public sealed class UnlockAfterPromptInTheAppTests
     });
 
     private static Task UntilListening(Running running, string vault) =>
-        Until(() => Keypaste.Core.Ipc.ApproverEndpoint.MayListen(LockedAppEndpoint.NameFor(VaultIdentity.Of(running.App.Vaults!.Home, vault))));
+        Until(() => Keypaste.Messages.Ipc.ApproverEndpoint.MayListen(LockedAppEndpoint.NameFor(VaultIdentity.Of(running.App.Vaults!.Home, vault))));
 
     private static async Task<(int Exit, string Said)> LockFromTerminalAsync(Running running, string vault)
     {
@@ -346,7 +346,7 @@ public sealed class UnlockAfterPromptInTheAppTests
                 Assert.True(Form.Offer(vault));
             }
 
-            await Until(() => Keypaste.Core.Ipc.ApproverEndpoint.MayListen(name));
+            await Until(() => Keypaste.Messages.Ipc.ApproverEndpoint.MayListen(name));
             var (token, refusal) = await LockedAppEndpoint.WaitAsync(name, UnlockWaitKind.Agent, "claude-code", "a value", Token);
             Assert.True(token is not null, refusal);
             return token;

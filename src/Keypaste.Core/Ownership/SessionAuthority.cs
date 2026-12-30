@@ -7,8 +7,9 @@ using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Launch;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Ownership;
 
@@ -1415,7 +1416,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             if (decisions.FirstOrDefault(entry => entry.Decided.Rule == AccessRule.Block) is { Decided.Rule: AccessRule.Block } blocked)
             {
                 (refused, refusedMethod) = ($"a variable of the set is blocked: {ApproverHandler.Blocked(blocked.Decided)}", AuditMethod.Blocked);
-                decider = AuditDecider.Of(blocked.Decided);
+                decider = AuditDeciders.Of(blocked.Decided);
                 return false;
             }
 
@@ -1600,7 +1601,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 : "a person approved this one run") + without)
             {
                 LeftOut = leftOut,
-                Decided = allowedBy is { } settled ? AuditDecider.Of(settled) : null,
+                Decided = allowedBy is { } settled ? AuditDeciders.Of(settled) : null,
                 Expired = [.. resolved.Preview.Sources.Where(source => source.Expired is not null).Select(source => source.Key)],
                 Entries = shown,
                 Items = items,

@@ -1,4 +1,3 @@
-using Keypaste.Core.Browser;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

@@ -1,6 +1,6 @@
 using System.Globalization;
-using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Agents;
 

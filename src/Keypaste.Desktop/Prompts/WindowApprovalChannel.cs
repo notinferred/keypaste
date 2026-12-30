@@ -1,7 +1,6 @@
 using System.Globalization;
 using Avalonia.Controls;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Requests;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
@@ -9,6 +8,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.Views.Cards;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Desktop.Prompts;
 

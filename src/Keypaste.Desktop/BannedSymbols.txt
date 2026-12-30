@@ -15,11 +15,11 @@ T:Keypaste.Desktop.Platform.OpenerProcess;only PlatformWebLauncher hands an addr
 M:Keypaste.Desktop.Session.IWebLauncher.OpenAsync(System.Uri);a web address is opened only where a person asked for one
 
 // Only the item pane's two attachment files reach an attachment.
-M:Keypaste.Core.Vault.Attachments(Keypaste.Core.EntryName);only the item pane's attachment files reach an attachment
-M:Keypaste.Core.Vault.AddAttachment(Keypaste.Core.EntryName,System.String,System.IO.Stream,System.Boolean@);only the item pane's attachment files reach an attachment
-M:Keypaste.Core.Vault.ReplaceAttachment(Keypaste.Core.EntryName,System.String,System.IO.Stream,System.Boolean@);only the item pane's attachment files reach an attachment
-M:Keypaste.Core.Vault.RemoveAttachment(Keypaste.Core.EntryName,System.String,System.Boolean@);only the item pane's attachment files reach an attachment
-M:Keypaste.Core.Vault.SaveAttachment(Keypaste.Core.EntryName,System.String,System.String,System.String@);only the item pane's attachment files reach an attachment
+M:Keypaste.Core.Vault.Attachments(Keypaste.Model.EntryName);only the item pane's attachment files reach an attachment
+M:Keypaste.Core.Vault.AddAttachment(Keypaste.Model.EntryName,System.String,System.IO.Stream,System.Boolean@);only the item pane's attachment files reach an attachment
+M:Keypaste.Core.Vault.ReplaceAttachment(Keypaste.Model.EntryName,System.String,System.IO.Stream,System.Boolean@);only the item pane's attachment files reach an attachment
+M:Keypaste.Core.Vault.RemoveAttachment(Keypaste.Model.EntryName,System.String,System.Boolean@);only the item pane's attachment files reach an attachment
+M:Keypaste.Core.Vault.SaveAttachment(Keypaste.Model.EntryName,System.String,System.String,System.String@);only the item pane's attachment files reach an attachment
 T:Keypaste.Core.EntryAttachment;only the item pane's attachment files reach an attachment
 T:Keypaste.Core.AttachmentSaveOutcome;only the item pane's attachment files reach an attachment
 

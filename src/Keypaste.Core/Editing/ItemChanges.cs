@@ -1,5 +1,4 @@
 using Keypaste.Core.Agents;
-using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Editing;
 

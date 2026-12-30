@@ -1,11 +1,11 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Keypaste.Core.Agents;
-using Keypaste.Core.Requests;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
 

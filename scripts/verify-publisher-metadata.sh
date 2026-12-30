@@ -189,6 +189,8 @@ for dir in "$@"; do
   check_library "$dir/Keypaste.Core.dll"
   check_library "$dir/Keypaste.Infrastructure.dll"
   check_library "$dir/Keypaste.Local.dll"
+  check_library "$dir/Keypaste.Model.dll"
+  check_library "$dir/Keypaste.Messages.dll"
   check_vendored "$dir/KeePassLib.dll"
 
   # Zero would mean the staging directory moved and every assertion above was vacuously satisfied.

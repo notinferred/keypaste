@@ -9,8 +9,6 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Globalization;
@@ -22,6 +20,8 @@ using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Settings;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 

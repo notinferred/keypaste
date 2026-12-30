@@ -11,6 +11,8 @@
   <ItemGroup>
     <ProjectReference Include="../Keypaste.Core/Keypaste.Core.csproj" />
     <ProjectReference Include="../Keypaste.Local/Keypaste.Local.csproj" />
+    <ProjectReference Include="../Keypaste.Model/Keypaste.Model.csproj" />
+    <ProjectReference Include="../Keypaste.Messages/Keypaste.Messages.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -26,6 +28,10 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Keypaste.Mcp.Tests" />
     <InternalsVisibleTo Include="Keypaste.PoolStarver" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Keypaste.Model" />
   </ItemGroup>
 
 </Project>

@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Prompts;
@@ -11,6 +11,7 @@ using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Shell;
+using Keypaste.Messages.Requests;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 

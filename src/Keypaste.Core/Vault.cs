@@ -1393,7 +1393,7 @@ public sealed class Vault : IDisposable
 
         IReadOnlyList<FieldWrite> written = totp is null
             ? fields
-            : [.. fields, new FieldWrite(TotpSpec.OtpField, TotpSetup.Compose(totp, entry.Title, out var refusal) ?? throw new VaultException(refusal!), Protect: true)];
+            : [.. fields, new FieldWrite(CredentialFields.OtpField, TotpSetup.Compose(totp, entry.Title, out var refusal) ?? throw new VaultException(refusal!), Protect: true)];
 
         Change(() => _interop.CreateEntry(entry, written, tags, addressFollows: addressFollows), VaultEdit.Of(EntryName.Of(entry)));
     }
@@ -1543,7 +1543,7 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>The own notes of the one entry with this name as a field, which says whether they start hidden (<see cref="FieldTypes.StartsHidden"/>) and never holds them.</summary>
+    /// <summary>The own notes of the one entry with this name as a field, which says whether they start hidden (<see cref="FieldDisplay.StartsHidden"/>) and never holds them.</summary>
     /// <param name="name">The entry.</param>
     /// <returns>The field, a <see cref="FieldType.Note"/> named <c>Notes</c>; or null when no entry answers to that name.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
@@ -1727,7 +1727,7 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            var spec = _interop.ReadCustomFields(name, TotpSpec.IsSourceField) is { } fields
+            var spec = _interop.ReadCustomFields(name, CredentialFields.IsSourceField) is { } fields
                 ? TotpSpec.Read(fields, out refusal)
                 : null;
 
@@ -1738,7 +1738,7 @@ public sealed class Vault : IDisposable
 
             // An item that keeps its one-time code in a field typed One-time code, under any name, gives that field's, unless this computer knows it as a stricter type.
             var uuid = _interop.EntryUuid(name);
-            return _interop.ReadFields(name)?.FirstOrDefault(field => field.Type == FieldType.OneTimeCode && !TotpSpec.IsSourceField(field.Name)
+            return _interop.ReadFields(name)?.FirstOrDefault(field => field.Type == FieldType.OneTimeCode && !CredentialFields.IsSourceField(field.Name)
                     && Types.Effective(uuid, field.Name, FieldType.OneTimeCode) == FieldType.OneTimeCode) is { } typed
                 ? ReadFieldTotp(name, typed.Name, out refusal)
                 : null;
@@ -1814,7 +1814,7 @@ public sealed class Vault : IDisposable
                 (out string? refusal) =>
                 {
                     refusal = null;
-                    return _interop.ReadCustomFields(name, TotpSpec.IsSourceField) is { } fields ? TotpSpec.Read(fields, out refusal) : null;
+                    return _interop.ReadCustomFields(name, CredentialFields.IsSourceField) is { } fields ? TotpSpec.Read(fields, out refusal) : null;
                 },
                 field => FieldTypes.OfStandard(field) ?? (string.Equals(field, "Title", StringComparison.Ordinal) ? FieldType.Text : TypeOfCustom(name, field)),
                 field => _interop.FollowReference(name, AutoTypePlan.Requested(field)) is { } followed ? Through(followed, now) : null);
@@ -2258,9 +2258,9 @@ public sealed class Vault : IDisposable
             }
 
             if (field.From is { } old && field.To is { } renamed && !string.Equals(old, renamed, StringComparison.Ordinal)
-                && (TotpSpec.IsSourceField(old) || TotpSpec.IsSourceField(renamed)))
+                && (CredentialFields.IsSourceField(old) || CredentialFields.IsSourceField(renamed)))
             {
-                var shown = EntryNameSanitizer.Sanitize(TotpSpec.IsSourceField(old) ? old : renamed).Text;
+                var shown = EntryNameSanitizer.Sanitize(CredentialFields.IsSourceField(old) ? old : renamed).Text;
                 throw new VaultException($"{shown} is a field an item's one-time code is read from, and keypaste does not rename one.");
             }
 
@@ -3333,7 +3333,7 @@ public sealed class Vault : IDisposable
                 return read;
             }
 
-            spec = _interop.ReadCustomFields(name, TotpSpec.IsSourceField) is { } fields
+            spec = _interop.ReadCustomFields(name, CredentialFields.IsSourceField) is { } fields
                 ? TotpSpec.Read(fields, out refusal)
                 : null;
             return SavedRead.Current;
@@ -3883,7 +3883,7 @@ public sealed class Vault : IDisposable
 
     /// <summary>
     /// What the app's search finds: every entry <see cref="Search(string, bool)"/> finds, with the same score, then those whose remaining words
-    /// are in what else their page shows unmasked: their fields' and attachments' names, and the values and notes <see cref="FieldTypes.ShowsValue"/> says are shown.
+    /// are in what else their page shows unmasked: their fields' and attachments' names, and the values and notes <see cref="FieldDisplay.ShowsValue"/> says are shown.
     /// </summary>
     /// <param name="query">What to look for, as <see cref="Search(string, bool)"/> reads it.</param>
     /// <returns>Each entry found in the vault's order; a field's value is named by its field, never returned.</returns>

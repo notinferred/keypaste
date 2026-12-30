@@ -1,8 +1,7 @@
 using System.CommandLine;
-using Keypaste.Core;
 using Keypaste.Core.Projects;
-using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Cli.Commands;
 

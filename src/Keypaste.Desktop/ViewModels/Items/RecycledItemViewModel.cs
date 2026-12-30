@@ -1,5 +1,4 @@
 using Keypaste.Core;
-using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
@@ -86,9 +85,9 @@ internal sealed partial class RecycledItemViewModel : ObservableObject, IDisposa
     private List<RecycledFieldRow> RowsOf(RecycledItem item, TemplateChoice layout)
     {
         // Every seed field is one code's setup, and KeePassXC's passkey fields are one passkey.
-        var code = item.Fields.FirstOrDefault(field => TotpSpec.IsSourceField(field.Name));
+        var code = item.Fields.FirstOrDefault(field => CredentialFields.IsSourceField(field.Name));
         var passkey = item.Fields.FirstOrDefault(IsPasskey);
-        var custom = item.Fields.Where(field => !TotpSpec.IsSourceField(field.Name) && (!IsPasskey(field) || field == passkey)).ToList();
+        var custom = item.Fields.Where(field => !CredentialFields.IsSourceField(field.Name) && (!IsPasskey(field) || field == passkey)).ToList();
 
         return
         [
@@ -103,7 +102,7 @@ internal sealed partial class RecycledItemViewModel : ObservableObject, IDisposa
         ];
 
         IEnumerable<RecycledFieldRow> Standard(string field, string label) =>
-            item.StandardFields.Contains(field, StringComparer.Ordinal) ? [new RecycledFieldRow(this, field, FieldTypes.OfStandard(field) ?? FieldType.Secret, label, field == "Notes" && FieldTypes.StartsHidden(item.Notes, item.Kind))] : [];
+            item.StandardFields.Contains(field, StringComparer.Ordinal) ? [new RecycledFieldRow(this, field, FieldTypes.OfStandard(field) ?? FieldType.Secret, label, field == "Notes" && FieldDisplay.StartsHidden(item.Notes, item.Kind))] : [];
 
         IEnumerable<RecycledFieldRow> Placed(bool leads) => custom
             .Where(field => layout.Place(field.Name)?.Leads == leads)
@@ -112,14 +111,14 @@ internal sealed partial class RecycledItemViewModel : ObservableObject, IDisposa
 
         RecycledFieldRow Row(EntryField field)
         {
-            var type = IsPasskey(field) ? FieldType.Passkey : FieldTypes.ShownAs(field, item.Kind);
+            var type = IsPasskey(field) ? FieldType.Passkey : FieldDisplay.ShownAs(field, item.Kind);
             var name = type == FieldType.Passkey ? Strings.FieldTypePasskey : EntryNameSanitizer.Sanitize(field.Name).Text;
             return new RecycledFieldRow(
                 this,
                 field.Name,
                 type == FieldType.Text && layout.Preset(field.Name) is { IsMultiline: true } ? FieldType.Note : type,
                 name,
-                FieldTypes.StartsHidden(field, item.Kind),
+                FieldDisplay.StartsHidden(field, item.Kind),
                 EntryRow.IsMachineTitle(name));
         }
     }

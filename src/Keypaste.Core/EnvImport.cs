@@ -170,7 +170,7 @@ public static class EnvImport
     /// would make another KeePass app do something or give another field's value, and only the person links a variable to a field, in keypaste.
     /// </summary>
     internal static string? LinkRefusal(string key, string value) => Unstorable(key, value) ?? KpReference(key, value)
-        ?? (KeePassPlaceholders.Acts(value) ? $"{key} {Requests.SaveRequestRules.Acts}"
+        ?? (KeePassPlaceholders.Acts(value) ? $"{key} {Editing.SaveRequestRules.Acts}"
         : KeePassPlaceholders.LeadsElsewhere(value) ? $"{key} holds text that names another field rather than a value; link {key} to that field in keypaste instead" : null);
 
     /// <summary>The variables of a file or a paste that aren't taken, by name, each with its lines and why.</summary>
@@ -190,7 +190,7 @@ public static class EnvImport
         ? $"{key} holds a {KpReferences.Scheme} reference, which names where a value lives rather than a value" : null;
 
     private static string? Unstorable(string key, string value) =>
-        Internal.KeePassInterop.CanHold(value) ? null : $"{key} {Requests.SaveRequestRules.Unstorable}";
+        StoredText.CanHold(value) ? null : $"{key} {StoredText.Unstorable}";
 
     /// <summary>The variables with each linked one's value replaced by its reference.</summary>
     private static List<KeyValuePair<string, string>> Linked(IEnumerable<KeyValuePair<string, string>> variables, IReadOnlyDictionary<string, EntryReference> links) =>

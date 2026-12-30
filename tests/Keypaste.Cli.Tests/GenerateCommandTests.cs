@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Xunit;
 
 namespace Keypaste.Cli.Tests;
@@ -27,7 +26,7 @@ public sealed class GenerateCommandTests
 
         Assert.Single(lines);
 
-        var pieces = lines[0].Trim().Split(PasswordGenerator.DefaultSeparator);
+        var pieces = lines[0].Trim().Split(PassphraseRecipe.DefaultSeparator);
         var known = VendoredWords();
 
         Assert.Equal(6, pieces.Length);
@@ -93,9 +92,9 @@ public sealed class GenerateCommandTests
 
         var lines = harness.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         var password = Assert.Single(lines).TrimEnd('\r');
-        Assert.Equal(PasswordGenerator.DefaultLength, password.Length);
+        Assert.Equal(PasswordRecipe.DefaultLength, password.Length);
         Assert.Equal(
-            $"{PasswordGenerator.DefaultLength}-character password, about {SecretRecipe.Default.Bits:F0} bits. Nothing was stored." + Environment.NewLine,
+            $"{PasswordRecipe.DefaultLength}-character password, about {SecretRecipe.Default.Bits:F0} bits. Nothing was stored." + Environment.NewLine,
             harness.Err);
         Assert.False(File.Exists(harness.VaultPath));
     }
@@ -111,7 +110,7 @@ public sealed class GenerateCommandTests
         var password = harness.Out.Trim();
         Assert.Equal(40, password.Length);
         Assert.All(password, c => Assert.True(char.IsAsciiLetterOrDigit(c), $"'{c}' is not a letter or digit"));
-        Assert.DoesNotContain(password, PasswordGenerator.Lookalikes.Contains);
+        Assert.DoesNotContain(password, PasswordRecipe.Lookalikes.Contains);
         Assert.StartsWith("40-character password, about ", harness.Err, StringComparison.Ordinal);
     }
 
@@ -157,7 +156,7 @@ public sealed class GenerateCommandTests
 
         Assert.Equal(ExitCode.Success, harness.Run("generate", "--words", "6", "--capitalize", "--number"));
 
-        var words = harness.Out.Trim().Split(PasswordGenerator.DefaultSeparator);
+        var words = harness.Out.Trim().Split(PassphraseRecipe.DefaultSeparator);
         Assert.Equal(6, words.Length);
         Assert.All(words, word => Assert.True(char.IsAsciiLetterUpper(word[0]), word));
         Assert.Single(harness.Out, char.IsAsciiDigit);
@@ -212,7 +211,7 @@ public sealed class GenerateCommandTests
         var value = harness.Out.Trim();
 
         Assert.Equal(7, value.Split('_').Length);
-        Assert.DoesNotContain(PasswordGenerator.DefaultSeparator, value);
+        Assert.DoesNotContain(PassphraseRecipe.DefaultSeparator, value);
     }
 
     [Fact]

@@ -217,7 +217,7 @@ internal sealed class LastPassCsvReader : IExportReader
             }
             else
             {
-                landed.Add(new ExportField(name, field.Value, KindFieldNames.IsProtected(name)));
+                landed.Add(new ExportField(name, field.Value, FieldDisplay.IsProtected(name)));
             }
         }
 

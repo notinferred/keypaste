@@ -216,7 +216,7 @@ internal sealed partial class KeePassInterop
 
     // A password, a code or a passkey, which signs in on its own, unlike a private key, which is the certificate's other half.
     private static bool IsOwnSecret(PwEntry entry, EntryField field, ItemKind kind) => Holds(entry, field.Name)
-        && (Totp.TotpSpec.IsSeedField(field.Name) || FieldTypes.ShownAs(field, kind) is FieldType.Secret or FieldType.OneTimeCode or FieldType.Passkey);
+        && (CredentialFields.IsSeedField(field.Name) || FieldDisplay.ShownAs(field, kind) is FieldType.Secret or FieldType.OneTimeCode or FieldType.Passkey);
 
     /// <summary>The names of each live entry's fields that hold something, by its UUID as hex, as a listing names them; no value is read.</summary>
     internal IReadOnlyDictionary<string, IReadOnlyList<string>> ReadFieldNames()

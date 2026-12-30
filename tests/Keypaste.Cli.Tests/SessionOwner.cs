@@ -1,9 +1,9 @@
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Cli.Tests;
 

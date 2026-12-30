@@ -1,5 +1,3 @@
-using Keypaste.Core;
-
 namespace Keypaste.Desktop.ViewModels.Items;
 
 /// <summary>A variable's type chip: "guessed Secret" until the person chooses a type from its menu.</summary>

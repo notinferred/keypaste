@@ -1,4 +1,5 @@
-using Keypaste.Core.Requests;
+using Keypaste.Core.Editing;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Approval;
 
@@ -55,7 +56,7 @@ public static class ValueRequestRules
                 return new CredentialRequestProblem("variable", "is a variable's name, letters, digits and _ not starting with a digit");
             }
 
-            if (request.VariableId.Length > 0 && !Projects.ProjectIds.IsValid(request.VariableId))
+            if (request.VariableId.Length > 0 && !ProjectIds.IsValid(request.VariableId))
             {
                 return new CredentialRequestProblem("id", "is the variable's ID from its kp:// reference");
             }

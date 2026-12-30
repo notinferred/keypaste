@@ -17,6 +17,7 @@
   <!-- Core only creates the token-cost vault each workspace copies; every program the tests start is built, never referenced. -->
   <ItemGroup>
     <ProjectReference Include="../../src/Keypaste.Core/Keypaste.Core.csproj" />
+    <ProjectReference Include="../../src/Keypaste.Model/Keypaste.Model.csproj" />
   </ItemGroup>
 
   <ItemGroup>

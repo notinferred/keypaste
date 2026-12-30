@@ -1,6 +1,5 @@
 using System.Globalization;
 using Keypaste.Core.Home;
-using Keypaste.Core.Web;
 
 namespace Keypaste.Core.Browser;
 

@@ -4,10 +4,11 @@ using System.Globalization;
 using System.Text.Json;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
+using Keypaste.Model;
 using static Keypaste.Browser.ExtensionProtocol;
 
 namespace Keypaste.Browser;
@@ -841,7 +842,7 @@ internal sealed class Relay : IAsyncDisposable
         }
 
         if (url is null
-            || !NeverSaveSites.TryReadSite(url, out _)
+            || !NeverSaveList.TryReadSite(url, out _)
             || !long.TryParse(added, NumberStyles.None, CultureInfo.InvariantCulture, out var milliseconds)
             || milliseconds > NeverSiteChoice.LatestMilliseconds)
         {

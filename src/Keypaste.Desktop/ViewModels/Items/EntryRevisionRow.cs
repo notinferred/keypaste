@@ -59,7 +59,7 @@ internal sealed partial class EntryRevisionRow : ObservableObject, IRevealSource
         _username = revision.Fields.Username;
         _url = revision.Fields.Url;
         _notes = revision.Fields.Notes;
-        _notesHidden = FieldTypes.StartsHidden(revision.Notes, ItemKind.None);
+        _notesHidden = FieldDisplay.StartsHidden(revision.Notes, ItemKind.None);
         NotesShown = new NotesReveal(() => DrawnNotes);
         _fields = [.. revision.CustomFields.Select(field => (field.Name, field.IsProtected))];
         _tags = [.. revision.Tags];

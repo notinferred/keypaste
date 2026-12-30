@@ -284,7 +284,7 @@ public sealed class TotpSpecTests
     [InlineData("timeotp-secret", false)]
     [InlineData("HmacOtp-Secret", false)]
     public void Only_the_fields_KeePassXC_and_KeePass_2_read_a_TOTP_from_are_read_matched_exactly(string name, bool read) =>
-        Assert.Equal(read, TotpSpec.IsSourceField(name));
+        Assert.Equal(read, CredentialFields.IsSourceField(name));
 
     [Theory]
     [InlineData("otp")]

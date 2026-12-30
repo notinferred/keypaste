@@ -51,7 +51,7 @@ public sealed class GenerateFlagTests
         Assert.Contains("128-character password generated", harness.Err, StringComparison.Ordinal);
         Assert.Equal(128, value.Length);
         Assert.All(value, c => Assert.True(char.IsAsciiLetterOrDigit(c), $"'{c}' is not a letter or a digit"));
-        Assert.DoesNotContain(value, PasswordGenerator.Lookalikes.Contains);
+        Assert.DoesNotContain(value, PasswordRecipe.Lookalikes.Contains);
 
         // The paired half: the generator draws every class it is given, so this catches --no-symbols read as "digits only".
         Assert.Contains(value, char.IsAsciiDigit);
@@ -170,7 +170,7 @@ public sealed class GenerateFlagTests
             .Where(line => !line.StartsWith("keypaste: keeping the last", StringComparison.Ordinal));
 
         Assert.Equal(["✓ created svc/api · 8-word passphrase generated"], reported);
-        Assert.Equal(8, Read(harness, "svc/api").Split(PasswordGenerator.DefaultSeparator).Length);
+        Assert.Equal(8, Read(harness, "svc/api").Split(PassphraseRecipe.DefaultSeparator).Length);
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public sealed class GenerateFlagTests
         var value = Read(harness, "svc/api");
 
         Assert.Equal(6, value.Split('_').Length);
-        Assert.DoesNotContain(PasswordGenerator.DefaultSeparator, value);
+        Assert.DoesNotContain(PassphraseRecipe.DefaultSeparator, value);
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public sealed class GenerateFlagTests
 
         Assert.Equal(
             6,
-            Read(harness, "env/billing/STRIPE_KEY", "STRIPE_KEY").Split(PasswordGenerator.DefaultSeparator).Length);
+            Read(harness, "env/billing/STRIPE_KEY", "STRIPE_KEY").Split(PassphraseRecipe.DefaultSeparator).Length);
         Assert.Contains("6-word passphrase generated", harness.Err, StringComparison.Ordinal);
     }
 

@@ -29,7 +29,6 @@ public sealed class BanExemptionsTests
         ["src/Keypaste.Cli/Program.cs"] = 1,
         ["src/Keypaste.Cli/VaultValue.cs"] = 1,
         ["src/Keypaste.Core/CrashReports/CrashSender.cs"] = 1,
-        ["src/Keypaste.Core/InvariantUpper.cs"] = 1,
         ["src/Keypaste.Core/Online/AccountClient.cs"] = 1,
         ["src/Keypaste.Core/Online/AccountSignIn.cs"] = 1,
         ["src/Keypaste.Core/Online/InternetAccess.cs"] = 1,
@@ -54,6 +53,7 @@ public sealed class BanExemptionsTests
         ["src/Keypaste.Desktop/ViewModels/Security/RecommendationsViewModel.cs"] = 1,
         ["src/Keypaste.Desktop/ViewModels/Shell/AppUpdates.cs"] = 1,
         ["src/Keypaste.Desktop/ViewModels/Shell/ShellViewModel.cs"] = 4,
+        ["src/Keypaste.Model/InvariantUpper.cs"] = 1,
     };
 
     [Fact]
@@ -66,7 +66,11 @@ public sealed class BanExemptionsTests
         var banned = File.ReadAllLines(Path.Combine(VendoredWordList.RepoRoot(), "src", "Keypaste.Cli", "BannedSymbols.txt"))
             .Where(line => line.StartsWith("P:", StringComparison.Ordinal))
             .Select(line => line[2..line.IndexOf(';', StringComparison.Ordinal)])
-            .Select(name => (Type: typeof(Vault).Assembly.GetType(name[..name.LastIndexOf('.')], throwOnError: true)!, Property: name[(name.LastIndexOf('.') + 1)..]))
+            .Select(name =>
+            {
+                var assembly = name.StartsWith("Keypaste.Model.", StringComparison.Ordinal) ? typeof(EntryName).Assembly : typeof(Vault).Assembly;
+                return (Type: assembly.GetType(name[..name.LastIndexOf('.')], throwOnError: true)!, Property: name[(name.LastIndexOf('.') + 1)..]);
+            })
             .ToList();
 
         Assert.NotEmpty(banned);
@@ -98,7 +102,7 @@ public sealed class BanExemptionsTests
         var props = File.ReadAllText(Path.Combine(root, "src", "Directory.Build.props"));
 
         Assert.StartsWith("P:Keypaste.Core.Agents.KnownVault.Path;", File.ReadAllText(Path.Combine(root, "src", "BannedSymbols.NoVaultPath.txt")), StringComparison.Ordinal);
-        Assert.All(new[] { "Keypaste.Core", "Keypaste.Cli", "Keypaste.Mcp", "Keypaste.Browser" }, project => Assert.Matches($@"'{project}'"">[^<]*\bNoVaultPath\b", props));
+        Assert.All(new[] { "Keypaste.Core", "Keypaste.Cli", "Keypaste.Mcp", "Keypaste.Browser", "Keypaste.Messages", "Keypaste.Model" }, project => Assert.Matches($@"'{project}'"">[^<]*\bNoVaultPath\b", props));
     }
 
     [Fact]

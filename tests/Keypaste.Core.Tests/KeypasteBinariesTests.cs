@@ -1,6 +1,6 @@
 using System.IO.Pipes;
 using System.Security.Cryptography;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
 using Keypaste.Local;
 using Xunit;
 

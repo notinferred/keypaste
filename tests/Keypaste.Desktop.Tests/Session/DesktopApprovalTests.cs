@@ -12,10 +12,8 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
@@ -26,6 +24,8 @@ using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Shell;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -397,7 +397,7 @@ public sealed class DesktopApprovalTests
             using AgentCardSample on = new();
             var handler = new HeldAtTheGate(gate, on.Question(on.Migrate()), Token);
             var pipe = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
-            using var listener = new ApproverListener(pipe, handler);
+            using var listener = new ApproverListener(pipe, handler, PipeCaller.Identify);
             using var stop = new CancellationTokenSource();
             var listening = listener.RunAsync(stop.Token);
 

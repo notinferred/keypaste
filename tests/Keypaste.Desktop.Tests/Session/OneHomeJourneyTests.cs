@@ -5,7 +5,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
@@ -18,6 +17,7 @@ using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Agents;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
+using Keypaste.Messages.Ipc;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.JourneyDriver;
 

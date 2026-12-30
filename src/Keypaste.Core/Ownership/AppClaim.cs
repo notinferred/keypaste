@@ -3,8 +3,8 @@ using System.IO.Pipes;
 using System.Net.Sockets;
 using System.Security.Principal;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Ipc;
 using Polly;
 using Polly.Retry;
 

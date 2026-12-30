@@ -26,7 +26,7 @@ public sealed class ShareServiceTests : IDisposable
     {
         using var passphrase = ShareService.GeneratePassphrase();
         var words = new string(passphrase.Value);
-        Assert.Equal(6, words.Split(PasswordGenerator.DefaultSeparator).Length);
+        Assert.Equal(6, words.Split(PassphraseRecipe.DefaultSeparator).Length);
         Assert.True(ShareService.IsValidPassphrase(passphrase.Value), "a generated passphrase must pass the rule a typed one does");
         using var other = ShareService.GeneratePassphrase();
         Assert.False(passphrase.ValueEquals(other), "two generated passphrases matched");

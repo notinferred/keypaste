@@ -1,7 +1,7 @@
-using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Editing;
+using Keypaste.Messages.Requests;
 using ModelContextProtocol.Protocol;
 
 namespace Keypaste.Mcp.Tools;

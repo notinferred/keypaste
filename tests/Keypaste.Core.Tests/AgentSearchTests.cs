@@ -1,4 +1,4 @@
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -73,7 +73,7 @@ public sealed class AgentSearchTests : IDisposable
 
         Assert.Equal(["SPARE_TOKEN"], found.Entry.Listing.WithoutValue);
         Assert.DoesNotContain("SPARE_TOKEN", found.Entry.Listing.Fields);
-        Assert.Equal(Audit.AuditMethod.InvalidRequest, asked.Method);
+        Assert.Equal(AuditMethod.InvalidRequest, asked.Method);
         Assert.Equal(0, _fixture.Channel.Asked);
     }
 

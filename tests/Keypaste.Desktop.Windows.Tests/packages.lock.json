@@ -357,6 +357,8 @@
           "Avalonia.Themes.Fluent": "[12.1.5, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
           "Keypaste.Core": "[1.1.2, )",
+          "Keypaste.Messages": "[1.1.2, )",
+          "Keypaste.Model": "[1.1.2, )",
           "Tmds.DBus.Protocol": "[0.94.1, )",
           "Yubico.YubiKey": "[1.18.3, )"
         }
@@ -367,6 +369,8 @@
           "KeePassLib": "[1.0.0, )",
           "Keypaste.Infrastructure": "[1.1.2, )",
           "Keypaste.Local": "[1.1.2, )",
+          "Keypaste.Messages": "[1.1.2, )",
+          "Keypaste.Model": "[1.1.2, )",
           "Polly.Core": "[8.9.1, )"
         }
       },
@@ -377,6 +381,18 @@
         }
       },
       "keypaste.local": {
+        "type": "Project"
+      },
+      "keypaste.messages": {
+        "type": "Project",
+        "dependencies": {
+          "Keypaste.Infrastructure": "[1.1.2, )",
+          "Keypaste.Local": "[1.1.2, )",
+          "Keypaste.Model": "[1.1.2, )",
+          "Polly.Core": "[8.9.1, )"
+        }
+      },
+      "keypaste.model": {
         "type": "Project"
       },
       "Avalonia": {

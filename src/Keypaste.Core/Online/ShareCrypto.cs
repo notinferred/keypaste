@@ -6,35 +6,28 @@ using System.Text.Json;
 
 namespace Keypaste.Core.Online;
 
-/// <summary>One field of a shared item, as the recipient's keypaste shows it.</summary>
-/// <param name="Name">
-/// The field's name: <c>username</c>, <c>password</c>, <c>url</c> or <c>notes</c> for a standard field, which
-/// <see cref="FieldNameRules.IsStandard"/> keeps any custom field from being called, else the custom field's own name.
-/// </param>
-/// <param name="Value">The field's value.</param>
-/// <param name="Type">
-/// The field's type, which decides whether the recipient's keypaste masks it until shown and keeps it protected; a standard field's is
-/// fixed (<see cref="StandardType"/>).
-/// </param>
-public sealed record ShareField(string Name, string Value, FieldType Type)
+/// <summary>A sealed share: the envelope the server keeps and the key only the link carries.</summary>
+/// <param name="Envelope">The JSON envelope, holding ciphertext and no key.</param>
+/// <param name="Key">The link key, base64url.</param>
+/// <param name="HasPassphrase">Whether opening it also needs a passphrase.</param>
+public sealed record SealedShare(string Envelope, string Key, bool HasPassphrase)
 {
-    /// <summary>The standard fields, by the name a share gives them.</summary>
-    public static readonly IReadOnlyList<string> Standard = ["username", "password", "url", "notes"];
+    /// <inheritdoc/>
+    public override string ToString() => $"SealedShare {{ HasPassphrase = {HasPassphrase}, Key = (redacted) }}";
+}
 
-    /// <summary>Whether this is a standard field rather than a custom one.</summary>
-    public bool IsStandard => Standard.Contains(Name, StringComparer.Ordinal);
-
-    /// <summary>Whether a field written from it is protected, as a new field of its type is.</summary>
-    public bool Protected => FieldWrite.ProtectsNew(Type);
-
-    /// <summary>Whether its value is masked until the person shows it: every type but those a person can be shown.</summary>
-    public bool Masked => FieldWrite.ProtectsNew(Type);
-
-    /// <summary>The fixed type of a field shared under a standard name: the username Text, the password Secret, the URL URL and the notes Note.</summary>
-    /// <param name="name">One of <see cref="Standard"/>.</param>
-    /// <returns>Its type.</returns>
-    public static FieldType StandardType(string name) => FieldTypes.OfRequest(name, ItemKind.None, stored: null, isProtected: false);
-
+/// <summary>
+/// Seals a share for keypaste to open: AES-256-GCM under a key derived from the link's key and,
+/// when one is given, a passphrase. The recipient's keypaste is the other half; the page at
+/// share.keypaste.com only hands the link to it.
+/// </summary>
+/// <remarks>
+/// PBKDF2 rather than Argon2 because 1.0.0's recipient derived the key with WebCrypto, which has no
+/// Argon2, and the envelope keeps its format. The key-derivation parameters are bound into the additional data, so a server that
+/// lowers the iterations or swaps the salt breaks decryption instead of weakening it.
+/// </remarks>
+public static class ShareCrypto
+{
     /// <summary>
     /// A field from a link that declares its type: the stricter of the sender's type and the type this computer gives it, a standard field's
     /// fixed type or the guesser's, so a type chosen elsewhere never loosens what keypaste would keep here.
@@ -62,49 +55,8 @@ public sealed record ShareField(string Name, string Value, FieldType Type)
     /// <param name="isProtected">Whether the link said it was protected.</param>
     /// <returns>The field, typed.</returns>
     public static ShareField Untyped(string name, string value, bool isProtected) =>
-        new(name, value, Standard.Contains(name, StringComparer.Ordinal) ? StandardType(name) : FieldTypeGuesser.Guess(name, value, isProtected));
+        new(name, value, ShareField.Standard.Contains(name, StringComparer.Ordinal) ? ShareField.StandardType(name) : FieldTypeGuesser.Guess(name, value, isProtected));
 
-    /// <inheritdoc/>
-    public override string ToString() => $"ShareField {{ Name = {Name}, Value = (redacted), Type = {Type} }}";
-}
-
-/// <summary>What a share link opens to: a title and the fields chosen, encrypted before it leaves.</summary>
-/// <remarks>
-/// Sealed as payload version 2, whose fields each say whether they are protected, which keypaste 1.0.1 and 1.0.2 read, and carry
-/// their type, which those leave unread. A field without a type, as versions 1 and 2 were sealed before fields had one, is typed by
-/// <see cref="ShareField.Untyped"/> until its link expires; version 1 protected only the password.
-/// </remarks>
-/// <param name="Title">The entry's title.</param>
-/// <param name="Fields">The shared fields, in order.</param>
-/// <param name="Created">When the share was made.</param>
-public sealed record SharePayload(string Title, IReadOnlyList<ShareField> Fields, DateTimeOffset Created)
-{
-    /// <inheritdoc/>
-    public override string ToString() => $"SharePayload {{ Title = {Title}, Fields = {Fields.Count} (redacted) }}";
-}
-
-/// <summary>A sealed share: the envelope the server keeps and the key only the link carries.</summary>
-/// <param name="Envelope">The JSON envelope, holding ciphertext and no key.</param>
-/// <param name="Key">The link key, base64url.</param>
-/// <param name="HasPassphrase">Whether opening it also needs a passphrase.</param>
-public sealed record SealedShare(string Envelope, string Key, bool HasPassphrase)
-{
-    /// <inheritdoc/>
-    public override string ToString() => $"SealedShare {{ HasPassphrase = {HasPassphrase}, Key = (redacted) }}";
-}
-
-/// <summary>
-/// Seals a share for keypaste to open: AES-256-GCM under a key derived from the link's key and,
-/// when one is given, a passphrase. The recipient's keypaste is the other half; the page at
-/// share.keypaste.com only hands the link to it.
-/// </summary>
-/// <remarks>
-/// PBKDF2 rather than Argon2 because 1.0.0's recipient derived the key with WebCrypto, which has no
-/// Argon2, and the envelope keeps its format. The key-derivation parameters are bound into the additional data, so a server that
-/// lowers the iterations or swaps the salt breaks decryption instead of weakening it.
-/// </remarks>
-public static class ShareCrypto
-{
     /// <summary>PBKDF2-SHA256 iterations for a passphrase.</summary>
     public const int Pbkdf2Iterations = 600_000;
 
@@ -482,7 +434,7 @@ public static class ShareCrypto
                     }
 
                     // A type this build does not know counts as a Secret.
-                    read.Add(ShareField.Declared(name.GetString()!, value.GetString()!, FieldTypes.TryParse(token.GetString(), out var type) ? type : FieldType.Secret));
+                    read.Add(ShareCrypto.Declared(name.GetString()!, value.GetString()!, FieldTypes.TryParse(token.GetString(), out var type) ? type : FieldType.Secret));
                     continue;
                 }
 
@@ -500,7 +452,7 @@ public static class ShareCrypto
                     return false;
                 }
 
-                read.Add(ShareField.Untyped(name.GetString()!, value.GetString()!, isProtected));
+                read.Add(ShareCrypto.Untyped(name.GetString()!, value.GetString()!, isProtected));
             }
 
             payload = new SharePayload(title.GetString()!, read, when);

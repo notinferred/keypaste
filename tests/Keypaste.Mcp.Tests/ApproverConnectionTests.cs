@@ -1,9 +1,8 @@
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Mcp.Tests;

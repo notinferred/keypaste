@@ -6,16 +6,16 @@ namespace Keypaste.Core.Tests;
 /// <summary>Requests sits below the modules that encode, decide on and record a request, and Ipc below the ones that decide and own a session.</summary>
 /// <remarks>
 /// C# lets any namespace of one assembly name any other, so the direction is read from the source: each listed module's files name
-/// only the Core modules it may use, by a using directive or a qualified name. Comments are left out.
+/// only the modules it may use, by a using directive or a qualified name. Comments are left out.
 /// </remarks>
 [Trait("Level", "Rules")]
 public sealed partial class RequestsSourceRulesTests
 {
-    // What each module may name besides Core's root namespace and itself.
+    // What each module may name besides the root namespace and itself.
     private static readonly Dictionary<string, string[]> _below = new(StringComparer.Ordinal)
     {
-        ["Requests"] = ["Audit", "Home", "Online"],
-        ["Ipc"] = ["Audit", "Browser", "Home", "Install", "Online", "Requests", "Web"],
+        ["Requests"] = [],
+        ["Ipc"] = ["Requests"],
     };
 
     [Fact]
@@ -27,11 +27,11 @@ public sealed partial class RequestsSourceRulesTests
     {
         var file = Files("Requests").First();
         Assert.NotEmpty(Above("Requests", file with { Text = "using Keypaste.Core.Approval;\n" + file.Text }));
-        Assert.NotEmpty(Above("Requests", file with { Text = file.Text + "\nvar x = Keypaste.Core.Ipc.ApproverWire.Version;" }));
+        Assert.NotEmpty(Above("Requests", file with { Text = file.Text + "\nvar x = Keypaste.Messages.Ipc.ApproverWire.Version;" }));
         Assert.Empty(Above("Requests", file with { Text = file.Text + "\n// using Keypaste.Core.Approval;" }));
     }
 
-    [GeneratedRegex(@"\bKeypaste\.Core\.(\w+)\b")]
+    [GeneratedRegex(@"\bKeypaste\.(?:Core|Messages)\.(\w+)\b")]
     private static partial Regex Named();
 
     private static IEnumerable<string> Above(string module, Source file) =>
@@ -44,13 +44,14 @@ public sealed partial class RequestsSourceRulesTests
     private static string Code(string text) =>
         string.Join('\n', text.Split('\n').Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
 
-    private static string Root() => Path.Combine(VendoredWordList.RepoRoot(), "src", "Keypaste.Core");
+    private static string Root(string project) => Path.Combine(VendoredWordList.RepoRoot(), "src", project);
 
     private static HashSet<string> Modules() =>
-        [.. Directory.GetDirectories(Root()).Select(Path.GetFileName).OfType<string>().Where(name => name is not ("bin" or "obj"))];
+        [.. Directory.GetDirectories(Root("Keypaste.Messages")).Concat(Directory.GetDirectories(Root("Keypaste.Core")))
+            .Select(Path.GetFileName).OfType<string>().Where(name => name is not ("bin" or "obj"))];
 
     private static List<Source> Files(string module) =>
-        [.. Directory.GetFiles(Path.Combine(Root(), module), "*.cs", SearchOption.AllDirectories)
+        [.. Directory.GetFiles(Path.Combine(Root("Keypaste.Messages"), module), "*.cs", SearchOption.AllDirectories)
             .Select(path => new Source(Path.GetFileName(path), File.ReadAllText(path)))];
 
     private sealed record Source(string Name, string Text);

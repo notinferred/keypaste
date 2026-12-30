@@ -56,7 +56,7 @@ public sealed class EnvironmentChangesTests
         using var shell = new RenderedShell("keypaste-remove-environment-uses-", vault =>
         {
             Seed(vault);
-            TestRules.Keep(vault, rules => rules.SayingIn(vault, Core.Agents.AccessActions.Read, Core.Agents.AccessRule.Allow, TestRules.Environment(vault, "billing", "staging"), "Cursor"));
+            TestRules.Keep(vault, rules => rules.SayingIn(vault, Core.Agents.AccessActions.Read, Model.AccessRule.Allow, TestRules.Environment(vault, "billing", "staging"), "Cursor"));
         });
         var project = shell.OpenProject();
         var folder = Path.Combine(shell.Home, "billing");
