@@ -214,6 +214,45 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Equal("the person said this is still their tool", line.GetProperty("reason").GetString());
     }
 
+    /// <summary>By every way in a tool known by its name alone waits for the answer before anything is given, changed or put on a card, and a yes decides that very request.</summary>
+    [Theory]
+    [InlineData("read", AuditMethod.Allowed)]
+    [InlineData("value", AuditMethod.Allowed)]
+    [InlineData("set", AuditMethod.Prompt)]
+    [InlineData("run", AuditMethod.Allowed)]
+    [InlineData("save", AuditMethod.Allowed)]
+    [InlineData("change", AuditMethod.Allowed)]
+    public async Task Every_way_in_waits_for_the_answer(string way, AuditMethod once)
+    {
+        Set(Settings(new KnownAgent(_agent)));
+        var on = await AttachAsync(_run, null, _agent);
+        var before = File.ReadAllBytes(VaultPath);
+
+        Assert.Equal((AuditMethod.Cancelled, 1, 0), (await AskAsync(), _channel.ToolQuestions.Count, Cards));
+        Assert.Equal(before, File.ReadAllBytes(VaultPath));
+
+        // Names it is told as before, but no value a yes would show, and nobody is asked for them.
+        Assert.NotEmpty((await _server.Authority.ListAsync(new NamesRequest(["**"]) { ClientLabel = _agent, Vault = VaultPath, Session = on.Session }, on.Connection, Token)).Names);
+        var found = await _server.Authority.FindAsync(new FindRequest(["**"], "GitHub", null, null, null) { ClientLabel = _agent, Vault = VaultPath, Session = on.Session }, on.Connection, Token);
+        Assert.Null(Assert.Single(found.Found).Entry.Username);
+        Assert.Single(_channel.ToolQuestions);
+
+        Unlock();
+        _channel.Theirs = ToolAnswer.Yes;
+        on = await AttachAsync(_run, null, _agent);
+        Assert.Equal((once, 2, once == AuditMethod.Prompt ? 1 : 0), (await AskAsync(), _channel.ToolQuestions.Count, Cards));
+
+        async Task<AuditMethod> AskAsync() => way switch
+        {
+            "read" => (await ReadOnAsync(on, "work/GitHub", _agent)).Method,
+            "value" => (await _server.Authority.RequestValueAsync(new ValueRequest { Project = "acme", Stage = "dev", Variable = "API_KEY", Reason = "deploy", Exposure = ["**"], ClientLabel = _agent, Vault = VaultPath, Session = on.Session }, on.Connection, Token)).Method,
+            "set" => (await _server.Authority.RequestSetAsync(new SetRequest { Items = [new SetItem("work/GitHub", "username"), new SetItem("work/GitHub", "password")], Reason = "push", Exposure = ["**"], ClientLabel = _agent, Vault = VaultPath, Session = on.Session }, on.Connection, Token)).Method,
+            "run" => (await RunAsync(on, _agent)).Method,
+            "save" => (await SaveAsync(on, _agent, "work/GitHub", "API_TOKEN")).Method,
+            _ => (await ChangeAsync(on, _agent, "work/Old", ItemChangeRules.MoveToRecycleBin)).Method,
+        };
+    }
+
     /// <summary>A no confirms nothing, ends what the tool was allowed, keeps what refuses it, and is the answer: the tool then asks each time.</summary>
     [Fact]
     public async Task A_no_ends_what_a_tool_was_allowed_and_keeps_what_refuses_it()
@@ -297,6 +336,28 @@ public sealed class AskingAgentTests : IDisposable
 
         Assert.Equal(AuditMethod.Allowed, (await ReadOnAsync(on, "work/GitHub", _agent, waits: false)).Method);
         Assert.Single(_channel.ToolQuestions);
+    }
+
+    /// <summary>What a request waited for the answer is part of the time it had: the card that follows has only what is left.</summary>
+    [Fact]
+    public async Task A_request_goes_on_within_the_time_it_had()
+    {
+        ManualClock clock = new();
+        Unlock(clock);
+        Set(rules => Shown(rules with { Agents = [new KnownAgent(_agent)] }));
+        _server.Gate.KeepsUnanswered = true;
+        (_channel.Theirs, _channel.Hold, _channel.NobodyAnswers) = (ToolAnswer.Yes, true, true);
+        var window = ApprovalLimits.Default.Window;
+
+        var asked = ReadAsync(_run, _anthropic).AsTask();
+        await _channel.Waiting.WaitAsync(TimeSpan.FromSeconds(10), Token);
+        clock.Advance(window * 0.75);
+        _channel.Release();
+        await WaitForAsync(() => Cards == 1);
+        Assert.False(asked.IsCompleted);
+        clock.Advance((window * 0.25) + TimeSpan.FromSeconds(1));
+
+        Assert.Equal(AuditMethod.TimedOut, (await asked.WaitAsync(TimeSpan.FromSeconds(10), Token)).Method);
     }
 
     /// <summary>What a tool without a maker is allowed lasts across a lock and ends with its run, however that ends, and no later run brings it back.</summary>
@@ -564,7 +625,7 @@ public sealed class AskingAgentTests : IDisposable
 
     private AgentRuns NewProcess() => new(run => !_ended.Contains(run));
 
-    private void Unlock()
+    private void Unlock(TimeProvider? clock = null)
     {
         _lifetime?.End();
         _server?.Dispose();
@@ -580,6 +641,7 @@ public sealed class AskingAgentTests : IDisposable
             Channel = _channel,
             Rules = _rules,
             Runs = _runs,
+            Clock = clock ?? TimeProvider.System,
             Audit = () => _log.Log,
             WriteEdit = (_, edit) => Saved(edit),
         });

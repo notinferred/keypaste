@@ -28,7 +28,7 @@ public sealed class VaultAgentsTests
     public Task A_tool_set_up_here_sees_no_name_until_it_is_connected_in_the_vault_and_none_once_disconnected() => HeadlessSession.On(async () =>
     {
         await using var app = await PromptedApp.StartAsync();
-        await using var bridge = await app.ConnectAsync();
+        await using var bridge = await app.ConnectAsync(_codex);
         using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action())
         {
             Tools = [SetUp("mcp", "--all-vaults", "--client-label", _codex)],
@@ -57,10 +57,12 @@ public sealed class VaultAgentsTests
     [InlineData(true)]
     public Task A_second_tool_reads_without_asking_only_where_the_person_picks_the_same(bool isTheSame) => HeadlessSession.On(async () =>
     {
+        // Nobody's maker can be checked for this one, so the person can let any program use its name, as the test's own does.
+        const string tool = "gemini-cli";
         await using var app = await PromptedApp.StartAsync();
         using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action())
         {
-            Tools = [SetUp("mcp", "--all-vaults", "--client-label", _codex)],
+            Tools = [SetUpFor(tool, "mcp", "--all-vaults", "--client-label", tool)],
         };
         using AgentTools tools = new(app.Authority.Session, new FakeTools(Path.Combine(app.Home, "computer")).Connector(), () => { });
         using AgentsViewModel screen = new(agents, tools, null, app.Clock, () => { });
@@ -68,12 +70,12 @@ public sealed class VaultAgentsTests
         Assert.Null(await screen.SaveAsync(alone.Answer(alone.Doing(AccessActions.Read)[0], AccessRule.Allow, null)));
         Assert.NotNull((await app.Ask())!.Value);
 
-        screen.OpenConnect(_codex);
+        screen.OpenConnect(tool);
         var sheet = screen.Connect!;
         Assert.True(sheet.ConnectsHere);
         Assert.Equal(["Read values without asking: Everything it can see, until you remove it", "Can see: All items"], sheet.More);
         Assert.True(sheet.MoreTiles[0].IsTaken);
-        await using var bridge = await app.ConnectAsync();
+        await using var bridge = await app.ConnectAsync(tool);
         Assert.Equal((AuditMethod.NotConnected, null), Said(await AskAsync(bridge)));
 
         if (isTheSame)
@@ -83,7 +85,8 @@ public sealed class VaultAgentsTests
 
         await sheet.ConnectHereCommand.ExecuteAsync(null);
         Assert.Null(screen.Sheet);
-        Assert.Contains(agents.Agents, agent => agent.Name == _codex);
+        Assert.Contains(agents.Agents, agent => agent.Name == tool);
+        Assert.True(app.Authority.ChangeRules(tool, rules => rules.LettingAnyProgram(tool, isAny: true)).Changed);
         await ReadsAsync(bridge, 1);
 
         // The first tool keeps what it had, and an unlock changes neither.
@@ -92,7 +95,7 @@ public sealed class VaultAgentsTests
         await app.UnlockAgainAsync();
         agents.Refresh();
         Assert.Null(await agents.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, new AccessPlace { Vault = access.Vault }, null, AccessRule.Allow))));
-        await using var again = await app.ConnectAsync();
+        await using var again = await app.ConnectAsync(tool);
         await ReadsAsync(again, 2);
         Assert.NotNull((await app.Ask())!.Value);
 
@@ -115,7 +118,7 @@ public sealed class VaultAgentsTests
             }
         }
 
-        Task<CredentialReply?> AskAsync(ApproverClient from) => from.RequestAsync(app.Credential() with { ClientLabel = _codex }, Token).AsTask();
+        Task<CredentialReply?> AskAsync(ApproverClient from) => from.RequestAsync(app.Credential() with { ClientLabel = tool }, Token).AsTask();
 
         static (AuditMethod, string?) Said(CredentialReply? reply) => (reply!.Method, reply.Value?.ToString());
     });
@@ -125,7 +128,7 @@ public sealed class VaultAgentsTests
     public Task A_tool_without_a_name_is_asked_about_whatever_all_agents_read() => HeadlessSession.On(async () =>
     {
         await using var app = await PromptedApp.StartAsync();
-        await using var bridge = await app.ConnectAsync();
+        await using var bridge = await app.ConnectAsync(label: null);
         using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
         Assert.Null(await agents.SaveAsync(access => access.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, new AccessPlace { Vault = access.Vault }, null, AccessRule.Allow))));
         var asked = bridge.RequestAsync(app.Credential() with { ClientLabel = null }, Token).AsTask();
@@ -138,7 +141,7 @@ public sealed class VaultAgentsTests
     public Task A_tool_that_would_get_more_than_was_shown_is_not_connected() => HeadlessSession.On(async () =>
     {
         await using var app = await PromptedApp.StartAsync();
-        await using var bridge = await app.ConnectAsync();
+        await using var bridge = await app.ConnectAsync(_codex);
         using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
         Assert.Equal(Strings.WhatItWouldGetHasChanged, await agents.ConnectAsync(_codex, _ => null));
         Assert.DoesNotContain(agents.Agents, agent => agent.Name == _codex);
@@ -315,7 +318,7 @@ public sealed class VaultAgentsTests
     {
         const string Why = "Not changed: the vault file is read-only";
         await using var app = await PromptedApp.StartAsync();
-        await using var bridge = await app.ConnectAsync();
+        await using var bridge = await app.ConnectAsync(_codex);
         using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
         Assert.Null(await agents.ConnectAsync(_codex, access => access.With(Never(access, AccessActions.Use))));
         Assert.Null(agents.WhyNotKept);
@@ -371,7 +374,7 @@ public sealed class VaultAgentsTests
         Assert.Empty(screen.Problem);
         Assert.Equal(places.Count, screen.Page.Own.Count(row => row.Spoken.EndsWith(": Never", StringComparison.Ordinal)));
 
-        await using var bridge = await app.ConnectAsync();
+        await using var bridge = await app.ConnectAsync(label);
         var reply = await bridge.ReleaseRunAsync(app.Run() with { ClientLabel = label }, Token);
 
         Assert.Equal(AuditMethod.Blocked, reply!.Method);
@@ -495,8 +498,10 @@ public sealed class VaultAgentsTests
         await PromptedApp.WithdrawnAsync(card);
     }
 
-    private static McpToolFinding SetUp(params string[] arguments) => new(
-        McpClientCatalog.Find(_codex)!,
+    private static McpToolFinding SetUp(params string[] arguments) => SetUpFor(_codex, arguments);
+
+    private static McpToolFinding SetUpFor(string tool, params string[] arguments) => new(
+        McpClientCatalog.Find(tool)!,
         new McpClientDetection(McpClientMachine.CurrentPlatform, Found: true, Program: null, ConfigPath: null, Problem: null),
         new McpEntryReading(McpEntryPresence.Present, "config.toml", Reason: null) { Launch = new McpEntryLaunch("keypaste", arguments) });
 }

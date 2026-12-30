@@ -452,7 +452,7 @@ public sealed class CurrentStateTests : IDisposable
             var client = await ApproverClient.TryConnectAsync(test._host.Endpoint, _connect, Cancel);
             Assert.NotNull(client);
 
-            var attached = await Within(client.AttachAsync(new AttachRequest(test._fixture.Path_), Cancel).AsTask(), "attaching");
+            var attached = await Within(client.AttachAsync(new AttachRequest(test._fixture.Path_) { Client = new AttachClient("claude-code", null, TempVault.Agent) }, Cancel).AsTask(), "attaching");
             Assert.True(attached!.Attached);
 
             return new Agent(client, test._fixture.Path_, attached.Session!);

@@ -216,7 +216,7 @@ public sealed class AppAuthorityTests
 
             await using var client = await ApproverClient.TryConnectAsync(serving.Endpoint, _connect, Token);
             Assert.NotNull(client);
-            var attached = await client.AttachAsync(new AttachRequest(fixture.Path_), Token);
+            var attached = await client.AttachAsync(new AttachRequest(fixture.Path_) { Client = new AttachClient("claude-code", null, TempVault.Agent) }, Token);
             var pending = client.RequestAsync(Request(fixture.Path_, attached!.Session!), Token).AsTask();
             await prompt.Waiting.WaitAsync(_connect, Token);
 
@@ -257,7 +257,7 @@ public sealed class AppAuthorityTests
 
         await using var client = await ApproverClient.TryConnectAsync(serving.Endpoint, _connect, Token);
         Assert.NotNull(client);
-        var attached = await client.AttachAsync(new AttachRequest(vault), Token);
+        var attached = await client.AttachAsync(new AttachRequest(vault) { Client = new AttachClient("claude-code", null, TempVault.Agent) }, Token);
         Assert.NotNull(attached);
         Assert.Equal(serving.Session, attached.Session);
         return serving;

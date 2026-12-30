@@ -258,6 +258,9 @@ internal sealed class FakeChannel : IApprovalChannel
     /// <summary>When set, nobody answers: the prompt stays up until it is withdrawn.</summary>
     internal bool Hold { get; set; }
 
+    /// <summary>When set, no card is answered, though a question whether a tool is still theirs may be.</summary>
+    internal bool NobodyAnswers { get; set; }
+
     /// <summary>Runs while a request is on screen, before it is answered.</summary>
     internal Action? WhileAsking { get; set; }
 
@@ -383,6 +386,11 @@ internal sealed class FakeChannel : IApprovalChannel
     {
         Asked++;
         WhileAsking?.Invoke();
+
+        if (NobodyAnswers)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+        }
 
         if (!Hold)
         {

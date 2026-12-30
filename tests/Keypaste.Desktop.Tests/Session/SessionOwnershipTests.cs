@@ -111,7 +111,7 @@ public sealed class SessionOwnershipTests
         {
             Assert.NotNull(client);
 
-            var attached = await client.AttachAsync(new AttachRequest(fixture.Path_), Token);
+            var attached = await client.AttachAsync(new AttachRequest(fixture.Path_) { Client = new AttachClient("claude-code", null, TempVault.Agent) }, Token);
             Assert.NotNull(attached);
             Assert.Equal(session.SessionId, attached.Session);
 
@@ -145,7 +145,7 @@ public sealed class SessionOwnershipTests
 
         await using var client = await ApproverClient.TryConnectAsync(host.Endpoint!, _connect, Token);
         Assert.NotNull(client);
-        var attached = (await client.AttachAsync(new AttachRequest(fixture.Path_), Token))?.Session;
+        var attached = (await client.AttachAsync(new AttachRequest(fixture.Path_) { Client = new AttachClient("claude-code", null, TempVault.Agent) }, Token))?.Session;
         Assert.NotNull(attached);
 
         var refused = await client.ListAsync(Listing(fixture.Path_, attached), Token);
@@ -191,7 +191,7 @@ public sealed class SessionOwnershipTests
         var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
         await using var client = await ApproverClient.TryConnectAsync(serving.Endpoint, _connect, Token);
         Assert.NotNull(client);
-        var attached = (await client.AttachAsync(new AttachRequest(fixture.Path_), Token))?.Session;
+        var attached = (await client.AttachAsync(new AttachRequest(fixture.Path_) { Client = new AttachClient("claude-code", null, TempVault.Agent) }, Token))?.Session;
         Assert.NotNull(attached);
         var refused = await client.ListAsync(Listing(fixture.Path_, attached), Token);
         Assert.NotNull(refused);
@@ -518,7 +518,7 @@ public sealed class SessionOwnershipTests
         await using (var client = await ApproverClient.TryConnectAsync(front, _connect, Token))
         {
             Assert.NotNull(client);
-            var attached = await client.AttachAsync(new AttachRequest(vault), Token);
+            var attached = await client.AttachAsync(new AttachRequest(vault) { Client = new AttachClient("claude-code", null, TempVault.Agent) }, Token);
             Assert.NotNull(attached);
             Assert.True(attached.Attached);
 
@@ -533,6 +533,7 @@ public sealed class SessionOwnershipTests
                     Field = "password",
                     Reason = "deploy",
                     Exposure = ["env/**"],
+                    ClientLabel = TempVault.Agent,
                     Vault = vault,
                     Session = attached.Session!,
                 },
@@ -575,7 +576,7 @@ public sealed class SessionOwnershipTests
         var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
         var client = await ApproverClient.TryConnectAsync(serving.Endpoint, _connect, Token);
         Assert.NotNull(client);
-        var attached = (await client.AttachAsync(new AttachRequest(vault), Token))?.Session;
+        var attached = (await client.AttachAsync(new AttachRequest(vault) { Client = new AttachClient("claude-code", null, TempVault.Agent) }, Token))?.Session;
         Assert.NotNull(attached);
         return new AttachedAgent(client, attached);
     }

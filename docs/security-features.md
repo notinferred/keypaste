@@ -22,7 +22,7 @@ Set rules for all agents or for one. You can apply them to the whole vault, a pr
 
 In 1.1.0 these [settings](policy.md) replace rules by category and the usernames switch.
 
-**Limits →** Agent names aren't verified, so an Allow serves anything using that name: [T-3](../THREATS.md#t-3), [T-12](../THREATS.md#t-12), [T-13](../THREATS.md#t-13), [T-15](../THREATS.md#t-15), [T-36](../THREATS.md#t-36), [T-41](../THREATS.md#t-41), [T-63](../THREATS.md#t-63).
+**Limits →** an Allow is for the maker's program, or for one run where no maker can be checked, and not for what speaks through it: [T-3](../THREATS.md#t-3), [T-12](../THREATS.md#t-12), [T-13](../THREATS.md#t-13), [T-15](../THREATS.md#t-15), [T-36](../THREATS.md#t-36), [T-41](../THREATS.md#t-41), [T-63](../THREATS.md#t-63).
 
 ### What agents see
 

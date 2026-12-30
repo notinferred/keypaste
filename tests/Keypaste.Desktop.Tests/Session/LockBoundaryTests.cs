@@ -37,7 +37,7 @@ public sealed class LockBoundaryTests
         Unlock(session, fixture.Path_);
 
         await using var client = await ConnectAsync(host);
-        var attached = await client.AttachAsync(new AttachRequest(fixture.Path_), Token);
+        var attached = await client.AttachAsync(new AttachRequest(fixture.Path_) { Client = new AttachClient("claude-code", null, TempVault.Agent) }, Token);
         var pending = client.RequestAsync(Request(fixture.Path_, attached!.Session!), Token).AsTask();
         await prompt.Waiting.WaitAsync(_connect, Token);
 
@@ -80,7 +80,7 @@ public sealed class LockBoundaryTests
         var endpoint = host.Endpoint!;
 
         await using var client = await ConnectAsync(host);
-        var attached = await client.AttachAsync(new AttachRequest(fixture.Path_), Token);
+        var attached = await client.AttachAsync(new AttachRequest(fixture.Path_) { Client = new AttachClient("claude-code", null, TempVault.Agent) }, Token);
         var pending = client.RequestAsync(Request(fixture.Path_, attached!.Session!), Token).AsTask();
         await prompt.Waiting.WaitAsync(_connect, Token);
 
@@ -111,7 +111,7 @@ public sealed class LockBoundaryTests
             ".", endpoint, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         await pipe.ConnectAsync(_connect, Token);
         using var framer = new MessageFramer(pipe, ownsStream: false);
-        await framer.WriteAsync(ApproverProtocol.Encode(new AttachRequest(fixture.Path_)), Token);
+        await framer.WriteAsync(ApproverProtocol.Encode(new AttachRequest(fixture.Path_) { Client = new AttachClient("claude-code", null, TempVault.Agent) }), Token);
         Assert.NotNull(await framer.ReadAsync(Token));
         await framer.WriteAsync(ApproverProtocol.Encode(Request(fixture.Path_, session.SessionId!)), Token);
         await prompt.Waiting.WaitAsync(_connect, Token);
@@ -137,7 +137,7 @@ public sealed class LockBoundaryTests
         Unlock(session, fixture.Path_);
 
         await using var client = await ConnectAsync(host);
-        var attached = await client.AttachAsync(new AttachRequest(fixture.Path_), Token);
+        var attached = await client.AttachAsync(new AttachRequest(fixture.Path_) { Client = new AttachClient("claude-code", null, TempVault.Agent) }, Token);
 
         clock.AdvanceWallOnly(AppVaultSession.DefaultIdleTimeout + TimeSpan.FromMinutes(1));
         var reply = await client.RequestAsync(Request(fixture.Path_, attached!.Session!), Token);
@@ -160,7 +160,7 @@ public sealed class LockBoundaryTests
         Unlock(session, fixture.Path_);
 
         await using var client = await ConnectAsync(host);
-        var attached = await client.AttachAsync(new AttachRequest(fixture.Path_), Token);
+        var attached = await client.AttachAsync(new AttachRequest(fixture.Path_) { Client = new AttachClient("claude-code", null, TempVault.Agent) }, Token);
         var id = attached!.Session!;
 
         for (var minute = 1; minute < AppVaultSession.DefaultIdleTimeout.TotalMinutes; minute++)

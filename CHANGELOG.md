@@ -5,6 +5,8 @@
 Not released yet.
 
 - **Who made an AI tool.** On a Mac and Windows, a request, the Agents page and the activity log say who signed Claude Code or Codex, and on Windows Cursor's editor. They warn you when a program that uses one of those names has another signature or none. Any other tool, and every tool on Linux, is shown as a name any program can use. Restart your AI tools after updating.
+- **What a tool does without asking is for that tool.** Another program that uses its name no longer gets it. keypaste asks once about each tool you had connected whether it is still yours. Where it can't check who made a tool, what you allow lasts for that one run of it, unless you let any program use its name. [Which program a setting is for](docs/policy.md#which-program-a-setting-is-for).
+- **Tools without a name.** They are no longer told the names of your items. They can still ask for one they name.
 
 ## 1.1.2
 

@@ -747,7 +747,7 @@ public sealed class ClosingTheMainWindowTests
         var endpoint = Assert.IsType<AuthorityStatus.Serving>(authority.Status).Endpoint;
         var client = await ApproverClient.TryConnectAsync(endpoint, _wait, Token);
         Assert.NotNull(client);
-        Assert.True((await client.AttachAsync(new AttachRequest(vault), Token))!.Attached);
+        Assert.True((await client.AttachAsync(new AttachRequest(vault) { Client = new AttachClient("claude-code", null, "f21") }, Token))!.Attached);
         return client;
     }
 

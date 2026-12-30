@@ -52,6 +52,9 @@ internal sealed class TempVault : IDisposable
     /// <param name="agents">The agents' names.</param>
     internal static void Sees(Vault vault, params string[] agents) => Sees(vault, home: null, agents);
 
+    /// <summary>An agent the person said is theirs whatever program uses its name, so that who asks changes nothing.</summary>
+    internal static KnownAgent Theirs(string agent) => new(agent) { Confirmed = AgentConfirmation.Yes, IsAnyProgram = true };
+
     /// <summary>Connects agents as <see cref="Sees(Vault, string[])"/> does, in the home an app launched in this process reads.</summary>
     /// <param name="vault">The vault.</param>
     /// <param name="agents">The agents' names.</param>
@@ -66,8 +69,9 @@ internal sealed class TempVault : IDisposable
     {
         Sets(vault, Connected, home);
 
-        AgentRules Connected(AgentRules rules) => agents.Aggregate(rules, (known, agent) => known.Connecting(agent)) with
+        AgentRules Connected(AgentRules rules) => rules with
         {
+            Agents = [.. rules.Agents, .. agents.Where(agent => rules.Agents.All(known => known.Name != agent)).Select(Theirs)],
             Sentences = rules.Sentences with { Seen = [.. rules.Sentences.Seen, new SightSentence(AccessStatement.NewId(), Who.AllAgents, AccessPlace.Everywhere, Sight.Shown)] },
         };
     }

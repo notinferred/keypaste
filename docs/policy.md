@@ -31,10 +31,24 @@ When you connect a tool and All agents gives more than a new tool gets, Connect 
 - A setting for a more exact place wins over a wider one: an item over its project, a project over everything.
 - An agent's own setting wins over All agents', except that a Never for all agents holds unless the agent's own setting is for the same place or one inside it.
 - Of two for the same place, the stricter wins.
-- A tool set up without a name follows All agents in every vault it reaches, but asks each time where All agents says Without asking. Only reading a key you marked not secret, and tagging an item `needs-update`, need no answer. It never gets more than four values in one request.
+- A tool set up without a name is told no names. It follows All agents in every vault it reaches, but asks each time where All agents says Without asking. Only reading a key you marked not secret, and tagging an item `needs-update`, need no answer. It never gets more than four values in one request.
 - A value that links to another item's field is decided for both, and the stricter answer holds. So a linked key asks every time, even where its project is set to Without asking, until the linked item is set to Without asking too.
 
 Settings follow the name an agent's tool was set up with, never the name the agent calls itself. They cover what is added to a place later, such as a key you put in a project afterwards.
+
+## Which program a setting is for
+
+Any program can start keypaste's bridge under a tool's name. What refuses or limits a tool holds for every program that uses its name. What it may do without asking, its own and All agents', holds only for the tool you mean:
+
+| The tool | Without asking holds for |
+|---|---|
+| keypaste can check its maker here: Claude Code and Codex on a Mac and Windows, Cursor's editor on Windows | The program its maker signed, whenever it runs |
+| Any other tool, and every tool on Linux | One run of it: the one you confirmed or allowed something in. It lasts across a lock, and ends when that run or keypaste does. A later run asks each time until you allow something again |
+| A tool of the second kind whose settings you gave to any program using its name | Any program, unless its signature says it is another's |
+
+Connecting a tool says that it is yours. A tool connected before keypaste 1.2.0 asks once, at its first request: is this still your tool? Yes keeps its settings. No ends what it did without asking and keeps what refuses it, and it then asks each time. Closing the question answers nothing, and its request is refused.
+
+You can allow a tool of the second kind something on its page only while exactly one run of it is connected, since nothing else tells keypaste which one you mean. A program whose signature isn't its tool's maker's is told no names, and asks each time.
 
 ## Until you set anything
 
@@ -80,11 +94,11 @@ The first time this keypaste opens a vault, it turns each Block of an earlier ve
 
 ## From 1.1.0, 1.1.1 or 1.1.2
 
-The first time this keypaste opens a vault it can write to, it writes the agents' settings again in a new form. Every Never and Asks, what each agent sees, how many values it may ask for and which agents are connected stay as they were. What an agent uses without asking stays too, for running commands alone. The earlier file is kept as `~/.keypaste/agents/old/<vault>.before-1.2.0.toml`. An earlier keypaste refuses the new form, and doesn't follow that copy if you put it back: to go back, start the settings over there.
+The first time this keypaste opens a vault it can write to, it writes the agents' settings again in a new form. Every Never and Asks, what each agent sees, how many values it may ask for and which agents are connected stay as they were. What an agent uses without asking stays too, for running commands alone, once you say that it [is still your tool](#which-program-a-setting-is-for). In a read-only vault nothing can be kept, so an agent there asks each time until the vault can be written. The earlier file is kept as `~/.keypaste/agents/old/<vault>.before-1.2.0.toml`. An earlier keypaste refuses the new form, and doesn't follow that copy if you put it back: to go back, start the settings over there.
 
 ## Limits
 
 - Nobody reads the agent's reason for what it gets without asking, and the agent keeps what it got ([THREATS](../THREATS.md) T-12).
-- Another program running as you that starts a bridge gets whatever is allowed for the agent's name it uses, by its own settings or All agents' (T-14).
+- keypaste checks the program at the other end of its bridge. Another program running as you that gives your tool its words, or that you let use any name, gets what the tool gets (T-3, T-14).
 
 `scripts/verify-policy-e2e.sh` runs the app's approval code and a bridge: an agent gets nothing until it is connected, one with no settings is asked, a hand-edited yes releases nothing, and an old `policy.toml` grants nothing.

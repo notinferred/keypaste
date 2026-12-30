@@ -132,12 +132,12 @@ internal sealed class PromptedApp : IAsyncDisposable
     }
 
     /// <summary>Another bridge, attached to the session.</summary>
-    internal async Task<ApproverClient> ConnectAsync()
+    internal async Task<ApproverClient> ConnectAsync(string? label = DesktopApprovalTests.Label)
     {
         var endpoint = Assert.IsType<AuthorityStatus.Serving>(Authority.Status).Endpoint;
         var client = await ApproverClient.TryConnectAsync(endpoint, _wait, Token);
         Assert.NotNull(client);
-        Assert.True((await client.AttachAsync(new AttachRequest(Vault), Token))!.Attached);
+        Assert.True((await client.AttachAsync(new AttachRequest(Vault) { Client = new AttachClient("claude-code", null, label) }, Token))!.Attached);
         return client;
     }
 
@@ -248,7 +248,7 @@ internal sealed class PromptedApp : IAsyncDisposable
     internal Peer Attach()
     {
         var peer = new Peer(Assert.IsType<AuthorityStatus.Serving>(Authority.Status).Endpoint);
-        peer.Send(ApproverProtocol.Encode(new AttachRequest(Vault)));
+        peer.Send(ApproverProtocol.Encode(new AttachRequest(Vault) { Client = new AttachClient("claude-code", null, DesktopApprovalTests.Label) }));
         Assert.True(ApproverProtocol.TryDecode(peer.Receive(), out AttachReply? attached) && attached.Attached, "the peer was not attached");
         return peer;
     }

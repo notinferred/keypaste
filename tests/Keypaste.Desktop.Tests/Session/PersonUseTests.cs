@@ -333,7 +333,7 @@ public sealed class PersonUseTests
             var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
             var client = await ApproverClient.TryConnectAsync(serving.Endpoint, _wait, Token);
             Assert.NotNull(client);
-            Assert.True((await client.AttachAsync(new AttachRequest(fixture.Path_), Token))!.Attached);
+            Assert.True((await client.AttachAsync(new AttachRequest(fixture.Path_) { Client = new AttachClient("claude-code", null, TempVault.Agent) }, Token))!.Attached);
 
             return new App(fixture, clock, person, authority, client, serving.Session);
         }

@@ -935,7 +935,7 @@ public sealed class LockDuringASaveTests
             var serving = Assert.IsType<AuthorityStatus.Serving>(Authority.Status);
             var client = await ApproverClient.TryConnectAsync(serving.Endpoint, _wait, Token);
             Assert.NotNull(client);
-            var attached = await client.AttachAsync(new AttachRequest(Fixture.Path_), Token);
+            var attached = await client.AttachAsync(new AttachRequest(Fixture.Path_) { Client = new AttachClient("claude-code", null, TempVault.Agent) }, Token);
             Session = attached!.Session!;
             return client;
         }
