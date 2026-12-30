@@ -64,16 +64,20 @@ public sealed class KeypasteBinariesTests : IDisposable
     [Fact]
     public void A_program_that_swaps_its_file_for_keypastes_is_not_taken_for_it()
     {
-        // Each runs until it is ended: one reads its input, the other waits.
-        var (reads, waits, wait) = OperatingSystem.IsWindows()
-            ? (Path.Combine(Environment.SystemDirectory, "sort.exe"), Path.Combine(Environment.SystemDirectory, "ping.exe"), "-n 60 127.0.0.1")
-            : ("/bin/cat", "/bin/sleep", "60");
-        var keypaste = Copy(reads, "shipped/keypaste.exe");
-        var stranger = Copy(waits, "elsewhere/keypaste.exe");
+        // Each runs until it is ended, waiting for its input. A byte after its end makes the second another program on Windows.
+        var (genuineProgram, otherProgram) = OperatingSystem.IsWindows() ? (Environment.GetEnvironmentVariable("ComSpec")!, Environment.GetEnvironmentVariable("ComSpec")!) : ("/bin/cat", "/usr/bin/tee");
+        var keypaste = Copy(genuineProgram, "shipped/keypaste.exe");
+        var stranger = Copy(otherProgram, "elsewhere/keypaste.exe");
+
+        if (OperatingSystem.IsWindows())
+        {
+            File.AppendAllText(stranger, "x");
+        }
+
         var binaries = new KeypasteBinaries([keypaste]);
 
         using var genuine = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(keypaste) { RedirectStandardInput = true })!;
-        using var posing = System.Diagnostics.Process.Start(stranger, wait);
+        using var posing = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(stranger) { RedirectStandardInput = true })!;
 
         try
         {
@@ -82,8 +86,10 @@ public sealed class KeypasteBinariesTests : IDisposable
             File.Copy(keypaste, stranger);
 
             Assert.True(binaries.Holds(stranger));
-            Assert.True(binaries.Runs(Peer(genuine.Id, keypaste)));
+            Assert.False(genuine.HasExited || posing.HasExited);
+            Assert.True(binaries.Runs(Peer(genuine.Id, SystemProcessTree.Instance.Read(genuine.Id)!.Path!)));
             Assert.False(binaries.Runs(Peer(posing.Id, stranger)));
+            Assert.False(binaries.Runs(Peer(posing.Id, SystemProcessTree.Instance.Read(posing.Id)!.Path!)));
         }
         finally
         {
