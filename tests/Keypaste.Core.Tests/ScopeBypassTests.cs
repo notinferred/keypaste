@@ -1,3 +1,4 @@
+using KeePassLib;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
@@ -5,7 +6,6 @@ using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
 using Keypaste.Messages.Ipc;
 using Keypaste.Messages.Requests;
-using KeePassLib;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

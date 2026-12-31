@@ -421,8 +421,8 @@ public sealed class AgentScreensExport
         });
         Access("access-long", Long(), on =>
         {
-            on.Open(LongProject);
-            on.OpenMenu(LongProject + " integration-testing-europe-west");
+            on.Open(_longProject);
+            on.OpenMenu(_longProject + " integration-testing-europe-west");
         });
         Access("access-long-end", Long(), on =>
         {
@@ -466,8 +466,8 @@ public sealed class AgentScreensExport
         Screen("not-loaded", new AgentsSample(_others).WithClaude(AgentPresence.NotLoaded), _ => { });
     });
 
-    private const string LongProject = "customer-notifications-gateway-integration-europe-west";
-    private const string LongFolderName = "Quarterly partner reconciliation for the northern warehouses";
+    private const string _longProject = "customer-notifications-gateway-integration-europe-west";
+    private const string _longFolderName = "Quarterly partner reconciliation for the northern warehouses";
 
     private static Func<LinkedAccess, AccessSentences> Everything(AgentScopePage page) => page.Turn(ScopeKind.Everything, isOn: true);
 
@@ -510,10 +510,10 @@ public sealed class AgentScreensExport
     private static AgentsSample Long()
     {
         var on = Claude();
-        on.Access.Key(LongProject, "integration-testing-europe-west", "PORT");
-        on.Holding(ItemKind.Login, LongFolderName, "A login with a name that goes on for longer than any row has room for it");
-        return on.Scope(_claude, page => page.Turn(ScopeKind.Logins, isOn: true)).Scope(_claude, page => page.Pick([on.Contents.Folders.Single(folder => folder.Name == LongFolderName).Id], [on.Contents.Items.Single(item => item.Name.Title.StartsWith("A login", StringComparison.Ordinal)).Id]))
-            .Keep(_claude, "integration-testing-europe-west", AccessRule.Allow, AccessEnd.AtLock, LongProject);
+        on.Access.Key(_longProject, "integration-testing-europe-west", "PORT");
+        on.Holding(ItemKind.Login, _longFolderName, "A login with a name that goes on for longer than any row has room for it");
+        return on.Scope(_claude, page => page.Turn(ScopeKind.Logins, isOn: true)).Scope(_claude, page => page.Pick([on.Contents.Folders.Single(folder => folder.Name == _longFolderName).Id], [on.Contents.Items.Single(item => item.Name.Title.StartsWith("A login", StringComparison.Ordinal)).Id]))
+            .Keep(_claude, "integration-testing-europe-west", AccessRule.Allow, AccessEnd.AtLock, _longProject);
     }
 
     // An agent whose Blocks for passwords and card fields came from keypaste 1.0.2, as the conversion writes them.

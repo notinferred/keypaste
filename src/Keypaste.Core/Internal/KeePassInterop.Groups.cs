@@ -1,10 +1,9 @@
 extern alias KeePass;
-
+using System.Runtime.CompilerServices;
 using KeePass::KeePassLib;
 using KeePass::KeePassLib.Collections;
 using KeePass::KeePassLib.Interfaces;
 using KeePass::KeePassLib.Security;
-using System.Runtime.CompilerServices;
 using Keypaste.Core.Agents;
 
 namespace Keypaste.Core.Internal;
