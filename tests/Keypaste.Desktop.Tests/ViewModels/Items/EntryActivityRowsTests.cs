@@ -378,6 +378,59 @@ public sealed class EntryActivityRowsTests
         Assert.Single(posted);
     }
 
+    /// <summary>A newly kept ID can bring earlier lines back, even when the first picture is still waiting to be posted.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_changed_vault_id_posts_the_reread_instead_of_reading_the_log_on_the_screen(bool firstPending)
+    {
+        await using var app = await App.StartAsync();
+        var session = app.Authority.Session;
+        var key = session.Identity!.Key;
+        var access = session.ReadAccess(session.Unlocked!)!;
+        var item = new EntryName(string.Empty, "example");
+        app.Audit("example", "ffffffffffffffff", vaultId: Assert.IsType<string>(access.Vault));
+
+        var posted = new ConcurrentQueue<Action>();
+        var path = KeypasteHome.AuditPath(app.Fixture.Home);
+        using var activity = new EntryActivitySource(app.Authority, path, key, app.Clock, posted.Enqueue);
+        await WaitUntilAsync(() => !posted.IsEmpty);
+        Assert.True(posted.TryDequeue(out var first));
+        if (!firstPending)
+        {
+            first();
+            Assert.Null(activity.Current!.Use(item).LastUsed);
+        }
+
+        Assert.True(app.Authority.ChangeRules(TempVault.Agent, rules => rules with { Sentences = access.Sentences }).Changed);
+        var changed = 0;
+        activity.Changed += (_, _) => changed++;
+        if (firstPending)
+        {
+            first();
+        }
+
+        activity.Refresh();
+        Assert.Equal(0, changed);
+        await WaitUntilAsync(() => !posted.IsEmpty);
+        Assert.True(posted.TryDequeue(out var reread));
+        Assert.Empty(posted);
+
+        // The posted work must already have the earlier line when it reaches the screen.
+        File.Move(path, path + ".away");
+        try
+        {
+            reread();
+        }
+        finally
+        {
+            File.Move(path + ".away", path);
+        }
+
+        Assert.Equal(1, changed);
+        Assert.Equal(AppClock.Start, activity.Current!.Use(item).LastUsed);
+    }
+
     private static Task WaitUntilAsync(Func<bool> condition) =>
         Eventually.HoldsAsync(condition, _connect, "the condition never held");
 
@@ -480,8 +533,8 @@ public sealed class EntryActivityRowsTests
                 Token);
         }
 
-        /// <summary>Appends a granted line written <paramref name="ago"/> before now, as a bridge wrote it then.</summary>
-        internal void Audit(string entry, string vaultKey, string label = "ci-probe", TimeSpan ago = default, string? item = null) =>
+        /// <summary>Appends a granted line written <paramref name="ago"/> before now, with a vault ID when one was kept.</summary>
+        internal void Audit(string entry, string vaultKey, string label = "ci-probe", TimeSpan ago = default, string? item = null, string? vaultId = null) =>
             Append(
                 new AuditRecord
                 {
@@ -493,6 +546,7 @@ public sealed class EntryActivityRowsTests
                     Reason = "a person approved this request",
                     Exposure = ["**"],
                     Vault = vaultKey,
+                    VaultId = vaultId,
                 },
                 ago);
 

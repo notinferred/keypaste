@@ -175,13 +175,13 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <summary>The next rules, sealed and whole, beside the file until the vault has counted them and they take its place.</summary>
     private string NextPath => Path + ".next";
 
-    /// <summary>The folder rules that were started over are kept in, which nothing reads again.</summary>
+    /// <summary>The folder for rules set aside by a move or a fresh start, which nothing reads again.</summary>
     internal const string AsideDirectoryName = "old";
 
     // More files than anyone's vaults make is another program's doing, and is not read through.
     private const int _mostOthers = 256;
 
-    // How many of a vault's rules files that were started over are kept.
+    // How many earlier rules files are kept for each vault path.
     private const int _keptAside = 3;
 
     /// <summary>Whether a change left its next rules beside the file, so the change is under way or stopped part-way through.</summary>
@@ -520,7 +520,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         }
     }
 
-    /// <summary>Moves the file aside, whatever it holds, for rules that start over. The caller holds the lock.</summary>
+    /// <summary>Moves the file aside, whatever it holds, for a move or a fresh start. The caller holds the lock.</summary>
     /// <param name="aside">Where it is kept, or null when there was no file.</param>
     /// <param name="problem">Why it could not be, otherwise empty.</param>
     /// <returns>Whether nothing is left at the file's own path.</returns>
@@ -588,6 +588,11 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
     /// <summary>The vault's key the file is named by.</summary>
     internal string VaultKey => KeyOf(Path) ?? AsideName;
+
+    /// <summary>The rules at another vault path in this home, never a path supplied by a file.</summary>
+    internal AgentRulesFile? At(string key) => VaultKeys.IsValid(key) && !string.Equals(key, VaultKey, StringComparison.Ordinal)
+        ? new AgentRulesFile(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!, key + ".toml"), HomeIdPath)
+        : null;
 
     /// <summary>The key of the vault a rules file of the home is named by, or null for a file named by none.</summary>
     internal static string? KeyOf(string path) => VaultOf(System.IO.Path.GetFileName(path));

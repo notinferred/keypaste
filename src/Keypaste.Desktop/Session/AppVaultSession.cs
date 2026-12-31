@@ -1783,6 +1783,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         ProjectUpkeep.Attach(opened);
 
         Core.Agents.RulesWrite writing = new();
+        writing.Reopened(opened);
         var rules = RulesOf(opened, claim.Vault, writing);
         var (rulesReset, keepsBlocks) = rules.PendingReset();
 

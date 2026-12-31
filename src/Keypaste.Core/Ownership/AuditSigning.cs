@@ -251,13 +251,18 @@ internal sealed class AuditSigning
     }
 
     /// <summary>A copy of the key for one line, which the writer zeroes once it is written, or null before the first save.</summary>
-    /// <exception cref="ObjectDisposedException">The session ended while the line was being written, which refuses the line.</exception>
+    /// <exception cref="ObjectDisposedException">Lock took away a key that would have signed this line.</exception>
     private AuditCheckpointKey? Signer()
     {
         lock (_gate)
         {
+            if (_key is null)
+            {
+                return null;
+            }
+
             ObjectDisposedException.ThrowIf(_sealed, this);
-            return _key is null ? null : new AuditCheckpointKey((byte[])_key.Key.Clone(), _key.Vault);
+            return new AuditCheckpointKey((byte[])_key.Key.Clone(), _key.Vault);
         }
     }
 

@@ -202,18 +202,21 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
     /// </summary>
     internal AccessSentences Separate(AccessSentences sentences, IReadOnlyList<KnownVault> from)
     {
+        // The ID this unlock first proposed may have moved away while this file stayed open.
+        var copy = sentences.Vaults.Any(known => string.Equals(known.Id, here.Id, StringComparison.Ordinal))
+            ? here with { Id = AccessStatement.NewId() } : here;
         var copied = from.Where(known => string.Equals(known.Root, here.Root, StringComparison.Ordinal)).Select(known => known.Id).ToHashSet(StringComparer.Ordinal);
         return sentences with
         {
             Access = [.. sentences.Access, .. Held(sentences.Access).Cast<AccessSentence>()],
             Seen = [.. sentences.Seen, .. Held(sentences.Seen).Cast<SightSentence>()],
-            Vaults = [.. sentences.Vaults, here],
+            Vaults = [.. sentences.Vaults, copy],
         };
 
         IEnumerable<AccessStatement> Held(IEnumerable<AccessStatement> held) => held
             .Where(sentence => sentence.Place.Vault is { } vault && copied.Contains(vault) && PlacedSentence.AnswerOf(sentence) != AccessRule.Allow)
-            .GroupBy(sentence => sentence with { Id = string.Empty, OtherFields = [], Place = Unnamed(sentence.Place) with { Vault = here.Id } })
-            .Select(same => same.First() with { Id = AccessStatement.NewId(), Place = same.First().Place with { Vault = here.Id }, OtherFields = [.. same.Select(sentence => sentence.OtherFields.AsEnumerable()).Aggregate((one, other) => one.Intersect(other))] });
+            .GroupBy(sentence => sentence with { Id = string.Empty, OtherFields = [], Place = Unnamed(sentence.Place) with { Vault = copy.Id } })
+            .Select(same => same.First() with { Id = AccessStatement.NewId(), Place = same.First().Place with { Vault = copy.Id }, OtherFields = [.. same.Select(sentence => sentence.OtherFields.AsEnumerable()).Aggregate((one, other) => one.Intersect(other))] });
 
         static AccessPlace Unnamed(AccessPlace place) => place with { FolderName = null, Names = place.Project is null ? place.Names : null };
     }

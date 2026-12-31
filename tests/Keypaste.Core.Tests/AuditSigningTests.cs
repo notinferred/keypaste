@@ -289,6 +289,41 @@ public sealed class AuditSigningTests : IDisposable
         Assert.Equal(before, _log.Text());
     }
 
+    /// <summary>The log can find the writer just before lock and ask it for a key just after.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_line_caught_by_lock_can_still_be_written_when_the_vault_never_had_a_key(bool hasKey)
+    {
+        var path = Path.Combine(_directory, "locking.kdbx");
+        var identity = VaultIdentity.Of(_directory, path);
+        using var vault = ClaimedVault.Create(path, EnvStoreTests.MasterPassword);
+        if (hasKey)
+        {
+            Assert.True(AuditCheckpoint.WriteNewKey(vault));
+        }
+
+        vault.Save();
+        var signing = new AuditSigning(() => _log.Log, () => vault, identity, _log.Path, _lifetime);
+        signing.Start();
+        await signing.Checked;
+        var writer = Assert.IsType<AuditSigners.Registration>(AuditSigners.For(_log.Path, identity.Key));
+        signing.Seal();
+
+        using var caught = AuditSigners.Register(_log.Path, identity.Key, writer.Key);
+        var written = _log.Log.TryAppend(Request(1) with { Vault = identity.Key }, out var error);
+        if (hasKey)
+        {
+            Assert.False(written);
+            Assert.Contains("could not be signed", error, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.True(written, error);
+            Assert.Equal("unsigned", Assert.Single(_log.Lines()).GetProperty("sig").GetString());
+        }
+    }
+
     [Fact]
     public async Task A_vault_without_a_key_is_never_saved_for_one_its_lines_say_unsigned_and_its_next_save_writes_the_key_and_anchor()
     {

@@ -472,7 +472,7 @@ public sealed class MergeTests
             {
                 _client = await ApproverClient.TryConnectAsync(_owner.PipeName, _wait, Token);
                 Assert.NotNull(_client);
-                Assert.True((await _client.AttachAsync(new AttachRequest(_vault), Token))?.Attached);
+                Assert.True((await _client.AttachAsync(new AttachRequest(_vault) { Client = new AttachClient(ApproverFixture.Agent, null, ApproverFixture.Agent) }, Token))?.Attached);
             }
 
             return await _client.RequestAsync(new CredentialRequest

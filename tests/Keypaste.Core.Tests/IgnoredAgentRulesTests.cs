@@ -121,6 +121,309 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Equal((AccessRule.Block, AccessRule.Block), Answers());
     }
 
+    /// <summary>After a confirmed move neither a backup restored at the old path nor the original left there owns the moved vault's activity.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_vault_at_the_previous_path_is_a_copy_after_a_confirmed_move(bool restoreBackup)
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var original = Assert.IsType<string>(Linked().Vault);
+        var before = File.ReadAllBytes(_first);
+        var earlier = RulesOf(_first);
+        var kept = File.ReadAllBytes(earlier.Path);
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => Bring(_first, second, restoreBackup));
+
+        Assert.True(_rules.TryMove(out var problem), problem);
+        Assert.Equal(original, Linked().Vault);
+        Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+        Reopen(_first, () =>
+        {
+            if (restoreBackup)
+            {
+                File.WriteAllBytes(_first, before);
+            }
+        });
+
+        var writing = new RulesWrite();
+        _rules = new SealedAgentRules(earlier, () => _vault, writing, edit => Saved(_vault, edit));
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+        Assert.Equal(SealedAgentRules.MayBeCopyText, _rules.Ignored);
+        Assert.Null(writing.KeptAccessId(earlier.VaultKey));
+        Assert.False(File.Exists(earlier.Path));
+        Assert.Equal(kept, File.ReadAllBytes(Assert.Single(Directory.GetFiles(OldDirectory, $"{earlier.VaultKey}-*.toml"))));
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out problem), problem);
+        var copy = Assert.IsType<string>(writing.KeptAccessId(earlier.VaultKey));
+        Assert.NotEqual(original, copy);
+        Assert.Equal(copy, Linked().Vault);
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+        Reopen(second, () => { });
+        Assert.Equal(original, Linked().Vault);
+        Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+    }
+
+    /// <summary>A copy settled before the move may still name the original by its earlier path.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_earlier_copy_cannot_give_the_moved_id_back_to_the_old_path(bool movedRulesPresent)
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var id = Assert.IsType<string>(Linked().Vault);
+        var copy = PathIn("copy", "vault.kdbx");
+        Reopen(copy, () => File.Copy(_first, copy));
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out var problem), problem);
+        var other = Assert.IsType<string>(Linked().Vault);
+        Say(AccessActions.Use, AccessRule.Block);
+        var moved = PathIn("moved", "vault.kdbx");
+        Reopen(moved, () => File.Copy(_first, moved));
+        Assert.True(_rules.TryMove(out problem), problem);
+        Assert.Equal(id, Linked().Vault);
+
+        Reopen(_first, () =>
+        {
+            if (!movedRulesPresent)
+            {
+                File.Move(RulesOf(moved).Path, PathIn("away", "rules.toml"));
+            }
+        });
+        Assert.Equal((AccessRule.Block, AccessRule.Block), Answers());
+        Assert.Equal(SealedAgentRules.MayBeCopyText, _rules.Ignored);
+        Assert.Null(Linked().Vault);
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out problem), problem);
+        var restored = Assert.IsType<string>(Linked().Vault);
+        Assert.NotEqual(id, restored);
+        Assert.NotEqual(other, restored);
+        Assert.Equal((AccessRule.Block, AccessRule.Block), Answers());
+    }
+
+    /// <summary>The earlier path can still be open in the same app, even in the unlock that first kept the ID.</summary>
+    [Fact]
+    public void The_original_still_open_when_a_move_is_confirmed_becomes_a_copy()
+    {
+        var writing = new RulesWrite();
+        var earlier = RulesOf(_first);
+        _rules = new SealedAgentRules(earlier, () => _vault, writing, edit => Saved(_vault, edit));
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var id = Assert.IsType<string>(writing.KeptAccessId(earlier.VaultKey));
+        var second = PathIn("second", "vault.kdbx");
+        File.Copy(_first, second);
+        using var moved = ClaimedVault.Open(second, EnvStoreTests.MasterPassword);
+        var there = Over(moved, second);
+
+        Assert.True(there.TryMove(out var problem), problem);
+        Assert.Null(writing.KeptAccessId(earlier.VaultKey));
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out problem), problem);
+        var copy = Assert.IsType<string>(writing.KeptAccessId(earlier.VaultKey));
+        Assert.NotEqual(id, copy);
+        Assert.Equal(copy, Linked().Vault);
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+    }
+
+    /// <summary>A stop before the vault save leaves the earlier rules alone. A stop after it leaves the move to finish at the next read.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_stopped_move_gives_the_id_and_the_allow_to_only_one_path(bool saved)
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var id = Linked().Vault;
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        var earlier = RulesOf(_first);
+        var kept = File.ReadAllBytes(earlier.Path);
+        StopMove(_vault, saved);
+
+        Reopen(second, () => { });
+        Assert.Equal((saved ? AccessRule.Allow : AccessRule.Ask, AccessRule.Block), Answers());
+        Assert.Equal(saved ? id : null, Linked().Vault);
+        Reopen(_first, () => { });
+        Assert.Equal((saved ? AccessRule.Ask : AccessRule.Allow, AccessRule.Block), Answers());
+        Assert.Equal(saved ? null : id, Linked().Vault);
+        Assert.Equal(!saved, File.Exists(earlier.Path));
+        if (saved)
+        {
+            Assert.Equal(kept, File.ReadAllBytes(Assert.Single(Directory.GetFiles(OldDirectory, $"{earlier.VaultKey}-*.toml"))));
+        }
+    }
+
+    /// <summary>A second move can find the first one's counted rules beside their file.</summary>
+    [Fact]
+    public void Moving_again_after_a_stop_finishes_the_first_move_too()
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var id = Linked().Vault;
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        StopMove(_vault, saved: true);
+
+        var third = PathIn("third", "vault.kdbx");
+        Reopen(third, () => File.Move(second, third));
+        Assert.True(_rules.TryMove(out var problem), problem);
+        Assert.Equal(id, Linked().Vault);
+        Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+        Assert.False(File.Exists(RulesOf(second).Path));
+        Assert.False(File.Exists(RulesOf(_first).Path));
+        Reopen(_first, () => { });
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+    }
+
+    /// <summary>While a move was stopped the original may have counted more changes of its own.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public void Recovery_cannot_take_a_changed_file_or_give_its_id_to_both_vaults(bool sealedChange, bool pending)
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        var second = PathIn("second", "vault.kdbx");
+        File.Copy(_first, second);
+        using var moved = ClaimedVault.Open(second, EnvStoreTests.MasterPassword);
+        var destination = RulesOf(second);
+        StopMove(moved, saved: true);
+        var earlier = RulesOf(_first);
+        var before = File.ReadAllBytes(earlier.Path);
+        if (sealedChange)
+        {
+            Say(AccessActions.DeleteForever, AccessRule.Block);
+        }
+        else
+        {
+            Edit(earlier);
+        }
+
+        var changed = File.ReadAllBytes(earlier.Path);
+        if (pending)
+        {
+            File.Move(earlier.Path, earlier.Path + ".next");
+            File.WriteAllBytes(earlier.Path, before);
+        }
+
+        var writing = new RulesWrite();
+        var resumed = new SealedAgentRules(destination, () => moved, writing, edit => Saved(moved, edit));
+
+        Assert.False(resumed.TryRead(out _, out _));
+        Assert.Null(writing.KeptAccessId(destination.VaultKey));
+        Assert.Equal(changed, File.ReadAllBytes(pending ? earlier.Path + ".next" : earlier.Path));
+        if (sealedChange)
+        {
+            Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+        }
+        else
+        {
+            Assert.Equal(SealedAgentRules.MayBeCopyText, Held().Ignored);
+            Assert.Equal(AccessRule.Ask, Answers().Use);
+        }
+    }
+
+    /// <summary>The old path can have settings of its own by the time an interrupted move finishes.</summary>
+    [Fact]
+    public void Finishing_a_move_after_the_old_path_was_settled_leaves_the_copy_alone()
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var id = Linked().Vault;
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        Assert.True(_rules.TryMove(out var problem), problem);
+        var destination = RulesOf(second);
+        File.Move(destination.Path, destination.Path + ".next");
+
+        Reopen(_first, () => { });
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out problem), problem);
+        var copy = Assert.IsType<string>(Linked().Vault);
+        Assert.NotEqual(id, copy);
+        var earlier = RulesOf(_first);
+        var settled = File.ReadAllBytes(earlier.Path);
+        Reopen(second, () => { });
+
+        Assert.Equal((AccessRule.Allow, AccessRule.Block), Answers());
+        Assert.Equal(id, Linked().Vault);
+        Assert.Equal(settled, File.ReadAllBytes(earlier.Path));
+        Assert.False(File.Exists(destination.Path + ".next"));
+    }
+
+    /// <summary>Starting the settings over after losing the file cannot restore the earlier ID.</summary>
+    [Fact]
+    public void Starting_over_after_losing_the_file_leaves_the_old_activity_with_the_old_id()
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        var id = Assert.IsType<string>(Linked().Vault);
+        Reopen(_first, () => { });
+        var file = RulesOf(_first);
+        var writing = new RulesWrite();
+        _rules = new SealedAgentRules(file, () => _vault, writing, edit => Saved(_vault, edit));
+        Assert.Equal(id, Linked().Vault);
+        File.Delete(file.Path);
+        Assert.Equal(SealedAgentRules.MissingText, Held().Ignored);
+        Assert.Equal(id, writing.KeptAccessId(file.VaultKey));
+
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MissingText, out var problem), problem);
+
+        var fresh = Assert.IsType<string>(writing.KeptAccessId(file.VaultKey));
+        Assert.NotEqual(id, fresh);
+        Assert.Equal(fresh, Linked().Vault);
+    }
+
+    /// <summary>The old settings cannot be in use at both paths while the move waits for somewhere to keep them.</summary>
+    [Fact]
+    public void A_move_waits_to_use_the_id_until_the_previous_rules_are_aside()
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        var id = Linked().Vault;
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        var earlier = RulesOf(_first);
+        var kept = File.ReadAllBytes(earlier.Path);
+        var writing = new RulesWrite();
+        var file = RulesOf(second);
+        _rules = new SealedAgentRules(file, () => _vault, writing, edit => Saved(_vault, edit));
+        File.WriteAllText(OldDirectory, "a file where the folder goes");
+
+        Assert.False(_rules.TryMove(out var problem));
+        Assert.Contains("could not be kept", problem, StringComparison.Ordinal);
+        Assert.Equal(kept, File.ReadAllBytes(earlier.Path));
+        Assert.False(_rules.TryRead(out _, out _));
+        Assert.Null(writing.KeptAccessId(file.VaultKey));
+        Assert.False(_rules.TryChange(rules => rules.Connecting("cursor"), out _));
+
+        File.Delete(OldDirectory);
+        Assert.Equal(AccessRule.Allow, Answers().Use);
+        Assert.Equal(id, writing.KeptAccessId(file.VaultKey));
+        Assert.False(File.Exists(earlier.Path));
+        Assert.Equal(kept, File.ReadAllBytes(Assert.Single(Directory.GetFiles(OldDirectory))));
+    }
+
+    /// <summary>While the previous rules are changing, a move can neither take them nor save the new rules.</summary>
+    [Fact]
+    public void A_move_cannot_take_the_previous_rules_from_another_write()
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        var before = File.ReadAllBytes(second);
+        var earlier = RulesOf(_first);
+        using (var held = earlier.HoldIfFree())
+        {
+            Assert.NotNull(held);
+            Assert.False(_rules.TryMove(out _));
+            Assert.True(File.Exists(earlier.Path));
+            Assert.False(File.Exists(RulesOf(second).Path));
+            Assert.Equal(before, File.ReadAllBytes(second));
+        }
+
+        Assert.True(_rules.TryMove(out var problem), problem);
+        Assert.Equal(AccessRule.Allow, Answers().Use);
+    }
+
     /// <summary>An Always allow until keypaste locks ended when the vault locked, so saying afterwards that the vault moved gives nothing of it.</summary>
     [Fact]
     public void Saying_it_moved_brings_back_no_allow_that_ended_when_keypaste_locked()
@@ -624,6 +927,23 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         _rules = new SealedAgentRules(RulesOf(second), () => _vault, new RulesWrite(), edit => Saved(_vault, edit), shared);
 
         Assert.Equal((AccessRule.Ask, AccessRule.Block), (Held().Secret, Held().Note));
+    }
+
+    private void StopMove(Vault vault, bool saved)
+    {
+        var earlier = RulesOf(_first);
+        var kept = File.ReadAllBytes(earlier.Path);
+        var rules = new SealedAgentRules(RulesOf(vault.Path), () => vault, new RulesWrite(), edit =>
+        {
+            Assert.Equal(kept, File.ReadAllBytes(earlier.Path));
+            if (saved)
+            {
+                Saved(vault, edit);
+            }
+
+            throw new InvalidOperationException("stopped");
+        });
+        Assert.Throws<InvalidOperationException>(() => rules.TryMove(out _));
     }
 
     private LinkedAccess Linked()

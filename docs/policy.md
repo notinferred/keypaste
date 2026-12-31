@@ -86,7 +86,7 @@ Each vault's settings live in `~/.keypaste/agents/` on this computer. The app se
 
 While the settings are ignored, keypaste leaves the file as it is, says why, and refuses every change to them. You still answer each request as it comes. A tool without a name, and one you showed less than a newly connected tool sees, is told no item names meanwhile. To set them again, unlock the vault in the app and run [`keypaste agents start-over`](cli/agents.md). The app asks you first. New settings begin as a new vault's do, but whatever saw less sees nothing until you choose what. The old file goes to `~/.keypaste/agents/old/`, which holds the last three for each vault.
 
-After you move, rename or copy a vault, its agents' pages ask whether it is the same vault, moved. Until you answer, agents ask every time. If it moved, what you allowed stays. If it's a copy, agents ask again. Only restrictions keypaste can recover carry over.
+After you move, rename or copy a vault, its agents' pages ask whether it is the same vault, moved. Until you answer, only restrictions keypaste can recover carry over. If you confirm a move, the saved permissions follow the vault. Once the new settings hold, keypaste keeps the earlier file in `~/.keypaste/agents/old/`. If you restore a backup at the old path or leave the original there, keypaste asks about that file as a possible copy. A copy keeps the restrictions and agents have to ask again.
 
 Saved permissions can work again when you unlock a read-only vault. A tool can't be connected in it and its settings can't be changed until it can be written again, because each change is counted in the vault.
 

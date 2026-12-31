@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Keypaste.Core.Agents;
 
 /// <summary>
@@ -6,11 +8,43 @@ namespace Keypaste.Core.Agents;
 /// </summary>
 public sealed class RulesWrite
 {
+    // A move can be confirmed while the old path is still open. Nothing here keeps an unlock alive.
+    private static readonly ConditionalWeakTable<RulesWrite, Lock> _unlocks = new();
     private readonly Lock _gate = new();
     private readonly Dictionary<string, string?> _ids = new(StringComparer.Ordinal);
+    private WeakReference<Vault>? _reopened;
     private string? _root;
     private volatile Kept? _kept;
     private int _ended;
+
+    /// <summary>A move can overtake even the first read, before it has found an ID.</summary>
+    internal int Reading(string key)
+    {
+        lock (_gate)
+        {
+            if (_ids.TryAdd(key, null))
+            {
+                _unlocks.TryAdd(this, _gate);
+            }
+
+            return Ended;
+        }
+    }
+
+    /// <summary>Withdraws the earlier path's ID before another vault can write a line with it.</summary>
+    internal static void MovedFrom(string key)
+    {
+        foreach (var (unlock, gate) in _unlocks)
+        {
+            lock (gate)
+            {
+                if (unlock._ids.Remove(key))
+                {
+                    Interlocked.Increment(ref unlock._ended);
+                }
+            }
+        }
+    }
 
     /// <summary>The ID the rules keep for the current file, available through the last line written at lock.</summary>
     /// <param name="vaultKey">The path key in the home that keeps the rules.</param>
@@ -32,6 +66,8 @@ public sealed class RulesWrite
         var root = vault.RootGroupHex;
         lock (_gate)
         {
+            // Readers can still hold the replaced copy. The log must not keep the open one alive after lock.
+            _reopened = new(vault);
             if (!string.Equals(_root, root, StringComparison.Ordinal))
             {
                 _root = root;
@@ -57,6 +93,11 @@ public sealed class RulesWrite
         var id = kept is null ? null : AccessMap.KnownAt(kept, key, root)?.Id;
         lock (_gate)
         {
+            if (_reopened is not null && (!_reopened.TryGetTarget(out var current) || !ReferenceEquals(current, vault)))
+            {
+                return;
+            }
+
             if (readAt is not null && (_kept is not null || Ended != readAt))
             {
                 return;

@@ -188,6 +188,60 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
         }
     }
 
+    /// <summary>A screen that borrowed the previous copy can finish reading it after a reload and a rules change.</summary>
+    [Fact]
+    public void Reading_a_replaced_copy_with_the_same_root_cannot_forget_the_current_id()
+    {
+        Change(_rules, rules => rules.Connecting(_agent));
+        var identity = VaultIdentity.Of(_directory, VaultPath);
+        using var open = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        _writing.Reopened(open);
+        var current = new SealedAgentRules(_file, () => open, _writing, edit => Saved(open, edit));
+        Change(current, rules => rules with { Sentences = LinkedAccess.Read(open, identity, rules.Sentences).Sentences });
+        var id = Assert.IsType<string>(_writing.KeptAccessId(identity.Key));
+
+        _ = Read(_rules);
+
+        Assert.Equal(id, _writing.KeptAccessId(identity.Key));
+    }
+
+    /// <summary>The file being unreadable for a moment refuses its rules but does not change an unlock's vault.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("[unfinished")]
+    public void An_interrupted_read_does_not_forget_the_id_this_unlock_kept(string? temporary)
+    {
+        var identity = VaultIdentity.Of(_directory, VaultPath);
+        Change(_rules, rules => rules with { Sentences = LinkedAccess.Read(_vault, identity, rules.Sentences).Sentences });
+        var id = Assert.IsType<string>(_writing.KeptAccessId(identity.Key));
+        var before = File.ReadAllBytes(_file.Path);
+        if (temporary is null)
+        {
+            File.Delete(_file.Path);
+            _ = Read(_rules);
+            Assert.Equal(SealedAgentRules.MissingText, _rules.Ignored);
+        }
+        else
+        {
+            File.WriteAllText(_file.Path, temporary);
+            if (temporary.Length == 0)
+            {
+                _ = Read(_rules);
+                Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
+            }
+            else
+            {
+                Assert.False(_rules.TryRead(out _, out _));
+            }
+        }
+
+        Assert.Equal(id, _writing.KeptAccessId(identity.Key));
+        File.WriteAllBytes(_file.Path, before);
+        _ = Read(_rules);
+        Assert.Equal(id, _writing.KeptAccessId(identity.Key));
+    }
+
     /// <summary>A reader still holding a copy the unlock closed cannot take the ID off the final line at lock.</summary>
     [Fact]
     public void A_read_of_a_closed_copy_leaves_the_kept_id_alone()

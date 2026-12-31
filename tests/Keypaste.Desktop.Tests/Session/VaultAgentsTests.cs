@@ -391,9 +391,10 @@ public sealed class VaultAgentsTests
 
     /// <summary>A read follows a moved vault as soon as the move is confirmed, even on a page already open.</summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public Task Confirming_a_move_brings_back_the_agents_earlier_read(bool isMoved) => HeadlessSession.On(async () =>
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public Task Confirming_a_move_brings_back_the_agents_earlier_read(bool isMoved, bool restoreBackup) => HeadlessSession.On(async () =>
     {
         await using var app = await PromptedApp.StartAsync();
         var path = KeypasteHome.AuditPath(app.Home);
@@ -411,6 +412,7 @@ public sealed class VaultAgentsTests
 
         await app.Authority.Session.LockAsync(VaultLockReason.Manual);
         var moved = Path.Combine(app.Home, "moved.kdbx");
+        var backup = restoreBackup ? File.ReadAllBytes(app.Vault) : null;
         if (isMoved)
         {
             File.Move(app.Vault, moved);
@@ -443,8 +445,13 @@ public sealed class VaultAgentsTests
         if (isMoved)
         {
             await app.Authority.Session.LockAsync(VaultLockReason.Manual);
-            using (var replacement = ClaimedVault.Create(app.Vault, TempVault.Password))
+            if (backup is not null)
             {
+                File.WriteAllBytes(app.Vault, backup);
+            }
+            else
+            {
+                using var replacement = ClaimedVault.Create(app.Vault, TempVault.Password);
                 replacement.AddEntry(new Core.VaultEntry { GroupPath = item.GroupPath, Title = item.Title, Password = "another" });
                 replacement.Save();
             }
@@ -454,6 +461,20 @@ public sealed class VaultAgentsTests
             Assert.Empty(Says(fresh));
             using var activity = new EntryActivitySource(app.Authority, path, app.Authority.Session.Identity!.Key, app.Clock);
             Assert.Null(activity.Current!.Use(item).LastUsed);
+            if (restoreBackup)
+            {
+                Assert.NotNull(fresh.Moved);
+                RecordChange();
+                Assert.Null(Last(AuditTools.KindChange).VaultId);
+                Assert.Null(await fresh.SettleMoveAsync(false));
+                var copy = Assert.IsType<string>(fresh.Current.Vault);
+                Assert.NotEqual(original, copy);
+                RecordChange();
+                Assert.Equal(copy, Last(AuditTools.KindChange).VaultId);
+                activity.Refresh();
+                Assert.Null(activity.Current!.Use(item).LastUsed);
+                Assert.Empty(Says(fresh));
+            }
         }
 
         VaultAgents Agents() => new(app.Authority, path, app.Clock, action => action());
@@ -474,6 +495,27 @@ public sealed class VaultAgentsTests
             Assert.Equal(app.Authority.Session.Identity!.Key, last.Vault);
             return last;
         }
+    });
+
+    /// <summary>A screen can finish reading the previous unlock after a new one has kept its ID.</summary>
+    [Fact]
+    public Task A_read_borrowed_before_lock_cannot_change_the_next_unlocks_id() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        var session = app.Authority.Session;
+        using var borrowed = session.Read();
+        await session.LockAsync(VaultLockReason.Manual);
+        using var master = TempVault.Secret(TempVault.Password);
+        Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(app.Vault, master.Value));
+        using var agents = new VaultAgents(app.Authority, KeypasteHome.AuditPath(app.Home), app.Clock, action => action());
+        Assert.Null(await agents.SaveAsync(access => access.Sentences));
+        var writing = session.Lifetime!.RulesWrite;
+        var key = session.Identity!.Key;
+        var id = Assert.IsType<string>(writing.KeptAccessId(key));
+
+        _ = session.ReadAgentRules(borrowed.Vault!);
+
+        Assert.Equal(id, writing.KeptAccessId(key));
     });
 
     [Fact]
