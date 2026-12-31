@@ -30,6 +30,7 @@ public static class Strings
     public static string AboutBitsOnThisValue => Manager.GetString("AboutBitsOnThisValue", CultureInfo.CurrentUICulture)!;
     public static string AboutBitsOnThisValueOne => Manager.GetString("AboutBitsOnThisValueOne", CultureInfo.CurrentUICulture)!;
     public static string AboutKeypaste => Manager.GetString("AboutKeypaste", CultureInfo.CurrentUICulture)!;
+    public static string AccessLabel => Manager.GetString("AccessLabel", CultureInfo.CurrentUICulture)!;
     public static string Accessibility => Manager.GetString("Accessibility", CultureInfo.CurrentUICulture)!;
     public static string Account => Manager.GetString("Account", CultureInfo.CurrentUICulture)!;
     public static string Activity => Manager.GetString("Activity", CultureInfo.CurrentUICulture)!;
@@ -1532,6 +1533,7 @@ public static class Strings
     public static string SavingWritesTheAddress => Manager.GetString("SavingWritesTheAddress", CultureInfo.CurrentUICulture)!;
     public static string SayFirstIfStillYoursValue => Manager.GetString("SayFirstIfStillYoursValue", CultureInfo.CurrentUICulture)!;
     public static string SayWhichVaultFirst => Manager.GetString("SayWhichVaultFirst", CultureInfo.CurrentUICulture)!;
+    public static string ScopeLabel => Manager.GetString("ScopeLabel", CultureInfo.CurrentUICulture)!;
     public static string Screen => Manager.GetString("Screen", CultureInfo.CurrentUICulture)!;
     public static string ScrollForTheRest => Manager.GetString("ScrollForTheRest", CultureInfo.CurrentUICulture)!;
     public static string Search => Manager.GetString("Search", CultureInfo.CurrentUICulture)!;
@@ -1718,10 +1720,12 @@ public static class Strings
     public static string StatusThenReading => Manager.GetString("StatusThenReading", CultureInfo.CurrentUICulture)!;
     public static string StaysHiddenAfterYouSave => Manager.GetString("StaysHiddenAfterYouSave", CultureInfo.CurrentUICulture)!;
     public static string StaysUntilTheRestIsRemoved => Manager.GetString("StaysUntilTheRestIsRemoved", CultureInfo.CurrentUICulture)!;
+    public static string StillAsksBecauseYouChoseAsksThere => Manager.GetString("StillAsksBecauseYouChoseAsksThere", CultureInfo.CurrentUICulture)!;
     public static string StillOnDiskValue => Manager.GetString("StillOnDiskValue", CultureInfo.CurrentUICulture)!;
     public static string StillOnDiskValueOne => Manager.GetString("StillOnDiskValueOne", CultureInfo.CurrentUICulture)!;
     public static string StopAllowing => Manager.GetString("StopAllowing", CultureInfo.CurrentUICulture)!;
     public static string StopAllowingEllipsis => Manager.GetString("StopAllowingEllipsis", CultureInfo.CurrentUICulture)!;
+    public static string StopAskingThereToo => Manager.GetString("StopAskingThereToo", CultureInfo.CurrentUICulture)!;
     public static string StopIt => Manager.GetString("StopIt", CultureInfo.CurrentUICulture)!;
     public static string StopTrustingValue => Manager.GetString("StopTrustingValue", CultureInfo.CurrentUICulture)!;
     public static string StopUpdatingEnvAsks => Manager.GetString("StopUpdatingEnvAsks", CultureInfo.CurrentUICulture)!;

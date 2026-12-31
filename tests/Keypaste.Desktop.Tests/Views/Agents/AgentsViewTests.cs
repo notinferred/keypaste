@@ -149,6 +149,19 @@ public sealed class AgentsViewTests
     });
 
     [Fact]
+    public Task The_chevron_of_a_row_with_parts_points_up_while_they_show() => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample().WithClaude();
+        using var app = Shown(on, out var screen);
+        Assert.Equal("chevron-down", Chevron());
+        screen.Page!.Others.Single(row => row.Words.Key == "changing").PressCommand.Execute(null);
+        RenderedShell.Drain();
+        Assert.Equal("chevron-up", Chevron());
+
+        string? Chevron() => ButtonOf(app, screen.Page!.Others.Single(row => row.Words.Key == "changing")).GetVisualDescendants().OfType<KpIcon>().Last().Icon;
+    });
+
+    [Fact]
     public Task A_long_project_name_wraps_before_the_answer_and_the_chevron() => HeadlessSession.On(() =>
     {
         const string project = "customer-notifications-gateway";

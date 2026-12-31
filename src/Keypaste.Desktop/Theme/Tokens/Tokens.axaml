@@ -398,6 +398,20 @@
   <x:Double x:Key="KpAccessNeverHeight">2</x:Double>
   <x:Double x:Key="KpAccessSignGap">4</x:Double>
   <x:Double x:Key="KpAccessAnswerGap">7</x:Double>
+  <!-- A row inside another: a step for each level, and the room after its chevron and its icon. -->
+  <x:Double x:Key="KpAccessLevelStep">24</x:Double>
+  <Thickness x:Key="KpAccessIconAfter">0,0,10,0</Thickness>
+  <!-- What an agent can find: rows of 54, a line under each name, and the list one opens to under its name. -->
+  <x:Double x:Key="KpScopeRowHeight">54</x:Double>
+  <Thickness x:Key="KpScopeRowPad">14,0,12,0</Thickness>
+  <Thickness x:Key="KpScopeListMargin">22,0,0,0</Thickness>
+  <!-- An agent's two pages, as tabs. -->
+  <x:Double x:Key="KpPageTabHeight">32</x:Double>
+  <x:Double x:Key="KpPageTabsGap">4</x:Double>
+  <x:Double x:Key="KpPageTabIconGap">8</x:Double>
+  <Thickness x:Key="KpPageTabPad">12,0</Thickness>
+  <!-- The most a sentence of an answer's menu takes before it wraps. -->
+  <x:Double x:Key="KpAccessSaysWidth">258</x:Double>
   <x:Double x:Key="KpAccessMenuWidth">220</x:Double>
   <x:Double x:Key="KpAccessAnswersMenuWidth">230</x:Double>
   <x:Double x:Key="KpAccessMenuGap">2</x:Double>

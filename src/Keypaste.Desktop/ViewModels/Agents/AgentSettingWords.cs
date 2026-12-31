@@ -8,6 +8,15 @@ namespace Keypaste.Desktop.ViewModels.Agents;
 /// <param name="Value">Its answer.</param>
 internal sealed record AgentSettingWords(string Key, IReadOnlyList<Word> Name, string Value)
 {
+    /// <summary>The icon before its name, or null for none.</summary>
+    internal string? Icon { get; init; }
+
+    /// <summary>How many levels it stands inside other rows.</summary>
+    internal int Level { get; init; }
+
+    /// <summary>The place it is in, which a screen reader says before a name that means nothing without it, such as an environment's.</summary>
+    internal IReadOnlyList<Word> Inside { get; init; } = [];
+
     /// <summary>The signs before the answer.</summary>
     internal AnswerSigns Signs { get; init; } = AnswerSigns.None;
 
@@ -26,6 +35,9 @@ internal sealed record AgentSettingWords(string Key, IReadOnlyList<Word> Name, s
     /// <summary>What a press does where it opens no menu: shows or hides its parts, or opens a sheet.</summary>
     internal Action? Press { get; init; }
 
-    /// <summary>Whether its parts show; null for a row with none.</summary>
+    /// <summary>Opens or closes the rows inside it, on a button of its own beside the answer's; null for a row that holds none.</summary>
+    internal Action? Turn { get; init; }
+
+    /// <summary>Whether its parts or the rows inside it show; null for a row with none.</summary>
     internal bool? ShowsParts { get; init; }
 }

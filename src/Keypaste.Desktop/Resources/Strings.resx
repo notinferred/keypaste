@@ -1956,6 +1956,10 @@
   <data name="AsTheRowsSay" xml:space="preserve"><value>As its page says, row by row.</value></data>
   <data name="SomeAsk" xml:space="preserve"><value>Some ask</value></data>
   <data name="SomeNever" xml:space="preserve"><value>Some never</value></data>
+  <data name="StillAsksBecauseYouChoseAsksThere" xml:space="preserve"><value>Still asks, because you chose Asks there:</value></data>
+  <data name="StopAskingThereToo" xml:space="preserve"><value>Stop asking there too</value></data>
+  <data name="ScopeLabel" xml:space="preserve"><value>Scope</value></data>
+  <data name="AccessLabel" xml:space="preserve"><value>Access</value></data>
   <data name="FollowsTheProject" xml:space="preserve"><value>Follows the project</value></data>
   <data name="UntilValue" xml:space="preserve"><value>Until {0}</value></data>
   <data name="KeysMarkedNotSecret" xml:space="preserve"><value>Keys marked not secret</value></data>

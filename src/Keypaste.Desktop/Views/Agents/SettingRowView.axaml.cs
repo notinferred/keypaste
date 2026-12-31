@@ -7,7 +7,7 @@ using Keypaste.Desktop.ViewModels.Agents;
 
 namespace Keypaste.Desktop.Views.Agents;
 
-/// <summary>One row of an agent's settings: a button that opens the menu of its choices, or does what the row does where it has none.</summary>
+/// <summary>One row of an agent's settings: a button that opens the menu of its choices, or does what the row does where it has none, and one that opens the rows inside it.</summary>
 internal sealed partial class SettingRowView : UserControl
 {
     private readonly Button _button;
@@ -34,6 +34,7 @@ internal sealed partial class SettingRowView : UserControl
     private void Offer()
     {
         _menu.ItemsSource = _row?.Choices;
+        _menu.Says = _row?.MenuName;
         var answers = _row is { HasSigns: true };
         _menu.FlyoutPresenterClasses.Set("answers", answers);
         _menu.Gap = (double)Application.Current!.FindResource(answers ? "KpAccessAnswersMenuGap" : "KpAccessMenuGap")!;

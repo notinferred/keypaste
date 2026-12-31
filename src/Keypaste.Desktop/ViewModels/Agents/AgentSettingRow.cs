@@ -11,15 +11,22 @@ internal sealed partial class AgentSettingRow : ObservableObject
     {
         Words = words;
         PressCommand = new RelayCommand(() => Words.Press?.Invoke());
+        TurnCommand = new RelayCommand(() => Words.Turn?.Invoke());
     }
 
     /// <summary>What it says.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Name), nameof(Value), nameof(Signs), nameof(HasSigns), nameof(Until), nameof(HasUntil), nameof(Except), nameof(HasExcept), nameof(CanPress), nameof(Choices), nameof(HasMenu), nameof(Spoken), nameof(IsOpen), nameof(IsPart))]
+    [NotifyPropertyChangedFor(nameof(Name), nameof(Value), nameof(Signs), nameof(HasSigns), nameof(Until), nameof(HasUntil), nameof(Except), nameof(HasExcept), nameof(CanPress), nameof(Choices), nameof(HasMenu), nameof(Spoken), nameof(IsOpen), nameof(IsPart), nameof(Icon), nameof(Level), nameof(Turns), nameof(NamesItself), nameof(FullName), nameof(MenuName), nameof(ShowsParts))]
     internal partial AgentSettingWords Words { get; set; }
 
     /// <summary>What it is about.</summary>
     internal IReadOnlyList<Word> Name => Words.Name;
+
+    /// <summary>The icon before its name, or null for none.</summary>
+    internal string? Icon => Words.Icon;
+
+    /// <summary>How many levels it stands inside other rows.</summary>
+    internal int Level => Words.Level;
 
     /// <summary>Its answer.</summary>
     internal string Value => Words.Value;
@@ -54,8 +61,26 @@ internal sealed partial class AgentSettingRow : ObservableObject
     /// <summary>Whether it is a part of the row above it.</summary>
     internal bool IsPart => Words.IsPart;
 
-    /// <summary>Whether its parts show under it.</summary>
+    /// <summary>Whether its parts or the rows inside it show under it.</summary>
     internal bool IsOpen => Words.ShowsParts == true;
+
+    /// <summary>Whether the button of its answer turns its chevron as its parts show.</summary>
+    internal bool ShowsParts => IsOpen && !Turns;
+
+    /// <summary>Whether it opens to the rows inside it, on a button that holds its name.</summary>
+    internal bool Turns => Words.Turn is not null;
+
+    /// <summary>Whether its name stands on the button of its answer.</summary>
+    internal bool NamesItself => !Turns;
+
+    /// <summary>Its name after the place it is in.</summary>
+    internal string FullName => Words.Inside.Count == 0 ? Word.Join(Name) : $"{Word.Join(Words.Inside)} {Word.Join(Name)}";
+
+    /// <summary>What a screen reader says as its menu opens: what the answers cover, where the menu says so, or its name.</summary>
+    internal string MenuName => Choices is [{ Line: AgentSettingChoice.SaysLine } covers, ..] ? covers.Label : FullName;
+
+    /// <summary>Opens or closes the rows inside it.</summary>
+    internal RelayCommand TurnCommand { get; }
 
     /// <summary>Does what a press does where it opens no menu.</summary>
     internal RelayCommand PressCommand { get; }
@@ -65,8 +90,8 @@ internal sealed partial class AgentSettingRow : ObservableObject
     {
         get
         {
-            var words = $"{Word.Join(Name)}: {Value}{(HasExcept ? $", {Except}" : string.Empty)}{(HasUntil ? $", {Until}" : string.Empty)}";
-            return Words.ShowsParts is { } show ? UseText.WithParts(words, show) : words;
+            var words = $"{FullName}: {Value}{(HasExcept ? $", {Except}" : string.Empty)}{(HasUntil ? $", {Until}" : string.Empty)}";
+            return Words.ShowsParts is { } show && !Turns ? UseText.WithParts(words, show) : words;
         }
     }
 
@@ -75,9 +100,11 @@ internal sealed partial class AgentSettingRow : ObservableObject
     /// <param name="next">What they are to say.</param>
     internal static void Show(IList<AgentSettingRow> rows, IReadOnlyList<AgentSettingWords> next)
     {
+        var stays = next.Select(words => words.Key).ToHashSet(StringComparer.Ordinal);
+
         for (var index = rows.Count - 1; index >= 0; index--)
         {
-            if (!next.Any(words => words.Key == rows[index].Words.Key))
+            if (!stays.Contains(rows[index].Words.Key))
             {
                 rows.RemoveAt(index);
             }
