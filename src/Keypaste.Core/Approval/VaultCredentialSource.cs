@@ -388,7 +388,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
 
             var custom = vault.Fields(name)?.Any(held => string.Equals(held.Name, field, StringComparison.Ordinal)) == true;
 
-            // A listing leaves out a custom field whose type never leaves, which the item still holds.
+            // A listing leaves out a file's field and a reference's, which the item still holds.
             if (custom ? !vault.IsFieldEmpty(name, field) : listed.Fields.Contains(field, StringComparer.Ordinal))
             {
                 return true;
