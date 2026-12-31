@@ -123,13 +123,16 @@ public sealed partial class ApproverHandler
         try
         {
             var maker = ToolMaker.Proven(asker.Maker);
+            var allows = access.Rules.YesesOf(name).Where(Holds).ToList();
             ToolQuestion question = new(name, McpClientCatalog.Find(name)?.DisplayName ?? AskWords.AgentName(name), asker.Maker, maker is not null ? ToolYes.ToItsMaker : asker.Run is not null ? ToolYes.ToThisRun : ToolYes.ToNothing)
             {
                 Tool = McpClientCatalog.Find(name)?.Id,
                 Program = asker.Program,
                 Pid = asker.Run?.Pid,
                 Folder = asker.Folder,
-                Allows = access.Rules.YesesOf(name).Count(),
+                Allows = allows.Count,
+                SharedAllows = access.Rules.Sentences.Access.Count(sentence => sentence is { Answer: AccessRule.Allow, IsDefault: false } && sentence.Who == Who.AllAgents && Holds(sentence) && !allows.Contains(sentence)),
+                Runs = Connected(name).Count,
                 At = _gate.Now,
             };
             var cooldownKey = $"tool\0{name}";
@@ -168,6 +171,8 @@ public sealed partial class ApproverHandler
                 _confirming.Remove(name);
             }
         }
+
+        bool Holds(AccessSentence sentence) => !sentence.HasEnded && sentence.End?.HasPassed(access.Now) != true;
     }
 
     /// <summary>What the page of an agent says of which program its settings are for.</summary>
@@ -194,7 +199,9 @@ public sealed partial class ApproverHandler
             Maker = ToolMaker.OfToken(known.Maker)?.Name ?? known.Maker,
             IsAnyProgram = known.IsAnyProgram,
             CanBeAnyProgram = ToolMaker.CanBeAnyProgram(agent),
+            IsChecked = ToolMaker.CheckedHere(agent) is not null,
             Run = known.Run?.Pid,
+            NextRun = holds == AllowHolds.ForThisRun ? runs.Only : null,
             Connected = Connected(agent).Count,
         };
     }

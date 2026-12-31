@@ -54,7 +54,11 @@ public sealed record McpClientCard(
 /// <param name="Folder">The folder it says it runs in, or null; display only (T-3).</param>
 /// <param name="LastRequestAt">When it last asked for anything, or attached when <paramref name="HasAsked"/> is false.</param>
 /// <param name="HasAsked">Whether it has asked for anything; without, the AI tool only has keypaste loaded.</param>
-public sealed record McpClientSession(string? Folder, DateTimeOffset LastRequestAt, bool HasAsked);
+public sealed record McpClientSession(string? Folder, DateTimeOffset LastRequestAt, bool HasAsked)
+{
+    /// <summary>Who made the program at its end.</summary>
+    public AgentMaker Maker { get; init; } = AgentMaker.Unknown;
+}
 
 /// <summary>
 /// The agents and AI tools of one vault: the agents attached now, those its audit lines name and those
@@ -130,7 +134,10 @@ public static class McpClientCards
             draft.Sessions.Add(new McpClientSession(
                 client.Folder is { Length: > 0 } folder ? EntryNameSanitizer.SanitizePath(folder, maximumLength: AttachClient.MaximumLength).Text : null,
                 client.LastRequestAt,
-                client.HasAsked));
+                client.HasAsked)
+            {
+                Maker = client.Maker,
+            });
 
             draft.Seen(client.LastRequestAt);
             draft.Maker = draft.Maker is { } other && other.Check != MakerCheck.Matches && client.Maker.Check != MakerCheck.Differs ? other : client.Maker;

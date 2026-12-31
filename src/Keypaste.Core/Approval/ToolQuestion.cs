@@ -50,6 +50,12 @@ public sealed record ToolQuestion(string Name, string Agent, AgentMaker Maker, T
     /// <summary>How many settings let it do something without asking, which a yes keeps and a no ends.</summary>
     public int Allows { get; init; }
 
+    /// <summary>How many of all agents' settings let it do something without asking besides those: a yes has them count for it, and a no doesn't end them for the others.</summary>
+    public int SharedAllows { get; init; }
+
+    /// <summary>How many runs of it are connected, of which a yes that ties to a run is for the one that asks.</summary>
+    public int Runs { get; init; }
+
     /// <summary>When it was asked.</summary>
     public DateTimeOffset At { get; init; }
 }

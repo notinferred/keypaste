@@ -1,3 +1,5 @@
+using Keypaste.Local;
+
 namespace Keypaste.Core.Agents;
 
 /// <summary>What an Allow the person sets for an agent now would hold for, or why none can be set.</summary>
@@ -37,12 +39,24 @@ public sealed record AgentStanding(string Agent, AgentConfirmation Confirmed, Al
     /// <summary>Whether that can be turned on: only for a tool some or all of whose runs keypaste can't check on this computer.</summary>
     public bool CanBeAnyProgram { get; init; }
 
+    /// <summary>Whether keypaste can check on this computer who made a tool of that name. Some of its runs still can't be where <see cref="CanBeAnyProgram"/>.</summary>
+    public bool IsChecked { get; init; }
+
     /// <summary>The process number of the run its yeses hold for, or null while they hold for none.</summary>
     public int? Run { get; init; }
+
+    /// <summary>The run an Allow set now would hold for, or null where it would hold for none or for more than one run.</summary>
+    public InputPeer? NextRun { get; init; }
 
     /// <summary>How many runs of it are connected.</summary>
     public int Connected { get; init; }
 
     /// <summary>Whether an Allow can be set now.</summary>
     public bool CanAllow => Allows is AllowHolds.ForItsMaker or AllowHolds.ForAnyProgram or AllowHolds.ForThisRun;
+
+    /// <summary>Whether what it is allowed ends when its run does. One the person wasn't asked about is tied to a run by their yes where nobody can check it.</summary>
+    public bool EndsWithItsRun => !IsAnyProgram && Maker is null && (!IsChecked || Confirmed == AgentConfirmation.Yes);
+
+    /// <summary>Whether what is allowed counts for a program now. Until then it asks each time, for at most the default number of values at once.</summary>
+    public bool HasItsAllows => IsAnyProgram || (Confirmed == AgentConfirmation.Yes && (Maker is not null || Run is not null));
 }
