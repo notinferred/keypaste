@@ -214,6 +214,9 @@ public sealed partial class SessionSaver
             : new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person entered a value and the vault holds it; the agent was not given it");
         made = made with { Where = where, Replaced = check.Replaces };
 
+        // An Always allow just kept can be what makes the program that asked the tool.
+        var knownAs = allowed is not null && decider.TryAccess(asker, request.Exposure, out var since, out _) ? since.KnownAs : access.KnownAs;
+
         var written = LoggedWrite.Run(
             _write,
             lifetime,
@@ -227,7 +230,7 @@ public sealed partial class SessionSaver
                         return false;
                     }
 
-                    applied = ValueSaves.Apply(open, request, check, value, scene, access.KnownAs);
+                    applied = ValueSaves.Apply(open, request, check, value, scene, knownAs);
 
                     if (applied.Refusal is { } refused)
                     {
@@ -236,7 +239,7 @@ public sealed partial class SessionSaver
                     }
 
                     // Unmarked, the value would be taken for the person's own, so it is not written at all (T-77).
-                    TypedMark mark = new(access.KnownAs ?? string.Empty, client, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
+                    TypedMark mark = new(knownAs ?? string.Empty, client, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime));
 
                     if (request.Supplied)
                     {

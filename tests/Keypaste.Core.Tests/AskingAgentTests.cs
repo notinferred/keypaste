@@ -1073,6 +1073,39 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Equal(AuditDecision.Granted, (await ChangeAsync(tool, _agent, "work/Mine", ItemChangeRules.Delete)).Decision);
     }
 
+    /// <summary>The first item a tool nobody can check saves on a card whose Always allow is what ties its run is marked as created by it, so it can delete it for good.</summary>
+    [Theory]
+    [InlineData(ApprovalAnswer.AlwaysAllowed, _uncheckable)]
+    [InlineData(ApprovalAnswer.ApprovedOnce, null)]
+    public async Task An_item_saved_on_the_card_that_ties_a_run_is_the_tools(ApprovalAnswer answer, string? creator)
+    {
+        Set(rules => Shown(rules with { Agents = [new KnownAgent(_uncheckable) { Confirmed = AgentConfirmation.Yes }] }));
+        var on = await AttachAsync(_run, null, _uncheckable);
+        _channel.Answer = answer;
+
+        Assert.Equal(AuditDecision.Granted, (await SaveAsync(on, _uncheckable, "work/Mine", "password")).Decision);
+
+        Assert.Equal(creator, _vault.AgentThatCreated(new EntryName("work", "Mine")));
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        Assert.Equal(creator is null ? AuditDecision.Denied : AuditDecision.Granted, (await ChangeAsync(on, _uncheckable, "work/Mine", ItemChangeRules.Delete)).Decision);
+    }
+
+    /// <summary>A change that finds the settings are no longer what it was chosen for gives them back as they were: nothing is saved or counted, and the log has it as refused.</summary>
+    [Fact]
+    public void A_change_that_no_longer_fits_is_not_kept_or_logged_as_one()
+    {
+        Set(Settings(TestRules.Theirs(_agent)));
+        var (kept, vault) = (File.ReadAllBytes(RulesPath), File.ReadAllBytes(VaultPath));
+
+        var reply = _server.Authority.ChangeRules(_agent, rules => rules, "keypaste app", out _);
+
+        Assert.False(reply.Changed);
+        Assert.Equal(kept, File.ReadAllBytes(RulesPath));
+        Assert.Equal(vault, File.ReadAllBytes(VaultPath));
+        Assert.Equal("denied", _log.Lines()[^1].GetProperty("decision").GetString());
+        Assert.DoesNotContain(_log.Lines(), line => line.GetProperty("method").GetString() == "rules-changed");
+    }
+
     /// <summary>What a program saves under a tool's name is marked as that tool's only where the tool's yeses count for it, and no other program can delete for good what the tool saved.</summary>
     [Theory]
     [InlineData(Asker.ItsMakers, true)]

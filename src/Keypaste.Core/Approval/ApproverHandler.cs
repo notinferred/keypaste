@@ -120,6 +120,7 @@ public sealed partial class ApproverHandler
     /// <param name="change">The new rules from those that hold now.</param>
     /// <param name="problem">Why nothing changed, otherwise empty.</param>
     /// <returns>Whether the rules now hold the change.</returns>
+    /// <exception cref="ArgumentException">The change gives back the very rules it was given, as one that no longer fits them does, so nothing is kept or counted.</exception>
     /// <remarks>Each refusal a person gave for a field ends with a change to what agents may do, so the field is decided by what holds now.</remarks>
     public bool TryChangeRules(Func<AgentRules, AgentRules> change, out string problem) => TryChangeRules(change, asker: null, out problem);
 
@@ -129,7 +130,7 @@ public sealed partial class ApproverHandler
 
         var before = _rules.TryRead(out var held, out _) ? held : null;
 
-        if (!_rules.TryChange(rules => Tied(rules, change(rules), asker), out problem))
+        if (!_rules.TryChange(rules => change(rules) is var changed && !ReferenceEquals(changed, rules) ? Tied(rules, changed, asker) : throw new ArgumentException("it no longer fits what is set"), out problem))
         {
             return false;
         }
