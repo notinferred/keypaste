@@ -3,6 +3,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>What a wide Without asking keeps covering once the person changes what an agent can find.</summary>
+[Trait("Level", "Unit")]
 public sealed class WideYesTests
 {
     private static readonly Who _claude = Who.Agent("claude-code");

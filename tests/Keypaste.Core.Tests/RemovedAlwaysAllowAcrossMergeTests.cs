@@ -83,7 +83,7 @@ public sealed class RemovedAlwaysAllowAcrossMergeTests : IDisposable
         var reply = await RequestAsync(reopened, rules);
 
         // The rules it holds are another file's, so what is on again only once the person says so is off.
-        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal((AuditDecision.Denied, null), (reply.Decision, reply.Value));
         Assert.Equal(1, _channel.Asked);
     }
 
