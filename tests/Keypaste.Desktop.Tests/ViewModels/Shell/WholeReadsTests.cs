@@ -2,13 +2,14 @@ using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Shell;
 
 /// <summary>
-/// What one click reads of the vault: the list's items once and no password or note, one item to open one, and nothing for the sidebar's
+/// What one click reads of the vault: the list's items once and no password or note, one item to open one, one project to choose it, and nothing for the sidebar's
 /// numbers while the vault is the one they were counted from.
 /// </summary>
 [Trait("Level", "Integration")]
@@ -34,6 +35,7 @@ public sealed class WholeReadsTests : IDisposable
             vault.AddEntry(new VaultEntry { GroupPath = _inProject.GroupPath, Title = _inProject.Title, Password = "pw" });
             Assert.True(vault.AddTag(_inProject, "env:shop"));
             new EnvStore(vault).Set("shop", "dev", "API_KEY", "value");
+            new EnvStore(vault).Set("blog", "dev", "API_KEY", "value");
             vault.Save();
         }
 
@@ -61,7 +63,7 @@ public sealed class WholeReadsTests : IDisposable
     {
         var before = Vault.WholeReads;
         Assert.Equal(8, Items.Rows.Count);
-        Assert.Equal((3, 0), Since(before));
+        Assert.Equal((3, 0, 0), Since(before));
     }
 
     [Fact]
@@ -73,7 +75,7 @@ public sealed class WholeReadsTests : IDisposable
         Items.Selected = row;
 
         Assert.Equal("user-3", Items.Detail!.Username);
-        Assert.Equal((1, 0), Since(before));
+        Assert.Equal((1, 0, 0), Since(before));
     }
 
     [Fact]
@@ -85,7 +87,25 @@ public sealed class WholeReadsTests : IDisposable
         Items.Selected = row;
 
         Assert.Equal("shop", Assert.Single(Items.Detail!.Environments).Project);
-        Assert.Equal((1, 0), Since(before));
+        Assert.Equal((1, 0, 1), Since(before));
+    }
+
+    [Fact]
+    public void Choosing_a_project_reads_that_project_once_and_no_other()
+    {
+        Assert.Equal(["blog", "shop"], Shell.Projects.Select(project => project.Name));
+        var before = Vault.WholeReads;
+
+        Shell.OpenProjectCommand.Execute("shop");
+
+        Assert.Equal("shop", Assert.IsType<EnvSetsViewModel>(Shell.Content).OpenProject!.Name);
+        Assert.Equal((1, 0, 1), Since(before));
+        before = Vault.WholeReads;
+
+        Shell.OpenProjectCommand.Execute("blog");
+
+        Assert.Equal("blog", Assert.IsType<EnvSetsViewModel>(Shell.Content).OpenProject!.Name);
+        Assert.Equal((0, 0, 1), Since(before));
     }
 
     [Fact]
@@ -95,7 +115,7 @@ public sealed class WholeReadsTests : IDisposable
         var before = Vault.WholeReads;
 
         Section.Count();
-        Assert.Equal((0, 0), Since(before));
+        Assert.Equal((0, 0, 0), Since(before));
 
         Vault.AddEntry(new VaultEntry { Title = "Another" });
         Assert.Equal(9, Counted());
@@ -155,7 +175,7 @@ public sealed class WholeReadsTests : IDisposable
         var before = Vault.WholeReads;
 
         Section.Count();
-        Assert.NotEqual((0, 0), Since(before));
+        Assert.NotEqual((0, 0, 0), Since(before));
         Assert.Single(Section.SmartGroups);
     }
 
@@ -165,7 +185,8 @@ public sealed class WholeReadsTests : IDisposable
         return Section.CountOf(ItemPlace.All);
     }
 
-    private (int Items, int Secrets) Since((int Items, int Secrets) before) => (Vault.WholeReads.Items - before.Items, Vault.WholeReads.Secrets - before.Secrets);
+    private (int Items, int Secrets, int Projects) Since((int Items, int Secrets, int Projects) before) =>
+        (Vault.WholeReads.Items - before.Items, Vault.WholeReads.Secrets - before.Secrets, Vault.WholeReads.Projects - before.Projects);
 
     private void SaveElsewhere(string title)
     {

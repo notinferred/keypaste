@@ -24,7 +24,7 @@ public sealed class ProjectUndo
         (_project, _keys, _made, _placed, _marked) = (project, keys, made, placed, marked);
         _items = vault.EditedSince(found);
         _leftMarked = Marked(vault, project);
-        var left = Givers(vault.ReadEnvSnapshot(), project);
+        var left = Givers(vault.ReadEnvSnapshot(project), project);
         _givers = givers.Keys.Union(left.Keys).Where(at => givers.GetValueOrDefault(at) != left.GetValueOrDefault(at)).ToDictionary(at => at, at => left.GetValueOrDefault(at) ?? string.Empty);
     }
 
@@ -41,7 +41,7 @@ public sealed class ProjectUndo
         ArgumentNullException.ThrowIfNull(changes);
 
         var found = vault.FindItems();
-        var snapshot = vault.ReadEnvSnapshot();
+        var snapshot = vault.ReadEnvSnapshot(project);
         var environments = ProjectTableEdit.EnvironmentsOf(snapshot, project);
         ProjectPlaces places = new(ProjectRecordText.Parse(snapshot.Records));
         var marked = Marked(vault, project);
@@ -50,7 +50,7 @@ public sealed class ProjectUndo
         ProjectTableEdit.Apply(vault, project, changes);
         List<string> made =
         [
-            .. ProjectTableEdit.EnvironmentsOf(vault.ReadEnvSnapshot(), project)
+            .. ProjectTableEdit.EnvironmentsOf(vault.ReadEnvSnapshot(project), project)
                 .Except([.. environments, .. changes.Where(change => change.Starts).Select(change => change.Environment!)], StringComparer.Ordinal),
         ];
         return new ProjectUndo(vault, project, keys, found, made, [.. made.Where(environment => ProjectCellVersion.PlaceOf(places, project, environment) is not null)], marked, givers);
@@ -72,7 +72,7 @@ public sealed class ProjectUndo
     {
         ArgumentNullException.ThrowIfNull(vault);
 
-        var snapshot = vault.ReadEnvSnapshot();
+        var snapshot = vault.ReadEnvSnapshot(_project);
         var givers = Givers(snapshot, _project);
         var environments = ProjectTableEdit.EnvironmentsOf(snapshot, _project);
         var marked = Marked(vault, _project);

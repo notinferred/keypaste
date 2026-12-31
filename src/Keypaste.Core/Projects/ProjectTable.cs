@@ -100,7 +100,7 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
         ArgumentNullException.ThrowIfNull(marks);
         ArgumentNullException.ThrowIfNull(clock);
 
-        var snapshot = vault.ReadEnvSnapshot();
+        var snapshot = vault.ReadEnvSnapshot(project);
         var matrix = EnvMatrix.Build(snapshot, project, clock.GetUtcNow());
         List<string> environments = [.. matrix.Profiles.Select(profile => profile.Name)];
         var records = ProjectRecordText.Parse(snapshot.Records);
@@ -257,7 +257,7 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
 
     private static List<EnvMember> MembersOf(Vault vault, string project, string environment)
     {
-        var snapshot = vault.ReadEnvSnapshot();
+        var snapshot = vault.ReadEnvSnapshot(project);
         return EnvResolution.Settle(snapshot, project, environment, EnvResolution.Members(snapshot, project, environment, out _, files: true), [], []);
     }
 
@@ -279,7 +279,7 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
 
         return
         [
-            .. from member in EnvResolution.Members(vault.ReadEnvSnapshot(), project, environment, out _)
+            .. from member in EnvResolution.Members(vault.ReadEnvSnapshot(project), project, environment, out _)
                where string.Equals(member.Key, key, StringComparison.Ordinal)
                let value = ValueOf(member)
                where value is not null

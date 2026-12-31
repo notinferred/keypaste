@@ -19,7 +19,7 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     public string? Uuid => Entry.Uuid;
 
     /// <summary>Its own tags, each as a project tag reads it.</summary>
-    public IEnumerable<ProjectTag> ProjectTags => Tags.Select(ProjectTag.Read);
+    public IReadOnlyList<ProjectTag> ProjectTags => field ??= [.. Tags.Select(ProjectTag.Read)];
 
     /// <summary>Each environment its own tags put it in.</summary>
     public IEnumerable<ProjectMembership> Memberships =>
@@ -97,7 +97,7 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     /// <param name="environment">The environment.</param>
     /// <returns><see langword="true"/> for a member tag naming both.</returns>
     public bool IsTaggedInto(string project, string environment) =>
-        Tags.Select(ProjectTag.Read).Any(tag => tag.Kind == ProjectTagKind.Member
+        ProjectTags.Any(tag => tag.Kind == ProjectTagKind.Member
             && string.Equals(tag.Project, project, StringComparison.Ordinal)
             && string.Equals(tag.Environment, environment, StringComparison.Ordinal));
 
@@ -105,10 +105,10 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     /// <param name="project">The project.</param>
     /// <returns><see langword="true"/> for a member tag naming it.</returns>
     public bool IsTaggedInto(string project) =>
-        Tags.Select(ProjectTag.Read).Any(tag => tag.Kind == ProjectTagKind.Member && string.Equals(tag.Project, project, StringComparison.Ordinal));
+        ProjectTags.Any(tag => tag.Kind == ProjectTagKind.Member && string.Equals(tag.Project, project, StringComparison.Ordinal));
 
     /// <summary>Whether any of its own tags puts it in any project.</summary>
-    public bool IsTagged => Tags.Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member);
+    public bool IsTagged => ProjectTags.Any(tag => tag.Kind == ProjectTagKind.Member);
 
     /// <summary>Whether it sits in one of keypaste's own groups (<see cref="ReservedGroups"/>), which no project reads.</summary>
     public bool IsInReservedGroup => ReservedGroups.IsReserved(Entry.GroupPath);
@@ -137,8 +137,7 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     /// <returns>Each other membership once.</returns>
     public IReadOnlyList<ProjectMembership> AlsoIn(string project, string environment) =>
     [
-        .. Tags
-            .Select(ProjectTag.Read)
+        .. ProjectTags
             .Where(tag => tag.Kind == ProjectTagKind.Member)
             .Select(tag => new ProjectMembership(tag.Project!, tag.Environment!))
             .Where(membership => !(string.Equals(membership.Project, project, StringComparison.Ordinal)

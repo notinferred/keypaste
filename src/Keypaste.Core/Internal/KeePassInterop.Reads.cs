@@ -9,10 +9,10 @@ namespace Keypaste.Core.Internal;
 
 internal sealed partial class KeePassInterop
 {
-    /// <summary>How many times every item was read for one answer, and how many of those read passwords and notes. A test seam.</summary>
-    internal (int Items, int Secrets) WholeReads { get; private set; }
+    /// <summary>How many times every item was read for one answer, how many of those read passwords and notes, and how many times a project's items alone were read. A test seam.</summary>
+    internal (int Items, int Secrets, int Projects) WholeReads { get; private set; }
 
-    private void CountWholeRead(bool secrets = false) => WholeReads = (WholeReads.Items + 1, WholeReads.Secrets + (secrets ? 1 : 0));
+    private void CountWholeRead(bool secrets = false) => WholeReads = WholeReads with { Items = WholeReads.Items + 1, Secrets = WholeReads.Secrets + (secrets ? 1 : 0) };
 
     /// <summary>Returns every entry in the vault, depth-first from the root group.</summary>
     /// <remarks>
@@ -331,6 +331,10 @@ internal sealed partial class KeePassInterop
         if (projects is null)
         {
             CountWholeRead(secrets: true);
+        }
+        else
+        {
+            WholeReads = WholeReads with { Projects = WholeReads.Projects + 1 };
         }
 
         List<EnvEntry> found = [];

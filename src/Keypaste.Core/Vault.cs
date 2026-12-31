@@ -115,8 +115,8 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>How many times every item was read for one answer, and how many of those read passwords and notes. A test seam.</summary>
-    internal (int Items, int Secrets) WholeReads
+    /// <inheritdoc cref="KeePassInterop.WholeReads"/>
+    internal (int Items, int Secrets, int Projects) WholeReads
     {
         get
         {
