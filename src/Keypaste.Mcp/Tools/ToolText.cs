@@ -52,7 +52,7 @@ internal static class ToolText
         """;
 
     internal const string ChangeDescription = """
-        Asks the person to trash or expire an item, or delete one you created. needs-update marks it for them and clear unmarks it, without asking.
+        Asks the person to trash or expire an item, or delete one you created. needs-update marks it for them and clear unmarks it, usually unasked.
         """;
 
     // The answers to a lookup.
