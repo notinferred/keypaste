@@ -154,7 +154,8 @@ public sealed class RememberedAnswerRequestTests : IDisposable
         var unnamed = await RequestAsync("work/github", "password", label: null);
 
         Assert.Equal((AuditMethod.Allowed, _password), (other.Method, other.Value));
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (unnamed.Decision, unnamed.Method, unnamed.Value));
+        Assert.Equal((AuditDecision.Denied, UnnamedRefusal.Reason, null), (unnamed.Decision, unnamed.Reason, unnamed.Value));
+        Assert.Equal(("denied", "prompt"), Lines()[^1]);
         Assert.Equal(2, _channel.Asked);
     }
 
