@@ -16,7 +16,7 @@ public sealed class AgentStandingTests
 
     [Theory]
     [InlineData(AllowHolds.NotConnected, AgentConfirmation.Yes, "Start my-helper first, so keypaste knows which program you mean. Or set Any program using this name to Gets what you set.")]
-    [InlineData(AllowHolds.SeveralConnected, AgentConfirmation.Yes, "2 runs of it are connected. Quit all but one first. Or set Any program using this name to Gets what you set.")]
+    [InlineData(AllowHolds.SeveralConnected, AgentConfirmation.Yes, "Several runs of it are connected. Quit all but one first. Or set Any program using this name to Gets what you set.")]
     [InlineData(AllowHolds.NotConfirmed, AgentConfirmation.NotAsked, "First say if this is still your my-helper. keypaste asks at its next request. Or set Any program using this name to Gets what you set.")]
     [InlineData(AllowHolds.NotConfirmed, AgentConfirmation.No, "First connect it again.")]
     public void Where_nothing_can_be_allowed_each_row_says_why_and_offers_the_rest(AllowHolds allows, AgentConfirmation confirmed, string why)

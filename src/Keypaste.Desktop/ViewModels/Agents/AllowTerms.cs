@@ -67,7 +67,7 @@ internal sealed class AllowTerms(AgentStanding? standing, string title)
         { Confirmed: AgentConfirmation.No } => Strings.FirstConnectItAgain,
         { Allows: AllowHolds.NotConfirmed } => UseText.SayFirstIfStillYours(_tool),
         { Allows: AllowHolds.SeveralConnected, Connected: < 2 } => Strings.AnotherRunHoldsWhatYouAllowed,
-        { Allows: AllowHolds.SeveralConnected } => UseText.QuitAllButOne(held.Connected),
+        { Allows: AllowHolds.SeveralConnected } => Strings.QuitAllButOne,
         { Connected: > 0 } => UseText.CantTellWhich(_tool),
         _ => UseText.StartFirst(_tool),
     };

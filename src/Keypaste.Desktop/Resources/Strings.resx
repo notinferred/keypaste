@@ -1983,7 +1983,7 @@
   <data name="NotChangedToolStartedAgain" xml:space="preserve"><value>Not changed: this tool quit or was started again. Choose again.</value></data>
   <data name="BackToAsksToolStartedAgain" xml:space="preserve"><value>This tool quit or was started again, so your choice is back to Asks.</value></data>
   <data name="StartValueFirst" xml:space="preserve"><value>Start {0} first, so keypaste knows which program you mean.</value></data>
-  <data name="QuitAllButOneValue" xml:space="preserve"><value>{0} runs of it are connected. Quit all but one first.</value></data>
+  <data name="QuitAllButOne" xml:space="preserve"><value>Several runs of it are connected. Quit all but one first.</value></data>
   <data name="AnotherRunHoldsWhatYouAllowed" xml:space="preserve"><value>Another run of it still has what you allowed. Quit that one first.</value></data>
   <data name="CantTellWhoMadeTheRunningValue" xml:space="preserve"><value>keypaste can’t tell who made the {0} that is running, so it shows it no names. Restart {0}.</value></data>
   <data name="CantTellWhichProgramValue" xml:space="preserve"><value>This computer doesn’t say which program {0} is.</value></data>

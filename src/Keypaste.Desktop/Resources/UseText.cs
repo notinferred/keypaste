@@ -1411,9 +1411,6 @@ internal static class UseText
     /// <summary>Why nothing can be allowed for a tool that isn't connected.</summary>
     internal static string StartFirst(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.StartValueFirst, tool);
 
-    /// <summary>Why nothing can be allowed for one with several runs.</summary>
-    internal static string QuitAllButOne(int runs) => string.Format(CultureInfo.CurrentCulture, Strings.QuitAllButOneValue, Count(runs));
-
     /// <summary>That the program that runs under a tool's name isn't known to be the tool, though its maker can be checked, and what to do.</summary>
     internal static string CantTellWhoMadeTheRunning(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.CantTellWhoMadeTheRunningValue, tool);
 

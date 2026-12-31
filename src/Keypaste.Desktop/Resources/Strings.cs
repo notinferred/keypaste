@@ -1356,7 +1356,7 @@ public static class Strings
     public static string PutValueInPort => Manager.GetString("PutValueInPort", CultureInfo.CurrentUICulture)!;
     public static string PutValueInPortAndDatabase => Manager.GetString("PutValueInPortAndDatabase", CultureInfo.CurrentUICulture)!;
     public static string Quit => Manager.GetString("Quit", CultureInfo.CurrentUICulture)!;
-    public static string QuitAllButOneValue => Manager.GetString("QuitAllButOneValue", CultureInfo.CurrentUICulture)!;
+    public static string QuitAllButOne => Manager.GetString("QuitAllButOne", CultureInfo.CurrentUICulture)!;
     public static string QuitKeypaste => Manager.GetString("QuitKeypaste", CultureInfo.CurrentUICulture)!;
     public static string QuitWhenClosed => Manager.GetString("QuitWhenClosed", CultureInfo.CurrentUICulture)!;
     public static string ReadDeed => Manager.GetString("ReadDeed", CultureInfo.CurrentUICulture)!;
