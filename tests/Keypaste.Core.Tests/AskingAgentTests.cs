@@ -1,5 +1,6 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Editing;
@@ -830,12 +831,20 @@ public sealed class AskingAgentTests : IDisposable
         var isChecked = ToolMaker.CheckedHere(_agent) is not null;
         Assert.Equal((!isChecked, true), (_server.Authority.StandingOf(_agent)!.CanBeAnyProgram, _server.Authority.StandingOf("my-tool")!.CanBeAnyProgram));
 
-        var refused = _server.Authority.ChangeRules(_agent, rules => rules.LettingAnyProgram(_agent, isAny: true), "keypaste app", out _);
+        var refused = _server.Authority.LetAnyProgram(_agent, isAny: true, "keypaste app");
         Assert.Equal(!isChecked, refused.Changed);
-        Assert.True(_server.Authority.ChangeRules("my-tool", rules => rules.LettingAnyProgram("my-tool", isAny: true), "keypaste app", out var said).Changed, said);
+        Assert.True(_server.Authority.LetAnyProgram("my-tool", isAny: true, "keypaste app").Changed);
+        Assert.Equal((RequestRecords.IsAnyProgram, "my-tool"), Said());
 
         Assert.Equal((AllowHolds.ForAnyProgram, true), (_server.Authority.StandingOf("my-tool")!.Allows, _server.Authority.StandingOf("my-tool")!.IsAnyProgram));
         Assert.Equal(AuditMethod.Allowed, (await ReadOnAsync(await AttachAsync(_otherRun, null, "my-tool"), "work/GitHub", "my-tool")).Method);
+
+        // Ending it takes effect at once.
+        Assert.True(_server.Authority.LetAnyProgram("my-tool", isAny: false, "keypaste app").Changed);
+        Assert.Equal((RequestRecords.IsNotAnyProgram, "my-tool"), Said());
+        Assert.Equal(AuditMethod.Prompt, (await ReadOnAsync(await AttachAsync(_otherRun, null, "my-tool"), "work/GitHub", "my-tool")).Method);
+
+        (string?, string?) Said() => _log.Lines()[^1] is var line ? (line.GetProperty("reason").GetString(), line.GetProperty("args").GetProperty("agent").GetString()) : default;
     }
 
     /// <summary>A tool that also runs on Node.js can be given to any program even where its editor's maker is checked, and one another maker signed still gets nothing unasked.</summary>

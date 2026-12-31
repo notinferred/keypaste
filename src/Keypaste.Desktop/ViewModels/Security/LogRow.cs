@@ -431,6 +431,16 @@ internal sealed record LogRow
             return (entry.Summary is not null ? "Summary" : "Removed", LogTone.Muted);
         }
 
+        if (Is(entry.Tool, AuditTools.AccessChange) && entry.Reason.StartsWith(RequestRecords.IsStillTheirs, StringComparison.Ordinal))
+        {
+            return entry.Granted ? ("Yes", LogTone.Ok) : ("Not kept", LogTone.Danger);
+        }
+
+        if (Is(entry.Tool, AuditTools.AccessChange) && entry.Reason.StartsWith(RequestRecords.IsNotTheirs, StringComparison.Ordinal))
+        {
+            return entry.Granted ? ("No", LogTone.Muted) : ("Not kept", LogTone.Danger);
+        }
+
         if (!entry.Granted)
         {
             // Nobody answered, so nobody refused: still a refusal, but not one a person gave. A terminal's

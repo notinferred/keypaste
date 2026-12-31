@@ -497,6 +497,18 @@ public static class RequestRecords
         };
     }
 
+    /// <summary>How the reason of the line starts when the person said that an agent is still their tool.</summary>
+    public const string IsStillTheirs = "the person said this is still their tool";
+
+    /// <summary>How it starts when they said that it isn't.</summary>
+    public const string IsNotTheirs = "the person said this isn't their tool, so what it was allowed ended";
+
+    /// <summary>The reason of the line when they let any program that uses an agent's name have what is set for it.</summary>
+    public const string IsAnyProgram = "the person let any program that uses this name have what is set for it";
+
+    /// <summary>The reason of the line when they ended that.</summary>
+    public const string IsNotAnyProgram = "the person no longer lets any program that uses this name have what is set for it";
+
     /// <summary>The line for a request to change an agent's settings.</summary>
     /// <param name="client">Who asked: the person in the app, a terminal, or keypaste itself.</param>
     /// <param name="agent">The agent the change is for, or null when it is for none.</param>

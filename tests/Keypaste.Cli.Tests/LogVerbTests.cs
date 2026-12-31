@@ -750,21 +750,32 @@ public sealed class LogVerbTests : IDisposable
             Record("you", "env/demo/STRIPE_KEY", AuditDecision.Granted, AuditMethod.Prompt),
             RequestRecords.AccessChange(new AuditClient(AuditActor.Person, "keypaste app", "1.0", null), "claude-code", string.Empty, AuditDecision.Granted, AuditMethod.RulesChanged, "changed", null, null),
             RequestRecords.AccessChange(new AuditClient(AuditActor.Terminal, RequestRecords.RulesClient, "1.0", null), "cursor", string.Empty, AuditDecision.Denied, AuditMethod.Prompt, "not changed", null, null),
-            ended);
+            ended,
+            Said(RequestRecords.IsStillTheirs),
+            Said(RequestRecords.IsNotTheirs),
+            Said(RequestRecords.IsAnyProgram),
+            Said(RequestRecords.IsNotAnyProgram));
 
         _cli.AssertExit(ExitCode.Success, _cli.Run("log"));
         Assert.Equal(
-            ["keypaste app (agent)", "you (agent)", "you", "keypaste agents", "you"],
+            ["keypaste app (agent)", "you (agent)", "you", "keypaste agents", "you", "you", "you", "you", "you"],
             _cli.Out.Split(Environment.NewLine).Where(line => line.StartsWith("  2026-07-27", StringComparison.Ordinal)).Select(line => line[23..].Split("  ")[0]));
 
         Assert.Contains("  Changed settings for claude-code  ", _cli.Out, StringComparison.Ordinal);
         Assert.Contains("  Asked to change settings for cursor  ", _cli.Out, StringComparison.Ordinal);
         Assert.Contains("  Always allow ended for cursor, work/github  ", _cli.Out, StringComparison.Ordinal);
+        Assert.Contains("  Said codex is still your tool  ", _cli.Out, StringComparison.Ordinal);
+        Assert.Contains("  Said codex isn't your tool  ", _cli.Out, StringComparison.Ordinal);
+        Assert.Contains("  Let any program using the name codex get what you set  ", _cli.Out, StringComparison.Ordinal);
+        Assert.Contains("  Stopped any program using the name codex getting what you set  ", _cli.Out, StringComparison.Ordinal);
 
         _cli.Stdout.GetStringBuilder().Clear();
         _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--agent", "claude-code", "--json"));
         using var document = System.Text.Json.JsonDocument.Parse(_cli.Out);
         var changed = Assert.Single(document.RootElement.EnumerateArray());
         Assert.Equal(("person", true, "claude-code", "keypaste app"), (changed.GetProperty("actor").GetString(), changed.GetProperty("actor_recorded").GetBoolean(), changed.GetProperty("agent").GetString(), changed.GetProperty("client").GetString()));
+
+        static AuditRecord Said(string reason) =>
+            RequestRecords.AccessChange(new AuditClient(AuditActor.Person, "keypaste app", "1.0", null), "codex", string.Empty, AuditDecision.Granted, AuditMethod.RulesChanged, reason, null, null);
     }
 }

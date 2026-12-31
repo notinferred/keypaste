@@ -770,6 +770,26 @@ public sealed partial class SessionAuthority : IApproverHandler
         return Changed(agent, (out string problem) => _inner.TryChangeRules(change, out problem), AuditActor.Person, surface, AuditMethod.RulesChanged, out said);
     }
 
+    /// <summary>Lets any program that uses an agent's name have what is set for it, or no longer, for the person at this owner, and records which.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <param name="isAny">Whether any program does.</param>
+    /// <param name="surface">Where the person said so.</param>
+    /// <returns>Whether it was made, and keypaste's words.</returns>
+    public RulesChangeReply LetAnyProgram(string agent, bool isAny, string surface)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        ArgumentNullException.ThrowIfNull(surface);
+
+        return Changed(
+            agent,
+            (out string problem) => _inner.TryChangeRules(rules => rules.LettingAnyProgram(agent, isAny), out problem),
+            AuditActor.Person,
+            surface,
+            AuditMethod.RulesChanged,
+            out _,
+            isAny ? RequestRecords.IsAnyProgram : RequestRecords.IsNotAnyProgram);
+    }
+
     /// <summary>Settles for the person whether this vault moved here or is a copy, and records it.</summary>
     /// <param name="isMoved">Whether it moved, which keeps all its earlier rules; a copy keeps what they refuse.</param>
     /// <param name="surface">Where the person said so.</param>
@@ -793,7 +813,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     private delegate bool RulesEdit(out string problem);
 
     /// <summary>Makes one change to the rules while the vault is unlocked and records it on its own line.</summary>
-    private RulesChangeReply Changed(string agent, RulesEdit edit, AuditActor actor, string surface, AuditMethod granted, out string said)
+    private RulesChangeReply Changed(string agent, RulesEdit edit, AuditActor actor, string surface, AuditMethod granted, out string said, string done = "changed and sealed on this computer")
     {
         var lifetime = Live();
         var changed = false;
@@ -814,7 +834,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             }
         }
 
-        said = changed ? "changed and sealed on this computer" : RulesChangeReply.NotChanged(said);
+        said = changed ? done : RulesChangeReply.NotChanged(said);
         var recorded = _recorder.Recorded(RequestRecords.AccessChange(
             AuditClient.Of(actor, surface, CoreInfo.Version, null),
             agent,
@@ -2405,7 +2425,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             string.Empty,
             answered.Problem is null ? AuditDecision.Granted : AuditDecision.Denied,
             answered.Problem is null ? AuditMethod.RulesChanged : AuditMethod.Failed,
-            (answered.IsTheirs ? "the person said this is still their tool" : "the person said this isn't their tool, so what it was allowed ended") + (answered.Problem is { } problem ? $", which was not kept: {problem}" : string.Empty),
+            (answered.IsTheirs ? RequestRecords.IsStillTheirs : RequestRecords.IsNotTheirs) + (answered.Problem is { } problem ? $", which was not kept: {problem}" : string.Empty),
             Live()?.Id,
             _vault.Key));
 
