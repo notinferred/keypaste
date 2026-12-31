@@ -784,6 +784,31 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Equal(_run, Read().Agents[0].Run);
     }
 
+    /// <summary>An Always allow answered on a run's card once another run was allowed something meanwhile is not kept, since it would end what that one has.</summary>
+    [Fact]
+    public async Task Always_allow_answered_late_leaves_what_another_run_was_allowed()
+    {
+        Set(rules => Shown(rules with { Agents = [new KnownAgent(_agent) { Confirmed = AgentConfirmation.Yes }] }));
+        (_channel.Answer, _channel.Hold) = (ApprovalAnswer.AlwaysAllowed, true);
+        List<string> notKept = [];
+        _server.Authority.AlwaysAllowNotKept += (_, why) => notKept.Add(why);
+        var late = await AttachAsync(_otherRun, null, _agent);
+        var asked = ReadOnAsync(late, "work/GitHub", _agent).AsTask();
+        await _channel.Waiting.WaitAsync(TimeSpan.FromSeconds(10), Token);
+        Assert.True(_channel.Questions[^1].CanKeep);
+
+        _server.Authority.Disconnected(late.Connection);
+        await AttachAsync(_run, null, _agent);
+        AllowInTheApp(AccessActions.Save);
+        var held = Read();
+        _channel.Release();
+        await asked;
+
+        Assert.Equal(_run, held.Agents[0].Run);
+        Assert.Equal(held, Read());
+        Assert.Single(notKept);
+    }
+
     /// <summary>A maker verified once in a run is remembered for it, so a tool that updates its own file while open is not another, and one that never was is.</summary>
     [Fact]
     public async Task A_tool_that_updates_its_own_file_while_open_is_the_same()

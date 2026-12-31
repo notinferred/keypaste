@@ -58,7 +58,7 @@ public sealed class UnnamedProgramTests : IDisposable
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
-    /// <summary>What isn't there, what it can't see, what is set to Never and what the person refuses give one reply, and only the last asks them; an item they allow is given that one time.</summary>
+    /// <summary>What isn't there, what it can't see, what is set to Never, what the person refuses, what they refused a moment ago and what they don't answer give one reply, and only what they can answer asks them; an item they allow is given that one time.</summary>
     [Theory]
     [MemberData(nameof(EachWay))]
     public async Task One_card_for_what_it_names_and_one_reply_for_the_rest(Program program, string way)
@@ -90,11 +90,19 @@ public sealed class UnnamedProgramTests : IDisposable
             return;
         }
 
+        Assert.Equal(expected, TextOf(await CallAsync(client, owner, way, "shown")));
+        Assert.Equal(1, owner.Cards);
+
+        owner.Clock.Advance(TimeSpan.FromMinutes(2));
+        owner.Answer = ApprovalAnswer.TimedOut;
+        Assert.Equal(expected, TextOf(await CallAsync(client, owner, way, "shown")));
+        Assert.Equal(2, owner.Cards);
+
         owner.Clock.Advance(TimeSpan.FromMinutes(2));
         owner.Answer = ApprovalAnswer.ApprovedOnce;
         var allowed = await CallAsync(client, owner, way, "shown");
         Assert.False(allowed.IsError, TextOf(allowed));
-        Assert.Equal((2, way.StartsWith("ask", StringComparison.Ordinal)), (owner.Cards, TextOf(allowed).Contains(_secret, StringComparison.Ordinal)));
+        Assert.Equal((3, way.StartsWith("ask", StringComparison.Ordinal)), (owner.Cards, TextOf(allowed).Contains(_secret, StringComparison.Ordinal)));
     }
 
     /// <summary>A run of a whole environment that went without a key says so to a program that is told no names, and doesn't name the key.</summary>
