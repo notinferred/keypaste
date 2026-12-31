@@ -92,7 +92,7 @@ The [desktop guide](desktop.md) describes what the person sees.
 
 | MCP tool | Class in `Mcp/Tools/` | Does |
 |---|---|---|
-| `find` | `FindTool` | A project's keys, a search or an overview of what the bridge exposes, never a value |
+| `find` | `FindTool` | A project's keys, a search or an overview of projects, never a value; what is outside projects is found only by a word or website |
 | `ask` | `AskTool` | Asks for one or several values, or for one the person types |
 | `save` | `SaveTool` | Asks to save a value the person enters, or one the agent holds |
 | `change` | `ChangeTool` | Asks to trash, expire or delete an item, or marks it `needs-update` |
@@ -210,7 +210,8 @@ Paths here start in `src/Keypaste.Core/` unless they name a [project](#projects)
 | A stage recorded as production stays so through a rename until the person removes that setting. A rename before this computer first reads the stage leaves only the new name to go by. | `AccessSentences.Stages`, `LinkedAccess.WithProduction` |
 | Converting rules by category to sentences | `Upgrades/AccessConversion.cs`, `Upgrades/EarlierRules.cs` |
 | A request, its card, what Always allow would keep and what Activity says | `Agents/AgentAsk.cs`, `Agents/AskWords.cs`, `Agents/AgentYes.cs`, `Agents/YesWords.cs` |
-| The rows of an agent's page and the tool whose run an answer ends with | `Access/AgentAccessPage.cs`, `Access/AccessRows.cs`, `Access/AccessRow.cs`, `Agents/AccessRowWords.cs` |
+| What an agent may find, switch by switch, and what a change there writes | `Access/AgentScopePage.cs`, `Access/ScopeKind.cs`, `Access/SeenChoice.cs` |
+| The rows that say what an agent gets, and what a change of one writes and leaves | `Access/AgentAccessTree.cs`, `Agents/AccessRowWords.cs` |
 | What a newly connected agent would gain and the sentences that keep it to asking | `Access/ConnectingAccess.cs` |
 | Where keypaste keeps a machine's state (`KEYPASTE_HOME`, each file's name and path) and the one name every process gives a vault, from which its pipes are named (`VaultIdentity.cs`), and a path as every front end writes it, the home folder as `~` (`HomeFolder.cs`) | `Home/` |
 | Audit log, the tool names its lines carry (`AuditTools.cs`), what the items and projects its lines hold by ID are called now (`AuditNames.cs`), and every write under `~/.keypaste` | `Audit/`, `Ownership/AuditSigning.cs`, `HomeFiles.cs` |

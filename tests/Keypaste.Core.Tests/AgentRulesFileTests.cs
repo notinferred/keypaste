@@ -21,8 +21,7 @@ public sealed class AgentRulesFileTests : IDisposable
 
         Assert.Equal(AgentRules.Defaults, rules);
         Assert.Empty(rules.Agents);
-        Assert.All([FieldType.Text, FieldType.Url, FieldType.Secret, FieldType.Note, FieldType.File], type => Assert.Equal(AccessRule.Block, rules.Answers(type)));
-        rules = rules with { Sentences = rules.Sentences.Reading() };
+        Assert.Empty(rules.Sentences.Reading);
         Assert.All([FieldType.Text, FieldType.Url, FieldType.Secret, FieldType.Note, FieldType.File], type => Assert.Equal(AccessRule.Ask, rules.Answers(type)));
         Assert.All([FieldType.PrivateKey, FieldType.Passkey], type => Assert.Equal(AccessRule.Block, rules.Answers(type)));
     }

@@ -122,7 +122,8 @@ public sealed class AgentConnectionsTests : IDisposable
         Assert.Empty(connections.Without(earlier).Agents);
     }
 
-    private void Connect(Vault vault) => Change(vault, rules => rules.Connecting(_agent, _other)
+    private void Connect(Vault vault) => Change(vault, rules => (rules with { Sentences = rules.Sentences with { Reading = [new ReadingSentence("one", Who.Agent(_agent), IsOn: true), new ReadingSentence("other", Who.Agent(_other), IsOn: true)] } })
+        .Connecting(_agent, _other)
         .Letting(FieldType.Secret, _agent)
         .Letting(FieldType.Secret, _other)
         .Saying(FieldType.Note, AccessRule.Block, _agent));
