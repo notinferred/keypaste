@@ -70,7 +70,9 @@ internal sealed partial class ProjectTableViewModel
         }
 
         EditChanged?.Invoke(this, EventArgs.Empty);
-        OnPropertyChanged(string.Empty);
+
+        // Alone: every count over the keys is as it was until something is typed, which tells of itself.
+        OnPropertyChanged(nameof(AsksForAKey));
     }
 
     // What is typed next goes to the cell that is shown.
