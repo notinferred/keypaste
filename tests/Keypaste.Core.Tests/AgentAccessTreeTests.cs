@@ -206,6 +206,30 @@ public sealed class AgentAccessTreeTests : IDisposable
         Assert.Equal((false, AccessRule.Allow), (Scope(_claude).IsOwn, Get(_claude, "Northwind")));
     }
 
+    /// <summary>Reading values set for one agent leaves what it finds, and what all agents may do, as they were, and goes back alone.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Reading_values_set_for_one_agent_gives_it_no_scope_of_its_own(bool isOn)
+    {
+        Turn(Who.AllAgents, ScopeKind.Everything, isOn: true);
+        Turn(Who.AllAgents, ScopeKind.ReadValues, isOn: !isOn);
+        Allow(Who.AllAgents, AccessNodeKind.Everything);
+
+        Turn(_claude, ScopeKind.ReadValues, isOn);
+        Assert.Equal((false, true, isOn, !isOn), (Scope(_claude).IsOwn, Scope(_claude).IsReadingOwn, _vault.Current.Reads(_claude).IsOn, _vault.Current.Reads(_codex).IsOn));
+        Assert.Equal((AccessRule.Allow, AccessRule.Allow), (Get(_claude, "Northwind"), Get(_claude, "STRIPE_KEY")));
+
+        // A scope of its own set, and dropped, leaves reading as it was too.
+        Turn(_claude, ScopeKind.Notes, isOn: false);
+        Assert.Equal((true, isOn), (Scope(_claude).IsOwn, _vault.Current.Reads(_claude).IsOn));
+        _vault.Keep(Scope(_claude).FollowAll()(_vault.Current));
+        Assert.Equal((false, true, isOn), (Scope(_claude).IsOwn, Scope(_claude).IsReadingOwn, _vault.Current.Reads(_claude).IsOn));
+
+        _vault.Keep(Scope(_claude).FollowAllReading()(_vault.Current));
+        Assert.Equal((false, !isOn), (Scope(_claude).IsReadingOwn, _vault.Current.Reads(_claude).IsOn));
+    }
+
     /// <summary>Everything goes unasked for one agent, and the ask all agents have for production holds until it is replaced, for that agent alone.</summary>
     [Fact]
     public void An_ask_all_agents_have_holds_until_it_is_replaced_for_one()

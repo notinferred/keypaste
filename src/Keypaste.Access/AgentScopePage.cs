@@ -33,7 +33,8 @@ public sealed record ScopePick(string Id, string? Name, bool IsFolder)
 /// <summary>
 /// What one agent, or all of them, can find, as the person switches it. Each change is made of the sentences that hold when it is saved, and
 /// gives back the very sentences it was given where nothing can be written. A change on the page of an agent that follows all agents gives it a
-/// scope of its own, which starts as what it could find until then and from there on no longer follows theirs.
+/// scope of its own, which starts as what it could find until then and from there on no longer follows theirs. Reading values is a switch of its
+/// own: setting it leaves what the agent can find, and what all agents may do, as they were.
 /// </summary>
 /// <param name="reader">What decides.</param>
 /// <param name="who">Whose page it is: one agent, or all agents.</param>
@@ -48,6 +49,9 @@ public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents 
 
     /// <summary>Whether the agent has a scope of its own. All agents always do.</summary>
     public bool IsOwn => who.Kind != AskerKind.Agent || reader.Current.HasOwnScope(who);
+
+    /// <summary>Whether reading values is set for the agent alone. All agents' always is.</summary>
+    public bool IsReadingOwn => who.Kind != AskerKind.Agent || reader.Current.HasOwnReading(who);
 
     /// <summary>Every switch, in the order it is shown, <see cref="ScopeKind.ReadValues"/> last.</summary>
     public IReadOnlyList<ScopeSwitch> Switches
@@ -103,7 +107,7 @@ public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents 
     /// <returns>The change.</returns>
     public Func<LinkedAccess, AccessSentences> Turn(ScopeKind kind, bool isOn) => kind switch
     {
-        ScopeKind.ReadValues => access => Kept(access, Seen(access), isOn),
+        ScopeKind.ReadValues => access => Reading(access, who == Who.AllAgents && !isOn ? null : isOn),
         ScopeKind.Everything => Changed(seen => isOn ? seen with { Kind = SeenKind.All, AllProjects = true, Projects = _none, Outside = OutsideKinds.All.ToHashSet() }
             : seen with { Kind = SeenKind.Picked, AllProjects = false, Projects = _none, Outside = new HashSet<OutsideKind>() }),
         ScopeKind.Projects => Choose(isOn ? null : []),
@@ -142,7 +146,11 @@ public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents 
     /// <summary>The sentences once the agent has no scope of its own and finds what all agents do. What went unasked for it alone and all agents don't find asks from then on.</summary>
     /// <returns>The change.</returns>
     public Func<LinkedAccess, AccessSentences> FollowAll() => access => access.MayBe.Count > 0 || !access.HasOwnScope(who) ? access.Sentences
-        : SeenChoice.Narrowing(reader.Read(SeenChoice.Without(access, who) with { Reading = [.. access.Sentences.Reading.Where(sentence => sentence.Who != who)] }), who);
+        : SeenChoice.Narrowing(reader.Read(SeenChoice.Without(access, who)), who);
+
+    /// <summary>The sentences once reading values is no longer set for the agent alone and goes by all agents'. What it can find stays.</summary>
+    /// <returns>The change.</returns>
+    public Func<LinkedAccess, AccessSentences> FollowAllReading() => access => access.HasOwnReading(who) ? Reading(access, null) : access.Sentences;
 
     private static readonly IReadOnlySet<string> _none = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -151,19 +159,11 @@ public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents 
     // Everything stays everything, with what was picked beside it.
     private static SeenChoice Picked(SeenChoice seen) => seen.Kind == SeenKind.All ? seen : seen with { Kind = SeenKind.Picked };
 
-    private Func<LinkedAccess, AccessSentences> Changed(Func<SeenChoice, SeenChoice> change) => access => Kept(access, change(Seen(access)), access.Reads(who).IsOn);
+    private Func<LinkedAccess, AccessSentences> Changed(Func<SeenChoice, SeenChoice> change) => access => access.MayBe.Count > 0 ? access.Sentences : change(Seen(access)).Keep(access, who, reader.Places, reader.Read);
 
-    // An agent's own scope says all of it, so nothing it finds or reads later comes from all agents'.
-    private AccessSentences Kept(LinkedAccess access, SeenChoice seen, bool isReading)
-    {
-        if (access.MayBe.Count > 0)
-        {
-            return access.Sentences;
-        }
-
-        var kept = seen.Keep(access, who, reader.Places, reader.Read);
-        return kept with { Reading = [.. kept.Reading.Where(sentence => sentence.Who != who), .. who == Who.AllAgents && !isReading ? [] : new[] { new ReadingSentence(AccessStatement.NewId(), who, isReading) }] };
-    }
+    // Null says nothing of it, which is off for all agents and all agents' setting for one.
+    private AccessSentences Reading(LinkedAccess access, bool? isOn) => access.MayBe.Count > 0 ? access.Sentences
+        : access.Sentences with { Reading = [.. access.Sentences.Reading.Where(sentence => sentence.Who != who), .. isOn is { } said ? new[] { new ReadingSentence(AccessStatement.NewId(), who, said) } : []] };
 
     // How many items a kind has, and how many of them it lets the agent find.
     private ScopeSwitch Switch(OutsideKind kind, bool isOn)

@@ -175,7 +175,7 @@ public sealed class AgentAccessTree(IAccessReader reader, Who who, VaultContents
     public bool HasOwnTogether => reader.Current.Sentences.Together.Any(sentence => sentence.Who == who);
 
     /// <summary>How many things are set for this agent alone.</summary>
-    public int OwnCount => Spoken(Every).Where(said => said.Who == who).DistinctBy(said => (RowOf(said), said.Actions)).Count() + (reader.Current.HasOwnScope(who) ? 1 : 0) + (HasOwnTogether ? 1 : 0);
+    public int OwnCount => Spoken(Every).Where(said => said.Who == who).DistinctBy(said => (RowOf(said), said.Actions)).Count() + (reader.Current.HasOwnScope(who) ? 1 : 0) + (reader.Current.HasOwnReading(who) ? 1 : 0) + (HasOwnTogether ? 1 : 0);
 
     /// <summary>
     /// The rows that always show: everything, all projects, production, each project, each kind the agent can find something of, private keys

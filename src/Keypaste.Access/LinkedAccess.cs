@@ -430,7 +430,7 @@ public sealed class LinkedAccess : IAccessReader
 
     private static Case CaseOf(AccessRequest request, JudgedItem judged) => new(request, request.Kind, judged, DateTimeOffset.MinValue, IsShown: true);
 
-    /// <summary>Whether values may be put into a conversation of an asker's: by the setting of its own scope where it has one, or else all agents'; they may not where nothing is said.</summary>
+    /// <summary>Whether values may be put into a conversation of an asker's: by its own setting where it has one, or else all agents'; they may not where nothing is said.</summary>
     /// <param name="who">The agent, or terminals, for which there is no such setting.</param>
     /// <returns>Whether they may, and the deciding sentence's ID.</returns>
     public (bool IsOn, string? By) Reads(Who who)
@@ -443,21 +443,27 @@ public sealed class LinkedAccess : IAccessReader
         }
 
         var said = Sentences.Reading.Where(sentence => sentence.Who == who).ToList();
-        said = said.Count == 0 && !HasOwnSight(who) ? [.. Sentences.Reading.Where(sentence => sentence.Who == Who.AllAgents)] : said;
+        said = said.Count == 0 ? [.. Sentences.Reading.Where(sentence => sentence.Who == Who.AllAgents)] : said;
         return (said.Count > 0 && said.TrueForAll(sentence => sentence.IsOn), said.OrderBy(sentence => sentence.IsOn).ThenBy(sentence => sentence.Id, StringComparer.Ordinal).FirstOrDefault()?.Id);
     }
 
-    /// <summary>Whether an agent has a scope of its own, which takes the place of all agents' whole.</summary>
+    /// <summary>Whether an agent has a scope of its own, which takes the place of all agents' whole. Whether it reads values is no part of it.</summary>
     /// <param name="who">The agent.</param>
     /// <returns>Whether it does.</returns>
     public bool HasOwnScope(Who who)
     {
         ArgumentNullException.ThrowIfNull(who);
-        return HasOwnSight(who) || (who.Kind == AskerKind.Agent && Sentences.Reading.Any(sentence => sentence.Who == who));
+        return _seen.Any(placed => IsScopeOf(placed, who));
     }
 
-    /// <summary>Whether what an agent sees is set for it alone, which a scope that only says whether it reads values leaves to all agents'.</summary>
-    internal bool HasOwnSight(Who who) => _seen.Any(placed => IsScopeOf(placed, who));
+    /// <summary>Whether reading values into its conversation is set for an agent alone.</summary>
+    /// <param name="who">The agent.</param>
+    /// <returns>Whether it is.</returns>
+    public bool HasOwnReading(Who who)
+    {
+        ArgumentNullException.ThrowIfNull(who);
+        return who.Kind == AskerKind.Agent && Sentences.Reading.Any(sentence => sentence.Who == who);
+    }
 
     /// <summary>The live items with a UUID: one, unless another app copied an item with its UUID.</summary>
     internal IReadOnlyList<MappedItem> Find(string item) => _map.Find(item);
@@ -548,7 +554,7 @@ public sealed class LinkedAccess : IAccessReader
         // None names a kind, and any kind that must be named would hide what is shown.
         asked = asked with { Kind = new RuledType(FieldType.Text) };
         var who = asked.Request.Who;
-        var scope = HasOwnSight(who) ? [.. _seen.Where(placed => IsScopeOf(placed, who) || placed.Answer == AccessRule.Block)] : _seen;
+        var scope = HasOwnScope(who) ? [.. _seen.Where(placed => IsScopeOf(placed, who) || placed.Answer == AccessRule.Block)] : _seen;
         return UnlessLost(scope, Weighed(scope, asked, AccessActions.None) ?? new AccessDecision(AccessRule.Ask, null), asked, AccessActions.None, YesesOn(scope, asked, AccessActions.None));
     }
 

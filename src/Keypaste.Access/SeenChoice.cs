@@ -45,7 +45,7 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
     {
         ArgumentNullException.ThrowIfNull(access);
 
-        return access.HasOwnSight(who) ? OfOwn(Own(access, who)) : Of(Own(access, Who.AllAgents));
+        return access.HasOwnScope(who) ? OfOwn(Own(access, who)) : Of(Own(access, Who.AllAgents));
     }
 
     /// <summary>What sentences about what is seen show together, for one asker.</summary>

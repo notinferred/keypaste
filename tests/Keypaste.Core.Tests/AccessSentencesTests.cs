@@ -343,7 +343,7 @@ public sealed class AccessSentencesTests
         Assert.Equal((true, "all"), Said([all]).Reads(_claude));
         Assert.Equal((false, "mine"), Said([all, mine]).Reads(_claude));
         Assert.Equal((true, "all"), Said([all, mine]).Reads(_codex));
-        Assert.False(Said([all], new SightSentence("own", _claude, AccessPlace.Everywhere, Sight.Shown)).Reads(_claude).IsOn);
+        Assert.True(Said([all], new SightSentence("own", _claude, AccessPlace.Everywhere, Sight.Shown)).Reads(_claude).IsOn);
         Assert.True(Said([]).Reads(Who.Terminals).IsOn);
     }
 
