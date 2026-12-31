@@ -81,6 +81,7 @@ public static class VaultUpgrade
     /// <param name="vault">A vault opened under its claim, before anything else reads or edits it.</param>
     /// <returns>What a person is told about, or null when the format was current and no earlier shape was found, or the file is read-only.</returns>
     /// <remarks>A read-only file is left as it is and the vault is answered from the conversion in memory (<see cref="ConvertInMemory"/>).</remarks>
+    /// <exception cref="VaultUpgradeException">The conversion failed unexpectedly and nothing was saved.</exception>
     /// <exception cref="VaultException">The save failed, such as for a file another program changed; the caller must not use the vault as converted.</exception>
     public static VaultUpgradeReport? Run(Vault vault)
     {
@@ -92,7 +93,7 @@ public static class VaultUpgrade
             return null;
         }
 
-        var changes = vault.ConvertToCurrentFormat();
+        var changes = Convert(vault);
 
         if (!changes.Changed)
         {
@@ -113,7 +114,7 @@ public static class VaultUpgrade
     /// <param name="vault">A vault just opened, before anything else reads it.</param>
     internal static void CheckInMemory(Vault vault)
     {
-        if (vault.WasUpgraded() && !MustConvert(vault) && vault.ConvertToCurrentFormat().Changed)
+        if (vault.WasUpgraded() && !MustConvert(vault) && Convert(vault).Changed)
         {
             vault.KeepConversionInMemory(asksFirst: false);
         }
@@ -130,10 +131,56 @@ public static class VaultUpgrade
 
         var asksFirst = AsksFirst(vault);
 
-        if (vault.ConvertToCurrentFormat().Changed)
+        if (Convert(vault).Changed)
         {
             vault.KeepConversionInMemory(asksFirst);
         }
+    }
+
+    private static VaultShapeChanges Convert(Vault vault)
+    {
+        try
+        {
+            return vault.ConvertToCurrentFormat();
+        }
+        catch (Exception ex) when (ex is not VaultException)
+        {
+            throw new VaultUpgradeException(ex);
+        }
+    }
+}
+
+/// <summary>Raised when converting a vault failed in a way keypaste doesn't expect, before anything was saved, so the caller must not use the vault it opened.</summary>
+public sealed class VaultUpgradeException : VaultException
+{
+    private const string _text = "keypaste couldn't upgrade this vault because of an unexpected error, so nothing was changed and the vault was not opened.";
+
+    /// <summary>Creates the exception.</summary>
+    public VaultUpgradeException()
+        : base(_text)
+    {
+    }
+
+    /// <summary>Creates the exception with a message.</summary>
+    /// <param name="message">A description of the failure.</param>
+    public VaultUpgradeException(string message)
+        : base(message)
+    {
+    }
+
+    /// <summary>Creates the exception with a message and cause.</summary>
+    /// <param name="message">A description of the failure.</param>
+    /// <param name="innerException">The underlying failure.</param>
+    public VaultUpgradeException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+
+    /// <summary>Creates the exception for what stopped the conversion, naming its type and where it was thrown but not its message, which can hold what the vault holds.</summary>
+    /// <param name="cause">What the conversion threw.</param>
+    internal VaultUpgradeException(Exception cause)
+        : base($"{_text} The error is {cause.GetType().Name}{cause.StackTrace?.Split('\n')[0].TrimEnd().Split(" in ")[0].Replace("   at ", " at ", StringComparison.Ordinal)}.", cause)
+    {
     }
 }
 

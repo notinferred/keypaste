@@ -12,6 +12,9 @@ internal static class CrashSites
     /// <summary>Touch ID failed in a way it does not report as an outcome.</summary>
     internal const string TouchIdSite = "TouchId.Keychain";
 
+    /// <summary>A vault's upgrade failed in a way it does not raise as a refusal, so the vault was not opened.</summary>
+    internal const string UpgradeSite = "VaultUpgrade.Run";
+
     /// <summary>The owner refused a request as one that could not be completed.</summary>
     internal const string OwnerSite = "SessionAuthority.Decided";
 }

@@ -39,10 +39,21 @@ internal static class HomeItems
         return Unnumbered(title) is var bare && bare.EndsWith(_retired, StringComparison.Ordinal) && IsHomeTitle(bare[..^_retired.Length]);
     }
 
-    /// <summary>Whether a field of a home item was one of its project's variables: any name a shell can export, as those releases read it.</summary>
+    /// <summary>
+    /// Whether a field of a home item was one of its project's variables: any name a shell can export, except the
+    /// item's own fields (<see cref="IsItemsOwn"/>), as those releases read it.
+    /// </summary>
     /// <param name="name">The field's name.</param>
     /// <returns>True for a variable.</returns>
-    internal static bool IsVariable(string name) => EnvConvention.IsAnyVariableName(name);
+    internal static bool IsVariable(string name) => EnvConvention.IsAnyVariableName(name) && !IsItemsOwn(name);
+
+    /// <summary>
+    /// Whether a name is one of the five fields every item has, which stay with it. <c>URL</c>, its web address, is the one spelled like a
+    /// variable; a field spelled otherwise, such as <c>PASSWORD</c>, is another field and can be one.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>True for a standard field, spelled exactly as KeePass spells it.</returns>
+    internal static bool IsItemsOwn(string name) => FieldNameRules.Standard.Contains(name, StringComparer.Ordinal);
 
     private static string Unnumbered(string title) =>
         title is [.., ')'] && title.LastIndexOf(" (", StringComparison.Ordinal) is var open and > 0

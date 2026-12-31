@@ -49,7 +49,7 @@ internal enum UnlockOutcome
     /// <summary>A newer keypaste wrote the vault in a format this build can't read, so it was not opened.</summary>
     NewerFormat = 10,
 
-    /// <summary>The vault needed its one-time upgrade to the current format and the upgrade couldn't be saved, so it was not opened.</summary>
+    /// <summary>The vault needed its one-time upgrade to the current format and the upgrade failed or couldn't be saved, so it was not opened.</summary>
     UpgradeFailed = 11,
 
     /// <summary>The vault needs its one-time upgrade, which the person was not yet asked about, so it was not opened.</summary>

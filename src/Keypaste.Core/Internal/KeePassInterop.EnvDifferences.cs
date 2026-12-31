@@ -900,10 +900,12 @@ internal sealed partial class KeePassInterop
             _known.Of(name).Where(fact => print(fact.Print))
                 .Select(fact => long.TryParse(fact.Seen, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long time) ? time : (long?)null).OfType<long>();
 
-        /// <summary>Adds one record's lines; one no keypaste of this version writes is passed over.</summary>
+        /// <summary>Adds one record's lines; one no keypaste of this version writes is passed over, such as one naming an item's web address, which 1.1.0 to 1.1.2 took for a variable.</summary>
         internal void Add(string record, string lines)
         {
-            foreach (string[] line in lines.Split('\n').Select(line => line.Split(' ')))
+            List<string[]> words = [.. lines.Split('\n').Select(line => line.Split(' ')).Where(line => line is not [_, var name, ..] || !HomeItems.IsItemsOwn(name))];
+
+            foreach (string[] line in words)
             {
                 switch (line)
                 {
@@ -937,7 +939,6 @@ internal sealed partial class KeePassInterop
                 }
             }
 
-            List<string[]> words = [.. lines.Split('\n').Select(line => line.Split(' '))];
             HashSet<(string, string)> decided = [.. words.Where(line => line is ["answered", _, _]).Select(line => (line[1], line[2]))];
             List<(string Name, string Print, string Seen)> read = [.. words.Where(line => line is ["read", _, _, ..]).SelectMany(line => line.Skip(3).Select(at => (line[1], line[2], at)))];
             _decided.UnionWith(read.Where(fact => decided.Contains((fact.Name, fact.Print))));
@@ -1034,7 +1035,7 @@ internal sealed partial class KeePassInterop
 
     private List<EnvFinding> ReadEnvFindings() =>
     [
-        .. EnvRecords().Where(record => record.Entry.Strings.Exists(_envName)).Select(record => new EnvFinding(
+        .. EnvRecords().Where(record => record.Entry.Strings.Exists(_envName) && !HomeItems.IsItemsOwn(ReadField(record.Entry, _envName))).Select(record => new EnvFinding(
             record.Entry,
             record.Home,
             ReadField(record.Entry, _envName),

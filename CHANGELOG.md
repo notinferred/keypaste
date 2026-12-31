@@ -15,6 +15,7 @@
 - When a vault locks, the search filter drops that vault's folder and field names.
 - The app icon has more room around its symbol again.
 - A failed copy no longer counts as a use, or returns you to another app, when a different copy succeeds.
+- **A vault that would not open.** Two copies upgraded on different computers and then merged could make keypaste quit each time you unlocked the vault. It opens again, with every value.
 - **Opening an older vault.** Its one-time upgrade no longer takes close to a minute when projects hold thousands of variables.
 
 Restart your AI tools after updating.

@@ -142,6 +142,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <summary>The way to the internet a terminal's share takes through this session: the app's own, or one that reads this home's settings.</summary>
     internal InternetAccess Internet { get; init; }
 
+    /// <summary>Keeps a report of an unexpected failure in a vault's upgrade, at <see cref="CrashSites.UpgradeSite"/>, or null.</summary>
+    internal Action<Exception, string>? Unexpected { get; init; }
+
     /// <summary>What vaults are created with and called weak against.</summary>
     internal KeyDerivationPolicy KeyDerivation { get; }
 
@@ -1731,7 +1734,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     /// <summary>
     /// Upgrades a vault just opened, before anything reads it, or leaves it locked: unasked before its first upgrade when
-    /// <paramref name="asksBeforeUpgrade"/>, or when the upgrade can't be saved. Null when it may be adopted.
+    /// <paramref name="asksBeforeUpgrade"/>, or when the upgrade fails or can't be saved. Null when it may be adopted.
     /// </summary>
     /// <remarks>One refused after a lock arrived since <paramref name="locks"/> was read is refused for the lock, so the form asks nothing after it.</remarks>
     private UnlockOutcome? UpgradeFirst(Vault opened, VaultClaim claim, HardwareKey? hardwareKey, bool asksBeforeUpgrade, long locks, out Core.Upgrades.VaultUpgradeReport? upgraded)
@@ -1739,25 +1742,31 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         upgraded = null;
         UnlockOutcome? refused = null;
 
-        // The first upgrade of a vault is the person's to start: the unlock form asks, and opens it again once they say Upgrade now. A
-        // read-only file is not upgraded, so nothing is asked and it opens to read.
-        if (asksBeforeUpgrade && opened.WriteBlock is null && Core.Upgrades.VaultUpgrade.AsksFirst(opened))
+        try
         {
-            refused = UnlockOutcome.NeedsUpgrade;
-        }
-        else
-        {
-            try
+            // The first upgrade of a vault is the person's to start: the unlock form asks, and opens it again once they say Upgrade now. A
+            // read-only file is not upgraded, so nothing is asked and it opens to read.
+            if (asksBeforeUpgrade && opened.WriteBlock is null && Core.Upgrades.VaultUpgrade.AsksFirst(opened))
+            {
+                refused = UnlockOutcome.NeedsUpgrade;
+            }
+            else
             {
                 upgraded = Core.Upgrades.VaultUpgrade.Run(opened);
             }
-            catch (VaultChangedOnDiskException)
+        }
+        catch (VaultChangedOnDiskException)
+        {
+            refused = UnlockOutcome.UpgradeFileChanged;
+        }
+        catch (Exception ex)
+        {
+            refused = UnlockOutcome.UpgradeFailed;
+
+            // A file that can't be written is no fault of keypaste's.
+            if (ex is not (VaultException or IOException or UnauthorizedAccessException) || ex is Core.Upgrades.VaultUpgradeException)
             {
-                refused = UnlockOutcome.UpgradeFileChanged;
-            }
-            catch (VaultException)
-            {
-                refused = UnlockOutcome.UpgradeFailed;
+                Unexpected?.Invoke(ex.InnerException ?? ex, CrashSites.UpgradeSite);
             }
         }
 
