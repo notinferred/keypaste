@@ -50,6 +50,18 @@ public sealed class CertificateItemTests : IDisposable
     }
 
     [Fact]
+    public void A_field_that_was_a_reference_and_now_holds_a_certificate_makes_the_item_its_own()
+    {
+        var name = new EntryName(string.Empty, "tls");
+        using var vault = ClaimedVault.Create(Path.Combine(_directory, "vault.kdbx"), _master);
+        vault.AddEntry(new VaultEntry { Title = "tls" });
+        Assert.True(vault.SetFields(name, [new FieldWrite("Certificate", Certificate(_expires), Type: FieldType.Reference)]));
+
+        Assert.NotNull(vault.ReadCertificateItem(name));
+        Assert.Single(vault.ReadCertificateItems());
+    }
+
+    [Fact]
     public void An_items_own_one_time_code_makes_it_more_than_a_certificate()
     {
         var name = new EntryName(string.Empty, "tls");
