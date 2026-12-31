@@ -36,7 +36,7 @@ internal static class ToolText
         """;
 
     internal const string FindDescription = """
-        Finds keys and items, never their values. Give project for its keys and which have a value, text for a host, item or key, or nothing for an overview of projects. Logins and other items outside projects come only for a word or website: search for one. A project key's id is kp://project/environment/KEY; an item's field is k2_…#password.
+        Finds keys and items, never values. Give project for its keys and which have a value, text for a host, item or key, or nothing for projects. Logins need text. A key's id is kp://project/environment/KEY; an item's field is k2_…#password.
         """;
 
     internal const string RunDescription = """
