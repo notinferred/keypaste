@@ -31,7 +31,8 @@ internal sealed class AnswerMenu(AgentAccessTree tree, AllowTerms allow, DateTim
     /// <param name="goesUnset">Whether the row is there only because something is said of it.</param>
     internal IReadOnlyList<AgentSettingChoice> Of(AccessNode row, bool goesUnset)
     {
-        var changes = _answers.ToDictionary(answer => answer, answer => tree.Change(row, answer, answer == AccessRule.Allow ? EndOf(row) : null));
+        // What a Never leaves is what an Ask does, but for the agents that keep another answer, which only the page of all agents names.
+        var changes = _answers.Where(answer => answer != AccessRule.Block || agent is null).ToDictionary(answer => answer, answer => tree.Change(row, answer, answer == AccessRule.Allow ? EndOf(row) : null));
         return
         [
             AgentSettingChoice.Says(UseText.Covers(row, tree.Covers(row), agent, Maker), Strings.ProdIncluded),
@@ -98,7 +99,7 @@ internal sealed class AnswerMenu(AgentAccessTree tree, AllowTerms allow, DateTim
             yield return Stays(Strings.StaysOnNever, free.Nevers);
         }
 
-        if (changes[AccessRule.Ask].Allows.Concat(changes[AccessRule.Block].Allows).DistinctBy(left => Word.Join(left.Name), StringComparer.Ordinal).ToList() is { Count: > 0 } allows)
+        if (changes[AccessRule.Ask].Allows is { Count: > 0 } allows)
         {
             yield return AgentSettingChoice.Rule;
             yield return Stays(Strings.StaysOnWithoutAsking, allows);

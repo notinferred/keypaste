@@ -221,7 +221,6 @@ public sealed class AgentScreensExport
                 sample,
                 on =>
                 {
-                    on.Screen.Tabs.Chosen = AgentTab.Access;
                     on.Screen.ShowsDetail = on.Screen.HasPage;
                     arrange(on);
                 },
@@ -343,117 +342,121 @@ public sealed class AgentScreensExport
     });
 
     /// <summary>An agent's two pages in each state, at the drawings' size, in the smallest window and with long names.</summary>
-    [Fact]
-    public Task The_agents_pages_are_drawn_to_files() => Draws(() =>
+    [Theory]
+    [InlineData("1280", 1280, 800)]
+    [InlineData("smallest", 720, 520)]
+    public Task The_agents_pages_are_drawn_to_files(string size, int width, int height) => Draws(() =>
     {
-        foreach (var (size, width, height) in new[] { ("1280", 1280, 800), ("smallest", 720, 520) })
+        Scope("scope", Claude(), _ => { });
+        Scope("scope-projects", Claude(), on => on.Screen.Page!.Scope.Kinds[0].OpenCommand.Execute(null));
+        Scope("scope-projects-some", Claude().Scope(_claude, page => page.Choose([.. page.Projects.Take(2).Select(project => project.Id)])), on => on.Screen.Page!.Scope.Kinds[0].OpenCommand.Execute(null));
+        Scope("scope-all-on", Claude().Scope(_claude, Everything).Scope(_claude, page => page.Turn(ScopeKind.ReadValues, isOn: true)), _ => { });
+        Scope("scope-picked", Picked(), on => on.ScrollTo(260));
+        Scope("scope-long", Long(), on =>
         {
-            Scope("scope", Claude(), _ => { });
-            Scope("scope-projects", Claude(), on => on.Screen.Page!.Scope.Kinds[0].OpenCommand.Execute(null));
-            Scope("scope-projects-some", Claude().Scope(_claude, page => page.Choose([.. page.Projects.Take(2).Select(project => project.Id)])), on => on.Screen.Page!.Scope.Kinds[0].OpenCommand.Execute(null));
-            Scope("scope-all-on", Claude().Scope(_claude, Everything).Scope(_claude, page => page.Turn(ScopeKind.ReadValues, isOn: true)), _ => { });
-            Scope("scope-picked", Picked(), on => on.ScrollTo(260));
-            Scope("scope-long", Long(), on =>
-            {
-                on.Screen.Page!.Scope.Kinds[0].OpenCommand.Execute(null);
-                on.ScrollTo(260);
-            });
-            Scope("scope-add", Claude(), on => on.Screen.Page!.Scope.AddPickCommand.Execute(null));
-            Scope("scope-follows", Three(), on => on.Screen.OpenAgent("cursor"));
-            Scope("scope-override", Three().Scope(_cursor, page => page.Turn(ScopeKind.Logins, isOn: true)), on => on.Screen.OpenAgent("cursor"));
+            on.Screen.Page!.Scope.Kinds[0].OpenCommand.Execute(null);
+            on.ScrollTo(260);
+        });
+        Scope("scope-add", Claude(), on => on.Screen.Page!.Scope.AddPickCommand.Execute(null));
+        Scope("scope-follows", Three(), on => on.Screen.OpenAgent("cursor"));
+        Scope("scope-override", Three().Scope(_cursor, page => page.Turn(ScopeKind.Logins, isOn: true)), on => on.Screen.OpenAgent("cursor"));
 
-            Access("access", Claude(), on => on.Open("keypaste-services"));
-            Access("scope-turned-on-later", Claude().Answer(_claude, AccessNodeKind.Everything, AccessRule.Allow).Scope(_claude, page => page.Turn(ScopeKind.Logins, isOn: true)).Scope(_claude, page => page.Turn(ScopeKind.ReadValues, isOn: true)), _ => { });
-            Access("configure-access", Claude(), on =>
-            {
-                on.Open("keypaste-services");
-                on.OpenMenu("keypaste-services dev");
-            });
-            Access("one-project", Claude().Answer(_claude, AccessNodeKind.Project, AccessRule.Allow), on => on.Open("keypaste-services"));
-            Access("all-projects", Claude().WithDeeds().Scope(_claude, page => page.Turn(ScopeKind.Logins, isOn: true)).Answer(_claude, AccessNodeKind.Projects, AccessRule.Allow), _ => { });
-            Access("everything", Claude(), on => on.OpenMenu("Everything"));
-            Access("without-asking", Claude().Keep(_claude, "dev", AccessRule.Allow), on =>
-            {
-                on.Open("keypaste-services");
-                on.OpenMenu("keypaste-services dev");
-            });
-            Access("everything-set", Set(), on => on.Open("keypaste-services"));
-            Access("everything-set-menu", Claude().Answer(_claude, AccessNodeKind.Everything, AccessRule.Allow), on => on.OpenMenu("Everything"));
-            Access("still-asks", Claude().Keep(_claude, "prod", AccessRule.Ask).Answer(_claude, AccessNodeKind.Everything, AccessRule.Allow), on =>
-            {
-                on.Open("keypaste-services");
-                on.OpenMenu("Everything");
-            });
-            Access("private-keys", Claude().Scope(_claude, Everything), on => on.OpenMenu("Private keys and passkeys"));
-            Access("read-values", Signed(Claude()).Scope(_claude, page => page.Turn(ScopeKind.ReadValues, isOn: true)), on => on.OpenMenu("Read values into the conversation"));
-            Access("read-values-open", Marked(), on =>
-            {
-                on.Open("Read values into the conversation");
-                on.ScrollTo(200);
-            });
-            Access("logins-open", Logins(), on =>
-            {
-                on.Open("Logins");
-                on.Open("Logins Host");
-                on.ScrollTo(120);
-            });
-            Access("add-and-change", Claude(), on =>
-            {
-                on.Row("Add and change items").PressCommand.Execute(null);
-                on.ScrollTo(200);
-            });
-            Access("add-an-item", Claude(), on =>
-            {
-                on.Screen.Page!.Access.AddItemCommand.Execute(null);
-                on.Screen.AddPlaces!.Rows[1].Toggle();
-            });
-            Access("all-agents", Three().Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.Open("keypaste-services"));
-            Access("all-agents-menu", Three().Keep(_cursor, "dev", AccessRule.Ask).Answer(Who.AllAgents, AccessNodeKind.Everything, AccessRule.Allow), on => on.OpenMenu("Everything"));
-            Access("override", Three().Keep(_cursor, "prod", AccessRule.Block), on => on.Screen.OpenAgent("cursor"));
-            Access("override-menu", Three().Keep(_cursor, "prod", AccessRule.Block), on =>
-            {
-                on.Screen.OpenAgent("cursor");
-                on.OpenMenu("keypaste-services prod");
-            });
-            Access("override-add", Three(), on =>
-            {
-                on.Screen.OpenAgent("cursor");
-                on.Screen.Page!.Access.OverrideChoices[0].Command!.Execute(null);
-            });
-            Access("access-long", Long(), on =>
-            {
-                on.Open(LongProject);
-                on.OpenMenu(LongProject + " integration-testing-europe-west");
-            });
-            Access("access-long-end", Long(), on =>
-            {
-                on.Open("Logins");
-                on.Screen.Page!.Access.Outside.Single(row => row.FullName.StartsWith("Logins Quarterly", StringComparison.Ordinal)).TurnCommand.Execute(null);
-                on.ScrollTo(400);
-            });
-            Access("connect-with-shared", Three().Keep(Who.AllAgents, "dev", AccessRule.Allow), on =>
-            {
-                on.Connect().Tiles.Single(tile => tile.Name == "Gemini CLI").IsTaken = true;
-                on.Screen.Connect!.ContinueCommand.Execute(null);
-            });
+        Access("access", Claude(), on => on.Open("keypaste-services"));
+        Access("scope-turned-on-later", Claude().Answer(_claude, AccessNodeKind.Everything, AccessRule.Allow).Scope(_claude, page => page.Turn(ScopeKind.Logins, isOn: true)).Scope(_claude, page => page.Turn(ScopeKind.ReadValues, isOn: true)), _ => { });
+        Access("configure-access", Claude(), on =>
+        {
+            on.Open("keypaste-services");
+            on.OpenMenu("keypaste-services dev");
+        });
+        Access("one-project", Claude().Answer(_claude, AccessNodeKind.Project, AccessRule.Allow), on => on.Open("keypaste-services"));
+        Access("all-projects", Claude().WithDeeds().Scope(_claude, page => page.Turn(ScopeKind.Logins, isOn: true)).Answer(_claude, AccessNodeKind.Projects, AccessRule.Allow), _ => { });
+        Access("everything", Claude(), on => on.OpenMenu("Everything"));
+        Access("without-asking", Claude().Keep(_claude, "dev", AccessRule.Allow), on =>
+        {
+            on.Open("keypaste-services");
+            on.OpenMenu("keypaste-services dev");
+        });
+        Access("everything-set", Set(), on => on.Open("keypaste-services"));
+        Access("everything-set-menu", Claude().Answer(_claude, AccessNodeKind.Everything, AccessRule.Allow), on => on.OpenMenu("Everything"));
+        Access("still-asks", Claude().Keep(_claude, "prod", AccessRule.Ask).Answer(_claude, AccessNodeKind.Everything, AccessRule.Allow), on =>
+        {
+            on.Open("keypaste-services");
+            on.OpenMenu("Everything");
+        });
+        Access("private-keys", Claude().Scope(_claude, Everything), on => on.OpenMenu("Private keys and passkeys"));
+        Access("read-values", Signed(Claude()).Scope(_claude, page => page.Turn(ScopeKind.ReadValues, isOn: true)), on => on.OpenMenu("Read values into the conversation"));
+        Access("read-values-open", Marked(), on =>
+        {
+            on.Open("Read values into the conversation");
+            on.ScrollTo(200);
+        });
+        Access("logins-open", Logins(), on =>
+        {
+            on.Open("Logins");
+            on.Open("Logins Host");
+            on.ScrollTo(120);
+        });
+        Access("add-and-change", Claude(), on =>
+        {
+            on.Row("Add and change items").PressCommand.Execute(null);
+            on.ScrollTo(200);
+        });
+        Access("add-an-item", Claude(), on =>
+        {
+            on.Screen.Page!.Access.AddItemCommand.Execute(null);
+            on.Screen.AddPlaces!.Rows[1].Toggle();
+        });
+        Access("all-agents", Three().Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.Open("keypaste-services"));
+        Access("all-agents-menu", Three().Keep(_cursor, "dev", AccessRule.Ask).Answer(Who.AllAgents, AccessNodeKind.Everything, AccessRule.Allow), on => on.OpenMenu("Everything"));
+        Access("override", Three().Keep(_cursor, "prod", AccessRule.Block), on => on.Screen.OpenAgent("cursor"));
+        Access("override-menu", Three().Keep(_cursor, "prod", AccessRule.Block), on =>
+        {
+            on.Screen.OpenAgent("cursor");
+            on.OpenMenu("keypaste-services prod");
+        });
+        Access("override-add", Three(), on =>
+        {
+            on.Screen.OpenAgent("cursor");
+            on.Screen.Page!.Access.OverrideChoices[0].Command!.Execute(null);
+        });
+        Access("access-long", Long(), on =>
+        {
+            on.Open(LongProject);
+            on.OpenMenu(LongProject + " integration-testing-europe-west");
+        });
+        Access("access-long-end", Long(), on =>
+        {
+            on.Open("Logins");
+            on.Screen.Page!.Access.Outside.Single(row => row.Turns && row.FullName.Contains("Quarterly", StringComparison.Ordinal)).TurnCommand.Execute(null);
+            on.ScrollTo(400);
+        });
+        Access("connect-with-shared", Three().Keep(Who.AllAgents, "dev", AccessRule.Allow), on =>
+        {
+            on.Connect().Tiles.Single(tile => tile.Name == "Gemini CLI").IsTaken = true;
+            on.Screen.Connect!.ContinueCommand.Execute(null);
+        });
 
-            void Scope(string name, AgentsSample sample, Action<DrawnScreen> arrange) => Page(name, AgentTab.Scope, sample, arrange);
+        void Scope(string name, AgentsSample sample, Action<DrawnScreen> arrange) => Page(name, AgentTab.Scope, sample, arrange);
 
-            void Access(string name, AgentsSample sample, Action<DrawnScreen> arrange) => Page(name, AgentTab.Access, sample, arrange);
+        void Access(string name, AgentsSample sample, Action<DrawnScreen> arrange) => Page(name, AgentTab.Access, sample, arrange);
 
-            void Page(string name, AgentTab tab, AgentsSample sample, Action<DrawnScreen> arrange) => Screen(
-                $"{name}-{size}",
-                sample,
-                on =>
-                {
-                    on.Screen.Tabs.Chosen = tab;
-                    on.Screen.ShowsDetail = true;
-                    arrange(on);
-                },
-                width,
-                height);
-        }
+        void Page(string name, AgentTab tab, AgentsSample sample, Action<DrawnScreen> arrange) => Screen(
+            $"{name}-{size}",
+            sample,
+            on =>
+            {
+                on.Screen.Tabs.Chosen = tab;
+                on.Screen.ShowsDetail = true;
+                arrange(on);
+            },
+            width,
+            height);
+    });
 
+    /// <summary>An agent's page with what stands over its two pages, and in a narrow window.</summary>
+    [Fact]
+    public Task What_stands_over_an_agents_pages_is_drawn_to_files() => Draws(() =>
+    {
         Screen("narrow-agent", Claude(), on => on.Screen.Open(on.Screen.Agents[0]), width: 640);
         Screen("kept-blocks", KeptBlocks(), _ => { });
         Screen("kept-blocks-after-upgrade", AfterUpgrade(), on => on.Notice(UseText.Upgraded(new UnlockUpgrade(new VaultUpgradeReport(3, 2, null), 2, KeepsBlocks: true))!));
@@ -628,6 +631,7 @@ public sealed class AgentScreensExport
             app.Window.SetRenderScaling(_scale);
             app.Shell.AgentsOf = _ => (sample, sample);
             DrawnScreen on = new(app, app.Show<AgentsViewModel>(DestinationKind.AgentActivity));
+            on.Screen.Tabs.Chosen = AgentTab.Access;
             arrange(on);
             WindowInput.Drain();
             Menus.WaitOutTheEntrance();
@@ -761,7 +765,15 @@ public sealed class AgentScreensExport
 
             WindowInput.Drain();
             var row = Row(name);
-            app.Window.GetVisualDescendants().OfType<SettingRowView>().FirstOrDefault(view => view.DataContext == row)?.BringIntoView();
+
+            // A row far from the view isn't made until the page is scrolled near it.
+            for (var top = 0; app.Window.GetVisualDescendants().OfType<SettingRowView>().All(view => view.DataContext != row) && top < 2000; top += 200)
+            {
+                ScrollTo(top);
+                WindowInput.Drain();
+            }
+
+            app.Window.GetVisualDescendants().OfType<SettingRowView>().Single(view => view.DataContext == row).BringIntoView();
             WindowInput.Drain();
             var button = app.Window.GetVisualDescendants().OfType<SettingRowView>().Single(view => view.DataContext == row).GetVisualDescendants().OfType<Button>().Single(each => each.Name == "Setting");
             var (_, menu) = Menus.Open(button);

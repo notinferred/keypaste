@@ -21,6 +21,7 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
     private readonly HashSet<string> _open = new(StringComparer.Ordinal);
     private Dictionary<string, ContentItem> _items = new(StringComparer.OrdinalIgnoreCase);
     private AgentAccessTree _tree = null!;
+    private IReadOnlyList<AccessNode> _all = [];
     private AnswerMenu _menu = null!;
     private AllowTerms _allow = AllowTerms.OfAllAgents;
     private ConnectedAgent? _agent;
@@ -128,19 +129,9 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
         };
         _adding?.Follow(_allow);
 
-        // Read once, since each answer in it is worked out.
         IsSettled = _tree.CanChange;
-        var all = IsSettled ? _tree.Top() : [];
-
-        // The settings no other row is about come last, some of them for a project or a kind it can't find.
-        var top = all.Take(all.Select(row => row.Kind).ToList().IndexOf(AccessNodeKind.Changes) + 1).ToList();
-        var rest = all.Skip(top.Count).ToList();
-        AgentSettingRow.Show(Everything, isBesideAll ? [] : Rows(top, AccessNodeKind.Everything));
-        AgentSettingRow.Show(Projects, isBesideAll ? [] : Rows(top, AccessNodeKind.Projects, AccessNodeKind.Production, AccessNodeKind.Project));
-        AgentSettingRow.Show(Outside, isBesideAll ? [] : Rows(top, AccessNodeKind.Outside));
-        AgentSettingRow.Show(Rest, isBesideAll ? [] : [.. rest.Select(row => Flat(row) with { Offer = () => _menu.Of(row, goesUnset: true) })]);
-        AgentSettingRow.Show(Also, isBesideAll ? [] : [.. PrivateKeys(top), .. Reading(top), Together(), .. Changing(top), .. AnyProgram(), .. OwnQuestion()]);
-        AgentSettingRow.Show(Own, HoldsOwn ? [.. OwnRows(top, rest).DistinctBy(row => row.Key, StringComparer.Ordinal).Select(Flat), .. _tree.HasOwnTogether ? [Together()] : (IEnumerable<AgentSettingWords>)[], .. AnyProgram(), .. OwnQuestion()] : []);
+        _all = IsSettled ? _tree.Top() : [];
+        ShowRows();
         Today.Clear();
 
         foreach (var deed in agent is null ? [] : _access.Today(agent.Name))
@@ -149,6 +140,20 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
         }
 
         OnPropertyChanged(string.Empty);
+    }
+
+    // Told apart from reading, so opening a row works out only what is in it.
+    private void ShowRows()
+    {
+        // The settings no other row is about come last, some of them for a project or a kind it can't find.
+        var top = _all.Take(_all.Select(row => row.Kind).ToList().IndexOf(AccessNodeKind.Changes) + 1).ToList();
+        var rest = _all.Skip(top.Count).ToList();
+        AgentSettingRow.Show(Everything, IsBesideAll ? [] : Rows(top, AccessNodeKind.Everything));
+        AgentSettingRow.Show(Projects, IsBesideAll ? [] : Rows(top, AccessNodeKind.Projects, AccessNodeKind.Production, AccessNodeKind.Project));
+        AgentSettingRow.Show(Outside, IsBesideAll ? [] : Rows(top, AccessNodeKind.Outside));
+        AgentSettingRow.Show(Rest, IsBesideAll ? [] : [.. rest.Select(row => Flat(row) with { Offer = () => _menu.Of(row, goesUnset: true) })]);
+        AgentSettingRow.Show(Also, IsBesideAll ? [] : [.. PrivateKeys(top), .. Reading(top), Together(), .. Changing(top), .. AnyProgram(), .. OwnQuestion()]);
+        AgentSettingRow.Show(Own, HoldsOwn ? [.. OwnRows(top, rest).DistinctBy(row => row.Key, StringComparer.Ordinal).Select(Flat), .. _tree.HasOwnTogether ? [Together()] : (IEnumerable<AgentSettingWords>)[], .. AnyProgram(), .. OwnQuestion()] : []);
     }
 
     /// <summary>Looks again for the question its tool asks by itself, whichever page is in view.</summary>
@@ -199,13 +204,18 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
             _open.Add(key);
         }
 
-        Refill();
+        ShowRows();
     }
 
     private void Refill() => Fill(_tree.Who, _agent, _title, IsBesideAll);
 
-    private AgentSettingWords Said(AccessNode row)
+    // The title of a folder or of an item outside projects is words, not a name in code.
+    private AccessNode Titled(AccessNode row) => row.Kind == AccessNodeKind.Folder || (row is { Kind: AccessNodeKind.Item, Place.Item: { } item } && _items.TryGetValue(item, out var held) && held.Projects.Count == 0)
+        ? row with { Name = [.. row.Name.Select(word => word with { IsName = false })] } : row;
+
+    private AgentSettingWords Said(AccessNode found)
     {
+        var row = Titled(found);
         var signs = AnswerSigns.Of(row.Answers);
         return new(row.Key, row.Kind switch
         {
