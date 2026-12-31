@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Keypaste.Access;
 
 /// <summary>One switch as a page shows it.</summary>
@@ -20,14 +22,17 @@ public sealed record ScopeSwitch(ScopeKind Kind, SwitchState State, int On, int 
 /// <param name="IsOn">Whether the agent can find what is in it.</param>
 public sealed record ScopeProject(string Id, string Name, bool IsOn);
 
-/// <summary>A folder or item the person picked.</summary>
-/// <param name="Id">Its UUID as hex.</param>
+/// <summary>A folder, an item or another place shown separately from the switches.</summary>
+/// <param name="Id">Its UUID, or the setting's ID for a restricted place.</param>
 /// <param name="Name">Its name, or null where it is gone from the vault.</param>
 /// <param name="IsFolder">Whether it is a folder.</param>
 public sealed record ScopePick(string Id, string? Name, bool IsFolder)
 {
     /// <summary>What tells it from the other rows.</summary>
-    public string Key => $"{(IsFolder ? "folder" : "item")} {Id}";
+    public string Key => $"{(Restriction is not null ? "place" : IsFolder ? "folder" : "item")} {Id}";
+
+    /// <summary>What limits this choice, such as a pattern or only what is in projects.</summary>
+    public AccessPlace? Restriction { get; init; }
 }
 
 /// <summary>
@@ -87,7 +92,7 @@ public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents 
         }
     }
 
-    /// <summary>The folders and items the person picked, the folders first, by name.</summary>
+    /// <summary>Each separate choice, the folders first, by name, then what an earlier setting shows.</summary>
     public IReadOnlyList<ScopePick> Picks
     {
         get
@@ -95,9 +100,32 @@ public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents 
             var seen = Seen(reader.Current);
             return
             [
-                .. seen.Folders.Select(folder => new ScopePick(folder, contents.Folders.FirstOrDefault(held => string.Equals(held.Id, folder, StringComparison.OrdinalIgnoreCase))?.Name, IsFolder: true)).OrderBy(pick => pick.Name, StringComparer.CurrentCultureIgnoreCase),
-                .. seen.Items.Select(item => new ScopePick(item, contents.Items.FirstOrDefault(held => string.Equals(held.Id, item, StringComparison.OrdinalIgnoreCase))?.Name.Title, IsFolder: false)).OrderBy(pick => pick.Name, StringComparer.CurrentCultureIgnoreCase),
+                .. seen.Folders.Select(folder => new ScopePick(folder, Folders[folder].FirstOrDefault()?.Name, IsFolder: true)).OrderBy(pick => pick.Name, StringComparer.CurrentCultureIgnoreCase),
+                .. seen.Items.Select(item => new ScopePick(item, ItemName(item), IsFolder: false)).OrderBy(pick => pick.Name, StringComparer.CurrentCultureIgnoreCase),
+                .. Restricted(seen),
             ];
+        }
+    }
+
+    private ILookup<string, ContentFolder> Folders => field ??= contents.Folders.ToLookup(folder => folder.Id, StringComparer.OrdinalIgnoreCase);
+
+    private ILookup<string, ContentItem> Items => field ??= contents.Items.ToLookup(item => item.Id, StringComparer.OrdinalIgnoreCase);
+
+    private string? ItemName(string id) => Items[id].FirstOrDefault()?.Name.Title;
+
+    private IEnumerable<ScopePick> Restricted(SeenChoice seen)
+    {
+        var projects = contents.Places.Select(place => place.ProjectId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var other = seen.Others.ToHashSet();
+        var by = IsOwn ? who : Who.AllAgents;
+        var shown = reader.Current.Sentences.Seen.Where(sentence => sentence is { IsDefault: false, HasEnded: false } && sentence.Who == by && (sentence.Place.Vault is null || sentence.Place.Vault == reader.Current.Vault))
+            .SelectMany(sentence => sentence.Shown.Select((place, index) => (sentence.Id, Index: index, Place: place)));
+        foreach (var (id, index, place) in shown.DistinctBy(each => each.Place))
+        {
+            if (other.Contains(place) || (place.Project is { } project && !projects.Contains(project)))
+            {
+                yield return new ScopePick(string.Create(CultureInfo.InvariantCulture, $"{id}-{index}"), Word.Join(SettingWords.Place(place, ItemName)), place.Folder is not null) { Restriction = place };
+            }
         }
     }
 
@@ -138,9 +166,18 @@ public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents 
     public Func<LinkedAccess, AccessSentences> Remove(ScopePick pick)
     {
         ArgumentNullException.ThrowIfNull(pick);
-        return Changed(seen => Picked(seen) with { Folders = pick.IsFolder ? Without(seen.Folders) : seen.Folders, Items = pick.IsFolder ? seen.Items : Without(seen.Items) });
+        return Changed(Removing);
 
-        IReadOnlySet<string> Without(IReadOnlySet<string> held) => held.Where(id => !string.Equals(id, pick.Id, StringComparison.OrdinalIgnoreCase)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        SeenChoice? Removing(SeenChoice seen) => pick.Restriction switch
+        {
+            { } place when seen.Others.Contains(place) => Picked(seen) with { Others = [.. seen.Others.Where(other => other != place)] },
+            { Project: { } project } place when SeenChoice.IsProject(place) && seen.Projects.Contains(project) => Picked(seen) with { Projects = Without(seen.Projects, project) },
+            null when pick.IsFolder && seen.Folders.Contains(pick.Id) => Picked(seen) with { Folders = Without(seen.Folders, pick.Id) },
+            null when !pick.IsFolder && seen.Items.Contains(pick.Id) => Picked(seen) with { Items = Without(seen.Items, pick.Id) },
+            _ => null,
+        };
+
+        static IReadOnlySet<string> Without(IReadOnlySet<string> held, string removed) => held.Where(id => !string.Equals(id, removed, StringComparison.OrdinalIgnoreCase)).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>The sentences once the agent has no scope of its own and finds what all agents do. What went unasked for it alone and all agents don't find asks from then on.</summary>
@@ -159,7 +196,8 @@ public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents 
     // Everything stays everything, with what was picked beside it.
     private static SeenChoice Picked(SeenChoice seen) => seen.Kind == SeenKind.All ? seen : seen with { Kind = SeenKind.Picked };
 
-    private Func<LinkedAccess, AccessSentences> Changed(Func<SeenChoice, SeenChoice> change) => access => access.MayBe.Count > 0 ? access.Sentences : change(Seen(access)).Keep(access, who, reader.Places, reader.Read);
+    private Func<LinkedAccess, AccessSentences> Changed(Func<SeenChoice, SeenChoice?> change) => access =>
+        access.MayBe.Count == 0 && change(Seen(access)) is { } after ? after.Keep(access, who, reader.Places, reader.Read) : access.Sentences;
 
     // Null says nothing of it, which is off for all agents and all agents' setting for one.
     private AccessSentences Reading(LinkedAccess access, bool? isOn)

@@ -74,7 +74,7 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
     private readonly ILookup<string, MappedItem> _items = items.ToLookup(item => item.Id, StringComparer.Ordinal);
 
     /// <summary>The live environments, project by project.</summary>
-    internal IReadOnlyList<AskedPlace> Places => PlacesOf(memberships);
+    internal IReadOnlyList<AskedPlace> Places => field ??= PlacesOf(memberships);
 
     /// <summary>A vault's live environments, project by project.</summary>
     internal static IReadOnlyList<AskedPlace> PlacesOf(ProjectMemberships memberships) =>
@@ -174,7 +174,7 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
         var met = known is null && mayBe.Count == 0 ? here : null;
         VaultInUse vault = new((known ?? met)?.Id, mayBe, sentences.Vaults.Select(each => each.Id).ToHashSet(StringComparer.Ordinal));
         List<PlacedSentence> access = [.. sentences.Access.SelectMany(sentence => Place(sentence, vault)).Select(placed => mayBe.Count == 0 ? Keeping(placed, vault) : placed)];
-        List<PlacedSentence> seen = [.. sentences.Seen.SelectMany(sentence => Place(sentence, vault))];
+        List<PlacedSentence> seen = [.. sentences.Seen.SelectMany(sentence => Place(sentence, vault)).Select(placed => mayBe.Count == 0 ? Keeping(placed, vault) : placed)];
 
         var production = Production(sentences.Stages);
         var keptStages = sentences.Stages.Select(each => KeyOf(each.Id)!).ToHashSet(StringComparer.Ordinal);
@@ -308,14 +308,14 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
     /// <summary>A wide yes with what it was given for as it is in this vault now: a project carried over by its name goes by its ID from here on, and one that was deleted is no longer covered, also once restored.</summary>
     private PlacedSentence Keeping(PlacedSentence placed, VaultInUse vault)
     {
-        if (placed is not { IsElsewhere: false, Sentence: AccessSentence { Answer: AccessRule.Allow, Kept: { } kept } yes })
+        if (placed is not { IsElsewhere: false, Answer: AccessRule.Allow, Sentence: { Kept: { } kept } yes })
         {
             return placed;
         }
 
         List<PlacedSentence> keeps = [.. kept.Places.SelectMany(place => Place(new SightSentence(yes.Id, yes.Who, place, Sight.Shown), vault)).Where(each => !each.Sentence.HasEnded)];
         List<AccessPlace> places = [.. keeps.Select(each => each.Place)];
-        return placed with { Keeps = keeps, Sentence = places.SequenceEqual(kept.Places) ? yes : yes with { Kept = kept with { Places = places } } };
+        return placed with { Keeps = new PlacedSentences(keeps), Sentence = places.SequenceEqual(kept.Places) ? yes : yes with { Kept = kept with { Places = places } } };
     }
 
     /// <summary>What became of a place that names no project. A folder that is gone says nothing of what was in it, so its ask or never can't be placed.</summary>

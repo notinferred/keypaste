@@ -753,7 +753,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             return null;
         }
 
-        if (rules.Sentences.Count > AccessSentenceSections.Maximum)
+        if (!AccessSentenceSections.Fits(rules.Sentences))
         {
             problem = $"keypaste keeps at most {AccessSentenceSections.Maximum} settings about agents in one vault; remove one first";
             return null;
@@ -886,7 +886,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             }
         }
 
-        AccessSentenceSections.Write(writer, rules.Sentences, suggestions);
+        AccessSentenceSections.Write(writer, rules.Sentences, suggestions, format);
         return writer;
     }
 
@@ -1039,7 +1039,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
                     break;
                 case var name when AccessSentenceSections.Has(name, format):
-                    if (!sections.TryAdd(table))
+                    if (!sections.TryAdd(table, format))
                     {
                         error = $"{At(table.Line)}: this [[{table.Name}]] section holds something keypaste can't read";
                         return false;

@@ -33,6 +33,21 @@ public sealed class AgentYesTests : IDisposable
 
     public void Dispose() => _vault.Dispose();
 
+    [Fact]
+    public void A_commands_yes_naming_the_kind_of_one_field_has_its_own_removable_row()
+    {
+        var key = _vault.Key("shopfront", "dev", CredentialFields.Totp);
+        var ask = Ask(AskedFor.Command) with { Keys = [key] };
+        _vault.Keep(YesTerms.Of(new AgentYes(ask, YesSize.Key), _vault, _now));
+        Assert.Equal(AccessRule.Allow, ask.Decide(_vault.Current, _now).Answer);
+
+        AgentAccessTree page = new(_vault, _claude, VaultContents.Read(_vault.Vault), _now);
+        var row = Assert.Single(page.Top(), row => string.Equals(row.Place.Item, key.Item, StringComparison.OrdinalIgnoreCase) && row.Place.Field == key.Field && row.Said == AccessRule.Allow);
+        Assert.Contains(key.Kind, row.Kinds);
+        _vault.Keep(page.Clear(row)(_vault.Current));
+        Assert.Equal(AccessRule.Ask, ask.Decide(_vault.Current, _now).Answer);
+    }
+
     public static TheoryData<AskedFor, YesSize, bool, bool, string> Yeses()
     {
         TheoryData<AskedFor, YesSize, bool, bool, string> all = [];

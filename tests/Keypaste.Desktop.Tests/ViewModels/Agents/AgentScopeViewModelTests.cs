@@ -13,6 +13,44 @@ public sealed class AgentScopeViewModelTests
     private static readonly Who _cursor = Who.Agent("cursor");
 
     [Fact]
+    public void What_a_pattern_shows_can_be_taken_out_of_an_agents_scope()
+    {
+        using var on = new AgentsSample().WithThree().Holding(ItemKind.Login, "Work", "one.example");
+        on.Access.Keep(on.Current.With(new SightSentence("none", _cursor, AccessPlace.Everywhere, Sight.Unlisted)));
+        on.Access.Keep(on.Current.With(new SightSentence("pattern", _cursor, new AccessPlace { Vault = on.Current.Vault, Pattern = "Work/*" }, Sight.Shown)));
+        using var screen = Screen(on);
+        screen.OpenAgent("cursor");
+
+        var row = Assert.Single(screen.Page!.Scope.Picked);
+        Assert.Contains("Work/*", row.Name, StringComparison.Ordinal);
+        Assert.Contains(ItemKind.Login, Found(on, _cursor));
+        row.TakeOutCommand.Execute(null);
+        Assert.Empty(screen.Page.Scope.Picked);
+        Assert.Empty(Found(on, _cursor));
+    }
+
+    [Fact]
+    public void Reading_the_same_patterns_in_another_order_keeps_one_row_for_each()
+    {
+        using var on = new AgentsSample().WithThree().Holding(ItemKind.Login, "Work", "one.example").Holding(ItemKind.SecureNote, "Home", "two.example");
+        var first = new SightSentence("work", _cursor, new AccessPlace { Vault = on.Current.Vault, Pattern = "Work/*" }, Sight.Shown);
+        var second = new SightSentence("home", _cursor, new AccessPlace { Vault = on.Current.Vault, Pattern = "Home/*" }, Sight.Shown);
+        var before = on.Current.Sentences;
+        on.Access.Keep(before with { Seen = [.. before.Seen, first, second] });
+        using var screen = Screen(on);
+        screen.OpenAgent("cursor");
+        var scope = screen.Page!.Scope;
+        Assert.Equal(["Work/*", "Home/*"], scope.Picked.Select(row => row.Name));
+
+        on.Access.Keep(before with { Seen = [.. before.Seen, second, first] });
+        scope.Fill(_cursor, "Cursor", isBesideAll: true);
+        Assert.Equal(["Home/*", "Work/*"], scope.Picked.Select(row => row.Name));
+        scope.Picked[0].TakeOutCommand.Execute(null);
+        Assert.Equal("Work/*", Assert.Single(scope.Picked).Name);
+        Assert.Equal([ItemKind.Login], Found(on, _cursor));
+    }
+
+    [Fact]
     public void A_new_agent_finds_all_projects_and_nothing_else()
     {
         using var on = new AgentsSample("shopfront", "mobile-api").WithClaude();

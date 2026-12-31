@@ -34,7 +34,7 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
     /// <summary>The kinds outside projects ticked, every one where <see cref="Kind"/> is <see cref="SeenKind.All"/>.</summary>
     public IReadOnlySet<OutsideKind> Outside { get; init; } = Kind == SeenKind.All ? OutsideKinds.All.ToHashSet() : new HashSet<OutsideKind>();
 
-    /// <summary>What else is shown that no list has a row for, such as the patterns an AI tool's own settings had.</summary>
+    /// <summary>What needs a row of its own, such as a pattern or the parts of a folder in projects.</summary>
     internal IReadOnlyList<AccessPlace> Others { get; init; } = [];
 
     /// <summary>What an asker can see now, by its own scope, or by all agents' where it has none.</summary>
@@ -53,17 +53,17 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
 
     private static SeenChoice OfOwn(IReadOnlyList<SightSentence> said)
     {
-        var shown = said.Where(sentence => sentence.Sight == Sight.Shown).Select(sentence => sentence.Place).ToList();
+        var shown = said.SelectMany(sentence => sentence.Shown).ToList();
         var isAll = shown.Exists(place => !place.IsPartOfAVault);
         SeenChoice ticked = new(
             isAll ? SeenKind.All : SeenKind.Picked,
-            isAll || shown.Exists(place => place is { Stages: StageKind.Any, Folder: null, Item: null, Pattern: null }),
-            Ids(shown.Where(place => place is { Stage: null, Stages: null, Pattern: null }).Select(place => place.Project)),
+            isAll || shown.Exists(IsAllProjects),
+            Ids(shown.Where(IsProject).Select(place => place.Project)),
             Ids(shown.Where(IsPickedFolder).Select(place => place.Folder)),
             Ids(shown.Where(IsPickedItem).Select(place => place.Item)))
         {
             Others = [.. shown.Where(place => place.IsPartOfAVault && !IsPickedFolder(place) && !IsPickedItem(place)
-                && place is not { Stages: StageKind.Any, Pattern: null, Folder: null, Item: null } and not { Project: not null, Stage: null, Stages: null, Pattern: null } and not { Outside: not null, Folder: null })],
+                && !IsAllProjects(place) && !IsProject(place) && place is not { Outside: not null, Folder: null })],
         };
 
         ticked = isAll ? ticked : ticked with { Outside = shown.Where(place => place.Folder is null).Select(place => place.Outside).OfType<OutsideKind>().ToHashSet() };
@@ -81,32 +81,49 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
         [
             .. Folders.Order(StringComparer.Ordinal).Select(folder => new AccessPlace { Vault = vault, Folder = folder, Stages = StageKind.Any }),
             .. Items.Order(StringComparer.Ordinal).Select(item => new AccessPlace { Vault = vault, Item = item, Stages = StageKind.Any }),
-            .. Others.Select(place => place.Project is null && place.Names is null ? place with { Stages = StageKind.Any } : place),
+            .. InProjects(Others),
         ],
     };
 
+    // A restriction already inside projects keeps its reach. One outside them has no part in the choice.
+    internal static IEnumerable<AccessPlace> InProjects(IEnumerable<AccessPlace> places) => places
+        .Where(place => place.Stages != StageKind.None && place.Outside is null)
+        .Select(place => place.Project is not null || place.Names is not null || place.Stages is not null ? place : place with { Stages = StageKind.Any });
+
     /// <summary>What a wide yes given now is for.</summary>
     /// <param name="vault">The vault's <see cref="LinkedAccess.Vault"/>.</param>
-    internal ScopeKept Kept(string? vault)
+    /// <param name="shown">The original places where a file already lists them, in the order they were written.</param>
+    internal ScopeKept Kept(string? vault, IEnumerable<AccessPlace>? shown = null)
     {
-        AccessPlace here = new() { Vault = vault };
-        return new ScopeKept([.. PlacesIn(here).Where(place => place.IsPartOfAVault && place.Outside is null)], [.. Outside.Order().SelectMany(OutsideKinds.TypesOf).Where(type => type != ItemKind.SshKey)], Outside.Contains(OutsideKind.PrivateKeys));
+        var places = shown ?? PlacesIn(new AccessPlace { Vault = vault });
+        return new ScopeKept([.. places.Where(place => place.IsPartOfAVault && place.Outside is null)], [.. Outside.Order().SelectMany(OutsideKinds.TypesOf).Where(type => type != ItemKind.SshKey)], Outside.Contains(OutsideKind.PrivateKeys));
     }
 
     /// <summary>What is left of what a wide yes was given for once this is all that is seen, so what was turned off asks again when it is turned on.</summary>
-    internal ScopeKept Narrowed(ScopeKept kept) => Kind == SeenKind.All ? kept : new ScopeKept(
-        [.. kept.Places.SelectMany(Left).DistinctBy(place => place with { Names = null, FolderName = null })],
-        [.. kept.Kinds.Where(type => Outside.Contains(OutsideKinds.Of(type)))],
-        kept.HasPrivateKeys && Outside.Contains(OutsideKind.PrivateKeys));
-
-    private IEnumerable<AccessPlace> Left(AccessPlace place) => place switch
+    internal ScopeKept Narrowed(ScopeKept kept)
     {
-        { Stages: StageKind.Any, Pattern: null, Folder: null, Item: null } => AllProjects ? [place] : Projects.Select(project => new AccessPlace { Vault = place.Vault, Project = project }),
-        { Project: { } project, Stage: null, Stages: null, Pattern: null } => AllProjects || Projects.Contains(project) ? [place] : [],
-        _ when IsPickedFolder(place) => Folders.Contains(place.Folder!) ? [place] : [],
-        _ when IsPickedItem(place) => Items.Contains(place.Item!) ? [place] : [],
-        _ => Others.Any(other => other with { Names = null, FolderName = null } == place with { Names = null, FolderName = null }) ? [place] : [],
-    };
+        if (Kind == SeenKind.All)
+        {
+            return kept;
+        }
+
+        var otherPlaces = Others.Select(ById).ToHashSet();
+        return new ScopeKept(
+            [.. kept.Places.SelectMany(Left).DistinctBy(ById)],
+            [.. kept.Kinds.Where(type => Outside.Contains(OutsideKinds.Of(type)))],
+            kept.HasPrivateKeys && Outside.Contains(OutsideKind.PrivateKeys));
+
+        IEnumerable<AccessPlace> Left(AccessPlace place) => place switch
+        {
+            _ when IsAllProjects(place) => AllProjects ? [place] : Projects.Select(project => new AccessPlace { Vault = place.Vault, Project = project }),
+            _ when IsProject(place) => AllProjects || Projects.Contains(place.Project!) ? [place] : [],
+            _ when IsPickedFolder(place) => Folders.Contains(place.Folder!) ? [place] : [],
+            _ when IsPickedItem(place) => Items.Contains(place.Item!) ? [place] : [],
+            _ => otherPlaces.Contains(ById(place)) ? [place] : [],
+        };
+
+        static AccessPlace ById(AccessPlace place) => place with { Names = place.Project is null ? place.Names : null, FolderName = null };
+    }
 
     /// <summary>Whether something set for an agent, or for all, hides from it what a newly connected one sees.</summary>
     /// <param name="sentences">The sentences.</param>
@@ -138,16 +155,55 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
         }
 
         AccessPlace vault = new() { Vault = access.Vault };
-        List<(AccessPlace Place, Sight Sight)> seen =
-        [
-            .. Kind == SeenKind.All ? [] : new[] { (vault, Sight.Unlisted) },
-            .. PlacesIn(vault).Where(place => Kind != SeenKind.All || place.Stages is null).Select(place => (place.Project is { } project && place.Names is null ? place with { Names = Named(project) } : place, Sight.Shown)),
-        ];
+        var names = places.DistinctBy(place => place.ProjectId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(place => place.ProjectId, place => new ProjectNames(place.Project, null), StringComparer.OrdinalIgnoreCase);
+        var whole = new SightSentence(AccessStatement.NewId(), who, vault, Kind == SeenKind.All ? Sight.Shown : Sight.Unlisted)
+        {
+            ProjectsOf = ProjectsStillOn(access, who),
+        };
+        var shown = PlacesIn(vault).Where(place => place.IsPartOfAVault && (Kind != SeenKind.All || !IsAllProjects(place)))
+            .Select(place => place.Project is { } project && place.Names is null ? place with { Names = names.GetValueOrDefault(project) } : place).ToList();
+        var chosen = shown.Where(InAProject).ToList();
+        var settings = shown.Where(place => !InAProject(place)).Select(place => new SightSentence(AccessStatement.NewId(), who, place, Sight.Shown));
 
-        return Narrowing(read(seen.Aggregate(rest, (sentences, one) => read(sentences).With(new SightSentence(AccessStatement.NewId(), who, one.Place, one.Sight)))), who);
+        return Narrowing(read(rest with
+        {
+            Seen = [.. rest.Seen, whole, .. chosen.Count > 0 ? [SightSentence.Choosing(whole.PartId("projects"), who, access.Vault, chosen)] : (IEnumerable<SightSentence>)[], .. settings],
+        }), who);
+    }
 
-        ProjectNames? Named(string project) =>
-            places.FirstOrDefault(place => string.Equals(place.ProjectId, project, StringComparison.OrdinalIgnoreCase)) is { } found ? new ProjectNames(found.Project, null) : null;
+    private static bool InAProject(AccessPlace place) => place.Project is not null || place.Names is not null || place.Stages is not (null or StageKind.None);
+
+    private static bool IsAllProjects(AccessPlace place) => place is { Stages: StageKind.Any, Folder: null, Item: null, Pattern: null, Project: null, Names: null };
+
+    internal static bool IsProject(AccessPlace place) => place is { Project: not null, Stage: null, Stages: null, Pattern: null, Item: null, Folder: null };
+
+    // A shared yes keeps reaching only projects continuously on for this agent. A later yes has a fresh ID.
+    private static Dictionary<string, IReadOnlySet<string>> ProjectsStillOn(LinkedAccess access, Who who)
+    {
+        Dictionary<string, IReadOnlySet<string>> left = new(StringComparer.Ordinal);
+        if (who.Kind != AskerKind.Agent)
+        {
+            return left;
+        }
+
+        var before = Of(access, who);
+        var limits = Own(access, who).SelectMany(sentence => sentence.ProjectsOf).ToLookup(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        foreach (var yes in access.Sentences.Access.Where(sentence => sentence is { Who.Kind: AskerKind.AllAgents, Answer: AccessRule.Allow, IsDefault: false, HasEnded: false } && IsHere(sentence.Place, access.Vault)))
+        {
+            IReadOnlySet<string>? projects = before.AllProjects ? null : before.Projects;
+            foreach (var kept in limits[yes.Id])
+            {
+                projects = projects is null ? kept : projects.Intersect(kept, StringComparer.OrdinalIgnoreCase).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            }
+
+            if (projects is not null)
+            {
+                left.Add(yes.Id, projects);
+            }
+        }
+
+        return left;
     }
 
     /// <summary>The sentences without what an asker's own scope says.</summary>
@@ -162,17 +218,20 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
     /// <param name="who">Whose scope it was.</param>
     internal static AccessSentences Narrowing(LinkedAccess after, Who who)
     {
+        Dictionary<Who, SeenChoice> scopes = [];
+        SeenChoice Seen(Who asker) => scopes.TryGetValue(asker, out var found) ? found : scopes[asker] = Of(after, asker);
+
         return after.Sentences with { Access = [.. after.Sentences.Access.Select(Left).Where(sentence => sentence is not { Answer: AccessRule.Allow, Kept.IsEmpty: true } && !IsOfProjectOff(sentence))] };
 
         bool IsIts(AccessSentence sentence) => IsHere(sentence.Place, after.Vault) && (sentence.Who == who || (who == Who.AllAgents && !after.HasOwnScope(sentence.Who)));
 
         // A yes to a project itself, or an environment of it, ends with the project's switch; one to an item in it was given to that item.
         bool IsOfProjectOff(AccessSentence sentence) => sentence is { Answer: AccessRule.Allow, IsDefault: false, Place: { Project: { } project, Item: null } }
-            && IsIts(sentence) && Of(after, sentence.Who) is { AllProjects: false, Kind: not SeenKind.All } seen && !seen.Projects.Contains(project);
+            && IsIts(sentence) && Seen(sentence.Who) is { AllProjects: false, Kind: not SeenKind.All } seen && !seen.Projects.Contains(project);
 
         AccessSentence Left(AccessSentence sentence) =>
             sentence is { Answer: AccessRule.Allow, Kept: { } kept } && IsIts(sentence)
-                ? sentence with { Kept = Of(after, sentence.Who).Narrowed(kept) } : sentence;
+                ? sentence with { Kept = Seen(sentence.Who).Narrowed(kept) } : sentence;
     }
 
     /// <summary>Whether another choice shows the same. Two records are compared by their sets' contents, not by the sets themselves.</summary>
@@ -221,7 +280,7 @@ public sealed record SeenChoice(SeenKind Kind, bool AllProjects, IReadOnlySet<st
 
     private static bool IsPickedFolder(AccessPlace place) => place is { Folder: not null, Stages: null, Outside: null, Item: null, Pattern: null };
 
-    private static bool IsPickedItem(AccessPlace place) => place is { Item: not null, Field: null, Stages: null, Folder: null, Pattern: null };
+    private static bool IsPickedItem(AccessPlace place) => place is { Item: not null, Field: null, Stages: null, Project: null, Names: null, Folder: null, Pattern: null };
 
     private static bool IsHere(AccessPlace place, string? vault) => place.Vault is null || string.Equals(place.Vault, vault, StringComparison.Ordinal);
 

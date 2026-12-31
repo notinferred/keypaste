@@ -25,11 +25,19 @@ public sealed class ConnectingAccess
         (_access, _who, _now) = (access, who, now);
         AgentAccessTree page = new(access, who, contents, now);
         var top = page.Top();
-        Rows = [.. Widest(top), .. top.Where(row => row.Kind is AccessNodeKind.PrivateKeys or AccessNodeKind.ReadValues or AccessNodeKind.Changes).SelectMany(Given)];
+        List<AccessNode> given = [];
+        foreach (var row in Widest(top).Concat(top.Where(row => row.Kind is AccessNodeKind.PrivateKeys or AccessNodeKind.ReadValues or AccessNodeKind.Changes)))
+        {
+            Tell(row);
+        }
+
+        Rows = given;
 
         AgentScopePage scope = new(access, who, contents);
         Switches = [.. scope.Switches.Where(row => row.State != SwitchState.Off && row.Kind is not (ScopeKind.Everything or ScopeKind.Projects))];
-        Picks = [.. scope.Picks.Where(pick => pick.IsFolder || !access.StagesOf(pick.Id).Any())];
+        Picks = [.. scope.Picks.Where(pick => pick.Restriction is { } place
+            ? place.Project is null && place.Names is null && place.Stages is null or StageKind.None
+            : pick.IsFolder || !access.StagesOf(pick.Id).Any())];
         MostTogether = page.MostTogether > SetRequestRules.DefaultFields ? page.MostTogether : null;
         ReadsMarked = top.Any(row => row is { Kind: AccessNodeKind.ReadValues, Source: AccessSource.Default });
 
@@ -38,14 +46,26 @@ public sealed class ConnectingAccess
         {
             var uses = rows.Where(row => row.Kind is not (AccessNodeKind.PrivateKeys or AccessNodeKind.ReadValues or AccessNodeKind.Changes)).ToList();
             return uses[0].Answer == AccessRule.Allow ? [uses[0]]
-                : uses[1].Answer == AccessRule.Allow ? [uses[1], .. uses.Where(row => row.Kind is AccessNodeKind.Outside or AccessNodeKind.Other).SelectMany(Given)]
-                : uses.Skip(2).SelectMany(Given);
+                : uses[1].Answer == AccessRule.Allow ? [uses[1], .. uses.Where(row => row.Kind is AccessNodeKind.Outside or AccessNodeKind.Other)]
+                : uses.Skip(2);
         }
 
-        IEnumerable<AccessNode> Given(AccessNode row) => row.Answer == AccessRule.Allow || (row.Answer is null && !row.HasParts && row.Answers.Contains(AccessRule.Allow)) ? [row]
-            : row.HasParts ? page.Under(row).SelectMany(Given) is var parts && parts.Any() ? parts : row.Answers.Contains(AccessRule.Allow) ? [row] : []
-            : row is { Actions: AccessActions.Read, Kinds.Count: > 0 } && row.Answers.Contains(AccessRule.Ask) ? [row]
-            : [];
+        void Tell(AccessNode row)
+        {
+            var before = given.Count;
+            if (row.HasParts && row.Answer != AccessRule.Allow)
+            {
+                foreach (var part in page.Under(row))
+                {
+                    Tell(part);
+                }
+            }
+
+            if (given.Count == before && (row.Answers.Contains(AccessRule.Allow) || (row is { Actions: AccessActions.Read, Kinds.Count: > 0 } && row.Answers.Contains(AccessRule.Ask))))
+            {
+                given.Add(row);
+            }
+        }
     }
 
     /// <summary>What it may do without asking, and what has to be named that it may ask to read where a new one is refused.</summary>
@@ -91,23 +111,13 @@ public sealed class ConnectingAccess
         ];
         var asking = own.Aggregate(kept, (sentences, sentence) => Read(sentences).With(sentence));
 
-        if (MostTogether is not null)
+        // Each choice is its own even when all agents have no more today.
+        var most = Math.Min(asking.MostTogether(_who), SetRequestRules.DefaultFields);
+        asking = asking with
         {
-            asking = asking with { Together = [.. asking.Together.Where(sentence => sentence.Who != _who), new TogetherSentence(AccessStatement.NewId(), _who, SetRequestRules.DefaultFields)] };
-        }
-
-        if (Switches.Count == 0 && Picks.Count == 0)
-        {
-            return asking;
-        }
-
-        // Set for it alone, since all agents' could be turned on later.
-        asking = asking with { Reading = [.. asking.Reading.Where(sentence => sentence.Who != _who), new ReadingSentence(AccessStatement.NewId(), _who, IsOn: false)] };
-
-        if (Switches.All(each => each.Kind == ScopeKind.ReadValues) && Picks.Count == 0)
-        {
-            return asking;
-        }
+            Together = [.. asking.Together.Where(sentence => sentence.Who != _who), new TogetherSentence(AccessStatement.NewId(), _who, most)],
+            Reading = [.. asking.Reading.Where(sentence => sentence.Who != _who), new ReadingSentence(AccessStatement.NewId(), _who, IsOn: false)],
+        };
 
         // A scope of its own with the projects all agents have, since later changes of theirs would show it more.
         var linked = Read(asking);

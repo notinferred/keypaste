@@ -140,7 +140,7 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
     [RelayCommand]
     private void AddPick()
     {
-        var held = _page.Picks.Select(pick => pick.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var held = _page.Picks.Where(pick => pick.Restriction is null).Select(pick => pick.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         _owner.Show(new AddPlacesViewModel(
             Strings.AddAFolderOrItem,
             [.. AddPlacesViewModel.FoldersAndItems(_access).Select(group => (group.Heading, group.Places.Where(place => !held.Contains(place.Place.Folder ?? place.Place.Item!))))],
@@ -224,42 +224,49 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
 
     private void ShowPicked(VaultContents contents)
     {
-        var next = _page.Picks.Select(pick => (Pick: pick, Row: RowOf(pick, contents))).ToList();
+        var picks = _page.Picks;
+        var previous = Picked.ToDictionary(row => row.Key, StringComparer.Ordinal);
+        var items = picks.Any(pick => !pick.IsFolder && pick.Restriction is null) ? contents.Items.ToLookup(item => item.Id, StringComparer.OrdinalIgnoreCase) : null;
+        var folders = picks.Any(pick => pick.IsFolder && pick.Restriction is null) ? contents.Items.SelectMany(item => item.Folders).ToLookup(id => id, StringComparer.OrdinalIgnoreCase) : null;
 
-        for (var at = Picked.Count - 1; at >= 0; at--)
+        foreach (var (at, pick) in picks.Index())
         {
-            if (!next.Exists(each => each.Row.IsSame(Picked[at])))
+            var row = RowOf(pick, items?[pick.Id].FirstOrDefault(), folders?[pick.Id].Count() ?? 0);
+            if (previous.TryGetValue(row.Key, out var held) && row.IsSame(held))
             {
-                Picked.RemoveAt(at);
+                held.About = row.About;
+                row = held;
+            }
+
+            if (at == Picked.Count)
+            {
+                Picked.Add(row);
+            }
+            else if (Picked[at] != row)
+            {
+                Picked[at] = row;
             }
         }
 
-        foreach (var (at, (_, row)) in next.Index())
+        while (Picked.Count > picks.Count)
         {
-            if (at < Picked.Count && row.IsSame(Picked[at]))
-            {
-                Picked[at].About = row.About;
-            }
-            else
-            {
-                Picked.Insert(at, row);
-            }
+            Picked.RemoveAt(Picked.Count - 1);
         }
 
         OnPropertyChanged(nameof(HasPicked));
     }
 
-    private ScopeRow RowOf(ScopePick pick, VaultContents contents)
+    private ScopeRow RowOf(ScopePick pick, ContentItem? item, int inFolder)
     {
-        var item = pick.IsFolder ? null : contents.Items.FirstOrDefault(held => string.Equals(held.Id, pick.Id, StringComparison.OrdinalIgnoreCase));
         var kind = item is null ? EntryKind.None : EntryKinds.Of(item.Kind);
         return new ScopeRow(pick.IsFolder ? "folder" : EntryKinds.Icon(kind), pick.Name is { } name ? ShownName.Of(name, AgentPageViewModel.LongestName) : pick.IsFolder ? Strings.Folder : Strings.ItemLabel)
         {
             Key = pick.Key,
             About = pick switch
             {
+                { Restriction: not null } => string.Empty,
                 { Name: null } => Strings.NoLongerInTheVault,
-                { IsFolder: true } => UseText.FolderWith(contents.Items.Count(held => held.Folders.Contains(pick.Id, StringComparer.OrdinalIgnoreCase))),
+                { IsFolder: true } => UseText.FolderWith(inFolder),
                 _ => EntryKinds.Label(kind),
             },
             Remove = () => _ = _owner.SaveAsync(_page.Remove(pick)),

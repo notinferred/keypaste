@@ -204,6 +204,9 @@ public sealed class AccessSentencesFileTests : IDisposable
         static IEnumerable<object> Keeps(IEnumerable<AccessSentence> held) => Order(held).Select(sentence => sentence.Kept).OfType<ScopeKept>().SelectMany(each => (IEnumerable<object>)[each.HasPrivateKeys, .. each.Places, .. each.Kinds.Cast<object>()]);
     }
 
+    private const string _shown = "[[sight]]\nid = \"s\"\nwho = \"all\"\nsight = \"shown\"\nstages = \"any\"\n";
+    private const string _choice = "[[access]]\nid = \"a\"\nwho = \"all\"\nallow = [\"read\"]\nkept = \"a\"\n[[kept]]\nid = \"a\"\nkinds = []\n[[kept]]\nid = \"a\"\n";
+
     /// <summary>What this keypaste can't read refuses the whole file, never the one sentence.</summary>
     [Theory]
     [InlineData("[[access]]\nid = \"a\"\nwho = \"all\"\nmay = [\"read\"]\nanswer = \"block\"\nunknown = \"x\"\n")]
@@ -216,6 +219,19 @@ public sealed class AccessSentencesFileTests : IDisposable
     [InlineData("[[sight]]\nid = \"a\"\nwho = \"all\"\nsight = \"never\"\nin_sight = \"yes\"\n")]
     [InlineData("[[sight]]\nid = \"default-ask\"\nwho = \"all\"\nsight = \"never\"\n")]
     [InlineData("[[aside]]\nid = \"none\"\nids = [\"a\"]\n")]
+    [InlineData("[[held]]\nid = \"none\"\nmay = [\"read\"]\nagents = [\"codex\"]\n")]
+    [InlineData("[[kept]]\nid = \"a\"\nkinds = []\n")]
+    [InlineData("[[sight]]\nid = \"a\"\nwho = \"all\"\nsight = \"unlisted\"\nprojects = \"none\"\n")]
+    [InlineData("[[access]]\nid = \"a\"\nwho = \"all\"\nallow = [\"read\"]\nkept = \"none\"\n")]
+    [InlineData(_shown + _choice + "shown = \"s\"\nplaces = 0\n")]
+    [InlineData(_shown + _choice + "shown = \"s\"\nplaces = 2\n")]
+    [InlineData(_shown + _choice + "in_projects = \"s\"\nplaces = 1\n")]
+    [InlineData(_shown + "[[sight]]\nid = \"t\"\nwho = \"all\"\nsight = \"never\"\n" + _choice + "shown = \"s\"\nplaces = 2\n")]
+    [InlineData(_shown + "kept = \"s\"\n[[kept]]\nid = \"s\"\nkinds = []\n" + _choice + "shown = \"s\"\nplaces = 1\n")]
+    [InlineData("[[access]]\nid = \"a\"\nwho = \"all\"\nmay = [\"read\"]\nanswer = \"block\"\nask = [\"make\"]\n")]
+    [InlineData("[[access]]\nid = \"a\"\nwho = \"all\"\nallow = [\"make\"]\nask = [\"make\"]\n")]
+    [InlineData("[[aside]]\nid = \"none\"\nids = [\"a\"]\nprojects = [\"one\"]\n")]
+    [InlineData("[[sight]]\nid = \"s\"\nwho = \"all\"\nsight = \"shown\"\nstages = \"any\"\nkept = \"s\"\n[[kept]]\nid = \"s\"\nkinds = []\n[[kept]]\nid = \"s\"\npattern = \"**\"\n")]
     [InlineData("[[others]]\nid = \"none\"\nfields = [\"KEY\"]\n")]
     [InlineData("[[without]]\nid = \"none\"\n")]
     [InlineData("[[together]]\nid = \"a\"\nwho = \"all\"\n")]
@@ -242,6 +258,19 @@ public sealed class AccessSentencesFileTests : IDisposable
         Assert.True(_rules.TryRead(out var held, out var problem), problem);
         Assert.NotNull(_rules.Ignored);
         Assert.Equal(4, held.Sentences.MostTogether(Who.AllAgents));
+    }
+
+    [Theory]
+    [InlineData(AccessRule.Ask)]
+    [InlineData(AccessRule.Block)]
+    public void Only_a_yes_can_be_written_with_the_scope_it_covers(AccessRule answer)
+    {
+        var refused = _never with { Answer = answer };
+        Change(rules => rules with { Sentences = AccessSentences.Defaults with { Access = [.. AccessSentences.Defaults.Access, refused] } });
+        var invalid = refused with { Kept = new ScopeKept([new AccessPlace { Stages = StageKind.Any }], [], HasPrivateKeys: false) };
+
+        Assert.False(_rules.TryChange(rules => rules with { Sentences = rules.Sentences with { Access = [.. AccessSentences.Defaults.Access, invalid] } }, out _));
+        Assert.Contains(refused, Read(ignored: null).Sentences.Access);
     }
 
     /// <summary>More than the file holds is refused with a reason, and the sentences before stay.</summary>

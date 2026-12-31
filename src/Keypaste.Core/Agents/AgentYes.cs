@@ -131,7 +131,11 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
         };
 
         AccessSentence Say(AccessActions actions, AccessPlace place, RuledType? kind) =>
-            new(AccessStatement.NewId(), yes.ForAllAgents ? Who.AllAgents : ask.Who, actions, place, kind, AccessRule.Allow) { End = yes.Until, EndsWithRunOf = yes is { ForAllAgents: true, RunOf: not null } ? ask.Who.Name : null };
+            reader.Current.WithinScope(new AccessSentence(AccessStatement.NewId(), yes.ForAllAgents ? Who.AllAgents : ask.Who, actions, place, kind, AccessRule.Allow)
+            {
+                End = yes.Until,
+                EndsWithRunOf = yes is { ForAllAgents: true, RunOf: not null } ? ask.Who.Name : null,
+            });
 
         AccessRule AnswerAt(LinkedAccess access, AskedPlace place, AccessActions action) =>
             access.RequestForNewItem(ask.Who, action, RequestSubject.OfField("password"), new RuledType(FieldType.Secret), place.Tags, []).Decide(now).Answer;

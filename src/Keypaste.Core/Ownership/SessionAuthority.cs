@@ -1475,12 +1475,14 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             foreach (var (index, (name, field)) in entries.Index())
             {
+                var at = AskedIn(preview.Keys[index]);
+
                 // A File variable is an attachment, which no reference names.
                 if (RequestSubject.Parse(field) is { IsAttachment: true } file)
                 {
-                    var decidedFile = _inner.Decide(access, AskedFor.Command, name, file, place);
+                    var decidedFile = _inner.Decide(access, AskedFor.Command, name, file, at);
                     decisions.Add((name, field, decidedFile));
-                    keys.AddRange(_inner.KeysOf(access, name, file, decidedFile, place, preview.Keys[index]));
+                    keys.AddRange(_inner.KeysOf(access, name, file, decidedFile, at, preview.Keys[index]));
                     continue;
                 }
 
@@ -1499,9 +1501,9 @@ public sealed partial class SessionAuthority : IApproverHandler
                     return false;
                 }
 
-                var decided = source is null ? _inner.DecideVariable(access, name, field, place) : _inner.DecideReference(access, AskedFor.Command, name, field, source, place);
+                var decided = source is null ? _inner.DecideVariable(access, name, field, at) : _inner.DecideReference(access, AskedFor.Command, name, field, source, at);
                 decisions.Add((name, source is null ? field : $"{field} → {source.Shown}", decided));
-                keys.AddRange(_inner.KeysOf(access, name, field, decided, place, preview.Keys[index]));
+                keys.AddRange(_inner.KeysOf(access, name, field, decided, at, preview.Keys[index]));
                 keys.AddRange(source is null ? [] : _inner.KeysOf(access, source, decided));
             }
 

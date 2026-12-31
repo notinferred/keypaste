@@ -40,6 +40,66 @@ public sealed class AgentAccessTreeTests : IDisposable
 
     public void Dispose() => _vault.Dispose();
 
+    [Fact]
+    public void Choosing_an_end_for_commands_leaves_a_read_in_the_same_setting_alone()
+    {
+        Turn(Who.AllAgents, ScopeKind.ReadValues, true);
+        AccessPlace here = new() { Vault = _vault.Current.Vault, InSight = true };
+        _vault.Keep(_vault.Current.With(new AccessSentence("both", Who.AllAgents, AccessActions.Commands | AccessActions.Read, here, null, AccessRule.Allow)));
+        var tree = Tree(Who.AllAgents);
+        _vault.Keep(tree.Change(tree.Top()[0], AccessRule.Allow, AccessEnd.AtLock).Write(_vault.Current));
+        _vault.Keep(_vault.Current.Sentences.SinceUnlock(new HashSet<string>()));
+
+        Assert.Equal(AccessRule.Ask, Get(_claude, "STRIPE_KEY"));
+        Assert.Equal(AccessRule.Allow, Decide(_claude, AccessActions.Read, Of("STRIPE_KEY")));
+    }
+
+    [Fact]
+    public void The_row_for_all_changes_shows_its_end_until_the_parts_differ()
+    {
+        var tree = Tree(Who.AllAgents);
+        _vault.Keep(tree.Change(Row(tree, AccessNodeKind.Changes), AccessRule.Allow, AccessEnd.AtLock).Write(_vault.Current));
+        var changes = Row(tree, AccessNodeKind.Changes);
+        Assert.Equal(AccessRule.Allow, changes.Said);
+        Assert.Equal(AccessEnd.AtLock, changes.End);
+        var saving = tree.Under(changes).Single(row => row.Actions == AccessActions.Save);
+        _vault.Keep(tree.Change(saving, AccessRule.Allow).Write(_vault.Current));
+
+        var mixed = Row(tree, AccessNodeKind.Changes);
+        Assert.True(mixed.HasDifferentEnds);
+        Assert.Null(mixed.End);
+        _vault.Keep(tree.Change(mixed, AccessRule.Allow, AccessEnd.AtLock).Write(_vault.Current));
+        Assert.All(tree.Under(Row(tree, AccessNodeKind.Changes)), row => Assert.Equal(AccessEnd.AtLock, row.End));
+    }
+
+    [Fact]
+    public void Private_keys_and_passkeys_with_different_ends_do_not_claim_one()
+    {
+        Turn(Who.AllAgents, ScopeKind.Everything, true);
+        AccessPlace here = new() { Vault = _vault.Current.Vault, InSight = true };
+        _vault.Keep(_vault.Current.With(new AccessSentence("one", Who.AllAgents, AccessActions.Commands, here, new RuledType(FieldType.PrivateKey), AccessRule.Allow) { End = AccessEnd.AtLock }));
+        _vault.Keep(_vault.Current.With(new AccessSentence("other", Who.AllAgents, AccessActions.Commands, here, new RuledType(FieldType.Passkey), AccessRule.Allow)));
+
+        var keys = Row(Tree(Who.AllAgents), AccessNodeKind.PrivateKeys);
+        Assert.Null(keys.End);
+        Assert.True(keys.HasDifferentEnds);
+    }
+
+    [Fact]
+    public void Replacing_agents_answers_leaves_one_said_again_after_the_menu_was_shown()
+    {
+        var place = new AccessPlace { Vault = _vault.Current.Vault, Stages = StageKind.Any };
+        _vault.Keep(_vault.Current.With(new AccessSentence("one", _claude, AccessActions.Commands, place, null, AccessRule.Ask)));
+        _vault.Keep(_vault.Current.With(new AccessSentence("other", _codex, AccessActions.Commands, place, null, AccessRule.Ask)));
+        var tree = Tree(Who.AllAgents);
+        var row = tree.Top()[0];
+        Assert.Equal(2, tree.Change(row, AccessRule.Allow).Agents.Count);
+        _vault.Keep(_vault.Current.With(new AccessSentence("later", _claude, AccessActions.Commands, place, null, AccessRule.Ask)));
+
+        _vault.Keep(tree.Change(row, AccessRule.Allow, replacing: AccessReplacing.Agents).Write(_vault.Current));
+        Assert.Equal((AccessRule.Ask, AccessRule.Allow), (Get(_claude, "STRIPE_KEY"), Get(_codex, "STRIPE_KEY")));
+    }
+
     /// <summary>One value in the vault, and the environment it is in.</summary>
     private sealed record Value(MappedItem Item, RequestSubject Field, RuledType Kind, AskedPlace? In)
     {

@@ -145,8 +145,14 @@ public sealed class AgentRulesUpgradeAnswerTests : IDisposable
             var upgraded = AgentRulesUpgrade.FromSecond(AgentRules.Defaults with { Sentences = written }).Sentences;
             Assert.Equal(upgraded.Count, upgraded.Access.Cast<AccessStatement>().Concat(upgraded.Seen).Select(sentence => sentence.Id).Distinct().Count());
             Assert.DoesNotContain(upgraded.Access, sentence => sentence.Answer == AccessRule.Allow && sentence.Actions.HasFlag(AccessActions.Read));
-            var (before, after) = (LinkedAccess.Read(_vault, _identity, AsBefore(written) with { Seen = upgraded.Seen }), LinkedAccess.Read(_vault, _identity, upgraded));
+            var earlier = AsBefore(written);
+            var before = LinkedAccess.Read(_vault, _identity, earlier);
+            var after = LinkedAccess.Read(_vault, _identity, upgraded);
+            // An earlier exclusion outside projects had no say inside one. The other settings still decided there.
+            var inProjects = earlier.Seen.Any(OutsideOnly) ? LinkedAccess.Read(_vault, _identity, earlier with { Seen = [.. earlier.Seen.Where(sentence => !OutsideOnly(sentence))] }) : before;
             Dictionary<(Who, Program), AgentAccess> asking = [];
+
+            static bool OutsideOnly(SightSentence sentence) => sentence is { Who.Kind: AskerKind.Agent, Sight: Sight.Unlisted, Place.Stages: StageKind.None };
 
             foreach (var (was, now, what) in from name in _names
                                              from field in _fields
@@ -170,8 +176,18 @@ public sealed class AgentRulesUpgradeAnswerTests : IDisposable
                 }
             }
 
-            AccessRule Before(Who who, AccessActions action, string name, string field, RuledType kind, DateTimeOffset time) =>
-                Answer(before, who, action, name, field, kind, time) is var answer && answer == AccessRule.Allow && who == Who.AllAgents ? AccessRule.Ask : answer;
+            AccessRule Before(Who who, AccessActions action, string name, string field, RuledType kind, DateTimeOffset time)
+            {
+                var access = !ReferenceEquals(inProjects, before) && before.StagesOf(_vault.EntryUuid(Name(name))!).Any() ? inProjects : before;
+                var request = Request(access, who, action, name, field, kind);
+                if (request.Sees(time).Sight != Sight.Shown && Request(after, who, action, name, field, kind).Sees(time).Sight == Sight.Shown)
+                {
+                    wrong.Add($"{who} can now see {name} {field} under {string.Join(" | ", written.Seen)}");
+                }
+
+                var answer = request.Decide(time).Answer;
+                return answer == AccessRule.Allow && who == Who.AllAgents ? AccessRule.Ask : answer;
+            }
 
             AccessRule Now(Who who, Program program, AccessActions action, string name, string field, RuledType kind, DateTimeOffset time)
             {
@@ -194,6 +210,108 @@ public sealed class AgentRulesUpgradeAnswerTests : IDisposable
         Assert.Contains((AccessActions.Make, AccessRule.Ask, AccessRule.Ask), given);
         Assert.All([AccessRule.Ask, AccessRule.Block], answer => Assert.Contains((AccessActions.Commands, answer, answer), given));
         Assert.All(_programs, program => Assert.Contains((program, AccessRule.Block, AccessRule.Block), gotten));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_the_earlier_file_showed_has_a_row_that_can_remove_it(bool isPattern)
+    {
+        var who = Who.Agent("codex");
+        var defaults = AccessSentences.Defaults;
+        string[] patterns = ["keys/*key"];
+        Assert.True(EntryExposure.TryCreate(patterns, out var exposure, out var problem), problem);
+        var shownBefore = _names.Where(name => isPattern
+            ? exposure.Permits(Name(name), _vault.Tags(Name(name))!, "KEY")
+            : _vault.Tags(Name(name))!.Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member)).ToList();
+        var seen = isPattern ? AccessConversion.Seen("codex", patterns, "v1", isReached: true) : new SightSentence[]
+        {
+            new("none", Who.AllAgents, _places[1], Sight.Unlisted),
+            new("folder", Who.AllAgents, _places[3], Sight.Shown),
+            new("own", who, new AccessPlace { Vault = "v1", Stages = StageKind.None }, Sight.Unlisted),
+        };
+        var written = defaults with { Vaults = [_known], Seen = [.. defaults.Seen, .. seen] };
+        var upgraded = isPattern ? written : AgentRulesUpgrade.FromSecond(AgentRules.Defaults with { Sentences = written }).Sentences;
+        var current = LinkedAccess.Read(_vault, _identity, upgraded);
+        AgentScopePage page = new(current, who, VaultContents.Read(_vault));
+
+        Assert.Equal(shownBefore, _names.Where(name => SightOf(current, name) == Sight.Shown));
+        Assert.Equal(Sight.Shown, SightOf(current, "dev-key"));
+        Assert.NotEqual(Sight.Shown, SightOf(current, "login"));
+        var pick = Assert.Single(page.Picks);
+        Assert.Contains(isPattern ? "keys/*key" : "keys", pick.Name, StringComparison.Ordinal);
+        var after = LinkedAccess.Read(_vault, _identity, page.Remove(pick)(current));
+        Assert.NotEqual(Sight.Shown, SightOf(after, "dev-key"));
+        Assert.Empty(new AgentScopePage(after, who, VaultContents.Read(_vault)).Picks);
+
+        Sight SightOf(LinkedAccess access, string name) => access.Request(who, AccessActions.Commands, _vault.EntryUuid(Name(name))!, RequestSubject.OfField("KEY"), new RuledType(FieldType.Secret))!.Sees(_now).Sight;
+    }
+
+    [Theory]
+    [InlineData(AccessActions.Make, AccessRule.Block)]
+    [InlineData(AccessActions.Make, AccessRule.Allow)]
+    [InlineData(AccessActions.Replace, AccessRule.Block)]
+    [InlineData(AccessActions.Replace, AccessRule.Allow)]
+    public void A_setting_for_making_or_replacing_a_secret_can_be_removed_without_changing_use(AccessActions action, AccessRule earlier)
+    {
+        var who = Who.Agent("codex");
+        var place = AccessMaps.PlaceIn(_vault, "v1", "shop");
+        var use = new AccessSentence("use", who, AccessActions.Commands, place, null, AccessRule.Ask);
+        var setting = new AccessSentence("other", who, action, place, null, earlier);
+        var written = AccessSentences.Defaults with { Vaults = [_known], Access = [.. AccessSentences.Defaults.Access, use, setting] };
+        var upgraded = AgentRulesUpgrade.FromSecond(AgentRules.Defaults with { Sentences = written });
+        var current = LinkedAccess.Read(_vault, _identity, upgraded.Sentences);
+        var page = new AgentAccessTree(current, who, VaultContents.Read(_vault), _now);
+
+        var row = Assert.Single(page.Top(), row => row.Place.Project == place.Project && row.Actions == action);
+        Assert.Equal(earlier == AccessRule.Block ? AccessRule.Block : AccessRule.Ask, row.Said);
+        Assert.Same(current.Sentences, page.Change(row, AccessRule.Allow).Write(current));
+        var after = page.Clear(row)(current);
+        Assert.DoesNotContain(after.Access, said => said.Id == setting.Id);
+        Assert.Contains(after.Access, said => said.Id == use.Id && said.Answer == AccessRule.Ask);
+    }
+
+    [Fact]
+    public void A_project_no_longer_in_the_vault_has_a_choice_that_names_it_and_can_be_removed()
+    {
+        var who = Who.Agent("codex");
+        var earlier = AccessSentences.Defaults;
+        var written = earlier with
+        {
+            Vaults = [_known],
+            Seen = [.. earlier.Seen, new SightSentence("none", Who.AllAgents, _places[1], Sight.Unlisted),
+                new SightSentence("missing", Who.AllAgents, _places[1] with { Project = "lost1234" }, Sight.Shown),
+                new SightSentence("agent", who, _places[1] with { Stages = StageKind.None }, Sight.Unlisted)],
+        };
+        var upgraded = AgentRulesUpgrade.FromSecond(AgentRules.Defaults with { Sentences = written });
+        var current = LinkedAccess.Read(_vault, _identity, upgraded.Sentences);
+        var scope = new AgentScopePage(current, who, VaultContents.Read(_vault));
+        var pick = Assert.Single(scope.Picks);
+        Assert.Contains("lost1234", pick.Name, StringComparison.Ordinal);
+        var kept = LinkedAccess.Read(_vault, _identity, scope.Remove(pick)(current));
+        Assert.Empty(SeenChoice.Of(kept, who).Projects);
+        Assert.Contains("lost1234", SeenChoice.Of(kept, Who.AllAgents).Projects);
+    }
+
+    [Fact]
+    public void Removing_an_earlier_project_pattern_does_not_untick_its_replacement()
+    {
+        var who = Who.Agent("codex");
+        var project = AccessMaps.PlaceIn(_vault, "v1", "shop", null);
+        var earlier = AccessSentences.Defaults with { Vaults = [_known] };
+        var shown = LinkedAccess.Read(_vault, _identity, earlier with
+        {
+            Seen = [.. earlier.Seen, new SightSentence("own", who, _places[1], Sight.Unlisted), new SightSentence("pattern", who, project with { Pattern = "keys/*key" }, Sight.Shown)],
+        });
+        var contents = VaultContents.Read(_vault);
+        var page = new AgentScopePage(shown, who, contents);
+        var remove = page.Remove(Assert.Single(page.Picks));
+        var later = LinkedAccess.Read(_vault, _identity, earlier with
+        {
+            Seen = [.. earlier.Seen, new SightSentence("own", who, _places[1], Sight.Unlisted), new SightSentence("whole", who, project, Sight.Shown)],
+        });
+
+        Assert.Same(later.Sentences, remove(later));
     }
 
     // Nothing was kept of what a wide yes was given for, so it covered all there was.

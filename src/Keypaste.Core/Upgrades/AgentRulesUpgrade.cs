@@ -63,13 +63,19 @@ internal static class AgentRulesUpgrade
     /// <summary>That as a scope of the agent's own: each project all agents see, and of a folder, an item or a pattern they see what is in one.</summary>
     private static IEnumerable<SightSentence> ProjectsAlone(SightSentence own, IReadOnlyList<SightSentence> seen)
     {
-        var all = seen.Where(sentence => sentence is { IsDefault: false, Sight: not Sight.Never } && sentence.Who == Who.AllAgents).ToList();
-        var shown = all.Count == 0 ? [("projects", new AccessPlace { Vault = own.Place.Vault })] : all.Where(sentence => sentence.Sight == Sight.Shown).Select(sentence => (sentence.Id, sentence.Place));
-        return
-        [
-            own with { Place = new AccessPlace { Vault = own.Place.Vault } },
-            .. shown.Select(each => own with { Id = IdOf($"{own.Id}\n{each.Item1}"), Sight = Sight.Shown, Place = each.Item2 is { Project: not null } or { Names: not null } ? each.Item2 : each.Item2 with { Stages = StageKind.Any } }),
-        ];
+        var vault = own.Place.Vault;
+        var all = seen.Where(sentence => sentence is { IsDefault: false, HasEnded: false, Sight: not Sight.Never } && sentence.Who == Who.AllAgents
+            && (sentence.Place.Vault is null || sentence.Place.Vault == vault)).ToList();
+        var hidden = own with { Place = new AccessPlace { Vault = vault } };
+        yield return hidden;
+
+        // What was already a narrower choice stays narrow when the rest of the vault is hidden.
+        List<AccessPlace> shown = all.Count == 0 ? [new AccessPlace { Vault = vault, Stages = StageKind.Any }] :
+            [.. SeenChoice.InProjects(all.SelectMany(sentence => sentence.Shown))];
+        if (shown.Count > 0)
+        {
+            yield return SightSentence.Choosing(own.PartId("projects"), own.Who, vault, shown);
+        }
     }
 
     /// <summary>A wide yes with what its asker sees by the sentences there are, by its own where it has any.</summary>
@@ -83,7 +89,13 @@ internal static class AgentRulesUpgrade
         var vault = sentence.Place.Vault;
         var said = seen.Where(each => each is { IsDefault: false, HasEnded: false, Sight: not Sight.Never } && (vault is null || each.Place.Vault is null || each.Place.Vault == vault)).ToList();
         var own = said.Where(each => each.Who == sentence.Who).ToList();
-        return sentence with { Kept = SeenChoice.Of(own.Count > 0 ? own : [.. said.Where(each => each.Who == Who.AllAgents)]).Kept(vault ?? said.Select(each => each.Place.Vault).FirstOrDefault(id => id is not null)) };
+        var scope = own.Count > 0 ? own : [.. said.Where(each => each.Who == Who.AllAgents)];
+        var choice = SeenChoice.Of(scope);
+        var here = vault ?? said.Select(each => each.Place.Vault).FirstOrDefault(id => id is not null);
+
+        // Keep the order and names a person chose, so the file can refer to a whole selection once.
+        var shown = scope.Count == 0 || choice.Kind == SeenKind.All ? null : scope.SelectMany(each => each.Shown);
+        return sentence with { Kept = choice.Kept(here, shown) };
     }
 
     /// <summary>
@@ -102,7 +114,7 @@ internal static class AgentRulesUpgrade
                from never in said.Where(sentence => sentence.Who == Who.AllAgents && sentence.Answer == AccessRule.Block)
                let actions = SpokenOf([never]) & held & asked
                where actions != AccessActions.None
-               select never with { Id = IdOf($"{never.Id}\n{yeses.Key.Name}"), Who = yeses.Key, Actions = actions };
+               select never.HeldFor(yeses.Key, actions);
 
         static AccessActions SpokenOf(IEnumerable<AccessSentence> sentences) =>
             sentences.Aggregate(AccessActions.None, (all, one) => all | one.Actions | ((one.Actions & AccessActions.WebRequests) != 0 ? AccessActions.Make : AccessActions.None));
@@ -126,9 +138,8 @@ internal static class AgentRulesUpgrade
 
         if (asks != AccessActions.None)
         {
-            yield return yes with { Id = kept == AccessActions.None ? yes.Id : IdOf($"{yes.Id}\nask"), Actions = asks, Answer = AccessRule.Ask, Picks = [] };
+            var ask = yes.AskingFor(asks);
+            yield return kept == AccessActions.None ? ask with { Id = yes.Id } : ask;
         }
     }
-
-    private static string IdOf(string from) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(from)))[..16];
 }

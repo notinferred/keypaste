@@ -27,6 +27,147 @@ public sealed class ConnectingAccessTests : IDisposable
 
     public void Dispose() => _vault.Dispose();
 
+    [Fact]
+    public void Asking_each_time_stays_at_a_new_agents_scope_and_limit()
+    {
+        Say(Who.AllAgents, AccessActions.Use, AccessRule.Allow);
+        _vault.Keep(Connecting().AskEachTime());
+        Turn(ScopeKind.Logins);
+        Turn(ScopeKind.ReadValues);
+        Say(Who.AllAgents, AccessActions.Read | AccessActions.Use, AccessRule.Allow);
+        _vault.Keep(new AgentAccessTree(_vault, Who.AllAgents, Contents, _now).AskTogether(SetRequestRules.DefaultFields + 1)(_vault.Current));
+
+        AgentScopePage page = new(_vault, _cursor, Contents);
+        Assert.Equal(SwitchState.Off, page.Switches.Single(row => row.Kind == ScopeKind.Logins).State);
+        Assert.False(_vault.Current.Reads(_cursor).IsOn);
+        Assert.Equal(SetRequestRules.DefaultFields, _vault.Current.Sentences.MostTogether(_cursor));
+        Assert.False(Connecting().IsMore);
+        Assert.Equal(AccessRule.Block, Answer(_cursor, AskedFor.Read, _database));
+        Assert.Equal(AccessRule.Ask, Answer(_cursor, AskedFor.Command, _database));
+
+        _vault.Keep(page.Turn(ScopeKind.ReadValues, true)(_vault.Current));
+        Assert.Equal(AccessRule.Ask, Answer(_cursor, AskedFor.Read, _database));
+    }
+
+    [Fact]
+    public void Connecting_visits_a_mixed_branch_once_at_each_level()
+    {
+        const string folder = "Home/One/Two/Three/Four/Five/Six/Seven";
+        var first = _vault.Login(folder, "First");
+        _vault.Login(folder, "Second");
+        Turn(ScopeKind.Logins);
+        Say(Who.AllAgents, AccessActions.Use, AccessRule.Allow, Vault with { Item = first.Item });
+        var contents = Contents;
+        var folders = new Counted<ContentFolder>(contents.Folders);
+        var items = new Counted<ContentItem>(contents.Items);
+
+        ConnectingAccess connection = new(_vault.Current, _cursor, contents with { Folders = folders, Items = items }, _now);
+
+        Assert.Equal(first.Item, Assert.Single(connection.Rows).Place.Item, ignoreCase: true);
+        Assert.InRange(folders.Reads, 0, folders.Count * 2);
+        Assert.InRange(items.Reads, 0, items.Count * 2);
+    }
+
+    [Fact]
+    public void Connecting_names_picked_folders_and_items_in_one_pass()
+    {
+        foreach (var index in Enumerable.Range(1, 18))
+        {
+            _vault.Login($"Work/{index}", $"Login {index}");
+        }
+
+        var contents = Contents;
+        AgentScopePage scope = new(_vault, Who.AllAgents, contents);
+        _vault.Keep(scope.Pick([.. contents.Folders.Select(folder => folder.Id)], [.. contents.Items.Select(item => item.Id)])(_vault.Current));
+        var folders = new Counted<ContentFolder>(contents.Folders);
+        var items = new Counted<ContentItem>(contents.Items);
+
+        ConnectingAccess connection = new(_vault.Current, _cursor, contents with { Folders = folders, Items = items }, _now);
+
+        Assert.All(connection.Picks, pick => Assert.NotNull(pick.Name));
+        Assert.Equal(folders.Count, connection.Picks.Count(pick => pick.IsFolder));
+        Assert.InRange(folders.Reads, 0, folders.Count * 2);
+        Assert.InRange(items.Reads, 0, items.Count * 2);
+    }
+
+    [Fact]
+    public void Connecting_looks_up_what_each_item_was_given_without_rereading_every_answer()
+    {
+        Turn(ScopeKind.Logins);
+        foreach (var index in Enumerable.Range(1, 24))
+        {
+            var item = _vault.Login("Work", $"Login {index}");
+            Say(Who.AllAgents, AccessActions.Use, index % 2 == 0 ? AccessRule.Allow : AccessRule.Ask, Vault with { Item = item.Item });
+        }
+
+        var said = _vault.Current.Sentences;
+        var answers = new Counted<AccessSentence>(said.Access);
+        var linked = _vault.Read(said with { Access = answers });
+        Assert.Same(answers, linked.Sentences.Access);
+        var before = answers.Reads;
+        ConnectingAccess connection = new(linked, _cursor, Contents, _now);
+
+        Assert.Equal(12, connection.Rows.Count);
+        Assert.InRange(answers.Reads - before, 0, answers.Count * 4);
+    }
+
+    [Fact]
+    public void Connecting_does_not_try_every_other_folders_settings_on_each_login()
+    {
+        var small = Visits(4);
+        var large = Visits(40);
+        Assert.InRange(large, 1, small * 2);
+
+        static int Visits(int count)
+        {
+            var folders = Enumerable.Range(1, count).Select(index => $"folder{index}").ToArray();
+            var paths = folders.Select(folder => new Counted<string>([folder])).ToList();
+            var items = folders.Select((folder, at) => new MappedItem($"item{at}", new EntryName(folder, $"Login {at}"), [], paths[at]) { Kind = ItemKind.Login }).ToList();
+            var map = AccessMaps.Of("vault", [], items, folders);
+            var contents = new VaultContents([], [.. folders.Select(folder => new ContentFolder(folder, folder, []))],
+                [.. items.Select(item => new ContentItem(item.Id, item.Name!, item.Kind, item.Folders))], 0);
+            var given = folders.Select((folder, at) => new AccessSentence($"said{at}", Who.AllAgents, AccessActions.Commands,
+                new AccessPlace { Vault = "vault", Folder = folder, Outside = OutsideKind.Logins }, null, at % 2 == 0 ? AccessRule.Allow : AccessRule.Ask));
+            var linked = map.Follow(AccessMaps.Over([AccessMaps.Known("vault")], given).Shown());
+            ConnectingAccess connection = new(linked, _cursor, contents, _now);
+
+            Assert.Equal(count / 2, connection.Rows.Count);
+            return paths[0].Reads;
+        }
+    }
+
+    [Fact]
+    public void Checking_a_wide_yes_visits_the_restricted_folders_once()
+    {
+        var folders = Enumerable.Range(1, 80).Select(at => Vault with { Folder = $"folder{at}", Stages = StageKind.Any }).ToList();
+        var chosen = new Counted<AccessPlace>([.. folders.Skip(1)]);
+        var scope = SeenChoice.EveryProject with { Kind = SeenKind.Picked, AllProjects = false, Others = chosen };
+        var left = scope.Narrowed(new ScopeKept(folders, [], HasPrivateKeys: false));
+
+        Assert.Equal(folders.Skip(1), left.Places);
+        Assert.InRange(chosen.Reads, 0, chosen.Count);
+    }
+
+    private sealed class Counted<T>(IReadOnlyList<T> all) : IReadOnlyList<T>
+    {
+        public int Count => all.Count;
+
+        public int Reads { get; private set; }
+
+        public T this[int index] => all[index];
+
+        public IEnumerator<T> GetEnumerator()
+        {
+            foreach (var item in all)
+            {
+                Reads++;
+                yield return item;
+            }
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
     private AccessPlace Vault => new() { Vault = _vault.Current.Vault };
 
     private ConnectingAccess Connecting(Who? who = null) => new(_vault.Current, who ?? _cursor, Contents, _now);

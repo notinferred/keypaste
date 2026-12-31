@@ -737,25 +737,23 @@ internal static class UseText
         ? Listed(names)
         : $"{string.Join(", ", names.Take(3))} {AndMore(names.Count - 3)}";
 
-    /// <summary>What <see cref="FirstNames"/> says, of places whose names are drawn apart.</summary>
+    /// <summary>Every place a menu names, with the names drawn apart so a person sees the whole change before choosing.</summary>
     /// <param name="places">The places, each by its name.</param>
     internal static IReadOnlyList<Word> FirstPlaces(IReadOnlyList<IReadOnlyList<Word>> places)
     {
-        var shown = places.Count <= 4 ? places.Count : 3;
-        var more = places.Count - shown;
         List<Word> words = [];
 
-        foreach (var (index, place) in places.Take(shown).Index())
+        foreach (var (index, place) in places.Index())
         {
             if (index > 0)
             {
-                words.Add(new Word(more == 0 && index == shown - 1 ? string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, string.Empty, string.Empty) : ", "));
+                words.Add(new Word(index == places.Count - 1 ? string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, string.Empty, string.Empty) : ", "));
             }
 
             words.AddRange(place);
         }
 
-        return more == 0 ? words : [.. words, new Word(" " + AndMore(more))];
+        return words;
     }
 
     /// <summary>What a list's last line counts: <c>and 2 more</c>.</summary>

@@ -98,11 +98,15 @@ public static class SettingWords
 
         return place switch
         {
+            { Pattern: { } pattern } when (place with { Pattern = null }).IsPartOfAVault => [.. Place(place with { Pattern = null }, itemName), new Word(", "), new Word(ShownName.Of(pattern), IsName: true)],
+            { Stages: StageKind.Any } when (place with { Stages = null }).IsPartOfAVault => [.. Place(place with { Stages = null }, itemName), new Word(", in projects only")],
             { Fields: { } fields } => [new Word(Fields(fields))],
             { Item: { } item } => [new Word(ShownName.Of(itemName?.Invoke(item) ?? "an item that is gone"), IsName: true)],
             { Names: { } names, Stages: StageKind.Production } => [new Word(ShownName.Of(names.Project, ShownName.WholeLength), IsName: true), new Word(", production")],
             { Names: { Stage: { } environment } names } => [new Word(ShownName.Of(names.Project, ShownName.WholeLength), IsName: true), new Word($" {ShownName.Of(environment, ShownName.WholeLength)}")],
             { Names: { } names } => [new Word(ShownName.Of(names.Project, ShownName.WholeLength), IsName: true), new Word(", all environments")],
+            { Project: { } project, Stage: { } stage } => [new Word("Project "), new Word(ShownName.Of(project), IsName: true), new Word(", environment "), new Word(ShownName.Of(stage), IsName: true)],
+            { Project: { } project } => [new Word("Project "), new Word(ShownName.Of(project), IsName: true)],
             { Stages: StageKind.Production } => [new Word("Production keys, all projects")],
             { Stages: StageKind.Development } => [new Word("Development keys, all projects")],
             { Stages: StageKind.Any } => [new Word("All projects")],

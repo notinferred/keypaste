@@ -29,6 +29,7 @@ public sealed class ScopeBypassTests : IAccessReader, IDisposable
     private readonly SessionAuthority _authority;
     private Vault _vault;
     private LinkedAccess? _current;
+    private int _reads;
     private string _session = string.Empty;
 
     public ScopeBypassTests()
@@ -70,7 +71,11 @@ public sealed class ScopeBypassTests : IAccessReader, IDisposable
 
     private VaultIdentity Identity => VaultIdentity.Of(_directory, VaultPath);
 
-    public LinkedAccess Read(AccessSentences sentences) => LinkedAccess.Read(_vault, Identity, sentences);
+    public LinkedAccess Read(AccessSentences sentences)
+    {
+        _reads++;
+        return LinkedAccess.Read(_vault, Identity, sentences);
+    }
 
     public void Dispose()
     {
@@ -511,6 +516,331 @@ public sealed class ScopeBypassTests : IAccessReader, IDisposable
         await RunAsync("shopfront", "dev");
 
         Assert.Equal(1, _person.Asked);
+    }
+
+    [Fact]
+    public async Task A_project_ticked_while_the_card_is_up_is_outside_its_yes()
+    {
+        Tick(_claude, "shopfront");
+        _person.Answer = ApprovalAnswer.AlwaysAllowed;
+        _person.Keep = yes => yes with { Size = YesSize.Projects };
+        _person.WhileAsking = () => Tick(_claude, "shopfront", "billing");
+
+        Assert.Equal(EnvOutcome.Resolved, (await RunAsync("shopfront", "dev")).Set.Outcome);
+        _person.WhileAsking = null;
+        _person.Answer = ApprovalAnswer.ApprovedOnce;
+        Assert.Equal(AuditMethod.Allowed, (await RunAsync("shopfront", "dev")).Method);
+        Assert.Equal(AuditMethod.Prompt, (await RunAsync("billing", "production")).Method);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_menu_keeps_only_the_projects_on_when_shown_and_still_on_when_saved(bool isEndOnly)
+    {
+        Tick(Who.AllAgents, "shopfront");
+        if (isEndOnly)
+        {
+            Press(Who.AllAgents, AccessNodeKind.Projects, AccessRule.Allow);
+        }
+
+        AgentAccessTree tree = new(this, Who.AllAgents, Contents, _clock.GetUtcNow());
+        var row = tree.Top()[1];
+        Tick(Who.AllAgents, "shopfront", "billing");
+        Keep(tree.Change(row, AccessRule.Allow, AccessEnd.AtLock).Write(Current));
+        _person.Answer = ApprovalAnswer.ApprovedOnce;
+
+        Assert.Equal(AuditMethod.Allowed, (await RunAsync("shopfront", "dev")).Method);
+        Assert.Equal(AuditMethod.Prompt, (await RunAsync("billing", "production")).Method);
+    }
+
+    [Fact]
+    public async Task A_project_turned_off_while_its_menu_is_open_gets_no_yes_when_it_returns()
+    {
+        AgentAccessTree tree = new(this, _claude, Contents, _clock.GetUtcNow());
+        var change = tree.Change(tree.Top().Single(row => row.Place.Names?.Project == "billing"), AccessRule.Allow);
+        Tick(_claude, "shopfront");
+        Keep(change.Write(Current));
+        Tick(_claude, "shopfront", "billing");
+        _person.Answer = ApprovalAnswer.ApprovedOnce;
+
+        Assert.Equal(AuditMethod.Prompt, (await RunAsync("billing", "production")).Method);
+    }
+
+    [Fact]
+    public async Task A_project_off_when_its_menu_opened_does_not_get_a_yes_when_ticked()
+    {
+        PressProject(_claude, "billing", AccessRule.Ask);
+        Tick(_claude, "shopfront");
+        AgentAccessTree tree = new(this, _claude, Contents, _clock.GetUtcNow());
+        var change = tree.Change(tree.Top().Single(row => row.Place.Names?.Project == "billing"), AccessRule.Allow);
+        Tick(_claude, "shopfront", "billing");
+        Keep(change.Write(Current));
+        _person.Answer = ApprovalAnswer.ApprovedOnce;
+
+        Assert.Equal(AuditMethod.Prompt, (await RunAsync("billing", "production")).Method);
+    }
+
+    [Fact]
+    public void A_stored_reading_answer_cannot_give_a_yes_for_reading_turned_on_since()
+    {
+        Turn(_claude, ScopeKind.ReadValues, true);
+        Press(_claude, AccessNodeKind.ReadValues, AccessRule.Ask);
+        Turn(_claude, ScopeKind.ReadValues, false);
+        AgentAccessTree tree = new(this, _claude, Contents, _clock.GetUtcNow());
+        var change = tree.Change(tree.Top().Single(row => row.Actions == AccessActions.Read), AccessRule.Allow);
+        Turn(_claude, ScopeKind.ReadValues, true);
+        Keep(change.Write(Current));
+
+        Assert.Equal(AccessRule.Ask, tree.Top().Single(row => row.Kind == AccessNodeKind.ReadValues).Answer);
+    }
+
+    [Fact]
+    public void Reading_turned_off_before_the_menu_is_saved_asks_again_when_on()
+    {
+        Turn(_claude, ScopeKind.ReadValues, true);
+        AgentAccessTree tree = new(this, _claude, Contents, _clock.GetUtcNow());
+        var change = tree.Change(tree.Top().Single(row => row.Kind == AccessNodeKind.ReadValues), AccessRule.Allow);
+        Turn(_claude, ScopeKind.ReadValues, false);
+        Keep(change.Write(Current));
+        Turn(_claude, ScopeKind.ReadValues, true);
+
+        Assert.Equal(AccessRule.Ask, tree.Top().Single(row => row.Kind == AccessNodeKind.ReadValues).Answer);
+    }
+
+    [Fact]
+    public void The_preview_names_both_the_item_and_the_environment_that_ask()
+    {
+        Press(Who.AllAgents, row => row.Kind == AccessNodeKind.Environment && row.Place.Names?.Project == "billing", AccessRule.Ask, AccessReplacing.None);
+        var item = Current.Items.Single(item => item.Tags.Contains("env:billing:production"));
+        Keep(Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Use, new AccessPlace { Vault = Current.Vault, Item = item.Id }, null, AccessRule.Ask)));
+
+        AgentAccessTree tree = new(this, Who.AllAgents, Contents, _clock.GetUtcNow());
+        var asks = tree.Change(tree.Top()[0], AccessRule.Allow).Asks.Select(each => Word.Join(each.Name)).ToList();
+
+        Assert.Equal(2, asks.Count);
+        Assert.Contains(asks, name => name.Contains("variables", StringComparison.Ordinal));
+        Assert.Contains(asks, name => name.Contains("billing", StringComparison.Ordinal) && name.Contains("production", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Retrying_a_menu_after_an_unsaved_change_does_not_add_a_new_project()
+    {
+        Tick(_claude, "shopfront");
+        AgentAccessTree tree = new(this, _claude, Contents, _clock.GetUtcNow());
+        var row = tree.Top()[0];
+        _ = tree.Change(row, AccessRule.Allow).Write(Current);
+        Tick(_claude, "shopfront", "billing");
+        Keep(tree.Change(row, AccessRule.Allow).Write(Current));
+        _person.Answer = ApprovalAnswer.ApprovedOnce;
+
+        Assert.Equal(AuditMethod.Allowed, (await RunAsync("shopfront", "dev")).Method);
+        Assert.Equal(AuditMethod.Prompt, (await RunAsync("billing", "production")).Method);
+    }
+
+    [Fact]
+    public async Task Replacing_an_ask_leaves_a_later_tick_out_of_an_existing_yes()
+    {
+        Tick(_claude, "shopfront");
+        Press(_claude, AccessNodeKind.Everything, AccessRule.Allow);
+        Tick(_claude, "shopfront", "billing");
+        PressProject(_claude, "shopfront", AccessRule.Ask);
+        AgentAccessTree tree = new(this, _claude, Contents, _clock.GetUtcNow());
+        var row = tree.Top()[0];
+        Assert.Single(tree.Change(row, AccessRule.Allow).Asks);
+        Keep(tree.Change(row, AccessRule.Allow, replacing: AccessReplacing.Asks).Write(Current));
+        _person.Answer = ApprovalAnswer.ApprovedOnce;
+
+        Assert.Equal(AuditMethod.Allowed, (await RunAsync("shopfront", "dev")).Method);
+        Assert.Equal(AuditMethod.Prompt, (await RunAsync("billing", "production")).Method);
+    }
+
+    [Fact]
+    public async Task Replacing_named_asks_leaves_an_ask_set_again_after_the_preview()
+    {
+        PressProject(Who.AllAgents, "shopfront", AccessRule.Ask);
+        PressProject(Who.AllAgents, "billing", AccessRule.Ask);
+        AgentAccessTree tree = new(this, Who.AllAgents, Contents, _clock.GetUtcNow());
+        var row = tree.Top()[0];
+        Assert.Equal(2, tree.Change(row, AccessRule.Allow).Asks.Count);
+        var change = tree.Change(row, AccessRule.Allow, replacing: AccessReplacing.Asks);
+        PressProject(Who.AllAgents, "billing", AccessRule.Ask);
+        Keep(change.Write(Current));
+        _person.Answer = ApprovalAnswer.ApprovedOnce;
+
+        Assert.Equal(AuditMethod.Allowed, (await RunAsync("shopfront", "dev")).Method);
+        Assert.Equal(AuditMethod.Prompt, (await RunAsync("billing", "production")).Method);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_agents_later_tick_asks_under_a_shared_yes_until_it_follows_all_agents(bool isAlreadyChosen)
+    {
+        if (isAlreadyChosen)
+        {
+            Tick(_claude, "billing");
+        }
+
+        Press(Who.AllAgents, AccessNodeKind.Projects, AccessRule.Allow);
+        Tick(_claude, "billing");
+        Tick(_claude, "billing", "shopfront");
+        var file = AgentRulesFile.For(_directory, Identity);
+        Assert.True(file.TryWrite(_rules.Rules, null, out var problem), problem);
+        Assert.True(file.TryRead(out var read, out problem), problem);
+        Keep(read.Sentences);
+        _person.Answer = ApprovalAnswer.ApprovedOnce;
+
+        Assert.Equal(AuditMethod.Allowed, (await RunAsync("billing", "production")).Method);
+        Assert.Equal(AuditMethod.Prompt, (await RunAsync("shopfront", "dev")).Method);
+        Keep(new AgentScopePage(this, _claude, Contents).FollowAll()(Current));
+        Assert.Equal(AuditMethod.Allowed, (await RunAsync("shopfront", "dev")).Method);
+    }
+
+    [Fact]
+    public void A_project_with_an_end_doesnt_give_its_end_to_everything()
+    {
+        Press(Who.AllAgents, AccessNodeKind.Everything, AccessRule.Allow);
+        AgentAccessTree tree = new(this, Who.AllAgents, Contents, _clock.GetUtcNow());
+        var project = tree.Top().Single(row => row.Place.Names?.Project == "billing");
+        Keep(tree.Change(project, AccessRule.Allow, AccessEnd.AtLock).Write(Current));
+
+        Assert.Null(tree.Top()[0].End);
+        Assert.Null(tree.Top()[1].End);
+        Assert.Equal(AccessEnd.AtLock, tree.Top().Single(row => row.Place.Names?.Project == "billing").End);
+    }
+
+    [Fact]
+    public async Task Replacing_one_agents_answer_in_a_project_leaves_it_in_the_other()
+    {
+        Shared();
+        var item = Current.Items.Single(item => item.Name?.Title == "Shared");
+        Keep(Current.With(new AccessSentence(AccessStatement.NewId(), _claude, AccessActions.Commands, new AccessPlace { Vault = Current.Vault, Item = item.Id }, null, AccessRule.Allow)));
+        Press(Who.AllAgents, row => row.Kind == AccessNodeKind.Project && row.Place.Names?.Project == "shopfront", AccessRule.Ask, AccessReplacing.Agents);
+        _person.Answer = ApprovalAnswer.ApprovedOnce;
+
+        Assert.Equal(AuditMethod.Prompt, (await RunAsync("shopfront", "dev", "SHARED_TOKEN")).Method);
+        Assert.Equal(AuditMethod.Allowed, (await RunAsync("skunkworks", "dev", "SHARED_TOKEN")).Method);
+    }
+
+    [Fact]
+    public void Projects_with_matching_names_after_a_sync_can_both_be_opened()
+    {
+        _vault.WriteProjectRecord(null, "shopfront", new Dictionary<string, string>
+        {
+            [ProjectRecordText.IdField] = "second23",
+            [ProjectRecordText.NameField] = "shopfront",
+            [ProjectRecordText.StagesField] = """[{"id":"stage234","name":"dev"}]""",
+        });
+        Saved();
+        AgentAccessTree tree = new(this, Who.AllAgents, Contents, _clock.GetUtcNow());
+
+        var rows = tree.Top().Where(row => row.Place.Names?.Project == "shopfront").ToList();
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, project => Assert.Contains(tree.Under(project), row => row.Place.Names?.Stage == "dev"));
+    }
+
+    [Fact]
+    public async Task A_reference_to_a_shared_key_uses_the_answer_of_the_environment_it_names()
+    {
+        Shared();
+        Tick(_claude, "shopfront");
+        PressProject(_claude, "shopfront", AccessRule.Allow);
+        _person.Answer = ApprovalAnswer.ApprovedOnce;
+        Assert.Equal(AuditMethod.Allowed, (await RunAsync("shopfront", "dev", "SHARED_TOKEN")).Method);
+        var reply = await _authority.ReleaseRunAsync(new RunRequest
+        {
+            Program = Path.Combine(_directory, "build"),
+            Command = ["build"],
+            Directory = _directory,
+            References = [new RunReference("INPUT", "kp://shopfront/dev/SHARED_TOKEN")],
+            Reason = "build",
+            Exposure = ["**"],
+            ClientName = "Claude Code",
+            ClientLabel = "claude-code",
+            Vault = VaultPath,
+            Session = _session,
+        }, "conn-one", Token);
+
+        Assert.Equal(AuditMethod.Allowed, reply.Method);
+        Assert.Equal("made up", Assert.Single(reply.Set.Variables).Value);
+    }
+
+    [Fact]
+    public void Choosing_projects_reads_the_vault_once_for_the_whole_selection()
+    {
+        AgentScopePage page = new(this, _claude, Contents);
+        var projects = page.Projects.Select(project => project.Id).ToList();
+        _reads = 0;
+        var chosen = page.Choose(projects)(Current);
+
+        Assert.InRange(_reads, 0, 1);
+        Keep(chosen);
+        Assert.All(page.Projects, project => Assert.True(project.IsOn));
+    }
+
+    [Fact]
+    public async Task Changing_only_the_end_keeps_the_original_projects_and_the_asks_it_set_aside()
+    {
+        Tick(_claude, "shopfront");
+        PressProject(Who.AllAgents, "shopfront", AccessRule.Ask);
+        Press(_claude, AccessNodeKind.Everything, AccessRule.Allow, AccessReplacing.Asks);
+        Tick(_claude, "shopfront", "billing");
+        AgentAccessTree tree = new(this, _claude, Contents, _clock.GetUtcNow());
+        Keep(tree.Change(tree.Top()[0], AccessRule.Allow, AccessEnd.AtLock).Write(Current));
+        _person.Answer = ApprovalAnswer.ApprovedOnce;
+
+        Assert.Equal(AuditMethod.Allowed, (await RunAsync("shopfront", "dev")).Method);
+        Assert.Equal(AuditMethod.Prompt, (await RunAsync("billing", "production")).Method);
+    }
+
+    [Theory]
+    [InlineData(AccessRule.Ask, AuditMethod.Prompt)]
+    [InlineData(AccessRule.Block, AuditMethod.OutOfScope)]
+    public async Task A_menu_cannot_replace_an_answer_written_to_its_row_after_it_opened(AccessRule later, AuditMethod method)
+    {
+        AgentAccessTree tree = new(this, Who.AllAgents, Contents, _clock.GetUtcNow());
+        var change = tree.Change(tree.Top()[0], AccessRule.Allow);
+        Press(Who.AllAgents, AccessNodeKind.Everything, later);
+        Keep(change.Write(Current));
+        _person.Answer = ApprovalAnswer.ApprovedOnce;
+
+        Assert.Equal(later, tree.Top()[0].Said);
+        var reply = await RunAsync("shopfront", "dev");
+        Assert.Equal(method, reply.Method);
+        if (later == AccessRule.Block)
+        {
+            Assert.Empty(reply.Set.Variables);
+            Assert.Equal(0, _person.Asked);
+        }
+    }
+
+    [Theory]
+    [InlineData(AccessRule.Ask, AuditMethod.Prompt)]
+    [InlineData(AccessRule.Block, AuditMethod.OutOfScope)]
+    public async Task A_menu_for_one_agent_cannot_lift_a_shared_answer_added_while_it_was_open(AccessRule later, AuditMethod method)
+    {
+        AgentAccessTree tree = new(this, _claude, Contents, _clock.GetUtcNow());
+        var change = tree.Change(tree.Top()[0], AccessRule.Allow);
+        Press(Who.AllAgents, AccessNodeKind.Everything, later);
+        Keep(change.Write(Current));
+        _person.Answer = ApprovalAnswer.ApprovedOnce;
+
+        Assert.Equal(method, (await RunAsync("shopfront", "dev")).Method);
+        Assert.Null(tree.Top()[0].Said);
+    }
+
+    [Fact]
+    public async Task A_card_cannot_replace_an_ask_written_to_its_row_after_it_opened()
+    {
+        _person.Answer = ApprovalAnswer.AlwaysAllowed;
+        _person.Keep = yes => yes with { Size = YesSize.Projects };
+        _person.WhileAsking = () => Press(_claude, AccessNodeKind.Projects, AccessRule.Ask);
+        await RunAsync("shopfront", "dev");
+        _person.WhileAsking = null;
+        _person.Answer = ApprovalAnswer.ApprovedOnce;
+
+        Assert.Equal(AuditMethod.Prompt, (await RunAsync("shopfront", "dev")).Method);
     }
 
     // ---- Helpers

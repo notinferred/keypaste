@@ -40,6 +40,16 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
         (Together.Where(sentence => sentence.Who == who) is var own && own.Any() ? own : Together.Where(sentence => sentence.Who == Who.AllAgents))
             .Select(sentence => sentence.Most).DefaultIfEmpty(SetRequestRules.DefaultFields).Min();
 
+    /// <summary>When one answer is split by action, the settings that set it aside still cover both parts.</summary>
+    internal AccessSentences AlsoNaming(string held, string part) => this with
+    {
+        Access = [.. Access.Select(sentence => sentence.SetsAside.Contains(held, StringComparer.Ordinal) ? sentence with { SetsAside = [.. sentence.SetsAside, part] } : sentence)],
+        Reading = [.. Reading.Select(sentence => sentence.SetsAside.Contains(held, StringComparer.Ordinal) ? sentence with { SetsAside = [.. sentence.SetsAside, part] } : sentence)],
+        Seen = [.. Seen.Select(sentence => sentence.ProjectsOf.TryGetValue(held, out var projects)
+            ? sentence with { ProjectsOf = new Dictionary<string, IReadOnlySet<string>>(sentence.ProjectsOf, StringComparer.Ordinal) { [part] = projects } }
+            : sentence)],
+    };
+
     /// <summary>The IDs of the sentences that end when keypaste locks.</summary>
     internal IReadOnlySet<string> UntilLock => Access.Concat<AccessStatement>(Seen).Where(held => held.End is { Time: null }).Select(held => held.Id).ToHashSet(StringComparer.Ordinal);
 

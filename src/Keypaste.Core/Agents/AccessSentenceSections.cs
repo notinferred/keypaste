@@ -6,7 +6,7 @@ namespace Keypaste.Core.Agents;
 /// <summary>
 /// The sentences' sections of a vault's rules file: each <c>[[vault]]</c> they were read in, each <c>[[stage]]</c> that is or was production,
 /// what agents may do (<c>[[access]]</c>), see (<c>[[sight]]</c>), read (<c>[[reading]]</c>) and ask for in one request (<c>[[together]]</c>), the rest of a never's item
-/// (<c>[[others]]</c>), what a wide yes was given for (<c>[[kept]]</c>), what an answer sets aside (<c>[[aside]]</c>), and the defaults the person replaced (<c>[[without]]</c>). The defaults themselves aren't written, since they are
+/// (<c>[[others]]</c>), a refusal held for several agents (<c>[[held]]</c>), a selection of places (<c>[[kept]]</c>), what an answer sets aside (<c>[[aside]]</c>), and the defaults the person replaced (<c>[[without]]</c>). The defaults themselves aren't written, since they are
 /// keypaste's, nor is a vault's path, which is read back empty.
 /// </summary>
 /// <remarks>
@@ -29,6 +29,7 @@ internal sealed class AccessSentenceSections
     private const string _reading = "reading";
     private const string _kept = "kept";
     private const string _aside = "aside";
+    private const string _held = "held";
     private const string _together = "together";
     private const string _others = "others";
     private const string _without = "without";
@@ -62,11 +63,19 @@ internal sealed class AccessSentenceSections
     private readonly List<KnownVault> _vaults = [];
     private readonly List<KnownStage> _stages = [];
     private readonly List<AccessSentence> _said = [];
+    private readonly Dictionary<string, AccessActions> _asks = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _keptBy = new(StringComparer.Ordinal);
+    private readonly List<SightSentence> _chosen = [];
+    private readonly List<(string Id, AccessActions Actions, List<string> Agents)> _heldFor = [];
     private readonly List<SightSentence> _seen = [];
+    private readonly Dictionary<string, int> _shown = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _named = new(StringComparer.Ordinal);
     private readonly List<EarlierSuggestion> _suggestions = [];
     private readonly List<ReadingSentence> _readings = [];
     private readonly Dictionary<string, ScopeKept> _keeps = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<AccessPlace>> _places = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>> _asides = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<string, HashSet<string>>> _projectsOf = new(StringComparer.Ordinal);
     private readonly List<TogetherSentence> _togethers = [];
     private readonly HashSet<string> _replaced = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<RequestSubject>> _otherFields = new(StringComparer.Ordinal);
@@ -82,14 +91,79 @@ internal sealed class AccessSentenceSections
 
     /// <summary>Whether a section of a file in a form is one of these.</summary>
     internal static bool Has(string section, int format) => section is _vault or _stage or _access or _sight or _together or _others or _without
-        || (format == AgentRulesFile.CurrentFormat ? section is _reading or _kept or _aside : section is _suggest);
+        || (format == AgentRulesFile.CurrentFormat ? section is _reading or _kept or _aside or _held : section is _suggest);
+
+    /// <summary>Whether the settings fit, counting each shared refusal, project choice or answer split by action once.</summary>
+    internal static bool Fits(AccessSentences sentences) => sentences.Count <= Maximum ||
+        sentences.Count - HeldWith(sentences.Access).Count - AskingWith(sentences.Access).Count - ChosenWith(sentences.Seen).Count <= Maximum;
+
+    // Write a scope and its project selection together, even when many agents have the same choice.
+    private static Dictionary<string, SightSentence> ChosenWith(IReadOnlyList<SightSentence> seen)
+    {
+        var choices = seen.Where(sentence => sentence.Kept is not null).ToLookup(sentence => sentence.Id, StringComparer.Ordinal);
+        Dictionary<string, SightSentence> paired = new(StringComparer.Ordinal);
+        if (choices.Count != 0)
+        {
+            foreach (var scope in seen.Where(sentence => sentence is { IsDefault: false, Place.IsPartOfAVault: false, Sight: not Sight.Never }))
+            {
+                var id = scope.PartId("projects");
+                if (choices[id].FirstOrDefault() is { Kept: { } kept } choice && choice == SightSentence.Choosing(id, scope.Who, scope.Place.Vault, kept.Places))
+                {
+                    paired.Add(scope.Id, choice);
+                }
+            }
+        }
+
+        return paired;
+    }
+
+    // When actions of a yes must ask, their shared place can be as long as the file permits.
+    private static Dictionary<string, AccessSentence> AskingWith(IReadOnlyList<AccessSentence> access)
+    {
+        var asks = access.Where(sentence => sentence is { IsDefault: false, Answer: AccessRule.Ask }).ToLookup(sentence => sentence.Id, StringComparer.Ordinal);
+        Dictionary<string, AccessSentence> split = new(StringComparer.Ordinal);
+        if (asks.Count != 0)
+        {
+            foreach (var yes in access.Where(sentence => sentence is { IsDefault: false, Answer: AccessRule.Allow }))
+            {
+                if (asks[yes.PartId("ask")].FirstOrDefault() is { } ask && (ask.Actions & yes.Actions) == 0
+                    && yes.AskingFor(ask.Actions) with { OtherFields = ask.OtherFields } == ask && yes.OtherFields.SequenceEqual(ask.OtherFields))
+                {
+                    split.Add(yes.Id, ask);
+                }
+            }
+        }
+
+        return split;
+    }
+
+    // Only an exact copy can be written with a shared refusal. Changing either leaves two independent settings.
+    private static Dictionary<string, string> HeldWith(IReadOnlyList<AccessSentence> access)
+    {
+        var shared = access.Where(sentence => sentence is { IsDefault: false, Who.Kind: AskerKind.AllAgents, Answer: AccessRule.Block }).ToLookup(sentence => (sentence.Place, sentence.Kind));
+        Dictionary<string, string> held = new(StringComparer.Ordinal);
+        foreach (var own in access.Where(sentence => sentence is { IsDefault: false, Who.Kind: AskerKind.Agent, Answer: AccessRule.Block }))
+        {
+            foreach (var refusal in shared[(own.Place, own.Kind)])
+            {
+                if (refusal.HeldFor(own.Who, own.Actions) with { OtherFields = own.OtherFields } == own && refusal.OtherFields.SequenceEqual(own.OtherFields))
+                {
+                    held.Add(own.Id, refusal.Id);
+                    break;
+                }
+            }
+        }
+
+        return held;
+    }
 
     /// <summary>Writes the sentences' sections, none for the defaults alone.</summary>
     /// <exception cref="ArgumentException">A name is longer than a line may be.</exception>
     /// <param name="writer">Where they go.</param>
     /// <param name="sentences">The sentences.</param>
     /// <param name="suggestions">What an earlier file said of suggesting, for the text its seal covers.</param>
-    internal static void Write(TomlWriter writer, AccessSentences sentences, IReadOnlyList<EarlierSuggestion> suggestions)
+    /// <param name="format">The form whose text the seal covers.</param>
+    internal static void Write(TomlWriter writer, AccessSentences sentences, IReadOnlyList<EarlierSuggestion> suggestions, int format)
     {
         foreach (var known in sentences.Vaults)
         {
@@ -108,9 +182,28 @@ internal sealed class AccessSentenceSections
             Open(writer, _without, replaced.Id);
         }
 
-        foreach (var said in sentences.Access.Where(said => !defaults.Access.Contains(said)))
+        Dictionary<ScopeKept, string> choices = [];
+        var held = format == AgentRulesFile.CurrentFormat ? HeldWith(sentences.Access) : new Dictionary<string, string>(StringComparer.Ordinal);
+        var split = format == AgentRulesFile.CurrentFormat ? AskingWith(sentences.Access) : new Dictionary<string, AccessSentence>(StringComparer.Ordinal);
+        var beside = split.Values.Select(ask => ask.Id).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var said in sentences.Access.Where(said => !defaults.Access.Contains(said) && !held.ContainsKey(said.Id) && !beside.Contains(said.Id)))
         {
-            Who(Open(writer, _access, said.Id), said.Who).Strings("may", [.. _actions.Where(each => said.Actions.HasFlag(each.Action)).Select(each => each.Word)]).Text("answer", Word(_answers, said.Answer));
+            Who(Open(writer, _access, said.Id), said.Who);
+
+            // Name the actions of each answer directly so a split setting still fits in a full file.
+            if (said.Answer == AccessRule.Allow && (split.TryGetValue(said.Id, out var ask) || said.Kept is not null))
+            {
+                writer.Strings("allow", Actions(said.Actions));
+                if (ask is not null)
+                {
+                    writer.Strings("ask", Actions(ask.Actions));
+                }
+            }
+            else
+            {
+                writer.Strings("may", Actions(said.Actions)).Text("answer", Word(_answers, said.Answer));
+            }
 
             if (said.Kind is { } kind)
             {
@@ -127,24 +220,56 @@ internal sealed class AccessSentenceSections
                 writer.Text(_endsWithRunOf, agent);
             }
 
+            Keeps(said.Kept);
             Statement(writer, said);
-
-            if (said.Kept is { } kept)
-            {
-                Open(writer, _kept, said.Id).Strings("kinds", [.. kept.Kinds.Select(ItemKinds.Name), .. kept.HasPrivateKeys ? [Word(_outside, OutsideKind.PrivateKeys)] : (IEnumerable<string>)[]]);
-
-                foreach (var place in kept.Places)
-                {
-                    PlaceOf(Open(writer, _kept, said.Id), place);
-                }
-            }
 
             Aside(writer, said.Id, said.SetsAside);
         }
 
-        foreach (var seen in sentences.Seen.Where(seen => !defaults.Seen.Contains(seen)))
+        // One set of agents can hold many of the same refusals.
+        foreach (var action in sentences.Access.Where(sentence => held.ContainsKey(sentence.Id)).GroupBy(sentence => sentence.Actions))
         {
-            Statement(Who(Open(writer, _sight, seen.Id), seen.Who).Text("sight", Word(_sights, seen.Sight)), seen);
+            var also = action.GroupBy(sentence => held[sentence.Id], StringComparer.Ordinal)
+                .GroupBy(group => group.Select(sentence => sentence.Who.Name!).ToHashSet(StringComparer.Ordinal), HashSet<string>.CreateSetComparer());
+            foreach (var same in also)
+            {
+                foreach (var ids in same.Select(each => each.Key).Chunk(_namesPerSection))
+                {
+                    foreach (var agents in same.Key.Order(StringComparer.Ordinal).Chunk(_namesPerSection))
+                    {
+                        Open(writer, _held, ids[0]).Strings("also", ids[1..]).Strings("may", Actions(action.Key)).Strings("agents", agents);
+                    }
+                }
+            }
+        }
+
+        var paired = ChosenWith(sentences.Seen);
+        var chosen = paired.Values.Select(choice => choice.Id).ToHashSet(StringComparer.Ordinal);
+        var scopes = sentences.Seen.Where(seen => !defaults.Seen.Contains(seen) && !chosen.Contains(seen.Id)).ToList();
+        foreach (var seen in scopes)
+        {
+            Who(Open(writer, _sight, seen.Id), seen.Who).Text("sight", Word(_sights, seen.Sight));
+            Keeps(paired.GetValueOrDefault(seen.Id)?.Kept, "projects");
+            Keeps(seen.Kept);
+            Statement(writer, seen);
+
+            foreach (var same in seen.ProjectsOf.GroupBy(pair => pair.Value.ToHashSet(StringComparer.Ordinal), HashSet<string>.CreateSetComparer()))
+            {
+                foreach (var ids in same.Select(pair => pair.Key).Chunk(_namesPerSection))
+                {
+                    foreach (var projects in same.Key.Order(StringComparer.Ordinal).Chunk(_namesPerSection).DefaultIfEmpty([]))
+                    {
+                        Open(writer, _aside, seen.Id).Strings("ids", ids).Strings("projects", projects);
+                    }
+                }
+            }
+        }
+
+        // Consecutive choices can be named together. Reading copies the places, so later edits of either scope are independent.
+        var shown = scopes.Index().Where(each => each.Item is { Sight: Sight.Shown, Kept: null }).ToLookup(each => each.Item.Place, each => each.Index);
+        foreach (var (kept, id) in choices)
+        {
+            Choice(kept, id);
         }
 
         foreach (var suggest in suggestions)
@@ -162,12 +287,61 @@ internal sealed class AccessSentenceSections
         {
             Who(Open(writer, _together, together.Id), together.Who).Number(_most, together.Most);
         }
+
+        static string[] Actions(AccessActions actions) => [.. _actions.Where(each => actions.HasFlag(each.Action)).Select(each => each.Word)];
+
+        // Several settings can keep the same choice. Each still owns it when the file is read back.
+        void Keeps(ScopeKept? kept, string key = _kept)
+        {
+            if (kept is not null)
+            {
+                choices.TryAdd(kept, choices.Count.ToString(CultureInfo.InvariantCulture));
+                writer.Text(key, choices[kept]);
+            }
+        }
+
+        void Choice(ScopeKept kept, string id)
+        {
+            Open(writer, _kept, id).Strings("kinds", [.. kept.Kinds.Select(ItemKinds.Name), .. kept.HasPrivateKeys ? [Word(_outside, OutsideKind.PrivateKeys)] : (IEnumerable<string>)[]]);
+            for (var at = 0; at < kept.Places.Count;)
+            {
+                var place = kept.Places[at];
+                var part = Open(writer, _kept, id);
+                var first = shown[place].FirstOrDefault(-1);
+                var inProjects = first < 0 && place.Stages == StageKind.Any;
+                if (inProjects)
+                {
+                    first = shown[place with { Stages = null }].FirstOrDefault(-1);
+                }
+
+                if (first < 0)
+                {
+                    PlaceOf(part, place);
+                    at++;
+                    continue;
+                }
+
+                var count = 1;
+                while (at + count < kept.Places.Count && first + count < scopes.Count
+                    && scopes[first + count] is { Sight: Sight.Shown, Kept: null } next && Shown(next.Place, inProjects) == kept.Places[at + count])
+                {
+                    count++;
+                }
+
+                part.Text(inProjects ? "in_projects" : "shown", scopes[first].Id).Number("places", count);
+                at += count;
+            }
+        }
     }
+
+    private static AccessPlace? Shown(AccessPlace place, bool inProjects) => !inProjects ? place
+        : place is { Stages: null, Outside: null } ? place with { Stages = StageKind.Any } : null;
 
     /// <summary>Takes one section of a file.</summary>
     /// <param name="table">The section, which <see cref="Has"/> knows.</param>
+    /// <param name="format">The form this file was written in.</param>
     /// <returns>Whether it reads.</returns>
-    internal bool TryAdd(TomlTable table)
+    internal bool TryAdd(TomlTable table, int format)
     {
         Section section = new(table);
 
@@ -190,16 +364,52 @@ internal sealed class AccessSentenceSections
             case _others:
                 Listed(id).AddRange(section.List("fields").Select(RequestSubject.Parse));
                 break;
+            case _held:
+                var agents = section.List("agents");
+                section.Refuse(agents.Count == 0 || agents.Exists(name => !AgentNames.IsNamed(name)));
+                var actions = Actions();
+                _heldFor.Add((id, actions, agents));
+                _heldFor.AddRange(section.List("also").Select(other => (other, actions, agents)));
+                break;
             case _access:
-                var actions = section.List("may").Select(word => _actions.FirstOrDefault(each => each.Word == word).Action).ToList();
                 var kind = section.Text("type") is not { } token ? (RuledType?)null : RuledType.TryParse(token, out var type) ? type : section.Wrong<RuledType>();
-                _said.Add(Completed(new AccessSentence(id, Asker(section), actions.Aggregate(AccessActions.None, (one, other) => one | other), Place(section), kind, section.OneOf("answer", _answers) ?? section.Wrong<AccessRule>()) { Picks = section.Has("picks") ? section.List("picks") : (IReadOnlyList<string>)[], EndsWithRunOf = section.Text(_endsWithRunOf) }, section));
-                section.Refuse(actions.Count == 0 || actions.Contains(AccessActions.None));
+                var given = format == AgentRulesFile.CurrentFormat && section.Has("allow");
+                var answer = given ? AccessRule.Allow : section.OneOf("answer", _answers) ?? section.Wrong<AccessRule>();
+                _said.Add(Completed(new AccessSentence(id, Asker(section), Actions(given ? "allow" : "may"), Place(section), kind, answer) { Picks = section.Has("picks") ? section.List("picks") : (IReadOnlyList<string>)[], EndsWithRunOf = section.Text(_endsWithRunOf) }, section));
                 section.Refuse(_said[^1] is { EndsWithRunOf: { } agent } said && !(AgentNames.IsNamed(agent) && said is { Answer: AccessRule.Allow, Who.Kind: AskerKind.AllAgents }));
+                if (_said[^1] is { Answer: AccessRule.Allow, Place.IsWide: true })
+                {
+                    Keeps(id);
+                }
+
+                if (given && section.Has("ask"))
+                {
+                    var yes = _said[^1];
+                    var asked = Actions("ask");
+                    section.Refuse(yes.IsDefault || (asked & yes.Actions) != 0);
+                    section.Refuse(!_asks.TryAdd(id, asked));
+                }
                 break;
             case _sight:
                 _seen.Add(Completed(new SightSentence(id, Asker(section), Place(section), section.OneOf("sight", _sights) ?? section.Wrong<Sight>()), section));
-                section.Refuse(_seen[^1].Place.InSight);
+                var scope = _seen[^1];
+                section.Refuse(scope.Place.InSight);
+                if (scope is { Sight: Sight.Shown, Place.Stages: StageKind.Any })
+                {
+                    Keeps(id);
+                }
+
+                if (format == AgentRulesFile.CurrentFormat && scope is { IsDefault: false, Place.IsPartOfAVault: false, Sight: not Sight.Never } && section.Has("projects"))
+                {
+                    var choice = SightSentence.Choosing(scope.PartId("projects"), scope.Who, scope.Place.Vault, []);
+                    _chosen.Add(choice);
+                    section.Refuse(!_keptBy.TryAdd(choice.Id, section.Needed("projects")));
+                }
+
+                if (_seen[^1].Sight == Sight.Shown)
+                {
+                    section.Refuse(!_shown.TryAdd(id, _seen.Count - 1));
+                }
                 break;
             case _together:
                 _togethers.Add(new TogetherSentence(id, Asker(section), section.Number(_most, 1, SetRequestRules.MaximumFields)));
@@ -208,6 +418,25 @@ internal sealed class AccessSentenceSections
             case _reading:
                 _readings.Add(new ReadingSentence(id, Asker(section), section.OneOf("on", [(true, _yes), (false, "no")]) ?? section.Wrong<bool>()));
                 section.Refuse(_readings[^1].Who == Access.Who.Terminals);
+                break;
+            case _aside when section.Has("projects"):
+                if (!_projectsOf.TryGetValue(id, out var limits))
+                {
+                    _projectsOf.Add(id, limits = new(StringComparer.Ordinal));
+                }
+
+                var projects = section.List("projects");
+                var yeses = section.List("ids");
+                section.Refuse(yeses.Count == 0);
+                foreach (var yes in yeses)
+                {
+                    if (!limits.TryGetValue(yes, out var chosen))
+                    {
+                        limits.Add(yes, chosen = new(StringComparer.OrdinalIgnoreCase));
+                    }
+
+                    chosen.UnionWith(projects);
+                }
                 break;
             case _aside:
                 if (!_asides.TryGetValue(id, out var aside))
@@ -221,13 +450,33 @@ internal sealed class AccessSentenceSections
                 var words = section.List("kinds");
                 var privateKeys = Word(_outside, OutsideKind.PrivateKeys);
                 section.Refuse(_keeps.ContainsKey(id) || words.Any(word => word != privateKeys && !ItemKinds.TryParse(word, out _)));
-                _keeps[id] = new ScopeKept([], [.. words.Where(word => word != privateKeys).Select(word => ItemKinds.TryParse(word, out var type) ? type : default)], words.Contains(privateKeys, StringComparer.Ordinal));
+                _keeps[id] = new ScopeKept(_places[id] = [], [.. words.Where(word => word != privateKeys).Select(word => ItemKinds.TryParse(word, out var type) ? type : default)], words.Contains(privateKeys, StringComparer.Ordinal));
+                break;
+            case _kept when section.Has("shown") || section.Has("in_projects"):
+                var inProjects = section.Has("in_projects");
+                if (!_places.TryGetValue(id, out var keptPlaces) || !_shown.TryGetValue(section.Needed(inProjects ? "in_projects" : "shown"), out var first))
+                {
+                    return false;
+                }
+
+                var count = section.Number("places", 1, _seen.Count - first);
+                for (var at = first; at < first + count; at++)
+                {
+                    if (_seen[at] is not { Sight: Sight.Shown } seen || Shown(seen.Place, inProjects) is not { IsPartOfAVault: true } part)
+                    {
+                        return false;
+                    }
+
+                    _named.Add(seen.Id);
+                    keptPlaces.Add(part);
+                }
+
                 break;
             case _kept:
-                section.Refuse(!_keeps.TryGetValue(id, out var held));
+                section.Refuse(!_places.TryGetValue(id, out var held));
                 var place = Place(section);
                 section.Refuse(place is { InSight: true } or { IsPartOfAVault: false });
-                _keeps[id] = new ScopeKept([.. held?.Places ?? [], place], held?.Kinds ?? [], held?.HasPrivateKeys == true);
+                held?.Add(place);
                 break;
             default:
                 _suggestions.Add(new EarlierSuggestion(id, Asker(section), section.Needed("when")));
@@ -236,28 +485,78 @@ internal sealed class AccessSentenceSections
         }
 
         return section.IsRead;
+
+        void Keeps(string owner)
+        {
+            if (format == AgentRulesFile.CurrentFormat && section.Text(_kept) is { } choice)
+            {
+                section.Refuse(!_keptBy.TryAdd(owner, choice));
+            }
+        }
+
+        AccessActions Actions(string key = "may")
+        {
+            var actions = section.List(key).Select(word => _actions.FirstOrDefault(each => each.Word == word).Action).ToList();
+            section.Refuse(actions.Count == 0 || actions.Contains(AccessActions.None));
+            return actions.Aggregate(AccessActions.None, (one, other) => one | other);
+        }
     }
 
     /// <summary>The sentences the sections said, over the defaults they didn't replace, or null where two have one ID or a section is about none that is there.</summary>
     internal AccessSentences? Read()
     {
         var defaults = AccessSentences.Defaults;
-        List<AccessSentence> access = [.. defaults.Access.Where(sentence => !_replaced.Contains(sentence.Id)), .. _said.Select(With).Select(sentence => _keeps.TryGetValue(sentence.Id, out var kept) ? sentence with { Kept = kept } : sentence).Select(sentence => _asides.TryGetValue(sentence.Id, out var aside) ? sentence with { SetsAside = aside } : sentence)];
-        List<SightSentence> seen = [.. defaults.Seen.Where(sentence => !_replaced.Contains(sentence.Id)), .. _seen.Select(With)];
+        if (_named.Overlaps(_keptBy.Keys) || !_keeps.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(_keptBy.Values))
+        {
+            return null;
+        }
+
+        List<AccessSentence> access = [.. defaults.Access.Where(sentence => !_replaced.Contains(sentence.Id)), .. _said.Select(With).SelectMany(Answers)];
+        List<SightSentence> seen = [.. defaults.Seen.Where(sentence => !_replaced.Contains(sentence.Id)), .. _seen.Concat(_chosen).Select(With)
+            .Select(sentence => _projectsOf.TryGetValue(sentence.Id, out var limits) ? sentence with { ProjectsOf = limits.ToDictionary(pair => pair.Key, pair => (IReadOnlySet<string>)pair.Value, StringComparer.Ordinal) } : sentence)];
+        if (_heldFor.Count > 0)
+        {
+            var shared = access.Where(sentence => sentence is { IsDefault: false, Who.Kind: AskerKind.AllAgents, Answer: AccessRule.Block }).ToLookup(sentence => sentence.Id, StringComparer.Ordinal);
+            foreach (var (id, actions, agents) in _heldFor)
+            {
+                if (shared[id].ToList() is not [var refusal])
+                {
+                    return null;
+                }
+
+                access.AddRange(agents.Select(agent => refusal.HeldFor(Access.Who.Agent(agent), actions)));
+            }
+        }
+
         List<string> ids = [.. access.Select(sentence => sentence.Id), .. seen.Select(sentence => sentence.Id), .. _suggestions.Select(sentence => sentence.Id), .. _readings.Select(sentence => sentence.Id), .. _togethers.Select(sentence => sentence.Id)];
 
-        return _said.Count + _seen.Count + _suggestions.Count + _readings.Count + _togethers.Count > Maximum
+        var count = _said.Count + _seen.Count + _suggestions.Count + _readings.Count + _togethers.Count;
+        return count > Maximum
             || ids.Distinct(StringComparer.Ordinal).Count() != ids.Count
             || _vaults.DistinctBy(known => known.Id, StringComparer.Ordinal).Count() != _vaults.Count
             || _otherFields.Keys.Except(_said.Select(sentence => sentence.Id).Concat(_seen.Select(sentence => sentence.Id)), StringComparer.Ordinal).Any()
-            || _keeps.Keys.Except(_said.Where(sentence => sentence is { Answer: AccessRule.Allow, Place.IsWide: true }).Select(sentence => sentence.Id), StringComparer.Ordinal).Any()
+            || seen.Any(sentence => sentence.Kept is { } choice && (choice.Kinds.Count > 0 || choice.HasPrivateKeys || choice.Places.Any(place => place.Project is null && place.Names is null && place.Stages is null or StageKind.None)))
+            || _projectsOf.Keys.Except(_seen.Where(sentence => sentence is { Who.Kind: AskerKind.Agent, Place.IsPartOfAVault: false }).Select(sentence => sentence.Id), StringComparer.Ordinal).Any()
             || _asides.Keys.Except(_said.Select(sentence => sentence.Id).Concat(_readings.Select(sentence => sentence.Id)), StringComparer.Ordinal).Any()
             || _replaced.Except(defaults.Access.Select(sentence => sentence.Id).Concat(defaults.Seen.Select(sentence => sentence.Id)), StringComparer.Ordinal).Any()
             ? null
             : new AccessSentences(access, seen, [.. _readings.Select(sentence => _asides.TryGetValue(sentence.Id, out var aside) ? sentence with { SetsAside = aside } : sentence)]) { Together = _togethers, Vaults = _vaults, Stages = _stages };
 
+        IEnumerable<AccessSentence> Answers(AccessSentence sentence)
+        {
+            yield return _asides.TryGetValue(sentence.Id, out var aside) ? sentence with { SetsAside = aside } : sentence;
+            if (_asks.TryGetValue(sentence.Id, out var actions))
+            {
+                yield return sentence.AskingFor(actions);
+            }
+        }
+
         T With<T>(T sentence)
-            where T : AccessStatement => _otherFields.TryGetValue(sentence.Id, out var others) ? sentence with { OtherFields = others } : sentence;
+            where T : AccessStatement
+        {
+            var held = _keptBy.TryGetValue(sentence.Id, out var choice) ? sentence with { Kept = _keeps[choice] } : sentence;
+            return _otherFields.TryGetValue(held.Id, out var others) ? held with { OtherFields = others } : held;
+        }
     }
 
     private List<RequestSubject> Listed(string id)

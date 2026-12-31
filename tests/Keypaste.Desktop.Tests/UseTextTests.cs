@@ -21,6 +21,15 @@ namespace Keypaste.Desktop.Tests;
 [Trait("Level", "Unit")]
 public sealed class UseTextTests
 {
+    [Fact]
+    public void The_menu_names_every_place_that_would_stop_asking()
+    {
+        var names = new[] { "Shop", "Blog", "Orders", "Support", "Billing" };
+        var words = UseText.FirstPlaces([.. names.Select(name => (IReadOnlyList<Word>)[new Word(name, IsName: true)])]);
+
+        Assert.Equal(names, words.Where(word => word.IsName).Select(word => word.Text));
+    }
+
     // Each whole number UseText takes that no word of its sentence agrees with, by method and parameter, and why.
     private static readonly Dictionary<string, string> _noForms = new(StringComparer.Ordinal)
     {
@@ -166,6 +175,7 @@ public sealed class UseTextTests
         var type when type == typeof(string) => "acme",
         var type when type == typeof(bool) => false,
         var type when type == typeof(TimeSpan) => TimeSpan.FromHours(3),
+        var type when type == typeof(ScopeSwitch) => new ScopeSwitch(ScopeKind.Everything, SwitchState.On, 1, 1),
         var type => throw new InvalidOperationException($"{method.Name} takes a {type.Name} as {parameter.Name}, which this walk has no sample for; add one"),
     };
 }
