@@ -18,7 +18,7 @@
 
 ## Permissions
 
-<a name="t-4"></a><a name="t-4--over-exposure-of-the-listing-surface"></a><a name="t-55"></a><a name="t-55--a-search-maps-the-persons-infrastructure"></a>Limit **Can see**. Searches can reveal titles, groups, field names, project and environment tags, site origins and usernames readable without asking.
+<a name="t-4"></a><a name="t-4--over-exposure-of-the-listing-surface"></a><a name="t-55"></a><a name="t-55--a-search-maps-the-persons-infrastructure"></a>Limit **[Scope](docs/policy.md#scope)**. Searches can reveal titles, groups, field names, project and environment tags, site origins and usernames readable without asking.
 
 <a name="t-12"></a><a name="t-12--a-standing-approval-used-under-a-reason-nobody-read"></a><a name="t-17"></a><a name="t-17--a-timing-oracle-over-allow"></a><a name="t-14"></a><a name="t-14--an-allow-is-a-standing-grant-to-anything-that-can-reach-the-owner"></a><a name="t-73"></a><a name="t-73--another-bridge-under-the-same-label-gets-an-always-allow-within-the-unlock"></a><a name="t-82"></a><a name="t-82--a-timed-grant-is-only-as-good-as-the-clock"></a>**Without asking** skips review. A program that speaks through your tool gets what the tool gets. <a name="t-41"></a><a name="t-41--an-agent-asks-for-more-access"></a><a name="t-63"></a><a name="t-63--all-vaults-reaches-vaults-added-later"></a><a name="t-13"></a><a name="t-13--an-allow-covers-a-kind-of-value-not-the-values-you-pictured"></a>Check access to new keys and vaults. <a name="t-15"></a><a name="t-15--agent-rules-are-a-file-any-program-of-the-persons-can-write"></a>A restore can revive connections or lose restrictions, so [review tools and Never rules](docs/policy.md#where-they-are-kept) before approving.
 
