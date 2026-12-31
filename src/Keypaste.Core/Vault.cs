@@ -3815,13 +3815,14 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>What projects are resolved from, as this vault holds it now, saved or not.</summary>
-    internal EnvSnapshot ReadEnvSnapshot()
+    /// <param name="projects">The projects to resolve, whose items alone are read; none reads every item, for what depends on the others too.</param>
+    internal EnvSnapshot ReadEnvSnapshot(params IReadOnlyCollection<string> projects)
     {
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            return new EnvSnapshot(_interop.ReadEnvEntries(), _interop.ReadGroupPaths()) { Records = _interop.ReadProjectRecords() };
+            return new EnvSnapshot(_interop.ReadEnvEntries(projects: projects.Count == 0 ? null : projects), _interop.ReadGroupPaths()) { Records = _interop.ReadProjectRecords() };
         }
     }
 
@@ -3837,13 +3838,14 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>Its root group's UUID, which a copy of its file shares, every live item's place, every live folder, and what each item is to each project, read together, for finding what an access sentence names.</summary>
-    internal (string Root, IReadOnlyList<Access.MappedItem> Items, IReadOnlyDictionary<string, Access.MappedFolder> Folders, ProjectMemberships Memberships) ReadAccessPlaces()
+    /// <param name="only">The one item to read, by its UUID as hex, for what a screen says of that item alone; null for every item.</param>
+    internal (string Root, IReadOnlyList<Access.MappedItem> Items, IReadOnlyDictionary<string, Access.MappedFolder> Folders, ProjectMemberships Memberships) ReadAccessPlaces(string? only = null)
     {
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            var (items, folders) = _interop.ReadAccessPlaces();
+            var (items, folders) = _interop.ReadAccessPlaces(only);
             return (_interop.RootGroupHex, [.. items.Select(item => item with { Types = item.Types.ToDictionary(field => field.Key, field => Types.Effective(item.Name?.Uuid, field.Key.Name, field.Value)) })], folders, ReadMemberships());
         }
     }

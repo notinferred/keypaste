@@ -29,6 +29,12 @@ internal sealed class AccessVault : IAccessReader, IDisposable
     /// <inheritdoc/>
     public LinkedAccess Read(AccessSentences sentences) => LinkedAccess.Read(Vault, _identity, sentences);
 
+    /// <summary>What sentences mean for one item, read alone.</summary>
+    internal LinkedAccess ReadFor(AccessSentences sentences, string item) => LinkedAccess.ReadFor(Vault, _identity, sentences, item);
+
+    /// <summary>A live folder's UUID as hex, lower-case.</summary>
+    internal string? Folder(string path) => Vault.ReadAccessPlaces().Folders.FirstOrDefault(folder => folder.Value.Name == path).Key;
+
     /// <summary>Keeps sentences, as saving them will.</summary>
     internal void Keep(AccessSentences sentences) => Current = Read(Read(sentences).Sentences);
 

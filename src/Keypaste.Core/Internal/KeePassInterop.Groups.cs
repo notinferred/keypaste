@@ -459,14 +459,19 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>Every live entry's name, tags and folders, and every live folder, by UUID as lower-case hex; the recycle bin and keypaste's own groups are left out.</summary>
-    internal (IReadOnlyList<MappedItem> Items, IReadOnlyDictionary<string, MappedFolder> Folders) ReadAccessPlaces()
+    /// <param name="only">The one item to read, by its UUID as hex, or null for every item.</param>
+    internal (IReadOnlyList<MappedItem> Items, IReadOnlyDictionary<string, MappedFolder> Folders) ReadAccessPlaces(string? only = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        CountWholeRead();
+
+        if (only is null)
+        {
+            CountWholeRead();
+        }
 
         List<MappedItem> items = [];
         Dictionary<string, MappedFolder> folders = new(StringComparer.Ordinal);
-        CollectAccessPlaces(_database.RootGroup, string.Empty, [], Bin(), items, folders);
+        CollectAccessPlaces(_database.RootGroup, string.Empty, [], Bin(), only is null ? null : new PwUuid(Convert.FromHexString(only)), items, folders);
         return (items, folders);
     }
 
@@ -489,9 +494,9 @@ internal sealed partial class KeePassInterop
         return fills;
     }
 
-    private void CollectAccessPlaces(PwGroup group, string groupPath, IReadOnlyList<string> within, PwGroup? bin, List<MappedItem> items, Dictionary<string, MappedFolder> folders)
+    private void CollectAccessPlaces(PwGroup group, string groupPath, IReadOnlyList<string> within, PwGroup? bin, PwUuid? only, List<MappedItem> items, Dictionary<string, MappedFolder> folders)
     {
-        foreach (PwEntry entry in group.Entries)
+        foreach (PwEntry entry in only is null ? group.Entries : group.Entries.Where(entry => entry.Uuid.Equals(only)))
         {
             var id = Convert.ToHexStringLower(entry.Uuid.UuidBytes);
             FormerNames former = FormerNamesOf(entry);
@@ -519,7 +524,7 @@ internal sealed partial class KeePassInterop
 
             var id = Convert.ToHexStringLower(child.Uuid.UuidBytes);
             folders[id] = new MappedFolder(childPath, within);
-            CollectAccessPlaces(child, childPath, [id, .. within], bin, items, folders);
+            CollectAccessPlaces(child, childPath, [id, .. within], bin, only, items, folders);
         }
     }
 

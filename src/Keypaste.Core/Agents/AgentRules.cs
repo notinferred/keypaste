@@ -142,30 +142,22 @@ public sealed record AgentRules
     {
         ArgumentNullException.ThrowIfNull(seen);
 
+        var room = Math.Max(0, MaximumRecords - Records.Count);
+        var stricter = seen.Where(pair => FieldTypes.Strictness(pair.Value) > (Records.TryGetValue(pair.Key, out var held) ? FieldTypes.Strictness(held) : 0)).ToLookup(pair => Records.ContainsKey(pair.Key));
+
+        // A vault can show far more types than the file keeps, so only those it keeps are put in order.
+        var fits = stricter[false].OrderBy(pair => pair.Key, StringComparer.Ordinal).Take(room).ToList();
+        var full = RecordsFull || stricter[false].Skip(room).Any();
         Dictionary<string, FieldType>? records = null;
         HashSet<string>? added = null;
-        var full = RecordsFull;
 
-        foreach (var (key, type) in seen.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        if (fits.Count > 0)
         {
-            var known = Records.TryGetValue(key, out var held);
-            if (FieldTypes.Strictness(type) <= (known ? FieldTypes.Strictness(held) : 0))
-            {
-                continue;
-            }
+            added = [.. SeenOnly ?? Enumerable.Empty<string>(), .. fits.Select(pair => pair.Key)];
+        }
 
-            if (!known && (records ?? Records).Count >= MaximumRecords)
-            {
-                full = true;
-                continue;
-            }
-
-            if (!known)
-            {
-                added ??= SeenOnly is null ? new(StringComparer.Ordinal) : new(SeenOnly, StringComparer.Ordinal);
-                added.Add(key);
-            }
-
+        foreach (var (key, type) in stricter[true].Concat(fits))
+        {
             records ??= new Dictionary<string, FieldType>(Records, StringComparer.Ordinal);
             records[key] = type;
         }

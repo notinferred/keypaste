@@ -8,7 +8,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.ViewModels.Shell;
 
 /// <summary>
-/// What one click reads of the vault: the list's items once and no password or note, and nothing for the sidebar's
+/// What one click reads of the vault: the list's items once and no password or note, one item to open one, and nothing for the sidebar's
 /// numbers while the vault is the one they were counted from.
 /// </summary>
 [Trait("Level", "Integration")]
@@ -62,6 +62,30 @@ public sealed class WholeReadsTests : IDisposable
         var before = Vault.WholeReads;
         Assert.Equal(8, Items.Rows.Count);
         Assert.Equal((3, 0), Since(before));
+    }
+
+    [Fact]
+    public void Opening_an_item_in_no_project_reads_the_vault_only_for_the_tags_to_offer()
+    {
+        var row = Items.Rows.Single(row => row.Title == _login.Title);
+        var before = Vault.WholeReads;
+
+        Items.Selected = row;
+
+        Assert.Equal("user-3", Items.Detail!.Username);
+        Assert.Equal((1, 0), Since(before));
+    }
+
+    [Fact]
+    public void Opening_an_item_of_a_project_reads_no_item_outside_that_project()
+    {
+        var row = Items.Rows.Single(row => row.Title == _inProject.Title);
+        var before = Vault.WholeReads;
+
+        Items.Selected = row;
+
+        Assert.Equal("shop", Assert.Single(Items.Detail!.Environments).Project);
+        Assert.Equal((1, 0), Since(before));
     }
 
     [Fact]

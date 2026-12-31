@@ -2,6 +2,7 @@ using Keypaste.Access;
 using Keypaste.Core;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Agents;
 
 namespace Keypaste.Desktop.ViewModels.Items;
@@ -100,7 +101,7 @@ internal sealed partial class EntryDetailViewModel
             : $"keypaste can't show this field's one-time code. {refusal} Edit the field to correct it.").Text;
 
     /// <summary>The type this computer's app recorded for a field, which agents get it as while a looser one set elsewhere waits; null when none is.</summary>
-    internal FieldType? HeldTypeOf(string field) => TypeLoosening.HeldFor(_session, _uuid, field);
+    internal FieldType? HeldTypeOf(string field) => ReadAgents(agents => agents.ConfirmedFor(field));
 
     /// <summary>
     /// The line under a Special type's row saying what agents get: its default, or once the person lets an agent have the value itself, who
@@ -129,23 +130,27 @@ internal sealed partial class EntryDetailViewModel
             return unloosened;
         }
 
-        try
+        // Whoever gets the most is named, so what is set for one agent shows here too; the default holds when the rules can't be read, since agents then get no more than it says.
+        if (_uuid is { } item && ReadAgents(agents => agents.Access is { } access ? AgentGain.Reader(access, item, field, target, _session.Clock.GetUtcNow()) : null) is { } reader)
         {
-            using var read = _session.Read();
-
-            // Whoever gets the most is named, so what is set for one agent shows here too.
-            if (_uuid is { } item && read.Vault is { } vault && _session.ReadAccess(vault) is { } access && AgentGain.Reader(access, item, field, target, _session.Clock.GetUtcNow()) is { } reader)
-            {
-                var who = reader.Name is { } agent ? EntryNameSanitizer.Sanitize(agent, AgentNames.MaximumLength).Text : Strings.AllAgents;
-                return type == FieldType.OneTimeCode ? UseText.CanGetItsSetupKey(who) : UseText.CanGetItsValue(who);
-            }
-        }
-        catch (VaultException)
-        {
-            // The default holds when the rules can't be read: agents get no more than it says.
+            var who = reader.Name is { } agent ? EntryNameSanitizer.Sanitize(agent, AgentNames.MaximumLength).Text : Strings.AllAgents;
+            return type == FieldType.OneTimeCode ? UseText.CanGetItsSetupKey(who) : UseText.CanGetItsValue(who);
         }
 
         return unloosened;
+    }
+
+    private T? ReadAgents<T>(Func<ItemAccess, T?> read)
+    {
+        try
+        {
+            using var borrowed = _session.Read();
+            return borrowed.Vault is { } vault ? read(_agentsRead ?? _session.ReadItemAccess(vault, _uuid)) : default;
+        }
+        catch (VaultException)
+        {
+            return default;
+        }
     }
 
     /// <summary>The code the setup typed into the one-time code sheet gives now, grouped, for the person to check against the site; empty until it gives one.</summary>

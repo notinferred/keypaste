@@ -323,13 +323,18 @@ internal sealed partial class KeePassInterop
 
     /// <summary>Every live entry with its own tags, and the variable fields of each one a project tag names, by the traversal <see cref="Collect"/> uses.</summary>
     /// <param name="fileContents">Whether a File variable's content is read too, which only a release does; otherwise its name and size.</param>
-    internal IReadOnlyList<EnvEntry> ReadEnvEntries(bool fileContents = false)
+    /// <param name="projects">The projects whose items are read, or null to read every item.</param>
+    internal IReadOnlyList<EnvEntry> ReadEnvEntries(bool fileContents = false, IReadOnlyCollection<string>? projects = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        CountWholeRead(secrets: true);
+
+        if (projects is null)
+        {
+            CountWholeRead(secrets: true);
+        }
 
         List<EnvEntry> found = [];
-        CollectEnvEntries(_database.RootGroup, string.Empty, found, Bin(), fileContents, new(StringComparer.Ordinal));
+        CollectEnvEntries(_database.RootGroup, string.Empty, found, Bin(), fileContents, projects, new(StringComparer.Ordinal));
         return found;
     }
 
@@ -738,12 +743,18 @@ internal sealed partial class KeePassInterop
         };
     }
 
-    private void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin, bool fileContents, Dictionary<string, IReadOnlySet<string>> marks)
+    private void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin, bool fileContents, IReadOnlyCollection<string>? projects, Dictionary<string, IReadOnlySet<string>> marks)
     {
         foreach (PwEntry entry in group.Entries)
         {
-            List<EntryField> shown = ShownFieldsOf(entry, entry, ProjectValuesOf(entry, marks));
             List<string> tags = TagsOf(entry);
+
+            if (projects is not null && !ProjectTag.ProjectsOf(tags).Any(projects.Contains))
+            {
+                continue;
+            }
+
+            List<EntryField> shown = ShownFieldsOf(entry, entry, ProjectValuesOf(entry, marks));
             List<KeyValuePair<string, string>> fields = [];
             List<KeyValuePair<string, string>> plain = [];
             IReadOnlySet<string> hidden = new HashSet<string>(StringComparer.Ordinal);
@@ -788,7 +799,7 @@ internal sealed partial class KeePassInterop
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectEnvEntries(child, ChildPath(groupPath, child.Name), found, bin, fileContents, marks);
+                CollectEnvEntries(child, ChildPath(groupPath, child.Name), found, bin, fileContents, projects, marks);
             }
         }
     }
