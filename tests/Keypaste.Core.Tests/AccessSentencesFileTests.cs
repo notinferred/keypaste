@@ -171,13 +171,14 @@ public sealed class AccessSentencesFileTests : IDisposable
             End = ends[at % 3],
             HasEnded = at % 5 == 0,
             Kept = (AccessRule)(at % 3) == AccessRule.Allow && places[at % places.Length].IsWide ? at % 2 == 0 ? kept : new ScopeKept([], [], HasPrivateKeys: false) : null,
+            SetsAside = at % 13 == 0 ? [.. Enumerable.Range(0, 60).Select(other => $"b{other}")] : [],
             OtherFields = at % 11 == 0 ? [.. Enumerable.Range(0, 100).Select(other => RequestSubject.OfField($"{odd}{other}{new string('x', 300)}"))] : [],
         })];
         var ask = AccessSentences.Defaults.Access[0];
         AccessSentences written = new(
             [.. AccessSentences.Defaults.Access.Skip(1), ask with { Actions = AccessActions.Read }, .. access],
             [.. AccessSentences.Defaults.Seen, .. Enum.GetValues<Sight>().Select(sight => new SightSentence($"s{sight}", Who.Agent("codex"), places[4], sight))],
-            [new ReadingSentence("r1", Who.AllAgents, IsOn: true), new ReadingSentence("r2", Who.Agent("codex"), IsOn: false)])
+            [new ReadingSentence("r1", Who.AllAgents, IsOn: true), new ReadingSentence("r2", Who.Agent("codex"), IsOn: false) { SetsAside = ["a1", "a4"] }])
         {
             Together = [new TogetherSentence("t1", Who.AllAgents, 1), new TogetherSentence("t2", Who.Agent("codex"), SetRequestRules.MaximumFields)],
             Vaults = [new KnownVault("v1", "0123456789abcdef", _item, "a path"), new KnownVault("v2", "k", "r", "another")],
@@ -190,14 +191,16 @@ public sealed class AccessSentencesFileTests : IDisposable
         Assert.Equal(Order(written.Access).Select(Alone), Order(read.Access).Select(Alone));
         Assert.Equal(Order(written.Access).Select(sentence => sentence.OtherFields), Order(read.Access).Select(sentence => sentence.OtherFields));
         Assert.Equal(written.Seen, read.Seen);
-        Assert.Equal(written.Reading, read.Reading);
+        Assert.Equal(written.Reading.Select(sentence => sentence with { SetsAside = [] }), read.Reading.Select(sentence => sentence with { SetsAside = [] }));
+        Assert.Equal(written.Reading.Select(sentence => sentence.SetsAside), read.Reading.Select(sentence => sentence.SetsAside));
+        Assert.Equal(Order(written.Access).Select(sentence => sentence.SetsAside), Order(read.Access).Select(sentence => sentence.SetsAside));
         Assert.Equal(Keeps(written.Access), Keeps(read.Access));
         Assert.Equal(written.Together, read.Together);
         Assert.Equal(written.Vaults.Select(known => (known.Id, known.Key, known.Root)), read.Vaults.Select(known => (known.Id, known.Key, known.Root)));
         Assert.Equal(written.Stages, read.Stages);
 
         static IEnumerable<AccessSentence> Order(IEnumerable<AccessSentence> held) => held.OrderBy(sentence => sentence.Id, StringComparer.Ordinal);
-        static AccessSentence Alone(AccessSentence sentence) => sentence with { OtherFields = [], Kept = null };
+        static AccessSentence Alone(AccessSentence sentence) => sentence with { OtherFields = [], Kept = null, SetsAside = [] };
         static IEnumerable<object> Keeps(IEnumerable<AccessSentence> held) => Order(held).Select(sentence => sentence.Kept).OfType<ScopeKept>().SelectMany(each => (IEnumerable<object>)[each.HasPrivateKeys, .. each.Places, .. each.Kinds.Cast<object>()]);
     }
 
@@ -212,6 +215,7 @@ public sealed class AccessSentencesFileTests : IDisposable
     [InlineData("[[access]]\nid = \"a\"\nagent = \"codex\"\nmay = [\"read\"]\nanswer = \"allow\"\nends_with_run_of = \"gemini-cli\"\n")]
     [InlineData("[[sight]]\nid = \"a\"\nwho = \"all\"\nsight = \"never\"\nin_sight = \"yes\"\n")]
     [InlineData("[[sight]]\nid = \"default-ask\"\nwho = \"all\"\nsight = \"never\"\n")]
+    [InlineData("[[aside]]\nid = \"none\"\nids = [\"a\"]\n")]
     [InlineData("[[others]]\nid = \"none\"\nfields = [\"KEY\"]\n")]
     [InlineData("[[without]]\nid = \"none\"\n")]
     [InlineData("[[together]]\nid = \"a\"\nwho = \"all\"\n")]

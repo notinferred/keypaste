@@ -119,7 +119,7 @@ public enum AccessReplacing
     /// <summary>The narrower Asks, which the row's own answer then sets aside for as long as it holds. On the page of one agent that changes the answer for that agent alone, also where all agents' says to ask.</summary>
     Asks = 1,
 
-    /// <summary>On the page of all agents, what one agent alone has there that isn't a Never.</summary>
+    /// <summary>On the page of all agents, what one agent alone has there that isn't a Never: its Asks are set aside as the narrower ones are, and its yeses end.</summary>
     Agents = 2,
 }
 
@@ -563,13 +563,22 @@ public sealed class AgentAccessTree(IAccessReader reader, Who who, VaultContents
                 break;
             }
 
-            kept = reader.Read(kept.Sentences with { Access = [.. kept.Sentences.Access.Select(sentence => said.Exists(one => one.Id == sentence.Id) ? sentence with { SetsAside = [.. sentence.SetsAside.Union(asks, StringComparer.Ordinal)] } : sentence)] });
+            kept = SettingAside(asks);
         }
 
-        return replacing.HasFlag(AccessReplacing.Agents) && who == Who.AllAgents
-            ? access.Askers.Where(each => each != who).SelectMany(each => new AgentAccessTree(new Fixed(reader, kept), each, contents, now).Deciding(row, answer).Where(left => left.Who == each && left.Answer != AccessRule.Block))
-                .Aggregate(kept, (held, left) => reader.Read(Without(held.Sentences, left, row.Actions)))
-            : kept;
+        if (!replacing.HasFlag(AccessReplacing.Agents) || who != Who.AllAgents)
+        {
+            return kept;
+        }
+
+        var theirs = access.Askers.Where(each => each != who).SelectMany(each => new AgentAccessTree(new Fixed(reader, kept), each, contents, now).Deciding(row, answer).Where(left => left.Who == each)).ToList();
+        kept = SettingAside([.. theirs.Where(left => left.Answer == AccessRule.Ask).Select(left => left.Id)]);
+        return theirs.Where(left => left.Answer == AccessRule.Allow).Aggregate(kept, (held, left) => reader.Read(Without(held.Sentences, left, row.Actions)));
+
+        LinkedAccess SettingAside(IReadOnlyList<string> asks) => reader.Read(kept.Sentences with
+        {
+            Access = [.. kept.Sentences.Access.Select(sentence => said.Exists(one => one.Id == sentence.Id) ? sentence with { SetsAside = [.. sentence.SetsAside.Union(asks, StringComparer.Ordinal)] } : sentence)],
+        });
     }
 
     // Each sentence that gives something of a row another answer than one.

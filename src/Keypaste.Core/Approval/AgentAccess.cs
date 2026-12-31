@@ -29,6 +29,8 @@ public sealed class AgentAccess : IAgentSight
 {
     private static readonly RequestSubject[] _named = [RequestSubject.OfField("username"), RequestSubject.OfField("url"), RequestSubject.OfField("notes")];
 
+    private static readonly RequestSubject _password = RequestSubject.OfField("password");
+
     private readonly EntryExposure? _limit;
     private readonly KnownAgent? _known;
     private readonly IReadOnlyList<Who> _heldTo;
@@ -146,17 +148,17 @@ public sealed class AgentAccess : IAgentSight
     /// <param name="field">The field.</param>
     /// <param name="place">The environment, or null when none was named.</param>
     internal bool Permits(EntryName name, IEnumerable<string> tags, string field, AskedPlace? place) =>
-        Permits(name, tags, field) && (place is null || Linked.Named(name, tags).All(item => FindsThrough(item, place.Stage)));
+        Permits(name, tags, field) && (place is null || Linked.Named(name, tags).All(item => FindsThrough(item, RequestSubject.OfField(field), place.Stage)));
 
     /// <inheritdoc/>
     public IReadOnlyList<string> Shown(EntryName name, IReadOnlyList<string> tags)
     {
         ArgumentNullException.ThrowIfNull(tags);
         var items = Linked.Named(name, tags);
-        return [.. tags.Where(tag => ProjectTag.Read(tag) is not { Kind: ProjectTagKind.Member } member || items.All(item => FindsThrough(item, new KeyStage(member.Project!, member.Environment!))))];
+        return [.. tags.Where(tag => ProjectTag.Read(tag) is not { Kind: ProjectTagKind.Member } member || items.All(item => item.Subjects.Append(_password).Any(field => FindsThrough(item, field, new KeyStage(member.Project!, member.Environment!)))))];
     }
 
-    private bool FindsThrough(MappedItem item, KeyStage stage) => _heldTo.All(who => Linked.FindsThrough(who, item, stage, Now));
+    private bool FindsThrough(MappedItem item, RequestSubject field, KeyStage stage) => _heldTo.All(who => Linked.FindsThrough(who, item, field, stage, Now));
 
     /// <summary>Why a program that uses a tool's name isn't taken for it, and what the person can do where that would change it.</summary>
     /// <param name="agent">The name it gives.</param>
@@ -209,7 +211,7 @@ public sealed class AgentAccess : IAgentSight
     {
         var items = Linked.Named(name, tags);
         var hidden = items.FirstOrDefault(item => !IsShown([item], field)) ?? items[0];
-        var isPlaceOff = place is not null && IsShown([hidden], field) && !FindsThrough(hidden, place.Stage);
+        var isPlaceOff = place is not null && IsShown([hidden], field) && !FindsThrough(hidden, field, place.Stage);
         var kind = hidden.KindOf(field);
 
         return (!IsInLimit(name, tags, field.Name) ? new LoggedAs(AuditMethod.OutOfScope, "what the agent's setup line shows it leaves this out") { Decided = AuditDecider.Exposure } : Why()) with
@@ -222,7 +224,7 @@ public sealed class AgentAccess : IAgentSight
         {
             if (isPlaceOff)
             {
-                return new LoggedAs(AuditMethod.OutOfScope, $"{ScopeOf(_heldTo.First(who => !Linked.FindsThrough(who, hidden, place!.Stage, Now)))} leaves {place!.Project} out");
+                return new LoggedAs(AuditMethod.OutOfScope, $"{ScopeOf(_heldTo.First(who => !Linked.FindsThrough(who, hidden, field, place!.Stage, Now)))} leaves {place!.Project} out");
             }
 
             var leftOut = LeftOut(hidden, field, kind);
@@ -265,7 +267,7 @@ public sealed class AgentAccess : IAgentSight
     internal DecidedRule Decide(AskedFor asked, AskedKey key, AskedPlace? place, bool? hasValue = null)
     {
         // By the kind of value it turns out to be, which a listing can't know of one that fills in or follows another.
-        if (key.Item is { } item && IsConnected && !Linked.Find(item).All(held => IsInScope(held, key.Field, key.Kind) && (place is null || FindsThrough(held, place.Stage)) && (asked is AskedFor.Command or AskedFor.Pick || !IsNever(held, key.Field, key.Kind))))
+        if (key.Item is { } item && IsConnected && !Linked.Find(item).All(held => IsInScope(held, key.Field, key.Kind) && (place is null || FindsThrough(held, key.Field, place.Stage)) && (asked is AskedFor.Command or AskedFor.Pick || !IsNever(held, key.Field, key.Kind))))
         {
             return new DecidedRule(AccessRule.Block, RuleLevel.Default, key.Kind, key.Kind.Release) { Asked = key.Field, IsOutOfSight = true };
         }

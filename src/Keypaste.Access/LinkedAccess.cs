@@ -565,15 +565,16 @@ public sealed class LinkedAccess : IAccessReader
     /// </summary>
     /// <param name="who">The asker.</param>
     /// <param name="item">An item there.</param>
+    /// <param name="field">What of it.</param>
     /// <param name="stage">The environment.</param>
     /// <param name="now">The time.</param>
-    internal bool FindsThrough(Who who, MappedItem item, KeyStage stage, DateTimeOffset now)
+    internal bool FindsThrough(Who who, MappedItem item, RequestSubject field, KeyStage stage, DateTimeOffset now)
     {
         List<JudgedItem> there = [.. Judged([item], stage).Where(judged => judged.In?.Named == stage)];
 
         // One that isn't in it is judged by what one added there would be.
         IReadOnlyList<JudgedItem> judged = there.Count > 0 ? there : Judged([new MappedItem(string.Empty, null, new AskedPlace(stage.Project, stage.Stage, string.Empty, string.Empty).Tags, [])], stage);
-        AccessRequest request = new(this, who, AccessActions.Commands, judged, RequestSubject.OfField("password"), new RuledType(FieldType.Text));
+        AccessRequest request = new(this, who, AccessActions.Commands, judged, field, new RuledType(FieldType.Text));
         List<PlacedSentence> through = [.. _seen.Where(placed => placed.Answer != AccessRule.Allow || (placed.Place.Item is null && placed.Place.Folder is null))];
         return judged.All(each => SeenIn(new Case(request, request.Kind, each, now), through).Answer == AccessRule.Allow);
     }

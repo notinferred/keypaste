@@ -106,10 +106,15 @@ public sealed class AgentAccessTreeTests : IDisposable
         for (var round = 0; round < 60; round++)
         {
             Generate(random);
-            var who = random.Next(2) == 0 ? Who.AllAgents : _claude;
-            AgentAccessTree tree = new(_vault, who, _contents, _now);
-            var rows = Every(tree, tree.Top()).Where(row => row.Kind is not (AccessNodeKind.Changes or AccessNodeKind.Other) && row.Kinds.Count == 0).ToList();
-            var row = rows[random.Next(rows.Count)];
+
+            // Changes before it, so it also meets what they set aside.
+            for (var earlier = random.Next(4); earlier > 0; earlier--)
+            {
+                var (_, before) = Any(random);
+                _vault.Keep(before.Tree.Change(before.Row, (AccessRule)random.Next(3), replacing: (AccessReplacing)random.Next(4)).Write(_vault.Current));
+            }
+
+            var (who, (tree, row)) = Any(random);
             var answer = (AccessRule)random.Next(3);
             var replacing = (AccessReplacing)random.Next(4);
             var end = answer == AccessRule.Allow && random.Next(2) == 0 ? AccessEnd.At(_now.AddHours(1)) : null;
@@ -204,6 +209,32 @@ public sealed class AgentAccessTreeTests : IDisposable
         Assert.Equal((AccessRule.Ask, AccessRule.Allow, AccessRule.Allow), (Get(_claude, "Northwind"), Get(_claude, "STRIPE_KEY"), Get(_codex, "Northwind")));
         _vault.Keep(Scope(_claude).FollowAll()(_vault.Current));
         Assert.Equal((false, AccessRule.Allow), (Scope(_claude).IsOwn, Get(_claude, "Northwind")));
+    }
+
+    /// <summary>Production goes unasked in place of a project's ask. The project set to Never then leaves nothing unasked there, and set to Ask it asks.</summary>
+    [Fact]
+    public void What_an_answer_sets_aside_is_no_answer_of_its_own()
+    {
+        Set(AccessNodeKind.Project, AccessRule.Ask);
+        Set(AccessNodeKind.Production, AccessRule.Allow, AccessReplacing.Asks);
+        var held = _vault.Current.Sentences;
+        Assert.Equal(2, held.Access.Count(said => !said.IsDefault));
+
+        Assert.Empty(Change(AccessNodeKind.Project, AccessRule.Block, AccessReplacing.None).Allows);
+        Set(AccessNodeKind.Project, AccessRule.Ask);
+        Assert.Equal(AccessRule.Ask, Live());
+        _vault.Keep(held);
+        Assert.Equal(AccessRule.Allow, Live());
+
+        AccessRule Live() => _vault.Current.RequestForNewItem(_claude, AccessActions.Commands, "password", new RuledType(FieldType.Secret), ["env:shopfront:production"], []).Decide(_now).Answer;
+
+        AccessChange Change(AccessNodeKind kind, AccessRule answer, AccessReplacing replacing)
+        {
+            AgentAccessTree tree = new(_vault, Who.AllAgents, _contents, _now);
+            return tree.Change(tree.Top().First(row => row.Kind == kind && (kind != AccessNodeKind.Project || row.Place.Names?.Project == "shopfront")), answer, replacing: replacing);
+        }
+
+        void Set(AccessNodeKind kind, AccessRule answer, AccessReplacing replacing = AccessReplacing.None) => _vault.Keep(Change(kind, answer, replacing).Write(_vault.Current));
     }
 
     /// <summary>Reading values set for one agent leaves what it finds, and what all agents may do, as they were, and goes back alone.</summary>
@@ -332,6 +363,14 @@ public sealed class AgentAccessTreeTests : IDisposable
     private Value Of(string title) => _values.First(value => value.Item.Name!.Title == title);
 
     private AccessRule Get(Who who, string title) => Decide(who, AccessActions.Commands, Of(title));
+
+    private (Who Who, (AgentAccessTree Tree, AccessNode Row)) Any(Random random)
+    {
+        var who = random.Next(2) == 0 ? Who.AllAgents : _claude;
+        AgentAccessTree tree = new(_vault, who, _contents, _now);
+        var rows = Every(tree, tree.Top()).Where(row => row.Kind is not (AccessNodeKind.Changes or AccessNodeKind.Other) && row.Kinds.Count == 0).ToList();
+        return (who, (tree, rows[random.Next(rows.Count)]));
+    }
 
     private void Add(string folder, string title, ItemKind kind, params FieldWrite[] fields)
     {
