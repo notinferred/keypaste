@@ -97,6 +97,16 @@ public sealed class SecurityRowsTests
     });
 
     [Fact]
+    public Task A_findings_login_has_the_hand_since_a_press_opens_its_item() => HeadlessSession.On(async () =>
+    {
+        using var shell = WeakAndExpired("keypaste-security-pointer-");
+        await ShowSecurity(shell);
+        Open(shell, "Mail");
+
+        Assert.Equal(Pointers.Hand, Pointers.Over(shell.Window, LoginOf(shell, "Mail")));
+    });
+
+    [Fact]
     public Task A_weak_and_an_expired_item_are_findings_under_their_kinds_whose_pages_name_the_login_and_why() => HeadlessSession.On(async () =>
     {
         using var shell = WeakAndExpired("keypaste-security-rows-");

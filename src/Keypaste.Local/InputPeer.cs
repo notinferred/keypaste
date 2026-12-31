@@ -60,7 +60,7 @@ public sealed record InputPeer(int Pid, long Started, MacAuditToken? Token)
     private static int? LinuxPid()
     {
         var length = (uint)Marshal.SizeOf<PeerCredentials>();
-        return getsockopt(0, _solSocket, _soPeerCredentials, out var credentials, ref length) == 0 && credentials.Pid > 0 ? credentials.Pid : null;
+        return getsockopt(0, _solSocket, _soPeerCredentials, out var credentials, ref length) == 0 && credentials.Pid > 0 ? credentials.Pid : LinuxPeers.OfPipe();
     }
 
     [StructLayout(LayoutKind.Sequential)]

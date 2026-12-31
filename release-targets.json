@@ -979,7 +979,7 @@
         "win-x64",
         "win-arm64"
       ],
-      "advertised": true,
+      "advertised": false,
       "provenance": true,
       "package_kinds": {
         "linux-x64": [
@@ -1013,6 +1013,128 @@
       "component": "cli",
       "date": "2026-12-29",
       "origin": "https://dl.keypaste.com/v1.1.1/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "osx-x64",
+        "win-x64",
+        "win-arm64",
+        "linux-musl-x64"
+      ],
+      "advertised": false,
+      "provenance": true,
+      "desktop_extension": true
+    },
+    {
+      "version": "1.1.2-rc.1",
+      "tag": "v1.1.2-rc.1",
+      "component": "app",
+      "date": "2026-12-31",
+      "origin": "https://dl.keypaste.com/v1.1.2-rc.1/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "osx-x64",
+        "win-x64",
+        "win-arm64"
+      ],
+      "advertised": false,
+      "provenance": true,
+      "package_kinds": {
+        "linux-x64": [
+          "appimage",
+          "deb",
+          "rpm",
+          "repository"
+        ],
+        "linux-arm64": [
+          "appimage",
+          "deb",
+          "rpm"
+        ],
+        "osx-arm64": [
+          "dmg"
+        ],
+        "osx-x64": [
+          "dmg"
+        ],
+        "win-x64": [
+          "msi"
+        ],
+        "win-arm64": [
+          "msi"
+        ]
+      }
+    },
+    {
+      "version": "1.1.2-rc.1",
+      "tag": "v1.1.2-rc.1",
+      "component": "cli",
+      "date": "2026-12-31",
+      "origin": "https://dl.keypaste.com/v1.1.2-rc.1/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "osx-x64",
+        "win-x64",
+        "win-arm64",
+        "linux-musl-x64"
+      ],
+      "advertised": false,
+      "provenance": true,
+      "desktop_extension": true
+    },
+    {
+      "version": "1.1.2",
+      "tag": "v1.1.2",
+      "component": "app",
+      "date": "2026-12-31",
+      "origin": "https://dl.keypaste.com/v1.1.2/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "osx-x64",
+        "win-x64",
+        "win-arm64"
+      ],
+      "advertised": true,
+      "provenance": true,
+      "package_kinds": {
+        "linux-x64": [
+          "appimage",
+          "deb",
+          "rpm",
+          "repository"
+        ],
+        "linux-arm64": [
+          "appimage",
+          "deb",
+          "rpm"
+        ],
+        "osx-arm64": [
+          "dmg"
+        ],
+        "osx-x64": [
+          "dmg"
+        ],
+        "win-x64": [
+          "msi"
+        ],
+        "win-arm64": [
+          "msi"
+        ]
+      }
+    },
+    {
+      "version": "1.1.2",
+      "tag": "v1.1.2",
+      "component": "cli",
+      "date": "2026-12-31",
+      "origin": "https://dl.keypaste.com/v1.1.2/",
       "rids": [
         "linux-x64",
         "linux-arm64",

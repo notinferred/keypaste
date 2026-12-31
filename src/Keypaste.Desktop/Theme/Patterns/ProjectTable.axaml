@@ -323,6 +323,10 @@
     <Setter Property="Opacity" Value="{StaticResource KpTableFillOpacity}" />
     <Setter Property="Cursor" Value="Arrow" />
   </Style>
+  <!-- A click on a missing value starts typing it; on any other it opens the key. -->
+  <Style Selector=":is(Border).table-mark.missing.fillable">
+    <Setter Property="Cursor" Value="Ibeam" />
+  </Style>
   <Style Selector=":is(Border).table-mark.missing > Border.cell-ground">
     <Setter Property="Background" Value="{DynamicResource KpTableHatch}" />
   </Style>
@@ -393,7 +397,6 @@
   <Style Selector="StackPanel.line-actions">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpTableSignsGap}" />
-    <Setter Property="Cursor" Value="Arrow" />
   </Style>
   <Style Selector="StackPanel.line-actions > Button.sm">
     <Setter Property="Height" Value="{StaticResource KpTableSmallButton}" />
@@ -454,8 +457,10 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="{StaticResource KpTableCellLine}" />
-    <Setter Property="Cursor" Value="Ibeam" />
     <Setter Property="FocusAdorner" Value="{x:Null}" />
+  </Style>
+  <Style Selector=":is(Border).table-cell.fillable">
+    <Setter Property="Cursor" Value="Ibeam" />
   </Style>
   <Style Selector="Border.cell-ground DockPanel.table-value">
     <Setter Property="Margin" Value="{StaticResource KpTableCellPad}" />
@@ -481,7 +486,6 @@
   </Style>
   <Style Selector=":is(Border).table-cell.removed">
     <Setter Property="Opacity" Value="{StaticResource KpTableFillOpacity}" />
-    <Setter Property="Cursor" Value="Arrow" />
   </Style>
   <Style Selector="DockPanel.table-value > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -566,7 +570,6 @@
     <Setter Property="Height" Value="{StaticResource KpTableActionsHeight}" />
     <Setter Property="Margin" Value="{StaticResource KpTableActionsMargin}" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Cursor" Value="Arrow" />
   </Style>
   <Style Selector=":is(Border).table-cell.changed StackPanel.table-actions">
     <Setter Property="Background" Value="{DynamicResource KpTableActionsChanged}" />

@@ -147,7 +147,7 @@ internal sealed class SecretEditor : Control
     private Rect _caretBounds;
     private double _horizontalOffset;
     // Moves by the wheel, its thumb or the caret, and the lines drawn follow it a whole line at a time.
-    private readonly ScrollBar _scrollBar = new() { Visibility = ScrollBarVisibility.Auto, Cursor = Cursor.Default };
+    private readonly ScrollBar _scrollBar = new() { Visibility = ScrollBarVisibility.Auto };
     private readonly WrappedLines _lines = new();
     private bool _followsCaret;
     private bool _caretPlaced;

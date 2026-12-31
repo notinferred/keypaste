@@ -59,6 +59,8 @@
   <ControlTheme x:Key="{x:Type ctl:MaskedInput}" TargetType="ctl:MaskedInput">
     <!-- The eye's highlight reaches past the field's line; the value keeps its own clip. -->
     <Setter Property="ClipToBounds" Value="False" />
+    <!-- A click on the frame around the value edits it too. -->
+    <Setter Property="Cursor" Value="Ibeam" />
     <Setter Property="MinHeight" Value="{StaticResource KpInputHeight}" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMask}" />
@@ -680,6 +682,7 @@
        (14 px icons in muted on 24 px targets) at the end; Tab's focus ring 4 outside the field. -->
   <ControlTheme x:Key="{x:Type ctl:SearchField}" TargetType="ctl:SearchField">
     <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Cursor" Value="Ibeam" />
     <Setter Property="Height" Value="{DynamicResource KpSearchFieldHeight}" />
     <Setter Property="MinHeight" Value="{DynamicResource KpSearchFieldHeight}" />
     <Setter Property="Padding" Value="{DynamicResource KpSearchInsidePadding}" />
@@ -733,9 +736,7 @@
                 </Button>
               </StackPanel>
             </Panel>
-            <!-- The text beam over the text alone; a cursor is inherited, so on the field it would reach the buttons at its ends. -->
             <ScrollViewer Name="PART_ScrollViewer"
-                          Cursor="Ibeam"
                           HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
                           VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
                           VerticalContentAlignment="Center">

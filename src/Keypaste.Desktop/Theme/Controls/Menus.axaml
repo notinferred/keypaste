@@ -290,6 +290,11 @@
     </ControlTheme>
   </Styles.Resources>
 
+  <!-- What opens from a field inherits the field's pointer, so a popup starts from the arrow again. -->
+  <Style Selector="PopupRoot, OverlayPopupHost">
+    <Setter Property="Cursor" Value="Arrow" />
+  </Style>
+
   <Style Selector="ctl|KpIcon.choice-check">
     <Setter Property="Icon" Value="check" />
     <Setter Property="Size" Value="{StaticResource KpMenuIconSize}" />

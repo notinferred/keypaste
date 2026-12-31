@@ -366,6 +366,8 @@
     <ControlTheme x:Key="{x:Type ScrollBar}" TargetType="ScrollBar" BasedOn="{StaticResource {x:Type ScrollBar}}">
       <Style Selector="^">
         <Setter Property="AllowAutoHide" Value="{DynamicResource KpScrollBarsAutoHide}" />
+        <!-- A pointer is inherited, and a long text's bar lies in it. -->
+        <Setter Property="Cursor" Value="Arrow" />
       </Style>
       <Style Selector="^:vertical, ^:horizontal">
         <Setter Property="ContextFlyout" Value="{x:Null}" />

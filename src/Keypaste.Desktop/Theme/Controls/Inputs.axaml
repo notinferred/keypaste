@@ -22,6 +22,8 @@
         <Setter Property="CaretBrush" Value="{DynamicResource KpAccent}" />
         <Setter Property="ContextFlyout" Value="{StaticResource KpTextMenu}" />
         <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
+        <!-- A click on the padding places the caret too. -->
+        <Setter Property="Cursor" Value="Ibeam" />
         <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
       </Style>

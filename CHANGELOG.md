@@ -1,20 +1,19 @@
 # Updating keypaste
 
-## 1.2.0
-
-Not released yet.
+## Next
 
 - **Who made an AI tool.** A request, the Agents page and the activity log say who signed Claude Code or Codex on a Mac and Windows, and Cursor's editor on Windows, and warn you about a program that only uses the name. Any other tool, and every tool on Linux, is shown as a name any program can use.
 - **What a tool does without asking is for that tool,** not for any program with its name. keypaste asks once about each tool you had connected. Where it can't check who made one, what you allow ends when it quits, unless you let any program use its name. [Which program a setting is for](docs/policy.md#which-program-a-setting-is-for).
 - **Scope and Access.** A tool's page now has two parts: what it can find, by kind of item or project, and what happens when it uses something. Outside your projects a tool has to search. Reading values into the conversation starts off for every tool, also for keys marked not secret, until you turn it on. [How they work](docs/policy.md#scope).
 - **Never on a field** now also holds where another field includes it, such as a database address with its password.
 - **Tools without a name** no longer see the names of your items, and ask before they mark one `needs-update`.
+- **The pointer.** It now matches what a click does everywhere in the app: a text beam where you type or select, a hand where something opens, and the arrow on buttons, menus, hidden values and project cells you can't change.
 
 Restart your AI tools after updating.
 
 ## 1.1.2
 
-Released December 30, 2026.
+Released December 31, 2026.
 
 - **Locking while a key is on its way.** Locking now also stops several values at once, a command not yet cleared to start, and a browser's login or code. Restart your AI tools after updating, or they can't read several values at once or run commands.
 - **Commands in the activity log.** `get`, `show --reveal` and `project export` now log each value before giving it, and give nothing if they can't.
