@@ -1,5 +1,9 @@
 # Updating keypaste
 
+## Next
+
+- **The pointer.** It now matches what a click does everywhere in the app: a text beam where you type or select, a hand where something opens, and the arrow on buttons, menus, hidden values and project cells you can't change.
+
 ## 1.1.2
 
 Released December 30, 2026.
