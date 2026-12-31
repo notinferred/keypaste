@@ -79,7 +79,10 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 
     /// <inheritdoc/>
     /// <remarks>Who made it, except a warning, which has a line of its own so it is never cut.</remarks>
-    internal override string HeadMaker => IsNotItsMakers ? string.Empty : $" · {Maker.TrimEnd('.')}";
+    internal override string HeadMaker => IsNotItsMakers ? string.Empty : HasNoName ? " · It gave no name" : $" · {Maker.TrimEnd('.')}";
+
+    // Whoever signed it is said all the same.
+    private bool HasNoName => Ask.Tool is null && string.IsNullOrWhiteSpace(Ask.Agent) && Ask.Maker.Check == MakerCheck.Unknown;
 
     /// <summary>Whether it uses a tool's name that its maker did not sign, which is drawn as a warning.</summary>
     internal bool IsNotItsMakers => Ask.Maker.Check == MakerCheck.Differs;

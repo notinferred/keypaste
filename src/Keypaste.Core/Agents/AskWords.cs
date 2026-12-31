@@ -62,6 +62,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     private const int _bothLength = 62;
     private const int _shortProjectLength = 16;
     private const int _reasonLength = 2000;
+    private const string _noName = "An agent";
 
     // The most of a place on the row of one of several values of one key, which says when it was used too.
     private const int _rowPlaceLength = 14;
@@ -73,7 +74,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     {
         ArgumentNullException.ThrowIfNull(ask);
 
-        var agent = AgentName(ask);
+        var agent = AgentInSentence(ask);
         var what = DisplayTextSanitizer.SanitizeWhole(ask.What).Replace('\n', ' ').Replace('\t', ' ').Trim();
         var key = ask.Keys.Count > 0 ? ask.Keys[0] : new AskedKey(string.Empty, string.Empty, null, RequestSubject.OfField("password"), new RuledType(FieldType.Secret));
         var (hint, hintText) = HintOf(ask, agent);
@@ -112,10 +113,15 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         return ask.Tool is { } tool && McpClientCatalog.Find(tool) is { } client ? client.DisplayName : AgentName(ask.Agent);
     }
 
+    /// <summary>The same inside a sentence, where an agent that gave no name is just an agent.</summary>
+    /// <param name="ask">Its request.</param>
+    /// <returns>The name as shown.</returns>
+    public static string AgentInSentence(AgentAsk ask) => AgentName(ask) is var name && name == _noName ? "an agent" : name;
+
     /// <summary>What an agent is called by a name it gave itself, which is never taken for keypaste's.</summary>
     /// <param name="agent">The name.</param>
     /// <returns>The name as shown.</returns>
-    internal static string AgentName(string agent) => string.IsNullOrWhiteSpace(agent) ? "An agent" : ShownName.OfAgent(agent, _agentLength);
+    internal static string AgentName(string agent) => string.IsNullOrWhiteSpace(agent) ? _noName : ShownName.OfAgent(agent, _agentLength);
 
     /// <summary>The place a request is about in a question, such as <c>shopfront dev</c>.</summary>
     internal static string AtText(AgentAsk ask) => ask.Places switch

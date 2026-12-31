@@ -253,7 +253,7 @@ internal sealed class WindowApprovalChannel(
         {
             request.NobodyWaits(
                 outlook.Reopened is { } again ? WaitingWords.Asked(UseText.AgoInWords(again.Asked, _clock.GetUtcNow())) : string.Empty,
-                WaitingWords.Afterwards(asks, request.Agent, outlook.AgentAsksAgain));
+                WaitingWords.Afterwards(asks, Keypaste.Core.Agents.AskWords.AgentInSentence(asks), outlook.AgentAsksAgain));
         }
 
         request.AnswerKeys = _screen.LeavesKeyboard() ? _screen.AnswerKeys() : null;

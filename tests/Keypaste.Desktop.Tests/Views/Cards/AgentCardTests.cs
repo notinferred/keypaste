@@ -430,6 +430,16 @@ public sealed class AgentCardTests
         });
     });
 
+    /// <summary>A program that gives no name reads as one, asks for this one time alone, and is never given the words of a tool.</summary>
+    [Fact]
+    public Task A_program_with_no_name_is_an_agent_that_gave_none() => Shown(on => on.ReadSite() with { Who = Who.AllAgents, Agent = string.Empty, Tool = null }, (_, card, window, _) =>
+    {
+        Assert.Equal("An agent · It gave no name", CardFrameTests.Head(window));
+        Assert.Equal("Show an agent this value?", card.Question);
+        Assert.False(Named<Button>(window, "Always").IsEffectivelyVisible);
+        Assert.False(Named<TextBlock>(window, "WhyNoAlways").IsEffectivelyVisible);
+    });
+
     /// <summary>Where another run of the tool holds its settings the card offers no Always allow and says why, to a screen reader too; for any other reason it stays silent.</summary>
     [Theory]
     [InlineData(AllowHolds.SeveralConnected, "No Always allow while another run of Claude Code is open. Quit that one first.")]
