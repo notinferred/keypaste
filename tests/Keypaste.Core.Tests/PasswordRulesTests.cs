@@ -254,4 +254,25 @@ public sealed class PasswordRulesTests
 
         return broken.Length == 0;
     }
+
+    /// <summary>The share of draws holding every kind is what counting the draws that miss some kinds gives, at every length the generator offers.</summary>
+    [Fact]
+    public void The_share_of_draws_with_every_kind_is_exact_at_every_length()
+    {
+        var kinds = PasswordRecipe.Classes.Select(kind => PasswordRecipe.Default.Characters(kind).Length).ToArray();
+        double all = kinds.Sum();
+
+        for (var length = PasswordRecipe.MinimumLength; length <= PasswordRecipe.MaximumLength; length++)
+        {
+            var share = 0.0;
+
+            for (var missed = 0; missed < 1 << kinds.Length; missed++)
+            {
+                var left = all - kinds.Where((_, kind) => (missed & (1 << kind)) != 0).Sum();
+                share += (int.PopCount(missed) % 2 == 0 ? 1 : -1) * Math.Pow(left / all, length);
+            }
+
+            Assert.Equal(share, (PasswordRecipe.Default with { Length = length }).Acceptance, 1e-9);
+        }
+    }
 }

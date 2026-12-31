@@ -334,9 +334,16 @@ public readonly record struct PasswordRecipe
                         continue;
                     }
 
-                    for (var count = MinimumOf(single); before + count <= Length; count++)
+                    var free = Length - before;
+                    var least = MinimumOf(single);
+
+                    // Each term from the one before, since the generator asks at every length its slider passes.
+                    var term = Choose(free, least) * Math.Pow(share, least);
+
+                    for (var count = least; count <= free; count++)
                     {
-                        next[before + count] += used[before] * Choose(Length - before, count) * Math.Pow(share, count);
+                        next[before + count] += used[before] * term;
+                        term = term * (free - count) / (count + 1) * share;
                     }
                 }
 
