@@ -107,8 +107,6 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
 
     public VaultHoldings Holds { get; private set; }
 
-    public VaultContents Contents => VaultContents.Read(Access.Vault);
-
     public int KeysNotSecret { get; set; }
 
     public IReadOnlyList<AgentTool> Tools { get; } = AgentTools.For(McpClientPlatform.MacOS);
