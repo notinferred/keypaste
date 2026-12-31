@@ -55,10 +55,13 @@ internal sealed partial class KeePassInterop
                 FollowOwnItems(work, home);
             }
 
+            // From here on only records are deleted, never a variable's item.
+            Dictionary<PwUuid, DateTime> deletions = Deletions(_database);
+
             foreach (var (home, reading) in work.Readings.OrderBy(held => held.Key).ToList())
             {
-                OfferValuesTakenApart(work, home, reading);
-                ListLaterChanges(work, home, reading);
+                OfferValuesTakenApart(work, home, reading, deletions);
+                ListLaterChanges(work, home, reading, deletions);
             }
 
             CloseSettledFindings(work);
@@ -73,6 +76,10 @@ internal sealed partial class KeePassInterop
     /// <param name="Findings">Each value of a home item that waits for the person.</param>
     private sealed record HomeItemWork(Dictionary<PwUuid, PwEntry> Entries, Dictionary<Guid, EnvReading> Readings, List<EnvFinding> Findings)
     {
+        private readonly HashSet<(Guid Home, string Field)> _moved = [];
+        private readonly Dictionary<PwGroup, FolderItems> _folders = [];
+        private readonly Dictionary<PwEntry, HomeVersion> _versions = [];
+
         internal List<SplitVariable> Moved { get; } = [];
 
         internal List<SplitVariable> Settled { get; } = [];
@@ -83,6 +90,105 @@ internal sealed partial class KeePassInterop
         internal int Retired { get; set; }
 
         internal int Recorded { get; set; }
+
+        internal void Move(Guid home, SplitVariable moved)
+        {
+            Moved.Add(moved);
+            _moved.Add((home, moved.Field));
+        }
+
+        internal bool HasMoved(Guid home, string field) => _moved.Contains((home, field));
+
+        /// <summary>A folder's items, read once: whatever this pass adds, renames or takes out there it says here too.</summary>
+        internal FolderItems In(PwGroup folder)
+        {
+            if (!_folders.TryGetValue(folder, out FolderItems? items))
+            {
+                _folders[folder] = items = new FolderItems(folder);
+            }
+
+            return items;
+        }
+
+        /// <summary>A version of a home item, read once until the item changes (<see cref="Forget"/>).</summary>
+        internal HomeVersion Read(PwEntry version)
+        {
+            if (!_versions.TryGetValue(version, out HomeVersion? read))
+            {
+                _versions[version] = read = new HomeVersion(FieldsOf(version).ToDictionary(field => field.Name, StringComparer.Ordinal), HiddenNotesOf(version).Unread);
+            }
+
+            return read;
+        }
+
+        internal void Forget(PwEntry home)
+        {
+            foreach (PwEntry version in home.History.Append(home))
+            {
+                _versions.Remove(version);
+            }
+        }
+    }
+
+    /// <summary>What one version of a home item says of its fields.</summary>
+    /// <param name="Fields">Its custom fields by name.</param>
+    /// <param name="UnreadHidden">Its mark of hidden notes when this version can't read it (<see cref="HiddenNotes.Unread"/>).</param>
+    private sealed record HomeVersion(Dictionary<string, EntryField> Fields, string? UnreadHidden);
+
+    /// <summary>A folder's items by title and by the fields they hold, in the folder's order.</summary>
+    private sealed class FolderItems
+    {
+        private readonly Dictionary<string, int> _titles = new(StringComparer.Ordinal);
+
+        // KeePassLib's own comparison of field names, by the culture, so a field is found here exactly where an item says it holds it.
+        private readonly SortedDictionary<string, List<PwEntry>> _holding = [];
+
+        internal FolderItems(PwGroup folder)
+        {
+            foreach (PwEntry entry in folder.Entries)
+            {
+                Add(entry);
+            }
+        }
+
+        internal bool HasTitle(string title) => _titles.GetValueOrDefault(title) > 0;
+
+        /// <summary>The items that hold a field, and any that lost it in this pass.</summary>
+        internal List<PwEntry> Holding(string field) => _holding.TryGetValue(field, out List<PwEntry>? holding) ? holding : [];
+
+        /// <summary>Adds an item last, as the folder does, once it has its title and fields.</summary>
+        internal void Add(PwEntry entry)
+        {
+            Count(entry.Strings.ReadSafe(PwDefs.TitleField), 1);
+
+            foreach (string field in entry.Strings.Select(field => field.Key))
+            {
+                if (!_holding.TryGetValue(field, out List<PwEntry>? holding))
+                {
+                    _holding[field] = holding = [];
+                }
+
+                holding.Add(entry);
+            }
+        }
+
+        internal void Remove(PwEntry entry)
+        {
+            Count(entry.Strings.ReadSafe(PwDefs.TitleField), -1);
+
+            foreach (string field in entry.Strings.Select(field => field.Key))
+            {
+                Holding(field).Remove(entry);
+            }
+        }
+
+        internal void Rename(string from, string to)
+        {
+            Count(from, -1);
+            Count(to, 1);
+        }
+
+        private void Count(string title, int by) => _titles[title] = _titles.GetValueOrDefault(title) + by;
     }
 
     /// <summary>
@@ -93,7 +199,7 @@ internal sealed partial class KeePassInterop
     private void Split(HomeItemWork work, PwGroup group, PwEntry home, string project, List<EntryField> variables, bool isUpgrade)
     {
         HashSet<string> stages = [.. StagesOf(home, project)];
-        List<PwEntry> OwnersOf(string name) => [.. OwnItemsOf(group, home.Uuid, name, stages)];
+        List<PwEntry> OwnersOf(string name) => [.. OwnItemsOf(work.In(group), home.Uuid, name, stages)];
         bool IsOwn(PwEntry held, string name) => SameValue(held.Strings.Get(name), home.Strings.Get(name));
         HashSet<string> listed = isUpgrade ? [] : [.. variables.Select(variable => variable.Name).Where(name => OwnersOf(name) is { Count: > 0 } owners && !owners.Exists(held => IsOwn(held, name)))];
         EnvRecordLines read = new();
@@ -106,13 +212,13 @@ internal sealed partial class KeePassInterop
 
             if (own is null)
             {
-                own = MakeOwnItem(group, work.Entries.ContainsKey(id) ? new PwUuid(true) : id, name, VersionsOf(home, name), home.CreationTime, home.LocationChanged);
+                own = MakeOwnItem(work, group, work.Entries.ContainsKey(id) ? new PwUuid(true) : id, name, VersionsOf(work, home, name), home.CreationTime, home.LocationChanged);
                 work.Entries[own.Uuid] = own;
             }
 
             read.Took(name, home.Strings.Get(name), IdOf(home));
             read.Moved(home, name, home.Strings.Get(name));
-            work.Moved.Add(SplitOf(home, name, own, name, project));
+            work.Move(IdOf(home), SplitOf(home, name, own, name, project));
         }
 
         // A variable the person had taken out before is one this vault does without, which a copy that took a value for it is compared with.
@@ -156,7 +262,10 @@ internal sealed partial class KeePassInterop
 
             if (HomeItems.IsHomeTitle(title))
             {
-                SetField(home, PwDefs.TitleField, FreeTitle(home.ParentGroup, HomeItems.Retired(title)));
+                FolderItems folder = work.In(home.ParentGroup);
+                string free = FreeTitle(folder, HomeItems.Retired(title));
+                SetField(home, PwDefs.TitleField, free);
+                folder.Rename(title, free);
             }
 
             MarkConverted(home);
@@ -166,12 +275,17 @@ internal sealed partial class KeePassInterop
             // Dated by its last move and not now, so another copy's move of it since, such as to its Trash, is the later one.
             DateTime moved = After([home.LocationChanged]);
             PwUuid from = home.ParentGroup.Uuid;
+            work.In(home.ParentGroup).Remove(home);
             home.ParentGroup.Entries.Remove(home);
             home.PreviousParentGroup = from;
-            MoveInto(BinOfUpgrade(), home);
+            PwGroup bin = BinOfUpgrade();
+            FolderItems trash = work.In(bin);
+            MoveInto(bin, home);
+            trash.Add(home);
             home.LocationChanged = moved;
         }
 
+        work.Forget(home);
         work.Retired++;
     }
 
@@ -226,7 +340,7 @@ internal sealed partial class KeePassInterop
 
     private static PwUuid SplitId(Guid home, string variable) => ToPwUuid(SplitVariable.IdOf(home, variable));
 
-    private PwEntry MakeOwnItem(PwGroup group, PwUuid id, string name, List<VariableVersion> versions, DateTime created, DateTime moved)
+    private PwEntry MakeOwnItem(HomeItemWork work, PwGroup group, PwUuid id, string name, List<VariableVersion> versions, DateTime created, DateTime moved)
     {
         DateTime since = versions[^1].Since;
         PwEntry own = new(false, false)
@@ -239,7 +353,8 @@ internal sealed partial class KeePassInterop
             // Its place is the home item's, so a person's later move of it on another copy, such as to the Trash, wins there.
             LocationChanged = moved,
         };
-        SetField(own, PwDefs.TitleField, FreeTitle(group, name));
+        FolderItems folder = work.In(group);
+        SetField(own, PwDefs.TitleField, FreeTitle(folder, name));
         SetField(own, PwDefs.UserNameField, string.Empty);
         SetField(own, PwDefs.PasswordField, string.Empty);
         SetField(own, PwDefs.UrlField, string.Empty);
@@ -261,6 +376,7 @@ internal sealed partial class KeePassInterop
         }
 
         TrimHistory(own);
+        folder.Add(own);
         return own;
     }
 
@@ -288,7 +404,7 @@ internal sealed partial class KeePassInterop
     /// Every value a variable had on its home item, the earliest first and the current one last, each dated when it became the value. A version
     /// that changed only something else, such as another variable, is none; one that changed the tags or the type is another at the same date.
     /// </summary>
-    private static List<VariableVersion> VersionsOf(PwEntry home, string name)
+    private static List<VariableVersion> VersionsOf(HomeItemWork work, PwEntry home, string name)
     {
         List<VariableVersion> versions = [];
 
@@ -299,7 +415,8 @@ internal sealed partial class KeePassInterop
                 continue;
             }
 
-            EntryField variable = FieldsOf(version).Single(field => string.Equals(field.Name, name, StringComparison.Ordinal));
+            HomeVersion read = work.Read(version);
+            EntryField variable = read.Fields.GetValueOrDefault(name) ?? throw new InvalidOperationException("An old .env item's variable is none of its custom fields.");
             (FieldType type, bool guessed) = variable.Type is { } kept
                 ? (kept, variable.IsTypeGuessed)
                 : (FieldTypeGuesser.Guess(name, value.ReadString(), value.IsProtected), true);
@@ -315,7 +432,7 @@ internal sealed partial class KeePassInterop
                 value.WithProtection(protect),
                 type,
                 guessed,
-                new HiddenNotes(variable.IsMarkedHidden ? [name] : [], HiddenNotesOf(version).Unread),
+                new HiddenNotes(variable.IsMarkedHidden ? [name] : [], read.UnreadHidden),
                 TagsOf(version),
                 since);
 
