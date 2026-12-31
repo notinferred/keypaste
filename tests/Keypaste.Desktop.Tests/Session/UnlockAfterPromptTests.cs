@@ -425,10 +425,18 @@ public sealed class UnlockAfterPromptTests : IDisposable
         var idle = vaults.InView.Session;
         var otherPath = Copy("asked.kdbx");
         var other = vaults.Add(otherPath).Session;
+
+        // Windows refuses to replace the settings file both unlocks share while the other reads it.
+        idle.TurnedOnEarlier(_fixture.Path_);
+        other.TurnedOnEarlier(otherPath);
         using var prompt = new HeldPrompt(_touchId);
-        var first = Task.Run(() => Open(idle), Token);
-        var second = Task.Run(() => Open(other, otherPath), Token);
-        await Eventually.HoldsAsync(() => _touchId.Asked == 2, _wait, "the unlocks asked nothing");
+        var first = Task.Run(() => idle.TryUnlock(_fixture.Path_, TempVault.Password), Token);
+        var second = Task.Run(() => other.TryUnlock(otherPath, TempVault.Password), Token);
+        await Eventually.HoldsAsync(
+            () => _touchId.Asked == 2 || first.IsCompleted || second.IsCompleted,
+            _wait,
+            () => $"only {_touchId.Asked} of the two unlocks asked");
+        Assert.False(first.IsCompleted || second.IsCompleted, "an unlock ended before both had asked");
 
         idle.Lock(VaultLockReason.Idle);
         prompt.Answer();

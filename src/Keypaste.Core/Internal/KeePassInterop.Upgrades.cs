@@ -45,7 +45,7 @@ internal sealed partial class KeePassInterop
         var kinds = RenameFormerKinds();
         var typed = GuessUntypedFields();
         var split = SplitHomeItems(into);
-        List<SplitVariable> followed = [.. split.Moved, .. split.Settled];
+        SplitVariables followed = new([.. split.Moved, .. split.Settled]);
         Projects.ProjectRecords.FollowSplit(ReadProjectRecords(), followed, WriteConvertedRecord);
         var references = FollowSplitReferences(followed);
 
@@ -248,11 +248,11 @@ internal sealed partial class KeePassInterop
     /// </summary>
     /// <param name="moved">The variables moved.</param>
     /// <returns>How many references were rewritten.</returns>
-    internal int FollowSplitReferences(IReadOnlyList<SplitVariable> moved)
+    internal int FollowSplitReferences(SplitVariables moved)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if (moved.Count == 0)
+        if (moved.IsEmpty)
         {
             return 0;
         }
@@ -268,7 +268,7 @@ internal sealed partial class KeePassInterop
                 ProtectedString held = entry.Strings.Get(field.Name)!;
 
                 if (FieldReferences.TryTarget(held.ReadString(), out var target)
-                    && moved.FirstOrDefault(variable => variable.Moves(target)) is { } variable)
+                    && moved.Find(target.Item, target.Field) is { } variable)
                 {
                     changes.Add((field.Name, new ProtectedString(held.IsProtected, FieldReferences.To(variable.Own, variable.OwnField))));
                 }
@@ -362,13 +362,12 @@ internal sealed partial class KeePassInterop
         return variables.FindAll(variable => !staying.Contains(variable.Name));
     }
 
-    /// <summary>The variable's title in its group, or the first of <c>&lt;name&gt; (2)</c>, <c>(3)</c> and so on that no item there has.</summary>
-    private static string FreeTitle(PwGroup group, string name)
+    /// <summary>The variable's title in its folder, or the first of <c>&lt;name&gt; (2)</c>, <c>(3)</c> and so on that no item there has.</summary>
+    private static string FreeTitle(FolderItems folder, string name)
     {
-        HashSet<string> taken = [.. group.Entries.Select(entry => entry.Strings.ReadSafe(PwDefs.TitleField))];
         var title = name;
 
-        for (var n = 2; taken.Contains(title); n++)
+        for (var n = 2; folder.HasTitle(title); n++)
         {
             title = string.Create(CultureInfo.InvariantCulture, $"{name} ({n})");
         }
@@ -376,18 +375,20 @@ internal sealed partial class KeePassInterop
         return title;
     }
 
-    /// <summary>Each item in the group, other than the home item, that holds the variable as its own and is in every one of the home item's stages.</summary>
-    private static IEnumerable<PwEntry> OwnItemsOf(PwGroup group, PwUuid home, string name, HashSet<string> stages) =>
-        group.Entries.Where(entry => !entry.Uuid.Equals(home)
+    /// <summary>Each item in the folder, other than the home item, that holds the variable as its own and is in every one of the home item's stages.</summary>
+    private static IEnumerable<PwEntry> OwnItemsOf(FolderItems folder, PwUuid home, string name, HashSet<string> stages) =>
+        folder.Holding(name).Where(entry => !entry.Uuid.Equals(home)
             && entry.Strings.Exists(name)
             && EnvConvention.IsVariableField(name, entry.Strings.ReadSafe(PwDefs.TitleField))
             && !HomeItems.IsHomeTitle(entry.Strings.ReadSafe(PwDefs.TitleField))
             && stages.IsSubsetOf(TagsOf(entry)));
 
     /// <summary>Whether a home item holds anything besides its variables: a standard field other than its title, another custom field or an attachment.</summary>
-    private static bool HoldsMore(PwEntry entry, List<EntryField> variables) =>
-        entry.Binaries.UCount > 0
-        || entry.Strings.Any(field => field.Key != PwDefs.TitleField && !field.Value.IsEmpty && !variables.Exists(variable => variable.Name == field.Key));
+    private static bool HoldsMore(PwEntry entry, List<EntryField> variables)
+    {
+        HashSet<string> names = [.. variables.Select(variable => variable.Name)];
+        return entry.Binaries.UCount > 0 || entry.Strings.Any(field => field.Key != PwDefs.TitleField && !field.Value.IsEmpty && !names.Contains(field.Key));
+    }
 
     /// <summary>Every live item outside keypaste's own records and the Trash.</summary>
     private IEnumerable<PwEntry> LiveEntries()

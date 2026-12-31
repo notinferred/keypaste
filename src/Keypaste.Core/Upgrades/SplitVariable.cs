@@ -21,15 +21,32 @@ internal sealed record SplitVariable(EntryName Home, string Field, EntryName Own
     /// <returns>The UUID, whose 16 bytes in RFC 9562's order are the item's KeePass UUID.</returns>
     /// <remarks>Vaults hold items made by it, so it never changes: another formula would make each item a second time.</remarks>
     internal static Guid IdOf(Guid home, string variable) => Agents.AcafIds.NameBased(_namespace, $"{home:N}/{variable}");
+}
 
-    /// <summary>Whether a whole-value reference named this variable on its home item, by the item's UUID.</summary>
-    internal bool Moves(ReferenceTarget target) =>
-        string.Equals(target.Field, Field, StringComparison.Ordinal)
-        && string.Equals(target.Item, Home.Uuid, StringComparison.OrdinalIgnoreCase);
+/// <summary>Variables the vault upgrade moved, found by the item and field that a reference or a project record names. For one listed twice the first counts.</summary>
+internal sealed class SplitVariables
+{
+    private readonly Dictionary<string, Dictionary<string, SplitVariable>> _byItem = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Whether a project record's variable named this variable on its home item.</summary>
-    internal bool Moves(ProjectVariableId variable) =>
-        string.Equals(variable.Item, Home.Uuid, StringComparison.OrdinalIgnoreCase) && string.Equals(variable.Field, Field, StringComparison.Ordinal);
+    internal SplitVariables(IEnumerable<SplitVariable> variables)
+    {
+        foreach (SplitVariable variable in variables)
+        {
+            if (!_byItem.TryGetValue(variable.Home.Uuid!, out var byField))
+            {
+                _byItem[variable.Home.Uuid!] = byField = new(StringComparer.Ordinal);
+            }
+
+            byField.TryAdd(variable.Field, variable);
+        }
+    }
+
+    internal bool IsEmpty => _byItem.Count == 0;
+
+    /// <summary>The variable that was on this field of a home item, or null.</summary>
+    /// <param name="item">The item's UUID, as hex in either case.</param>
+    /// <param name="field">The field.</param>
+    internal SplitVariable? Find(string item, string field) => _byItem.GetValueOrDefault(item)?.GetValueOrDefault(field);
 }
 
 /// <summary>What splitting a vault's home items did.</summary>

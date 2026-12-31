@@ -634,12 +634,12 @@ public static class ProjectRecords
     /// <param name="moved">The variables moved.</param>
     /// <param name="write">Writes one record, as <see cref="Vault.WriteProjectRecord"/> does.</param>
     internal static void FollowSplit(
-        IReadOnlyList<StoredProjectRecord> stored, IReadOnlyList<Upgrades.SplitVariable> moved, Func<Guid?, string, IReadOnlyDictionary<string, string>, bool> write)
+        IReadOnlyList<StoredProjectRecord> stored, Upgrades.SplitVariables moved, Func<Guid?, string, IReadOnlyDictionary<string, string>, bool> write)
     {
         foreach (var record in Parse(stored))
         {
             List<ProjectVariableId> variables =
-                [.. record.Variables.Select(variable => moved.FirstOrDefault(split => split.Moves(variable)) is { Own.Uuid: { } item } ? variable with { Item = item } : variable)];
+                [.. record.Variables.Select(variable => moved.Find(variable.Item, variable.Field) is { Own.Uuid: { } item } ? variable with { Item = item } : variable)];
 
             if (!variables.SequenceEqual(record.Variables))
             {

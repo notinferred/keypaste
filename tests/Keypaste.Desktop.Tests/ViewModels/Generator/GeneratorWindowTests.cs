@@ -903,21 +903,18 @@ public sealed class GeneratorWindowTests : IDisposable
         using var countdown = new ClipboardCountdown(clipboard, new ManualClock(AppClock.Start));
         using var field = new SecretField(countdown);
         var keeps = 0;
-        using var popover = Opened(countdown, field, KeptOnTheSecondTry);
+        var firstKeep = new TaskCompletionSource<KeepFailure?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var popover = Opened(countdown, field, _ => ++keeps == 1 ? firstKeep.Task : Task.FromResult<KeepFailure?>(null));
 
-        await popover.CopyCommand.ExecuteAsync(null);
+        var copying = popover.CopyCommand.ExecuteAsync(null);
+        firstKeep.SetResult(new KeepFailure("The disk is full.", Unsaid: null));
+        await copying;
         Assert.Equal(popover.Reveal(), clipboard.Content);
         Assert.Equal(("The disk is full.", true), (popover.Note, popover.HasProblem));
 
         await popover.CopyCommand.ExecuteAsync(null);
         await popover.CopyCommand.ExecuteAsync(null);
         Assert.Equal((2, false), (keeps, popover.HasProblem));
-
-        async Task<KeepFailure?> KeptOnTheSecondTry(SecretField value)
-        {
-            await Task.Yield();
-            return ++keeps == 1 ? new KeepFailure("The disk is full.", Unsaid: null) : null;
-        }
     }
 
     [Fact]
@@ -926,22 +923,16 @@ public sealed class GeneratorWindowTests : IDisposable
         using var countdown = new ClipboardCountdown(new FakeClipboard(), new ManualClock(AppClock.Start));
         using var field = new SecretField(countdown);
         var keeps = 0;
-        using var popover = Opened(countdown, field, Refused);
+        var full = new KeepFailure("The disk is full.", Unsaid: null);
+        var firstKeep = new TaskCompletionSource<KeepFailure?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var popover = Opened(countdown, field, _ => ++keeps == 1 ? firstKeep.Task : Task.FromResult<KeepFailure?>(full));
 
-        await popover.CopyCommand.ExecuteAsync(null);
+        var copying = popover.CopyCommand.ExecuteAsync(null);
+        firstKeep.SetResult(full);
+        await copying;
         await popover.CopyCommand.ExecuteAsync(null);
 
         Assert.Equal((2, "The disk is full."), (keeps, popover.Note));
-
-        async Task<KeepFailure?> Refused(SecretField value)
-        {
-            if (++keeps == 1)
-            {
-                await Task.Yield();
-            }
-
-            return new KeepFailure("The disk is full.", Unsaid: null);
-        }
     }
 
     /// <summary>A keep that fails once its value has left and its window is gone, or shows another value, is said by the notice; one whose value never left is not.</summary>

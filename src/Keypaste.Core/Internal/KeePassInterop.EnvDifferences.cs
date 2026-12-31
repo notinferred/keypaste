@@ -48,12 +48,8 @@ internal sealed partial class KeePassInterop
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<EnvFinding> waiting = ReadEnvFindings();
-
-        if (waiting.Count > 0)
-        {
-            Dictionary<Guid, EnvReading> readings = ReadEnvReadings();
-            waiting.RemoveAll(finding => IsAnswered(readings, finding));
-        }
+        Dictionary<Guid, EnvReading> readings = waiting.Count > 0 ? ReadEnvReadings() : [];
+        waiting.RemoveAll(finding => IsAnswered(readings, finding));
 
         // Each project opened asks, so a vault where nothing waits isn't walked.
         if (waiting.Count == 0)
@@ -61,12 +57,12 @@ internal sealed partial class KeePassInterop
             return [];
         }
 
-        Dictionary<PwUuid, PwEntry> entries = EntriesByUuid();
+        HomeItemWork work = new(EntriesByUuid(), readings, waiting);
 
         return
         [
             .. waiting.GroupBy(finding => (finding.Home, finding.Name, finding.Print))
-                .Select(same => DifferenceOf(entries, same.MinBy(finding => finding.Set)!) is { } difference ? difference with { Records = [.. same.Select(finding => finding.Entry!.Uuid.ToHexString())] } : null)
+                .Select(same => DifferenceOf(work, same.MinBy(finding => finding.Set)!) is { } difference ? difference with { Records = [.. same.Select(finding => finding.Entry!.Uuid.ToHexString())] } : null)
                 .OfType<EnvDifference>()
                 .OrderBy(difference => difference.Project, StringComparer.Ordinal)
                 .ThenBy(difference => string.Join(' ', difference.Environments), StringComparer.Ordinal)
@@ -105,9 +101,8 @@ internal sealed partial class KeePassInterop
     /// <remarks>With the Trash off an item stays without the variable, whose value its history keeps, as when a person removes one (<see cref="EnvStore.Remove"/>).</remarks>
     private void Take(HomeItemWork work, EnvFinding finding)
     {
-        Dictionary<PwUuid, PwEntry> entries = work.Entries;
         string name = finding.Name;
-        List<PwEntry> owners = OwnersOf(entries, finding.Home, name, finding.Tags);
+        List<PwEntry> owners = OwnersOf(work, finding.Home, name, finding.Tags);
 
         if (finding.Value is not { } value)
         {
@@ -132,12 +127,12 @@ internal sealed partial class KeePassInterop
         }
 
         PwUuid id = SplitId(finding.Home, name);
-        VariableVersion version = VersionFor(entries, finding, value);
+        VariableVersion version = VersionFor(work, finding, value);
 
-        if ((owners.Count > 0 ? owners[0] : entries.GetValueOrDefault(id)) is not { } own)
+        if ((owners.Count > 0 ? owners[0] : work.Entries.GetValueOrDefault(id)) is not { } own)
         {
             PwGroup group = ProjectOf(finding.Tags) is { } project ? FolderOf(project) ?? EnsureGroup(EnvConvention.GroupPath(project)) : _database.RootGroup;
-            PwEntry made = MakeOwnItem(group, id, name, [version], finding.Set, Now);
+            PwEntry made = MakeOwnItem(work, group, id, name, [version], finding.Set, Now);
             StampAfter(made, [.. Deletions(_database).Where(deleted => deleted.Key.Equals(id)).Select(deleted => deleted.Value), Now]);
             Untombstone(id);
             return;
@@ -156,18 +151,18 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>A value as the home item held it, with its type, or, once the home item no longer has it, with a guessed one.</summary>
-    private static VariableVersion VersionFor(Dictionary<PwUuid, PwEntry> entries, EnvFinding finding, ProtectedString value)
+    private static VariableVersion VersionFor(HomeItemWork work, EnvFinding finding, ProtectedString value)
     {
-        VariableVersion? held = entries.GetValueOrDefault(ToPwUuid(finding.Home)) is { } home
-            ? VersionsOf(home, finding.Name).FindLast(version => SameValue(version.Value, value))
+        VariableVersion? held = work.Entries.GetValueOrDefault(ToPwUuid(finding.Home)) is { } home
+            ? VersionsOf(work, home, finding.Name).FindLast(version => SameValue(version.Value, value))
             : null;
         held ??= new VariableVersion(value, FieldTypeGuesser.Guess(finding.Name, value.ReadString(), true), true, new HiddenNotes([], null), finding.Tags, finding.Set);
         return held with { Tags = finding.Tags };
     }
 
-    private EnvDifference? DifferenceOf(Dictionary<PwUuid, PwEntry> entries, EnvFinding finding)
+    private EnvDifference? DifferenceOf(HomeItemWork work, EnvFinding finding)
     {
-        List<PwEntry> owners = OwnersOf(entries, finding.Home, finding.Name, finding.Tags);
+        List<PwEntry> owners = OwnersOf(work, finding.Home, finding.Name, finding.Tags);
 
         if (ProjectOf(finding.Tags) is not { } project || IsInUse(owners, finding))
         {
@@ -201,11 +196,11 @@ internal sealed partial class KeePassInterop
         value is null ? owners.Count == 0 : owners.Exists(owner => SameValue(owner.Strings.Get(FieldHolding(owner, name)), value));
 
     /// <summary>The items outside the Trash that hold a variable of a home item: its own, wherever it is, then any in the project's folder that is in the home item's stages.</summary>
-    private List<PwEntry> OwnersOf(Dictionary<PwUuid, PwEntry> entries, Guid home, string name, List<string> tags)
+    private List<PwEntry> OwnersOf(HomeItemWork work, Guid home, string name, List<string> tags)
     {
         List<PwEntry> owners = [];
 
-        if (entries.TryGetValue(SplitId(home, name), out PwEntry? own) && !IsInBin(own.ParentGroup) && own.Strings.Exists(FieldHolding(own, name)))
+        if (work.Entries.TryGetValue(SplitId(home, name), out PwEntry? own) && !IsInBin(own.ParentGroup) && own.Strings.Exists(FieldHolding(own, name)))
         {
             owners.Add(own);
         }
@@ -213,7 +208,7 @@ internal sealed partial class KeePassInterop
         if (ProjectOf(tags) is { } project && FolderOf(project) is { } folder)
         {
             HashSet<string> stages = [.. tags.Where(tag => string.Equals(ProjectTag.Read(tag).Project, project, StringComparison.Ordinal))];
-            owners.AddRange(OwnItemsOf(folder, ToPwUuid(home), name, stages).Where(held => !ReferenceEquals(held, own)));
+            owners.AddRange(OwnItemsOf(work.In(folder), ToPwUuid(home), name, stages).Where(held => !ReferenceEquals(held, own)));
         }
 
         return owners;
@@ -252,7 +247,7 @@ internal sealed partial class KeePassInterop
                 continue;
             }
 
-            List<PwEntry> owners = OwnersOf(work.Entries, id, name, tags);
+            List<PwEntry> owners = OwnersOf(work, id, name, tags);
 
             // A variable first set after the split is not one removed before that.
             List<EnvFact> facts = [.. FactsOf(home, name).SkipWhile(fact => fact.Value is null && !known.HasTaken(name))];
@@ -355,9 +350,9 @@ internal sealed partial class KeePassInterop
     {
         List<string> tags = TagsWhenStaged(home);
 
-        foreach (string name in work.Readings[IdOf(home)].Names.Union(WasHomeItem(home) ? VariablesEverIn(home) : [], StringComparer.Ordinal).Where(name => !work.Moved.Exists(moved => moved.Field == name && moved.Home.Uuid == home.Uuid.ToHexString())).ToList())
+        foreach (string name in work.Readings[IdOf(home)].Names.Union(WasHomeItem(home) ? VariablesEverIn(home) : [], StringComparer.Ordinal).Where(name => !work.HasMoved(IdOf(home), name)).ToList())
         {
-            if (OwnersOf(work.Entries, IdOf(home), name, tags) is [var own, ..])
+            if (OwnersOf(work, IdOf(home), name, tags) is [var own, ..])
             {
                 work.Settled.Add(SplitOf(home, name, own, FieldHolding(own, name), ProjectOf(tags)));
             }
@@ -370,7 +365,7 @@ internal sealed partial class KeePassInterop
     /// its item, the difference is listed instead.
     /// </summary>
     /// <remarks>It also asks where the copies took one value but read different histories and the variable was set since, as the merge then chose between two dates.</remarks>
-    private void OfferValuesTakenApart(HomeItemWork work, Guid home, EnvReading known)
+    private void OfferValuesTakenApart(HomeItemWork work, Guid home, EnvReading known, Dictionary<PwUuid, DateTime> deletions)
     {
         List<string> unasked = [.. known.Splits.Keys.Where(split => !known.Asked.Contains(split)).Order(StringComparer.Ordinal)];
 
@@ -387,9 +382,9 @@ internal sealed partial class KeePassInterop
                 : work.Entries.GetValueOrDefault(SplitId(home, name)) is { } split ? TagsOf(split) : [];
             List<KeyValuePair<string, EnvSplit>> took = [.. known.Splits.Where(split => split.Value.Taken.ContainsKey(name)).OrderBy(split => split.Key, StringComparer.Ordinal)];
             List<string> prints = [.. took.Select(split => split.Value.Taken[name]).Distinct(StringComparer.Ordinal)];
-            List<PwEntry> owners = OwnersOf(work.Entries, home, name, tags);
+            List<PwEntry> owners = OwnersOf(work, home, name, tags);
             PwEntry? own = owners.FirstOrDefault();
-            List<VariableVersion> versions = [.. item is null ? [] : VersionsOf(item, name), .. own is null ? [] : OwnVersionsOf(own, name)];
+            List<VariableVersion> versions = [.. item is null ? [] : VersionsOf(work, item, name), .. own is null ? [] : OwnVersionsOf(own, name)];
             HashSet<string> read = [.. known.Splits.Values.SelectMany(split => split.PrintsRead(name))];
             string inUse = PrintOf(home, name, own?.Strings.Get(FieldHolding(own, name)));
 
@@ -422,7 +417,7 @@ internal sealed partial class KeePassInterop
 
                 if (own is not null && version is not null)
                 {
-                    PutBeside(work, own, name, version, ToPwUuid(SplitVariable.IdOf(Guid.ParseExact(from, "N"), name)));
+                    PutBeside(work, own, name, version, ToPwUuid(SplitVariable.IdOf(Guid.ParseExact(from, "N"), name)), deletions);
                     Settle(work, home, name, print, byPerson: false);
                 }
                 else if (!work.Findings.Exists(finding => finding.Home == home && finding.Name == name && finding.Print == print && !IsAnswered(work.Readings, finding)))
@@ -464,9 +459,9 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>Puts another value of a variable on an item like its own, beside it, so the variable is on two items. The UUID is the same in every copy that does it, and one the person took away is not made again.</summary>
-    private void PutBeside(HomeItemWork work, PwEntry own, string name, VariableVersion version, PwUuid id)
+    private static void PutBeside(HomeItemWork work, PwEntry own, string name, VariableVersion version, PwUuid id, Dictionary<PwUuid, DateTime> deletions)
     {
-        if (work.Entries.ContainsKey(id) || Deletions(_database).ContainsKey(id))
+        if (work.Entries.ContainsKey(id) || deletions.ContainsKey(id))
         {
             return;
         }
@@ -476,10 +471,12 @@ internal sealed partial class KeePassInterop
         other.SetUuid(id, false);
         other.History.Clear();
         SetVariable(other, field, name, version);
-        SetField(other, PwDefs.TitleField, FreeTitle(own.ParentGroup, name));
+        FolderItems folder = work.In(own.ParentGroup);
+        SetField(other, PwDefs.TitleField, FreeTitle(folder, name));
         other.CreationTime = version.Since;
         other.LastModificationTime = version.Since;
         own.ParentGroup.AddEntry(other, true);
+        folder.Add(other);
         work.Entries[id] = other;
         work.Recorded++;
     }
@@ -525,7 +522,7 @@ internal sealed partial class KeePassInterop
 
             foreach (string name in known.Names.Order(StringComparer.Ordinal).ToList())
             {
-                if (known.Splits.Values.All(split => split.Taken.GetValueOrDefault(name) == _envAbsent) && OwnersOf(work.Entries, home, name, TagsWhenStaged(item)).Count > 0)
+                if (known.Splits.Values.All(split => split.Taken.GetValueOrDefault(name) == _envAbsent) && OwnersOf(work, home, name, TagsWhenStaged(item)).Count > 0)
                 {
                     Settle(work, home, name, _envAbsent, byPerson: true, [.. known.MovesOf(name).Select(move => string.Create(CultureInfo.InvariantCulture, $"{_seenMoved}{Seconds(move.At)}"))]);
                 }
@@ -538,7 +535,7 @@ internal sealed partial class KeePassInterop
     /// and the person was not asked about it. No order is enough to change a value, and any order is enough to ask.
     /// </summary>
     /// <remarks>It holds whatever the merges in between read, answered or replaced, so nothing later than what is in use stays unsaid.</remarks>
-    private void ListLaterChanges(HomeItemWork work, Guid home, EnvReading known)
+    private void ListLaterChanges(HomeItemWork work, Guid home, EnvReading known, Dictionary<PwUuid, DateTime> deletions)
     {
         PwEntry? item = work.Entries.GetValueOrDefault(ToPwUuid(home));
 
@@ -547,9 +544,9 @@ internal sealed partial class KeePassInterop
             PwUuid id = SplitId(home, name);
             PwEntry? own = work.Entries.GetValueOrDefault(id);
             List<string> tags = item is not null ? TagsWhenStaged(item) : own is not null ? TagsOf(own) : [];
-            List<PwEntry> owners = OwnersOf(work.Entries, home, name, tags);
+            List<PwEntry> owners = OwnersOf(work, home, name, tags);
             List<string> inUse = [.. owners.Select(owner => PrintOf(home, name, owner.Strings.Get(FieldHolding(owner, name)))).DefaultIfEmpty(_envAbsent).Distinct(StringComparer.Ordinal)];
-            DateTime? deleted = Deletions(_database).TryGetValue(id, out DateTime at) ? at : null;
+            DateTime? deleted = deletions.TryGetValue(id, out DateTime at) ? at : null;
             List<EnvKept> kept = known.KeptOf(name);
 
             if (ProjectOf(tags) is null || inUse is not [var held] || (owners.Count == 0 && own is null && deleted is null && kept.Count == 0))
@@ -605,7 +602,7 @@ internal sealed partial class KeePassInterop
 
             VariableVersion? version = held is not null
                 ? OwnVersionsOf(held, name).LastOrDefault()
-                : (item is null ? [] : VersionsOf(item, name)).Concat(own is null ? [] : OwnVersionsOf(own, name)).LastOrDefault(each => PrintOf(home, name, each.Value) == pick.Print);
+                : (item is null ? [] : VersionsOf(work, item, name)).Concat(own is null ? [] : OwnVersionsOf(own, name)).LastOrDefault(each => PrintOf(home, name, each.Value) == pick.Print);
 
             if (version is null)
             {
@@ -715,7 +712,7 @@ internal sealed partial class KeePassInterop
                     || (ProjectOf(tags) is { } project && EnvConvention.IsVariableField(name, removed.Strings.ReadSafe(PwDefs.TitleField))
                         && tags.Where(tag => string.Equals(ProjectTag.Read(tag).Project, project, StringComparison.Ordinal)).All(TagsOf(removed).Contains)))
                 {
-                    WriteKept(work, home, name, OwnersOf(work.Entries, home, name, tags), at);
+                    WriteKept(work, home, name, OwnersOf(work, home, name, tags), at);
                 }
             }
         }
@@ -743,7 +740,7 @@ internal sealed partial class KeePassInterop
             {
                 Drop(work, finding);
             }
-            else if (IsInUse(OwnersOf(work.Entries, finding.Home, finding.Name, finding.Tags), finding))
+            else if (IsInUse(OwnersOf(work, finding.Home, finding.Name, finding.Tags), finding))
             {
                 Settle(work, finding.Home, finding.Name, finding.Print, byPerson: false);
             }
@@ -830,17 +827,35 @@ internal sealed partial class KeePassInterop
     {
         internal Dictionary<string, string> Taken { get; } = new(StringComparer.Ordinal);
 
-        internal HashSet<(string Name, string Print, string Seen)> Read { get; } = [];
+        internal FactsByName Read { get; } = new();
 
-        internal HashSet<string> PrintsRead(string name) => [.. Read.Where(fact => fact.Name == name).Select(fact => fact.Print)];
+        internal HashSet<string> PrintsRead(string name) => [.. Read.Of(name).Select(fact => fact.Print)];
 
-        internal HashSet<string> VersionsRead(string name, string print) => [.. Read.Where(fact => fact.Name == name && fact.Print == print && !fact.Seen.StartsWith(_seenMoved, StringComparison.Ordinal)).Select(fact => fact.Seen)];
+        internal HashSet<string> VersionsRead(string name, string print) => [.. Read.Of(name).Where(fact => fact.Print == print && !fact.Seen.StartsWith(_seenMoved, StringComparison.Ordinal)).Select(fact => fact.Seen)];
+    }
+
+    /// <summary>Which versions of a home item had which value of each variable, by the variable, since every use asks for one.</summary>
+    private sealed class FactsByName
+    {
+        private readonly Dictionary<string, HashSet<(string Print, string Seen)>> _facts = new(StringComparer.Ordinal);
+
+        internal HashSet<(string Print, string Seen)> Of(string name) => _facts.GetValueOrDefault(name, []);
+
+        internal void Add(string name, string print, IEnumerable<string> seen)
+        {
+            if (!_facts.TryGetValue(name, out HashSet<(string Print, string Seen)>? facts))
+            {
+                _facts[name] = facts = [];
+            }
+
+            facts.UnionWith(seen.Select(at => (print, at)));
+        }
     }
 
     /// <summary>What every record of a home item says together.</summary>
     private sealed class EnvReading
     {
-        private readonly HashSet<(string Name, string Print, string Seen)> _known = [];
+        private readonly FactsByName _known = new();
         private readonly HashSet<(string Name, string Print)> _answered = [];
         private readonly HashSet<(string Name, string Print)> _same = [];
         private readonly HashSet<(string Name, string Print, string Seen)> _decided = [];
@@ -861,7 +876,7 @@ internal sealed partial class KeePassInterop
         internal bool Knows(string name, EnvFact fact) =>
             Knows(name, fact.Print, fact.Seen) || (!fact.IsMove && Knows(name, fact.Print, (Seconds(fact.At) - 1).ToString(CultureInfo.InvariantCulture)));
 
-        internal bool Knows(string name, string print, string seen) => _known.Contains((name, print, seen));
+        internal bool Knows(string name, string print, string seen) => _known.Of(name).Contains((print, seen));
 
         internal bool HasTaken(string name) => Splits.Values.Any(split => split.Taken.ContainsKey(name));
 
@@ -876,13 +891,13 @@ internal sealed partial class KeePassInterop
 
         /// <summary>Each value the item was moved with, back or to the Trash, and when.</summary>
         internal IEnumerable<(string Print, DateTime At)> MovesOf(string name) =>
-            _known.Where(fact => fact.Name == name && fact.Seen.StartsWith(_seenMoved, StringComparison.Ordinal)).Select(fact => (fact.Print, TimeIn(fact.Seen[_seenMoved.Length..])));
+            _known.Of(name).Where(fact => fact.Seen.StartsWith(_seenMoved, StringComparison.Ordinal)).Select(fact => (fact.Print, TimeIn(fact.Seen[_seenMoved.Length..])));
 
         internal bool IsSettled(string name, string print) =>
             IsAnswered(name, print) || _same.Contains((name, print)) || Splits.Values.Any(split => split.Taken.TryGetValue(name, out string? taken) && taken == print);
 
         internal IEnumerable<long> TimesOf(string name, Func<string, bool> print) =>
-            _known.Where(fact => fact.Name == name && print(fact.Print))
+            _known.Of(name).Where(fact => print(fact.Print))
                 .Select(fact => long.TryParse(fact.Seen, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long time) ? time : (long?)null).OfType<long>();
 
         /// <summary>Adds one record's lines; one no keypaste of this version writes is passed over.</summary>
@@ -905,7 +920,7 @@ internal sealed partial class KeePassInterop
                         Names.Add(name);
                         break;
                     case ["read", var name, var print, .. var seen]:
-                        _known.UnionWith(seen.Select(at => (name, print, at)));
+                        _known.Add(name, print, seen);
                         break;
                     case ["kept", var name, var print, var item, var at]:
                         _kept.Add((name, new EnvKept(print, Guid.TryParseExact(item, "N", out Guid id) ? ToPwUuid(id) : null, TimeIn(at))));
@@ -929,7 +944,10 @@ internal sealed partial class KeePassInterop
 
             if (Splits.TryGetValue(record, out EnvSplit? made))
             {
-                made.Read.UnionWith(read);
+                foreach (var (name, print, seen) in read)
+                {
+                    made.Read.Add(name, print, [seen]);
+                }
             }
         }
 
