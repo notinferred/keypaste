@@ -124,7 +124,6 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
         {
             IsBesideAll = isBesideAll,
             Maker = agent?.Maker is { Check: MakerCheck.Matches, Name: { Length: > 0 } maker } ? maker : null,
-            AnswerOf = (name, place) => new AgentAccessTree(_access, Who.Agent(name), contents, Now).At(place).Answer,
             TitleOf = name => ShownName.Of(_access.Agents.FirstOrDefault(each => each.Name == name)?.Title ?? name, AgentPageViewModel.LongestName),
         };
         _adding?.Follow(_allow);
@@ -151,7 +150,7 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
         AgentSettingRow.Show(Everything, IsBesideAll ? [] : Rows(top, AccessNodeKind.Everything));
         AgentSettingRow.Show(Projects, IsBesideAll ? [] : Rows(top, AccessNodeKind.Projects, AccessNodeKind.Production, AccessNodeKind.Project));
         AgentSettingRow.Show(Outside, IsBesideAll ? [] : Rows(top, AccessNodeKind.Outside));
-        AgentSettingRow.Show(Rest, IsBesideAll ? [] : [.. rest.Select(row => Flat(row) with { Offer = () => _menu.Of(row, goesUnset: true) })]);
+        AgentSettingRow.Show(Rest, IsBesideAll ? [] : [.. rest.Select(Flat)]);
         AgentSettingRow.Show(Also, IsBesideAll ? [] : [.. PrivateKeys(top), .. Reading(top), Together(), .. Changing(top), .. AnyProgram(), .. OwnQuestion()]);
         AgentSettingRow.Show(Own, HoldsOwn ? [.. OwnRows(top, rest).DistinctBy(KeyOf, StringComparer.Ordinal).Select(Flat), .. _tree.HasOwnTogether ? [Together()] : (IEnumerable<AgentSettingWords>)[], .. AnyProgram(), .. OwnQuestion()] : []);
     }
@@ -192,7 +191,6 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
             Inside = inside,
             ShowsParts = row.HasParts ? isOpen : null,
             Turn = row.HasParts ? () => Turn(key) : null,
-            Offer = () => _menu.Of(row, goesUnset: over.Length > 0 && (row.Actions != AccessActions.Use || row.Kind == AccessNodeKind.PrivateKeys)),
         };
 
         foreach (var part in isOpen ? _tree.Under(row).SelectMany(each => Opened(each, level + 1, key, said.Name)) : [])
@@ -230,14 +228,14 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
         {
             Signs = signs,
             Until = _menu.Until(row),
-            Offer = () => _menu.Of(row, goesUnset: false),
+            Offer = () => _menu.Of(found),
         };
     }
 
     // Alone in its table, so its name says what it is a part of.
     private AgentSettingWords Flat(AccessNode row) => row.Actions == AccessActions.Use || row.Kind is AccessNodeKind.ReadValues or AccessNodeKind.Change || (row.Kind == AccessNodeKind.PrivateKeys && row.Place.InSight) ? Said(row) : Within(SettingWords.Action(row.Actions), row);
 
-    private AgentSettingWords Within(string action, AccessNode row) => Said(row) with { Name = [new Word(action + Strings.InValueJoin), .. row.Name], Offer = () => _menu.Of(row, goesUnset: true) };
+    private AgentSettingWords Within(string action, AccessNode row) => Said(row) with { Name = [new Word(action + Strings.InValueJoin), .. row.Name] };
 
     // What is said of a place is found by its own row, and what is said of a kind of value or an action by the rows for those.
     private IEnumerable<AccessNode> OwnRows(IReadOnlyList<AccessNode> top, IReadOnlyList<AccessNode> rest) =>
@@ -343,7 +341,7 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
                 ? new AgentSettingChoice(UseText.ValuesAtOnce(most), most == _tree.MostTogether, null) { Off = why }
                 : new AgentSettingChoice(UseText.ValuesAtOnce(most), most == _tree.MostTogether, new AsyncRelayCommand(() => most == _tree.MostTogether ? Task.CompletedTask : SaveAsync(_tree.AskTogether(most))))),
             .. WhyNoMore is { } said ? [AgentSettingChoice.Why(said)] : (IEnumerable<AgentSettingChoice>)[],
-            .. IsBesideAll && _tree.HasOwnTogether ? [AgentSettingChoice.Rule, new AgentSettingChoice(Strings.FollowAllAgents, false, new AsyncRelayCommand(() => SaveAsync(_tree.FollowTogether())))] : (IEnumerable<AgentSettingChoice>)[],
+            .. _tree.HasOwnTogether ? _menu.Remove(_tree.FollowTogether()) : [],
         ],
     };
 

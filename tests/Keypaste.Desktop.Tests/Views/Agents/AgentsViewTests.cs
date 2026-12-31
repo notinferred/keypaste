@@ -119,6 +119,50 @@ public sealed class AgentsViewTests
     });
 
     [Fact]
+    public Task The_last_agent_can_follow_the_shared_scope_and_reading_setting_separately() => HeadlessSession.On(() =>
+    {
+        using var on = new AgentsSample("shopfront").WithThree();
+        var agent = Who.Agent(AgentsSample.Claude);
+        on.Scope(Who.AllAgents, page => page.Turn(ScopeKind.ReadValues, isOn: true));
+        on.Scope(agent, page => page.Choose([on.Access.Place(AgentsSample.Services, "dev").ProjectId]));
+        on.Scope(agent, page => page.Turn(ScopeKind.ReadValues, isOn: false));
+        using var app = Shown(on, out var screen);
+        screen.OpenAgent(AgentsSample.Claude);
+        screen.Tabs.Chosen = AgentTab.Scope;
+        RenderedShell.Drain();
+        var scope = screen.Page!.Scope;
+        var follow = app.Named<Button>("FollowAll");
+        var reading = app.Named<Button>("FollowReading");
+        Assert.Equal("Follow All agents", follow.Content);
+        Assert.Equal("Follow All agents", reading.Content);
+
+        on.Drop("codex");
+        on.Drop("cursor");
+        RenderedShell.Drain();
+        Assert.False(screen.OffersAll);
+        Assert.True(follow.IsEffectivelyVisible);
+        Assert.True(reading.IsEffectivelyVisible);
+        Assert.Equal("Use shared settings", follow.Content);
+        Assert.Equal("Use shared settings", reading.Content);
+        Assert.Equal("1 of 2", scope.Kinds[0].Count);
+        Assert.False(scope.Values[0].IsOn);
+
+        Assert.True(follow.Focus(NavigationMethod.Tab));
+        Press(app, PhysicalKey.Space);
+        Assert.False(follow.IsEffectivelyVisible);
+        Assert.False(on.Current.HasOwnScope(agent));
+        Assert.Equal("All", scope.Kinds[0].Count);
+        Assert.True(on.Current.HasOwnReading(agent));
+        Assert.False(scope.Values[0].IsOn);
+
+        Assert.True(reading.Focus(NavigationMethod.Tab));
+        Press(app, PhysicalKey.Space);
+        Assert.False(reading.IsEffectivelyVisible);
+        Assert.False(on.Current.HasOwnReading(agent));
+        Assert.True(scope.Values[0].IsOn);
+    });
+
+    [Fact]
     public Task Space_ticks_a_project_and_an_arrow_only_moves() => HeadlessSession.On(() =>
     {
         using var on = new AgentsSample("shopfront").WithClaude();

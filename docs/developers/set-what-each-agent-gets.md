@@ -35,7 +35,11 @@ The agent's page lists what it did **Today**, and **Security › Activity log** 
 
 ## 6. Take it back
 
-Press the row again and choose **Asks**. To end everything an agent may do, choose **Disconnect…** on its page, or from a terminal:
+On **Access**, open the row's menu and choose **Remove**, or **Follow All agents** on an agent's list of overrides. The [wider answer](../policy.md#which-setting-decides) might be **Without asking**. Choose **Asks** instead to require approval on that row.
+
+If the agent has its own **Scope** or **Read values** setting, choose **Follow All agents** beside the setting you want to remove. When no other tool is connected, the button says **Use shared settings**.
+
+To disconnect the agent, choose **Disconnect…** on its page or run this command in a terminal.
 
 ```sh
 keypaste agents rm claude-code

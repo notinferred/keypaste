@@ -121,7 +121,10 @@ public sealed class AgentAccessViewModelTests
         Assert.Equal(AccessEnd.AtLock, saved.End);
         on.SaveProblem = "The vault is read only.";
         Choose(project, "Until keypaste locks");
+        Assert.False(screen.HasProblem);
+        Choose(project, "Until you change it");
         Assert.Equal(on.SaveProblem, screen.Problem);
+        Assert.True(Choice(project, "Until keypaste locks").IsChosen);
     }
 
     [Fact]
@@ -137,6 +140,29 @@ public sealed class AgentAccessViewModelTests
         Choose(everything, "Stop asking there too");
         Assert.Equal("until lock", everything.Until);
         Assert.Equal(AccessRule.Allow, Decide(on, _claude, "prod"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Choosing_the_checked_end_keeps_the_ask_set_aside_and_the_one_added_later(bool forAll)
+    {
+        using var on = forAll ? new AgentsSample("shopfront").WithThree() : new AgentsSample("shopfront").WithClaude();
+        on.Keep(forAll ? Who.AllAgents : _claude, "prod", AccessRule.Ask);
+        using var screen = Screen(on);
+        var access = screen.Page!.Access;
+        var everything = access.Everything[0];
+        Choose(everything, "Without asking");
+        Choose(everything, "Stop asking there too");
+        Choose(Row(access.Projects, "shopfront"), "Asks");
+        Assert.True(Choice(everything, "Until you change it").IsChosen);
+        Assert.Equal((AccessRule.Allow, AccessRule.Ask), (Decide(on, _claude, "prod"), Decide(on, _claude, "dev", "shopfront")));
+        var before = on.Current.Sentences;
+
+        Choose(everything, "Until you change it");
+
+        Assert.Equal((AccessRule.Allow, AccessRule.Ask), (Decide(on, _claude, "prod"), Decide(on, _claude, "dev", "shopfront")));
+        Assert.Same(before, on.Current.Sentences);
     }
 
     [Fact]
@@ -157,7 +183,9 @@ public sealed class AgentAccessViewModelTests
         Choose(everything, "Stop asking there too");
         Assert.Equal((AccessRule.Allow, "Without asking"), (Decide(on, _claude, "prod"), everything.Value));
         Assert.DoesNotContain(everything.Choices, choice => choice.Label.StartsWith(_still, StringComparison.Ordinal));
-        Assert.StartsWith("What’s off in Scope stays off", everything.Choices[^1].Label, StringComparison.Ordinal);
+        Assert.StartsWith("What’s off in Scope stays off", everything.Choices[^3].Label, StringComparison.Ordinal);
+        Assert.Equal(AgentSettingChoice.Rule, everything.Choices[^2]);
+        Assert.Equal(Strings.Remove, everything.Choices[^1].Label);
 
         // Another end leaves it unasked there, and the ask that was set aside is chosen again on its own row.
         Choose(everything, "Until keypaste locks");
@@ -232,15 +260,26 @@ public sealed class AgentAccessViewModelTests
         Assert.Equal(AccessRule.Block, Decide(on, _claude, "prod"));
     }
 
-    [Fact]
-    public void An_ask_that_holds_already_can_be_chosen_so_a_later_wide_yes_leaves_it()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_explicit_production_ask_holds_against_a_wide_yes_until_removed(bool forAll)
     {
-        using var on = new AgentsSample().WithClaude();
+        using var on = forAll ? new AgentsSample().WithThree() : new AgentsSample().WithClaude();
         using var screen = Screen(on);
         var access = screen.Page!.Access;
-        Choose(Row(access.Projects, "Production, in every project"), "Asks");
+        var production = Row(access.Projects, "Production, in every project");
+        Assert.DoesNotContain(production.Choices, choice => choice.Label == Strings.Remove);
+        Choose(production, "Asks");
         Choose(access.Everything[0], "Without asking");
         Assert.Equal((AccessRule.Allow, AccessRule.Ask), (Decide(on, _claude, "dev"), Decide(on, _claude, "prod")));
+
+        Choose(production, Strings.Remove);
+        Assert.Equal((AccessRule.Allow, AccessRule.Allow), (Decide(on, _claude, "dev"), Decide(on, _claude, "prod")));
+        Assert.DoesNotContain(production.Choices, choice => choice.Label == Strings.Remove);
+        Choose(access.Everything[0], Strings.Remove);
+        Assert.Equal(AccessRule.Ask, Decide(on, _claude, "prod"));
+        Assert.DoesNotContain(on.Current.Sentences.Access, sentence => !sentence.IsDefault);
     }
 
     [Fact]
@@ -376,6 +415,38 @@ public sealed class AgentAccessViewModelTests
         Assert.DoesNotContain(everything.Choices, choice => choice.Label == "Use this answer there too");
     }
 
+    [Theory]
+    [InlineData(AskedFor.Read, "Read values into the conversation")]
+    [InlineData(AskedFor.Save, "Save keys it was given")]
+    [InlineData(AskedFor.Trash, "Move to Trash")]
+    [InlineData(AskedFor.DeleteForever, "Delete forever")]
+    public void The_menu_names_an_agents_exception_for_this_action_whatever_commands_get(AskedFor action, string name)
+    {
+        using var on = new AgentsSample().WithThree();
+        on.Scope(Who.AllAgents, page => page.Turn(ScopeKind.ReadValues, isOn: true));
+        on.Answer(Who.AllAgents, AccessNodeKind.Everything, AccessRule.Allow);
+        var request = new AgentAsk(_cursor, "Cursor", action, [on.Database]) { KeyHasValue = false };
+        var place = new AccessPlace { Vault = on.Current.Vault, InSight = true };
+        on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), _cursor, request.Doing, place, null, AccessRule.Ask)));
+        on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), _claude, request.Doing, place, null, AccessRule.Allow)));
+        using var screen = Screen(on);
+        var access = screen.Page!.Access;
+        Row(access.Also, "Add and change items").PressCommand.Execute(null);
+        var row = Row(access.Also, name);
+        Choose(row, "Without asking");
+        Assert.Equal(AccessRule.Ask, request.Decide(on.Current, AgentsSample.Now).Answer);
+        Assert.Equal(AccessRule.Allow, (request with { Who = _claude }).Decide(on.Current, AgentsSample.Now).Answer);
+        Assert.Contains($"{Strings.KeepsItsOwnAnswer}\nCursor", row.Choices.Select(choice => choice.Label));
+        Assert.Equal("Cursor", Choice(row, Strings.UseThisAnswerThereToo).Help);
+
+        Choose(access.Everything[0], "Asks");
+        Assert.Equal("Cursor", Choice(row, Strings.UseThisAnswerThereToo).Help);
+        Choose(row, Strings.UseThisAnswerThereToo);
+        Assert.Equal(AccessRule.Allow, request.Decide(on.Current, AgentsSample.Now).Answer);
+        Assert.DoesNotContain(row.Choices, choice => choice.Label.StartsWith(Strings.KeepsItsOwnAnswer, StringComparison.Ordinal));
+        Assert.Equal(AccessRule.Ask, Decide(on, _cursor, "dev"));
+    }
+
     [Fact]
     public void How_many_values_it_may_ask_for_at_once_is_a_menu_of_what_a_card_can_show_and_can_be_one_agents_own()
     {
@@ -398,6 +469,10 @@ public sealed class AgentAccessViewModelTests
         Choose(access.Own[0], Strings.FollowAllAgents);
         Assert.False(access.HasOwn);
         Assert.Equal(1, on.Current.Sentences.MostTogether(_cursor));
+        screen.ShowAll();
+        Choose(screen.Page!.Access.Also[0], Strings.Remove);
+        Assert.Empty(on.Current.Sentences.Together);
+        Assert.Equal(SetRequestRules.DefaultFields, on.Current.Sentences.MostTogether(_cursor));
     }
 
     [Fact]

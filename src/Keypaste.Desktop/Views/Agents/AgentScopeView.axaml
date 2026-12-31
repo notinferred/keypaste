@@ -24,7 +24,8 @@
     <StackPanel Classes="section" IsVisible="{Binding ShowsRows}">
       <Grid Classes="section-head" ColumnDefinitions="*,Auto">
         <TextBlock Classes="section-heading" Text="{x:Static res:Strings.WhatItCanSeeNamesNeverValues}" />
-        <Button Grid.Column="1" Name="FollowAll" Classes="link label" Content="{x:Static res:Strings.FollowAllAgents}" Command="{Binding FollowAllCommand}" IsVisible="{Binding CanFollowAll}" />
+        <Button Grid.Column="1" Name="FollowAll" Classes="link label" Content="{Binding FollowWords}" Command="{Binding FollowAllCommand}" IsVisible="{Binding CanFollowAll}"
+                AutomationProperties.HelpText="{x:Static res:Strings.ScopeLabel}" />
       </Grid>
       <StackPanel Classes="tables">
         <agents:ScopeRowsView Name="EverythingSwitch" DataContext="{Binding Everything}" />
@@ -47,7 +48,7 @@
         <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Values}" />
         <Button Grid.Column="1" Name="AddReading" Classes="link label" Content="{x:Static res:Strings.AddAnOverride}" Command="{Binding AddReadingOverrideCommand}" IsVisible="{Binding FollowsReading}"
                 AutomationProperties.HelpText="{x:Static res:Strings.Values}" />
-        <Button Grid.Column="1" Name="FollowReading" Classes="link label" Content="{x:Static res:Strings.FollowAllAgents}" Command="{Binding FollowAllReadingCommand}" IsVisible="{Binding CanFollowReading}"
+        <Button Grid.Column="1" Name="FollowReading" Classes="link label" Content="{Binding FollowWords}" Command="{Binding FollowAllReadingCommand}" IsVisible="{Binding CanFollowReading}"
                 AutomationProperties.HelpText="{x:Static res:Strings.Values}" />
       </Grid>
       <Panel IsVisible="{Binding ShowsReading}">

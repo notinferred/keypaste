@@ -21,9 +21,6 @@ internal sealed class AnswerMenu(AgentAccessTree tree, IReadOnlyList<AccessSente
     /// <summary>What an agent is called on a screen, by the name its settings are kept under.</summary>
     internal Func<string, string> TitleOf { get; init; } = name => name;
 
-    /// <summary>What one agent gets at a place now, or null where that is mixed.</summary>
-    internal Func<string, AccessPlace, AccessRule?> AnswerOf { get; init; } = (_, _) => null;
-
     /// <summary>Whether the row holds only what is set for the agent alone, beside the page of all agents.</summary>
     internal bool IsBesideAll { get; init; }
 
@@ -53,14 +50,19 @@ internal sealed class AnswerMenu(AgentAccessTree tree, IReadOnlyList<AccessSente
 
     /// <summary>The lines of a row's menu.</summary>
     /// <param name="row">The row.</param>
-    /// <param name="goesUnset">Whether the row is there only because something is said of it.</param>
-    internal IReadOnlyList<AgentSettingChoice> Of(AccessNode row, bool goesUnset)
+    internal IReadOnlyList<AgentSettingChoice> Of(AccessNode row)
     {
         var own = OwnAllow(row);
 
+        // Previewing a fresh yes would bring back the Asks this one has already set aside.
+        var isFree = IsFree(row);
+        var withoutAsking = tree.Change(row, AccessRule.Allow, own?.End, isFree ? AccessReplacing.Asks : AccessReplacing.None);
+
         // What a Never leaves is what an Ask does, but for the agents that keep another answer, which only the page of all agents names.
-        var changes = _answers.Where(answer => answer != AccessRule.Block || agent is null).ToDictionary(answer => answer, answer => tree.Change(row, answer, answer == AccessRule.Allow ? own?.End : null));
-        var differ = Differ(row, changes);
+        var changes = _answers.Where(answer => answer != AccessRule.Block || agent is null)
+            .ToDictionary(answer => answer, answer => answer == AccessRule.Allow ? withoutAsking : tree.Change(row, answer));
+        var agents = isFree ? withoutAsking.Agents : changes.Values.SelectMany(change => change.Agents);
+        var differ = agents.Distinct(StringComparer.Ordinal).OrderBy(TitleOf, StringComparer.CurrentCultureIgnoreCase).ToList();
         return
         [
             AgentSettingChoice.Says(UseText.Covers(row, tree.Covers(row), agent, Maker), Strings.ProdIncluded),
@@ -68,7 +70,7 @@ internal sealed class AnswerMenu(AgentAccessTree tree, IReadOnlyList<AccessSente
             .. Answers(row, changes),
             .. Ends(row, own, differ.Count == 0),
             .. Leaves(row, changes, differ, own?.End),
-            .. Following(row, goesUnset),
+            .. row.Said is null ? [] : Remove(tree.Clear(row)),
         ];
     }
 
@@ -93,7 +95,7 @@ internal sealed class AnswerMenu(AgentAccessTree tree, IReadOnlyList<AccessSente
             var change = changes.TryGetValue(answer, out var shown) ? shown : tree.Change(row, answer);
 
             // One that holds by something wider can be chosen here too, so it stays once the wider one changes, and so can one a wider one set aside.
-            yield return Choice(SettingWords.Answer(answer), holds, holds && row.Said == answer, change.Write) with
+            yield return new AgentSettingChoice(SettingWords.Answer(answer), holds, holds && row.Said == answer ? Unchanged() : Saving(change.Write))
             {
                 Signs = AnswerSigns.Of([answer]),
                 Under = answer == AccessRule.Allow && row.Said != AccessRule.Allow ? allow.LastsAtFirst : string.Empty,
@@ -118,13 +120,9 @@ internal sealed class AnswerMenu(AgentAccessTree tree, IReadOnlyList<AccessSente
         {
             var holds = own is not null && own.End == end && (end is not null || own.EndsWithRunOf is null
                 || (allow.Standing is { EndsWithItsRun: true } standing && standing.Agent == own.EndsWithRunOf));
-            yield return new AgentSettingChoice(words, holds, Saving(tree.Change(row, AccessRule.Allow, end, replacing).Write));
+            yield return new AgentSettingChoice(words, holds, holds ? Unchanged() : Saving(tree.Change(row, AccessRule.Allow, end, replacing).Write));
         }
     }
-
-    // The agents whose own answer there isn't the one chosen for all, but for those that got it along with the rest.
-    private List<string> Differ(AccessNode row, Dictionary<AccessRule, AccessChange> changes) =>
-        [.. changes.Values.SelectMany(change => change.Agents).Distinct(StringComparer.Ordinal).Where(name => !(IsFree(row) && AnswerOf(name, row.Place) == AccessRule.Allow)).OrderBy(TitleOf, StringComparer.CurrentCultureIgnoreCase)];
 
     private IEnumerable<AgentSettingChoice> Leaves(AccessNode row, Dictionary<AccessRule, AccessChange> changes, List<string> differ, AccessEnd? end)
     {
@@ -184,16 +182,15 @@ internal sealed class AnswerMenu(AgentAccessTree tree, IReadOnlyList<AccessSente
         }
     }
 
-    private IEnumerable<AgentSettingChoice> Following(AccessNode row, bool goesUnset) => row.Said is null ? []
-        : IsBesideAll ? [AgentSettingChoice.Rule, Choice(Strings.FollowAllAgents, false, false, tree.Clear(row))]
-        : goesUnset || row.Kind is AccessNodeKind.Item or AccessNodeKind.Field
-            ? [AgentSettingChoice.Rule, Choice(Strings.Remove, false, false, tree.Clear(row))]
-            : [];
+    /// <summary>The choice that lets a setting go by the wider answer again.</summary>
+    /// <param name="clear">Removes the setting on this page.</param>
+    internal IReadOnlyList<AgentSettingChoice> Remove(Func<LinkedAccess, AccessSentences> clear) =>
+        [AgentSettingChoice.Rule, new AgentSettingChoice(IsBesideAll ? Strings.FollowAllAgents : Strings.Remove, false, Saving(clear))];
 
     private static AgentSettingChoice Stays(string words, IReadOnlyList<AccessLeft> places) =>
         AgentSettingChoice.Says([new Word(words + "\n"), .. UseText.FirstPlaces([.. places.Select(left => left.Name)])], words);
 
     private AsyncRelayCommand Saving(Func<LinkedAccess, AccessSentences> change) => new(() => save(change));
 
-    private AgentSettingChoice Choice(string label, bool holds, bool isSaid, Func<LinkedAccess, AccessSentences> change) => new(label, holds, isSaid ? new AsyncRelayCommand(() => Task.CompletedTask) : Saving(change));
+    private static AsyncRelayCommand Unchanged() => new(() => Task.CompletedTask);
 }

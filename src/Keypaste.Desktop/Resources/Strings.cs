@@ -1971,6 +1971,7 @@ public static class Strings
     public static string UseKeypasteFromTheTerminal => Manager.GetString("UseKeypasteFromTheTerminal", CultureInfo.CurrentUICulture)!;
     public static string UseKeys => Manager.GetString("UseKeys", CultureInfo.CurrentUICulture)!;
     public static string UseOneFromALogin => Manager.GetString("UseOneFromALogin", CultureInfo.CurrentUICulture)!;
+    public static string UseSharedSettings => Manager.GetString("UseSharedSettings", CultureInfo.CurrentUICulture)!;
     public static string UseThisAnswerThereToo => Manager.GetString("UseThisAnswerThereToo", CultureInfo.CurrentUICulture)!;
     public static string UseThisOne => Manager.GetString("UseThisOne", CultureInfo.CurrentUICulture)!;
     public static string UseThisVaultForAgentsAndTheXb47c9a => Manager.GetString("UseThisVaultForAgentsAndTheXb47c9a", CultureInfo.CurrentUICulture)!;

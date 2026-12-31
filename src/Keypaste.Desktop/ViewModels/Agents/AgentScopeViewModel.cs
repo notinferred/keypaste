@@ -68,36 +68,33 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
 
     /// <summary>Whether it is one agent's beside that of all agents.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsRows), nameof(FollowsAll), nameof(CanFollowAll), nameof(ShowsReading), nameof(FollowsReading), nameof(CanFollowReading))]
+    [NotifyPropertyChangedFor(nameof(ShowsRows), nameof(FollowsAll), nameof(ShowsReading), nameof(FollowsReading), nameof(FollowWords))]
     internal partial bool IsBesideAll { get; private set; }
 
-    /// <summary>Whether the agent has a scope of its own.</summary>
+    /// <summary>What the button says when the shared page is listed and when it isn't.</summary>
+    internal string FollowWords => IsBesideAll ? Strings.FollowAllAgents : Strings.UseSharedSettings;
+
+    /// <summary>Whether the agent has a scope of its own to remove.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsRows), nameof(FollowsAll), nameof(CanFollowAll))]
-    internal partial bool IsOwn { get; private set; }
+    [NotifyPropertyChangedFor(nameof(ShowsRows), nameof(FollowsAll))]
+    internal partial bool CanFollowAll { get; private set; }
 
     /// <summary>Whether the switches show.</summary>
     internal bool ShowsRows => !FollowsAll;
 
-    /// <summary>Whether all of it is what All agents' page says.</summary>
-    internal bool FollowsAll => IsBesideAll && !IsOwn;
-
-    /// <summary>Whether it can go by All agents again.</summary>
-    internal bool CanFollowAll => IsBesideAll && IsOwn;
+    /// <summary>Whether a link to All agents takes the place of the scope switches.</summary>
+    internal bool FollowsAll => IsBesideAll && !CanFollowAll;
 
     /// <summary>Whether reading values is set for the agent alone.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsReading), nameof(FollowsReading), nameof(CanFollowReading))]
-    internal partial bool IsReadingOwn { get; private set; }
+    [NotifyPropertyChangedFor(nameof(ShowsReading), nameof(FollowsReading))]
+    internal partial bool CanFollowReading { get; private set; }
 
     /// <summary>Whether the switch for reading values shows, which is its own beside what it can find.</summary>
     internal bool ShowsReading => !FollowsReading;
 
-    /// <summary>Whether reading values goes by All agents.</summary>
-    internal bool FollowsReading => IsBesideAll && !IsReadingOwn;
-
-    /// <summary>Whether reading values can go by All agents again.</summary>
-    internal bool CanFollowReading => IsBesideAll && IsReadingOwn;
+    /// <summary>Whether a link to All agents takes the place of the Read values switch.</summary>
+    internal bool FollowsReading => IsBesideAll && !CanFollowReading;
 
     /// <summary>Whether everything is refused by one Never, which leaves nothing to find whatever is on here.</summary>
     [ObservableProperty]
@@ -115,7 +112,9 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
     {
         var contents = _access.Contents;
         _page = new AgentScopePage(_access, who, contents);
-        (IsBesideAll, IsOwn, IsReadingOwn, OwnHeading) = (isBesideAll, _page.IsOwn, _page.IsReadingOwn, UseText.OnlyFor(title));
+        (IsBesideAll, OwnHeading) = (isBesideAll, UseText.OnlyFor(title));
+        CanFollowAll = _access.Current.HasOwnScope(who);
+        CanFollowReading = _access.Current.HasOwnReading(who);
         IsAllNever = IsNever(who, contents);
 
         foreach (var state in _page.Switches)

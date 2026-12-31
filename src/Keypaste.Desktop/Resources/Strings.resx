@@ -1892,6 +1892,7 @@
   <data name="TheRestFollowsAllAgents" xml:space="preserve"><value>The rest follows All agents</value></data>
   <data name="FollowsAllAgents" xml:space="preserve"><value>Follows All agents</value></data>
   <data name="FollowAllAgents" xml:space="preserve"><value>Follow All agents</value></data>
+  <data name="UseSharedSettings" xml:space="preserve"><value>Use shared settings</value></data>
   <data name="ValuesInOneRequest" xml:space="preserve"><value>Values in one request</value></data>
   <data name="SeveralAtOnceAlwaysAsk" xml:space="preserve"><value>Several at once always ask you</value></data>
   <data name="OneAtATime" xml:space="preserve"><value>One at a time</value></data>

@@ -220,6 +220,28 @@ public sealed class AgentScopeViewModelTests
     }
 
     [Fact]
+    public void Following_the_shared_reading_setting_leaves_the_only_agents_own_scope_in_place()
+    {
+        using var on = new AgentsSample().WithClaude();
+        on.Scope(Who.AllAgents, page => page.Turn(ScopeKind.ReadValues, isOn: true));
+        on.Scope(_claude, page => page.Turn(ScopeKind.Logins, isOn: true));
+        using var screen = Screen(on);
+        var scope = screen.Page!.Scope;
+        Assert.True(scope.CanFollowAll);
+        Assert.False(scope.CanFollowReading);
+        scope.Values[0].AskToTurnCommand.Execute(null);
+        Assert.True(scope.CanFollowReading);
+        Assert.False(on.Current.Reads(_claude).IsOn);
+
+        scope.FollowAllReadingCommand.Execute(null);
+
+        Assert.True(on.Current.Reads(_claude).IsOn);
+        Assert.False(scope.CanFollowReading);
+        Assert.True(scope.CanFollowAll);
+        Assert.True(scope.Kinds[1].IsOn);
+    }
+
+    [Fact]
     public void A_never_on_everything_is_said_over_the_switches_with_the_way_to_it()
     {
         using var on = new AgentsSample().WithClaude().Keep(_claude, "dev", AccessRule.Block);
