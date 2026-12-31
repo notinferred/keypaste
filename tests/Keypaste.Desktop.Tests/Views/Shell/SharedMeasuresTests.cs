@@ -34,7 +34,7 @@ public sealed class SharedMeasuresTests
     [InlineData("cell-note", 11.5)]
     [InlineData("table-note", 11.5)]
     [InlineData("field-problem", 11.5)]
-    [InlineData("generator-note", 11.5)]
+    [InlineData("generator-note", 12.5)]
     public Task Text_on_several_lines_stands_as_far_apart_as_drawn(string classes, double size) => HeadlessSession.On(() =>
     {
         var text = new TextBlock { Text = "one\ntwo\nthree" };

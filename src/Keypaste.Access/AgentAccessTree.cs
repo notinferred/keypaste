@@ -637,7 +637,7 @@ public sealed class AgentAccessTree(IAccessReader reader, Who who, VaultContents
         return
         [
             .. byFolder.Inside[folder].Select(held => (Id: held, Name: Folders[held].FirstOrDefault()?.Name)).OrderBy(held => held.Name, StringComparer.CurrentCultureIgnoreCase)
-                .Select(held => Node(AccessNodeKind.Folder, [new Word(ShownName.Of(held.Name?[(held.Name.LastIndexOf('/', StringComparison.Ordinal) + 1)..] ?? "a folder"), IsName: true)], Here with { Outside = kind, Folder = held.Id, FolderName = held.Name },
+                .Select(held => Node(AccessNodeKind.Folder, [new Word(ShownName.Of(held.Name?[(held.Name.LastIndexOf('/', StringComparison.Ordinal) + 1)..] ?? "a folder", ShownName.WholeLength), IsName: true)], Here with { Outside = kind, Folder = held.Id, FolderName = held.Name },
                     byFolder.Under[held.Id], hasParts: true)),
             .. byFolder.Items[folder]
                 .OrderBy(item => item.Name!.Title, StringComparer.CurrentCultureIgnoreCase).Select(Item),

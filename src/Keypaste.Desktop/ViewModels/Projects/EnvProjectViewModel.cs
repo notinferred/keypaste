@@ -184,15 +184,15 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     };
 
     /// <summary>Copies a value, and counts it as the person's use of its item once it reached the clipboard.</summary>
-    private async Task CopyCountedAsync(EntryName item, Func<Task> copy)
+    private async Task<bool> CopyCountedAsync(EntryName item, Func<Task<bool>> copy)
     {
-        var landed = Clipboard.Landings;
-        await copy().ConfigureAwait(true);
-
-        if (Clipboard.Landings > landed)
+        if (!await copy().ConfigureAwait(true) || IsLockedOut)
         {
-            _session.CountUse(item);
+            return false;
         }
+
+        _session.CountUse(item);
+        return true;
     }
 
     /// <summary>Reads the project again; one left while a change was being saved stays empty.</summary>

@@ -547,7 +547,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             Generators,
             _clipboard,
             value => GeneratorHistoryViewModel.KeepAsync(_vault, value, null),
-            new GeneratorUse(new GeneratorPlace(SelectedTemplate?.Icon ?? "key", title.Length > 0 ? title : Strings.NewItem, UseText.InVault(Strings.Password, Generators.VaultName(_vault))), GeneratorUse.Into(Password))
+            new GeneratorUse(new GeneratorPlace(title.Length > 0 ? title : Strings.NewItem, UseText.InVault(Strings.Password, Generators.VaultName(_vault))), GeneratorUse.Into(Password))
             {
                 Target = Password,
                 Choices = Generator,
@@ -919,8 +919,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         OneTimeCodeProblem = null;
 
         var keepsPassword = ShowsPassword && Password.IsGenerated && Password.HasValue ? Generator.Recipe : null;
-        // A later Copy can be an alternative to the password chosen with Use.
-        var keptBeforeCreate = Password.GeneratedHistoryIds?.ToArray();
+        // Read in the write, since the value's own keep may still wait before it.
+        var keptBeforeCreate = Password.GeneratedHistoryIds;
         var session = _vault;
         var groupPath = Folder;
         var entry = new VaultEntry
@@ -961,7 +961,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
                     // The generated password goes into the item's own generator history, and its settings stay with it.
                     if (keepsPassword is { } recipe && vault.EntryUuid(new EntryName(groupPath, title)) is { } uuid)
                     {
-                        if (keptBeforeCreate is { Length: > 0 })
+                        if (keptBeforeCreate is { IsEmpty: false })
                         {
                             foreach (var kept in vault.ReadGeneratorHistory())
                             {

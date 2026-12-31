@@ -145,6 +145,10 @@ public sealed class AppUpdatesTests : IDisposable
         Assert.Null(updates.ResultAction);
         Assert.Equal("Offline mode is on; turn it off in keypaste's Settings.", updates.NoticeText);
 
+        updates.WhatsNewCommand.Execute(null);
+        Assert.True(updates.ShowsResult);
+        Assert.True(updates.ResultIsWarning);
+
         preferences.Update(settings => settings with { OfflineMode = false });
         Assert.True(updates.MayInstallAtQuit);
         Assert.Equal("keypaste 1.0.1 is ready", updates.NoticeText);
@@ -208,6 +212,8 @@ public sealed class AppUpdatesTests : IDisposable
 
         updates.WhatsNewCommand.Execute(null);
         Assert.Equal("https://github.com/notinferred/keypaste/blob/main/CHANGELOG.md#101", Assert.Single(_web.Opened).ToString());
+        Assert.True(updates.ShowsReadyStrip);
+        Assert.True(updates.NoticeOffersUpdateNow);
     }
 
     [Fact]
@@ -258,6 +264,10 @@ public sealed class AppUpdatesTests : IDisposable
         Assert.Equal("https://keypaste.com/download/", Assert.Single(_web.Opened).AbsoluteUri);
         Assert.Equal(UpdateState.Refused, updates.State);
         Assert.Empty(_relaunched);
+
+        updates.WhatsNewCommand.Execute(null);
+        Assert.True(updates.ShowsResult);
+        Assert.True(updates.ResultIsWarning);
 
         _clock.Advance(AppUpdates.InstallAtQuitAfter);
         await Drained();
@@ -730,6 +740,29 @@ public sealed class AppUpdatesTests : IDisposable
         using var again = Updates(new DesktopPreferences(_home.Path));
         again.Start();
         Assert.False(again.ShowsNotice);
+    }
+
+    [Fact]
+    public async Task Whats_new_dismisses_only_the_notice_of_the_version_just_installed()
+    {
+        var preferences = new DesktopPreferences(_home.Path);
+        preferences.KeepUpdateRecords(null, "1.0.0");
+        using var updates = Updates(preferences);
+        updates.Start();
+        Assert.Equal(Strings.WhatsNew, updates.ResultAction);
+
+        updates.ResultCommand!.Execute(null);
+
+        Assert.Equal("#100", Assert.Single(_web.Opened).Fragment);
+        Assert.False(updates.ShowsNotice);
+        Assert.Null(updates.ResultAction);
+
+        _updater.Offer = Feed("1.0.1");
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        Assert.True(updates.ShowsReadyStrip);
+        updates.WhatsNewCommand.Execute(null);
+        Assert.Equal("#101", _web.Opened[^1].Fragment);
+        Assert.True(updates.ShowsReadyStrip);
     }
 
     [Fact]

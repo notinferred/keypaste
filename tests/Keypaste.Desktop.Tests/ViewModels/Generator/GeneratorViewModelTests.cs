@@ -69,29 +69,27 @@ public sealed class GeneratorViewModelTests
     }
 
     [Theory]
-    [InlineData(".", "point")]
-    [InlineData("_", "line")]
-    [InlineData(",", "comma")]
-    [InlineData("\\", "other")]
+    [InlineData(".", "Dots")]
+    [InlineData("_", "Underscores")]
+    [InlineData(",", "Commas")]
+    [InlineData("\\", "Saved (\\)")]
     public void One_separator_is_chosen_and_a_remembered_other_one_is_kept(string separator, string chosen)
     {
         var generator = new GeneratorViewModel { UseWords = true, Separator = separator };
 
-        Assert.Equal(
-            [chosen == "point", chosen == "line", chosen == "comma", chosen == "other"],
-            [generator.PointBetween, generator.LineBetween, generator.CommaBetween, generator.OtherBetween]);
+        Assert.Equal(chosen, generator.ChosenSeparator!.Name);
         Assert.Equal(separator[0], generator.Recipe!.Value.Words.Separator);
 
-        // A choice turned off changes nothing; the one turned on says what goes between.
-        generator.PointBetween = false;
+        // A menu that lost its choice changes nothing; one chosen says what goes between.
+        generator.ChosenSeparator = null;
         Assert.Equal(separator, generator.Separator);
-        generator.LineBetween = true;
+        generator.ChosenSeparator = generator.Separators[1];
         Assert.Equal("_", generator.Separator);
 
         // The remembered one stays offered, so choosing another can be taken back.
-        Assert.Equal(chosen == "other", generator.HasOtherSeparator);
-        generator.OtherBetween = true;
-        Assert.Equal(chosen == "other" ? separator : "_", generator.Separator);
+        Assert.Equal(separator == "\\" ? 4 : 3, generator.Separators.Count);
+        generator.ChosenSeparator = generator.Separators[^1];
+        Assert.Equal(separator == "\\" ? separator : ",", generator.Separator);
     }
 
     [Fact]
@@ -161,7 +159,7 @@ public sealed class GeneratorViewModelTests
 
         // The person's own settings keep their own reason.
         generator.Uppercase = generator.Lowercase = generator.Symbols = false;
-        Assert.Equal("A generated password needs at least one kind of character.", generator.Error);
+        Assert.Equal("Choose at least one kind of character.", generator.Error);
     }
 
     [Theory]
@@ -178,13 +176,12 @@ public sealed class GeneratorViewModelTests
     }
 
     [Fact]
-    public void Turning_every_kind_of_character_off_offers_no_recipe_and_shows_the_core_s_reason()
+    public void Turning_every_kind_of_character_off_offers_no_recipe_and_says_what_to_do()
     {
         var generator = new GeneratorViewModel { Uppercase = false, Lowercase = false, Digits = false, Symbols = false };
-        new PasswordRecipe { Length = generator.Length, Alphabet = PasswordAlphabet.None }.TryValidate(out var reason);
 
         Assert.Null(generator.Recipe);
-        Assert.Equal(char.ToUpperInvariant(reason[0]) + reason[1..] + ".", generator.Error);
+        Assert.Equal("Choose at least one kind of character.", generator.Error);
     }
 
     [Theory]
@@ -236,14 +233,16 @@ public sealed class GeneratorViewModelTests
     }
 
     [Fact]
-    public void The_radio_pair_is_one_choice_read_two_ways()
+    public void The_kind_menu_chooses_characters_or_words_and_nothing_while_its_list_changes()
     {
-        var generator = new GeneratorViewModel { UseCharacters = false };
+        var generator = new GeneratorViewModel { Kind = "Passphrase" };
+        Assert.Equal((true, false, "Passphrase"), (generator.UseWords, generator.UseCharacters, generator.Kind));
 
+        generator.Kind = null;
         Assert.True(generator.UseWords);
 
-        generator.UseCharacters = true;
-        Assert.False(generator.UseWords);
+        generator.Kind = "Password";
+        Assert.Equal((false, true, "Password"), (generator.UseWords, generator.UseCharacters, generator.Kind));
     }
 
     /// <summary>
@@ -274,6 +273,7 @@ public sealed class GeneratorViewModelTests
             [
                 nameof(GeneratorViewModel.UseWords),
                 nameof(GeneratorViewModel.UseCharacters),
+                nameof(GeneratorViewModel.Kind),
                 nameof(GeneratorViewModel.Error),
             ],
             raised);
@@ -290,11 +290,9 @@ public sealed class GeneratorViewModelTests
             [
                 nameof(GeneratorViewModel.Separator),
                 nameof(GeneratorViewModel.OtherSeparator),
-                nameof(GeneratorViewModel.HasOtherSeparator),
-                nameof(GeneratorViewModel.PointBetween),
-                nameof(GeneratorViewModel.LineBetween),
-                nameof(GeneratorViewModel.CommaBetween),
-                nameof(GeneratorViewModel.OtherBetween),
+                nameof(GeneratorViewModel.Separators),
+                nameof(GeneratorViewModel.ChosenSeparator),
+                nameof(GeneratorViewModel.ChosenSeparator),
                 nameof(GeneratorViewModel.Error),
             ],
             raised);
@@ -349,7 +347,7 @@ public sealed class GeneratorViewModelTests
 
         Assert.Null(generator.Recipe);
 
-        generator.UseCharacters = true;
+        generator.UseWords = false;
 
         Assert.NotNull(generator.Recipe);
         Assert.Null(generator.Error);

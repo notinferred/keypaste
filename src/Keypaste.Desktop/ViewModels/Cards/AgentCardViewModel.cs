@@ -331,7 +331,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
             generator.Generators,
             clipboard,
             made => GeneratorHistoryViewModel.KeepAsync(generator.Session, made, null, key),
-            new GeneratorUse(new GeneratorPlace("box", ShownName.Of(key), UseText.InVault($"{Word.Join(FirstLine)}, for {Agent}’s request", generator.Generators.VaultName(generator.Session)), IsMachineName: true), GeneratorUse.Into(value))
+            new GeneratorUse(new GeneratorPlace(ShownName.Of(key), UseText.InVault($"{Word.Join(FirstLine)}, for {Agent}’s request", generator.Generators.VaultName(generator.Session)), IsMachineName: true), GeneratorUse.Into(value))
             {
                 Target = value,
                 Choices = _choices,

@@ -43,7 +43,6 @@ using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.Theme.Controls;
 using Keypaste.Desktop.ViewModels.Cards;
-using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Search;
@@ -124,6 +123,7 @@ internal static partial class ScreenDrawing
         new("several-vaults", DrawSeveralVaults),
         new("updates", DrawUpdates),
         new("removal", DrawRemoval),
+        new("generator", (_, output) => DrawGenerator(output), UsesDemo: false),
     ];
 
     /// <summary>The names of <see cref="_screens"/>, for a test row each.</summary>
@@ -1754,7 +1754,7 @@ internal static partial class ScreenDrawing
         entries.UndoCommand.Press();
         WindowInput.Drain();
 
-        // Generate beside the password being edited opens the generator's window: a ready password, its settings and a passphrase.
+        // Generate beside the password being edited opens the generator's window, whose states the generator group draws.
         entries.Detail.EditCommand.Press();
         WindowInput.Drain();
         window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ReplacementPasswordGenerate" && button.IsEffectivelyVisible).Focus();
@@ -1762,35 +1762,12 @@ internal static partial class ScreenDrawing
         entries.Detail.OpenGeneratorCommand.Press();
         Save(generators.Window!, output, "20b-secrets-edit-generated");
         var popover = entries.Detail.Generators.Shown!;
-        popover.Generator.UseWords = true;
-        popover.Generator.Capitalize = true;
-        Save(generators.Window!, output, "20e-generator-passphrase");
-        popover.Generator.UseWords = false;
-        popover.Generator.AvoidsLookalikes = true;
-        Save(generators.Window!, output, "20f-generator-lookalikes");
-
-        // Settings nothing meets: the reason, and no value to use.
-        var (uppercase, lowercase, digits, symbols) = (popover.Generator.Uppercase, popover.Generator.Lowercase, popover.Generator.Digits, popover.Generator.Symbols);
-        popover.Generator.Uppercase = popover.Generator.Lowercase = popover.Generator.Digits = popover.Generator.Symbols = false;
-        Assert.NotNull(popover.Generator.Error);
-        Save(generators.Window!, output, "20g-generator-nothing-chosen");
-        (popover.Generator.Uppercase, popover.Generator.Lowercase, popover.Generator.Digits, popover.Generator.Symbols) = (uppercase, lowercase, digits, symbols);
         popover.UseCommand.Press();
         WindowInput.Drain();
         entries.Detail.SaveCommand.Press();
         Save(window, output, "20h-details-generated-passwords");
 
         Save(window, output, "13b-secrets-generate");
-        shell.OpenGeneratorCommand.Press();
-        Save(generators.Window!, output, "13b-secrets-generator-20");
-        shell.Generators.Shown!.Generator.Length = GeneratorViewModel.MaximumLength;
-        Save(generators.Window!, output, "13b-secrets-generator-256");
-        shell.Generators.Shown.Generator.Length = PasswordRecipe.DefaultLength;
-        shell.Generators.Shown!.Generator.UseWords = true;
-        Save(generators.Window!, output, "13c-secrets-generate-words");
-        shell.Generators.Close();
-        WindowInput.Drain();
-
         shell.OpenGeneratorHistoryCommand.Press();
         Save(window, output, "13d-generator-history");
         shell.CloseGeneratorHistoryCommand.Press();

@@ -43,11 +43,11 @@ public sealed class CurrentPasswordRevealAutomationTests
 
         screen.Click();
         Assert.Equal(_current, screen.Cell.Rendered);
-        Assert.Equal(0, screen.Countdown.Landings);
+        Assert.Equal(0, screen.Clipboard.SetCount);
 
         screen.Click();
         Assert.Equal(dots, screen.Cell.Rendered);
-        Assert.Equal(0, screen.Countdown.Landings);
+        Assert.Equal(0, screen.Clipboard.SetCount);
     });
 
     /// <summary>The pointer resting on the row shows nothing; the eye's click shows it, and it stays once the pointer leaves, until Hide.</summary>
@@ -97,7 +97,7 @@ public sealed class CurrentPasswordRevealAutomationTests
 
         WindowInput.Hover(screen.Window, screen.Cell);
         WindowInput.Tap(screen.Window, screen.Value.CopyButton!);
-        Eventually.Holds(() => { Drain(); return screen.Countdown.Landings == 1; }, TimeSpan.FromSeconds(10), "the copy icon copied nothing");
+        Eventually.Holds(() => { Drain(); return screen.Clipboard.SetCount == 1; }, TimeSpan.FromSeconds(10), "the copy icon copied nothing");
         WindowInput.Leave(screen.Window);
 
         Assert.False(screen.Cell.IsRevealed);

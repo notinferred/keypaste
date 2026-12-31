@@ -108,9 +108,9 @@ public static class SettingWords
             { Stages: StageKind.Development } => [new Word("Development keys, all projects")],
             { Stages: StageKind.Any } => [new Word("All projects")],
             { Stages: StageKind.None } => [new Word("What is in no project")],
-            { Folder: not null, Outside: { } within } => [new Word($"{Outside(within)} in "), new Word(ShownName.Of(place.FolderName ?? "a folder that is gone"), IsName: true)],
+            { Folder: not null, Outside: { } within } => [new Word($"{Outside(within)} in "), new Word(ShownName.Of(place.FolderName ?? "a folder that is gone", ShownName.WholeLength), IsName: true)],
             { Outside: { } outside } => [new Word(Outside(outside))],
-            { Folder: not null } => [new Word(ShownName.Of(place.FolderName ?? "a folder that is gone"), IsName: true)],
+            { Folder: not null } => [new Word(ShownName.Of(place.FolderName ?? "a folder that is gone", ShownName.WholeLength), IsName: true)],
             { Pattern: { } pattern } => [new Word(ShownName.Of(pattern), IsName: true)],
             _ => [new Word("Everything it can see")],
         };

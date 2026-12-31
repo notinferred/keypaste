@@ -1,10 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml;
-using Avalonia.Media;
 using Avalonia.Threading;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
@@ -40,8 +39,6 @@ internal sealed partial class GeneratorWindow : SheetWindow
         FrameSheet();
         _preview = this.FindControl<SelectableReveal>("GeneratedValue")!;
         _valueBox = this.FindControl<ScrollViewer>("GeneratedValueBox")!;
-        _valueBox.ScrollChanged += (_, _) => FadeWhatIsCut();
-        _valueBox.AddHandler(PointerWheelChangedEvent, OnValueWheel, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, (_, e) => _held.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
     }
@@ -223,29 +220,6 @@ internal sealed partial class GeneratorWindow : SheetWindow
         }
     }
 
-    // A value longer than its line fades where it goes on.
-    private void FadeWhatIsCut()
-    {
-        var end = _valueBox.Extent.Width - _valueBox.Viewport.Width;
-        var brush = (_valueBox.Offset.X > 1, _valueBox.Offset.X < end - 1) switch
-        {
-            (true, true) => "KpGeneratorFadeBoth",
-            (true, false) => "KpGeneratorFadeStart",
-            (false, true) => "KpGeneratorFadeEnd",
-            _ => null,
-        };
-        _valueBox.OpacityMask = brush is null ? null : this.FindResource(ActualThemeVariant, brush) as IBrush;
-    }
-
-    private void OnValueWheel(object? sender, PointerWheelEventArgs e)
-    {
-        if (_valueBox.Extent.Width > _valueBox.Viewport.Width && e.Delta.X == 0)
-        {
-            _valueBox.Offset = _valueBox.Offset.WithX(Math.Clamp(_valueBox.Offset.X - (e.Delta.Y * _valueBox.SmallChange.Width * 3), 0, _valueBox.Extent.Width - _valueBox.Viewport.Width));
-            e.Handled = true;
-        }
-    }
-
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         // A key held since the browser says nothing of it here but its repeats, so one seen this early waits to be let go.
@@ -261,6 +235,14 @@ internal sealed partial class GeneratorWindow : SheetWindow
         }
 
         if (e.Handled || _shown is not { } shown)
+        {
+            return;
+        }
+
+        // An open menu takes its own keys, and Return on a closed one opens it.
+        var menu = (e.Source as ILogical)?.FindLogicalAncestorOfType<ComboBox>(includeSelf: true);
+
+        if (menu is { IsDropDownOpen: true })
         {
             return;
         }
@@ -301,12 +283,20 @@ internal sealed partial class GeneratorWindow : SheetWindow
             return;
         }
 
+        // Noted first, since what they do can close the window before this press has gone through it.
+        var uses = e.Key == Key.Enter && menu is null && e.Source is not Button;
+
+        if (uses || e.Key == Key.Escape)
+        {
+            _held.Add(e.Key);
+        }
+
         if (e.Key == Key.Escape)
         {
             shown.CancelCommand.Execute(null);
             e.Handled = true;
         }
-        else if (e.Key == Key.Enter && e.Source is not Button && e.Source is not ToggleButton)
+        else if (uses)
         {
             var action = shown.Uses ? shown.UseCommand : shown.CopyCommand;
 

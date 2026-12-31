@@ -715,9 +715,9 @@ public sealed class LockDuringASaveTests
 
     private const string _newPassword = "another long master password";
 
-    private static byte[] RandomSecret() => System.Security.Cryptography.RandomNumberGenerator.GetBytes(20);
+    internal static byte[] RandomSecret() => System.Security.Cryptography.RandomNumberGenerator.GetBytes(20);
 
-    private static void AnotherProgramSaves(TempVault fixture)
+    internal static void AnotherProgramSaves(TempVault fixture)
     {
         using var theirs = ClaimedVault.Open(fixture.Path_, TempVault.Password);
         theirs.AddEntry(new VaultEntry { Title = "theirs", Password = "x" });
@@ -844,7 +844,7 @@ public sealed class LockDuringASaveTests
     }
 
     /// <summary>A hardware key whose touch a test holds back until its wait is cancelled.</summary>
-    private sealed class TouchedKey(SoftwareYubiKey inner) : IChallengeResponseDevice, IDisposable
+    internal sealed class TouchedKey(SoftwareYubiKey inner) : IChallengeResponseDevice, IDisposable
     {
         private int _asked;
 

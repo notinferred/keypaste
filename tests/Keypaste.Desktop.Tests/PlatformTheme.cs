@@ -15,7 +15,8 @@ namespace Keypaste.Desktop.Tests;
 internal static class PlatformTheme
 {
     /// <param name="variant">Light or dark.</param>
-    internal static void Set(PlatformThemeVariant variant)
+    /// <param name="contrast">Whether the system asks for high contrast.</param>
+    internal static void Set(PlatformThemeVariant variant, ColorContrastPreference contrast = ColorContrastPreference.NoPreference)
     {
         var settings = Application.Current?.PlatformSettings;
         Assert.True(settings is not null, "the application has no platform settings yet");
@@ -26,7 +27,7 @@ internal static class PlatformTheme
             [typeof(PlatformColorValues)]);
 
         Assert.True(raise is not null, "Avalonia's platform settings no longer raise OnColorValuesChanged; raise the change another way");
-        var values = new PlatformColorValues { ThemeVariant = variant };
+        var values = new PlatformColorValues { ThemeVariant = variant, ContrastPreference = contrast };
         raise.Invoke(settings, [values]);
     }
 }

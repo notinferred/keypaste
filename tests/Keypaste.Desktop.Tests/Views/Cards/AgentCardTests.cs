@@ -540,7 +540,7 @@ public sealed class AgentCardTests
         Assert.False(shell.Named<Button>("UseGenerated").IsEffectivelyVisible);
         Assert.False(opened.UseCommand.CanExecute(null));
         Assert.EndsWith("request ended", opened.Said, StringComparison.Ordinal);
-        Assert.Equal("ended", shell.Named<TextBlock>("GeneratorPlaceDetail").Text);
+        Assert.EndsWith("request ended", shell.Named<TextBlock>("GeneratorNote").Text, StringComparison.Ordinal);
         Assert.True(shell.Named<Button>("CopyGenerated").IsFocused);
         shell.Tap(shell.Named<Button>("CopyGenerated"));
         Assert.Equal(opened.Reveal(), shell.Clipboard.Content);

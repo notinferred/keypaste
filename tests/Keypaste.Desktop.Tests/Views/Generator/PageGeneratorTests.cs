@@ -73,6 +73,28 @@ public sealed class PageGeneratorTests
         Assert.Equal(_browser, shell.Keyboard.GivenTo);
     });
 
+    /// <summary>Neither the page nor the clipboard, by the button, the keys or Return, gets the value while the vault still saves it.</summary>
+    [Fact]
+    public Task A_page_waits_until_the_value_is_kept() => On((shell, open) =>
+    {
+        var page = open("https://shop.example/signup", null);
+        using var release = new ManualResetEventSlim();
+        _ = shell.Session.WritingAsync(() => release.Wait(TimeSpan.FromSeconds(20)));
+        var shown = shell.Shell.Generators.Shown!;
+        shell.Named<Button>("CopyBesideGenerated").Command!.Execute(null);
+        shell.Front.KeyPress(Key.C, RawInputModifiers.Control, PhysicalKey.C, null);
+        shell.Named<Control>("LengthSlider").Focus();
+        shell.Front.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Assert.Null(shell.Clipboard.Content);
+        Assert.Null(page.Ask());
+        Assert.Empty(History(shell));
+
+        release.Set();
+        shell.Settle();
+        Assert.Equal(shown.Reveal(), shell.Clipboard.Content);
+        Assert.Equal(Assert.Single(History(shell)).Id, page.Ask()?.Kept);
+    });
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -89,7 +111,8 @@ public sealed class PageGeneratorTests
         RenderedShell.Drain();
 
         AssertEnded(PageGeneratorEnd.Left, page);
-        Assert.Equal(("shop.example", "stopped waiting, so nothing was filled."), Place(shell));
+        Assert.Null(shell.Shell.Generators.Shown!.Place);
+        Assert.Equal("shop.example stopped waiting, so nothing was filled.", shell.Named<TextBlock>("GeneratorNote").Text);
         Assert.False(shell.Named<Button>("UseGenerated").IsEffectivelyVisible);
         Assert.True(shell.Shell.Generators.Shown!.HasValue);
         Assert.True(shell.Named<Button>("CopyGenerated").IsEffectivelyEnabled);
@@ -181,9 +204,12 @@ public sealed class PageGeneratorTests
         var page = open($"https://{site}/", null);
         AssertEndShown(shell);
 
+        // Once it has gone the note names it whole, on as many lines as it takes.
         page.End(PageGeneratorEnd.Left);
         shell.Settle();
-        AssertEndShown(shell);
+        var note = shell.Named<TextBlock>("GeneratorNote");
+        Assert.Equal($"{site} stopped waiting, so nothing was filled.", note.Text);
+        Assert.All(note.TextLayout.TextLines, line => Assert.False(line.HasCollapsed || line.Width > note.Bounds.Width + 1));
 
         open($"https://{site}/", null);
         open("https://other.example/", null);
@@ -206,7 +232,7 @@ public sealed class PageGeneratorTests
         page.End(PageGeneratorEnd.Outdated);
         RenderedShell.Drain();
 
-        Assert.Equal(("shop.example", "can’t be filled until you update keypaste in Chrome."), Place(shell));
+        Assert.Equal("shop.example can’t be filled until you update keypaste in Chrome.", shell.Named<TextBlock>("GeneratorNote").Text);
         Assert.False(shell.Named<Button>("UseGenerated").IsEffectivelyVisible);
     });
 

@@ -3,7 +3,7 @@ using Keypaste.Core.Home;
 namespace Keypaste.Desktop.Session;
 
 /// <summary>
-/// A change a lock lost, for the notice after the unlock: the item, or the few words, it was about as people read it, and where to open that
+/// A change a lock lost, or that was not saved and nobody was told of yet, for the notice after the unlock: the item, or the few words, it was about as people read it, and where to open that
 /// item again; never a value. A new item has neither, since nothing typed for it outlives the lock.
 /// </summary>
 internal sealed record DroppedEdit(string? Item, string? ItemUuid, string VaultKey)
@@ -16,6 +16,9 @@ internal sealed record DroppedEdit(string? Item, string? ItemUuid, string VaultK
 
     /// <summary>The conflicted copy a merge took from, when that merge is what was lost.</summary>
     internal string? MergedFrom { get; private init; }
+
+    /// <summary>The whole notice, where the change was lost for a reason of its own; null for one the lock lost.</summary>
+    internal string? Said { get; init; }
 
     /// <summary>A change about what <paramref name="shown"/> names in <paramref name="vault"/>, or null while no vault is open.</summary>
     [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(vault))]

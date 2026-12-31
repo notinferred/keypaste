@@ -698,6 +698,13 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         if (WhatsNewVersion is { } version)
         {
             Open(WhatsNewAddress(version));
+
+            // Dismissing every notice for this run would hide a later update's Update now.
+            if (ResultCommand == WhatsNewCommand)
+            {
+                _justUpdated = false;
+                Refresh();
+            }
         }
     }
 

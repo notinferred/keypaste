@@ -2,7 +2,7 @@
 """Renders every platform icon from the Iris mark, assets/brand/iris.svg, each on its platform's grid.
 
 The mark is one master at every size, sized by its own box: an icon takes its space from where it sits, so the view box's clear
-space, which a logo needs, is left out. Unboxed, the mark fills the canvas; on a tile it is 90% of the tile's width. Where the icon's
+space, which a logo needs, is left out. Unboxed, the mark fills the canvas; on a tile it is 77% of the tile's width. Where the icon's
 surroundings are unknown, as for an app icon in Windows' Explorer, Start and taskbar, a Linux launcher or the Dock, the mark
 is light ink on keypaste's dark tile (DESIGN 1.8b's opaque export). A tray icon stays unboxed, light or dark ink, which
 the running app picks from the system theme; macOS's menu bar takes a template image it inks itself. This writes
@@ -38,7 +38,7 @@ MACOS_ICNS = ROOT / "packaging" / "macos" / "keypaste.icns"
 # The brand's light ink, and keypaste's window colour as the dark ink and the tile.
 LIGHT_INK, DARK_INK, TILE = "#F2F2F0", "#03060C", "#03060C"
 TILE_RADIUS = 15
-MARK_ON_TILE = 0.9
+MARK_ON_TILE = 0.77
 SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
 TRAY_SIZES = [16, 20, 24, 32, 40, 48, 64]
 SUPERSAMPLE = 16

@@ -121,5 +121,5 @@ internal abstract partial class ItemField(EntryDetailViewModel owner) : Observab
     public CopySource CopySource { get; internal set; } = new();
 
     /// <inheritdoc/>
-    public Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy) => Owner.CopyCountedAsync(clipboard, copy);
+    public Task<bool> CopyCountedAsync(Func<Task<bool>> copy) => Owner.CopyCountedAsync(copy);
 }

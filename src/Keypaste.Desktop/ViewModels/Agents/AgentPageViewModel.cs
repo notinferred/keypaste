@@ -14,7 +14,7 @@ namespace Keypaste.Desktop.ViewModels.Agents;
 /// </summary>
 internal sealed partial class AgentPageViewModel : ObservableObject
 {
-    /// <summary>The longest name a page shows whole; its row cuts one that has no room.</summary>
+    /// <summary>The limit for short labels outside the choice of a project or folder.</summary>
     internal const int LongestName = 64;
 
     private readonly IAgentAccess _access;

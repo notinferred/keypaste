@@ -229,11 +229,12 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     [ObservableProperty]
     internal partial FilterChoice FormKind { get; set; } = KindChoices[0];
 
+    // A list being replaced clears its choice, which is made again once the new list is in place.
     [ObservableProperty]
-    internal partial FilterChoice FormFolder { get; set; } = new(Strings.Any, string.Empty);
+    internal partial FilterChoice? FormFolder { get; set; } = AnyChoice;
 
     [ObservableProperty]
-    internal partial FilterChoice FormField { get; set; } = new(Strings.Any, string.Empty);
+    internal partial FilterChoice? FormField { get; set; } = AnyChoice;
 
     [ObservableProperty]
     internal partial bool FormAttachment { get; set; }
@@ -245,10 +246,6 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     partial void OnFormChangedChanged(FilterChoice value) => FormChanged = value ?? ChangedChoices[0];
 
     partial void OnFormKindChanged(FilterChoice value) => FormKind = value ?? KindChoices[0];
-
-    partial void OnFormFolderChanged(FilterChoice value) => FormFolder = value ?? FolderChoices[0];
-
-    partial void OnFormFieldChanged(FilterChoice value) => FormField = value ?? FieldChoices[0];
 
     partial void OnFormExpiresChanged(FilterChoice value) => FormExpires = value ?? ExpiresChoices[0];
 
@@ -293,7 +290,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
         _keptTerms.AddRange(parts.Terms.Where(term => !shown.Contains(term.Name + ":" + term.Value.ToUpperInvariant())));
         FormKeywords = SearchQuery.Write([], parts.Words);
-        ShowsMoreOptions = FormKind.Value.Length > 0 || FormFolder.Value.Length > 0 || FormField.Value.Length > 0 || FormAttachment || FormExpires.Value.Length > 0;
+        ShowsMoreOptions = FormKind.Value.Length > 0 || FormFolder?.Value.Length > 0 || FormField?.Value.Length > 0 || FormAttachment || FormExpires.Value.Length > 0;
     }
 
     private static FilterChoice? Choice(IReadOnlyList<FilterChoice> choices, string? value) =>
@@ -319,15 +316,15 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         Add(SearchQuery.Tag, FormTag);
         Add(SearchQuery.Kind, FormKind.Value);
 
-        if (FormFolder.Value.Length > 0)
+        if (FormFolder?.Value is { Length: > 0 } folder)
         {
-            terms.Add(SearchQuery.FolderTerm(FormFolder.Value));
+            terms.Add(SearchQuery.FolderTerm(folder));
         }
 
         Add(SearchQuery.Changed, FormChanged.Value);
         Add(SearchQuery.Has, FormOneTimeCode ? SearchQuery.OneTimeCode : string.Empty);
         Add(SearchQuery.Has, FormAttachment ? SearchQuery.Attachment : string.Empty);
-        Add(SearchQuery.Field, FormField.Value);
+        Add(SearchQuery.Field, FormField?.Value ?? string.Empty);
         Add(SearchQuery.Expires, FormExpires.Value);
         terms.AddRange(_keptTerms);
 
@@ -492,10 +489,11 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     private SearchSuggestion? FirstItem => Suggestions.FirstOrDefault(row => row.Kind == SuggestionKind.Item);
 
     /// <summary>The form's lists hold no folder or field name of a vault that is gone; one chosen from it goes back to Any, unless the bar's own text says it.</summary>
-    private void ReadFilterChoicesAgain()
+    internal void ReadFilterChoicesAgain()
     {
         if (!IsFilterOpen)
         {
+            _keptTerms.Clear();
             FolderChoices = [AnyChoice];
             FieldChoices = [AnyChoice];
             FormFolder = FolderChoices[0];
@@ -503,7 +501,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             return;
         }
 
-        var (folder, field) = (FormFolder.Value, FormField.Value);
+        var (folder, field) = (FormFolder?.Value, FormField?.Value);
         var terms = SearchQuery.Read(Text).Terms;
         ReadFilterChoices(terms.FirstOrDefault(term => term.Name == SearchQuery.Folder) is { } typed ? SearchQuery.GroupPathOf(typed.Value) : null, terms.FirstOrDefault(term => term.Name == SearchQuery.Field)?.Value);
         FormFolder = FolderChoices.FirstOrDefault(choice => choice.Value.Equals(folder, StringComparison.OrdinalIgnoreCase)) ?? FolderChoices[0];

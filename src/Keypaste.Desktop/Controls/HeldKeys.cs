@@ -23,6 +23,8 @@ internal sealed class HeldKeys : AvaloniaObject
         InputElement.KeyUpEvent.AddClassHandler<InputElement>(NoteUp, RoutingStrategies.Tunnel, handledEventsToo: true);
         // A key let go in another window sends its release there.
         WindowBase.IsActiveProperty.Changed.AddClassHandler<Window>((window, _) => Forget(window));
+        // One that closed on a press never hears its release, which must not count against the next window.
+        Window.WindowClosedEvent.AddClassHandler<Window>((window, _) => Forget(window));
         InputElement.LostFocusEvent.AddClassHandler<InputElement>(NoteLeft, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
@@ -62,7 +64,8 @@ internal sealed class HeldKeys : AvaloniaObject
             e.Handled = true;
         }
 
-        if (ReferenceEquals(element, e.Source))
+        // A window that closed on its way here is past keeping keys.
+        if (ReferenceEquals(element, e.Source) && window.IsVisible)
         {
             if (window.GetValue(_downProperty) is not { } down)
             {
