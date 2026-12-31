@@ -1,4 +1,3 @@
-using Keypaste.Core.Agents;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -59,18 +58,18 @@ public sealed class FieldTypesTests
         foreach (var type in Enum.GetValues<FieldType>())
         {
             var field = new EntryField("Memo", IsProtected: true, IsReadOnly: false) { Type = type };
-            Assert.Equal(type != FieldType.Note, FieldTypes.StartsHidden(field, ItemKind.None));
-            Assert.Equal(type == FieldType.Note, FieldTypes.ShowsValue(field, ItemKind.None));
+            Assert.Equal(type != FieldType.Note, FieldDisplay.StartsHidden(field, ItemKind.None));
+            Assert.Equal(type == FieldType.Note, FieldDisplay.ShowsValue(field, ItemKind.None));
         }
 
-        Assert.False(FieldTypes.StartsHidden(new EntryField("Notes", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note }, ItemKind.None));
+        Assert.False(FieldDisplay.StartsHidden(new EntryField("Notes", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note }, ItemKind.None));
         AssertHidden(new EntryField("Memo", IsProtected: true, IsReadOnly: false));
         AssertHidden(new EntryField("Memo", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note, IsTypeGuessed = true });
         AssertHidden(new EntryField("Memo", IsProtected: false, IsReadOnly: false) { Type = FieldType.Note, IsTypeGuessed = true });
         AssertHidden(new EntryField("Address", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note, IsTypeGuessed = true });
-        Assert.True(FieldTypes.ShowsValue(new EntryField("Address", IsProtected: false, IsReadOnly: false) { Type = FieldType.Note, IsTypeGuessed = true }, ItemKind.None));
+        Assert.True(FieldDisplay.ShowsValue(new EntryField("Address", IsProtected: false, IsReadOnly: false) { Type = FieldType.Note, IsTypeGuessed = true }, ItemKind.None));
 
-        Assert.False(FieldTypes.StartsHidden(new EntryField("Memo", IsProtected: false, IsReadOnly: false) { Type = FieldType.Text }, ItemKind.None));
+        Assert.False(FieldDisplay.StartsHidden(new EntryField("Memo", IsProtected: false, IsReadOnly: false) { Type = FieldType.Text }, ItemKind.None));
     }
 
     /// <summary>A mark hides a note, an item's own or a custom one, whatever its protection.</summary>
@@ -84,8 +83,8 @@ public sealed class FieldTypesTests
 
     private static void AssertHidden(EntryField field)
     {
-        Assert.True(FieldTypes.StartsHidden(field, ItemKind.None), $"{field} starts shown");
-        Assert.False(FieldTypes.ShowsValue(field, ItemKind.None), $"{field} shows its value");
+        Assert.True(FieldDisplay.StartsHidden(field, ItemKind.None), $"{field} starts shown");
+        Assert.False(FieldDisplay.ShowsValue(field, ItemKind.None), $"{field} shows its value");
     }
 
     [Fact]
@@ -95,30 +94,30 @@ public sealed class FieldTypesTests
     [Fact]
     public void A_protected_field_shows_as_secret_unless_its_type_is_a_special_one()
     {
-        Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(new EntryField("Region", IsProtected: true, IsReadOnly: false) { Type = FieldType.Text }, ItemKind.None));
-        Assert.Equal(FieldType.Note, FieldTypes.ShownAs(new EntryField("Lines", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note }, ItemKind.None));
-        Assert.Equal(FieldType.Certificate, FieldTypes.ShownAs(new EntryField("TLS", IsProtected: true, IsReadOnly: false) { Type = FieldType.Certificate }, ItemKind.None));
-        Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(new EntryField("Host", IsProtected: true, IsReadOnly: false), ItemKind.None));
-        Assert.Equal(FieldType.OneTimeCode, FieldTypes.ShownAs(new EntryField("Code", IsProtected: true, IsReadOnly: false) { Type = FieldType.OneTimeCode }, ItemKind.None));
-        Assert.Equal(FieldType.PrivateKey, FieldTypes.ShownAs(new EntryField("SSH", IsProtected: true, IsReadOnly: false) { Type = FieldType.PrivateKey }, ItemKind.None));
+        Assert.Equal(FieldType.Secret, FieldDisplay.ShownAs(new EntryField("Region", IsProtected: true, IsReadOnly: false) { Type = FieldType.Text }, ItemKind.None));
+        Assert.Equal(FieldType.Note, FieldDisplay.ShownAs(new EntryField("Lines", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note }, ItemKind.None));
+        Assert.Equal(FieldType.Certificate, FieldDisplay.ShownAs(new EntryField("TLS", IsProtected: true, IsReadOnly: false) { Type = FieldType.Certificate }, ItemKind.None));
+        Assert.Equal(FieldType.Secret, FieldDisplay.ShownAs(new EntryField("Host", IsProtected: true, IsReadOnly: false), ItemKind.None));
+        Assert.Equal(FieldType.OneTimeCode, FieldDisplay.ShownAs(new EntryField("Code", IsProtected: true, IsReadOnly: false) { Type = FieldType.OneTimeCode }, ItemKind.None));
+        Assert.Equal(FieldType.PrivateKey, FieldDisplay.ShownAs(new EntryField("SSH", IsProtected: true, IsReadOnly: false) { Type = FieldType.PrivateKey }, ItemKind.None));
     }
 
     [Fact]
     public void An_unprotected_field_shows_its_stored_type_else_text_when_known_plain_else_secret()
     {
-        Assert.Equal(FieldType.Url, FieldTypes.ShownAs(new EntryField("Login page", IsProtected: false, IsReadOnly: false) { Type = FieldType.Url }, ItemKind.None));
-        Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(new EntryField("Host", IsProtected: false, IsReadOnly: false) { Type = FieldType.Secret }, ItemKind.None));
-        Assert.Equal(FieldType.Text, FieldTypes.ShownAs(new EntryField("Host", IsProtected: false, IsReadOnly: false), ItemKind.None));
-        Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(new EntryField("Region", IsProtected: false, IsReadOnly: false), ItemKind.None));
+        Assert.Equal(FieldType.Url, FieldDisplay.ShownAs(new EntryField("Login page", IsProtected: false, IsReadOnly: false) { Type = FieldType.Url }, ItemKind.None));
+        Assert.Equal(FieldType.Secret, FieldDisplay.ShownAs(new EntryField("Host", IsProtected: false, IsReadOnly: false) { Type = FieldType.Secret }, ItemKind.None));
+        Assert.Equal(FieldType.Text, FieldDisplay.ShownAs(new EntryField("Host", IsProtected: false, IsReadOnly: false), ItemKind.None));
+        Assert.Equal(FieldType.Secret, FieldDisplay.ShownAs(new EntryField("Region", IsProtected: false, IsReadOnly: false), ItemKind.None));
     }
 
     [Fact]
     public void A_name_of_one_kinds_set_shows_as_text_only_on_an_item_of_that_kind()
     {
-        Assert.Equal(FieldType.Text, FieldTypes.ShownAs(new EntryField("Brand", IsProtected: false, IsReadOnly: false), ItemKind.Card));
-        Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(new EntryField("Brand", IsProtected: false, IsReadOnly: false), ItemKind.Login));
-        Assert.Equal(FieldType.Text, FieldTypes.ShownAs(new EntryField("Company", IsProtected: false, IsReadOnly: false), ItemKind.Identity));
-        Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(new EntryField("Company", IsProtected: false, IsReadOnly: false), ItemKind.Project));
+        Assert.Equal(FieldType.Text, FieldDisplay.ShownAs(new EntryField("Brand", IsProtected: false, IsReadOnly: false), ItemKind.Card));
+        Assert.Equal(FieldType.Secret, FieldDisplay.ShownAs(new EntryField("Brand", IsProtected: false, IsReadOnly: false), ItemKind.Login));
+        Assert.Equal(FieldType.Text, FieldDisplay.ShownAs(new EntryField("Company", IsProtected: false, IsReadOnly: false), ItemKind.Identity));
+        Assert.Equal(FieldType.Secret, FieldDisplay.ShownAs(new EntryField("Company", IsProtected: false, IsReadOnly: false), ItemKind.Project));
     }
 
     [Theory]

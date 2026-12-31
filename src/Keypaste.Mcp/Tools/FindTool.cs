@@ -2,7 +2,6 @@ using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
-using Keypaste.Core.Web;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -134,6 +133,11 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
             return unread;
         }
 
+        if (shown.All(each => each.Entries.Count == 0) && WhyNothing(answers) is { } why)
+        {
+            return ToolResults.Said(why);
+        }
+
         if (shown.All(each => each.Entries.Count == 0 && each.Complete))
         {
             return ToolResults.Said(ToolText.NothingExposed);
@@ -206,7 +210,7 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
 
         // A project is asked for to see its keys, so its page holds as many items as one reply may.
         var isProject = string.IsNullOrWhiteSpace(query.Text) && query.Host is null;
-        var limit = isProject ? AccessIndex.MaximumResults : AccessIndex.MaximumShown;
+        var limit = isProject ? AccessQuery.MaximumResults : AccessIndex.MaximumShown;
 
         // Each vault goes on from its own place, since a page can take more from one than from another.
         var places = routes.Select((route, at) => (route, at)).ToDictionary(each => each.route, each => from[each.at]);
@@ -275,7 +279,7 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
 
         if (page.Shown.Count == 0)
         {
-            return (true, ToolResults.Said(ToolText.NoMatch));
+            return (true, ToolResults.Said(WhyNothing(answers) ?? ToolText.NoMatch));
         }
 
         return (false, ToolResults.Said(ToolResults.Json(writer =>
@@ -298,6 +302,12 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
             }
         })));
     }
+
+    /// <summary>Why a vault that was read shows this program nothing, in its owner's words, or null when none says.</summary>
+    private static string? WhyNothing(IReadOnlyList<VaultAnswer> answers) =>
+        answers.Select(each => each.Listing).FirstOrDefault(listing => listing is { Availability: VaultAvailability.Available, Reason.Length: > 0 }) is { } said
+            ? DisplayTextSanitizer.Sanitize(said.Reason).Text
+            : null;
 
     /// <summary>One project: each environment's keys, those that hold nothing apart, then its items' other fields.</summary>
     private void WriteProject(Utf8JsonWriter writer, string project, FoundPage page)

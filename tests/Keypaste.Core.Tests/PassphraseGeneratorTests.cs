@@ -60,10 +60,10 @@ public sealed class PassphraseGeneratorTests
     }
 
     [Theory]
-    [InlineData(PasswordGenerator.MinimumWords, '.')]
+    [InlineData(PassphraseRecipe.MinimumWords, '.')]
     [InlineData(8, '_')]
     [InlineData(12, '+')]
-    [InlineData(PasswordGenerator.MaximumWords, '~')]
+    [InlineData(PassphraseRecipe.MaximumWords, '~')]
     public void The_passphrase_has_the_requested_count_and_separator(int count, char separator)
     {
         var recipe = new PassphraseRecipe { WordCount = count, Separator = separator };
@@ -71,7 +71,7 @@ public sealed class PassphraseGeneratorTests
         var rendered = Render(recipe);
 
         Assert.Equal(count, rendered.Split(separator).Length);
-        Assert.DoesNotContain(PasswordGenerator.DefaultSeparator, rendered.Replace(separator, 'x'));
+        Assert.DoesNotContain(PassphraseRecipe.DefaultSeparator, rendered.Replace(separator, 'x'));
     }
 
     /// <summary>
@@ -89,9 +89,9 @@ public sealed class PassphraseGeneratorTests
 
         for (var i = 0; i < 100; i++)
         {
-            var pieces = Render(PassphraseRecipe.Default).Split(PasswordGenerator.DefaultSeparator);
+            var pieces = Render(PassphraseRecipe.Default).Split(PassphraseRecipe.DefaultSeparator);
 
-            Assert.Equal(PasswordGenerator.DefaultWords, pieces.Length);
+            Assert.Equal(PassphraseRecipe.DefaultWords, pieces.Length);
 
             foreach (var piece in pieces)
             {
@@ -101,8 +101,8 @@ public sealed class PassphraseGeneratorTests
     }
 
     [Theory]
-    [InlineData(PasswordGenerator.MinimumWords - 1)]
-    [InlineData(PasswordGenerator.MaximumWords + 1)]
+    [InlineData(PassphraseRecipe.MinimumWords - 1)]
+    [InlineData(PassphraseRecipe.MaximumWords + 1)]
     [InlineData(0)]
     [InlineData(-1)]
     public void A_word_count_outside_the_bounds_is_refused_by_name(int count)
@@ -111,11 +111,11 @@ public sealed class PassphraseGeneratorTests
 
         Assert.False(recipe.TryValidate(out var error));
         Assert.Contains(
-            PasswordGenerator.MinimumWords.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            PassphraseRecipe.MinimumWords.ToString(System.Globalization.CultureInfo.InvariantCulture),
             error,
             StringComparison.Ordinal);
         Assert.Contains(
-            PasswordGenerator.MaximumWords.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            PassphraseRecipe.MaximumWords.ToString(System.Globalization.CultureInfo.InvariantCulture),
             error,
             StringComparison.Ordinal);
         Assert.Throws<ArgumentException>(() => PasswordGenerator.Append(recipe, new SecretBuffer()));
@@ -210,7 +210,7 @@ public sealed class PassphraseGeneratorTests
 
         PasswordGenerator.Append(PassphraseRecipe.Default, buffer);
 
-        Assert.Equal(PasswordGenerator.DefaultWords, new string(buffer.Value).Split('.').Length);
+        Assert.Equal(PassphraseRecipe.DefaultWords, new string(buffer.Value).Split('.').Length);
 
         buffer.Dispose();
         Assert.True(buffer.IsZeroed);
@@ -244,8 +244,8 @@ public sealed class PassphraseGeneratorTests
         PasswordGenerator.Append(SecretRecipe.For(PassphraseRecipe.Default), words);
         PasswordGenerator.Append(SecretRecipe.For(PasswordRecipe.Default), characters);
 
-        Assert.Equal(PasswordGenerator.DefaultWords, new string(words.Value).Split('.').Length);
-        Assert.Equal(PasswordGenerator.DefaultLength, characters.Length);
+        Assert.Equal(PassphraseRecipe.DefaultWords, new string(words.Value).Split('.').Length);
+        Assert.Equal(PasswordRecipe.DefaultLength, characters.Length);
     }
 
     [Fact]
@@ -266,7 +266,7 @@ public sealed class PassphraseGeneratorTests
 
         for (var i = 0; i < 100; i++)
         {
-            foreach (var piece in Render(recipe).Split(PasswordGenerator.DefaultSeparator))
+            foreach (var piece in Render(recipe).Split(PassphraseRecipe.DefaultSeparator))
             {
                 Assert.True(char.IsAsciiLetterUpper(piece[0]), $"'{piece}' does not start with a capital");
                 Assert.Contains(char.ToLowerInvariant(piece[0]) + piece[1..], known);
@@ -287,7 +287,7 @@ public sealed class PassphraseGeneratorTests
 
         for (var i = 0; i < 300; i++)
         {
-            var pieces = Render(recipe).Split(PasswordGenerator.DefaultSeparator);
+            var pieces = Render(recipe).Split(PassphraseRecipe.DefaultSeparator);
             var numbered = Assert.Single(Enumerable.Range(0, pieces.Length), position => pieces[position].Any(char.IsAsciiDigit));
 
             Assert.True(char.IsAsciiDigit(pieces[numbered][^1]));
@@ -296,9 +296,9 @@ public sealed class PassphraseGeneratorTests
             digits.Add(pieces[numbered][^1]);
         }
 
-        Assert.Equal(PasswordGenerator.DefaultWords, numberedPositions.Count);
+        Assert.Equal(PassphraseRecipe.DefaultWords, numberedPositions.Count);
         Assert.Equal(10, digits.Count);
-        Assert.Equal(PassphraseRecipe.Default.Bits + Math.Log2(10 * PasswordGenerator.DefaultWords), recipe.Bits, precision: 9);
+        Assert.Equal(PassphraseRecipe.Default.Bits + Math.Log2(10 * PassphraseRecipe.DefaultWords), recipe.Bits, precision: 9);
     }
 
     [Fact]

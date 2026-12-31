@@ -1,10 +1,9 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -203,7 +202,7 @@ public sealed class ItemPickerTests : IDisposable
 
     private async Task<CredentialReply> AskAsync(string entry, string field = "password")
     {
-        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath), _connection, Token);
+        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = ApproverFixture.Client }, _connection, Token);
 
         return await _authority.RequestAsync(
             new CredentialRequest

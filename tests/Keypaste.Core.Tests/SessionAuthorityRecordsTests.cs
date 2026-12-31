@@ -4,11 +4,12 @@ using System.Text.Json;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -127,7 +128,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
             await using (var client = await ApproverClient.TryConnectAsync(owner.PipeName, _wait, Token))
             {
                 Assert.NotNull(client);
-                var attached = await client.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("no-bridge", "0.1", null) }, Token);
+                var attached = await client.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("no-bridge", "0.1", "no-bridge") }, Token);
                 Assert.True(attached?.Attached);
 
                 var listing = await client.ListAsync(Listing(lifetime.Id) with { ClientLabel = "no-bridge" }, Token);
@@ -359,7 +360,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
                 _fixture.Clock.Advance(SessionAuthority.HandOverWithin + TimeSpan.FromSeconds(1));
                 break;
             case "after attaching again":
-                await client.AttachAsync(new AttachRequest(VaultPath), Token);
+                await client.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("claude-code", null, _agent) }, Token);
                 break;
         }
 
@@ -376,7 +377,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner);
-        Assert.True((await client.AttachAsync(new AttachRequest(VaultPath) { HandsOver = false }, Token))?.Attached);
+        Assert.True((await client.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("claude-code", null, _agent), HandsOver = false }, Token))?.Attached);
 
         var reply = await client.RequestAsync(Credential(), Token);
 
@@ -393,7 +394,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner(vaultSource: true);
         await using var client = await ConnectAsync(owner);
-        Assert.True((await client.AttachAsync(new AttachRequest(VaultPath) { HandsOverAll = false }, Token))?.Attached);
+        Assert.True((await client.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("claude-code", null, _agent), HandsOverAll = false }, Token))?.Attached);
 
         var set = await client.RequestSetAsync(LinkedSet(), Token);
         var run = await client.ReleaseRunAsync(Run(), Token);
@@ -815,7 +816,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         await using var pipe = new NamedPipeClientStream(".", owner.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         await pipe.ConnectAsync(Token);
         using var framer = new MessageFramer(pipe, ownsStream: false);
-        await framer.WriteAsync(ApproverProtocol.Encode(new AttachRequest(VaultPath)), Token);
+        await framer.WriteAsync(ApproverProtocol.Encode(new AttachRequest(VaultPath) { Client = new AttachClient("claude-code", null, _agent) }), Token);
         Assert.NotNull(await framer.ReadAsync(Token));
 
         await framer.WriteAsync(request, Token);
@@ -921,7 +922,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
             await pipe.ConnectAsync(Token);
             using var framer = new MessageFramer(pipe, ownsStream: false);
 
-            await framer.WriteAsync(ApproverProtocol.Encode(new AttachRequest(VaultPath)), Token);
+            await framer.WriteAsync(ApproverProtocol.Encode(new AttachRequest(VaultPath) { Client = new AttachClient("claude-code", null, _agent) }), Token);
             Assert.True(ApproverProtocol.TryDecode(await framer.ReadAsync(Token) ?? [], out AttachReply? attached));
             Assert.True(attached.Attached);
 

@@ -1,7 +1,9 @@
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Launch;
 using Keypaste.Core.Online;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.AuditRecords;
 
@@ -437,7 +439,7 @@ public static class RequestRecords
 
         var record = Credential(client, request.Entry, request.Change, request.Reason, decision, method, reason, resolved, request.Exposure, session, vault, item);
 
-        // Allowed on an item's change is only its needs-update tag, which keypaste lets every agent set whatever the rules say.
+        // Allowed on an item's change is only its needs-update tag, which keypaste sets for an agent whatever the rules say.
         return record with { Tool = AuditTools.ItemChange, Decided = method == AuditMethod.Allowed ? AuditDecider.Default : null };
     }
 
@@ -494,6 +496,18 @@ public static class RequestRecords
             CommandSha256 = asked.Command.Count == 0 ? null : AuditRecord.HashOf([program ?? asked.Command[0], .. asked.Command.Skip(1)]),
         };
     }
+
+    /// <summary>How the reason of the line starts when the person said that an agent is still their tool.</summary>
+    public const string IsStillTheirs = "the person said this is still their tool";
+
+    /// <summary>How it starts when they said that it isn't.</summary>
+    public const string IsNotTheirs = "the person said this isn't their tool, so what it was allowed ended";
+
+    /// <summary>The reason of the line when they let any program that uses an agent's name have what is set for it.</summary>
+    public const string IsAnyProgram = "the person let any program that uses this name have what is set for it";
+
+    /// <summary>The reason of the line when they ended that.</summary>
+    public const string IsNotAnyProgram = "the person no longer lets any program that uses this name have what is set for it";
 
     /// <summary>The line for a request to change an agent's settings.</summary>
     /// <param name="client">Who asked: the person in the app, a terminal, or keypaste itself.</param>

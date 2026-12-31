@@ -89,9 +89,9 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
         using var fixture = new VaultFixture(("seed", "seed-password"));
         Assert.True(fixture.Run("project", "set", "billing", "api_url=https://api.example") == ExitCode.Success, fixture.Cli.Err);
         Assert.Equal(UnlockOutcome.Opened, fixture.Unlock());
-        var login = new Core.EntryName("services", "Stripe");
+        var login = new Model.EntryName("services", "Stripe");
         fixture.Unlocked.AddEntry(new Core.VaultEntry { GroupPath = "services", Title = "Stripe", Password = "stripe-login" });
-        Assert.True(fixture.Unlocked.SetFields(login, [new Core.FieldWrite("STRIPE_KEY", "sk_test_lower"), new Core.FieldWrite("region", "eu", Protect: false)]));
+        Assert.True(fixture.Unlocked.SetFields(login, [new Model.FieldWrite("STRIPE_KEY", "sk_test_lower"), new Model.FieldWrite("region", "eu", Protect: false)]));
         Assert.True(fixture.Unlocked.AddTag(login, "env:billing"));
         fixture.Unlocked.Save();
 

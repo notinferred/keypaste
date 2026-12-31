@@ -12,7 +12,7 @@ public sealed class PersonsPipeSourceRulesTests
     [InlineData(".LockOnPersonsPipeAsync(", "Keypaste.Cli/Commands/LockCommand.cs")]
     [InlineData("LockedAppEndpoint.LockAsync(", "Keypaste.Cli/LockedVault.cs")]
     [InlineData(".EndUnlockAsync(", "Keypaste.Cli/Commands/LockCommand.cs")]
-    [InlineData("PersonsPipe.Check(", "Keypaste.Core/Ipc/ApproverClient.cs")]
+    [InlineData("PersonsPipe.Check(", "Keypaste.Messages/Ipc/ApproverClient.cs")]
     public void Only_the_lock_reaches_the_persons_own_pipe(string call, params string[] callers)
     {
         var found = Sources().SelectMany(file => Regex.Matches(file.Code, Regex.Escape(call)).Select(_ => file.Name));
@@ -23,7 +23,7 @@ public sealed class PersonsPipeSourceRulesTests
 
     /// <summary>Every call is read whole, so the exception is found whether it is passed by name, in its place, or through a reference to the method.</summary>
     [Theory]
-    [InlineData("ConnectPipeAsync", 3, "Keypaste.Core/Ipc/ApproverClient.cs orPersonsOwn: true", "Keypaste.Core/Ownership/EndpointLines.cs orPersonsOwn")]
+    [InlineData("ConnectPipeAsync", 3, "Keypaste.Core/Ownership/EndpointLines.cs orPersonsOwn", "Keypaste.Messages/Ipc/ApproverClient.cs orPersonsOwn: true")]
     [InlineData("EndpointLines.ExchangeAsync", 5, "Keypaste.Core/Ownership/LockedAppEndpoint.cs orPersonsOwn: true")]
     public void No_other_call_passes_the_exception_by_name_or_by_place(string method, int required, params string[] passing)
     {

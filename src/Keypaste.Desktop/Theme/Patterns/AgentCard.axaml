@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="using:Keypaste.Desktop.Controls">
 
-  <!-- An agent's request card (AA4), over the frame, answers and timer every card shares (Prompts.axaml). Its sizes are static, as every
+  <!-- An agent's request card (AA4) and the question whether a tool is still the person's, over the frame, answers and timer every card shares (Prompts.axaml). Its sizes are static, as every
        card's are: a prompt's scale is fixed as it opens. -->
 
   <Style Selector="Border.claim.agent-request">
@@ -12,8 +12,20 @@
   <Style Selector="StackPanel.agent-card">
     <Setter Property="Margin" Value="{StaticResource KpCardPad}" />
   </Style>
-  <Style Selector="StackPanel.agent-card > Grid.claim-head-row">
-    <Setter Property="Height" Value="{StaticResource KpAgentCardHeadHeight}" />
+  <Style Selector="ctl|CardHeadLine">
+    <Setter Property="Spacing" Value="{StaticResource KpCardHeadGap}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpAgentCardHeadHeight}" />
+    <Setter Property="NameLeastWidth" Value="{StaticResource KpAgentCardNameLeastWidth}" />
+  </Style>
+  <Style Selector="ctl|CardHeadLine > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpCardStepGap}" />
+  </Style>
+  <Style Selector="ctl|CardHeadLine > TextBlock.claim-head">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextTrimming" Value="None" />
   </Style>
   <Style Selector="ctl|KpIcon.agent-card-tool">
     <Setter Property="DockPanel.Dock" Value="Left" />
@@ -26,6 +38,9 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
     <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.agent-card-maker.known">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="TextBlock.agent-card-question">
     <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
@@ -116,6 +131,10 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
+  <!-- In the place of an answer that isn't offered, under the row of those that are. -->
+  <Style Selector="TextBlock.agent-card-note.under">
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardOptionsMargin}" />
+  </Style>
   <!-- Every fact whole, in a box that scrolls past its height so the answers stay in reach. -->
   <Style Selector="ScrollViewer.agent-card-details">
     <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />
@@ -140,6 +159,14 @@
   </Style>
   <Style Selector="ScrollViewer.agent-card-details TextBlock.may-name">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardDetailsNameMargin}" />
+  </Style>
+  <!-- What an answer does, under Details: its case, then what follows. -->
+  <Style Selector="StackPanel.agent-card-lines.if">
+    <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />
+  </Style>
+  <Style Selector="StackPanel.agent-card-lines.if > TextBlock.agent-card-if">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
   </Style>
   <Style Selector="UniformGrid.agent-card-answers">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardAnswersMargin}" />

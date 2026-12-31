@@ -33,8 +33,8 @@ public sealed record AuditShown(int Count)
     }
 
     /// <summary>What tells one vault's long list from another.</summary>
-    internal string Fingerprint(string? vault) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{vault}\n{string.Join('\n', Items)}")));
+    internal string Fingerprint(string? vault, string? vaultId) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{vault}\n{vaultId}\n{string.Join('\n', Items)}")));
 
     /// <summary>Whether a text is an item's UUID as hex, the only thing a line's list may hold.</summary>
     internal static bool IsItem(string text) => text.Length == 32 && text.All(char.IsAsciiHexDigit);

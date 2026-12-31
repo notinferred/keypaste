@@ -1,0 +1,12 @@
+// Shared facts and calculations have no access to the clock, the file system or running programs.
+T:System.IO.File;the caller supplies the data
+T:System.IO.FileInfo;the caller supplies the data
+T:System.IO.Directory;the caller supplies the data
+T:System.IO.DirectoryInfo;the caller supplies the data
+T:System.Diagnostics.Process;the caller supplies the data
+T:System.Diagnostics.ProcessStartInfo;the caller supplies the data
+T:System.TimeProvider;the caller supplies the time
+P:System.DateTime.Now;the caller supplies the time
+P:System.DateTime.UtcNow;the caller supplies the time
+P:System.DateTimeOffset.Now;the caller supplies the time
+P:System.DateTimeOffset.UtcNow;the caller supplies the time

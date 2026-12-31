@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
@@ -32,7 +31,7 @@ public sealed class AgentsVerbTests : IDisposable
     {
         using var vault = ClaimedVault.Create(_harness.VaultPath, "correct horse battery staple");
         vault.Save();
-        SealedAgentRules rules = new(Rules, () => vault, edit =>
+        SealedAgentRules rules = new(Rules, () => vault, new RulesWrite(), edit =>
         {
             edit(vault);
             vault.Save();

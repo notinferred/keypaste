@@ -16,6 +16,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Keypaste.Desktop/Keypaste.Desktop.csproj" />
+    <ProjectReference Include="../../src/Keypaste.Model/Keypaste.Model.csproj" />
+    <ProjectReference Include="../../src/Keypaste.Messages/Keypaste.Messages.csproj" />
   </ItemGroup>
 
   <!-- The CLI a terminal runs, which these tests start: built beside them, never referenced. -->
@@ -70,6 +72,10 @@
     <None Include="../Keypaste.Core.Tests/UpgradeVaults/**/*.kdbx" Link="UpgradeVaults/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- Audit lines as keypaste 1.0.0 wrote them, checkpoints included. -->
     <Compile Include="../Keypaste.Core.Tests/ReleasedAuditLog.cs" Link="ReleasedAuditLog.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Keypaste.Model" />
   </ItemGroup>
 
 </Project>

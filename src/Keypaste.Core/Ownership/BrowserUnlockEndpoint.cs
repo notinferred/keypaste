@@ -2,6 +2,7 @@ using System.IO.Pipes;
 using System.Text.Json.Nodes;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Core.Ownership;
 
@@ -45,13 +46,13 @@ public sealed class BrowserUnlockEndpoint : IDisposable
 
     /// <summary>The endpoint a locked app listens on for browsers' unlocks of <paramref name="vault"/>.</summary>
     /// <param name="vault">The vault, as every keypaste process names it.</param>
-    /// <returns><see cref="VaultIdentity.LockedAppPrefix"/>, <c>u</c> and the vault's key less its first character, as long as the locked app's name.</returns>
+    /// <returns><see cref="ApproverEndpoint.LockedAppPrefix"/>, <c>u</c> and the vault's key less its first character, as long as the locked app's name.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="vault"/> is null.</exception>
     public static string NameFor(VaultIdentity vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
 
-        return VaultIdentity.LockedAppPrefix + "u" + vault.Key[1..];
+        return ApproverEndpoint.LockedAppPrefix + "u" + vault.Key[1..];
     }
 
     /// <summary>Listens on <paramref name="name"/> for browsers' requests to unlock <paramref name="vault"/>.</summary>

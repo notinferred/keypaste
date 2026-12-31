@@ -136,10 +136,10 @@ public sealed class AgentRowsAgainTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void ARuleForCommands_IsSaidAsThat(bool isAlone)
+    public void WhatIsSaidOfCommands_IsWhatTheRowsForUsingSay(bool isAlone)
     {
         Say(_claude, AccessActions.Commands, AccessPlace.Everywhere, null, AccessRule.Block);
-        Assert.True(Get(AccessActions.WebRequests) == AccessRule.Block || Lines(isAlone).Contains("ommand", StringComparison.Ordinal), $"web requests {Get(AccessActions.WebRequests)} | {Lines(isAlone)}");
+        Assert.All(Page(isAlone).CanUse(), row => Assert.Equal((AccessRule.Block, string.Empty), (row.Answer, row.Except)));
     }
 
     [Theory]
@@ -195,7 +195,7 @@ public sealed class AgentRowsAgainTests : IDisposable
 
     private Dictionary<Probe, AccessRule> All() => (
         from at in new[] { "dev", "production", "blog", "login" }
-        from action in new[] { AccessActions.Commands, AccessActions.WebRequests, AccessActions.Read }.Concat(AgentAccessPage.Changes)
+        from action in new[] { AccessActions.Commands, AccessActions.Read }.Concat(AgentAccessPage.Changes)
         select new Probe(at, action)).ToDictionary(probe => probe, probe => Get(probe.Action, probe.At));
 
     private bool Names(AccessRow row, Probe probe)

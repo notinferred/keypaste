@@ -1,11 +1,10 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests.KeePassXC;
@@ -426,7 +425,7 @@ public sealed class MergeTests
             _log = new OwnerLog(file.Directory_);
             _open = file.Open();
             var identity = VaultIdentity.Of(file.Directory_, file.Path_);
-            Rules = new SealedAgentRules(AgentRulesFile.For(file.Directory_, identity), () => _open, Save);
+            Rules = new SealedAgentRules(AgentRulesFile.For(file.Directory_, identity), () => _open, new RulesWrite(), Save);
             _owner = ServedOwner.Listen(new SessionServerOptions
             {
                 Vault = identity,
@@ -473,7 +472,7 @@ public sealed class MergeTests
             {
                 _client = await ApproverClient.TryConnectAsync(_owner.PipeName, _wait, Token);
                 Assert.NotNull(_client);
-                Assert.True((await _client.AttachAsync(new AttachRequest(_vault), Token))?.Attached);
+                Assert.True((await _client.AttachAsync(new AttachRequest(_vault) { Client = new AttachClient(ApproverFixture.Agent, null, ApproverFixture.Agent) }, Token))?.Attached);
             }
 
             return await _client.RequestAsync(new CredentialRequest

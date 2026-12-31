@@ -1,4 +1,4 @@
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -42,7 +42,7 @@ public sealed class AgentSearchTests : IDisposable
         Assert.True(_vault.SetFields(new EntryName("Zoo", "Service last"), [new FieldWrite("LAST_TOKEN", "token")]));
         _vault.Save();
         var handler = Handler();
-        FindRequest Asking(string text) => new(["**"], text, null, null, null) { Limit = AccessIndex.MaximumShown };
+        FindRequest Asking(string text) => new(["**"], text, null, null, null) { ClientLabel = ApproverFixture.Agent, Limit = AccessIndex.MaximumShown };
 
         var variable = await handler.FindAsync(Asking("LAST_TOKEN"), "conn-1", TestContext.Current.CancellationToken);
         var all = await handler.FindAsync(Asking("service"), "conn-1", TestContext.Current.CancellationToken);
@@ -65,15 +65,15 @@ public sealed class AgentSearchTests : IDisposable
         _vault.Save();
         var handler = Handler();
 
-        var found = Assert.Single((await handler.FindAsync(new FindRequest(["**"], "SPARE_TOKEN", null, null, null), "conn-1", TestContext.Current.CancellationToken)).Found);
+        var found = Assert.Single((await handler.FindAsync(new FindRequest(["**"], "SPARE_TOKEN", null, null, null) { ClientLabel = ApproverFixture.Agent }, "conn-1", TestContext.Current.CancellationToken)).Found);
         var asked = await handler.RequestAsync(
-            new CredentialRequest { Entry = EntryHandle.For(found.Entry.Listing.Name), Field = "SPARE_TOKEN", Reason = "deploy", Exposure = ["**"] },
+            new CredentialRequest { Entry = EntryHandle.For(found.Entry.Listing.Name), Field = "SPARE_TOKEN", Reason = "deploy", Exposure = ["**"], ClientLabel = ApproverFixture.Agent },
             "conn-1",
             TestContext.Current.CancellationToken);
 
         Assert.Equal(["SPARE_TOKEN"], found.Entry.Listing.WithoutValue);
         Assert.DoesNotContain("SPARE_TOKEN", found.Entry.Listing.Fields);
-        Assert.Equal(Audit.AuditMethod.InvalidRequest, asked.Method);
+        Assert.Equal(AuditMethod.InvalidRequest, asked.Method);
         Assert.Equal(0, _fixture.Channel.Asked);
     }
 
@@ -81,7 +81,7 @@ public sealed class AgentSearchTests : IDisposable
     [Fact]
     public async Task The_item_with_a_field_of_exactly_the_name_searched_for_is_first()
     {
-        var found = await Handler().FindAsync(new FindRequest(["**"], "GITHUB_TOKEN", null, null, null), "conn-1", TestContext.Current.CancellationToken);
+        var found = await Handler().FindAsync(new FindRequest(["**"], "GITHUB_TOKEN", null, null, null) { ClientLabel = ApproverFixture.Agent }, "conn-1", TestContext.Current.CancellationToken);
 
         Assert.Equal(["Deploy", "GITHUB_TOKEN"], found.Found.Select(item => item.Entry.Listing.Name.Title));
     }

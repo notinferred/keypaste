@@ -1,9 +1,6 @@
 using System.Reflection;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Navigation;
@@ -13,6 +10,8 @@ using Keypaste.Desktop.Tests.Views.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Shell;

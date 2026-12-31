@@ -1,12 +1,12 @@
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;

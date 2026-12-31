@@ -1,10 +1,10 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Launch;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -108,11 +108,11 @@ public sealed class SessionAuthorityRunTests : IDisposable
     private RunRequest References(params (string Name, string Reference)[] pairs) =>
         Run() with { Project = null, References = [.. pairs.Select(pair => new RunReference(pair.Name, pair.Reference))] };
 
-    private async Task<ApproverClient> AttachedAsync(ServedOwner owner)
+    private async Task<ApproverClient> AttachedAsync(ServedOwner owner, string? label = _label)
     {
         var client = await ApproverClient.TryConnectAsync(owner.PipeName, _wait, Token);
         Assert.NotNull(client);
-        Assert.True((await client.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("claude-code-cli", "1.0", _label) }, Token))?.Attached);
+        Assert.True((await client.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("claude-code-cli", "1.0", label) }, Token))?.Attached);
         return client;
     }
 
@@ -875,7 +875,8 @@ public sealed class SessionAuthorityRunTests : IDisposable
         await using var client = await AttachedAsync(owner);
 
         var named = await client.ReleaseRunAsync(Run(), Token);
-        var unnamed = await client.ReleaseRunAsync(Run() with { ClientLabel = null }, Token);
+        await using var other = await AttachedAsync(owner, label: null);
+        var unnamed = await other.ReleaseRunAsync(Run() with { ClientLabel = null }, Token);
 
         Assert.Equal(AuditMethod.Allowed, named!.Method);
         AssertNothingReleased(unnamed);

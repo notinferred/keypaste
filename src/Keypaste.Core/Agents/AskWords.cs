@@ -1,6 +1,6 @@
 using System.Globalization;
 using Keypaste.Core.Clients;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Launch;
 
 namespace Keypaste.Core.Agents;
 
@@ -62,6 +62,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     private const int _bothLength = 62;
     private const int _shortProjectLength = 16;
     private const int _reasonLength = 2000;
+    private const string _noName = "An agent";
 
     // The most of a place on the row of one of several values of one key, which says when it was used too.
     private const int _rowPlaceLength = 14;
@@ -73,7 +74,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     {
         ArgumentNullException.ThrowIfNull(ask);
 
-        var agent = AgentName(ask);
+        var agent = AgentInSentence(ask);
         var what = DisplayTextSanitizer.SanitizeWhole(ask.What).Replace('\n', ' ').Replace('\t', ' ').Trim();
         var key = ask.Keys.Count > 0 ? ask.Keys[0] : new AskedKey(string.Empty, string.Empty, null, RequestSubject.OfField("password"), new RuledType(FieldType.Secret));
         var (hint, hintText) = HintOf(ask, agent);
@@ -93,7 +94,9 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             AskedFor.Expire => new($"Mark {ShownName.Of(key.Title)} as expired{(ask.Expires is { } day ? $" on {day.ToString(day.Year == ask.At.Year ? "d MMMM" : "d MMMM yyyy", CultureInfo.InvariantCulture)}" : string.Empty)}?", [[new Word("in "), .. changed.Words]], changed.LeavesOut),
             AskedFor.PickToRead => new($"Which one should {agent} see?", [[new Word("Its "), FieldOf(key), new Word(" goes into the conversation.")]], ReadAlike(rows)),
             AskedFor.Pick => new("Which one should it use?", [], ReadAlike(rows)),
-            _ => throw new ArgumentException("A mark for an update has no card.", nameof(ask)),
+            AskedFor.MarkForUpdate => new($"Mark {ShownName.Of(key.Title)} as needing an update?", [[new Word("in "), .. changed.Words]], changed.LeavesOut),
+            AskedFor.ClearForUpdate => new($"Mark {ShownName.Of(key.Title)} as not needing an update?", [[new Word("in "), .. changed.Words]], changed.LeavesOut),
+            _ => throw new ArgumentException("Nobody is asked this.", nameof(ask)),
         };
 
         var leavesOutAKey = LeavesOutAKey(ask, said);
@@ -110,10 +113,18 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         return ask.Tool is { } tool && McpClientCatalog.Find(tool) is { } client ? client.DisplayName : AgentName(ask.Agent);
     }
 
+    /// <summary>The same inside a sentence, where an agent that gave no name is just an agent.</summary>
+    /// <param name="ask">Its request.</param>
+    /// <returns>The name as shown.</returns>
+    public static string AgentInSentence(AgentAsk ask) => AgentName(ask) is var name && name == _noName ? "an agent" : name;
+
+    /// <summary>What a connected agent is called: its tool's name where keypaste knows the tool, or its own.</summary>
+    internal static string ToolName(string agent) => McpClientCatalog.Find(agent)?.DisplayName ?? AgentName(agent);
+
     /// <summary>What an agent is called by a name it gave itself, which is never taken for keypaste's.</summary>
     /// <param name="agent">The name.</param>
     /// <returns>The name as shown.</returns>
-    internal static string AgentName(string agent) => string.IsNullOrWhiteSpace(agent) ? "An agent" : ShownName.OfAgent(agent, _agentLength);
+    internal static string AgentName(string agent) => string.IsNullOrWhiteSpace(agent) ? _noName : ShownName.OfAgent(agent, _agentLength);
 
     /// <summary>The place a request is about in a question, such as <c>shopfront dev</c>.</summary>
     internal static string AtText(AgentAsk ask) => ask.Places switch
@@ -126,7 +137,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     // Whether the item gives an address yet or not, what is said holds.
     private static IEnumerable<IReadOnlyList<Word>> AddressLine(AgentAsk ask, AskedKey key)
     {
-        var signsIn = key.Field.Key == RequestSubject.OfField(Requests.SaveRequestRules.Password).Key;
+        var signsIn = key.Field.Key == RequestSubject.OfField(Editing.SaveRequestRules.Password).Key;
         return ask.Address switch
         {
             AddressChange.Changes => [[new Word(signsIn ? "This changes how DATABASE_URL signs in." : "This changes where DATABASE_URL connects.")]],
@@ -443,7 +454,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         if (!isPick && ask.Keys is [var one])
         {
             var name = ask.NameOf(one).Text;
-            var isWhole = ask.For is AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire;
+            var isWhole = ask.For is AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire or AskedFor.MarkForUpdate or AskedFor.ClearForUpdate;
             var isSame = string.Equals(name, one.Title, StringComparison.Ordinal);
             Add("Key", isWhole && !isSame ? string.Empty : name, isName: true);
             Add("Item", isSame ? string.Empty : one.Title, isName: false);

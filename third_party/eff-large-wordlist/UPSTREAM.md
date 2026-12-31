@@ -13,7 +13,7 @@
 | Line format | five dice digits, a tab, then the word, terminated by `\n` |
 
 The file is vendored verbatim, with no local modifications. Only the word column is read;
-`Keypaste.Core.WordList` splits each line on its tab and ignores the dice digits, which are
+`Keypaste.Model.WordList` splits each line on its tab and ignores the dice digits, which are
 upstream's 6^5 enumeration in canonical order. Vendoring the word column alone was rejected:
 the digest would then pin keypaste's transformation rather than EFF's bytes, and a re-merge
 would diff against a file EFF never published.
@@ -23,7 +23,7 @@ A normalised line ending would change the digest and fail the check below on Win
 
 ## The digest
 
-**The SHA-256 pin lives in exactly one place, `Keypaste.Core.WordList.Digest`, and is not
+**The SHA-256 pin lives in exactly one place, `Keypaste.Model.WordList.Digest`, and is not
 restated here.** `WordList` hashes the embedded resource at first use and throws when it does
 not match, so a shipped binary that has no repository to read still refuses a list it cannot
 vouch for. A pin written twice is a pin that can disagree with itself.
@@ -58,7 +58,7 @@ separator always sitting between words.
 
 1. Download the upstream file again and diff it against this one.
 2. Replace it verbatim, and update `Size` and `Retrieved on` above.
-3. Update `Keypaste.Core.WordList.Digest` and, if the line count moved, `Count`.
+3. Update `Keypaste.Model.WordList.Digest` and, if the line count moved, `Count`.
 4. Run `dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj -- --filter-class Keypaste.Core.Tests.WordListTests`.
    A changed size moves `WordList.BitsPerWord`, which is derived, so every stated entropy figure
    follows automatically. A word containing a new character narrows the separator rule.

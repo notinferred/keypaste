@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Home;
@@ -88,10 +89,11 @@ internal sealed class GivenRecord
     /// <summary>Signs this command's lines until disposed, for one that gives its value after the vault is closed.</summary>
     /// <param name="context">Whose home holds the log.</param>
     /// <param name="vault">The vault, still open.</param>
-    internal static IDisposable Signing(CliContext context, Vault vault)
+    /// <param name="writing">The rules read by the same unlock that recorded the value.</param>
+    internal static IDisposable Signing(CliContext context, Vault vault, RulesWrite writing)
     {
         var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
-        return VaultAuditSigning.WhileOpen(KeypasteHome.AuditPath(home), vault, VaultIdentity.Of(home, vault.Path));
+        return VaultAuditSigning.WhileOpen(KeypasteHome.AuditPath(home), vault, VaultIdentity.Of(home, vault.Path), writing);
     }
 
     private bool TryAppend(IReadOnlyList<AuditRecord> lines, out string error)

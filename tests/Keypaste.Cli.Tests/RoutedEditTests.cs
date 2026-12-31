@@ -3,10 +3,10 @@ using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Cli.Tests;
@@ -530,7 +530,7 @@ public sealed class RoutedEditTests : IDisposable
         internal OlderOwner(string pipe)
         {
             // As 1.0.0's listener does, a kind it does not know ends the connection unanswered.
-            _listener = new ApproverListener(pipe, this, new HashSet<ApproverMessageKind> { ApproverMessageKind.Attach, ApproverMessageKind.Edit }, "older-");
+            _listener = new ApproverListener(pipe, this, PipeCaller.Identify, new HashSet<ApproverMessageKind> { ApproverMessageKind.Attach, ApproverMessageKind.Edit }, "older-");
             _running = _listener.RunAsync(_stop.Token);
         }
 

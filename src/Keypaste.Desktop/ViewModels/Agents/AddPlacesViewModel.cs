@@ -3,7 +3,6 @@ using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels.Cards;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
 
@@ -16,18 +15,21 @@ internal sealed partial class AddPlacesViewModel : AgentSheetViewModel
     private readonly Dictionary<SeenRow, AccessPlace> _places = [];
     private readonly List<SeenRow> _all = [];
     private readonly DateTimeOffset _now;
-    private AccessRule _answer = AccessRule.Allow;
-    private AccessEnd? _end = AccessEnd.AtLock;
+    private AllowTerms _allow;
+    private AccessRule _answer;
+    private AccessEnd? _end;
 
     /// <param name="title">Its title.</param>
     /// <param name="access">The vault's environments and what it holds.</param>
     /// <param name="now">The time, whose offset is the person's.</param>
+    /// <param name="allow">What Without asking comes to for whom it is about.</param>
     /// <param name="save">Saves the answer for the places ticked.</param>
     /// <param name="close">Closes it.</param>
-    internal AddPlacesViewModel(string title, IAgentAccess access, DateTimeOffset now, Func<IReadOnlyList<AccessPlace>, AccessRule, AccessEnd?, Task<string?>> save, Action close)
+    internal AddPlacesViewModel(string title, IAgentAccess access, DateTimeOffset now, AllowTerms allow, Func<IReadOnlyList<AccessPlace>, AccessRule, AccessEnd?, Task<string?>> save, Action close)
         : base(title, close)
     {
-        (_save, _close, _now) = (save, close, now);
+        (_save, _close, _now, _allow) = (save, close, now, allow);
+        (_answer, _end) = allow.WhyNot is null ? (AccessRule.Allow, allow.FirstEnd) : (AccessRule.Ask, null);
         AccessPlace vault = new() { Vault = access.Current.Vault };
 
         Group(Strings.Projects, access.Places.Select(place => (
@@ -63,6 +65,21 @@ internal sealed partial class AddPlacesViewModel : AgentSheetViewModel
     internal bool CanAdd => _ticked.Count > 0;
 
     partial void OnFindChanged(string value) => List();
+
+    /// <summary>Goes by what holds of the agent now. Without asking was chosen for the run there was, so it goes back to Asks once another would get it or none.</summary>
+    /// <param name="allow">What Without asking comes to now.</param>
+    internal void Follow(AllowTerms allow)
+    {
+        var isForAnother = allow.Standing?.NextRun != _allow.Standing?.NextRun;
+        _allow = allow;
+
+        if (_answer == AccessRule.Allow && (isForAnother || allow.WhyNot is not null))
+        {
+            (_answer, _end, Problem) = (AccessRule.Ask, null, Strings.BackToAsksToolStartedAgain);
+        }
+
+        Answer.Words = Said();
+    }
 
     /// <summary>Saves the answer for what is ticked.</summary>
     [RelayCommand(CanExecute = nameof(CanAdd))]
@@ -142,21 +159,22 @@ internal sealed partial class AddPlacesViewModel : AgentSheetViewModel
     private AgentSettingWords Said() => new("answer", [new Word(Strings.AnswerLabel)], SettingWords.Answer(_answer))
     {
         Signs = AnswerSigns.Of([_answer]),
-        Until = _answer == AccessRule.Allow ? AccessRow.EndWords(_end, _now) : string.Empty,
+        Until = _answer == AccessRule.Allow ? _allow.EndWords(_end, _now) : string.Empty,
         Choices =
         [
-            .. new[] { AccessRule.Ask, AccessRule.Allow, AccessRule.Block }.Select(answer => new AgentSettingChoice(SettingWords.Answer(answer), answer == _answer, new RelayCommand(() => Say(answer, answer != AccessRule.Allow ? null : _answer == answer ? _end : AccessEnd.AtLock))) { Signs = AnswerSigns.Of([answer]) }),
+            .. new[] { AccessRule.Ask, AccessRule.Allow, AccessRule.Block }.SelectMany(answer => answer == AccessRule.Allow && _allow.WhyNot is { } why ? AllowTerms.Blocked(why, isChosen: false) :
+                [new AgentSettingChoice(SettingWords.Answer(answer), answer == _answer, new RelayCommand(() => Say(answer, answer != AccessRule.Allow ? null : _answer == answer ? _end : _allow.FirstEnd))) { Signs = AnswerSigns.Of([answer]) }]),
             .. _answer != AccessRule.Allow ? [] : (IEnumerable<AgentSettingChoice>)
             [
                 AgentSettingChoice.Rule,
-                .. AgentCardViewModel.Ends(_now).Select(end => new AgentSettingChoice(UseText.Until(SettingWords.Until(end, _now)), end == _end, new RelayCommand(() => Say(_answer, end)))),
+                .. _allow.Ends(_now).Select(end => new AgentSettingChoice(end.Words, end.End == _end, new RelayCommand(() => Say(_answer, end.End)))),
             ],
         ],
     };
 
     private void Say(AccessRule answer, AccessEnd? end)
     {
-        (_answer, _end) = (answer, end);
+        (_answer, _end, Problem) = (answer, end, string.Empty);
         Answer.Words = Said();
     }
 }

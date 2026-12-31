@@ -318,6 +318,8 @@ public static class AuditCompaction
 
         internal string? Vault { get; init; }
 
+        internal string? VaultId { get; init; }
+
         /// <summary>How many requests the line records: a summary's folded lookups, a removal's count, none for a seal.</summary>
         internal int Requests { get; init; } = 1;
 
@@ -385,7 +387,7 @@ public static class AuditCompaction
         }
 
         // The browser's tool is in the key, so a pairing and an agent of the same name and label never share a summary.
-        var groups = folded.GroupBy(line => (line.Label, line.Name, line.Vault, line.Day, ByBrowser: IsBrowserLookup(line))).ToDictionary(group => group.Last(), group => group.ToList());
+        var groups = folded.GroupBy(line => (line.Label, line.Name, line.Vault, line.VaultId, line.Day, ByBrowser: IsBrowserLookup(line))).ToDictionary(group => group.Last(), group => group.ToList());
 
         // Kept lines stay slices of the snapshot and the new file is assembled once, so only the two are ever held whole.
         var body = new List<ReadOnlyMemory<byte>>();
@@ -456,6 +458,7 @@ public static class AuditCompaction
             Reason = "the vault's owner folded or removed older lines and sealed the rest",
             Session = session,
             Vault = key.Vault,
+            VaultId = AuditSigners.For(path, key.Vault)?.VaultId,
             Compaction = string.Create(
                 CultureInfo.InvariantCulture,
                 $"{seal.PreviousLines}.{seal.Head}.{seal.Digest}.{Mac(key, seal.PreviousLines, seal.Head, seal.Digest)}"),
@@ -546,6 +549,7 @@ public static class AuditCompaction
             Method = AuditMethod.Folded,
             Reason = string.Create(CultureInfo.InvariantCulture, $"the vault's owner folded {lookups.Count} lookups of one day into this line"),
             Vault = first.Vault,
+            VaultId = first.VaultId,
             Summary = new AuditSummary(Day(first.Day!.Value), first.Inspected.Timestamp, group[^1].Inspected.Timestamp, counts, digest.Finish()),
         };
     }
@@ -595,6 +599,7 @@ public static class AuditCompaction
                 Name = Text(client, "name"),
                 Label = Text(client, "label"),
                 Vault = Text(root, "vault"),
+                VaultId = Text(root, "vault_id"),
                 Requests = tool switch
                 {
                     AuditTools.Summary => Counted(root, "summary"),

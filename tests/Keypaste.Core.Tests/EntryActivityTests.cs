@@ -33,6 +33,30 @@ public sealed class EntryActivityTests
         Vault = vault,
     };
 
+    [Fact]
+    public void A_read_and_a_change_follow_the_vault_but_key_only_lines_stay_at_their_path()
+    {
+        const string path = "env/acme-api/STRIPE_KEY";
+        const string item = "00112233445566778899AABBCCDDEEFF";
+        var before = Line(path, 30, vault: "old") with { Item = item, VaultId = "kept", Request = "0000000000000001" };
+        var blocked = before with { Vault = _vault, VaultId = "another", Decision = "denied", Method = "vault-locked" };
+        var edited = Line(path, 20, vault: "old", tool: AuditTools.Edit) with { VaultId = "kept" };
+        AuditEntry[] lines =
+        [
+            before, blocked, edited,
+            Line(path, 40) with { Item = item },
+            Line(path, 10, vault: "old") with { Item = item },
+            Line(path, 5) with { Item = item, VaultId = "another" },
+            Line(path, 1, tool: AuditTools.Merge) with { VaultId = "another" },
+        ];
+
+        var used = EntryActivity.Fold(lines, _vault, "kept");
+        Assert.Equal(before.At, used.LastUseOf(item));
+        Assert.Equal(edited.At, EntryActivity.Build(used, ApproverActivity.None, [], _now).LastChange(_stripe)!.At);
+        Assert.Equal(_now.AddMinutes(-40), EntryActivity.Fold(lines, _vault).LastUseOf(item));
+        Assert.Equal(_now.AddMinutes(-5), EntryActivity.Fold(lines, _vault, "another").LastUseOf(item));
+    }
+
     /// <summary>A read granted and then stopped by a lock or a reload is no use of the item, whichever refresh brings its second line; an earlier real one stays.</summary>
     [Theory]
     [InlineData("vault-locked")]

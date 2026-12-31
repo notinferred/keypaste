@@ -5,8 +5,16 @@
       "frame": "{\"v\":3,\"kind\":\"names\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"exposure\":[\"Work/**\"],\"client_label\":\"terminal-1\"}"
     },
     {
+      "name": "NamesRequestFrame.locate",
+      "frame": "{\"v\":3,\"kind\":\"names\",\"vault\":\"\",\"session\":\"\",\"exposure\":[\"Work/**\"],\"waits\":false,\"locates\":true}"
+    },
+    {
       "name": "NamesReplyFrame",
       "frame": "{\"v\":3,\"kind\":\"names\",\"unlocked\":true,\"reason\":\"\",\"complete\":true,\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"names\":[{\"group\":\"Work/Cloud\",\"title\":\"GitHub\",\"handle\":\"k2_22a48051594c1949\",\"fields\":[{\"name\":\"password\",\"type\":\"secret\",\"release\":\"value\"},{\"name\":\"username\",\"type\":\"text\",\"release\":\"value\"},{\"name\":\"GITHUB_2FA\",\"type\":\"otp\",\"release\":\"current-code\"}],\"without_value\":[\"GITHUB_TOKEN\"],\"tags\":[\"deploy\"]}]}"
+    },
+    {
+      "name": "NamesReplyFrame.expires",
+      "frame": "{\"v\":3,\"kind\":\"names\",\"unlocked\":true,\"reason\":\"\",\"complete\":true,\"recorded\":false,\"names\":[{\"group\":\"Work/Cloud\",\"title\":\"GitHub\",\"handle\":\"k2_22a48051594c1949\",\"fields\":[{\"name\":\"password\",\"type\":\"secret\",\"release\":\"value\"},{\"name\":\"username\",\"type\":\"text\",\"release\":\"value\"},{\"name\":\"GITHUB_2FA\",\"type\":\"otp\",\"release\":\"current-code\"}],\"without_value\":[\"GITHUB_TOKEN\"],\"expires\":1796203800,\"tags\":[\"deploy\"]}]}"
     },
     {
       "name": "NamesReplyFrame.refused",
@@ -19,6 +27,10 @@
     {
       "name": "FindReplyFrame",
       "frame": "{\"v\":3,\"kind\":\"find\",\"unlocked\":true,\"reason\":\"\",\"complete\":true,\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"matched\":7,\"passed\":5,\"found\":[{\"group\":\"Work/Cloud\",\"title\":\"GitHub\",\"handle\":\"k2_22a48051594c1949\",\"kind\":1,\"origin\":\"https://github.com:443\",\"username\":\"octocat\",\"fields\":[{\"name\":\"password\",\"type\":\"secret\",\"release\":\"value\"},{\"name\":\"username\",\"type\":\"text\",\"release\":\"value\"},{\"name\":\"GITHUB_2FA\",\"type\":\"otp\",\"release\":\"current-code\"}],\"without_value\":[\"GITHUB_TOKEN\"],\"tags\":[\"deploy\"],\"links\":[{\"group\":\"Work/Cloud\",\"title\":\"GitHub token\",\"handle\":\"k2_425ed4e4a36b30ea\",\"site\":\"github.com\",\"projects\":[\"api\"],\"same_account\":true,\"references\":true,\"referenced_by\":true}]}],\"projects\":[{\"name\":\"api\",\"environments\":[\"dev\",\"prod\"],\"items\":2}]}"
+    },
+    {
+      "name": "FindReplyFrame.shared",
+      "frame": "{\"v\":3,\"kind\":\"find\",\"unlocked\":true,\"reason\":\"\",\"complete\":true,\"recorded\":false,\"matched\":1,\"passed\":0,\"found\":[{\"group\":\"Work/Cloud\",\"title\":\"GitHub\",\"handle\":\"k2_22a48051594c1949\",\"kind\":1,\"origin\":\"https://github.com:443\",\"username\":\"octocat\",\"fields\":[{\"name\":\"password\",\"type\":\"secret\",\"release\":\"value\"},{\"name\":\"username\",\"type\":\"text\",\"release\":\"value\"},{\"name\":\"GITHUB_2FA\",\"type\":\"otp\",\"release\":\"current-code\"}],\"without_value\":[\"GITHUB_TOKEN\"],\"expires\":1796203800,\"tags\":[\"deploy\"],\"shared_keys\":[\"API_KEY\"],\"links\":[{\"group\":\"Work/Cloud\",\"title\":\"GitHub token\",\"handle\":\"k2_425ed4e4a36b30ea\",\"site\":\"github.com\",\"projects\":[\"api\"],\"same_account\":true,\"references\":true,\"referenced_by\":true}]}],\"projects\":[]}"
     },
     {
       "name": "FindReplyFrame.tooLarge",
@@ -61,6 +73,14 @@
       "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"client_name\":\"claude-code\",\"client_version\":\"1.0.40\",\"client_label\":\"terminal-1\",\"client_folder\":\"/home/dev/api\",\"exposure\":[\"Work/**\"],\"hears_places\":true,\"hands_over\":true,\"hands_over_all\":true}"
     },
     {
+      "name": "AttachRequestFrame.bridge",
+      "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"client_name\":\"client\",\"client_version\":\"1.0\",\"client_label\":\"terminal-1\",\"bridge\":\"0123456789abcdef\",\"asker_pid\":40,\"asker_started\":1798659025281821,\"waited_seconds\":2,\"hears_places\":true,\"hands_over\":true,\"hands_over_all\":true}"
+    },
+    {
+      "name": "AttachRequestFrame.bridgeWithoutAsker",
+      "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"client_name\":\"client\",\"client_version\":\"1.0\",\"client_label\":\"terminal-1\",\"bridge\":\"0123456789abcdef\",\"waited_seconds\":2,\"hears_places\":true,\"hands_over\":true,\"hands_over_all\":true}"
+    },
+    {
       "name": "AttachRequestFrame.browser",
       "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"browser\":\"browser@keypaste.com\",\"hears_places\":true,\"hands_over\":true,\"hands_over_all\":true}"
     },
@@ -69,12 +89,20 @@
       "frame": "{\"v\":3,\"kind\":\"attach\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"reason\":\"\",\"owner_version\":\"1.2.0\",\"database_hash\":\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"browser_features\":[\"fill\",\"continued\",\"frames\",\"version\"],\"edits\":[\"add\",\"set\"],\"hands_over\":true,\"hands_over_all\":true}"
     },
     {
+      "name": "AttachReplyFrame.older",
+      "frame": "{\"v\":3,\"kind\":\"attach\",\"method\":12,\"reason\":\"the keypaste app is an older version; update it, or quit it and open it again if you already did\",\"older\":\"app\"}"
+    },
+    {
       "name": "AttachReplyFrame.refused",
       "frame": "{\"v\":3,\"kind\":\"attach\",\"method\":0,\"reason\":\"the vault is locked\"}"
     },
     {
       "name": "CredentialRequestFrame",
       "frame": "{\"v\":3,\"kind\":\"credential\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"entry\":\"Work/Cloud/GitHub\",\"field\":\"Password\",\"attachment\":\"id_ed25519.pub\",\"reason\":\"push the release branch\",\"exposure\":[\"Work/**\"],\"client\":\"claude-code\",\"client_version\":\"1.0.40\",\"client_label\":\"terminal-1\"}"
+    },
+    {
+      "name": "CredentialRequestFrame.noWait",
+      "frame": "{\"v\":3,\"kind\":\"credential\",\"vault\":\"\",\"session\":\"\",\"entry\":\"Work/Cloud/GitHub\",\"field\":\"Password\",\"reason\":\"push the release branch\",\"exposure\":[\"Work/**\"],\"wait\":false}"
     },
     {
       "name": "CredentialReplyFrame",
@@ -87,6 +115,10 @@
     {
       "name": "SetRequestFrame",
       "frame": "{\"v\":3,\"kind\":\"set\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"items\":[{\"entry\":\"Work/Cloud/GitHub\",\"field\":\"UserName\"},{\"entry\":\"Work/Cloud/GitHub\",\"field\":\"Password\"}],\"reason\":\"sign in\",\"exposure\":[\"Work/**\"],\"client\":\"claude-code\",\"client_version\":\"1.0.40\",\"client_label\":\"terminal-1\"}"
+    },
+    {
+      "name": "SetRequestFrame.noWait",
+      "frame": "{\"v\":3,\"kind\":\"set\",\"vault\":\"\",\"session\":\"\",\"items\":[{\"entry\":\"Work/Cloud/GitHub\",\"field\":\"UserName\"},{\"entry\":\"Work/Cloud/GitHub\",\"field\":\"Password\"}],\"reason\":\"sign in\",\"exposure\":[\"Work/**\"],\"wait\":false}"
     },
     {
       "name": "SetReplyFrame",
@@ -121,12 +153,20 @@
       "frame": "{\"v\":3,\"kind\":\"save\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"item\":\"Work/Cloud/GitHub\",\"field\":\"Token\",\"project\":\"api\",\"environment\":\"dev\",\"key\":\"GITHUB_TOKEN\",\"reason\":\"keep the new token\",\"exposure\":[\"Work/**\"],\"client\":\"claude-code\",\"client_version\":\"1.0.40\",\"client_label\":\"terminal-1\",\"value\":\"ghp_fake0000\"}"
     },
     {
+      "name": "SaveRequestFrame.noWait",
+      "frame": "{\"v\":3,\"kind\":\"save\",\"vault\":\"\",\"session\":\"\",\"item\":\"Work/Cloud/GitHub\",\"field\":\"Token\",\"project\":\"\",\"environment\":\"\",\"key\":\"\",\"reason\":\"keep the new token\",\"exposure\":[\"Work/**\"],\"wait\":false,\"value\":\"ghp_fake0000\"}"
+    },
+    {
       "name": "SaveReplyFrame",
       "frame": "{\"v\":3,\"kind\":\"save\",\"decision\":\"granted\",\"method\":5,\"reason\":\"saved\",\"recorded\":true,\"where\":\"api/dev\",\"reference\":\"{REF:P@I:0123456789ABCDEF0123456789ABCDEF}\",\"session\":\"c2Vzc2lvbi0wMDAx\"}"
     },
     {
       "name": "ValueRequestFrame",
       "frame": "{\"v\":3,\"kind\":\"value\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"project\":\"api\",\"stage\":\"dev\",\"variable\":\"API_KEY\",\"variable_id\":\"k1\",\"item\":\"Work/Projects/api\",\"field\":\"API_KEY\",\"reason\":\"run the tests\",\"exposure\":[\"Work/**\"],\"client\":\"claude-code\",\"client_version\":\"1.0.40\",\"client_label\":\"terminal-1\"}"
+    },
+    {
+      "name": "ValueRequestFrame.noWait",
+      "frame": "{\"v\":3,\"kind\":\"value\",\"vault\":\"\",\"session\":\"\",\"project\":\"api\",\"stage\":\"dev\",\"variable\":\"API_KEY\",\"variable_id\":\"\",\"item\":\"\",\"field\":\"\",\"reason\":\"run the tests\",\"exposure\":[\"Work/**\"],\"wait\":false}"
     },
     {
       "name": "ValueReplyFrame.released",
@@ -141,6 +181,10 @@
       "frame": "{\"v\":3,\"kind\":\"item_change\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"entry\":\"Work/Cloud/GitHub\",\"change\":\"expires\",\"expires\":\"2027-01-31\",\"reason\":\"the token expires then\",\"exposure\":[\"Work/**\"],\"client\":\"claude-code\",\"client_version\":\"1.0.40\",\"client_label\":\"terminal-1\"}"
     },
     {
+      "name": "ItemChangeRequestFrame.noWait",
+      "frame": "{\"v\":3,\"kind\":\"item_change\",\"vault\":\"\",\"session\":\"\",\"entry\":\"Work/Cloud/GitHub\",\"change\":\"expires\",\"expires\":\"2027-01-31\",\"reason\":\"the token expires then\",\"exposure\":[\"Work/**\"],\"wait\":false}"
+    },
+    {
       "name": "ItemChangeReplyFrame",
       "frame": "{\"v\":3,\"kind\":\"item_change\",\"decision\":\"granted\",\"method\":5,\"reason\":\"changed\",\"recorded\":true,\"item\":\"Work/Cloud/GitHub\",\"session\":\"c2Vzc2lvbi0wMDAx\"}"
     },
@@ -149,8 +193,20 @@
       "frame": "{\"v\":3,\"kind\":\"run\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"program\":\"npm\",\"command\":[\"npm\",\"test\"],\"directory\":\"/home/dev/api\",\"project\":\"api\",\"profile\":\"dev\",\"keys\":[\"API_KEY\"],\"references\":[{\"name\":\"DB_PASSWORD\",\"ref\":\"{REF:P@T:db}\"}],\"reason\":\"run the tests\",\"exposure\":[\"Work/**\"],\"client_name\":\"claude-code\",\"client_version\":\"1.0.40\",\"client_label\":\"terminal-1\"}"
     },
     {
+      "name": "RunRequestFrame.noWait",
+      "frame": "{\"v\":3,\"kind\":\"run\",\"vault\":\"\",\"session\":\"\",\"program\":\"npm\",\"command\":[\"npm\",\"test\"],\"directory\":\"/home/dev/api\",\"project\":\"api\",\"profile\":\"dev\",\"reason\":\"run the tests\",\"exposure\":[\"Work/**\"],\"wait\":false}"
+    },
+    {
       "name": "RunReplyFrame.released",
       "frame": "{\"v\":3,\"kind\":\"run\",\"project\":\"api\",\"profile\":\"dev\",\"outcome\":0,\"reason\":\"approved\",\"method\":5,\"entries\":[\"Work/Projects/api\"],\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"release\":\"0123456789abcdef\",\"problems\":[],\"variables\":[{\"key\":\"API_KEY\",\"value\":\"sk_test_fake\"}],\"fills\":[{\"key\":\"CONFIG\",\"value\":\"key=sk_test_fake\"}]}"
+    },
+    {
+      "name": "RunReplyFrame.file",
+      "frame": "{\"v\":3,\"kind\":\"run\",\"project\":\"api\",\"profile\":\"dev\",\"outcome\":0,\"reason\":\"approved\",\"method\":5,\"entries\":[],\"left_out\":[\"OPTIONAL_KEY\"],\"expired\":[\"OLD_KEY\"],\"recorded\":false,\"problems\":[],\"variables\":[{\"key\":\"CONFIG\",\"value\":\"ZmlsZQ==\",\"file\":true}]}"
+    },
+    {
+      "name": "RunReplyFrame.leavesOut",
+      "frame": "{\"v\":3,\"kind\":\"run\",\"project\":\"api\",\"profile\":\"dev\",\"outcome\":0,\"reason\":\"approved\",\"method\":5,\"entries\":[],\"leaves_out\":true,\"recorded\":false,\"problems\":[],\"variables\":[{\"key\":\"API_KEY\",\"value\":\"sk_test_fake\"}]}"
     },
     {
       "name": "RunReplyFrame.refused",
@@ -201,12 +257,20 @@
       "frame": "{\"v\":3,\"kind\":\"edit\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"action\":\"env-set\",\"value\":\"sk_test_fake\",\"project\":\"api\",\"environment\":\"dev\",\"key\":\"API_KEY\",\"entry\":\"Work/Projects/api\"}"
     },
     {
+      "name": "EditRequestFrame.env-set.type",
+      "frame": "{\"v\":3,\"kind\":\"edit\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"action\":\"env-set\",\"value\":\"west\",\"project\":\"api\",\"environment\":\"dev\",\"key\":\"REGION\",\"entry\":\"Work/Projects/api\",\"variable_type\":\"text\"}"
+    },
+    {
       "name": "EditRequestFrame.env-rm",
       "frame": "{\"v\":3,\"kind\":\"edit\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"action\":\"env-rm\",\"project\":\"api\",\"environment\":\"dev\",\"key\":\"API_KEY\",\"entry\":\"Work/Projects/api\"}"
     },
     {
       "name": "EditRequestFrame.env-pull",
       "frame": "{\"v\":3,\"kind\":\"edit\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"action\":\"env-pull\",\"project\":\"api\",\"environment\":\"dev\",\"entry\":\"Work/Projects/api\",\"dotenv\":\"API_KEY=sk_test_fake\\n\"}"
+    },
+    {
+      "name": "EditRequestFrame.env-pull.link",
+      "frame": "{\"v\":3,\"kind\":\"edit\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"action\":\"env-pull\",\"project\":\"api\",\"environment\":\"dev\",\"entry\":\"Work/Projects/api\",\"dotenv\":\"REGION=west\\n\",\"link\":true,\"from_item\":\"Work/Projects/shared\"}"
     },
     {
       "name": "EditRequestFrame.env-tag",
@@ -285,6 +349,10 @@
       "frame": "{\"v\":3,\"kind\":\"browser-release\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"identification_key\":\"MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW\\u002BuaR7kk1c=\",\"url\":\"https://github.com/login\",\"submit_url\":\"https://github.com/session\",\"uuid\":\"0123456789ABCDEF0123456789ABCDEF\",\"top_url\":\"https://github.com/\",\"fill\":2,\"continued\":true}"
     },
     {
+      "name": "BrowserReleaseRequestFrame.email",
+      "frame": "{\"v\":3,\"kind\":\"browser-release\",\"vault\":\"\",\"session\":\"\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"identification_key\":\"MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW\\u002BuaR7kk1c=\",\"url\":\"https://github.com/login\",\"uuid\":\"0123456789ABCDEF0123456789ABCDEF\",\"fill\":1,\"continued\":false,\"email_only\":true}"
+    },
+    {
       "name": "BrowserShowRequestFrame",
       "frame": "{\"v\":3,\"kind\":\"browser-show\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"what\":1,\"vault_name\":\"personal\",\"url\":\"https://github.com/login\"}"
     },
@@ -311,6 +379,10 @@
     {
       "name": "BrowserGenerateRequestFrame",
       "frame": "{\"v\":3,\"kind\":\"browser-generate\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"identification_key\":\"MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW\\u002BuaR7kk1c=\",\"url\":\"https://github.com/signup\",\"password_rules\":\"minlength: 15; required: digit;\",\"min_length\":15,\"max_length\":64,\"pattern\":\"[A-Za-z0-9]\\u002B\",\"left\":false,\"opens\":false}"
+    },
+    {
+      "name": "BrowserGenerateRequestFrame.window",
+      "frame": "{\"v\":3,\"kind\":\"browser-generate\",\"vault\":\"\",\"session\":\"\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"identification_key\":\"MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW\\u002BuaR7kk1c=\",\"url\":\"https://github.com/signup\",\"password_rules\":\"\",\"pattern\":\"\",\"window\":\"window-1\",\"left\":false,\"opens\":false}"
     },
     {
       "name": "BrowserGenerateReplyFrame",

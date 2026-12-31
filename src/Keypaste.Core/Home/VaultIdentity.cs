@@ -9,10 +9,7 @@ namespace Keypaste.Core.Home;
 public sealed class VaultIdentity
 {
     /// <summary>The number of hex characters in <see cref="Key"/>.</summary>
-    public const int KeyLength = 16;
-
-    /// <summary>What every locked app endpoint's name starts with, which an approver's pipe name may not.</summary>
-    public const string LockedAppPrefix = "keypaste-locked-";
+    public const int KeyLength = VaultKeys.Length;
 
     private VaultIdentity(string path, string key)
     {
@@ -51,10 +48,6 @@ public sealed class VaultIdentity
     public bool Names(string vaultPath) =>
         !string.IsNullOrEmpty(vaultPath)
         && string.Equals(PathIdentity.Canonical(vaultPath), Path, PathIdentity.Comparison);
-
-    /// <summary>Whether text is a <see cref="Key"/>, as a file named by one is.</summary>
-    /// <param name="text">The text.</param>
-    internal static bool IsKey(string text) => text.Length == KeyLength && text.All(char.IsAsciiHexDigitLower);
 
     internal static string Folded(string path) =>
         PathIdentity.Comparison == StringComparison.Ordinal ? path : InvariantUpper.Of(path);

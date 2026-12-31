@@ -48,6 +48,9 @@ public sealed class SessionLifetime : IDisposable
     /// <summary>The session identifier requests name.</summary>
     public string Id { get; }
 
+    /// <summary>The vault ID the rules keep and the change under way, shared by every reader and writer of this unlock through the last write at lock.</summary>
+    public Agents.RulesWrite RulesWrite { get; init; } = new();
+
     /// <summary>Cancelled when the lifetime ends.</summary>
     public CancellationToken Ended { get; }
 

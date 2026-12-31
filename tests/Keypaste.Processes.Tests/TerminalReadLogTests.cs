@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
+using Keypaste.Model;
 using Xunit;
 
 namespace Keypaste.Processes.Tests;

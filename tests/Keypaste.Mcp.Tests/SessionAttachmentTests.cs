@@ -1,11 +1,9 @@
 using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text.Json;
-using Keypaste.Core;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
 using Keypaste.Mcp.Tools;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using ModelContextProtocol.Protocol;
 using Xunit;
 

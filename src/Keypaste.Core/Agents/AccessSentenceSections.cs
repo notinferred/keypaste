@@ -1,6 +1,6 @@
 using System.Globalization;
-using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Agents;
 
@@ -34,6 +34,7 @@ internal sealed class AccessSentenceSections
     private const string _yes = "yes";
     private const string _most = "most";
     private const string _atLock = "lock";
+    private const string _endsWithRunOf = "ends_with_run_of";
 
     // How many names one [[others]] holds, and their length together, so its line stays within a line's.
     private const int _namesPerSection = 28;
@@ -102,6 +103,11 @@ internal sealed class AccessSentenceSections
                 writer.Strings("picks", [.. said.Picks]);
             }
 
+            if (said.EndsWithRunOf is { } agent)
+            {
+                writer.Text(_endsWithRunOf, agent);
+            }
+
             Statement(writer, said);
         }
 
@@ -150,8 +156,9 @@ internal sealed class AccessSentenceSections
             case _access:
                 var actions = section.List("may").Select(word => _actions.FirstOrDefault(each => each.Word == word).Action).ToList();
                 var kind = section.Text("type") is not { } token ? (RuledType?)null : RuledType.TryParse(token, out var type) ? type : section.Wrong<RuledType>();
-                _said.Add(Completed(new AccessSentence(id, Asker(section), actions.Aggregate(AccessActions.None, (one, other) => one | other), Place(section), kind, section.OneOf("answer", _answers) ?? section.Wrong<AccessRule>()) { Picks = section.Has("picks") ? section.List("picks") : (IReadOnlyList<string>)[] }, section));
+                _said.Add(Completed(new AccessSentence(id, Asker(section), actions.Aggregate(AccessActions.None, (one, other) => one | other), Place(section), kind, section.OneOf("answer", _answers) ?? section.Wrong<AccessRule>()) { Picks = section.Has("picks") ? section.List("picks") : (IReadOnlyList<string>)[], EndsWithRunOf = section.Text(_endsWithRunOf) }, section));
                 section.Refuse(actions.Count == 0 || actions.Contains(AccessActions.None));
+                section.Refuse(_said[^1] is { EndsWithRunOf: { } agent } said && !(AgentNames.IsNamed(agent) && said is { Answer: AccessRule.Allow, Who.Kind: AskerKind.AllAgents }));
                 break;
             case _sight:
                 _seen.Add(Completed(new SightSentence(id, Asker(section), Place(section), section.OneOf("sight", _sights) ?? section.Wrong<Sight>()), section));

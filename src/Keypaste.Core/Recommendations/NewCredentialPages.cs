@@ -1,5 +1,3 @@
-using Keypaste.Core.Web;
-
 namespace Keypaste.Core.Recommendations;
 
 /// <summary>What a reminder's link opens.</summary>

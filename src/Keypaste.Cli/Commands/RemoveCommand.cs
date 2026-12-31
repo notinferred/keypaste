@@ -1,9 +1,8 @@
 using System.CommandLine;
 using Keypaste.Cli.Output;
-using Keypaste.Core;
 using Keypaste.Core.Editing;
-using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Cli.Commands;
 

@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Ownership;
 
@@ -119,7 +118,7 @@ public sealed partial class SessionAuthority
 
     // An agent's session may send a request again on another of its bridge's connections.
     private string AskedBy(string connectionId) =>
-        _attached.TryGetValue(connectionId, out var attached) && attached.Bridge is { } bridge ? OfBridge(bridge) : connectionId;
+        _attached.TryGetValue(connectionId, out var attached) ? attached.AskedBy : connectionId;
 
     // The unlock an agent's call waited for is part of the time its tool gives it.
     private LateAsk Late(string connectionId, bool finishes, string request, string reason, bool waits)

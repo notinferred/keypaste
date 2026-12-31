@@ -1,5 +1,7 @@
 using Keypaste.Core.Agents;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Clients;
+using Keypaste.Core.Editing;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Approval;
 
@@ -8,32 +10,91 @@ namespace Keypaste.Core.Approval;
 /// two moments. The one place that asks them for an agent.
 /// </summary>
 /// <remarks>
+/// <para>
 /// An agent has nothing of a vault nobody connected it in, whatever that vault's sentences say, not even names, and is told only
 /// that it isn't connected. One without a name sees what all agents see and none of it that its own setup line didn't show:
 /// nothing the person says can name it, so its line is the only thing that ever narrowed it alone. It is refused what all agents never get,
-/// and asks for what they get without asking, but for reading a value marked "not secret". It runs no command, whatever all agents may.
+/// and asks for what they get without asking, but for reading a value marked "not secret". It runs no command, whatever all agents may, and
+/// is told no names.
+/// </para>
+/// <para>
+/// Any program can give a connected agent's name, so a yes, its own or all agents', counts only for the program the person has in mind
+/// (<see cref="AgentStanding"/>). For any other nothing goes unasked, and it is held to the stricter of what is set with those yeses and
+/// without them: one can lift a never, and one gone can leave an ask that a never held over. A program its maker's check says is another's is held to what refuses the agent and to what refuses all agents, and is told no names.
+/// Where this system can check who made the tool of that name, neither is a program nobody can say that of, unless the person chose any program.
+/// </para>
 /// </remarks>
 public sealed class AgentAccess : IAgentSight
 {
     private readonly EntryExposure? _limit;
+    private readonly KnownAgent? _known;
+    private readonly IReadOnlyList<Who> _heldTo;
+    private readonly bool _mayBeTheTool;
+    private readonly LinkedAccess _withYeses;
 
     /// <param name="linked">What is set, read against the open vault.</param>
     /// <param name="rules">The agents connected in it.</param>
-    /// <param name="label">The agent's label, or null for one without a name.</param>
+    /// <param name="asker">Who asks.</param>
     /// <param name="line">The patterns its setup line showed it, which hold only an agent without a name.</param>
     /// <param name="now">The moment.</param>
-    public AgentAccess(LinkedAccess linked, AgentRules rules, string? label, IReadOnlyList<string> line, DateTimeOffset now)
+    public AgentAccess(LinkedAccess linked, AgentRules rules, AskingAgent asker, IReadOnlyList<string> line, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(linked);
         ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(asker);
         ArgumentNullException.ThrowIfNull(line);
 
-        (Linked, Rules, Who, Now) = (linked, rules, Who.Asking(label), now);
+        (Asker, Rules, Who, Now) = (asker, rules, Who.Asking(asker.Label), now);
         _limit = Who.Name is null ? EntryExposure.LimitOf(line) : null;
-        var known = Who.Name is { } name ? rules.Agents.FirstOrDefault(agent => string.Equals(agent.Name, name, StringComparison.Ordinal)) : null;
-        IsConnected = Who.Name is null || known is not null;
-        Names = known is { SawLess: true } || (Who.Name is null && rules.AsksUnlessBlocked) ? new Nothing() : this;
+        _known = Who.Name is { } name ? rules.Agents.FirstOrDefault(agent => string.Equals(agent.Name, name, StringComparison.Ordinal)) : null;
+        IsConnected = Who.Name is null || _known is not null;
+        _mayBeTheTool = asker.Maker.Check != MakerCheck.Differs && (Who.Name is not { } named || ToolMaker.CheckedHere(named) is not { } made || ToolMaker.Proven(asker.Maker) == made);
+        HasItsYeses = _known is not null && asker.Maker.Check != MakerCheck.Differs && (_known.IsAnyProgram || (_known.IsConfirmed
+            && (_known.Maker is { } maker ? ToolMaker.Proven(asker.Maker)?.Token == maker : _known.Run is not null && _known.Run == asker.Run)));
+        _heldTo = Who.Name is not null && asker.Maker.Check == MakerCheck.Differs ? [Who, Who.AllAgents] : [Who];
+        _withYeses = linked;
+        Linked = HasItsYeses || Who.Name is null ? linked : ((IAccessReader)linked).Read(linked.Sentences.WithoutYeses());
+        IsRecognized = _mayBeTheTool || (_known is { IsAnyProgram: true } && asker.Maker.Check != MakerCheck.Differs);
+        Names = Who.Name is null || _known is { SawLess: true } || !IsRecognized ? new Nothing() : this;
     }
+
+    /// <summary>What decides for a connected agent once it is known to be the person's tool, whatever program asks now.</summary>
+    /// <param name="linked">What is set, read against the open vault.</param>
+    /// <param name="rules">The agents connected in it.</param>
+    /// <param name="agent">The agent's name, or null for one without a name.</param>
+    /// <param name="now">The moment.</param>
+    internal static AgentAccess AsItIsSet(LinkedAccess linked, AgentRules rules, string? agent, DateTimeOffset now) =>
+        new(linked, rules with { Agents = [.. rules.Agents.Select(known => known with { IsAnyProgram = true })] }, new AskingAgent(agent, string.Empty), [], now);
+
+    /// <summary>Who asks, as it was checked.</summary>
+    internal AskingAgent Asker { get; }
+
+    /// <summary>Whether what the person lets the agent and all agents do without asking counts for the program that asks.</summary>
+    internal bool HasItsYeses { get; }
+
+    /// <summary>Whether the person has to say first whether it is their tool. Where the tool's maker can be checked only a program that maker signed asks them, and nothing is asked that couldn't be kept.</summary>
+    internal bool NeedsConfirming => _known is not null && Rules.AwaitsAnswer(_known.Name, _known.Connection) && _mayBeTheTool && !Rules.AsksUnlessBlocked;
+
+    /// <summary>The agent's ID in the rules, which another connection of it doesn't have.</summary>
+    internal string? Connection => _known?.Connection;
+
+    /// <summary>Whether the program can be the tool it says, or the person lets any program use that name.</summary>
+    internal bool IsRecognized { get; }
+
+    /// <summary>What it is told in place of names, and with every <see cref="UnnamedRefusal"/>, while nothing shows that it is the tool it says; empty for any other.</summary>
+    internal string WhyNotRecognized => IsRecognized ? string.Empty : NotRecognized(Who.Name!, Asker.Maker.Check);
+
+    /// <summary>Whether it is told names; one that isn't reads <see cref="UnnamedRefusal"/> for whatever it names itself and doesn't get.</summary>
+    internal bool IsToldNames => Names == this;
+
+    /// <summary>Whether the person confirmed it without a maker, and another run of it than the one its yeses hold for asks.</summary>
+    internal bool IsForAnotherRun => _known is { IsForARun: true } && !HasItsYeses && Asker.Maker.Check != MakerCheck.Differs;
+
+    /// <summary>Whose Allows end when the run that asks does: none where they hold for a maker's program or any.</summary>
+    internal IReadOnlyList<Who> EndWithItsRun => _known is { IsForARun: true } known ? Rules.OwnersOf(known.Name) : [];
+
+    /// <summary>The agent the program that asks is taken for, which an item it saved is marked as created by; null for one its yeses don't count for, since its name proves nothing.</summary>
+    internal string? KnownAs => HasItsYeses ? Who.Name : null;
 
     /// <summary>What decides.</summary>
     public LinkedAccess Linked { get; }
@@ -46,15 +107,15 @@ public sealed class AgentAccess : IAgentSight
 
     internal AgentRules Rules { get; }
 
-    /// <summary>How many values it may ask for in one request: never more than the default for an agent without a name, nor while the rules the person set can't be followed.</summary>
-    internal int MostTogether => Math.Min(Linked.Sentences.MostTogether(Who), Who.Name is null || Rules.AsksUnlessBlocked ? SetRequestRules.DefaultFields : SetRequestRules.MaximumFields);
+    /// <summary>How many values it may ask for in one request: never more than the default for an agent whose yeses don't count, nor while the rules the person set can't be followed.</summary>
+    internal int MostTogether => Math.Min(_heldTo.Min(Linked.Sentences.MostTogether), !HasItsYeses || Rules.AsksUnlessBlocked ? SetRequestRules.DefaultFields : SetRequestRules.MaximumFields);
 
     /// <summary>Whether the person connected it in this vault; an agent without a name counts as all agents do.</summary>
     internal bool IsConnected { get; }
 
     /// <summary>
-    /// What it is told the names of: what it can see, or nothing while the rules aren't used for one that saw less than a newly connected
-    /// agent does by them, and for one without a name. It can still ask for what it names itself.
+    /// What it is told the names of: what it can see, or nothing for one without a name, for a program that isn't recognized as the tool it says, and while
+    /// the rules aren't used for one that saw less than a newly connected agent does by them. It can still ask for what it names itself.
     /// </summary>
     internal IAgentSight Names { get; }
 
@@ -76,6 +137,16 @@ public sealed class AgentAccess : IAgentSight
     /// <inheritdoc/>
     public bool Permits(EntryName name, IEnumerable<string> tags, string field) => Permits(Linked.Named(name, tags), name, tags, field);
 
+    /// <summary>Why a program that uses a tool's name isn't taken for it, and what the person can do where that would change it.</summary>
+    /// <param name="agent">The name it gives.</param>
+    /// <param name="check">What was found of its maker.</param>
+    /// <returns>It, as a sentence for the agent.</returns>
+    internal static string NotRecognized(string agent, MakerCheck check) =>
+        "keypaste can't tell that this program is the tool it says it is, so it shows it no names."
+        + (!ToolMaker.CanBeAnyProgram(agent) ? " Ask the person to restart this tool, then call again."
+            : check != MakerCheck.Differs ? " Ask the person to let any program use this tool's name, on its page in keypaste under Agents, then call again."
+            : string.Empty);
+
     private ExposureReach Reach(IReadOnlyList<MappedItem> items, EntryName name, IEnumerable<string> tags) =>
         Permits(items, name, tags, SaveRequestRules.Password) ? ExposureReach.Entry
         : IsConnected && items.Any(item => item.Subjects.Any(subject => IsInLimit(name, tags, subject.Name) && IsShown([item], subject))) ? ExposureReach.ProjectFields
@@ -88,10 +159,12 @@ public sealed class AgentAccess : IAgentSight
     private bool IsInLimit(EntryName name, IEnumerable<string> tags, string field) =>
         !ReservedGroups.IsReserved(name.GroupPath) && (_limit is null || _limit.Permits(name, tags, field));
 
+    // Where the person said nothing for all agents, what they show the agent alone is not refused to a program held to both.
     private bool IsShown(IReadOnlyList<MappedItem> items, RequestSubject field) =>
-        items.All(item => Linked.RequestFor(Who, AccessActions.Read, item, field, new RuledType(FieldType.Text)).Sees(Now).Sight == Sight.Shown);
+        items.All(item => _heldTo.All(who => Linked.RequestFor(who, AccessActions.Read, item, field, new RuledType(FieldType.Text)).Sees(Now) is var seen
+            && (seen.Sight == Sight.Shown || (who != Who && seen.By is null))));
 
-    /// <summary>How the sentences decide one key: for an agent without a name an ask where they say yes, unless it reads a value marked "not secret".</summary>
+    /// <summary>How the sentences decide one key: an ask where they say yes to an agent whose yeses don't count, unless one without a name reads a value marked "not secret".</summary>
     /// <param name="asked">What is asked for.</param>
     /// <param name="key">The key.</param>
     /// <param name="place">The environment it is asked for in, or null when none was named.</param>
@@ -99,13 +172,9 @@ public sealed class AgentAccess : IAgentSight
     /// <returns>The decision.</returns>
     internal DecidedRule Decide(AskedFor asked, AskedKey key, AskedPlace? place, bool? hasValue = null)
     {
-        var decision = IsConnected ? new AgentAsk(Who, Who.Name ?? string.Empty, asked, [key]) { In = place, KeyHasValue = hasValue }.Decide(Linked, Now) : new AccessDecision(AccessRule.Block, null);
-
-        if (decision.Answer == AccessRule.Allow && Who.Name is null && !(asked == AskedFor.Read && key.IsNotSecret))
-        {
-            decision = new AccessDecision(AccessRule.Ask, null);
-        }
-
+        var decision = Decide(
+            (access, who) => new AgentAsk(who, who.Name ?? string.Empty, asked, [key]) { In = place, KeyHasValue = hasValue }.Decide(access, Now),
+            isUnasked: Who.Name is null && asked == AskedFor.Read && key.IsNotSecret);
         var said = Linked.Sentence(decision.By);
 
         return new DecidedRule(decision.Answer, said is null or { IsDefault: true } ? RuleLevel.Default : RuleLevel.Rule, key.Kind, key.Kind.Release)
@@ -113,6 +182,29 @@ public sealed class AgentAccess : IAgentSight
             Said = said,
             Asked = key.Field,
         };
+    }
+
+    /// <summary>What is set comes to for the program that asks, whatever it asks for.</summary>
+    /// <param name="decide">The answer some sentences give one asker.</param>
+    /// <param name="isUnasked">Whether a yes counts for a program the agent's yeses don't.</param>
+    /// <returns>The decision.</returns>
+    internal AccessDecision Decide(Func<LinkedAccess, Who, AccessDecision> decide, bool isUnasked = false)
+    {
+        if (!IsConnected)
+        {
+            return new AccessDecision(AccessRule.Block, null);
+        }
+
+        var decision = In(Linked);
+
+        if (Linked != _withYeses && In(_withYeses) is var set && DecidedRule.Strictness(set.Answer) > DecidedRule.Strictness(decision.Answer))
+        {
+            decision = set;
+        }
+
+        return decision.Answer == AccessRule.Allow && !HasItsYeses && !isUnasked ? new AccessDecision(AccessRule.Ask, null) : decision;
+
+        AccessDecision In(LinkedAccess access) => LinkedAccess.Strictest(_heldTo.Select(who => decide(access, who)));
     }
 
     private sealed class Nothing : IAgentSight

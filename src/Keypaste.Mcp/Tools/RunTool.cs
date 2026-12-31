@@ -1,8 +1,7 @@
-using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Launch;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 using ModelContextProtocol.Protocol;
 
 namespace Keypaste.Mcp.Tools;
@@ -193,7 +192,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
 
             if (reply.Set.Outcome != EnvOutcome.Resolved)
             {
-                return answered with { Refusal = reply.Method is AuditMethod.InvalidRequest or AuditMethod.OutOfScope ? await VaultNames.MissingAsync(route, [.. Keys], cancellationToken).ConfigureAwait(false) : null };
+                return answered with { Refusal = reply.Method is AuditMethod.InvalidRequest or AuditMethod.OutOfScope && !UnnamedRefusal.Is(reply.Reason) ? await VaultNames.MissingAsync(route, [.. Keys], cancellationToken).ConfigureAwait(false) : null };
             }
 
             if (exchange.HandOver is not { } handOver)

@@ -458,6 +458,11 @@ public sealed partial class PlainWordsTests
         }
 #pragma warning restore CA2000
 
+        foreach (var (name, question) in new[] { ("a signed tool's question", ToolQuestionSample.Signed), ("an unchecked tool's question", ToolQuestionSample.Unchecked), ("an untied tool's question", ToolQuestionSample.Untied) })
+        {
+            yield return (name, new ToolQuestionWindow(new ToolQuestionViewModel(question) { DetailsOpen = true }));
+        }
+
         yield return ("a terminal's edit", new TerminalEditWindow(new TerminalEditViewModel(new TerminalEditPrompt
         {
             Command = "keypaste project set",

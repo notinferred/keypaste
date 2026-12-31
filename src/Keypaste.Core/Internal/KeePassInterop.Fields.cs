@@ -392,7 +392,7 @@ internal sealed partial class KeePassInterop
         }
 
         PwEntry entry = found.Entry;
-        string[] held = [.. Totp.TotpSpec.KeePassXcFields.Where(entry.Strings.Exists)];
+        string[] held = [.. CredentialFields.SeedFieldNames.Where(entry.Strings.Exists)];
 
         if (uri is null && held.Length == 0)
         {
@@ -408,7 +408,7 @@ internal sealed partial class KeePassInterop
 
         if (uri is not null)
         {
-            entry.Strings.Set(Totp.TotpSpec.OtpField, new ProtectedString(true, uri));
+            entry.Strings.Set(CredentialFields.OtpField, new ProtectedString(true, uri));
         }
 
         MarkEdited(entry);

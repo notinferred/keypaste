@@ -29,7 +29,7 @@
     <PackageVersion Include="FSharp.Core" Version="11.0.102" />
   </ItemGroup>
 
-  <!-- Keypaste.Core's retries, deadlines and polls. -->
+  <!-- Retries, deadlines and polls in Keypaste.Core and Keypaste.Messages. -->
   <ItemGroup Label="Resilience">
     <PackageVersion Include="Polly.Core" Version="8.9.1" />
   </ItemGroup>

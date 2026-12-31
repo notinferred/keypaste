@@ -12,14 +12,12 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Removal;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Terms;
 using Keypaste.Core.Updates;
 using Keypaste.Desktop.Clipboard;
@@ -50,6 +48,8 @@ using Keypaste.Desktop.Views.Generator;
 using Keypaste.Desktop.Views.Sheets;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Desktop;
 

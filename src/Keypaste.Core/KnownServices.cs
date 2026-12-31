@@ -1,5 +1,3 @@
-using Keypaste.Core.Web;
-
 namespace Keypaste.Core;
 
 /// <summary>A host a service answers on, or below.</summary>

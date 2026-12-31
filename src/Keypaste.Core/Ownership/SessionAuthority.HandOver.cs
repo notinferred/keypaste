@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Ownership;
 

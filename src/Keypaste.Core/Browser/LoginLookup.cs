@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using Keypaste.Core.Web;
 
 namespace Keypaste.Core.Browser;
 

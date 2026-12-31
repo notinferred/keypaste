@@ -1,9 +1,8 @@
 using KeePassLib;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -68,7 +67,8 @@ public sealed class SavedUnaskedTests : IDisposable
 
         var reply = await _owner.SaveAsync(Sent(), label: null);
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (reply.Decision, reply.Method));
+        Assert.Equal((AuditDecision.Denied, UnnamedRefusal.Reason), (reply.Decision, reply.Reason));
+        Assert.Equal("prompt", _owner.Log.Lines()[^1].GetProperty("method").GetString());
         Assert.Single(_owner.Channel.Questions);
         Assert.Null(Kept());
     }

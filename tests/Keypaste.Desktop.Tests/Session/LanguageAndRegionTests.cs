@@ -10,7 +10,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Navigation;
@@ -193,7 +192,7 @@ public sealed partial class LanguageAndRegionTests
         {
             "keypaste", "API_KEY", "Work/github", "~/code/acme-api", "db.example.com:5432", "env:billing:prod", "https://", "OPENAI_API_KEY", "STRIPE_SECRET_KEY", "billing-api", "npm start", "staging", "STRIPE_KEY", "FIELD_NAME",
         };
-        var prompts = new[] { "PromptHead", "AgentCardWindow", "PromptFoot", "PairingWindow", "FrameTrustWindow", "TerminalEditWindow" };
+        var prompts = new[] { "PromptHead", "AgentCardHead", "AgentCardWindow", "ToolQuestionWindow", "PromptFoot", "PairingWindow", "FrameTrustWindow", "TerminalEditWindow" };
         var app = Path.Combine(RepoRoot(), "src", "Keypaste.Desktop");
 
         var literals = Directory.EnumerateFiles(app, "*.axaml", SearchOption.AllDirectories)
@@ -232,7 +231,7 @@ public sealed partial class LanguageAndRegionTests
     {
         var views = Path.Combine(RepoRoot(), "src", "Keypaste.Desktop", "Views");
 
-        foreach (var prompt in new[] { "PairingWindow", "FrameTrustWindow", "TerminalEditWindow" })
+        foreach (var prompt in new[] { "PairingWindow", "FrameTrustWindow", "TerminalEditWindow", "ToolQuestionWindow" })
         {
             Assert.DoesNotContain("res:Strings", File.ReadAllText(Directory.EnumerateFiles(views, prompt + ".axaml", SearchOption.AllDirectories).Single()), StringComparison.Ordinal);
         }

@@ -1,13 +1,13 @@
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.Infrastructure;
 using Keypaste.Local;
 using Keypaste.Mcp.Tools;
+using Keypaste.Messages.Ipc;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -92,8 +92,11 @@ public static class BridgeEntry
 
     private static async Task ServeAsync(ServerOptions options, AuditLog audit, string home)
     {
-        // Before anything reads the input, since Windows answers this only while no read waits.
-        _ = InputPeer.OfThisProcess();
+        // Windows answers only while no read waits on the input.
+        if (OperatingSystem.IsWindows())
+        {
+            _ = InputPeer.OfThisProcess();
+        }
 
         using var inputEnded = new CancellationTokenSource();
 

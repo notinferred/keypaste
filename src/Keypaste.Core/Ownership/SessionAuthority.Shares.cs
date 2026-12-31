@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Ownership;
 

@@ -44,7 +44,7 @@ Copyright (c) Electronic Frontier Foundation; the list was compiled by Joseph Bo
 
 The [upstream file](https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt) is EFF's large wordlist for passphrases, published 2016-07-18 on its [document page](https://www.eff.org/document/passphrase-wordlists). It is vendored verbatim at `third_party/eff-large-wordlist/`; [UPSTREAM.md](third_party/eff-large-wordlist/UPSTREAM.md) records provenance, the licence reading and what the file is asserted to prove.
 
-Keypaste reads it as data: `Keypaste.Core.WordList` embeds the file, verifies its SHA-256 at first use and draws passphrase words from it. The list is not code and is not modified. The combined distribution is AGPL-3.0-only; the list remains available under CC-BY-4.0.
+Keypaste reads it as data: `Keypaste.Model.WordList` embeds the file, verifies its SHA-256 at first use and draws passphrase words from it. The list is not code and is not modified. The combined distribution is AGPL-3.0-only; the list remains available under CC-BY-4.0.
 
 ## SecLists common passwords
 
@@ -68,7 +68,7 @@ The [upstream file](https://github.com/apple/password-manager-resources/blob/d21
 
 Mozilla's Public Suffix List, by the Mozilla Foundation and the list's contributors. Licensed under the Mozilla Public License, Version 2.0; the full text is in `third_party/publicsuffix/LICENSE`.
 
-The [upstream list](https://publicsuffix.org/list/) is vendored at `third_party/publicsuffix/` with each internationalised rule written as its A-labels and nothing else changed; [UPSTREAM.md](third_party/publicsuffix/UPSTREAM.md) records its version, commit and SHA-256 and how the change is made. keypaste reads it as data: `Keypaste.Core` embeds the file, and browser fill takes each host's registrable domain from it. MPL-2.0 is a file-level licence: the vendored file remains under MPL-2.0, its source form is that directory, published with keypaste's source, and MPL-2.0 §3.3 permits distributing it within this AGPL-3.0-only work. The tests also read the list's `test_psl.txt`, dedicated to the public domain under CC0 1.0, which no shipped binary contains.
+The [upstream list](https://publicsuffix.org/list/) is vendored at `third_party/publicsuffix/` with each internationalised rule written as its A-labels and nothing else changed; [UPSTREAM.md](third_party/publicsuffix/UPSTREAM.md) records its version, commit and SHA-256 and how the change is made. keypaste reads it as data: `Keypaste.Model` embeds the file, and browser fill takes each host's registrable domain from it. MPL-2.0 is a file-level licence: the vendored file remains under MPL-2.0, its source form is that directory, published with keypaste's source, and MPL-2.0 §3.3 permits distributing it within this AGPL-3.0-only work. The tests also read the list's `test_psl.txt`, dedicated to the public domain under CC0 1.0, which no shipped binary contains.
 
 ## Gantari
 
@@ -108,7 +108,7 @@ Copyright (c) 2015-2025, App vNext. Licensed under the BSD 3-Clause License, who
 >
 > THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-`Keypaste.Core` references `Polly.Core` 8.9.0 from NuGet for its retries and timeouts ([Directory.Packages.props](Directory.Packages.props)), so the desktop app, the CLI and the MCP bridge contain it. It is not vendored or modified. The BSD 3-Clause License permits combining it into this AGPL-3.0-only distribution, and the library remains available under it.
+`Keypaste.Core` and `Keypaste.Messages` reference `Polly.Core` 8.9.1 from NuGet for retries and timeouts ([Directory.Packages.props](Directory.Packages.props)), so the desktop app, the CLI and the MCP bridge contain it. It is not vendored or modified. The BSD 3-Clause License permits combining it into this AGPL-3.0-only distribution, and the library remains available under it.
 
 ## System.CommandLine
 

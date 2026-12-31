@@ -5,7 +5,7 @@ namespace Keypaste.Desktop.Presentation;
 /// <summary>What an environment's name becomes as it is typed.</summary>
 internal static class EnvNameTyping
 {
-    /// <summary>Lower case, a space or <c>_</c> as <c>-</c>, never a dash first, at most <see cref="Core.EnvProfileNames.MaximumLength"/> long.</summary>
+    /// <summary>Lower case, a space or <c>_</c> as <c>-</c>, never a dash first, at most <see cref="Model.EnvProfileNames.MaximumLength"/> long.</summary>
     internal static string Stage(string typed)
     {
         ArgumentNullException.ThrowIfNull(typed);
@@ -24,6 +24,6 @@ internal static class EnvNameTyping
             }
         }
 
-        return stage.Length > Core.EnvProfileNames.MaximumLength ? stage.ToString(0, Core.EnvProfileNames.MaximumLength) : stage.ToString();
+        return stage.Length > Model.EnvProfileNames.MaximumLength ? stage.ToString(0, Model.EnvProfileNames.MaximumLength) : stage.ToString();
     }
 }

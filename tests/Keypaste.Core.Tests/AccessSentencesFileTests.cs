@@ -1,6 +1,7 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Upgrades;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -29,7 +30,7 @@ public sealed class AccessSentencesFileTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(_file.Path)!);
         File.Copy(Path.Combine(written, "agents.id"), _file.HomeIdPath);
         File.Copy(Path.Combine(written, "agents.toml"), _file.Path);
-        _rules = new SealedAgentRules(_file, () => _vault, Saved);
+        _rules = new SealedAgentRules(_file, () => _vault, new RulesWrite(), Saved);
     }
 
     public void Dispose()
@@ -46,15 +47,15 @@ public sealed class AccessSentencesFileTests : IDisposable
         var counted = EarlierCount();
         var before = Read(ignored: null);
 
-        Assert.True(_rules.TryRewriteEarlierForm(() => true, () => [], out var problem), problem);
+        Assert.True(_rules.TryRewriteEarlierForm(() => true, () => [], out _, out var problem), problem);
 
         var after = Read(ignored: null);
         Assert.Equal(AgentRulesFile.Canonical(before), AgentRulesFile.Canonical(TestRules.WithoutConnections(after)));
         Assert.Contains(after.Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Who.Kind: AskerKind.AllAgents, Place.Fields: FieldGroup.Passwords });
         Assert.DoesNotContain(after.Sentences.Access, sentence => sentence.Answer == AccessRule.Allow);
-        Assert.Equal(earlier, File.ReadAllBytes(_file.EarlierPath));
+        Assert.Equal(earlier, File.ReadAllBytes(_file.EarlierPath(AgentRulesUpgrade.FirstFormat)));
         Assert.Equal(counted, EarlierCount());
-        Assert.Contains("\nformat = 2\n", File.ReadAllText(_file.Path), StringComparison.Ordinal);
+        Assert.Contains("\nformat = 3\n", File.ReadAllText(_file.Path), StringComparison.Ordinal);
     }
 
     /// <summary>An answer until keypaste locks holds for the unlock it was given in, also when keypaste stopped without locking, and the next change leaves it out of the file.</summary>
@@ -65,7 +66,7 @@ public sealed class AccessSentencesFileTests : IDisposable
         Change(rules => rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access, _yes, until] } });
         Assert.Contains(until, Read(ignored: null).Sentences.Access);
 
-        var next = new SealedAgentRules(_file, () => _vault, Saved);
+        var next = new SealedAgentRules(_file, () => _vault, new RulesWrite(), Saved);
         Assert.True(next.TryRead(out var held, out var problem), problem);
         Assert.Contains(_yes, held.Sentences.Access);
         Assert.DoesNotContain(until, held.Sentences.Access);
@@ -79,7 +80,7 @@ public sealed class AccessSentencesFileTests : IDisposable
     public void The_102_releases_file_put_back_is_not_followed()
     {
         Change(rules => rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access, _yes] } });
-        var earlier = File.ReadAllBytes(_file.EarlierPath);
+        var earlier = File.ReadAllBytes(_file.EarlierPath(AgentRulesUpgrade.FirstFormat));
 
         for (var time = 0; time < 5; time++)
         {
@@ -92,7 +93,7 @@ public sealed class AccessSentencesFileTests : IDisposable
             Assert.Contains(Read(ignored: null).Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Place.Fields: FieldGroup.Passwords });
         }
 
-        Assert.Equal(earlier, File.ReadAllBytes(_file.EarlierPath));
+        Assert.Equal(earlier, File.ReadAllBytes(_file.EarlierPath(AgentRulesUpgrade.FirstFormat)));
     }
 
     /// <summary>Nothing of a change is kept where the earlier file can't be.</summary>
@@ -100,7 +101,7 @@ public sealed class AccessSentencesFileTests : IDisposable
     public void Without_a_copy_of_the_earlier_file_nothing_is_written()
     {
         var earlier = File.ReadAllBytes(_file.Path);
-        Directory.CreateDirectory(_file.EarlierPath);
+        Directory.CreateDirectory(_file.EarlierPath(AgentRulesUpgrade.FirstFormat));
 
         Assert.False(_rules.TryChange(rules => rules.Connecting("gemini-cli"), out var problem));
 
@@ -112,20 +113,20 @@ public sealed class AccessSentencesFileTests : IDisposable
     /// <summary>The number a yes was written under is read with it and can't be changed under the seal, so a later keypaste knows what the yes was given for.</summary>
     [Theory]
     [InlineData("1", "no released version reads them")]
-    [InlineData("3", "a newer keypaste wrote this file")]
+    [InlineData("4", "a newer keypaste wrote this file")]
     public void Only_this_forms_number_is_read(string number, string said)
     {
         Change(rules => rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access, _yes] } });
         Assert.True(_file.TryReadFile(out var read, out var problem), problem);
-        Assert.StartsWith("[[rules]]\nformat = 2\n", read.Covered, StringComparison.Ordinal);
+        Assert.StartsWith("[[rules]]\nformat = 3\n", read.Covered, StringComparison.Ordinal);
         Assert.Contains(_yes, read.Rules.Sentences.Access);
         var written = File.ReadAllText(_file.Path);
 
-        File.WriteAllText(_file.Path, written.Replace("format = 2", $"format = {number}", StringComparison.Ordinal));
+        File.WriteAllText(_file.Path, written.Replace("format = 3", $"format = {number}", StringComparison.Ordinal));
         Assert.False(_rules.TryRead(out _, out problem));
         Assert.Contains(said, problem, StringComparison.Ordinal);
 
-        File.WriteAllText(_file.Path, written.Replace("format = 2\n", string.Empty, StringComparison.Ordinal));
+        File.WriteAllText(_file.Path, written.Replace("format = 3\n", string.Empty, StringComparison.Ordinal));
         Assert.False(_rules.TryRead(out _, out _));
     }
 
@@ -203,6 +204,8 @@ public sealed class AccessSentencesFileTests : IDisposable
     [InlineData("[[access]]\nid = \"a\"\nwho = \"all\"\nmay = [\"read\"]\nanswer = \"block\"\nstage = \"s\"\n")]
     [InlineData("[[access]]\nid = \"a\"\nwho = \"some\"\nmay = [\"read\"]\nanswer = \"block\"\n")]
     [InlineData("[[access]]\nid = \"a\"\nwho = \"all\"\nmay = [\"read\"]\nanswer = \"block\"\nfolder = \"%zz\"\n")]
+    [InlineData("[[access]]\nid = \"a\"\nwho = \"all\"\nmay = [\"read\"]\nanswer = \"block\"\nends_with_run_of = \"gemini-cli\"\n")]
+    [InlineData("[[access]]\nid = \"a\"\nagent = \"codex\"\nmay = [\"read\"]\nanswer = \"allow\"\nends_with_run_of = \"gemini-cli\"\n")]
     [InlineData("[[sight]]\nid = \"a\"\nwho = \"all\"\nsight = \"never\"\nin_sight = \"yes\"\n")]
     [InlineData("[[sight]]\nid = \"default-ask\"\nwho = \"all\"\nsight = \"never\"\n")]
     [InlineData("[[others]]\nid = \"none\"\nfields = [\"KEY\"]\n")]
@@ -214,7 +217,7 @@ public sealed class AccessSentencesFileTests : IDisposable
     [InlineData("[[together]]\nid = \"a\"\nwho = \"terminals\"\nmost = 4\n")]
     public void A_section_that_is_not_understood_refuses_the_file(string section)
     {
-        File.WriteAllText(_file.Path, $"[[rules]]\nformat = 2\n\n{section}");
+        File.WriteAllText(_file.Path, $"[[rules]]\nformat = 3\n\n{section}");
         Assert.False(_file.TryRead(out _, out _));
     }
 

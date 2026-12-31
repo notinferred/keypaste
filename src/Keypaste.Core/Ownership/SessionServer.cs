@@ -4,10 +4,10 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Ownership;
 
@@ -46,6 +46,9 @@ public sealed record SessionServerOptions
 
     /// <summary>The rules every agent's request is decided by, this vault's file under the keypaste home.</summary>
     public required IAgentRules Rules { get; init; }
+
+    /// <summary>The runs of agents this process knows of, which outlive an unlock.</summary>
+    public AgentRuns Runs { get; init; } = AgentRuns.OfThisProcess;
 
     /// <summary>Opens the audit log the owner records each request it answers in, or returns null when it cannot, which refuses the request before anybody is asked.</summary>
     public required Func<AuditLog?> Audit { get; init; }
@@ -158,7 +161,7 @@ public sealed class SessionServer : IDisposable
 
         var gate = new ApprovalGate(options.Channel, options.Clock, options.Limits, options.Turns);
 
-        var signing = new AuditSigning(options.Audit, () => options.UnlockedFor(lifetime), options.Vault, options.AuditPath, lifetime.Id);
+        var signing = new AuditSigning(options.Audit, () => options.UnlockedFor(lifetime), options.Vault, options.AuditPath, lifetime);
         signing.Start();
         signing.Checked.ContinueWith(
             _ =>
@@ -182,7 +185,10 @@ public sealed class SessionServer : IDisposable
                 options.Narrate)
             {
                 ExpiryReminderDays = options.ExpiryReminderDays,
-                ReleasedBefore = () => options.AuditPath is { } log && AuditReader.TryRead(log, out var lines, out _, out _) ? EntryActivity.Fold(lines, options.Vault.Key) : new AuditReleases(),
+                Waiting = () => lifetime.Waiting,
+                ReleasedBefore = () => options.AuditPath is { } log && AuditReader.TryRead(log, out var lines, out _, out _)
+                    ? EntryActivity.Fold(lines, options.Vault.Key, lifetime.RulesWrite.KeptAccessId(options.Vault.Key))
+                    : new AuditReleases(),
             };
 
             var editor = options.WriteEdit is { } write
@@ -220,6 +226,7 @@ public sealed class SessionServer : IDisposable
                 values)
             {
                 Unexpected = options.Unexpected,
+                Runs = options.Runs,
                 Line = options.Line ?? new WaitingToUnlock(options.Clock),
                 Staging = options.Turns?.Files ?? new AttachmentStaging(),
                 Shares = options.Shares,
@@ -250,7 +257,7 @@ public sealed class SessionServer : IDisposable
     {
         var recorder = new RequestRecorder(audit);
 
-        if (!options.Rules.TryRewriteEarlierForm(() => recorder.Opens, Used, out _))
+        if (!options.Rules.TryRewriteEarlierForm(() => recorder.Opens, Used, out var from, out _))
         {
             return;
         }
@@ -261,12 +268,14 @@ public sealed class SessionServer : IDisposable
             string.Empty,
             AuditDecision.Granted,
             AuditMethod.RulesChanged,
-            RewroteEarlierFormReason,
+            from == Upgrades.AgentRulesUpgrade.FirstFormat ? RewroteEarlierFormReason : RewroteSecondFormReason,
             session,
             options.Vault.Key));
 
         IReadOnlyList<EarlierAgent> Used() =>
-            options.AuditPath is { } path && AuditReader.TryRead(path, out var lines, out _, out _) ? EarlierAgents.In(lines, options.Vault.Key) : [];
+            options.AuditPath is { } path && AuditReader.TryRead(path, out var lines, out _, out _)
+                ? EarlierAgents.In(lines, options.Vault.Key, options.Lifetime.RulesWrite.KeptAccessId(options.Vault.Key))
+                : [];
     }
 
     /// <summary>What the line for rewriting a rules file an earlier keypaste wrote says.</summary>
@@ -274,6 +283,11 @@ public sealed class SessionServer : IDisposable
         "keypaste wrote this vault's agent rules again in its own form, with its format version: each Block an earlier keypaste kept is a Never, what "
         + "it allowed asks, and the agents that used this vault are connected in it, seeing no more than they were set up to; the sites where a browser "
         + "filled a login and the usernames switch are left out";
+
+    /// <summary>What the line for rewriting the rules file of keypaste 1.1.0 to 1.1.2 says.</summary>
+    internal const string RewroteSecondFormReason =
+        "keypaste wrote this vault's agent rules again in its own form, with its format version: each Never, Ask and limit is as it was, an Always "
+        + "allow to use keys is for running commands, and no agent is confirmed yet as the tool it was set up for";
 
     /// <summary>Builds what answers agents for one unlock and binds its endpoint.</summary>
     /// <param name="pipeName">The vault's endpoint, as <see cref="ApproverEndpoint"/> names it.</param>
@@ -318,7 +332,7 @@ public sealed class SessionServer : IDisposable
             throw new InvalidOperationException("the vault's endpoint is already bound");
         }
 
-        _listener = new ApproverListener(pipeName, Authority);
+        _listener = new ApproverListener(pipeName, Authority, PipeCaller.Identify);
     }
 
     /// <summary>Accepts connections on the vault's endpoint until cancelled.</summary>

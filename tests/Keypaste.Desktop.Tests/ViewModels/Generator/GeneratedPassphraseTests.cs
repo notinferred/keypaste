@@ -60,7 +60,7 @@ public sealed class GeneratedPassphraseTests : IDisposable
             Assert.Null(context.Entries.Error);
         }
 
-        AssertIsAPassphrase(Reread("database"), 6, PasswordGenerator.DefaultSeparator);
+        AssertIsAPassphrase(Reread("database"), 6, PassphraseRecipe.DefaultSeparator);
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class GeneratedPassphraseTests : IDisposable
         var stored = Reread("database");
 
         AssertIsAPassphrase(stored, 6, '_');
-        Assert.DoesNotContain(PasswordGenerator.DefaultSeparator, stored);
+        Assert.DoesNotContain(PassphraseRecipe.DefaultSeparator, stored);
     }
 
     /// <summary>

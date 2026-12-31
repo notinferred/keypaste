@@ -139,7 +139,7 @@ public sealed class AgentConnectionsTests : IDisposable
         return held;
     }
 
-    private SealedAgentRules Rules(Vault vault) => new(AgentRulesFile.For(_directory, VaultIdentity.Of(_directory, vault.Path)), () => vault, edit =>
+    private SealedAgentRules Rules(Vault vault) => new(AgentRulesFile.For(_directory, VaultIdentity.Of(_directory, vault.Path)), () => vault, new RulesWrite(), edit =>
     {
         edit(vault);
         vault.Save();

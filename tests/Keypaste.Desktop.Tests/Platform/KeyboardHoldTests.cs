@@ -5,7 +5,6 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
@@ -17,6 +16,7 @@ using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Platform;

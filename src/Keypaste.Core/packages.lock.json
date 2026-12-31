@@ -38,6 +38,18 @@
       "keypaste.local": {
         "type": "Project"
       },
+      "keypaste.messages": {
+        "type": "Project",
+        "dependencies": {
+          "Keypaste.Infrastructure": "[1.1.2, )",
+          "Keypaste.Local": "[1.1.2, )",
+          "Keypaste.Model": "[1.1.2, )",
+          "Polly.Core": "[8.9.1, )"
+        }
+      },
+      "keypaste.model": {
+        "type": "Project"
+      },
       "System.CommandLine": {
         "type": "CentralTransitive",
         "requested": "[2.0.14, )",

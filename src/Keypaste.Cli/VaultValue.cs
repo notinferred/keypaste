@@ -1,5 +1,5 @@
 using Keypaste.Core;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Cli;
 

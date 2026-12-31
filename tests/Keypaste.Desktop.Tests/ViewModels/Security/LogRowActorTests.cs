@@ -1,4 +1,6 @@
+using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels.Security;
 using Xunit;
@@ -99,5 +101,31 @@ public sealed class LogRowActorTests : IDisposable
         File.WriteAllText(LogPath, line + "\n");
         Assert.True(AuditReader.TryRead(LogPath, out var entries, out _, out var error), error);
         return LogRow.From(Assert.Single(entries), verified: true, TimeProvider.System);
+    }
+
+    /// <summary>What an Always allow came to, by when it ends.</summary>
+    [Theory]
+    [InlineData(ApproverHandler.KeptForLater, "Always allowed")]
+    [InlineData(ApproverHandler.KeptUntilLocked, "Allowed until lock")]
+    [InlineData(ApproverHandler.KeptUntilItQuits, "Allowed until it quits")]
+    public void An_Always_allow_says_when_it_ends(string kept, string result)
+    {
+        var row = Row($$$"""{"v":2,"ts":"2026-12-01T10:00:00.000Z","seq":0,"pid":1,"actor":"agent","client":{"name":"my-helper"},"tool":"request_credential","args":{"entry":"work/github","field":"password"},"decision":"granted","method":"prompt","reason":"{{{kept}}}my-helper can"}""");
+
+        Assert.Equal(result, row.Result);
+    }
+
+    /// <summary>What the person said of which program a tool's settings are for, in the words of its question and its page.</summary>
+    [Theory]
+    [InlineData(RequestRecords.IsStillTheirs, "granted", "Said Claude Code is still your tool · Yes")]
+    [InlineData(RequestRecords.IsNotTheirs, "granted", "Said Claude Code isn't your tool · No")]
+    [InlineData(RequestRecords.IsStillTheirs + ", which was not kept: the disk is full", "denied", "Said Claude Code is still your tool · Not kept")]
+    [InlineData(RequestRecords.IsAnyProgram, "granted", "Let any program using the name Claude Code get what you set · Allowed")]
+    [InlineData(RequestRecords.IsNotAnyProgram, "granted", "Stopped any program using the name Claude Code getting what you set · Allowed")]
+    public void Which_program_a_tool_is_said_to_be_reads_as_the_person_said_it(string reason, string decision, string sentence)
+    {
+        var row = Row($$$"""{"v":2,"ts":"2026-12-01T10:00:00.000Z","seq":0,"pid":1,"actor":"person","client":{"name":"keypaste app"},"tool":"access_change","args":{"agent":"claude-code"},"decision":"{{{decision}}}","method":"rules-changed","reason":"{{{reason}}}"}""");
+
+        Assert.Equal((LogRow.You, sentence), (row.Actor, row.Sentence));
     }
 }

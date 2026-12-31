@@ -69,7 +69,7 @@ public sealed partial class DoctorSourceRulesTests
     /// <summary>Each request <c>ApproverClient</c> sends but attach, as a call names it.</summary>
     private static List<string> Requests() =>
         [.. Request()
-            .Matches(File.ReadAllText(Path.Combine(RepoRoot(), "src", "Keypaste.Core", "Ipc", "ApproverClient.cs")))
+            .Matches(File.ReadAllText(Path.Combine(RepoRoot(), "src", "Keypaste.Messages", "Ipc", "ApproverClient.cs")))
             .Select(match => match.Groups[1].Value)
             .Where(method => method != "AttachAsync")
             .Select(method => $".{method}(")];

@@ -2,7 +2,6 @@ extern alias KeePass;
 
 using KeePass::KeePassLib;
 
-using Keypaste.Core.Web;
 
 namespace Keypaste.Core.Internal;
 

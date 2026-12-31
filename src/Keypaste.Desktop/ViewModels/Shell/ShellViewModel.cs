@@ -5,7 +5,6 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.GlobalShortcuts;
@@ -26,6 +25,7 @@ using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Suggestions;
 using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 
@@ -2713,7 +2713,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         var unsaved = ShownSession.Unsaved;
         var items = unsaved.Where(name => !ReservedGroups.IsReserved(name.GroupPath)).ToList();
-        List<string> named = [.. items.Take(3).Select(Core.EntryName.Shown)];
+        List<string> named = [.. items.Take(3).Select(Model.EntryName.Shown)];
 
         if (items.Count > 3)
         {

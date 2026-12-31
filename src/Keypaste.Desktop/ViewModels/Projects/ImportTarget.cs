@@ -1,5 +1,3 @@
-using Keypaste.Core;
-
 namespace Keypaste.Desktop.ViewModels.Projects;
 
 /// <summary>One environment in the import check, and what it gets.</summary>

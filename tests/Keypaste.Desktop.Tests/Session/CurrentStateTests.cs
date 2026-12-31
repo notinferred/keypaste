@@ -7,10 +7,8 @@ using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
@@ -18,6 +16,8 @@ using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -452,7 +452,7 @@ public sealed class CurrentStateTests : IDisposable
             var client = await ApproverClient.TryConnectAsync(test._host.Endpoint, _connect, Cancel);
             Assert.NotNull(client);
 
-            var attached = await Within(client.AttachAsync(new AttachRequest(test._fixture.Path_), Cancel).AsTask(), "attaching");
+            var attached = await Within(client.AttachAsync(new AttachRequest(test._fixture.Path_) { Client = new AttachClient("claude-code", null, TempVault.Agent) }, Cancel).AsTask(), "attaching");
             Assert.True(attached!.Attached);
 
             return new Agent(client, test._fixture.Path_, attached.Session!);

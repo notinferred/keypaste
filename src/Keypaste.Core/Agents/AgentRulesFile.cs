@@ -41,7 +41,7 @@ public interface IAgentRules
     }
 
     /// <summary>Starts the rules over while the file's are ignored or can't be read, keeping that file aside, once the person said so.</summary>
-    /// <param name="said">Why the rules were ignored when the person was asked, or null when they couldn't be read; nothing changes when that is no longer so.</param>
+    /// <param name="said">Why the rules were ignored or could not be read when the person was asked, or null for a read failure with no reason given.</param>
     /// <param name="problem">Why nothing changed, otherwise empty.</param>
     /// <returns>Whether the rules started over.</returns>
     bool TryStartOver(string? said, out string problem)
@@ -64,11 +64,13 @@ public interface IAgentRules
     /// The agents that used the vault then are listed as connected in it, seeing no more than they were set up to.
     /// </summary>
     /// <param name="mayWrite">Asked only once there is something to write, and nothing is written unless it says yes.</param>
-    /// <param name="agents">Finds those agents; asked only where the vault has no file in this keypaste's form.</param>
+    /// <param name="agents">Finds those agents; asked only where the vault has no file that says which are connected.</param>
+    /// <param name="from">The form it was in, as <see cref="AgentRulesUpgrade"/> numbers them.</param>
     /// <param name="problem">Why it was not written when it needed to be, otherwise empty.</param>
-    /// <returns>Whether it was written.</returns>
-    bool TryRewriteEarlierForm(Func<bool> mayWrite, Func<IReadOnlyList<EarlierAgent>> agents, out string problem)
+    /// <returns>Whether a conversion was written or recovered and should be recorded in the activity log.</returns>
+    bool TryRewriteEarlierForm(Func<bool> mayWrite, Func<IReadOnlyList<EarlierAgent>> agents, out int from, out string problem)
     {
+        from = AgentRulesUpgrade.FirstFormat;
         problem = string.Empty;
         return false;
     }
@@ -84,17 +86,28 @@ public interface IAgentRules
     }
 }
 
+/// <summary>What the vault checks against its own count of this home's changes.</summary>
+/// <param name="Mac">The seal over the count and the rules.</param>
+/// <param name="Count">The count written beside the seal, absent from earlier formats.</param>
+public sealed record RulesSeal(string Mac, ulong? Count);
+
 /// <summary>What <c>agents.toml</c> says, before its seal is checked.</summary>
 /// <param name="Rules">The rules the file says, <see cref="AgentRules.Defaults"/> when there is no file.</param>
 /// <param name="Seal">The seal the file carries, or null.</param>
 /// <param name="Present">Whether there is a file at all.</param>
-public sealed record RulesFileRead(AgentRules Rules, string? Seal, bool Present)
+public sealed record RulesFileRead(AgentRules Rules, RulesSeal? Seal, bool Present)
 {
     /// <summary>The text the seal covers, as the keypaste that wrote the file rendered it.</summary>
     public string Covered { get; init; } = AgentRulesFile.Canonical(Rules);
 
+    /// <summary>The form the file is in, this keypaste's or an earlier one's (<see cref="AgentRulesUpgrade"/>).</summary>
+    internal int Format { get; init; } = AgentRulesFile.CurrentFormat;
+
     /// <summary>What a file without a format version says, which <see cref="Rules"/> leaves out; null for any other.</summary>
     internal EarlierRules? Earlier { get; init; }
+
+    /// <summary>The bytes read before conversion, so a move can keep exactly what was read even if the other path changes.</summary>
+    internal AgentRulesFile.EarlierFile? Original { get; init; }
 }
 
 /// <summary>
@@ -105,13 +118,12 @@ public sealed record RulesFileRead(AgentRules Rules, string? Seal, bool Present)
 /// </summary>
 /// <remarks>
 /// <para>
-/// A file that cannot be read or parsed refuses every agent request and is never rewritten, so a rule a person wrote is
-/// not silently lost or lifted.
+/// A file that cannot be read or parsed refuses every agent request. Only a confirmed fresh start can replace a damaged file, after keeping a copy.
 /// </para>
 /// <para>
 /// The file carries its own format version, <c>format</c> in <c>[[rules]]</c>. One without it is an earlier keypaste's
-/// (<see cref="EarlierRulesFile"/>). One with any other version than this build's is not read, which refuses every agent request: a newer
-/// keypaste's, or one of a build that was never released.
+/// (<see cref="EarlierRulesFile"/>), and one an earlier release versioned is read as what it says in this form (<see cref="AgentRulesUpgrade"/>).
+/// One with any other version is not read, which refuses every agent request: a newer keypaste's, or one of a build that was never released.
 /// </para>
 /// </remarks>
 /// <param name="path">The rules, from <see cref="KeypasteHome.AgentsPath"/>.</param>
@@ -125,17 +137,23 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// The format version this build writes. It goes up whenever what a sentence covers changes, so a later build reading this number knows
     /// what each yes in the file was given for.
     /// </summary>
-    internal const int CurrentFormat = 2;
+    internal const int CurrentFormat = 3;
 
     /// <summary>The section holding the seal, in every form of the file.</summary>
     internal const string SealTable = "seal";
 
     private const string _macKey = "mac";
+    private const string _countKey = "count";
     private const string _rulesTable = "rules";
     private const string _formatKey = "format";
     private const string _agentTable = "agent";
     private const string _nameKey = "name";
     private const string _connectionKey = "connection";
+    private const string _makerKey = "maker";
+    private const string _confirmedKey = "confirmed";
+    private const string _anyProgramKey = "any_program";
+    private const string _yes = "yes";
+    private const string _no = "no";
     private const string _typesTable = "types";
     private const string _recordsKey = "records";
     private const string _fullKey = "full";
@@ -163,19 +181,16 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     public string HomeIdPath { get; } = homeIdPath ?? throw new ArgumentNullException(nameof(homeIdPath));
 
     /// <summary>The next rules, sealed and whole, beside the file until the vault has counted them and they take its place.</summary>
-    private string NextPath => Path + ".next";
+    internal string NextPath => Path + ".next";
 
-    /// <summary>The folder rules that were started over are kept in, which nothing reads again.</summary>
+    /// <summary>Kept copies are never followed as rules.</summary>
     internal const string AsideDirectoryName = "old";
 
-    // More files than anyone's vaults make is another program's doing, and is not read through.
-    private const int _mostOthers = 256;
-
-    // How many of a vault's rules files that were started over are kept.
+    // How many earlier rules files are kept for each vault path.
     private const int _keptAside = 3;
 
     /// <summary>Whether a change left its next rules beside the file, so the change is under way or stopped part-way through.</summary>
-    internal bool HasNext => File.Exists(NextPath);
+    internal bool HasNext => System.IO.Path.Exists(NextPath);
 
     /// <summary>Takes the one lock every change to these rules is read, made and written under, waiting a while for another keypaste to end its own.</summary>
     /// <param name="problem">Why it could not be taken, otherwise empty.</param>
@@ -249,24 +264,28 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <param name="read">What it says, when the file could be read.</param>
     /// <param name="problem">Why not, otherwise empty.</param>
     /// <returns>False when the file holds what keypaste cannot read.</returns>
-    public bool TryReadFile([NotNullWhen(true)] out RulesFileRead? read, out string problem) => TryReadFile(Path, out read, out problem);
+    public bool TryReadFile([NotNullWhen(true)] out RulesFileRead? read, out string problem) => TryReadFile(Path, out read, out _, out problem);
 
     /// <summary>What the next rules beside the file say and the seal they carry.</summary>
     /// <param name="read">What they say, when they could be read.</param>
     /// <returns>False when they cannot be read.</returns>
-    internal bool TryReadNext([NotNullWhen(true)] out RulesFileRead? read) => TryReadFile(NextPath, out read, out _);
+    internal bool TryReadNext([NotNullWhen(true)] out RulesFileRead? read) => TryReadFile(NextPath, out read, out _, out _);
 
     /// <summary>The rules files of the home's other vaults, and any next one beside them, each with what changes when it is written; none when they can't be listed.</summary>
-    internal IReadOnlyList<(string Path, string Written)> Others()
+    internal IReadOnlyList<FileStamp> Others()
     {
         var own = VaultOf(System.IO.Path.GetFileName(Path));
 
         try
         {
             var directory = new DirectoryInfo(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!);
-            return own is null || !directory.Exists
-                ? []
-                : [.. directory.EnumerateFiles("*.toml*").Where(file => VaultOf(file.Name) is { } vault && vault != own).Take(_mostOthers).Select(Written)];
+            // Stopping at a fixed number of names can leave two paths using the same ID.
+            return own is null || !directory.Exists ? [] :
+            [
+                .. directory.EnumerateFiles("*.toml*")
+                    .Where(file => VaultOf(file.Name) is { } vault && vault != own)
+                    .Select(file => Written(file) ?? new FileStamp(file.FullName)),
+            ];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -274,22 +293,34 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         }
     }
 
-    /// <summary>This file with what changes when it is written, as <see cref="Others"/> gives each, or none where there is none.</summary>
-    internal IReadOnlyList<(string Path, string Written)> Itself()
+    /// <summary>What changes when this file is written, as <see cref="Others"/> gives each, or null when missing.</summary>
+    internal FileStamp? Stamp(bool next = false) => Written(new FileInfo(next ? NextPath : Path));
+
+    internal sealed record FileStamp(string Path, long? Length = null, DateTime Modified = default, DateTime Created = default, UnixFileMode Mode = default, string? Target = null)
+    {
+        internal bool IsCurrent => Written(new FileInfo(Path)) == this;
+    }
+
+    private static FileStamp? Written(FileInfo file)
     {
         try
         {
-            FileInfo file = new(Path);
-            return file.Exists ? [Written(file)] : [];
+            if (!file.Exists)
+            {
+                return null;
+            }
+
+            // The link names the vault, but the file it opens can change independently.
+            var target = (file.Attributes & FileAttributes.ReparsePoint) != 0 ? file.ResolveLinkTarget(returnFinalTarget: true) as FileInfo : null;
+            var opened = target ?? file;
+            var mode = OperatingSystem.IsWindows() ? 0 : opened.UnixFileMode;
+            return new(file.FullName, opened.Length, opened.LastWriteTimeUtc, opened.CreationTimeUtc, mode, target?.FullName);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return [];
+            return null;
         }
     }
-
-    private static (string Path, string Written) Written(FileInfo file) =>
-        (file.FullName, string.Create(CultureInfo.InvariantCulture, $"{file.Name} {file.Length} {file.LastWriteTimeUtc.Ticks}"));
 
     /// <summary>The vault's key a rules file is named by, or null for another file.</summary>
     private static string? VaultOf(string name) =>
@@ -300,11 +331,13 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <summary>What a rules file says and the seal it carries.</summary>
     /// <param name="path">The file.</param>
     /// <param name="read">What it says, when it could be read.</param>
+    /// <param name="unopened">Whether a later read could find rules even if the file itself stays unchanged.</param>
     /// <param name="problem">Why not, otherwise empty.</param>
     /// <returns>False when it holds what keypaste cannot read.</returns>
-    internal static bool TryReadFile(string path, [NotNullWhen(true)] out RulesFileRead? read, out string problem)
+    internal static bool TryReadFile(string path, [NotNullWhen(true)] out RulesFileRead? read, out bool unopened, out string problem)
     {
         byte[] bytes;
+        unopened = false;
 
         try
         {
@@ -320,37 +353,35 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             read = null;
+            unopened = true;
             problem = $"{path} could not be read: {ex.Message}";
             return false;
         }
 
+        return TryReadBytes(path, bytes, out read, out problem);
+    }
+
+    private static bool TryReadBytes(string path, byte[] bytes, [NotNullWhen(true)] out RulesFileRead? read, out string problem)
+    {
         if (!Toml.TryDecode(bytes, _limits, out var text, out var error)
             || !Toml.TryParse(text, _limits, out var document, out error)
-            || !TryParse(document, out var rules, out var seal, out var covered, out var earlier, out error))
+            || !TryParse(document, out var rules, out var seal, out var covered, out var format, out var earlier, out error))
         {
             read = null;
             problem = $"{path}: {error}";
             return false;
         }
 
-        read = new RulesFileRead(rules, seal, Present: true) { Covered = covered, Earlier = earlier };
+        read = new RulesFileRead(rules, seal, Present: true)
+        {
+            Covered = covered,
+            Format = format,
+            Earlier = earlier,
+            // An empty file also parses as the first form. Only a seal identifies it as one an earlier keypaste left.
+            Original = format < CurrentFormat && (seal is not null || format == AgentRulesUpgrade.SecondFormat) ? new EarlierFile(path, format, bytes) : null,
+        };
         problem = string.Empty;
         return true;
-    }
-
-    /// <summary>Whether a file can be opened and read now, whatever it says.</summary>
-    /// <param name="path">The file.</param>
-    internal static bool CanOpen(string path)
-    {
-        try
-        {
-            _ = ReadBounded(path);
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
     }
 
     /// <summary>A file's bytes, no further than one past the most a rules file may hold, or null when there is none; another program can put anything there, however large, or a pipe.</summary>
@@ -361,18 +392,20 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         {
             using var stream = Open(path);
 
-            if (stream is null)
+            if (stream is not null)
             {
-                return null;
+                var bytes = new byte[(int)Math.Min(stream.Length, _limits.Bytes + 1)];
+                return bytes[..stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false)];
             }
-
-            var bytes = new byte[(int)Math.Min(stream.Length, _limits.Bytes + 1)];
-            return bytes[..stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false)];
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
-            return null;
+            // The link itself may still be in place while its target is unavailable.
         }
+
+        return System.IO.Path.Exists(path) && new FileInfo(path).LinkTarget is not null
+            ? throw new IOException("the file this link points to cannot be opened")
+            : null;
     }
 
     private static FileStream? Open(string path)
@@ -389,23 +422,56 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
     /// <summary>This home's identity, or null when there is none yet or it is not one keypaste wrote.</summary>
     /// <returns>The identity.</returns>
-    public string? HomeId()
+    public string? HomeId() => TryReadHomeId(out var id, out _, out _) ? id : null;
+
+    /// <summary>Only an identity whose bytes could be read can be known to be damaged.</summary>
+    internal bool TryReadHomeId(out string? id, out bool damaged, out string problem)
     {
+        id = null;
+        damaged = false;
+        problem = string.Empty;
         try
         {
-            return ReadHomeId();
+            if (ReadBounded(HomeIdPath) is not { } bytes)
+            {
+                return true;
+            }
+
+            using var input = new MemoryStream(bytes);
+            using var reader = new StreamReader(input, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            var text = reader.ReadToEnd().Trim();
+            if (bytes.Length > _limits.Bytes || !IsHomeId(text))
+            {
+                damaged = true;
+                problem = $"{HomeIdPath} does not hold a keypaste home identity";
+                return false;
+            }
+
+            id = text;
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return null;
+            problem = $"{HomeIdPath} could not be read: {ex.Message}. Please try again or fix that file first";
+            return false;
         }
     }
 
-    private string? ReadHomeId()
+    /// <summary>A damaged identity can be restored while a repair is underway, even by a program that knows nothing of the lock.</summary>
+    internal bool CanReplaceHomeId(out string problem)
     {
-        var id = File.ReadAllText(HomeIdPath).Trim();
-        return id.Length == 32 && id.All(char.IsAsciiHexDigitLower) ? id : null;
+        if (!TryReadHomeId(out var id, out var damaged, out problem) && !damaged)
+        {
+            return false;
+        }
+
+        problem = id is null ? string.Empty : "the home identity changed during the repair. Please try again";
+        return id is null;
     }
+
+    internal static bool IsHomeId(string id) => id.Length == 32 && id.All(char.IsAsciiHexDigitLower);
+
+    internal static string NewHomeId() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
 
     /// <summary>This home's identity, made at random and written beside the file when there is none.</summary>
     /// <param name="id">The identity, when there is one.</param>
@@ -413,35 +479,36 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <returns>Whether there is one.</returns>
     public bool TryEnsureHomeId([NotNullWhen(true)] out string? id, out string problem)
     {
-        id = HomeId();
-        problem = string.Empty;
-
-        if (id is not null)
+        if (!TryReadHomeId(out id, out _, out problem) || id is not null)
         {
-            return true;
+            return id is not null;
         }
 
         // Owners of several vaults can start at once in a new home, and every rule is sealed over the one identity they share.
         using var held = Hold(HomeIdPath, _lockWait, out problem);
 
-        if (held is null)
+        if (held is null || !TryReadHomeId(out id, out _, out problem) || id is not null)
+        {
+            return id is not null;
+        }
+
+        var made = NewHomeId();
+        if (!TryWriteHomeId(made, out problem))
         {
             return false;
         }
 
+        id = made;
+        return true;
+    }
+
+    /// <summary>The caller holds the home's lock until its new identity is in place.</summary>
+    internal bool TryWriteHomeId(string made, out string problem)
+    {
         try
         {
-            // One that is there and cannot be read now is not made again, which would end every rule sealed over it.
-            id = File.Exists(HomeIdPath) ? ReadHomeId() : null;
-
-            if (id is not null)
-            {
-                return true;
-            }
-
-            var made = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
             HomeFiles.Replace(HomeIdPath, Encoding.UTF8.GetBytes(made + "\n"));
-            id = made;
+            problem = string.Empty;
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -459,8 +526,10 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     {
         ArgumentNullException.ThrowIfNull(rules);
 
-        return Render(new TomlWriter(_limits), rules).ToString();
+        return Canonical(rules, CurrentFormat);
     }
+
+    private static string Canonical(AgentRules rules, int format) => Render(new TomlWriter(_limits), rules, format).ToString();
 
     /// <summary>Writes the rules in place of what the file holds, in one rename.</summary>
     /// <param name="rules">The rules.</param>
@@ -468,14 +537,32 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <param name="problem">Why it was not written, otherwise empty.</param>
     /// <returns>Whether the file holds them.</returns>
     /// <remarks>A file that cannot be read now is left as it is, so a hand edit part-way through is not lost.</remarks>
-    public bool TryWrite(AgentRules rules, string? seal, out string problem) => TryWrite(Path, rules, seal, out problem);
+    public bool TryWrite(AgentRules rules, RulesSeal? seal, out string problem)
+    {
+        using var staged = Stage(Path, rules, _ => seal, startsOver: false, out _, out problem);
+        return staged is not null && TryCommit(staged, Path, out problem);
+    }
 
-    /// <summary>Writes the next rules beside the file, leaving the file as it is.</summary>
-    /// <param name="rules">The rules.</param>
-    /// <param name="seal">Their seal.</param>
-    /// <param name="problem">Why they were not written, otherwise empty.</param>
-    /// <returns>Whether they are there, whole.</returns>
-    internal bool TryWriteNext(AgentRules rules, string seal, out string problem) => TryWrite(NextPath, rules, seal, out problem);
+    /// <summary>A repair of the home's identity leaves the old .next in place until the vault has counted the new one.</summary>
+    internal AtomicFile? StageNext(AgentRules rules, Func<string, RulesSeal> seal, bool startsOver, out RulesFileRead? written, out string problem) =>
+        Stage(NextPath, rules, seal, startsOver, out written, out problem);
+
+    internal bool TryCommitNext(AtomicFile staged, out string problem) => TryCommit(staged, NextPath, out problem);
+
+    private static bool TryCommit(AtomicFile staged, string path, out string problem)
+    {
+        try
+        {
+            staged.Commit();
+            problem = string.Empty;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            problem = $"{path} could not be written: {ex.Message}";
+            return false;
+        }
+    }
 
     /// <summary>Puts the next rules in the file's place, in one rename.</summary>
     /// <param name="problem">Why not, otherwise empty.</param>
@@ -508,67 +595,101 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         }
     }
 
-    /// <summary>Moves the file aside, whatever it holds, for rules that start over. The caller holds the lock.</summary>
-    /// <param name="aside">Where it is kept, or null when there was no file.</param>
-    /// <param name="problem">Why it could not be, otherwise empty.</param>
-    /// <returns>Whether nothing is left at the file's own path.</returns>
-    internal bool TrySetAside(out string? aside, out string problem)
+    /// <summary>Keeps a copy before a fresh start. Until the last rename, other paths still depend on the original.</summary>
+    internal bool TryKeep(string source, out string problem)
     {
-        aside = null;
         problem = string.Empty;
-
-        if (!System.IO.Path.Exists(Path))
+        if (Directory.Exists(source))
         {
-            return true;
-        }
-
-        if (Directory.Exists(Path))
-        {
-            problem = $"{Path} is a folder, where this vault's agent rules file goes; move it somewhere else, then try again";
+            problem = $"{source} is a folder, where a file goes. Move it somewhere else, then try again";
             return false;
         }
 
         try
         {
-            var kept = System.IO.Path.Combine(AsideDirectory, string.Create(CultureInfo.InvariantCulture, $"{AsideName}-{TimeProvider.System.GetUtcNow():yyyyMMdd'T'HHmmssfff}.toml"));
-            HomeFiles.MoveWithoutReplacing(Path, kept);
-            aside = kept;
+            byte[]? bytes;
+            try
+            {
+                bytes = ReadBounded(source);
+                if (bytes is null)
+                {
+                    return true;
+                }
+            }
+            catch (IOException ex) when (!OperatingSystem.IsWindows() && source == Path && ex.Message == UnixFileFacts.NotRegular)
+            {
+                bytes = null;
+            }
+
+            var name = source == HomeIdPath ? "agents.id" : source == NextPath ? $"{AsideName}.next.toml" : $"{AsideName}.toml";
+            Keep(source, System.IO.Path.Combine(AsideDirectory, name), bytes, original: false);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            problem = $"{Path} could not be kept in {AsideDirectory}: {ex.Message}";
+            problem = $"{source} could not be kept in {AsideDirectory}: {ex.Message}. Please try again or fix that file first";
             return false;
         }
     }
 
-    /// <summary>Puts a file set aside back, when the rules did not start over after all.</summary>
-    /// <param name="aside">Where it is kept.</param>
-    internal void PutBack(string aside)
+    /// <summary>Each earlier format keeps its first original permanently, and the last few distinct ones beside it.</summary>
+    private void Keep(string source, string path, byte[]? bytes, bool original)
     {
-        try
+        HomeFiles.CreateFolder(AsideDirectory);
+        if (original)
         {
-            HomeFiles.MoveWithoutReplacing(aside, Path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // It stays where it is kept, and the vault goes on saying its rules are missing.
-        }
-    }
+            if (ReadBounded(path) is not { } first)
+            {
+                using var staged = HomeFiles.Stage(path, bytes);
+                staged.CommitWithoutReplacing();
+                return;
+            }
 
-    /// <summary>Drops all but the last few files this vault's rules were set aside in.</summary>
-    internal void DropOldest()
-    {
+            if (first.AsSpan().SequenceEqual(bytes))
+            {
+                return;
+            }
+        }
+
+        var stem = System.IO.Path.GetFileNameWithoutExtension(path);
+        var extension = System.IO.Path.GetExtension(path);
+        var previous = Directory.EnumerateFiles(AsideDirectory, $"{stem}-*{extension}")
+            .Where(file => DateTime.TryParseExact(System.IO.Path.GetFileNameWithoutExtension(file).AsSpan(stem.Length + 1), "yyyyMMdd'T'HHmmssfff", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            .OrderDescending(StringComparer.Ordinal).ToList();
+        if (original && previous.Any(kept => ReadBounded(kept).AsSpan().SequenceEqual(bytes)))
+        {
+            return;
+        }
+
+        var now = TimeProvider.System.GetUtcNow();
+        string destination;
+        do
+        {
+            destination = System.IO.Path.Combine(AsideDirectory, string.Create(CultureInfo.InvariantCulture, $"{stem}-{now:yyyyMMdd'T'HHmmssfff}{extension}"));
+            now = now.AddMilliseconds(1);
+        }
+        while (System.IO.Path.Exists(destination));
+
+        if (bytes is null || bytes.Length > _limits.Bytes)
+        {
+            HomeFiles.KeepLink(source, destination);
+        }
+        else
+        {
+            using var staged = HomeFiles.Stage(destination, bytes);
+            staged.CommitWithoutReplacing();
+        }
+
         try
         {
-            foreach (var file in Directory.EnumerateFiles(AsideDirectory, $"{AsideName}-*.toml").OrderDescending(StringComparer.Ordinal).Skip(_keptAside).ToList())
+            foreach (var file in previous.Skip(_keptAside - 1))
             {
                 HomeFiles.Delete(file);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // One kept longer than it had to be is dropped the next time.
+            // A copy kept longer than needed can go next time.
         }
     }
 
@@ -580,81 +701,147 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <summary>The key of the vault a rules file of the home is named by, or null for a file named by none.</summary>
     internal static string? KeyOf(string path) => VaultOf(System.IO.Path.GetFileName(path));
 
-    /// <summary>Copies the file as it is, one an earlier keypaste wrote, to the folder of kept files under a name <see cref="DropOldest"/> leaves alone. The caller holds the lock.</summary>
-    /// <param name="problem">Why it could not be, otherwise empty.</param>
-    /// <returns>Whether the copy is there.</returns>
-    internal bool TryKeepEarlier(out string problem)
+    /// <summary>A file as an earlier keypaste left it, before its settings are taken into this form.</summary>
+    internal sealed record EarlierFile(string Path, int Format, byte[] Bytes);
+
+    /// <summary>Keeps the originals, even when a move or a fresh start comes first.</summary>
+    /// <param name="files">The earlier files the new one takes the place of.</param>
+    /// <param name="problem">Why one could not be kept, otherwise empty.</param>
+    /// <returns>Whether all the copies are there.</returns>
+    internal bool TryKeepEarlier(IReadOnlyList<EarlierFile> files, out string problem)
     {
-        try
+        foreach (var file in files)
         {
-            HomeFiles.Replace(EarlierPath, ReadBounded(Path) ?? throw new FileNotFoundException(null, Path));
-            problem = string.Empty;
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            problem = $"{Path} could not be kept in {AsideDirectory}: {ex.Message}";
-            return false;
-        }
-    }
-
-    /// <summary>Where the file keypaste 1.0.2 or earlier wrote is kept.</summary>
-    internal string EarlierPath => System.IO.Path.Combine(AsideDirectory, $"{AsideName}.before-1.1.0.toml");
-
-    private string AsideName => System.IO.Path.GetFileNameWithoutExtension(Path);
-
-    private bool TryWrite(string path, AgentRules rules, string? seal, out string problem)
-    {
-        ArgumentNullException.ThrowIfNull(rules);
-
-        if (File.Exists(Path) && !TryReadFile(out _, out problem))
-        {
-            problem = $"{problem}; keypaste left it as it is";
-            return false;
-        }
-
-        if (rules.Agents.FirstOrDefault(agent => !CanWrite(agent.Name)) is { } unwritable)
-        {
-            problem = $"an agent's name cannot be written: {unwritable.Name}";
-            return false;
-        }
-
-        if (rules.Sentences.Count > AccessSentenceSections.Maximum)
-        {
-            problem = $"keypaste keeps at most {AccessSentenceSections.Maximum} settings about agents in one vault; remove one first";
-            return false;
-        }
-
-        var writer = new TomlWriter(_limits)
-            .Comment(" What every AI agent gets on this computer. keypaste writes this file and seals it with a key the vault holds;")
-            .Comment(" a change made anywhere else is ignored, and every value is asked about, until you start the rules over in keypaste.");
-        Render(writer, rules);
-
-        if (seal is not null)
-        {
-            writer.BlankLine().Table(SealTable).Text(_macKey, seal);
-        }
-
-        try
-        {
-            HomeFiles.Replace(path, Encoding.UTF8.GetBytes(writer.ToString()));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            problem = $"{path} could not be written: {ex.Message}";
-            return false;
+            var kept = EarlierPath(file.Format, KeyOf(file.Path));
+            try
+            {
+                Keep(file.Path, kept, file.Bytes, original: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                problem = $"{file.Path} could not be kept in {AsideDirectory}: {ex.Message}";
+                return false;
+            }
         }
 
         problem = string.Empty;
         return true;
     }
 
+    /// <summary>Where the file an earlier keypaste wrote is kept, named by the release that wrote the next form.</summary>
+    /// <param name="format">The form the file is in.</param>
+    /// <param name="key">The key of its path, or null for this vault's file.</param>
+    internal string EarlierPath(int format, string? key = null) =>
+        System.IO.Path.Combine(AsideDirectory, $"{key ?? AsideName}.before-{(format == AgentRulesUpgrade.FirstFormat ? "1.1.0" : "1.2.0")}.toml");
+
+    private string AsideName => System.IO.Path.GetFileNameWithoutExtension(Path);
+
+    private AtomicFile? Stage(string path, AgentRules rules, Func<string, RulesSeal?> seal, bool startsOver, out RulesFileRead? written, out string problem)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        written = null;
+
+        if (!startsOver && File.Exists(Path) && !TryReadFile(out _, out problem))
+        {
+            problem = $"{problem}; keypaste left it as it is";
+            return null;
+        }
+
+        if (rules.Agents.FirstOrDefault(agent => !CanWrite(agent.Name)) is { } unwritable)
+        {
+            problem = $"an agent's name cannot be written: {unwritable.Name}";
+            return null;
+        }
+
+        if (rules.Sentences.Count > AccessSentenceSections.Maximum)
+        {
+            problem = $"keypaste keeps at most {AccessSentenceSections.Maximum} settings about agents in one vault; remove one first";
+            return null;
+        }
+
+        var prepared = Prepare(path, rules, seal, out problem);
+        while (prepared is null && path == NextPath && rules.WithFewerObservations() is { } full)
+        {
+            rules = full;
+            prepared = Prepare(path, rules, seal, out problem);
+        }
+
+        if (prepared is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            HomeFiles.CreateFolder(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path))!);
+            written = prepared.Read;
+            return HomeFiles.Stage(path, prepared.Bytes);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            problem = $"{path} could not be written: {ex.Message}";
+            return null;
+        }
+    }
+
+    private sealed record Prepared(byte[] Bytes, RulesFileRead Read);
+
+    /// <summary>Checks the complete file under the reader's limits before the vault can count it.</summary>
+    private static Prepared? Prepare(string path, AgentRules rules, Func<string, RulesSeal?> seal, out string problem)
+    {
+        try
+        {
+            var header = new TomlWriter(_limits)
+                .Comment(" What every AI agent gets on this computer. keypaste writes this file and seals it with a key the vault holds;")
+                .Comment(" a change made anywhere else is ignored, and every value is asked about, until you start the rules over in keypaste.");
+            var covered = Canonical(rules);
+            var end = new TomlWriter(_limits);
+            if (seal(covered) is { } signed)
+            {
+                if (signed.Count is not { } count || count is 0 or ulong.MaxValue)
+                {
+                    problem = "a seal must include the vault's count of agent rule changes";
+                    return null;
+                }
+
+                // The vault counts beyond the range of a number in this file's TOML.
+                end.BlankLine().Table(SealTable).Text(_macKey, signed.Mac).Text(_countKey, count.ToString(CultureInfo.InvariantCulture));
+            }
+
+            var bytes = Encoding.UTF8.GetBytes($"{header}{covered}{end}");
+            if (bytes.Length > _limits.Bytes)
+            {
+                problem = string.Create(CultureInfo.InvariantCulture, $"these agent rules exceed the file's limit of {_limits.Bytes / 1024} KiB");
+                return null;
+            }
+
+            if (!TryReadBytes(path, bytes, out var read, out problem))
+            {
+                return null;
+            }
+
+            if (!string.Equals(covered, read.Covered, StringComparison.Ordinal))
+            {
+                problem = "these agent rules cannot be read back as written";
+                return null;
+            }
+
+            return new Prepared(bytes, read);
+        }
+        catch (ArgumentException failure)
+        {
+            problem = $"these agent rules could not be written: {failure.Message}";
+            return null;
+        }
+    }
+
     /// <summary>The rules' sections.</summary>
     /// <param name="writer">Where they go.</param>
     /// <param name="rules">The rules.</param>
-    private static TomlWriter Render(TomlWriter writer, AgentRules rules)
+    /// <param name="format">The form, an earlier one only for the text its seal covers.</param>
+    private static TomlWriter Render(TomlWriter writer, AgentRules rules, int format)
     {
-        writer.Table(_rulesTable).Number(_formatKey, CurrentFormat);
+        writer.Table(_rulesTable).Number(_formatKey, format);
 
         foreach (var agent in rules.Agents)
         {
@@ -663,6 +850,21 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             if (agent.Connection is { } connection)
             {
                 writer.Text(_connectionKey, connection);
+            }
+
+            if (agent.Maker is { } maker)
+            {
+                writer.Text(_makerKey, maker);
+            }
+
+            if (agent.Confirmed != AgentConfirmation.NotAsked)
+            {
+                writer.Text(_confirmedKey, agent.IsConfirmed ? _yes : _no);
+            }
+
+            if (agent.IsAnyProgram)
+            {
+                writer.Text(_anyProgramKey, _yes);
             }
         }
 
@@ -674,7 +876,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
             if (at == 0 && rules.RecordsFull)
             {
-                writer.Text(_fullKey, "yes");
+                writer.Text(_fullKey, _yes);
             }
 
             if (at < records.Count)
@@ -689,25 +891,28 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
     private static bool CanWrite(string value) => new TomlWriter(_limits).CanWrite(_nameKey, value);
 
-    private static bool TryParse(TomlDocument document, [NotNullWhen(true)] out AgentRules? rules, out string? seal, out string covered, out EarlierRules? earlier, out string error)
+    private static bool TryParse(TomlDocument document, [NotNullWhen(true)] out AgentRules? rules, out RulesSeal? seal, out string covered, out int format, out EarlierRules? earlier, out string error)
     {
         rules = null;
         covered = string.Empty;
+        format = CurrentFormat;
         earlier = null;
 
-        if (!TrySeal(document, out seal, out error) || !TryFormat(document, out var isEarlier, out error))
+        seal = null;
+        if (!TryFormat(document, out format, out error) || !TrySeal(document, format, out seal, out error))
         {
             return false;
         }
 
-        if (!isEarlier)
+        if (format != AgentRulesUpgrade.FirstFormat)
         {
-            if (!TryCurrent(document, out rules, out error))
+            if (!TryVersioned(document, format, out rules, out error))
             {
                 return false;
             }
 
-            covered = Canonical(rules);
+            covered = Canonical(rules, format);
+            rules = format == AgentRulesUpgrade.SecondFormat ? AgentRulesUpgrade.FromSecond(rules) : rules;
             return true;
         }
 
@@ -726,7 +931,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         return true;
     }
 
-    private static bool TrySeal(TomlDocument document, out string? seal, out string error)
+    private static bool TrySeal(TomlDocument document, int format, out RulesSeal? seal, out string error)
     {
         seal = null;
         error = string.Empty;
@@ -739,30 +944,41 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
                 return false;
             }
 
-            if (table.Pairs is not [{ Key: _macKey, Value: { Kind: TomlValueKind.Text, Text: var mac } }])
+            if (format != CurrentFormat && table.Pairs is [{ Key: _macKey, Value: { Kind: TomlValueKind.Text, Text: var earlier } }])
             {
-                error = $"{At(table.Line)}: [[{SealTable}]] holds one mac";
+                seal = new RulesSeal(earlier, null);
+            }
+            else if (format == CurrentFormat && table.Pairs.Count == 2
+                && table.TryGet(_macKey, out var mac) && mac.Value.Kind == TomlValueKind.Text
+                && table.TryGet(_countKey, out var number) && number.Value.Kind == TomlValueKind.Text
+                && ulong.TryParse(number.Value.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var count)
+                && count is > 0 and < ulong.MaxValue && number.Value.Text == count.ToString(CultureInfo.InvariantCulture))
+            {
+                seal = new RulesSeal(mac.Value.Text, count);
+            }
+            else
+            {
+                var fields = format == CurrentFormat ? "a mac and a count" : "one mac";
+                error = $"{At(table.Line)}: [[{SealTable}]] holds {fields}";
                 return false;
             }
-
-            seal = mac;
         }
 
         return true;
     }
 
-    /// <summary>Whether an earlier keypaste wrote the file; false with a reason for a version this one doesn't read.</summary>
-    private static bool TryFormat(TomlDocument document, out bool isEarlier, out string error)
+    /// <summary>The form the file is in; false with a reason for one this keypaste doesn't read.</summary>
+    private static bool TryFormat(TomlDocument document, out int format, out string error)
     {
-        isEarlier = true;
+        format = AgentRulesUpgrade.FirstFormat;
         error = string.Empty;
 
         foreach (var pair in document.Tables.Where(table => table.Name == _rulesTable).SelectMany(table => table.Pairs).Where(pair => pair.Key == _formatKey))
         {
-            isEarlier = false;
+            format = pair.Value.Number;
             error = pair.Value switch
             {
-                { Kind: TomlValueKind.Number, Number: CurrentFormat } => string.Empty,
+                { Kind: TomlValueKind.Number, Number: CurrentFormat or AgentRulesUpgrade.SecondFormat } => string.Empty,
                 { Kind: TomlValueKind.Number, Number: > CurrentFormat } => $"{At(pair.Line)}: a newer keypaste wrote this file; update keypaste to read it",
                 { Kind: TomlValueKind.Number, Number: > 0 } => $"{At(pair.Line)}: a test version of keypaste wrote these rules, and no released version reads them",
                 _ => $"{At(pair.Line)}: {_formatKey} is a whole number",
@@ -777,7 +993,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         return true;
     }
 
-    private static bool TryCurrent(TomlDocument document, [NotNullWhen(true)] out AgentRules? rules, out string error)
+    private static bool TryVersioned(TomlDocument document, int format, [NotNullWhen(true)] out AgentRules? rules, out string error)
     {
         rules = null;
         List<KnownAgent> agents = [];
@@ -806,7 +1022,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
                     break;
                 case _agentTable:
-                    if (!TryAgent(table, out var agent, out error))
+                    if (!TryAgent(table, format, out var agent, out error))
                     {
                         return false;
                     }
@@ -864,7 +1080,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         {
             switch (pair.Key, pair.Value.Kind)
             {
-                case (_fullKey, TomlValueKind.Text) when pair.Value.Text == "yes":
+                case (_fullKey, TomlValueKind.Text) when pair.Value.Text == _yes:
                     full = true;
                     continue;
                 case (_recordsKey, TomlValueKind.Array):
@@ -890,7 +1106,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         return true;
     }
 
-    private static bool TryAgent(TomlTable table, [NotNullWhen(true)] out KnownAgent? agent, out string error)
+    private static bool TryAgent(TomlTable table, int format, [NotNullWhen(true)] out KnownAgent? agent, out string error)
     {
         agent = null;
 
@@ -899,14 +1115,31 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             return false;
         }
 
-        if (table.Pairs.FirstOrDefault(pair => pair.Key != _nameKey && (pair.Key != _connectionKey || pair.Value.Kind != TomlValueKind.Text)) is { } other)
+        if (table.Pairs.FirstOrDefault(pair => pair.Key != _nameKey && !IsRead(pair)) is { } other)
         {
             error = $"{At(other.Line)}: {other.Key} is not a key keypaste reads in [[{_agentTable}]]";
             return false;
         }
 
-        agent = new KnownAgent(name) { Connection = table.TryGet(_connectionKey, out var connection) ? connection.Value.Text : null };
+        agent = new KnownAgent(name)
+        {
+            Connection = TextOf(_connectionKey),
+            Maker = TextOf(_makerKey),
+            Confirmed = TextOf(_confirmedKey) switch { _yes => AgentConfirmation.Yes, _no => AgentConfirmation.No, _ => AgentConfirmation.NotAsked },
+            IsAnyProgram = TextOf(_anyProgramKey) is not null,
+        };
         return true;
+
+        string? TextOf(string key) => table.TryGet(key, out var pair) ? pair.Value.Text : null;
+
+        bool IsRead(TomlPair pair) => pair.Value.Kind == TomlValueKind.Text && pair.Key switch
+        {
+            _connectionKey => true,
+            _makerKey => format == CurrentFormat && pair.Value.Text.Length > 0,
+            _confirmedKey => format == CurrentFormat && pair.Value.Text is _yes or _no,
+            _anyProgramKey => format == CurrentFormat && pair.Value.Text == _yes,
+            _ => false,
+        };
     }
 
     /// <summary>The agent an <c>[[agent]]</c> section names, in every form of the file.</summary>

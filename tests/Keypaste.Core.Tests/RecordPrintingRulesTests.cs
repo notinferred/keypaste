@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Keypaste.Core.Browser;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -25,7 +26,8 @@ public sealed class RecordPrintingRulesTests
     private static readonly HashSet<string> _others = new(StringComparer.Ordinal) { "ListItem", "SearchTerm", "SmartCondition", "UpdateFeed" };
 
     [Fact]
-    public void No_record_prints_a_value() => Assert.Equal(string.Empty, string.Join(", ", Printing(typeof(Vault).Assembly.GetTypes())));
+    public void No_record_prints_a_value() =>
+        Assert.Equal(string.Empty, string.Join(", ", Printing([.. typeof(Vault).Assembly.GetTypes(), .. typeof(EntryName).Assembly.GetTypes(), .. typeof(CredentialRequest).Assembly.GetTypes()])));
 
     [Fact]
     public void An_item_a_page_may_match_prints_only_its_path() => Assert.Equal("web/Bank", new BrowserItem(new EntryName("web", "Bank"), "a-user", "https://bank.example", null).ToString());

@@ -1,9 +1,8 @@
 using System.Text;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Online;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Editing;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -47,6 +46,22 @@ public sealed class ApproverEditProtocolTests
         "From Sam",
         new SharePayload("github", [new ShareField("password", _sentinel, FieldType.Secret), new ShareField("username", "octo", FieldType.Text)], new DateTimeOffset(2026, 9, 24, 14, 40, 0, TimeSpan.Zero)),
         "sam@acme.dev");
+
+    [Fact]
+    public void Every_concrete_terminal_edit_reaches_its_validator()
+    {
+        var handled = new HashSet<Type>();
+        foreach (var word in ApproverWire.EditWords)
+        {
+            // The round-trip case carries an old protection flag that a new field may no longer set.
+            var edit = word == "set-fields" ? new SetFields(_name, [new FieldWrite("KEY", _sentinel)]) : Edit(word);
+            Assert.True(TerminalEdits.TryValidate(edit, out var reason), $"{word}: {reason}");
+            handled.Add(edit.GetType());
+        }
+
+        var edits = typeof(TerminalEdit).Assembly.GetTypes().Where(type => !type.IsAbstract && type.IsAssignableTo(typeof(TerminalEdit)));
+        Assert.Empty(edits.Except(handled).Select(type => type.Name));
+    }
 
     [Fact]
     public void A_link_the_holder_made_goes_back_whole_and_never_prints()

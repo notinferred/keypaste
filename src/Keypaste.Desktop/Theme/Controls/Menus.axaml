@@ -223,10 +223,11 @@
         <Border Classes="sign no" IsVisible="{ReflectionBinding IsNo}" />
       </StackPanel>
     </DataTemplate>
-    <!-- A line of a setting's menu: a choice with its answer's sign and a count at its end, a heading, or the rule of a line that says "-". -->
+    <!-- A line of a setting's menu: a choice with its answer's sign and a count at its end, why one is off, a heading, or the rule of a line that says "-". -->
     <ControlTheme x:Key="SettingChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource ChoiceCommandItem}" x:DataType="presentation:IMenuChoice">
       <Setter Property="IsEnabled" Value="{ReflectionBinding IsChoice}" />
-      <Setter Property="Focusable" Value="{ReflectionBinding IsChoice}" />
+      <Setter Property="Focusable" Value="{ReflectionBinding IsRow}" />
+      <Setter Property="Tag" Value="{ReflectionBinding Line}" />
       <Setter Property="HeaderTemplate">
         <DataTemplate x:DataType="x:String">
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource KpMenuRowGap}">
@@ -241,6 +242,9 @@
           </Grid>
         </DataTemplate>
       </Setter>
+      <Style Selector="^[Tag=why]">
+        <Setter Property="Template" Value="{StaticResource MenuWhy}" />
+      </Style>
       <!-- These rows have no shortcut, so a count reaches the row's end. -->
       <Style Selector="^ /template/ TextBlock#PART_InputGestureText">
         <Setter Property="IsVisible" Value="False" />

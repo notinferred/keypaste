@@ -4,12 +4,12 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Editing;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Ownership;
 
 /// <summary>
-/// Checks an agent's change against the item's rules before prompting. The needs-update tag never needs a prompt.
+/// Checks an agent's change against the item's rules before prompting. The needs-update tag needs a prompt only from a program no yes counts for, one without a name too.
 /// </summary>
 /// <remarks>
 /// Ordered as <see cref="SessionSaver"/> is: the item is resolved and checked before anyone is asked, only where the agent's
@@ -46,7 +46,7 @@ public sealed class SessionItemChanger
 
     /// <summary>Decides one request: resolves and checks the item, asks the person unless the change is unasked, then records the change and saves it.</summary>
     /// <param name="request">The request, already admitted to <paramref name="lifetime"/>.</param>
-    /// <param name="connectionId">The connection it came on, which an unlabelled agent waits its turn as.</param>
+    /// <param name="asker">Who asks.</param>
     /// <param name="lifetime">The unlock it was asked under.</param>
     /// <param name="decider">Says what the agent may do, read again each time.</param>
     /// <param name="record">Writes the line of a change about to be saved, answering whether it was written.</param>
@@ -56,7 +56,7 @@ public sealed class SessionItemChanger
     /// <returns>Whether it was made, with the item it named once resolved, and whether its line is already written.</returns>
     internal async ValueTask<Decided> DecideAsync(
         ItemChangeRequest request,
-        string connectionId,
+        AskingAgent asker,
         SessionLifetime lifetime,
         ApproverHandler decider,
         Func<Decided, bool> record,
@@ -67,6 +67,14 @@ public sealed class SessionItemChanger
         if (ItemChangeRules.Check(request, out var change) is { } problem)
         {
             return Refused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
+        }
+
+        // Before the vault is read, since the answer to whether it is still the person's tool is kept in it.
+        var unread = await decider.AccessAsync(asker, request.Exposure, cancellationToken).ConfigureAwait(false);
+
+        if (unread.Access is not { } access)
+        {
+            return !lifetime.IsLive || waiting.IsCancellationRequested ? Withdrawn(lifetime, null, null) : Refused(unread.Refusal!.Method, unread.Refusal.Reason);
         }
 
         if (_unlockedFor(lifetime) is not { } vault)
@@ -87,11 +95,6 @@ public sealed class SessionItemChanger
                 return Refused(AuditMethod.VaultChanged, "the vault holds a change that is not saved yet");
             case VaultSaveStatus.Unreadable:
                 return Refused(AuditMethod.Failed, "the vault's file could not be read to compare");
-        }
-
-        if (!decider.TryAccess(request.ClientLabel, request.Exposure, out var access, out var unread))
-        {
-            return Refused(unread.Method, unread.Reason);
         }
 
         var source = new VaultCredentialSource(() => vault, _clock);
@@ -132,7 +135,7 @@ public sealed class SessionItemChanger
 
         try
         {
-            check = ItemChanges.Check(vault, name, change, request.ClientLabel, zone);
+            check = ItemChanges.Check(vault, name, change, access.KnownAs, zone);
         }
         catch (VaultException failed)
         {
@@ -146,20 +149,21 @@ public sealed class SessionItemChanger
             return Refused(AuditMethod.InvalidRequest, check.Refusal ?? "no item answers to that name", where);
         }
 
-        var what = change.Kind switch { ItemChangeKind.MoveToTrash => AskedFor.Trash, ItemChangeKind.Delete => AskedFor.DeleteForever, ItemChangeKind.MarkExpired => AskedFor.Expire, _ => AskedFor.MarkForUpdate };
+        var what = change.Kind switch { ItemChangeKind.MoveToTrash => AskedFor.Trash, ItemChangeKind.Delete => AskedFor.DeleteForever, ItemChangeKind.MarkExpired => AskedFor.Expire, ItemChangeKind.ClearNeedsUpdate => AskedFor.ClearForUpdate, _ => AskedFor.MarkForUpdate };
         var decided = decider.DecideItem(access, what, name with { Uuid = item.Uuid });
 
         if (decided.Rule == AccessRule.Block)
         {
-            return Refused(AuditMethod.Blocked, ApproverHandler.Blocked(decided), where, item.Uuid) with { By = AuditDecider.Of(decided) };
+            return Refused(AuditMethod.Blocked, ApproverHandler.Blocked(decided), where, item.Uuid) with { By = AuditDeciders.Of(decided) };
         }
 
         string says;
         Decided made;
+        var asks = change.Asks || !access.HasItsYeses;
 
         var client = ConnectedClient.Named(request.ClientLabel, request.ClientName);
 
-        if (change.Asks)
+        if (asks)
         {
             says = $"{ItemChangeRules.Says(change, EntryName.Shown(item))} for {client}";
             var keys = decider.KeysOf(access, item, SaveRequestRules.Password, new RuledType(FieldType.Secret), isNotSecret: false);
@@ -173,12 +177,12 @@ public sealed class SessionItemChanger
             else if (decided.Rule == AccessRule.Allow)
             {
                 says += ", unasked";
-                made = new Decided(new ItemChangeReply(AuditDecision.Granted, AuditMethod.Allowed, $"done without asking: the person {SettingWords.Decided(decided)}") { Item = where }, where, item.Uuid) { By = AuditDecider.Of(decided) };
+                made = new Decided(new ItemChangeReply(AuditDecision.Granted, AuditMethod.Allowed, $"done without asking: the person {SettingWords.Decided(decided)}") { Item = where }, where, item.Uuid) { By = AuditDeciders.Of(decided) };
             }
             else
             {
                 string[] cooldownKeys = [$"change\0{EntryHandle.For(item)}"];
-                var said = await _gate.AskAsync(cooldownKeys, question, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
+                var said = await _gate.AskAsync(cooldownKeys, question, cancellationToken, asker.Key).ConfigureAwait(false);
 
                 if (!lifetime.IsLive || waiting.IsCancellationRequested)
                 {
@@ -188,7 +192,7 @@ public sealed class SessionItemChanger
                 if (said.Allows)
                 {
                     // From the start again, by the rules and the vault as they are now.
-                    return await DecideAsync(request, connectionId, lifetime, decider, record, waiting, cancellationToken, new PersonsYes(question, said)).ConfigureAwait(false);
+                    return await DecideAsync(request, asker, lifetime, decider, record, waiting, cancellationToken, new PersonsYes(question, said)).ConfigureAwait(false);
                 }
 
                 var why = said.Answer switch
@@ -221,10 +225,9 @@ public sealed class SessionItemChanger
             }
 
             var shown = EntryName.Shown(item);
-            var tag = change.Kind == ItemChangeKind.MarkNeedsUpdate ? "Tag" : "Untag";
 
-            says = $"{tag} {shown} {ItemChangeRules.NeedsUpdateTag} for {client}, unasked";
-            made = new Decided(new ItemChangeReply(AuditDecision.Granted, AuditMethod.Allowed, $"an agent may do this without asking: {tag} {shown} {ItemChangeRules.NeedsUpdateTag}") { Item = where }, where, item.Uuid);
+            says = $"{ItemChangeRules.Says(change, shown)} for {client}, unasked";
+            made = new Decided(new ItemChangeReply(AuditDecision.Granted, AuditMethod.Allowed, $"an agent may do this without asking: {ItemChangeRules.Says(change, shown)}") { Item = where }, where, item.Uuid);
         }
 
         Decided? done = null;
@@ -235,7 +238,7 @@ public sealed class SessionItemChanger
         }
         finally
         {
-            if (!change.Asks && done?.Recorded != true)
+            if (!asks && done?.Recorded != true)
             {
                 GiveBackTagTurn(EntryHandle.For(item));
             }
@@ -252,9 +255,9 @@ public sealed class SessionItemChanger
             var written = LoggedWrite.Run(
                 _write,
                 lifetime,
-                open => (late = ItemChanges.Apply(open, change, request.ClientLabel, check, _clock.GetUtcNow(), zone)) is null,
+                open => (late = ItemChanges.Apply(open, change, access.KnownAs, check, _clock.GetUtcNow(), zone)) is null,
                 () => record(made));
-            var allowed = made.By is null && change.Asks ? "a person allowed the change" : "the change was checked";
+            var allowed = made.By is null && asks ? "a person allowed the change" : "the change was checked";
 
             if (written.Late)
             {
@@ -326,7 +329,7 @@ public sealed class SessionItemChanger
         return (minute < local ? minute.AddMinutes(1) : minute).ToString("HH:mm", CultureInfo.InvariantCulture);
     }
 
-    private static Decided Withdrawn(SessionLifetime lifetime, string where, string? item) =>
+    private static Decided Withdrawn(SessionLifetime lifetime, string? where, string? item) =>
         lifetime.IsLive
             ? Refused(AuditMethod.VaultChanged, $"{lifetime.WithdrawnBecause} before this was changed", where, item)
             : Refused(AuditMethod.VaultLocked, Agents.AgentSave.LockedFirst.Reason, where, item);

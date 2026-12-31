@@ -204,7 +204,7 @@ public sealed class AssistiveTechnologyTests
         WindowInput.Drain();
 
         var line = Assert.Single(said);
-        Assert.StartsWith("Claude Code: Show Claude Code this value? ", line, StringComparison.Ordinal);
+        Assert.StartsWith("Claude Code: Any program can use this name. Show Claude Code this value? ", line, StringComparison.Ordinal);
         Assert.EndsWith("After 45 seconds it waits in the list.", line, StringComparison.Ordinal);
         window.Close();
     });

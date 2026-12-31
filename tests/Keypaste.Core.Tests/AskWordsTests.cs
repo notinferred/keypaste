@@ -31,6 +31,8 @@ public sealed class AskWordsTests
     [InlineData(AskedFor.Trash, "Move this item to Trash?", "KEY|in keypaste-services dev")]
     [InlineData(AskedFor.DeleteForever, "Delete this item forever?", "KEY in keypaste-services dev|You can’t get it back.")]
     [InlineData(AskedFor.Expire, "Mark KEY as expired?", "in keypaste-services dev")]
+    [InlineData(AskedFor.MarkForUpdate, "Mark KEY as needing an update?", "in keypaste-services dev")]
+    [InlineData(AskedFor.ClearForUpdate, "Mark KEY as not needing an update?", "in keypaste-services dev")]
     [InlineData(AskedFor.Pick, "Which one should it use?", "")]
     public void EachRequest_SaysWhatItIs(AskedFor asked, string question, string lines)
     {
@@ -283,7 +285,7 @@ public sealed class AskWordsTests
         RequestSubject[] fields = ["password", "username", "PAYMENTS_KEY", "API key", RequestSubject.OfAttachment("account.json"), RequestSubject.OfAttachment("the account of the newsletter.json")];
         AskedPlace?[] places = [null, _shop, new("shopfront", "production", "shopfront", "e4"), new("customer-notifications-gateway", "integration-testing", "far", "e5"), _dev];
         string[] folders = ["", "Work", "Clients of the agency, first half of the year"];
-        AskedFor[] all = [.. Enum.GetValues<AskedFor>().Where(each => each != AskedFor.MarkForUpdate)];
+        AskedFor[] all = [.. Enum.GetValues<AskedFor>()];
         Random random = new(11);
         var (closed, opened) = (0, 0);
 
@@ -294,7 +296,7 @@ public sealed class AskWordsTests
             var isMany = asked is AskedFor.Command or AskedFor.Read or AskedFor.Pick;
             var shared = places[random.Next(places.Length)];
             var count = asked == AskedFor.Pick ? random.Next(2, 4) : isMany ? random.Next(1, 5) : 1;
-            var changes = asked is AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire or AskedFor.Save or AskedFor.Add;
+            var changes = asked is AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire or AskedFor.MarkForUpdate or AskedFor.ClearForUpdate or AskedFor.Save or AskedFor.Add;
             List<AskedKey> keys = [];
 
             for (var index = 0; index < count; index++)
@@ -326,7 +328,7 @@ public sealed class AskWordsTests
 
             foreach (var key in keys)
             {
-                var isWhole = asked is AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire;
+                var isWhole = asked is AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire or AskedFor.MarkForUpdate or AskedFor.ClearForUpdate;
                 List<string> gives = [key.Title];
                 gives.AddRange(isWhole || (key.IsOnlySecret && !key.Field.IsAttachment) ? [] : [key.Field.Name]);
 
@@ -459,8 +461,7 @@ public sealed class AskWordsTests
     [MemberData(nameof(Hostile))]
     public void AName_StaysInsideKeypastesWords(string name)
     {
-        // A mark for an update is never put to a person.
-        foreach (var asked in Enum.GetValues<AskedFor>().Where(each => each != AskedFor.MarkForUpdate))
+        foreach (var asked in Enum.GetValues<AskedFor>())
         {
             var ask = new AgentAsk(Who.AllAgents, name, asked, [new AskedKey(name, name, "0a", "password", new RuledType(FieldType.Secret)) { Where = name }])
             {

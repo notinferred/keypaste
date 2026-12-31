@@ -21,6 +21,7 @@ public sealed class MacCodeSignatures : ICodeSignatures
     private const string _security = "/System/Library/Frameworks/Security.framework/Security";
     private const string _coreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
     private const int _unsigned = -67062;
+    private const int _requirementFailed = -67050;
     private const uint _signingInformation = 1 << 1;
     private const int _adHocFlag = 0x2;
     private const int _sInt32 = 3;
@@ -69,7 +70,8 @@ public sealed class MacCodeSignatures : ICodeSignatures
 
             if (SecCodeCopySigningInformation(code, _signingInformation, out information) != 0 || information == 0)
             {
-                return new(SignatureState.Valid, null);
+                // The code is validly signed but who signed it could not be read, which is less than is known, not a warning.
+                return new(SignatureState.Unknown, null);
             }
 
             var flags = CFDictionaryGetValue(information, symbols.Flags);
@@ -79,7 +81,19 @@ public sealed class MacCodeSignatures : ICodeSignatures
                 return new(SignatureState.AdHoc, null);
             }
 
-            return new(SignatureState.Valid, TextOf(CFDictionaryGetValue(information, symbols.Team)) is { } team && IsIssuedTo(code, team) ? team : null);
+            // A valid signature with no team identifier, or one whose certificate Apple did not issue to the team it names, is signed
+            // by someone other than that team; only a failure to tell which keeps nothing read.
+            if (TextOf(CFDictionaryGetValue(information, symbols.Team)) is not { } team)
+            {
+                return new(SignatureState.Valid, null);
+            }
+
+            return IssuedTo(code, team) switch
+            {
+                Issuance.Issued => new(SignatureState.Valid, team),
+                Issuance.NotIssued => new(SignatureState.Valid, null),
+                _ => new(SignatureState.Unknown, null),
+            };
         }
         finally
         {
@@ -124,13 +138,26 @@ public sealed class MacCodeSignatures : ICodeSignatures
         }
     }
 
-    /// <summary>Whether the running code meets the requirement that its signer's certificate comes from Apple and names <paramref name="team"/>.</summary>
-    internal static bool IsIssuedTo(nint code, string team)
+    /// <summary>Whether a team's claim was proven, disproven, or could not be evaluated.</summary>
+    private enum Issuance
     {
-        // The ID goes into the requirement's own language, so nothing but an ID may.
+        /// <summary>The requirement could not be built or checked, so nothing is known.</summary>
+        Unreadable = 0,
+
+        /// <summary>Apple issued the signer's certificate to the team it names.</summary>
+        Issued = 1,
+
+        /// <summary>The certificate is not one Apple issued to that team.</summary>
+        NotIssued = 2,
+    }
+
+    /// <summary>Whether the running code's signer's certificate comes from Apple and names <paramref name="team"/>, or whether that could not be told apart from a failure to check.</summary>
+    private static Issuance IssuedTo(nint code, string team)
+    {
+        // The ID goes into the requirement's own language, so a team that is not one cannot be issued that ID.
         if (team.Length == 0 || !team.All(char.IsAsciiLetterOrDigit))
         {
-            return false;
+            return Issuance.NotIssued;
         }
 
         nint text = 0;
@@ -139,7 +166,19 @@ public sealed class MacCodeSignatures : ICodeSignatures
         try
         {
             text = CFStringCreateWithCString(0, System.Text.Encoding.UTF8.GetBytes($"anchor apple generic and certificate leaf[subject.OU] = \"{team}\"\0"), _utf8);
-            return text != 0 && SecRequirementCreateWithString(text, 0, out requirement) == 0 && SecCodeCheckValidity(code, 0, requirement) == 0;
+
+            if (text == 0 || SecRequirementCreateWithString(text, 0, out requirement) != 0)
+            {
+                return Issuance.Unreadable;
+            }
+
+            // The requirement failing is a clean no; any other error means the claim could not be checked.
+            return SecCodeCheckValidity(code, 0, requirement) switch
+            {
+                0 => Issuance.Issued,
+                _requirementFailed => Issuance.NotIssued,
+                _ => Issuance.Unreadable,
+            };
         }
         finally
         {

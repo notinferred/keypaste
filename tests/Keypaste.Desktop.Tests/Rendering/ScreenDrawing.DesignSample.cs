@@ -4,12 +4,10 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Keypaste.Core;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
@@ -22,6 +20,8 @@ using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Shell;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -1243,7 +1243,7 @@ internal static partial class ScreenDrawing
             var name = new EntryName(entry.GroupPath, entry.Title) { Uuid = entry.Uuid };
 
             if (read.Vault.Fields(name)?.FirstOrDefault(field => CredentialFields.IsAgentCustom(field.Name)
-                && FieldTypes.Of(FieldTypes.ShownAs(field, entry.Kind)).DefaultRule == AccessRule.Ask
+                && FieldTypes.Of(FieldDisplay.ShownAs(field, entry.Kind)).DefaultRule == AccessRule.Ask
                 && !read.Vault.IsFieldEmpty(name, field.Name)) is { } held)
             {
                 return held.Name;

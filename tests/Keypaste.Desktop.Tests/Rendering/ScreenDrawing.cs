@@ -16,13 +16,13 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Removal;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Core.Updates;
@@ -61,6 +61,7 @@ using Keypaste.Desktop.Views.Settings;
 using Keypaste.Desktop.Views.Sheets;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -1169,9 +1170,9 @@ internal static partial class ScreenDrawing
         }
 
         var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
-        await using var claude = await AgentAsync(serving, demo.Path, new Core.Ipc.AttachClient("claude", "2.0", "claude-code"));
+        await using var claude = await AgentAsync(serving, demo.Path, new Messages.Ipc.AttachClient("claude", "2.0", "claude-code"));
         // zed is a bridge set up by hand under a name no AI tool found here uses, so it is an agent row of its own.
-        await using var zed = await AgentAsync(serving, demo.Path, new Core.Ipc.AttachClient("zed", "0.160", "zed"));
+        await using var zed = await AgentAsync(serving, demo.Path, new Messages.Ipc.AttachClient("zed", "0.160", "zed"));
         await AskAsync(claude, serving, demo.Path, "claude-code", ItemPath(_apiHome), "DATABASE_URL");
         await AskAsync(claude, serving, demo.Path, "claude-code", ItemPath(_apiHome), "STRIPE_SECRET_KEY");
         clock.Advance(TimeSpan.FromMinutes(18));
@@ -1302,17 +1303,17 @@ internal static partial class ScreenDrawing
     private static Task WaitUntilAsync(Func<bool> condition) =>
         Eventually.HoldsAsync(condition, TimeSpan.FromSeconds(10), "the condition never held");
 
-    private static async Task<Core.Ipc.ApproverClient> AgentAsync(AuthorityStatus.Serving serving, string vault, Core.Ipc.AttachClient identity)
+    private static async Task<Messages.Ipc.ApproverClient> AgentAsync(AuthorityStatus.Serving serving, string vault, Messages.Ipc.AttachClient identity)
     {
-        var client = await Core.Ipc.ApproverClient.TryConnectAsync(serving.Endpoint, TimeSpan.FromSeconds(10), CancellationToken.None);
+        var client = await Messages.Ipc.ApproverClient.TryConnectAsync(serving.Endpoint, TimeSpan.FromSeconds(10), CancellationToken.None);
         Assert.NotNull(client);
-        Assert.True((await client.AttachAsync(new Core.Ipc.AttachRequest(vault) { Client = identity }, CancellationToken.None))!.Attached);
+        Assert.True((await client.AttachAsync(new Messages.Ipc.AttachRequest(vault) { Client = identity }, CancellationToken.None))!.Attached);
         return client;
     }
 
     private static string ItemPath(EntryName item) => item.GroupPath + "/" + item.Title;
 
-    private static async Task AskAsync(Core.Ipc.ApproverClient client, AuthorityStatus.Serving serving, string vault, string label, string entry, string field)
+    private static async Task AskAsync(Messages.Ipc.ApproverClient client, AuthorityStatus.Serving serving, string vault, string label, string entry, string field)
     {
         var reply = await client.RequestAsync(
             new CredentialRequest
@@ -1784,7 +1785,7 @@ internal static partial class ScreenDrawing
         Save(generators.Window!, output, "13b-secrets-generator-20");
         shell.Generators.Shown!.Generator.Length = GeneratorViewModel.MaximumLength;
         Save(generators.Window!, output, "13b-secrets-generator-256");
-        shell.Generators.Shown.Generator.Length = PasswordGenerator.DefaultLength;
+        shell.Generators.Shown.Generator.Length = PasswordRecipe.DefaultLength;
         shell.Generators.Shown!.Generator.UseWords = true;
         Save(generators.Window!, output, "13c-secrets-generate-words");
         shell.Generators.Close();

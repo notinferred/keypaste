@@ -125,7 +125,7 @@ public sealed class SavedSiteIcons
                 return;
             }
 
-            foreach (var file in folder.EnumerateFiles().Where(file => !HomeContents.IsLink(file) && VaultIdentity.IsKey(StagedFor(file.Name) ?? file.Name)).ToList())
+            foreach (var file in folder.EnumerateFiles().Where(file => !HomeContents.IsLink(file) && VaultKeys.IsValid(StagedFor(file.Name) ?? file.Name)).ToList())
             {
                 DeleteFile(file.FullName);
             }

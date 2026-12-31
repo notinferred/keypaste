@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
@@ -203,6 +204,28 @@ public sealed class TerminalReadRecordTests : IDisposable
         _harness.AssertExit(exit, Run(command));
 
         Assert.False(File.Exists(LogPath));
+    }
+
+    /// <summary>The clipboard can fail after the vault closed. Both lines still belong to the same vault.</summary>
+    [Fact]
+    public void A_failed_copy_keeps_the_id_the_command_read_at_unlock()
+    {
+        _harness.Environment[KeypasteHome.EnvironmentVariable] = _harness.Directory;
+        var identity = VaultIdentity.Of(Home, _harness.VaultPath);
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            TestRules.Keep(vault, rules => rules with { Sentences = LinkedAccess.Read(vault, identity, rules.Sentences).Sentences });
+        }
+
+        Assert.True(AgentRulesFile.For(Home, identity).TryRead(out var kept, out var problem), problem);
+        var id = Assert.Single(kept.Sentences.Vaults).Id;
+        _harness.Clipboard.SetStatus = Clipboard.ClipboardStatus.NoDisplay;
+        _harness.AssertExit(ExitCode.InternalError, Run("get work/GitHub"));
+
+        AssertSaidToHaveFailed();
+        var lines = Lines();
+        Assert.Equal([id, id], lines.Select(line => line.VaultId));
+        Assert.Equal("failed", Assert.Single(FailedGivings.Fold(lines)).Method);
     }
 
     /// <summary>A copy or a file that fails may have taken some of the value, so the log says that, once, and never that nothing was given.</summary>

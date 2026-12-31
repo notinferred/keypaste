@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text.Json.Nodes;
-using Keypaste.Core.Home;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Core.Ownership;
 
@@ -13,7 +13,7 @@ namespace Keypaste.Core.Ownership;
 internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider clock)
 {
     // Reserved from approver names and within a launch endpoint's limit on macOS.
-    private const string _prefix = VaultIdentity.LockedAppPrefix + "r-";
+    private const string _prefix = ApproverEndpoint.LockedAppPrefix + "r-";
     private static readonly SearchValues<char> _hex = SearchValues.Create("0123456789abcdef");
     private static readonly TimeSpan _lineBound = TimeSpan.FromSeconds(1);
 

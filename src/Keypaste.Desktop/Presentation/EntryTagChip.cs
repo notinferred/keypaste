@@ -1,5 +1,3 @@
-using Keypaste.Core;
-
 namespace Keypaste.Desktop.Presentation;
 
 /// <summary>One of an entry's own tags, as a chip the item pane draws and Edit can remove.</summary>

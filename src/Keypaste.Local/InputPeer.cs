@@ -25,6 +25,10 @@ public sealed record InputPeer(int Pid, long Started, MacAuditToken? Token)
     /// <returns>The program, or null when the input is no pipe or socket, its other end is closed, or the system does not say.</returns>
     public static InputPeer? OfThisProcess() => OperatingSystem.IsWindows() ? _onWindows.Value : Read();
 
+    /// <summary>On macOS, the single program the system says holds the other end of the process <paramref name="pid"/>'s standard input; null off macOS, or when none, several, or any doubt.</summary>
+    /// <remarks>So the app can read who holds a bridge's input itself rather than take the bridge's word for it.</remarks>
+    public static InputPeer? HolderOfInput(int pid) => OperatingSystem.IsMacOS() ? MacPeers.InputHolderOfProcess(pid) : null;
+
     private static InputPeer? Read()
     {
         try
@@ -56,7 +60,7 @@ public sealed record InputPeer(int Pid, long Started, MacAuditToken? Token)
     private static int? LinuxPid()
     {
         var length = (uint)Marshal.SizeOf<PeerCredentials>();
-        return getsockopt(0, _solSocket, _soPeerCredentials, out var credentials, ref length) == 0 && credentials.Pid > 0 ? credentials.Pid : null;
+        return getsockopt(0, _solSocket, _soPeerCredentials, out var credentials, ref length) == 0 && credentials.Pid > 0 ? credentials.Pid : LinuxPeers.OfPipe();
     }
 
     [StructLayout(LayoutKind.Sequential)]

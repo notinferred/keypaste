@@ -4,7 +4,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
-using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Controls;

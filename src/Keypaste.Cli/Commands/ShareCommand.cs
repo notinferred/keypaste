@@ -9,8 +9,8 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Online;
-using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Cli.Commands;
 

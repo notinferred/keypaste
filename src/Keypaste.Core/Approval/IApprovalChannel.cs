@@ -29,6 +29,14 @@ public interface IApprovalChannel
     /// <remarks>Nothing is picked or typed for them, and an allow that lacks what was asked for is a no.</remarks>
     ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken);
 
+    /// <summary>Asks a human whether an agent connected by its name alone is still their tool, and waits for their answer.</summary>
+    /// <param name="question">What to show. Render it as inert text.</param>
+    /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
+    /// <returns>What the human said; a window closed without an answer said nothing, which is neither a yes nor a no.</returns>
+    /// <remarks>A channel that cannot show this has asked nobody: the agent stays unconfirmed, and its request is refused.</remarks>
+    ValueTask<ToolAnswer> AskAsync(ToolQuestion question, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(ToolAnswer.Unanswered);
+
     /// <summary>Asks a human to allow a terminal's edit to the vault, and waits for their answer.</summary>
     /// <param name="prompt">What to show. Already sanitized; render it as inert text.</param>
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>

@@ -3,12 +3,13 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Recent;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Desktop.Session;
 
@@ -28,6 +29,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     private readonly Action<Action> _post;
     private readonly ITimer _timer;
     private readonly List<AuditEntry> _lines = [];
+    private (string? Key, string? Id) _vault;
     private AuditPosition _position = AuditPosition.Start;
     private IReadOnlyList<McpToolFinding> _tools = [];
     private VaultContents _contents = VaultContents.None;
@@ -128,7 +130,18 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     }
 
     /// <inheritdoc/>
-    public ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change) => new(Save(AgentNames.Any, change, connects: false));
+    public ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change, AgentStanding? shown = null) => new(Save(AgentNames.Any, change, connects: false, shown));
+
+    /// <inheritdoc/>
+    public ValueTask<string?> LetAnyProgramAsync(string agent, bool isAny)
+    {
+        var reply = _authority.LetAnyProgram(agent, isAny);
+        Refresh();
+        return new(reply.Changed ? null : Sentence(reply.Reason));
+    }
+
+    /// <inheritdoc/>
+    public bool CanCheckMaker(string agent) => ToolMaker.CheckedHere(agent) is not null;
 
     /// <inheritdoc/>
     public ValueTask<string?> ConnectAsync(string agent, Func<LinkedAccess, AccessSentences?> change) => new(Save(agent, change, connects: true));
@@ -174,7 +187,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
 
     private void OnRulesChanged(object? sender, EventArgs e) => _post(Refresh);
 
-    private string? Save(string agent, Func<LinkedAccess, AccessSentences?> change, bool connects)
+    private string? Save(string agent, Func<LinkedAccess, AccessSentences?> change, bool connects, AgentStanding? shown = null)
     {
         string? refusal = null;
         var reply = _authority.ChangeRules(agent, rules =>
@@ -197,9 +210,17 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
                 return rules;
             }
 
+            // Read as it is saved, since a tool can start again after the page last looked.
+            if (shown is not null && _authority.StandingOf(shown.Agent)?.NextRun != shown.NextRun
+                && sentences.Access.Any(sentence => sentence.Answer == AccessRule.Allow && !linked.Sentences.Access.Any(kept => kept.Id == sentence.Id)))
+            {
+                refusal = Strings.NotChangedToolStartedAgain;
+                return rules;
+            }
+
             // Written together, so it is never connected without what was chosen for it.
             var changed = rules with { Sentences = sentences };
-            return connects ? changed.Connecting(agent) : changed;
+            return connects ? changed.ConnectingTool(agent, ToolMaker.CheckedHere(agent)?.Token) : changed;
         });
 
         Refresh();
@@ -217,11 +238,11 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     private bool Read()
     {
         // Taken once, since a lock can land between any two steps below.
-        var identity = _authority.Session.Identity;
+        var unlock = _authority.Session.CurrentUnlock;
         var isRead = _authority.TryRules(out var held, out var ignored);
         var rules = isRead ? held! : AgentRules.Defaults;
 
-        if (identity is null || Linked(rules.Sentences, identity) is not { } linked)
+        if (unlock is not { Identity: var identity, Lifetime: var lifetime } || Linked(rules.Sentences, identity) is not { } linked)
         {
             return false;
         }
@@ -235,15 +256,17 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
             : null;
         Moved = isRead && ignored == SealedAgentRules.MayBeCopyText ? MovedHere() : null;
 
-        ReadLines(identity.Key);
+        var vaultId = lifetime.RulesWrite.KeptAccessId(identity.Key);
+        ReadLines(identity.Key, vaultId);
         _contents = _authority.Session.Read(VaultContents.Read, VaultContents.None);
         _current = linked;
         Agents =
         [
-            .. McpClientCards.Build(_authority.Clients, _lines, identity.Key, rules, _tools, _clock.GetUtcNow())
+            .. McpClientCards.Build(_authority.Clients, _lines, identity.Key, rules, _tools, _clock.GetUtcNow(), vaultId)
                 .Where(card => rules.Agents.Any(known => string.Equals(known.Name, card.Label, StringComparison.Ordinal)))
                 .Select(ConnectedAgent.From)
                 .OfType<ConnectedAgent>()
+                .Select(agent => agent with { Standing = _authority.StandingOf(agent.Name) })
                 .OrderBy(agent => agent.Title, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(agent => agent.Name, StringComparer.Ordinal),
         ];
@@ -253,7 +276,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
         IReadOnlyList<object> shown =
         [
             .. linked.Sentences.Access, .. linked.Sentences.Seen, .. linked.Sentences.Suggestions, .. linked.Sentences.Together, .. linked.MayBe,
-            RulesProblem, Refusal ?? (object)string.Empty, Moved ?? (object)string.Empty, .. Agents, .. NotConnectedHere, .. _contents.Places, _contents.Items.Count, _contents.Folders.Count, _contents.KeysNotSecret, _position.Line,
+            RulesProblem, Refusal ?? (object)string.Empty, Moved ?? (object)string.Empty, .. Agents, .. NotConnectedHere, .. _contents.Places, _contents.Items.Count, _contents.Folders.Count, _contents.KeysNotSecret, _vault, _position.Line,
         ];
         (var before, _shown) = (_shown, shown);
         return !before.SequenceEqual(shown);
@@ -297,8 +320,16 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
         && string.Equals(launch.Label, finding.Tool.Id, StringComparison.Ordinal)
         && McpVaultReach.Of(launch.Arguments, ChosenVault.Read(_authority.Session.Home)).Includes(_authority.Session.VaultPath);
 
-    private void ReadLines(string key)
+    private void ReadLines(string key, string? id)
     {
+        // Confirming a move can bring back lines we passed over at the first read.
+        if (_vault != (key, id))
+        {
+            _vault = (key, id);
+            _lines.Clear();
+            _position = AuditPosition.Start;
+        }
+
         if (!AuditReader.TryReadFrom(_auditPath, _position, out var added, out var next, out _, out _))
         {
             return;
@@ -312,7 +343,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
 
         var now = _clock.GetUtcNow();
         _position = next;
-        _lines.AddRange(added.Where(line => string.Equals(line.Vault, key, StringComparison.Ordinal)));
+        _lines.AddRange(added.Where(line => line.BelongsTo(key, id)));
         _lines.RemoveAll(line => line.At is not { } at || now - at > McpClientCards.SeenWindow);
     }
 

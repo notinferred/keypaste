@@ -176,7 +176,7 @@ public static class DatabaseEngines
 
     /// <summary>The fields a Database item's address is written from, as a request names them; its username is no field a request writes. DATABASE_URL is one, since a first one is the address.</summary>
     internal static IReadOnlySet<string> ConnectionFields { get; } =
-        new HashSet<string>(StringComparer.Ordinal) { EngineField, IndexedEntry.HostField, PortField, DatabaseField, SslModeField, KindFieldNames.Options, UrlField, Requests.SaveRequestRules.Password };
+        new HashSet<string>(StringComparer.Ordinal) { EngineField, IndexedEntry.HostField, PortField, DatabaseField, SslModeField, KindFieldNames.Options, UrlField, Editing.SaveRequestRules.Password };
 
     /// <summary>MongoDB's option for the database that holds its users.</summary>
     public const string AuthSource = "authSource";

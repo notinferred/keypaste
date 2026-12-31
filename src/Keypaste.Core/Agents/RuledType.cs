@@ -1,18 +1,5 @@
 namespace Keypaste.Core.Agents;
 
-/// <summary>How an agent's request is answered.</summary>
-public enum AccessRule
-{
-    /// <summary>A person is asked each time, Deny or Allow once.</summary>
-    Ask = 0,
-
-    /// <summary>Released without asking, and logged.</summary>
-    Allow = 1,
-
-    /// <summary>Refused without asking.</summary>
-    Block = 2,
-}
-
 /// <summary>What a rule names: a field type, or a one-time code's setup key, which a rule decides apart from its current code.</summary>
 /// <param name="Type">The type.</param>
 /// <param name="SetupKey">Whether the rule is for a <see cref="FieldType.OneTimeCode"/> field's setup key itself.</param>

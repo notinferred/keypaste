@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
@@ -27,6 +26,8 @@ internal static class WaitingWords
             AskedFor.DeleteForever => [new("Delete "), Item(key.Title), .. Folder(key), new(" for good")],
             AskedFor.Trash => [new("Move "), Item(key.Title), .. Folder(key), new(" to Trash")],
             AskedFor.Expire => [new("Mark "), Item(key.Title), .. Folder(key), new(" as expired")],
+            AskedFor.MarkForUpdate => [new("Mark "), Item(key.Title), .. Folder(key), new(" as needing an update")],
+            AskedFor.ClearForUpdate => [new("Mark "), Item(key.Title), .. Folder(key), new(" as not needing an update")],
             _ => [new("A request")],
         },
         { For: AskedFor.Read } => [new($"Show {UseText.Count(ask.Keys.Count)} fields")],
@@ -72,7 +73,7 @@ internal static class WaitingWords
         AskedFor.Command => $"Runs when {agent} asks again",
         _ when agentAsksAgain => $"Given when {agent} asks again",
         AskedFor.Save => "Saved as soon as you allow it",
-        AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire => "Done as soon as you allow it",
+        AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire or AskedFor.MarkForUpdate or AskedFor.ClearForUpdate => "Done as soon as you allow it",
         _ => string.Empty,
     };
 

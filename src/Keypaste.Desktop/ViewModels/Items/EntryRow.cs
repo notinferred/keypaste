@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using Keypaste.Core;
 using Keypaste.Core.Activity;
-using Keypaste.Core.Web;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 

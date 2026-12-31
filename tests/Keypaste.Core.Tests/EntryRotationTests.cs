@@ -36,7 +36,7 @@ public sealed class EntryRotationTests : IDisposable
 
         var current = _vault.Find(_name)!;
         Assert.NotEqual(_old, current.Password);
-        Assert.Equal(PasswordGenerator.DefaultLength, current.Password.Length);
+        Assert.Equal(PasswordRecipe.DefaultLength, current.Password.Length);
         Assert.Equal("billing", current.Username);
         Assert.Contains(_vault.ReadHistory(_name)!, revision => revision.Fields.Password == _old);
     }

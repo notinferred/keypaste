@@ -40,9 +40,9 @@ public static class TagRules
             return false;
         }
 
-        if (!Internal.KeePassInterop.CanHold(tag))
+        if (!StoredText.CanHold(tag))
         {
-            error = $"a tag {Requests.SaveRequestRules.Unstorable}";
+            error = $"a tag {StoredText.Unstorable}";
             return false;
         }
 

@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Keypaste.Model</RootNamespace>
+    <AssemblyName>Keypaste.Model</AssemblyName>
+    <Description>Names, field types, decision codes and other facts shared by keypaste and its local messages.</Description>
+    <!-- A RID-specific publish reaches this project through ProjectReference, as it reaches Keypaste.Core. -->
+    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;osx-x64;win-x64;win-arm64;linux-musl-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      The word list a passphrase is drawn from, vendored verbatim. Provenance and licence:
+      third_party/eff-large-wordlist/UPSTREAM.md. Its SHA-256 is pinned in WordList.Digest and
+      checked against these bytes at first use, so the file ships with the assembly rather than
+      being read from disk - a published binary has no repository to compare against.
+
+      LogicalName is required, not decorative: the file lives outside this project directory, so
+      the name MSBuild would derive holds the `..` of the relative path.
+    -->
+    <EmbeddedResource Include="../../third_party/eff-large-wordlist/eff_large_wordlist.txt"
+                      LogicalName="Keypaste.Model.eff_large_wordlist.txt" />
+    <!--
+      Mozilla's Public Suffix List, its internationalised rules written as A-labels, from which browser fill takes a host's
+      registrable domain. Provenance and licence: third_party/publicsuffix/UPSTREAM.md.
+    -->
+    <EmbeddedResource Include="../../third_party/publicsuffix/public_suffix_list.dat"
+                      LogicalName="Keypaste.Model.public_suffix_list.dat" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="System.Security.Cryptography" />
+    <Using Include="System.Text" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Keypaste.Core" />
+    <InternalsVisibleTo Include="Keypaste.Messages" />
+    <InternalsVisibleTo Include="Keypaste.Core.Tests" />
+    <InternalsVisibleTo Include="Keypaste.Mcp.Tests" />
+    <InternalsVisibleTo Include="Keypaste.AppDriver" />
+  </ItemGroup>
+
+</Project>

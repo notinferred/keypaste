@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using Keypaste.Core;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Shell;

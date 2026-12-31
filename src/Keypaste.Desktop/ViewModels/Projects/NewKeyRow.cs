@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 

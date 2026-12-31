@@ -290,7 +290,7 @@ public sealed class SecretHygieneTests
         // The positive half, in whichever unit was asked for.
         if (words)
         {
-            Assert.Equal(6, value.Split(PasswordGenerator.DefaultSeparator).Length);
+            Assert.Equal(6, value.Split(PassphraseRecipe.DefaultSeparator).Length);
         }
         else
         {

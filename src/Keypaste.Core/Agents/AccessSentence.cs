@@ -280,6 +280,12 @@ public sealed record AccessSentence(string Id, Who Who, AccessActions Actions, A
     /// <summary>For a yes given while picking one of several items that share a name, each name and its items (<see cref="PickOf"/>) it goes on settling.</summary>
     public IReadOnlyList<string> Picks { get; init; } = [];
 
+    /// <summary>
+    /// For a yes to all agents, the agent whose run it ends with, as the person was told when they gave it, whoever is connected by then; null
+    /// for one that outlasts it. The file says so, and <see cref="AgentRuns"/> alone knows the run.
+    /// </summary>
+    public string? EndsWithRunOf { get; init; }
+
     /// <summary>A name as an agent asked for it with every item answering to it and the one picked, so a pick ends when one is added, renamed or removed, and settles one item however much the yes covers.</summary>
     /// <param name="name">The name as the request gave it.</param>
     /// <param name="items">The UUIDs of the items answering to it, as hex.</param>
@@ -310,7 +316,7 @@ public sealed record SuggestSentence(string Id, Who Who, SuggestWhen When);
 /// <summary>How many values one agent, or all of them, may ask for in one request.</summary>
 /// <param name="Id">Its ID.</param>
 /// <param name="Who">Who it is for.</param>
-/// <param name="Most">How many, from one to <see cref="Requests.SetRequestRules.MaximumFields"/>.</param>
+/// <param name="Most">How many, from one to <see cref="Messages.Requests.SetRequestRules.MaximumFields"/>.</param>
 public sealed record TogetherSentence(string Id, Who Who, int Most);
 
 /// <summary>One stage of a project a key is used in.</summary>

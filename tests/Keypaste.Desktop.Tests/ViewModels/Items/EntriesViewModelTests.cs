@@ -113,7 +113,7 @@ public sealed class EntriesViewModelTests : IDisposable
         var written = reopened.Find("database");
 
         Assert.NotNull(written);
-        Assert.Equal(PasswordGenerator.DefaultLength, written.Password.Length);
+        Assert.Equal(PasswordRecipe.DefaultLength, written.Password.Length);
     }
 
     [Fact]

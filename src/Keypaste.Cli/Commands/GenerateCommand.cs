@@ -33,9 +33,9 @@ internal static class GenerateCommand
                     + "bundled with keypaste. --words gives {1} to {2} words from the {3} of {4:N0}, about {5:F1} bits each. "
                     + "it goes to stdout and is not stored; to keep one, use `keypaste set <item> --generate` with the same "
                     + "flags.",
-                PasswordGenerator.DefaultLength,
-                PasswordGenerator.MinimumWords,
-                PasswordGenerator.MaximumWords,
+                PasswordRecipe.DefaultLength,
+                PassphraseRecipe.MinimumWords,
+                PassphraseRecipe.MaximumWords,
                 WordList.Provenance,
                 WordList.Count,
                 WordList.BitsPerWord),

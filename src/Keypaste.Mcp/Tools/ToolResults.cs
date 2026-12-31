@@ -3,10 +3,9 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Launch;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 using ModelContextProtocol.Protocol;
 
 namespace Keypaste.Mcp.Tools;
@@ -120,6 +119,10 @@ internal static class ToolResults
                 run.LeftOut.ToList().ForEach(writer.WriteStringValue);
                 writer.WriteEndArray();
                 writer.WriteString("why", ToolText.LeftOut);
+            }
+            else if (run.LeavesOut)
+            {
+                writer.WriteString("left_out", ToolText.LeavesOut);
             }
 
             if (run.Expired.Count > 0)

@@ -5,12 +5,9 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
@@ -25,6 +22,8 @@ using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -748,7 +747,7 @@ public sealed class ClosingTheMainWindowTests
         var endpoint = Assert.IsType<AuthorityStatus.Serving>(authority.Status).Endpoint;
         var client = await ApproverClient.TryConnectAsync(endpoint, _wait, Token);
         Assert.NotNull(client);
-        Assert.True((await client.AttachAsync(new AttachRequest(vault), Token))!.Attached);
+        Assert.True((await client.AttachAsync(new AttachRequest(vault) { Client = new AttachClient("claude-code", null, "f21") }, Token))!.Attached);
         return client;
     }
 

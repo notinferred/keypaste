@@ -1,6 +1,6 @@
-using Keypaste.Core.Requests;
 using Keypaste.Mcp;
 using Keypaste.Mcp.Tests;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.PoolStarver;
 

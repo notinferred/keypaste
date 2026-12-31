@@ -78,6 +78,18 @@ public sealed class McpClientCardsTests
         Assert.DoesNotContain(card.Sessions, session => session.Folder?.Contains('\u202E', StringComparison.Ordinal) == true);
     }
 
+    /// <summary>Each session says who made its own program, so a warning is told with the folder it is about.</summary>
+    [Fact]
+    public void Each_live_session_says_its_maker()
+    {
+        AgentMaker signed = new(MakerCheck.Matches, "Anthropic");
+        AgentMaker other = new(MakerCheck.Differs, "Anthropic");
+        var card = Assert.Single(Agents([Connected("c1", "Claude Code", "claude-code") with { Maker = signed }, Connected("c2", "Claude Code", "claude-code") with { Maker = other }], []));
+
+        Assert.Equal([signed, other], card.Sessions.Select(session => session.Maker));
+        Assert.Equal(other, card.Maker);
+    }
+
     /// <summary>A folder keeps its separators, as a path reads.</summary>
     [Fact]
     public void A_sessions_folder_keeps_its_separators()
@@ -135,6 +147,28 @@ public sealed class McpClientCardsTests
         var card = Assert.Single(Agents([], [Line("cursor", "Cursor", 3, tool: tool)]));
 
         Assert.Equal(("cursor", _now.AddHours(-3)), (card.Key, card.LastSeen));
+    }
+
+    [Fact]
+    public void Cards_and_earlier_agents_agree_on_which_lines_belong_to_a_moved_vault()
+    {
+        AuditEntry[] lines =
+        [
+            Line("seen", "A", 4, vault: "old") with { VaultId = "kept", Exposure = ["**"] },
+            Line("seen", "A", 1) with { VaultId = "another", Exposure = ["env/**"] },
+            Line("other", "B", 1) with { VaultId = "another", Exposure = ["**"] },
+            Line("before", "C", 1, vault: "old") with { Exposure = ["**"] },
+            Line("here", "D", 5) with { Exposure = ["**"] },
+        ];
+
+        var cards = McpClientCards.Build([], lines, _vault, AgentRules.Defaults, [], _now, "kept");
+        Assert.Equal(["seen", "here", AgentNames.Any], cards.Select(card => card.Key));
+        Assert.Equal(_now.AddHours(-4), cards[0].LastSeen);
+        var earlier = EarlierAgents.In(lines, _vault, "kept");
+        Assert.Equal(["seen", "here"], earlier.Select(agent => agent.Name));
+        Assert.Equal(["**"], earlier[0].Patterns);
+        Assert.Equal("here", Assert.Single(Agents([], lines)).Key);
+        Assert.Equal("here", Assert.Single(EarlierAgents.In(lines, _vault)).Name);
     }
 
     [Fact]

@@ -1033,7 +1033,7 @@ internal sealed class AppCommands : IShellMenus
         () =>
         [
             .. shell.EnvironmentsOf(row).Select(environment => new AppCommand(
-                Core.EntryNameSanitizer.Sanitize(environment).Text,
+                Model.EntryNameSanitizer.Sanitize(environment).Text,
                 [],
                 () => Unmodal()?.Holds(row) == true,
                 () => Unmodal()?.OnProjectOf(row, project => _ = project.Copy.CopyAsync(environment)))),

@@ -1,10 +1,9 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -83,7 +82,7 @@ public sealed class RemovedAlwaysAllowAcrossMergeTests : IDisposable
         var rules = Rules(reopened);
         var reply = await RequestAsync(reopened, rules);
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal((AuditDecision.Denied, null), (reply.Decision, reply.Value));
         Assert.Equal(2, _channel.Asked);
     }
 
@@ -120,7 +119,7 @@ public sealed class RemovedAlwaysAllowAcrossMergeTests : IDisposable
         _clock.Advance(TimeSpan.FromHours(1));
     }
 
-    private SealedAgentRules Rules(Vault vault) => new(_file, () => vault, edit =>
+    private SealedAgentRules Rules(Vault vault) => new(_file, () => vault, new RulesWrite(), edit =>
     {
         edit(vault);
         vault.Save();

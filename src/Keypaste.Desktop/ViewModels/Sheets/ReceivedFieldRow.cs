@@ -1,5 +1,4 @@
 using Keypaste.Core;
-using Keypaste.Core.Online;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 

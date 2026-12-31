@@ -59,7 +59,8 @@ public sealed class WindowsCodeSignatures : ICodeSignatures
 
             return status switch
             {
-                0 => new(SignatureState.Valid, SignerOf(executable)),
+                // A valid signature always carries a signer, so one that could not be read is less than is known, not a warning.
+                0 => SignerOf(executable) is { } signer ? new(SignatureState.Valid, signer) : new CodeSignature(SignatureState.Unknown, null),
                 _noSignature => new(SignatureState.NotSigned, null),
                 _ => new(SignatureState.Invalid, null),
             };

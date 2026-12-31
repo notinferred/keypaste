@@ -34,12 +34,13 @@ public sealed class AgentRulesFileTests : IDisposable
             .Connecting("claude-code")
             .Connecting("cursor");
 
-        Assert.True(File.TryWrite(written, "0123abcd", out var problem), problem);
+        var seal = new RulesSeal("0123abcd", 4_294_967_296);
+        Assert.True(File.TryWrite(written, seal, out var problem), problem);
         Assert.True(File.TryReadFile(out var file, out problem), problem);
         var read = file.Rules;
 
         Assert.Equal(written, read);
-        Assert.Equal(("0123abcd", true), (file.Seal, file.Present));
+        Assert.Equal((seal, true), (file.Seal, file.Present));
         Assert.Equal(["claude-code", "cursor"], read.Agents.Select(agent => agent.Name));
         Assert.Equal(AccessRule.Allow, read.Answers(FieldType.Secret));
     }
@@ -74,10 +75,10 @@ public sealed class AgentRulesFileTests : IDisposable
     [InlineData("[[rules]]\npassword = \"sometimes\"\n", "line 2")]
     [InlineData("[[rules]]\npasskey = \"allow\"\n", "line 2")]
     [InlineData("[[rules]]\nhosts_and_references = \"allow\"\n", "line 2")]
-    [InlineData("[[rules]]\nformat = 2\nrun = \"on\"\n", "line 3")]
-    [InlineData("[[rules]]\nformat = 2\n\n[[agent]]\nname = \"a\"\nrun = \"on\"\n", "line 6")]
-    [InlineData("[[rules]]\nformat = 2\n\n[[rule]]\ntype = \"secret\"\nrule = \"allow\"\n", "line 4")]
-    [InlineData("[[rules]]\nformat = 2\n\n[[always]]\nagent = \"a\"\nitem = \"0123456789abcdef0123456789abcdef\"\nfield = \"password\"\nrule = \"block\"\n", "line 4")]
+    [InlineData("[[rules]]\nformat = 3\nrun = \"on\"\n", "line 3")]
+    [InlineData("[[rules]]\nformat = 3\n\n[[agent]]\nname = \"a\"\nrun = \"on\"\n", "line 6")]
+    [InlineData("[[rules]]\nformat = 3\n\n[[rule]]\ntype = \"secret\"\nrule = \"allow\"\n", "line 4")]
+    [InlineData("[[rules]]\nformat = 3\n\n[[always]]\nagent = \"a\"\nitem = \"0123456789abcdef0123456789abcdef\"\nfield = \"password\"\nrule = \"block\"\n", "line 4")]
     [InlineData("[[client]]\nlabel = \"claude-code\"\n", "line 1")]
     [InlineData("[[agent]]\nname = \"claude-code\"\nrun = 2\n", "line 3")]
     [InlineData("[[agent]]\nname = \"claude-code\"\nrun = \"maybe\"\n", "line 3")]
@@ -152,7 +153,7 @@ public sealed class AgentRulesFileTests : IDisposable
     [Fact]
     public void A_file_a_newer_keypaste_wrote_is_not_read()
     {
-        System.IO.File.WriteAllText(File.Path, "[[rules]]\nformat = 3\n");
+        System.IO.File.WriteAllText(File.Path, "[[rules]]\nformat = 4\n");
 
         Assert.False(File.TryRead(out _, out var problem));
         Assert.Contains("a newer keypaste wrote this file; update keypaste", problem, StringComparison.Ordinal);
@@ -168,6 +169,16 @@ public sealed class AgentRulesFileTests : IDisposable
         Assert.Equal(32, made.Length);
         Assert.Equal(made, again);
         Assert.Equal(made, File.HomeId());
+    }
+
+    /// <summary>A setting can be valid TOML and still be something the rules reader refuses.</summary>
+    [Fact]
+    public void A_setting_the_reader_refuses_is_not_written()
+    {
+        var rules = AgentRules.Defaults with { Agents = [new KnownAgent("cursor") { Maker = string.Empty }] };
+        Assert.False(File.TryWrite(rules, seal: null, out var problem));
+        Assert.Contains("maker", problem, StringComparison.Ordinal);
+        Assert.False(System.IO.File.Exists(File.Path));
     }
 
     [Fact]

@@ -2,7 +2,6 @@ using System.Reflection;
 using Keypaste.Core;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
@@ -10,6 +9,7 @@ using Keypaste.Core.Upgrades;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Messages.Ipc;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -55,7 +55,7 @@ public sealed class UnlockAfterPromptTests : IDisposable
         Assert.Equal((0, 0, false), (Volatile.Read(ref opened), landed, session.IsUnlocked));
         Assert.Empty(vaults.Unlocked);
         Assert.IsType<AuthorityStatus.Locked>(vaults.InView.Authority.Status);
-        Assert.False(ApproverEndpoint.MayListen(ApproverEndpoint.Resolve(null, null, Identity)!), "agents were served while the prompt waited");
+        Assert.False(ApproverEndpoint.MayListen(ApproverEndpoint.Resolve(null, null, Identity.Key)!), "agents were served while the prompt waited");
         Assert.Equal(UnlockWaitState.Waiting, await LockedAppEndpoint.StateAsync(Name, agent, Token));
 
         // The terminal is told the vault is locked, as before the unlock, and waits like the agent.

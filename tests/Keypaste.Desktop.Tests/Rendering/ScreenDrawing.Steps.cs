@@ -504,9 +504,9 @@ internal static partial class ScreenDrawing
 
         var client = Task.Run(async () =>
         {
-            var connected = await Keypaste.Core.Ipc.ApproverClient.TryConnectAsync(serving.Endpoint, TimeSpan.FromSeconds(10), CancellationToken.None).ConfigureAwait(false);
+            var connected = await Keypaste.Messages.Ipc.ApproverClient.TryConnectAsync(serving.Endpoint, TimeSpan.FromSeconds(10), CancellationToken.None).ConfigureAwait(false);
             Assert.NotNull(connected);
-            Assert.True((await connected.AttachAsync(new Core.Ipc.AttachRequest(drawing.VaultPath) { Client = new Core.Ipc.AttachClient("claude-code", "1", _drawnAgent) }, CancellationToken.None).ConfigureAwait(false))!.Attached);
+            Assert.True((await connected.AttachAsync(new Messages.Ipc.AttachRequest(drawing.VaultPath) { Client = new Messages.Ipc.AttachClient("claude-code", "1", _drawnAgent) }, CancellationToken.None).ConfigureAwait(false))!.Attached);
             return connected;
         }).GetAwaiter().GetResult();
         drawing.Ended.Add(() => client.DisposeAsync().AsTask().GetAwaiter().GetResult());

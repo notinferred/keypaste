@@ -33,21 +33,7 @@
       <TextBlock Classes="live" ctl:Announcer.Says="{Binding Announced}" />
       <StackPanel Classes="agent-card">
 
-        <Grid Classes="claim-head-row" ColumnDefinitions="*,Auto">
-          <DockPanel Name="Requester" Background="Transparent" ToolTip.Tip="{Binding RequesterExplained}" AutomationProperties.HelpText="{Binding RequesterExplained}">
-            <ctl:KpIcon Classes="agent-card-tool" Icon="bot" Mark="{Binding Mark}" />
-            <TextBlock Name="HeadText" Classes="claim-head"><Run Text="{Binding RequesterAgent}" /><Run Classes="claim-head-app" Text="{Binding HeadMaker}" /></TextBlock>
-          </DockPanel>
-          <StackPanel IsVisible="{Binding HasPlace}">
-            <TextBlock Name="Place" Classes="claim-place count" Text="{Binding Place}" />
-            <Button Name="Previous" Classes="claim-step" Command="{Binding PreviousCommand}" AutomationProperties.Name="Previous request">
-              <ctl:KpIcon Icon="chevron-left" />
-            </Button>
-            <Button Name="Next" Classes="claim-step" Command="{Binding NextCommand}" AutomationProperties.Name="Next request">
-              <ctl:KpIcon Icon="chevron-right" />
-            </Button>
-          </StackPanel>
-        </Grid>
+        <views:AgentCardHead />
 
         <TextBlock Name="Maker" Classes="agent-card-maker" Text="{Binding Maker}" IsVisible="{Binding IsNotItsMakers}" />
 
@@ -147,7 +133,7 @@
 
         <ScrollViewer Name="Details" Classes="agent-card-details" Classes.several="{Binding ReadsSeveral}" IsVisible="{Binding ShowsDetails}" Focusable="True" AutomationProperties.Name="Details">
           <ctl:BoxedTable Classes="may-table">
-            <ItemsControl ItemsSource="{Binding Words.Facts}">
+            <ItemsControl ItemsSource="{Binding Facts}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="core:AskFact">
                   <Border Classes="may-line">
@@ -193,6 +179,7 @@
           <Button Name="AllowOnce" Classes="answer primary" Content="{Binding OnceLabel}" Command="{Binding AllowOnceCommand}" />
           <Button Name="Always" Classes="answer" Content="Always allow" Command="{Binding ChooseCommand}" IsVisible="{Binding OffersChoosing}" />
         </UniformGrid>
+        <TextBlock Name="WhyNoAlways" Classes="agent-card-note under" Text="{Binding WhyNoAlways}" IsVisible="{Binding HasWhyNoAlways}" />
         <UniformGrid Classes="claim-answers agent-card-answers last" IsVisible="{Binding IsChoosing}">
           <Button Name="Back" Classes="answer" Content="Back" Command="{Binding BackCommand}" />
           <Button Name="Keep" Classes="answer primary" Content="Always allow" Command="{Binding KeepCommand}" />

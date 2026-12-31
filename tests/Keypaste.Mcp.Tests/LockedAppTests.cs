@@ -1,14 +1,14 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Mcp.Tools;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Xunit;
@@ -182,7 +182,7 @@ public sealed class LockedAppTests
         Assert.Equal([ToolText.AppLocked, ToolText.AppLocked, ToolText.AppLocked], results.Select(TextOf));
         Assert.Contains("Ask again", ToolText.AppLocked, StringComparison.Ordinal);
         // What a row says is capped as a title is, so a long program path is cut short.
-        Assert.Equal(["a value", Core.EntryNameSanitizer.SanitizeAskedForPerson("run " + Reporter.Path, WaitingToUnlock.LongestAsked).Text, "item names"], rows.Select(row => row.Asked));
+        Assert.Equal(["a value", Model.EntryNameSanitizer.SanitizeAskedForPerson("run " + Reporter.Path, WaitingToUnlock.LongestAsked).Text, "item names"], rows.Select(row => row.Asked));
         Assert.All(rows, row => Assert.Equal((UnlockWaitKind.Agent, McpHarness.ClientLabel), (row.Kind, row.Requester)));
 
         // Each wait was confirmed by the app, so the bridge should leave its own log empty.
@@ -1422,7 +1422,7 @@ public sealed class LockedAppTests
             }
         };
 
-        var receipts = VaultIdentity.LockedAppPrefix + "r-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(7));
+        var receipts = ApproverEndpoint.LockedAppPrefix + "r-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(7));
         var withdrawals = 0;
         string? firstState = null;
         JsonObject Answer(JsonObject request)

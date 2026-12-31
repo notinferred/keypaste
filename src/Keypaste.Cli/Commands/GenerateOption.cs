@@ -48,20 +48,20 @@ internal sealed class GenerateOption
 
     private GenerateOption(bool hidden)
     {
-        _length = Syntax.Value("--length", "N", $"that many characters, {PasswordGenerator.DefaultLength} by default");
+        _length = Syntax.Value("--length", "N", $"that many characters, {PasswordRecipe.DefaultLength} by default");
         _noUpper = Syntax.Flag("--no-upper", "no upper-case letters");
         _noLower = Syntax.Flag("--no-lower", "no lower-case letters");
         _noDigits = Syntax.Flag("--no-digits", "no digits");
         _noSymbols = Syntax.Flag("--no-symbols", "no symbols");
-        _symbols = Syntax.Value("--symbols", "SET", $"the symbols to use, {PasswordGenerator.Symbols} by default");
+        _symbols = Syntax.Value("--symbols", "SET", $"the symbols to use, {PasswordRecipe.Symbols} by default");
         _exclude = Syntax.Value("--exclude", "CHARS", "leave out these characters");
         _noLookalikes = Syntax.Flag("--no-lookalikes", "leave out characters that look alike");
         _minDigits = Syntax.Value("--min-digits", "N", "at least that many digits");
         _minSymbols = Syntax.Value("--min-symbols", "N", "at least that many symbols");
         _rules = Syntax.Value("--rules", "RULES", "meet a site's rules, written as its passwordrules");
         _site = Syntax.Value("--site", "DOMAIN", "meet the rules keypaste knows for that site");
-        _words = Syntax.Value("--words", "N", $"a passphrase of that many words instead, {PasswordGenerator.MinimumWords} to {PasswordGenerator.MaximumWords}");
-        _separator = Syntax.Value("--separator", "C", $"between the words, {PasswordGenerator.DefaultSeparator} by default");
+        _words = Syntax.Value("--words", "N", $"a passphrase of that many words instead, {PassphraseRecipe.MinimumWords} to {PassphraseRecipe.MaximumWords}");
+        _separator = Syntax.Value("--separator", "C", $"between the words, {PassphraseRecipe.DefaultSeparator} by default");
         _capitalize = Syntax.Flag("--capitalize", "start each word with a capital");
         _number = Syntax.Flag("--number", "add a digit to one word");
         Shaping =
@@ -204,7 +204,7 @@ internal sealed class GenerateOption
     {
         recipe = default;
 
-        if (!TryCount(line, _length, "--length needs a whole number of characters", PasswordGenerator.DefaultLength, out var length, out error)
+        if (!TryCount(line, _length, "--length needs a whole number of characters", PasswordRecipe.DefaultLength, out var length, out error)
             || !TryCount(line, _minDigits, "--min-digits needs a whole number", 0, out var minDigits, out error)
             || !TryCount(line, _minSymbols, "--min-symbols needs a whole number", 0, out var minSymbols, out error))
         {
@@ -307,7 +307,7 @@ internal sealed class GenerateOption
         var candidate = new PassphraseRecipe
         {
             WordCount = words,
-            Separator = separatorText?[0] ?? PasswordGenerator.DefaultSeparator,
+            Separator = separatorText?[0] ?? PassphraseRecipe.DefaultSeparator,
             Capitalize = line.GetValue(_capitalize),
             AddNumber = line.GetValue(_number),
         };

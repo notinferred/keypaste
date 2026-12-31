@@ -6,9 +6,8 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
-using Keypaste.Core.Web;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Ownership;
 
@@ -2311,8 +2310,8 @@ public sealed class SessionBrowsers : IBrowserRequests
 
     /// <summary>Refuses a username or password that <see cref="KeePassPlaceholders.StandsForAnotherValue"/> refuses, in the log's words and in the sentence the browser is given for its cause; null when none is.</summary>
     private BrowserSaveReply? RefusedText(BrowserPage page, BrowserAct act, params string[] texts) =>
-        !texts.All(Internal.KeePassInterop.CanHold)
-            ? RefuseWrite(page, act, AuditMethod.InvalidRequest, $"the username or password {SaveRequestRules.Unstorable}", null) with { Reason = BrowserSaveReply.NotStorable }
+        !texts.All(StoredText.CanHold)
+            ? RefuseWrite(page, act, AuditMethod.InvalidRequest, $"the username or password {StoredText.Unstorable}", null) with { Reason = BrowserSaveReply.NotStorable }
         : texts.Any(KeePassPlaceholders.StandsForAnotherValue)
             ? RefuseWrite(page, act, AuditMethod.InvalidRequest, "the username or password could be read as a link to another value or as a command", null) with { Reason = BrowserSaveReply.NotPlainText }
         : null;

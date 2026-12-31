@@ -1272,6 +1272,9 @@ internal static class UseText
     /// <summary>How many values an agent may ask for in one request: <c>One at a time</c>, <c>Up to 4</c>.</summary>
     internal static string ValuesAtOnce(int most) => Plural(most, Strings.OneAtATime, Strings.UpToValue);
 
+    /// <summary>Why a tool can't be let ask for more values at once yet, and what to do first.</summary>
+    internal static string UpToUntilAllowed(int most) => string.Format(CultureInfo.CurrentCulture, Strings.UpToValueUntilYouAllowSomething, Count(most));
+
     /// <summary>How many values a card is about, where not all of them are in view.</summary>
     internal static string ValuesAskedFor(int asked) => Plural(asked, Strings.ValueAskedForScroll, Strings.ValuesAskedForScroll);
 
@@ -1306,14 +1309,14 @@ internal static class UseText
 
     /// <summary>One thing a tool would get: <c>Use without asking: Development, until lock</c>.</summary>
     /// <param name="row">What it may do there.</param>
-    /// <param name="now">The time, whose offset is the person's.</param>
-    internal static string Gets(AccessRow row, DateTimeOffset now)
+    /// <param name="end">When it ends, or nothing where that says nothing.</param>
+    internal static string Gets(AccessRow row, string end)
     {
         // A page's first row for reading or a change is headed by what is done, and is about everything.
         var place = Word.Join(row is { IsGeneral: true, Kinds.Count: 0 } && row.Actions != AccessActions.Use ? SettingWords.Place(row.Place) : row.Name);
         var way = row.Answer == AccessRule.Allow ? Strings.ValueWithoutAskingForValue : Strings.ValueIfYouAllowItForValue;
         var words = string.Format(CultureInfo.CurrentCulture, way, row.Actions == AccessActions.Use ? Strings.UseKeys : SettingWords.Action(row.Actions), place);
-        return string.Join(", ", new[] { words, row.Except, row.EndWords(now) }.Where(part => part.Length > 0));
+        return string.Join(", ", new[] { words, row.Except, end }.Where(part => part.Length > 0));
     }
 
     /// <summary>That a tool reads keys marked not secret.</summary>
@@ -1389,6 +1392,33 @@ internal static class UseText
 
     /// <summary>The link that says when an agent asks and changes it.</summary>
     internal static string WhenItAsks(string when) => string.Format(CultureInfo.CurrentCulture, Strings.WhenItAsksValue, when);
+
+    /// <summary>That nobody can check a tool, and what that ends.</summary>
+    internal static string NobodyCanCheck(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.AnyProgramCanUseTheNameEndsValue, tool);
+
+    /// <summary>That any program that uses a tool's name has what is set for it.</summary>
+    internal static string AnyProgramGets(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.AnyProgramGetsWhatYouSetValue, tool);
+
+    /// <summary>That the person will be asked whether a tool is still theirs, and what waits for that.</summary>
+    internal static string AsksIfStillYours(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.AsksIfStillYoursValue, tool);
+
+    /// <summary>What the person said of a tool that isn't theirs.</summary>
+    internal static string IsntYours(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.YouSaidThisIsntYourValue, tool);
+
+    /// <summary>The title of the sheet that connects a tool the person said isn't theirs.</summary>
+    internal static string ConnectToolAgain(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectValueAgain, tool);
+
+    /// <summary>Why nothing can be allowed for a tool that isn't connected.</summary>
+    internal static string StartFirst(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.StartValueFirst, tool);
+
+    /// <summary>That the program that runs under a tool's name isn't known to be the tool, though its maker can be checked, and what to do.</summary>
+    internal static string CantTellWhoMadeTheRunning(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.CantTellWhoMadeTheRunningValue, tool);
+
+    /// <summary>Why nothing can be allowed for one the system says nothing of.</summary>
+    internal static string CantTellWhich(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.CantTellWhichProgramValue, tool);
+
+    /// <summary>Why nothing can be allowed for one the person hasn't been asked about.</summary>
+    internal static string SayFirstIfStillYours(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.SayFirstIfStillYoursValue, tool);
 
     /// <summary>A setting's end in its menu.</summary>
     internal static string Until(string end) => string.Format(CultureInfo.CurrentCulture, Strings.UntilValue, end);

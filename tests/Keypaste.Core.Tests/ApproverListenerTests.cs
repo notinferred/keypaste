@@ -3,10 +3,11 @@ using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Ownership;
 using Keypaste.Infrastructure;
 using Keypaste.Local;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -777,7 +778,7 @@ public sealed class ApproverListenerTests
             // No readiness probe: the listener binds in its constructor, so by the time this
             // returns the pipe exists. A probe would also have cost a connection and a
             // disconnection, which the counts in these tests would then have had to explain away.
-            return new Host(name, new ApproverListener(name, handler, maxConnections) { Clock = clock ?? TimeProvider.System });
+            return new Host(name, new ApproverListener(name, handler, PipeCaller.Identify, maxConnections) { Clock = clock ?? TimeProvider.System });
         }
 
         public async ValueTask DisposeAsync()

@@ -1,4 +1,3 @@
-using Keypaste.Core.Audit;
 using Keypaste.Desktop.Session;
 using Xunit;
 

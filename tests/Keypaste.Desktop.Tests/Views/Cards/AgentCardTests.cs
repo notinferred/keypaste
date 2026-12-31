@@ -8,7 +8,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Clients;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
@@ -17,6 +17,7 @@ using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.Views.Cards;
+using Keypaste.Messages.Requests;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 
@@ -84,6 +85,30 @@ public sealed class AgentCardTests
         card.Arm();
         Tap(window, PhysicalKey.Enter);
         Assert.True(card.IsAnswered || card.IsChoosing);
+    });
+
+    /// <summary>Return held from before the card could be answered allows nothing, and neither does the one that opened the second step.</summary>
+    [Fact]
+    public Task A_held_key_allows_nothing_on_either_step() => Shown(on => on.Migrate(), (_, card, window, clock) =>
+    {
+        clock.Advance(PromptWindow.FrontDelay);
+        Named<Button>(window, "AllowOnce").Focus(NavigationMethod.Tab);
+        Hold(window, PhysicalKey.Enter);
+        card.Arm();
+        Hold(window, PhysicalKey.Enter);
+        Assert.False(card.IsAnswered);
+        window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+
+        Named<Button>(window, "Always").Focus(NavigationMethod.Tab);
+        Hold(window, PhysicalKey.Enter);
+        Assert.True(card.IsChoosing);
+        Arm(clock);
+        Named<Button>(window, "Keep").Focus(NavigationMethod.Tab);
+        Hold(window, PhysicalKey.Enter);
+        Assert.False(card.IsAnswered);
+        window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Tap(window, PhysicalKey.Enter);
+        Assert.Equal(ApprovalAnswer.AlwaysAllowed, Answered(card));
     });
 
     [Fact]
@@ -187,6 +212,114 @@ public sealed class AgentCardTests
         WindowInput.Tap(window, Named<Button>(window, "AllowOnce"));
         Assert.Equal(ApprovalAnswer.ApprovedOnce, Answered(card));
     });
+
+    /// <summary>What a tool nobody can check is allowed ends when it quits, so the step never says that only the person ends it, unless it is all agents'.</summary>
+    [Fact]
+    public Task A_yes_for_a_tool_nobody_can_check_is_until_it_quits() => Shown(on => on.MigrateByHelper(), (_, card, window, clock) =>
+    {
+        OpenStep(window, clock);
+        Assert.Equal(["keypaste locks", "18:00 today", "my-helper quits"], Ends());
+        Until().Choices[2].Command.Execute(null);
+        Assert.Equal("Until: my-helper quits", Until().Spoken);
+        Assert.Contains("Until: my-helper quits", card.Announced, StringComparison.Ordinal);
+
+        card.Rows.Single(row => row.Label == "For").Choices[1].Command.Execute(null);
+        Assert.Equal(["keypaste locks", "18:00 today", "I remove it"], Ends());
+
+        AgentCardRow Until() => card.Rows.Single(row => row.Label == "Until");
+        IEnumerable<string> Ends() => Until().Choices.Select(choice => choice.Label);
+    });
+
+    /// <summary>What is said of who made a tool is whole beside any name, which is shortened for it, and on a line of its own where a card in a line leaves too little for both.</summary>
+    [Theory]
+    [InlineData("Codex", false, false, false)]
+    [InlineData("customer-notifications-gateway", false, true, false)]
+    [InlineData("customer-notifications-gateway", true, false, true)]
+    [InlineData("Codex", true, false, true)]
+    public async Task What_is_said_of_the_maker_is_never_cut(string name, bool isInLine, bool isShortened, bool isApart)
+    {
+        foreach (var percent in new[] { 100, 200 })
+        {
+            foreach (var maker in new[] { AgentMaker.Unknown, new AgentMaker(MakerCheck.Matches, "Anthropic") })
+            {
+                await HeadlessSession.On(() => Check(percent, maker));
+            }
+        }
+
+        void Check(int percent, AgentMaker maker)
+        {
+            InterfaceZoom.Set(percent);
+
+            try
+            {
+                using AgentCardSample on = new();
+                var card = on.Card(on.MigrateByHelper(name) with { Maker = maker });
+
+                if (isInLine)
+                {
+                    card.InLine(2, 3);
+                }
+
+                Shown(card, (window, _) =>
+                {
+                    var (shown, dot, said) = (CardFrameTests.Descendant<TextBlock>(window, "HeadText"), CardFrameTests.Descendant<TextBlock>(window, "HeadDot"), CardFrameTests.Descendant<TextBlock>(window, "HeadMaker"));
+                    var line = (CardHeadLine)said.Parent!;
+                    Assert.Equal(maker.Words.TrimEnd('.'), said.Text);
+                    Assert.All(said.TextLayout.TextLines, each => Assert.False(each.HasCollapsed));
+                    Assert.True(said.TextLayout.WidthIncludingTrailingWhitespace <= said.Bounds.Width + 0.5 && said.TextLayout.Height <= said.Bounds.Height + 0.5, $"{said.TextLayout.Width} in {said.Bounds}");
+                    Assert.True(said.Bounds.Right <= line.Bounds.Width + 0.5 && said.Bounds.Bottom <= line.Bounds.Height + 0.5, $"{said.Bounds} in {line.Bounds}");
+                    Assert.All(line.Children.Where(child => child != said && child.IsVisible), child => Assert.False(child.Bounds.Intersects(said.Bounds), $"{child.Name} {child.Bounds} over {said.Bounds}"));
+
+                    if (maker.Check == MakerCheck.Unknown)
+                    {
+                        Assert.Equal((isShortened, isApart, !isApart), (shown.TextLayout.TextLines[0].HasCollapsed, said.Bounds.Top >= line.LineHeight, dot.Bounds.Width > 0));
+                    }
+                });
+            }
+            finally
+            {
+                InterfaceZoom.Set(100);
+            }
+        }
+    }
+
+    /// <summary>Two long names can start alike, so whatever shortens the name in the head, Details has it whole.</summary>
+    [Theory]
+    [InlineData("customer-notifications-gate", false, 100)]
+    [InlineData("customer-notifications", false, 200)]
+    [InlineData("customer-notifications", true, 100)]
+    [InlineData("my-helper", false, 100)]
+    public Task Details_have_the_whole_name_the_head_shortens(string name, bool hasNoName, int percent) => HeadlessSession.On(() =>
+    {
+        InterfaceZoom.Set(percent);
+
+        try
+        {
+            using AgentCardSample on = new();
+            var ask = on.MigrateByHelper(name);
+            var card = on.Card(hasNoName ? ask with { Who = Who.AllAgents, Agent = $"{name}-that-gave-itself-a-name" } : ask);
+            Shown(card, (window, _) =>
+            {
+                var shown = CardFrameTests.Descendant<TextBlock>(window, "HeadText");
+                var isShortened = shown.Text!.Contains('…', StringComparison.Ordinal) || shown.TextLayout.TextLines[0].HasCollapsed;
+                Assert.Equal(name != "my-helper", isShortened);
+                Assert.Equal(isShortened, card.Facts.Any(fact => Word.Join(fact.Text) == card.Ask.Agent));
+                Assert.Equal(isShortened || card.Words.Facts.Count > 0, Named<Control>(window, "DetailsToggle").IsEffectivelyVisible);
+            });
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+    });
+
+    /// <summary>Who only hears the card is warned as who sees it that its maker didn't sign the program, or that nobody can say who did.</summary>
+    [Theory]
+    [InlineData(MakerCheck.Differs, "Claude Code: Not signed by Anthropic. It may be something else. ")]
+    [InlineData(MakerCheck.Unknown, "Claude Code: Any program can use this name. ")]
+    [InlineData(MakerCheck.Matches, "Claude Code: Use ")]
+    public Task The_opening_says_the_warning_about_its_maker(MakerCheck check, string says) =>
+        Shown(on => on.Migrate() with { Maker = new AgentMaker(check, "Anthropic") }, (_, card, _, _) => Assert.StartsWith(says, card.Opening, StringComparison.Ordinal));
 
     [Fact]
     public Task The_reason_and_a_row_that_changed_are_said() => Shown(on => on.Migrate() with { Reason = "The schema is behind" }, (_, card, window, clock) =>
@@ -430,6 +563,33 @@ public sealed class AgentCardTests
         });
     });
 
+    /// <summary>A program that gives no name reads as one, asks for this one time alone, and is never given the words of a tool.</summary>
+    [Fact]
+    public Task A_program_with_no_name_is_an_agent_that_gave_none() => Shown(on => on.ReadSite() with { Who = Who.AllAgents, Agent = string.Empty, Tool = null }, (_, card, window, _) =>
+    {
+        Assert.Equal(("An agent", "It gave no name"), (CardFrameTests.Head(window), CardFrameTests.Descendant<TextBlock>(window, "HeadMaker").Text));
+        Assert.Equal("Show an agent this value?", card.Question);
+        Assert.False(Named<Button>(window, "Always").IsEffectivelyVisible);
+        Assert.False(Named<TextBlock>(window, "WhyNoAlways").IsEffectivelyVisible);
+    });
+
+    /// <summary>Where another run of the tool holds its settings the card offers no Always allow and says why, to a screen reader too; for any other reason it stays silent.</summary>
+    [Theory]
+    [InlineData(AllowHolds.SeveralConnected, "No Always allow while another run of Claude Code is open. Quit that one first.")]
+    [InlineData(AllowHolds.NotConnected, "No Always allow, because this computer doesn’t say which program asks.")]
+    [InlineData(AllowHolds.ForItsMaker, "")]
+    public Task Where_a_yes_could_not_be_kept_for_the_run_the_card_says_why(AllowHolds holds, string why) => HeadlessSession.On(() =>
+    {
+        using AgentCardSample on = new();
+        var card = on.Card(on.Migrate(), notKeptFor: holds);
+        Shown(card, (window, _) =>
+        {
+            Assert.False(Named<Button>(window, "Always").IsEffectivelyVisible);
+            Assert.Equal((why, why.Length > 0), (Named<TextBlock>(window, "WhyNoAlways").Text, Named<TextBlock>(window, "WhyNoAlways").IsEffectivelyVisible));
+            Assert.Contains(why, card.Announced, StringComparison.Ordinal);
+        });
+    });
+
     /// <summary>A vault that can't be saved keeps no answer, so its card gives this time's yes alone.</summary>
     [Fact]
     public Task Where_nothing_can_be_kept_the_card_offers_no_Always_allow() => HeadlessSession.On(() =>
@@ -543,7 +703,7 @@ public sealed class AgentCardTests
             Shown(on.Card(ask), (window, _) =>
             {
                 Assert.InRange(Top(window, "Deny"), lowest - line - 1, lowest + 1);
-                Assert.True(Named<Control>(window, "Requester").Bounds.Width <= 380);
+                Assert.True(CardFrameTests.Descendant<Control>(window, "Requester").Bounds.Width <= 380);
                 var shown = ShownText.Runs(window);
                 Assert.DoesNotContain(shown, run => run.Any(c => c is '\u202E' or '\u202C' or '\u2067' or '\u2069' or '\n'));
                 Assert.StartsWith("Says, not verified: “", Named<TextBlock>(window, "ReasonText").Text, StringComparison.Ordinal);

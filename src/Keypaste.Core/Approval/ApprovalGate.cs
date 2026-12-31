@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using Keypaste.Core.Agents;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Approval;
 
@@ -52,6 +52,9 @@ public sealed partial class ApprovalGate : IDisposable
 
     private readonly IApprovalChannel _channel;
     private readonly TimeProvider _clock;
+
+    /// <summary>What the window and the cooldown are measured on.</summary>
+    internal TimeProvider Clock => _clock;
 
     /// <summary>The time, as every window and cooldown goes by.</summary>
     internal DateTimeOffset Now => _clock.GetUtcNow();
@@ -115,13 +118,6 @@ public sealed partial class ApprovalGate : IDisposable
     private string CooldownLeft(IEnumerable<string> cooldownKeys) =>
         ApprovalLimits.Describe(Math.Max((int)Math.Ceiling(cooldownKeys.Max(CooldownLeft).TotalSeconds), 1));
 
-    /// <summary>Who an agent's request waits its turn as: the bridge's label, or its connection when it gives none.</summary>
-    /// <param name="label">The bridge's raw label, or null.</param>
-    /// <param name="connectionId">The connection the request came on.</param>
-    /// <returns>The key its requests are bounded under.</returns>
-    public static string Asker(string? label, string connectionId) =>
-        Agents.AgentNames.IsNamed(label) ? $"agent\0{label}" : $"connection\0{connectionId}";
-
     /// <summary>Asks a human about an agent's request, and answers for them when they cannot be asked.</summary>
     /// <param name="cooldownKeys">
     /// What counts as "the same request" after a refusal, which only the caller knows: one cooling under any of them is refused unasked, and
@@ -129,7 +125,7 @@ public sealed partial class ApprovalGate : IDisposable
     /// </param>
     /// <param name="question">The request.</param>
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
-    /// <param name="asker">The agent asking, from <see cref="Asker"/>, whose request waits its turn; null takes the turn now or is busy.</param>
+    /// <param name="asker">The agent asking, from <see cref="AskingAgent.Key"/>, whose request waits its turn; null takes the turn now or is busy.</param>
     /// <returns>The answer; an allow that lacks what was asked for, or gives more than was offered, is a refusal.</returns>
     /// <exception cref="ArgumentException">The request is about no key, so nobody could say what a yes gives.</exception>
     public ValueTask<CardAnswer> AskAsync(IReadOnlyList<string> cooldownKeys, AgentQuestion question, CancellationToken cancellationToken, string? asker = null)
@@ -144,6 +140,33 @@ public sealed partial class ApprovalGate : IDisposable
 
     private async ValueTask<CardAnswer> AskedAsync(AgentQuestion question, CancellationToken cancellationToken) =>
         (await _channel.AskAsync(question, cancellationToken).ConfigureAwait(false)).For(question);
+
+    /// <summary>Asks a human whether an agent is still their tool, under the same window and line as every other question.</summary>
+    /// <param name="cooldownKey">What a window closed without an answer holds back for a minute, so the question isn't put up again at once.</param>
+    /// <param name="question">The question.</param>
+    /// <param name="asker">The agent asking, from <see cref="AskingAgent.Key"/>.</param>
+    /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
+    /// <returns>What they said, and where they said nothing, why.</returns>
+    internal async ValueTask<(ToolAnswer Said, ApprovalAnswer Why)> AskAsync(string cooldownKey, ToolQuestion question, string asker, CancellationToken cancellationToken)
+    {
+        var said = ToolAnswer.Unanswered;
+        var answer = await AskPlainlyAsync(
+            [cooldownKey],
+            async token =>
+            {
+                said = await _channel.AskAsync(question, token).ConfigureAwait(false);
+                return said switch { ToolAnswer.Yes => ApprovalAnswer.ApprovedOnce, ToolAnswer.No => ApprovalAnswer.Denied, _ => ApprovalAnswer.Cancelled };
+            },
+            cancellationToken,
+            asker: asker).ConfigureAwait(false);
+
+        if (answer == ApprovalAnswer.Cancelled && !cancellationToken.IsCancellationRequested)
+        {
+            CoolDown(cooldownKey);
+        }
+
+        return (answer == ApprovalAnswer.ApprovedOnce ? ToolAnswer.Yes : answer == ApprovalAnswer.Denied && said == ToolAnswer.No ? ToolAnswer.No : ToolAnswer.Unanswered, answer);
+    }
 
     /// <summary>Asks a human to allow a terminal's edit, under the same window and slot, cooling down unanswered requests too.</summary>
     /// <param name="cooldownKeys">Each identity under which a refusal holds the next edit back.</param>

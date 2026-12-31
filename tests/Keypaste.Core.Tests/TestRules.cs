@@ -13,13 +13,16 @@ internal static class TestRules
     /// <summary>The defaults, with every agent a test asks as connected in the vault and every item in view.</summary>
     internal static AgentRules Open { get; } = Connected(AgentRules.Defaults);
 
+    /// <summary>An agent the person said is theirs whatever program uses its name, so that who asks changes nothing.</summary>
+    internal static KnownAgent Theirs(string agent) => new(agent) { Confirmed = AgentConfirmation.Yes, IsAnyProgram = true };
+
     /// <summary>Rules with a test's agents connected in the vault and every item in view.</summary>
     internal static AgentRules Connected(AgentRules rules) =>
-        (rules with { Agents = [.. _agents.Select(agent => new KnownAgent(agent))] }).Seeing(new SightSentence("view", Who.AllAgents, AccessPlace.Everywhere, Sight.Shown));
+        (rules with { Agents = [.. _agents.Select(Theirs)] }).Seeing(new SightSentence("view", Who.AllAgents, AccessPlace.Everywhere, Sight.Shown));
 
     /// <summary>The rules with more agents connected.</summary>
     internal static AgentRules Connecting(this AgentRules rules, params string[] agents) =>
-        rules with { Agents = [.. rules.Agents, .. agents.Select(agent => new KnownAgent(agent))] };
+        rules with { Agents = [.. rules.Agents, .. agents.Select(Theirs)] };
 
     /// <summary>Whether an agent is connected in the vault.</summary>
     internal static bool Knows(this AgentRules rules, string agent) => rules.Agents.Any(known => known.Name == agent);
@@ -65,7 +68,7 @@ internal static class TestRules
     internal static void Keep(Vault vault, Func<AgentRules, AgentRules> change)
     {
         var home = Path.GetDirectoryName(vault.Path)!;
-        SealedAgentRules rules = new(AgentRulesFile.For(home, VaultIdentity.Of(home, vault.Path)), () => vault, edit =>
+        SealedAgentRules rules = new(AgentRulesFile.For(home, VaultIdentity.Of(home, vault.Path)), () => vault, new RulesWrite(), edit =>
         {
             edit(vault);
             vault.Save();

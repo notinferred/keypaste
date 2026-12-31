@@ -13,6 +13,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Keypaste.Cli/Keypaste.Cli.csproj" />
+    <ProjectReference Include="../../src/Keypaste.Model/Keypaste.Model.csproj" />
+    <ProjectReference Include="../../src/Keypaste.Messages/Keypaste.Messages.csproj" />
   </ItemGroup>
 
   <!-- Compiled in rather than copied, so one statement of who publishes this project is checked in every front end's own suite. -->
@@ -62,6 +64,10 @@
     <Compile Include="../Keypaste.Core.Tests/ReleasedAuditLog.cs" Link="ReleasedAuditLog.cs" />
     <!-- The core's wait for a condition nothing announces. -->
     <Compile Include="../Keypaste.Core.Tests/Eventually.cs" Link="Eventually.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Keypaste.Model" />
   </ItemGroup>
 
 </Project>

@@ -1,6 +1,6 @@
 using Keypaste.Core;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Recommendations;
-using Keypaste.Core.Requests;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Security;

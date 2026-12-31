@@ -11,9 +11,8 @@ namespace Keypaste.Desktop.Session;
 /// Never a value.
 /// </summary>
 /// <remarks>
-/// The audit log is read from where the last read stopped, and lines older than
-/// <see cref="Horizon"/> are dropped, so a refresh never reads the whole file again. The first read
-/// does read the whole file, so with a <c>post</c> it runs on a pool thread and only its picture is posted.
+/// A refresh continues where the last read stopped and drops lines older than <see cref="Horizon"/>.
+/// The first read and a change of vault ID need the whole log, so with a <c>post</c> they run on a pool thread.
 /// </remarks>
 internal sealed class EntryActivitySource : IDisposable
 {
@@ -26,14 +25,16 @@ internal sealed class EntryActivitySource : IDisposable
     private readonly AppAuthority _authority;
     private readonly string _auditPath;
     private readonly string _vaultKey;
+    private string? _vaultId;
     private readonly TimeProvider _clock;
-    private readonly Action<Action> _post;
+    private readonly Action<Action>? _post;
     private readonly ITimer _timer;
     private readonly Lock _gate = new();
     private readonly List<AuditEntry> _read = [];
     private AuditPosition _position = AuditPosition.Start;
     private AuditReleases? _released;
     private AuditNames _names = AuditNames.None;
+    private bool _reading;
     private bool _disposed;
 
     /// <param name="authority">What answers agents for this vault.</param>
@@ -53,44 +54,62 @@ internal sealed class EntryActivitySource : IDisposable
         _auditPath = auditPath;
         _vaultKey = vaultKey;
         _clock = clock;
+        _post = post;
 
         if (post is null)
         {
-            _post = run => run();
             Refresh();
-            _timer = clock.CreateTimer(_ => _post(Refresh), null, Interval, Interval);
+            _timer = clock.CreateTimer(_ => Refresh(), null, Interval, Interval);
         }
         else
         {
-            // The first read parses the whole log, every vault's lines and refusals, so it must not hold the thread post runs on.
-            _post = post;
-            _timer = clock.CreateTimer(_ => _post(Refresh), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-            _ = Task.Run(ReadFirst);
+            _timer = clock.CreateTimer(_ => post(Refresh), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            Refresh();
         }
     }
 
     /// <summary>Raised after the picture was rebuilt, on the thread <c>post</c> runs on.</summary>
     internal event EventHandler? Changed;
 
-    /// <summary>The latest picture, or null before the first read.</summary>
+    /// <summary>The latest picture, or null until the log has been read for the current vault ID.</summary>
     internal EntryActivity? Current { get; private set; }
 
-    /// <summary>Reads what was appended and rebuilds the picture now.</summary>
-    internal void Refresh()
-    {
-        EntryActivity picture;
+    /// <summary>Reads what was appended, starting again when the vault's ID has changed.</summary>
+    internal void Refresh() => Refresh(wholeLogRead: false);
 
+    private void Refresh(bool wholeLogRead)
+    {
         lock (_gate)
         {
-            if (_disposed)
+            if (_disposed || (_reading && !wholeLogRead))
             {
                 return;
             }
 
+            _reading = false;
             var now = _clock.GetUtcNow();
-            var changed = false;
+            var id = _authority.Session.CurrentUnlock?.Lifetime.RulesWrite.KeptAccessId(_vaultKey);
+            var changed = !string.Equals(id, _vaultId, StringComparison.Ordinal);
+            if (changed)
+            {
+                // A move confirmed since the last read can make earlier lines this vault's.
+                _vaultId = id;
+                _read.Clear();
+                _position = AuditPosition.Start;
+                _released = null;
+                Current = null;
+            }
 
-            if (AuditReader.TryReadFrom(_auditPath, _position, out var appended, out var next, out _, out _))
+            if (_position == AuditPosition.Start && _post is { } post)
+            {
+                if (!wholeLogRead || changed)
+                {
+                    _reading = true;
+                    _ = Task.Run(() => ReadFirst(id, post));
+                    return;
+                }
+            }
+            else if (AuditReader.TryReadFrom(_auditPath, _position, out var appended, out var next, out _, out _))
             {
                 // A replaced file is read from its start again, which numbers its lines from one again.
                 if (appended.Count > 0 && appended[0].Line <= _position.Line)
@@ -101,7 +120,7 @@ internal sealed class EntryActivitySource : IDisposable
 
                 _position = next;
                 var before = _read.Count;
-                _read.AddRange(appended.Where(Usable));
+                _read.AddRange(appended.Where(line => Usable(line, id)));
                 changed |= _read.Count != before;
             }
 
@@ -118,23 +137,22 @@ internal sealed class EntryActivitySource : IDisposable
                 _released = null;
             }
 
-            _released ??= EntryActivity.Fold([.. _read.Where(line => !_names.IsGone(line)).Select(_names.Now)], _vaultKey);
+            _released ??= EntryActivity.Fold([.. _read.Where(line => !_names.IsGone(line)).Select(_names.Now)], _vaultKey, id);
 
-            picture = EntryActivity.Build(_released, _authority.Activity, _authority.Released, now, Reach());
-            Current = picture;
+            Current = EntryActivity.Build(_released, _authority.Activity, _authority.Released, now, Reach());
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Reads the whole log off the thread <c>post</c> runs on, then posts the first picture.</summary>
-    private void ReadFirst()
+    private void ReadFirst(string? id, Action<Action> post)
     {
         try
         {
             if (AuditReader.TryReadFrom(_auditPath, AuditPosition.Start, out var appended, out var next, out _, out _))
             {
-                var usable = appended.Where(Usable).ToList();
+                var usable = appended.Where(line => Usable(line, id)).ToList();
 
                 lock (_gate)
                 {
@@ -149,19 +167,19 @@ internal sealed class EntryActivitySource : IDisposable
         }
         finally
         {
-            // Posted even when the read threw, so the failure surfaces where a refresh's would.
-            _post(Start);
+            // Even a failed read must let the next tick try again.
+            post(Start);
         }
     }
 
     /// <summary>Builds the first picture where <c>post</c> runs it, then starts the interval.</summary>
     private void Start()
     {
-        Refresh();
+        Refresh(wholeLogRead: true);
 
         lock (_gate)
         {
-            if (!_disposed)
+            if (!_disposed && !_reading)
             {
                 _timer.Change(Interval, Interval);
             }
@@ -172,9 +190,9 @@ internal sealed class EntryActivitySource : IDisposable
     /// Whether the picture can use the line: only this vault's granted releases are held, and the lines that say one was stopped, so other vaults' lines, other refusals,
     /// a terminal's edit or lookup, an agent's item change, a merge and a kind change are not kept and walked for a month.
     /// </summary>
-    private bool Usable(AuditEntry entry) =>
+    private bool Usable(AuditEntry entry, string? vaultId) =>
         (entry.Granted || StoppedReads.IsStop(entry))
-        && (entry.Vault.Length == 0 || string.Equals(entry.Vault, _vaultKey, StringComparison.Ordinal))
+        && entry.BelongsTo(_vaultKey, vaultId, includeUnnamed: true)
         && !string.Equals(entry.Tool, AuditTools.Edit, StringComparison.Ordinal)
         && !string.Equals(entry.Tool, AuditTools.ItemExists, StringComparison.Ordinal)
         && !string.Equals(entry.Tool, AuditTools.ItemChange, StringComparison.Ordinal)
@@ -202,7 +220,7 @@ internal sealed class EntryActivitySource : IDisposable
         }
 
         var rules = session.ReadAgentRules(vault);
-        return [.. clients.Select(client => (Client: client, Access: new AgentAccess(linked, rules, client.Label, client.Exposure, _clock.GetUtcNow())))
+        return [.. clients.Select(client => (Client: client, Access: new AgentAccess(linked, rules, client.Asking, client.Exposure, _clock.GetUtcNow())))
             .Select(agent => new AgentReach(
                 ConnectedClient.Named(agent.Client.Label, agent.Client.Name),
                 (entry, tags, to) => to is null ? agent.Access.Reach(entry, tags) : agent.Access.ReachOnce(entry, tags, to)))];

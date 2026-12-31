@@ -1,4 +1,4 @@
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Agents;
 
@@ -54,10 +54,13 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
         bool Lasts(AccessStatement held) => held.End is not { Time: null } || said.Contains(held.Id);
     }
 
+    /// <summary>These without every yes, for a program none counts for: a yes that lifts a never lifts it for the agent alone.</summary>
+    internal AccessSentences WithoutYeses() => this with { Access = [.. Access.Where(sentence => sentence.Answer != AccessRule.Allow)] };
+
     /// <summary>What any of several sets of sentences refuse, over the defaults: every never, and each stage and vault they know.</summary>
     internal static AccessSentences OnlyRefusing(IReadOnlyList<AccessSentences> several) => Defaults with
     {
-        Access = [.. Defaults.Access, .. several.SelectMany(each => each.Access).Where(sentence => sentence is { IsDefault: false, Answer: AccessRule.Block }).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
+        Access = [.. Defaults.Access, .. CombiningRefusals(several.SelectMany(each => each.Access).Where(sentence => sentence is { IsDefault: false, Answer: AccessRule.Block }))],
         Seen = [.. Defaults.Seen, .. several.SelectMany(each => each.Seen).Where(sentence => sentence is { IsDefault: false, Sight: not Sight.Shown }).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
         Suggestions = [.. several.SelectMany(each => each.Suggestions).Where(sentence => sentence.When == SuggestWhen.Never).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
         Together = [.. several.SelectMany(each => each.Together).Where(sentence => sentence.Most < SetRequestRules.DefaultFields).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
@@ -69,13 +72,18 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
     /// <param name="others">What <see cref="OnlyRefusing"/> left of others.</param>
     internal AccessSentences AlsoRefusing(AccessSentences others) => this with
     {
-        Access = [.. Access.Concat(others.Access).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
+        Access = [.. CombiningRefusals(Access.Concat(others.Access))],
         Seen = [.. Seen.Concat(others.Seen).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
         Suggestions = [.. Suggestions.Concat(others.Suggestions).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
         Together = [.. Together.Concat(others.Together).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
         Stages = [.. Stages.Concat(others.Stages).DistinctBy(stage => stage.Id, StringComparer.Ordinal)],
         Vaults = [.. Vaults.Concat(others.Vaults).DistinctBy(known => known.Id, StringComparer.Ordinal)],
     };
+
+    // Replacing part of a Never leaves its ID on the actions that remain, which can differ between copies.
+    private static IEnumerable<AccessSentence> CombiningRefusals(IEnumerable<AccessSentence> sentences) =>
+        sentences.GroupBy(sentence => sentence.Id, StringComparer.Ordinal).Select(same => same.Aggregate((one, other) =>
+            other.Answer != AccessRule.Block ? one : one.Answer != AccessRule.Block ? other : one with { Actions = one.Actions | other.Actions }));
 
     private static IEnumerable<AccessSentence> DefaultsFor(Who who, string id) =>
     [

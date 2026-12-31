@@ -1,8 +1,9 @@
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Ownership;
 
@@ -45,7 +46,7 @@ public sealed partial class SessionAuthority
 
         ValueReply Refused(AuditMethod method, string reason) => new(AuditDecision.Denied, method, reason);
 
-        if (!TryAdmit(request.Vault, request.Session, connectionId, out var lifetime, out var refusal))
+        if (!TryAdmitAgent(request.Vault, request.Session, connectionId, request.ClientLabel, out var lifetime, out var asker, out var refusal))
         {
             return Answer(Refused(refusal.Method, refusal.Reason));
         }
@@ -57,7 +58,7 @@ public sealed partial class SessionAuthority
 
         bool Record(ValueReply reply, string? origin) => _recorder.Recorded(LineOf(reply, origin));
 
-        return await FinishedLaterAsync(
+        var finished = await FinishedLaterAsync(
             connectionId,
             ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null, Waits = true }),
             request.Reason,
@@ -65,6 +66,10 @@ public sealed partial class SessionAuthority
             DecidedAsync,
             (reason, seen) => Answer(Refused(AuditMethod.TimedOut, reason) with { Session = lifetime.Id }, seen),
             cancellationToken).ConfigureAwait(false);
+
+        return finished.Decision == AuditDecision.Denied && UnnamedReason(asker, request.Exposure, finished.Method) is { } unnamed
+            ? Refused(UnnamedRefusal.Method, unnamed) with { Session = finished.Session, Recorded = finished.Recorded }
+            : finished;
 
         async ValueTask<ValueReply> DecidedAsync(CancellationToken stopped)
         {
@@ -75,7 +80,7 @@ public sealed partial class SessionAuthority
                 Withdrawals.AddOwner(waiting);
 
                 return await Decided(
-                    token => DecideValueAsync(request, connectionId, lifetime, saver, environments, Record, waiting, token),
+                    token => DecideValueAsync(request, asker, lifetime, saver, environments, Record, waiting, token),
                     lifetime,
                     Refused,
                     waiting,
@@ -83,7 +88,7 @@ public sealed partial class SessionAuthority
             }
 
             var decided = await JudgedAsync(
-                AgentOn(connectionId, request.ClientLabel, request.ClientName),
+                AgentOn(asker, request.ClientName),
                 lifetime,
                 Refused,
                 reply => reply is { Method: AuditMethod.VaultChanged, Recorded: false },
@@ -97,7 +102,7 @@ public sealed partial class SessionAuthority
 
     private async ValueTask<ValueReply> DecideValueAsync(
         ValueRequest request,
-        string connectionId,
+        AskingAgent asker,
         SessionLifetime lifetime,
         SessionSaver saver,
         SessionEnvironments environments,
@@ -112,9 +117,11 @@ public sealed partial class SessionAuthority
             return Refused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
         }
 
-        if (!_inner.TryAccess(request.ClientLabel, request.Exposure, out var access, out var unread))
+        var unread = await _inner.AccessAsync(asker, request.Exposure, cancellationToken).ConfigureAwait(false);
+
+        if (unread.Access is not { } access)
         {
-            return Refused(unread.Method, unread.Reason);
+            return Refused(unread.Refusal!.Method, unread.Refusal.Reason);
         }
 
         if (environments.VaultFor(lifetime) is not { } vault)
@@ -168,11 +175,11 @@ public sealed partial class SessionAuthority
                 return Refused(AuditMethod.VaultChanged, "it was given a value meanwhile; ask for it again");
             }
 
-            LateAsk.Current = Late(connectionId, finishes: false, Hashed(ApproverProtocol.Encode(held with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null })), request.Reason, request.Waits);
+            LateAsk.Current = Late(asker.ConnectionId, finishes: false, Hashed(ApproverProtocol.Encode(held with { Session = string.Empty, Reason = string.Empty, ClientName = null, ClientVersion = null })), request.Reason, request.Waits);
             var released = await RequestThroughAsync(
                 held,
-                connectionId,
-                token => _inner.RequestAsync(held, connectionId, token),
+                asker.ConnectionId,
+                (by, token) => _inner.RequestAsync(held, by, token),
                 waits: false,
                 cancellationToken).ConfigureAwait(false);
 
@@ -202,14 +209,14 @@ public sealed partial class SessionAuthority
                 ClientVersion = request.ClientVersion,
                 ClientLabel = request.ClientLabel,
             },
-            connectionId,
+            asker,
             lifetime,
             _inner,
             made => record(Of(made), made.Reused ? ValueRequestRules.FromAnotherStage : ValueRequestRules.TypedByThePerson),
             waiting,
             cancellationToken,
             SessionValues.OtherOf(vault, survey, _clock),
-            $"value\0{ApprovalGate.Asker(request.ClientLabel, connectionId)}").ConfigureAwait(false));
+            $"value\0{asker.Key}").ConfigureAwait(false));
 
         static ValueReply Of(SaveReply saved) => new(saved.Decision, saved.Method, saved.Reason)
         {

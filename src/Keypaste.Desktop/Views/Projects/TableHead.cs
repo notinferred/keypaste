@@ -64,7 +64,7 @@ internal sealed class TableHead : Panel
 
     private static TableHeading Heading(ProjectTableViewModel table, string environment, bool first)
     {
-        var shown = Keypaste.Core.EntryNameSanitizer.Sanitize(environment).Text;
+        var shown = Keypaste.Model.EntryNameSanitizer.Sanitize(environment).Text;
 
         // Whole on as many lines as it needs, since two long names can differ only at their end.
         if (table.IsAll)
@@ -105,7 +105,7 @@ internal sealed class TableHead : Panel
         }
 
         var fact = new Button { Name = "KeptIn", Classes = { "ghost", "kept-in" }, Content = words, Command = table.ShowFoldersCommand };
-        var tip = UseText.KeepsEnvironmentIn(Keypaste.Core.EntryNameSanitizer.Sanitize(environment).Text, UseText.And(files));
+        var tip = UseText.KeepsEnvironmentIn(Keypaste.Model.EntryNameSanitizer.Sanitize(environment).Text, UseText.And(files));
         ToolTip.SetTip(fact, tip);
         AutomationProperties.SetName(fact, tip);
         return fact;

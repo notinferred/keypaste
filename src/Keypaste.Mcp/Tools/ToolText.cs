@@ -1,8 +1,7 @@
 using System.Globalization;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Mcp.Tools;
 
@@ -53,7 +52,7 @@ internal static class ToolText
         """;
 
     internal const string ChangeDescription = """
-        Asks the person to trash or expire an item, or delete one you created. needs-update marks it for them and clear unmarks it, without asking.
+        Asks the person to trash or expire an item, or delete one you created. needs-update marks it for them and clear unmarks it, usually unasked.
         """;
 
     // The answers to a lookup.
@@ -95,6 +94,8 @@ internal static class ToolText
     internal const string Blocked = "This is set to Never for agents. Only the person can change that, in keypaste, under Agents.";
 
     internal const string LeftOut = "agents may not use these, such as a private key, so the command ran without them";
+
+    internal const string LeavesOut = "something agents may not use, such as a private key, so the command ran without it; keypaste tells this program no names";
 
     internal const string RunOff = "This tool has no name of its own in keypaste, so it can't run commands and nothing was started. Ask the person to connect it in keypaste, under Agents.";
 
@@ -212,7 +213,8 @@ internal static class ToolText
 
     /// <summary>The denial, with the owner's reason where the request itself was wrong or came too soon after a refusal; its names are the vault's, so it travels as a JSON string.</summary>
     internal static string Refusal(AuditMethod method, string reason) =>
-        method is not (AuditMethod.InvalidRequest or AuditMethod.Cooldown) ? Refusal(method)
+        UnnamedRefusal.Is(reason) ? reason
+        : method is not (AuditMethod.InvalidRequest or AuditMethod.Cooldown) ? Refusal(method)
         : ToolResults.Json(writer =>
         {
             writer.WriteString("status", "not asked");

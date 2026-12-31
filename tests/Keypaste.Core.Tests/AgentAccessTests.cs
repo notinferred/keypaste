@@ -56,7 +56,7 @@ public sealed class AgentAccessTests : IDisposable
     [Fact]
     public void An_agent_nobody_connected_sees_nothing_wherever_an_item_goes()
     {
-        var access = new AgentAccess(_vault.Current, AgentRules.Defaults, _agent, ["**"], default);
+        var access = new AgentAccess(_vault.Current, AgentRules.Defaults, new AskingAgent(_agent, "conn-1"), ["**"], default);
 
         Assert.Equal(ExposureReach.None, access.Reach(_github, []));
         Assert.Equal(ExposureReach.None, access.ReachOnce(_github, [], new NewPlace(new EntryName("Work", "github"), IsMove: true)));
@@ -72,6 +72,6 @@ public sealed class AgentAccessTests : IDisposable
                 new SightSentence(AccessStatement.NewId(), Who.Agent(_agent), place, sight),
             ],
         });
-        return new AgentAccess(_vault.Current, AgentRules.Defaults.Connecting(_agent), _agent, [], default);
+        return new AgentAccess(_vault.Current, TestRules.Connecting(AgentRules.Defaults, _agent), new AskingAgent(_agent, "conn-1"), [], default);
     }
 }

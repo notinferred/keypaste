@@ -1,6 +1,6 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Core.Clients;
 
@@ -54,7 +54,11 @@ public sealed record McpClientCard(
 /// <param name="Folder">The folder it says it runs in, or null; display only (T-3).</param>
 /// <param name="LastRequestAt">When it last asked for anything, or attached when <paramref name="HasAsked"/> is false.</param>
 /// <param name="HasAsked">Whether it has asked for anything; without, the AI tool only has keypaste loaded.</param>
-public sealed record McpClientSession(string? Folder, DateTimeOffset LastRequestAt, bool HasAsked);
+public sealed record McpClientSession(string? Folder, DateTimeOffset LastRequestAt, bool HasAsked)
+{
+    /// <summary>Who made the program at its end.</summary>
+    public AgentMaker Maker { get; init; } = AgentMaker.Unknown;
+}
 
 /// <summary>
 /// The agents and AI tools of one vault: the agents attached now, those its audit lines name and those
@@ -84,6 +88,7 @@ public static class McpClientCards
     /// <param name="rules">This computer's rules, whose known agents are each listed.</param>
     /// <param name="findings">The tools <see cref="McpToolSurvey"/> found; a tool's card is keyed by its id, so an agent of that name shares it.</param>
     /// <param name="now">The time the window is measured from.</param>
+    /// <param name="vaultId">The ID kept for this vault in the agent rules, or null while there is none.</param>
     /// <returns>
     /// Agents attached now, then the most recently seen, then found tools not yet used (connected first, in
     /// catalogue order), then agents <c>agents.toml</c> alone knows, by key, then every other agent.
@@ -94,7 +99,8 @@ public static class McpClientCards
         string vaultKey,
         AgentRules rules,
         IReadOnlyList<McpToolFinding> findings,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        string? vaultId = null)
     {
         ArgumentNullException.ThrowIfNull(connected);
         ArgumentNullException.ThrowIfNull(audit);
@@ -128,7 +134,10 @@ public static class McpClientCards
             draft.Sessions.Add(new McpClientSession(
                 client.Folder is { Length: > 0 } folder ? EntryNameSanitizer.SanitizePath(folder, maximumLength: AttachClient.MaximumLength).Text : null,
                 client.LastRequestAt,
-                client.HasAsked));
+                client.HasAsked)
+            {
+                Maker = client.Maker,
+            });
 
             draft.Seen(client.LastRequestAt);
             draft.Maker = draft.Maker is { } other && other.Check != MakerCheck.Matches && client.Maker.Check != MakerCheck.Differs ? other : client.Maker;
@@ -138,7 +147,7 @@ public static class McpClientCards
         {
             if (!IsFromABridge(entry)
                 || entry.Actor != AuditActor.Agent
-                || !string.Equals(entry.Vault, vaultKey, StringComparison.Ordinal)
+                || !entry.BelongsTo(vaultKey, vaultId)
                 || entry.At is not { } at
                 || now - at > SeenWindow
                 || KeyOf(entry.Label, entry.Name) is not { } key)

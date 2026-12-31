@@ -4,13 +4,13 @@ using Avalonia.Threading;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Web;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.Views.Generator;
+using Keypaste.Messages.Ipc;
+using Keypaste.Model;
 
 namespace Keypaste.AppDriver;
 

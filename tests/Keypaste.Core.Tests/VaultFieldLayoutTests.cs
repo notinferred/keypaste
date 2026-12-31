@@ -232,7 +232,7 @@ public sealed class VaultFieldLayoutTests : IDisposable
         Assert.Equal(
             [new EntryField("KEY", true, false) { Type = FieldType.Secret }, new EntryField("Region", false, false), new EntryField("b", false, false) { Type = FieldType.Text }],
             reopened.Fields(_stripe));
-        Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(reopened.Fields(_stripe)![1], ItemKind.None));
+        Assert.Equal(FieldType.Secret, FieldDisplay.ShownAs(reopened.Fields(_stripe)![1], ItemKind.None));
     }
 
     [Fact]

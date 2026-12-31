@@ -3,7 +3,7 @@ using Keypaste.Core;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Health;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Cli.Commands;
 

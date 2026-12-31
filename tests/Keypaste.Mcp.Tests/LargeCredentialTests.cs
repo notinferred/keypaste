@@ -1,9 +1,9 @@
 using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Tests;
 using Keypaste.Mcp.Tools;
+using Keypaste.Messages.Ipc;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Xunit;

@@ -59,5 +59,5 @@ public sealed class WhoMadeItTests
     }
 
     private static bool IsThisTest(JsonElement asker) =>
-        OperatingSystem.IsLinux() ? !asker.EnumerateObject().Any() : asker.GetProperty("pid").GetInt32() == Environment.ProcessId;
+        asker.GetProperty("pid").GetInt32() == Environment.ProcessId;
 }

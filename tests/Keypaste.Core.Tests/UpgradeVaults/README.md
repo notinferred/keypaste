@@ -1,6 +1,6 @@
 # Upgrade vaults
 
-Each `v<version>/vault.kdbx` was written by that published release's own CLI, and `v1.0.2/notes.kdbx` and `v1.0.2/rules/` by its own library, holding the shapes of keypaste's own data the vault upgrade converts (`Keypaste.Core.Upgrades`), and is never changed afterwards. `VaultUpgradeTests`, the CLI's and the app's upgrade tests and `KeePassXC/UpgradeTests` copy it and upgrade the copy. When no supported vault needs the upgrade any more, the upgrade and its vaults here are removed together.
+Each `v<version>/vault.kdbx` was written by that published release's own CLI, and `v1.0.2/notes.kdbx`, `v1.0.2/rules/` and `v1.1.2/rules/` by its own library, holding the shapes of keypaste's own data the vault upgrade converts (`Keypaste.Core.Upgrades`), and is never changed afterwards. `VaultUpgradeTests`, the CLI's and the app's upgrade tests and `KeePassXC/UpgradeTests` copy it and upgrade the copy. When no supported vault needs the upgrade any more, the upgrade and its vaults here are removed together.
 
 The master password of every vault here is `keypaste-fixture-password`. These are test data and hold no real secret.
 
@@ -47,3 +47,5 @@ printf '%s\n%s\n' $P "kp:///env/shop/.env#API_KEY" | keypaste set ops/Deploy --f
 | `agents.toml` | The rules, which 1.0.2 kept as `agents/<vault key>.toml` |
 | `agents.id` | The ID of the keypaste folder they were sealed in |
 | `answers.tsv` | What 1.0.2 answered each agent for each field; an empty agent is one with no rules of its own |
+
+`v1.1.2/rules/` holds a vault, the rules 1.1.2 sealed for it and `answers.tsv`, what 1.1.2 answered each agent for each action on each key. It was made on 2026-12-30 with the `Keypaste.Core` of the commit released as 1.1.2 (`24a243ce5`). Its rules know the vault as one that moved.

@@ -1,7 +1,7 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Approval;
 
@@ -14,7 +14,7 @@ public sealed partial class ApproverHandler
 
     /// <summary>Decides an agent's linked set, always asking a person, and releases every field or none.</summary>
     /// <param name="request">What the agent asked for, its anchor first.</param>
-    /// <param name="connectionId">Who is asking.</param>
+    /// <param name="asker">Who is asking.</param>
     /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
     /// <returns>The decision, and the values only when the person allowed the set once.</returns>
     /// <remarks>
@@ -22,28 +22,30 @@ public sealed partial class ApproverHandler
     /// one <see cref="AccessIndex.LinksOf"/> links to it among the items the exposure admits, refuse the whole set for any field a
     /// type's rule blocks or a refusal holds back, then ask, whatever the rules allow, and read last. No rule releases a set (docs/security-model.md law 2).
     /// </remarks>
-    public async ValueTask<SetReply> RequestSetAsync(SetRequest request, string connectionId, CancellationToken cancellationToken)
+    public async ValueTask<SetReply> RequestSetAsync(SetRequest request, AskingAgent asker, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(connectionId);
+        ArgumentNullException.ThrowIfNull(asker);
 
         List<string> items = [];
-        var reply = await DecideSetAsync(request, connectionId, items, allowed: null, cancellationToken).ConfigureAwait(false);
+        var reply = await DecideSetAsync(request, asker, items, allowed: null, cancellationToken).ConfigureAwait(false);
 
         return reply with { Items = items };
     }
 
     /// <summary>Decides a set as <see cref="RequestSetAsync"/> does, adding each item it resolves to <paramref name="items"/> by its UUID.</summary>
-    private async ValueTask<SetReply> DecideSetAsync(SetRequest request, string connectionId, List<string> items, PersonsYes? allowed, CancellationToken cancellationToken)
+    private async ValueTask<SetReply> DecideSetAsync(SetRequest request, AskingAgent asker, List<string> items, PersonsYes? allowed, CancellationToken cancellationToken)
     {
         if (SetRequestRules.Check(request.Items, request.Reason) is { } problem)
         {
             return SetRefused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}", []);
         }
 
-        if (!TryAccess(request.ClientLabel, request.Exposure, out var sight, out var unread))
+        var refused = await AccessAsync(asker, request.Exposure, cancellationToken).ConfigureAwait(false);
+
+        if (refused.Access is not { } sight)
         {
-            return SetRefused(unread.Method, unread.Reason, []);
+            return ForSet(refused.Refusal!, []);
         }
 
         if (request.Items.Count > sight.MostTogether)
@@ -56,7 +58,7 @@ public sealed partial class ApproverHandler
 
         foreach (var item in request.Items)
         {
-            if (!_source.TryResolve(item.Entry, out var name, out var failure))
+            if (!_source.TryResolve(HolderOf(item.Entry, sight), out var name, out var failure))
             {
                 if (failure != CredentialFailure.Ambiguous)
                 {
@@ -113,7 +115,7 @@ public sealed partial class ApproverHandler
             {
                 var blocked = $"the set asks for the {field} of {EntryName.Shown(entry)}, and {Blocked(decided)}";
                 _narrate?.Invoke($"refused a set: {blocked}");
-                return SetRefused(AuditMethod.Blocked, blocked, shown) with { Decided = AuditDecider.Of(decided) };
+                return SetRefused(AuditMethod.Blocked, blocked, shown) with { Decided = AuditDeciders.Of(decided) };
             }
 
             if (Lacking(sight, [entry], field) is { } lacking)
@@ -142,7 +144,7 @@ public sealed partial class ApproverHandler
             return SetRefused(AuditMethod.Cooldown, why, shown);
         }
 
-        var answer = await _gate.AskAsync(cooldownKeys, question, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
+        var answer = await _gate.AskAsync(cooldownKeys, question, cancellationToken, asker.Key).ConfigureAwait(false);
 
         if (!answer.Allows)
         {
@@ -152,7 +154,7 @@ public sealed partial class ApproverHandler
         }
 
         // From the start again, by the rules and the vault as they are now.
-        return await DecideSetAsync(request, connectionId, items, new PersonsYes(question, answer), cancellationToken).ConfigureAwait(false);
+        return await DecideSetAsync(request, asker, items, new PersonsYes(question, answer), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Why the bridge does not let the agent name this field of this item, or null when it does.</summary>
@@ -164,6 +166,20 @@ public sealed partial class ApproverHandler
             : !sight.Permits(name, _source.Tags(name), field) ? _onlyPart
             : null;
     }
+
+    // A bridge that was told no names, or not all, can't say which item holds a project's key, and names the key itself.
+    private string HolderOf(string entry, AgentAccess sight) =>
+        KpReferences.TryParse(entry, out var parsed, out _) && parsed is EnvReference key && _lister.TryList(sight, out var names, out _)
+        && names.Select(listed => (listed.Name, Reach: sight.Reach(listed.Name, listed.Tags), Listed: listed))
+            .Where(each => each.Reach != ExposureReach.None && AccessIndex.KeysOf(each.Listed.Within(each.Reach)).Any(held => (held.Project, held.Profile, held.Key) == (key.Project, key.Profile, key.Key)))
+            .ToList() is [var only] ? EntryHandle.For(only.Name) : entry;
+
+    /// <summary>An item's reference with its name where a bridge that wasn't told it gives the item's handle, for the vault to resolve; any other as it is.</summary>
+    /// <param name="reference">The reference.</param>
+    internal KpReference? Located(KpReference? reference) =>
+        reference is EntryReference { Entry: { GroupPath: "", Title: var handle } } named && EntryHandle.LooksLikeHandle(handle) && _source.TryResolve(handle, out var name, out _)
+            ? named with { Entry = new EntryName(name.GroupPath, name.Title) }
+            : reference;
 
     /// <summary>
     /// Refuses a set naming an item that is neither its anchor nor one a search that found the anchor links to it, among the items the

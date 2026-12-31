@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using Keypaste.Core.Ipc;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Core.Tests;
 

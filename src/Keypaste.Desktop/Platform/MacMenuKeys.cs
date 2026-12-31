@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Keypaste.Desktop.Platform;
 
-/// <summary>Whether macOS's menu bar runs a command for a key held down: it matches a chord before the window sees the key, and again at each repeat.</summary>
+/// <summary>Whether the key press macOS delivers now is one held down that repeats, as the menu bar matches a chord again at each repeat.</summary>
 internal static class MacMenuKeys
 {
     private const string _objc = "/usr/lib/libobjc.A.dylib";

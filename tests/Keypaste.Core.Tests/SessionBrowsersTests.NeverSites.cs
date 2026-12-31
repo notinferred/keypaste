@@ -1,5 +1,5 @@
 using Keypaste.Core.Browser;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -99,7 +99,7 @@ public sealed partial class SessionBrowsersTests
     {
         await using var owner = Owner.Start(this);
         await using var link = await PairedLinkAsync(owner);
-        var rows = Enumerable.Range(0, NeverSaveSites.MaximumCount).Select(n => $$"""{"site":"s{{n}}.com","added":"2026-01-01T00:00:00Z"}""");
+        var rows = Enumerable.Range(0, NeverSaveList.MaximumCount).Select(n => $$"""{"site":"s{{n}}.com","added":"2026-01-01T00:00:00Z"}""");
         var contents = why == "full" ? $$"""{"v":1,"sites":[{{string.Join(',', rows)}}]}""" : "not a list";
         await File.WriteAllTextAsync(owner.Pairings.NeverSave.Path, contents, Token);
 

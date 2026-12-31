@@ -297,7 +297,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     /// <summary>Whether a paste takes a secret of several lines, such as a private key, whole; a line alone still loses the line end it was copied with.</summary>
     internal bool TakesSecretLines { get; set; }
 
-    internal static bool HasLines(ReadOnlySpan<char> value) => SecretInput.HasLines(value);
+    internal static bool HasLines(ReadOnlySpan<char> value) => FieldTypes.HasLines(value);
 
     /// <summary>Says <paramref name="note"/> under the field, or nothing when it is empty.</summary>
     internal void Say(string note) => Note = _disposed ? string.Empty : note;

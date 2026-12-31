@@ -94,6 +94,18 @@ public sealed record AuditEntry
     /// <summary>The vault the request named, as its identity key, or empty on a line written before lines named one.</summary>
     public string Vault { get; init; } = string.Empty;
 
+    /// <summary>The vault's ID in this home's agent rules, or null when the line holds none.</summary>
+    public string? VaultId { get; init; }
+
+    /// <summary>Whether this line belongs to one vault, going by the path key only on a line without an ID.</summary>
+    /// <param name="vaultKey">The vault's current path key.</param>
+    /// <param name="vaultId">Its ID in this home's rules, or null while it has none.</param>
+    /// <param name="includeUnnamed">Whether to count old lines that named no vault, as an item's activity does.</param>
+    /// <returns>Whether to include the line.</returns>
+    public bool BelongsTo(string vaultKey, string? vaultId, bool includeUnnamed = false) =>
+        VaultId is { } id ? string.Equals(id, vaultId, StringComparison.Ordinal)
+            : (includeUnnamed && Vault.Length == 0) || string.Equals(Vault, vaultKey, StringComparison.Ordinal);
+
     /// <summary>On a released run, the vault that released it when that is not <see cref="Vault"/>, as its identity key; otherwise empty.</summary>
     public string ReleasedFrom { get; init; } = string.Empty;
 
@@ -609,6 +621,7 @@ public static class AuditReader
                     ? seconds
                     : null,
             Vault = Repeated(root, "vault", sanitized),
+            VaultId = root.TryGetProperty("vault_id", out _) ? Repeated(root, "vault_id", sanitized) : null,
             ReleasedFrom = Repeated(root, "released_from", sanitized),
             Origin = Repeated(root, "origin", sanitized),
             Requester = Repeated(root, "requester", sanitized),

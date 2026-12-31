@@ -387,7 +387,7 @@ public sealed class VaultUpgradeTests : IDisposable
 
         var versions = upgraded.ReadHistory(router)!.SelectMany(version => version.CustomFields).Where(field => field.Name == "Recovery").ToList();
         Assert.Contains(versions, field => field.IsProtected);
-        Assert.All(versions, field => Assert.Equal((FieldType.Note, false), (field.Type!.Value, FieldTypes.StartsHidden(field, ItemKind.None))));
+        Assert.All(versions, field => Assert.Equal((FieldType.Note, false), (field.Type!.Value, FieldDisplay.StartsHidden(field, ItemKind.None))));
 
         // A project's value is hidden though it is a note the person typed, until its key is marked "not secret".
         Assert.Equal(["RELEASE_NOTES"], Hidden(upgraded, new EntryName("env/shop", "RELEASE_NOTES")));
@@ -461,7 +461,7 @@ public sealed class VaultUpgradeTests : IDisposable
     }
 
     private static string[] Hidden(Vault vault, EntryName name) =>
-        [.. vault.Fields(name)!.Where(field => FieldTypes.StartsHidden(field, vault.Find(name)!.Kind)).Select(field => field.Name).Order(StringComparer.Ordinal)];
+        [.. vault.Fields(name)!.Where(field => FieldDisplay.StartsHidden(field, vault.Find(name)!.Kind)).Select(field => field.Name).Order(StringComparer.Ordinal)];
 
     /// <summary>Importing a vault 1.0.2 wrote brings its items in as this keypaste keeps them; one a newer keypaste wrote is refused.</summary>
     [Fact]

@@ -78,9 +78,9 @@ public sealed class PagePasswordLimits
     {
         var longest = (words.WordCount * WordList.LongestWord) + words.WordCount - 1 + (words.AddNumber ? 1 : 0);
         var shortest = (words.WordCount * WordList.ShortestWord) + words.WordCount - 1;
-        var lower = PasswordGenerator.SourceOf(PasswordAlphabet.Lowercase);
-        var upper = PasswordGenerator.SourceOf(PasswordAlphabet.Uppercase);
-        var digits = PasswordGenerator.SourceOf(PasswordAlphabet.Digits);
+        var lower = PasswordRecipe.SourceOf(PasswordAlphabet.Lowercase);
+        var upper = PasswordRecipe.SourceOf(PasswordAlphabet.Uppercase);
+        var digits = PasswordRecipe.SourceOf(PasswordAlphabet.Digits);
         var holds = WordList.Characters + words.Separator + (words.Capitalize ? upper : string.Empty) + (words.AddNumber ? digits : string.Empty);
 
         // Every passphrase holds each of these: some lower-case letter, its separator, and a capital or a digit where asked for.

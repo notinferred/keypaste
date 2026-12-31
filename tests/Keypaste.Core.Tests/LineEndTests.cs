@@ -298,7 +298,7 @@ public sealed class LineEndTests : IDisposable
     private static (FieldType? Type, bool Hidden) TypeOf(Vault vault, EntryName name, string field)
     {
         var held = vault.Fields(name)!.Single(held => held.Name == field);
-        return (held.Type, FieldTypes.StartsHidden(held, vault.Find(name)!.Kind));
+        return (held.Type, FieldDisplay.StartsHidden(held, vault.Find(name)!.Kind));
     }
 
     /// <summary>A mark as keypaste stores it, bound to this value: a salt, then the value's keyed hash cut to 16 bytes.</summary>

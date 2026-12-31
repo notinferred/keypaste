@@ -1,5 +1,3 @@
-using Keypaste.Core;
-
 namespace Keypaste.Desktop.ViewModels.Items;
 
 /// <summary>One project's line in Details' Projects row for an item in several stages: the project's name, then each stage, then what is true of them all.</summary>

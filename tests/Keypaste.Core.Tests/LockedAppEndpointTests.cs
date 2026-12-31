@@ -4,8 +4,8 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Messages.Ipc;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -36,9 +36,9 @@ public sealed class LockedAppEndpointTests : IDisposable
     {
         var other = VaultIdentity.Of(_home, Path.Combine(_home, "other.kdbx"));
 
-        Assert.Equal(VaultIdentity.LockedAppPrefix + _vault.Key, _name);
+        Assert.Equal(ApproverEndpoint.LockedAppPrefix + _vault.Key, _name);
         Assert.NotEqual(LockedAppEndpoint.NameFor(other), _name);
-        Assert.NotEqual(ApproverEndpoint.Resolve(null, null, _vault), _name);
+        Assert.NotEqual(ApproverEndpoint.Resolve(null, null, _vault.Key), _name);
         Assert.NotEqual(AppClaim.EndpointFor(_home), _name);
         Assert.True(_name.Length <= 32, "the name is too long to keep its socket path inside macOS's limit");
     }

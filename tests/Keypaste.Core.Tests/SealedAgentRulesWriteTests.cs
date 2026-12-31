@@ -18,6 +18,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     private readonly Vault _vault;
     private readonly AgentRulesFile _file;
     private readonly SealedAgentRules _rules;
+    private readonly RulesWrite _writing = new();
 
     public SealedAgentRulesWriteTests()
     {
@@ -52,7 +53,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
         }
 
         Task? second = null;
-        var first = new SealedAgentRules(_file, () => _vault, edit =>
+        var first = new SealedAgentRules(_file, () => _vault, _writing, edit =>
         {
             second ??= Task.Run(() => Change(Over(_vault), rules => rules.Connecting(_other)), Token);
             second.Wait(TimeSpan.FromSeconds(1), Token);
@@ -105,7 +106,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     {
         Change(_rules, rules => rules.Connecting(_agent));
         (bool, bool, string?)? seen = null;
-        var writer = new SealedAgentRules(_file, () => _vault, edit =>
+        var writer = new SealedAgentRules(_file, () => _vault, _writing, edit =>
         {
             edit(_vault);
 
@@ -130,6 +131,151 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
 
         Assert.Equal((true, false, null), seen);
         Assert.Equal((true, true), (Read(_rules).Knows(_agent), Read(_rules).Knows(_other)));
+    }
+
+    /// <summary>A change whose save puts a merged copy in place of the open one is seen whole or not at all, also by a reader that began with the copy before it.</summary>
+    [Fact]
+    public void A_change_that_swaps_the_open_copy_is_never_read_half_made()
+    {
+        Change(_rules, rules => rules.Connecting(_agent));
+        var identity = VaultIdentity.Of(_directory, VaultPath);
+        var proposed = LinkedAccess.Read(_vault, identity, Read(_rules).Sentences);
+
+        using (var other = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword))
+        {
+            other.AddEntry(new VaultEntry { GroupPath = "work", Title = "gitlab", Password = "SENTINEL-RULES-SWAP" });
+            other.Save();
+        }
+
+        var open = _vault;
+        Vault? merged = null;
+        (bool, bool, string?)? during = null;
+        var writer = new SealedAgentRules(_file, () => open, _writing, edit =>
+        {
+            edit(open);
+            var save = open.MergeAnotherSave();
+            Assert.Equal(VaultMergeSaveOutcome.Saved, save.Outcome);
+            open = merged = save.Copy!;
+            during = Seen(new SealedAgentRules(_file, () => open, _writing, edit => Saved(open, edit)));
+            Assert.Null(_writing.KeptAccessId(identity.Key));
+            return AgentSave.Saved;
+        });
+
+        var asked = 0;
+        var reader = new SealedAgentRules(
+            _file,
+            () =>
+            {
+                var before = open;
+
+                if (++asked == 2)
+                {
+                    Change(writer, rules => rules.Connecting(_other) with { Sentences = proposed.Sentences });
+                }
+
+                return asked > 2 ? open : before;
+            },
+            _writing,
+            edit => Saved(open, edit));
+
+        var after = Seen(reader);
+
+        using (merged)
+        {
+            Assert.NotNull(merged);
+            Assert.Equal(((true, false, null), (true, true, null)), (during, after));
+            Assert.Equal(_vault.NewAccessId, _writing.KeptAccessId(identity.Key));
+        }
+    }
+
+    /// <summary>A screen that borrowed the previous copy can finish reading it after a reload and a rules change.</summary>
+    [Fact]
+    public void Reading_a_replaced_copy_with_the_same_root_cannot_forget_the_current_id()
+    {
+        Change(_rules, rules => rules.Connecting(_agent));
+        var identity = VaultIdentity.Of(_directory, VaultPath);
+        using var open = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        _writing.Reopened(open);
+        var current = new SealedAgentRules(_file, () => open, _writing, edit => Saved(open, edit));
+        Change(current, rules => rules with { Sentences = LinkedAccess.Read(open, identity, rules.Sentences).Sentences });
+        var id = Assert.IsType<string>(_writing.KeptAccessId(identity.Key));
+
+        _ = Read(_rules);
+
+        Assert.Equal(id, _writing.KeptAccessId(identity.Key));
+    }
+
+    /// <summary>The file being unreadable for a moment refuses its rules but does not change an unlock's vault.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("[unfinished")]
+    public void An_interrupted_read_does_not_forget_the_id_this_unlock_kept(string? temporary)
+    {
+        var identity = VaultIdentity.Of(_directory, VaultPath);
+        Change(_rules, rules => rules with { Sentences = LinkedAccess.Read(_vault, identity, rules.Sentences).Sentences });
+        var id = Assert.IsType<string>(_writing.KeptAccessId(identity.Key));
+        var before = File.ReadAllBytes(_file.Path);
+        if (temporary is null)
+        {
+            File.Delete(_file.Path);
+            _ = Read(_rules);
+            Assert.Equal(SealedAgentRules.MissingText, _rules.Ignored);
+        }
+        else
+        {
+            File.WriteAllText(_file.Path, temporary);
+            if (temporary.Length == 0)
+            {
+                _ = Read(_rules);
+                Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
+            }
+            else
+            {
+                Assert.False(_rules.TryRead(out _, out _));
+            }
+        }
+
+        Assert.Equal(id, _writing.KeptAccessId(identity.Key));
+        File.WriteAllBytes(_file.Path, before);
+        _ = Read(_rules);
+        Assert.Equal(id, _writing.KeptAccessId(identity.Key));
+    }
+
+    /// <summary>A reader still holding a copy the unlock closed cannot take the ID off the final line at lock.</summary>
+    [Fact]
+    public void A_read_of_a_closed_copy_leaves_the_kept_id_alone()
+    {
+        var identity = VaultIdentity.Of(_directory, VaultPath);
+        Change(_rules, rules => rules with { Sentences = LinkedAccess.Read(_vault, identity, rules.Sentences).Sentences });
+        var id = Assert.IsType<string>(_writing.KeptAccessId(identity.Key));
+        _vault.Dispose();
+
+        Assert.True(_rules.TryRead(out _, out var problem), problem);
+        Assert.Equal(id, _writing.KeptAccessId(identity.Key));
+    }
+
+    /// <summary>A lock while a change is being saved leaves its reader without the vault's rules, and the next unlock has the change whole.</summary>
+    [Fact]
+    public void A_change_a_lock_interrupts_is_whole_at_the_next_unlock()
+    {
+        Change(_rules, rules => rules.Connecting(_agent));
+        Vault? open = _vault;
+        var writer = new SealedAgentRules(_file, () => open, _writing, edit =>
+        {
+            var saved = Saved(open!, edit);
+            open = null;
+            var locked = new SealedAgentRules(_file, () => open, _writing, _ => saved);
+            Assert.True(locked.TryRead(out var rules, out _));
+            Assert.Equal((false, false), (rules.Knows(_agent), rules.Knows(_other)));
+            return saved;
+        });
+
+        Assert.True(writer.TryChange(rules => rules.Connecting(_other), out var problem), problem);
+
+        using var next = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        Assert.Equal((true, true, null), Seen(Over(next)));
+        Assert.False(File.Exists(NextPath));
     }
 
     /// <summary>A change that stopped once the vault had counted it is finished by the next start, first ever or not.</summary>
@@ -192,7 +338,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     {
         Change(_rules, rules => rules.Connecting(_agent));
         var before = File.ReadAllText(_file.Path);
-        var refused = new SealedAgentRules(_file, () => _vault, _ => new AgentSave(AgentSaveOutcome.Refused, "the vault is busy"));
+        var refused = new SealedAgentRules(_file, () => _vault, new RulesWrite(), _ => new AgentSave(AgentSaveOutcome.Refused, "the vault is busy"));
 
         Assert.False(refused.TryChange(rules => rules.Connecting(_other), out _));
 
@@ -337,7 +483,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
 
         _ = vault.Types.Effective("0b1c", "token", FieldType.Secret);
         Assert.True(SealedAgentRules.HoldsSeenTypes(vault));
-        Assert.False(SealedAgentRules.TryRecordSeenAtClose(_file, vault, out var problem));
+        Assert.False(SealedAgentRules.TryRecordSeenAtClose(_file, vault, _writing, out var problem));
 
         Assert.StartsWith(reason, problem, StringComparison.Ordinal);
         Assert.Equal(kept, File.Exists(_file.Path) ? File.ReadAllText(_file.Path) : null);
@@ -350,7 +496,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     {
         // A copy of its own, since a crash takes the open vault with it.
         using var open = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
-        var stopping = new SealedAgentRules(_file, () => open, edit =>
+        var stopping = new SealedAgentRules(_file, () => open, new RulesWrite(), edit =>
         {
             // The key the first change makes is saved before the change is.
             if (SealedAgentRules.KeyOf(open) is null)
@@ -369,13 +515,19 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => stopping.TryChange(change, out _));
     }
 
-    private SealedAgentRules Over(Vault vault) => new(_file, () => vault, edit => Saved(vault, edit));
+    private SealedAgentRules Over(Vault vault) => new(_file, () => vault, ReferenceEquals(vault, _vault) ? _writing : new RulesWrite(), edit => Saved(vault, edit));
 
     private static AgentSave Saved(Vault vault, Func<Vault, bool> edit)
     {
         edit(vault);
         vault.Save();
         return AgentSave.Saved;
+    }
+
+    private static (bool Agent, bool Other, string? Ignored) Seen(SealedAgentRules rules)
+    {
+        var held = Read(rules);
+        return (held.Knows(_agent), held.Knows(_other), rules.Ignored);
     }
 
     private static void Change(SealedAgentRules rules, Func<AgentRules, AgentRules> change) => Assert.True(rules.TryChange(change, out var problem), problem);

@@ -43,13 +43,24 @@ internal interface IAgentAccess : IAccessReader
 
     /// <summary>Changes the sentences and keeps them.</summary>
     /// <param name="change">Makes the new sentences from those that decide at that moment, so one saved meanwhile isn't lost.</param>
+    /// <param name="shown">What the person was told of the agent it is about, or null for all agents. An Allow that would now hold for another run than that said isn't kept.</param>
     /// <returns>Null once they are kept, or why they aren't, in words for the person.</returns>
-    ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change);
+    ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change, AgentStanding? shown = null);
 
     /// <summary>Keeps what the person said of <see cref="Moved"/>.</summary>
     /// <param name="isMoved">Whether it moved, which keeps all that was set for it; a copy keeps what it refuses.</param>
     /// <returns>Null once it is kept, or why it isn't, in words for the person.</returns>
     ValueTask<string?> SettleMoveAsync(bool isMoved);
+
+    /// <summary>Lets any program that uses an agent's name have what is set for it, or no longer.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <param name="isAny">Whether any program does.</param>
+    /// <returns>Null once it is kept, or why it isn't, in words for the person.</returns>
+    ValueTask<string?> LetAnyProgramAsync(string agent, bool isAny);
+
+    /// <summary>Whether this system can check who made the tool an agent is named after, so another program that uses its name is told apart.</summary>
+    /// <param name="agent">The agent's name.</param>
+    bool CanCheckMaker(string agent);
 
     /// <summary>Connects an agent in this vault, with what it sees kept in the same save; one that isn't connected gets nothing of it.</summary>
     /// <param name="agent">The name its requests carry.</param>

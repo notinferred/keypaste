@@ -1,5 +1,3 @@
-using Keypaste.Core.Agents;
-using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Editing;
 
@@ -28,7 +26,7 @@ public static class ItemChanges
     /// <param name="vault">The open vault.</param>
     /// <param name="name">The item, as the request resolved.</param>
     /// <param name="change">The change.</param>
-    /// <param name="agent">The asking bridge's raw label, or null.</param>
+    /// <param name="agent">The agent the program that asks is taken for, or null for one nobody confirmed.</param>
     /// <param name="zone">The zone a created day is read in.</param>
     /// <returns>A refusal, or the item to change.</returns>
     /// <exception cref="VaultException">More than one item answers to the name.</exception>
@@ -57,7 +55,7 @@ public static class ItemChanges
                 return new ItemChangeCheck { Refusal = $"the item is not tagged {ItemChangeRules.NeedsUpdateTag}" };
 
             case ItemChangeKind.Delete:
-                if (!AgentNames.IsNamed(agent) || !string.Equals(vault.AgentThatCreated(item), agent, StringComparison.Ordinal))
+                if (agent is null || !string.Equals(vault.AgentThatCreated(item), agent, StringComparison.Ordinal))
                 {
                     return new ItemChangeCheck { Refusal = "an agent deletes for good only an item it created itself through a save the person approved, and this item is not one" };
                 }
@@ -72,7 +70,7 @@ public static class ItemChanges
     /// <summary>Makes the change, checking first that the item is still the one, by UUID and name, that was checked. Does not save the vault.</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="change">The change.</param>
-    /// <param name="agent">The asking bridge's raw label, or null.</param>
+    /// <param name="agent">The agent the program that asks is taken for, or null for one nobody confirmed.</param>
     /// <param name="shown">The check the person saw, or that an unasked change made.</param>
     /// <param name="now">The time, which an expiry given no day takes.</param>
     /// <param name="zone">The zone an expiry's day starts in.</param>

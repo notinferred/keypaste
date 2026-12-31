@@ -1,8 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
@@ -10,6 +8,8 @@ using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -333,7 +333,7 @@ public sealed class PersonUseTests
             var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
             var client = await ApproverClient.TryConnectAsync(serving.Endpoint, _wait, Token);
             Assert.NotNull(client);
-            Assert.True((await client.AttachAsync(new AttachRequest(fixture.Path_), Token))!.Attached);
+            Assert.True((await client.AttachAsync(new AttachRequest(fixture.Path_) { Client = new AttachClient("claude-code", null, TempVault.Agent) }, Token))!.Attached);
 
             return new App(fixture, clock, person, authority, client, serving.Session);
         }

@@ -170,7 +170,7 @@ internal static class WindowInput
 
     // A key whose press closed its window, as Return unlocking a card does, has no window left to release into. The release runs the window's
     // queued work before it delivers the key, so a close the press started on another thread can land there, after any check made first.
-    private static void ReleaseUnlessClosed(TopLevel window, PhysicalKey key)
+    internal static void ReleaseUnlessClosed(TopLevel window, PhysicalKey key)
     {
         try
         {

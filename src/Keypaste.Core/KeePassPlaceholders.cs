@@ -131,7 +131,7 @@ public static partial class KeePassPlaceholders
     {
         ArgumentNullException.ThrowIfNull(value);
 
-        return !Internal.KeePassInterop.CanHold(value) || Acts(value)
+        return !StoredText.CanHold(value) || Acts(value)
             || FieldReferences.IsReference(value) || HoldsPlaceholder(Escaped(value) ? Unescaped(value) : value);
     }
 

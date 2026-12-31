@@ -69,6 +69,15 @@ public sealed class AuditShownTests : IDisposable
         Assert.Equal(3, Lines().Length);
     }
 
+    [Fact]
+    public void A_list_never_refers_to_a_line_with_a_different_vault_id_at_the_same_path()
+    {
+        var names = Names(AuditShown.LongList);
+        Write(_today, Listing(names), Listing(names) with { VaultId = "first" }, Listing(names) with { VaultId = "second" });
+
+        Assert.All(Lines(), line => Assert.Contains("\"items\":[", line, StringComparison.Ordinal));
+    }
+
     /// <summary>The kept lines of a compacted file are other lines than those before it, so a list is written whole before one names it.</summary>
     [Fact]
     public void A_long_list_is_written_again_once_the_file_was_compacted()
@@ -327,7 +336,7 @@ public sealed class AuditShownTests : IDisposable
     [Fact]
     public void A_searchs_line_stays_small()
     {
-        var names = Names(AccessIndex.MaximumResults);
+        var names = Names(AccessQuery.MaximumResults);
         FoundAccess Item(ListedEntry entry) => new(new IndexedEntry(entry, ItemKind.Login, null, null), []);
         Write(
             _today,
@@ -336,7 +345,7 @@ public sealed class AuditShownTests : IDisposable
 
         Assert.InRange(Lines()[0].Length, 1, 1_000);
         Assert.InRange(Lines()[1].Length, 1, 1_700);
-        Assert.InRange(AccessIndex.MaximumResults * (1 + AccessIndex.MaximumLinks), 1, AuditShown.LongList - 1);
+        Assert.InRange(AccessQuery.MaximumResults * (1 + AccessQuery.MaximumLinks), 1, AuditShown.LongList - 1);
     }
 
     private static ListedEntry[] Names(int count) =>

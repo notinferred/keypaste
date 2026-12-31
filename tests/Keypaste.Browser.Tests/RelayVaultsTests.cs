@@ -1,10 +1,10 @@
 using System.IO.Pipes;
 using System.Security.Cryptography;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.FakeBrowser;
+using Keypaste.Messages.Ipc;
 using Xunit;
 
 namespace Keypaste.Browser.Tests;
@@ -102,7 +102,7 @@ public sealed class RelayVaultsTests : IAsyncDisposable
     /// <summary>An owner answering on the vault's own pipe, unlocked, which tells an attachment the hash this returns.</summary>
     private string Listen(string vault)
     {
-        var owner = new FakeOwner(ApproverEndpoint.Resolve(null, null, VaultIdentity.Of(_home, vault))!)
+        var owner = new FakeOwner(ApproverEndpoint.Resolve(null, null, VaultIdentity.Of(_home, vault).Key)!)
         {
             DatabaseHash = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32)),
         };

@@ -69,7 +69,8 @@ internal sealed class TypeLedger
 
         lock (_gate)
         {
-            foreach (var key in _seen.Keys.Where(records.ContainsKey).ToList())
+            // A full file already holds unrecorded fields to at least a Secret.
+            foreach (var key in _seen.Keys.Where(key => records.ContainsKey(key) || (full && _seen[key] == FieldType.Secret)).ToList())
             {
                 _seen.Remove(key);
             }

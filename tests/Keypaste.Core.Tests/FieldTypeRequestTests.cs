@@ -1,10 +1,9 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -341,8 +340,8 @@ public sealed class FieldTypeRequestTests : IDisposable
         var connection = $"conn-{Guid.NewGuid():N}";
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", _agent) }, connection, Token);
 
-        var names = await _authority.ListAsync(new NamesRequest(["**"]) { Vault = VaultPath, Session = attached.Session! }, connection, Token);
-        var found = await _authority.FindAsync(new FindRequest(["**"], "github", null, null, null) { Vault = VaultPath, Session = attached.Session! }, connection, Token);
+        var names = await _authority.ListAsync(new NamesRequest(["**"]) { ClientLabel = _agent, Vault = VaultPath, Session = attached.Session! }, connection, Token);
+        var found = await _authority.FindAsync(new FindRequest(["**"], "github", null, null, null) { ClientLabel = _agent, Vault = VaultPath, Session = attached.Session! }, connection, Token);
 
         var listed = Assert.Single(names.Names, entry => entry.Name == _github);
         Assert.Contains("api key", listed.Fields);
@@ -390,7 +389,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         var connection = $"conn-{Guid.NewGuid():N}";
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", _agent) }, connection, Token);
 
-        var names = await _authority.ListAsync(new NamesRequest(["**"]) { Vault = VaultPath, Session = attached.Session! }, connection, Token);
+        var names = await _authority.ListAsync(new NamesRequest(["**"]) { ClientLabel = _agent, Vault = VaultPath, Session = attached.Session! }, connection, Token);
 
         Assert.True(names.VaultUnlocked, names.Reason);
         Assert.Contains(names.Names, entry => entry.Name == _github);

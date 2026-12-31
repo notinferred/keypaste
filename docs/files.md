@@ -16,7 +16,7 @@ Where keypaste keeps things on your computer, and the environment variables that
 | Path | Holds |
 |---|---|
 | `audit.jsonl` | The [audit log](audit-log.md): one line per call, never a value. |
-| `agents/` | The [agents' settings](policy.md#where-they-are-kept) for each vault, sealed with a key the vault holds. Beside them, a `.lock` file keeps two changes to one vault's rules apart, and a `.next` file holds a change until the vault has counted it. In `old/` are the last three files of each vault whose rules you started over, and the file an earlier keypaste left (`<vault>.before-1.1.0.toml`), which nothing reads. |
+| `agents/` | The [agents' settings](policy.md#where-they-are-kept) for each vault, sealed with a key the vault holds. Beside them, a `.lock` file keeps two changes to one vault's rules apart, and a `.next` file holds a change until the vault has counted it. In `old/` are the last three files of each vault whose rules you started over, and the files earlier keypastes left (`<vault>.before-1.1.0.toml`, `<vault>.before-1.2.0.toml`), which nothing reads. |
 | `app.toml` | App settings, your answer on crash reports, the suggestions you hid, and the date of the terms of use you agreed to, shared by the app and the CLI. If you edit `offline_mode` by hand while the app runs, the `keypaste` command follows it at once and the app from its next start. |
 | `recent.toml` | Recent vaults, their key file paths and YubiKey slots. |
 | `browser-hosts.toml` | The browsers keypaste set up for its extension and those you turned off, which it never sets up on its own. Deleting it lets keypaste set up every browser its extension is in. |
@@ -30,7 +30,7 @@ Where keypaste keeps things on your computer, and the environment variables that
 | `site-icons/` | Each vault's website icons, so an unlock doesn't ask for them again, encrypted with a key the vault holds. Deleting one makes keypaste ask again. |
 | `save-counts/` | Each vault's last seen save count, so an older copy is noticed. |
 | `browsers.json` | [Browser pairings](browser-fill.md#2-pair-the-browser), as a hash of each extension's key, and the sign-in frames you trusted, each sealed by the vaults open when it was made. |
-| `agent-connections.json` | A random ID for each agent you connected or disconnected on this computer, which a vault's rules hold too. An agent whose IDs differ isn't connected, so deleting the file disconnects every agent. |
+| `agent-connections.json` | A random ID for each agent you connected or disconnected on this computer, which a vault's rules hold too. An agent whose IDs differ isn't connected, and while the file is gone none is. |
 | `agent-connections.json.lock` | Empty. Held while those IDs change. |
 | `never-save.json` | The sites where keypaste [never offers to save](browser-fill.md#4-codes-new-passwords-and-saving) and the day you chose each, in the clear, one list for every browser paired on this computer. No vault holds it. |
 | `never-save.json.lock` | Empty. Held while that list changes. |

@@ -4,11 +4,11 @@ using KeePassLib.Keys;
 using KeePassLib.Serialization;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -457,7 +457,8 @@ public sealed class ItemChangeRequestTests : IDisposable
 
         var reply = await ChangeAsync(Change("work/github", ItemChangeRules.MoveToRecycleBin), label: null);
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, 1), (reply.Decision, reply.Method, _channel.Asked));
+        Assert.Equal((AuditDecision.Denied, UnnamedRefusal.Reason, 1), (reply.Decision, reply.Reason, _channel.Asked));
+        Assert.Equal("prompt", Assert.Single(_log.Lines()).GetProperty("method").GetString());
         Assert.NotNull(Reopened(vault => vault.Find(_github)));
     }
 

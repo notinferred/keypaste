@@ -1,10 +1,9 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
-using Keypaste.Core;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Mcp.Tests;
 
@@ -159,7 +158,7 @@ internal sealed class FakeApprover : IAsyncDisposable
     /// <summary>Starts listening. Until this is called, the bridge finds nobody home.</summary>
     internal FakeApprover Start()
     {
-        _listener = new ApproverListener(PipeName, _handler);
+        _listener = new ApproverListener(PipeName, _handler, PipeCaller.Identify);
         _running = _listener.RunAsync(_stop.Token);
         return this;
     }

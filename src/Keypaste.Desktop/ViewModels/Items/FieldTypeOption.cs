@@ -1,5 +1,4 @@
 using System.Windows.Input;
-using Keypaste.Core;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Items;

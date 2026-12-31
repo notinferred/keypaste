@@ -2,11 +2,11 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -950,7 +950,7 @@ public sealed class LateAnswerTests : IDisposable
     }
 
     private Task<CardAnswer> OtherAsync(string label) =>
-        _gate.AskAsync([label], CardAnswers.Question(_github, agent: label), Token, ApprovalGate.Asker(label, label)).AsTask();
+        _gate.AskAsync([label], CardAnswers.Question(_github, agent: label), Token, new AskingAgent(label, label).Key).AsTask();
 
     private static async Task<(AuditDecision, AuditMethod)> DecidedAsync(Task<CredentialReply> asked)
     {
@@ -1000,9 +1000,9 @@ public sealed class LateAnswerTests : IDisposable
         Assert.True(await opened);
     }
 
-    private async Task AttachedAsync(string connection, string? bridge = null, TimeSpan waited = default)
+    private async Task AttachedAsync(string connection, string? bridge = null, TimeSpan waited = default, string? label = "claude-code")
     {
-        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Bridge = bridge, Waited = waited, Client = new AttachClient("Claude Code", "2.1.0", "claude-code") }, connection, Token);
+        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Bridge = bridge, Waited = waited, Client = new AttachClient("Claude Code", "2.1.0", label) }, connection, Token);
         Assert.True(attached.Attached, attached.Reason);
         _session = attached.Session!;
     }
@@ -1011,7 +1011,7 @@ public sealed class LateAnswerTests : IDisposable
     {
         if (attaches)
         {
-            await AttachedAsync(connection, bridge);
+            await AttachedAsync(connection, bridge, label: label);
         }
 
         return await _authority.RequestAsync(

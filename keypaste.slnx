@@ -12,6 +12,8 @@
     <Project Path="src/Keypaste.Core/Keypaste.Core.csproj" />
     <Project Path="src/Keypaste.Infrastructure/Keypaste.Infrastructure.csproj" />
     <Project Path="src/Keypaste.Local/Keypaste.Local.csproj" />
+    <Project Path="src/Keypaste.Model/Keypaste.Model.csproj" />
+    <Project Path="src/Keypaste.Messages/Keypaste.Messages.csproj" />
     <Project Path="src/Keypaste.Cli/Keypaste.Cli.csproj" />
     <Project Path="src/Keypaste.Mcp/Keypaste.Mcp.csproj" />
     <Project Path="src/Keypaste.Browser/Keypaste.Browser.csproj" />

@@ -1,11 +1,11 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Keypaste.Core.Agents;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Clients;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
 
@@ -24,6 +24,8 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     private readonly IAgentPageOwner _owner;
     private Dictionary<string, string> _titles = new(StringComparer.OrdinalIgnoreCase);
     private AgentAccessPage _page = null!;
+    private AllowTerms _allow = AllowTerms.OfAllAgents;
+    private AddPlacesViewModel? _adding;
     private bool _showsReading;
     private bool _showsChanges;
     private ToolQuestion? _question;
@@ -91,6 +93,9 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     /// <summary>What the person has to see or to say before what the page sets can hold.</summary>
     internal IReadOnlyList<AgentPageNote> Notes { get; private set; } = [];
 
+    /// <summary>What to know of which program its settings are for, each on a note of its own.</summary>
+    internal IReadOnlyList<AgentPageFact> Facts { get; private set; } = [];
+
     /// <summary>What it can use.</summary>
     internal ObservableCollection<AgentSettingRow> Uses { get; } = [];
 
@@ -146,7 +151,16 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         _page = new AgentAccessPage(_access, agent is null ? Who.AllAgents : Who.Agent(agent.Name), !IsBesideAll, Now, _titles.GetValueOrDefault);
         AllMarks = IsAll ? [.. _access.Agents.Select(each => Marks.OfTool(each.Tool)).OfType<string>().Distinct(StringComparer.Ordinal)] : [];
         LoadWords = AwaitsLoad ? LoadWordsOf() : [];
-        List<AgentPageNote> notes = [.. _access.Refusal is { } refusal ? [Refused(refusal)] : (IEnumerable<AgentPageNote>)[], .. _access.Moved is { } moved ? [WhichVault(moved)] : (IEnumerable<AgentPageNote>)[]];
+        _allow = agent is null ? AllowTerms.OfAllAgents : new AllowTerms(agent.Standing, agent.Title);
+        _adding?.Follow(_allow);
+        List<AgentPageFact> facts = [.. Unproven(agent), .. FactsOf(agent?.Standing)];
+
+        if (!facts.SequenceEqual(Facts))
+        {
+            Facts = facts;
+        }
+
+        List<AgentPageNote> notes = [.. _access.Refusal is { } refusal ? [Refused(refusal)] : (IEnumerable<AgentPageNote>)[], .. _access.Moved is { } moved ? [WhichVault(moved)] : (IEnumerable<AgentPageNote>)[], .. agent?.Standing?.Confirmed == AgentConfirmation.No ? [NotYours()] : (IEnumerable<AgentPageNote>)[]];
 
         // The same notes stay as they are, so the keyboard stays on their buttons.
         if (!notes.Select(note => note.Spoken).SequenceEqual(Notes.Select(note => note.Spoken), StringComparer.Ordinal))
@@ -155,13 +169,14 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         }
 
         AgentSettingRow.Show(Uses, IsBesideAll ? [] : [.. _page.CanUse().Select(row => Said(row, row.Name))]);
-        AgentSettingRow.Show(Others, IsBesideAll ? [] : [Seen(), .. Reading(), Together(), .. Changing(), .. Suggesting(), .. OwnQuestion()]);
+        AgentSettingRow.Show(Others, IsBesideAll ? [] : [Seen(), .. Reading(), Together(), .. Changing(), .. Suggesting(), .. AnyProgram(), .. OwnQuestion()]);
         AgentSettingRow.Show(Own, !IsBesideAll ? [] :
         [
             .. _page.Overrides().Select(row => Said(row, row.Name)),
             .. _page.HasOwnSight ? [Seen()] : (IEnumerable<AgentSettingWords>)[],
             .. _page.HasOwnTogether ? [Together()] : (IEnumerable<AgentSettingWords>)[],
             .. _page.HasOwnSuggest ? Suggesting() : [],
+            .. AnyProgram(),
             .. OwnQuestion(),
         ]);
 
@@ -194,6 +209,59 @@ internal sealed partial class AgentPageViewModel : ObservableObject
             new AgentSettingChoice(Strings.ItMoved, false, new AsyncRelayCommand(() => _owner.SettleMoveAsync(isMoved: true))),
         ]);
 
+    private AgentPageNote NotYours() => new(
+        UseText.IsntYours(Title),
+        [new Word(Strings.ItAsksEachTimeNeverStays)],
+        string.Empty,
+        [new AgentSettingChoice(Strings.ConnectAgainEllipsis, false, new RelayCommand(() => _owner.ConnectAgain(Agent!)))]);
+
+    // A tool that replaced its own file while open can't be checked until it is started again, one that runs on Node.js can't be at all, and what runs under its name could be anything.
+    private IEnumerable<AgentPageFact> Unproven(ConnectedAgent? agent) =>
+        agent is { Presence: AgentPresence.InSession, Maker.Check: MakerCheck.Unknown, Standing: { IsChecked: true, IsAnyProgram: false } standing }
+            ? [new AgentPageFact(UseText.CantTellWhoMadeTheRunning(Title) + (standing is { CanBeAnyProgram: true, Confirmed: not AgentConfirmation.No } ? $" {Strings.OrLetAnyProgram}" : string.Empty), IsWarning: true)]
+            : [];
+
+    private IEnumerable<AgentPageFact> FactsOf(AgentStanding? standing) => standing switch
+    {
+        null or { Confirmed: AgentConfirmation.No } => [],
+        { IsAnyProgram: true } => [new AgentPageFact(UseText.AnyProgramGets(Title), IsWarning: true)],
+        _ =>
+        [
+            .. standing is { Maker: null, IsChecked: false } ? [new AgentPageFact(UseText.NobodyCanCheck(Title))] : (IEnumerable<AgentPageFact>)[],
+            .. standing.Confirmed == AgentConfirmation.NotAsked ? [new AgentPageFact(UseText.AsksIfStillYours(Title))] : (IEnumerable<AgentPageFact>)[],
+        ],
+    };
+
+    // Offered beside what refuses it, never for a tool the person said isn't theirs: that is said again by connecting it.
+    private IEnumerable<AgentSettingWords> AnyProgram() => Agent is not { Standing: { CanBeAnyProgram: true, Confirmed: not AgentConfirmation.No } standing } ? [] :
+    [
+        new AgentSettingWords("any-program", [new Word(Strings.AnyProgramUsingThisName)], AnyWords(standing.IsAnyProgram))
+        {
+            Signs = AnySigns(standing.IsAnyProgram),
+            Choices =
+            [
+                Any(false),
+                Any(true),
+                AgentSettingChoice.Why(Strings.AnyProgramThenGetsWhatYouSet),
+            ],
+        },
+    ];
+
+    private AgentSettingChoice Any(bool isAny) => new(AnyWords(isAny), isAny == Agent?.Standing?.IsAnyProgram, new AsyncRelayCommand(async () =>
+    {
+        if (Agent is { Standing: { } standing } agent && standing.IsAnyProgram != isAny)
+        {
+            await _owner.LetAnyProgramAsync(agent.Name, isAny);
+        }
+    }))
+    {
+        Signs = AnySigns(isAny),
+    };
+
+    private static string AnyWords(bool isAny) => isAny ? Strings.GetsWhatYouSet : SettingWords.Answer(AccessRule.Ask);
+
+    private static AnswerSigns AnySigns(bool isAny) => AnswerSigns.Of([isAny ? AccessRule.Allow : AccessRule.Ask]);
+
     private DateTimeOffset Now => _clock.GetLocalNow();
 
     private Word[] LoadWordsOf()
@@ -210,11 +278,12 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
     /// <summary>Opens the sheet that gives a project or an item an answer of its own.</summary>
     [RelayCommand]
-    private void AddPlace() => _owner.Show(new AddPlacesViewModel(
+    private void AddPlace() => _owner.Show(_adding = new AddPlacesViewModel(
         Strings.AddAProjectOrItem,
         _access,
         Now,
-        (places, answer, end) => _owner.SaveAsync(access => Added(access, places, answer, end)),
+        _allow,
+        (places, answer, end) => _owner.SaveAsync(access => Added(access, places, answer, end), _allow.Standing),
         () => _owner.Show(null)));
 
     // All of the places or none, so what the sheet said holds for each.
@@ -239,7 +308,18 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
     /// <summary>Opens the sheet that chooses when it asks.</summary>
     [RelayCommand]
-    private void ChangeWhen() => _owner.Show(new WhenSheetViewModel(_page.When(), StillAsk(), when => _owner.SaveAsync(_page.Ask(when)), () => _owner.Show(null)));
+    private void ChangeWhen()
+    {
+        var shown = _allow.Standing;
+        _owner.Show(new WhenSheetViewModel(_page.When(), StillAsk(), SaveAsync, () => _owner.Show(null)));
+
+        // Told once that the tool started again, the person's next press is for the run there is then.
+        Task<string?> SaveAsync(WhenItAsks when)
+        {
+            (var before, shown) = (shown, _allow.Standing);
+            return _owner.SaveAsync(_page.Ask(when), before);
+        }
+    }
 
     /// <summary>Why a change that fits nowhere changed nothing, naming what stands in its way where that is one setting.</summary>
     /// <param name="change">The change.</param>
@@ -339,13 +419,17 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         { Mark = Mark, Icon = Icon });
     }
 
-    private AgentSettingChoice Choice(string label, bool chosen, Func<LinkedAccess, AccessSentences> change) => new(label, chosen, new AsyncRelayCommand(async () =>
+    private AgentSettingChoice Choice(string label, bool chosen, Func<LinkedAccess, AccessSentences> change)
     {
-        if (!chosen)
+        var shown = _allow.Standing;
+        return new(label, chosen, new AsyncRelayCommand(async () =>
         {
-            await _owner.SaveAsync(change);
-        }
-    }));
+            if (!chosen)
+            {
+                await _owner.SaveAsync(change, shown);
+            }
+        }));
+    }
 
     // Beside All agents, what is its own can go by them again.
     private IEnumerable<AgentSettingChoice> Following(Func<LinkedAccess, AccessSentences> change) =>
@@ -371,12 +455,20 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         };
     }
 
+    // A tool whose Allows count for no program yet gets the default at most, whatever is set.
+    private string? WhyNoMore => _allow.Standing is not { HasItsAllows: false } standing ? null
+        : standing.Confirmed == AgentConfirmation.Yes ? UseText.UpToUntilAllowed(SetRequestRules.DefaultFields)
+        : _allow.WhyNot;
+
     private AgentSettingWords Together() => new("together", [new Word(Strings.ValuesInOneRequest)], UseText.ValuesAtOnce(_page.MostTogether))
     {
         Choices =
         [
             AgentSettingChoice.Heading(Strings.SeveralAtOnceAlwaysAsk),
-            .. Enumerable.Range(1, SetRequestRules.MaximumFields).Select(most => Choice(UseText.ValuesAtOnce(most), most == _page.MostTogether, _page.AskTogether(most))),
+            .. Enumerable.Range(1, SetRequestRules.MaximumFields).Select(most => WhyNoMore is { } why && most > SetRequestRules.DefaultFields
+                ? new AgentSettingChoice(UseText.ValuesAtOnce(most), most == _page.MostTogether, null) { Off = why }
+                : Choice(UseText.ValuesAtOnce(most), most == _page.MostTogether, _page.AskTogether(most))),
+            .. WhyNoMore is { } said ? [AgentSettingChoice.Why(said)] : (IEnumerable<AgentSettingChoice>)[],
             .. Following(_page.FollowTogether()),
         ],
     };
@@ -486,7 +578,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     {
         Signs = row.FollowsUse ? AnswerSigns.None : AnswerSigns.Of([row.Answer]),
         Except = row.Except,
-        Until = row.EndWords(Now),
+        Until = _allow.EndWords(row, Now),
         Choices = [.. Answers(row), .. Ends(row), .. Removes(row)],
     };
 
@@ -499,14 +591,24 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
         foreach (var answer in new[] { AccessRule.Ask, AccessRule.Allow, AccessRule.Block })
         {
-            // A yes given here ends at the lock until the person says otherwise, as one given on a card does.
-            var change = _page.Answer(row, answer, answer == AccessRule.Allow ? AccessEnd.AtLock : null);
+            if (answer == AccessRule.Allow && _allow.WhyNot is { } why)
+            {
+                foreach (var line in AllowTerms.Blocked(why, !row.FollowsUse && row.Answer == AccessRule.Allow))
+                {
+                    yield return line;
+                }
+
+                continue;
+            }
+
+            // A yes given here ends at the lock, or with the one run it is for, until the person says otherwise.
+            var change = _page.Answer(row, answer, answer == AccessRule.Allow ? _allow.FirstEnd : null);
             yield return Choice(SettingWords.Answer(answer), !row.FollowsUse && row.Answer == answer, change) with { Signs = AnswerSigns.Of([answer]) };
         }
     }
 
-    private IEnumerable<AgentSettingChoice> Ends(AccessRow row) => row is { IsOwn: true, FollowsUse: false, Answer: AccessRule.Allow }
-        ? [AgentSettingChoice.Rule, .. AgentCardViewModel.Ends(Now).Select(end => Choice(UseText.Until(SettingWords.Until(end, Now)), row.End == end, _page.Answer(row, row.Answer, end)))]
+    private IEnumerable<AgentSettingChoice> Ends(AccessRow row) => row is { IsOwn: true, FollowsUse: false, Answer: AccessRule.Allow } && _allow.WhyNot is null
+        ? [AgentSettingChoice.Rule, .. _allow.Ends(Now).Select(end => Choice(end.Words, row.End == end.End, _page.Answer(row, row.Answer, end.End)))]
         : [];
 
     // Asks takes an answer away where that is what is left without it; where something wider answers otherwise, only Remove does.

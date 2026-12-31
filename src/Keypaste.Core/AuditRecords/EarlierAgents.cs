@@ -11,12 +11,13 @@ internal static class EarlierAgents
     /// <summary>Finds them.</summary>
     /// <param name="lines">The log.</param>
     /// <param name="vaultKey">The vault's identity key.</param>
+    /// <param name="vaultId">The ID kept for this vault in the agent rules, or null while there is none.</param>
     /// <returns>Each agent once, with the patterns its latest such line holds.</returns>
-    internal static IReadOnlyList<EarlierAgent> In(IReadOnlyList<AuditEntry> lines, string vaultKey) =>
+    internal static IReadOnlyList<EarlierAgent> In(IReadOnlyList<AuditEntry> lines, string vaultKey, string? vaultId = null) =>
     [
         .. lines
             .Where(line => line is { NamesActor: false, Granted: true, Actor: AuditActor.Agent, Exposure.Count: > 0 }
-                && McpClientCards.IsFromABridge(line) && AgentNames.IsNamed(line.Label) && string.Equals(line.Vault, vaultKey, StringComparison.Ordinal))
+                && McpClientCards.IsFromABridge(line) && AgentNames.IsNamed(line.Label) && line.BelongsTo(vaultKey, vaultId))
             .GroupBy(line => line.Label, StringComparer.Ordinal)
             .Select(agent => new EarlierAgent(agent.Key, agent.Last().Exposure))
             .Where(agent => EntryExposure.TryCreate(agent.Patterns, out _, out _)),

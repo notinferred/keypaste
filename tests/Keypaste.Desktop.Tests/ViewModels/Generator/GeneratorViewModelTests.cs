@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Desktop.ViewModels.Generator;
 using Xunit;
 
@@ -33,7 +32,7 @@ public sealed class GeneratorViewModelTests
     {
         var generator = new GeneratorViewModel();
 
-        Assert.Equal(PasswordGenerator.DefaultLength, generator.Length);
+        Assert.Equal(PasswordRecipe.DefaultLength, generator.Length);
         Assert.True(generator.Uppercase);
         Assert.True(generator.Lowercase);
         Assert.True(generator.Digits);
@@ -62,7 +61,7 @@ public sealed class GeneratorViewModelTests
         generator.TakeRecipe(SecretRecipe.For(PasswordRecipe.Default with { ExcludeLookalikes = true }));
         Assert.True(generator.AvoidsLookalikes);
 
-        generator.TakeRecipe(SecretRecipe.For(PasswordRecipe.Default with { Excluded = PasswordGenerator.Lookalikes }));
+        generator.TakeRecipe(SecretRecipe.For(PasswordRecipe.Default with { Excluded = PasswordRecipe.Lookalikes }));
         Assert.True(generator.AvoidsLookalikes);
 
         generator.TakeRecipe(SecretRecipe.For(PasswordRecipe.Default with { Excluded = "0" }));
@@ -233,7 +232,7 @@ public sealed class GeneratorViewModelTests
         Assert.Equal(6, generator.WordCount);
         Assert.Equal(SecretRecipeKind.Words, generator.Recipe?.Kind);
         Assert.Equal("6-word passphrase", generator.Recipe?.Describe("password"));
-        Assert.Equal(PasswordGenerator.DefaultSeparator.ToString(), generator.Separator);
+        Assert.Equal(PassphraseRecipe.DefaultSeparator.ToString(), generator.Separator);
     }
 
     [Fact]
@@ -304,10 +303,10 @@ public sealed class GeneratorViewModelTests
     [Fact]
     public void The_bounds_the_control_offers_are_the_generator_s_own()
     {
-        Assert.Equal(PasswordGenerator.MinimumWords, GeneratorViewModel.MinimumWords);
-        Assert.Equal(PasswordGenerator.MaximumWords, GeneratorViewModel.MaximumWords);
-        Assert.Equal(PasswordGenerator.MinimumLength, GeneratorViewModel.MinimumLength);
-        Assert.Equal(PasswordGenerator.MaximumLength, GeneratorViewModel.MaximumLength);
+        Assert.Equal(PassphraseRecipe.MinimumWords, GeneratorViewModel.MinimumWords);
+        Assert.Equal(PassphraseRecipe.MaximumWords, GeneratorViewModel.MaximumWords);
+        Assert.Equal(PasswordRecipe.MinimumLength, GeneratorViewModel.MinimumLength);
+        Assert.Equal(PasswordRecipe.MaximumLength, GeneratorViewModel.MaximumLength);
     }
 
     /// <summary>

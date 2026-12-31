@@ -47,7 +47,7 @@ public sealed class PagePasswordRulesTests
     [Fact]
     public void A_field_too_short_for_keypaste_s_shortest_password_gets_none()
     {
-        Assert.False(PagePasswordRules.TryRead("shop.example", string.Empty, null, PasswordGenerator.MinimumLength - 1, string.Empty, out _, out var error));
+        Assert.False(PagePasswordRules.TryRead("shop.example", string.Empty, null, PasswordRecipe.MinimumLength - 1, string.Empty, out _, out var error));
         Assert.Contains("at most", error, StringComparison.Ordinal);
     }
 
@@ -132,7 +132,7 @@ public sealed class PagePasswordRulesTests
     private static SecretRecipe Password(int length) => SecretRecipe.For(PasswordRecipe.Default with { Length = length });
 
     private static SecretRecipe Words(int count, bool capitalsAndNumber = false) =>
-        SecretRecipe.For(new PassphraseRecipe { WordCount = count, Separator = PasswordGenerator.DefaultSeparator, Capitalize = capitalsAndNumber, AddNumber = capitalsAndNumber });
+        SecretRecipe.For(new PassphraseRecipe { WordCount = count, Separator = PassphraseRecipe.DefaultSeparator, Capitalize = capitalsAndNumber, AddNumber = capitalsAndNumber });
 
     private static PagePasswordLimits Read(string rules, string host = "unknown-site.example", int? maxLength = null, string pattern = "")
     {

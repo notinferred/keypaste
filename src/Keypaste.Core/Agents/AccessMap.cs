@@ -157,7 +157,7 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
             throw new ArgumentException($"sentence {circular.Id} says what is seen by what is seen", nameof(sentences));
         }
 
-        var known = sentences.Vaults.FirstOrDefault(IsHere);
+        var known = KnownAt(sentences, here.Key, here.Root);
         List<KnownVault> mayBe = known is not null ? [] : [.. sentences.Vaults.Where(each => string.Equals(each.Key, here.Key, StringComparison.Ordinal) || string.Equals(each.Root, here.Root, StringComparison.Ordinal))];
         var met = known is null && mayBe.Count == 0 ? here : null;
         VaultInUse vault = new((known ?? met)?.Id, mayBe, sentences.Vaults.Select(each => each.Id).ToHashSet(StringComparer.Ordinal));
@@ -186,7 +186,9 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
         return new LinkedAccess(this, kept, hasChanged, access, seen, vault, production);
     }
 
-    private bool IsHere(KnownVault known) => string.Equals(known.Key, here.Key, StringComparison.Ordinal) && string.Equals(known.Root, here.Root, StringComparison.Ordinal);
+    /// <summary>The vault the rules already know here, before this unlock offers an ID to one they don't.</summary>
+    internal static KnownVault? KnownAt(AccessSentences sentences, string key, string root) =>
+        sentences.Vaults.FirstOrDefault(known => string.Equals(known.Key, key, StringComparison.Ordinal) && string.Equals(known.Root, root, StringComparison.Ordinal));
 
     /// <summary>The sentences once the person said this file is one of the vaults they know, so everything written for that one is for this.</summary>
     internal AccessSentences Moved(AccessSentences sentences, string from) => sentences with
@@ -200,18 +202,21 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
     /// </summary>
     internal AccessSentences Separate(AccessSentences sentences, IReadOnlyList<KnownVault> from)
     {
+        // The ID this unlock first proposed may have moved away while this file stayed open.
+        var copy = sentences.Vaults.Any(known => string.Equals(known.Id, here.Id, StringComparison.Ordinal))
+            ? here with { Id = AccessStatement.NewId() } : here;
         var copied = from.Where(known => string.Equals(known.Root, here.Root, StringComparison.Ordinal)).Select(known => known.Id).ToHashSet(StringComparer.Ordinal);
         return sentences with
         {
             Access = [.. sentences.Access, .. Held(sentences.Access).Cast<AccessSentence>()],
             Seen = [.. sentences.Seen, .. Held(sentences.Seen).Cast<SightSentence>()],
-            Vaults = [.. sentences.Vaults, here],
+            Vaults = [.. sentences.Vaults, copy],
         };
 
         IEnumerable<AccessStatement> Held(IEnumerable<AccessStatement> held) => held
             .Where(sentence => sentence.Place.Vault is { } vault && copied.Contains(vault) && PlacedSentence.AnswerOf(sentence) != AccessRule.Allow)
-            .GroupBy(sentence => sentence with { Id = string.Empty, OtherFields = [], Place = Unnamed(sentence.Place) with { Vault = here.Id } })
-            .Select(same => same.First() with { Id = AccessStatement.NewId(), Place = same.First().Place with { Vault = here.Id }, OtherFields = [.. same.Select(sentence => sentence.OtherFields.AsEnumerable()).Aggregate((one, other) => one.Intersect(other))] });
+            .GroupBy(sentence => sentence with { Id = string.Empty, OtherFields = [], Place = Unnamed(sentence.Place) with { Vault = copy.Id } })
+            .Select(same => same.First() with { Id = AccessStatement.NewId(), Place = same.First().Place with { Vault = copy.Id }, OtherFields = [.. same.Select(sentence => sentence.OtherFields.AsEnumerable()).Aggregate((one, other) => one.Intersect(other))] });
 
         static AccessPlace Unnamed(AccessPlace place) => place with { FolderName = null, Names = place.Project is null ? place.Names : null };
     }

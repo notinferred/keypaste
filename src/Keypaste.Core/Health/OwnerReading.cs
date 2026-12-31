@@ -1,7 +1,6 @@
-using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Core.Health;
 
@@ -75,7 +74,7 @@ public sealed record OwnerReading(OwnerAnswer Answer, OwnerKind? Kind, string? V
             return Found(OwnerAnswer.InvalidPipe, version: null, HealthStatus.Fix, $"{ApproverEndpoint.EnvironmentVariable} is not a pipe name keypaste accepts: {error}", elsewhere);
         }
 
-        var pipe = ApproverEndpoint.Resolve(null, named, VaultIdentity.Of(home, vault))!;
+        var pipe = ApproverEndpoint.Resolve(null, named, VaultIdentity.Of(home, vault).Key)!;
         var (connected, outOfReach) = await VaultConnection.ConnectAsync(pipe, home, vault, _connectWait, cancellationToken).ConfigureAwait(false);
         await using var client = connected;
 

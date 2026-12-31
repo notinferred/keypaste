@@ -87,7 +87,7 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal("gitlab", _entries.Selected?.Title);
         var item = Reopened(new EntryName(string.Empty, "gitlab"));
         Assert.Equal(("me", "https://gitlab.com", "the work account"), (item.Entry.Username, item.Entry.Url, item.Entry.Notes));
-        Assert.Equal(PasswordGenerator.DefaultLength, item.Entry.Password.Length);
+        Assert.Equal(PasswordRecipe.DefaultLength, item.Entry.Password.Length);
         Assert.Empty(item.Tags);
         Assert.Empty(item.Fields);
         Assert.Equal(0, item.Revisions);
@@ -165,7 +165,7 @@ public sealed class NewItemTests : IDisposable
 
         var name = new EntryName(string.Empty, "billing db");
         var item = Reopened(name);
-        Assert.Equal(PasswordGenerator.DefaultLength, item.Entry.Password.Length);
+        Assert.Equal(PasswordRecipe.DefaultLength, item.Entry.Password.Length);
         Assert.True(item.Entry.Password.All(char.IsAsciiLetterOrDigit), "a database's generated password is URL-safe");
         Assert.Equal("PostgreSQL", item.Read(DatabaseEngines.EngineField));
         Assert.Equal("postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}", item.Read(DatabaseEngines.UrlField));

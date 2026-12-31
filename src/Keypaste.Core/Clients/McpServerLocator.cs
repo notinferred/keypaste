@@ -1,10 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Settings;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Core.Clients;
 
@@ -209,7 +209,7 @@ public static class McpServerLocator
         pins = new McpServerPins(
             [pinned],
             KeypasteHome.AuditPath(home!),
-            approver ?? ApproverEndpoint.Resolve(null, null, VaultIdentity.Of(KeypasteHome.Resolve(home), pinned)));
+            approver ?? ApproverEndpoint.Resolve(null, null, VaultIdentity.Of(KeypasteHome.Resolve(home), pinned).Key));
         return true;
     }
 

@@ -26,21 +26,12 @@
     <ProjectReference Include="../../third_party/KeePassLib/KeePassLib.csproj" Aliases="KeePass" />
     <ProjectReference Include="../Keypaste.Infrastructure/Keypaste.Infrastructure.csproj" />
     <ProjectReference Include="../Keypaste.Local/Keypaste.Local.csproj" />
+    <ProjectReference Include="../Keypaste.Model/Keypaste.Model.csproj" />
+    <ProjectReference Include="../Keypaste.Messages/Keypaste.Messages.csproj" />
     <PackageReference Include="Polly.Core" />
   </ItemGroup>
 
   <ItemGroup>
-    <!--
-      The word list a passphrase is drawn from, vendored verbatim. Provenance and licence:
-      third_party/eff-large-wordlist/UPSTREAM.md. Its SHA-256 is pinned in WordList.Digest and
-      checked against these bytes at first use, so the file ships with the assembly rather than
-      being read from disk - a published binary has no repository to compare against.
-
-      LogicalName is required, not decorative: the file lives outside this project directory, so
-      the name MSBuild would derive holds the `..` of the relative path.
-    -->
-    <EmbeddedResource Include="../../third_party/eff-large-wordlist/eff_large_wordlist.txt"
-                      LogicalName="Keypaste.Core.eff_large_wordlist.txt" />
     <!--
       The common passwords a password is rated against, gzipped from upstream's bytes. Provenance and
       licence: third_party/seclists-common-passwords/UPSTREAM.md. The SHA-256 of what it decompresses
@@ -48,12 +39,6 @@
     -->
     <EmbeddedResource Include="../../third_party/seclists-common-passwords/10k-most-common.txt.gz"
                       LogicalName="Keypaste.Core.10k-most-common.txt.gz" />
-    <!--
-      Mozilla's Public Suffix List, its internationalised rules written as A-labels, from which browser fill takes a host's
-      registrable domain. Provenance and licence: third_party/publicsuffix/UPSTREAM.md.
-    -->
-    <EmbeddedResource Include="../../third_party/publicsuffix/public_suffix_list.dat"
-                      LogicalName="Keypaste.Core.public_suffix_list.dat" />
     <!--
       Apple's password-manager-resources quirks/password-rules.json, vendored verbatim, from which the CLI's site option and the
       generator preset a site's rules. Provenance and licence: third_party/apple-password-rules/UPSTREAM.md. Its SHA-256 is
@@ -92,6 +77,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="Keypaste.Model" />
     <Using Include="System.Buffers.Binary" />
     <Using Include="System.Security.Cryptography" />
     <Using Include="System.Text" />

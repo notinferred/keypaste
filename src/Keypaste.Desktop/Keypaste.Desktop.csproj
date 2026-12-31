@@ -74,9 +74,12 @@
 
   <ItemGroup>
     <ProjectReference Include="../Keypaste.Core/Keypaste.Core.csproj" />
+    <ProjectReference Include="../Keypaste.Model/Keypaste.Model.csproj" />
+    <ProjectReference Include="../Keypaste.Messages/Keypaste.Messages.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="Keypaste.Model" />
     <Using Include="CommunityToolkit.Mvvm.ComponentModel" />
     <Using Include="CommunityToolkit.Mvvm.Input" />
   </ItemGroup>

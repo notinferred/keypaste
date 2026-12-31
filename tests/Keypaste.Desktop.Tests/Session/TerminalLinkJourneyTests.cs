@@ -4,7 +4,6 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Install;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
@@ -16,6 +15,7 @@ using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
+using Keypaste.Messages.Ipc;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.JourneyDriver;
 

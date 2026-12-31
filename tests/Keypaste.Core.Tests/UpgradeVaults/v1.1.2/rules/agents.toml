@@ -1,0 +1,149 @@
+#  What every AI agent gets on this computer. keypaste writes this file and seals it with a key the vault holds;
+#  a change made anywhere else is ignored, and every value is asked about, until you start the rules over in keypaste.
+[[rules]]
+format = 2
+
+[[agent]]
+name = "claude-code"
+connection = "768741845d5791f248cff622744bf443"
+
+[[agent]]
+name = "codex"
+connection = "0b53304f26b7f73fafcfcfc7a16b14f5"
+
+[[agent]]
+name = "cursor"
+connection = "2e0e66768b6979562a1ec98f526b0ad2"
+
+[[agent]]
+name = "gemini-cli"
+connection = "d80931f7bba028f8b29b3ad7b024b5fb"
+
+[[types]]
+records = ["26691199d9ed16a3=secret", "3c90c6710ccf4824=secret", "51eee60e2da734de=secret", "ad0e1b25ca0f4611=secret", "f0032c3af58f636b=secret"]
+
+[[vault]]
+id = "4ceadfb816716be3"
+key = "5e6ea493cc54d8de"
+root = "948dafb668c6b949906da167935a8371"
+
+[[stage]]
+id = "fiqbh5w9"
+production = "yes"
+
+[[access]]
+id = "38a5b0e0d509941a"
+agent = "claude-code"
+may = ["commands", "web-requests"]
+answer = "allow"
+vault = "4ceadfb816716be3"
+project = "4eu37sjg"
+stage = "23yfmq45"
+project_name = "shop"
+stage_name = "dev"
+
+[[access]]
+id = "a1926925b6a460de"
+agent = "cursor"
+may = ["commands", "web-requests"]
+answer = "allow"
+vault = "4ceadfb816716be3"
+item = "186461124f493e44b4aa071c0d5c9aae"
+field = "TOKEN"
+ends = "2027-07-01T12:00:00.0000000Z"
+
+[[access]]
+id = "e598fbcf3dc12834"
+agent = "claude-code"
+may = ["read"]
+answer = "allow"
+vault = "4ceadfb816716be3"
+item = "186461124f493e44b4aa071c0d5c9aae"
+field = "TOKEN"
+ends = "lock"
+
+[[access]]
+id = "5a48f40036348193"
+agent = "claude-code"
+may = ["read"]
+answer = "allow"
+vault = "4ceadfb816716be3"
+item = "45e8f24b4e90664b950343b6256177a4"
+field = "STRIPE_KEY"
+
+[[access]]
+id = "f6043be57c31aa7f"
+agent = "codex"
+may = ["commands", "web-requests"]
+answer = "block"
+vault = "4ceadfb816716be3"
+stages = "production"
+
+[[access]]
+id = "bff0978f2b55dfa3"
+agent = "cursor"
+may = ["edit"]
+answer = "allow"
+vault = "4ceadfb816716be3"
+in_sight = "yes"
+
+[[access]]
+id = "a479ee95f02eca10"
+agent = "cursor"
+may = ["delete-forever"]
+answer = "block"
+vault = "4ceadfb816716be3"
+in_sight = "yes"
+
+[[access]]
+id = "e30bbb9f339471df"
+agent = "gemini-cli"
+may = ["commands", "web-requests"]
+answer = "allow"
+vault = "4ceadfb816716be3"
+in_sight = "yes"
+
+[[access]]
+id = "982c08115d40e4a3"
+agent = "claude-code"
+may = ["commands", "web-requests"]
+answer = "block"
+vault = "4ceadfb816716be3"
+item = "840f42d5fcbaba4f87ac570a8467cca4"
+
+[[sight]]
+id = "5ee0000000000001"
+agent = "codex"
+sight = "unlisted"
+
+[[sight]]
+id = "5ee0000000000002"
+agent = "codex"
+sight = "shown"
+vault = "4ceadfb816716be3"
+pattern = "work/**"
+
+[[sight]]
+id = "5ee0000000000003"
+who = "all"
+sight = "never"
+vault = "4ceadfb816716be3"
+item = "84187c94749e92409be51595ccb3c07d"
+
+[[suggest]]
+id = "5ee0000000000004"
+agent = "cursor"
+when = "never"
+
+[[together]]
+id = "956434240a5f43e5"
+who = "all"
+most = 3
+
+[[together]]
+id = "52d95f3a79f0844e"
+agent = "codex"
+most = 1
+
+[[seal]]
+mac = "4141466f8d6189b60465654f4e268edc2efea97fe7c614398199e37cfe210986"

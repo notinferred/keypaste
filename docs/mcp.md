@@ -35,7 +35,7 @@ A key file goes to the app, never to the bridge.
 
 An agent with a `--client-label`, as `setup` and Connect register, sees what Can see in the app's Agents lets it: the title, group, tags and website of each item, to begin with those in your projects. Each value it asks for is decided by its [agents' settings](policy.md), which by default ask you for a secret.
 
-An agent without one sees what all agents may, and asks for each value, even one All agents gets without asking, except a key marked not secret. `--expose` can limit it to less:
+An agent without one is told no names. It can ask for what it names itself, within what all agents can see, and asks for each value, even one All agents gets without asking, except a key marked not secret. `--expose` can limit it to less:
 
 ```json
 "args": [
@@ -47,16 +47,16 @@ An agent without one sees what all agents may, and asks for each value, even one
 
 - `*` stays inside one group and `**` spans any number.
 - `tag:env:<project>[:<stage>]` reaches only that project's or stage's variables, never an item's password.
-- Every pattern discloses the names it matches.
+- A pattern limits what the agent can ask for. It discloses no names.
 
 ## The tools
 
 | Tool | Does |
 |---|---|
-| `find` | Finds names. A username can match and appear only if the agent may read it without asking ([THREATS](../THREATS.md) T-55). With `project` alone, keys by environment from up to 25 items at a time, those without a value apart. With `text`, up to five items matching a site or words and why each matched, such as a key's name, a host or words from an item's title, group, project or field names. A key on several items is listed once for each, with its item's folder and title. With neither, an overview: each project with its environments, and up to 25 other items. When more matches remain, a search counts them and gives an `after` for the next ones. |
+| `find` | Finds names, none for an agent without a name of its own. A username can match and appear only if the agent may read it without asking ([THREATS](../THREATS.md) T-55). With `project` alone, keys by environment from up to 25 items at a time, those without a value apart. With `text`, up to five items matching a site or words and why each matched, such as a key's name, a host or words from an item's title, group, project or field names. A key on several items is listed once for each, with its item's folder and title. With neither, an overview: each project with its environments, and up to 25 other items. When more matches remain, a search counts them and gives an `after` for the next ones. |
 | `ask` | Asks for one to four values by the `ids` from `find`, or as many as the agents' settings allow, at most six. One by itself follows the agents' settings; several are one question, all or none ([Approvals](approvals.md#linked-sets), T-56). A project's key without a value is one you type, and the agent learns only that it was saved ([below](#a-value-keypaste-doesnt-hold), T-77). An attachment is asked for by itself, up to 5 MiB. |
 | `save` | Asks you to save a secret for a project's key or an item's field. You type it or press Generate, and the agent isn't given it; with `value`, the agent hands over one it already holds ([below](#a-value-the-agent-hands-over), T-54, T-79). |
-| `change` | Asks to move an item to Trash, mark it expired or delete one the agent created; marks an item `needs-update` without asking ([Approvals](approvals.md#item-changes), T-57). |
+| `change` | Asks to move an item to Trash, mark it expired or delete one the agent created; marks an item `needs-update`, usually without asking ([Approvals](approvals.md#item-changes), T-57). |
 | `run` | Runs a command with secrets ([below](#running-a-command-with-secrets)). |
 
 An id says what it names: `kp://<project>/<environment>/<KEY>` for a project's key, `k2_…#<field>` for an item's field and `k2_…#attachment/<name>` for an attachment. An item's `k2_…` stays its own through a rename or a move, and two items of one name have two. A name with a slip or two in it is answered with the closest names the agent can see, and nobody is asked.
@@ -120,4 +120,4 @@ The bridge offers `run` to every agent with a name. A run asks as the [setting](
 
 `run` takes a `command` (never through a shell), an absolute `directory`, a `project` with its stage as `environment` (`dev` when left out), and `keys` for only some of its variables, or `env`, which gives each variable an id from `find`, a `reason`, and an optional `timeout` in seconds (default 120, at most 600). It returns the exit code and the end of each stream, with each value replaced by `[keypaste:NAME]`. A file variable, a project item's attachment named like a variable, reaches the command as a path to its content, served from memory until the command ends ([desktop guide](desktop.md#give-a-program-a-projects-variables)); the rule for files decides it. That replacement is not a boundary: a command can reveal a value another way ([THREATS](../THREATS.md) T-35).
 
-Without `keys`, a run gets the whole environment except what agents may not use, such as a private key. Those are left out, and the agent's answer (`left_out`) names them. A key the agent names itself is refused instead. An expired key is used once you approve the run, and the answer names it (`expired`); `find` marks it too.
+Without `keys`, a run gets the whole environment except what agents may not use, such as a private key. Those are left out, and the agent's answer (`left_out`) names them, or says only that something was left out to a program that is told no names. A key the agent names itself is refused instead. An expired key is used once you approve the run, and the answer names it (`expired`); `find` marks it too.

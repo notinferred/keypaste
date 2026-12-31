@@ -97,10 +97,10 @@ public sealed class SetVerbTests : IDisposable
         _harness.AssertExit(ExitCode.Success, Set("Banking/Chase", "--generate"));
 
         var entry = Read("Banking", "Chase")!;
-        Assert.Equal(PasswordGenerator.DefaultLength, entry.Password.Length);
+        Assert.Equal(PasswordRecipe.DefaultLength, entry.Password.Length);
         Assert.Equal("alex", entry.Username);
         Assert.StartsWith(
-            $"  ✓ updated Banking/Chase · {PasswordGenerator.DefaultLength}-character password generated · the old value stays in history" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
+            $"  ✓ updated Banking/Chase · {PasswordRecipe.DefaultLength}-character password generated · the old value stays in history" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain(entry.Password, _harness.Out + _harness.Err, StringComparison.Ordinal);
 
         using var vault = ClaimedVault.Open(_harness.VaultPath, _master);

@@ -1,17 +1,16 @@
 using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Internal;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -936,7 +935,7 @@ public sealed class LockDuringASaveTests
             var serving = Assert.IsType<AuthorityStatus.Serving>(Authority.Status);
             var client = await ApproverClient.TryConnectAsync(serving.Endpoint, _wait, Token);
             Assert.NotNull(client);
-            var attached = await client.AttachAsync(new AttachRequest(Fixture.Path_), Token);
+            var attached = await client.AttachAsync(new AttachRequest(Fixture.Path_) { Client = new AttachClient("claude-code", null, TempVault.Agent) }, Token);
             Session = attached!.Session!;
             return client;
         }

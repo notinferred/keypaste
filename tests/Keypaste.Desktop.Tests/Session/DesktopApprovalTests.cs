@@ -4,7 +4,6 @@ using System.Security.Cryptography;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -12,10 +11,8 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
@@ -26,6 +23,8 @@ using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Shell;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -397,7 +396,7 @@ public sealed class DesktopApprovalTests
             using AgentCardSample on = new();
             var handler = new HeldAtTheGate(gate, on.Question(on.Migrate()), Token);
             var pipe = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
-            using var listener = new ApproverListener(pipe, handler);
+            using var listener = new ApproverListener(pipe, handler, PipeCaller.Identify);
             using var stop = new CancellationTokenSource();
             var listening = listener.RunAsync(stop.Token);
 
@@ -1050,8 +1049,8 @@ public sealed class DesktopApprovalTests
             window.Show();
             WindowInput.Drain();
 
-            var requester = window.FindControl<DockPanel>("Requester")!;
-            Assert.Equal("Claude Code · Any program can use this name", string.Concat(window.FindControl<TextBlock>("HeadText")!.Inlines!.OfType<Run>().Select(run => run.Text)));
+            var requester = CardFrameTests.Descendant<DockPanel>(window, "Requester");
+            Assert.Equal(("Claude Code", "Any program can use this name"), (CardFrameTests.Descendant<TextBlock>(window, "HeadText").Text, CardFrameTests.Descendant<TextBlock>(window, "HeadMaker").Text));
             Assert.False(window.FindControl<TextBlock>("Maker")!.IsVisible);
             Assert.Equal(said, ToolTip.GetTip(requester));
             Assert.Equal(said, AutomationProperties.GetHelpText(requester));
@@ -1072,7 +1071,7 @@ public sealed class DesktopApprovalTests
             Assert.True(warning.IsEffectivelyVisible);
             Assert.Equal("Not signed by Anthropic. It may be something else.", warning.Text);
             Assert.All(warning.TextLayout.TextLines, line => Assert.False(line.HasCollapsed));
-            Assert.Equal("Claude Code", string.Concat(window.FindControl<TextBlock>("HeadText")!.Inlines!.OfType<Run>().Select(run => run.Text)));
+            Assert.Equal(("Claude Code", string.Empty), (CardFrameTests.Descendant<TextBlock>(window, "HeadText").Text, CardFrameTests.Descendant<TextBlock>(window, "HeadMaker").Text));
             window.Close();
         });
 
@@ -1180,7 +1179,16 @@ public sealed class DesktopApprovalTests
         string.Concat(window.FindControl<TextBlock>(name)!.TextLayout.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()));
 
     /// <summary>A key press alone: the release would reach a window the press may already have closed.</summary>
+    /// <summary>A key pressed and let go, whose press may have closed the window.</summary>
     internal static void Key(Window window, PhysicalKey key)
+    {
+        window.KeyPressQwerty(key, RawInputModifiers.None);
+        WindowInput.ReleaseUnlessClosed(window, key);
+        WindowInput.Drain();
+    }
+
+    /// <summary>A key pressed and not let go, or one press more as it repeats.</summary>
+    internal static void Hold(Window window, PhysicalKey key)
     {
         window.KeyPressQwerty(key, RawInputModifiers.None);
         WindowInput.Drain();

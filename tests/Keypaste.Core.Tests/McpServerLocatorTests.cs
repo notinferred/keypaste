@@ -2,10 +2,10 @@ using System.Text;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Processes;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Ipc;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -447,7 +447,7 @@ public sealed class McpServerLocatorTests : IDisposable
     }
 
     private static string Owner(string home, string vault) =>
-        ApproverEndpoint.Resolve(null, null, VaultIdentity.Of(KeypasteHome.Resolve(home), vault))!;
+        ApproverEndpoint.Resolve(null, null, VaultIdentity.Of(KeypasteHome.Resolve(home), vault).Key)!;
 
     private static McpBridgeTarget Target(ICliLink link)
     {

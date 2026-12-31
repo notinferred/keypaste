@@ -228,7 +228,7 @@ public sealed class ShareCryptoTests
     /// <summary>
     /// The vector <c>tests/vectors/share-vector.json</c>, which keypaste.com's tests read too. Cases whose fields have types,
     /// as keypaste seals now, must seal again to the same bytes and open with each field's type; those sealed before fields
-    /// had types and still held by links that have not expired, must still open, each field typed by <see cref="ShareField.Untyped"/>.
+    /// had types and still held by links that have not expired, must still open, each field typed by <see cref="ShareCrypto.Untyped"/>.
     /// </summary>
     [Fact]
     public void MatchesTheCrossLanguageVector()
@@ -282,9 +282,9 @@ public sealed class ShareCryptoTests
 
             return version switch
             {
-                1 => ShareField.Untyped(name, value, isProtected: name == "password"),
-                _ when field.TryGetProperty("type", out _) => ShareField.Declared(name, value, TypeOf(field)),
-                _ => ShareField.Untyped(name, value, field.GetProperty("protected").GetBoolean()),
+                1 => ShareCrypto.Untyped(name, value, isProtected: name == "password"),
+                _ when field.TryGetProperty("type", out _) => ShareCrypto.Declared(name, value, TypeOf(field)),
+                _ => ShareCrypto.Untyped(name, value, field.GetProperty("protected").GetBoolean()),
             };
         }
     }
@@ -331,8 +331,8 @@ public sealed class ShareCryptoTests
     [Fact]
     public void A_declared_reference_holds_only_for_a_whole_reference()
     {
-        Assert.Equal(FieldType.Reference, ShareField.Declared("LINK", "{REF:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C}", FieldType.Reference).Type);
-        Assert.Equal(FieldType.Secret, ShareField.Declared("LINK", "sk-live-1", FieldType.Reference).Type);
+        Assert.Equal(FieldType.Reference, ShareCrypto.Declared("LINK", "{REF:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C}", FieldType.Reference).Type);
+        Assert.Equal(FieldType.Secret, ShareCrypto.Declared("LINK", "sk-live-1", FieldType.Reference).Type);
     }
 
     /// <summary>keypaste 1.0.2 takes payload version 2 alone, reads each field's name, value and whether it is protected, and masks a protected one; it never shows what this version masks.</summary>

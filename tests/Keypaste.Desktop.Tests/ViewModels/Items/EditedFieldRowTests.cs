@@ -31,5 +31,5 @@ public sealed class EditedFieldRowTests
 
     [Fact]
     public void A_protected_field_of_a_special_type_shows_masked() =>
-        Assert.True(FieldTypeChoice.Masks(FieldTypes.ShownAs(new EntryField("SSH", IsProtected: true, IsReadOnly: false) { Type = FieldType.PrivateKey }, ItemKind.None)));
+        Assert.True(FieldTypeChoice.Masks(FieldDisplay.ShownAs(new EntryField("SSH", IsProtected: true, IsReadOnly: false) { Type = FieldType.PrivateKey }, ItemKind.None)));
 }

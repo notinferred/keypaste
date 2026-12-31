@@ -1,9 +1,7 @@
-using Keypaste.Core;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Local;
 using Keypaste.Mcp.Tools;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Mcp;
 
@@ -267,10 +265,11 @@ internal sealed class BridgeVaults : IAsyncDisposable
 
         var holding = Holding(keys);
         List<VaultRoute> unread = [];
+        var isAnyShort = false;
 
         if (holding.Count == 0)
         {
-            unread = await LookAsync(cancellationToken).ConfigureAwait(false);
+            (unread, isAnyShort) = await LookAsync(cancellationToken).ConfigureAwait(false);
             if (cancellationToken.IsCancellationRequested || InputEnded.IsCancellationRequested)
             {
                 return new Routing(null, AuditMethod.Cancelled, "the agent withdrew the request", ToolText.Cancelled);
@@ -289,9 +288,9 @@ internal sealed class BridgeVaults : IAsyncDisposable
             return Ambiguous(holding);
         }
 
-        // Only a vault that could not be read may hold it, and its owner's answer says why it cannot be asked; with none
-        // read, the first vault's does.
-        if (unread.Count == 1 || unread.Count == Routes.Count)
+        // Only a vault that could not be read whole may hold it, and its owner's answer says why it cannot be asked; with none
+        // read, the first vault's does. Of several that read and left names out, the agent says which, since only an owner knows.
+        if (unread.Count == 1 || (unread.Count == Routes.Count && !isAnyShort))
         {
             return new Routing(unread[0]);
         }
@@ -332,8 +331,8 @@ internal sealed class BridgeVaults : IAsyncDisposable
         }
     }
 
-    /// <summary>Lists every vault, noting what each showed, and returns those that could not be read whole.</summary>
-    private async Task<List<VaultRoute>> LookAsync(CancellationToken cancellationToken)
+    /// <summary>Lists every vault, noting what each showed, and returns those that could not be read whole, and whether any was read and left names out.</summary>
+    private async Task<(List<VaultRoute> Unread, bool IsAnyShort)> LookAsync(CancellationToken cancellationToken)
     {
         var listings = await EachAsync(Routes, (_, names) => names.ListAsync(cancellationToken, locates: true), cancellationToken, waits: false).ConfigureAwait(false);
 
@@ -345,7 +344,9 @@ internal sealed class BridgeVaults : IAsyncDisposable
                 listing.Names.SelectMany(listed => new IndexedEntry(listed, ItemKind.None, null, null).Projects));
         }
 
-        return [.. listings.Where(each => each.Listing is not { Availability: VaultAvailability.Available, Complete: true }).Select(each => each.Route)];
+        return (
+            [.. listings.Where(each => each.Listing is not { Availability: VaultAvailability.Available, Complete: true }).Select(each => each.Route)],
+            listings.Any(each => each.Listing is { Availability: VaultAvailability.Available, Complete: false }));
     }
 
     /// <summary>The routes every key was seen in.</summary>

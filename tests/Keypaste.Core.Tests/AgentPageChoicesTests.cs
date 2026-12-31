@@ -150,6 +150,7 @@ public sealed class AgentPageChoicesTests : IDisposable
     [Theory]
     [InlineData(AskedFor.Trash)]
     [InlineData(AskedFor.MarkForUpdate)]
+    [InlineData(AskedFor.ClearForUpdate)]
     [InlineData(AskedFor.Expire)]
     public void TheRowForTrash_CoversWhatItNames(AskedFor asked)
     {

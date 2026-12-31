@@ -1,4 +1,5 @@
-using Keypaste.Core.Requests;
+using Keypaste.Local;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Agents;
 
@@ -8,6 +9,24 @@ public sealed record KnownAgent(string Name)
 {
     /// <summary>Its ID in <see cref="AgentConnections"/> when it was connected here; null where the rules are from a keypaste that kept none, or until they are written.</summary>
     internal string? Connection { get; init; }
+
+    /// <summary>The maker its settings are for, as <see cref="Clients.ToolMaker.Token"/> names it, or null for none. A token this keypaste doesn't know is no program's.</summary>
+    public string? Maker { get; init; }
+
+    /// <summary>What the person said when asked whether it is their tool, since an agent is no longer known by its name alone.</summary>
+    public AgentConfirmation Confirmed { get; init; }
+
+    /// <summary>Whether the person said that it is their tool.</summary>
+    public bool IsConfirmed => Confirmed == AgentConfirmation.Yes;
+
+    /// <summary>Whether the person lets any program that uses its name have what is set for it.</summary>
+    public bool IsAnyProgram { get; init; }
+
+    /// <summary>The run its yeses hold for, for one that <see cref="IsForARun"/>, which <see cref="AgentRuns"/> keeps and no file does; null while there is none.</summary>
+    internal InputPeer? Run { get; init; }
+
+    /// <summary>Whether what it is allowed holds for one run of it, since nothing else tells it from another program.</summary>
+    internal bool IsForARun => IsConfirmed && Maker is null && !IsAnyProgram;
 
     /// <summary>Whether it saw less than a newly connected agent does when its vault last kept that, for as long as the rules that said so aren't used.</summary>
     internal bool SawLess { get; init; }
@@ -58,14 +77,20 @@ public sealed record AgentRules
     /// </summary>
     public IReadOnlyDictionary<string, FieldType> Records { get; private init; } = new Dictionary<string, FieldType>(StringComparer.Ordinal);
 
-    /// <summary>Whether a record could not be kept because <see cref="MaximumRecords"/> are, so every unrecorded field counts as at least a Secret.</summary>
+    /// <summary>Whether a record could not fit in the file, so every unrecorded field counts as at least a Secret.</summary>
     public bool RecordsFull { get; private init; }
+
+    // Only new observations can give way to the file's size limit. A confirmation or an existing record must stay.
+    private IReadOnlySet<string>? SeenOnly { get; init; }
 
     /// <summary>Whether the rules a person set can't be followed, so every value not blocked is asked about, one marked "not secret" too.</summary>
     internal bool AsksUnlessBlocked { get; private init; }
 
     /// <summary>Whether all agents saw less than a newly connected one does when the vault last kept that, for as long as the rules that said so aren't used.</summary>
     internal bool AllSawLess { get; init; }
+
+    /// <summary>What is kept of agents nobody can say are connected, which nothing here follows, or null for none.</summary>
+    internal UntoldAgents? Untold { get; init; }
 
     /// <summary>The type this computer recorded for an item's field, or null; a Secret for any unrecorded field once <see cref="RecordsFull"/>.</summary>
     /// <param name="item">The item's UUID as hex.</param>
@@ -118,17 +143,57 @@ public sealed record AgentRules
     {
         ArgumentNullException.ThrowIfNull(seen);
 
-        var rules = this;
+        Dictionary<string, FieldType>? records = null;
+        HashSet<string>? added = null;
+        var full = RecordsFull;
 
         foreach (var (key, type) in seen.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
-            if (FieldTypes.Strictness(type) > 0 && (!rules.Records.TryGetValue(key, out var held) || FieldTypes.Strictness(type) > FieldTypes.Strictness(held)))
+            var known = Records.TryGetValue(key, out var held);
+            if (FieldTypes.Strictness(type) <= (known ? FieldTypes.Strictness(held) : 0))
             {
-                rules = rules.Recording(key, type);
+                continue;
             }
+
+            if (!known && (records ?? Records).Count >= MaximumRecords)
+            {
+                full = true;
+                continue;
+            }
+
+            if (!known)
+            {
+                added ??= SeenOnly is null ? new(StringComparer.Ordinal) : new(SeenOnly, StringComparer.Ordinal);
+                added.Add(key);
+            }
+
+            records ??= new Dictionary<string, FieldType>(Records, StringComparer.Ordinal);
+            records[key] = type;
         }
 
-        return rules;
+        return records is null && full == RecordsFull ? this : this with { Records = records ?? Records, SeenOnly = added ?? SeenOnly, RecordsFull = full };
+    }
+
+    /// <summary>Leave out new observations covered by the Secret default first, then other new observations only if those still won't fit.</summary>
+    internal AgentRules? WithFewerObservations()
+    {
+        if (SeenOnly is not { Count: > 0 } seen)
+        {
+            return null;
+        }
+
+        var keep = seen.Where(key => Records[key] != FieldType.Secret).ToHashSet(StringComparer.Ordinal);
+        if (keep.Count == seen.Count)
+        {
+            keep.Clear();
+        }
+
+        return this with
+        {
+            Records = Records.Where(record => !seen.Contains(record.Key) || keep.Contains(record.Key)).ToDictionary(StringComparer.Ordinal),
+            RecordsFull = true,
+            SeenOnly = keep,
+        };
     }
 
     /// <summary>These rules recording the types this computer's keypaste decided for values it wrote, each in place of the one recorded, looser or stricter.</summary>
@@ -146,7 +211,11 @@ public sealed record AgentRules
             return this with { RecordsFull = true };
         }
 
-        return this with { Records = new Dictionary<string, FieldType>(Records, StringComparer.Ordinal) { [key] = type } };
+        return this with
+        {
+            Records = new Dictionary<string, FieldType>(Records, StringComparer.Ordinal) { [key] = type },
+            SeenOnly = SeenOnly?.Contains(key) == true ? SeenOnly.Where(other => other != key).ToHashSet(StringComparer.Ordinal) : SeenOnly,
+        };
     }
 
     /// <inheritdoc/>
@@ -171,7 +240,7 @@ public sealed record AgentRules
 
     /// <summary>
     /// What any of several rules refuse, over the defaults, with every type not recorded counted as at least a Secret: every never, the
-    /// agents they know, and each recorded type no looser than a Secret, the strictest where they differ; nothing they allow is left.
+    /// agents they know with their maker and that one isn't the person's tool, and each recorded type no looser than a Secret, the strictest where they differ; nothing they allow is left.
     /// </summary>
     /// <param name="several">The rules.</param>
     internal static AgentRules OnlyBlocks(IReadOnlyList<AgentRules> several)
@@ -179,25 +248,44 @@ public sealed record AgentRules
         var refused = AccessSentences.OnlyRefusing([.. several.Select(each => each.Sentences)]);
 
         var agents = several.SelectMany(each => each.Agents).GroupBy(agent => agent.Name, StringComparer.Ordinal)
-            .Select(same => new KnownAgent(same.Key) { Connection = same.Select(agent => agent.Connection).FirstOrDefault(id => id is not null) })
+            .Select(same => new KnownAgent(same.Key)
+            {
+                Connection = same.Select(agent => agent.Connection).FirstOrDefault(id => id is not null),
+                Maker = same.Select(agent => agent.Maker).FirstOrDefault(maker => maker is not null),
+                Confirmed = same.Any(agent => agent.Confirmed == AgentConfirmation.No) ? AgentConfirmation.No : AgentConfirmation.NotAsked,
+            })
             .Take(MaximumAgents);
 
-        // Of two as strict, the one a never names; a Secret is what an unrecorded field counts as.
-        var records = several.SelectMany(each => each.Records)
-            .Where(record => record.Value != FieldType.Secret && FieldTypes.Strictness(record.Value) >= FieldTypes.Strictness(FieldType.Secret))
-            .GroupBy(record => record.Key, record => record.Value, StringComparer.Ordinal)
-            .Select(same => (same.Key, Type: same.OrderByDescending(type => FieldTypes.Strictness(type)).ThenByDescending(type => refused.Access.Any(sentence => sentence.Answer == AccessRule.Block && sentence.Kind == new RuledType(type))).First()))
-            .OrderByDescending(record => FieldTypes.Strictness(record.Type))
-            .Take(MaximumRecords)
-            .ToDictionary(record => record.Key, record => record.Type, StringComparer.Ordinal);
+        return (Defaults with { Agents = [.. agents], Sentences = refused }).WithStrictestTypes(several, onlyBlocks: true);
+    }
 
-        return Defaults.WithRecordsFull() with { Agents = [.. agents], Records = records, Sentences = refused };
+    /// <summary>Of two types as strict, keep the one a Never names. An unrecorded field in a full file already counts as a Secret.</summary>
+    internal AgentRules WithStrictestTypes(IReadOnlyList<AgentRules> several, bool onlyBlocks = false)
+    {
+        if (!onlyBlocks && several.Count == 1)
+        {
+            return this;
+        }
+
+        var full = several.Where(each => each.RecordsFull).ToList();
+        var blocked = Sentences.Access.Where(sentence => sentence.Answer == AccessRule.Block).Select(sentence => sentence.Kind).ToHashSet();
+        var records = several.SelectMany(each => each.Records)
+            .GroupBy(record => record.Key, record => record.Value, StringComparer.Ordinal)
+            .Select(same => (same.Key, Type: same.OrderByDescending(type => FieldTypes.Strictness(type)).ThenByDescending(type => blocked.Contains(new RuledType(type))).First()))
+            .Where(record => FieldTypes.Strictness(record.Type) >= FieldTypes.Strictness(FieldType.Secret)
+                ? !onlyBlocks || record.Type != FieldType.Secret
+                : !onlyBlocks && full.All(rules => rules.Records.ContainsKey(record.Key)))
+            .OrderByDescending(record => FieldTypes.Strictness(record.Type))
+            .Take(MaximumRecords + 1)
+            .ToList();
+
+        return Read(records.Take(MaximumRecords).ToDictionary(record => record.Key, record => record.Type, StringComparer.Ordinal), onlyBlocks || full.Count > 0 || records.Count > MaximumRecords);
     }
 
     /// <summary>These rules with other agents connected as well.</summary>
-    /// <param name="agents">The agents, whose IDs count over the rules' own.</param>
+    /// <param name="agents">The agents, whose IDs count over the rules' own; what else the rules know of them stays.</param>
     internal AgentRules AlsoKnowing(IReadOnlyList<KnownAgent> agents) =>
-        this with { Agents = [.. agents.Concat(_agents).DistinctBy(agent => agent.Name, StringComparer.Ordinal).Take(MaximumAgents)] };
+        this with { Agents = [.. agents.Select(agent => _agents.FirstOrDefault(known => Same(known.Name, agent.Name)) is { } own ? own with { Connection = agent.Connection, SawLess = agent.SawLess } : agent).Concat(_agents).DistinctBy(agent => agent.Name, StringComparer.Ordinal).Take(MaximumAgents)] };
 
     /// <summary>
     /// These rules once they start over: each agent that saw less, and all agents where they did, is shown nothing until the person says what,
@@ -241,6 +329,85 @@ public sealed record AgentRules
 
         return _agents.Any(agent => Same(agent.Name, name)) ? this : this with { Agents = [.. _agents, new KnownAgent(name)] };
     }
+
+    /// <summary>These rules once the person connected an agent, which says that it is their tool.</summary>
+    /// <param name="name">A named agent's label.</param>
+    /// <param name="maker">The <see cref="Clients.ToolMaker.Token"/> of the maker whose signature is checked here, or null where none can be.</param>
+    /// <returns>The new rules.</returns>
+    /// <exception cref="ArgumentException">The name is not one agent's.</exception>
+    public AgentRules ConnectingTool(string name, string? maker)
+    {
+        var connected = Connecting(name);
+        return connected.Known(name) is { IsConfirmed: true } known && known.Maker == maker ? connected
+            : connected.With(new KnownAgent(name) { Connection = connected.Known(name).Connection, Maker = maker, Confirmed = AgentConfirmation.Yes }).EndingAsItsOwn(name);
+    }
+
+    /// <summary>These rules with any program that uses an agent's name having what is set for it, or no longer.</summary>
+    /// <param name="name">Its label.</param>
+    /// <param name="isAny">Whether any program does.</param>
+    /// <returns>The new rules.</returns>
+    /// <exception cref="ArgumentException">The agent isn't connected.</exception>
+    public AgentRules LettingAnyProgram(string name, bool isAny) => With(Known(name) with { IsAnyProgram = isAny }).EndingAsItsOwn(name);
+
+    /// <summary>Whether the person has still to say if an agent is their tool, as when they were asked: a choice they made of it since, or another connection of it, ends that question.</summary>
+    /// <param name="name">Its label.</param>
+    /// <param name="connection">Its ID when they were asked.</param>
+    internal bool AwaitsAnswer(string name, string? connection) =>
+        _agents.Any(agent => Same(agent.Name, name) && agent is { Confirmed: AgentConfirmation.NotAsked, IsAnyProgram: false } && Same(agent.Connection ?? string.Empty, connection ?? string.Empty));
+
+    /// <summary>These rules once the person said that an agent is their tool: what was set for it holds for the maker proven, or else for the run that asked.</summary>
+    internal AgentRules Confirming(string name, string? maker, InputPeer? run) =>
+        With(Known(name) with { Confirmed = AgentConfirmation.Yes, Maker = maker, Run = maker is null ? run : null }).EndingAsItsOwn(name);
+
+    /// <summary>These rules once the person said that an agent isn't their tool: what it was allowed ends, and what refuses it stays.</summary>
+    internal AgentRules Rejecting(string name) =>
+        Without(YesesOf(name)).With(Known(name) with { Confirmed = AgentConfirmation.No, Maker = null, IsAnyProgram = false, Run = null });
+
+    /// <summary>These rules with an agent's yeses holding for one run of it: those said before for another end, and what all agents were given for longer stays.</summary>
+    /// <param name="name">Its label.</param>
+    /// <param name="run">The run.</param>
+    /// <param name="before">The rules before the change.</param>
+    internal AgentRules Tying(string name, InputPeer run, AgentRules before) =>
+        (Known(name).Run == run ? this : Without(Sentences.Access.IntersectBy(before.Sentences.Access.Select(sentence => sentence.Id), sentence => sentence.Id, StringComparer.Ordinal).Where(sentence => RunEnding(sentence) == name)))
+            .With(Known(name) with { Run = run });
+
+    /// <summary>
+    /// These rules with what the only agent's page set for all agents ending with that agent's run, or with none where its own yeses don't. A
+    /// yes keeps the end it has then, whoever is connected or disconnected after, and one that ends with another agent's run is left alone.
+    /// </summary>
+    /// <param name="name">The agent.</param>
+    /// <param name="before">The rules before the change that set it, for what it adds alone; null for all of it.</param>
+    internal AgentRules EndingAsItsOwn(string name, AgentRules? before = null)
+    {
+        var runOf = Known(name).IsForARun ? name : null;
+        var own = YesesOf(name).Where(sentence => sentence.Who == Who.AllAgents && Same(sentence.EndsWithRunOf ?? name, name) && before?.Sentences.Access.Any(held => Same(held.Id, sentence.Id)) != true).ToHashSet();
+        return own.Count == 0 ? this : this with { Sentences = Sentences with { Access = [.. Sentences.Access.Select(sentence => own.Contains(sentence) ? sentence with { EndsWithRunOf = runOf } : sentence)] } };
+    }
+
+    /// <summary>The agent whose run a yes ends with, or null for one that outlasts every run.</summary>
+    /// <param name="said">What was said.</param>
+    internal string? RunEnding(AccessSentence said) => said is not { Answer: AccessRule.Allow, IsDefault: false } ? null
+        : said.EndsWithRunOf ?? (said.Who.Name is { } name && _agents.Any(agent => agent.IsForARun && Same(agent.Name, name)) ? name : null);
+
+    /// <summary>The yeses that are an agent's own: those for it, and for the only agent all agents' too, since its page sets those.</summary>
+    internal IEnumerable<AccessSentence> YesesOf(string name)
+    {
+        var owners = OwnersOf(name);
+        return Sentences.Access.Where(sentence => sentence.Answer == AccessRule.Allow && !sentence.IsDefault && owners.Contains(sentence.Who));
+    }
+
+    /// <summary>Whose Allows are an agent's own.</summary>
+    internal IReadOnlyList<Who> OwnersOf(string name) => _agents.All(agent => Same(agent.Name, name)) ? [Who.Agent(name), Who.AllAgents] : [Who.Agent(name)];
+
+    internal AgentRules Without(IEnumerable<AccessSentence> yeses)
+    {
+        var ended = yeses.ToHashSet();
+        return ended.Count == 0 ? this : this with { Sentences = Sentences with { Access = [.. Sentences.Access.Where(sentence => !ended.Contains(sentence))] } };
+    }
+
+    internal AgentRules With(KnownAgent changed) => this with { Agents = [.. _agents.Select(agent => Same(agent.Name, changed.Name) ? changed : agent)] };
+
+    private KnownAgent Known(string name) => _agents.FirstOrDefault(agent => Same(agent.Name, name)) ?? throw new ArgumentException("this agent isn't connected in this vault");
 
     /// <summary>
     /// These rules with an agent no longer connected in the vault: what it may do without asking, what it was shown and more values at once than it would get without its own number end, and what refuses it or hides something from it stays. The last

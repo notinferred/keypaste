@@ -33,6 +33,9 @@ public sealed record AgentYes(AgentAsk Ask, YesSize Size)
     /// <summary>When it ends, or null for when the person removes it.</summary>
     public AccessEnd? Until { get; init; } = AccessEnd.AtLock;
 
+    /// <summary>The tool whose run this ends with, however long the person picks, or null for one that outlasts it.</summary>
+    public string? RunOf => Ask.EndWithItsRun.Contains(ForAllAgents ? Who.AllAgents : Ask.Who) ? AskWords.AgentName(Ask) : null;
+
     /// <summary>The yes a card starts with, or null where Always allow has nothing to keep that would cover the request.</summary>
     /// <param name="ask">The request.</param>
     /// <param name="reader">What decides.</param>
@@ -95,7 +98,7 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
     private static readonly RuledType[] _privateKeys = [new(FieldType.PrivateKey), new(FieldType.Passkey)];
 
     /// <summary>Whether it can cover private keys and passkeys, a switch of its own.</summary>
-    public bool OffersPrivateKeys => Yes.Size == YesSize.Sight && Yes.Ask.Lasting == AccessActions.Use;
+    public bool OffersPrivateKeys => Yes.Size == YesSize.Sight && Yes.Ask.Lasting == AccessActions.Commands;
 
     /// <summary>Works out what a yes comes to.</summary>
     /// <param name="yes">The yes.</param>
@@ -128,10 +131,10 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
         };
 
         AccessSentence Say(AccessActions actions, AccessPlace place, RuledType? kind) =>
-            new(AccessStatement.NewId(), yes.ForAllAgents ? Who.AllAgents : ask.Who, actions, place, kind, AccessRule.Allow) { End = yes.Until };
+            new(AccessStatement.NewId(), yes.ForAllAgents ? Who.AllAgents : ask.Who, actions, place, kind, AccessRule.Allow) { End = yes.Until, EndsWithRunOf = yes is { ForAllAgents: true, RunOf: not null } ? ask.Who.Name : null };
 
         AccessRule AnswerAt(LinkedAccess access, AskedPlace place, AccessActions action) =>
-            access.RequestForNewItem(ask.Who, action == AccessActions.Use ? AccessActions.Commands : action, RequestSubject.OfField("password"), new RuledType(FieldType.Secret), place.Tags, []).Decide(now).Answer;
+            access.RequestForNewItem(ask.Who, action, RequestSubject.OfField("password"), new RuledType(FieldType.Secret), place.Tags, []).Decide(now).Answer;
     }
 
     /// <summary>What decides once these sentences are kept.</summary>

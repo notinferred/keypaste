@@ -7,9 +7,9 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -350,11 +350,11 @@ public sealed partial class SessionAuthorityMergeTests : IDisposable
                 test.VaultPath);
         }
 
-        internal async Task<ApproverClient> AttachAsync(string? bridge = null)
+        internal async Task<ApproverClient> AttachAsync(string? bridge = null, string? label = ApproverFixture.Agent)
         {
             var client = await ApproverClient.TryConnectAsync(_served.PipeName, _wait, Token);
             Assert.NotNull(client);
-            Assert.True((await client.AttachAsync(new AttachRequest(_vault) { Bridge = bridge }, Token))?.Attached);
+            Assert.True((await client.AttachAsync(new AttachRequest(_vault) { Bridge = bridge, Client = new AttachClient("claude-code", null, label) }, Token))?.Attached);
             return client;
         }
 

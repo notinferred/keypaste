@@ -4,10 +4,10 @@ using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Mcp;
 
@@ -259,7 +259,7 @@ internal sealed record ServerOptions
                     BridgeVault.NameFor(path, vaults),
                     path,
                     identity.Key,
-                    ApproverEndpoint.Resolve(approver, approverFromEnvironment, identity)!,
+                    ApproverEndpoint.Resolve(approver, approverFromEnvironment, identity.Key)!,
                     LockedAppEndpoint.NameFor(identity)));
             }
         }

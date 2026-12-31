@@ -190,7 +190,7 @@ public static class UnlockHold
                         if (receipts is not null)
                         {
                             // A stopped listener can release the wait while its vault's owner is already accepting requests.
-                            return (Ipc.ApproverEndpoint.MayListen(name) ? UnlockHoldOutcome.NoApp : UnlockHoldOutcome.Unlocked, string.Empty);
+                            return (Messages.Ipc.ApproverEndpoint.MayListen(name) ? UnlockHoldOutcome.NoApp : UnlockHoldOutcome.Unlocked, string.Empty);
                         }
                     }
 

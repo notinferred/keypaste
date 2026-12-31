@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Text;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Requests;
+using Keypaste.Core.Launch;
 using Keypaste.Core.Settings;
 using Keypaste.Infrastructure;
 using Xunit;

@@ -32,6 +32,7 @@ public sealed class PassphraseSourceRulesTests
 
     [Theory]
     [InlineData("PasswordGenerator.cs")]
+    [InlineData("PasswordRecipe.cs")]
     [InlineData("PassphraseRecipe.cs")]
     [InlineData("WordList.cs")]
     public void The_generation_path_carries_no_modulo_operator(string file)
@@ -63,22 +64,22 @@ public sealed class PassphraseSourceRulesTests
     [Fact]
     public void The_one_exempt_line_is_the_character_set_and_it_does_hold_a_per_cent_sign()
     {
-        var exempt = File.ReadAllLines(SourcePath("PasswordGenerator.cs"))
+        var exempt = File.ReadAllLines(SourcePath("PasswordRecipe.cs"))
             .Where(line => line.Contains(_symbols, StringComparison.Ordinal))
             .ToList();
 
         Assert.Single(exempt);
         Assert.Contains('%', exempt[0]);
-        Assert.Contains('%', PasswordGenerator.Symbols);
+        Assert.Contains('%', PasswordRecipe.Symbols);
 
         // And the scan is live: skipping comments must not have skipped the whole file.
         Assert.Contains(
             '%',
-            File.ReadAllLines(SourcePath("PasswordGenerator.cs"))
+            File.ReadAllLines(SourcePath("PasswordRecipe.cs"))
                 .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal))
                 .Aggregate(string.Empty, string.Concat));
     }
 
     private static string SourcePath(string file) =>
-        Path.Combine(VendoredWordList.RepoRoot(), "src", "Keypaste.Core", file);
+        Path.Combine(VendoredWordList.RepoRoot(), "src", file == "PasswordGenerator.cs" ? "Keypaste.Core" : "Keypaste.Model", file);
 }

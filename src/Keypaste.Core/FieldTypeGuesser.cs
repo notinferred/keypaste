@@ -76,7 +76,7 @@ public static partial class FieldTypeGuesser
     /// <summary>The type the name alone decides: the fields KeePassXC and KeePass 2 keep one-time codes and passkeys in.</summary>
     private static FieldType? ByName(string name, string value)
     {
-        if (string.Equals(name, TotpSpec.OtpField, StringComparison.Ordinal)
+        if (string.Equals(name, CredentialFields.OtpField, StringComparison.Ordinal)
             || string.Equals(name, _keePassXcLegacySeed, StringComparison.Ordinal)
             || name.StartsWith(_keePass2TotpSeedPrefix, StringComparison.Ordinal))
         {
@@ -89,7 +89,7 @@ public static partial class FieldTypeGuesser
         }
 
         // KeePass 2's HOTP fields and KeePassXC's TOTP Settings: keypaste computes no code from them.
-        if (TotpSpec.IsSeedField(name))
+        if (CredentialFields.IsSeedField(name))
         {
             return FieldType.Secret;
         }

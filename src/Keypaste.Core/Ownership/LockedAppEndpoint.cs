@@ -1,6 +1,7 @@
 using System.IO.Pipes;
 using System.Text.Json.Nodes;
 using Keypaste.Core.Home;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Core.Ownership;
 
@@ -67,14 +68,14 @@ public sealed class LockedAppEndpoint : IDisposable
 
     /// <summary>The endpoint a locked app listens on for <paramref name="vault"/>.</summary>
     /// <param name="vault">The vault, as every keypaste process names it.</param>
-    /// <returns><see cref="VaultIdentity.LockedAppPrefix"/> and the vault's key.</returns>
+    /// <returns><see cref="ApproverEndpoint.LockedAppPrefix"/> and the vault's key.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="vault"/> is null.</exception>
     /// <remarks>As long as the launch endpoint's name, which keeps the socket's path, under the temporary folder, inside macOS's 104 bytes.</remarks>
     public static string NameFor(VaultIdentity vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
 
-        return VaultIdentity.LockedAppPrefix + vault.Key;
+        return ApproverEndpoint.LockedAppPrefix + vault.Key;
     }
 
     /// <summary>Listens on <paramref name="name"/> for requests to <paramref name="vault"/> that wait for its unlock.</summary>
@@ -108,7 +109,7 @@ public sealed class LockedAppEndpoint : IDisposable
     /// </returns>
     public static async Task<bool?> LockAsync(string name, CancellationToken cancellationToken, Action? outOfReach = null)
     {
-        if (!Ipc.ApproverEndpoint.MayListen(name))
+        if (!ApproverEndpoint.MayListen(name))
         {
             return false;
         }
@@ -199,7 +200,7 @@ public sealed class LockedAppEndpoint : IDisposable
         }
 
         // Nothing listening answers at once, so a computer with no keypaste app open waits for nothing.
-        if (!Ipc.ApproverEndpoint.MayListen(name))
+        if (!ApproverEndpoint.MayListen(name))
         {
             return (null, string.Empty, null);
         }
@@ -227,7 +228,7 @@ public sealed class LockedAppEndpoint : IDisposable
         var pending = false;
 
         // Repeating just the withdrawal recovers a dropped acknowledgement without starting a second wait.
-        while (!bound.IsCancellationRequested && (Ipc.ApproverEndpoint.MayListen(name) || (receipts is not null && Ipc.ApproverEndpoint.MayListen(receipts))))
+        while (!bound.IsCancellationRequested && (ApproverEndpoint.MayListen(name) || (receipts is not null && ApproverEndpoint.MayListen(receipts))))
         {
             // Two tries fit the limit, so one lost reply is asked for again.
             var reply = await FollowAsync(name, receipts, request, limit / 2, bound.Token).ConfigureAwait(false);

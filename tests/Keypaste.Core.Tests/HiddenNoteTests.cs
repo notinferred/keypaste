@@ -4,8 +4,8 @@ using KeePassLib.Keys;
 using KeePassLib.Serialization;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Online;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Upgrades;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -51,7 +51,7 @@ public sealed class HiddenNoteTests : IDisposable
         using var vault = Open();
 
         Assert.Equal((false, false), Hidden(vault));
-        Assert.True(FieldTypes.StartsHidden(vault.Fields(_item)!.Single(field => field.Name == "Code"), ItemKind.Login));
+        Assert.True(FieldDisplay.StartsHidden(vault.Fields(_item)!.Single(field => field.Name == "Code"), ItemKind.Login));
         Assert.True(Custom(vault).IsProtected);
         Assert.Null(MarkIn(VaultPath));
     }
@@ -121,7 +121,7 @@ public sealed class HiddenNoteTests : IDisposable
 
         using (var vault = Open())
         {
-            Assert.True(FieldTypes.StartsHidden(vault.Fields(_item)!.Single(field => field.Name == "Renamed"), ItemKind.Login));
+            Assert.True(FieldDisplay.StartsHidden(vault.Fields(_item)!.Single(field => field.Name == "Renamed"), ItemKind.Login));
             Assert.True(vault.RestoreRevision(_item, 0));
             vault.Save();
         }
@@ -149,7 +149,7 @@ public sealed class HiddenNoteTests : IDisposable
             Assert.Equal((false, false), Hidden(vault));
             Assert.Single(vault.SearchShown("SENTINEL-OWN-NOTES-7a1c"));
             vault.EditItem(_item, new ItemEdit { Username = "kim" });
-            Assert.False(FieldTypes.StartsHidden(vault.ReadHistory(_item)![0].Notes, ItemKind.Login));
+            Assert.False(FieldDisplay.StartsHidden(vault.ReadHistory(_item)![0].Notes, ItemKind.Login));
             vault.Save();
         }
 
@@ -161,7 +161,7 @@ public sealed class HiddenNoteTests : IDisposable
         Assert.Empty(report!.Conflicts);
         Assert.Equal((false, false), Hidden(there));
         Assert.Equal(DeletionOutcome.Recycled, there.RemoveEntry(_item));
-        Assert.False(FieldTypes.StartsHidden(there.FindRecycled(Assert.Single(there.ReadRecycled()).Id)!.Notes, ItemKind.Login));
+        Assert.False(FieldDisplay.StartsHidden(there.FindRecycled(Assert.Single(there.ReadRecycled()).Id)!.Notes, ItemKind.Login));
     }
 
     /// <summary>Notes another app protected are hidden and shown by the person as any others are.</summary>
@@ -379,7 +379,7 @@ public sealed class HiddenNoteTests : IDisposable
 
         Assert.Equal(VaultMergeOutcome.Merged, here.MergeInto(there, out _));
 
-        Assert.False(FieldTypes.StartsHidden(there.Fields(_item)!.Single(field => field.Name == "Minutes"), ItemKind.Login));
+        Assert.False(FieldDisplay.StartsHidden(there.Fields(_item)!.Single(field => field.Name == "Minutes"), ItemKind.Login));
     }
 
     /// <summary>Another program's rename leaves the field without a type, and its protection has keypaste type it a Secret, which is masked.</summary>
@@ -399,9 +399,9 @@ public sealed class HiddenNoteTests : IDisposable
         });
 
         using var renamed = Open();
-        Assert.True(FieldTypes.StartsHidden(renamed.Fields(_item)!.Single(field => field.Name == "Minutes"), ItemKind.Login));
+        Assert.True(FieldDisplay.StartsHidden(renamed.Fields(_item)!.Single(field => field.Name == "Minutes"), ItemKind.Login));
         VaultUpgrade.Run(renamed);
-        Assert.True(FieldTypes.StartsHidden(renamed.Fields(_item)!.Single(field => field.Name == "Minutes"), ItemKind.Login));
+        Assert.True(FieldDisplay.StartsHidden(renamed.Fields(_item)!.Single(field => field.Name == "Minutes"), ItemKind.Login));
     }
 
     /// <summary>Both copies held it hidden and one showed it, then renamed it: it is shown.</summary>
@@ -586,7 +586,7 @@ public sealed class HiddenNoteTests : IDisposable
     private static EntryField Custom(Vault vault) => vault.Fields(_item)!.Single(field => field.Name == _custom);
 
     private static (bool Own, bool Custom) Hidden(Vault vault) =>
-        (FieldTypes.StartsHidden(vault.NotesField(_item)!, ItemKind.Login), FieldTypes.StartsHidden(Custom(vault), ItemKind.Login));
+        (FieldDisplay.StartsHidden(vault.NotesField(_item)!, ItemKind.Login), FieldDisplay.StartsHidden(Custom(vault), ItemKind.Login));
 
     private Vault Open() => Open(VaultPath);
 

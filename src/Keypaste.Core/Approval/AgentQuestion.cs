@@ -11,8 +11,14 @@ public sealed record AgentQuestion(AgentAsk Ask, IAccessReader Access)
     /// <summary>Whether Always allow can be kept, which a vault opened to read only can't.</summary>
     public bool CanKeep { get; init; } = true;
 
+    /// <summary>Why Always allow can't be kept for the run that asks, as the agent's page says it, or null where that isn't why.</summary>
+    public AllowHolds? NotKeptFor { get; init; }
+
     /// <summary>Reads the other environment's value (<see cref="AgentAsk.AlsoIn"/>) once the person asks for it.</summary>
     public Func<string?>? OtherValue { get; init; }
+
+    /// <summary>Who asks, as it was checked, so an answer counts for that program alone; null where nobody in particular does.</summary>
+    internal AskingAgent? Asker { get; init; }
 
     /// <summary>What tells whether an item it is about was saved again since, for what a card doesn't show.</summary>
     internal string Versions { get; init; } = string.Empty;
@@ -22,7 +28,7 @@ public sealed record AgentQuestion(AgentAsk Ask, IAccessReader Access)
 
     /// <summary>What the person was shown that a yes is for, and which items it was about.</summary>
     internal string Same => string.Join('\0', [
-        Ask.For.ToString(), Ask.Who.Name, Ask.What, Ask.Folder, Ask.Expires?.ToString("O", CultureInfo.InvariantCulture), Ask.KeyHasValue?.ToString(), Ask.Address.ToString(), Ask.AlsoIn, Versions,
+        Ask.For.ToString(), Ask.Who.Name, Asker?.Proof, Ask.What, Ask.Folder, Ask.Expires?.ToString("O", CultureInfo.InvariantCulture), Ask.KeyHasValue?.ToString(), Ask.Address.ToString(), Ask.AlsoIn, Versions,
         .. Ask.Keys.SelectMany(key => new[]
         {
             key.Item, key.Field.Key, key.Name, key.Title, key.Kind.ToString(), key.Where, key.Folder, key.Expires?.ToString("O", CultureInfo.InvariantCulture), $"{Ask.PlaceOf(key)}",

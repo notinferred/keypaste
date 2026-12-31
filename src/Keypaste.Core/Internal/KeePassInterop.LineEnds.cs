@@ -11,16 +11,13 @@ internal sealed partial class KeePassInterop
     /// <summary>A text as the file gives back one it keeps as plain text: without the characters XML can't hold, which the format leaves out unsaid. A value the file protects keeps them.</summary>
     internal static string AsSaved(string text) => StrUtil.SafeXmlString(text);
 
-    /// <summary>Whether the format can hold every character of a text. An emoji is held whole; half of one is not.</summary>
-    internal static bool CanHold(string text) => string.Equals(AsSaved(text), text, StringComparison.Ordinal);
-
     /// <summary>Refuses a value the file would keep as plain text without one of its characters, naming its field and never the value.</summary>
     /// <exception cref="VaultException">The file can't hold it.</exception>
     private void RefuseUnstorable(string field, ProtectedString value)
     {
         if (!IsStorable(field, value))
         {
-            throw new VaultException($"The {Shown(field)} field {Requests.SaveRequestRules.Unstorable}. Delete that character, or type the text again.");
+            throw new VaultException($"The {Shown(field)} field {StoredText.Unstorable}. Delete that character, or type the text again.");
         }
     }
 
@@ -44,7 +41,7 @@ internal sealed partial class KeePassInterop
             if (Unstorable(entry).FirstOrDefault() is { } held)
             {
                 var item = EntryNameSanitizer.Sanitize(ReadField(entry, PwDefs.TitleField)).Text;
-                throw new VaultException($"keypaste did not save: the {Shown(held)} field of '{item}' {Requests.SaveRequestRules.Unstorable}. Edit the item to delete that character, then save again.");
+                throw new VaultException($"keypaste did not save: the {Shown(held)} field of '{item}' {StoredText.Unstorable}. Edit the item to delete that character, then save again.");
             }
 
             foreach (PwEntry version in entry.History)
@@ -61,7 +58,7 @@ internal sealed partial class KeePassInterop
     private List<string> Unstorable(PwEntry entry) =>
         [.. entry.Strings.Where(field => !IsStorable(field.Key, field.Value)).Select(field => field.Key)];
 
-    private bool IsStorable(string field, ProtectedString value) => IsWrittenProtected(field, value) || CanHold(value.ReadString());
+    private bool IsStorable(string field, ProtectedString value) => IsWrittenProtected(field, value) || StoredText.CanHold(value.ReadString());
 
     private static string Shown(string field) => field switch
     {

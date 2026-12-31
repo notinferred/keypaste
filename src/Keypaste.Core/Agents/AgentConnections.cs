@@ -11,8 +11,12 @@ namespace Keypaste.Core.Agents;
 /// locked one's at its next unlock.
 /// </summary>
 /// <remarks>
-/// Any program the person runs can write the file. A lost or changed one only disconnects; an earlier copy put back brings back what a vault
-/// that wasn't unlocked in between still holds for the agent.
+/// <para>
+/// Any program the person runs can write the file. While it can't be read, or no longer says anything of an agent, that agent counts as not
+/// connected, and what a vault holds for it stays there unfollowed (<see cref="UntoldAgents"/>): only an ID the person's disconnecting put in
+/// place of the agent's ends it for good.
+/// </para>
+/// <para>An earlier copy put back brings back what a vault that wasn't unlocked in between still holds for the agent.</para>
 /// </remarks>
 public sealed class AgentConnections
 {
@@ -22,6 +26,13 @@ public sealed class AgentConnections
     private const int _maximumBytes = 1024 * 1024;
 
     private static readonly bool[] _either = [true, false];
+
+    private enum State
+    {
+        Connected,
+        Disconnected,
+        Untold,
+    }
 
     private readonly string _path;
 
@@ -39,7 +50,10 @@ public sealed class AgentConnections
     /// <param name="homeIdPath">Where the identity is.</param>
     internal static AgentConnections Beside(string homeIdPath) => new(Path.Combine(Path.GetDirectoryName(homeIdPath)!, FileName));
 
-    /// <summary>These rules without the agents that were disconnected since the vault last had them, and what those could do.</summary>
+    /// <summary>
+    /// These rules without the agents that were disconnected since the vault last had them, and what those could do. Those nobody can say that
+    /// of are left out too, and are kept as <see cref="AgentRules.Untold"/>.
+    /// </summary>
     /// <param name="rules">The vault's rules.</param>
     /// <returns>The rules, the same where none was.</returns>
     internal AgentRules Without(AgentRules rules)
@@ -50,10 +64,17 @@ public sealed class AgentConnections
         }
 
         var read = Read();
-        return rules.Agents.Where(agent => !IsConnected(read, agent)).Aggregate(rules, (left, agent) => left.Disconnecting(agent.Name));
+        var states = rules.Agents.ToLookup(agent => StateOf(read, agent), agent => agent.Name);
+        var held = states[State.Disconnected].Aggregate(rules, (left, agent) => left.Disconnecting(agent));
+        return !states.Contains(State.Untold) ? held
+            : states[State.Untold].Aggregate(held, (left, agent) => left.Disconnecting(agent)) is var left ? left with { Untold = UntoldAgents.Of(held, left) } : held;
     }
 
-    /// <summary>These rules with the ID of each agent connected in this change.</summary>
+    /// <summary>Whether the file can be read and says of each agent of these rules whether it is connected.</summary>
+    /// <param name="rules">The vault's rules, or null for none.</param>
+    internal bool Tells(AgentRules? rules) => Read() is { } read && rules?.Agents.Any(agent => StateOf(read, agent) == State.Untold) != true;
+
+    /// <summary>These rules with the ID of each agent connected in this change, and with what is kept of those nobody can say are connected.</summary>
     /// <param name="rules">The rules to be written.</param>
     /// <param name="marked">The rules with each agent's ID.</param>
     /// <param name="problem">Why there is none, otherwise empty.</param>
@@ -61,6 +82,12 @@ public sealed class AgentConnections
     internal bool TryMark(AgentRules rules, out AgentRules marked, out string problem)
     {
         (marked, problem) = (rules, string.Empty);
+
+        if (rules.Untold is { } untold && !untold.TryAddTo(rules, out marked, out problem))
+        {
+            return false;
+        }
+
         List<string> unmarked = [.. rules.Agents.Where(agent => agent.Connection is null).Select(agent => agent.Name)];
 
         if (unmarked.Count == 0)
@@ -68,12 +95,12 @@ public sealed class AgentConnections
             return true;
         }
 
-        if (!TryChange(held => unmarked.ForEach(name => held.TryAdd(name, new AgentConnection(NewId(), WasDisconnected: held.ContainsKey(_any)))), out var now, out problem))
+        if (!TryChange(held => unmarked.ForEach(name => held.TryAdd(name, new AgentConnection(NewId(), WasDisconnected: false))), overUnopened: false, out var now, out problem))
         {
             return false;
         }
 
-        marked = rules with { Agents = [.. rules.Agents.Select(agent => agent.Connection is null ? agent with { Connection = now[agent.Name].Id } : agent)] };
+        marked = marked with { Agents = [.. marked.Agents.Select(agent => unmarked.Contains(agent.Name) ? agent with { Connection = now[agent.Name].Id } : agent)] };
         return true;
     }
 
@@ -120,13 +147,15 @@ public sealed class AgentConnections
     /// <param name="problem">Why not, otherwise empty.</param>
     /// <returns>Whether it is disconnected.</returns>
     public bool TryDisconnect(string agent, out string problem) =>
-        TryChange(held => held[agent] = new AgentConnection(NewId(), WasDisconnected: true), out _, out problem);
+        TryChange(held => held[agent] = new AgentConnection(NewId(), WasDisconnected: true), overUnopened: true, out _, out problem);
 
-    // An agent from a keypaste that kept no IDs is connected until it is disconnected once.
-    private static bool IsConnected(Dictionary<string, AgentConnection>? held, KnownAgent agent) =>
-        agent.Connection is { } id
-            ? held?.GetValueOrDefault(agent.Name)?.Id == id
-            : held is not null && !(held.GetValueOrDefault(agent.Name)?.WasDisconnected ?? held.ContainsKey(_any));
+    // An agent from a keypaste that kept no IDs is connected until it is disconnected once, or may have been.
+    private static State StateOf(Dictionary<string, AgentConnection>? held, KnownAgent agent) => held?.GetValueOrDefault(agent.Name) switch
+    {
+        { } known when known.Id == agent.Connection => State.Connected,
+        { WasDisconnected: true } => State.Disconnected,
+        _ => agent.Connection is null && held?.ContainsKey(_any) == false ? State.Connected : State.Untold,
+    };
 
     private static string Fingerprint(string name, string id, bool seesLess, byte[] key, string home) =>
         Convert.ToHexStringLower(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes($"keypaste agent connection 1\n{home}\n{name}\n{id}\n{(seesLess ? "less" : "as new")}")));
@@ -136,8 +165,12 @@ public sealed class AgentConnections
     private static string NewId() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
 
     // None where there is no file, null where it can't be read.
-    private Dictionary<string, AgentConnection>? Read()
+    private Dictionary<string, AgentConnection>? Read() => Read(out _);
+
+    private Dictionary<string, AgentConnection>? Read(out bool isUnopened)
     {
+        isUnopened = false;
+
         try
         {
             var file = new FileInfo(_path);
@@ -149,11 +182,12 @@ public sealed class AgentConnections
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
             // A text that is none, such as half a character, is the InvalidOperationException.
+            isUnopened = ex is IOException or UnauthorizedAccessException;
             return null;
         }
     }
 
-    private bool TryChange(Action<Dictionary<string, AgentConnection>> change, [NotNullWhen(true)] out Dictionary<string, AgentConnection>? now, out string problem)
+    private bool TryChange(Action<Dictionary<string, AgentConnection>> change, bool overUnopened, [NotNullWhen(true)] out Dictionary<string, AgentConnection>? now, out string problem)
     {
         now = null;
         using var held = AgentRulesFile.Hold(_path, out problem);
@@ -163,7 +197,16 @@ public sealed class AgentConnections
             return false;
         }
 
-        var read = Read() ?? new(StringComparer.Ordinal) { [_any] = new AgentConnection(NewId(), WasDisconnected: true) };
+        var read = Read(out var isUnopened);
+
+        // It may open again with what it says of the others, which only a disconnection doesn't wait for.
+        if (isUnopened && !overUnopened)
+        {
+            problem = $"{_path} can't be opened now";
+            return false;
+        }
+
+        read ??= new(StringComparer.Ordinal) { [_any] = new AgentConnection(NewId(), WasDisconnected: true) };
         change(read);
 
         if (Written(read) is not { } written)

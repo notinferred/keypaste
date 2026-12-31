@@ -5,9 +5,9 @@ using Keypaste.Core;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Settings;
+using Keypaste.Messages.Ipc;
 using Xunit;
 
 namespace Keypaste.Cli.Tests;
@@ -491,7 +491,7 @@ public sealed class SetupVerbTests
         var home = Path.Combine(harness.Directory, "elsewhere");
         harness.Environment[KeypasteHome.EnvironmentVariable] = home;
         ChosenVault.Choose(home, harness.VaultPath, onlyIfNone: false);
-        var owner = ApproverEndpoint.Resolve(null, null, VaultIdentity.Of(KeypasteHome.Resolve(home), harness.VaultPath));
+        var owner = ApproverEndpoint.Resolve(null, null, VaultIdentity.Of(KeypasteHome.Resolve(home), harness.VaultPath).Key);
         var audit = KeypasteHome.AuditPath(home);
 
         harness.AssertExit(ExitCode.Success, harness.Run("setup", "--yes", "--tool", "claude-code"));

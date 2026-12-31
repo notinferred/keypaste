@@ -1,8 +1,7 @@
 using System.CommandLine;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Cli;
 
@@ -23,7 +22,7 @@ internal static class SessionPipe
             pipe = ApproverEndpoint.Resolve(
                 line.GetValue(CliOptions.Approver),
                 context.Environment.Get(ApproverEndpoint.EnvironmentVariable),
-                VaultIdentity.Of(home, vaultPath))!;
+                VaultIdentity.Of(home, vaultPath).Key)!;
             error = string.Empty;
             return true;
         }

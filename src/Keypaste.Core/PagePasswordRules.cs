@@ -12,12 +12,12 @@ namespace Keypaste.Core;
 /// The field's <c>passwordrules</c> come first, since the page says them itself; then <see cref="SitePasswordRules"/>' entry for
 /// the site; then the field's <c>pattern</c> when <see cref="TryConvertPattern"/> can read it as rules; then
 /// <see cref="PasswordRecipe.Default"/>. The field's <c>minlength</c> and <c>maxlength</c> narrow whichever is used, as a
-/// <c>minlength:</c> and <c>maxlength:</c> rule would. A password is <see cref="PasswordGenerator.DefaultLength"/> characters long
+/// <c>minlength:</c> and <c>maxlength:</c> rule would. A password is <see cref="PasswordRecipe.DefaultLength"/> characters long
 /// when the rules allow it, and otherwise the nearest length they allow.
 /// </para>
 /// <para>
 /// The rules only preset the generator: a page or a library entry can ask for a weaker password than keypaste's
-/// default, never one shorter than <see cref="PasswordGenerator.MinimumLength"/>, which is refused instead.
+/// default, never one shorter than <see cref="PasswordRecipe.MinimumLength"/>, which is refused instead.
 /// </para>
 /// </remarks>
 public static class PagePasswordRules
@@ -92,7 +92,7 @@ public static class PagePasswordRules
         }
 
         // keypaste's default alphabet stands in for rules the field doesn't state, so its lengths alone narrow the default.
-        var text = (rules ?? $"allowed: upper, lower, digit, {Listed(PasswordGenerator.Symbols)};").TrimEnd();
+        var text = (rules ?? $"allowed: upper, lower, digit, {Listed(PasswordRecipe.Symbols)};").TrimEnd();
 
         if (!text.EndsWith(';', StringComparison.Ordinal))
         {
@@ -105,16 +105,16 @@ public static class PagePasswordRules
             return false;
         }
 
-        if (parsed.MinimumLength > Math.Min(parsed.MaximumLength ?? int.MaxValue, PasswordGenerator.MaximumLength))
+        if (parsed.MinimumLength > Math.Min(parsed.MaximumLength ?? int.MaxValue, PasswordRecipe.MaximumLength))
         {
             error = $"{source}: a password can't be as long as they ask";
             return false;
         }
 
         var length = Math.Clamp(
-            PasswordGenerator.DefaultLength,
-            Math.Max(parsed.MinimumLength ?? 0, PasswordGenerator.MinimumLength),
-            Math.Max(Math.Min(parsed.MaximumLength ?? int.MaxValue, PasswordGenerator.MaximumLength), PasswordGenerator.MinimumLength));
+            PasswordRecipe.DefaultLength,
+            Math.Max(parsed.MinimumLength ?? 0, PasswordRecipe.MinimumLength),
+            Math.Max(Math.Min(parsed.MaximumLength ?? int.MaxValue, PasswordRecipe.MaximumLength), PasswordRecipe.MinimumLength));
 
         if (!parsed.TryRecipe(length, out recipe, out error) || !recipe.TryValidate(out error))
         {

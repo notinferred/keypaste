@@ -1,10 +1,9 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Local;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Mcp;
 
@@ -148,7 +147,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     /// <remarks>Display only (THREATS.md T-3): read when attaching, because the handshake that names the client comes after this connection is built.</remarks>
     internal Func<AttachClient?>? Identity { private get; init; }
 
-    /// <summary>Who holds the other end of this bridge's input, read on every attach since that end can pass to another program; null names nobody.</summary>
+    /// <summary>Who holds the other end of the bridge's input on Windows or Linux, read at each attach since another program can take it over.</summary>
     internal Func<InputPeer?>? Asker { private get; init; }
 
     /// <summary>Who this bridge's client says it is now, or null when it says nothing.</summary>
@@ -608,7 +607,16 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
                 return (null, null, outOfReach ? ApproverOutcome.OutOfReach : ApproverOutcome.Unreachable);
             }
 
-            var attached = await client.AttachAsync(new AttachRequest(vaultPath) { Client = Client, Exposure = Exposure, Bridge = _bridge, Asker = Asker?.Invoke(), Waited = waited }, cancellationToken).ConfigureAwait(false);
+            var request = new AttachRequest(vaultPath)
+            {
+                Client = Client,
+                Exposure = Exposure,
+                Bridge = _bridge,
+                Asker = OperatingSystem.IsWindows() || OperatingSystem.IsLinux() ? Asker?.Invoke() : null,
+                Waited = waited,
+            };
+
+            var attached = await client.AttachAsync(request, cancellationToken).ConfigureAwait(false);
 
             if (attached is not null)
             {

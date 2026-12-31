@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Projects;

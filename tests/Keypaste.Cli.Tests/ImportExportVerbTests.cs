@@ -1,5 +1,4 @@
 using System.Text;
-using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Import;
 using Keypaste.Core.Internal;

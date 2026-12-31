@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Clients;
@@ -73,6 +72,9 @@ internal sealed class AgentCardSample : IDisposable
         new(Who.Agent("Claude Code"), "Claude Code", what, keys) { Tool = McpClient.ClaudeCodeId, In = place, What = text, Reason = reason, At = Clock.GetLocalNow() };
 
     internal AgentAsk Migrate() => Ask(AskedFor.Command, "Apply the new migration to the local database.", Dev, "npm run migrate", Database);
+
+    /// <summary>The same from a tool nobody can check, so what it is allowed ends when it quits.</summary>
+    internal AgentAsk MigrateByHelper(string name = "my-helper") => Migrate() with { Who = Who.Agent(name), Agent = name, Tool = null, EndWithItsRun = [Who.Agent(name)] };
 
     internal AgentAsk Deploy() => Ask(AskedFor.Command, "Release the newsletter fix.", Production, "npm run deploy", ProductionDatabase, ProductionResend);
 
@@ -205,7 +207,7 @@ internal sealed class AgentCardSample : IDisposable
     internal AgentQuestion Question(AgentAsk ask) => new(ask, Access);
 
     /// <summary>A card for a request, with its time started.</summary>
-    internal AgentCardViewModel Card(AgentAsk ask, Func<string?>? other = null) => Started(new(ask, Access, Clock, otherValue: other));
+    internal AgentCardViewModel Card(AgentAsk ask, Func<string?>? other = null, AllowHolds? notKeptFor = null) => Started(new(ask, Access, Clock, otherValue: other, canKeep: notKeptFor is null, notKeptFor: notKeptFor));
 
     /// <summary>A card opened again from the waiting list.</summary>
     internal AgentCardViewModel CardAgain(AgentAsk ask, string askedAgo, string afterwards)

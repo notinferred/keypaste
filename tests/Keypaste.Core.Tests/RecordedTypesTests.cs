@@ -184,7 +184,7 @@ public sealed class RecordedTypesTests
         }
     }
 
-    private static SealedAgentRules Rules(AgentRulesFile file, Vault open) => new(file, () => open, edit =>
+    private static SealedAgentRules Rules(AgentRulesFile file, Vault open) => new(file, () => open, new RulesWrite(), edit =>
     {
         if (!edit(open))
         {

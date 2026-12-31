@@ -135,12 +135,12 @@ public sealed class ShownSearchTests : IDisposable
         Upgrades.VaultUpgrade.Run(reopened);
         var guessed = reopened.Fields(_router)!.Single(field => field.Name == name);
         Assert.Equal((FieldType.Note, true, false), (guessed.Type!.Value, guessed.IsTypeGuessed, guessed.IsMarkedHidden));
-        Assert.True(FieldTypes.StartsHidden(guessed, ItemKind.Login));
+        Assert.True(FieldDisplay.StartsHidden(guessed, ItemKind.Login));
         AssertNeverFound(reopened, "SENTINEL-lines");
 
         Assert.Equal(ItemEditOutcome.Edited, reopened.EditItem(_router, new ItemEdit { Fields = [new FieldEdit(name, name, Type: FieldType.Note)] }).Outcome);
 
-        Assert.False(FieldTypes.StartsHidden(reopened.Fields(_router)!.Single(field => field.Name == name), ItemKind.Login));
+        Assert.False(FieldDisplay.StartsHidden(reopened.Fields(_router)!.Single(field => field.Name == name), ItemKind.Login));
         Assert.Single(reopened.SearchShown("SENTINEL-lines"));
     }
 
@@ -160,7 +160,7 @@ public sealed class ShownSearchTests : IDisposable
         Upgrades.VaultUpgrade.Run(reopened);
         var guessed = reopened.Fields(_router)!.Single(field => field.Name == "Address");
         Assert.True(guessed.IsTypeGuessed);
-        Assert.Equal(isProtected, FieldTypes.StartsHidden(guessed, ItemKind.Login));
+        Assert.Equal(isProtected, FieldDisplay.StartsHidden(guessed, ItemKind.Login));
 
         if (isProtected)
         {

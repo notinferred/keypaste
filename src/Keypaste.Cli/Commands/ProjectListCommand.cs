@@ -2,8 +2,8 @@ using System.CommandLine;
 using System.Text.Json;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
-using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Cli.Commands;
 

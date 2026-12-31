@@ -126,7 +126,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         });
 
         // Before the field sees it, so nothing typed before the card is ready lands in it.
-        AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(TextInputEvent, (_, e) =>
         {
             // Some systems send Return as text too.
@@ -414,7 +414,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
             return;
         }
 
-        if ((e.Key == Key.Escape || (IsExpired && e.Key == Key.Enter)) && e.KeyModifiers == KeyModifiers.None)
+        if (!e.Handled && (e.Key == Key.Escape || (IsExpired && e.Key == Key.Enter)) && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
             Close();

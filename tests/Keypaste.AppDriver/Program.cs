@@ -6,7 +6,6 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Tests;
@@ -23,6 +22,9 @@ using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Messages.Ipc;
+using Keypaste.Model;
+using ToolQuestion = Keypaste.Core.Approval.ToolQuestion;
 
 namespace Keypaste.AppDriver;
 
@@ -54,8 +56,8 @@ namespace Keypaste.AppDriver;
 /// act on the held vault through the entries screen, so
 /// <c>CurrentStateTests</c> can change it between two real requests. With
 /// neither, a request is put to the person in the app's own prompt window, as launch does, drawn on
-/// a headless display: <c>agent-card</c>, or <c>edit-prompt</c> for a terminal's change, prints what the window shows, <c>expired</c> after that name when a
-/// terminal's or a browser's stays up saying its time ran out, and <c>withdrawn</c> when it comes down, and the lines <c>once</c>, <c>always</c>, <c>allow</c>, <c>deny</c> and <c>close</c> click its buttons through
+/// a headless display: <c>agent-card</c>, or <c>edit-prompt</c> for a terminal's change and <c>tool-question</c> for whether a tool is still the person's, prints what the window shows, <c>expired</c> after that name when a
+/// terminal's or a browser's stays up saying its time ran out, and <c>withdrawn</c> when it comes down, and the lines <c>once</c>, <c>always</c>, <c>allow</c>, <c>yes</c>, <c>no</c>, <c>deny</c> and <c>close</c> click its buttons through
 /// the display's hit-testing or close it, so <c>DesktopApprovalTests</c> can answer a
 /// real request as a person would. <c>type</c> types <c>KEYPASTE_DRIVER_NEW_PASSWORD</c> into a card that takes a value and
 /// <c>frame</c> saves the prompt on screen as a PNG, which scripts/demo/capture-demo.py records the demo with.
@@ -105,7 +107,7 @@ internal static class Program
         "            (then per line of standard input: lock, unlock, status, edit <entry-path> [password], delete <entry-path>,\n" +
         "             restore <title>, notice, reload, merge,\n" +
         "             and with the app's own\n" +
-        "             prompt: once, always, allow, deny, close, show-prompt, type (KEYPASTE_DRIVER_NEW_PASSWORD into a card that takes a value),\n" +
+        "             prompt: once, always, allow, yes, no, deny, close, show-prompt, type (KEYPASTE_DRIVER_NEW_PASSWORD into a card that takes a value),\n" +
         "             frame <png> (the prompt as drawn); activity;\n" +
         "             tools, connect <tool>, connect-remove <agent>, confirm, connect-here <agent>;\n" +
         "             answers <agent>, answer <agent> <row>[=<answer>];\n" +
@@ -136,7 +138,7 @@ internal static class Program
         // An installed app has keypaste beside it, which this driver has not.
         if (Environment.GetEnvironmentVariable("KEYPASTE_DRIVER_KEYPASTE") is { Length: > 0 } keypaste)
         {
-            Core.Ipc.KeypasteBinaries.ForThisProcess = new Core.Ipc.KeypasteBinaries([keypaste]);
+            Core.Ownership.KeypasteBinaries.ForThisProcess = new Core.Ownership.KeypasteBinaries([keypaste]);
         }
 
         NetworkWatch.StartFromEnvironment();
@@ -1159,7 +1161,7 @@ internal sealed class Driver(string home)
                         .SaveFrameAsync(path).ConfigureAwait(true);
                     break;
 
-                case [("once" or "always" or "allow" or "deny" or "close") and var answer]:
+                case [("once" or "always" or "allow" or "yes" or "no" or "deny" or "close") and var answer]:
                     await (screen ?? throw new DriverException("hold answers a prompt only with the app's own"))
                         .AnswerAsync(answer).ConfigureAwait(true);
                     break;
@@ -1568,6 +1570,13 @@ internal sealed class Driver(string home)
             return ValueTask.FromResult(new CardAnswer(ApprovalAnswer.ApprovedOnce));
         }
 
+        public ValueTask<ToolAnswer> AskAsync(ToolQuestion question, CancellationToken cancellationToken)
+        {
+            Console.Out.WriteLine($"asking whether {question.Agent} is still theirs");
+            Console.Out.WriteLine("approved");
+            return ValueTask.FromResult(ToolAnswer.Yes);
+        }
+
         public ValueTask<ApprovalAnswer> AskAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken)
         {
             Console.Out.WriteLine($"edit-asking command={prompt.Command} item={prompt.Item}");
@@ -1584,6 +1593,12 @@ internal sealed class Driver(string home)
 
         public ValueTask<ApprovalAnswer> AskAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken) =>
             HoldAsync($"edit-asking command={prompt.Command} item={prompt.Item}", cancellationToken);
+
+        public async ValueTask<ToolAnswer> AskAsync(ToolQuestion question, CancellationToken cancellationToken)
+        {
+            await HoldAsync($"asking whether {question.Agent} is still theirs", cancellationToken).ConfigureAwait(false);
+            return ToolAnswer.Unanswered;
+        }
 
         private static async ValueTask<ApprovalAnswer> HoldAsync(string asking, CancellationToken cancellationToken)
         {

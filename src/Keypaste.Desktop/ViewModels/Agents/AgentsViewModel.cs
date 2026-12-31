@@ -114,11 +114,11 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     }
 
     /// <inheritdoc/>
-    public async Task<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change)
+    public async Task<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change, AgentStanding? shown = null)
     {
         // Until the person says which vault this is, a sentence can't say which one it is for.
         var isUnfit = false;
-        var problem = _access.Moved is not null || _access.Current.MayBe.Count > 0 ? Strings.SayWhichVaultFirst : await _access.SaveAsync(Fitting) ?? (isUnfit ? Page?.WhyUnfit(change) ?? Strings.AnotherSettingStandsInTheWay : null);
+        var problem = _access.Moved is not null || _access.Current.MayBe.Count > 0 ? Strings.SayWhichVaultFirst : await _access.SaveAsync(Fitting, shown) ?? (isUnfit ? Page?.WhyUnfit(change) ?? Strings.AnotherSettingStandsInTheWay : null);
         _unsaved = Sheet is null ? problem ?? string.Empty : string.Empty;
         TellProblem();
         return problem;
@@ -140,6 +140,13 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     }
 
     /// <inheritdoc/>
+    public async Task LetAnyProgramAsync(string agent, bool isAny)
+    {
+        _unsaved = await _access.LetAnyProgramAsync(agent, isAny) ?? string.Empty;
+        TellProblem();
+    }
+
+    /// <inheritdoc/>
     public Task LockAsync() => Lock();
 
     /// <inheritdoc/>
@@ -157,7 +164,14 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     public void Repair(ConnectedAgent agent)
     {
         Show(null);
-        Sheet = new ConnectAgentViewModel(_access, _tools, _clipboard, _clock, () => Show(null), agent);
+        Sheet = new ConnectAgentViewModel(_access, _tools, _clipboard, _clock, () => Show(null), agent, isAgain: false);
+    }
+
+    /// <inheritdoc/>
+    public void ConnectAgain(ConnectedAgent agent)
+    {
+        Show(null);
+        Sheet = new ConnectAgentViewModel(_access, _tools, _clipboard, _clock, () => Show(null), agent, isAgain: true);
     }
 
     /// <inheritdoc/>

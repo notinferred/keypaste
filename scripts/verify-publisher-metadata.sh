@@ -84,7 +84,7 @@ only_expected_copyrights() {
   while IFS= read -r line; do
     case "$line" in
       "$PROJECT_COPYRIGHT"*|"$UPSTREAM_COPYRIGHT"*|'Copyright (c) .NET Foundation'*|'Copyright (c) Microsoft'*) ;;
-      'Copyright (c) 2015-'[0-9][0-9][0-9][0-9]', App vNext'*) ;; # Polly.Core, Keypaste.Core's retries
+      'Copyright (c) 2015-'[0-9][0-9][0-9][0-9]', App vNext'*) ;; # Polly.Core, retries in Keypaste.Core and Keypaste.Messages
       *) die "$file carries an unexpected copyright: $line" ;;
     esac
   done < <(readable "$read_from" | LC_ALL=C grep -oE 'Copyright \(c\) [0-9]{4}[ -][^ ].{0,48}' | sort -u)
@@ -189,6 +189,8 @@ for dir in "$@"; do
   check_library "$dir/Keypaste.Core.dll"
   check_library "$dir/Keypaste.Infrastructure.dll"
   check_library "$dir/Keypaste.Local.dll"
+  check_library "$dir/Keypaste.Model.dll"
+  check_library "$dir/Keypaste.Messages.dll"
   check_vendored "$dir/KeePassLib.dll"
 
   # Zero would mean the staging directory moved and every assertion above was vacuously satisfied.

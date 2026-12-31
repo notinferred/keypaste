@@ -1,5 +1,3 @@
-using Keypaste.Core.Web;
-
 namespace Keypaste.Core;
 
 /// <summary>Which kind of name a search matched, each ranked by <see cref="SearchMatcher"/> from the title down to a field's name.</summary>
@@ -26,7 +24,7 @@ public enum SearchField
     /// <summary>The name of one of its fields, never the field's value.</summary>
     FieldName,
 
-    /// <summary>What one of its fields says, only where the item's page shows it unmasked (<see cref="FieldTypes.ShowsValue"/>).</summary>
+    /// <summary>What one of its fields says, only where the item's page shows it unmasked (<see cref="FieldDisplay.ShowsValue"/>).</summary>
     FieldValue,
 
     /// <summary>Its own notes, only where the item's page shows them unmasked.</summary>

@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using Keypaste.Core;
-using Keypaste.Core.Totp;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 
@@ -31,7 +30,7 @@ internal sealed partial class EntryDetailViewModel
 
     /// <summary>The fields the pane draws: <see cref="Fields"/> without the ones the one-time code row already shows a code from.</summary>
     /// <remarks>KeePassXC's passkey parts are drawn as the one passkey row they make up.</remarks>
-    private IEnumerable<EntryFieldRow> Shown => (_totp is null ? Fields : Fields.Where(row => !TotpSpec.IsSourceField(row.Name))).Where(row => !IsPasskeyPart(row));
+    private IEnumerable<EntryFieldRow> Shown => (_totp is null ? Fields : Fields.Where(row => !CredentialFields.IsSourceField(row.Name))).Where(row => !IsPasskeyPart(row));
 
     // A passkey signs in as the password does, so it stands under it, ahead of the template's own fields there.
     private (bool Leads, int Order)? PlaceOf(EntryFieldRow row) => row.Type == FieldType.Passkey ? (false, -1) : Layout.Place(row.Name);

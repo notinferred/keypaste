@@ -15,7 +15,7 @@ public enum MakerCheck
     Differs = 2,
 }
 
-/// <summary>Who made the AI tool that asks, as the card, Agents and Activity all say it. It gives the tool nothing (THREATS.md T-3).</summary>
+/// <summary>Who made the AI tool that asks, as the card, Agents and Activity all say it. What a tool may do without asking goes only to its maker's program where one can be checked (THREATS.md T-3).</summary>
 /// <param name="Check">What was found.</param>
 /// <param name="Name">The maker that signed it, or that should have; empty when unknown.</param>
 public sealed record AgentMaker(MakerCheck Check, string Name)

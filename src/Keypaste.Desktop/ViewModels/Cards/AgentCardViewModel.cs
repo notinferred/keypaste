@@ -30,11 +30,18 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <param name="clipboard">Where a key the person types is pasted from, or null for none.</param>
     /// <param name="otherValue">Reads the other environment's value (<see cref="AgentAsk.AlsoIn"/>) once the person asks for it.</param>
     /// <param name="canKeep">Whether a yes for later can be kept.</param>
-    internal AgentCardViewModel(AgentAsk ask, IAccessReader access, TimeProvider clock, IAppClipboard? clipboard = null, Func<string?>? otherValue = null, bool canKeep = true)
+    /// <param name="notKeptFor">Why it can't be for the run that asks, or null where that isn't why.</param>
+    internal AgentCardViewModel(AgentAsk ask, IAccessReader access, TimeProvider clock, IAppClipboard? clipboard = null, Func<string?>? otherValue = null, bool canKeep = true, AllowHolds? notKeptFor = null)
         : base(new RequesterIdentity(AskWords.AgentName(ask), null))
     {
         (Ask, _access, _clock, _otherValue, CanKeep) = (ask, access, clock, otherValue, canKeep);
         Words = AskWords.Of(ask);
+        WhyNoAlways = notKeptFor switch
+        {
+            AllowHolds.SeveralConnected => $"No Always allow while another run of {Agent} is open. Quit that one first.",
+            AllowHolds.NotConnected => "No Always allow, because this computer doesn’t say which program asks.",
+            _ => string.Empty,
+        };
         DetailsOpen = Words.IsCut;
         Options = [.. Words.Rows.Select(row => new AgentCardOption(row, IsOneKey(ask) ? LastUsed(row.Key) : string.Empty))];
         Expiry = Options.Count > 0 ? null : KeyExpiry.Of(ask, clock.GetLocalNow());
@@ -64,17 +71,28 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>What the card says of it.</summary>
     internal AskWords Words { get; }
 
-    /// <summary>The mark of the agent's tool, or null for one keypaste doesn't know.</summary>
-    internal string? Mark => Marks.OfTool(Ask.Tool);
+    /// <inheritdoc/>
+    internal override string? Mark => Marks.OfTool(Ask.Tool);
 
     /// <summary>Who made it, or that nobody can say.</summary>
     internal string Maker => Ask.Maker.Words;
 
-    /// <summary>The same after its name, except a warning, which has a line of its own so it is never cut.</summary>
-    internal string HeadMaker => IsNotItsMakers ? string.Empty : $" · {Maker.TrimEnd('.')}";
+    /// <inheritdoc/>
+    /// <remarks>Who made it, except a warning, which has a line of its own so it is never cut.</remarks>
+    internal override string HeadMaker => IsNotItsMakers ? string.Empty : HasNoName ? "It gave no name" : Maker.TrimEnd('.');
+
+    // Whoever signed it is said all the same.
+    private bool HasNoName => Ask.Tool is null && string.IsNullOrWhiteSpace(Ask.Agent) && Ask.Maker.Check == MakerCheck.Unknown;
 
     /// <summary>Whether it uses a tool's name that its maker did not sign, which is drawn as a warning.</summary>
     internal bool IsNotItsMakers => Ask.Maker.Check == MakerCheck.Differs;
+
+    /// <summary>What is behind Details: the request's facts, and the agent's whole name where the head shortens it and none of them has it.</summary>
+    internal IReadOnlyList<AskFact> Facts => (CutsName || RequesterAgent.Contains('…', StringComparison.Ordinal)) && !Words.Facts.Any(fact => Word.Join(fact.Text) == WholeName)
+        ? [new AskFact("Name", [new Word(WholeName)]), .. Words.Facts]
+        : Words.Facts;
+
+    private string WholeName => RequesterAgent.Contains('…', StringComparison.Ordinal) ? ShownName.Of(Ask.Agent, AgentNames.MaximumLength) : RequesterAgent;
 
     /// <summary>What it asks, or the second step's heading.</summary>
     internal string Question => IsChoosing ? "Always allow" : Words.Question;
@@ -170,6 +188,12 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>Whether another environment has a value to use.</summary>
     internal bool OffersOther => Value is not null && Ask.AlsoIn is not null && _otherValue is not null;
 
+    /// <summary>Why Always allow isn't among the answers, or empty where the request itself says it or nothing does.</summary>
+    internal string WhyNoAlways { get; }
+
+    /// <summary>Whether that shows.</summary>
+    internal bool HasWhyNoAlways => WhyNoAlways.Length > 0 && IsAsking;
+
     /// <summary>The first answer, which gives nothing.</summary>
     internal string DenyLabel => Ask.For switch
     {
@@ -222,7 +246,10 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 
     /// <inheritdoc/>
     protected override string Asks =>
-        string.Join(' ', ((string[])[$"{Agent}:", Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid, HasWarning ? $"{Word.Join(Words.Warning)}." : string.Empty, HasExpiry ? $"{Word.Join(ExpiryWords)}." : string.Empty]).Where(part => part.Length > 0));
+        string.Join(' ', ((string[])[$"{Agent}:", MakerSaid, Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid, HasWarning ? $"{Word.Join(Words.Warning)}." : string.Empty, HasExpiry ? $"{Word.Join(ExpiryWords)}." : string.Empty, WhyNoAlways]).Where(part => part.Length > 0));
+
+    // Who signed it is on the card alone; that nobody or somebody else did is a warning, which is told with the request.
+    private string MakerSaid => Ask.Maker.Check == MakerCheck.Matches || HasNoName ? string.Empty : Maker;
 
     private string ReasonSaid => Words.Reason.Length == 0 ? string.Empty : $"Says, not verified: “{ShownName.Cut(Words.Reason, 200)}”";
 
@@ -230,7 +257,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     internal override string Wants => string.Empty;
 
     /// <inheritdoc/>
-    internal override bool HasDetails => IsAsking && Words.Facts.Count > 0;
+    internal override bool HasDetails => IsAsking && Facts.Count > 0;
 
     /// <summary>Whether the line about an expiry stands under Details or under the warning, and so needs room above it.</summary>
     internal bool HasNoteAbove => ShowsDetails || HasWarning;
@@ -254,6 +281,14 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
             case nameof(DetailsOpen):
                 OnPropertyChanged(nameof(ShowsDetails));
                 OnPropertyChanged(nameof(HasNoteAbove));
+                break;
+            case nameof(CutsName):
+                OnPropertyChanged(nameof(Facts));
+                OnPropertyChanged(nameof(HasDetails));
+                OnPropertyChanged(nameof(ShowsDetails));
+                OnPropertyChanged(nameof(HasNoteAbove));
+                OnPropertyChanged(nameof(OffersDetails));
+                OnPropertyChanged(nameof(HasFooter));
                 break;
             case nameof(Opening):
                 OnPropertyChanged(nameof(Announced));

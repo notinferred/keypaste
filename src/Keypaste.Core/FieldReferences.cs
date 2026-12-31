@@ -64,7 +64,7 @@ public static partial class FieldReferences
                 _ => "notes",
             };
 
-            target = new ReferenceTarget(UpperHex(match.Groups[2].Value), field);
+            target = new ReferenceTarget(KpReferences.UpperHex(match.Groups[2].Value), field);
             return true;
         }
 
@@ -114,7 +114,7 @@ public static partial class FieldReferences
 
         if (wanted is { } code)
         {
-            return $"{_opening}{code}@I:{UpperHex(uuid)}}}";
+            return $"{_opening}{code}@I:{KpReferences.UpperHex(uuid)}}}";
         }
 
         if (!CredentialFields.IsAgentCustom(field))
@@ -122,7 +122,7 @@ public static partial class FieldReferences
             throw new ArgumentException($"'{field}' is not a field a reference names", nameof(field));
         }
 
-        return KpReferences.For(item, field, UpperHex(uuid));
+        return KpReferences.For(item, field, KpReferences.UpperHex(uuid));
     }
 
     /// <summary>Adds the UUID, as upper-case hex, of every item a value's KeePass field references name by UUID, anywhere in the value.</summary>
@@ -198,9 +198,6 @@ public static partial class FieldReferences
 
         return words || held.Contains(text, StringComparison.OrdinalIgnoreCase);
     }
-
-    /// <summary>Hex digits as upper-case hex, as an item's UUID prints.</summary>
-    internal static string UpperHex(string hex) => Convert.ToHexString(Convert.FromHexString(hex));
 
     private static int Next(ReadOnlySpan<char> value, int start)
     {

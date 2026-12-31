@@ -129,12 +129,13 @@ public static class SettingWords
     /// <summary>When a sentence ends, after "Until".</summary>
     /// <param name="end">The end, or null for none.</param>
     /// <param name="now">The time, whose offset is the person's.</param>
+    /// <param name="runOf">The tool whose run it ends with by itself, or null for one that doesn't.</param>
     /// <returns>The words.</returns>
-    public static string Until(AccessEnd? end, DateTimeOffset now)
+    public static string Until(AccessEnd? end, DateTimeOffset now, string? runOf = null)
     {
         if (end is null)
         {
-            return "I remove it";
+            return runOf is null ? "I remove it" : $"{runOf} quits";
         }
 
         if (end.Time is not { } time)

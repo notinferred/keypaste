@@ -26,7 +26,7 @@ internal sealed partial class AgentCardViewModel
 
     /// <summary>Whether the card is on its second step.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAsking), nameof(Question), nameof(HasSaid), nameof(HasDetails), nameof(ShowsDetails), nameof(HasNoteAbove), nameof(OffersDetails), nameof(HasFooter), nameof(Announced))]
+    [NotifyPropertyChangedFor(nameof(IsAsking), nameof(Question), nameof(HasSaid), nameof(HasWhyNoAlways), nameof(HasDetails), nameof(ShowsDetails), nameof(HasNoteAbove), nameof(OffersDetails), nameof(HasFooter), nameof(Announced))]
     internal partial bool IsChoosing { get; private set; }
 
     /// <summary>Whether the card is on its first step.</summary>
@@ -186,7 +186,7 @@ internal sealed partial class AgentCardViewModel
                         Choice([new Word("All agents")], yes.ForAllAgents, yes with { ForAllAgents = true }),
                     ],
                     null),
-                _ => new AgentCardRow(row, [.. Ends(now).Select(end => Choice([new Word(SettingWords.Until(end, now))], end == yes.Until, yes with { Until = end }))], null),
+                _ => new AgentCardRow(row, [.. Ends(now).Select(end => Choice([new Word(SettingWords.Until(end, now, yes.RunOf))], end == yes.Until, yes with { Until = end }))], null),
             }),
         ];
 

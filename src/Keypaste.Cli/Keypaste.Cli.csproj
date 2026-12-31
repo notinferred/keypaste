@@ -39,6 +39,8 @@
     <ProjectReference Include="../Keypaste.Core/Keypaste.Core.csproj" />
     <ProjectReference Include="../Keypaste.Mcp/Keypaste.Mcp.csproj" />
     <ProjectReference Include="../Keypaste.Browser/Keypaste.Browser.csproj" />
+    <ProjectReference Include="../Keypaste.Model/Keypaste.Model.csproj" />
+    <ProjectReference Include="../Keypaste.Messages/Keypaste.Messages.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -81,6 +83,10 @@
       neither solution on purpose; tests/Keypaste.Consistency.Tests/README.md says why.
     -->
     <InternalsVisibleTo Include="Keypaste.Consistency.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Keypaste.Model" />
   </ItemGroup>
 
 </Project>

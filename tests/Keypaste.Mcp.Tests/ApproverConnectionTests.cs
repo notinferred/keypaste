@@ -1,9 +1,10 @@
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
+using Keypaste.Local;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Mcp.Tests;
@@ -14,9 +15,9 @@ namespace Keypaste.Mcp.Tests;
 /// <remarks>
 /// The concurrency refusal is asserted through a real MCP connection in
 /// <see cref="ConcurrentRequestsTests"/>, because only a real client shows what the bridge does
-/// with a second call. What is left here is the pair of properties an MCP client cannot reach from the
-/// far end: the SDK does not carry a client's cancellation through to the server's token, so
-/// cancellation and disconnection have to be driven at this seam or not at all.
+/// with a second call. The SDK does not carry a client's cancellation through to the server's token,
+/// so these tests drive cancellation and disconnection directly. They also check what the bridge
+/// tells the approver about the program at the other end of its input.
 /// </remarks>
 [Trait("Level", "Integration")]
 public sealed class ApproverConnectionTests
@@ -55,6 +56,31 @@ public sealed class ApproverConnectionTests
     {
         // The approver keeps what it received in no order, so the entries are compared sorted.
         Assert.Equal([_followUpEntry, "env/dev/STRIPE_KEY"], approver.Received.Select(request => request.Entry).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_bridge_names_the_input_peer_only_on_Windows_and_Linux()
+    {
+        await using var approver = new FakeApprover();
+        approver.StartApproving();
+        var peer = new InputPeer(40, 1798659025281821, null);
+        var lookedUp = false;
+        await using var connection = new ApproverConnection(approver.PipeName, _vault)
+        {
+            Identity = () => new AttachClient("client", null, null),
+            Asker = () =>
+            {
+                lookedUp = true;
+                return peer;
+            },
+        };
+
+        await FollowUpAsync(connection);
+
+        var sent = Assert.Single(approver.Attached);
+        var namesPeer = OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
+        Assert.Equal(namesPeer, lookedUp);
+        Assert.Equal(namesPeer ? peer : null, sent.Asker);
     }
 
     /// <summary>The tests of withdrawn calls wait longer, so the wait an agent really gets is pinned here.</summary>

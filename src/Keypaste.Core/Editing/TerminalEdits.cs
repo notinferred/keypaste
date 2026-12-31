@@ -1,4 +1,4 @@
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Editing;
 
@@ -29,12 +29,27 @@ public static partial class TerminalEdits
 
         return edit switch
         {
-            AddItem { Password: { } secret } add => add with { Password = secret.Generate() },
-            SetPassword { Password: { } secret } set => set with { Password = secret.Generate() },
-            SetDetails { Password: { } secret } details => details with { Password = secret.Generate() },
-            EnvSetKey { Value: { } secret } env => env with { Value = secret.Generate() },
+            AddItem { Password: { } secret } add => add with { Password = Generate(secret) },
+            SetPassword { Password: { } secret } set => set with { Password = Generate(secret) },
+            SetDetails { Password: { } secret } details => details with { Password = Generate(secret) },
+            EnvSetKey { Value: { } secret } env => env with { Value = Generate(secret) },
             _ => edit,
         };
+    }
+
+    /// <summary>This secret with its value generated, when it is a recipe not yet generated from.</summary>
+    /// <exception cref="ArgumentException">The recipe is invalid.</exception>
+    private static NewSecret Generate(NewSecret secret)
+    {
+        if (secret.Text is not null)
+        {
+            return secret;
+        }
+
+        using var generated = new SecretBuffer();
+        var recipe = secret.Recipe!.Value;
+        PasswordGenerator.Append(recipe, generated);
+        return NewSecret.Generated(recipe, new string(generated.Value));
     }
 
     /// <summary>Decides what <paramref name="edit"/> would do to <paramref name="vault"/>, changing nothing.</summary>
@@ -593,7 +608,7 @@ public static partial class TerminalEdits
     }
 
     /// <summary>Whether a type shown on one line is given a value of several, which the app's own fields don't take either.</summary>
-    private static bool CutsLines(FieldType type, string value) => !FieldTypes.TakesLines(type) && SecretInput.HasLines(value);
+    private static bool CutsLines(FieldType type, string value) => !FieldTypes.TakesLines(type) && FieldTypes.HasLines(value);
 
     /// <summary>
     /// Why a variable's value that mixes text with another item's field is refused, or null: it would be refused wherever it leaves,

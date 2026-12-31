@@ -11,7 +11,7 @@ public static class TotpSetup
 {
     private const string _scheme = "otpauth:";
 
-    private static readonly string _otpFieldRefusal = $"The {TotpSpec.OtpField} field";
+    private static readonly string _otpFieldRefusal = $"The {CredentialFields.OtpField} field";
 
     /// <summary>Why a one-time code is refused where its setup key belongs (<see cref="LooksLikeACode"/>).</summary>
     public const string CodeRefusal =
@@ -59,7 +59,7 @@ public static class TotpSetup
 
     /// <summary>Whether <see cref="Vault.RemoveTotp"/> removes a custom field of this name: <c>otp</c>, <c>TOTP Seed</c> or <c>TOTP Settings</c>.</summary>
     /// <param name="fieldName">The field's name.</param>
-    public static bool Removes(string fieldName) => TotpSpec.KeePassXcFields.Contains(fieldName, StringComparer.Ordinal);
+    public static bool Removes(string fieldName) => CredentialFields.SeedFieldNames.Contains(fieldName, StringComparer.Ordinal);
 
     /// <summary>
     /// The TOTP a setup gives, so the person can check its codes against the site before it is saved; null when it is refused. The caller

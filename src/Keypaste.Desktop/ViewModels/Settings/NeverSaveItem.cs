@@ -1,4 +1,3 @@
-using Keypaste.Core.Browser;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Settings;

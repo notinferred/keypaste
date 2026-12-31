@@ -45,7 +45,7 @@ public sealed class VaultTotpTests : IDisposable
 
         Assert.Null(again);
         Assert.Equal(before, after!.Code(_at).Value);
-        Assert.Contains(new EntryField(TotpSpec.OtpField, true, true), reopened.Fields(_checking)!);
+        Assert.Contains(new EntryField(CredentialFields.OtpField, true, true), reopened.Fields(_checking)!);
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public sealed class VaultTotpTests : IDisposable
 
         using (var vault = Seeded(path))
         {
-            vault.SetFieldsUnchecked(_github, [new FieldWrite(TotpSpec.OtpField, $"otpauth://totp/GitHub:alice?secret={_rfcSha256Base32}&issuer=GitHub&algorithm=SHA256&digits=8&period=30")]);
+            vault.SetFieldsUnchecked(_github, [new FieldWrite(CredentialFields.OtpField, $"otpauth://totp/GitHub:alice?secret={_rfcSha256Base32}&issuer=GitHub&algorithm=SHA256&digits=8&period=30")]);
             vault.Save();
         }
 
@@ -68,7 +68,7 @@ public sealed class VaultTotpTests : IDisposable
         Assert.Equal(TimeSpan.FromSeconds(30), spec.Period);
         Assert.False(spec.IsSteam);
         Assert.Equal("46119246", spec.Code(_at).Value);
-        Assert.Contains(new EntryField(TotpSpec.OtpField, true, true), reopened.Fields(_github)!);
+        Assert.Contains(new EntryField(CredentialFields.OtpField, true, true), reopened.Fields(_github)!);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class VaultTotpTests : IDisposable
     public void A_malformed_otp_is_refused_naming_the_field_and_never_its_seed()
     {
         using var vault = Seeded(NewVaultPath());
-        vault.SetFieldsUnchecked(_github, [new FieldWrite(TotpSpec.OtpField, $"otpauth://totp/GitHub?secret={_rfcSha256Base32}&digits=10")]);
+        vault.SetFieldsUnchecked(_github, [new FieldWrite(CredentialFields.OtpField, $"otpauth://totp/GitHub?secret={_rfcSha256Base32}&digits=10")]);
 
         using var spec = vault.ReadTotp(_github, out var refusal);
 

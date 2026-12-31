@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Core.Tests;
 
@@ -51,7 +51,14 @@ internal sealed class ServedOwner : IAsyncDisposable
     internal static ServedOwner Serve(SessionAuthority authority, string? pipeName = null, IApproverHandler? answering = null)
     {
         var name = pipeName ?? NewPipeName();
-        return new ServedOwner(name, new ApproverListener(name, answering ?? authority), authority);
+        return new ServedOwner(name, new ApproverListener(name, answering ?? authority, PipeCaller.Identify), authority);
+    }
+
+    /// <summary>Serves <paramref name="authority"/> to <paramref name="caller"/>, whoever connects.</summary>
+    internal static ServedOwner ServeTo(IPipeCaller caller, SessionAuthority authority)
+    {
+        var name = NewPipeName();
+        return new ServedOwner(name, new ApproverListener(name, authority, _ => caller), authority);
     }
 
     /// <summary>Serves an owner composed as the desktop composes one, through <see cref="SessionServer.Listen"/>.</summary>

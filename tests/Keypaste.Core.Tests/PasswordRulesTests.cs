@@ -76,7 +76,7 @@ public sealed class PasswordRulesTests
 
         Assert.Null(rules.MaximumLength);
         Assert.True(rules.TryRecipe(null, out var recipe, out error), error);
-        Assert.Equal(PasswordGenerator.DefaultLength, recipe.Length);
+        Assert.Equal(PasswordRecipe.DefaultLength, recipe.Length);
     }
 
     /// <summary>A number past an int but within 2^53 Apple's parser keeps, so a maximum that large is no limit.</summary>
@@ -85,7 +85,7 @@ public sealed class PasswordRulesTests
     {
         Assert.True(PasswordRules.TryParse("maxlength: 3000000000;", out var rules, out var error), error);
         Assert.True(rules.TryRecipe(null, out var recipe, out error), error);
-        Assert.Equal(PasswordGenerator.DefaultLength, recipe.Length);
+        Assert.Equal(PasswordRecipe.DefaultLength, recipe.Length);
     }
 
     [Theory]

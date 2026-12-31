@@ -1,5 +1,6 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
+using Keypaste.Core.Upgrades;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -45,7 +46,7 @@ public sealed class EarlierRulesStopTests : IDisposable
         var earlier = isShared ? null : File.ReadAllBytes(_file.Path);
         var refused = Refused(Rules());
         Assert.NotEmpty(refused);
-        Assert.True(Rules().TryRewriteEarlierForm(() => true, () => [], out var problem), problem);
+        Assert.True(Rules().TryRewriteEarlierForm(() => true, () => [], out _, out var problem), problem);
         File.Move(_file.Path, _file.Path + ".next");
 
         if (earlier is not null)
@@ -56,10 +57,42 @@ public sealed class EarlierRulesStopTests : IDisposable
         Assert.Equal(refused, Refused(Rules()));
         Assert.True(Rules().TryChange(rules => rules.Connecting("cursor"), out problem), problem);
         Assert.Equal(refused, Refused(Rules()));
-        Assert.False(Rules().TryRewriteEarlierForm(() => true, () => [], out _));
+        Assert.False(Rules().TryRewriteEarlierForm(() => true, () => [], out _, out _));
     }
 
-    private SealedAgentRules Rules() => new(_file, () => _vault, Saved, _shared);
+    /// <summary>Reading before the log opens leaves the counted conversion for one owner to report, including the shared file.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_conversion_the_vault_counted_is_reported_once(bool isShared)
+    {
+        if (!isShared)
+        {
+            File.Move(_shared.Path, _file.Path);
+        }
+
+        var stopped = new SealedAgentRules(_file, () => _vault, new RulesWrite(), edit =>
+        {
+            Saved(edit);
+            throw new InvalidOperationException("stopped");
+        }, _shared);
+        var refused = Refused(stopped);
+        Assert.Throws<InvalidOperationException>(() => stopped.TryRewriteEarlierForm(() => true, () => [], out _, out _));
+
+        Assert.Equal(refused, Refused(Rules()));
+        Assert.False(Rules().TryRewriteEarlierForm(() => false, () => [], out _, out _));
+        var writing = new RulesWrite();
+        var owner = new SealedAgentRules(_file, () => _vault, writing, Saved, _shared);
+        Assert.Equal(refused, Refused(owner));
+        var id = Assert.IsType<string>(writing.IdForLine(_file.VaultKey));
+        Assert.True(owner.TryRewriteEarlierForm(() => true, () => [], out var from, out var problem), problem);
+        Assert.Equal(AgentRulesUpgrade.FirstFormat, from);
+        Assert.Equal(id, writing.IdForLine(_file.VaultKey));
+        Assert.Equal(refused, Refused(Rules()));
+        Assert.False(Rules().TryRewriteEarlierForm(() => true, () => [], out _, out _));
+    }
+
+    private SealedAgentRules Rules() => new(_file, () => _vault, new RulesWrite(), Saved, _shared);
 
     private static List<string> Refused(SealedAgentRules rules)
     {

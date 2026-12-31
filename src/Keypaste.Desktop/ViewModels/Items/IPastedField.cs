@@ -1,5 +1,3 @@
-using Keypaste.Core;
-
 namespace Keypaste.Desktop.ViewModels.Items;
 
 /// <summary>A field a paste goes into, in Edit or in New item, as <see cref="FieldPaste"/> asks of it.</summary>

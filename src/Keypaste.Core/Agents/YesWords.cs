@@ -49,7 +49,7 @@ public static class YesWords
         }
 
         rows.Add(new YesRow(YesPart.For, "For", For(first.Who, ask)));
-        rows.Add(new YesRow(YesPart.Until, "Until", [new Word(SettingWords.Until(first.End, now))]));
+        rows.Add(new YesRow(YesPart.Until, "Until", [new Word(SettingWords.Until(first.End, now, terms.Yes.RunOf))]));
         return rows;
     }
 
@@ -99,7 +99,7 @@ public static class YesWords
             return AskWords.Names([.. terms.Sentences.Select(sentence => NameOf(ask, sentence.Place))], AskWords.LineLength);
         }
 
-        return ask.Lasting is AccessActions.Use or AccessActions.Read && terms.Yes.Size == YesSize.Environment ? [.. Places(terms), new Word(" keys")] : Places(terms);
+        return ask.Lasting is AccessActions.Commands or AccessActions.Read && terms.Yes.Size == YesSize.Environment ? [.. Places(terms), new Word(" keys")] : Places(terms);
     }
 
     // A yes for two environments writes a sentence for each and names both.

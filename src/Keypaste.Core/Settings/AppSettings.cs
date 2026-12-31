@@ -1038,7 +1038,7 @@ public sealed record AppSettings
     private static List<string> QuickUnlockKeysIn(TomlDocument document, string list) =>
         [.. document.Tables.Where(IsQuickUnlockSection)
             .SelectMany(table => (TextOf(table, list) ?? string.Empty).Split(' '))
-            .Where(key => key.Length == VaultIdentity.KeyLength && key.All(char.IsAsciiHexDigitLower))
+            .Where(VaultKeys.IsValid)
             .Distinct(StringComparer.Ordinal)];
 
     private static void WriteQuickUnlock(TomlWriter writer, string list, IEnumerable<QuickUnlockChoice> choices, string comment)

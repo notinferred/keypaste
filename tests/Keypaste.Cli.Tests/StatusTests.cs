@@ -8,11 +8,11 @@ using Keypaste.Core;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Infrastructure;
+using Keypaste.Messages.Ipc;
 using Xunit;
 
 namespace Keypaste.Cli.Tests;

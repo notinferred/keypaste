@@ -1,5 +1,4 @@
-using Keypaste.Core.Requests;
-using Keypaste.Core.Web;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Browser;
 

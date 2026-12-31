@@ -1,9 +1,7 @@
-using Keypaste.Core;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Mcp.Tools;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 
 namespace Keypaste.Mcp;
 
@@ -59,7 +57,7 @@ internal enum VaultAvailability
 /// <summary>What the vault had to say when asked for its entry names or searched.</summary>
 /// <param name="Availability">Whether there was anything to say.</param>
 /// <param name="Names">The entries a listing named with their field names and project tags, unsanitized and unfiltered. Empty unless available.</param>
-/// <param name="Reason">A human-readable explanation, used when the answer is a refusal.</param>
+/// <param name="Reason">A human-readable explanation, of a refusal or of why a vault that was read shows nothing.</param>
 /// <param name="Complete">Whether these are all the names there were.</param>
 /// <remarks>
 /// <paramref name="Complete"/> is what the approver said, carried rather than recomputed. The
@@ -186,7 +184,7 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
         var answer = reply is null ? (Answer?)null : new Answer(reply.VaultUnlocked, reply.Refusal, reply.Session, reply.Recorded);
 
         return await RefusalAsync(answer, outcome, refusal, cancellationToken).ConfigureAwait(false)
-            ?? new EntryNameListing(VaultAvailability.Available, reply!.Names, string.Empty, reply.Complete)
+            ?? new EntryNameListing(VaultAvailability.Available, reply!.Names, reply.Reason, reply.Complete)
             {
                 Session = reply.Session,
                 Recorded = true,
@@ -217,7 +215,7 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
         var answer = reply is null ? (Answer?)null : new Answer(reply.VaultUnlocked, reply.Refusal, reply.Session, reply.Recorded);
 
         return await RefusalAsync(answer, outcome, refusal, cancellationToken).ConfigureAwait(false)
-            ?? new EntryNameListing(VaultAvailability.Available, [], string.Empty, reply!.Complete)
+            ?? new EntryNameListing(VaultAvailability.Available, [], reply!.Reason, reply.Complete)
             {
                 Found = reply.Found,
                 Matched = reply.Matched,
@@ -332,5 +330,5 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
     }
 
     /// <summary>What a listing's or a search's reply says about itself.</summary>
-    private readonly record struct Answer(bool VaultUnlocked, Core.Audit.AuditMethod? Refusal, string? Session, bool Recorded);
+    private readonly record struct Answer(bool VaultUnlocked, Model.AuditMethod? Refusal, string? Session, bool Recorded);
 }

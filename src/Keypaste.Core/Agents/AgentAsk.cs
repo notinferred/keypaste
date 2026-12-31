@@ -17,7 +17,7 @@ public enum AskedFor
     /// <summary>Save a key it sends.</summary>
     Save = 3,
 
-    /// <summary>Mark that an item needs updating, or no longer does. It is only recorded, so it has no card, and it isn't made where the person refuses changes.</summary>
+    /// <summary>Mark that an item needs updating. It is only recorded, so only a program the agent's yeses don't count for has a card for it, and it isn't made where the person refuses changes.</summary>
     MarkForUpdate = 4,
 
     /// <summary>Send an item to Trash.</summary>
@@ -34,6 +34,9 @@ public enum AskedFor
 
     /// <summary>Get the value of one of several items of the name it asked for, which the person picks.</summary>
     PickToRead = 9,
+
+    /// <summary>Take that mark off, by the same rules.</summary>
+    ClearForUpdate = 10,
 }
 
 /// <summary>An environment of a project, as a card names it and as a sentence does.</summary>
@@ -114,6 +117,9 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>Who made the program that asks.</summary>
     public AgentMaker Maker { get; init; } = AgentMaker.Unknown;
 
+    /// <summary>Whose Allows end when the run that asks does, since nobody can check who made it; none for any other.</summary>
+    public IReadOnlyList<Who> EndWithItsRun { get; init; } = [];
+
     /// <summary>The command.</summary>
     public string What { get; init; } = string.Empty;
 
@@ -150,7 +156,7 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>What Always allow would answer from then on; nothing where a yes is only ever for this one time.</summary>
     public AccessActions Lasting => For switch
     {
-        AskedFor.Command or AskedFor.Pick => AccessActions.Use,
+        AskedFor.Command or AskedFor.Pick => AccessActions.Commands,
         AskedFor.Read when Keys.Count == 1 => AccessActions.Read,
         AskedFor.PickToRead => AccessActions.Read,
         AskedFor.Save when !IsOverAKey => AccessActions.Save,
@@ -163,7 +169,7 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
         AskedFor.Command or AskedFor.Pick => AccessActions.Commands,
         AskedFor.Add when IsOverAKey => AccessActions.Replace,
         AskedFor.Add => AccessActions.Make,
-        AskedFor.MarkForUpdate or AskedFor.Trash or AskedFor.Expire => AccessActions.Edit,
+        AskedFor.MarkForUpdate or AskedFor.ClearForUpdate or AskedFor.Trash or AskedFor.Expire => AccessActions.Edit,
         AskedFor.DeleteForever => AccessActions.DeleteForever,
         AskedFor.Read or AskedFor.PickToRead => AccessActions.Read,
         AskedFor.Save when IsOverAKey => AccessActions.Replace,
@@ -190,7 +196,7 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
         ArgumentNullException.ThrowIfNull(access);
         AccessActions[] parts = IsOverAKey ? [AccessActions.Save, Doing] : [Doing];
         var decided = AccessRequest.DecideAll(parts.SelectMany(part => Requests(access, part)), now);
-        return decided.Answer == AccessRule.Allow && For is AskedFor.MarkForUpdate or AskedFor.Expire ? decided with { Answer = AccessRule.Ask } : decided;
+        return decided.Answer == AccessRule.Allow && For is AskedFor.MarkForUpdate or AskedFor.ClearForUpdate or AskedFor.Expire ? decided with { Answer = AccessRule.Ask } : decided;
     }
 
     /// <summary>The answer for doing something else with the same keys.</summary>

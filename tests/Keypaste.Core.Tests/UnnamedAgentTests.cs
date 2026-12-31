@@ -1,8 +1,7 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Projects;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -36,8 +35,9 @@ public sealed class UnnamedAgentTests : IDisposable
         var found = await _fixture.Handler.FindAsync(new FindRequest(line, "bank", null, null, null) { ClientLabel = label }, "conn-1", TestContext.Current.CancellationToken);
         var asked = await _fixture.Handler.RequestAsync(Bank(line, label), "conn-1", TestContext.Current.CancellationToken);
 
-        Assert.Equal(isSeen, listed.Names.Any(entry => entry.Name.Title == "bank"));
-        Assert.Equal(isSeen, found.Found.Count > 0);
+        // Without a name it is told none, and asks for what it names itself.
+        Assert.Equal((label is not null, label is not null), (listed.Names.Any(entry => entry.Name.Title == "bank"), listed.Complete));
+        Assert.Equal(label is not null, found.Found.Count > 0);
         Assert.Equal(isSeen ? AuditMethod.Prompt : AuditMethod.OutOfScope, asked.Method);
         Assert.Equal(isSeen ? 1 : 0, _fixture.Channel.Asked);
     }

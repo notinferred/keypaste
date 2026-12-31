@@ -1,11 +1,12 @@
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Online;
-using Keypaste.Core.Requests;
-using Keypaste.Core.Web;
+using System.Text.Json.Serialization.Metadata;
+using Keypaste.Infrastructure;
+using Keypaste.Local;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -15,7 +16,7 @@ namespace Keypaste.Core.Tests;
 /// every frame type <see cref="ApproverJsonContext"/> writes has a case there.
 /// </summary>
 /// <remarks>
-/// Each case fills every member its frame can write, and a frame whose members depend on more than null, such as an env reply
+/// Together the cases fill every member each frame can write. A frame whose members depend on more than null, such as an env reply
 /// that releases its set or refuses it, has a case for each shape. A change to a member's name, order, spelling or escaping fails
 /// here until the vector changes with it, so a refactor that moves the protocol's constants or types proves it left the wire alone.
 /// </remarks>
@@ -41,8 +42,12 @@ public sealed class ApproverFrameBytesTests
     [
         new("NamesRequestFrame", typeof(NamesRequestFrame), () => ApproverProtocol.Encode(
             new NamesRequest(["Work/**"]) { ClientLabel = "terminal-1", Vault = _vault, Session = _session })),
+        new("NamesRequestFrame.locate", typeof(NamesRequestFrame), () => ApproverProtocol.Encode(
+            new NamesRequest(["Work/**"]) { Waits = false, Locates = true })),
         new("NamesReplyFrame", typeof(NamesReplyFrame), () => ApproverProtocol.Encode(
             new NamesReply(true, [Listed()], string.Empty, true) { Session = _session, Recorded = true })),
+        new("NamesReplyFrame.expires", typeof(NamesReplyFrame), () => ApproverProtocol.Encode(
+            new NamesReply(true, [Listed() with { Expires = _expires }], string.Empty, true))),
         new("NamesReplyFrame.refused", typeof(NamesReplyFrame), () => ApproverProtocol.Encode(
             new NamesReply(false, [], "the vault is locked", false) { Session = _session, Refusal = AuditMethod.VaultLocked, Recorded = true })),
 
@@ -60,6 +65,8 @@ public sealed class ApproverFrameBytesTests
             })),
         new("FindReplyFrame", typeof(FindReplyFrame), () => ApproverProtocol.Encode(
             new FindReply(true, [Found()], string.Empty, true) { Projects = [new AccessProject("api", ["dev", "prod"], 2)], Matched = 7, Passed = 5, Session = _session, Recorded = true })),
+        new("FindReplyFrame.shared", typeof(FindReplyFrame), () => ApproverProtocol.Encode(
+            new FindReply(true, [Found(_expires) with { SharedKeys = ["API_KEY"] }], string.Empty, true) { Matched = 1 })),
         new("FindReplyFrame.tooLarge", typeof(FindReplyFrame), () => ApproverProtocol.Encode(
             new FindReply(true, [Found() with { IsTooLarge = true }], string.Empty, true) { Matched = 1, Session = _session, Recorded = true })),
         new("FindReplyFrame.refused", typeof(FindReplyFrame), () => ApproverProtocol.Encode(
@@ -79,6 +86,21 @@ public sealed class ApproverFrameBytesTests
 
         new("AttachRequestFrame", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
             new AttachRequest(_vault) { Client = new AttachClient("claude-code", "1.0.40", "terminal-1") { Folder = "/home/dev/api" }, Exposure = ["Work/**"] })),
+        new("AttachRequestFrame.bridge", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
+            new AttachRequest(_vault)
+            {
+                Client = new AttachClient("client", "1.0", "terminal-1"),
+                Bridge = "0123456789abcdef",
+                Asker = new InputPeer(40, 1798659025281821, null),
+                Waited = TimeSpan.FromMilliseconds(1500),
+            })),
+        new("AttachRequestFrame.bridgeWithoutAsker", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
+            new AttachRequest(_vault)
+            {
+                Client = new AttachClient("client", "1.0", "terminal-1"),
+                Bridge = "0123456789abcdef",
+                Waited = TimeSpan.FromMilliseconds(1500),
+            })),
         new("AttachRequestFrame.browser", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
             new AttachRequest(_vault) { Browser = "browser@keypaste.com" })),
         new("AttachReplyFrame", typeof(AttachReplyFrame), () => ApproverProtocol.Encode(
@@ -91,6 +113,8 @@ public sealed class ApproverFrameBytesTests
                 HandsOver = true,
                 HandsOverAll = true,
             })),
+        new("AttachReplyFrame.older", typeof(AttachReplyFrame), () => ApproverProtocol.Encode(
+            AttachReply.Refused(AuditMethod.Failed, OlderSides.App) with { Older = OlderSide.App })),
         new("AttachReplyFrame.refused", typeof(AttachReplyFrame), () => ApproverProtocol.Encode(
             AttachReply.Refused(AuditMethod.VaultLocked, "the vault is locked"))),
 
@@ -107,6 +131,15 @@ public sealed class ApproverFrameBytesTests
             Vault = _vault,
             Session = _session,
         })),
+        new("CredentialRequestFrame.noWait", typeof(CredentialRequestFrame), () => ApproverProtocol.Encode(
+            new CredentialRequest
+            {
+                Entry = "Work/Cloud/GitHub",
+                Field = "Password",
+                Reason = "push the release branch",
+                Exposure = ["Work/**"],
+                Waits = false,
+            })),
         new("CredentialReplyFrame", typeof(CredentialReplyFrame), () => Sent.Frame(new CredentialReply
         {
             Decision = AuditDecision.Granted,
@@ -138,6 +171,14 @@ public sealed class ApproverFrameBytesTests
             Vault = _vault,
             Session = _session,
         })),
+        new("SetRequestFrame.noWait", typeof(SetRequestFrame), () => ApproverProtocol.Encode(
+            new SetRequest
+            {
+                Items = [new SetItem("Work/Cloud/GitHub", "UserName"), new SetItem("Work/Cloud/GitHub", "Password")],
+                Reason = "sign in",
+                Exposure = ["Work/**"],
+                Waits = false,
+            })),
         new("SetReplyFrame", typeof(SetReplyFrame), () => Sent.Frame(new SetReply
         {
             Decision = AuditDecision.Granted,
@@ -179,6 +220,16 @@ public sealed class ApproverFrameBytesTests
             Session = _session,
             Value = "ghp_fake0000",
         })),
+        new("SaveRequestFrame.noWait", typeof(SaveRequestFrame), () => ApproverProtocol.Encode(
+            new SaveRequest
+            {
+                Item = "Work/Cloud/GitHub",
+                Field = "Token",
+                Value = "ghp_fake0000",
+                Reason = "keep the new token",
+                Exposure = ["Work/**"],
+                Waits = false,
+            })),
         new("SaveReplyFrame", typeof(SaveReplyFrame), () => ApproverProtocol.Encode(
             new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "saved")
             {
@@ -204,6 +255,16 @@ public sealed class ApproverFrameBytesTests
             Vault = _vault,
             Session = _session,
         })),
+        new("ValueRequestFrame.noWait", typeof(ValueRequestFrame), () => ApproverProtocol.Encode(
+            new ValueRequest
+            {
+                Project = "api",
+                Stage = "dev",
+                Variable = "API_KEY",
+                Reason = "run the tests",
+                Exposure = ["Work/**"],
+                Waits = false,
+            })),
         new("ValueReplyFrame.released", typeof(ValueReplyFrame), () => Sent.Frame(
             new ValueReply(AuditDecision.Granted, AuditMethod.Prompt, "approved")
             {
@@ -231,6 +292,16 @@ public sealed class ApproverFrameBytesTests
             Vault = _vault,
             Session = _session,
         })),
+        new("ItemChangeRequestFrame.noWait", typeof(ItemChangeRequestFrame), () => ApproverProtocol.Encode(
+            new ItemChangeRequest
+            {
+                Entry = "Work/Cloud/GitHub",
+                Change = "expires",
+                Expires = "2027-01-31",
+                Reason = "the token expires then",
+                Exposure = ["Work/**"],
+                Waits = false,
+            })),
         new("ItemChangeReplyFrame", typeof(ItemChangeReplyFrame), () => ApproverProtocol.Encode(
             new ItemChangeReply(AuditDecision.Granted, AuditMethod.Prompt, "changed") { Recorded = true, Item = "Work/Cloud/GitHub", Session = _session })),
 
@@ -251,6 +322,17 @@ public sealed class ApproverFrameBytesTests
             Vault = _vault,
             Session = _session,
         })),
+        new("RunRequestFrame.noWait", typeof(RunRequestFrame), () => ApproverProtocol.Encode(
+            new RunRequest
+            {
+                Program = "npm",
+                Command = ["npm", "test"],
+                Directory = "/home/dev/api",
+                Project = "api",
+                Reason = "run the tests",
+                Exposure = ["Work/**"],
+                Waits = false,
+            })),
         new("RunReplyFrame.released", typeof(RunReplyFrame), () => Sent.Frame(
             new RunReply(
                 EnvResolved.Released("api", [new EnvVariable("API_KEY", "sk_test_fake")], "dev", fills: [new EnvVariable("CONFIG", "key=sk_test_fake")]),
@@ -262,6 +344,14 @@ public sealed class ApproverFrameBytesTests
                 Recorded = true,
                 HandOver = "0123456789abcdef",
             })),
+        new("RunReplyFrame.file", typeof(RunReplyFrame), () => Sent.Frame(
+            new RunReply(EnvResolved.Released("api", [new EnvVariable("CONFIG", "ZmlsZQ==") { IsFile = true }], "dev"), AuditMethod.Prompt, "approved")
+            {
+                LeftOut = ["OPTIONAL_KEY"],
+                Expired = ["OLD_KEY"],
+            })),
+        new("RunReplyFrame.leavesOut", typeof(RunReplyFrame), () => Sent.Frame(
+            new RunReply(EnvResolved.Released("api", [new EnvVariable("API_KEY", "sk_test_fake")], "dev"), AuditMethod.Prompt, "approved") { LeavesOut = true })),
         new("RunReplyFrame.refused", typeof(RunReplyFrame), () => Sent.Frame(
             new RunReply(EnvResolved.Refused("api", EnvOutcome.Unusable, [new EnvProblem("API_KEY", "is empty")], "dev"), AuditMethod.Failed, "'api/dev' cannot be used")
             {
@@ -311,8 +401,12 @@ public sealed class ApproverFrameBytesTests
             SecretRecipe.For(new PasswordRecipe { Length = 20, Alphabet = PasswordAlphabet.Lowercase | PasswordAlphabet.Digits })))),
         new("EditRequestFrame.field-rm", typeof(EditRequestFrame), () => Edit(new RemoveField("Work/Cloud/GitHub", "Recovery code"))),
         new("EditRequestFrame.env-set", typeof(EditRequestFrame), () => Edit(new EnvSetKey("api", "dev", "API_KEY", "Work/Projects/api", NewSecret.Of("sk_test_fake")))),
+        new("EditRequestFrame.env-set.type", typeof(EditRequestFrame), () => Edit(
+            new EnvSetKey("api", "dev", "REGION", "Work/Projects/api", NewSecret.Of("west"), FieldType.Text))),
         new("EditRequestFrame.env-rm", typeof(EditRequestFrame), () => Edit(new EnvRemoveKey("api", "dev", "API_KEY", "Work/Projects/api"))),
         new("EditRequestFrame.env-pull", typeof(EditRequestFrame), () => Edit(new EnvPullFile("api", "dev", "Work/Projects/api", "API_KEY=sk_test_fake\n"))),
+        new("EditRequestFrame.env-pull.link", typeof(EditRequestFrame), () => Edit(
+            new EnvPullFile("api", "dev", "Work/Projects/api", "REGION=west\n", Link: true, FromItem: "Work/Projects/shared"))),
         new("EditRequestFrame.env-tag", typeof(EditRequestFrame), () => Edit(new TagItem("api", "dev", "Work/Cloud/GitHub", Tagging: true))),
         new("EditRequestFrame.env-untag", typeof(EditRequestFrame), () => Edit(new TagItem("api", "dev", "Work/Cloud/GitHub", Tagging: false))),
         new("EditRequestFrame.attach", typeof(EditRequestFrame), () => Edit(new AttachFile(
@@ -388,6 +482,12 @@ public sealed class ApproverFrameBytesTests
                 Vault = _vault,
                 Session = _session,
             })),
+        new("BrowserReleaseRequestFrame.email", typeof(BrowserReleaseRequestFrame), () => ApproverProtocol.Encode(
+            new BrowserReleaseRequest(_pairing, _identificationKey, "https://github.com/login", "0123456789ABCDEF0123456789ABCDEF")
+            {
+                Fill = BrowserFill.Username,
+                EmailOnly = true,
+            })),
         new("BrowserShowRequestFrame", typeof(BrowserShowRequestFrame), () => ApproverProtocol.Encode(
             new BrowserShowRequest(BrowserShow.NewLogin) { VaultName = "personal", Url = "https://github.com/login", Vault = _vault, Session = _session })),
         new("BrowserShowRequestFrame.login", typeof(BrowserShowRequestFrame), () => ApproverProtocol.Encode(
@@ -425,6 +525,8 @@ public sealed class ApproverFrameBytesTests
                 Vault = _vault,
                 Session = _session,
             })),
+        new("BrowserGenerateRequestFrame.window", typeof(BrowserGenerateRequestFrame), () => ApproverProtocol.Encode(
+            new BrowserGenerateRequest(_pairing, _identificationKey, "https://github.com/signup") { Window = "window-1" })),
         new("BrowserGenerateReplyFrame", typeof(BrowserGenerateReplyFrame), () => Sent.Frame(
             new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "fake-generated-5", Generated = "g-0001" })),
         new("BrowserSaveRequestFrame", typeof(BrowserSaveRequestFrame), () => ApproverProtocol.Encode(
@@ -509,9 +611,25 @@ public sealed class ApproverFrameBytesTests
         var vectors = Vectors();
         Assert.True(vectors.TryGetValue(name, out var expected), $"tests/vectors/approver-frames.json has no case '{name}'");
 
-        var written = Encoding.UTF8.GetString(_cases.Single(frame => string.Equals(frame.Name, name, StringComparison.Ordinal)).Encode());
+        var written = _cases.Single(frame => string.Equals(frame.Name, name, StringComparison.Ordinal)).Encode();
 
-        Assert.Equal(expected, written);
+        Assert.Equal(Encoding.UTF8.GetBytes(expected), written);
+    }
+
+    [Fact]
+    public void Every_wire_kind_has_a_vector_even_when_two_kinds_share_a_frame_type()
+    {
+        var kinds = typeof(ApproverWire).GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .Where(field => field.IsLiteral && field.Name.EndsWith("Kind", StringComparison.Ordinal))
+            .Select(field => (string)field.GetRawConstantValue()!);
+        var written = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var sample in _cases)
+        {
+            using var frame = JsonDocument.Parse(sample.Encode());
+            written.Add(frame.RootElement.GetProperty("kind").GetString()!);
+        }
+
+        Assert.Equal(kinds.Order(StringComparer.Ordinal), written.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -522,6 +640,101 @@ public sealed class ApproverFrameBytesTests
 
         Assert.Empty(written.Where(type => !pinned.Contains(type)).Select(type => type.Name));
         Assert.Empty(_cases.Where(frame => !written.Contains(frame.Frame)).Select(frame => $"{frame.Name}: {frame.Frame.Name}"));
+    }
+
+    [Fact]
+    public void Every_member_of_each_frame_and_nested_row_is_written()
+    {
+        // The source generator emits writers only, so read the member names with the same serializer options.
+        var options = new JsonSerializerOptions(ApproverJsonContext.Default.Options) { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
+        options.MakeReadOnly();
+        var expected = new HashSet<(Type Type, string Member)>();
+        var written = new HashSet<(Type Type, string Member)>();
+        foreach (var sample in _cases)
+        {
+            using var frame = JsonDocument.Parse(sample.Encode());
+            Visit(sample.Frame, frame.RootElement);
+        }
+
+        Assert.Empty(expected.Except(written).Select(member => $"{member.Type.Name}.{member.Member}"));
+
+        void Visit(Type type, JsonElement value)
+        {
+            var info = options.GetTypeInfo(type);
+            if (info.Kind == JsonTypeInfoKind.Enumerable)
+            {
+                if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() == 0)
+                {
+                    Visit(info.ElementType!, default);
+                    return;
+                }
+
+                foreach (var row in value.EnumerateArray())
+                {
+                    Visit(info.ElementType!, row);
+                }
+
+                return;
+            }
+
+            foreach (var property in info.Properties.Where(property => property.Get is not null))
+            {
+                expected.Add((type, property.Name));
+                JsonElement member = default;
+                if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty(property.Name, out member))
+                {
+                    written.Add((type, property.Name));
+                }
+
+                Visit(property.PropertyType, member);
+            }
+        }
+    }
+
+    [Fact]
+    public void The_wire_version_and_limits_are_pinned()
+    {
+        Assert.Equal(3, ApproverWire.Version);
+        Assert.Equal(65_536, MessageFramer.MaximumFrameBytes);
+        Assert.Equal(65_535, MessageFramer.MaximumPayloadBytes);
+        Assert.Equal(5_242_880, EntryAttachment.MaximumSize);
+        Assert.Equal(24_576, ApproverWire.MaximumAttachmentPartBytes);
+        Assert.Equal(8_388_608, ApproverWire.MaximumAttachmentReplyFrameBytes);
+        Assert.Equal(1_024, ApproverWire.LongestPageRule);
+        Assert.Equal(64, ApproverWire.MaximumExposureGlobs);
+        Assert.Equal(96, ApproverEndpoint.MaximumLength);
+        Assert.Equal(64, ApproverListener.MaxConnections);
+        Assert.Equal(4, ApproverListener.PendingInstances);
+        Assert.Equal(64, AttachClient.MaximumLength);
+        Assert.Equal(12, WaitingRequests.MaximumInLine);
+        Assert.Equal(3, WaitingRequests.MaximumPerAsker);
+        Assert.Equal(25, AccessQuery.MaximumResults);
+        Assert.Equal(8, AccessQuery.MaximumLinks);
+        Assert.Equal(8, AccessQuery.MaximumProjects);
+        Assert.Equal(8, AccessQuery.MaximumEnvironments);
+        Assert.Equal(256, AccessQuery.MaximumPartLength);
+        Assert.Equal(225, ShownRequest.MaximumHandles);
+        Assert.Equal(512, CredentialRequestRules.MaximumEntryLength);
+        Assert.Equal(2_000, CredentialRequestRules.MaximumReasonLength);
+        Assert.Equal(128, CredentialFields.MaximumFieldLength);
+        Assert.Equal(2, SetRequestRules.MinimumFields);
+        Assert.Equal(4, SetRequestRules.DefaultFields);
+        Assert.Equal(6, SetRequestRules.MaximumFields);
+        Assert.Equal(64, SetFields.MaximumFields);
+        Assert.Equal(6, RevokeShare.MinimumIdLength);
+        Assert.Equal(8, PasswordRecipe.MinimumLength);
+        Assert.Equal(256, PasswordRecipe.MaximumLength);
+        Assert.Equal(6, PassphraseRecipe.MinimumWords);
+        Assert.Equal(32, PassphraseRecipe.MaximumWords);
+        Assert.Equal(32, RunRequest.MaximumVariables);
+        Assert.Equal(256, RunRequest.MaximumArguments);
+        Assert.Equal(4_096, RunRequest.MaximumArgumentLength);
+        Assert.Equal(4_096, EnvRequestRules.MaximumCommandLength);
+        Assert.Equal(1_024, EnvRequestRules.MaximumDirectoryLength);
+        Assert.Equal(2_048, KpReferences.MaximumLength);
+        Assert.Equal(320, BrowserSaveRequest.LongestEmail);
+        Assert.Equal(253_402_300_799_999L, NeverSiteChoice.LatestMilliseconds);
+        Assert.Equal(1_000, NeverSaveList.MaximumCount);
     }
 
     [Fact]
@@ -539,11 +752,11 @@ public sealed class ApproverFrameBytesTests
     private static ListedEntry Listed() =>
         new(_github, ["password", "username", "GITHUB_2FA"], ["deploy"]) { Types = new Dictionary<string, FieldType>(StringComparer.Ordinal) { ["GITHUB_2FA"] = FieldType.OneTimeCode }, WithoutValue = ["GITHUB_TOKEN"] };
 
-    private static FoundAccess Found()
+    private static FoundAccess Found(DateTimeOffset? expires = null)
     {
         Assert.True(WebOrigin.TryReadItem("https://github.com", out var origin));
 
-        var entry = new IndexedEntry(Listed(), ItemKind.Login, origin, "octocat");
+        var entry = new IndexedEntry(Listed() with { Expires = expires }, ItemKind.Login, origin, "octocat");
         var link = new AccessLink(new EntryName("Work/Cloud", "GitHub token") { Uuid = new string('B', 32) }, "github.com", ["api"]) { SameAccount = true, References = true, ReferencedBy = true };
 
         return new FoundAccess(entry, [link]);

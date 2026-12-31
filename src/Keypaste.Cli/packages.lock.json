@@ -31,7 +31,9 @@
       "keypaste.browser": {
         "type": "Project",
         "dependencies": {
-          "Keypaste.Core": "[1.1.2, )"
+          "Keypaste.Core": "[1.1.2, )",
+          "Keypaste.Messages": "[1.1.2, )",
+          "Keypaste.Model": "[1.1.2, )"
         }
       },
       "keypaste.core": {
@@ -40,6 +42,8 @@
           "KeePassLib": "[1.0.0, )",
           "Keypaste.Infrastructure": "[1.1.2, )",
           "Keypaste.Local": "[1.1.2, )",
+          "Keypaste.Messages": "[1.1.2, )",
+          "Keypaste.Model": "[1.1.2, )",
           "Polly.Core": "[8.9.1, )"
         }
       },
@@ -57,8 +61,22 @@
         "dependencies": {
           "Keypaste.Core": "[1.1.2, )",
           "Keypaste.Local": "[1.1.2, )",
+          "Keypaste.Messages": "[1.1.2, )",
+          "Keypaste.Model": "[1.1.2, )",
           "ModelContextProtocol.Core": "[1.4.1, )"
         }
+      },
+      "keypaste.messages": {
+        "type": "Project",
+        "dependencies": {
+          "Keypaste.Infrastructure": "[1.1.2, )",
+          "Keypaste.Local": "[1.1.2, )",
+          "Keypaste.Model": "[1.1.2, )",
+          "Polly.Core": "[8.9.1, )"
+        }
+      },
+      "keypaste.model": {
+        "type": "Project"
       },
       "ModelContextProtocol.Core": {
         "type": "CentralTransitive",

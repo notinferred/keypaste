@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;

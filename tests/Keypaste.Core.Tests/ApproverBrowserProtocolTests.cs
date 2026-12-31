@@ -1,7 +1,7 @@
 using System.Text;
 using Keypaste.Core.Browser;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -373,7 +373,7 @@ public sealed class ApproverBrowserProtocolTests
     [Fact]
     public void The_longest_list_kept_fits_one_frame()
     {
-        var sites = Enumerable.Range(0, NeverSaveSites.MaximumCount).Select(n => $"{n:D4}".PadLeft(NeverSaveSites.MaximumCharacters / NeverSaveSites.MaximumCount, 'a')).ToList();
+        var sites = Enumerable.Range(0, NeverSaveList.MaximumCount).Select(n => $"{n:D4}".PadLeft(NeverSaveSites.MaximumCharacters / NeverSaveList.MaximumCount, 'a')).ToList();
         var reply = new BrowserNeverSitesReply(BrowserOutcome.Done, string.Empty) { Fingerprint = "0123456789abcdef", Sites = sites };
 
         Assert.True(ApproverProtocol.Encode(reply).Length <= Keypaste.Infrastructure.MessageFramer.MaximumPayloadBytes);

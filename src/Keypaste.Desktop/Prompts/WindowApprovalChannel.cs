@@ -1,7 +1,6 @@
 using System.Globalization;
 using Avalonia.Controls;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Requests;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
@@ -9,6 +8,8 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.Views.Cards;
+using Keypaste.Messages.Requests;
+using ToolQuestion = Keypaste.Core.Approval.ToolQuestion;
 
 namespace Keypaste.Desktop.Prompts;
 
@@ -66,7 +67,7 @@ internal sealed class WindowApprovalChannel(
 
         // Disposed in the finally below, on the UI thread, where the window it is bound to lives; CA2000 cannot see that handoff.
 #pragma warning disable CA2000
-        var request = new AgentCardViewModel(question.Ask, question.Access, _clock, clipboard?.Invoke(), question.OtherValue, question.CanKeep) { Generator = generator };
+        var request = new AgentCardViewModel(question.Ask, question.Access, _clock, clipboard?.Invoke(), question.OtherValue, question.CanKeep, question.NotKeptFor) { Generator = generator };
 #pragma warning restore CA2000
 
         if (CardOutlook.Current is { } outlook)
@@ -88,6 +89,15 @@ internal sealed class WindowApprovalChannel(
         {
             DisposeOnUiThread(request);
         }
+    }
+
+    /// <summary>Asks the person whether a tool is still theirs. The question is no call's, so it goes on once the request that raised it has ended.</summary>
+    public async ValueTask<ToolAnswer> AskAsync(ToolQuestion question, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+
+        var request = new ToolQuestionViewModel(question);
+        return ToolQuestionViewModel.Said(await ShowAsync(request, () => new ToolQuestionWindow(request), cancellationToken, followsCall: false).ConfigureAwait(false));
     }
 
     public ValueTask<ApprovalAnswer> AskAsync(TerminalEditPrompt prompt, CancellationToken cancellationToken)
@@ -132,7 +142,8 @@ internal sealed class WindowApprovalChannel(
     private async ValueTask<ApprovalAnswer> ShowAsync(
         PromptViewModel request,
         Func<PromptWindow> create,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool followsCall = true)
     {
         PromptWindow? window = null;
         RaisedNotice? raised = null;
@@ -141,7 +152,7 @@ internal sealed class WindowApprovalChannel(
         var outlook = CardOutlook.Current;
 
         // A card no call waits on doesn't follow the agent's own call, which is over before it.
-        var withdrawals = outlook?.FollowsCall != false ? Withdrawals.Current : [];
+        var withdrawals = followsCall && outlook?.FollowsCall != false ? Withdrawals.Current : [];
         var entry = PromptTurns.Asking;
         var held = false;
 
@@ -242,7 +253,7 @@ internal sealed class WindowApprovalChannel(
         {
             request.NobodyWaits(
                 outlook.Reopened is { } again ? WaitingWords.Asked(UseText.AgoInWords(again.Asked, _clock.GetUtcNow())) : string.Empty,
-                WaitingWords.Afterwards(asks, request.Agent, outlook.AgentAsksAgain));
+                WaitingWords.Afterwards(asks, Keypaste.Core.Agents.AskWords.AgentInSentence(asks), outlook.AgentAsksAgain));
         }
 
         request.AnswerKeys = _screen.LeavesKeyboard() ? _screen.AnswerKeys() : null;

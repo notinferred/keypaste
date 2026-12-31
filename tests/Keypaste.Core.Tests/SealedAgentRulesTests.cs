@@ -3,10 +3,10 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Core.SiteIcons;
+using Keypaste.Messages.Ipc;
+using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -43,7 +43,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         _log = new OwnerLog(_directory);
         _gate = new ApprovalGate(_channel, _clock, ApprovalLimits.Default);
         _file = AgentRulesFile.For(_directory, VaultIdentity.Of(_directory, VaultPath));
-        _rules = Sealer(_file, _vault);
+        _rules = Sealer(_file, _vault, _lifetime.RulesWrite);
 
         var handler = new ApproverHandler(new VaultCredentialSource(() => _lifetime.IsLive ? _vault : null, _clock), new VaultEntryNameLister(() => _vault), _gate, _rules);
         _authority = new SessionAuthority(VaultIdentity.Of(_directory, VaultPath), () => _lifetime, handler, () => _log.Log, clock: _clock);
@@ -79,7 +79,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     public void Only_a_change_somebody_asked_for_is_told_as_not_kept()
     {
         var told = 0;
-        var rules = new SealedAgentRules(_file, () => _vault, _ => new AgentSave(AgentSaveOutcome.Refused, "the vault was locked"), notKept: () => told++);
+        var rules = new SealedAgentRules(_file, () => _vault, new RulesWrite(), _ => new AgentSave(AgentSaveOutcome.Refused, "the vault was locked"), notKept: () => told++);
         Assert.True(rules.TryRead(out _, out _));
         _ = _vault.Types.Effective("0b1c", "token", FieldType.Secret);
         Assert.True(SealedAgentRules.HoldsSeenTypes(_vault));
@@ -209,7 +209,8 @@ public sealed class SealedAgentRulesTests : IDisposable
         var file = AgentRulesFile.For(_directory, VaultIdentity.Of(_directory, copyPath));
         File.Copy(_file.Path, file.Path);
         using var copy = ClaimedVault.Open(copyPath, EnvStoreTests.MasterPassword);
-        var rules = Sealer(file, copy);
+        var copyWriting = new RulesWrite();
+        var rules = Sealer(file, copy, copyWriting);
         var handler = new ApproverHandler(new VaultCredentialSource(() => copy, _clock), new VaultEntryNameLister(() => copy), _gate, rules);
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
@@ -218,6 +219,8 @@ public sealed class SealedAgentRulesTests : IDisposable
         var never = await handler.RequestAsync(Request() with { Field = "notes" }, "conn-1", Token);
 
         Assert.Null(rules.Ignored);
+        Assert.Equal(_vault.NewAccessId, _lifetime.RulesWrite.KeptAccessId(_file.VaultKey));
+        Assert.Null(copyWriting.KeptAccessId(file.VaultKey));
         Assert.Equal((AuditMethod.Allowed, AuditMethod.Prompt, AuditMethod.Blocked), (first.Method, asked.Method, never.Method));
         Assert.Equal(1, _channel.Asked);
     }
@@ -246,6 +249,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     public async Task An_always_answered_on_a_prompt_is_sealed_and_holds()
     {
         Assert.True(_rules.TryChange(rules => TestRules.Connected(rules), out var problem), problem);
+        Assert.Null(_lifetime.RulesWrite.KeptAccessId(_file.VaultKey));
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
 
         var first = await RequestAsync();
@@ -372,15 +376,18 @@ public sealed class SealedAgentRulesTests : IDisposable
         _vault.AddEntry(new VaultEntry { GroupPath = "personal", Title = "bank", Password = "SENTINEL-SEALED-BANK" });
         _vault.Save();
         var who = Who.Agent(_agent);
+        var linked = LinkedAccess.Read(_vault, VaultIdentity.Of(_directory, VaultPath), AccessSentences.Defaults);
         var hidden = new SightSentence("hidden", who, AccessPlace.Everywhere, Sight.Unlisted);
         SightSentence[] said = seen switch
         {
             "only another folder" => [hidden, new("shown", who, new AccessPlace { Pattern = "personal/**" }, Sight.Shown)],
-            "one item hidden" => [new("never", who, new AccessPlace { Item = _vault.EntryUuid(new EntryName("work", "github"))! }, Sight.Never)],
+            "one item hidden" => [new("never", who, new AccessPlace { Vault = linked.Vault, Item = _vault.EntryUuid(new EntryName("work", "github"))! }, Sight.Never)],
             "every project" => [hidden, new("shown", who, new AccessPlace { Stages = StageKind.Any }, Sight.Shown)],
             _ => [],
         };
-        Assert.True(_rules.TryChange(rules => said.Aggregate(rules.Connecting(_agent), (held, one) => held.Seeing(one)), out var problem), problem);
+        Assert.True(_rules.TryChange(rules => said.Aggregate(rules.Connecting(_agent) with { Sentences = linked.Sentences }, (held, one) => held.Seeing(one)), out var problem), problem);
+        Assert.True(_rules.TryRead(out var saved, out problem), problem);
+        Assert.All(said, sentence => Assert.Contains(sentence, saved.Sentences.Seen));
         File.Delete(_file.Path);
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
         var connection = await AttachAsync();
@@ -416,14 +423,20 @@ public sealed class SealedAgentRulesTests : IDisposable
     }
 
     /// <summary>Starting the rules over shows an agent that saw less nothing until the person says what, and leaves the others as newly connected.</summary>
-    [Fact]
-    public void Starting_over_shows_an_agent_that_saw_less_nothing()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Starting_over_shows_an_agent_that_saw_less_nothing(bool damagedChange)
     {
         Assert.True(_rules.TryChange(rules => rules.Connecting(_agent).Connecting("cursor").Seeing(new SightSentence("hidden", Who.Agent(_agent), AccessPlace.Everywhere, Sight.Unlisted)), out var problem), problem);
         File.Delete(_file.Path);
-        Assert.True(_rules.TryRead(out _, out _));
+        if (damagedChange)
+        {
+            File.WriteAllText(_file.Path + ".next", "damaged change");
+        }
 
-        Assert.True(_rules.TryStartOver(SealedAgentRules.MissingText, out problem), problem);
+        Assert.Equal(!damagedChange, _rules.TryRead(out _, out _));
+        Assert.True(_rules.TryStartOver(damagedChange ? null : SealedAgentRules.MissingText, out problem), problem);
 
         Assert.True(_rules.TryRead(out var held, out problem), problem);
         Assert.Null(_rules.Ignored);
@@ -572,7 +585,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.True(Sealer(otherFile, theirs).TryChange(rules => rules.Letting(FieldType.Note), out problem), problem);
 
         Vault? merged = null;
-        var mine = new SealedAgentRules(_file, () => _vault, edit =>
+        var mine = new SealedAgentRules(_file, () => _vault, new RulesWrite(), edit =>
         {
             edit(_vault);
             var save = _vault.MergeAnotherSave();
@@ -584,8 +597,8 @@ public sealed class SealedAgentRulesTests : IDisposable
         using (merged)
         {
             Assert.NotNull(merged);
-            var here = new SealedAgentRules(_file, () => merged, _ => AgentSave.Saved);
-            var there = new SealedAgentRules(otherFile, () => merged, _ => AgentSave.Saved);
+            var here = new SealedAgentRules(_file, () => merged, new RulesWrite(), _ => AgentSave.Saved);
+            var there = new SealedAgentRules(otherFile, () => merged, new RulesWrite(), _ => AgentSave.Saved);
             Assert.True(here.TryRead(out var heldHere, out _));
             Assert.True(there.TryRead(out var heldThere, out _));
             Assert.Equal((null, null), (here.Ignored, there.Ignored));
@@ -657,6 +670,64 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Null(reply.Value);
         Assert.False(change.Changed);
         Assert.DoesNotContain(_password, _log.Text(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A damaged change that the vault counted stops the request before anyone can be asked.</summary>
+    [Fact]
+    public async Task A_request_is_refused_while_the_counted_change_is_damaged()
+    {
+        Assert.True(_rules.TryChange(TestRules.Connected, out var problem), problem);
+        File.Move(_file.Path, _file.Path + ".next");
+        File.WriteAllText(_file.Path + ".next", "damaged change");
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        var reply = await RequestAsync();
+
+        Assert.Equal((AuditDecision.Denied, null), (reply.Decision, reply.Value));
+        Assert.Equal(0, _channel.Asked);
+    }
+
+    /// <summary>The confirmation says whether the vault has any record with which to recover a Never.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Starting_over_warns_before_replacing_the_home_identity(bool known)
+    {
+        if (known)
+        {
+            Assert.True(_rules.TryChange(rules => rules.Saying(FieldType.Note, AccessRule.Block), out var problem), problem);
+        }
+
+        File.WriteAllText(_file.HomeIdPath, "broken");
+        _channel.EditAnswer = ApprovalAnswer.ApprovedOnce;
+        _channel.WhileEditing = () => Assert.Equal("broken", File.ReadAllText(_file.HomeIdPath));
+
+        var reply = await StartOverAsync();
+
+        var confirmation = string.Join(' ', _channel.LastEditPrompt!.Changes);
+        Assert.Contains("agents.id", confirmation, StringComparison.Ordinal);
+        Assert.Equal(!known, confirmation.Contains("can't recover any Nevers", StringComparison.Ordinal));
+        Assert.True(reply.Changed, reply.Reason);
+        Assert.NotNull(_file.HomeId());
+        Assert.True(_rules.TryRead(out var held, out _));
+        Assert.Equal(known ? AccessRule.Block : AccessRule.Ask, held.Answers(FieldType.Note));
+    }
+
+    /// <summary>Permission to replace a damaged rules file does not cover an identity damaged while the question is open.</summary>
+    [Fact]
+    public async Task An_answer_about_one_vault_cannot_replace_the_homes_identity()
+    {
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent), out var problem), problem);
+        File.WriteAllText(_file.Path, "broken rules");
+        _channel.EditAnswer = ApprovalAnswer.ApprovedOnce;
+        _channel.WhileEditing = () => File.WriteAllText(_file.HomeIdPath, "broken identity");
+
+        var reply = await StartOverAsync();
+
+        Assert.False(reply.Changed);
+        Assert.Contains("try again", reply.Reason, StringComparison.Ordinal);
+        Assert.Equal("broken identity", File.ReadAllText(_file.HomeIdPath));
+        Assert.Equal("broken rules", File.ReadAllText(_file.Path));
     }
 
     /// <summary>Rules that are ignored start over only once the person here agrees, so an owner with nobody to ask leaves them, and rules in use are not asked about.</summary>
@@ -749,17 +820,17 @@ public sealed class SealedAgentRulesTests : IDisposable
         var acmePath = Path.Combine(_directory, "acme.kdbx");
         using var acme = ClaimedVault.Create(acmePath, EnvStoreTests.MasterPassword);
         var acmeFile = AgentRulesFile.For(_directory, VaultIdentity.Of(_directory, acmePath));
-        var acmeRules = new SealedAgentRules(acmeFile, () => acme, _ => AgentSave.Saved, shared);
+        var acmeRules = new SealedAgentRules(acmeFile, () => acme, new RulesWrite(), _ => AgentSave.Saved, shared);
 
         Assert.True(acmeRules.TryRead(out var work, out _));
         Assert.Equal((AccessRule.Ask, AccessRule.Ask), (work.Answers(FieldType.Secret), work.Answers(FieldType.Note)));
-        Assert.False(acmeRules.TryRewriteEarlierForm(() => true, () => [], out _));
+        Assert.False(acmeRules.TryRewriteEarlierForm(() => true, () => [], out _, out _));
 
-        SealedAgentRules personalRules = new(_file, () => _vault, Saved, shared);
+        SealedAgentRules personalRules = new(_file, () => _vault, new RulesWrite(), Saved, shared);
         Check(isWritten: false);
-        Assert.True(personalRules.TryRewriteEarlierForm(() => true, () => [], out problem), problem);
+        Assert.True(personalRules.TryRewriteEarlierForm(() => true, () => [], out _, out problem), problem);
         Check(isWritten: true);
-        Assert.False(personalRules.TryRewriteEarlierForm(() => true, () => [], out _));
+        Assert.False(personalRules.TryRewriteEarlierForm(() => true, () => [], out _, out _));
         Assert.Equal(written, File.ReadAllBytes(shared.Path));
 
         void Check(bool isWritten)
@@ -785,7 +856,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     {
         var shared = AgentRulesFile.Shared(_directory);
         Assert.True(shared.TryWrite(TestRules.Open.Letting(FieldType.Secret), seal: null, out var problem), problem);
-        var rules = new SealedAgentRules(_file, () => _vault, _ => AgentSave.Saved, shared);
+        var rules = new SealedAgentRules(_file, () => _vault, new RulesWrite(), _ => AgentSave.Saved, shared);
 
         Assert.True(rules.TryRead(out var read, out _));
 
@@ -809,7 +880,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Empty(held.Agents);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
         var edited = File.ReadAllText(_file.Path);
-        Assert.False(_rules.TryRewriteEarlierForm(() => true, () => [], out _));
+        Assert.False(_rules.TryRewriteEarlierForm(() => true, () => [], out _, out _));
         Assert.Equal(edited, File.ReadAllText(_file.Path));
     }
 
@@ -833,19 +904,23 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal((2, true), _rules.PendingReset());
         Assert.True(_rules.TryRead(out var before, out _));
         Assert.Null(_rules.Ignored);
+        Assert.Null(_lifetime.RulesWrite.KeptAccessId(_file.VaultKey));
         Assert.Contains(before.Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Who.Name: _agent, Place.Field.Name: "notes" });
-        Assert.Equal(AuditMethod.Prompt, (await RequestAsync()).Method);
+        Assert.Equal((AuditMethod.Cancelled, 0), ((await RequestAsync()).Method, _channel.Asked));
+        Assert.Single(_channel.ToolQuestions);
+        _clock.Advance(TimeSpan.FromMinutes(2));
 
         StartOwner();
         var rewritten = File.ReadAllText(_file.Path);
         StartOwner();
 
-        Assert.Contains("format = 2", rewritten, StringComparison.Ordinal);
+        Assert.Contains("format = 3", rewritten, StringComparison.Ordinal);
         Assert.True(SealedAgentRulesWriteTests.HoldsKeptSeal(_vault));
         Assert.Equal(rewritten, File.ReadAllText(_file.Path));
         Assert.Equal((0, false), _rules.PendingReset());
         Assert.True(_rules.TryRead(out var after, out _));
         Assert.Equal(before, TestRules.WithoutConnections(after));
+        Assert.Equal(Assert.Single(after.Sentences.Vaults).Id, _lifetime.RulesWrite.KeptAccessId(_file.VaultKey));
         Assert.Null(_rules.Ignored);
     }
 
@@ -881,6 +956,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Contains(after.Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Who.Name: "cursor", Place.Fields: FieldGroup.Passwords });
         var line = Assert.Single(_log.Lines(), line => line.GetProperty("method").GetString() == "rules-changed");
         Assert.Equal(SessionServer.RewroteEarlierFormReason, line.GetProperty("reason").GetString());
+        _channel.Theirs = ToolAnswer.Yes;
         var reply = await RequestAsync();
         Assert.Equal(AuditMethod.Prompt, reply.Method);
     }
@@ -921,7 +997,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     [Fact]
     public void Agents_that_used_the_vault_before_are_connected_once_within_their_lines()
     {
-        Assert.True(_rules.TryRewriteEarlierForm(() => true, () => [new EarlierAgent("gemini", ["other/**"]), new EarlierAgent("codex", [])], out var problem), problem);
+        Assert.True(_rules.TryRewriteEarlierForm(() => true, () => [new EarlierAgent("gemini", ["other/**"]), new EarlierAgent("codex", [])], out _, out var problem), problem);
 
         Assert.True(_rules.TryRead(out var rules, out _));
         Assert.Null(_rules.Ignored);
@@ -929,7 +1005,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(["other/**"], rules.Sentences.Seen.Where(seen => seen is { Who.Name: "gemini", Sight: Sight.Shown }).Select(seen => seen.Place.Pattern));
         Assert.DoesNotContain(rules.Sentences.Seen, seen => seen.Who.Name == "codex");
 
-        Assert.False(_rules.TryRewriteEarlierForm(() => true, () => [new EarlierAgent("cursor", ["**"])], out _));
+        Assert.False(_rules.TryRewriteEarlierForm(() => true, () => [new EarlierAgent("cursor", ["**"])], out _, out _));
         Assert.True(_rules.TryRead(out var after, out _));
         Assert.Equal(rules, after);
     }
@@ -980,34 +1056,82 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Null(_rules.Ignored);
     }
 
+    /// <summary>When the person picks between items of one name, only this vault's releases tell when each was last used.</summary>
+    [Fact]
+    public async Task A_pick_shows_last_use_before_a_move_and_ignores_a_copy_at_this_path()
+    {
+        var first = _vault.EntryUuid(new EntryName("work", "github"))!;
+        _vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "github", Username = "second", Password = "other" });
+        var second = _vault.ReadEntries().Single(entry => entry.Username == "second").Uuid!;
+        Assert.True(_rules.TryChange(rules => TestRules.Connected(rules).SayingIn(_vault, AccessActions.Read, AccessRule.Ask, AccessPlace.Everywhere, _agent), out var problem), problem);
+        var read = new AuditRecord
+        {
+            Tool = AuditTools.Credential,
+            Client = AuditClient.Of(AuditActor.Agent, "tool", null, _agent),
+            Args = AuditArgs.ForCredentialRequest("work/github", "password", "test") with { Item = first },
+            Decision = AuditDecision.Granted,
+            Method = AuditMethod.Prompt,
+            Reason = "approved",
+            Vault = "fedcba9876543210",
+            VaultId = _lifetime.RulesWrite.KeptAccessId(_file.VaultKey),
+        };
+        var copy = read with { Vault = _file.VaultKey, VaultId = AccessStatement.NewId(), Args = read.Args with { Item = second } };
+        Assert.True(_log.Log.TryAppendAll([read, copy], out problem), problem);
+        _channel.Pick = ask => ask.Keys.Single(key => key.Item == first);
+        using var server = SessionServer.Build(Options() with { AuditPath = _log.Path });
+        var attached = await server.Authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("tool", "1", _agent) }, "picker", Token);
+        Assert.True(attached.Attached, attached.Reason);
+
+        await server.Authority.RequestAsync(Request(), "picker", Token);
+
+        var ask = Assert.Single(_channel.Questions).Ask;
+        Assert.Equal(AskedFor.PickToRead, ask.For);
+        Assert.NotNull(ask.Keys.Single(key => key.Item == first).LastUsed);
+        Assert.Null(ask.Keys.Single(key => key.Item == second).LastUsed);
+    }
+
     /// <summary>Starts and stops an owner of this vault over these rules, as an unlock does.</summary>
     private void StartOwner()
     {
-        using var server = SessionServer.Build(new SessionServerOptions
-        {
-            Vault = VaultIdentity.Of(_directory, VaultPath),
-            Lifetime = _lifetime,
-            CurrentLifetime = () => _lifetime,
-            UnlockedFor = asked => asked.IsLive ? _vault : null,
-            Channel = _channel,
-            Rules = _rules,
-            Audit = () => _log.Log,
-        });
+        using var server = SessionServer.Build(Options());
     }
+
+    private SessionServerOptions Options() => new()
+    {
+        Vault = VaultIdentity.Of(_directory, VaultPath),
+        Lifetime = _lifetime,
+        CurrentLifetime = () => _lifetime,
+        UnlockedFor = asked => asked.IsLive ? _vault : null,
+        Channel = _channel,
+        Rules = _rules,
+        Audit = () => _log.Log,
+    };
 
     private byte[] Key() => Convert.FromBase64String(_vault.ReadRecords(ReservedGroups.Keys, SealedAgentRules.KeyField).Single(record => record.Title == SealedAgentRules.KeyTitle).Value!);
 
     private static AgentRulesFile RulesIn(string home) => AgentRulesFile.For(home, VaultIdentity.Of(home, Path.Combine(home, "vault.kdbx")));
 
-    private static SealedAgentRules Sealer(AgentRulesFile file, Vault vault) => new(file, () => vault, edit =>
+    private static SealedAgentRules Sealer(AgentRulesFile file, Vault vault, RulesWrite? writing = null) => new(file, () => vault, writing ?? new RulesWrite(), edit =>
     {
         edit(vault);
         vault.Save();
         return AgentSave.Saved;
     });
 
+    private async ValueTask<RulesChangeReply> StartOverAsync()
+    {
+        var handler = new ApproverHandler(new VaultCredentialSource(() => _vault, _clock), new VaultEntryNameLister(() => _vault), _gate, _rules);
+        var editor = new SessionEditor(_gate, _ => _vault, (_, _) => throw new InvalidOperationException(), _clock, null, null);
+        var authority = new SessionAuthority(VaultIdentity.Of(_directory, VaultPath), () => _lifetime, handler, () => _log.Log, clock: _clock, editor: editor);
+        var attached = await authority.AttachAsync(new AttachRequest(VaultPath), "terminal", Token);
+        Assert.True(attached.Attached, attached.Reason);
+        return await authority.StartOverAsync(new StartOverRequest(VaultPath, "session-one"), "terminal", Token);
+    }
+
     private async ValueTask<string> AttachAsync(string agent = _agent)
     {
+        // The tool itself, as its maker signed it, so that only the rules decide.
+        PipeCaller.Current = new AuditCaller(900, "/usr/local/bin/keypaste", null, null) { Asker = new AuditCaller(4001, "/opt/tool", CallerSignature.Valid, "Q6L2SF6YDW") };
         var connection = $"conn-{Guid.NewGuid():N}";
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", agent) }, connection, Token);
         Assert.True(attached.Attached, attached.Reason);

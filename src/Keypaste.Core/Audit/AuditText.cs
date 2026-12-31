@@ -1,4 +1,5 @@
 using System.Globalization;
+using Keypaste.Core.AuditRecords;
 
 namespace Keypaste.Core.Audit;
 
@@ -160,11 +161,24 @@ public static class AuditText
             return string.Empty;
         }
 
+        if (agent.Length > 0 && entry.Actor == AuditActor.Person && WhichProgram(entry.Reason, agent) is { } said)
+        {
+            return said;
+        }
+
         var change = string.Equals(entry.Method, AuditLog.Wire(AuditMethod.UntilLockedEnded), StringComparison.Ordinal) ? "Always allow ended"
             : entry.Granted ? "Changed settings"
             : "Asked to change settings";
         return agent.Length > 0 ? $"{change} for {agent}" : change;
     }
+
+    // What the person said of which program an agent's settings are for, or null for a line about anything else.
+    private static string? WhichProgram(string reason, string agent) =>
+        reason.StartsWith(RequestRecords.IsStillTheirs, StringComparison.Ordinal) ? $"Said {agent} is still your tool"
+        : reason.StartsWith(RequestRecords.IsNotTheirs, StringComparison.Ordinal) ? $"Said {agent} isn't your tool"
+        : reason == RequestRecords.IsAnyProgram ? $"Let any program using the name {agent} get what you set"
+        : reason == RequestRecords.IsNotAnyProgram ? $"Stopped any program using the name {agent} getting what you set"
+        : null;
 
     /// <summary>What a summary or removal line stands for, in words, for the CLI and the app alike.</summary>
     /// <param name="entry">A line of the log.</param>

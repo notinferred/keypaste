@@ -46,6 +46,7 @@ public sealed class UseTextTests
         ["SomeOf.all"] = "the total itself, with no noun after it: 1 of 1",
         ["FolderNamedMoreThanOnce.count"] = "never one: said only of a folder path the vault holds more than once",
         ["VaultsOpen.count"] = "a count before open, a word that is the same for every count: 1 open, 2 open",
+        ["UpToUntilAllowed.most"] = "a limit with no noun after it",
     };
 
     // Each count whose sentence says none as it says one, and why.

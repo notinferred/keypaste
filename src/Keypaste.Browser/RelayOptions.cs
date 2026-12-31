@@ -3,9 +3,9 @@ using System.IO.Pipes;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Browser;
 
@@ -122,7 +122,7 @@ internal sealed record RelayOptions(BrowserIdentity Identity, Func<IReadOnlyList
         try
         {
             var vault = VaultIdentity.Of(home, path);
-            return new RelayVault(path, ApproverEndpoint.Resolve(null, approver, vault)!, LockedAppEndpoint.NameFor(vault), BrowserUnlockEndpoint.NameFor(vault));
+            return new RelayVault(path, ApproverEndpoint.Resolve(null, approver, vault.Key)!, LockedAppEndpoint.NameFor(vault), BrowserUnlockEndpoint.NameFor(vault));
         }
         catch (ArgumentException)
         {

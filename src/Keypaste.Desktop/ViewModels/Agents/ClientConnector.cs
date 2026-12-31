@@ -1,6 +1,6 @@
 using Keypaste.Core.Clients;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Processes;
+using Keypaste.Messages.Ipc;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
 
