@@ -45,12 +45,12 @@ internal sealed class AllowTerms(AgentStanding? standing, string title)
     /// <summary>When a row's answer ends, after it.</summary>
     /// <param name="row">The row.</param>
     /// <param name="now">The time, whose offset is the person's.</param>
-    internal string EndWords(AccessRow row, DateTimeOffset now) => row.EndWords(now, RunOf);
+    internal string EndWords(AccessNode row, DateTimeOffset now) => row.EndWords(now, RunOf);
 
     /// <summary>When an end comes, after an answer.</summary>
     /// <param name="end">The end, or null for none.</param>
     /// <param name="now">The time, whose offset is the person's.</param>
-    internal string EndWords(AccessEnd? end, DateTimeOffset now) => AccessRow.EndWords(end, now, RunOf);
+    internal string EndWords(AccessEnd? end, DateTimeOffset now) => SettingWords.EndWords(end, now, RunOf);
 
     /// <summary>The ends it can have, as a menu offers them.</summary>
     /// <param name="now">The time, whose offset is the person's.</param>

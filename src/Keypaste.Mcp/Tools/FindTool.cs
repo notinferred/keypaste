@@ -138,9 +138,9 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
             return ToolResults.Said(why);
         }
 
-        if (shown.All(each => each.Entries.Count == 0 && each.Complete))
+        if (shown.All(each => each.Entries.Count == 0))
         {
-            return ToolResults.Said(ToolText.NothingExposed);
+            return ToolResults.Said(shown.All(each => each.Complete) ? ToolText.NothingExposed : ToolText.SearchByWord);
         }
 
         var projects = shown
@@ -182,7 +182,7 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
             // What a reply could not carry is not counted anywhere, so it is said as it is known.
             if (shown.Any(each => !each.Complete))
             {
-                writer.WriteString("more", "not every item fits; search with text");
+                writer.WriteString("more", "there may be more, such as items outside projects; search with text for a word or website");
             }
             else if (items.Count > MaximumListed)
             {

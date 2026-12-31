@@ -118,13 +118,13 @@ public sealed partial class SessionSaver
         }
 
         // Why the vault can't take it names what is there, so an agent that can't see all of that is told nothing of it (T-4).
-        SaveReply Unsavable(string why) => Refused(SeesPlace(vault, request, access) ? AuditMethod.InvalidRequest : AuditMethod.OutOfScope, why);
+        SaveReply Unsavable(string why) => SeesPlace(vault, request, access) ? Refused(AuditMethod.InvalidRequest, why) : Refused(AuditMethod.OutOfScope, ApproverHandler.NothingFound);
 
         // The same check a request for the value would meet, on the item that will hold it, so an agent cannot plant a value
         // where it could not see one, nor learn by asking that a place it cannot see exists.
         if (check.Holder is not { } holder || !access.Permits(holder, check.HolderTags, request.Named))
         {
-            return Refused(AuditMethod.OutOfScope, "the place is outside what this agent can see");
+            return Refused(AuditMethod.OutOfScope, ApproverHandler.NothingFound);
         }
 
         if (check.Creates && SaveRequestRules.NameRefusal(holder) is { } named)
@@ -137,6 +137,11 @@ public sealed partial class SessionSaver
         var item = check.Creates ? holder with { Uuid = null } : holder;
         var place = request.ForProject ? access.Linked.PlaceNamed(request.Project, request.Environment) : null;
         var decided = decider.Decide(access, asked, item, RequestSubject.OfField(request.Named), place, check.Replaces);
+
+        if (decided.IsOutOfSight)
+        {
+            return Refused(AuditMethod.OutOfScope, ApproverHandler.NothingFound);
+        }
 
         if (decided.Rule == AccessRule.Block)
         {

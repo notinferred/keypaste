@@ -37,9 +37,13 @@ public sealed record AgentReading(string? Agent, IReadOnlyList<AgentAnswer> Answ
             {
                 AccessRule.Allow => AgentAnswer.Allowed,
                 AccessRule.Block => AgentAnswer.Blocked,
-                _ => by is AccessSentence { IsDefault: false } said && AccessRows.AsksEachTime(said) ? AgentAnswer.AsksEachTime : AgentAnswer.AsksOnce,
+                _ => by is AccessSentence { IsDefault: false } said && AsksEachTime(said) ? AgentAnswer.AsksEachTime : AgentAnswer.AsksOnce,
             };
             return (answer, by?.Place.Stage is not null);
         }
     }
+
+    // An Ask for the whole vault or for all projects asks each time, and one for what is seen once per project.
+    private static bool AsksEachTime(AccessSentence sentence) =>
+        sentence.Place.Stages == StageKind.Any || (sentence is { Kind: null, Place: { InSight: false, IsPartOfAVault: false } });
 }

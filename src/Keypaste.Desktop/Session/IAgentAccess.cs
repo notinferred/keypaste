@@ -33,6 +33,9 @@ internal interface IAgentAccess : IAccessReader
     /// <summary>What the vault holds.</summary>
     VaultHoldings Holds { get; }
 
+    /// <summary>What it holds that a setting can be about.</summary>
+    VaultContents Contents { get; }
+
     /// <summary>How many keys are marked not secret, whose values an agent may read without asking unless reading is refused there.</summary>
     int KeysNotSecret { get; }
 

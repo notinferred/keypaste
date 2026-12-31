@@ -50,19 +50,6 @@ public enum Sight
     Never = 2,
 }
 
-/// <summary>When an agent may suggest a setting. Only <see cref="Never"/> can be enforced: for the rest keypaste has the agent's word.</summary>
-public enum SuggestWhen
-{
-    /// <summary>Once the person brought it up.</summary>
-    BroughtUp = 0,
-
-    /// <summary>Also on its own.</summary>
-    Anytime = 1,
-
-    /// <summary>Refused, and nothing opens.</summary>
-    Never = 2,
-}
-
 /// <summary>Which askers a <see cref="Who"/> means.</summary>
 public enum AskerKind
 {
@@ -238,6 +225,9 @@ public sealed record AccessPlace
     /// <summary>Whether it has a part narrower than a vault.</summary>
     internal bool IsPartOfAVault => Project is not null || Names is not null || Stages is not null || Outside is not null || Folder is not null || Item is not null || Fields is not null || Pattern is not null;
 
+    /// <summary>Whether it is as wide as everything, all projects, production everywhere or one kind outside them, so a yes for it covers only what could be found when it was given (<see cref="ScopeKept"/>).</summary>
+    internal bool IsWide => Project is null && Names is null && Folder is null && Item is null;
+
     /// <summary>Whether the parts fit together: a stage a project's, a field an item's, what is in sight or in a folder going by that alone, and whatever has an ID in one vault.</summary>
     internal bool IsWhole =>
         (Stage is null || Project is not null) && (Field is null || Item is not null)
@@ -246,6 +236,16 @@ public sealed record AccessPlace
         && !(InSight && IsPartOfAVault) && (Folder is null || (Project is null && Names is null))
         && (Vault is not null || (Project is null && Names is null && Folder is null && Item is null))
         && (Pattern is null || !EntryExposure.TryReadProject(Pattern, out _, out _, out _));
+}
+
+/// <summary>What an agent could find when a wide yes was given, which is all the yes covers: a kind turned on, a project ticked or a type of item made up afterwards asks.</summary>
+/// <param name="Places">Every project or those chosen, and the folders and items picked.</param>
+/// <param name="Kinds">Each type of item outside projects.</param>
+/// <param name="HasPrivateKeys">Whether private keys and passkeys outside projects.</param>
+public sealed record ScopeKept(IReadOnlyList<AccessPlace> Places, IReadOnlyList<ItemKind> Kinds, bool HasPrivateKeys)
+{
+    /// <summary>Whether nothing is left of it, so a yes with it covers nothing.</summary>
+    internal bool IsEmpty => Places.Count == 0 && Kinds.Count == 0 && !HasPrivateKeys;
 }
 
 /// <summary>What every sentence has: who it is for, where, and an ID that stays its own.</summary>
@@ -284,6 +284,9 @@ public sealed record AccessSentence(string Id, Who Who, AccessActions Actions, A
     /// <summary>For a yes given while picking one of several items that share a name, each name and its items (<see cref="PickOf"/>) it goes on settling.</summary>
     public IReadOnlyList<string> Picks { get; init; } = [];
 
+    /// <summary>What a wide yes covers, or null for any other sentence; a wide yes to an agent without it covers nothing.</summary>
+    public ScopeKept? Kept { get; init; }
+
     /// <summary>
     /// For a yes to all agents, the agent whose run it ends with, as the person was told when they gave it, whoever is connected by then; null
     /// for one that outlasts it. The file says so, and only the open session knows the run.
@@ -311,11 +314,11 @@ public sealed record AccessSentence(string Id, Who Who, AccessActions Actions, A
 /// <param name="Sight">How much it knows there.</param>
 public sealed record SightSentence(string Id, Who Who, AccessPlace Place, Sight Sight) : AccessStatement(Id, Who, Place);
 
-/// <summary>When one agent, or all of them, may suggest a setting.</summary>
+/// <summary>Whether one agent, or all of them, may have a value put into the conversation at all.</summary>
 /// <param name="Id">Its ID.</param>
 /// <param name="Who">Who it is for.</param>
-/// <param name="When">When.</param>
-public sealed record SuggestSentence(string Id, Who Who, SuggestWhen When);
+/// <param name="IsOn">Whether they may ask for one.</param>
+public sealed record ReadingSentence(string Id, Who Who, bool IsOn);
 
 /// <summary>How many values one agent, or all of them, may ask for in one request.</summary>
 /// <param name="Id">Its ID.</param>
@@ -397,4 +400,8 @@ public sealed class AccessRequest
 /// <summary>The answer to a request and the sentence it came from.</summary>
 /// <param name="Answer">The answer.</param>
 /// <param name="By">The deciding sentence's ID, or null when none decided.</param>
-public sealed record AccessDecision(AccessRule Answer, string? By);
+public sealed record AccessDecision(AccessRule Answer, string? By)
+{
+    /// <summary>Whether it is refused since values may not be read into the conversation, whatever else is said.</summary>
+    public bool IsReadingOff { get; init; }
+}

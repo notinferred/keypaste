@@ -1,8 +1,8 @@
 namespace Keypaste.Access;
 
 /// <summary>
-/// What an agent about to be connected in a vault would get there beyond what keypaste gives a new one, read from the sentences that
-/// decide then, and the sentences that keep it from that.
+/// What an agent about to be connected in a vault would get there beyond what keypaste gives a new one, read from the rows its page would
+/// have, and the sentences that keep it from that.
 /// </summary>
 public sealed class ConnectingAccess
 {
@@ -16,48 +16,55 @@ public sealed class ConnectingAccess
 
     /// <param name="access">What decides.</param>
     /// <param name="who">The agent.</param>
+    /// <param name="contents">What the vault holds.</param>
     /// <param name="now">The time.</param>
-    /// <param name="itemName">An item's name by its UUID, or null where it is gone.</param>
-    public ConnectingAccess(LinkedAccess access, Who who, DateTimeOffset now, Func<string, string?> itemName)
+    public ConnectingAccess(LinkedAccess access, Who who, VaultContents contents, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(access);
 
         (_access, _who, _now) = (access, who, now);
-        AgentAccessPage page = new(access, who, isAlone: true, now, itemName);
-        var reading = page.Doing(AccessActions.Read);
-        List<AccessRow> rows = [.. page.CanUse(), .. reading, .. AgentAccessPage.Changes.SelectMany(page.Doing)];
+        AgentAccessTree page = new(access, who, contents, now);
+        var top = page.Top();
+        Rows = [.. Widest(top), .. top.Where(row => row.Kind is AccessNodeKind.PrivateKeys or AccessNodeKind.ReadValues or AccessNodeKind.Changes).SelectMany(Given)];
 
-        // A row for several kinds that have to be named says one answer for them all, so where they differ each has its own.
-        var apart = rows.Where(row => IsNamed(row) && row.Kinds.Count > 1 && row.Excepted.Count > 0).ToList();
-        var ofOneKind = page.Overrides().Where(row => row.IsWide && row.Kinds.Count == 1 && apart.Exists(whole => whole.Actions == row.Actions && whole.Kinds.Contains(row.Kinds[0]))).Select(row => row with { Name = [new Word(row.Kinds[0].Shown)] });
-
-        // A row for everything says what holds for what the agent sees, so a yes that reaches only the rest is told by itself.
-        var unseen = new AccessRows(access, access, who, isAlone: true, now, itemName).Probes(AccessRows.Shown)
-            .Where(probe => AccessRows.IsLooser(probe.Now.Answer, probe.IfSeen.Answer) && IsMoreThanNew(probe.Now.Answer, probe.Action, probe.Kind))
-            .Select(probe => ((probe.Action & AccessActions.Use) != 0 ? AccessActions.Use : probe.Action, probe.Now.Answer)).Distinct()
-            .Select(given => new AccessRow([new Word("What it can’t see")], given.Item1, new AccessPlace { Vault = access.Vault }, [], who, given.Answer));
-        Rows = [.. rows.Except(apart).Concat(ofOneKind).Where(row => row.Kinds.Count == 0 ? row.Answer == AccessRule.Allow : IsMoreThanNew(row.Answer, row.Actions, row.Kinds[0])).Concat(unseen)];
-        ReadsMarked = reading[0] is { Answer: AccessRule.Ask, IsGiven: false };
-
-        var seen = SeenChoice.Of(access, who);
-        Sees = seen.Kind == SeenKind.All || seen.Folders.Count > 0 || seen.Items.Any(item => !access.StagesOf(item).Any()) ? seen : null;
+        AgentScopePage scope = new(access, who, contents);
+        Switches = [.. scope.Switches.Where(row => row.State != SwitchState.Off && row.Kind is not (ScopeKind.Everything or ScopeKind.Projects))];
+        Picks = [.. scope.Picks.Where(pick => pick.IsFolder || !access.StagesOf(pick.Id).Any())];
         MostTogether = page.MostTogether > SetRequestRules.DefaultFields ? page.MostTogether : null;
+        ReadsMarked = top.Any(row => row is { Kind: AccessNodeKind.ReadValues, Source: AccessSource.Default });
+
+        // Everything says it for all of them; where not all go unasked, each that does is told by itself.
+        IEnumerable<AccessNode> Widest(IReadOnlyList<AccessNode> rows)
+        {
+            var uses = rows.Where(row => row.Kind is not (AccessNodeKind.PrivateKeys or AccessNodeKind.ReadValues or AccessNodeKind.Changes)).ToList();
+            return uses[0].Answer == AccessRule.Allow ? [uses[0]]
+                : uses[1].Answer == AccessRule.Allow ? [uses[1], .. uses.Where(row => row.Kind is AccessNodeKind.Outside or AccessNodeKind.Other).SelectMany(Given)]
+                : uses.Skip(2).SelectMany(Given);
+        }
+
+        IEnumerable<AccessNode> Given(AccessNode row) => row.Answer == AccessRule.Allow || (row.Answer is null && !row.HasParts && row.Answers.Contains(AccessRule.Allow)) ? [row]
+            : row.HasParts ? page.Under(row).SelectMany(Given) is var parts && parts.Any() ? parts : row.Answers.Contains(AccessRule.Allow) ? [row] : []
+            : row is { Actions: AccessActions.Read, Kinds.Count: > 0 } && row.Answers.Contains(AccessRule.Ask) ? [row]
+            : [];
     }
 
-    /// <summary>What it may do without asking, and what has to be named that it may ask for where a new one is refused.</summary>
-    public IReadOnlyList<AccessRow> Rows { get; }
+    /// <summary>What it may do without asking, and what has to be named that it may ask to read where a new one is refused.</summary>
+    public IReadOnlyList<AccessNode> Rows { get; }
 
-    /// <summary>What it sees, where that is more than the projects.</summary>
-    public SeenChoice? Sees { get; }
+    /// <summary>The switches that are on beyond projects.</summary>
+    public IReadOnlyList<ScopeSwitch> Switches { get; }
+
+    /// <summary>The folders and items outside projects it finds.</summary>
+    public IReadOnlyList<ScopePick> Picks { get; }
 
     /// <summary>How many values it may ask for in one request, where that is more than the default.</summary>
     public int? MostTogether { get; }
 
-    /// <summary>Whether it reads keys marked not secret without asking, as a new one does.</summary>
+    /// <summary>Whether it reads keys marked not secret without asking, which a new one doesn't while reading is off.</summary>
     public bool ReadsMarked { get; }
 
     /// <summary>Whether it would get more than a new one does.</summary>
-    public bool IsMore => Rows.Count > 0 || Sees is not null || MostTogether is not null;
+    public bool IsMore => Rows.Count > 0 || Switches.Count > 0 || Picks.Count > 0 || MostTogether is not null;
 
     /// <summary>
     /// The sentences once this agent alone asks each time for everything and gets no more than a new one, whatever all agents get now or
@@ -72,9 +79,9 @@ public sealed class ConnectingAccess
         var said = kept.Access.Where(sentence => !sentence.IsDefault && !sentence.HasEnded && sentence.End?.HasPassed(_now) != true && IsHere(sentence.Place) && sentence.Who.Includes(_who)).ToList();
 
         // Those that end come last, since one that lasts takes their place.
-        var nevers = said.Where(sentence => sentence is { Answer: AccessRule.Block, Kind: null } && AccessRows.IsWide(sentence.Place) && sentence.Place.Stages is null).OrderBy(sentence => sentence.End is not null).ToList();
+        var nevers = said.Where(sentence => sentence is { Answer: AccessRule.Block, Kind: null, Place.IsPartOfAVault: false }).OrderBy(sentence => sentence.End is not null).ToList();
         var asks = nevers.Where(never => never.End is null).Aggregate(_asked, (left, never) => left & ~never.Actions);
-        var loosened = AccessRows.NamedKinds.Where(kind => said.Exists(sentence => sentence.Kind == kind && sentence.Answer != AccessRule.Block && (sentence.Actions & AccessActions.Read) != 0));
+        var loosened = RuledType.All.Where(kind => kind.NamedOnly && said.Exists(sentence => sentence.Kind == kind && sentence.Answer != AccessRule.Block && (sentence.Actions & AccessActions.Read) != 0));
 
         List<AccessSentence> own =
         [
@@ -89,7 +96,16 @@ public sealed class ConnectingAccess
             asking = asking with { Together = [.. asking.Together.Where(sentence => sentence.Who != _who), new TogetherSentence(AccessStatement.NewId(), _who, SetRequestRules.DefaultFields)] };
         }
 
-        return Sees is null ? asking : Read(asking).With(new SightSentence(AccessStatement.NewId(), _who, vault with { Stages = StageKind.None }, Sight.Unlisted));
+        if (Switches.Count == 0 && Picks.Count == 0)
+        {
+            return asking;
+        }
+
+        // A scope of its own with the projects all agents have, since later changes of theirs would show it more.
+        var linked = Read(asking);
+        var seen = SeenChoice.Of(linked, _who);
+        var alone = (seen.AllProjects ? SeenChoice.EveryProject : seen with { Kind = SeenKind.Projects }).Keep(linked, _who, linked.Places, Read);
+        return alone with { Reading = [.. alone.Reading.Where(sentence => sentence.Who != _who), new ReadingSentence(AccessStatement.NewId(), _who, IsOn: false)] };
 
         AccessSentence Own(AccessActions actions, RuledType? kind, AccessRule answer) => new(AccessStatement.NewId(), _who, actions, vault, kind, answer);
     }
@@ -103,10 +119,4 @@ public sealed class ConnectingAccess
     private bool IsHere(AccessPlace place) => place.Vault is null || string.Equals(place.Vault, _access.Vault, StringComparison.Ordinal);
 
     private LinkedAccess Read(AccessSentences sentences) => ((IAccessReader)_access).Read(sentences);
-
-    // A new agent is asked about everything but the reading of what has to be named, which it is refused.
-    private static bool IsMoreThanNew(AccessRule answer, AccessActions action, RuledType kind) =>
-        answer == AccessRule.Allow || (answer == AccessRule.Ask && action == AccessActions.Read && kind.NamedOnly);
-
-    private static bool IsNamed(AccessRow row) => row.Kinds.Count > 0 && row.Kinds[0].NamedOnly;
 }

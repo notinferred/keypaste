@@ -69,7 +69,7 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
 
     /// <summary>The sheet over the window, or null.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Connect), nameof(See), nameof(When), nameof(AddPlaces), nameof(OwnQuestion), nameof(Disconnecting))]
+    [NotifyPropertyChangedFor(nameof(Connect), nameof(See), nameof(AddPlaces), nameof(OwnQuestion), nameof(Disconnecting))]
     internal partial AgentSheetViewModel? Sheet { get; private set; }
 
     /// <summary>The sheet that connects a tool, while it shows.</summary>
@@ -77,9 +77,6 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
 
     /// <summary>The sheet that changes what an agent can see, while it shows.</summary>
     internal SeeSheetViewModel? See => Sheet as SeeSheetViewModel;
-
-    /// <summary>The sheet that chooses when agents ask, while it shows.</summary>
-    internal WhenSheetViewModel? When => Sheet as WhenSheetViewModel;
 
     /// <summary>The sheet that adds a project or an item, while it shows.</summary>
     internal AddPlacesViewModel? AddPlaces => Sheet as AddPlacesViewModel;
@@ -119,7 +116,7 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     {
         // Until the person says which vault this is, a sentence can't say which one it is for.
         var isUnfit = false;
-        var problem = _access.Moved is not null || _access.Current.MayBe.Count > 0 ? Strings.SayWhichVaultFirst : await _access.SaveAsync(Fitting, shown) ?? (isUnfit ? Page?.WhyUnfit(change) ?? Strings.AnotherSettingStandsInTheWay : null);
+        var problem = _access.Moved is not null || _access.Current.MayBe.Count > 0 ? Strings.SayWhichVaultFirst : await _access.SaveAsync(Fitting, shown) ?? (isUnfit ? Strings.AnotherSettingStandsInTheWay : null);
         _unsaved = Sheet is null ? problem ?? string.Empty : string.Empty;
         TellProblem();
         return problem;
@@ -285,7 +282,7 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
             }
 
             Agents[index].Agent = agent;
-            Agents[index].Overrides = known.Count < 2 ? 0 : new AgentAccessPage(_access, Who.Agent(agent.Name), false, _clock.GetLocalNow(), _ => null).OverrideCount;
+            Agents[index].Overrides = known.Count < 2 ? 0 : new AgentAccessTree(_access, Who.Agent(agent.Name), _access.Contents, _clock.GetLocalNow()).OwnCount;
         }
 
         ShowRight();

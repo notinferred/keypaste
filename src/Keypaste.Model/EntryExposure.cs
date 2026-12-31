@@ -13,6 +13,9 @@ public enum ExposureReach
 
     /// <summary>The whole entry, through a pattern naming its place.</summary>
     Entry = 2,
+
+    /// <summary>Some of its fields, each told by <see cref="IAgentSight.Permits"/>.</summary>
+    SomeFields = 3,
 }
 
 /// <summary>
@@ -240,7 +243,7 @@ public sealed class EntryExposure : IAgentSight
 
         return reach switch
         {
-            ExposureReach.Entry => true,
+            ExposureReach.Entry or ExposureReach.SomeFields => true,
             ExposureReach.ProjectFields => CredentialFields.IsAgentCustom(field),
             _ => false,
         };

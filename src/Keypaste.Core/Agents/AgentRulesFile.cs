@@ -165,9 +165,9 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     private static readonly TomlLimits _limits = TomlLimits.Policy with
     {
         Tables = AgentRules.MaximumAgents + EarlierRulesFile.MaximumRemembered + (AgentRules.MaximumRecords / _recordsPerSection) + EarlierRulesFile.MaximumFills + 3
-            + (AccessSentenceSections.Maximum * 4),
+            + (AccessSentenceSections.Maximum * 8),
         Pairs = AccessSentenceSections.Keys,
-        Lines = 2048 + (AccessSentenceSections.Maximum * AccessSentenceSections.Keys) + (EarlierRulesFile.MaximumFills * 6) + (AgentRules.MaximumRecords / _recordsPerSection * 3),
+        Lines = 2048 + (AccessSentenceSections.Maximum * 2 * AccessSentenceSections.Keys) + (EarlierRulesFile.MaximumFills * 6) + (AgentRules.MaximumRecords / _recordsPerSection * 3),
         Bytes = 1024 * 1024,
         Items = _recordsPerSection,
         LineLength = 8192,
@@ -526,10 +526,10 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     {
         ArgumentNullException.ThrowIfNull(rules);
 
-        return Canonical(rules, CurrentFormat);
+        return Canonical(rules, CurrentFormat, []);
     }
 
-    private static string Canonical(AgentRules rules, int format) => Render(new TomlWriter(_limits), rules, format).ToString();
+    private static string Canonical(AgentRules rules, int format, IReadOnlyList<AccessSentenceSections.EarlierSuggestion> suggestions) => Render(new TomlWriter(_limits), rules, format, suggestions).ToString();
 
     /// <summary>Writes the rules in place of what the file holds, in one rename.</summary>
     /// <param name="rules">The rules.</param>
@@ -839,7 +839,8 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <param name="writer">Where they go.</param>
     /// <param name="rules">The rules.</param>
     /// <param name="format">The form, an earlier one only for the text its seal covers.</param>
-    private static TomlWriter Render(TomlWriter writer, AgentRules rules, int format)
+    /// <param name="suggestions">What only an earlier form says.</param>
+    private static TomlWriter Render(TomlWriter writer, AgentRules rules, int format, IReadOnlyList<AccessSentenceSections.EarlierSuggestion> suggestions)
     {
         writer.Table(_rulesTable).Number(_formatKey, format);
 
@@ -885,7 +886,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             }
         }
 
-        AccessSentenceSections.Write(writer, rules.Sentences);
+        AccessSentenceSections.Write(writer, rules.Sentences, suggestions);
         return writer;
     }
 
@@ -906,12 +907,12 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
         if (format != AgentRulesUpgrade.FirstFormat)
         {
-            if (!TryVersioned(document, format, out rules, out error))
+            if (!TryVersioned(document, format, out rules, out var suggestions, out error))
             {
                 return false;
             }
 
-            covered = Canonical(rules, format);
+            covered = Canonical(rules, format, suggestions);
             rules = format == AgentRulesUpgrade.SecondFormat ? AgentRulesUpgrade.FromSecond(rules) : rules;
             return true;
         }
@@ -993,9 +994,10 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         return true;
     }
 
-    private static bool TryVersioned(TomlDocument document, int format, [NotNullWhen(true)] out AgentRules? rules, out string error)
+    private static bool TryVersioned(TomlDocument document, int format, [NotNullWhen(true)] out AgentRules? rules, out IReadOnlyList<AccessSentenceSections.EarlierSuggestion> suggestions, out string error)
     {
         rules = null;
+        suggestions = [];
         List<KnownAgent> agents = [];
         Dictionary<string, FieldType> records = new(StringComparer.Ordinal);
         var recordsFull = false;
@@ -1036,7 +1038,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
                     }
 
                     break;
-                case var name when AccessSentenceSections.Has(name):
+                case var name when AccessSentenceSections.Has(name, format):
                     if (!sections.TryAdd(table))
                     {
                         error = $"{At(table.Line)}: this [[{table.Name}]] section holds something keypaste can't read";
@@ -1068,6 +1070,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             return false;
         }
 
+        suggestions = sections.Suggestions;
         rules = (AgentRules.Defaults with { Agents = agents, Sentences = sentences }).Read(records, recordsFull);
         error = string.Empty;
         return true;

@@ -8,10 +8,6 @@ namespace Keypaste.Core.Approval;
 // A linked set: fields of one item and of the items find_access links to it, asked about whole and released whole or not at all.
 public sealed partial class ApproverHandler
 {
-    private const string _outside = "the item is outside what this agent can see";
-
-    private const string _onlyPart = "this agent sees only some of the item's fields, and not this one";
-
     /// <summary>Decides an agent's linked set, always asking a person, and releases every field or none.</summary>
     /// <param name="request">What the agent asked for, its anchor first.</param>
     /// <param name="asker">Who is asking.</param>
@@ -71,13 +67,19 @@ public sealed partial class ApproverHandler
                         name = only;
                         break;
                     case []:
-                        return SetRefused(AuditMethod.OutOfScope, _outside, shown);
+                        return SetRefused(AuditMethod.OutOfScope, NothingFound, shown);
                     default:
                         return SetRefused(
                             AuditMethod.InvalidRequest,
                             "more than one item answers to a path in the set; search with find and name each item by the id it gives",
                             shown);
                 }
+            }
+
+            // Before it is named in a reply, so one it can't see leaves no name there.
+            if (sight.Reach(name, _source.Tags(name)) == ExposureReach.None)
+            {
+                return SetRefused(AuditMethod.OutOfScope, NothingFound, shown);
             }
 
             shown.Add(EntryName.Shown(name));
@@ -87,9 +89,9 @@ public sealed partial class ApproverHandler
                 items.Add(id);
             }
 
-            if (Within(sight, name, item.Field) is { } outside)
+            if (!sight.Permits(name, _source.Tags(name), item.Field))
             {
-                return SetRefused(AuditMethod.OutOfScope, outside, shown);
+                return ForSet(NoSuchField(sight, name), shown);
             }
 
             asked.Add((name, item.Field));
@@ -157,21 +159,11 @@ public sealed partial class ApproverHandler
         return await DecideSetAsync(request, asker, items, new PersonsYes(question, answer), cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Why the bridge does not let the agent name this field of this item, or null when it does.</summary>
-    private string? Within(AgentAccess sight, EntryName name, string field)
-    {
-        var reach = sight.Reach(name, _source.Tags(name));
-
-        return reach == ExposureReach.None ? _outside
-            : !sight.Permits(name, _source.Tags(name), field) ? _onlyPart
-            : null;
-    }
-
     // A bridge that was told no names, or not all, can't say which item holds a project's key, and names the key itself.
     private string HolderOf(string entry, AgentAccess sight) =>
         KpReferences.TryParse(entry, out var parsed, out _) && parsed is EnvReference key && _lister.TryList(sight, out var names, out _)
-        && names.Select(listed => (listed.Name, Reach: sight.Reach(listed.Name, listed.Tags), Listed: listed))
-            .Where(each => each.Reach != ExposureReach.None && AccessIndex.KeysOf(each.Listed.Within(each.Reach)).Any(held => (held.Project, held.Profile, held.Key) == (key.Project, key.Profile, key.Key)))
+        && names.Select(listed => AccessIndex.Shown(listed, sight)).OfType<ListedEntry>()
+            .Where(each => AccessIndex.KeysOf(each).Any(held => (held.Project, held.Profile, held.Key) == (key.Project, key.Profile, key.Key)))
             .ToList() is [var only] ? EntryHandle.For(only.Name) : entry;
 
     /// <summary>An item's reference with its name where a bridge that wasn't told it gives the item's handle, for the vault to resolve; any other as it is.</summary>
@@ -199,7 +191,7 @@ public sealed partial class ApproverHandler
 
         if (admitted.FirstOrDefault(entry => entry.Listing.Name.IsSameItem(anchor)) is not { } indexed)
         {
-            return SetRefused(AuditMethod.OutOfScope, _outside, shown);
+            return SetRefused(AuditMethod.OutOfScope, NothingFound, shown);
         }
 
         var links = AccessIndex.LinksOf(indexed, admitted);

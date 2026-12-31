@@ -27,7 +27,8 @@ internal static class AgentRulesUpgrade
 
     /// <summary>
     /// What the rules of <see cref="SecondFormat"/> say. No agent in them was confirmed to be the program it was set up for. A yes to use keys
-    /// was only ever given for commands, since no web request could be made, and one to make or replace a secret always asked.
+    /// was only ever given for commands, since no web request could be made, and one to make or replace a secret always asked. Reading values
+    /// is off, and each yes to it ends. A wide yes is for what its asker could see then.
     /// </summary>
     /// <param name="written">The rules as the file says them.</param>
     /// <returns>The rules in this keypaste's form; the same rules always give the same IDs.</returns>
@@ -42,10 +43,47 @@ internal static class AgentRulesUpgrade
         refused |= (refused & AccessActions.Use) != 0 ? AccessActions.Make : AccessActions.None;
         var asks = AccessSentences.Defaults.Access.All(access.Contains) ? _asksAtMost & ~refused : AccessActions.None;
 
+        var seen = written.Sentences.Seen;
+        IReadOnlyList<SightSentence> scopes = [.. seen.Where(sentence => !HidesTheRest(sentence)), .. seen.Where(HidesTheRest).SelectMany(sentence => ProjectsAlone(sentence, seen))];
+
         return written with
         {
-            Sentences = written.Sentences with { Access = [.. access.SelectMany(sentence => sentence.Answer == AccessRule.Allow ? Narrowed(sentence, asks) : [sentence]), .. HeldUp(access, _asksAtMost & ~asks)] },
+            Sentences = written.Sentences with
+            {
+                Access = [.. access.SelectMany(sentence => sentence.Answer == AccessRule.Allow ? Narrowed(sentence, asks) : [sentence]).Select(sentence => Keeping(sentence, scopes)), .. HeldUp(access, _asksAtMost & ~asks)],
+                Seen = scopes,
+            },
         };
+    }
+
+    // What the form had for an agent connected to ask each time: nothing outside projects, and of projects what all agents see.
+    private static bool HidesTheRest(SightSentence sentence) =>
+        sentence is { IsDefault: false, Who.Kind: AskerKind.Agent, Sight: Sight.Unlisted, Place: { Stages: StageKind.None, Project: null, Names: null, Folder: null, Item: null, Pattern: null } };
+
+    /// <summary>That as a scope of the agent's own: each project all agents see, and of a folder, an item or a pattern they see what is in one.</summary>
+    private static IEnumerable<SightSentence> ProjectsAlone(SightSentence own, IReadOnlyList<SightSentence> seen)
+    {
+        var all = seen.Where(sentence => sentence is { IsDefault: false, Sight: not Sight.Never } && sentence.Who == Who.AllAgents).ToList();
+        var shown = all.Count == 0 ? [("projects", new AccessPlace { Vault = own.Place.Vault })] : all.Where(sentence => sentence.Sight == Sight.Shown).Select(sentence => (sentence.Id, sentence.Place));
+        return
+        [
+            own with { Place = new AccessPlace { Vault = own.Place.Vault } },
+            .. shown.Select(each => own with { Id = IdOf($"{own.Id}\n{each.Item1}"), Sight = Sight.Shown, Place = each.Item2 is { Project: not null } or { Names: not null } ? each.Item2 : each.Item2 with { Stages = StageKind.Any } }),
+        ];
+    }
+
+    /// <summary>A wide yes with what its asker sees by the sentences there are, by its own where it has any.</summary>
+    private static AccessSentence Keeping(AccessSentence sentence, IReadOnlyList<SightSentence> seen)
+    {
+        if (sentence is not { Answer: AccessRule.Allow, Place.IsWide: true, Who.Kind: not AskerKind.Terminals })
+        {
+            return sentence;
+        }
+
+        var vault = sentence.Place.Vault;
+        var said = seen.Where(each => each is { IsDefault: false, HasEnded: false, Sight: not Sight.Never } && (vault is null || each.Place.Vault is null || each.Place.Vault == vault)).ToList();
+        var own = said.Where(each => each.Who == sentence.Who).ToList();
+        return sentence with { Kept = SeenChoice.Of(own.Count > 0 ? own : [.. said.Where(each => each.Who == Who.AllAgents)]).Kept(vault ?? said.Select(each => each.Place.Vault).FirstOrDefault(id => id is not null)) };
     }
 
     /// <summary>
@@ -78,7 +116,7 @@ internal static class AgentRulesUpgrade
     /// </param>
     private static IEnumerable<AccessSentence> Narrowed(AccessSentence yes, AccessActions asked)
     {
-        var kept = yes.Actions & ~(_asksAtMost | AccessActions.WebRequests);
+        var kept = yes.Actions & ~(_asksAtMost | AccessActions.WebRequests | AccessActions.Read);
         var asks = yes.HasEnded ? AccessActions.None : yes.Actions & asked;
 
         if (kept != AccessActions.None)

@@ -3841,7 +3841,7 @@ public sealed class Vault : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             var (items, folders) = _interop.ReadAccessPlaces();
-            return (_interop.RootGroupHex, items, folders, ReadMemberships());
+            return (_interop.RootGroupHex, [.. items.Select(item => item with { Types = item.Types.ToDictionary(field => field.Key, field => Types.Effective(item.Name?.Uuid, field.Key.Name, field.Value)) })], folders, ReadMemberships());
         }
     }
 

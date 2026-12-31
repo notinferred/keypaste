@@ -1291,7 +1291,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         if (answered is { Set.Outcome: EnvOutcome.Resolved, LeftOut.Count: > 0 } && !IsToldNames(asker, request.Exposure))
         {
-            return answered with { LeftOut = [], LeavesOut = true, Reason = answered.Reason.Replace(Without(answered.LeftOut), ", without what agents may not use", StringComparison.Ordinal) };
+            return answered with { LeftOut = [], LeavesOut = true, Reason = answered.Reason.Replace(Without(answered.LeftOut), _withoutHidden, StringComparison.Ordinal) };
         }
 
         return answered.Set.Outcome != EnvOutcome.Resolved && UnnamedReason(asker, request.Exposure, answered.Method) is { } unnamed
@@ -1381,6 +1381,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         // the agent names itself is refused instead.
         var wanted = request.Keys;
         IReadOnlyList<string> leftOut = [];
+        var leavesOutHidden = false;
 
         // Once the person answered, the same is judged again by the rules as they are then; what the vault holds the resolver reads again.
         async ValueTask<bool> Confirm(EnvPreview preview, CancellationToken withdrawn)
@@ -1425,7 +1426,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             // A File variable is reached as its project's variable is, by its own name.
             if (entries.Any(entry => !access.Permits(entry.Name, _inner.Tags(entry.Name), RequestSubject.Parse(entry.Field).Name)))
             {
-                (refused, refusedMethod) = ("a variable's item or field is outside what this agent can see", AuditMethod.OutOfScope);
+                (refused, refusedMethod) = (ApproverHandler.NothingFound, AuditMethod.OutOfScope);
                 return false;
             }
 
@@ -1467,7 +1468,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
                 if (source is not null && !_inner.Reaches(access, source))
                 {
-                    (refused, refusedMethod) = ($"{EntryNameSanitizer.Sanitize(field).Text} is a reference to {source.Shown}, which this agent can't reach", AuditMethod.OutOfScope);
+                    (refused, refusedMethod) = (ApproverHandler.NothingFound, AuditMethod.OutOfScope);
                     return false;
                 }
 
@@ -1566,6 +1567,9 @@ public sealed partial class SessionAuthority : IApproverHandler
             {
                 leftOut = [];
             }
+
+            leavesOutHidden = leftOut.Count > 0 && held.Any(IsHidden);
+            leftOut = [.. leftOut.Except(held.Where(IsHidden).Select(source => source.Key), StringComparer.Ordinal)];
         }
 
         List<EnvSource> SourcesOf(Vault holding) =>
@@ -1574,12 +1578,15 @@ public sealed partial class SessionAuthority : IApproverHandler
         bool IsInView(EnvSource variable) =>
             access.Permits(variable.HeldBy, _inner.Tags(variable.HeldBy), RequestSubject.Parse(variable.Field).Name);
 
+        // One the person set to Never the agent isn't told of, so the environment goes without it and only says that it does.
+        bool IsHidden(EnvSource variable) => access.IsHiddenByNever(variable.HeldBy, _inner.Tags(variable.HeldBy), RequestSubject.Parse(variable.Field).Name);
+
         // A variable the bridge doesn't reach is left in, so the run is refused as out of scope and names nothing to the agent (T-4).
         bool IsWithheld(EnvSource variable)
         {
             if (!IsInView(variable))
             {
-                return false;
+                return IsHidden(variable);
             }
 
             var subject = RequestSubject.Parse(variable.Field);
@@ -1596,7 +1603,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 : _inner.DecideReference(access, AskedFor.Command, variable.HeldBy, variable.Field, source, place));
         }
 
-        static bool IsKeptBack(DecidedRule decided) => decided.Rule == AccessRule.Block || !FieldRelease.ReachesRun(decided.Type);
+        static bool IsKeptBack(DecidedRule decided) => (decided.Rule == AccessRule.Block && !decided.IsOutOfSight) || !FieldRelease.ReachesRun(decided.Type);
 
         // Each reading's own, since a reload after one is no reason to stop what was read again.
         Release? release = null;
@@ -1625,7 +1632,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             // What the agent can see first, as for a run that is asked, so neither the person nor the agent is told of anything else (T-4).
             if (!resolved.Clashes.SelectMany(clash => clash.Holders).Select(holder => holder.Source).Concat(document is null ? SourcesOf(clashing) : []).All(IsInView))
             {
-                return Refuse(EnvOutcome.Declined, AuditMethod.OutOfScope, "a variable's item or field is outside what this agent can see");
+                return Refuse(EnvOutcome.Declined, AuditMethod.OutOfScope, ApproverHandler.NothingFound);
             }
 
             if (resolved.Clashes.SelectMany(clash => clash.Holders).Any(holder => IsWithheld(holder.Source)))
@@ -1662,9 +1669,10 @@ public sealed partial class SessionAuthority : IApproverHandler
         {
             return new RunReply(resolved, allowedBy is null ? AuditMethod.Prompt : AuditMethod.Allowed, (allowedBy is { } by ? $"run without asking: the person {SettingWords.Decided(by)}"
                 : yes is { Answer.Answer: ApprovalAnswer.AlwaysAllowed } ? _inner.Kept(yes).Approved
-                : "a person approved this one run") + Without(leftOut))
+                : "a person approved this one run") + Without(leftOut) + (leavesOutHidden ? _withoutHidden : string.Empty))
             {
                 LeftOut = leftOut,
+                LeavesOut = leavesOutHidden,
                 Decided = allowedBy is { } settled ? AuditDeciders.Of(settled) : null,
                 Expired = [.. resolved.Preview.Sources.Where(source => source.Expired is not null).Select(source => source.Key)],
                 Entries = shown,
@@ -1687,7 +1695,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             if (!sources.All(IsInView))
             {
-                return Refuse(EnvOutcome.Declined, AuditMethod.OutOfScope, "a variable's item or field is outside what this agent can see");
+                return Refuse(EnvOutcome.Declined, AuditMethod.OutOfScope, ApproverHandler.NothingFound);
             }
 
             if (sources.Any(IsWithheld))
@@ -1701,6 +1709,8 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         return new RunReply(resolved, outcomeMethod, reason) { Entries = shown, Items = items, Typed = typedLine };
     }
+
+    private const string _withoutHidden = ", without what agents may not use";
 
     private static string Without(IReadOnlyList<string> leftOut) =>
         leftOut.Count == 0 ? string.Empty : $", without {string.Join(", ", leftOut)}, which agents may not use";

@@ -95,6 +95,9 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
         ]);
 
     /// <inheritdoc/>
+    public VaultContents Contents => _contents;
+
+    /// <inheritdoc/>
     public int KeysNotSecret => _contents.KeysNotSecret;
 
     /// <inheritdoc/>
@@ -276,7 +279,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
 
         IReadOnlyList<object> shown =
         [
-            .. linked.Sentences.Access, .. linked.Sentences.Seen, .. linked.Sentences.Suggestions, .. linked.Sentences.Together, .. linked.MayBe,
+            .. linked.Sentences.Access, .. linked.Sentences.Seen, .. linked.Sentences.Reading, .. linked.Sentences.Together, .. linked.MayBe,
             RulesProblem, Refusal ?? (object)string.Empty, Moved ?? (object)string.Empty, .. Agents, .. NotConnectedHere, .. _contents.Places, _contents.Items.Count, _contents.Folders.Count, _contents.KeysNotSecret, _vault, _position.Line,
         ];
         (var before, _shown) = (_shown, shown);

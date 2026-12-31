@@ -481,6 +481,7 @@ internal sealed partial class KeePassInterop
                 Former = former.Names.ToDictionary(field => RequestSubject.OfField(field.Key), field => (IReadOnlyList<RequestSubject>)[.. field.Value.Select(RequestSubject.OfField)]),
                 IsFormerUnread = former.Unread is not null,
                 Subjects = [.. entry.Strings.Select(field => field.Key).Where(field => !PwDefs.IsStandardField(field)).Select(RequestSubject.OfField), .. entry.Binaries.Select(attachment => RequestSubject.OfAttachment(attachment.Key))],
+                Types = FieldsOf(entry).ToDictionary(field => RequestSubject.OfField(field.Name), field => FieldTypes.OfCustom(field.Name, KindOf(entry), TypeOrShape(entry, field), field.IsProtected)),
             });
         }
 

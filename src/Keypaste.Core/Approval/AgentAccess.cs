@@ -14,7 +14,7 @@ namespace Keypaste.Core.Approval;
 /// An agent has nothing of a vault nobody connected it in, whatever that vault's sentences say, not even names, and is told only
 /// that it isn't connected. One without a name sees what all agents see and none of it that its own setup line didn't show:
 /// nothing the person says can name it, so its line is the only thing that ever narrowed it alone. It is refused what all agents never get,
-/// and asks for what they get without asking, but for reading a value marked "not secret". It runs no command, whatever all agents may, and
+/// and asks for what they get without asking. It runs no command, whatever all agents may, and
 /// is told no names.
 /// </para>
 /// <para>
@@ -26,6 +26,8 @@ namespace Keypaste.Core.Approval;
 /// </remarks>
 public sealed class AgentAccess : IAgentSight
 {
+    private static readonly RequestSubject[] _named = [RequestSubject.OfField("username"), RequestSubject.OfField("url"), RequestSubject.OfField("notes")];
+
     private readonly EntryExposure? _limit;
     private readonly KnownAgent? _known;
     private readonly IReadOnlyList<Who> _heldTo;
@@ -147,9 +149,10 @@ public sealed class AgentAccess : IAgentSight
             : check != MakerCheck.Differs ? " Ask the person to let any program use this tool's name, on its page in keypaste under Agents, then call again."
             : string.Empty);
 
+    // Whether each other field of an entry reached whole may be named is told by Permits.
     private ExposureReach Reach(IReadOnlyList<MappedItem> items, EntryName name, IEnumerable<string> tags) =>
         Permits(items, name, tags, SaveRequestRules.Password) ? ExposureReach.Entry
-        : IsConnected && items.Any(item => item.Subjects.Any(subject => IsInLimit(name, tags, subject.Name) && IsShown([item], subject))) ? ExposureReach.ProjectFields
+        : IsConnected && items.Any(item => item.Subjects.Concat(_named).Any(subject => IsInLimit(name, tags, subject.Name) && IsShown([item], subject))) ? ExposureReach.SomeFields
         : ExposureReach.None;
 
     private bool Permits(IReadOnlyList<MappedItem> items, EntryName name, IEnumerable<string> tags, string field) =>
@@ -159,12 +162,34 @@ public sealed class AgentAccess : IAgentSight
     private bool IsInLimit(EntryName name, IEnumerable<string> tags, string field) =>
         !ReservedGroups.IsReserved(name.GroupPath) && (_limit is null || _limit.Permits(name, tags, field));
 
-    // Where the person said nothing for all agents, what they show the agent alone is not refused to a program held to both.
-    private bool IsShown(IReadOnlyList<MappedItem> items, RequestSubject field) =>
-        items.All(item => _heldTo.All(who => Linked.RequestFor(who, AccessActions.Read, item, field, new RuledType(FieldType.Text)).Sees(Now) is var seen
-            && (seen.Sight == Sight.Shown || (who != Who && seen.By is null))));
+    private bool IsShown(IReadOnlyList<MappedItem> items, RequestSubject field) => items.All(item => item.KindOf(field) is var kind && IsInScope(item, field, kind) && !IsNever(item, field, kind));
 
-    /// <summary>How the sentences decide one key: an ask where they say yes to an agent whose yeses don't count, unless one without a name reads a value marked "not secret".</summary>
+    // Where the person said nothing for all agents, what they show the agent alone is not refused to a program held to both.
+    private bool IsInScope(MappedItem item, RequestSubject field, RuledType kind) => _heldTo.All(who =>
+        Linked.RequestFor(who, AccessActions.Commands, item, field, kind).Sees(Now) is var seen && (seen.Sight == Sight.Shown || (who != Who && seen.By is null)));
+
+    // What it may never use it isn't told of either.
+    private bool IsNever(MappedItem item, RequestSubject field, RuledType kind) => _heldTo.Any(who => new[] { Linked, _withYeses }.Any(access =>
+        access.IsRefused(access.RequestFor(who, AccessActions.Commands, item, field, kind), Now)));
+
+    /// <summary>Whether a field it could find is hidden since the person set using it to Never.</summary>
+    /// <param name="name">The item.</param>
+    /// <param name="tags">Its own tags.</param>
+    /// <param name="field">The field.</param>
+    internal bool IsHiddenByNever(EntryName name, IEnumerable<string> tags, string field)
+    {
+        var items = Linked.Named(name, tags);
+        var subject = RequestSubject.OfField(field);
+        return IsConnected && IsInLimit(name, tags, field) && items.All(item => IsInScope(item, subject, item.KindOf(subject))) && !IsShown(items, subject);
+    }
+
+    /// <summary>Whether it may find something outside projects, which an overview leaves out whether there is anything or not.</summary>
+    internal bool MayFindOutside => IsToldNames && SeenChoice.Of(Linked, Who) is var seen && (seen.Outside.Count > 0 || seen.Folders.Count > 0 || seen.Items.Count > 0 || seen.Others.Count > 0);
+
+    /// <summary>Whether values may be read into its conversation.</summary>
+    internal bool IsReading => _heldTo.All(who => Linked.Reads(who).IsOn);
+
+    /// <summary>How the sentences decide one key: refused where it is out of the agent's sight, and an ask where they say yes to an agent whose yeses don't count.</summary>
     /// <param name="asked">What is asked for.</param>
     /// <param name="key">The key.</param>
     /// <param name="place">The environment it is asked for in, or null when none was named.</param>
@@ -172,23 +197,27 @@ public sealed class AgentAccess : IAgentSight
     /// <returns>The decision.</returns>
     internal DecidedRule Decide(AskedFor asked, AskedKey key, AskedPlace? place, bool? hasValue = null)
     {
-        var decision = Decide(
-            (access, who) => new AgentAsk(who, who.Name ?? string.Empty, asked, [key]) { In = place, KeyHasValue = hasValue }.Decide(access, Now),
-            isUnasked: Who.Name is null && asked == AskedFor.Read && key.IsNotSecret);
+        // By the kind of value it turns out to be, which a listing can't know of one that fills in or follows another.
+        if (key.Item is { } item && IsConnected && !Linked.Find(item).All(held => IsInScope(held, key.Field, key.Kind) && (asked is AskedFor.Command or AskedFor.Pick || !IsNever(held, key.Field, key.Kind))))
+        {
+            return new DecidedRule(AccessRule.Block, RuleLevel.Default, key.Kind, key.Kind.Release) { Asked = key.Field, IsOutOfSight = true };
+        }
+
+        var decision = Decide((access, who) => new AgentAsk(who, who.Name ?? string.Empty, asked, [key]) { In = place, KeyHasValue = hasValue }.Decide(access, Now));
         var said = Linked.Sentence(decision.By);
 
         return new DecidedRule(decision.Answer, said is null or { IsDefault: true } ? RuleLevel.Default : RuleLevel.Rule, key.Kind, key.Kind.Release)
         {
             Said = said,
             Asked = key.Field,
+            IsReadingOff = decision.IsReadingOff,
         };
     }
 
     /// <summary>What is set comes to for the program that asks, whatever it asks for.</summary>
     /// <param name="decide">The answer some sentences give one asker.</param>
-    /// <param name="isUnasked">Whether a yes counts for a program the agent's yeses don't.</param>
     /// <returns>The decision.</returns>
-    internal AccessDecision Decide(Func<LinkedAccess, Who, AccessDecision> decide, bool isUnasked = false)
+    internal AccessDecision Decide(Func<LinkedAccess, Who, AccessDecision> decide)
     {
         if (!IsConnected)
         {
@@ -202,7 +231,7 @@ public sealed class AgentAccess : IAgentSight
             decision = set;
         }
 
-        return decision.Answer == AccessRule.Allow && !HasItsYeses && !isUnasked ? new AccessDecision(AccessRule.Ask, null) : decision;
+        return decision.Answer == AccessRule.Allow && !HasItsYeses ? new AccessDecision(AccessRule.Ask, null) : decision;
 
         AccessDecision In(LinkedAccess access) => LinkedAccess.Strictest(_heldTo.Select(who => decide(access, who)));
     }

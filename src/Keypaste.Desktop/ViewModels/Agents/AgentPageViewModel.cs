@@ -11,7 +11,7 @@ namespace Keypaste.Desktop.ViewModels.Agents;
 
 /// <summary>
 /// An agent's page, or that of all agents: what it can use, see and change, each row's answer the engine's own, and each change made of
-/// the sentences a card would keep. Beside All agents, an agent's page holds only what is set for it alone.
+/// the sentences a card would keep. A change on an agent's page is for that agent alone.
 /// </summary>
 internal sealed partial class AgentPageViewModel : ObservableObject
 {
@@ -22,12 +22,11 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     private readonly IAgentTools _tools;
     private readonly TimeProvider _clock;
     private readonly IAgentPageOwner _owner;
-    private Dictionary<string, string> _titles = new(StringComparer.OrdinalIgnoreCase);
-    private AgentAccessPage _page = null!;
+    private readonly HashSet<string> _open = new(StringComparer.Ordinal);
+    private AgentAccessTree _page = null!;
+    private AgentScopePage _scope = null!;
     private AllowTerms _allow = AllowTerms.OfAllAgents;
     private AddPlacesViewModel? _adding;
-    private bool _showsReading;
-    private bool _showsChanges;
     private ToolQuestion? _question;
     private bool _isLeft;
     private int _looks;
@@ -51,14 +50,6 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
     /// <summary>Whether it is the page of all agents.</summary>
     internal bool IsAll => Agent is null;
-
-    /// <summary>Whether it is one agent's page beside that of all agents, which holds only what is its own.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HoldsSettings), nameof(ShowsToday))]
-    internal partial bool IsBesideAll { get; private set; }
-
-    /// <summary>Whether it holds every setting.</summary>
-    internal bool HoldsSettings => !IsBesideAll;
 
     /// <summary>What it is called.</summary>
     internal string Title => Agent is null ? Strings.AllAgents : ShownName.Of(Agent.Title, LongestName);
@@ -102,35 +93,11 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     /// <summary>What else it may do.</summary>
     internal ObservableCollection<AgentSettingRow> Others { get; } = [];
 
-    /// <summary>What is set for it alone.</summary>
-    internal ObservableCollection<AgentSettingRow> Own { get; } = [];
-
-    /// <summary>Whether something is set for it alone.</summary>
-    internal bool HasOwn => Own.Count > 0;
-
-    /// <summary>Over what is set for it alone.</summary>
-    internal string OwnHeading => UseText.OnlyFor(Title);
-
-    /// <summary>Where everything else comes from.</summary>
-    internal string RestWords => HasOwn ? Strings.TheRestFollowsAllAgents : Strings.FollowsAllAgents;
-
-    /// <summary>When it asks, and the link that changes it.</summary>
-    internal string WhenWords => UseText.WhenItAsks(WhenSheetViewModel.Words(_page.When()));
-
     /// <summary>What it did today.</summary>
     internal ObservableCollection<AgentDeedRow> Today { get; } = [];
 
     /// <summary>Whether it shows what it did today.</summary>
-    internal bool ShowsToday => Today.Count > 0 && !IsAll && HoldsSettings;
-
-    /// <summary>What an override can be about.</summary>
-    internal IReadOnlyList<AgentSettingChoice> OverrideChoices =>
-    [
-        new(Strings.AProjectOrItemEllipsis, false, AddPlaceCommand),
-        new(Strings.WhenItAsksEllipsis, false, ChangeWhenCommand),
-        new(Strings.WhatItCanSeeEllipsis, false, new RelayCommand(() => OpenSeen(null))),
-        .. _page.HasOwnTogether ? [] : (IEnumerable<AgentSettingChoice>)[Choice(Strings.HowManyValuesAtOnce, false, _page.AskTogether(_page.MostTogether))],
-    ];
+    internal bool ShowsToday => Today.Count > 0 && !IsAll;
 
     /// <summary>Reads everything again, keeping the rows that stay.</summary>
     /// <param name="agent">What is known of the agent now, or null for all agents.</param>
@@ -146,9 +113,8 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     private void Fill(ConnectedAgent? agent)
     {
         Agent = agent;
-        IsBesideAll = agent is not null && _access.Agents.Count > 1;
-        _titles = _access.Holds.Items.DistinctBy(item => item.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(item => item.Id, item => item.Title, StringComparer.OrdinalIgnoreCase);
-        _page = new AgentAccessPage(_access, agent is null ? Who.AllAgents : Who.Agent(agent.Name), !IsBesideAll, Now, _titles.GetValueOrDefault);
+        var who = agent is null ? Who.AllAgents : Who.Agent(agent.Name);
+        (_page, _scope) = (new AgentAccessTree(_access, who, _access.Contents, Now), new AgentScopePage(_access, who, _access.Contents));
         AllMarks = IsAll ? [.. _access.Agents.Select(each => Marks.OfTool(each.Tool)).OfType<string>().Distinct(StringComparer.Ordinal)] : [];
         LoadWords = AwaitsLoad ? LoadWordsOf() : [];
         _allow = agent is null ? AllowTerms.OfAllAgents : new AllowTerms(agent.Standing, agent.Title);
@@ -168,17 +134,8 @@ internal sealed partial class AgentPageViewModel : ObservableObject
             Notes = notes;
         }
 
-        AgentSettingRow.Show(Uses, IsBesideAll ? [] : [.. _page.CanUse().Select(row => Said(row, row.Name))]);
-        AgentSettingRow.Show(Others, IsBesideAll ? [] : [Seen(), .. Reading(), Together(), .. Changing(), .. Suggesting(), .. AnyProgram(), .. OwnQuestion()]);
-        AgentSettingRow.Show(Own, !IsBesideAll ? [] :
-        [
-            .. _page.Overrides().Select(row => Said(row, row.Name)),
-            .. _page.HasOwnSight ? [Seen()] : (IEnumerable<AgentSettingWords>)[],
-            .. _page.HasOwnTogether ? [Together()] : (IEnumerable<AgentSettingWords>)[],
-            .. _page.HasOwnSuggest ? Suggesting() : [],
-            .. AnyProgram(),
-            .. OwnQuestion(),
-        ]);
+        AgentSettingRow.Show(Uses, [.. _page.Top().SelectMany(row => Said(row, 0, []))]);
+        AgentSettingRow.Show(Others, [Seen(), Together(), .. AnyProgram(), .. OwnQuestion()]);
 
         Today.Clear();
 
@@ -293,7 +250,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
         foreach (var place in places)
         {
-            var changed = _page.Add(place, answer, end)(kept);
+            var changed = _page.Change(_page.At(place), answer, end).Write(kept);
 
             if (ReferenceEquals(changed, kept.Sentences))
             {
@@ -304,46 +261,6 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         }
 
         return kept.Sentences;
-    }
-
-    /// <summary>Opens the sheet that chooses when it asks.</summary>
-    [RelayCommand]
-    private void ChangeWhen()
-    {
-        var shown = _allow.Standing;
-        _owner.Show(new WhenSheetViewModel(_page.When(), StillAsk(), SaveAsync, () => _owner.Show(null)));
-
-        // Told once that the tool started again, the person's next press is for the run there is then.
-        Task<string?> SaveAsync(WhenItAsks when)
-        {
-            (var before, shown) = (shown, _allow.Standing);
-            return _owner.SaveAsync(_page.Ask(when), before);
-        }
-    }
-
-    /// <summary>Why a change that fits nowhere changed nothing, naming what stands in its way where that is one setting.</summary>
-    /// <param name="change">The change.</param>
-    internal string WhyUnfit(Func<LinkedAccess, AccessSentences> change) => _page.InTheWay(change) is not { } found ? Strings.AnotherSettingStandsInTheWay
-        : UseText.StandsInTheWay($"{Word.Join(found.Row.Name)}: {found.Row.AnswerWords}", found.IsOfAllAgents);
-
-    // Renaming, editing and replacing always ask, so other changes end the list whatever the rows say.
-    private string StillAsk()
-    {
-        var uses = _page.CanUse();
-        var changes = AgentAccessPage.Changes.Where(action => _page.Doing(action)[0].Answer == AccessRule.Ask).ToList();
-        return UseText.StillAsk(
-        [
-            .. uses.Any(row => !row.IsGeneral && row.Answer == AccessRule.Ask) ? [Strings.TheOnesYouSetToAsk] : (IEnumerable<string>)[],
-            .. uses.Any(row => row is { IsGeneral: true, Kinds.Count: > 0, Answer: AccessRule.Ask }) ? [Strings.PrivateKeysInAList, Strings.PasskeysInAList] : (IEnumerable<string>)[],
-            .. _page.Doing(AccessActions.Read)[0].Answer == AccessRule.Ask ? [Strings.ReadingSecretValues] : (IEnumerable<string>)[],
-            .. changes.Count == AgentAccessPage.Changes.Count ? [] : changes.Select(action => action switch
-            {
-                AccessActions.Save => Strings.SavingKeysItWasGiven,
-                AccessActions.Edit => Strings.MovingToTrash,
-                _ => Strings.DeletingForever,
-            }),
-            Strings.OtherChanges,
-        ]);
     }
 
     [RelayCommand]
@@ -414,7 +331,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
             UseText.WhatCanItSee(Title),
             _access.Holds,
             seen with { Kind = kind ?? seen.Kind },
-            choice => _owner.SaveAsync(_page.See(choice)),
+            choice => _owner.SaveAsync(access => choice.Keep(access, _page.Who, _access.Places, _access.Read)),
             () => _owner.Show(null))
         { Mark = Mark, Icon = Icon });
     }
@@ -433,7 +350,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
     // Beside All agents, what is its own can go by them again.
     private IEnumerable<AgentSettingChoice> Following(Func<LinkedAccess, AccessSentences> change) =>
-        IsBesideAll ? [AgentSettingChoice.Rule, Choice(Strings.FollowAllAgents, false, change)] : [];
+        !IsAll ? [AgentSettingChoice.Rule, Choice(Strings.FollowAllAgents, false, change)] : [];
 
     private AgentSettingWords Seen()
     {
@@ -444,13 +361,15 @@ internal sealed partial class AgentPageViewModel : ObservableObject
             Choices =
             [
                 AgentSettingChoice.Heading(Strings.NamesNeverValues),
-                Choice(Strings.AllItems, seen.Kind == SeenKind.All, _page.See(SeenChoice.Everything)) with { Count = _access.Holds.Items.Count.ToString("N0", CultureInfo.CurrentCulture) },
+                Choice(Strings.AllItems, seen.Kind == SeenKind.All, _scope.Turn(ScopeKind.Everything, isOn: true)) with { Count = _access.Holds.Items.Count.ToString("N0", CultureInfo.CurrentCulture) },
                 new(Strings.ProjectsEllipsis, seen.Kind == SeenKind.Projects, new RelayCommand(() => OpenSeen(SeenKind.Projects)))
                 {
                     Count = seen.AllProjects ? Strings.AllLabel : UseText.SomeOf(seen.Projects.Count, _access.Holds.Projects.Count),
                 },
                 new(Strings.YouPickEllipsis, seen.Kind == SeenKind.Picked, new RelayCommand(() => OpenSeen(SeenKind.Picked))),
-                .. Following(_page.FollowSight()),
+                .. _scope.IsOwn ? Following(_scope.FollowAll()) : [],
+                AgentSettingChoice.Rule,
+                Choice(SettingWords.Action(AccessActions.Read), _access.Current.Reads(_page.Who).IsOn, _scope.Turn(ScopeKind.ReadValues, !_access.Current.Reads(_page.Who).IsOn)),
             ],
         };
     }
@@ -469,131 +388,46 @@ internal sealed partial class AgentPageViewModel : ObservableObject
                 ? new AgentSettingChoice(UseText.ValuesAtOnce(most), most == _page.MostTogether, null) { Off = why }
                 : Choice(UseText.ValuesAtOnce(most), most == _page.MostTogether, _page.AskTogether(most))),
             .. WhyNoMore is { } said ? [AgentSettingChoice.Why(said)] : (IEnumerable<AgentSettingChoice>)[],
-            .. Following(_page.FollowTogether()),
+            .. _page.HasOwnTogether ? Following(_page.FollowTogether()) : [],
         ],
     };
 
-    private IEnumerable<AgentSettingWords> Suggesting() => AgentAccessPage.OffersSuggesting ? [Suggests()] : [];
-
-    private AgentSettingWords Suggests()
+    // A row, and the rows inside it while it is open.
+    private IEnumerable<AgentSettingWords> Said(AccessNode row, int level, IReadOnlyList<Word> inside)
     {
-        var when = _access.Current.Suggests(_page.Who).When;
-        return new AgentSettingWords("suggest", [new Word(Strings.SuggestSettings)], Words(when))
-        {
-            Choices = [.. new[] { SuggestWhen.BroughtUp, SuggestWhen.Anytime, SuggestWhen.Never }.Select(each => Choice(Words(each), each == when, _page.Suggest(each))), .. Following(_page.FollowSuggest())],
-        };
-
-        static string Words(SuggestWhen when) => when switch
-        {
-            SuggestWhen.Anytime => Strings.Anytime,
-            SuggestWhen.Never => Strings.NeverLabel,
-            _ => Strings.WhenIBringItUp,
-        };
-    }
-
-    private IEnumerable<AgentSettingWords> Reading()
-    {
-        var rows = _page.Doing(AccessActions.Read);
-        var (general, named) = (rows[0], rows[1]);
-
-        // A never is told beside the answer by its own name, since a closed row can't say less than what holds; so is what those that have to be named get where nobody chose it.
-        var nevers = general.Answer == AccessRule.Block ? [] : rows.Where(row => !row.IsGeneral && row.Answer == AccessRule.Block).ToList();
-        var leavesNamed = named.Answer != general.Answer && (!named.IsOwn || named.Answer == AccessRule.Block);
-        List<AccessRule> answers = [.. rows.Where(row => !nevers.Contains(row) && !(row == named && (leavesNamed || !row.IsOwn))).Select(row => row.Answer)];
-
-        // A mark answers only an ask nobody set.
-        var marked = general is { Answer: AccessRule.Ask, IsGiven: false } ? AccessRule.Allow : general.Answer;
-        var leavesMarked = _access.KeysNotSecret > 0 && marked != general.Answer;
-
-        yield return Whole("reading", general.Name[0].Text, answers, _showsReading, () => _showsReading = !_showsReading) with
-        {
-            Except = SettingWords.Except(
-            [
-                .. nevers.Select(InAList).Concat(general.Excepted).Distinct(StringComparer.Ordinal),
-                .. leavesNamed ? [Strings.PrivateKeysInAList, Strings.PasskeysInAList, Strings.SetupKeysInAList] : (IEnumerable<string>)[],
-                .. leavesMarked ? [Strings.KeysMarkedNotSecretInAList] : (IEnumerable<string>)[],
-            ]),
-        };
-
-        if (!_showsReading)
-        {
-            yield break;
-        }
-
-        foreach (var row in rows)
-        {
-            yield return Said(row, row == general ? [new Word(SettingWords.Place(row.Place)[0].Text)] : row.Name) with { IsPart = true };
-        }
-
-        if (_access.KeysNotSecret > 0)
-        {
-            var isNever = marked == AccessRule.Block;
-            var isAskedSomewhere = marked == AccessRule.Allow && rows.Any(row => row is { IsGeneral: false, IsOwn: true, Answer: AccessRule.Ask });
-            yield return new AgentSettingWords("not-secret", [new Word(Strings.KeysMarkedNotSecret)], SettingWords.Answer(marked))
-            {
-                Signs = AnswerSigns.Of([marked]),
-                Except = !rows.Any(row => row != named && (row.Answer == AccessRule.Block) != isNever) ? isAskedSomewhere ? Strings.ExceptWhereYouAddedAsks : string.Empty : isNever ? Strings.ExceptWhereReadingIsNotNever : isAskedSomewhere ? Strings.ExceptWhereYouAddedAsksOrNever : Strings.ExceptWhereReadingIsNever,
-                IsPart = true,
-            };
-        }
-    }
-
-    // A name of the person's own stays as it is.
-    private static string InAList(AccessRow row) => row.Name[0] is { IsName: false, Text: [var first, var second, ..] words } && !char.IsUpper(second)
-        ? $"{char.ToLowerInvariant(first)}{words[1..]}{Word.Join([.. row.Name.Skip(1)])}"
-        : Word.Join(row.Name);
-
-    private IEnumerable<AgentSettingWords> Changing()
-    {
-        var parts = AgentAccessPage.Changes.Select(_page.Doing).ToList();
-        var follows = parts[0][0].FollowsUse ? _page.CanUse().Where(row => row.Kinds.Count == 0).Select(row => row.Answer) : [];
-        List<AccessRule> answers = [.. parts.SelectMany(rows => rows).Where(row => !row.FollowsUse).Select(row => row.Answer), .. follows];
-
-        return
-        [
-            Whole("changing", Strings.AddAndChangeItems, answers, _showsChanges, () => _showsChanges = !_showsChanges),
-            .. _showsChanges
-                ? parts.SelectMany(rows => rows.Select(row => Said(row, row == rows[0] ? row.Name : [.. rows[0].Name, new Word(Strings.InValueJoin), .. row.Name]) with { IsPart = true }))
-                : [],
-        ];
-    }
-
-    private AgentSettingWords Whole(string key, string name, List<AccessRule> answers, bool shows, Action turn)
-    {
-        var signs = AnswerSigns.Of(answers);
-        var differ = answers.Distinct().Count() > 1;
-        return new AgentSettingWords(key, [new Word(name)], !differ ? SettingWords.Answer(answers[0]) : signs.IsAsk ? Strings.SomeAsk : Strings.SomeNever)
+        var signs = AnswerSigns.Of(row.Answers);
+        yield return new(row.Key, row.Name, row.Answer is { } only ? SettingWords.Answer(only) : signs.IsAsk ? Strings.SomeAsk : Strings.SomeNever)
         {
             Signs = signs,
-            ShowsParts = shows,
-            Press = () =>
+            Level = level,
+            Inside = inside,
+            Until = _allow.EndWords(row, Now),
+            Choices = [.. Answers(row), .. Ends(row), .. row.Said is null ? [] : (IEnumerable<AgentSettingChoice>)[AgentSettingChoice.Rule, Choice(Strings.Remove, false, _page.Clear(row))]],
+            ShowsParts = row.HasParts ? _open.Contains(row.Key) : null,
+            Turn = !row.HasParts ? null : () =>
             {
-                turn();
+                if (!_open.Remove(row.Key))
+                {
+                    _open.Add(row.Key);
+                }
+
                 Refresh(Agent);
             },
         };
+
+        foreach (var part in row.HasParts && _open.Contains(row.Key) ? _page.Under(row).SelectMany(each => Said(each, level + 1, row.Name)) : [])
+        {
+            yield return part;
+        }
     }
 
-    private AgentSettingWords Said(AccessRow row, IReadOnlyList<Word> name) => new(row.Key, name, row.AnswerWords)
+    private IEnumerable<AgentSettingChoice> Answers(AccessNode row)
     {
-        Signs = row.FollowsUse ? AnswerSigns.None : AnswerSigns.Of([row.Answer]),
-        Except = row.Except,
-        Until = _allow.EndWords(row, Now),
-        Choices = [.. Answers(row), .. Ends(row), .. Removes(row)],
-    };
-
-    private IEnumerable<AgentSettingChoice> Answers(AccessRow row)
-    {
-        if (row.Actions == AccessActions.Make)
-        {
-            yield return Choice(Strings.FollowsTheProject, row.FollowsUse, _page.Remove(row));
-        }
-
         foreach (var answer in new[] { AccessRule.Ask, AccessRule.Allow, AccessRule.Block })
         {
             if (answer == AccessRule.Allow && _allow.WhyNot is { } why)
             {
-                foreach (var line in AllowTerms.Blocked(why, !row.FollowsUse && row.Answer == AccessRule.Allow))
+                foreach (var line in AllowTerms.Blocked(why, row.Answer == AccessRule.Allow))
                 {
                     yield return line;
                 }
@@ -602,20 +436,12 @@ internal sealed partial class AgentPageViewModel : ObservableObject
             }
 
             // A yes given here ends at the lock, or with the one run it is for, until the person says otherwise.
-            var change = _page.Answer(row, answer, answer == AccessRule.Allow ? _allow.FirstEnd : null);
-            yield return Choice(SettingWords.Answer(answer), !row.FollowsUse && row.Answer == answer, change) with { Signs = AnswerSigns.Of([answer]) };
+            var end = answer == AccessRule.Allow ? _allow.FirstEnd : null;
+            yield return Choice(SettingWords.Answer(answer), row.Answer == answer, access => _page.Change(row, answer, end).Write(access)) with { Signs = AnswerSigns.Of([answer]) };
         }
     }
 
-    private IEnumerable<AgentSettingChoice> Ends(AccessRow row) => row is { IsOwn: true, FollowsUse: false, Answer: AccessRule.Allow } && _allow.WhyNot is null
-        ? [AgentSettingChoice.Rule, .. _allow.Ends(Now).Select(end => Choice(end.Words, row.End == end.End, _page.Answer(row, row.Answer, end.End)))]
+    private IEnumerable<AgentSettingChoice> Ends(AccessNode row) => row is { Said: AccessRule.Allow } && _allow.WhyNot is null
+        ? [AgentSettingChoice.Rule, .. _allow.Ends(Now).Select(end => Choice(end.Words, row.End == end.End, access => _page.Change(row, AccessRule.Allow, end.End).Write(access)))]
         : [];
-
-    // Asks takes an answer away where that is what is left without it; where something wider answers otherwise, only Remove does.
-    private IEnumerable<AgentSettingChoice> Removes(AccessRow row) => (IsBesideAll, row) switch
-    {
-        (true, _) => Following(_page.Remove(row)),
-        (_, { IsOwn: true, Answer: AccessRule.Ask }) => [AgentSettingChoice.Rule, Choice(Strings.Remove, false, _page.Remove(row))],
-        _ => [],
-    };
 }

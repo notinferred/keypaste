@@ -23,6 +23,9 @@ public static class SettingWords
     /// <summary>The name of a kind of value a yes must name, as a row is headed.</summary>
     public const string PrivateKeys = "Private keys and passkeys";
 
+    /// <summary>Why reading a value is refused while no value may be read into the conversation.</summary>
+    public const string ReadingOff = "values can't be read into the conversation, unless the person turns on Read values for this agent in keypaste, under Agents";
+
     /// <summary>An answer in words.</summary>
     /// <param name="answer">The answer.</param>
     /// <returns>The words.</returns>
@@ -66,6 +69,7 @@ public static class SettingWords
         { Stages: StageKind.Any } => "every project",
         { Stages: StageKind.None } => "what is in no project",
         { Folder: not null } => "a folder this item is in",
+        { Outside: { } outside } => $"{Outside(outside).ToLowerInvariant()} outside projects",
         { Pattern: not null } => "a group of names this item is in",
         _ => "everything",
     };
@@ -96,12 +100,15 @@ public static class SettingWords
         {
             { Fields: { } fields } => [new Word(Fields(fields))],
             { Item: { } item } => [new Word(ShownName.Of(itemName?.Invoke(item) ?? "an item that is gone"), IsName: true)],
+            { Names: { } names, Stages: StageKind.Production } => [new Word(ShownName.Of(names.Project, ShownName.WholeLength), IsName: true), new Word(", production")],
             { Names: { Stage: { } environment } names } => [new Word(ShownName.Of(names.Project, ShownName.WholeLength), IsName: true), new Word($" {ShownName.Of(environment, ShownName.WholeLength)}")],
             { Names: { } names } => [new Word(ShownName.Of(names.Project, ShownName.WholeLength), IsName: true), new Word(", all environments")],
             { Stages: StageKind.Production } => [new Word("Production keys, all projects")],
             { Stages: StageKind.Development } => [new Word("Development keys, all projects")],
             { Stages: StageKind.Any } => [new Word("All projects")],
             { Stages: StageKind.None } => [new Word("What is in no project")],
+            { Folder: not null, Outside: { } within } => [new Word($"{Outside(within)} in "), new Word(ShownName.Of(place.FolderName ?? "a folder that is gone"), IsName: true)],
+            { Outside: { } outside } => [new Word(Outside(outside))],
             { Folder: not null } => [new Word(ShownName.Of(place.FolderName ?? "a folder that is gone"), IsName: true)],
             { Pattern: { } pattern } => [new Word(ShownName.Of(pattern), IsName: true)],
             _ => [new Word("Everything it can see")],
@@ -124,6 +131,18 @@ public static class SettingWords
         FieldGroup.CardFields => "Card fields",
         FieldGroup.IdentityFields => "Identity fields",
         _ => "Custom fields",
+    };
+
+    /// <summary>A kind of item outside projects.</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>The words.</returns>
+    public static string Outside(OutsideKind kind) => kind switch
+    {
+        OutsideKind.Logins => "Logins",
+        OutsideKind.Notes => "Notes",
+        OutsideKind.Cards => "Cards",
+        OutsideKind.PrivateKeys => PrivateKeys,
+        _ => "Other items",
     };
 
     /// <summary>When a sentence ends, after "Until".</summary>
@@ -152,6 +171,19 @@ public static class SettingWords
             _ => $"{clock} on {local.ToString("d MMM", CultureInfo.InvariantCulture)}",
         };
     }
+
+    /// <summary>When an answer ends, as a row says it.</summary>
+    /// <param name="end">When it ends, or null for when the person removes it.</param>
+    /// <param name="now">The time, whose offset is the person's.</param>
+    /// <param name="runOf">The tool whose run it ends with by itself, or null for one that doesn't.</param>
+    /// <returns>The words.</returns>
+    public static string EndWords(AccessEnd? end, DateTimeOffset now, string? runOf = null) => end switch
+    {
+        null when runOf is null => "until you remove it",
+        null => $"until {Until(end, now, runOf)}",
+        { Time: null } => "until lock",
+        _ => $"until {Until(end, now).Replace(" today", string.Empty, StringComparison.Ordinal)}",
+    };
 
     /// <summary>When a key was last used, as a row says it.</summary>
     /// <param name="used">When it was, or null for never.</param>

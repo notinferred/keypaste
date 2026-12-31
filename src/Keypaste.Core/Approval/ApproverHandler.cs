@@ -77,6 +77,12 @@ public sealed partial class ApproverHandler
         _narrate = narrate;
     }
 
+    /// <summary>Why a request for what the agent can't find is refused, the same whether it is there or not, so a refusal tells it nothing of the vault (THREATS.md T-4).</summary>
+    public const string NothingFound = "nothing this agent can find answers to that";
+
+    // No item has a field of this name, so what is said of it is what is said of a field that isn't there.
+    private const string _noField = "\u0001";
+
     /// <summary>keypaste's own sentence for a release an earlier version made and allowed until the vault locked, which the activity log reads.</summary>
     public const string ApprovedUntilLocked = "a person approved this request and allows this item's field to this agent until the vault locks";
 
@@ -471,16 +477,11 @@ public sealed partial class ApproverHandler
                     : new NamesReply(false, [], Explain(failure), true));
         }
 
-        List<ListedEntry> seen =
-        [
-            .. names
-                .Select(entry => (Entry: entry, Reach: sight.Names.Reach(entry.Name, entry.Tags)))
-                .Where(listed => listed.Reach != ExposureReach.None)
-                .Select(listed => listed.Entry.Within(listed.Reach)),
-        ];
+        // What is outside projects is only ever found by a word or a website, so an older bridge's overview has none of it either.
+        List<ListedEntry> seen = [.. names.Where(AccessIndex.IsInProject).Select(entry => AccessIndex.Shown(entry, sight.Names)).OfType<ListedEntry>()];
 
         // A bridge that serves several vaults asks one whose names aren't all told, rather than say no vault holds what the agent named.
-        return ValueTask.FromResult(new NamesReply(true, seen, sight.WhyNotRecognized, Complete: sight.IsToldNames));
+        return ValueTask.FromResult(new NamesReply(true, seen, sight.WhyNotRecognized, Complete: sight.IsToldNames && !sight.MayFindOutside));
     }
 
     /// <summary>Searches the items its bridge's exposure reaches, linking each only to others it reaches.</summary>
@@ -607,12 +608,13 @@ public sealed partial class ApproverHandler
     /// <remarks>
     /// A name that resolves to nothing and one outside what the agent sees get the same answer:
     /// telling them apart would let an agent enumerate entries in parts of the vault it was
-    /// never allowed to see (THREATS.md T-4). The audit line's reason still records which.
+    /// never allowed to see (THREATS.md T-4).
     /// </remarks>
     private CredentialReply Unresolved(CredentialFailure failure) => failure switch
     {
         CredentialFailure.VaultLocked => Refused(AuditMethod.VaultLocked, "no vault is unlocked"),
         _ when IsStale(failure) => Refused(AuditMethod.VaultChanged, Stale(failure, "a request")),
+        CredentialFailure.NotFound or CredentialFailure.Ambiguous => Refused(AuditMethod.OutOfScope, NothingFound),
         _ => Refused(AuditMethod.OutOfScope, Explain(failure)),
     };
 
@@ -651,6 +653,22 @@ public sealed partial class ApproverHandler
             : $"the item has no value in that field; it has {string.Join(", ", named.Take(_maximumFieldsNamed))}{more}";
     }
 
+    /// <summary>Refuses a field of an item the agent sees that it doesn't see, as one the item doesn't have is refused.</summary>
+    private CredentialReply NoSuchField(AgentAccess sight, EntryName name)
+    {
+        var display = EntryName.Shown(name);
+        var decided = Decide(sight, AskedFor.Read, name, _noField);
+        return decided.Rule == AccessRule.Block && !decided.IsOutOfSight
+            ? Refused(AuditMethod.Blocked, Blocked(decided), display) with { Item = _source.ItemId(name), Typed = decided.Named, Decided = AuditDeciders.Of(decided) }
+            : Lacking(sight, [name], _noField) is { } lacking ? Refused(AuditMethod.InvalidRequest, lacking, display) with { Item = _source.ItemId(name) }
+            : Refused(AuditMethod.OutOfScope, NothingFound);
+    }
+
+    /// <summary>Whether an item the agent sees has a file it may ask for; one it hasn't is refused as one it doesn't see.</summary>
+    private bool IsHeld(AgentAccess sight, EntryName name, string file) =>
+        !Decide(sight, AskedFor.Read, name, RequestSubject.OfAttachment(file)).IsOutOfSight
+        && (_source.ItemId(name) is not { } item || sight.Linked.AttachmentsOf(item).Contains(RequestSubject.OfAttachment(file)));
+
     /// <summary>Decides a request one item answers to, from the re-check of what the agent can see on.</summary>
     /// <remarks>
     /// A field whose whole value is a reference is decided as itself and as its source (<see cref="DecideReference"/>) and its source is read,
@@ -672,12 +690,12 @@ public sealed partial class ApproverHandler
 
         if (reach == ExposureReach.None)
         {
-            return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see");
+            return Refused(AuditMethod.OutOfScope, NothingFound);
         }
 
-        if (!sight.Permits(name, _source.Tags(name), request.Field))
+        if (request.Attachment is { } file ? !IsHeld(sight, name, file) : !sight.Permits(name, _source.Tags(name), request.Field))
         {
-            return Refused(AuditMethod.OutOfScope, _onlyPart);
+            return request.Attachment is not null ? Refused(AuditMethod.OutOfScope, NothingFound) : NoSuchField(sight, name);
         }
 
         // The current code is no field, so a text field called totp that holds a reference never answers for it.
@@ -707,7 +725,7 @@ public sealed partial class ApproverHandler
 
                 if (!Reaches(sight, source))
                 {
-                    return Refused(AuditMethod.OutOfScope, $"the field is a reference to {source.Shown}, which this agent can't reach", EntryName.Shown(name)) with { Item = _source.ItemId(name) };
+                    return Refused(AuditMethod.OutOfScope, NothingFound);
                 }
 
                 var judged = await DecideAsync(request with { Field = source.Field }, sight, source.Item, allowed, cancellationToken, through).ConfigureAwait(false);
@@ -726,6 +744,11 @@ public sealed partial class ApproverHandler
         if (referred is not null)
         {
             display = referred.Display;
+        }
+
+        if (decided.IsOutOfSight)
+        {
+            return Refused(AuditMethod.OutOfScope, NothingFound);
         }
 
         if (decided.Rule == AccessRule.Block)
@@ -838,7 +861,7 @@ public sealed partial class ApproverHandler
                 var never = Decide(sight, AskedFor.Read, seen[0], subject);
                 return Refused(AuditMethod.Blocked, $"every item answering to that name is refused; for the first, {Blocked(never)}") with { Decided = AuditDeciders.Of(never) };
             case 0:
-                return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see");
+                return Refused(AuditMethod.OutOfScope, NothingFound);
             case 1:
                 return await DecideAsync(request, sight, offered[0], allowed, cancellationToken).ConfigureAwait(false);
         }
@@ -1040,7 +1063,9 @@ public sealed partial class ApproverHandler
     /// <summary>Why a request a Block decides was refused.</summary>
     /// <param name="decided">The decision.</param>
     /// <returns>The reason.</returns>
-    public static string Blocked(DecidedRule decided) => decided.Level == RuleLevel.Rule
+    public static string Blocked(DecidedRule decided) => decided.IsOutOfSight ? NothingFound
+        : decided.IsReadingOff ? SettingWords.ReadingOff
+        : decided.Level == RuleLevel.Rule
         ? $"the person {SettingWords.Decided(decided)}"
         : $"{decided.Target.Shown} are never released unless the person allows them by name in the app";
 

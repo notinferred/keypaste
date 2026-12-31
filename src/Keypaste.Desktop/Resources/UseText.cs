@@ -1331,13 +1331,12 @@ internal static class UseText
     /// <summary>One thing a tool would get: <c>Use without asking: Development, until lock</c>.</summary>
     /// <param name="row">What it may do there.</param>
     /// <param name="end">When it ends, or nothing where that says nothing.</param>
-    internal static string Gets(AccessRow row, string end)
+    internal static string Gets(AccessNode row, string end)
     {
-        // A page's first row for reading or a change is headed by what is done, and is about everything.
-        var place = Word.Join(row is { IsGeneral: true, Kinds.Count: 0 } && row.Actions != AccessActions.Use ? SettingWords.Place(row.Place) : row.Name);
-        var way = row.Answer == AccessRule.Allow ? Strings.ValueWithoutAskingForValue : Strings.ValueIfYouAllowItForValue;
-        var words = string.Format(CultureInfo.CurrentCulture, way, row.Actions == AccessActions.Use ? Strings.UseKeys : SettingWords.Action(row.Actions), place);
-        return string.Join(", ", new[] { words, row.Except, end }.Where(part => part.Length > 0));
+        var place = Word.Join(row.Kind is AccessNodeKind.ReadValues or AccessNodeKind.Changes or AccessNodeKind.Change ? SettingWords.Place(row.Place) : row.Name);
+        var way = row.Answers.Contains(AccessRule.Allow) ? Strings.ValueWithoutAskingForValue : Strings.ValueIfYouAllowItForValue;
+        var words = string.Format(CultureInfo.CurrentCulture, way, row.Actions == AccessActions.Use ? Strings.UseKeys : row.Kind == AccessNodeKind.Changes ? Strings.AddAndChangeItems : SettingWords.Action(row.Actions), place);
+        return end.Length > 0 ? $"{words}, {end}" : words;
     }
 
     /// <summary>That a tool reads keys marked not secret.</summary>

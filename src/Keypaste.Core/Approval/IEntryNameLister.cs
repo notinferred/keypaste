@@ -80,14 +80,12 @@ public sealed class VaultEntryNameLister(Func<Vault?> unlockedVault) : IEntryNam
 
             foreach (var entry in entries)
             {
-                var reach = sight.Reach(entry.Name, entry.Tags);
-
-                if (reach == ExposureReach.None)
+                if (AccessIndex.Shown(entry, sight) is not { } shown)
                 {
                     continue;
                 }
 
-                matched.Add(entry.Within(reach));
+                matched.Add(shown);
 
                 if (matched.Count == AccessIndex.MaximumNames)
                 {

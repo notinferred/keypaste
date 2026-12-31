@@ -59,3 +59,41 @@ public enum SwitchState
     /// <summary>On for a part: some projects, or some of the switches under Everything.</summary>
     Partly = 2,
 }
+
+/// <summary>Which types of item each kind outside projects has.</summary>
+public static class OutsideKinds
+{
+    /// <summary>Every kind, in the order it is shown.</summary>
+    public static IReadOnlyList<OutsideKind> All { get; } = Enum.GetValues<OutsideKind>();
+
+    /// <summary>The kind an item outside projects is of, but for its private keys and passkeys.</summary>
+    /// <param name="kind">What the item is for.</param>
+    /// <returns>The kind.</returns>
+    public static OutsideKind Of(ItemKind kind) => kind switch
+    {
+        ItemKind.None or ItemKind.Login or ItemKind.Project => OutsideKind.Logins,
+        ItemKind.SecureNote => OutsideKind.Notes,
+        ItemKind.Card => OutsideKind.Cards,
+        ItemKind.SshKey => OutsideKind.PrivateKeys,
+        _ => OutsideKind.Others,
+    };
+
+    /// <summary>The types of item a kind has now, which a wide yes lists, so a type added later isn't among them.</summary>
+    internal static IEnumerable<ItemKind> TypesOf(OutsideKind kind) => Enum.GetValues<ItemKind>().Where(type => Of(type) == kind);
+
+    /// <summary>Whether a value is a private key or a passkey, which has a switch of its own outside projects.</summary>
+    internal static bool IsPrivateKey(RuledType kind) => kind.Type is FieldType.PrivateKey or FieldType.Passkey;
+
+    /// <summary>The switch for a kind.</summary>
+    internal static ScopeKind SwitchOf(OutsideKind kind) => kind switch
+    {
+        OutsideKind.Logins => ScopeKind.Logins,
+        OutsideKind.Notes => ScopeKind.Notes,
+        OutsideKind.Cards => ScopeKind.Cards,
+        OutsideKind.PrivateKeys => ScopeKind.PrivateKeys,
+        _ => ScopeKind.Others,
+    };
+
+    /// <summary>The kind a switch is for, or null for one that is for none alone.</summary>
+    internal static OutsideKind? OfSwitch(ScopeKind kind) => All.Where(each => SwitchOf(each) == kind).Cast<OutsideKind?>().FirstOrDefault();
+}

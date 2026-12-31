@@ -38,6 +38,9 @@ internal sealed record PlacedSentence(AccessStatement Sentence, PlaceState State
     /// <summary>The place's pattern, read.</summary>
     internal EntryExposure? Pattern { get; init; }
 
+    /// <summary>For a wide yes, each place it was given for, as it is now.</summary>
+    internal IReadOnlyList<PlacedSentence> Keeps { get; init; } = [];
+
     /// <summary>What every ID of its project and stage leads to, the first its own and the rest, for an ask or never, what they became.</summary>
     internal IReadOnlyList<(string Project, string? Stage)> Reaches { get; init; } = [];
 
@@ -49,7 +52,7 @@ internal sealed record PlacedSentence(AccessStatement Sentence, PlaceState State
 
     /// <summary>Whether two sentences are for the same asker, place and kind, both the person's or both defaults.</summary>
     internal bool IsSame(PlacedSentence other) =>
-        Sentence.IsDefault == other.Sentence.IsDefault && Sentence.Who == other.Sentence.Who && Kind == other.Kind && Meant == other.Meant;
+        Sentence.IsDefault == other.Sentence.IsDefault && Sentence.Who == other.Sentence.Who && Kind == other.Kind && Meant == other.Meant && IsElsewhere == other.IsElsewhere;
 
     /// <summary>
     /// Whether another, for the same asker and kind, is about the very project or stage this one's became once restored. That one had no ID
@@ -60,8 +63,10 @@ internal sealed record PlacedSentence(AccessStatement Sentence, PlaceState State
         && later.Reaches is [var now, ..] && (now.Stage is null) == (Place.Stage is null) && Reaches.Skip(1).Contains(now)
         && Place with { Project = null, Stage = null, Names = null } == later.Place with { Project = null, Stage = null, Names = null };
 
-    /// <summary>The place by its IDs, whatever its names were when each sentence was written.</summary>
-    private AccessPlace Meant => Reaches is [var own, ..] ? Place with { Project = own.Project, Stage = own.Stage, Names = null } : Place with { FolderName = null };
+    /// <summary>The place by its IDs, whatever its names were when each sentence was written; this vault, every vault and all that is seen here are one place, everything.</summary>
+    private AccessPlace Meant => Reaches is [var own, ..] ? Place with { Project = own.Project, Stage = own.Stage, Names = null }
+        : !IsElsewhere && State == PlaceState.Found && !Place.IsPartOfAVault ? AccessPlace.Everywhere
+        : Place with { FolderName = null };
 
     /// <summary>Whether it is about the project or stage an item is in there, or is to be.</summary>
     internal bool IsAt(ItemPlace? at) => at is not null
@@ -101,8 +106,12 @@ internal sealed record PlacedSentence(AccessStatement Sentence, PlaceState State
 /// be in, and for each it left unless it is asked for in another it is a member of, as before it left.</para>
 /// <para>What the person wrote beats a default. An agent's own sentence beats one for all agents, except a never for all agents that the
 /// agent's sentence names neither the place of nor one inside it. A more exact sentence beats a wider one, one with an end sets aside the
-/// lasting one it was written over, and of those left the strictest decides. Each action is decided by itself, so one sentence about two
+/// lasting one it was written over, and of those left the strictest decides, also where two places only overlap. An ask for all agents holds
+/// against an agent's own yes that isn't for the same place or one inside it. Each action is decided by itself, so one sentence about two
 /// means what two about one each do.</para>
+/// <para>A wide yes covers only what it was given for (<see cref="ScopeKept"/>) and what is still seen. All agents' reaches nothing outside
+/// projects for an agent with a scope of its own, which takes the place of all agents' whole.</para>
+/// <para>No value is read into a conversation while reading is off, whatever else is said. Terminals have no such switch.</para>
 /// <para>A yes covers a setup key, private key or passkey only by naming that kind, so one about a one-time code never releases its setup
 /// key. A never covers them unnamed. An ask that names none holds back a yes for them, and never lifts a never.</para>
 /// <para>An ask or never on a field follows it through each rename in keypaste, also where another field has its old name since; a yes follows none.</para>
@@ -178,8 +187,9 @@ public sealed class LinkedAccess : IAccessReader
         [.. _access.Concat(_seen).Where(placed => placed.State != PlaceState.Found).Select(placed => new AccessAttention(placed.Sentence.Id, placed.State))];
 
     /// <summary>
-    /// The sentences with one more, in place of the one before for the same asker, action, place and kind, a default for a default. One
-    /// with an end replaces only another with an end: a lasting one is set aside while it holds and decides again after.
+    /// The sentences with one more, in place of the one before for the same asker, action, place and kind, a default for a default. A
+    /// lasting ask or never is set aside while one with an end holds and decides again after; a lasting yes is replaced, so nothing goes
+    /// unasked past the end. A wide yes is given for what its asker can find now.
     /// </summary>
     /// <param name="sentence">The sentence, with an ID for each project or stage it names.</param>
     /// <returns>The sentences to save and read again.</returns>
@@ -187,6 +197,11 @@ public sealed class LinkedAccess : IAccessReader
     public AccessSentences With(AccessSentence sentence)
     {
         ArgumentNullException.ThrowIfNull(sentence);
+
+        if (sentence is { Answer: AccessRule.Allow, Kept: null, Who.Kind: not AskerKind.Terminals } && sentence.Place.IsWide && MayBe.Count == 0)
+        {
+            sentence = sentence with { Kept = SeenChoice.Of(this, sentence.Who).Kept(Vault) };
+        }
 
         var added = Added(sentence);
         List<AccessSentence> kept = [];
@@ -223,7 +238,7 @@ public sealed class LinkedAccess : IAccessReader
     private static InvalidOperationException Open => new("the person hasn't said which vault this is");
 
     private static bool IsReplaced(PlacedSentence held, IReadOnlyList<PlacedSentence> added) =>
-        added.Any(placed => held.IsSame(placed) && (placed.IsLasting || !held.IsLasting));
+        added.Any(placed => held.IsSame(placed) && (placed.IsLasting || !held.IsLasting || (held.Answer == AccessRule.Allow && placed is { Answer: AccessRule.Allow, Sentence: AccessSentence })));
 
     /// <summary>Whether a stage is production (<see cref="AccessSentences.Stages"/>).</summary>
     /// <param name="stage">Any ID the stage has.</param>
@@ -278,7 +293,7 @@ public sealed class LinkedAccess : IAccessReader
 
             foreach (var each in staysOnItems ? held : [])
             {
-                foreach (var item in _map.Items.Where(item => item.Folders.Contains(each.Place.Folder!, StringComparer.Ordinal) && (each.Place.Item is null || string.Equals(each.Place.Item, item.Id, StringComparison.Ordinal))))
+                foreach (var item in _map.Items.Where(item => item.Folders.Contains(each.Place.Folder!, StringComparer.Ordinal) && (each.Place.Item is null || string.Equals(each.Place.Item, item.Id, StringComparison.Ordinal)) && IsOutside(each.Place.Outside, item)))
                 {
                     if (OnItem(placed, each, item) is { } moved && !kept.Exists(other => other.IsLasting && other.Actions == moved.Actions && other.IsSame(moved)))
                     {
@@ -291,13 +306,17 @@ public sealed class LinkedAccess : IAccessReader
         }
     }
 
+    // One about private keys is held to for the whole item, since what is left of it names no field.
+    private bool IsOutside(OutsideKind? kind, MappedItem item) => kind is null
+        || (!StagesOf(item.Id).Any() && (OutsideKinds.Of(item.Kind) == kind || (kind == OutsideKind.PrivateKeys && item.Subjects.Any(subject => OutsideKinds.IsPrivateKey(item.KindOf(subject))))));
+
     /// <summary>
     /// A folder's sentence as one for an item in it, or null where nothing is left of it. A sentence about an item gives way to less, so
     /// an ask goes on only for the actions no never refuses.
     /// </summary>
     private PlacedSentence? OnItem(IReadOnlyList<PlacedSentence> sentences, PlacedSentence held, MappedItem item)
     {
-        var sentence = held.Sentence with { Id = AccessStatement.NewId(), Place = held.Place with { Folder = null, FolderName = null, Item = item.Id } };
+        var sentence = held.Sentence with { Id = AccessStatement.NewId(), Place = held.Place with { Folder = null, FolderName = null, Outside = null, Item = item.Id } };
         List<AccessActions> left = [.. Enum.GetValues<AccessActions>().Where(IsLeft)];
         return left.Count == 0 ? null
             : new PlacedSentence(_map.Said(sentence is AccessSentence access ? access with { Actions = left.Aggregate((one, other) => one | other) } : sentence, Vault), PlaceState.Found);
@@ -404,31 +423,58 @@ public sealed class LinkedAccess : IAccessReader
 
     /// <summary>What a row of a page is about whatever is done there, placed in this vault as a sentence about it would be.</summary>
     internal IReadOnlyList<PlacedSentence> Placed(Who who, AccessPlace place, RuledType? kind) =>
-        _map.Place(_map.Said(new AccessSentence("row", who, AccessRows.Every, place, kind, AccessRule.Ask), Vault), _vault);
+        _map.Place(_map.Said(new AccessSentence("row", who, AgentAccessTree.Every, place, kind, AccessRule.Ask), Vault), _vault);
 
     /// <summary>Whether a request is about what a row is, whatever the asker sees of it.</summary>
     internal bool IsAbout(PlacedSentence row, AccessRequest request) => request.JudgedIn.Any(judged => Covers(row, CaseOf(request, judged), request.Action));
 
-    /// <summary>Whether a row is more exact than another about a request both are about.</summary>
-    internal bool IsInside(PlacedSentence row, PlacedSentence other, AccessRequest request) =>
-        request.JudgedIn.All(judged => IsWithin(row, other, CaseOf(request, judged)) && !IsWithin(other, row, CaseOf(request, judged)));
-
     private static Case CaseOf(AccessRequest request, JudgedItem judged) => new(request, request.Kind, judged, DateTimeOffset.MinValue, IsShown: true);
 
-    /// <summary>When an agent may suggest a setting: by its own sentence, then all agents', then once the person brought it up.</summary>
-    /// <param name="who">The agent.</param>
-    /// <returns>When, and the deciding sentence's ID.</returns>
-    public (SuggestWhen When, string? By) Suggests(Who who)
+    /// <summary>Whether values may be put into a conversation of an asker's: by the setting of its own scope where it has one, or else all agents'; they may not where nothing is said.</summary>
+    /// <param name="who">The agent, or terminals, for which there is no such setting.</param>
+    /// <returns>Whether they may, and the deciding sentence's ID.</returns>
+    public (bool IsOn, string? By) Reads(Who who)
     {
-        var decided = Sentences.Suggestions
-            .Where(sentence => sentence.Who.Includes(who))
-            .OrderBy(sentence => sentence.Who != who)
-            .ThenBy(sentence => sentence.When switch { SuggestWhen.Never => 0, SuggestWhen.BroughtUp => 1, _ => 2 })
-            .ThenBy(sentence => sentence.Id, StringComparer.Ordinal)
-            .FirstOrDefault();
+        ArgumentNullException.ThrowIfNull(who);
 
-        return (decided?.When ?? SuggestWhen.BroughtUp, decided?.Id);
+        if (who.Kind == AskerKind.Terminals)
+        {
+            return (true, null);
+        }
+
+        var said = Sentences.Reading.Where(sentence => sentence.Who == who).ToList();
+        said = said.Count == 0 && !HasOwnSight(who) ? [.. Sentences.Reading.Where(sentence => sentence.Who == Who.AllAgents)] : said;
+        return (said.Count > 0 && said.TrueForAll(sentence => sentence.IsOn), said.OrderBy(sentence => sentence.IsOn).ThenBy(sentence => sentence.Id, StringComparer.Ordinal).FirstOrDefault()?.Id);
     }
+
+    /// <summary>Whether an agent has a scope of its own, which takes the place of all agents' whole.</summary>
+    /// <param name="who">The agent.</param>
+    /// <returns>Whether it does.</returns>
+    public bool HasOwnScope(Who who)
+    {
+        ArgumentNullException.ThrowIfNull(who);
+        return HasOwnSight(who) || (who.Kind == AskerKind.Agent && Sentences.Reading.Any(sentence => sentence.Who == who));
+    }
+
+    /// <summary>Whether what an agent sees is set for it alone, which a scope that only says whether it reads values leaves to all agents'.</summary>
+    internal bool HasOwnSight(Who who) => _seen.Any(placed => IsScopeOf(placed, who));
+
+    /// <summary>The live items with a UUID: one, unless another app copied an item with its UUID.</summary>
+    internal IReadOnlyList<MappedItem> Find(string item) => _map.Find(item);
+
+    /// <summary>The live items a sentence can be about, keypaste's own records apart.</summary>
+    internal IEnumerable<MappedItem> Items => _map.Items.Where(item => item.Name is { } name && !ReservedGroups.IsReserved(name.GroupPath));
+
+    /// <summary>What is said for one asker of the very place and kind a row is about.</summary>
+    internal IReadOnlyList<AccessSentence> SaidOf(Who who, AccessPlace place, RuledType? kind)
+    {
+        var rows = Placed(who, place, kind);
+        return [.. _access.Where(held => !held.Sentence.IsDefault && rows.Any(row => row.IsSame(held))).Select(held => (AccessSentence)held.Sentence)];
+    }
+
+    // A wall the person put up hides what it names and says nothing of the rest.
+    private static bool IsScopeOf(PlacedSentence placed, Who who) =>
+        who.Kind == AskerKind.Agent && placed is { IsElsewhere: false, Sentence: SightSentence { IsDefault: false, Sight: not Sight.Never } } && placed.Sentence.Who == who;
 
     /// <summary>Each item in the stage asked for, or in every stage it is in when none was named or it isn't in that one.</summary>
     /// <param name="items">The items.</param>
@@ -460,14 +506,19 @@ public sealed class LinkedAccess : IAccessReader
         }
     }
 
-    internal AccessDecision Decide(AccessRequest request, DateTimeOffset now) =>
-        Strictest(request.JudgedIn.Select(judged => DecideIn(new Case(request, request.Kind, judged, now))));
+    internal AccessDecision Decide(AccessRequest request, DateTimeOffset now) => request.Action == AccessActions.Read && Reads(request.Who) is { IsOn: false, By: var off }
+        ? new AccessDecision(AccessRule.Block, off) { IsReadingOff = true }
+        : Strictest(request.JudgedIn.Select(judged => DecideIn(new Case(request, request.Kind, judged, now))));
 
     internal (Sight Sight, string? By) Sees(AccessRequest request, DateTimeOffset now)
     {
         var most = request.JudgedIn.Select(judged => SeenIn(new Case(request, request.Kind, judged, now))).OrderBy(seen => DecidedRule.Strictness(seen.Answer)).ThenBy(seen => seen.By, StringComparer.Ordinal).First();
         return (most.Answer switch { AccessRule.Allow => Sight.Shown, AccessRule.Block => Sight.Never, _ => Sight.Unlisted }, most.By);
     }
+
+    /// <summary>Whether a request is refused in every stage it is judged in, which hides what it is about.</summary>
+    internal bool IsRefused(AccessRequest request, DateTimeOffset now) =>
+        request.JudgedIn.All(judged => DecideIn(new Case(request, request.Kind, judged, now)).Answer == AccessRule.Block);
 
     internal static AccessDecision Strictest(IEnumerable<AccessDecision> decisions) =>
         decisions.OrderByDescending(decision => DecidedRule.Strictness(decision.Answer)).ThenBy(decision => decision.By, StringComparer.Ordinal).FirstOrDefault()
@@ -484,13 +535,21 @@ public sealed class LinkedAccess : IAccessReader
         internal MappedItem Item => Judged.Item;
 
         internal ItemPlace? In => Judged.In;
+
+        /// <summary>Whether what is asked for is a private key or a passkey, also where who sees it is asked, which names no kind.</summary>
+        internal bool IsPrivateKey => OutsideKinds.IsPrivateKey(Request.Kind);
+
+        /// <summary>The kind outside projects it is of.</summary>
+        internal OutsideKind Outside => IsPrivateKey ? OutsideKind.PrivateKeys : OutsideKinds.Of(Item.Kind);
     }
 
     private AccessDecision SeenIn(Case asked)
     {
         // None names a kind, and any kind that must be named would hide what is shown.
         asked = asked with { Kind = new RuledType(FieldType.Text) };
-        return UnlessLost(_seen, Weighed(_seen, asked, AccessActions.None) ?? new AccessDecision(AccessRule.Ask, null), asked, AccessActions.None, YesesOn(_seen, asked, AccessActions.None));
+        var who = asked.Request.Who;
+        var scope = HasOwnSight(who) ? [.. _seen.Where(placed => IsScopeOf(placed, who) || placed.Answer == AccessRule.Block)] : _seen;
+        return UnlessLost(scope, Weighed(scope, asked, AccessActions.None) ?? new AccessDecision(AccessRule.Ask, null), asked, AccessActions.None, YesesOn(scope, asked, AccessActions.None));
     }
 
     private AccessDecision DecideIn(Case asked)
@@ -614,7 +673,7 @@ public sealed class LinkedAccess : IAccessReader
 
         if (own.Count > 0)
         {
-            covering = [.. own, .. covering.Where(placed => placed is { Sentence.Who.Kind: AskerKind.AllAgents, Answer: AccessRule.Block } && !own.Exists(mine => IsWithin(mine, placed, asked)))];
+            covering = [.. own, .. covering.Where(placed => placed is { Sentence.Who.Kind: AskerKind.AllAgents, Answer: not AccessRule.Allow } && !own.Exists(mine => IsWithin(mine, placed, asked)))];
         }
 
         return covering.Count == 0
@@ -641,13 +700,30 @@ public sealed class LinkedAccess : IAccessReader
             && (place.Item is null || string.Equals(place.Item, item.Id, StringComparison.Ordinal))
             && (place.Field is null || IsOn(place.Field, field) || (placed.Answer != AccessRule.Allow && item.Former.GetValueOrDefault(field, []).Any(former => IsOn(place.Field, former))))
             && (place.Fields is not { } group || IsIn(group, asked, placed.Answer == AccessRule.Allow))
-            && (place.Folder is null || item.Folders.Contains(place.Folder, StringComparer.Ordinal))
+            && (place.Folder is null || (item.Folders.Contains(place.Folder, StringComparer.Ordinal) && !(asked.IsPrivateKey && placed.Sentence is SightSentence { Sight: Sight.Shown })))
+            && (place.Outside is not { } outside || IsOutside(outside, placed, asked))
+            && (!IsWideYes(placed, asked) || Keeps(placed, asked))
             && (place.Pattern is null || (placed.Pattern is { } pattern && item.Name is { } name && IsReached(pattern.Reach(name, item.Tags), field, isNever)))
             && (place.Stages == StageKind.None ? asked.In is null && (placed.Answer != AccessRule.Allow || (asked.IsShown && asked.Judged.Doubted.Count == 0))
                 : (place.Stages is null && place.Project is null && place.Names is null) || IsWhere(placed, asked.In) || IsByDoubt(placed, asked));
 
         bool IsOn(RequestSubject said, RequestSubject held) => isNever ? held.IsUnderBlockOf(said) : held == said;
     }
+
+    /// <summary>Whether what is asked for is of a kind outside projects: surely for a yes, and also where it may be for an ask or never.</summary>
+    private static bool IsOutside(OutsideKind kind, PlacedSentence placed, Case asked) => kind == asked.Outside
+        && (asked.In is null ? placed is not { Answer: AccessRule.Allow, Sentence: AccessSentence } || asked.Judged.Doubted.Count == 0
+            : placed.Answer != AccessRule.Allow && asked.In.Membership != StageMembership.Member);
+
+    private static bool IsWideYes(PlacedSentence placed, Case asked) =>
+        placed is { Answer: AccessRule.Allow, Sentence: AccessSentence, Place.IsWide: true } && asked.Request.Who.Kind != AskerKind.Terminals;
+
+    /// <summary>Whether a wide yes was given for what is asked for, which the asker still sees.</summary>
+    private bool Keeps(PlacedSentence placed, Case asked) =>
+        asked.IsShown && placed.Sentence is AccessSentence { Kept: { } kept }
+        && (asked.In is not null || placed.Sentence.Who.Kind != AskerKind.AllAgents || !HasOwnScope(asked.Request.Who))
+        && ((asked.In is null && (asked.Outside == OutsideKind.PrivateKeys ? kept.HasPrivateKeys : kept.Kinds.Contains(asked.Item.Kind)))
+            || placed.Keeps.Any(place => Covers(place, asked with { Kind = new RuledType(FieldType.Text) }, AccessActions.None)));
 
     /// <summary>Whether a sentence about a project, stage or kind of stage is about one the item is in; a yes only about one it is surely in, though what an agent sees goes by the tags where no project is named.</summary>
     private bool IsWhere(PlacedSentence placed, ItemPlace? at) =>
@@ -691,7 +767,8 @@ public sealed class LinkedAccess : IAccessReader
 
     /// <summary>
     /// Whether everything one sentence is about lies within the other, both covering the request: an item is inside the project, stage,
-    /// folder and vault it is in now, a project inside its vault, and a field inside its kind.
+    /// folder and vault it is in now, a project inside its vault, and a field inside its kind. A folder can hold items in projects and
+    /// outside them, so it is inside neither.
     /// </summary>
     private bool IsWithin(PlacedSentence inner, PlacedSentence outer, Case asked)
     {
@@ -707,8 +784,7 @@ public sealed class LinkedAccess : IAccessReader
         }
 
         return small.Item is not null
-            || ((wide.Vault is null || small.Vault is not null)
-                && (!wide.InSight || small.InSight || small.IsPartOfAVault || (wide.Vault is null && small.Vault is not null))
+            || ((wide.Outside is null || small.Outside == wide.Outside)
                 && (wide.Project is null || (small.Project is not null && outer.IsAt(asked.In) && inner.IsAt(asked.In) && (wide.Stage is null || small.Stage is not null)))
                 && (wide.Names is null || wide.Project is not null || small == wide)
                 && (wide.Stages is not { } kind || IsOneOf(small, kind, asked.In))
@@ -718,7 +794,7 @@ public sealed class LinkedAccess : IAccessReader
 
     private bool IsOneOf(AccessPlace place, StageKind kind, ItemPlace? at) =>
         kind == StageKind.Any ? place.Project is not null || place.Stages is not null
-        : kind == StageKind.None ? place.Stages == kind || place.Folder is not null || place.Pattern is not null
+        : kind == StageKind.None ? place.Stages == kind || place.Outside is not null
         : place.Stages == kind || (place.Stage is not null && at is not null && IsOf(kind, at));
 
     private static int Depth(string folder, Case asked) =>

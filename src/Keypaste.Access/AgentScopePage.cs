@@ -38,52 +38,138 @@ public sealed record ScopePick(string Id, string? Name, bool IsFolder)
 /// <param name="reader">What decides.</param>
 /// <param name="who">Whose page it is: one agent, or all agents.</param>
 /// <param name="contents">What the vault holds, which the counts are of.</param>
-/// <param name="now">The time.</param>
-public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents contents, DateTimeOffset now)
+public sealed class AgentScopePage(IAccessReader reader, Who who, VaultContents contents)
 {
     /// <summary>Whose page it is.</summary>
     public Who Who => who;
 
     /// <summary>Whether a change can be written: until the person says which vault this is, nothing is.</summary>
-    public bool CanChange => throw Pending;
+    public bool CanChange => reader.Current.MayBe.Count == 0;
 
     /// <summary>Whether the agent has a scope of its own. All agents always do.</summary>
-    public bool IsOwn => throw Pending;
+    public bool IsOwn => who.Kind != AskerKind.Agent || reader.Current.HasOwnScope(who);
 
     /// <summary>Every switch, in the order it is shown, <see cref="ScopeKind.ReadValues"/> last.</summary>
-    public IReadOnlyList<ScopeSwitch> Switches => throw Pending;
+    public IReadOnlyList<ScopeSwitch> Switches
+    {
+        get
+        {
+            var seen = Seen(reader.Current);
+            var projects = Projects;
+            var chosen = projects.Count(project => project.IsOn);
+            List<ScopeSwitch> each =
+            [
+                new(ScopeKind.Projects, seen.AllProjects ? SwitchState.On : chosen == 0 ? SwitchState.Off : SwitchState.Partly, chosen, projects.Count) { IsForLater = seen.AllProjects },
+                .. OutsideKinds.All.Select(kind => Switch(kind, seen.Outside.Contains(kind))),
+            ];
+            var isAll = seen.Kind == SeenKind.All;
+            var on = each.Count(row => row.State != SwitchState.Off);
+            return
+            [
+                new(ScopeKind.Everything, isAll ? SwitchState.On : on == 0 ? SwitchState.Off : SwitchState.Partly, isAll ? each.Count : on, each.Count) { IsForLater = isAll },
+                .. each,
+                reader.Current.Reads(who).IsOn ? new(ScopeKind.ReadValues, SwitchState.On, 1, 1) : new(ScopeKind.ReadValues, SwitchState.Off, 0, 1),
+            ];
+        }
+    }
 
     /// <summary>The vault's projects, by name.</summary>
-    public IReadOnlyList<ScopeProject> Projects => throw Pending;
+    public IReadOnlyList<ScopeProject> Projects
+    {
+        get
+        {
+            var seen = Seen(reader.Current);
+            return [.. contents.Places.DistinctBy(place => place.ProjectId, StringComparer.Ordinal).Select(place => new ScopeProject(place.ProjectId, place.Project, seen.AllProjects || seen.Projects.Contains(place.ProjectId)))];
+        }
+    }
 
     /// <summary>The folders and items the person picked, the folders first, by name.</summary>
-    public IReadOnlyList<ScopePick> Picks => throw Pending;
+    public IReadOnlyList<ScopePick> Picks
+    {
+        get
+        {
+            var seen = Seen(reader.Current);
+            return
+            [
+                .. seen.Folders.Select(folder => new ScopePick(folder, contents.Folders.FirstOrDefault(held => string.Equals(held.Id, folder, StringComparison.OrdinalIgnoreCase))?.Name, IsFolder: true)).OrderBy(pick => pick.Name, StringComparer.CurrentCultureIgnoreCase),
+                .. seen.Items.Select(item => new ScopePick(item, contents.Items.FirstOrDefault(held => string.Equals(held.Id, item, StringComparison.OrdinalIgnoreCase))?.Name.Title, IsFolder: false)).OrderBy(pick => pick.Name, StringComparer.CurrentCultureIgnoreCase),
+            ];
+        }
+    }
 
     /// <summary>The sentences once a switch is on or off. What was turned off asks again once it is turned on.</summary>
     /// <param name="kind">The switch. Turning <see cref="ScopeKind.Everything"/> off leaves only what the person picked.</param>
     /// <param name="isOn">Whether it is on.</param>
     /// <returns>The change.</returns>
-    public Func<LinkedAccess, AccessSentences> Turn(ScopeKind kind, bool isOn) => throw Pending;
+    public Func<LinkedAccess, AccessSentences> Turn(ScopeKind kind, bool isOn) => kind switch
+    {
+        ScopeKind.ReadValues => access => Kept(access, Seen(access), isOn),
+        ScopeKind.Everything => Changed(seen => isOn ? seen with { Kind = SeenKind.All, AllProjects = true, Projects = _none, Outside = OutsideKinds.All.ToHashSet() }
+            : seen with { Kind = SeenKind.Picked, AllProjects = false, Projects = _none, Outside = new HashSet<OutsideKind>() }),
+        ScopeKind.Projects => Choose(isOn ? null : []),
+        _ => Changed(seen => isOn == seen.Outside.Contains(OutsideKinds.OfSwitch(kind)!.Value) ? seen
+            : seen with { Kind = SeenKind.Picked, Outside = isOn ? seen.Outside.Append(OutsideKinds.OfSwitch(kind)!.Value).ToHashSet() : seen.Outside.Where(held => held != OutsideKinds.OfSwitch(kind)).ToHashSet() }),
+    };
 
     /// <summary>The sentences once it can find what is in some projects, or in all of them.</summary>
     /// <param name="projects">The IDs of those chosen, or null for all, those added later included.</param>
     /// <returns>The change.</returns>
-    public Func<LinkedAccess, AccessSentences> Choose(IReadOnlyCollection<string>? projects) => throw Pending;
+    public Func<LinkedAccess, AccessSentences> Choose(IReadOnlyCollection<string>? projects) => Changed(seen => projects is null
+        ? seen.AllProjects ? seen : seen with { Kind = SeenKind.Picked, AllProjects = true, Projects = _none }
+        : seen with { Kind = SeenKind.Picked, AllProjects = false, Projects = projects.ToHashSet(StringComparer.OrdinalIgnoreCase) });
 
     /// <summary>The sentences once it can find a folder or an item the person picked.</summary>
     /// <param name="folders">The UUIDs of folders, as hex.</param>
     /// <param name="items">The UUIDs of items, as hex.</param>
     /// <returns>The change.</returns>
-    public Func<LinkedAccess, AccessSentences> Pick(IReadOnlyCollection<string> folders, IReadOnlyCollection<string> items) => throw Pending;
+    public Func<LinkedAccess, AccessSentences> Pick(IReadOnlyCollection<string> folders, IReadOnlyCollection<string> items) => Changed(seen => Picked(seen) with
+    {
+        Folders = seen.Folders.Concat(folders).ToHashSet(StringComparer.OrdinalIgnoreCase),
+        Items = seen.Items.Concat(items).ToHashSet(StringComparer.OrdinalIgnoreCase),
+    });
 
     /// <summary>The sentences once a picked folder or item is picked no more.</summary>
     /// <param name="pick">The folder or item.</param>
     /// <returns>The change.</returns>
-    public Func<LinkedAccess, AccessSentences> Remove(ScopePick pick) => throw Pending;
+    public Func<LinkedAccess, AccessSentences> Remove(ScopePick pick)
+    {
+        ArgumentNullException.ThrowIfNull(pick);
+        return Changed(seen => Picked(seen) with { Folders = pick.IsFolder ? Without(seen.Folders) : seen.Folders, Items = pick.IsFolder ? seen.Items : Without(seen.Items) });
 
-    /// <summary>The sentences once the agent has no scope of its own and finds what all agents do.</summary>
+        IReadOnlySet<string> Without(IReadOnlySet<string> held) => held.Where(id => !string.Equals(id, pick.Id, StringComparison.OrdinalIgnoreCase)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The sentences once the agent has no scope of its own and finds what all agents do. What went unasked for it alone and all agents don't find asks from then on.</summary>
     /// <returns>The change.</returns>
-    public Func<LinkedAccess, AccessSentences> FollowAll() => throw Pending;
+    public Func<LinkedAccess, AccessSentences> FollowAll() => access => access.MayBe.Count > 0 || !access.HasOwnScope(who) ? access.Sentences
+        : SeenChoice.Narrowing(reader.Read(SeenChoice.Without(access, who) with { Reading = [.. access.Sentences.Reading.Where(sentence => sentence.Who != who)] }), who);
 
-    private NotImplementedException Pending => new(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{reader.Current.Vault} {contents.Items.Count} {now:O}"));
+    private static readonly IReadOnlySet<string> _none = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    private SeenChoice Seen(LinkedAccess access) => SeenChoice.Of(access, who);
+
+    // Everything stays everything, with what was picked beside it.
+    private static SeenChoice Picked(SeenChoice seen) => seen.Kind == SeenKind.All ? seen : seen with { Kind = SeenKind.Picked };
+
+    private Func<LinkedAccess, AccessSentences> Changed(Func<SeenChoice, SeenChoice> change) => access => Kept(access, change(Seen(access)), access.Reads(who).IsOn);
+
+    // An agent's own scope says all of it, so nothing it finds or reads later comes from all agents'.
+    private AccessSentences Kept(LinkedAccess access, SeenChoice seen, bool isReading)
+    {
+        if (access.MayBe.Count > 0)
+        {
+            return access.Sentences;
+        }
+
+        var kept = seen.Keep(access, who, reader.Places, reader.Read);
+        return kept with { Reading = [.. kept.Reading.Where(sentence => sentence.Who != who), .. who == Who.AllAgents && !isReading ? [] : new[] { new ReadingSentence(AccessStatement.NewId(), who, isReading) }] };
+    }
+
+    // How many items a kind has, and how many of them it lets the agent find.
+    private ScopeSwitch Switch(OutsideKind kind, bool isOn)
+    {
+        var count = reader.Current.Items.Count(item => !item.Tags.Select(ProjectTag.Read).Any(tag => tag.Kind == ProjectTagKind.Member)
+            && (OutsideKinds.Of(item.Kind) == kind || (kind == OutsideKind.PrivateKeys && item.Subjects.Any(subject => OutsideKinds.IsPrivateKey(item.KindOf(subject))))));
+        return new(OutsideKinds.SwitchOf(kind), isOn ? SwitchState.On : SwitchState.Off, isOn ? count : 0, count);
+    }
 }

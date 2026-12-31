@@ -19,6 +19,14 @@ internal sealed record MappedItem(string Id, EntryName? Name, IReadOnlyList<stri
     /// <summary>Its custom fields and attachments.</summary>
     internal IReadOnlyList<RequestSubject> Subjects { get; init; } = [];
 
+    /// <summary>The type that decides each of its custom fields; one it doesn't have counts as a secret.</summary>
+    internal IReadOnlyDictionary<RequestSubject, FieldType> Types { get; init; } = new Dictionary<RequestSubject, FieldType>();
+
+    /// <summary>The kind of value something in it is, as a request for it is judged.</summary>
+    internal RuledType KindOf(RequestSubject subject) => new(subject.IsAttachment ? FieldType.File
+        : Types.TryGetValue(subject, out var held) ? held
+        : FieldTypes.OfRequest(subject.Name, Kind, null, isProtected: true));
+
     /// <summary>The names each custom field had, for those renamed in keypaste.</summary>
     internal IReadOnlyDictionary<RequestSubject, IReadOnlyList<RequestSubject>> Former { get; init; } = new Dictionary<RequestSubject, IReadOnlyList<RequestSubject>>();
 
@@ -153,7 +161,7 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
         List<KnownVault> mayBe = known is not null ? [] : [.. sentences.Vaults.Where(each => string.Equals(each.Key, here.Key, StringComparison.Ordinal) || string.Equals(each.Root, here.Root, StringComparison.Ordinal))];
         var met = known is null && mayBe.Count == 0 ? here : null;
         VaultInUse vault = new((known ?? met)?.Id, mayBe, sentences.Vaults.Select(each => each.Id).ToHashSet(StringComparer.Ordinal));
-        List<PlacedSentence> access = [.. sentences.Access.SelectMany(sentence => Place(sentence, vault))];
+        List<PlacedSentence> access = [.. sentences.Access.SelectMany(sentence => Place(sentence, vault)).Select(placed => mayBe.Count == 0 ? Keeping(placed, vault) : placed)];
         List<PlacedSentence> seen = [.. sentences.Seen.SelectMany(sentence => Place(sentence, vault))];
 
         var production = Production(sentences.Stages);
@@ -278,6 +286,19 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
             : place.Names is not null ? ByName(sentence, isYes)
             : [new PlacedSentence(sentence, StateOf(place, isYes))];
         return [.. placed.Select(each => each with { Pattern = pattern })];
+    }
+
+    /// <summary>A wide yes with what it was given for as it is in this vault now: a project carried over by its name goes by its ID from here on, and one that was deleted is no longer covered, also once restored.</summary>
+    private PlacedSentence Keeping(PlacedSentence placed, VaultInUse vault)
+    {
+        if (placed is not { IsElsewhere: false, Sentence: AccessSentence { Answer: AccessRule.Allow, Kept: { } kept } yes })
+        {
+            return placed;
+        }
+
+        List<PlacedSentence> keeps = [.. kept.Places.SelectMany(place => Place(new SightSentence(yes.Id, yes.Who, place, Sight.Shown), vault)).Where(each => !each.Sentence.HasEnded)];
+        List<AccessPlace> places = [.. keeps.Select(each => each.Place)];
+        return placed with { Keeps = keeps, Sentence = places.SequenceEqual(kept.Places) ? yes : yes with { Kept = kept with { Places = places } } };
     }
 
     /// <summary>What became of a place that names no project. A folder that is gone says nothing of what was in it, so its ask or never can't be placed.</summary>

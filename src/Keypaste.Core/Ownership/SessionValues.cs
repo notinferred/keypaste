@@ -55,8 +55,6 @@ public sealed partial class SessionValues
     /// <summary>The most variables one run asks the person to pick an item for; more are refused, so one command cannot queue questions without end.</summary>
     public const int MaximumAskedPerRequest = 3;
 
-    private const string _unseen = "the variable is outside what this agent can see through this bridge";
-
     private readonly ApprovalGate _gate;
     private readonly Func<SessionLifetime, Func<Vault, bool>, AgentSave> _write;
     private readonly Action<string>? _narrate;
@@ -106,7 +104,7 @@ public sealed partial class SessionValues
         {
             return Sees(holder.Entry, holder.Field)
                 ? survey with { Holder = holder.Entry, HolderField = holder.Field }
-                : ValueSurvey.Refused(AuditMethod.OutOfScope, _unseen);
+                : ValueSurvey.Refused(AuditMethod.OutOfScope, Approval.ApproverHandler.NothingFound);
         }
 
         ProjectTag.TryFor(project, stage, out var tag, out _);
@@ -114,7 +112,7 @@ public sealed partial class SessionValues
 
         if (!sight.Permits(home, vault.Tags(home) ?? [tag], variable))
         {
-            return ValueSurvey.Refused(AuditMethod.OutOfScope, _unseen);
+            return ValueSurvey.Refused(AuditMethod.OutOfScope, Approval.ApproverHandler.NothingFound);
         }
 
         // Offered, never assumed, never for a protected stage and never from one, whose value must not leak down; dev first, as the
@@ -156,7 +154,7 @@ public sealed partial class SessionValues
 
         if (!sight.Permits(name, entry is null ? [] : vault.Tags(name) ?? [], field))
         {
-            return ValueSurvey.Refused(AuditMethod.OutOfScope, "the place is outside what this agent can see through this bridge");
+            return ValueSurvey.Refused(AuditMethod.OutOfScope, Approval.ApproverHandler.NothingFound);
         }
 
         if (entry is null && SaveRequestRules.NameRefusal(name) is { } named)

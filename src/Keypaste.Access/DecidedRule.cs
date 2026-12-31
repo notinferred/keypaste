@@ -20,6 +20,12 @@ public readonly record struct DecidedRule(AccessRule Rule, RuleLevel Level, Rule
     /// <summary>The sentence that decided it, a default's included, or null when none did.</summary>
     public AccessStatement? Said { get; init; }
 
+    /// <summary>Whether the agent can't find what it asks for, which it is told as if nothing were there.</summary>
+    public bool IsOutOfSight { get; init; }
+
+    /// <summary>Whether it is refused since values may not be read into the conversation.</summary>
+    public bool IsReadingOff { get; init; }
+
     /// <summary>What within the item was asked for, which tells a sentence about it from one about what it was called before.</summary>
     internal RequestSubject? Asked { get; init; }
 

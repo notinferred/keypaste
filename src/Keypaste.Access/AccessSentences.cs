@@ -6,14 +6,14 @@ namespace Keypaste.Access;
 /// </summary>
 /// <param name="Access">What they may do.</param>
 /// <param name="Seen">What they can see.</param>
-/// <param name="Suggestions">When agents may suggest a setting.</param>
-public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IReadOnlyList<SightSentence> Seen, IReadOnlyList<SuggestSentence> Suggestions)
+/// <param name="Reading">Whether agents may have values put into the conversation, which they may not where nothing is said.</param>
+public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IReadOnlyList<SightSentence> Seen, IReadOnlyList<ReadingSentence> Reading)
 {
     private const AccessActions _asked =
         AccessActions.Read | AccessActions.Use | AccessActions.Save | AccessActions.Edit | AccessActions.Replace | AccessActions.DeleteForever;
 
     /// <summary>
-    /// What holds before the person writes anything: every project is seen, every action asks, and the value of a private key, a passkey or
+    /// What holds before the person writes anything: every project is seen, no value is read into a conversation, every other action asks, and the value of a private key, a passkey or
     /// a setup key itself is not read. Making a secret has no default of its own, since it follows using that stage's keys.
     /// </summary>
     public static AccessSentences Defaults { get; } = new([.. DefaultsFor(Who.AllAgents, "default"), .. DefaultsFor(Who.Terminals, "default-terminals")], [DefaultSight(Who.AllAgents, "default"), DefaultSight(Who.Terminals, "default-terminals")], []);
@@ -31,7 +31,7 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
     public IReadOnlyList<KnownVault> Vaults { get; init; } = [];
 
     /// <summary>How many sentences there are, which the file they are kept in bounds.</summary>
-    internal int Count => Access.Count + Seen.Count + Suggestions.Count + Together.Count;
+    internal int Count => Access.Count + Seen.Count + Reading.Count + Together.Count;
 
     /// <summary>How many values an agent may ask for in one request: by its own sentence, then all agents', then <see cref="SetRequestRules.DefaultFields"/>; of two for one, the lower.</summary>
     /// <param name="who">The agent.</param>
@@ -60,7 +60,7 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
     {
         Access = [.. Defaults.Access, .. CombiningRefusals(several.SelectMany(each => each.Access).Where(sentence => sentence is { IsDefault: false, Answer: AccessRule.Block }))],
         Seen = [.. Defaults.Seen, .. several.SelectMany(each => each.Seen).Where(sentence => sentence is { IsDefault: false, Sight: not Sight.Shown }).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
-        Suggestions = [.. several.SelectMany(each => each.Suggestions).Where(sentence => sentence.When == SuggestWhen.Never).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
+        Reading = [.. several.SelectMany(each => each.Reading).Where(sentence => !sentence.IsOn).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
         Together = [.. several.SelectMany(each => each.Together).Where(sentence => sentence.Most < SetRequestRules.DefaultFields).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
         Stages = [.. several.SelectMany(each => each.Stages).GroupBy(stage => stage.Id, StringComparer.Ordinal).Select(same => new KnownStage(same.Key, same.Any(stage => stage.IsProduction)))],
         Vaults = [.. several.SelectMany(each => each.Vaults).DistinctBy(known => known.Id, StringComparer.Ordinal)],
@@ -72,7 +72,7 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
     {
         Access = [.. CombiningRefusals(Access.Concat(others.Access))],
         Seen = [.. Seen.Concat(others.Seen).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
-        Suggestions = [.. Suggestions.Concat(others.Suggestions).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
+        Reading = [.. Reading.Concat(others.Reading).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
         Together = [.. Together.Concat(others.Together).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
         Stages = [.. Stages.Concat(others.Stages).DistinctBy(stage => stage.Id, StringComparer.Ordinal)],
         Vaults = [.. Vaults.Concat(others.Vaults).DistinctBy(known => known.Id, StringComparer.Ordinal)],

@@ -5,8 +5,8 @@ namespace Keypaste.Core.Agents;
 
 /// <summary>
 /// The sentences' sections of a vault's rules file: each <c>[[vault]]</c> they were read in, each <c>[[stage]]</c> that is or was production,
-/// what agents may do (<c>[[access]]</c>), see (<c>[[sight]]</c>), suggest (<c>[[suggest]]</c>) and ask for in one request (<c>[[together]]</c>), the rest of a never's item
-/// (<c>[[others]]</c>), and the defaults the person replaced (<c>[[without]]</c>). The defaults themselves aren't written, since they are
+/// what agents may do (<c>[[access]]</c>), see (<c>[[sight]]</c>), read (<c>[[reading]]</c>) and ask for in one request (<c>[[together]]</c>), the rest of a never's item
+/// (<c>[[others]]</c>), what a wide yes was given for (<c>[[kept]]</c>), and the defaults the person replaced (<c>[[without]]</c>). The defaults themselves aren't written, since they are
 /// keypaste's, nor is a vault's path, which is read back empty.
 /// </summary>
 /// <remarks>
@@ -26,6 +26,8 @@ internal sealed class AccessSentenceSections
     private const string _access = "access";
     private const string _sight = "sight";
     private const string _suggest = "suggest";
+    private const string _reading = "reading";
+    private const string _kept = "kept";
     private const string _together = "together";
     private const string _others = "others";
     private const string _without = "without";
@@ -47,7 +49,8 @@ internal sealed class AccessSentenceSections
 
     private static readonly (AccessRule Value, string Word)[] _answers = [(AccessRule.Ask, "ask"), (AccessRule.Allow, "allow"), (AccessRule.Block, "block")];
     private static readonly (Sight Value, string Word)[] _sights = [(Sight.Unlisted, "unlisted"), (Sight.Shown, "shown"), (Sight.Never, "never")];
-    private static readonly (SuggestWhen Value, string Word)[] _whens = [(SuggestWhen.BroughtUp, "brought-up"), (SuggestWhen.Anytime, "anytime"), (SuggestWhen.Never, "never")];
+    private static readonly string[] _whens = ["brought-up", "anytime", "never"];
+    private static readonly (OutsideKind Value, string Word)[] _outside = [(OutsideKind.Logins, "logins"), (OutsideKind.Notes, "notes"), (OutsideKind.Cards, "cards"), (OutsideKind.Others, "others"), (OutsideKind.PrivateKeys, "private-keys")];
     private static readonly (StageKind Value, string Word)[] _stageKinds = [(StageKind.Any, "any"), (StageKind.Development, "development"), (StageKind.Production, "production"), (StageKind.None, "none")];
 
     private static readonly (FieldGroup Value, string Word)[] _groups =
@@ -59,17 +62,32 @@ internal sealed class AccessSentenceSections
     private readonly List<KnownStage> _stages = [];
     private readonly List<AccessSentence> _said = [];
     private readonly List<SightSentence> _seen = [];
-    private readonly List<SuggestSentence> _suggestions = [];
+    private readonly List<EarlierSuggestion> _suggestions = [];
+    private readonly List<ReadingSentence> _readings = [];
+    private readonly Dictionary<string, ScopeKept> _keeps = new(StringComparer.Ordinal);
     private readonly List<TogetherSentence> _togethers = [];
     private readonly HashSet<string> _replaced = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<RequestSubject>> _otherFields = new(StringComparer.Ordinal);
 
-    /// <summary>Whether a section of the file is one of these.</summary>
-    internal static bool Has(string section) => section is _vault or _stage or _access or _sight or _suggest or _together or _others or _without;
+    /// <summary>When an agent could suggest a setting, as a file of <see cref="Upgrades.AgentRulesUpgrade.SecondFormat"/> could say and nothing followed; its seal covers it.</summary>
+    /// <param name="Id">Its ID.</param>
+    /// <param name="Who">Who it was for.</param>
+    /// <param name="When">The word for when.</param>
+    internal sealed record EarlierSuggestion(string Id, Who Who, string When);
+
+    /// <summary>What the file said of suggesting.</summary>
+    internal IReadOnlyList<EarlierSuggestion> Suggestions => _suggestions;
+
+    /// <summary>Whether a section of a file in a form is one of these.</summary>
+    internal static bool Has(string section, int format) => section is _vault or _stage or _access or _sight or _together or _others or _without
+        || (format == AgentRulesFile.CurrentFormat ? section is _reading or _kept : section is _suggest);
 
     /// <summary>Writes the sentences' sections, none for the defaults alone.</summary>
     /// <exception cref="ArgumentException">A name is longer than a line may be.</exception>
-    internal static void Write(TomlWriter writer, AccessSentences sentences)
+    /// <param name="writer">Where they go.</param>
+    /// <param name="sentences">The sentences.</param>
+    /// <param name="suggestions">What an earlier file said of suggesting, for the text its seal covers.</param>
+    internal static void Write(TomlWriter writer, AccessSentences sentences, IReadOnlyList<EarlierSuggestion> suggestions)
     {
         foreach (var known in sentences.Vaults)
         {
@@ -108,6 +126,16 @@ internal sealed class AccessSentenceSections
             }
 
             Statement(writer, said);
+
+            if (said.Kept is { } kept)
+            {
+                Open(writer, _kept, said.Id).Strings("kinds", [.. kept.Kinds.Select(ItemKinds.Name), .. kept.HasPrivateKeys ? [Word(_outside, OutsideKind.PrivateKeys)] : (IEnumerable<string>)[]]);
+
+                foreach (var place in kept.Places)
+                {
+                    PlaceOf(Open(writer, _kept, said.Id), place);
+                }
+            }
         }
 
         foreach (var seen in sentences.Seen.Where(seen => !defaults.Seen.Contains(seen)))
@@ -115,9 +143,14 @@ internal sealed class AccessSentenceSections
             Statement(Who(Open(writer, _sight, seen.Id), seen.Who).Text("sight", Word(_sights, seen.Sight)), seen);
         }
 
-        foreach (var suggest in sentences.Suggestions)
+        foreach (var suggest in suggestions)
         {
-            Who(Open(writer, _suggest, suggest.Id), suggest.Who).Text("when", Word(_whens, suggest.When));
+            Who(Open(writer, _suggest, suggest.Id), suggest.Who).Text("when", suggest.When);
+        }
+
+        foreach (var reading in sentences.Reading)
+        {
+            Who(Open(writer, _reading, reading.Id), reading.Who).Text("on", reading.IsOn ? _yes : "no");
         }
 
         foreach (var together in sentences.Together)
@@ -167,8 +200,25 @@ internal sealed class AccessSentenceSections
                 _togethers.Add(new TogetherSentence(id, Asker(section), section.Number(_most, 1, SetRequestRules.MaximumFields)));
                 section.Refuse(_togethers[^1].Who == Access.Who.Terminals);
                 break;
+            case _reading:
+                _readings.Add(new ReadingSentence(id, Asker(section), section.OneOf("on", [(true, _yes), (false, "no")]) ?? section.Wrong<bool>()));
+                section.Refuse(_readings[^1].Who == Access.Who.Terminals);
+                break;
+            case _kept when section.Has("kinds"):
+                var words = section.List("kinds");
+                var privateKeys = Word(_outside, OutsideKind.PrivateKeys);
+                section.Refuse(_keeps.ContainsKey(id) || words.Any(word => word != privateKeys && !ItemKinds.TryParse(word, out _)));
+                _keeps[id] = new ScopeKept([], [.. words.Where(word => word != privateKeys).Select(word => ItemKinds.TryParse(word, out var type) ? type : default)], words.Contains(privateKeys, StringComparer.Ordinal));
+                break;
+            case _kept:
+                section.Refuse(!_keeps.TryGetValue(id, out var held));
+                var place = Place(section);
+                section.Refuse(place is { InSight: true } or { IsPartOfAVault: false });
+                _keeps[id] = new ScopeKept([.. held?.Places ?? [], place], held?.Kinds ?? [], held?.HasPrivateKeys == true);
+                break;
             default:
-                _suggestions.Add(new SuggestSentence(id, Asker(section), section.OneOf("when", _whens) ?? section.Wrong<SuggestWhen>()));
+                _suggestions.Add(new EarlierSuggestion(id, Asker(section), section.Needed("when")));
+                section.Refuse(!_whens.Contains(_suggestions[^1].When, StringComparer.Ordinal));
                 break;
         }
 
@@ -179,17 +229,18 @@ internal sealed class AccessSentenceSections
     internal AccessSentences? Read()
     {
         var defaults = AccessSentences.Defaults;
-        List<AccessSentence> access = [.. defaults.Access.Where(sentence => !_replaced.Contains(sentence.Id)), .. _said.Select(With)];
+        List<AccessSentence> access = [.. defaults.Access.Where(sentence => !_replaced.Contains(sentence.Id)), .. _said.Select(With).Select(sentence => _keeps.TryGetValue(sentence.Id, out var kept) ? sentence with { Kept = kept } : sentence)];
         List<SightSentence> seen = [.. defaults.Seen.Where(sentence => !_replaced.Contains(sentence.Id)), .. _seen.Select(With)];
-        List<string> ids = [.. access.Select(sentence => sentence.Id), .. seen.Select(sentence => sentence.Id), .. _suggestions.Select(sentence => sentence.Id), .. _togethers.Select(sentence => sentence.Id)];
+        List<string> ids = [.. access.Select(sentence => sentence.Id), .. seen.Select(sentence => sentence.Id), .. _suggestions.Select(sentence => sentence.Id), .. _readings.Select(sentence => sentence.Id), .. _togethers.Select(sentence => sentence.Id)];
 
-        return _said.Count + _seen.Count + _suggestions.Count + _togethers.Count > Maximum
+        return _said.Count + _seen.Count + _suggestions.Count + _readings.Count + _togethers.Count > Maximum
             || ids.Distinct(StringComparer.Ordinal).Count() != ids.Count
             || _vaults.DistinctBy(known => known.Id, StringComparer.Ordinal).Count() != _vaults.Count
             || _otherFields.Keys.Except(_said.Select(sentence => sentence.Id).Concat(_seen.Select(sentence => sentence.Id)), StringComparer.Ordinal).Any()
+            || _keeps.Keys.Except(_said.Where(sentence => sentence is { Answer: AccessRule.Allow, Place.IsWide: true }).Select(sentence => sentence.Id), StringComparer.Ordinal).Any()
             || _replaced.Except(defaults.Access.Select(sentence => sentence.Id).Concat(defaults.Seen.Select(sentence => sentence.Id)), StringComparer.Ordinal).Any()
             ? null
-            : new AccessSentences(access, seen, _suggestions) { Together = _togethers, Vaults = _vaults, Stages = _stages };
+            : new AccessSentences(access, seen, _readings) { Together = _togethers, Vaults = _vaults, Stages = _stages };
 
         T With<T>(T sentence)
             where T : AccessStatement => _otherFields.TryGetValue(sentence.Id, out var others) ? sentence with { OtherFields = others } : sentence;
@@ -221,35 +272,13 @@ internal sealed class AccessSentenceSections
     /// <summary>The place, when it ends and what else a statement holds.</summary>
     private static void Statement(TomlWriter writer, AccessStatement statement)
     {
-        var place = statement.Place;
-        (string Key, string? Text)[] parts =
+        PlaceOf(writer, statement.Place);
+        Texts(writer,
         [
-            ("vault", place.Vault),
-            ("in_sight", place.InSight ? _yes : null),
-            ("project", place.Project),
-            ("stage", place.Stage),
-            ("project_name", place.Names?.Project),
-            ("stage_name", place.Names?.Stage),
-            ("expected", place.Names?.IsExpected == true ? _yes : null),
-            ("stages", place.Stages is { } stages ? Word(_stageKinds, stages) : null),
-            ("folder", place.Folder),
-            ("folder_name", place.FolderName),
-            ("item", place.Item),
-            ("field", place.Field?.Key),
-            ("fields", place.Fields is { } group ? Word(_groups, group) : null),
-            ("pattern", place.Pattern),
             ("default", statement.IsDefault ? _yes : null),
             ("ends", statement.End is not { } end ? null : end.Time is { } time ? time.UtcDateTime.ToString("O", CultureInfo.InvariantCulture) : _atLock),
             ("ended", statement.HasEnded ? _yes : null),
-        ];
-
-        foreach (var (key, text) in parts)
-        {
-            if (text is not null)
-            {
-                writer.Text(key, Escaped(text));
-            }
-        }
+        ]);
 
         for (var at = 0; at < statement.OtherFields.Count;)
         {
@@ -273,6 +302,36 @@ internal sealed class AccessSentenceSections
         }
     }
 
+    private static void PlaceOf(TomlWriter writer, AccessPlace place) => Texts(writer,
+        [
+            ("vault", place.Vault),
+            ("in_sight", place.InSight ? _yes : null),
+            ("project", place.Project),
+            ("stage", place.Stage),
+            ("project_name", place.Names?.Project),
+            ("stage_name", place.Names?.Stage),
+            ("expected", place.Names?.IsExpected == true ? _yes : null),
+            ("stages", place.Stages is { } stages ? Word(_stageKinds, stages) : null),
+            ("outside", place.Outside is { } outside ? Word(_outside, outside) : null),
+            ("folder", place.Folder),
+            ("folder_name", place.FolderName),
+            ("item", place.Item),
+            ("field", place.Field?.Key),
+            ("fields", place.Fields is { } group ? Word(_groups, group) : null),
+            ("pattern", place.Pattern),
+        ]);
+
+    private static void Texts(TomlWriter writer, IEnumerable<(string Key, string? Text)> parts)
+    {
+        foreach (var (key, text) in parts)
+        {
+            if (text is not null)
+            {
+                writer.Text(key, Escaped(text));
+            }
+        }
+    }
+
     private static AccessPlace Place(Section section)
     {
         var (project, stage, isExpected) = (section.Text("project_name"), section.Text("stage_name"), section.Is("expected"));
@@ -285,6 +344,7 @@ internal sealed class AccessSentenceSections
             Stage = section.Text("stage"),
             Names = project is null ? null : new ProjectNames(project, stage) { IsExpected = isExpected },
             Stages = section.OneOf("stages", _stageKinds),
+            Outside = section.OneOf("outside", _outside),
             Folder = section.Text("folder"),
             FolderName = section.Text("folder_name"),
             Item = section.Text("item"),
