@@ -78,6 +78,18 @@ public sealed class McpClientCardsTests
         Assert.DoesNotContain(card.Sessions, session => session.Folder?.Contains('\u202E', StringComparison.Ordinal) == true);
     }
 
+    /// <summary>Each session says who made its own program, so a warning is told with the folder it is about.</summary>
+    [Fact]
+    public void Each_live_session_says_its_maker()
+    {
+        AgentMaker signed = new(MakerCheck.Matches, "Anthropic");
+        AgentMaker other = new(MakerCheck.Differs, "Anthropic");
+        var card = Assert.Single(Agents([Connected("c1", "Claude Code", "claude-code") with { Maker = signed }, Connected("c2", "Claude Code", "claude-code") with { Maker = other }], []));
+
+        Assert.Equal([signed, other], card.Sessions.Select(session => session.Maker));
+        Assert.Equal(other, card.Maker);
+    }
+
     /// <summary>A folder keeps its separators, as a path reads.</summary>
     [Fact]
     public void A_sessions_folder_keeps_its_separators()

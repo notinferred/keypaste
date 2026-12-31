@@ -347,6 +347,21 @@ public sealed class AskingAgentTests : IDisposable
         };
     }
 
+    /// <summary>The question says how many runs are open and what a yes lets the tool do unasked: its own settings, and all agents', which count for it too.</summary>
+    [Fact]
+    public async Task The_question_counts_the_runs_and_what_a_yes_lets_the_tool_do()
+    {
+        Set(rules => Shown(rules with { Agents = [new KnownAgent(_uncheckable), new KnownAgent("codex")] })
+            .Saying(AccessActions.Read, AccessRule.Allow, agent: _uncheckable).Saying(AccessActions.Read, AccessRule.Allow).Saying(AccessActions.Save, AccessRule.Allow));
+        await AttachAsync(_otherRun, null, _uncheckable);
+        _channel.Theirs = ToolAnswer.Unanswered;
+
+        await ReadAsync(_run, null, agent: _uncheckable);
+
+        var question = Assert.Single(_channel.ToolQuestions);
+        Assert.Equal((2, 1, 2, _run.Pid), (question.Runs, question.Allows, question.SharedAllows, question.Pid));
+    }
+
     /// <summary>A no confirms nothing, ends what the tool was allowed, keeps what refuses it, and is the answer: the tool then asks each time.</summary>
     [Fact]
     public async Task A_no_ends_what_a_tool_was_allowed_and_keeps_what_refuses_it()
@@ -732,6 +747,7 @@ public sealed class AskingAgentTests : IDisposable
 
         var on = await AttachAsync(_run, null, _agent);
         Assert.Equal((AllowHolds.ForThisRun, true, 1, null), Standing());
+        Assert.Equal((_run, false), (_server.Authority.StandingOf(_agent)!.NextRun, _server.Authority.StandingOf(_agent)!.HasItsAllows));
         await AttachAsync(_run, null, _agent);
         Assert.Equal((AllowHolds.ForThisRun, true, 1, null), Standing());
 
@@ -742,6 +758,7 @@ public sealed class AskingAgentTests : IDisposable
 
         var other = await AttachAsync(_otherRun, null, _agent);
         Assert.Equal((AllowHolds.SeveralConnected, false, 2, _run.Pid), Standing());
+        Assert.Equal((null, true), (_server.Authority.StandingOf(_agent)!.NextRun, _server.Authority.StandingOf(_agent)!.HasItsAllows));
         Refuses("several runs of this tool are open");
         Assert.Equal(AuditMethod.Allowed, (await ReadOnAsync(on, "work/GitHub", _agent)).Method);
 
