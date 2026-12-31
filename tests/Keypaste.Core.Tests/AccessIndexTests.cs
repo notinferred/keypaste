@@ -76,7 +76,8 @@ public sealed class AccessIndexTests : IDisposable
 
         Assert.Single(Find(entries, new AccessQuery(Text: "mail")));
         Assert.Single(Find(entries, new AccessQuery(Text: "web")));
-        Assert.Single(Find(entries, new AccessQuery(Text: "password")));
+        Assert.Empty(Find(entries, new AccessQuery(Text: "password")));
+        Assert.Single(Find(entries, new AccessQuery(Text: "mail password")));
         Assert.Single(Find(entries, new AccessQuery(Text: "alex")));
         Assert.Empty(Find(hidden, new AccessQuery(Text: "alex")));
         Assert.All(
@@ -142,7 +143,7 @@ public sealed class AccessIndexTests : IDisposable
         Assert.Equal("github.com", gist.Site);
         Assert.Equal(["web"], gist.Projects);
 
-        var links = Find(entries, new AccessQuery(Text: "password")).ToDictionary(found => found.Entry.Listing.Name, found => found.Links.Select(link => link.Name).ToList());
+        var links = entries.SelectMany(entry => Find(entries, new AccessQuery(Text: entry.Listing.Name.Title)).Where(found => found.Entry == entry)).ToDictionary(found => found.Entry.Listing.Name, found => found.Links.Select(link => link.Name).ToList());
         Assert.Equal(entries.Count, links.Count);
         Assert.All(links.Where(pair => pair.Key != _token), pair => Assert.All(pair.Value, linked => Assert.Contains(pair.Key, links[linked])));
         Assert.Equal([_gist, _github], links[_token].Order(Comparer<EntryName>.Create((one, other) => string.CompareOrdinal(one.Title, other.Title))));
@@ -291,7 +292,7 @@ public sealed class AccessIndexTests : IDisposable
         Assert.Equal(AccessMatchReason.Names, Why(entries[3], "STRIPE_SECRET_KEY"));
     }
 
-    /// <summary>Every item has a password, so the word a request uses for one names no field an item stands out by.</summary>
+    /// <summary>Every item has a password, so the word a request uses for one finds only what is named so.</summary>
     [Theory]
     [InlineData("password")]
     [InlineData("totp")]
@@ -299,7 +300,7 @@ public sealed class AccessIndexTests : IDisposable
     {
         IndexedEntry[] entries = [Item("Work", "Mail", fields: [word]), Item("Work", word)];
 
-        Assert.Equal([word, "Mail"], Titles(entries, word));
+        Assert.Equal([word], Titles(entries, word));
     }
 
     [Fact]
