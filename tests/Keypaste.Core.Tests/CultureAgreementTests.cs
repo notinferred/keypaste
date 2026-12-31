@@ -1,9 +1,12 @@
 using System.Globalization;
 using System.Reflection;
 using System.Text;
+using KeePassLib;
+using KeePassLib.Security;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Settings;
+using Keypaste.Core.Upgrades;
 using Keypaste.Infrastructure;
 using Xunit;
 using static System.FormattableString;
@@ -290,6 +293,44 @@ public sealed class CultureAgreementTests : IDisposable
             Assert.Equal(expires, entry.Expires);
             return true;
         });
+    }
+
+    /// <summary>KeePassLib finds an item's field by the culture, which passes over a character nobody sees, so the upgrade must find the variable's item by the same name.</summary>
+    [Fact]
+    public void An_upgrade_keeps_a_variable_on_its_item_when_the_field_there_holds_an_invisible_character()
+    {
+        Assert.SkipUnless(HasIcu, "needs ICU");
+
+        var path = Path.Combine(_directory, "old.kdbx");
+
+        var split = Under("de-DE", () =>
+        {
+            using (var vault = ClaimedVault.Create(path, EnvStoreTests.MasterPassword))
+            {
+                vault.Save();
+            }
+
+            ForeignEdit.InFile(path, EnvStoreTests.MasterPassword, database =>
+            {
+                database.RootGroup.CustomData.Remove(VaultFormat.Key);
+                var shop = database.RootGroup.FindCreateGroup("env", true).FindCreateGroup("shop", true);
+                AddTagged(shop, "FOO", "FO\u200BO");
+                AddTagged(shop, ".env", "FOO");
+            });
+
+            using var old = ClaimedVault.Open(path, EnvStoreTests.MasterPassword);
+            return Assert.Single(old.ConvertToCurrentFormat().Moved);
+        });
+
+        Assert.Equal("FOO", split.Own.Title);
+    }
+
+    private static void AddTagged(PwGroup group, string title, string field)
+    {
+        var entry = new PwEntry(true, true) { Tags = ["env:shop"] };
+        entry.Strings.Set(PwDefs.TitleField, new ProtectedString(false, title));
+        entry.Strings.Set(field, new ProtectedString(true, "same"));
+        group.AddEntry(entry, true);
     }
 
     [Theory]

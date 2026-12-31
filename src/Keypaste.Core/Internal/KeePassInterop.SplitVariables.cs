@@ -139,7 +139,9 @@ internal sealed partial class KeePassInterop
     private sealed class FolderItems
     {
         private readonly Dictionary<string, int> _titles = new(StringComparer.Ordinal);
-        private readonly Dictionary<string, List<PwEntry>> _holding = new(StringComparer.Ordinal);
+
+        // KeePassLib's own comparison of field names, by the culture, so a field is found here exactly where an item says it holds it.
+        private readonly SortedDictionary<string, List<PwEntry>> _holding = [];
 
         internal FolderItems(PwGroup folder)
         {
@@ -152,7 +154,7 @@ internal sealed partial class KeePassInterop
         internal bool HasTitle(string title) => _titles.GetValueOrDefault(title) > 0;
 
         /// <summary>The items that hold a field, and any that lost it in this pass.</summary>
-        internal List<PwEntry> Holding(string field) => _holding.GetValueOrDefault(field, []);
+        internal List<PwEntry> Holding(string field) => _holding.TryGetValue(field, out List<PwEntry>? holding) ? holding : [];
 
         /// <summary>Adds an item last, as the folder does, once it has its title and fields.</summary>
         internal void Add(PwEntry entry)
