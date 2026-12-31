@@ -11,15 +11,19 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
 {
     private readonly IAgentAccess _access;
     private readonly IAgentPageOwner _owner;
+    private readonly AgentTabsViewModel _tabs;
+    private readonly TimeProvider _clock;
     private readonly ObservableCollection<SeenRow> _projects = [];
     private readonly Dictionary<ScopeKind, ScopeRow> _rows;
     private AgentScopePage _page = null!;
 
     /// <param name="access">What decides, and what there is to pick from.</param>
     /// <param name="owner">The screen it is on.</param>
-    internal AgentScopeViewModel(IAgentAccess access, IAgentPageOwner owner)
+    /// <param name="tabs">The page in view.</param>
+    /// <param name="clock">Tells the time.</param>
+    internal AgentScopeViewModel(IAgentAccess access, IAgentPageOwner owner, AgentTabsViewModel tabs, TimeProvider clock)
     {
-        (_access, _owner) = (access, owner);
+        (_access, _owner, _tabs, _clock) = (access, owner, tabs, clock);
         (ScopeKind Kind, string Icon, string Name)[] switches =
         [
             (ScopeKind.Everything, "layers", Strings.Everything),
@@ -64,7 +68,7 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
 
     /// <summary>Whether it is one agent's beside that of all agents.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsRows), nameof(FollowsAll), nameof(CanFollowAll))]
+    [NotifyPropertyChangedFor(nameof(ShowsRows), nameof(FollowsAll), nameof(CanFollowAll), nameof(ShowsReading), nameof(FollowsReading), nameof(CanFollowReading))]
     internal partial bool IsBesideAll { get; private set; }
 
     /// <summary>Whether the agent has a scope of its own.</summary>
@@ -81,6 +85,24 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
     /// <summary>Whether it can go by All agents again.</summary>
     internal bool CanFollowAll => IsBesideAll && IsOwn;
 
+    /// <summary>Whether reading values is set for the agent alone.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsReading), nameof(FollowsReading), nameof(CanFollowReading))]
+    internal partial bool IsReadingOwn { get; private set; }
+
+    /// <summary>Whether the switch for reading values shows, which is its own beside what it can find.</summary>
+    internal bool ShowsReading => !FollowsReading;
+
+    /// <summary>Whether reading values goes by All agents.</summary>
+    internal bool FollowsReading => IsBesideAll && !IsReadingOwn;
+
+    /// <summary>Whether reading values can go by All agents again.</summary>
+    internal bool CanFollowReading => IsBesideAll && IsReadingOwn;
+
+    /// <summary>Whether everything is refused by one Never, which leaves nothing to find whatever is on here.</summary>
+    [ObservableProperty]
+    internal partial bool IsAllNever { get; private set; }
+
     /// <summary>What stands over it beside All agents.</summary>
     [ObservableProperty]
     internal partial string OwnHeading { get; private set; } = string.Empty;
@@ -93,12 +115,8 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
     {
         var contents = _access.Contents;
         _page = new AgentScopePage(_access, who, contents);
-        (IsBesideAll, IsOwn, OwnHeading) = (isBesideAll, _page.IsOwn, UseText.OnlyFor(title));
-
-        if (FollowsAll)
-        {
-            return;
-        }
+        (IsBesideAll, IsOwn, IsReadingOwn, OwnHeading) = (isBesideAll, _page.IsOwn, _page.IsReadingOwn, UseText.OnlyFor(title));
+        IsAllNever = IsNever(who, contents);
 
         foreach (var state in _page.Switches)
         {
@@ -134,14 +152,26 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
 
     /// <summary>Gives the agent a scope of its own, which starts as what it finds now.</summary>
     [RelayCommand]
-    private Task<string?> AddOverrideAsync() => _owner.SaveAsync(_page.Turn(ScopeKind.ReadValues, _access.Current.Reads(_page.Who).IsOn));
+    private Task<string?> AddOverrideAsync() => _owner.SaveAsync(_page.Choose(_page.Switches.Single(row => row.Kind == ScopeKind.Projects).IsForLater ? null : Ticked()));
 
     /// <summary>Lets it find what all agents do again.</summary>
     [RelayCommand]
     private Task<string?> FollowAllAsync() => _owner.SaveAsync(_page.FollowAll());
 
+    /// <summary>Gives the agent a setting of its own for reading values, which starts as it is now.</summary>
+    [RelayCommand]
+    private Task<string?> AddReadingOverrideAsync() => _owner.SaveAsync(_page.Turn(ScopeKind.ReadValues, _access.Current.Reads(_page.Who).IsOn));
+
+    /// <summary>Lets reading values go by all agents' again.</summary>
+    [RelayCommand]
+    private Task<string?> FollowAllReadingAsync() => _owner.SaveAsync(_page.FollowAllReading());
+
     [RelayCommand]
     private void ShowAll() => _owner.ShowAll();
+
+    /// <summary>Shows what is set to Never.</summary>
+    [RelayCommand]
+    private void ShowAccess() => _tabs.Chosen = AgentTab.Access;
 
     private void Turn(ScopeKind kind) => _ = _owner.SaveAsync(_page.Turn(kind, _rows[kind].IsOn != true));
 
@@ -170,10 +200,18 @@ internal sealed partial class AgentScopeViewModel : ObservableObject
         }
     }
 
+    // Looked for only where a Never is for everything, since what each value gets is worked out from every item.
+    private bool IsNever(Who who, VaultContents contents) =>
+        _access.Current is { MayBe.Count: 0, Vault: { } vault } access
+        && access.Sentences.Access.Any(said => said is { IsDefault: false, Answer: AccessRule.Block, Kind: null, Place: { Item: null, Folder: null, Project: null } } && (said.Who == who || said.Who == Who.AllAgents) && said.Actions.HasFlag(AccessActions.Commands))
+        && new AgentAccessTree(_access, who, contents, _clock.GetLocalNow()).At(new AccessPlace { Vault = vault, InSight = true }).Answers is [AccessRule.Block];
+
+    private HashSet<string> Ticked() => _page.Projects.Where(project => project.IsOn).Select(project => project.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
     // All projects unticked leaves each of today's ticked, for the person to leave one out.
     private void Tick(string? id)
     {
-        var ticked = _page.Projects.Where(project => project.IsOn).Select(project => project.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var ticked = Ticked();
         var isAll = _projects[0].IsOn;
 
         if (id is not null && !ticked.Remove(id))

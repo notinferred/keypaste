@@ -20,12 +20,16 @@ internal sealed class AnswerMenu(AgentAccessTree tree, AllowTerms allow, DateTim
     /// <summary>What an agent is called on a screen, by the name its settings are kept under.</summary>
     internal Func<string, string> TitleOf { get; init; } = name => name;
 
+    /// <summary>What one agent gets at a place now, or null where that is mixed.</summary>
+    internal Func<string, AccessPlace, AccessRule?> AnswerOf { get; init; } = (_, _) => null;
+
     /// <summary>Whether the row holds only what is set for the agent alone, beside the page of all agents.</summary>
     internal bool IsBesideAll { get; init; }
 
     /// <summary>The lines of a row's menu.</summary>
     /// <param name="row">The row.</param>
-    internal IReadOnlyList<AgentSettingChoice> Of(AccessNode row)
+    /// <param name="goesUnset">Whether the row is there only because something is said of it.</param>
+    internal IReadOnlyList<AgentSettingChoice> Of(AccessNode row, bool goesUnset)
     {
         var changes = _answers.ToDictionary(answer => answer, answer => tree.Change(row, answer, answer == AccessRule.Allow ? EndOf(row) : null));
         return
@@ -33,9 +37,9 @@ internal sealed class AnswerMenu(AgentAccessTree tree, AllowTerms allow, DateTim
             AgentSettingChoice.Says(UseText.Covers(row, tree.Covers(row), agent, Maker), Strings.ProdIncluded),
             .. row.Source == AccessSource.AllAgents && agent is not null ? [AgentSettingChoice.Says([new Word(UseText.SetForAllAgents(agent))])] : (IEnumerable<AgentSettingChoice>)[],
             .. Answers(row),
-            .. Ends(row),
+            .. Ends(row, Differ(row, changes).Count == 0),
             .. Leaves(row, changes),
-            .. Following(row),
+            .. Following(row, goesUnset),
         ];
     }
 
@@ -60,8 +64,8 @@ internal sealed class AnswerMenu(AgentAccessTree tree, AllowTerms allow, DateTim
                 continue;
             }
 
-            // An answer that holds by something wider can be chosen here too, so it stays once the wider one changes.
-            yield return Choice(SettingWords.Answer(answer), holds, row.Said == answer, access => tree.Change(row, answer).Write(access)) with
+            // One that holds by something wider can be chosen here too, so it stays once the wider one changes, and so can one a wider one set aside.
+            yield return Choice(SettingWords.Answer(answer), holds, holds && row.Said == answer, access => tree.Change(row, answer).Write(access)) with
             {
                 Signs = AnswerSigns.Of([answer]),
                 Under = answer == AccessRule.Allow && row.Said != AccessRule.Allow ? allow.LastsAtFirst : string.Empty,
@@ -69,9 +73,20 @@ internal sealed class AnswerMenu(AgentAccessTree tree, AllowTerms allow, DateTim
         }
     }
 
-    private IEnumerable<AgentSettingChoice> Ends(AccessNode row) => row.Said == AccessRule.Allow && allow.WhyNot is null
-        ? [AgentSettingChoice.Rule, .. allow.Ends(now).Select(end => Choice(end.Words, row.End == end.End, row.End == end.End, access => tree.Change(row, AccessRule.Allow, end.End).Write(access)))]
-        : [];
+    // Whether nothing in it asks any more, which another end is not to undo.
+    private static bool IsFree(AccessNode row) => row is { Said: AccessRule.Allow, Answer: AccessRule.Allow };
+
+    private IEnumerable<AgentSettingChoice> Ends(AccessNode row, bool isForEach)
+    {
+        var replacing = !IsFree(row) ? AccessReplacing.None : isForEach ? AccessReplacing.Asks | AccessReplacing.Agents : AccessReplacing.Asks;
+        return row.Said == AccessRule.Allow && allow.WhyNot is null
+            ? [AgentSettingChoice.Rule, .. allow.Ends(now).Select(end => Choice(end.Words, row.End == end.End, row.End == end.End, access => tree.Change(row, AccessRule.Allow, end.End, replacing).Write(access)))]
+            : [];
+    }
+
+    // The agents whose own answer there isn't the one chosen for all, but for those that got it along with the rest.
+    private List<string> Differ(AccessNode row, Dictionary<AccessRule, AccessChange> changes) =>
+        [.. changes.Values.SelectMany(change => change.Agents).Distinct(StringComparer.Ordinal).Where(name => !(IsFree(row) && AnswerOf(name, row.Place) == AccessRule.Allow)).OrderBy(TitleOf, StringComparer.CurrentCultureIgnoreCase)];
 
     private IEnumerable<AgentSettingChoice> Leaves(AccessNode row, Dictionary<AccessRule, AccessChange> changes)
     {
@@ -83,7 +98,7 @@ internal sealed class AnswerMenu(AgentAccessTree tree, AllowTerms allow, DateTim
             yield return Stays(Strings.StaysOnNever, free.Nevers);
         }
 
-        if (changes[AccessRule.Ask].Allows is { Count: > 0 } allows)
+        if (changes[AccessRule.Ask].Allows.Concat(changes[AccessRule.Block].Allows).DistinctBy(left => Word.Join(left.Name), StringComparer.Ordinal).ToList() is { Count: > 0 } allows)
         {
             yield return AgentSettingChoice.Rule;
             yield return Stays(Strings.StaysOnWithoutAsking, allows);
@@ -94,7 +109,7 @@ internal sealed class AnswerMenu(AgentAccessTree tree, AllowTerms allow, DateTim
             yield return line;
         }
 
-        if (free is { Asks.Count: > 0 })
+        if (free is { Asks.Count: > 0 } && !IsFree(row))
         {
             foreach (var line in AgentSettingChoice.StillAsks([.. free.Asks.Select(left => left.Name)], Saving(access => tree.Change(row, AccessRule.Allow, EndOf(row), AccessReplacing.Asks).Write(access))))
             {
@@ -111,7 +126,7 @@ internal sealed class AnswerMenu(AgentAccessTree tree, AllowTerms allow, DateTim
     // One agent's own answer stays whichever is chosen for all. A press gives it the one in effect here, and a Never of its own stays even then.
     private IEnumerable<AgentSettingChoice> Agents(AccessNode row, Dictionary<AccessRule, AccessChange> changes)
     {
-        var differ = changes.Values.SelectMany(change => change.Agents).Distinct(StringComparer.Ordinal).OrderBy(TitleOf, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var differ = Differ(row, changes);
 
         if (differ.Count == 0)
         {
@@ -134,10 +149,9 @@ internal sealed class AnswerMenu(AgentAccessTree tree, AllowTerms allow, DateTim
         }
     }
 
-    // A row that is there only because something is said of it goes once nothing is.
-    private IEnumerable<AgentSettingChoice> Following(AccessNode row) => row.Said is null ? []
+    private IEnumerable<AgentSettingChoice> Following(AccessNode row, bool goesUnset) => row.Said is null ? []
         : IsBesideAll ? [AgentSettingChoice.Rule, Choice(Strings.FollowAllAgents, false, false, tree.Clear(row))]
-        : row.Kind is AccessNodeKind.Item or AccessNodeKind.Field or AccessNodeKind.Other || (!row.Place.InSight && (row.Actions != AccessActions.Use || row.Kind == AccessNodeKind.PrivateKeys))
+        : goesUnset || row.Kind is AccessNodeKind.Item or AccessNodeKind.Field
             ? [AgentSettingChoice.Rule, Choice(Strings.Remove, false, false, tree.Clear(row))]
             : [];
 

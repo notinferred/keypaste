@@ -243,6 +243,7 @@ public static class Strings
     public static string Change => Manager.GetString("Change", CultureInfo.CurrentUICulture)!;
     public static string ChangeAccess => Manager.GetString("ChangeAccess", CultureInfo.CurrentUICulture)!;
     public static string ChangeEllipsis => Manager.GetString("ChangeEllipsis", CultureInfo.CurrentUICulture)!;
+    public static string ChangeInAccess => Manager.GetString("ChangeInAccess", CultureInfo.CurrentUICulture)!;
     public static string ChangeKeyFile => Manager.GetString("ChangeKeyFile", CultureInfo.CurrentUICulture)!;
     public static string ChangeKind => Manager.GetString("ChangeKind", CultureInfo.CurrentUICulture)!;
     public static string ChangeKindOfNewItem => Manager.GetString("ChangeKindOfNewItem", CultureInfo.CurrentUICulture)!;
@@ -583,6 +584,7 @@ public static class Strings
     public static string Everything => Manager.GetString("Everything", CultureInfo.CurrentUICulture)!;
     public static string EverythingAgentsCanSee => Manager.GetString("EverythingAgentsCanSee", CultureInfo.CurrentUICulture)!;
     public static string EverythingAgentsCanSeeNow => Manager.GetString("EverythingAgentsCanSeeNow", CultureInfo.CurrentUICulture)!;
+    public static string EverythingIsNeverSoNothingIsFound => Manager.GetString("EverythingIsNeverSoNothingIsFound", CultureInfo.CurrentUICulture)!;
     public static string EverythingOutsideProjects => Manager.GetString("EverythingOutsideProjects", CultureInfo.CurrentUICulture)!;
     public static string EverythingStaysOff => Manager.GetString("EverythingStaysOff", CultureInfo.CurrentUICulture)!;
     public static string EverythingValueCanSee => Manager.GetString("EverythingValueCanSee", CultureInfo.CurrentUICulture)!;
@@ -1292,6 +1294,7 @@ public static class Strings
     public static string OtherOptionsHint => Manager.GetString("OtherOptionsHint", CultureInfo.CurrentUICulture)!;
     public static string OtherOptionsOne => Manager.GetString("OtherOptionsOne", CultureInfo.CurrentUICulture)!;
     public static string OtherPlace => Manager.GetString("OtherPlace", CultureInfo.CurrentUICulture)!;
+    public static string OtherSettings => Manager.GetString("OtherSettings", CultureInfo.CurrentUICulture)!;
     public static string OverridesEnvValue => Manager.GetString("OverridesEnvValue", CultureInfo.CurrentUICulture)!;
     public static string PageLeft => Manager.GetString("PageLeft", CultureInfo.CurrentUICulture)!;
     public static string PageUnrecorded => Manager.GetString("PageUnrecorded", CultureInfo.CurrentUICulture)!;
@@ -1374,6 +1377,7 @@ public static class Strings
     public static string ReadOnlyTheVaultFolderCantBeWritten => Manager.GetString("ReadOnlyTheVaultFolderCantBeWritten", CultureInfo.CurrentUICulture)!;
     public static string ReadOnlyUntilUpgraded => Manager.GetString("ReadOnlyUntilUpgraded", CultureInfo.CurrentUICulture)!;
     public static string ReadTheTerms => Manager.GetString("ReadTheTerms", CultureInfo.CurrentUICulture)!;
+    public static string ReadValuesFollowsAllAgents => Manager.GetString("ReadValuesFollowsAllAgents", CultureInfo.CurrentUICulture)!;
     public static string ReadValuesIntoTheConversation => Manager.GetString("ReadValuesIntoTheConversation", CultureInfo.CurrentUICulture)!;
     public static string ReadingFolderValue => Manager.GetString("ReadingFolderValue", CultureInfo.CurrentUICulture)!;
     public static string ReadingKeptLiteral => Manager.GetString("ReadingKeptLiteral", CultureInfo.CurrentUICulture)!;

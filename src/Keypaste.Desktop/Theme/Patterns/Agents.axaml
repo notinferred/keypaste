@@ -9,6 +9,7 @@
       Button.place-row.all-agents   All agents, 10 over the agents
       StackPanel.agent-marks        the marks of all agents, 9 apart, under the title
       Button.link.rest              where everything else comes from, 12 under the table
+      WrapPanel.page-line           one quiet line over a page's sections, with the link it leads to
       StackPanel.tables             tables of one section, 10 apart
       StackPanel.sheet-title        a sheet's tile and title, 12 apart
       TextBlock.sheet-item          one thing a tool would get, under the sentence over them
@@ -155,6 +156,15 @@
     <Setter Property="Height" Value="{StaticResource KpSheetTileSize}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="Size" Value="{StaticResource KpIconSize}" />
+  </Style>
+  <Style Selector="WrapPanel.page-line">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpAccessValueGap}" />
+  </Style>
+  <Style Selector="WrapPanel.page-line > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="StackPanel.tables">
     <Setter Property="Spacing" Value="{StaticResource KpAccessTablesGap}" />

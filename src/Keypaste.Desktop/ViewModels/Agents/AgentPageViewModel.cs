@@ -29,7 +29,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     internal AgentPageViewModel(IAgentAccess access, IAgentTools tools, TimeProvider clock, IAgentPageOwner owner, AgentTabsViewModel tabs, ConnectedAgent? agent)
     {
         (_access, _tools, _owner, Tabs, Agent) = (access, tools, owner, tabs, agent);
-        Scope = new AgentScopeViewModel(access, owner);
+        Scope = new AgentScopeViewModel(access, owner, tabs, clock);
         Access = new AgentAccessViewModel(access, tools, clock, owner);
         tabs.PropertyChanged += OnTabChanged;
         Refresh(agent);

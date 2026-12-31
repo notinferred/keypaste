@@ -8,6 +8,11 @@
              x:DataType="vm:AgentScopeViewModel"
              ClipToBounds="False">
   <StackPanel Classes="sections">
+    <WrapPanel Name="AllNever" Classes="page-line" IsVisible="{Binding IsAllNever}">
+      <TextBlock Text="{x:Static res:Strings.EverythingIsNeverSoNothingIsFound}" ctl:Announcer.Says="{x:Static res:Strings.EverythingIsNeverSoNothingIsFound}" />
+      <Button Name="ShowAccess" Classes="link label" Content="{x:Static res:Strings.ChangeInAccess}" Command="{Binding ShowAccessCommand}" />
+    </WrapPanel>
+
     <StackPanel Classes="section" IsVisible="{Binding FollowsAll}">
       <Grid Classes="section-head" ColumnDefinitions="*,Auto">
         <TextBlock Classes="section-heading" Text="{Binding OwnHeading}" />
@@ -37,9 +42,18 @@
       </Panel>
     </StackPanel>
 
-    <StackPanel Classes="section" IsVisible="{Binding ShowsRows}">
-      <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Values}" />
-      <agents:ScopeRowsView Name="ReadSwitch" DataContext="{Binding Values}" />
+    <StackPanel Classes="section">
+      <Grid Classes="section-head" ColumnDefinitions="*,Auto">
+        <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Values}" />
+        <Button Grid.Column="1" Name="AddReading" Classes="link label" Content="{x:Static res:Strings.AddAnOverride}" Command="{Binding AddReadingOverrideCommand}" IsVisible="{Binding FollowsReading}"
+                AutomationProperties.HelpText="{x:Static res:Strings.Values}" />
+        <Button Grid.Column="1" Name="FollowReading" Classes="link label" Content="{x:Static res:Strings.FollowAllAgents}" Command="{Binding FollowAllReadingCommand}" IsVisible="{Binding CanFollowReading}"
+                AutomationProperties.HelpText="{x:Static res:Strings.Values}" />
+      </Grid>
+      <Panel IsVisible="{Binding ShowsReading}">
+        <agents:ScopeRowsView Name="ReadSwitch" DataContext="{Binding Values}" />
+      </Panel>
+      <Button Name="OpenAllReading" Classes="link rest" Content="{x:Static res:Strings.ReadValuesFollowsAllAgents}" Command="{Binding ShowAllCommand}" IsVisible="{Binding FollowsReading}" />
     </StackPanel>
   </StackPanel>
 </UserControl>

@@ -97,6 +97,34 @@ public sealed class AgentAccessViewModelTests
         Assert.Equal((AccessRule.Allow, "Without asking"), (Decide(on, _claude, "prod"), everything.Value));
         Assert.DoesNotContain(everything.Choices, choice => choice.Label.StartsWith(_still, StringComparison.Ordinal));
         Assert.StartsWith("What’s off in Scope stays off", everything.Choices[^1].Label, StringComparison.Ordinal);
+
+        // Another end leaves it unasked there, and the ask that was set aside is chosen again on its own row.
+        Choose(everything, "Until keypaste locks");
+        Assert.Equal((AccessRule.Allow, "until lock"), (Decide(on, _claude, "prod"), everything.Until));
+        var projects = screen.Page.Access.Projects;
+        Row(projects, "keypaste-services").TurnCommand.Execute(null);
+        var prod = Row(projects, "keypaste-services prod");
+        Assert.Equal("Without asking", prod.Value);
+        Assert.Equal("Without asking", prod.Choices.Single(choice => choice.IsChosen).Label);
+        Choose(prod, "Asks");
+        Assert.Equal((AccessRule.Ask, "Some ask"), (Decide(on, _claude, "prod"), everything.Value));
+    }
+
+    /// <summary>What is set for something the agent can't find now, and for reading while that is off, stays in sight and can be removed.</summary>
+    [Fact]
+    public void Settings_no_row_is_about_are_listed_and_removed()
+    {
+        using var on = new AgentsSample("shopfront").WithClaude().Keep(_claude, "dev", AccessRule.Block, project: "shopfront");
+        on.Scope(_claude, page => page.Turn(ScopeKind.ReadValues, isOn: true)).Answer(_claude, AccessNodeKind.ReadValues, AccessRule.Block);
+        on.Scope(_claude, page => page.Turn(ScopeKind.ReadValues, isOn: false)).Scope(_claude, page => page.Choose([on.Access.Place(AgentsSample.Services, "dev").ProjectId]));
+        using var screen = Screen(on);
+        var access = screen.Page!.Access;
+        Assert.DoesNotContain(access.Projects, row => row.FullName.StartsWith("shopfront", StringComparison.Ordinal));
+        Assert.Equal(["shopfront dev: Never", "Read values in Everything: Never"], Spoken(access.Rest));
+        Choose(access.Rest[0], Strings.Remove);
+        Choose(access.Rest[0], Strings.Remove);
+        Assert.False(access.HasRest);
+        Assert.DoesNotContain(on.Current.Sentences.Access, sentence => !sentence.IsDefault);
     }
 
     [Fact]

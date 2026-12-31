@@ -27,6 +27,11 @@
       <agents:SettingRowsView Name="AlsoRows" DataContext="{Binding Also}" />
     </StackPanel>
 
+    <StackPanel Classes="section" IsVisible="{Binding HasRest}">
+      <TextBlock Classes="section-heading" Text="{x:Static res:Strings.OtherSettings}" />
+      <agents:SettingRowsView Name="RestRows" DataContext="{Binding Rest}" />
+    </StackPanel>
+
     <StackPanel Classes="section" IsVisible="{Binding HoldsOwn}">
       <Grid Classes="section-head" ColumnDefinitions="*,Auto">
         <TextBlock Classes="section-heading" Text="{Binding OwnHeading}" />

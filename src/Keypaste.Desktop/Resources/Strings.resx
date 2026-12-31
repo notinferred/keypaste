@@ -2199,4 +2199,8 @@ A command already started can still finish.</value></data>
   <data name="ItCanFindValue" xml:space="preserve"><value>Find by a search: {0}</value></data>
   <data name="ItemLabel" xml:space="preserve"><value>Item</value></data>
   <data name="EverythingOutsideProjects" xml:space="preserve"><value>Everything outside projects</value></data>
+  <data name="OtherSettings" xml:space="preserve"><value>Other settings</value></data>
+  <data name="EverythingIsNeverSoNothingIsFound" xml:space="preserve"><value>Everything is set to Never, so nothing below is found.</value></data>
+  <data name="ChangeInAccess" xml:space="preserve"><value>Change it in Access</value></data>
+  <data name="ReadValuesFollowsAllAgents" xml:space="preserve"><value>Read values follows All agents</value></data>
 </root>

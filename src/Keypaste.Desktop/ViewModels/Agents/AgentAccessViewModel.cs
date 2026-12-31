@@ -47,11 +47,14 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
     /// <summary>All projects, production, and each project with its environments.</summary>
     internal ObservableCollection<AgentSettingRow> Projects { get; } = [];
 
-    /// <summary>Each kind outside projects with its folders and items, then each setting no other row is about.</summary>
+    /// <summary>Each kind outside projects with its folders and items.</summary>
     internal ObservableCollection<AgentSettingRow> Outside { get; } = [];
 
     /// <summary>What else it may do.</summary>
     internal ObservableCollection<AgentSettingRow> Also { get; } = [];
+
+    /// <summary>Each setting no other row is about, such as one for what it can't find now, so whatever is set can be seen and removed.</summary>
+    internal ObservableCollection<AgentSettingRow> Rest { get; } = [];
 
     /// <summary>What is set for it alone, beside All agents.</summary>
     internal ObservableCollection<AgentSettingRow> Own { get; } = [];
@@ -61,6 +64,9 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
 
     /// <summary>Whether something outside projects shows.</summary>
     internal bool HasOutside => Outside.Count > 0;
+
+    /// <summary>Whether there is a setting no other row is about.</summary>
+    internal bool HasRest => Rest.Count > 0;
 
     /// <summary>Whether something is set for it alone.</summary>
     internal bool HasOwn => Own.Count > 0;
@@ -117,18 +123,24 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
         {
             IsBesideAll = isBesideAll,
             Maker = agent?.Maker is { Check: MakerCheck.Matches, Name: { Length: > 0 } maker } ? maker : null,
+            AnswerOf = (name, place) => new AgentAccessTree(_access, Who.Agent(name), contents, Now).At(place).Answer,
             TitleOf = name => ShownName.Of(_access.Agents.FirstOrDefault(each => each.Name == name)?.Title ?? name, AgentPageViewModel.LongestName),
         };
         _adding?.Follow(_allow);
 
         // Read once, since each answer in it is worked out.
         IsSettled = _tree.CanChange;
-        var top = IsSettled ? _tree.Top() : [];
+        var all = IsSettled ? _tree.Top() : [];
+
+        // The settings no other row is about come last, some of them for a project or a kind it can't find.
+        var top = all.Take(all.Select(row => row.Kind).ToList().IndexOf(AccessNodeKind.Changes) + 1).ToList();
+        var rest = all.Skip(top.Count).ToList();
         AgentSettingRow.Show(Everything, isBesideAll ? [] : Rows(top, AccessNodeKind.Everything));
         AgentSettingRow.Show(Projects, isBesideAll ? [] : Rows(top, AccessNodeKind.Projects, AccessNodeKind.Production, AccessNodeKind.Project));
-        AgentSettingRow.Show(Outside, isBesideAll ? [] : Rows(top, AccessNodeKind.Outside, AccessNodeKind.Other));
+        AgentSettingRow.Show(Outside, isBesideAll ? [] : Rows(top, AccessNodeKind.Outside));
+        AgentSettingRow.Show(Rest, isBesideAll ? [] : [.. rest.Select(row => Flat(row) with { Offer = () => _menu.Of(row, goesUnset: true) })]);
         AgentSettingRow.Show(Also, isBesideAll ? [] : [.. PrivateKeys(top), .. Reading(top), Together(), .. Changing(top), .. AnyProgram(), .. OwnQuestion()]);
-        AgentSettingRow.Show(Own, HoldsOwn ? [.. OwnRows(top).DistinctBy(row => row.Key, StringComparer.Ordinal).Select(Flat), .. _tree.HasOwnTogether ? [Together()] : (IEnumerable<AgentSettingWords>)[], .. AnyProgram(), .. OwnQuestion()] : []);
+        AgentSettingRow.Show(Own, HoldsOwn ? [.. OwnRows(top, rest).DistinctBy(row => row.Key, StringComparer.Ordinal).Select(Flat), .. _tree.HasOwnTogether ? [Together()] : (IEnumerable<AgentSettingWords>)[], .. AnyProgram(), .. OwnQuestion()] : []);
         Today.Clear();
 
         foreach (var deed in agent is null ? [] : _access.Today(agent.Name))
@@ -171,6 +183,7 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
             Inside = inside,
             ShowsParts = row.HasParts ? isOpen : null,
             Turn = row.HasParts ? () => Turn(key) : null,
+            Offer = () => _menu.Of(row, goesUnset: over.Length > 0 && (row.Actions != AccessActions.Use || row.Kind == AccessNodeKind.PrivateKeys)),
         };
 
         foreach (var part in isOpen ? _tree.Under(row).SelectMany(each => Opened(each, level + 1, key, said.Name)) : [])
@@ -205,20 +218,21 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
 
             // One that lasts until it is changed says nothing more, since that is how every answer is.
             Until = row.EndsWithRunOf is null && _allow.Lasts(row.End) ? string.Empty : _allow.EndWords(row, Now),
-            Offer = () => _menu.Of(row),
+            Offer = () => _menu.Of(row, goesUnset: false),
         };
     }
 
     // Alone in its table, so its name says what it is a part of.
-    private AgentSettingWords Flat(AccessNode row) => row.Actions == AccessActions.Use || row.Place.InSight ? Said(row) : Within(SettingWords.Action(row.Actions), row);
+    private AgentSettingWords Flat(AccessNode row) => row.Actions == AccessActions.Use || row.Kind is AccessNodeKind.ReadValues or AccessNodeKind.Change || (row.Kind == AccessNodeKind.PrivateKeys && row.Place.InSight) ? Said(row) : Within(SettingWords.Action(row.Actions), row);
 
-    private AgentSettingWords Within(string action, AccessNode row) => Said(row) with { Name = [new Word(action + Strings.InValueJoin), .. row.Name] };
+    private AgentSettingWords Within(string action, AccessNode row) => Said(row) with { Name = [new Word(action + Strings.InValueJoin), .. row.Name], Offer = () => _menu.Of(row, goesUnset: true) };
 
     // What is said of a place is found by its own row, and what is said of a kind of value or an action by the rows for those.
-    private IEnumerable<AccessNode> OwnRows(IReadOnlyList<AccessNode> top) =>
+    private IEnumerable<AccessNode> OwnRows(IReadOnlyList<AccessNode> top, IReadOnlyList<AccessNode> rest) =>
     [
         .. _access.Current.Sentences.Access.Where(said => said is { IsDefault: false, Kind: null } && said.Who == _tree.Who && (said.Actions & AccessActions.Use) != 0).Select(said => _tree.At(said.Place)).Where(row => row.Said is not null),
-        .. top.Where(row => row.Kind is AccessNodeKind.PrivateKeys or AccessNodeKind.ReadValues or AccessNodeKind.Changes or AccessNodeKind.Other).SelectMany(WithParts).Where(row => row is { Said: not null, Kind: not AccessNodeKind.Changes }),
+        .. top.Where(row => row.Kind is AccessNodeKind.PrivateKeys or AccessNodeKind.ReadValues or AccessNodeKind.Changes).SelectMany(WithParts).Where(row => row is { Said: not null, Kind: not AccessNodeKind.Changes }),
+        .. rest.Where(row => row.Said is not null),
     ];
 
     private IEnumerable<AccessNode> WithParts(AccessNode row) => row.HasParts ? _tree.Under(row).SelectMany(WithParts).Prepend(row) : [row];
@@ -328,10 +342,10 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
     // Everything a row of the whole tree can be about, since beside All agents none of them shows until it is set.
     private void AddOverride()
     {
-        var top = _tree.Top();
+        var top = _tree.Top().Where(row => row.Place.InSight || row.Kind is AccessNodeKind.Projects or AccessNodeKind.Production or AccessNodeKind.Outside).ToList();
         Add(Strings.AddAnOverride,
         [
-            (Strings.General, top.Where(row => row.Kind is not (AccessNodeKind.Project or AccessNodeKind.Changes or AccessNodeKind.Other)).Concat(top.Where(row => row.Kind == AccessNodeKind.Changes).SelectMany(_tree.Under))
+            (Strings.General, top.Where(row => row.Kind is not (AccessNodeKind.Changes or AccessNodeKind.Other)).Concat(top.Where(row => row.Kind == AccessNodeKind.Changes).SelectMany(_tree.Under))
                 .Select(row => new AddablePlace(Word.Join(Said(row).Name), AccessIcons.Of(row, _ => null), false, row.Place) { Row = row })),
             AddPlacesViewModel.Projects(_access),
             .. AddPlacesViewModel.FoldersAndItems(_access),

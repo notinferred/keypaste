@@ -162,6 +162,40 @@ public sealed class AgentScopeViewModelTests
         Assert.True(screen.ShowsAll);
     }
 
+    /// <summary>Reading is set for one agent without a scope of its own, and goes by all agents' again by itself.</summary>
+    [Fact]
+    public void Beside_others_reading_is_an_agents_own_apart_from_what_it_finds()
+    {
+        using var on = new AgentsSample().WithThree();
+        using var screen = Screen(on);
+        screen.OpenAgent("cursor");
+        var scope = screen.Page!.Scope;
+        Assert.Equal((true, false, false), (scope.FollowsReading, scope.ShowsReading, scope.CanFollowReading));
+        scope.AddReadingOverrideCommand.Execute(null);
+        Assert.Equal((true, true, true), (scope.FollowsAll, scope.ShowsReading, scope.CanFollowReading));
+        scope.Values[0].AskToTurnCommand.Execute(null);
+        Assert.Equal((true, false), (on.Current.Reads(_cursor).IsOn, on.Current.Reads(_claude).IsOn));
+        Assert.True(scope.FollowsAll);
+        scope.FollowAllReadingCommand.Execute(null);
+        Assert.True(scope.FollowsReading);
+        Assert.False(on.Current.Reads(_cursor).IsOn);
+    }
+
+    [Fact]
+    public void A_never_on_everything_is_said_over_the_switches_with_the_way_to_it()
+    {
+        using var on = new AgentsSample().WithClaude().Keep(_claude, "dev", AccessRule.Block);
+        using var screen = Screen(on);
+        Assert.False(screen.Page!.Scope.IsAllNever);
+        on.Answer(_claude, AccessNodeKind.Everything, AccessRule.Block);
+        Assert.True(screen.Page.Scope.IsAllNever);
+        screen.Page.Scope.ShowAccessCommand.Execute(null);
+        Assert.True(screen.Tabs.ShowsAccess);
+        on.Keep(_claude, "dev", AccessRule.Allow);
+        screen.Tabs.Chosen = AgentTab.Scope;
+        Assert.False(screen.Page.Scope.IsAllNever);
+    }
+
     [Fact]
     public void A_change_that_isnt_kept_says_why_and_leaves_the_switch()
     {
