@@ -1,3 +1,4 @@
+using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Desktop.Tests.Session;
@@ -100,6 +101,18 @@ public sealed class LogRowActorTests : IDisposable
         File.WriteAllText(LogPath, line + "\n");
         Assert.True(AuditReader.TryRead(LogPath, out var entries, out _, out var error), error);
         return LogRow.From(Assert.Single(entries), verified: true, TimeProvider.System);
+    }
+
+    /// <summary>What an Always allow came to, by when it ends.</summary>
+    [Theory]
+    [InlineData(ApproverHandler.KeptForLater, "Always allowed")]
+    [InlineData(ApproverHandler.KeptUntilLocked, "Allowed until lock")]
+    [InlineData(ApproverHandler.KeptUntilItQuits, "Allowed until it quits")]
+    public void An_Always_allow_says_when_it_ends(string kept, string result)
+    {
+        var row = Row($$$"""{"v":2,"ts":"2026-12-01T10:00:00.000Z","seq":0,"pid":1,"actor":"agent","client":{"name":"my-helper"},"tool":"request_credential","args":{"entry":"work/github","field":"password"},"decision":"granted","method":"prompt","reason":"{{{kept}}}my-helper can"}""");
+
+        Assert.Equal(result, row.Result);
     }
 
     /// <summary>What the person said of which program a tool's settings are for, in the words of its question and its page.</summary>

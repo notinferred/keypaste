@@ -1979,8 +1979,6 @@
   <data name="GetsWhatYouSet" xml:space="preserve"><value>Gets what you set</value></data>
   <data name="AnyProgramThenGetsWhatYouSet" xml:space="preserve"><value>Any program on this computer that uses this name then gets what you set here.</value></data>
   <data name="AnyProgramGetsWhatYouAllowHere" xml:space="preserve"><value>Any program using this name gets what you allow here.</value></data>
-  <data name="ValueQuits" xml:space="preserve"><value>{0} quits</value></data>
-  <data name="UntilValueQuits" xml:space="preserve"><value>until {0} quits</value></data>
   <data name="StartValueFirst" xml:space="preserve"><value>Start {0} first, so keypaste knows which program you mean.</value></data>
   <data name="QuitAllButOneValue" xml:space="preserve"><value>{0} runs of it are connected. Quit all but one first.</value></data>
   <data name="AnotherRunHoldsWhatYouAllowed" xml:space="preserve"><value>Another run of it still has what you allowed. Quit that one first.</value></data>

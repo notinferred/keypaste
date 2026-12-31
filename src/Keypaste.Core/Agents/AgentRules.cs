@@ -307,8 +307,14 @@ public sealed record AgentRules
             .With(Known(name) with { Run = run });
 
     /// <summary>The yeses that are an agent's own: those for it, and for the only agent all agents' too, since its page sets those.</summary>
-    internal IEnumerable<AccessSentence> YesesOf(string name) => Sentences.Access.Where(sentence => sentence.Answer == AccessRule.Allow && !sentence.IsDefault
-        && ((sentence.Who.Name is { } one && Same(one, name)) || (sentence.Who == Who.AllAgents && _agents.All(agent => Same(agent.Name, name)))));
+    internal IEnumerable<AccessSentence> YesesOf(string name)
+    {
+        var owners = OwnersOf(name);
+        return Sentences.Access.Where(sentence => sentence.Answer == AccessRule.Allow && !sentence.IsDefault && owners.Contains(sentence.Who));
+    }
+
+    /// <summary>Whose Allows are an agent's own.</summary>
+    internal IReadOnlyList<Who> OwnersOf(string name) => _agents.All(agent => Same(agent.Name, name)) ? [Who.Agent(name), Who.AllAgents] : [Who.Agent(name)];
 
     internal AgentRules WithoutYeses(string name, IReadOnlySet<string>? but)
     {

@@ -49,7 +49,7 @@ public static class YesWords
         }
 
         rows.Add(new YesRow(YesPart.For, "For", For(first.Who, ask)));
-        rows.Add(new YesRow(YesPart.Until, "Until", [new Word(SettingWords.Until(first.End, now))]));
+        rows.Add(new YesRow(YesPart.Until, "Until", [new Word(SettingWords.Until(first.End, now, terms.Yes.RunOf))]));
         return rows;
     }
 

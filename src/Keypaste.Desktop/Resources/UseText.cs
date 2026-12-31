@@ -1306,14 +1306,14 @@ internal static class UseText
 
     /// <summary>One thing a tool would get: <c>Use without asking: Development, until lock</c>.</summary>
     /// <param name="row">What it may do there.</param>
-    /// <param name="now">The time, whose offset is the person's.</param>
-    internal static string Gets(AccessRow row, DateTimeOffset now)
+    /// <param name="end">When it ends, or nothing where that says nothing.</param>
+    internal static string Gets(AccessRow row, string end)
     {
         // A page's first row for reading or a change is headed by what is done, and is about everything.
         var place = Word.Join(row is { IsGeneral: true, Kinds.Count: 0 } && row.Actions != AccessActions.Use ? SettingWords.Place(row.Place) : row.Name);
         var way = row.Answer == AccessRule.Allow ? Strings.ValueWithoutAskingForValue : Strings.ValueIfYouAllowItForValue;
         var words = string.Format(CultureInfo.CurrentCulture, way, row.Actions == AccessActions.Use ? Strings.UseKeys : SettingWords.Action(row.Actions), place);
-        return string.Join(", ", new[] { words, row.Except, row.EndWords(now) }.Where(part => part.Length > 0));
+        return string.Join(", ", new[] { words, row.Except, end }.Where(part => part.Length > 0));
     }
 
     /// <summary>That a tool reads keys marked not secret.</summary>
@@ -1404,12 +1404,6 @@ internal static class UseText
 
     /// <summary>The title of the sheet that connects a tool the person said isn't theirs.</summary>
     internal static string ConnectToolAgain(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectValueAgain, tool);
-
-    /// <summary>When a tool's run ends, after "Until".</summary>
-    internal static string Quits(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ValueQuits, tool);
-
-    /// <summary>The same after an answer.</summary>
-    internal static string UntilQuits(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.UntilValueQuits, tool);
 
     /// <summary>Why nothing can be allowed for a tool that isn't connected.</summary>
     internal static string StartFirst(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.StartValueFirst, tool);

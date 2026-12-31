@@ -25,6 +25,9 @@ public sealed partial class ApproverHandler
     /// <summary>How a release a person approved, and allows from then on, is recorded; what they allow follows.</summary>
     public const string KeptForLater = "a person approved this request and allows more: ";
 
+    /// <summary>How a release a person approved, and allows until the run that asked ends, is recorded; what they allow follows.</summary>
+    public const string KeptUntilItQuits = "a person approved this request and, until this tool quits, allows more: ";
+
     /// <summary>How many days ahead an expiry is said, as Settings has it.</summary>
     internal Func<int> ExpiryReminderDays { get; init; } = () => Settings.AppSettings.DefaultExpiryReminderDays;
 
@@ -92,6 +95,7 @@ public sealed partial class ApproverHandler
             Tool = access.Who.Name is { } named ? McpClientCatalog.Find(named)?.Id : null,
             In = each.Select(key => key.In).Distinct().ToList() is [var one] ? one : null,
             Maker = access.Asker.Maker,
+            EndWithItsRun = access.EndWithItsRun,
             Reason = requester.Reason,
             At = _gate.Now,
             ExpiryReminderDays = ExpiryReminderDays(),
@@ -128,8 +132,13 @@ public sealed partial class ApproverHandler
             return ($"{once}; keypaste could not keep Always allow: {problem}", " once");
         }
 
-        var untilLocked = terms.Yes.Until == AccessEnd.AtLock;
-        return ((untilLocked ? KeptUntilLocked : KeptForLater) + Word.Join(YesWords.Logged(terms, _gate.Now)), untilLocked ? ", and until the vault locks" : ", and from now on");
+        var (kept, lasting) = terms.Yes switch
+        {
+            { Until: { } end } when end == AccessEnd.AtLock => (KeptUntilLocked, ", and until the vault locks"),
+            { Until: null, RunOf: not null } => (KeptUntilItQuits, ", and until it quits"),
+            _ => (KeptForLater, ", and from now on"),
+        };
+        return (kept + Word.Join(YesWords.Logged(terms, _gate.Now)), lasting);
     }
 
     private AccessSentences Allowing(AccessSentences sentences, YesTerms terms, AccessSentence said, string? pick)

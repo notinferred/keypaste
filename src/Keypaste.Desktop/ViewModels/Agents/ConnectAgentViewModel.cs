@@ -304,10 +304,11 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     {
         var now = _clock.GetLocalNow();
         var titles = _access.Holds.Items.DistinctBy(item => item.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(item => item.Id, item => item.Title, StringComparer.OrdinalIgnoreCase);
+        var terms = AllowTerms.OfNew(AgentName, ShownAs, _access.CanCheckMaker(AgentName));
         ConnectingAccess more = new(access, Who.Agent(AgentName), now, titles.GetValueOrDefault);
         return (more, !more.IsMore ? [] :
         [
-            .. more.Rows.Select(row => UseText.Gets(row, now)),
+            .. more.Rows.Select(row => UseText.Gets(row, terms.EndWords(row, now))),
             .. more.ReadsMarked && _access.KeysNotSecret > 0 ? [UseText.ReadsMarked] : (IEnumerable<string>)[],
             .. more.Sees is { } seen ? [$"{Strings.CanSee}: {(seen.Kind == SeenKind.Picked && _access.Holds.Shown(seen) is > 0 and var shown ? UseText.Items(shown) : seen.Words())}"] : (IEnumerable<string>)[],
             .. more.MostTogether is { } most ? [$"{Strings.ValuesInOneRequest}: {UseText.ValuesAtOnce(most)}"] : (IEnumerable<string>)[],

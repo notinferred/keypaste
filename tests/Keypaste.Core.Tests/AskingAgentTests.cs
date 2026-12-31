@@ -785,6 +785,31 @@ public sealed class AskingAgentTests : IDisposable
         Assert.Equal(_run, Read().Agents[0].Run);
     }
 
+    /// <summary>The log says when an Always allow for a tool nobody can check really ends: with its run, unless it ends sooner or is all agents' beside another agent.</summary>
+    [Theory]
+    [InlineData(true, false, false, ApproverHandler.KeptUntilItQuits, "Gemini CLI quits", false)]
+    [InlineData(true, true, false, ApproverHandler.KeptUntilItQuits, "Gemini CLI quits", false)]
+    [InlineData(false, false, false, ApproverHandler.KeptUntilItQuits, "Gemini CLI quits", false)]
+    [InlineData(false, true, false, ApproverHandler.KeptForLater, "I remove it", true)]
+    [InlineData(true, false, true, ApproverHandler.KeptUntilLocked, "keypaste locks", false)]
+    public async Task Always_allow_is_logged_with_the_end_it_has(bool isAlone, bool forAll, bool untilLocked, string kept, string until, bool outlastsTheRun)
+    {
+        KnownAgent tool = new(_uncheckable) { Confirmed = AgentConfirmation.Yes };
+        Set(rules => Shown(rules with { Agents = isAlone ? [tool] : [tool, new KnownAgent("my-tool") { Confirmed = AgentConfirmation.Yes }] }));
+        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
+        _channel.Keep = yes => yes with { ForAllAgents = forAll, Until = untilLocked ? AccessEnd.AtLock : null };
+
+        var reply = await ReadOnAsync(await AttachAsync(_run, null, _uncheckable), "work/GitHub", _uncheckable);
+
+        Assert.Equal(AuditDecision.Granted, reply.Decision);
+        var said = _log.Lines()[^1].GetProperty("reason").GetString()!;
+        Assert.StartsWith(kept, said, StringComparison.Ordinal);
+        Assert.Contains($"; until {until} [", said, StringComparison.Ordinal);
+
+        _ended.Add(_run);
+        Assert.Equal(outlastsTheRun, Read().Sentences.Access.Any(sentence => sentence.Answer == AccessRule.Allow && !sentence.IsDefault && sentence.Actions.HasFlag(AccessActions.Read)));
+    }
+
     /// <summary>An Always allow answered on a run's card once another run was allowed something meanwhile is not kept, since it would end what that one has.</summary>
     [Fact]
     public async Task Always_allow_answered_late_leaves_what_another_run_was_allowed()

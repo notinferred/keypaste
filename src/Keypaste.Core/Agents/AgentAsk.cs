@@ -117,6 +117,9 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>Who made the program that asks.</summary>
     public AgentMaker Maker { get; init; } = AgentMaker.Unknown;
 
+    /// <summary>Whose Allows end when the run that asks does, since nobody can check who made it; none for any other.</summary>
+    public IReadOnlyList<Who> EndWithItsRun { get; init; } = [];
+
     /// <summary>The command.</summary>
     public string What { get; init; } = string.Empty;
 

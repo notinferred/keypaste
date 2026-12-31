@@ -186,7 +186,7 @@ internal sealed partial class AgentCardViewModel
                         Choice([new Word("All agents")], yes.ForAllAgents, yes with { ForAllAgents = true }),
                     ],
                     null),
-                _ => new AgentCardRow(row, [.. Ends(now).Select(end => Choice([new Word(SettingWords.Until(end, now))], end == yes.Until, yes with { Until = end }))], null),
+                _ => new AgentCardRow(row, [.. Ends(now).Select(end => Choice([new Word(SettingWords.Until(end, now, yes.RunOf))], end == yes.Until, yes with { Until = end }))], null),
             }),
         ];
 

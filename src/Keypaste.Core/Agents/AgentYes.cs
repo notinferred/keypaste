@@ -33,6 +33,9 @@ public sealed record AgentYes(AgentAsk Ask, YesSize Size)
     /// <summary>When it ends, or null for when the person removes it.</summary>
     public AccessEnd? Until { get; init; } = AccessEnd.AtLock;
 
+    /// <summary>The tool whose run this ends with, however long the person picks, or null for one that outlasts it.</summary>
+    public string? RunOf => Ask.EndWithItsRun.Contains(ForAllAgents ? Who.AllAgents : Ask.Who) ? AskWords.AgentName(Ask) : null;
+
     /// <summary>The yes a card starts with, or null where Always allow has nothing to keep that would cover the request.</summary>
     /// <param name="ask">The request.</param>
     /// <param name="reader">What decides.</param>

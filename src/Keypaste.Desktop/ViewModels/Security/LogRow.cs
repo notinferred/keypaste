@@ -36,6 +36,9 @@ internal sealed record LogRow
     /// <summary>What came of a request the person allowed until the vault locks, or that such an answer released.</summary>
     internal const string AllowedUntilLock = "Allowed until lock";
 
+    /// <summary>What came of a request the person allowed until the run that asked ends.</summary>
+    internal const string AllowedUntilItQuits = "Allowed until it quits";
+
     /// <summary>A cell's text, or null where it says it holds nothing, which sorts as blank.</summary>
     internal static string? UnlessNone(string text) => text == _none ? null : text;
 
@@ -463,6 +466,7 @@ internal sealed record LogRow
             "shell-grant" => ("Loaded again in that terminal", LogTone.Ok),
             "prompt" when Is(entry.Tool, AuditTools.Save) => ("Approved by you", LogTone.Ok),
             "prompt" when entry.Reason.StartsWith(ApproverHandler.KeptForLater, StringComparison.Ordinal) => (Strings.AlwaysAllowed, LogTone.Ok),
+            "prompt" when entry.Reason.StartsWith(ApproverHandler.KeptUntilItQuits, StringComparison.Ordinal) => (AllowedUntilItQuits, LogTone.Ok),
             "prompt" when entry.Reason is ApproverHandler.ApprovedUntilLocked or ApproverHandler.PickedUntilLocked || entry.Reason.StartsWith(ApproverHandler.KeptUntilLocked, StringComparison.Ordinal) => (AllowedUntilLock, LogTone.Ok),
             "prompt" => (entry.GrantedSeconds is > 0 and var seconds ? $"Allowed for {Lifetime(TimeSpan.FromSeconds(seconds))}" : Strings.AllowedOnce, LogTone.Ok),
             "always-allowed" => (Strings.AlwaysAllowed, LogTone.Ok),

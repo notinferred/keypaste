@@ -16,8 +16,17 @@ internal sealed class AllowTerms(AgentStanding? standing, string title)
 
     private readonly string _tool = ShownName.Of(title, _nameLength);
 
+    /// <summary>The terms of a tool about to be connected, which holds what it is allowed for one run where nobody can check who made it.</summary>
+    /// <param name="agent">The tool's name.</param>
+    /// <param name="title">What it is called.</param>
+    /// <param name="isChecked">Whether its maker can be checked here.</param>
+    internal static AllowTerms OfNew(string agent, string title, bool isChecked) =>
+        new(isChecked ? null : new AgentStanding(agent, AgentConfirmation.Yes, AllowHolds.NotConnected), title);
+
     // One the person wasn't asked about is tied to a run by their yes where nobody can check it.
     private bool EndsWithItsRun => standing is { Maker: null, IsAnyProgram: false } && (standing.CanBeAnyProgram || standing.Confirmed == AgentConfirmation.Yes);
+
+    private string? RunOf => EndsWithItsRun ? _tool : null;
 
     /// <summary>Why it can't be set now, and what to do first, or null while it can.</summary>
     internal string? WhyNot => standing switch
@@ -33,17 +42,17 @@ internal sealed class AllowTerms(AgentStanding? standing, string title)
     /// <summary>When a row's answer ends, after it.</summary>
     /// <param name="row">The row.</param>
     /// <param name="now">The time, whose offset is the person's.</param>
-    internal string EndWords(AccessRow row, DateTimeOffset now) => row.EndWords(now).Length == 0 ? string.Empty : EndWords(row.End, now);
+    internal string EndWords(AccessRow row, DateTimeOffset now) => row.EndWords(now, RunOf);
 
     /// <summary>When an end comes, after an answer.</summary>
     /// <param name="end">The end, or null for none.</param>
     /// <param name="now">The time, whose offset is the person's.</param>
-    internal string EndWords(AccessEnd? end, DateTimeOffset now) => end is null && EndsWithItsRun ? UseText.UntilQuits(_tool) : AccessRow.EndWords(end, now);
+    internal string EndWords(AccessEnd? end, DateTimeOffset now) => AccessRow.EndWords(end, now, RunOf);
 
     /// <summary>The ends it can have, as a menu offers them.</summary>
     /// <param name="now">The time, whose offset is the person's.</param>
     internal IEnumerable<(AccessEnd? End, string Words)> Ends(DateTimeOffset now) =>
-        AgentCardViewModel.Ends(now).Select(end => (end, UseText.Until(end is null && EndsWithItsRun ? UseText.Quits(_tool) : SettingWords.Until(end, now))));
+        AgentCardViewModel.Ends(now).Select(end => (end, UseText.Until(SettingWords.Until(end, now, RunOf))));
 
     /// <summary>The lines of a menu where Without asking can't be chosen: itself, and why.</summary>
     /// <param name="why">Why.</param>
