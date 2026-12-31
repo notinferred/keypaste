@@ -409,6 +409,8 @@
   "shared_projects": [
     "src/Keypaste.Core/Keypaste.Core.csproj",
     "src/Keypaste.Model/Keypaste.Model.csproj",
+    "src/Keypaste.Projects/Keypaste.Projects.csproj",
+    "src/Keypaste.Access/Keypaste.Access.csproj",
     "src/Keypaste.Messages/Keypaste.Messages.csproj",
     "src/Keypaste.Mcp/Keypaste.Mcp.csproj",
     "src/Keypaste.Browser/Keypaste.Browser.csproj"

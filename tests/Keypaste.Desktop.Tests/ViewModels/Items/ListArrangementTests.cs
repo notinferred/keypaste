@@ -2,7 +2,6 @@ using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Items;
-using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Items;

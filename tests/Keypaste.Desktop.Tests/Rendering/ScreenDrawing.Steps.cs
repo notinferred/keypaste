@@ -7,7 +7,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
@@ -22,7 +21,6 @@ using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Suggestions;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
-using ItemPlace = Keypaste.Desktop.ViewModels.Shell.ItemPlace;
 
 namespace Keypaste.Desktop.Tests.Rendering;
 

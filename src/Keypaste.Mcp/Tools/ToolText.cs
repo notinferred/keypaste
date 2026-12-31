@@ -1,5 +1,4 @@
 using System.Globalization;
-using Keypaste.Core;
 using Keypaste.Messages.Ipc;
 using Keypaste.Messages.Requests;
 

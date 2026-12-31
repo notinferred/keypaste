@@ -1,5 +1,4 @@
 using System.Globalization;
-using Keypaste.Core.Agents;
 
 namespace Keypaste.Core;
 
@@ -387,7 +386,7 @@ public static class EnvResolution
     internal static List<EnvMember> Settle(EnvSnapshot snapshot, string project, string stage, List<EnvMember> members, List<EnvClash> clashes, List<EnvSettled> settled, Func<EnvClash, EnvHolder?>? pickedForRun = null)
     {
         var dropped = new HashSet<EnvMember>(ReferenceEqualityComparer.Instance);
-        IReadOnlyList<Projects.ProjectRecord>? records = null;
+        IReadOnlyList<ProjectRecord>? records = null;
 
         foreach (var same in members.GroupBy(member => member.Key, StringComparer.Ordinal).Where(group => group.Count() > 1))
         {
@@ -401,7 +400,7 @@ public static class EnvResolution
             }
             else
             {
-                records ??= Projects.ProjectRecords.Parse(snapshot.Records);
+                records ??= ProjectRecordText.Parse(snapshot.Records);
 
                 if (Projects.ProjectRecords.Picked(records, project, stage, same.Key) is { } pick)
                 {

@@ -27,7 +27,7 @@ internal sealed partial class KeePassInterop
             _hmac.AppendData("whole"u8);
             Add(string.Join('\n', entry.Strings.Where(field => field.Value.IsProtected && !PwDefs.IsStandardField(field.Key)).Select(field => field.Key).Order(StringComparer.Ordinal)));
 
-            foreach (string name in (string[])[ItemKinds.CustomDataKey, Projects.ItemIdentity.CustomDataKey, _hiddenNotes])
+            foreach (string name in (string[])[ItemKinds.CustomDataKey, ItemIdentity.CustomDataKey, _hiddenNotes])
             {
                 Add(entry.CustomData.Get(name) ?? string.Empty);
             }
@@ -201,7 +201,7 @@ internal sealed partial class KeePassInterop
         {
             List<KeyValuePair<string, string>> items =
             [
-                .. data.Where(item => item.Key is not (PwEntry.KeptVersionKey or PwEntry.LegacyKeptVersionKey or _keePassXcStamp or _saveCountKey or ItemKinds.CustomDataKey or Projects.ItemIdentity.CustomDataKey or _hiddenNotes))
+                .. data.Where(item => item.Key is not (PwEntry.KeptVersionKey or PwEntry.LegacyKeptVersionKey or _keePassXcStamp or _saveCountKey or ItemKinds.CustomDataKey or ItemIdentity.CustomDataKey or _hiddenNotes))
                     .OrderBy(item => item.Key, StringComparer.Ordinal),
             ];
             Add((long)items.Count);

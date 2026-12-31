@@ -93,7 +93,7 @@ internal sealed partial class KeePassInterop
         }
 
         RefuseUnstorable(pwEntry);
-        FollowTags(pwEntry, new Projects.IdentifiedItem(pwEntry.Uuid.ToHexString(), [], null));
+        FollowTags(pwEntry, new IdentifiedItem(pwEntry.Uuid.ToHexString(), [], null));
         (destination ?? EnsureGroup(entry.GroupPath)).AddEntry(pwEntry, true);
     }
 

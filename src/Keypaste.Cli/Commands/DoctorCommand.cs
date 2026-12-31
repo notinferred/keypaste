@@ -1,7 +1,6 @@
 using System.CommandLine;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
-using Keypaste.Core;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Health;
 

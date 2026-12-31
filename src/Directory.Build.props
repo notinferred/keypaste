@@ -7,7 +7,9 @@
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Core'">NoNetwork;OneUpperCase;NoVaultPath</KeypasteBans>
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Infrastructure'">OneUpperCase</KeypasteBans>
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Local'">NoNetwork;OneUpperCase</KeypasteBans>
-    <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Model'">NoKeePassLib;NoNetwork;OneUpperCase;NoFileWrites;NoVaultPath</KeypasteBans>
+    <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Model'">NoKeePassLib;NoNetwork;OneUpperCase;NoFileWrites;NoVaultPath;NoClockFilesOrProcesses</KeypasteBans>
+    <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Projects'">NoKeePassLib;NoNetwork;OneUpperCase;NoFileWrites;NoVaultPath;NoClockFilesOrProcesses</KeypasteBans>
+    <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Access'">NoKeePassLib;NoNetwork;OneUpperCase;NoFileWrites;NoVaultPath;NoClockFilesOrProcesses</KeypasteBans>
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Messages'">NoKeePassLib;NoNetwork;OneUpperCase;NoFileWrites;NoVaultPath</KeypasteBans>
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Desktop'">NoKeePassLib;NoNetwork;NoFileWrites</KeypasteBans>
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Cli'">NoKeePassLib;NoNetwork;NoCrashReports;NoFileWrites;NoVaultPath</KeypasteBans>
@@ -20,13 +22,13 @@
     <NuGetLockFilePath>$(MSBuildThisFileDirectory)../locks/$(MSBuildProjectName)/packages.lock.json</NuGetLockFilePath>
   </PropertyGroup>
 
-  <!-- The desktop process has a real culture, and Core, Infrastructure, Local, Model and Messages run in it; .editorconfig turns on the culture rules this package adds to the SDK's. -->
+  <!-- The desktop process has a real culture, and these libraries run in it; .editorconfig turns on the culture rules this package adds to the SDK's. -->
   <PropertyGroup>
     <MeziantouAnalysisMode>None</MeziantouAnalysisMode>
     <!-- The SDK's culture rules stay silent under invariant globalization. These projects are libraries, so this reaches the analyzers and no program's runtime configuration. -->
-    <InvariantGlobalization Condition="'$(MSBuildProjectName)' == 'Keypaste.Core' Or '$(MSBuildProjectName)' == 'Keypaste.Infrastructure' Or '$(MSBuildProjectName)' == 'Keypaste.Local' Or '$(MSBuildProjectName)' == 'Keypaste.Model' Or '$(MSBuildProjectName)' == 'Keypaste.Messages'">false</InvariantGlobalization>
+    <InvariantGlobalization Condition="'$(MSBuildProjectName)' == 'Keypaste.Core' Or '$(MSBuildProjectName)' == 'Keypaste.Infrastructure' Or '$(MSBuildProjectName)' == 'Keypaste.Local' Or '$(MSBuildProjectName)' == 'Keypaste.Model' Or '$(MSBuildProjectName)' == 'Keypaste.Projects' Or '$(MSBuildProjectName)' == 'Keypaste.Access' Or '$(MSBuildProjectName)' == 'Keypaste.Messages'">false</InvariantGlobalization>
   </PropertyGroup>
-  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Keypaste.Core' Or '$(MSBuildProjectName)' == 'Keypaste.Infrastructure' Or '$(MSBuildProjectName)' == 'Keypaste.Local' Or '$(MSBuildProjectName)' == 'Keypaste.Model' Or '$(MSBuildProjectName)' == 'Keypaste.Messages' Or '$(MSBuildProjectName)' == 'Keypaste.Desktop'">
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Keypaste.Core' Or '$(MSBuildProjectName)' == 'Keypaste.Infrastructure' Or '$(MSBuildProjectName)' == 'Keypaste.Local' Or '$(MSBuildProjectName)' == 'Keypaste.Model' Or '$(MSBuildProjectName)' == 'Keypaste.Projects' Or '$(MSBuildProjectName)' == 'Keypaste.Access' Or '$(MSBuildProjectName)' == 'Keypaste.Messages' Or '$(MSBuildProjectName)' == 'Keypaste.Desktop'">
     <PackageReference Include="Meziantou.Analyzer" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers" />
     <Using Include="System.FormattableString" Static="true" />
   </ItemGroup>

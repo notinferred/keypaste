@@ -1,5 +1,4 @@
 using System.Globalization;
-using Keypaste.Core;
 using Keypaste.Core.Import;
 using Keypaste.Desktop.Resources;
 

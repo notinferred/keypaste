@@ -137,9 +137,9 @@ public sealed class AccessMapTests : IDisposable
         ProjectRecords.Ensure(_vault, "shop");
         _vault.WriteProjectRecord(null, "shop", new Dictionary<string, string>
         {
-            [ProjectRecords.IdField] = "second23",
-            [ProjectRecords.NameField] = "shop",
-            [ProjectRecords.StagesField] = """[{"id":"stage234","name":"prod"}]""",
+            [ProjectRecordText.IdField] = "second23",
+            [ProjectRecordText.NameField] = "shop",
+            [ProjectRecordText.StagesField] = """[{"id":"stage234","name":"prod"}]""",
         });
 
         Assert.Equal(2, ProjectRecords.Read(_vault).Count(record => record.Name == "shop"));
@@ -162,9 +162,9 @@ public sealed class AccessMapTests : IDisposable
     {
         _vault.WriteProjectRecord(null, "shop", new Dictionary<string, string>
         {
-            [ProjectRecords.IdField] = "second23",
-            [ProjectRecords.NameField] = "shop",
-            [ProjectRecords.StagesField] = stages,
+            [ProjectRecordText.IdField] = "second23",
+            [ProjectRecordText.NameField] = "shop",
+            [ProjectRecordText.StagesField] = stages,
         });
 
         var now = Follow(Written(Yes(AccessPlace.Everywhere)));
@@ -1119,7 +1119,7 @@ public sealed class AccessMapTests : IDisposable
     {
         foreach (var record in ProjectRecords.Read(_vault))
         {
-            _vault.WriteProjectRecord(record.Entry, record.Name, new Dictionary<string, string> { [ProjectRecords.IdField] = string.Empty });
+            _vault.WriteProjectRecord(record.Entry, record.Name, new Dictionary<string, string> { [ProjectRecordText.IdField] = string.Empty });
         }
     }
 }

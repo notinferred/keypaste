@@ -81,7 +81,7 @@ public sealed partial class SessionValues
         if (variableId.Length > 0)
         {
             var snapshot = vault.ReadEnvSnapshot();
-            var lookup = ProjectRecords.Locate(ProjectRecords.Parse(snapshot.Records), snapshot.Entries, variableId, project);
+            var lookup = ProjectRecords.Locate(ProjectRecordText.Parse(snapshot.Records), snapshot.Entries, variableId, project);
 
             switch (lookup.Kind)
             {

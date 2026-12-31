@@ -1,4 +1,3 @@
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Messages.Ipc;
 using Keypaste.Messages.Requests;

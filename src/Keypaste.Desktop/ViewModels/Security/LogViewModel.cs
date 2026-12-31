@@ -406,7 +406,7 @@ internal sealed partial class LogViewModel : ObservableObject
     /// <remarks>Each path is resolved on disk, which a drive that is offline can hold up, so it is called off the screen's thread.</remarks>
     internal static string SealerName(string home, IEnumerable<string> paths, string sealedBy) =>
         paths.FirstOrDefault(path => VaultIdentity.Of(home, path).Key == sealedBy) is { } sealer
-            ? Core.DisplayTextSanitizer.Sanitize(Path.GetFileName(sealer)).Text
+            ? Model.DisplayTextSanitizer.Sanitize(Path.GetFileName(sealer)).Text
             : string.Empty;
 
     /// <summary>Asks which vault a refused cleanup waits on, when the unlocked vault's cleanup refuses because another vault sealed the log, and shows the answer unless the log was read again meanwhile.</summary>

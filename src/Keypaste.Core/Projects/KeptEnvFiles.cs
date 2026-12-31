@@ -167,7 +167,7 @@ public sealed partial class KeptEnvFiles(
                 return preview with { Refusal = "keypaste already keeps this file" };
             }
 
-            var places = new ProjectPlaces(ProjectRecords.Parse(current.Snapshot.Records));
+            var places = new ProjectPlaces(ProjectRecordText.Parse(current.Snapshot.Records));
 
             if (_marks.AnotherVaultKeeps(preview.Folder, project => places.Find(places.KeyOf(project)) is not null))
             {

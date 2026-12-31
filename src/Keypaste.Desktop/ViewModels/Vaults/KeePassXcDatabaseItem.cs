@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Core.Home;
 
 namespace Keypaste.Desktop.ViewModels.Vaults;

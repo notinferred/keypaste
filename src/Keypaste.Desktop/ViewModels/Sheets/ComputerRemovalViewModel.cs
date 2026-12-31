@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
 using Keypaste.Core.Removal;

@@ -752,7 +752,7 @@ internal sealed partial class KeePassInterop
                 _dataPlace => true,
                 _fieldLayout => (combination?.Strings.Contains(owner.Name, StringComparer.Ordinal) == true ? older : newer).Strings.Exists(owner.Name),
                 ItemIdentity.CustomDataKey => owner == _identity || links?.Links.Any(link => LinkOwner(link) == owner) == true,
-                _ => ProjectRecords.PartsIn(owner.Place, newer.Strings.Get(owner.Place)?.ReadString()).Exists(part => part.Key == owner.Name),
+                _ => ProjectRecordText.PartsIn(owner.Place, newer.Strings.Get(owner.Place)?.ReadString()).Exists(part => part.Key == owner.Name),
             };
 
             // A later file that never held this copy's version, as a conflicted copy's vault doesn't, may differ in the marks alone.
@@ -1088,7 +1088,7 @@ internal sealed partial class KeePassInterop
         /// </summary>
         private FieldsToKeep? UnreadFieldsOnlyTheOlderChanged(PwEntry mine, PwEntry theirs, PwEntry older, PwEntry newer)
         {
-            if (!older.Strings.Exists(ProjectRecords.IdField))
+            if (!older.Strings.Exists(ProjectRecordText.IdField))
             {
                 return null;
             }
@@ -1098,7 +1098,7 @@ internal sealed partial class KeePassInterop
             List<string> strings =
             [
                 .. older.Strings.Select(field => field.Key).Union(shared.Strings.Select(field => field.Key), StringComparer.Ordinal)
-                    .Where(name => ProjectRecords.IsUnread(name) && !SameString(older, shared, name) && SameString(newer, shared, name)),
+                    .Where(name => ProjectRecordText.IsUnread(name) && !SameString(older, shared, name) && SameString(newer, shared, name)),
             ];
 
             return strings.Count == 0 ? null : new FieldsToKeep(older, strings, [], Tags: false, Kind: null, Icon: false);
@@ -1123,10 +1123,10 @@ internal sealed partial class KeePassInterop
             }
 
             if (isRecord
-                && ProjectRecords.JoinedMarks(older.Strings.Get(ProjectRecords.NotSecretField)?.ReadString(), newer.Strings.Get(ProjectRecords.NotSecretField)?.ReadString(), shareAVersion) is { } marks
-                && !string.Equals(marks, merged.Strings.Get(ProjectRecords.NotSecretField)?.ReadString(), StringComparison.Ordinal))
+                && ProjectRecordText.JoinedMarks(older.Strings.Get(ProjectRecordText.NotSecretField)?.ReadString(), newer.Strings.Get(ProjectRecordText.NotSecretField)?.ReadString(), shareAVersion) is { } marks
+                && !string.Equals(marks, merged.Strings.Get(ProjectRecordText.NotSecretField)?.ReadString(), StringComparison.Ordinal))
             {
-                merged.Strings.Set(ProjectRecords.NotSecretField, new ProtectedString(false, marks));
+                merged.Strings.Set(ProjectRecordText.NotSecretField, new ProtectedString(false, marks));
                 changed = true;
             }
 

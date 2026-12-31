@@ -1,5 +1,5 @@
 using System.ComponentModel;
-using Keypaste.Core.Agents;
+using Keypaste.Access;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;

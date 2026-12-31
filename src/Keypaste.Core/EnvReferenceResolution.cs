@@ -50,7 +50,7 @@ public static class EnvReferenceResolution
         }
 
         // A reference with an ID resolves to the variable its ID names now within its own project, whatever name it spells.
-        var records = Projects.ProjectRecords.Parse(snapshot!.Records);
+        var records = ProjectRecordText.Parse(snapshot!.Records);
         var lookups = document.Lines.Select(line => line.Reference is EnvReference env ? ById(records, snapshot, env) : default).ToList();
         var targets = lookups.Select(lookup => lookup.Target).ToList();
         envs = [.. targets.OfType<EnvReference>()];
@@ -187,7 +187,7 @@ public static class EnvReferenceResolution
     /// another variable than the one the reference's name still names is refused too, since a prompt shows the name.
     /// </summary>
     private static (EnvReference? Target, string? Refusal) ById(
-        IReadOnlyList<Projects.ProjectRecord> records, EnvSnapshot snapshot, EnvReference env)
+        IReadOnlyList<ProjectRecord> records, EnvSnapshot snapshot, EnvReference env)
     {
         if (env.Id is not { } id)
         {

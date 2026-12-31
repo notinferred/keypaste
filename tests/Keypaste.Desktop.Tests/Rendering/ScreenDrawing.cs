@@ -1338,7 +1338,7 @@ internal static partial class ScreenDrawing
         internal bool AlwaysAllows { get; set; }
 
         public ValueTask<CardAnswer> AskAsync(AgentQuestion question, CancellationToken cancellationToken) =>
-            new(AlwaysAllows && question.CanKeep && question.Ask.Lasting != Core.Agents.AccessActions.None ? AgentCardSample.AlwaysAllow(question) : new CardAnswer(ApprovalAnswer.ApprovedOnce));
+            new(AlwaysAllows && question.CanKeep && question.Ask.Lasting != Access.AccessActions.None ? AgentCardSample.AlwaysAllow(question) : new CardAnswer(ApprovalAnswer.ApprovedOnce));
     }
 
     /// <summary>

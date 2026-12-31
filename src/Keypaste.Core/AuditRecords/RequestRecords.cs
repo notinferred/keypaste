@@ -218,7 +218,7 @@ public static class RequestRecords
     /// <param name="session">The unlocked session that answered, or null.</param>
     /// <param name="vault">The vault's identity key, or null when none was named.</param>
     /// <param name="item">The UUID, as hex, of the one item the owner decided about, which tells it from another of its name; null when it reached none.</param>
-    /// <param name="typed">The field's type and what a release gives, as <see cref="Agents.DecidedRule.Named"/> says it, added to the reason; null when the request reached no field.</param>
+    /// <param name="typed">The field's type and what a release gives, as <see cref="Access.DecidedRule.Named"/> says it, added to the reason; null when the request reached no field.</param>
     /// <returns>The record to append.</returns>
     public static AuditRecord Credential(
         AuditClient client,
@@ -409,7 +409,7 @@ public static class RequestRecords
             Tool = AuditTools.Value,
             Origin = origin,
             Requester = AgentRequester,
-            RequesterLabel = Agents.AgentNames.IsNamed(client.Label) ? client.Label : null,
+            RequesterLabel = Access.AgentNames.IsNamed(client.Label) ? client.Label : null,
         };
     }
 

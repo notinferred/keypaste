@@ -5,7 +5,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Keypaste.Core.Agents;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
@@ -319,7 +318,7 @@ public sealed class AgentsViewTests
     }
 
     private static void OpenSee(AgentsViewModel screen, string choice) =>
-        screen.Page!.Others.Concat(screen.Page.Uses).Single(row => Core.Agents.Word.Join(row.Name) == "Can see").Choices.Single(each => each.Label == choice).Command!.Execute(null);
+        screen.Page!.Others.Concat(screen.Page.Uses).Single(row => Access.Word.Join(row.Name) == "Can see").Choices.Single(each => each.Label == choice).Command!.Execute(null);
 
     private static ConnectAgentViewModel OpenConnect(AgentsViewModel screen, int tile = 0)
     {

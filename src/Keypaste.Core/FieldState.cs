@@ -35,5 +35,5 @@ public sealed class FieldState
     internal TypeLedger.KnownType? Known { get; init; }
 
     /// <summary>What project records had for the variable this field holds, which a deletion ends.</summary>
-    internal IReadOnlyList<Projects.ProjectVariableId> Variables { get; init; } = [];
+    internal IReadOnlyList<ProjectVariableId> Variables { get; init; } = [];
 }

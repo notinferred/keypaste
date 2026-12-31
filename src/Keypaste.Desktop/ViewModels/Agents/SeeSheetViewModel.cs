@@ -1,4 +1,4 @@
-using Keypaste.Core.Agents;
+using Keypaste.Access;
 using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels.Agents;

@@ -1,6 +1,5 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
-using Keypaste.Core.Projects;
 using Keypaste.Core.Upgrades;
 using Xunit;
 

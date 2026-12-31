@@ -33,7 +33,7 @@ public sealed class EarlierFolderRecordsTests : IDisposable
     public void Opening_upgrading_editing_and_saving_leave_the_records_as_they_were()
     {
         var before = Records(_path);
-        Assert.Equal(["count", ProjectRecords.SealKeyField, ProjectRecords.SealKeyIdField], before.Select(record => record.Name));
+        Assert.Equal(["count", ProjectRecordText.SealKeyField, ProjectRecordText.SealKeyIdField], before.Select(record => record.Name));
 
         Edit(_path, vault =>
         {
@@ -80,7 +80,7 @@ public sealed class EarlierFolderRecordsTests : IDisposable
     private static List<(string Name, string Value)> Records(string path) => ForeignEdit.Read(path, UpgradeFixture.Password, database =>
         database.RootGroup.GetEntries(true)
             .SelectMany(entry => entry.Strings.Select(field => (Name: field.Key, Value: field.Value.ReadString(), Title: entry.Strings.ReadSafe(PwDefs.TitleField))))
-            .Where(field => field.Name is ProjectRecords.SealKeyField or ProjectRecords.SealKeyIdField || (field.Name == "count" && field.Title == _folders.Title))
+            .Where(field => field.Name is ProjectRecordText.SealKeyField or ProjectRecordText.SealKeyIdField || (field.Name == "count" && field.Title == _folders.Title))
             .Select(field => (field.Name, field.Value))
             .Order()
             .ToList());

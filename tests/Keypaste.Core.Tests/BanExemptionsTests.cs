@@ -101,8 +101,8 @@ public sealed class BanExemptionsTests
         var root = VendoredWordList.RepoRoot();
         var props = File.ReadAllText(Path.Combine(root, "src", "Directory.Build.props"));
 
-        Assert.StartsWith("P:Keypaste.Core.Agents.KnownVault.Path;", File.ReadAllText(Path.Combine(root, "src", "BannedSymbols.NoVaultPath.txt")), StringComparison.Ordinal);
-        Assert.All(new[] { "Keypaste.Core", "Keypaste.Cli", "Keypaste.Mcp", "Keypaste.Browser", "Keypaste.Messages", "Keypaste.Model" }, project => Assert.Matches($@"'{project}'"">[^<]*\bNoVaultPath\b", props));
+        Assert.StartsWith("P:Keypaste.Access.KnownVault.Path;", File.ReadAllText(Path.Combine(root, "src", "BannedSymbols.NoVaultPath.txt")), StringComparison.Ordinal);
+        Assert.All(new[] { "Keypaste.Core", "Keypaste.Cli", "Keypaste.Mcp", "Keypaste.Browser", "Keypaste.Messages", "Keypaste.Model", "Keypaste.Projects", "Keypaste.Access" }, project => Assert.Matches($@"'{project}'"">[^<]*\bNoVaultPath\b", props));
     }
 
     [Fact]

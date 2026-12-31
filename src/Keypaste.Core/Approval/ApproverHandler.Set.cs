@@ -36,7 +36,7 @@ public sealed partial class ApproverHandler
     /// <summary>Decides a set as <see cref="RequestSetAsync"/> does, adding each item it resolves to <paramref name="items"/> by its UUID.</summary>
     private async ValueTask<SetReply> DecideSetAsync(SetRequest request, AskingAgent asker, List<string> items, PersonsYes? allowed, CancellationToken cancellationToken)
     {
-        if (SetRequestRules.Check(request.Items, request.Reason) is { } problem)
+        if (SetRequest.Check(request.Items, request.Reason) is { } problem)
         {
             return SetRefused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}", []);
         }

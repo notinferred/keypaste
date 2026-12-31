@@ -1,5 +1,4 @@
 using Keypaste.Core.Internal;
-using Keypaste.Core.Projects;
 
 namespace Keypaste.Core;
 

@@ -1,5 +1,3 @@
-using Keypaste.Core.Agents;
-
 namespace Keypaste.Core.Upgrades;
 
 /// <summary>What keypaste 1.0.2 and earlier set a rule for: a kind of field, a custom one by the item it is in.</summary>

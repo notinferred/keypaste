@@ -1,5 +1,4 @@
 using Keypaste.Core.Agents;
-using Keypaste.Core.Projects;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

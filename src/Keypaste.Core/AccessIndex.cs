@@ -1,5 +1,3 @@
-using Keypaste.Core.Approval;
-
 namespace Keypaste.Core;
 
 /// <summary>One page of a search.</summary>

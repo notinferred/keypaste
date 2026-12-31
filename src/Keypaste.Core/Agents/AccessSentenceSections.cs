@@ -1,6 +1,5 @@
 using System.Globalization;
 using Keypaste.Infrastructure;
-using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Agents;
 
@@ -166,7 +165,7 @@ internal sealed class AccessSentenceSections
                 break;
             case _together:
                 _togethers.Add(new TogetherSentence(id, Asker(section), section.Number(_most, 1, SetRequestRules.MaximumFields)));
-                section.Refuse(_togethers[^1].Who == Agents.Who.Terminals);
+                section.Refuse(_togethers[^1].Who == Access.Who.Terminals);
                 break;
             default:
                 _suggestions.Add(new SuggestSentence(id, Asker(section), section.OneOf("when", _whens) ?? section.Wrong<SuggestWhen>()));
@@ -213,10 +212,10 @@ internal sealed class AccessSentenceSections
 
     private static Who Asker(Section section) => (section.Text("agent"), section.Text("who")) switch
     {
-        ({ } name, null) when AgentNames.IsNamed(name) => Agents.Who.Agent(name),
-        (null, "all") => Agents.Who.AllAgents,
-        (null, "terminals") => Agents.Who.Terminals,
-        _ => section.Wrong<Who>() ?? Agents.Who.AllAgents,
+        ({ } name, null) when AgentNames.IsNamed(name) => Access.Who.Agent(name),
+        (null, "all") => Access.Who.AllAgents,
+        (null, "terminals") => Access.Who.Terminals,
+        _ => section.Wrong<Who>() ?? Access.Who.AllAgents,
     };
 
     /// <summary>The place, when it ends and what else a statement holds.</summary>

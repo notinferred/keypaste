@@ -1,5 +1,4 @@
 using Keypaste.Local;
-using Keypaste.Messages.Requests;
 
 namespace Keypaste.Core.Agents;
 

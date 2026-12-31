@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Keypaste.Access</RootNamespace>
+    <AssemblyName>Keypaste.Access</AssemblyName>
+    <Description>What agents may see and do, and how those decisions appear on their settings pages.</Description>
+    <!-- A RID-specific publish reaches this project through ProjectReference, as it reaches Keypaste.Core. -->
+    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;osx-x64;win-x64;win-arm64;linux-musl-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Keypaste.Model/Keypaste.Model.csproj" />
+    <ProjectReference Include="../Keypaste.Projects/Keypaste.Projects.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Keypaste.Model" />
+    <Using Include="System.Security.Cryptography" />
+    <Using Include="System.Text" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Keypaste.Core" />
+    <InternalsVisibleTo Include="Keypaste.Core.Tests" />
+    <InternalsVisibleTo Include="Keypaste.Desktop.Tests" />
+  </ItemGroup>
+
+</Project>

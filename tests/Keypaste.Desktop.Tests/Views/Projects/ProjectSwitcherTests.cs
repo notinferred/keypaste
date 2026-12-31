@@ -11,7 +11,6 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Projects;
-using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Projects;
 using Xunit;
 

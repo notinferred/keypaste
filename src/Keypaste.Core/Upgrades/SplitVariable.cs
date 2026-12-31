@@ -1,5 +1,3 @@
-using Keypaste.Core.Projects;
-
 namespace Keypaste.Core.Upgrades;
 
 /// <summary>One variable the vault upgrade moved from a home item to an item of its own.</summary>

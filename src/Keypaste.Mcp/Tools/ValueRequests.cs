@@ -163,7 +163,7 @@ internal sealed class SetAsk(Asker asker, IReadOnlyList<KeyAddress> addresses, s
 
     internal override CredentialRequestProblem? Problem =>
         addresses.Any(address => address.Attachment is not null) ? new(AskTool.Ids, "takes an attachment by itself, with no other id")
-        : OfIds(SetRequestRules.Check(_items, Reason));
+        : OfIds(SetRequest.Check(_items, Reason));
 
     internal override IReadOnlyList<string> Items => [.. addresses.Where(address => address.Key is null).Select(address => address.Item).Distinct(StringComparer.Ordinal)];
 

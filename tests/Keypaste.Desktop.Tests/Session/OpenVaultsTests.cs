@@ -1,5 +1,4 @@
 using Keypaste.Core;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
@@ -25,7 +24,6 @@ using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Messages.Ipc;
 using Keypaste.Messages.Requests;
 using Xunit;
-using ItemPlace = Keypaste.Desktop.ViewModels.Shell.ItemPlace;
 
 namespace Keypaste.Desktop.Tests.Session;
 

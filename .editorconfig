@@ -81,10 +81,10 @@ dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CA1861.severity = none
 
 # ---------------------------------------------------------------------------
-# Culture: the desktop process has a real culture and these six projects run in it.
+# Culture: the desktop process has a real culture and these projects run in it.
 # A rule, a name, a file or a hash reads the same under every culture, so each culture-sensitive call says which it means.
 # ---------------------------------------------------------------------------
-[src/{Keypaste.Core,Keypaste.Infrastructure,Keypaste.Local,Keypaste.Model,Keypaste.Messages,Keypaste.Desktop}/**.cs]
+[src/{Keypaste.Core,Keypaste.Infrastructure,Keypaste.Local,Keypaste.Model,Keypaste.Projects,Keypaste.Access,Keypaste.Messages,Keypaste.Desktop}/**.cs]
 dotnet_diagnostic.CA1304.severity = error
 dotnet_diagnostic.CA1305.severity = error
 dotnet_diagnostic.CA1309.severity = error

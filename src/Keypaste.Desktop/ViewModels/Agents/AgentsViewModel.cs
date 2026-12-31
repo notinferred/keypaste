@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using Keypaste.Access;
 using Keypaste.Core.Agents;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Resources;

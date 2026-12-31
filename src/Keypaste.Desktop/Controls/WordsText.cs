@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Keypaste.Core.Agents;
+using Keypaste.Access;
 
 namespace Keypaste.Desktop.Controls;
 

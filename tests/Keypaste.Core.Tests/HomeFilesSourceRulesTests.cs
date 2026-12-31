@@ -40,6 +40,8 @@ public sealed partial class HomeFilesSourceRulesTests
         Assert.Empty(Sources("Keypaste.Core").Where(source => source.Name != _owner && !_elsewhere.ContainsKey(source.Name))
             .Concat(Sources("Keypaste.Messages"))
             .Concat(Sources("Keypaste.Model"))
+            .Concat(Sources("Keypaste.Projects"))
+            .Concat(Sources("Keypaste.Access"))
             .SelectMany(Writes));
 
     [Fact]

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Keypaste.Messages.Requests;
 
 /// <summary>One field of a linked set as the agent named it: an item, by handle or path, and one field of it.</summary>
@@ -38,6 +40,41 @@ public sealed record SetRequest
 
     /// <summary>The session this connection attached to.</summary>
     public string Session { get; init; } = string.Empty;
+
+    /// <summary>Finds the first argument a set breaks the rules with.</summary>
+    /// <param name="items">The fields asked for, the anchor's first.</param>
+    /// <param name="reason">The agent's reason.</param>
+    /// <returns>The argument and its rule, or null when the set is well formed.</returns>
+    public static CredentialRequestProblem? Check(IReadOnlyList<SetItem> items, string reason)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(reason);
+
+        if (items.Count is < SetRequestRules.MinimumFields or > SetRequestRules.MaximumFields)
+        {
+            return new("items", string.Create(CultureInfo.InvariantCulture, $"must name {SetRequestRules.MinimumFields} to {SetRequestRules.MaximumFields} fields"));
+        }
+
+        foreach (var item in items)
+        {
+            if (string.Equals(item.Field, CredentialFields.Attachment, StringComparison.Ordinal))
+            {
+                return new("field", "must not be an attachment; ask for one by itself");
+            }
+
+            if (CredentialRequestRules.Check(item.Entry, item.Field, null, reason) is { } problem)
+            {
+                return problem;
+            }
+        }
+
+        if (items.Distinct().Count() != items.Count)
+        {
+            return new("items", "must name each field once");
+        }
+
+        return null;
+    }
 }
 
 /// <summary>One field a linked set released, in the place the request named it.</summary>

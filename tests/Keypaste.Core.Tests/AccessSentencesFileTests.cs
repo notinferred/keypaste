@@ -1,7 +1,6 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
 using Keypaste.Core.Upgrades;
-using Keypaste.Messages.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

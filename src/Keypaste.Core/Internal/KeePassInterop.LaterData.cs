@@ -2,7 +2,6 @@ extern alias KeePass;
 
 using KeePass::KeePassLib;
 using KeePass::KeePassLib.Collections;
-using Keypaste.Core.Projects;
 using Keypaste.Core.Upgrades;
 
 namespace Keypaste.Core.Internal;
@@ -69,9 +68,9 @@ internal sealed partial class KeePassInterop
             }
         }
 
-        foreach (string field in isRecord ? ProjectRecords.FieldsWithParts : [])
+        foreach (string field in isRecord ? ProjectRecordText.FieldsWithParts : [])
         {
-            foreach ((string key, string? later) in ProjectRecords.PartsIn(field, entry.Strings.Get(field)?.ReadString()))
+            foreach ((string key, string? later) in ProjectRecordText.PartsIn(field, entry.Strings.Get(field)?.ReadString()))
             {
                 held.Add(new LaterOwner(field, key), LaterParts.Read(later));
             }
@@ -84,7 +83,7 @@ internal sealed partial class KeePassInterop
     private static List<string> LongRecordsOf(PwEntry entry, bool isRecord) =>
     [
         .. new[] { entry.CustomData.Get(_fieldLayout), entry.CustomData.Get(ItemIdentity.CustomDataKey) }
-            .Concat(isRecord ? ProjectRecords.FieldsWithParts.Select(field => entry.Strings.Get(field)?.ReadString()) : [])
+            .Concat(isRecord ? ProjectRecordText.FieldsWithParts.Select(field => entry.Strings.Get(field)?.ReadString()) : [])
             .OfType<string>().Where(text => text.Length > LaterParts.MaxLength),
     ];
 
@@ -123,9 +122,9 @@ internal sealed partial class KeePassInterop
             }
         }
 
-        foreach (string field in ProjectRecords.FieldsWithParts)
+        foreach (string field in ProjectRecordText.FieldsWithParts)
         {
-            if (ProjectRecords.WithParts(field, entry.Strings.Get(field)?.ReadString(), key => later.Of(new LaterOwner(field, key))) is { } written)
+            if (ProjectRecordText.WithParts(field, entry.Strings.Get(field)?.ReadString(), key => later.Of(new LaterOwner(field, key))) is { } written)
             {
                 entry.Strings.Set(field, new(false, written));
             }
@@ -195,7 +194,7 @@ internal sealed partial class KeePassInterop
                 bool isLink = part.Owner.Place == ItemIdentity.CustomDataKey;
                 IEnumerable<LaterHeld?> telling = isLink ? before.Select(version => version.Links)
                     : isBase ? [other]
-                    : before.Select(version => ProjectRecords.FieldsWithParts.Contains(part.Owner.Place) ? version.Fields : version.Data);
+                    : before.Select(version => ProjectRecordText.FieldsWithParts.Contains(part.Owner.Place) ? version.Fields : version.Data);
                 return telling.OfType<LaterHeld>().Select(version => version.ValueOf(part)).Distinct(StringComparer.Ordinal).ToList() is [var only] ? string.Equals(only, value, StringComparison.Ordinal) : null;
             }
 
@@ -237,7 +236,7 @@ internal sealed partial class KeePassInterop
 
         /// <summary>Whether two copies' entries are a project's record, where keypaste keeps those; an item's own fields can have a record's names.</summary>
         private bool IsProjectRecord(PwEntry mine, PwEntry theirs) =>
-            (mine.Strings.Exists(ProjectRecords.IdField) || theirs.Strings.Exists(ProjectRecords.IdField))
+            (mine.Strings.Exists(ProjectRecordText.IdField) || theirs.Strings.Exists(ProjectRecordText.IdField))
             && (_open.IsNamedGroup(mine.ParentGroup, ReservedGroups.Projects) || _file.IsNamedGroup(theirs.ParentGroup, ReservedGroups.Projects));
     }
 }

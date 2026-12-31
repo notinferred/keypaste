@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Recommendations;
 using Keypaste.Desktop.Resources;
