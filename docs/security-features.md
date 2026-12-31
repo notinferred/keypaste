@@ -32,9 +32,9 @@ Agents search titles, groups, projects, stages, hosts and field names. A search 
 
 ### Fields an agent can request
 
-An agent can ask for one field or a linked set. A set needs your approval of the whole list, up to four by default and at most six for named agents. A reference follows the stricter settings for the two fields. A [command](#commands-with-your-keys) can receive a whole stage's values.
+An agent can ask for one field or a linked set. A set needs your approval of the whole list, up to four by default and at most six for named agents. A field that links to another or includes one follows [the strictest setting](policy.md#which-setting-decides) of them. A [command](#commands-with-your-keys) can receive a whole stage's values.
 
-**Limits →** A variable holding `{PASSWORD}` carries that password under its own name: [T-8](../THREATS.md#t-8), [T-53](../THREATS.md#t-53), [T-56](../THREATS.md#t-56).
+**Limits →** [T-8](../THREATS.md#t-8), [T-53](../THREATS.md#t-53), [T-56](../THREATS.md#t-56).
 
 ### Values you type in keypaste
 

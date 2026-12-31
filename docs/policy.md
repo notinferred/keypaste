@@ -55,9 +55,9 @@ A tool can tag an item `needs-update`, or take the tag off, without asking, exce
 - **The narrower place wins:** an item over its project, a project over everything. Where two only overlap, such as a project and Production in every project, the stricter wins.
 - **An agent's own setting wins over All agents'.** A Never for all agents still holds unless the agent's own setting is for the same place or one inside it, and so does an Asks for a narrower place.
 - **A wider Without asking leaves your narrower Asks and Never.** The menu names the places that still ask and can change them with it.
-- **Without asking covers only what was on in Scope when you gave it.** What you turn on or tick later asks. With all projects on, later projects are covered.
+- **Without asking covers only what was on in Scope when you gave it.** What you turn on or tick later asks, also when you turned it off before. With all projects on, later projects are covered.
 - **For an agent with its own Scope,** All agents' wider Without asking covers projects only.
-- **A value that links to another item** is checked at both, and the stricter answer holds. So a linked key asks until the linked item is set to Without asking too.
+- **A value that links to another item, or includes another field** as `{PASSWORD}` does, is checked at each, and the strictest answer holds. So a linked key asks until the linked item is set to Without asking too.
 - **A key you marked not secret** is read without asking once Read values is on, unless you set Asks or Never for it or a place it is in.
 - **A tool set up without a name** finds nothing. It follows All agents in every vault it reaches, but asks where All agents says Without asking.
 
