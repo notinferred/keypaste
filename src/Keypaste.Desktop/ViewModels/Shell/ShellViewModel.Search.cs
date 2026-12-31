@@ -307,7 +307,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 
         var (command, missing) = what switch
         {
-            SearchCopy.Username => ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand?)detail.CopyUsernameCommand, Strings.ThisItemHasNoUsernameToCopy),
+            SearchCopy.Username => (detail.CopyUsernameCommand, Strings.ThisItemHasNoUsernameToCopy),
             SearchCopy.OneTimeCode => (detail.Totp?.CopyCommand, Strings.ThisItemHasNoOneTimeCode),
             _ => (detail.CopyPasswordCommand, Strings.ThisItemHasNoPasswordToCopy),
         };
@@ -319,9 +319,9 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         }
 
         detail.MatchCopyFeedback(EntriesInView?.Detail);
-        var landed = Clipboard.Landings;
-        await command.ExecuteAsync(null).ConfigureAwait(true);
-        return Clipboard.Landings > landed;
+        var landed = false;
+        await command.ExecuteAsync(success => landed = success).ConfigureAwait(true);
+        return landed;
     }
 
     void ISearchBarHost.HandBackAfterSearch() => HandBackFromSearch?.Invoke();

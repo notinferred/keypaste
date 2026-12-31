@@ -103,6 +103,7 @@ internal sealed partial class EnvCopyMenu : ObservableObject
 
     private async Task CopyValuesAsync()
     {
+        var unlock = _session.CurrentUnlock?.Lifetime;
         using var read = _session.Read();
 
         if (read.Vault is not { } vault)
@@ -121,11 +122,9 @@ internal sealed partial class EnvCopyMenu : ObservableObject
         }
 
         _report(null);
-        var landed = _clipboard.Landings;
-        await _clipboard.CopyAsync(new string(text.Value), $"{DisplayName}/{EntryNameSanitizer.Sanitize(stage).Text} .env", note: _holdsUnsaved(stage) ? Strings.SavedValuesOnly : null).ConfigureAwait(true);
+        var landed = await _clipboard.CopyAsync(new string(text.Value), $"{DisplayName}/{EntryNameSanitizer.Sanitize(stage).Text} .env", note: _holdsUnsaved(stage) ? Strings.SavedValuesOnly : null).ConfigureAwait(true);
 
-        // A use of each item a value came from.
-        if (_clipboard.Landings > landed)
+        if (landed && unlock is { IsLive: true })
         {
             foreach (var item in copy.Items)
             {

@@ -20,7 +20,7 @@ internal sealed record ProjectTableActions
     internal Action<string, string?, ToastAction?> Warn { get; init; } = (_, _, _) => { };
 
     /// <summary>Copies a value and counts the copy as a use of its item.</summary>
-    internal Func<EntryName, Func<Task>, Task> CopyCounted { get; init; } = (_, copy) => copy();
+    internal Func<EntryName, Func<Task<bool>>, Task<bool>> CopyCounted { get; init; } = (_, copy) => copy();
 
     /// <summary>What a save did to the .env files it reaches, for its notice; null when it reached none.</summary>
     internal Func<IReadOnlyCollection<string>, Task<SaveNote?>> Saved { get; init; } = _ => Task.FromResult<SaveNote?>(null);

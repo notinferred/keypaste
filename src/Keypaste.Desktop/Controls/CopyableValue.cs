@@ -488,7 +488,7 @@ internal sealed class CopyableValue : FieldCell
         {
             e.Handled = true;
             _ = DataContext is ICountsCopies item
-                ? item.CopyCountedAsync(clipboard, () => clipboard.CopyAsync(selection, Subject ?? Strings.Selection, item.CopySource))
+                ? item.CopyCountedAsync(() => clipboard.CopyAsync(selection, Subject ?? Strings.Selection, item.CopySource))
                 : clipboard.CopyAsync(selection, Subject ?? Strings.Selection);
         }
     }
