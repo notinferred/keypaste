@@ -166,7 +166,8 @@ internal sealed partial class KeePassInterop
         return sites;
     }
 
-    /// <summary>Every live entry outside keypaste's own groups as a list shows it, by the traversal <see cref="Collect"/> uses; no password, note or hidden field is read.</summary>
+    /// <summary>Every live entry outside keypaste's own groups as a list shows it, by the traversal <see cref="Collect"/> uses; no password or note is read, and no custom field's value is given.</summary>
+    /// <remarks>Of an item that may be a certificate's, the values of its typed fields are read to tell whether each type still holds. With <paramref name="seesTypes"/> those of every item are, and an untyped field's, hidden or not, to guess its type.</remarks>
     /// <param name="seesTypes">Whether each field's type is seen as it goes, so this computer records it (<see cref="TypeLedger"/>).</param>
     internal IReadOnlyList<ListedItem> ReadItems(bool seesTypes)
     {
@@ -175,13 +176,13 @@ internal sealed partial class KeePassInterop
 
         PwGroup? bin = Bin();
         List<ListedItem> items = [];
-        Collect(_database.RootGroup, string.Empty, isInProjects: false);
+        Collect(_database.RootGroup, string.Empty);
 
         var variables = VariableItem.ToldApart([.. items.Select(item => item.Variable).OfType<VariableItem>()]);
         var next = 0;
         return variables.Count == 0 ? items : items.ConvertAll(item => item.Variable is null ? item : item with { Variable = variables[next++] });
 
-        void Collect(PwGroup group, string groupPath, bool isInProjects)
+        void Collect(PwGroup group, string groupPath)
         {
             if (ReservedGroups.IsReserved(groupPath))
             {
@@ -200,7 +201,7 @@ internal sealed partial class KeePassInterop
                     Url = ReadField(entry, PwDefs.UrlField),
                     Used = UseOf(entry),
                     Certificate = CertificateOf(entry)?.Facts,
-                    Variable = isInProjects ? VariableItemOf(entry, groupPath) : null,
+                    Variable = VariableItemOf(entry, groupPath),
                 });
 
                 if (seesTypes)
@@ -213,14 +214,11 @@ internal sealed partial class KeePassInterop
             {
                 if (!ReferenceEquals(child, bin))
                 {
-                    Collect(child, ChildPath(groupPath, child.Name), isInProjects: IsProjectsRoot(group));
+                    Collect(child, ChildPath(groupPath, child.Name));
                 }
             }
         }
     }
-
-    private bool IsProjectsRoot(PwGroup group) =>
-        ReferenceEquals(group.ParentGroup, _database.RootGroup) && string.Equals(group.Name, EnvConvention.RootGroup, StringComparison.Ordinal);
 
     /// <summary>The certificate the one entry with this name is the item of, or null.</summary>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
@@ -234,7 +232,7 @@ internal sealed partial class KeePassInterop
     /// <summary>
     /// The certificate that expires first among the entry's Certificate fields, for an entry that is nothing else: one of no kind, or a note
     /// with nothing written in it, and no password, one-time code or filled Secret field; the certificate's private key may stand beside it.
-    /// Only the Certificate fields are read, and only what the certificate says of itself is kept.
+    /// Values are read only of an item that keeps a Certificate or a Reference type, and only what the certificate says of itself is kept.
     /// </summary>
     private static CertificateItem? CertificateOf(PwEntry entry)
     {
@@ -246,6 +244,12 @@ internal sealed partial class KeePassInterop
         ItemKind kind = KindOf(entry);
 
         if (kind != ItemKind.None && (kind != ItemKind.SecureNote || Holds(entry, PwDefs.NotesField)))
+        {
+            return null;
+        }
+
+        // A field that was a reference may hold a certificate now; with neither stored, no value need be read to tell.
+        if (ReadStored(entry)?.Exists(field => field.Type is { } token && FieldTypes.Read(token) is (FieldType.Certificate or FieldType.Reference, _)) != true)
         {
             return null;
         }

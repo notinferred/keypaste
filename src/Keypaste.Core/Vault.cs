@@ -2918,8 +2918,8 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>Every item outside the recycle bin and keypaste's own groups as a list shows it, depth-first from the root group, from one reading of the vault; no password, note or hidden field is read.</summary>
-    /// <param name="seesTypes">Whether this computer also records each field's type as it goes, so a looser one written elsewhere later keeps the stricter rule.</param>
+    /// <summary>Every item outside the recycle bin and keypaste's own groups as a list shows it, depth-first from the root group, from one reading of the vault; no password or note is read, and no custom field's value is given.</summary>
+    /// <param name="seesTypes">Whether this computer also records each field's type as it goes, so a looser one written elsewhere later keeps the stricter rule. That reads the value of a field with no type to guess one.</param>
     /// <returns>The items.</returns>
     public IReadOnlyList<ListedItem> ReadItems(bool seesTypes = false)
     {
