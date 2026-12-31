@@ -204,7 +204,7 @@ internal sealed class AgentCardSample : IDisposable
     internal AgentQuestion Question(AgentAsk ask) => new(ask, Access);
 
     /// <summary>A card for a request, with its time started.</summary>
-    internal AgentCardViewModel Card(AgentAsk ask, Func<string?>? other = null) => Started(new(ask, Access, Clock, otherValue: other));
+    internal AgentCardViewModel Card(AgentAsk ask, Func<string?>? other = null, AllowHolds? notKeptFor = null) => Started(new(ask, Access, Clock, otherValue: other, canKeep: notKeptFor is null, notKeptFor: notKeptFor));
 
     /// <summary>A card opened again from the waiting list.</summary>
     internal AgentCardViewModel CardAgain(AgentAsk ask, string askedAgo, string afterwards)

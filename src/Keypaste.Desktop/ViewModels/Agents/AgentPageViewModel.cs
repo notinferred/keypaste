@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Clients;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -150,7 +151,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         AllMarks = IsAll ? [.. _access.Agents.Select(each => Marks.OfTool(each.Tool)).OfType<string>().Distinct(StringComparer.Ordinal)] : [];
         LoadWords = AwaitsLoad ? LoadWordsOf() : [];
         _allow = agent is null ? AllowTerms.OfAllAgents : new AllowTerms(agent.Standing, agent.Title);
-        List<AgentPageFact> facts = [.. FactsOf(agent?.Standing)];
+        List<AgentPageFact> facts = [.. Unproven(agent), .. FactsOf(agent?.Standing)];
 
         if (!facts.SequenceEqual(Facts))
         {
@@ -211,6 +212,12 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         [new Word(Strings.ItAsksEachTimeNeverStays)],
         string.Empty,
         [new AgentSettingChoice(Strings.ConnectAgainEllipsis, false, new RelayCommand(() => _owner.ConnectAgain(Agent!)))]);
+
+    // A tool that replaced its own file while open can't be checked until it is started again, and what runs under its name could be anything.
+    private IEnumerable<AgentPageFact> Unproven(ConnectedAgent? agent) =>
+        agent is { Presence: AgentPresence.InSession, Maker.Check: MakerCheck.Unknown, Standing.IsAnyProgram: false } && _access.CanCheckMaker(agent.Name)
+            ? [new AgentPageFact(UseText.CantTellWhoMadeTheRunning(Title), IsWarning: true)]
+            : [];
 
     private IEnumerable<AgentPageFact> FactsOf(AgentStanding? standing) => standing switch
     {

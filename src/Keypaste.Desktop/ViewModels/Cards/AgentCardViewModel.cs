@@ -30,11 +30,18 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <param name="clipboard">Where a key the person types is pasted from, or null for none.</param>
     /// <param name="otherValue">Reads the other environment's value (<see cref="AgentAsk.AlsoIn"/>) once the person asks for it.</param>
     /// <param name="canKeep">Whether a yes for later can be kept.</param>
-    internal AgentCardViewModel(AgentAsk ask, IAccessReader access, TimeProvider clock, IAppClipboard? clipboard = null, Func<string?>? otherValue = null, bool canKeep = true)
+    /// <param name="notKeptFor">Why it can't be for the run that asks, or null where that isn't why.</param>
+    internal AgentCardViewModel(AgentAsk ask, IAccessReader access, TimeProvider clock, IAppClipboard? clipboard = null, Func<string?>? otherValue = null, bool canKeep = true, AllowHolds? notKeptFor = null)
         : base(new RequesterIdentity(AskWords.AgentName(ask), null))
     {
         (Ask, _access, _clock, _otherValue, CanKeep) = (ask, access, clock, otherValue, canKeep);
         Words = AskWords.Of(ask);
+        WhyNoAlways = notKeptFor switch
+        {
+            AllowHolds.SeveralConnected => $"No Always allow while another run of {Agent} is open. Quit that one first.",
+            AllowHolds.NotConnected => "No Always allow, because this computer doesn’t say which program asks.",
+            _ => string.Empty,
+        };
         DetailsOpen = Words.IsCut;
         Options = [.. Words.Rows.Select(row => new AgentCardOption(row, IsOneKey(ask) ? LastUsed(row.Key) : string.Empty))];
         Expiry = Options.Count > 0 ? null : KeyExpiry.Of(ask, clock.GetLocalNow());
@@ -171,6 +178,12 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>Whether another environment has a value to use.</summary>
     internal bool OffersOther => Value is not null && Ask.AlsoIn is not null && _otherValue is not null;
 
+    /// <summary>Why Always allow isn't among the answers, or empty where the request itself says it or nothing does.</summary>
+    internal string WhyNoAlways { get; }
+
+    /// <summary>Whether that shows.</summary>
+    internal bool HasWhyNoAlways => WhyNoAlways.Length > 0 && IsAsking;
+
     /// <summary>The first answer, which gives nothing.</summary>
     internal string DenyLabel => Ask.For switch
     {
@@ -223,7 +236,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 
     /// <inheritdoc/>
     protected override string Asks =>
-        string.Join(' ', ((string[])[$"{Agent}:", Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid, HasWarning ? $"{Word.Join(Words.Warning)}." : string.Empty, HasExpiry ? $"{Word.Join(ExpiryWords)}." : string.Empty]).Where(part => part.Length > 0));
+        string.Join(' ', ((string[])[$"{Agent}:", Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid, HasWarning ? $"{Word.Join(Words.Warning)}." : string.Empty, HasExpiry ? $"{Word.Join(ExpiryWords)}." : string.Empty, WhyNoAlways]).Where(part => part.Length > 0));
 
     private string ReasonSaid => Words.Reason.Length == 0 ? string.Empty : $"Says, not verified: “{ShownName.Cut(Words.Reason, 200)}”";
 

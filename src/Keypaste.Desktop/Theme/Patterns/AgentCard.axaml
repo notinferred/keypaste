@@ -119,6 +119,10 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
+  <!-- In the place of an answer that isn't offered, under the row of those that are. -->
+  <Style Selector="TextBlock.agent-card-note.under">
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardOptionsMargin}" />
+  </Style>
   <!-- Every fact whole, in a box that scrolls past its height so the answers stay in reach. -->
   <Style Selector="ScrollViewer.agent-card-details">
     <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />

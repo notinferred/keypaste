@@ -48,6 +48,36 @@ public sealed class AgentStandingTests
         Assert.StartsWith("This computer doesn’t say which program my-helper is.", Allow(screen.Page!.Uses[0]).Off, StringComparison.Ordinal);
     }
 
+    /// <summary>A run that isn't connected any more still holds what was allowed, so that one is what to quit.</summary>
+    [Fact]
+    public void Where_another_run_holds_what_was_allowed_the_row_says_to_quit_that_one()
+    {
+        using var on = new AgentsSample().WithHelper(AllowHolds.SeveralConnected);
+        on.Set(on.Agents[0] with { Standing = on.Agents[0].Standing! with { Connected = 1 } });
+        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+
+        Assert.StartsWith("Another run of it still has what you allowed. Quit that one first.", Allow(screen.Page!.Uses[0]).Off, StringComparison.Ordinal);
+    }
+
+    /// <summary>A program that runs under the name of a tool whose maker can be checked, and that nothing shows to be the tool, is told no names: the page says so and what to do.</summary>
+    [Theory]
+    [InlineData(MakerCheck.Unknown, true, true)]
+    [InlineData(MakerCheck.Unknown, false, false)]
+    [InlineData(MakerCheck.Matches, true, false)]
+    [InlineData(MakerCheck.Differs, true, false)]
+    public void A_running_program_nothing_shows_to_be_the_tool_is_to_be_restarted(MakerCheck check, bool isRunning, bool says)
+    {
+        using AgentsSample on = new();
+        on.Set(new ConnectedAgent(AgentsSample.Claude, AgentsSample.Claude, isRunning ? AgentPresence.InSession : AgentPresence.Seen)
+        {
+            Maker = new AgentMaker(check, "Anthropic"),
+            Standing = new AgentStanding(AgentsSample.Claude, AgentConfirmation.Yes, AllowHolds.ForItsMaker) { Maker = "Anthropic" },
+        });
+        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { });
+
+        Assert.Equal(says ? [new AgentPageFact("keypaste can’t tell who made the Claude Code that is running, so it shows it no names. Restart Claude Code.", IsWarning: true)] : [], screen.Page!.Facts);
+    }
+
     [Fact]
     public void Allowed_for_a_run_a_row_says_until_the_tool_quits()
     {

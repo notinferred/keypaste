@@ -179,6 +179,7 @@
           <Button Name="AllowOnce" Classes="answer primary" Content="{Binding OnceLabel}" Command="{Binding AllowOnceCommand}" />
           <Button Name="Always" Classes="answer" Content="Always allow" Command="{Binding ChooseCommand}" IsVisible="{Binding OffersChoosing}" />
         </UniformGrid>
+        <TextBlock Name="WhyNoAlways" Classes="agent-card-note under" Text="{Binding WhyNoAlways}" IsVisible="{Binding HasWhyNoAlways}" />
         <UniformGrid Classes="claim-answers agent-card-answers last" IsVisible="{Binding IsChoosing}">
           <Button Name="Back" Classes="answer" Content="Back" Command="{Binding BackCommand}" />
           <Button Name="Keep" Classes="answer primary" Content="Always allow" Command="{Binding KeepCommand}" />

@@ -72,6 +72,19 @@ public sealed class ToolQuestionCardTests
         Assert.Equal(said, Said(card));
     });
 
+    [Fact]
+    public Task An_invoke_behind_another_window_answers_neither() => Shown(ToolQuestionSample.Signed, (card, window, clock) =>
+    {
+        clock.Advance(PromptWindow.FrontDelay);
+        WindowInput.Deactivate(window);
+
+        foreach (var name in _answers)
+        {
+            ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(window.FindControl<Button>(name)!)).Invoke();
+            Assert.False(card.IsAnswered);
+        }
+    });
+
     /// <summary>Leaving the question is neither answer, however it is left.</summary>
     [Theory]
     [InlineData("escape")]

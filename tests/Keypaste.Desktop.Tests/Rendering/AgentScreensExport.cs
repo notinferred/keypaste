@@ -78,6 +78,16 @@ public sealed class AgentScreensExport
         Cards("details", on => [("Details", Detailed(on.Card(on.Deploy()))), ("Picked", Chosen(on.Card(on.Pick()))), ("Wide yes", Step(on.Card(on.Deploy()), 3))]);
     });
 
+    /// <summary>The cards of a program whose yes can't be kept, and of one that is told no names and asks for an item it names itself.</summary>
+    [Fact]
+    public Task The_cards_of_a_program_the_settings_are_not_for_are_drawn_to_files() => Draws(() =>
+    {
+        Cards("no-always-allow", on => [("Another run holds its settings", on.Card(on.Migrate(), notKeptFor: AllowHolds.SeveralConnected)), ("Nothing says which program", on.Card(on.ReadSite(), notKeptFor: AllowHolds.NotConnected)), ("A long name", on.Card(on.Migrate() with { Agent = ToolQuestionSample.LongName.Name, Tool = null }, notKeptFor: AllowHolds.SeveralConnected))]);
+        Cards("told-no-names", on => [("No name", on.Card(Unnamed(on.ReadSite(), string.Empty))), ("A name it gave itself", on.Card(Unnamed(on.Trash(), "Claude Code"))), ("Not recognized", on.Card(on.ReadSite(), notKeptFor: AllowHolds.ForItsMaker))]);
+
+        static AgentAsk Unnamed(AgentAsk ask, string name) => ask with { Who = Who.AllAgents, Agent = name, Tool = null };
+    });
+
     /// <summary>The question whether a tool is still the person's, for each thing a yes can tie it to, closed and with Details.</summary>
     [Fact]
     public Task The_question_whether_a_tool_is_still_the_persons_is_drawn_to_files() => Draws(() =>
@@ -142,6 +152,7 @@ public sealed class AgentScreensExport
             Page("not-theirs", new AgentsSample().WithHelper(AllowHolds.NotConfirmed, AgentConfirmation.No), on => on.OpenMenu("Development"));
             Page("not-theirs-connect", new AgentsSample().WithHelper(AllowHolds.NotConfirmed, AgentConfirmation.No), on => on.Screen.ConnectAgain(on.Screen.Page!.Agent!));
             Page("signed", Signed(AgentConfirmation.Yes), on => on.OpenMenu("keypaste-services dev"));
+            Page("unproven", Signed(AgentConfirmation.Yes, isProven: false), _ => { });
             Page("signed-not-asked", Signed(AgentConfirmation.NotAsked), _ => { });
             Page("long-name", new AgentsSample().WithHelper(name: longName).Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.OpenMenu("keypaste-services dev"));
             Page("beside-all", new AgentsSample().WithThree().WithHelper().Keep(Who.Agent("my-helper"), "dev", AccessRule.Allow), on => on.Screen.OpenAgent("my-helper"));
@@ -175,13 +186,13 @@ public sealed class AgentScreensExport
                 height);
         }
 
-        static AgentsSample Signed(AgentConfirmation confirmed)
+        static AgentsSample Signed(AgentConfirmation confirmed, bool isProven = true)
         {
             AgentsSample on = new();
             on.Set(new ConnectedAgent(AgentsSample.Claude, AgentsSample.Claude, AgentPresence.InSession)
             {
                 Folder = "~/code/keypaste-services",
-                Maker = new AgentMaker(MakerCheck.Matches, "Anthropic"),
+                Maker = isProven ? new AgentMaker(MakerCheck.Matches, "Anthropic") : AgentMaker.Unknown,
                 Standing = new AgentStanding(AgentsSample.Claude, confirmed, confirmed == AgentConfirmation.Yes ? AllowHolds.ForItsMaker : AllowHolds.NotConfirmed) { Maker = confirmed == AgentConfirmation.Yes ? "Anthropic" : null, Connected = 1 },
             });
             return on.Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock);

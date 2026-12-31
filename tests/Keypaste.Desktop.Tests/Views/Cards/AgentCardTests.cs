@@ -430,6 +430,23 @@ public sealed class AgentCardTests
         });
     });
 
+    /// <summary>Where another run of the tool holds its settings the card offers no Always allow and says why, to a screen reader too; for any other reason it stays silent.</summary>
+    [Theory]
+    [InlineData(AllowHolds.SeveralConnected, "No Always allow while another run of Claude Code is open. Quit that one first.")]
+    [InlineData(AllowHolds.NotConnected, "No Always allow, because this computer doesn’t say which program asks.")]
+    [InlineData(AllowHolds.ForItsMaker, "")]
+    public Task Where_a_yes_could_not_be_kept_for_the_run_the_card_says_why(AllowHolds holds, string why) => HeadlessSession.On(() =>
+    {
+        using AgentCardSample on = new();
+        var card = on.Card(on.Migrate(), notKeptFor: holds);
+        Shown(card, (window, _) =>
+        {
+            Assert.False(Named<Button>(window, "Always").IsEffectivelyVisible);
+            Assert.Equal((why, why.Length > 0), (Named<TextBlock>(window, "WhyNoAlways").Text, Named<TextBlock>(window, "WhyNoAlways").IsEffectivelyVisible));
+            Assert.Contains(why, card.Announced, StringComparison.Ordinal);
+        });
+    });
+
     /// <summary>A vault that can't be saved keeps no answer, so its card gives this time's yes alone.</summary>
     [Fact]
     public Task Where_nothing_can_be_kept_the_card_offers_no_Always_allow() => HeadlessSession.On(() =>

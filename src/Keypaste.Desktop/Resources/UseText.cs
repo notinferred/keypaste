@@ -1417,6 +1417,9 @@ internal static class UseText
     /// <summary>Why nothing can be allowed for one with several runs.</summary>
     internal static string QuitAllButOne(int runs) => string.Format(CultureInfo.CurrentCulture, Strings.QuitAllButOneValue, Count(runs));
 
+    /// <summary>That the program that runs under a tool's name isn't known to be the tool, though its maker can be checked, and what to do.</summary>
+    internal static string CantTellWhoMadeTheRunning(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.CantTellWhoMadeTheRunningValue, tool);
+
     /// <summary>Why nothing can be allowed for one the system says nothing of.</summary>
     internal static string CantTellWhich(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.CantTellWhichProgramValue, tool);
 

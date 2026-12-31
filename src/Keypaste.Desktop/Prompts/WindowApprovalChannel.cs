@@ -67,7 +67,7 @@ internal sealed class WindowApprovalChannel(
 
         // Disposed in the finally below, on the UI thread, where the window it is bound to lives; CA2000 cannot see that handoff.
 #pragma warning disable CA2000
-        var request = new AgentCardViewModel(question.Ask, question.Access, _clock, clipboard?.Invoke(), question.OtherValue, question.CanKeep) { Generator = generator };
+        var request = new AgentCardViewModel(question.Ask, question.Access, _clock, clipboard?.Invoke(), question.OtherValue, question.CanKeep, question.NotKeptFor) { Generator = generator };
 #pragma warning restore CA2000
 
         if (CardOutlook.Current is { } outlook)

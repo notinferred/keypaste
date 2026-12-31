@@ -156,6 +156,7 @@ public static class Strings
     public static string AnotherOne => Manager.GetString("AnotherOne", CultureInfo.CurrentUICulture)!;
     public static string AnotherProgramAnswersItsExtension => Manager.GetString("AnotherProgramAnswersItsExtension", CultureInfo.CurrentUICulture)!;
     public static string AnotherProgramSavedThisVaultSoItWasntStrengthened => Manager.GetString("AnotherProgramSavedThisVaultSoItWasntStrengthened", CultureInfo.CurrentUICulture)!;
+    public static string AnotherRunHoldsWhatYouAllowed => Manager.GetString("AnotherRunHoldsWhatYouAllowed", CultureInfo.CurrentUICulture)!;
     public static string AnotherSettingStandsInTheWay => Manager.GetString("AnotherSettingStandsInTheWay", CultureInfo.CurrentUICulture)!;
     public static string AnotherUserOn => Manager.GetString("AnotherUserOn", CultureInfo.CurrentUICulture)!;
     public static string AnswerLabel => Manager.GetString("AnswerLabel", CultureInfo.CurrentUICulture)!;
@@ -228,6 +229,7 @@ public static class Strings
     public static string CantReadEnvValue => Manager.GetString("CantReadEnvValue", CultureInfo.CurrentUICulture)!;
     public static string CantReadIt => Manager.GetString("CantReadIt", CultureInfo.CurrentUICulture)!;
     public static string CantTellWhichProgramValue => Manager.GetString("CantTellWhichProgramValue", CultureInfo.CurrentUICulture)!;
+    public static string CantTellWhoMadeTheRunningValue => Manager.GetString("CantTellWhoMadeTheRunningValue", CultureInfo.CurrentUICulture)!;
     public static string CantWriteIt => Manager.GetString("CantWriteIt", CultureInfo.CurrentUICulture)!;
     public static string CaptureHideFailed => Manager.GetString("CaptureHideFailed", CultureInfo.CurrentUICulture)!;
     public static string CaptureShowFailed => Manager.GetString("CaptureShowFailed", CultureInfo.CurrentUICulture)!;
