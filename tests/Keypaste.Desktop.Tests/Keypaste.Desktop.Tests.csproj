@@ -63,6 +63,7 @@
   <ItemGroup>
     <!-- Every vault these open or create for writing takes a claim of its own. -->
     <Compile Include="../Keypaste.Core.Tests/ClaimedVault.cs" Link="ClaimedVault.cs" />
+    <Compile Include="../Keypaste.Core.Tests/ItemReads.cs" Link="ItemReads.cs" />
     <Compile Include="../Keypaste.Core.Tests/TooLargeForHistory.cs" Link="TooLargeForHistory.cs" />
     <!-- A made-up vault with projects, answered by the engine that will decide what agents get. -->
     <Compile Include="../Keypaste.Core.Tests/AccessVault.cs" Link="AccessVault.cs" />

@@ -115,6 +115,18 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>How many times every item was read for one answer, and how many of those read passwords and notes. A test seam.</summary>
+    internal (int Items, int Secrets) WholeReads
+    {
+        get
+        {
+            lock (_state)
+            {
+                return _interop.WholeReads;
+            }
+        }
+    }
+
     /// <summary>What this vault keeps of the file as it last read or wrote it, for a merge's lineage.</summary>
     private KeePassInterop.MergeBase _base;
 
@@ -2644,19 +2656,7 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>Each item outside the recycle bin that is a project variable of its own, with its stages; no value is read.</summary>
-    /// <returns>The items, depth-first.</returns>
-    public IReadOnlyList<VariableItem> ReadVariableItems()
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadVariableItems();
-        }
-    }
-
-    /// <summary>One item as the project variable of its own it is, as <see cref="ReadVariableItems"/> judges it.</summary>
+    /// <summary>One item as the project variable of its own it is, as <see cref="ReadItems"/> judges it.</summary>
     /// <param name="name">The item.</param>
     /// <returns>The variable, or null for any other item or when no item answers to the name.</returns>
     /// <exception cref="VaultException">More than one item answers to that name.</exception>
@@ -2918,30 +2918,32 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>When each item outside the recycle bin and keypaste's own groups last changed, by its UUID as hex; no field is read.</summary>
-    public IReadOnlyDictionary<string, DateTimeOffset> ReadModifiedTimes()
+    /// <summary>Every item outside the recycle bin and keypaste's own groups as a list shows it, depth-first from the root group, from one reading of the vault; no password, note or hidden field is read.</summary>
+    /// <param name="seesTypes">Whether this computer also records each field's type as it goes, so a looser one written elsewhere later keeps the stricter rule.</param>
+    /// <returns>The items.</returns>
+    public IReadOnlyList<ListedItem> ReadItems(bool seesTypes = false)
     {
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            return _interop.ReadModifiedTimes();
+            return _interop.ReadItems(seesTypes);
         }
     }
 
-    /// <summary>What each certificate's item outside the recycle bin and keypaste's own groups holds, by its UUID as hex: its certificate's own public facts, never the field's value.</summary>
+    /// <summary>How many entries each group outside the recycle bin holds itself, by its path; groups that share a path count as one. No entry is read.</summary>
+    internal IReadOnlyDictionary<string, int> CountGroups()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.CountGroups();
+        }
+    }
+
+    /// <summary>The certificate an item is the item of, or null for any other item.</summary>
     /// <remarks>An item is a certificate's when it holds one in a Certificate field, no password, and is of no kind or a note with nothing written in it. Nothing marks it as one in the file.</remarks>
-    public IReadOnlyDictionary<string, CertificateFacts> ReadCertificateItems()
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadCertificateItems();
-        }
-    }
-
-    /// <summary>The certificate an item is the item of, as <see cref="ReadCertificateItems"/> tells it, or null for any other item.</summary>
     /// <param name="name">The item.</param>
     /// <returns>The certificate that expires first among its fields, and its field.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
@@ -2954,17 +2956,6 @@ public sealed class Vault : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             return _interop.ReadCertificateItem(name);
-        }
-    }
-
-    /// <summary>When the person last used each item outside the recycle bin and keypaste's own groups and how often, by its UUID as hex, for each used at all; no field is read.</summary>
-    public IReadOnlyDictionary<string, PersonUse> ReadUses()
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadUses();
         }
     }
 
@@ -3709,6 +3700,18 @@ public sealed class Vault : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             return new VaultCheckpoint(this, _interop.Checkpoint(), _pending, _savedAt, _keyDerivationChanged, _changes);
+        }
+    }
+
+    /// <summary>Rises with every change of the vault and every save, never with a counted use: what a screen read of this vault still holds while it is the same.</summary>
+    public long ChangeNumber
+    {
+        get
+        {
+            lock (_state)
+            {
+                return _changes;
+            }
         }
     }
 

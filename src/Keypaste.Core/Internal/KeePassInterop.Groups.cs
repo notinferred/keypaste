@@ -462,6 +462,7 @@ internal sealed partial class KeePassInterop
     internal (IReadOnlyList<MappedItem> Items, IReadOnlyDictionary<string, MappedFolder> Folders) ReadAccessPlaces()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        CountWholeRead();
 
         List<MappedItem> items = [];
         Dictionary<string, MappedFolder> folders = new(StringComparer.Ordinal);

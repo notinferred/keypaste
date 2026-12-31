@@ -9,6 +9,11 @@ namespace Keypaste.Core.Internal;
 
 internal sealed partial class KeePassInterop
 {
+    /// <summary>How many times every item was read for one answer, and how many of those read passwords and notes. A test seam.</summary>
+    internal (int Items, int Secrets) WholeReads { get; private set; }
+
+    private void CountWholeRead(bool secrets = false) => WholeReads = (WholeReads.Items + 1, WholeReads.Secrets + (secrets ? 1 : 0));
+
     /// <summary>Returns every entry in the vault, depth-first from the root group.</summary>
     /// <remarks>
     /// The recycle bin is not walked. See <see cref="Bin"/> for why that one exclusion is here
@@ -17,6 +22,7 @@ internal sealed partial class KeePassInterop
     internal IReadOnlyList<VaultEntry> ReadEntries()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        CountWholeRead(secrets: true);
 
         List<VaultEntry> entries = [];
         Collect(_database.RootGroup, string.Empty, entries, Bin());
@@ -88,6 +94,7 @@ internal sealed partial class KeePassInterop
     internal IReadOnlyList<SmartItem> ReadSmartItems(long? shownAt = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        CountWholeRead();
 
         List<SmartItem> items = [];
         CollectSmartItems(_database.RootGroup, string.Empty, shownAt, items, Bin());
@@ -118,6 +125,27 @@ internal sealed partial class KeePassInterop
         return paths;
     }
 
+    /// <summary>How many entries each group <see cref="ReadGroupPaths"/> gives holds itself, by its path.</summary>
+    internal IReadOnlyDictionary<string, int> CountGroups()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        Dictionary<string, int> counts = new(StringComparer.Ordinal);
+        PwGroup? bin = Bin();
+        Count(_database.RootGroup, string.Empty);
+        return counts;
+
+        void Count(PwGroup group, string groupPath)
+        {
+            foreach (PwGroup child in group.Groups.Where(child => !ReferenceEquals(child, bin)))
+            {
+                var path = ChildPath(groupPath, child.Name);
+                counts[path] = counts.GetValueOrDefault(path) + (int)child.Entries.UCount;
+                Count(child, path);
+            }
+        }
+    }
+
     /// <summary>Each distinct username a live entry outside keypaste's own groups holds, with how many hold it, by the traversal <see cref="Collect"/> uses; no other field is read.</summary>
     internal IReadOnlyDictionary<string, int> ReadUsernameUses()
     {
@@ -138,44 +166,61 @@ internal sealed partial class KeePassInterop
         return sites;
     }
 
-    /// <summary>When each live entry outside keypaste's own groups last changed, by its UUID as hex, by the traversal <see cref="Collect"/> uses; no field is read.</summary>
-    internal IReadOnlyDictionary<string, DateTimeOffset> ReadModifiedTimes()
+    /// <summary>Every live entry outside keypaste's own groups as a list shows it, by the traversal <see cref="Collect"/> uses; no password, note or hidden field is read.</summary>
+    /// <param name="seesTypes">Whether each field's type is seen as it goes, so this computer records it (<see cref="TypeLedger"/>).</param>
+    internal IReadOnlyList<ListedItem> ReadItems(bool seesTypes)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-
-        Dictionary<string, DateTimeOffset> times = new(StringComparer.Ordinal);
-        CollectModifiedTimes(_database.RootGroup, string.Empty, times, Bin());
-        return times;
-    }
-
-    /// <summary>When a person last used each live entry outside keypaste's own groups and how often, by its UUID as hex, for each <see cref="IsUsed"/>; no field is read.</summary>
-    internal IReadOnlyDictionary<string, PersonUse> ReadUses()
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        Dictionary<string, PersonUse> uses = new(StringComparer.Ordinal);
-        CollectUses(_database.RootGroup, string.Empty, uses, Bin());
-        return uses;
-    }
-
-    /// <summary>The certificate of each live entry outside keypaste's own groups that is a certificate's item, by the entry's UUID as hex.</summary>
-    internal IReadOnlyDictionary<string, CertificateFacts> ReadCertificateItems()
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        CountWholeRead();
 
         PwGroup? bin = Bin();
-        Dictionary<string, CertificateFacts> certificates = new(StringComparer.Ordinal);
+        List<ListedItem> items = [];
+        Collect(_database.RootGroup, string.Empty, isInProjects: false);
 
-        foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
+        var variables = VariableItem.ToldApart([.. items.Select(item => item.Variable).OfType<VariableItem>()]);
+        var next = 0;
+        return variables.Count == 0 ? items : items.ConvertAll(item => item.Variable is null ? item : item with { Variable = variables[next++] });
+
+        void Collect(PwGroup group, string groupPath, bool isInProjects)
         {
-            if (!IsRecycled(entry, bin) && !ReservedGroups.IsReserved(PathOf(entry.ParentGroup) ?? string.Empty) && CertificateOf(entry) is { } certificate)
+            if (ReservedGroups.IsReserved(groupPath))
             {
-                certificates[entry.Uuid.ToHexString()] = certificate.Facts;
+                return;
+            }
+
+            foreach (PwEntry entry in group.Entries)
+            {
+                items.Add(new ListedItem(
+                    new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() },
+                    KindOf(entry),
+                    TagsOf(entry),
+                    new DateTimeOffset(DateTime.SpecifyKind(entry.LastModificationTime, DateTimeKind.Utc)))
+                {
+                    Username = ReadField(entry, PwDefs.UserNameField),
+                    Url = ReadField(entry, PwDefs.UrlField),
+                    Used = UseOf(entry),
+                    Certificate = CertificateOf(entry)?.Facts,
+                    Variable = isInProjects ? VariableItemOf(entry, groupPath) : null,
+                });
+
+                if (seesTypes)
+                {
+                    _ = TypesOf(entry, groupPath);
+                }
+            }
+
+            foreach (PwGroup child in group.Groups)
+            {
+                if (!ReferenceEquals(child, bin))
+                {
+                    Collect(child, ChildPath(groupPath, child.Name), isInProjects: IsProjectsRoot(group));
+                }
             }
         }
-
-        return certificates;
     }
+
+    private bool IsProjectsRoot(PwGroup group) =>
+        ReferenceEquals(group.ParentGroup, _database.RootGroup) && string.Equals(group.Name, EnvConvention.RootGroup, StringComparison.Ordinal);
 
     /// <summary>The certificate the one entry with this name is the item of, or null.</summary>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
@@ -238,6 +283,7 @@ internal sealed partial class KeePassInterop
     internal IReadOnlyList<ListedEntry> ReadListing()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        CountWholeRead();
 
         List<ListedEntry> listed = [];
         CollectListing(_database.RootGroup, string.Empty, listed, Bin());
@@ -280,6 +326,7 @@ internal sealed partial class KeePassInterop
     internal IReadOnlyList<EnvEntry> ReadEnvEntries(bool fileContents = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        CountWholeRead(secrets: true);
 
         List<EnvEntry> found = [];
         CollectEnvEntries(_database.RootGroup, string.Empty, found, Bin(), fileContents, new(StringComparer.Ordinal));
@@ -399,27 +446,6 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    private static void CollectModifiedTimes(PwGroup group, string groupPath, Dictionary<string, DateTimeOffset> times, PwGroup? bin)
-    {
-        if (ReservedGroups.IsReserved(groupPath))
-        {
-            return;
-        }
-
-        foreach (PwEntry entry in group.Entries)
-        {
-            times[entry.Uuid.ToHexString()] = new DateTimeOffset(DateTime.SpecifyKind(entry.LastModificationTime, DateTimeKind.Utc));
-        }
-
-        foreach (PwGroup child in group.Groups)
-        {
-            if (!ReferenceEquals(child, bin))
-            {
-                CollectModifiedTimes(child, ChildPath(groupPath, child.Name), times, bin);
-            }
-        }
-    }
-
     /// <summary>Whether a person copied from the entry since its last change: an access in a later second than its modification.</summary>
     /// <remarks>
     /// Not the usage count alone: KeePass 2 and keypaste 1.0.0 counted every edit as a use and set the access time to the edit's, and
@@ -428,26 +454,8 @@ internal sealed partial class KeePassInterop
     private static bool IsUsed(PwEntry entry) =>
         entry.UsageCount > 0 && Second(entry.LastAccessTime) > Second(entry.LastModificationTime);
 
-    private static void CollectUses(PwGroup group, string groupPath, Dictionary<string, PersonUse> uses, PwGroup? bin)
-    {
-        if (ReservedGroups.IsReserved(groupPath))
-        {
-            return;
-        }
-
-        foreach (PwEntry entry in group.Entries.Where(IsUsed))
-        {
-            uses[entry.Uuid.ToHexString()] = new PersonUse(new DateTimeOffset(DateTime.SpecifyKind(entry.LastAccessTime, DateTimeKind.Utc)), entry.UsageCount);
-        }
-
-        foreach (PwGroup child in group.Groups)
-        {
-            if (!ReferenceEquals(child, bin))
-            {
-                CollectUses(child, ChildPath(groupPath, child.Name), uses, bin);
-            }
-        }
-    }
+    private static PersonUse? UseOf(PwEntry entry) =>
+        IsUsed(entry) ? new PersonUse(new DateTimeOffset(DateTime.SpecifyKind(entry.LastAccessTime, DateTimeKind.Utc)), entry.UsageCount) : null;
 
     private void CollectListing(PwGroup group, string groupPath, List<ListedEntry> listed, PwGroup? bin)
     {
@@ -680,7 +688,11 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>Every live field's type, seen once so this computer records it (<see cref="TypeLedger"/>).</summary>
-    internal void SeeEveryType() => SeeTypes(_database.RootGroup, string.Empty, Bin());
+    internal void SeeEveryType()
+    {
+        CountWholeRead();
+        SeeTypes(_database.RootGroup, string.Empty, Bin());
+    }
 
     // keypaste's own records are never released, so their fields are not seen, and seeing a record keypaste just wrote never asks for a save.
     private void SeeTypes(PwGroup group, string groupPath, PwGroup? bin)

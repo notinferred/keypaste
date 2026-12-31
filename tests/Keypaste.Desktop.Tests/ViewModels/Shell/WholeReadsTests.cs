@@ -1,0 +1,158 @@
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.ViewModels.Shell;
+
+/// <summary>
+/// What one click reads of the vault: the list's items once and no password or note, and nothing for the sidebar's
+/// numbers while the vault is the one they were counted from.
+/// </summary>
+[Trait("Level", "Integration")]
+public sealed class WholeReadsTests : IDisposable
+{
+    private static readonly EntryName _login = new("Work", "Login 3");
+    private static readonly EntryName _inProject = new("Work", "In a project");
+
+    private readonly TempVault _fixture = new();
+    private readonly ManualClock _clock = new(AppClock.Start);
+    private readonly AppVaultSession _session;
+    private ShellViewModel? _shell;
+
+    public WholeReadsTests()
+    {
+        using (var vault = ClaimedVault.Open(_fixture.Path_, TempVault.Password))
+        {
+            for (var login = 0; login < 6; login++)
+            {
+                vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = $"Login {login}", Username = $"user-{login}", Password = $"pw-{login}", Notes = "a note" });
+            }
+
+            vault.AddEntry(new VaultEntry { GroupPath = _inProject.GroupPath, Title = _inProject.Title, Password = "pw" });
+            Assert.True(vault.AddTag(_inProject, "env:shop"));
+            new EnvStore(vault).Set("shop", "dev", "API_KEY", "value");
+            vault.Save();
+        }
+
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _fixture.Home);
+        Unlock();
+    }
+
+    private Vault Vault => _session.Unlocked!;
+
+    private ShellViewModel Shell => _shell ??= new ShellViewModel(_session, _fixture.Home, authority: null, clock: _clock);
+
+    private EntriesViewModel Items => Assert.IsType<EntriesViewModel>(Shell.Content);
+
+    private VaultSection Section => Shell.Account.Vaults.Single();
+
+    public void Dispose()
+    {
+        _shell?.Dispose();
+        _session.Dispose();
+        _fixture.Dispose();
+    }
+
+    [Fact]
+    public void The_first_list_reads_the_items_once_each_for_its_rows_the_sidebar_and_the_security_check_and_no_password_or_note()
+    {
+        var before = Vault.WholeReads;
+        Assert.Equal(8, Items.Rows.Count);
+        Assert.Equal((3, 0), Since(before));
+    }
+
+    [Fact]
+    public void The_numbers_are_counted_once_until_the_vault_changes()
+    {
+        Assert.Equal(8, Counted());
+        var before = Vault.WholeReads;
+
+        Section.Count();
+        Assert.Equal((0, 0), Since(before));
+
+        Vault.AddEntry(new VaultEntry { Title = "Another" });
+        Assert.Equal(9, Counted());
+        Vault.Save();
+        Assert.Equal(9, Counted());
+    }
+
+    [Fact]
+    public void The_numbers_follow_an_edit_taken_back()
+    {
+        var checkpoint = Vault.Checkpoint();
+        Vault.AddEntry(new VaultEntry { Title = "Another" });
+        Assert.Equal(9, Counted());
+
+        Vault.Restore(checkpoint);
+        Assert.Equal(8, Counted());
+
+        Vault.AddTag(_login, "Favorite");
+        Section.Count();
+        Assert.Equal((8, 1), (Section.CountOf(ItemPlace.All), Section.CountOf(ItemPlace.Favorites)));
+    }
+
+    [Fact]
+    public async Task The_numbers_follow_a_reload_a_lock_and_the_next_unlock()
+    {
+        Assert.Equal(8, Counted());
+        SaveElsewhere("One");
+        Assert.Equal(ReloadOutcome.Reloaded, _session.Reload().Outcome);
+        Assert.Equal(9, Counted());
+
+        _session.Lock(VaultLockReason.Manual);
+        await _session.LockFinished;
+        Assert.Equal(0, Counted());
+        Assert.Empty(Section.Folders);
+        Assert.Equal([], Section.Projects!);
+
+        SaveElsewhere("Two");
+        Unlock();
+        Assert.Equal(10, Counted());
+    }
+
+    [Fact]
+    public void The_numbers_follow_a_merge()
+    {
+        using var authority = new AppAuthority(_session, approverOverride: null, () => new UnlockedScreens.NobodyAnswers());
+        Assert.Equal(8, Counted());
+        SaveElsewhere("One");
+        Assert.Equal(VaultMergeSaveOutcome.Updated, _session.Merge()!.Outcome);
+        Assert.Equal(9, Counted());
+    }
+
+    [Fact]
+    public void A_saved_search_by_the_day_is_counted_again_though_the_vault_is_the_same()
+    {
+        Vault.WriteSmartGroups([SmartGroups.New("Today", [new SmartCondition(SmartRule.ChangedWithin, "0")])]);
+        Section.Count();
+        var before = Vault.WholeReads;
+
+        Section.Count();
+        Assert.NotEqual((0, 0), Since(before));
+        Assert.Single(Section.SmartGroups);
+    }
+
+    private int Counted()
+    {
+        Section.Count();
+        return Section.CountOf(ItemPlace.All);
+    }
+
+    private (int Items, int Secrets) Since((int Items, int Secrets) before) => (Vault.WholeReads.Items - before.Items, Vault.WholeReads.Secrets - before.Secrets);
+
+    private void SaveElsewhere(string title)
+    {
+        using var vault = ClaimedVault.Open(_fixture.Path_, TempVault.Password);
+        vault.AddEntry(new VaultEntry { Title = title });
+        vault.Save();
+    }
+
+    private void Unlock()
+    {
+        using var master = TempVault.Secret(TempVault.Password);
+        Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
+    }
+}
