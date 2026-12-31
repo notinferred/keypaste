@@ -81,6 +81,21 @@ public sealed class AgentStandingTests
     }
 
     [Fact]
+    public void An_open_menu_names_the_run_it_showed_even_if_the_tool_restarts_before_the_press()
+    {
+        using var on = new AgentsSample().WithHelper();
+        using var screen = Screen(on);
+        var choice = Allow(screen.Page!.Access.Projects[0]);
+        var tool = on.Agents[0];
+        var shown = tool.Standing!;
+        on.Set(tool with { Standing = shown with { NextRun = new InputPeer(4002, 1, null) } });
+
+        choice.Command!.Execute(null);
+
+        Assert.Equal(shown.NextRun, on.Shown!.NextRun);
+    }
+
+    [Fact]
     public void Allowed_for_a_run_a_row_says_until_the_tool_quits()
     {
         using var on = new AgentsSample().WithHelper();
@@ -94,6 +109,19 @@ public sealed class AgentStandingTests
         Assert.Equal("Until my-helper quits", row.Choices.Last(choice => choice.IsChosen).Label);
         Assert.Contains("until my-helper quits", row.Spoken, StringComparison.Ordinal);
         Assert.DoesNotContain(row.Choices, choice => choice.Label == Strings.UntilYouChangeIt);
+    }
+
+    [Fact]
+    public void All_agents_does_not_mark_an_answer_that_ends_with_one_tool_as_lasting_until_changed()
+    {
+        using var on = new AgentsSample().WithThree().WithHelper();
+        AccessPlace everything = new() { Vault = on.Current.Vault, InSight = true };
+        on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Commands, everything, null, AccessRule.Allow) { EndsWithRunOf = "my-helper" }));
+        using var screen = Screen(on);
+
+        var row = screen.Page!.Access.Everything[0];
+        Assert.Equal("until my-helper quits", row.Until);
+        Assert.False(row.Choices.Single(choice => choice.Label == Strings.UntilYouChangeIt).IsChosen);
     }
 
     [Fact]

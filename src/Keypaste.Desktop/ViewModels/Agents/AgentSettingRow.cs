@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Keypaste.Access;
 using Keypaste.Desktop.Resources;
 
@@ -98,7 +99,7 @@ internal sealed partial class AgentSettingRow : ObservableObject
     /// <summary>Makes a list's rows say these, keeping each that stays as the row it is.</summary>
     /// <param name="rows">The rows shown.</param>
     /// <param name="next">What they are to say.</param>
-    internal static void Show(IList<AgentSettingRow> rows, IReadOnlyList<AgentSettingWords> next)
+    internal static void Show(ObservableCollection<AgentSettingRow> rows, IReadOnlyList<AgentSettingWords> next)
     {
         var stays = next.Select(words => words.Key).ToHashSet(StringComparer.Ordinal);
 
@@ -110,16 +111,31 @@ internal sealed partial class AgentSettingRow : ObservableObject
             }
         }
 
-        for (var index = 0; index < next.Count; index++)
+        foreach (var (index, words) in next.Index())
         {
-            if (index < rows.Count && rows[index].Words.Key == next[index].Key)
+            var from = index;
+            while (from < rows.Count && rows[from].Words.Key != words.Key)
             {
-                rows[index].Words = next[index];
+                from++;
             }
-            else
+
+            if (from == rows.Count)
             {
-                rows.Insert(index, new AgentSettingRow(next[index]));
+                rows.Insert(index, new AgentSettingRow(words));
+                continue;
             }
+
+            if (from != index)
+            {
+                rows.Move(from, index);
+            }
+
+            rows[index].Words = words;
+        }
+
+        while (rows.Count > next.Count)
+        {
+            rows.RemoveAt(rows.Count - 1);
         }
     }
 }

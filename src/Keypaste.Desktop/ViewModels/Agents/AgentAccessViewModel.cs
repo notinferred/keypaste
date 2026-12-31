@@ -120,7 +120,7 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
         _items = contents.Items.DistinctBy(item => item.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
         _tree = new AgentAccessTree(_access, who, contents, Now);
         _allow = agent is null ? AllowTerms.OfAllAgents : new AllowTerms(agent.Standing, agent.Title);
-        _menu = new AnswerMenu(_tree, _allow, Now, agent is null ? null : title, SaveAsync)
+        _menu = new AnswerMenu(_tree, _access.Current.Sentences.Access, _allow, Now, agent is null ? null : title, change => _owner.SaveAsync(change, agent?.Standing))
         {
             IsBesideAll = isBesideAll,
             Maker = agent?.Maker is { Check: MakerCheck.Matches, Name: { Length: > 0 } maker } ? maker : null,
@@ -153,7 +153,7 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
         AgentSettingRow.Show(Outside, IsBesideAll ? [] : Rows(top, AccessNodeKind.Outside));
         AgentSettingRow.Show(Rest, IsBesideAll ? [] : [.. rest.Select(row => Flat(row) with { Offer = () => _menu.Of(row, goesUnset: true) })]);
         AgentSettingRow.Show(Also, IsBesideAll ? [] : [.. PrivateKeys(top), .. Reading(top), Together(), .. Changing(top), .. AnyProgram(), .. OwnQuestion()]);
-        AgentSettingRow.Show(Own, HoldsOwn ? [.. OwnRows(top, rest).DistinctBy(row => row.Key, StringComparer.Ordinal).Select(Flat), .. _tree.HasOwnTogether ? [Together()] : (IEnumerable<AgentSettingWords>)[], .. AnyProgram(), .. OwnQuestion()] : []);
+        AgentSettingRow.Show(Own, HoldsOwn ? [.. OwnRows(top, rest).DistinctBy(KeyOf, StringComparer.Ordinal).Select(Flat), .. _tree.HasOwnTogether ? [Together()] : (IEnumerable<AgentSettingWords>)[], .. AnyProgram(), .. OwnQuestion()] : []);
     }
 
     /// <summary>Looks again for the question its tool asks by itself, whichever page is in view.</summary>
@@ -172,13 +172,17 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
     private IReadOnlyList<AgentSettingWords> Rows(IEnumerable<AccessNode> top, params AccessNodeKind[] kinds) =>
         [.. top.Where(row => kinds.Contains(row.Kind)).SelectMany(row => Opened(row, row.Kind == AccessNodeKind.Production ? 1 : 0, string.Empty, []))];
 
+    // Until a project has an ID, only its names tell its settings from another project's.
+    private static string KeyOf(AccessNode row) => row.Place is { Project: null, Names: { } names }
+        ? $"{row.Key}|{names.Project}:{names.Stage}:{names.IsExpected}" : row.Key;
+
     // A row, and the rows inside it while it is open.
     private IEnumerable<AgentSettingWords> Opened(AccessNode row, int level, string over, IReadOnlyList<Word> inside)
     {
         // An item in two environments has a row in each, so its key says where.
-        var key = $"{over}/{row.Key}";
-        var isOpen = row.HasParts && _open.Contains(key);
         var said = Said(row);
+        var key = $"{over}/{said.Key}";
+        var isOpen = row.HasParts && _open.Contains(key);
 
         yield return said with
         {
@@ -217,7 +221,7 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
     {
         var row = Titled(found);
         var signs = AnswerSigns.Of(row.Answers);
-        return new(row.Key, row.Kind switch
+        return new(KeyOf(row), row.Kind switch
         {
             AccessNodeKind.Production => [new Word(Strings.ProductionInEveryProject)],
             AccessNodeKind.ReadValues => [new Word(Strings.ReadValuesIntoTheConversation)],
@@ -225,9 +229,7 @@ internal sealed partial class AgentAccessViewModel : ObservableObject
         }, row.Answer is { } only ? SettingWords.Answer(only) : signs.IsNo ? Strings.SomeNever : Strings.SomeAsk)
         {
             Signs = signs,
-
-            // One that lasts until it is changed says nothing more, since that is how every answer is.
-            Until = row.EndsWithRunOf is null && _allow.Lasts(row.End) ? string.Empty : _allow.EndWords(row, Now),
+            Until = _menu.Until(row),
             Offer = () => _menu.Of(row, goesUnset: false),
         };
     }

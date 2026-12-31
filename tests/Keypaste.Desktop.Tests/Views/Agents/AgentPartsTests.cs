@@ -162,6 +162,26 @@ public sealed class AgentPartsTests
         Assert.False(answer.Flyout!.IsOpen);
     });
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public Task A_project_that_moves_keeps_the_keyboard_as_other_projects_come_and_go(int button) => HeadlessSession.On(() =>
+    {
+        using AgentPartsSample on = new();
+        on.DrawAccess();
+        var project = on.Row("shopfront");
+        Assert.True(on.ButtonsOf("shopfront")[button].Focus(NavigationMethod.Tab));
+
+        on.Projects = ["shopfront", "orders", "keypaste-services"];
+        on.Refresh();
+        RenderedShell.Drain();
+
+        Assert.Equal(["projects", "production", "shopfront", "orders", "keypaste-services", "logins"], on.Rows.Select(row => row.Words.Key));
+        Assert.Same(project, on.Row("shopfront"));
+        Assert.Same(on.ButtonsOf("shopfront")[button], Focused(on));
+        AssertInOrder(on);
+    });
+
     [Fact]
     public Task A_kind_opens_to_its_folders_and_a_folder_to_its_items() => HeadlessSession.On(() =>
     {

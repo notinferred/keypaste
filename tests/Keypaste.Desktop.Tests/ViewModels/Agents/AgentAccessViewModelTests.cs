@@ -80,6 +80,66 @@ public sealed class AgentAccessViewModelTests
     }
 
     [Fact]
+    public void Different_ends_in_two_environments_give_their_project_no_end()
+    {
+        using var on = new AgentsSample().WithClaude().Keep(_claude, "dev", AccessRule.Allow, AccessEnd.AtLock).Keep(_claude, "prod", AccessRule.Allow);
+        using var screen = Screen(on);
+        var projects = screen.Page!.Access.Projects;
+        var project = Row(projects, "keypaste-services");
+        project.TurnCommand.Execute(null);
+
+        Assert.Equal("keypaste-services: Without asking", project.Spoken);
+        Assert.Equal("until lock", Row(projects, "keypaste-services dev").Until);
+        Assert.Empty(Row(projects, "keypaste-services prod").Until);
+    }
+
+    [Fact]
+    public void A_project_and_its_menu_show_its_own_end_even_when_an_environment_ends_first()
+    {
+        using var on = new AgentsSample().WithClaude().Keep(_claude, "dev", AccessRule.Allow, AccessEnd.At(AgentsSample.Now.AddHours(1)));
+        using var screen = Screen(on);
+        var project = Row(screen.Page!.Access.Projects, "keypaste-services");
+        Choose(project, "Without asking");
+        Assert.Empty(project.Until);
+        Assert.True(Choice(project, "Until you change it").IsChosen);
+
+        Choose(project, "Until keypaste locks");
+        Assert.Equal("until lock", project.Until);
+        Assert.True(Choice(project, "Until keypaste locks").IsChosen);
+    }
+
+    [Fact]
+    public void Choosing_an_environments_end_on_its_project_applies_it_to_the_project_too()
+    {
+        using var on = new AgentsSample().WithClaude().Keep(_claude, "dev", AccessRule.Allow, AccessEnd.AtLock);
+        using var screen = Screen(on);
+        var project = Row(screen.Page!.Access.Projects, "keypaste-services");
+        Choose(project, "Without asking");
+        Choose(project, "Until keypaste locks");
+
+        var saved = Assert.Single(on.Current.Sentences.Access, sentence => sentence.Who == _claude && sentence.Place.Project is not null && sentence.Place.Stage is null);
+        Assert.Equal(AccessEnd.AtLock, saved.End);
+        on.SaveProblem = "The vault is read only.";
+        Choose(project, "Until keypaste locks");
+        Assert.Equal(on.SaveProblem, screen.Problem);
+    }
+
+    [Fact]
+    public void An_answer_for_every_vault_keeps_its_own_end_when_it_sets_aside_a_narrower_ask()
+    {
+        using var on = new AgentsSample().WithClaude().Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.At(AgentsSample.Now.AddHours(1))).Keep(Who.AllAgents, "prod", AccessRule.Ask);
+        on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Commands, AccessPlace.Everywhere, null, AccessRule.Allow) { End = AccessEnd.AtLock }));
+        using var screen = Screen(on);
+        var everything = screen.Page!.Access.Everything[0];
+
+        Assert.Equal("until lock", everything.Until);
+        Assert.True(Choice(everything, "Until keypaste locks").IsChosen);
+        Choose(everything, "Stop asking there too");
+        Assert.Equal("until lock", everything.Until);
+        Assert.Equal(AccessRule.Allow, Decide(on, _claude, "prod"));
+    }
+
+    [Fact]
     public void A_wide_yes_names_the_asks_it_leaves_and_one_press_stops_them_too()
     {
         using var on = new AgentsSample("shopfront").WithClaude().Keep(_claude, "prod", AccessRule.Ask);
@@ -126,6 +186,36 @@ public sealed class AgentAccessViewModelTests
         Choose(access.Rest[0], Strings.Remove);
         Assert.False(access.HasRest);
         Assert.DoesNotContain(on.Current.Sentences.Access, sentence => !sentence.IsDefault);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Settings_for_projects_known_only_by_name_keep_their_own_rows(bool isBesideAll)
+    {
+        using var on = isBesideAll ? new AgentsSample().WithThree() : new AgentsSample().WithClaude();
+        var who = isBesideAll ? _cursor : Who.AllAgents;
+
+        foreach (var name in new[] { "orders", "supplies" })
+        {
+            AccessPlace place = new() { Vault = on.Current.Vault, Names = new ProjectNames(name, "dev") };
+            on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), who, AccessActions.Use, place, null, AccessRule.Block)));
+        }
+
+        using var screen = Screen(on);
+        if (isBesideAll)
+        {
+            screen.OpenAgent("cursor");
+        }
+
+        var rows = isBesideAll ? screen.Page!.Access.Own : screen.Page!.Access.Rest;
+        var orders = Row(rows, "orders dev");
+        var supplies = Row(rows, "supplies dev");
+        on.Keep(Who.AllAgents, "dev", AccessRule.Ask);
+
+        Assert.Equal([orders, supplies], rows);
+        Choose(orders, isBesideAll ? Strings.FollowAllAgents : Strings.Remove);
+        Assert.Same(supplies, Assert.Single(rows));
     }
 
     [Fact]
@@ -195,6 +285,25 @@ public sealed class AgentAccessViewModelTests
         Choose(row, "Never");
         Assert.Equal((AccessRule.Block, AccessRule.Allow), (Decide(on, _claude, "dev"), Decide(on, _cursor, "dev")));
         Assert.DoesNotContain(row.Choices, choice => choice.Label.StartsWith("Set for All agents", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Changing_an_override_moves_it_to_its_new_place_and_leaves_one_row_for_each_setting()
+    {
+        using var on = new AgentsSample().WithThree().Keep(_cursor, "dev", AccessRule.Ask).Keep(_cursor, "prod", AccessRule.Block);
+        using var screen = Screen(on);
+        screen.OpenAgent("cursor");
+        var rows = screen.Page!.Access.Own;
+        var dev = Row(rows, "keypaste-services dev");
+        var prod = Row(rows, "keypaste-services prod");
+
+        Choose(dev, "Without asking");
+
+        Assert.Equal(["keypaste-services prod: Never", "keypaste-services dev: Without asking"], Spoken(rows));
+        Assert.Same(prod, rows[0]);
+        Assert.Same(dev, rows[1]);
+        Choose(prod, Strings.FollowAllAgents);
+        Assert.Same(dev, Assert.Single(rows));
     }
 
     [Fact]
