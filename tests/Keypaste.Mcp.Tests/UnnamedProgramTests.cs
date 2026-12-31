@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
@@ -44,7 +45,7 @@ public sealed class UnnamedProgramTests : IDisposable
 
         foreach (var program in Enum.GetValues<Program>())
         {
-            foreach (var way in new[] { "ask", "ask by id", "ask together", "ask a key", "ask keys together", "save", "change", "run", "run by id" })
+            foreach (var way in new[] { "ask", "ask by id", "ask together", "ask a key", "ask keys together", "save", "change", "tag", "untag", "run", "run by id" })
             {
                 each.Add(program, way);
             }
@@ -63,7 +64,7 @@ public sealed class UnnamedProgramTests : IDisposable
     public async Task One_card_for_what_it_names_and_one_reply_for_the_rest(Program program, string way)
     {
         Assert.SkipWhen(program == Program.NotProven && Core.Clients.ToolMaker.CheckedHere(_label) is null, "no maker can be checked here");
-        await using Owner owner = new(_directory, program);
+        await using Owner owner = new(_directory, program, isTagged: way == "untag");
         await using var harness = new McpHarness(owner.PipeName, owner.VaultPath) { Label = program == Program.NoName ? null : _label };
         var client = await harness.StartAsync("--expose", "**");
 
@@ -144,11 +145,13 @@ public sealed class UnnamedProgramTests : IDisposable
             "ask keys together" => new() { ["ids"] = keys },
             "save" => new() { ["item"] = item, ["field"] = "TOKEN", ["value"] = "a made-up token" },
             "change" => new() { ["id"] = item, ["do"] = "trash" },
+            "tag" => new() { ["id"] = item, ["do"] = "needs-update" },
+            "untag" => new() { ["id"] = item, ["do"] = "clear" },
             "run" => new() { ["command"] = Command, ["directory"] = _directory, ["project"] = place, ["environment"] = "dev", ["keys"] = new[] { "API_KEY" } },
             _ => new() { ["command"] = Command, ["directory"] = _directory, ["env"] = new Dictionary<string, string> { ["LOGIN"] = $"{id}#password" } },
         };
         asked["reason"] = "deploy the build";
-        var tool = way.Split(' ')[0] switch { "ask" => ToolText.AskToolName, "save" => ToolText.SaveToolName, "change" => ToolText.ChangeToolName, _ => ToolText.RunToolName };
+        var tool = way.Split(' ')[0] switch { "ask" => ToolText.AskToolName, "save" => ToolText.SaveToolName, "change" or "tag" or "untag" => ToolText.ChangeToolName, _ => ToolText.RunToolName };
         return await client.CallToolAsync(tool, asked, cancellationToken: Token);
     }
 
@@ -165,14 +168,21 @@ public sealed class UnnamedProgramTests : IDisposable
         private readonly SessionServer _server;
         private readonly ServedOwner _served;
 
-        internal Owner(string directory, Program program)
+        internal Owner(string directory, Program program, bool isTagged)
         {
             VaultPath = Path.Combine(directory, "vault.kdbx");
             _vault = ClaimedVault.Create(VaultPath, "an owner password");
 
             foreach (var place in new[] { "shown", "hidden", "never" })
             {
-                _vault.AddEntry(new VaultEntry { GroupPath = place, Title = "Login", Username = "octo", Password = _secret });
+                EntryName login = new(place, "Login");
+                _vault.AddEntry(new VaultEntry { GroupPath = login.GroupPath, Title = login.Title, Username = "octo", Password = _secret });
+
+                if (isTagged)
+                {
+                    _vault.AddTag(login, ItemChangeRules.NeedsUpdateTag);
+                }
+
                 ProjectVariables.Set(_vault, place, "API_KEY", _secret);
                 ProjectVariables.Set(_vault, place, "API_URL", "https://api.example");
             }

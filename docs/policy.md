@@ -31,7 +31,7 @@ When you connect a tool and All agents gives more than a new tool gets, Connect 
 - A setting for a more exact place wins over a wider one: an item over its project, a project over everything.
 - An agent's own setting wins over All agents', except that a Never for all agents holds unless the agent's own setting is for the same place or one inside it.
 - Of two for the same place, the stricter wins.
-- A tool set up without a name is told no names. It follows All agents in every vault it reaches, but asks each time where All agents says Without asking. Only reading a key you marked not secret, and tagging an item `needs-update`, need no answer. It never gets more than four values in one request.
+- A tool set up without a name is told no names. It follows All agents in every vault it reaches, but asks each time where All agents says Without asking. Only reading a key you marked not secret needs no answer. It never gets more than four values in one request.
 - A value that links to another item's field is decided for both, and the stricter answer holds. So a linked key asks every time, even where its project is set to Without asking, until the linked item is set to Without asking too.
 
 Settings follow the name an agent's tool was set up with, never the name the agent calls itself. They cover what is added to a place later, such as a key you put in a project afterwards.
@@ -59,7 +59,7 @@ Where keypaste can check the maker, a program it can't tell is that maker's is t
 | Use, read, add and change | Asks |
 | Read a private key, a passkey or a one-time code's setup key | Never |
 | Read a key you marked not secret | Without asking, except where reading values is Never, or where you added Asks for a project, an environment, an item, a key or one tool |
-| Tag an item `needs-update`, or take the tag off | Without asking, except where Move to Trash is Never. A program its tool's settings [aren't for](#which-program-a-setting-is-for) asks |
+| Tag an item `needs-update`, or take the tag off | Without asking, except where Move to Trash is Never. A program its tool's settings [aren't for](#which-program-a-setting-is-for), or one without a name, asks |
 | Names | The title, folder, tags and website of the items in your projects. Other items aren't shown until you add them under Can see |
 
 What an agent gets follows the field's type: a one-time code gives its current code only, and a file is one attachment, by name, at most 5 MiB.

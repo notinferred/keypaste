@@ -156,7 +156,7 @@ public sealed class AskingAgentTests : IDisposable
         }
     }
 
-    /// <summary>A program the tool's yeses don't count for asks before it adds or removes the needs-update tag, which any other, one without a name too, does unasked.</summary>
+    /// <summary>A program the tool's yeses don't count for asks before it adds or removes the needs-update tag, and so does one without a name; the tool does it unasked.</summary>
     [Theory]
     [InlineData(Asker.Differs, true)]
     [InlineData(Asker.AnyButDiffers, true)]
@@ -166,7 +166,7 @@ public sealed class AskingAgentTests : IDisposable
     [InlineData(Asker.ItsMakers, false)]
     [InlineData(Asker.ItsRun, false)]
     [InlineData(Asker.AnyProgram, false)]
-    [InlineData(Asker.NoName, false)]
+    [InlineData(Asker.NoName, true)]
     public async Task A_program_that_is_not_the_tool_asks_to_tag_an_item(Asker asker, bool asks)
     {
         var (run, signer, agent) = Prepare(asker);
