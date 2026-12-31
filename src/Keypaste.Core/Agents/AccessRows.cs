@@ -246,7 +246,7 @@ internal sealed class AccessRows
 
     // What is said of a place and a kind, one row for all that is: an agent's own holds over all agents', and one with an end over a lasting one.
     private static AccessSentence? Holding(IEnumerable<AccessSentence> said) =>
-        said.OrderBy(sentence => sentence.Who.Kind == AskerKind.AllAgents).ThenBy(sentence => sentence.End is null).FirstOrDefault();
+        said.OrderBy(sentence => sentence.Who.Kind == AskerKind.AllAgents).ThenBy(sentence => sentence is { End: null, EndsWithRunOf: null }).FirstOrDefault();
 
     private IEnumerable<Scope> Exact(AccessActions about, bool withWide)
     {
@@ -293,6 +293,7 @@ internal sealed class AccessRows
         List<AccessRow> rows = [.. scopes.Select(scope => new AccessRow(scope.Name, scope.Actions, scope.Place, scope.Kinds, scope.By?.Who ?? (_isAlone ? Who.AllAgents : _who), scope.By?.Answer ?? AccessRule.Ask)
         {
             End = scope.By?.End,
+            EndsWithRunOf = scope.By?.EndsWithRunOf,
             IsOwn = scope.By is not null,
             IsGeneral = scope.IsGeneral,
             IsWide = scope.Place.Fields is not null || IsWide(scope.Place),
@@ -331,6 +332,7 @@ internal sealed class AccessRows
         {
             Answer = answer,
             End = row.IsOwn && row.Answer == answer ? row.End : by?.End,
+            EndsWithRunOf = row.IsOwn && row.Answer == answer ? row.EndsWithRunOf : by?.EndsWithRunOf,
             For = row.IsOwn || !_isAlone || !isGiven ? row.For : by!.Who,
             IsGiven = isGiven,
             AsksOnce = row is { IsGeneral: true, Actions: AccessActions.Use, Place.Stages: StageKind.Development or StageKind.Production } && answer == AccessRule.Ask && !(isGiven && AsksEachTime(by!)),

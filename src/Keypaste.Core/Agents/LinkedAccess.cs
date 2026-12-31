@@ -44,6 +44,9 @@ internal sealed record PlacedSentence(AccessStatement Sentence, PlaceState State
     /// <summary>Whether it is another vault's.</summary>
     internal bool IsElsewhere { get; init; }
 
+    /// <summary>Whether it holds until the person removes it.</summary>
+    internal bool IsLasting => Sentence is { End: null } and not AccessSentence { EndsWithRunOf: not null };
+
     /// <summary>Whether two sentences are for the same asker, place and kind, both the person's or both defaults.</summary>
     internal bool IsSame(PlacedSentence other) =>
         Sentence.IsDefault == other.Sentence.IsDefault && Sentence.Who == other.Sentence.Who && Kind == other.Kind && Meant == other.Meant;
@@ -237,7 +240,7 @@ public sealed class LinkedAccess : IAccessReader
     private static InvalidOperationException Open => new("the person hasn't said which vault this is");
 
     private static bool IsReplaced(PlacedSentence held, IReadOnlyList<PlacedSentence> added) =>
-        added.Any(placed => held.IsSame(placed) && (placed.Sentence.End is null || held.Sentence.End is not null));
+        added.Any(placed => held.IsSame(placed) && (placed.IsLasting || !held.IsLasting));
 
     /// <summary>Whether a stage is production (<see cref="AccessSentences.Stages"/>).</summary>
     /// <param name="stage">Any ID the stage has.</param>
@@ -294,7 +297,7 @@ public sealed class LinkedAccess : IAccessReader
             {
                 foreach (var item in _map.Items.Where(item => item.Folders.Contains(each.Place.Folder!, StringComparer.Ordinal) && (each.Place.Item is null || string.Equals(each.Place.Item, item.Id, StringComparison.Ordinal))))
                 {
-                    if (OnItem(placed, each, item) is { } moved && !kept.Exists(other => other.Sentence.End is null && other.Actions == moved.Actions && other.IsSame(moved)))
+                    if (OnItem(placed, each, item) is { } moved && !kept.Exists(other => other.IsLasting && other.Actions == moved.Actions && other.IsSame(moved)))
                     {
                         kept.Add(moved);
                     }
@@ -621,8 +624,8 @@ public sealed class LinkedAccess : IAccessReader
         }
 
         covering.RemoveAll(placed => covering.Exists(placed.IsSucceededBy));
-        var ending = covering.Where(placed => placed.Sentence.End is not null).ToList();
-        covering.RemoveAll(placed => placed.Sentence.End is null && ending.Exists(placed.IsSame));
+        var ending = covering.Where(placed => !placed.IsLasting).ToList();
+        covering.RemoveAll(placed => placed.IsLasting && ending.Exists(placed.IsSame));
 
         List<PlacedSentence> own = [.. covering.Where(placed => placed.Sentence.Who.Kind != AskerKind.AllAgents)];
 

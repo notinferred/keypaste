@@ -124,7 +124,11 @@ public sealed partial class ApproverHandler
             return (once, " once");
         }
 
-        var problem = Remember(held => held with { Sentences = terms.Sentences.Aggregate(held.Sentences, (sentences, said) => Allowing(sentences, terms, said, yes.Pick)) }, yes.Question.Asker);
+        var problem = Remember(
+            held => terms.Yes.RunOf is not null && held.Agents.Any(agent => agent.Name == yes.Question.Asker?.Name && !agent.IsForARun)
+                ? throw new InvalidOperationException("which program its settings are for changed meanwhile")
+                : held with { Sentences = terms.Sentences.Aggregate(held.Sentences, (sentences, said) => Allowing(sentences, terms, said, yes.Pick)) },
+            yes.Question.Asker);
 
         if (problem is not null)
         {

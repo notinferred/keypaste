@@ -118,6 +118,9 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     /// <returns>The name as shown.</returns>
     public static string AgentInSentence(AgentAsk ask) => AgentName(ask) is var name && name == _noName ? "an agent" : name;
 
+    /// <summary>What a connected agent is called: its tool's name where keypaste knows the tool, or its own.</summary>
+    internal static string ToolName(string agent) => McpClientCatalog.Find(agent)?.DisplayName ?? AgentName(agent);
+
     /// <summary>What an agent is called by a name it gave itself, which is never taken for keypaste's.</summary>
     /// <param name="agent">The name.</param>
     /// <returns>The name as shown.</returns>

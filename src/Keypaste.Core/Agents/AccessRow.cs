@@ -18,6 +18,9 @@ public sealed record AccessRow(IReadOnlyList<Word> Name, AccessActions Actions, 
     /// <summary>When the answer ends, or null for when the person removes it.</summary>
     public AccessEnd? End { get; init; }
 
+    /// <summary>The agent whose run a yes to all agents ends with, or null for one that outlasts it.</summary>
+    internal string? EndsWithRunOf { get; init; }
+
     /// <summary>Whether something is said of the very thing it is about.</summary>
     public bool IsOwn { get; init; }
 
@@ -50,7 +53,7 @@ public sealed record AccessRow(IReadOnlyList<Word> Name, AccessActions Actions, 
     /// <param name="runOf">The tool whose run it ends with by itself, or null for one that doesn't.</param>
     /// <returns>The words.</returns>
     public string EndWords(DateTimeOffset now, string? runOf = null) =>
-        !IsGiven || FollowsUse || (End is null && Answer != AccessRule.Allow) ? string.Empty : EndWords(End, now, runOf);
+        !IsGiven || FollowsUse || (End is null && Answer != AccessRule.Allow) ? string.Empty : EndWords(End, now, runOf ?? (EndsWithRunOf is { } agent ? AskWords.ToolName(agent) : null));
 
     /// <summary>When an answer ends in words.</summary>
     /// <param name="end">When it ends, or null for when the person removes it.</param>

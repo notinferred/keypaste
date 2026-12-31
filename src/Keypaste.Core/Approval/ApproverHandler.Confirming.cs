@@ -262,6 +262,9 @@ public sealed partial class ApproverHandler
                         ? "several runs of this tool are open, and keypaste can't tell which one you mean"
                         : "no run of this tool is connected that keypaste can tell from another program"),
                     held);
+
+                // A card's yes says already which run it ends with, by what the person read there.
+                changed = isAskers ? changed : changed.EndingAsItsOwn(agent.Name, held);
             }
         }
 

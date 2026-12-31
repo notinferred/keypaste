@@ -9,15 +9,15 @@ namespace Keypaste.Core.Agents;
 /// </summary>
 /// <remarks>
 /// The rules file can't say that a run has ended, and after a crash nobody could write it. So each reading of the rules leaves out every yes
-/// of such an agent that this process didn't see kept for a run that still goes on, and the next change leaves them out of the file. A
-/// keypaste started again has seen none, so none comes back to life, not even for a run that goes on.
+/// that ends with a run (<see cref="AgentRules.RunEnding"/>) and that this process didn't see kept for one that still goes on, and the next
+/// change leaves them out of the file. Each yes keeps the run it was given for, whatever is allowed or connected after. A keypaste started again has seen none, so none comes back to life, not even for a run that goes on.
 /// </remarks>
 /// <param name="isLive">Whether a run still goes on, or null to ask the system.</param>
 public sealed class AgentRuns(Func<InputPeer, bool>? isLive = null)
 {
     private readonly Func<InputPeer, bool> _isLive = isLive ?? RunningProgram.IsLive;
     private readonly Lock _gate = new();
-    private readonly Dictionary<(string Vault, string Agent, string? Connection), Tie> _ties = [];
+    private readonly Dictionary<string, Tied> _tied = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Agent, InputPeer Run), AgentMaker> _makers = [];
 
     /// <summary>The runs this process knows of.</summary>
@@ -27,20 +27,33 @@ public sealed class AgentRuns(Func<InputPeer, bool>? isLive = null)
     /// <param name="run">The run.</param>
     internal bool IsLive(InputPeer run) => _isLive(run);
 
-    private sealed record Tie(InputPeer Run, IReadOnlySet<string> Yeses);
+    /// <summary>What holds for a run in one vault.</summary>
+    /// <param name="Agents">Each such agent's run, by its name and its ID.</param>
+    /// <param name="Yeses">Each yes's run, by the yes's ID.</param>
+    private sealed record Tied(IReadOnlyDictionary<(string Agent, string? Connection), InputPeer> Agents, IReadOnlyDictionary<string, InputPeer> Yeses)
+    {
+        internal static Tied Nothing { get; } = new(new Dictionary<(string, string?), InputPeer>(), new Dictionary<string, InputPeer>(StringComparer.Ordinal));
+
+        internal Tied While(Func<InputPeer, bool> isLive)
+        {
+            var ended = Agents.Values.Concat(Yeses.Values).Distinct().Where(run => !isLive(run)).ToHashSet();
+            return ended.Count == 0 ? this : new Tied(Agents.Where(tie => !ended.Contains(tie.Value)).ToDictionary(), Yeses.Where(tie => !ended.Contains(tie.Value)).ToDictionary(StringComparer.Ordinal));
+        }
+    }
 
     /// <summary>The rules with each such agent's run, and without what it was allowed in one that has ended.</summary>
     /// <param name="vault">The vault's key.</param>
     /// <param name="rules">The rules as they were kept.</param>
     internal AgentRules Of(string vault, AgentRules rules)
     {
+        var tied = LiveIn(vault);
+
         foreach (var agent in rules.Agents.Where(agent => agent.IsForARun))
         {
-            var tie = TieOf((vault, agent.Name, agent.Connection));
-            rules = rules.WithoutYeses(agent.Name, but: tie?.Yeses).With(agent with { Run = tie?.Run });
+            rules = rules.With(agent with { Run = tied.Agents.GetValueOrDefault((agent.Name, agent.Connection)) });
         }
 
-        return rules;
+        return rules.Without(rules.Sentences.Access.Where(sentence => rules.RunEnding(sentence) is not null && !tied.Yeses.ContainsKey(sentence.Id)));
     }
 
     /// <summary>Remembers the runs and yeses of rules once they are kept.</summary>
@@ -48,19 +61,20 @@ public sealed class AgentRuns(Func<InputPeer, bool>? isLive = null)
     /// <param name="rules">The rules that hold now.</param>
     internal void Keep(string vault, AgentRules rules)
     {
-        var yeses = rules.Sentences.Access.Where(sentence => sentence.Answer == AccessRule.Allow).Select(sentence => sentence.Id).ToHashSet(StringComparer.Ordinal);
-
         lock (_gate)
         {
-            foreach (var kept in _ties.Keys.Where(key => key.Vault == vault).ToList())
+            var before = _tied.GetValueOrDefault(vault, Tied.Nothing);
+            Dictionary<string, InputPeer> yeses = new(StringComparer.Ordinal);
+
+            foreach (var sentence in rules.Sentences.Access)
             {
-                _ties.Remove(kept);
+                if (rules.RunEnding(sentence) is { } agent && (before.Yeses.GetValueOrDefault(sentence.Id) ?? rules.Agents.FirstOrDefault(each => each.Name == agent)?.Run) is { } run)
+                {
+                    yeses[sentence.Id] = run;
+                }
             }
 
-            foreach (var agent in rules.Agents.Where(agent => agent is { IsForARun: true, Run: not null }))
-            {
-                _ties.Add((vault, agent.Name, agent.Connection), new Tie(agent.Run!, yeses));
-            }
+            _tied[vault] = new Tied(rules.Agents.Where(agent => agent is { IsForARun: true, Run: not null }).ToDictionary(agent => (agent.Name, agent.Connection), agent => agent.Run!), yeses);
         }
     }
 
@@ -95,22 +109,12 @@ public sealed class AgentRuns(Func<InputPeer, bool>? isLive = null)
         }
     }
 
-    private Tie? TieOf((string Vault, string Agent, string? Connection) key)
+    // A run that was once found to have ended is let go, so nothing it had comes back.
+    private Tied LiveIn(string vault)
     {
         lock (_gate)
         {
-            if (!_ties.TryGetValue(key, out var tie))
-            {
-                return null;
-            }
-
-            if (_isLive(tie.Run))
-            {
-                return tie;
-            }
-
-            _ties.Remove(key);
-            return null;
+            return !_tied.TryGetValue(vault, out var tied) ? Tied.Nothing : _tied[vault] = tied.While(_isLive);
         }
     }
 }

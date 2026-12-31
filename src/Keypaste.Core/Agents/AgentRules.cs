@@ -274,7 +274,8 @@ public sealed record AgentRules
     public AgentRules ConnectingTool(string name, string? maker)
     {
         var connected = Connecting(name);
-        return connected.With(connected.Known(name) is { IsConfirmed: true } known && known.Maker == maker ? known : new KnownAgent(name) { Connection = connected.Known(name).Connection, Maker = maker, Confirmed = AgentConfirmation.Yes });
+        return connected.Known(name) is { IsConfirmed: true } known && known.Maker == maker ? connected
+            : connected.With(new KnownAgent(name) { Connection = connected.Known(name).Connection, Maker = maker, Confirmed = AgentConfirmation.Yes }).EndingAsItsOwn(name);
     }
 
     /// <summary>These rules with any program that uses an agent's name having what is set for it, or no longer.</summary>
@@ -282,7 +283,7 @@ public sealed record AgentRules
     /// <param name="isAny">Whether any program does.</param>
     /// <returns>The new rules.</returns>
     /// <exception cref="ArgumentException">The agent isn't connected.</exception>
-    public AgentRules LettingAnyProgram(string name, bool isAny) => With(Known(name) with { IsAnyProgram = isAny });
+    public AgentRules LettingAnyProgram(string name, bool isAny) => With(Known(name) with { IsAnyProgram = isAny }).EndingAsItsOwn(name);
 
     /// <summary>Whether the person has still to say if an agent is their tool, as when they were asked: a choice they made of it since, or another connection of it, ends that question.</summary>
     /// <param name="name">Its label.</param>
@@ -292,19 +293,37 @@ public sealed record AgentRules
 
     /// <summary>These rules once the person said that an agent is their tool: what was set for it holds for the maker proven, or else for the run that asked.</summary>
     internal AgentRules Confirming(string name, string? maker, InputPeer? run) =>
-        With(Known(name) with { Confirmed = AgentConfirmation.Yes, Maker = maker, Run = maker is null ? run : null });
+        With(Known(name) with { Confirmed = AgentConfirmation.Yes, Maker = maker, Run = maker is null ? run : null }).EndingAsItsOwn(name);
 
     /// <summary>These rules once the person said that an agent isn't their tool: what it was allowed ends, and what refuses it stays.</summary>
     internal AgentRules Rejecting(string name) =>
-        WithoutYeses(name, but: null).With(Known(name) with { Confirmed = AgentConfirmation.No, Maker = null, IsAnyProgram = false, Run = null });
+        Without(YesesOf(name)).With(Known(name) with { Confirmed = AgentConfirmation.No, Maker = null, IsAnyProgram = false, Run = null });
 
-    /// <summary>These rules with an agent's yeses holding for one run of it: those said before for another end.</summary>
+    /// <summary>These rules with an agent's yeses holding for one run of it: those said before for another end, and what all agents were given for longer stays.</summary>
     /// <param name="name">Its label.</param>
     /// <param name="run">The run.</param>
     /// <param name="before">The rules before the change.</param>
     internal AgentRules Tying(string name, InputPeer run, AgentRules before) =>
-        (Known(name).Run == run ? this : WithoutYeses(name, but: Sentences.Access.Select(sentence => sentence.Id).Except(before.Sentences.Access.Select(sentence => sentence.Id), StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal)))
+        (Known(name).Run == run ? this : Without(Sentences.Access.IntersectBy(before.Sentences.Access.Select(sentence => sentence.Id), sentence => sentence.Id, StringComparer.Ordinal).Where(sentence => RunEnding(sentence) == name)))
             .With(Known(name) with { Run = run });
+
+    /// <summary>
+    /// These rules with what the only agent's page set for all agents ending with that agent's run, or with none where its own yeses don't. A
+    /// yes keeps the end it has then, whoever is connected or disconnected after, and one that ends with another agent's run is left alone.
+    /// </summary>
+    /// <param name="name">The agent.</param>
+    /// <param name="before">The rules before the change that set it, for what it adds alone; null for all of it.</param>
+    internal AgentRules EndingAsItsOwn(string name, AgentRules? before = null)
+    {
+        var runOf = Known(name).IsForARun ? name : null;
+        var own = YesesOf(name).Where(sentence => sentence.Who == Who.AllAgents && Same(sentence.EndsWithRunOf ?? name, name) && before?.Sentences.Access.Any(held => Same(held.Id, sentence.Id)) != true).ToHashSet();
+        return own.Count == 0 ? this : this with { Sentences = Sentences with { Access = [.. Sentences.Access.Select(sentence => own.Contains(sentence) ? sentence with { EndsWithRunOf = runOf } : sentence)] } };
+    }
+
+    /// <summary>The agent whose run a yes ends with, or null for one that outlasts every run.</summary>
+    /// <param name="said">What was said.</param>
+    internal string? RunEnding(AccessSentence said) => said is not { Answer: AccessRule.Allow, IsDefault: false } ? null
+        : said.EndsWithRunOf ?? (said.Who.Name is { } name && _agents.Any(agent => agent.IsForARun && Same(agent.Name, name)) ? name : null);
 
     /// <summary>The yeses that are an agent's own: those for it, and for the only agent all agents' too, since its page sets those.</summary>
     internal IEnumerable<AccessSentence> YesesOf(string name)
@@ -316,9 +335,9 @@ public sealed record AgentRules
     /// <summary>Whose Allows are an agent's own.</summary>
     internal IReadOnlyList<Who> OwnersOf(string name) => _agents.All(agent => Same(agent.Name, name)) ? [Who.Agent(name), Who.AllAgents] : [Who.Agent(name)];
 
-    internal AgentRules WithoutYeses(string name, IReadOnlySet<string>? but)
+    internal AgentRules Without(IEnumerable<AccessSentence> yeses)
     {
-        var ended = YesesOf(name).Where(sentence => but?.Contains(sentence.Id) != true).ToHashSet();
+        var ended = yeses.ToHashSet();
         return ended.Count == 0 ? this : this with { Sentences = Sentences with { Access = [.. Sentences.Access.Where(sentence => !ended.Contains(sentence))] } };
     }
 
