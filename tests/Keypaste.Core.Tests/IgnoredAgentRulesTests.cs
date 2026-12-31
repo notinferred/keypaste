@@ -123,6 +123,28 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Equal((AccessRule.Block, AccessRule.Block), Answers());
     }
 
+    /// <summary>The earlier file can still name the very path the vault came back to. Only a move takes its ID.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Returning_to_the_path_still_named_in_another_file_needs_an_answer(bool isMoved)
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var original = Assert.IsType<string>(Linked().Vault);
+        var second = PathIn("second", "vault.kdbx");
+        File.Copy(_first, second);
+        File.Move(RulesOf(_first).Path, RulesOf(second).Path);
+
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+        Assert.Equal(SealedAgentRules.MayBeCopyText, _rules.Ignored);
+        Assert.Null(Linked().Vault);
+        Assert.True(isMoved ? _rules.TryMove(out var problem) : _rules.TryStartOver(SealedAgentRules.MayBeCopyText, out problem), problem);
+
+        Assert.Equal((isMoved ? AccessRule.Allow : AccessRule.Ask, AccessRule.Block), Answers());
+        Assert.Equal(isMoved, original == Assert.IsType<string>(Linked().Vault));
+    }
+
     /// <summary>After a confirmed move neither a backup restored at the old path nor the original left there owns the moved vault's activity.</summary>
     [Theory]
     [InlineData(true)]

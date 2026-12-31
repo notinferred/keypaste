@@ -77,8 +77,11 @@ public sealed record AgentRules
     /// </summary>
     public IReadOnlyDictionary<string, FieldType> Records { get; private init; } = new Dictionary<string, FieldType>(StringComparer.Ordinal);
 
-    /// <summary>Whether a record could not be kept because <see cref="MaximumRecords"/> are, so every unrecorded field counts as at least a Secret.</summary>
+    /// <summary>Whether a record could not fit in the file, so every unrecorded field counts as at least a Secret.</summary>
     public bool RecordsFull { get; private init; }
+
+    // Only new observations can give way to the file's size limit. A confirmation or an existing record must stay.
+    private IReadOnlySet<string>? SeenOnly { get; init; }
 
     /// <summary>Whether the rules a person set can't be followed, so every value not blocked is asked about, one marked "not secret" too.</summary>
     internal bool AsksUnlessBlocked { get; private init; }
@@ -140,17 +143,57 @@ public sealed record AgentRules
     {
         ArgumentNullException.ThrowIfNull(seen);
 
-        var rules = this;
+        Dictionary<string, FieldType>? records = null;
+        HashSet<string>? added = null;
+        var full = RecordsFull;
 
         foreach (var (key, type) in seen.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
-            if (FieldTypes.Strictness(type) > 0 && (!rules.Records.TryGetValue(key, out var held) || FieldTypes.Strictness(type) > FieldTypes.Strictness(held)))
+            var known = Records.TryGetValue(key, out var held);
+            if (FieldTypes.Strictness(type) <= (known ? FieldTypes.Strictness(held) : 0))
             {
-                rules = rules.Recording(key, type);
+                continue;
             }
+
+            if (!known && (records ?? Records).Count >= MaximumRecords)
+            {
+                full = true;
+                continue;
+            }
+
+            if (!known)
+            {
+                added ??= SeenOnly is null ? new(StringComparer.Ordinal) : new(SeenOnly, StringComparer.Ordinal);
+                added.Add(key);
+            }
+
+            records ??= new Dictionary<string, FieldType>(Records, StringComparer.Ordinal);
+            records[key] = type;
         }
 
-        return rules;
+        return records is null && full == RecordsFull ? this : this with { Records = records ?? Records, SeenOnly = added ?? SeenOnly, RecordsFull = full };
+    }
+
+    /// <summary>Leave out new observations covered by the Secret default first, then other new observations only if those still won't fit.</summary>
+    internal AgentRules? WithFewerObservations()
+    {
+        if (SeenOnly is not { Count: > 0 } seen)
+        {
+            return null;
+        }
+
+        var keep = seen.Where(key => Records[key] != FieldType.Secret).ToHashSet(StringComparer.Ordinal);
+        if (keep.Count == seen.Count)
+        {
+            keep.Clear();
+        }
+
+        return this with
+        {
+            Records = Records.Where(record => !seen.Contains(record.Key) || keep.Contains(record.Key)).ToDictionary(StringComparer.Ordinal),
+            RecordsFull = true,
+            SeenOnly = keep,
+        };
     }
 
     /// <summary>These rules recording the types this computer's keypaste decided for values it wrote, each in place of the one recorded, looser or stricter.</summary>
@@ -168,7 +211,11 @@ public sealed record AgentRules
             return this with { RecordsFull = true };
         }
 
-        return this with { Records = new Dictionary<string, FieldType>(Records, StringComparer.Ordinal) { [key] = type } };
+        return this with
+        {
+            Records = new Dictionary<string, FieldType>(Records, StringComparer.Ordinal) { [key] = type },
+            SeenOnly = SeenOnly?.Contains(key) == true ? SeenOnly.Where(other => other != key).ToHashSet(StringComparer.Ordinal) : SeenOnly,
+        };
     }
 
     /// <inheritdoc/>

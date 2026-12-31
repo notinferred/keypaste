@@ -376,15 +376,18 @@ public sealed class SealedAgentRulesTests : IDisposable
         _vault.AddEntry(new VaultEntry { GroupPath = "personal", Title = "bank", Password = "SENTINEL-SEALED-BANK" });
         _vault.Save();
         var who = Who.Agent(_agent);
+        var linked = LinkedAccess.Read(_vault, VaultIdentity.Of(_directory, VaultPath), AccessSentences.Defaults);
         var hidden = new SightSentence("hidden", who, AccessPlace.Everywhere, Sight.Unlisted);
         SightSentence[] said = seen switch
         {
             "only another folder" => [hidden, new("shown", who, new AccessPlace { Pattern = "personal/**" }, Sight.Shown)],
-            "one item hidden" => [new("never", who, new AccessPlace { Item = _vault.EntryUuid(new EntryName("work", "github"))! }, Sight.Never)],
+            "one item hidden" => [new("never", who, new AccessPlace { Vault = linked.Vault, Item = _vault.EntryUuid(new EntryName("work", "github"))! }, Sight.Never)],
             "every project" => [hidden, new("shown", who, new AccessPlace { Stages = StageKind.Any }, Sight.Shown)],
             _ => [],
         };
-        Assert.True(_rules.TryChange(rules => said.Aggregate(rules.Connecting(_agent), (held, one) => held.Seeing(one)), out var problem), problem);
+        Assert.True(_rules.TryChange(rules => said.Aggregate(rules.Connecting(_agent) with { Sentences = linked.Sentences }, (held, one) => held.Seeing(one)), out var problem), problem);
+        Assert.True(_rules.TryRead(out var saved, out problem), problem);
+        Assert.All(said, sentence => Assert.Contains(sentence, saved.Sentences.Seen));
         File.Delete(_file.Path);
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
         var connection = await AttachAsync();

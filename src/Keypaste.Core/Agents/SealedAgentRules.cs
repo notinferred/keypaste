@@ -19,8 +19,9 @@ namespace Keypaste.Core.Agents;
 /// <para>
 /// Every change is read, made and written under the file's one lock, so no two lose each other's. The new rules are written sealed beside
 /// the file first; the vault then counts up this home's count and keeps their seal, in one save and in a record of the home's own; and the
-/// new rules take the file's place last. A change that stops before the save leaves the rules as they were, and one that stops after it is
-/// finished by the next read. A file sealed before the home's latest write, put back, is ignored, as is one the vault never counted, and
+/// new rules take the file's place last. A change that stops before the save leaves the rules as they were, and one that stops after it
+/// holds from the next read. A counted conversion waits beside the file until the owner can log it.
+/// A file sealed before the home's latest write, put back, is ignored, as is one the vault never counted, and
 /// another home sharing the vault changes nothing here. A file an earlier keypaste sealed has a count and no kept seal, and holds by its count.
 /// </para>
 /// <para>
@@ -123,12 +124,36 @@ public sealed class SealedAgentRules(
     public string? MovedFrom => _ignored == MayBeCopyText ? _from : null;
 
     /// <inheritdoc/>
-    public bool TryRead([NotNullWhen(true)] out AgentRules? rules, out string problem) => TryRead(out rules, out problem, out _);
-
-    private bool TryRead([NotNullWhen(true)] out AgentRules? rules, out string problem, [NotNullWhen(true)] out Decision? decision)
+    public bool TryRead([NotNullWhen(true)] out AgentRules? rules, out string problem)
     {
-        SettleIfFree(_vault());
+        rules = null;
+        if (!TryHome(out var home, out problem))
+        {
+            return false;
+        }
 
+        _ = TrySettleIfFree(_vault(), home, () => false, out _, out _);
+        return TryRead(home, out rules, out problem, out _);
+    }
+
+    private bool TryHome(out string? home, out string problem)
+    {
+        if (!_file.TryReadHomeId(out home, out problem))
+        {
+            return false;
+        }
+
+        if (home is null && _file.HasNext)
+        {
+            problem = $"{_file.HomeIdPath} is missing, so keypaste can't tell which agent rules the vault counted";
+            return false;
+        }
+
+        return true;
+    }
+
+    private bool TryRead(string? home, [NotNullWhen(true)] out AgentRules? rules, out string problem, [NotNullWhen(true)] out Decision? decision)
+    {
         while (true)
         {
             var ended = _writing.Ended;
@@ -147,10 +172,10 @@ public sealed class SealedAgentRules(
 
             var stamp = _file.Stamp();
             var readable = _file.TryReadFile(out var read, out problem);
-            var before = readable && !read!.Present ? BlocksBefore(open) : null;
-            var holds = before is not null || (readable && Holds(read!, open));
+            var before = readable && !read!.Present ? Before(open, home) : null;
+            var holds = before is not null || (readable && Holds(read!, open, home));
 
-            if (readable && !holds && _file.Stamp(next: true) is { } pending && _file.TryReadNext(out var next) && Sealed(next, open))
+            if (readable && !holds && _file.Stamp(next: true) is { } pending && _file.TryReadNext(out var next) && Sealed(next, open, home))
             {
                 stamp = pending;
                 read = next;
@@ -169,7 +194,14 @@ public sealed class SealedAgentRules(
                 return false;
             }
 
-            decision = before is not null ? new Decision(before) : Decide(open, read, holds ? Said(read!, open) : null);
+            decision = before is not null
+                ? new Decision(AgentRules.OnlyBlocks([Said(before, open, home)]))
+                : Decide(open, home, read, holds ? Said(read!, open, home) : null);
+            if ((before ?? read)?.Original is { } original)
+            {
+                decision = decision with { Earlier = [original, .. decision.Earlier] };
+            }
+
             if (open is not null && (_writing.Ended != ended || _writing.KeptFor(_file.Path) is not null))
             {
                 continue;
@@ -192,14 +224,14 @@ public sealed class SealedAgentRules(
     }
 
     /// <summary>A file that holds here can still be one of two copies of the same vault.</summary>
-    private Decision Decide(Vault? open, RulesFileRead? own, AgentRules? held)
+    private Decision Decide(Vault? open, string? home, RulesFileRead? own, AgentRules? held)
     {
         if (held is not null && own is { Rules.Sentences.Vaults.Count: 0 })
         {
             return new Decision(held);
         }
 
-        if (open is null || KeyOf(open) is not { } key || _file.HomeId() is not { } home || RulesWrite.RootOf(open) is not { } root)
+        if (open is null || home is null || KeyOf(open) is not { } key || RulesWrite.RootOf(open) is not { } root)
         {
             return new Decision(AgentRules.Defaults.WithRecordsFull(), own is { Present: true } ? IgnoredText : MissingText);
         }
@@ -212,8 +244,10 @@ public sealed class SealedAgentRules(
         var isCounted = counted is not null && (counted > 0 || earlierCount is not null);
         var here = own is null ? null : AccessMap.KnownAt(own.Rules.Sentences, _file.VaultKey, root);
         var others = FindOthers(open, key, home, root, count, earlierCount, Kept(open, title));
-        var moved = here is null ? null : others.Latest(here.Id);
-        if (held is not null && moved is null)
+        var id = here?.Id ?? (held is null ? null : OnlyIdFor(held.Sentences, root));
+        var moved = id is null ? null : others.Latest(id);
+        // An identical file copied under another name is still for the path it names. A later move leaves both behind.
+        if (held is not null && (moved is null || (here is null && moved.Counted)))
         {
             return new Decision(held);
         }
@@ -229,20 +263,20 @@ public sealed class SealedAgentRules(
         if (moved is { Key: { } path } && own is not null && verified <= count && isCounted)
         {
             keepHere = true;
-            before = held is null ? others.Before() : new Elsewhere(path, moved.Count, held);
+            before = held is null ? others.Before(root) : new Elsewhere(path, moved.Id, moved.Count, held);
             reason = MayBeCopyText;
             // The other path must name the ID first, so this one has no ID until the person says which it is.
             fit = [moved.Rules, .. others.Files.Where(file => file != moved).Select(file => file.Rules), held ?? own.Rules];
         }
         else
         {
-            before = others.Before();
+            before = others.Before(root);
             fit = [.. others.Files.Select(file => file.Rules)];
             var replaced = own?.Earlier is not null && count > 0;
             var newer = verified > first && !replaced;
             if (own is not null && verified is not null && (newer || replaced || !isCounted))
             {
-                fit.Insert(0, Said(own, open));
+                fit.Insert(0, Said(own, open, home));
             }
 
             reason = !isCounted ? UncountedText : newer ? NewerText : others.Files.Count > 0 ? MayBeCopyText : own is { Present: true } ? IgnoredText : MissingText;
@@ -251,7 +285,10 @@ public sealed class SealedAgentRules(
         var recorded = Field(open, title, ConnectedField);
         var blocks = AgentRules.OnlyBlocks(fit).AlsoKnowing(_connections.Known(recorded, key, home)) with { AllSawLess = AgentConnections.AllSawLess(recorded, key, home) };
         // Only a fresh start depends on recovering restrictions from a file that can't be opened.
-        return new Decision(blocks, reason, before, keepHere ? null : others.Unopened, keepHere);
+        return new Decision(blocks, reason, before, keepHere ? null : others.Unopened, keepHere)
+        {
+            Earlier = [.. others.Files.Select(file => file.Original).OfType<AgentRulesFile.EarlierFile>()],
+        };
     }
 
     /// <summary>What this vault sealed at other paths at its count or later, read again only when the files or the vault changed.</summary>
@@ -323,16 +360,27 @@ public sealed class SealedAgentRules(
                 return null;
             }
 
-            var said = Said(read, open);
+            var said = Said(read, open, home);
             var its = AgentRulesFile.KeyOf(path);
             // A settled copy may still name the original. Only the ID at the file's own path counts.
             var there = its is null ? null : AccessMap.KnownAt(said.Sentences, its, root);
-            if (there is not null && AccessMap.KnownAt(said.Sentences, _file.VaultKey, root) is { } stale)
+            if (its is not null && AccessMap.KnownAt(said.Sentences, _file.VaultKey, root) is { } stale)
             {
-                said = said with { Sentences = said.Sentences with { Vaults = [.. said.Sentences.Vaults.Where(vault => vault != stale)] } };
+                var vaults = said.Sentences.Vaults;
+                if (there is not null)
+                {
+                    vaults = [.. vaults.Where(vault => vault != stale)];
+                }
+                else if (OnlyIdFor(said.Sentences, root) == stale.Id)
+                {
+                    // Returning to the recorded path still needs a choice before it can take the other file's ID.
+                    vaults = [.. vaults.Select(vault => vault == stale ? vault with { Key = its } : vault)];
+                }
+
+                said = said with { Sentences = said.Sentences with { Vaults = vaults } };
             }
 
-            return new OtherFile(its, there?.Id, number, said, Sealed(read, open));
+            return new OtherFile(its, there?.Id, number, said, Sealed(read, open, home), read.Original);
         }
     }
 
@@ -360,7 +408,11 @@ public sealed class SealedAgentRules(
         return null;
     }
 
-    private sealed record OtherFile(string? Key, string? Id, ulong Count, AgentRules Rules, bool Counted);
+    /// <summary>A counted file can still name an earlier path. Only a single vault with this root identifies which one could have moved.</summary>
+    private static string? OnlyIdFor(AccessSentences sentences, string root) =>
+        sentences.Vaults.Where(vault => string.Equals(vault.Root, root, StringComparison.Ordinal)).Take(2).ToArray() is [var known] ? known.Id : null;
+
+    private sealed record OtherFile(string? Key, string? Id, ulong Count, AgentRules Rules, bool Counted, AgentRulesFile.EarlierFile? Original);
 
     private sealed record Found(WeakReference<Vault> Open, string Stamp, IReadOnlyDictionary<AgentRulesFile.FileStamp, OtherFile?> Checked, string? Unopened)
     {
@@ -369,7 +421,7 @@ public sealed class SealedAgentRules(
         internal OtherFile? Latest(string id) => Files.Where(file => file.Id == id).MaxBy(file => file.Count);
 
         /// <summary>A move can take permissions only from the file the vault counted, but must count past every path with its ID.</summary>
-        internal Elsewhere? Before()
+        internal Elsewhere? Before(string root)
         {
             var from = Files.FirstOrDefault(file => file.Counted && file.Key is not null) ?? Files.FirstOrDefault(file => file.Key is not null);
             if (from?.Key is not { } path)
@@ -377,57 +429,71 @@ public sealed class SealedAgentRules(
                 return null;
             }
 
-            var count = from.Id is { } id ? Latest(id)?.Count ?? from.Count : from.Count;
-            return new Elsewhere(path, count, from.Counted ? from.Rules : null);
+            var id = from.Id ?? (from.Counted ? OnlyIdFor(from.Rules.Sentences, root) : null);
+            var count = id is null ? from.Count : Math.Max(from.Count, Latest(id)?.Count ?? 0);
+            return new Elsewhere(path, id, count, from.Counted ? from.Rules : null);
         }
     }
 
-    private sealed record Decision(AgentRules Rules, string? Ignored = null, Elsewhere? From = null, string? Unopened = null, bool KeepHere = false);
+    private sealed record Decision(AgentRules Rules, string? Ignored = null, Elsewhere? From = null, string? Unopened = null, bool KeepHere = false)
+    {
+        internal IReadOnlyList<AgentRulesFile.EarlierFile> Earlier { get; init; } = [];
+    }
 
     /// <summary>Where the vault was, and the rules it counted that can hold again if it moved.</summary>
-    private sealed record Elsewhere(string Key, ulong Count, AgentRules? Rules);
+    private sealed record Elsewhere(string Key, string? Id, ulong Count, AgentRules? Rules);
 
     /// <summary>Settles a change that stopped part-way through, unless one is under way.</summary>
-    private void SettleIfFree(Vault? open)
+    private bool TrySettleIfFree(Vault? open, string? home, Func<bool> mayRewrite, out int? converted, out string problem)
     {
-        if (open is null || !_file.HasNext)
-        {
-            return;
-        }
-
-        using var held = _file.HoldIfFree();
-
-        if (held is not null)
-        {
-            _ = TrySettle(open, out _);
-        }
-    }
-
-    /// <summary>Finishes a change the vault counted and drops one it never did. The caller holds the file's lock.</summary>
-    /// <returns>False when the only copy of the rules the vault counted is still beside the file, which another change would write over.</returns>
-    private bool TrySettle(Vault? open, out string problem)
-    {
+        converted = null;
         problem = string.Empty;
-
-        if (open is null || !_file.HasNext || !_file.TryReadFile(out var read, out _))
+        if (open is null || !_file.HasNext)
         {
             return true;
         }
 
-        if (!Holds(read, open))
+        using var held = _file.HoldIfFree();
+        return held is not null && TrySettle(open, home, out converted, out problem, mayRewrite);
+    }
+
+    /// <summary>Finishes a change the vault counted and drops one it never did. The caller holds the file's lock.</summary>
+    /// <returns>False when the only copy of the rules the vault counted is still beside the file, which another change would write over.</returns>
+    private bool TrySettle(Vault? open, string? home, out int? converted, out string problem, Func<bool>? mayRewrite = null)
+    {
+        converted = null;
+        problem = string.Empty;
+
+        if (open is null || home is null || !_file.HasNext || !_file.TryReadFile(out var read, out _))
+        {
+            return true;
+        }
+
+        if (!Holds(read, open, home))
         {
             if (!_file.TryReadNext(out var next))
             {
                 return true;
             }
 
-            if (Sealed(next, open))
+            if (Sealed(next, open, home))
             {
+                // Readers already follow a counted .next. Leave a conversion there until its owner can record it.
+                if (mayRewrite is not null && ConvertedFrom(read, next, open, home) is { } earlier)
+                {
+                    if (!mayRewrite())
+                    {
+                        return false;
+                    }
+
+                    converted = earlier;
+                }
+
                 return _file.TryTakeNext(out problem);
             }
 
             // A move can stop before this vault counts it, even where the previous file didn't hold.
-            if (next.Seal?.Count is not { } number || _file.HomeId() is not { } home
+            if (next.Seal?.Count is not { } number
                 || Count(open, CountTitle(home)) is not { } count || number <= count || KeyOf(open) is not { } key
                 || SealedCount(next, key, home, count) is null)
             {
@@ -442,6 +508,29 @@ public sealed class SealedAgentRules(
         }
 
         return true;
+    }
+
+    /// <summary>A conversion replaces an earlier file sealed at the count immediately before this one.</summary>
+    private int? ConvertedFrom(RulesFileRead before, RulesFileRead next, Vault open, string home)
+    {
+        if (next.Seal?.Count is not { } count || KeyOf(open) is not { } key)
+        {
+            return null;
+        }
+
+        if (!before.Present && shared is not null && shared.TryReadFile(out var earlier, out _))
+        {
+            before = earlier;
+        }
+
+        if (before.Format >= AgentRulesFile.CurrentFormat || before.Seal is not { } seal)
+        {
+            return null;
+        }
+
+        // The first format counted in a separate record, left as it was when this one started.
+        var prior = before.Earlier is null ? count - 1 : count == 1 ? Count(open, EarlierCountTitle(home)) : null;
+        return prior is { } number && Matches(Seal(key, home, number, before.Covered), seal.Mac) ? before.Format : null;
     }
 
     private static bool ChangedOnDisk(Vault open)
@@ -478,24 +567,22 @@ public sealed class SealedAgentRules(
         return rules.Deciding(open.Types.Decided).Seeing(open.Types.Seen);
     }
 
-    /// <summary>What the home's earlier file for every vault blocks, where this vault's key sealed it as it counts now; null for any other.</summary>
-    private AgentRules? BlocksBefore(Vault? open) => Before(open) is { } read ? AgentRules.OnlyBlocks([Said(read, open)]) : null;
-
-    private RulesFileRead? Before(Vault? open) =>
-        shared is not null && open is not null && shared.TryReadFile(out var read, out _) && read.Present && Sealed(read, open) ? read : null;
+    /// <summary>The home's earlier file for every vault, where this vault's key sealed it as it counts now.</summary>
+    private RulesFileRead? Before(Vault? open, string? home) =>
+        shared is not null && open is not null && shared.TryReadFile(out var read, out _) && read.Present && Sealed(read, open, home) ? read : null;
 
     /// <summary>What is read as an earlier keypaste's: this vault's own file, or, while it has none, the home's earlier one.</summary>
-    private RulesFileRead? Earlier(Vault? open) =>
+    private RulesFileRead? Earlier(Vault? open, string? home) =>
         !_file.TryReadFile(out var read, out _) ? null
-            : !read.Present ? Before(open)
-            : read.Format < AgentRulesFile.CurrentFormat && Sealed(read, open) ? read : null;
+            : !read.Present ? Before(open, home)
+            : read.Format < AgentRulesFile.CurrentFormat && Sealed(read, open, home) ? read : null;
 
     /// <summary>Whether the vault vouches for what was read: its seal, or, with no file, that the vault never counted one or is locked.</summary>
-    private bool Holds(RulesFileRead read, Vault? open) =>
-        read.Present ? Sealed(read, open) : open is null || _file.HomeId() is not { } home || (Count(open, CountTitle(home)) is 0 && Count(open, EarlierCountTitle(home)) is 0);
+    private static bool Holds(RulesFileRead read, Vault? open, string? home) =>
+        read.Present ? Sealed(read, open, home) : open is null || home is null || (Count(open, CountTitle(home)) is 0 && Count(open, EarlierCountTitle(home)) is 0);
 
-    private bool Sealed(RulesFileRead read, Vault? open) =>
-        read.Seal is { } seal && KeyOf(open) is { } key && _file.HomeId() is { } home
+    private static bool Sealed(RulesFileRead read, Vault? open, string? home) =>
+        home is not null && read.Seal is { } seal && KeyOf(open) is { } key
         && (read.Earlier is null || Count(open, CountTitle(home)) is 0)
         && (read.Earlier is null ? CountTitle(home) : EarlierCountTitle(home)) is var title && Count(open, title) is { } count
         && (seal.Count is null || seal.Count == count)
@@ -503,9 +590,9 @@ public sealed class SealedAgentRules(
         && (Kept(open, title) is not { } kept || !kept.StartsWith(KeptOf(count, string.Empty), StringComparison.Ordinal) || Matches(kept, KeptOf(count, seal.Mac)));
 
     /// <summary>What a file sealed for this vault says; the Blocks of one keypaste 1.0.2 or earlier wrote are the sentences they become.</summary>
-    private AgentRules Said(RulesFileRead read, Vault? open)
+    private AgentRules Said(RulesFileRead read, Vault? open, string? home)
     {
-        if (read.Earlier is not { } earlier || open is null || _file.HomeId() is not { } home)
+        if (read.Earlier is not { } earlier || open is null || home is null)
         {
             return read.Rules;
         }
@@ -570,7 +657,7 @@ public sealed class SealedAgentRules(
 
         using var held = _file.Hold(out problem);
 
-        if (held is null || !TrySettle(_vault(), out problem))
+        if (held is null || !TryHome(out var home, out problem) || !TrySettle(_vault(), home, out _, out problem))
         {
             return false;
         }
@@ -581,7 +668,7 @@ public sealed class SealedAgentRules(
             return false;
         }
 
-        if (TryRead(out var current, out _, out var decision) && decision.Ignored is null)
+        if (TryRead(home, out var current, out _, out var decision) && decision.Ignored is null)
         {
             problem = "this vault's agent rules are in use, so there is nothing to start over";
             return false;
@@ -599,7 +686,7 @@ public sealed class SealedAgentRules(
             return false;
         }
 
-        decision ??= Decide(open, null, null);
+        decision ??= Decide(open, home, null, null);
         var (fresh, _, from, unopened, keepHere) = decision;
 
         if (unopened is not null)
@@ -624,7 +711,7 @@ public sealed class SealedAgentRules(
         }
 
         var linked = LinkedAccess.ReadAt(open, _file.VaultKey, fresh.Sentences);
-        var known = isMoved ? linked.MayBe.FirstOrDefault(each => string.Equals(each.Key, from!.Key, StringComparison.Ordinal)) : null;
+        var known = isMoved ? linked.MayBe.FirstOrDefault(each => string.Equals(each.Id, from!.Id, StringComparison.Ordinal)) : null;
         fresh = _connections.Without(WithSeen(open, fresh with
         {
             Sentences = known is null ? linked.Separate() : linked.Moved(known.Id),
@@ -633,6 +720,11 @@ public sealed class SealedAgentRules(
         if (fresh.Sentences.Count > AccessSentenceSections.Maximum)
         {
             problem = "this vault's earlier agent rules block more than one file holds; remove one of its copies' rules, then try again";
+            return false;
+        }
+
+        if (!_file.TryKeepEarlier(decision.Earlier, out problem))
+        {
             return false;
         }
 
@@ -645,7 +737,7 @@ public sealed class SealedAgentRules(
             }
 
             // Beside a file that can't be read may wait the rules the vault did count, which then hold as they are.
-            if (_file.TryReadNext(out var next) && Sealed(next, open))
+            if (_file.TryReadNext(out var next) && Sealed(next, open, home))
             {
                 return _file.TryTakeNext(out problem);
             }
@@ -679,7 +771,7 @@ public sealed class SealedAgentRules(
         return problem.Length == 0;
     }
 
-    private bool TryWrite(Func<AgentRules, AgentRules> change, out string problem)
+    private bool TryWrite(Func<AgentRules, AgentRules> change, out string problem, bool rewriting = false)
     {
         if (!CanCount(out problem))
         {
@@ -688,12 +780,12 @@ public sealed class SealedAgentRules(
 
         using var held = _file.Hold(out problem);
 
-        if (held is null || !TrySettle(_vault(), out problem))
+        if (held is null || !TryHome(out var home, out problem) || !TrySettle(_vault(), home, out _, out problem))
         {
             return false;
         }
 
-        if (!TryRead(out var current, out problem, out var decision))
+        if (!TryRead(home, out var current, out problem, out var decision))
         {
             problem = $"{problem}. keypaste left it as it is. {WayOut}";
             return false;
@@ -705,11 +797,11 @@ public sealed class SealedAgentRules(
             return false;
         }
 
-        return TrySave(current, change, startsOver: false, out problem);
+        return _file.TryKeepEarlier(decision.Earlier, out problem) && TrySave(current, change, startsOver: false, out problem, rewriting: rewriting);
     }
 
     /// <summary>Counts a change in the vault and writes it, counting on from the seal kept last when rules start over from a damaged count. The caller holds the file's lock.</summary>
-    private bool TrySave(AgentRules current, Func<AgentRules, AgentRules> change, bool startsOver, out string problem, ulong after = 0)
+    private bool TrySave(AgentRules current, Func<AgentRules, AgentRules> change, bool startsOver, out string problem, ulong after = 0, bool rewriting = false)
     {
         if (!TryKey(out var key, out problem) || !_file.TryEnsureHomeId(out var home, out problem))
         {
@@ -730,16 +822,15 @@ public sealed class SealedAgentRules(
         }
 
         count = Math.Max(count, after);
-        var seal = Seal(key, home, count + 1, next);
         var counted = (count + 1).ToString(CultureInfo.InvariantCulture);
         var record = new EntryName(ReservedGroups.Keys, title);
 
-        // An earlier keypaste's own file is kept whatever happens to the ones after it.
-        if ((_file.TryReadFile(out var replaced, out _) && replaced.Format < AgentRulesFile.CurrentFormat && Sealed(replaced, _vault()) && !_file.TryKeepEarlier(replaced.Format, out problem)) || !_file.TryWriteNext(next, new RulesSeal(seal, count + 1), out problem))
+        if (!_file.TryWriteNext(next, covered => new RulesSeal(Seal(key, home, count + 1, covered), count + 1), out var prepared, out problem))
         {
             return false;
         }
 
+        var seal = prepared.Seal!.Mac;
         _writing.Start(new RulesWrite.Kept(_file.Path, current, _ignored));
 
         try
@@ -767,17 +858,24 @@ public sealed class SealedAgentRules(
             }
 
             // Kept either way: rules that cannot take the file's place yet are read from beside it.
-            var replacedFile = _file.TryTakeNext(out _);
+            var replacedFile = _file.TryTakeNext(out var waiting);
 
             if (_vault() is { } written)
             {
                 _writing.Remember(written, _file.VaultKey, next.Sentences, _file.Stamp(next: !replacedFile));
-                written.Types.Written(next.Records, next.RecordsFull);
+                written.Types.Written(prepared.Rules.Records, prepared.Rules.RecordsFull);
             }
 
             _saidSinceUnlock = next.Sentences.UntilLock;
             _runs.Keep(_file.VaultKey, next);
             _ignored = null;
+            // The owner that installs a conversion is the one that reports it, including on a later unlock.
+            if (rewriting && !replacedFile)
+            {
+                problem = waiting;
+                return false;
+            }
+
             return true;
         }
         finally
@@ -846,8 +944,13 @@ public sealed class SealedAgentRules(
     public (int Reset, bool KeepsBlocks) PendingReset()
     {
         var open = _vault();
-        SettleIfFree(open);
-        return Earlier(open)?.Earlier is { } earlier ? (earlier.Reset, earlier.HasBlocks) : default;
+        if (!TryHome(out var home, out _))
+        {
+            return default;
+        }
+
+        _ = TrySettleIfFree(open, home, () => false, out _, out _);
+        return Earlier(open, home)?.Earlier is { } earlier ? (earlier.Reset, earlier.HasBlocks) : default;
     }
 
     /// <inheritdoc/>
@@ -857,11 +960,27 @@ public sealed class SealedAgentRules(
         ArgumentNullException.ThrowIfNull(mayWrite);
         ArgumentNullException.ThrowIfNull(agents);
 
-        problem = string.Empty;
-        var open = _vault();
-        SettleIfFree(open);
+        from = AgentRulesUpgrade.FirstFormat;
+        if (!TryHome(out var home, out problem))
+        {
+            return false;
+        }
 
-        var earlier = Earlier(open);
+        var open = _vault();
+        if (!TrySettleIfFree(open, home, mayWrite, out var converted, out problem))
+        {
+            return false;
+        }
+
+        if (converted is { } recovered)
+        {
+            // The log's ID was checked against the stamp of the file beside this one, which just moved.
+            _ = TryRead(home, out _, out _, out _);
+            from = recovered;
+            return true;
+        }
+
+        var earlier = Earlier(open, home);
         from = earlier?.Format ?? AgentRulesUpgrade.FirstFormat;
 
         if (earlier is null && (!_file.TryReadFile(out var own, out _) || own.Present))
@@ -877,17 +996,17 @@ public sealed class SealedAgentRules(
             return false;
         }
 
-        return TryWrite(rules => _connections.Without(used.Aggregate(rules, Connecting)), out problem);
+        return TryWrite(rules => _connections.Without(used.Aggregate(rules, Connecting)), out problem, rewriting: earlier is not null);
 
         AgentRules Connecting(AgentRules rules, EarlierAgent agent)
         {
-            if (rules.Agents.Count >= AgentRules.MaximumAgents || open is null || _file.HomeId() is not { } home)
+            if (rules.Agents.Count >= AgentRules.MaximumAgents || open is null || (home ?? _file.HomeId()) is not { } id)
             {
                 return rules;
             }
 
             var connected = rules.Connecting(agent.Name);
-            var here = Here(home, open);
+            var here = Here(id, open);
             var sentences = connected.Sentences;
             return connected with
             {
@@ -904,10 +1023,8 @@ public sealed class SealedAgentRules(
     /// <param name="key">The vault's key.</param>
     /// <param name="home">This home's identity.</param>
     /// <param name="count">The vault's count of sealed writes, this one's included.</param>
-    /// <param name="rules">The rules.</param>
+    /// <param name="covered">The rules as the file covers them.</param>
     /// <returns>The HMAC-SHA256, as lower-case hex.</returns>
-    internal static string Seal(byte[] key, string home, ulong count, AgentRules rules) => Seal(key, home, count, AgentRulesFile.Canonical(rules));
-
     private static string Seal(byte[] key, string home, ulong count, string covered) =>
         Convert.ToHexStringLower(HMACSHA256.HashData(
             key,

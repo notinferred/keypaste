@@ -68,9 +68,25 @@ public sealed class AgentRulesUpgradeTests : IDisposable
     }
 
     /// <summary>The first unlock writes the rules and says so on one line of the log, and the next finds nothing to do.</summary>
-    [Fact]
-    public void An_unlock_writes_them_once_and_says_so()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_unlock_writes_them_once_and_says_so(bool stoppedAfterCount)
     {
+        if (stoppedAfterCount)
+        {
+            Assert.Throws<InvalidOperationException>(() => Rules(edit =>
+            {
+                Saved(edit);
+                throw new InvalidOperationException("stopped");
+            }).TryRewriteEarlierForm(() => true, () => [], out _, out _));
+            Reopen();
+            _rules.PendingReset();
+            AnswersAsBefore(Read());
+            Assert.False(_rules.TryRewriteEarlierForm(() => false, () => [], out _, out _));
+        }
+
+        var counted = File.ReadAllBytes(_path);
         using OwnerLog log = new(_directory);
         using SessionLifetime lifetime = new();
 
@@ -92,6 +108,34 @@ public sealed class AgentRulesUpgradeTests : IDisposable
         Assert.Equal(_earlier, File.ReadAllBytes(KeptPath));
         var line = Assert.Single(log.Lines(), line => line.GetProperty("method").GetString() == "rules-changed");
         Assert.Equal(SessionServer.RewroteSecondFormReason, line.GetProperty("reason").GetString());
+        if (stoppedAfterCount)
+        {
+            Assert.Equal(counted, File.ReadAllBytes(_path));
+        }
+    }
+
+    /// <summary>If the counted file can't take its place yet, the conversion must not be reported both now and when it can.</summary>
+    [Fact]
+    public void A_conversion_that_cannot_take_its_place_is_reported_once()
+    {
+        var path = RulesFile.Path;
+        var stopped = Rules(edit =>
+        {
+            var saved = Saved(edit);
+            File.Move(path, path + ".away");
+            Directory.CreateDirectory(path);
+            return saved;
+        });
+        var reported = stopped.TryRewriteEarlierForm(() => true, () => [], out _, out _);
+        Assert.True(File.Exists(path + ".next"));
+        Directory.Delete(path);
+        File.Move(path + ".away", path);
+
+        Reopen();
+        Assert.NotEqual(reported, Upgrade(out _));
+        Assert.False(Upgrade(out _));
+        Assert.False(File.Exists(path + ".next"));
+        AnswersAsBefore(Read());
     }
 
     /// <summary>Who is connected, by which ID, what each sees, how many values it may ask for, what it may suggest and the types known are carried over; nobody is confirmed, and the agent disconnected elsewhere stays so.</summary>
@@ -172,7 +216,11 @@ public sealed class AgentRulesUpgradeTests : IDisposable
 
         Reopen();
         AnswersAsBefore(Read());
-        Assert.Equal(stop != Stopped.Counted, Upgrade(out _));
+        var before = File.ReadAllBytes(_path);
+        Assert.True(Upgrade(out var from));
+        Assert.Equal(AgentRulesUpgrade.SecondFormat, from);
+        Assert.Equal(stop == Stopped.Counted, before.SequenceEqual(File.ReadAllBytes(_path)));
+        Assert.False(Upgrade(out _));
 
         AnswersAsBefore(Read());
         Assert.Equal(_earlier, File.ReadAllBytes(KeptPath));
@@ -191,6 +239,75 @@ public sealed class AgentRulesUpgradeTests : IDisposable
 
         AnswersAsBefore(Read());
         Assert.Equal(_earlier, File.ReadAllBytes(KeptPath));
+    }
+
+    /// <summary>Without the home's identity the only counted file can be the one beside the missing file.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_unreadable_home_identity_leaves_the_counted_rules_alone(bool isPending)
+    {
+        var home = RulesFile.HomeIdPath;
+        var next = RulesFile.Path + ".next";
+        if (isPending)
+        {
+            File.Move(RulesFile.Path, next);
+        }
+        else
+        {
+            File.Delete(RulesFile.Path);
+        }
+
+        File.Move(home, home + ".away");
+        Directory.CreateDirectory(home);
+        _rules.PendingReset();
+        if (isPending)
+        {
+            Assert.Equal(_earlier, File.ReadAllBytes(next));
+        }
+
+        Assert.False(_rules.TryRead(out _, out var problem));
+        Assert.Contains("agents.id", problem, StringComparison.Ordinal);
+        Assert.False(_rules.TryChange(rules => rules, out _));
+        Assert.False(_rules.TryStartOver(null, out _));
+        Assert.False(Upgrade(out _));
+        Directory.Delete(home);
+        File.Move(home + ".away", home);
+
+        if (isPending)
+        {
+            AnswersAsBefore(Read());
+            Assert.True(Upgrade(out _));
+            Assert.Equal(_earlier, File.ReadAllBytes(KeptPath));
+        }
+        else
+        {
+            Read(SealedAgentRules.MissingText);
+        }
+    }
+
+    /// <summary>A missing or broken identity cannot establish that a waiting change was never counted.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Waiting_rules_need_their_home_identity(bool damaged)
+    {
+        var home = RulesFile.HomeIdPath;
+        File.Move(RulesFile.Path, RulesFile.Path + ".next");
+        File.Move(home, home + ".away");
+        if (damaged)
+        {
+            File.WriteAllText(home, "broken");
+            Assert.False(RulesFile.TryEnsureHomeId(out _, out _));
+            Assert.Equal("broken", File.ReadAllText(home));
+        }
+
+        Assert.False(_rules.TryRead(out _, out var problem));
+        Assert.Contains("agents.id", problem, StringComparison.Ordinal);
+        Assert.False(_rules.TryStartOver(null, out _));
+        Assert.Equal(_earlier, File.ReadAllBytes(RulesFile.Path + ".next"));
+        File.Move(home + ".away", home, overwrite: true);
+        AnswersAsBefore(Read());
     }
 
     /// <summary>Nothing is written where the earlier file can't be kept or the vault can't be saved, and what it says holds all the same.</summary>
@@ -304,6 +421,7 @@ public sealed class AgentRulesUpgradeTests : IDisposable
     [InlineData(false)]
     public void A_vault_at_a_new_path_takes_its_earlier_rules_in_this_form(bool isMoved)
     {
+        var earlier = KeptPath;
         _vault.Dispose();
         var second = Path.Combine(_directory, "elsewhere.kdbx");
         File.Copy(_path, second);
@@ -320,6 +438,159 @@ public sealed class AgentRulesUpgradeTests : IDisposable
         Assert.All(held.Agents, agent => Assert.False(agent.IsConfirmed));
         Assert.Equal(isMoved, held.Sentences.Access.Any(sentence => sentence is { Answer: AccessRule.Allow, Actions: AccessActions.Commands }));
         Assert.Contains("\nformat = 3\n", File.ReadAllText(RulesFile.Path), StringComparison.Ordinal);
+        Assert.Equal(_earlier, File.ReadAllBytes(earlier));
+    }
+
+    /// <summary>A file still naming the vault's first path gives the same answer on each confirmed move.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_move_keeps_the_vault_a_command_was_allowed_for(bool writtenFirst)
+    {
+        var known = Assert.Single(Read().Sentences.Vaults);
+        Assert.NotEqual(RulesFile.VaultKey, known.Key);
+        if (writtenFirst)
+        {
+            Assert.True(Upgrade(out _));
+        }
+
+        var first = _path;
+        foreach (var name in new[] { "second.kdbx", "third.kdbx" })
+        {
+            _vault.Dispose();
+            var there = Path.Combine(_directory, name);
+            File.Copy(_path, there);
+            _path = there;
+            Reopen();
+
+            Read(SealedAgentRules.MayBeCopyText);
+            Assert.True(_rules.TryMove(out var problem), problem);
+            Reopen();
+            var writing = new RulesWrite();
+            _rules = new SealedAgentRules(RulesFile, () => _vault, writing, Saved);
+            var linked = LinkedAccess.Read(_vault, VaultIdentity.Of(_directory, _path), Read().Sentences);
+            var item = _vault.EntryUuid(new EntryName("env/shop/dev", "API_KEY"))!;
+            var request = linked.Request(Who.Agent("claude-code"), AccessActions.Commands, item, RequestSubject.OfField("API_KEY"), new RuledType(FieldType.Secret));
+            Assert.Equal(AccessRule.Allow, request!.Decide(_now).Answer);
+            Assert.Equal(known.Id, linked.Vault);
+            Assert.Equal(known.Id, writing.IdForLine(RulesFile.VaultKey));
+        }
+
+        Assert.True(_rules.TryChange(rules => rules.Saying(FieldType.Note, AccessRule.Block), out var why), why);
+        _path = first;
+        Reopen();
+        Assert.Equal(AccessRule.Block, Read(SealedAgentRules.MayBeCopyText).Answers(FieldType.Note));
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out why), why);
+        Assert.NotEqual(known.Id, LinkedAccess.Read(_vault, VaultIdentity.Of(_directory, _path), Read().Sentences).Vault);
+    }
+
+    /// <summary>The only counted file at the earlier path can still be beside its place when the vault moves.</summary>
+    [Fact]
+    public void A_move_waits_until_the_counted_earlier_file_can_be_kept()
+    {
+        var kept = KeptPath;
+        var next = RulesFile.Path + ".next";
+        File.Move(RulesFile.Path, next);
+        Directory.CreateDirectory(kept);
+        _vault.Dispose();
+        var there = Path.Combine(_directory, "moved.kdbx");
+        File.Move(_path, there);
+        _path = there;
+        Reopen();
+
+        var before = File.ReadAllBytes(_path);
+        Assert.False(_rules.TryMove(out var problem));
+        Assert.Contains("could not be kept", problem, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(_path));
+        Assert.False(File.Exists(RulesFile.Path));
+        Directory.Delete(kept);
+        Assert.True(_rules.TryMove(out problem), problem);
+        Assert.Equal(_earlier, File.ReadAllBytes(kept));
+        Assert.Equal(_earlier, File.ReadAllBytes(next));
+    }
+
+    /// <summary>Starting over before the first conversion keeps the earlier file beyond the last three starts.</summary>
+    [Fact]
+    public void Starting_over_first_keeps_the_earlier_file()
+    {
+        var title = SealedAgentRules.CountTitle(RulesFile.HomeId()!);
+        _vault.WriteRecord(new EntryName(ReservedGroups.Keys, title), AcafIds.Agent, SealedAgentRules.CountField, "damaged");
+        _vault.Save();
+        Read(SealedAgentRules.UncountedText);
+        Assert.True(_rules.TryStartOver(SealedAgentRules.UncountedText, out var problem), problem);
+        for (var time = 0; time < 4; time++)
+        {
+            File.WriteAllText(RulesFile.Path, "[[broken");
+            Assert.True(_rules.TryStartOver(null, out problem), problem);
+        }
+
+        Assert.Equal(_earlier, File.ReadAllBytes(KeptPath));
+    }
+
+    /// <summary>The whole encoded file must fit, including its seal, and every section must read back before the vault counts it.</summary>
+    [Theory]
+    [InlineData(68, 7800, "KiB")]
+    [InlineData(1, 8001, "written")]
+    public void Unreadable_rules_are_never_counted(int settings, int length, string reason)
+    {
+        var before = File.ReadAllBytes(_path);
+        Assert.False(_rules.TryChange(rules => WithPatterns(rules, settings, length), out var problem));
+        Assert.Contains(reason, problem, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(_path));
+        Assert.Equal(_earlier, File.ReadAllBytes(RulesFile.Path));
+        Assert.False(File.Exists(RulesFile.Path + ".next"));
+        AnswersAsBefore(Read());
+    }
+
+    /// <summary>Types seen on the way to a conversion or a person's change can fill the file, without displacing anything it already held.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Seen_types_that_do_not_fit_leave_unrecorded_fields_at_least_secret(bool converting)
+    {
+        var original = Read();
+        var home = RulesFile.HomeId();
+        var title = SealedAgentRules.CountTitle(home!);
+        var count = _vault.ReadRecords(ReservedGroups.Keys, SealedAgentRules.CountField).Single(record => record.Title == title).Value;
+        var earlier = AgentRulesFile.Canonical(WithPatterns(original, 66, 7800)).Replace("format = 3", "format = 2", StringComparison.Ordinal);
+        var covered = System.Text.Encoding.UTF8.GetBytes($"keypaste agents.toml 2\n{home}\n{count}\n{earlier}");
+        var seal = Convert.ToHexStringLower(System.Security.Cryptography.HMACSHA256.HashData(SealedAgentRules.KeyOf(_vault)!, covered));
+        File.WriteAllText(RulesFile.Path, $"{earlier}\n[[seal]]\nmac = \"{seal}\"\n");
+        SealedAgentRulesWriteTests.WithoutKeptSeal(_vault, RulesFile);
+        Assert.False(Read().RecordsFull);
+
+        var item = _vault.EntryUuid(new EntryName("env/shop/dev", "API_KEY"))!;
+        for (var at = 0; at < 800; at++)
+        {
+            _vault.Types.Effective(item, $"new{at}", FieldType.Secret);
+        }
+
+        _vault.Types.Effective(item, "key", FieldType.PrivateKey);
+        if (converting)
+        {
+            Assert.True(_rules.TryRewriteEarlierForm(() => true, () => [], out _, out var problem), problem);
+        }
+        else
+        {
+            Assert.True(_rules.TryChange(rules => rules.Confirming(new ConfirmedType(item, "new799", FieldType.Text)), out var problem), problem);
+        }
+
+        Assert.False(SealedAgentRules.HoldsSeenTypes(_vault));
+        Reopen();
+        var held = Read();
+        Assert.True(held.RecordsFull);
+        Assert.Equal(FieldType.PrivateKey, held.ConfirmedFor(item, "key"));
+        Assert.Equal(FieldType.Secret, held.ConfirmedFor(item, "unknown"));
+        Assert.Equal(converting ? FieldType.Secret : FieldType.Text, held.ConfirmedFor(item, "new799"));
+        Assert.All(original.Records, pair => Assert.Equal(pair.Value, held.Records[pair.Key]));
+        Assert.Equal(original.Sentences.Seen.Count + 66, held.Sentences.Seen.Count);
+    }
+
+    private static AgentRules WithPatterns(AgentRules rules, int count, int length)
+    {
+        var pattern = new string('é', length);
+        var more = Enumerable.Range(0, count).Select(at => new SightSentence($"extra{at}", Who.AllAgents, new AccessPlace { Pattern = pattern }, Sight.Never));
+        return rules with { Sentences = rules.Sentences with { Seen = [.. rules.Sentences.Seen, .. more] } };
     }
 
     /// <summary>A move said while the agents' IDs are lost takes along what they had, which holds once the IDs are back.</summary>

@@ -171,6 +171,16 @@ public sealed class AgentRulesFileTests : IDisposable
         Assert.Equal(made, File.HomeId());
     }
 
+    /// <summary>A setting can be valid TOML and still be something the rules reader refuses.</summary>
+    [Fact]
+    public void A_setting_the_reader_refuses_is_not_written()
+    {
+        var rules = AgentRules.Defaults with { Agents = [new KnownAgent("cursor") { Maker = string.Empty }] };
+        Assert.False(File.TryWrite(rules, seal: null, out var problem));
+        Assert.Contains("maker", problem, StringComparison.Ordinal);
+        Assert.False(System.IO.File.Exists(File.Path));
+    }
+
     [Fact]
     public void Disconnecting_ends_what_an_agent_may_do_and_the_last_one_takes_what_all_agents_may_with_it()
     {
