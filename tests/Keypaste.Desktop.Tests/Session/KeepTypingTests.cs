@@ -141,6 +141,10 @@ public sealed class KeepTypingTests
         var first = on.Ask("FIRST");
         var card = await on.CardAsync();
         var second = on.Ask("SECOND");
+
+        // Its place in the line makes the card taller, which counts its second again.
+        await PromptedApp.UntilAsync(() => ((PromptViewModel)card.DataContext!).HasPlace);
+        WindowInput.NextFrame(card);
         on.Clock.Advance(PromptWindow.StillDelay);
 
         Click(card, "AllowOnce");
