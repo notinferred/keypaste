@@ -582,7 +582,7 @@ public sealed class RunToolTests : IDisposable
         Assert.True(result.IsError);
         Assert.Equal(ToolText.OutOfScope, TextOf(result));
         Assert.Equal(0, owner.Asked);
-        Assert.Equal("out-of-scope", Assert.Single(owner.Log.Lines()).GetProperty("method").GetString());
+        Assert.Equal("blocked", Assert.Single(owner.Log.Lines()).GetProperty("method").GetString());
         Assert.Empty(harness.AuditLines());
     }
 

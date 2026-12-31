@@ -211,6 +211,20 @@ public sealed class AgentAccessTreeTests : IDisposable
         Assert.Equal((false, AccessRule.Allow), (Scope(_claude).IsOwn, Get(_claude, "Northwind")));
     }
 
+    /// <summary>A tool whose commands were off in 1.0.2 is hidden everything by one Never on Everything, which its page shows as its own and one press takes back.</summary>
+    [Fact]
+    public void Commands_off_in_102_are_a_never_on_the_everything_row_that_one_press_takes_back()
+    {
+        _vault.Keep(_vault.Current.Sentences with { Access = [.. _vault.Current.Sentences.Access, new AccessSentence("run-off", _claude, AccessActions.Commands, AccessPlace.Everywhere, null, AccessRule.Block)] });
+        AgentAccessTree tree = new(_vault, _claude, _contents, _now);
+        var row = tree.Top()[0];
+
+        Assert.Equal((AccessNodeKind.Everything, AccessRule.Block, AccessRule.Block, AccessSource.Own, 1), (row.Kind, row.Answer, row.Said, row.Source, tree.OwnCount));
+        _vault.Keep(tree.Change(row, AccessRule.Ask).Write(_vault.Current));
+        Assert.Equal((AccessRule.Ask, AccessRule.Ask), (Get(_claude, "STRIPE_KEY"), new AgentAccessTree(_vault, _claude, _contents, _now).Top()[0].Answer));
+        Assert.DoesNotContain(_vault.Current.Sentences.Access, said => said is { IsDefault: false, Answer: AccessRule.Block });
+    }
+
     /// <summary>Production goes unasked in place of a project's ask. The project set to Never then leaves nothing unasked there, and set to Ask it asks.</summary>
     [Fact]
     public void What_an_answer_sets_aside_is_no_answer_of_its_own()
