@@ -206,6 +206,9 @@ public sealed record AccessPlace
     /// <summary>Stages of one kind, or what is in none.</summary>
     public StageKind? Stages { get; init; }
 
+    /// <summary>One kind of item outside projects, alone or in one <see cref="Folder"/>.</summary>
+    public OutsideKind? Outside { get; init; }
+
     /// <summary>One folder and those inside it, by the group's UUID as hex.</summary>
     public string? Folder
     {
@@ -233,12 +236,13 @@ public sealed record AccessPlace
     public string? Pattern { get; init; }
 
     /// <summary>Whether it has a part narrower than a vault.</summary>
-    internal bool IsPartOfAVault => Project is not null || Names is not null || Stages is not null || Folder is not null || Item is not null || Fields is not null || Pattern is not null;
+    internal bool IsPartOfAVault => Project is not null || Names is not null || Stages is not null || Outside is not null || Folder is not null || Item is not null || Fields is not null || Pattern is not null;
 
     /// <summary>Whether the parts fit together: a stage a project's, a field an item's, what is in sight or in a folder going by that alone, and whatever has an ID in one vault.</summary>
     internal bool IsWhole =>
         (Stage is null || Project is not null) && (Field is null || Item is not null)
         && (Fields is null || !(this with { Fields = null }).IsPartOfAVault)
+        && (Outside is null || !(this with { Outside = null, Folder = null, FolderName = null }).IsPartOfAVault)
         && !(InSight && IsPartOfAVault) && (Folder is null || (Project is null && Names is null))
         && (Vault is not null || (Project is null && Names is null && Folder is null && Item is null))
         && (Pattern is null || !EntryExposure.TryReadProject(Pattern, out _, out _, out _));
